@@ -2174,6 +2174,7 @@ M	Assembly-CSharp	MultiSliceElement	UpdateSlices	System.Void()
 M	Assembly-CSharp	MusicManager	Get	MusicManager()
 M	Assembly-CSharp	MusicManager	GetCurrentPlaylist	MusicPlaylistType()
 M	Assembly-CSharp	MusicManager	get_Config	MusicConfig()
+M	Assembly-CSharp	NameBanner	ShouldShowGameIconBanner	*
 M	Assembly-CSharp	NameBanner	UpdateHeroNameBanner	*
 M	Assembly-CSharp	NameBanner	UpdateSubtext	*
 M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
