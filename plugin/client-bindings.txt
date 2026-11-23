@@ -600,6 +600,7 @@ F	Assembly-CSharp	MultiSliceElement+Slice	m_slice	UnityEngine.GameObject
 F	Assembly-CSharp	MultiSliceElement+Slice	m_useMeshRenderers	System.Boolean
 F	Assembly-CSharp	MultiSliceElement+Slice	m_useTextSize	System.Boolean
 F	Assembly-CSharp	MultiSliceElement+Slice	m_useWidgetTransform	System.Boolean
+F	Assembly-CSharp	NameBanner	m_playerId	*
 F	Assembly-CSharp	NetCache	FavoritePetChanged	*
 F	Assembly-CSharp	NetCache	FavoritePetVariantChanged	*
 F	Assembly-CSharp	NetCache	PetsXpLevelChanged	*
@@ -1050,6 +1051,7 @@ M	Assembly-CSharp	BoxProductBanner	Start	*
 M	Assembly-CSharp	BoxProductBanner	UnfurlBanner	*
 M	Assembly-CSharp	BoxProductBanner	UnfurlPayload	*
 M	Assembly-CSharp	BoxRailroadManager	ShouldDisableButtonType	*
+M	Assembly-CSharp	BoxScrollButton	IsFeatureActive	*
 M	Assembly-CSharp	BoxScrollButton	TriggerOut	*
 M	Assembly-CSharp	BoxScrollButton	TriggerOver	*
 M	Assembly-CSharp	ButtonListMenu	Awake	System.Void()
@@ -1451,6 +1453,7 @@ M	Assembly-CSharp	DialogBase	HandleKeyboardInput	()
 M	Assembly-CSharp	DialogBase	Hide	System.Void()
 M	Assembly-CSharp	DialogManager	AddToQueue	(DialogManager+DialogRequest)
 M	Assembly-CSharp	DialogManager	AddToQueue	*
+M	Assembly-CSharp	DialogManager	DismissAlertOrRemoveFromQueue	*
 M	Assembly-CSharp	DialogManager	DismissAlertOrRemoveFromQueue	System.Void(System.String)
 M	Assembly-CSharp	DialogManager	Get	DialogManager()
 M	Assembly-CSharp	DialogManager	ShowCardListPopup	System.Void(UserAttentionBlocker,CardListPopup+Info)
@@ -1739,6 +1742,8 @@ M	Assembly-CSharp	GameUtils	IsWildCard	System.Boolean(EntityDef)
 M	Assembly-CSharp	GameUtils	ReplayTraditionalTutorial	*
 M	Assembly-CSharp	GameUtils	TranslateCardIdToDbId	System.Int32(System.String,System.Boolean)
 M	Assembly-CSharp	GameUtils	TranslateDbIdToCardId	System.String(System.Int32,System.Boolean)
+M	Assembly-CSharp	Gameplay	Get	Gameplay()
+M	Assembly-CSharp	Gameplay	GetNameBannerForSide	NameBanner(Player+Side)
 M	Assembly-CSharp	Gameplay	OnBoardLoaded	*
 M	Assembly-CSharp	GoldRewardData	get_Amount	System.Int64()
 M	Assembly-CSharp	GraphicsManager	InitializeScreen	()
@@ -2159,6 +2164,8 @@ M	Assembly-CSharp	MultiSliceElement	UpdateSlices	System.Void()
 M	Assembly-CSharp	MusicManager	Get	MusicManager()
 M	Assembly-CSharp	MusicManager	GetCurrentPlaylist	MusicPlaylistType()
 M	Assembly-CSharp	MusicManager	get_Config	MusicConfig()
+M	Assembly-CSharp	NameBanner	UpdateHeroNameBanner	*
+M	Assembly-CSharp	NameBanner	UpdateSubtext	*
 M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
@@ -3399,6 +3406,7 @@ M	blizzard.bgsclient	PegasusGame.PowerHistoryMetaData	set_Info	System.Void(Syste
 M	blizzard.bgsclient	PegasusGame.PowerHistoryMetaData	set_Type	System.Void(PegasusGame.HistoryMeta+Type)
 M	blizzard.bgsclient	PegasusGame.PowerHistoryResetGame	get_CreateGame	PegasusGame.PowerHistoryCreateGame()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryResetGame	set_CreateGame	System.Void(PegasusGame.PowerHistoryCreateGame)
+M	blizzard.bgsclient	PegasusGame.PowerHistoryResetGame	set_SourceIsGamestateSwap	System.Void(System.Boolean)
 M	blizzard.bgsclient	PegasusGame.PowerHistoryResetGame	set_SourceIsRewind	System.Void(System.Boolean)
 M	blizzard.bgsclient	PegasusGame.PowerHistoryShuffleDeck	set_PlayerId	System.Void(System.Int32)
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_EffectCardId	System.String()
@@ -3544,7 +3552,10 @@ P	*	UberText	Text	*
 P	*	UberText	TextColor	*
 P	*	UberText	Width	*
 P	*	UberText	WordWrap	*
+P	*	UnityEngine.AudioListener	pause	*
 P	*	UnityEngine.AudioListener	volume	*
+P	*	UnityEngine.AudioSource	ignoreListenerPause	*
+P	*	UnityEngine.AudioSource	isPlaying	*
 P	Assembly-CSharp	AdventureDataDbfRecord	DungeonCrawlIsRetireSupported	*
 P	Assembly-CSharp	CardSetDbfRecord	IsCoreCardSet	*
 P	Assembly-CSharp	CardSetDbfRecord	IsFeaturedCardSet	*
@@ -3924,6 +3935,7 @@ T	Assembly-CSharp	MultiSliceElement+Slice
 T	Assembly-CSharp	MusicConfig		
 T	Assembly-CSharp	MusicManager		
 T	Assembly-CSharp	MusicPlaylistType		
+T	Assembly-CSharp	NameBanner		
 T	Assembly-CSharp	NarrativeManager		
 T	Assembly-CSharp	Navigation		
 T	Assembly-CSharp	Navigation+NavigateBackHandler		
@@ -4055,6 +4067,7 @@ T	Assembly-CSharp	RankedRewardDisplay
 T	Assembly-CSharp	RankedStarArray		
 T	Assembly-CSharp	RemoteActionHandler		
 T	Assembly-CSharp	RenderUtils		
+T	Assembly-CSharp	ResetGameSpellController		
 T	Assembly-CSharp	Reward		
 T	Assembly-CSharp	Reward+DelOnRewardLoaded		
 T	Assembly-CSharp	Reward+OnClickedCallback		
