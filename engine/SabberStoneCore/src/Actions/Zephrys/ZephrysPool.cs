@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
@@ -239,7 +240,7 @@ namespace SabberStoneCore.Actions
         {
             if (target == null) return true;
             bool friendly = target.Controller.Id == me.Id;
-            if (entry.Id == "EX1_059" && friendly && target.Card.Id == Doomsayer) return false;
+            if (entry.Id == "EX1_059" && friendly && IsDoomsayer(target)) return false;
             return entry.Targets switch {
                 WishTargets.Enemy => !friendly,
                 WishTargets.Friendly => friendly,
@@ -247,6 +248,6 @@ namespace SabberStoneCore.Actions
             };
         }
 
-        internal static bool IsDoomsayer(IPlayable p) => p.Card.Id == Doomsayer;
+        internal static bool IsDoomsayer(IPlayable p) => p.Card.IsSameCardAs(Cards.FromId(Doomsayer));
     }
 }

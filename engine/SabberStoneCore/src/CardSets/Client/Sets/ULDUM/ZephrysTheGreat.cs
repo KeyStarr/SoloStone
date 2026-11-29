@@ -12,8 +12,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     /// <summary>
     /// Zephrys the Great (ULD_003): "Battlecry: If your deck has no duplicates, wish for the perfect card." The deck is read
-    /// when he is played, by card id; an empty deck has no duplicates. The wish is a private choice of up to three cards
-    /// (<see cref="ZephrysWish"/>) and is not a Discover. Glows while the deck has no duplicates.
+    /// when he is played, with reprints sharing a card identity. An empty deck has no duplicates. The wish is a private
+    /// choice of up to three cards (<see cref="ZephrysWish"/>) and does not trigger Discover effects. Glows with no duplicates.
     /// </summary>
     internal static class ZephrysTheGreat
     {

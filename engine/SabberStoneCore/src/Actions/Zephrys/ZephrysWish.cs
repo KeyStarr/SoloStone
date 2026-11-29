@@ -46,7 +46,7 @@ namespace SabberStoneCore.Actions
             };
         }
 
-        internal static IEnumerable<Minion> Minions(Controller c) => c.BoardZone.Where(m => m != null && !m.IsDormant);
+        internal static IEnumerable<Minion> Minions(Controller c) => c.BoardZone.Interactable;
     }
 
     /// <summary>
