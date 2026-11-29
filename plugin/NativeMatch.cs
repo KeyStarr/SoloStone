@@ -753,6 +753,7 @@ public sealed class NativeMatch
 
         if (StartingPlayer.HasValue && StartingPlayer != 1 && StartingPlayer != 2)
             throw new InvalidOperationException("Starting player must be 1 or 2.");
+        activeEncounter = Encounter ?? DebugScenario?.Encounter;
         var cosmetics = CosmeticsProfile?.Invoke();
         if (cosmetics != null && playerDeck != null)
         {
@@ -775,7 +776,7 @@ public sealed class NativeMatch
                 : cosmeticCoin == 1 ? null : NativeCoinCard?.Invoke(cosmeticCoin);
             if (string.IsNullOrEmpty(cosmeticCoinCardId) || cosmeticCoinCardId == "GAME_005") cosmeticCoinCardId = null;
             if (pendingCosmetics != null) cosmetics.SnapshotMatchCoin(cosmeticCoin, cosmeticCoinCardId);
-            cosmeticBaseHero = Encounter?.PlayerHero ?? playerDeck.Hero;
+            cosmeticBaseHero = activeEncounter?.PlayerHero ?? playerDeck.Hero;
             cosmeticHero = cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero);
             if (CosmeticDeckId is long deckId)
             {
@@ -805,7 +806,6 @@ public sealed class NativeMatch
             if (variant > 0 && family > 0) { opponentPetVariant = variant; opponentPetFamilyId = family; opponentPetEntityId = nextDeckChoiceId--; }
             else OpponentPetCard = null;
         }
-        activeEncounter = Encounter ?? DebugScenario?.Encounter;
         // The mission presents the boss. The pilot uses the boss's own deck and the saved difficulty.
         void ResolveNpcProfile()
         {
