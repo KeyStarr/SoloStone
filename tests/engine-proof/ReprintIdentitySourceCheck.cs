@@ -104,6 +104,10 @@ internal static class ReprintIdentitySourceCheck
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunActiveTreasures.cs", "p.Card.Id == Hilt", "literal id of a run token with no reprint"),
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunFinals.cs", "p.Card.Id == Darkspawn", "literal id of a boss token with no reprint"),
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunFinals.cs", "m.Card.Id == MasterChest", "literal id of a boss token with no reprint"),
+        ("Actions/CoopRules.cs", "BossCards.Contains(", "catalogs of co-op boss and boss-side dbfs, a lookup by id"),
+        ("CardSets/Client/Adventures/NefarianRises/NefarianBoss.cs", "m.Card.Id == RuneMinion", "literal id of a boss token with no reprint"),
+        ("CardSets/Client/Adventures/NefarianRises/NefarianBoss.cs", "m.Card.Id != RuneMinion", "literal id of a boss token with no reprint"),
+        ("CardSets/Client/Adventures/NefarianRisesCards.cs", "e.Card.Id == TeamPlayer", "enchantment id"),
     };
 
     internal static void Run()
