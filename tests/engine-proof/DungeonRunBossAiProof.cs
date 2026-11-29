@@ -92,7 +92,7 @@ internal static class DungeonRunBossAiProof
     }
 
     // One fight. Returns nothing; everything goes to the tally.
-    private static void Fight(Content content, Boss boss, int seed, SkillCatalog skills, Tally tally)
+    private static void Fight(Content content, Boss boss, int seed, SkillCatalog skills, Tally tally, Action advance)
     {
         var rng = new Random(seed * 7919 + boss.Id.Sum(ch => (int)ch));
         int round = boss.Rounds[seed % boss.Rounds.Length];
@@ -142,6 +142,7 @@ internal static class DungeonRunBossAiProof
         {
             while (game.State == State.RUNNING)
             {
+                advance();
                 if (++steps > 3000 || game.Turn > 90) { tally.Capped++; tally.Failures.Add(label + ": no result after " + game.Turn + " turns / " + steps + " actions"); break; }
                 if (game.Step == Step.BEGIN_MULLIGAN)
                 {
@@ -278,14 +279,20 @@ internal static class DungeonRunBossAiProof
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int seed = 1; seed <= seeds; seed++)
             {
-                // A game the engine never returns from (an endless loop inside one action) is a finding too: report it and stop.
-                var worker = new System.Threading.Thread(() => Fight(content, boss, seed, skills, tally), 64 * 1024 * 1024) { IsBackground = true };
+                // A whole game can take longer than a minute with the real pilot. Watch for a stalled action.
+                int steps = 0;
+                var worker = new System.Threading.Thread(
+                    () => Fight(content, boss, seed, skills, tally, () => System.Threading.Interlocked.Increment(ref steps)),
+                    64 * 1024 * 1024) { IsBackground = true };
                 worker.Start();
-                if (!worker.Join(TimeSpan.FromSeconds(60)))
+                int observed;
+                do { observed = System.Threading.Volatile.Read(ref steps); }
+                while (!worker.Join(TimeSpan.FromSeconds(60)) && observed != System.Threading.Volatile.Read(ref steps));
+                if (worker.IsAlive)
                 {
-                    tally.Failures.Add(boss.Id + " seed " + seed + ": no return from the engine in 60 s; last action " + LastStep);
+                    tally.Failures.Add(boss.Id + " seed " + seed + ": no progress in 60 s; last action " + LastStep);
                     report?.Invoke("HANG " + boss.Id + " seed " + seed + ": last action " + LastStep);
-                    break;
+                    return tallies;
                 }
             }
             report?.Invoke(string.Format("{0,-24} games {1} player wins {2} avg turns {3:0.0} power {4} fallbacks {5} {6:0.0}s{7}{8}",
