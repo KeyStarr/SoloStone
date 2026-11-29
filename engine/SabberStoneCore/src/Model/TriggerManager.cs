@@ -302,12 +302,14 @@ namespace SabberStoneCore.Model
 			Events.Raise(new AfterSummonEvent(sender));
 	    }
 
-	    internal void OnAttackTrigger(IEntity sender, bool secretsOnly = false)
+	    internal void OnAttackTrigger(IEntity sender)
 	    {
-		    Events.Raise(new AttackEvent(sender), filter: secretsOnly
-                ? entry => entry.EntityOwner is IPlayable { Card.IsSecret: true, Zone.Type: Zone.SECRET }
-                : null);
+		    Events.Raise(new AttackEvent(sender));
 	    }
+
+        internal void OnRedirectedAttackSecrets(IEntity sender) =>
+            Events.RaiseFiltered(new AttackEvent(sender),
+                entry => entry.EntityOwner is IPlayable { Card.IsSecret: true, Zone.Type: Zone.SECRET });
 
         internal void OnAfterAttackTrigger(IEntity sender) => Events.Raise(new AfterAttackEvent(sender));
 

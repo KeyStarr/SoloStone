@@ -197,7 +197,8 @@ namespace SabberStoneCore.Actions
                 while (true)
                 {
                     g.TaskQueue.StartEvent();
-                    g.TriggerManager.OnAttackTrigger(source, secretsOnly: checkedTargets != null);
+                    if (checkedTargets == null) g.TriggerManager.OnAttackTrigger(source);
+                    else g.TriggerManager.OnRedirectedAttackSecrets(source);
                     g.ProcessTasks();
                     g.TaskQueue.EndEvent();
 
