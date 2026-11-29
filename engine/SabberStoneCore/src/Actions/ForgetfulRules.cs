@@ -20,13 +20,14 @@ namespace SabberStoneCore.Actions
                 if (current == null) return;
                 var others = new List<ICharacter>();
                 if (controller.Opponent.Hero != current) others.Add(controller.Opponent.Hero);
-                others.AddRange(controller.Opponent.BoardZone.Where(m => m != current && !m.Untouchable && !m.IsDead));
+                others.AddRange(controller.Opponent.BoardZone.Interactable.Where(m => m != current && !m.IsDead));
                 if (others.Count == 0) return;
                 game.OnRandomHappened(true);
                 if (game.Random.Next(2) == 0) return;
                 var wrong = others[game.Random.Next(others.Count)];
                 game.ProposedDefender = wrong.Id;
                 game.CurrentEventData.EventTarget = wrong;
+                game.CurrentEventData.ForgetfulRedirected = true;
             })
         };
     }

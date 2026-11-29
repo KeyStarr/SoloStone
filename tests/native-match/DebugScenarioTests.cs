@@ -47,6 +47,8 @@ internal static partial class Program
             PlayerHero = "HERO_08", PlayerDeck = MageRunDeck.Split(','), PlayerStartingHealth = 15,
             NpcHero = "LOOTA_BOSS_18h", NpcDeck = GiantRatDeck.Split(','), NpcName = "Giant Rat", NpcCoin = false, NpcStartingMana = 2,
             FirstPlayer = 1, MissionId = 2663,
+            PlayerLoadout = new[] { "LOOTA_801" }, NpcBoard = new[] { "LOOTA_BOSS_20t" },
+            PlayerHand = new[] { "LOOTA_BOSS_49t2", "LOOTA_BOSS_49t2" },
         };
         var run = new Capture();
         var match = new NativeMatch(run.Send, "mage", "warrior", 4242) { Encounter = encounter, BotTrace = _ => { } };
@@ -62,6 +64,9 @@ internal static partial class Program
         Check(game.Player2.HandZone.Count == 4 && game.Player2.HandZone.All(card => card.Card.Id != "GAME_005"),
             "the boss keeps its fourth card and gets no Coin");
         Check(game.Player2.BaseMana == 2 && match.OpponentName == "Giant Rat", "the boss's early crystals and name");
+        Check(game.Player1.SetasideZone.Any(card => card.Card.Id == "LOOTA_801") && game.Player1.BaseMana == 0,
+            "the loadout waits until after mulligan");
+        Check(game.Player2.BoardZone.Single().Card.Id == "LOOTA_BOSS_20t", "the encounter stages the boss board before mulligan");
         var create = run.HistorySnapshots().SelectMany(h => h.List).Select(h => h.CreateGame).First(c => c != null);
         var aiPlayer = create.Players.Single(p => p.Id == game.Player2.PlayerId);
         Check(aiPlayer.GameAccountId.Lo == 0 && aiPlayer.Entity.Tags.Any(tag => tag.Name == (int)GameTag.HERO_ENTITY),
@@ -77,6 +82,8 @@ internal static partial class Program
         Check(LocalBot.IsBossHeroPower(SabberStoneCore.Model.Cards.FromId("LOOTA_BOSS_18p"))
             && !LocalBot.IsBossHeroPower(SabberStoneCore.Model.Cards.FromId("HERO_08bp")), "boss Hero Powers are told apart from class ones");
         match.SendChoices(run.Last<EntityChoices>(17).Id, new List<int>());
+        Check(game.Player1.BaseMana == 2 && game.Player1.HandZone.Count(card => card.Card.Id == "LOOTA_BOSS_49t2") == 2,
+            "the loadout and starting hand resolve after mulligan");
         InvokeProcess(match, SabberStoneCore.Tasks.PlayerTasks.EndTurnTask.Any(game.Player1));
         var ratRace = game.Player2.Options().FirstOrDefault(task => task.PlayerTaskType == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.HERO_POWER);
         Check(ratRace != null && LocalBot.Score(ratRace) == 10 && LocalBot.Score(ratRace) > LocalBot.Score(SabberStoneCore.Tasks.PlayerTasks.EndTurnTask.Any(game.Player2)),
@@ -88,9 +95,12 @@ internal static partial class Program
     private static void RejectedScenarioDropsItsEncounter()
     {
         // The NPC goes first (three opening cards), so four npcOpeningHand cards do not fit: Validate rejects the scenario.
-        var scenario = DebugScenario.Parse("npcHero=LOOTA_BOSS_18h\nnpcDeck=" + GiantRatDeck + "\nnpcOpeningHand=CS2_182,CS2_182,CS2_182,CS2_182\nhumanSeat=second");
+        var scenario = DebugScenario.Parse("npcHero=LOOTA_BOSS_18h\nnpcDeck=" + GiantRatDeck + "\nnpcOpeningHand=CS2_182,CS2_182,CS2_182,CS2_182\nhumanSeat=second\nmissionId=2663");
         var run = new Capture();
         var match = new NativeMatch(run.Send, "mage", "warrior", 4242) { DebugScenario = scenario, StartingPlayer = 2, BotTrace = _ => { } };
+        Check(match.ActiveEncounter.MissionId == 2663, "debug scenario asks to stage the run mission");
+        match.PrepareStart();
+        Check(match.ActiveEncounter == null && run.Packets.Count == 0, "staging already sees the rejection and sends no early packets");
         match.Start();
         var npc = match.Game.Player2;
         var ladder = LocalDecks.Get("warrior");

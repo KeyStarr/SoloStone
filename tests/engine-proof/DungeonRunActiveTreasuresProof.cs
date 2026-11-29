@@ -223,6 +223,16 @@ internal static class DungeonRunActiveTreasuresProof
         }
         Check(targets.All(t => t.IsDead), "Vorpal Dagger: four Poisonous attacks");
 
+        Game swapped = Fight();
+        bool CanAttack() => swapped.Player1.Options().Any(o => o.PlayerTaskType == PlayerTaskType.HERO_ATTACK);
+        Play(swapped, swapped.Player1, "CS2_106");
+        Check(swapped.Process(swapped.Player1.Options().Single(o => o.PlayerTaskType == PlayerTaskType.HERO_ATTACK))
+            && !CanAttack(), "ordinary weapon exhausts the hero after one attack");
+        Play(swapped, swapped.Player1, "LOOTA_821");
+        Check(CanAttack(), "equipping Vorpal Dagger after a swing readies the hero");
+        Play(swapped, swapped.Player1, "CS2_106");
+        Check(!CanAttack(), "replacing Vorpal Dagger after a swing exhausts the hero again");
+
         // Greedy Pickaxe: each hero attack adds an empty Mana Crystal.
         Game pick = Fight();
         Play(pick, pick.Player1, "LOOTA_835");

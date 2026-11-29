@@ -484,6 +484,8 @@ F	Assembly-CSharp	GameMgr	m_nextFormatType	*
 F	Assembly-CSharp	GameMgr	m_nextGameType	*
 F	Assembly-CSharp	GameMgr	m_nextMissionId	*
 F	Assembly-CSharp	GameModeDisplay	m_activeGameModeRecords	*
+F	Assembly-CSharp	GameModeDisplay	m_backButton	*
+F	Assembly-CSharp	GameModeDisplay	m_playButton	*
 F	Assembly-CSharp	GameModeDisplay	m_selectedGameModeButtonDataModel	*
 F	Assembly-CSharp	GameModeDisplay	m_slidingTray	SlidingTray
 F	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	Key	GameSaveKeyId
@@ -1435,6 +1437,7 @@ M	Assembly-CSharp	GameMgr	IsBattlegroundsMatchOrTutorial	System.Boolean()
 M	Assembly-CSharp	GameMgr	IsTraditionalTutorial	System.Boolean()
 M	Assembly-CSharp	GameMgr	LoadTransitionPopup	(System.String)
 M	Assembly-CSharp	GameMgr	ShowTransitionPopup	(System.String,System.Int32)
+M	Assembly-CSharp	GameModeButton	GetGameModeButtonDataModel	Hearthstone.DataModels.GameModeButtonDataModel()
 M	Assembly-CSharp	GameModeDbfRecord	get_GameModeButtonState	System.String()
 M	Assembly-CSharp	GameModeDisplay	CanEnterMode	*
 M	Assembly-CSharp	GameModeDisplay	GetGameModeSceneDataModel	Hearthstone.DataModels.GameModeSceneDataModel()

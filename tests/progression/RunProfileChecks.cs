@@ -61,7 +61,20 @@ internal static class RunProfileChecks
             LocalRunFight again = profile.BeginRunFight(engine);
             Check(again.Encounter.Boss.Id == profile.RunOf(definition).NextBoss && again.Id != fightId, "the same boss is fought again");
             Reject(() => profile.ResolveRunFight(engine, "not-the-fight", RunFightResult.Won), "a result for another fight is refused");
+            profile.CancelRunFight(definition, "not-the-fight");
+            Check(profile.RunFightUnderway(definition), "a start rollback leaves another fight's marker alone");
+            foreach (string fault in new[] { "write", "replace" })
+            {
+                profile.CommitFailure = step => { if (step == fault) throw new IOException("injected " + fault + " failure"); };
+                bool failed = false;
+                try { profile.ResolveRunFight(engine, again.Id, RunFightResult.Won); }
+                catch (IOException) { failed = true; }
+                finally { profile.CommitFailure = null; }
+                Check(failed && profile.RunFightUnderway(definition) && Describe(profile.RunOf(definition)) == before
+                    && profile.RunWins(definition).Count == 0, "failed " + fault + " keeps the result pending");
+            }
             RunState won = profile.ResolveRunFight(engine, again.Id, RunFightResult.Won);
+            Reject(() => profile.ResolveRunFight(engine, again.Id, RunFightResult.Won), "a settled fight cannot grant a second win");
             Check(won.Offer != null && won.NextBoss != null && !profile.RunFightUnderway(definition), "a win moves the run to its rewards, the next boss already chosen");
             Check(profile.RunWins(definition).Single().Bosses == 1, "the win counts for the class");
         }

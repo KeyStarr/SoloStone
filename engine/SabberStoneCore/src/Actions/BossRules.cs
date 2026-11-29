@@ -73,6 +73,7 @@ namespace SabberStoneCore.Actions
             }
         }
 
+        // George and Karl have no hero auras or power triggers. Reuse the HeroSwapRules hooks if a partner has either.
         private static void BringIn(Controller c, string heroId, int damage, int armor, bool takingOver)
         {
             // Created in PLAY (as retail's hero swaps): the client's swap spell (TagTeamSwapSpell, a HeroSwapSpell) applies only

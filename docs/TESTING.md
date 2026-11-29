@@ -71,7 +71,7 @@ in ways that are not bugs.
 
 A `client` suite is **skipped, with the reason printed**, when `references/game` is incomplete or when data it needs
 (built locally from your client and never committed, such as the card export in `data/carddb/`) is missing. The summary
-line counts every skip, for example `35 of 41 suites passed, 6 skipped (progression-standard-batches, engine-proof-client,
+line counts every skip, for example `38 of 44 suites passed, 6 skipped (progression-standard-batches, engine-proof-client,
 standard-native-client, native-bindings, native-match, transport-invariants)` on a machine without a client. A skip is
 not a pass: look at the reason.
 

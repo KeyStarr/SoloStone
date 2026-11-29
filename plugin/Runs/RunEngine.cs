@@ -20,13 +20,15 @@ public sealed class RunEngine
 
     public RunDefinition Definition { get; private set; }
     public RunAdmission Admission { get; private set; }
+    private readonly Action<string> report;
     // Developer builds only: a run starts before its content is complete, and a round without an admitted boss fights any
     // admitted boss. Public builds never set it; there a run waits until every round and offer can be filled.
     public bool AllowIncomplete { get; private set; }
 
-    public RunEngine(RunAdmission admission, bool allowIncomplete = false)
+    public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null)
     {
         Admission = admission ?? throw new ArgumentNullException(nameof(admission));
+        this.report = report;
         Definition = admission.Definition;
         AllowIncomplete = allowIncomplete;
     }
@@ -87,7 +89,12 @@ public sealed class RunEngine
             case RunFightResult.Won:
                 state.BossesDefeated++;
                 state.Defeated.Add(state.NextBoss);
-                if (deckAdditions != null) state.Deck.AddRange(deckAdditions);
+                if (deckAdditions != null)
+                    foreach (string id in deckAdditions)
+                    {
+                        if (Admission.CanPlay(id)) state.Deck.Add(id);
+                        else report?.Invoke("Run deck addition refused: " + id);
+                    }
                 state.NextBoss = null;
                 if (state.BossesDefeated == Definition.Rounds.Count)
                 {

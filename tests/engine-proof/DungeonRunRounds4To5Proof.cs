@@ -77,16 +77,46 @@ internal static class DungeonRunRounds4To5Proof
             var champion = Summon(game.Player1, "AT_088");
             var intended = Summon(game.Player2, "CS2_120");
             var hidden = Summon(game.Player2, "CS2_120");
+            bool permanent = seed % 2 == 0;
+            if (permanent)
+                SabberStoneCore.Actions.Generic.AddEnchantmentBlock(game, Cards.FromId("LOOTA_832e2"), hidden, game.Player2);
             hidden.HasStealth = true;
+            hidden.BaseHealth = 20;
             Attack(game, champion, intended);
             bool hitIntended = intended.Damage > 0 || intended.IsDead;
             bool hitOther = hidden.Damage > 0 || hidden.IsDead || game.Player2.Hero.Damage > 0;
             Check(hitIntended != hitOther, "Mogor's Champion: exactly one target is hit");
             if (hitOther) wrong++;
-            if (hidden.Damage > 0 || hidden.IsDead) stealthHit++;
+            if (hidden.Damage > 0 || hidden.IsDead)
+            {
+                stealthHit++;
+                Check(hidden.HasStealth == permanent, "a redirected defender keeps only permanent Stealth after retaliation");
+            }
+            Check(!intended.IsDefending && !hidden.IsDefending && !game.Player2.Hero.IsDefending, "no defender tag survives the attack");
         }
         Check(wrong > trials / 4 && wrong < trials * 3 / 4, "Forgetful: about half the attacks go wrong (" + wrong + "/" + trials + ")");
         Check(stealthHit > 0, "Forgetful: a Stealthed minion can be the wrong target");
+        foreach (string secretId in new[] { "EX1_610", "EX1_289", "EX1_594" })
+        {
+            bool revealed = false, stayedHidden = false;
+            for (int seed = 0; seed < trials && !(revealed && stayedHidden); seed++)
+            {
+                Game secretGame = DungeonRunRound1Proof.Fight("LOOTA_BOSS_41h", seed);
+                End(secretGame);
+                var secret = Play(secretGame, secretGame.Player2, secretId);
+                var intended = Summon(secretGame.Player2, "CS2_120");
+                End(secretGame);
+                var champion = Summon(secretGame.Player1, "AT_088");
+                Attack(secretGame, champion, intended);
+                bool fired = secret.Zone == secretGame.Player2.GraveyardZone;
+                Check(fired == (intended.Damage == 0), secretId + " reveals only when the attack changes to the hero");
+                Check(!intended.IsDefending && !secretGame.Player2.Hero.IsDefending && !champion.IsAttacking,
+                    secretId + " leaves no combat flags after damage or cancellation");
+                revealed |= fired;
+                stayedHidden |= !fired;
+            }
+            Check(revealed && stayedHidden, secretId + " covers both redirect outcomes");
+        }
         for (int seed = 0; seed < 10; seed++)
         {
             Game alone = DungeonRunRound1Proof.Fight("LOOTA_BOSS_41h", seed);

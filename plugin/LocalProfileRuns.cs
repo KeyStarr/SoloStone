@@ -52,6 +52,14 @@ public sealed partial class LocalProfile
         return new LocalRunFight { Id = slot.FightId, Encounter = encounter };
     });
 
+    // A staging failure rolls back only the marker created by that start.
+    internal void CancelRunFight(RunDefinition definition, string fightId) => CommitChange(next =>
+    {
+        var slot = Slot(next, definition.Id, false);
+        if (slot != null && slot.FightId == fightId) slot.FightId = null;
+        return 0;
+    });
+
     // The fight's result: the run moves on (or ends), the marker clears and a win counts for the run's class. A won run
     // that completes the mode's every-class set grants its card backs (owned at once, presented later in the client).
     internal RunState ResolveRunFight(RunEngine engine, string fightId, RunFightResult result, IReadOnlyList<string> deckAdditions = null) => CommitChange(next =>

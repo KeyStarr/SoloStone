@@ -67,6 +67,18 @@ internal static class RunSetupProof
         Core2026Proof.Check(ineligible.Player1[NativeTailRules.NozdormuEnabled] == 0 && ineligible.Player1.TimeOut == 75,
             "an ineligible loadout card does nothing");
 
+        // The staged candles are outside the mulligan and must still arrive after loading that decision boundary.
+        Game candles = Start(c => { c.SkipMulligan = false; c.Player1StartingHand = new[] { "LOOTA_BOSS_49t2", "LOOTA_BOSS_49t2" }; });
+        foreach (Game resumed in new[] { candles, Game.LoadSnapshot(candles.SaveSnapshot()) })
+        {
+            Core2026Proof.Check(resumed.Player1.HandZone.All(card => card.Card.Id != "LOOTA_BOSS_49t2"), "candles are not mulligan choices");
+            foreach (var player in new[] { resumed.Player1, resumed.Player2 })
+                Core2026Proof.Check(resumed.Process(ChooseTask.Mulligan(player, new List<int>())), "mulligan accepted after staging");
+            if (resumed.Step == Step.BEGIN_MULLIGAN) resumed.MainBegin();
+            Core2026Proof.Check(resumed.Player1.HandZone.Count(card => card.Card.Id == "LOOTA_BOSS_49t2") == 2
+                && resumed.Player2.HandZone.All(card => card.Card.Id != "LOOTA_BOSS_49t2"), "the owner receives both candles once");
+        }
+
         // The opponent AI's fair view keeps a loadout card (both players are shown it; masked, its aura lost its owner and
         // the search copy failed), but not another set-aside Start of Game card such as an unchosen Discover option.
         Game shown = Start(c => c.Player1Loadout = new[] { "CS3_035" }, player2Deck: new[] { "CS3_035", "CS2_120", "CS2_120", "CS2_120", "CS2_120" });

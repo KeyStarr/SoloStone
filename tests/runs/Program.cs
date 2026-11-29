@@ -218,7 +218,8 @@ internal static class Program
         int deckBefore = added.Deck.Count;
         engine.ResolveFight(added, RunFightResult.Tied, new[] { "CS2_120" });
         Check(added.Deck.Count == deckBefore, "a tied fight adds nothing to the run deck");
-        engine.ResolveFight(added, RunFightResult.Won, new[] { "CS2_120", "CS2_182" });
+        engine.ResolveFight(added, RunFightResult.Won, new[] { "CS2_120", "CS2_182", "unknown-run-deck-addition" });
+        Check(!added.Deck.Contains("unknown-run-deck-addition"), "unadmitted fight-generated cards do not persist");
         Check(added.Deck.Count == deckBefore + 2 && added.Deck.Skip(deckBefore).SequenceEqual(new[] { "CS2_120", "CS2_182" }),
             "a won fight's Dungeon Deck additions join the run deck");
 
@@ -399,6 +400,9 @@ internal static class Program
         Check(Write(101, 2).Kind == RunWriteKind.ChooseLoot && Write(101, 2).Index == 1, "the client's loot choice is 1-based");
         Check(Write(102, 1).Kind == RunWriteKind.ChooseTreasure && Write(102, 1).Index == 0, "the client's treasure choice");
         Check(Write(168, 1).Kind == RunWriteKind.RunEndSeen && Write(662, 1).Kind == RunWriteKind.Retire, "run-end seen and retire");
+        foreach (long badIndex in new[] { -1L, (long)int.MaxValue + 1, (long)uint.MaxValue + 2, long.MaxValue })
+            Check(Write(101, badIndex).Kind == RunWriteKind.Ignore && Write(102, badIndex).Kind == RunWriteKind.Ignore,
+                "loot and treasure indices outside int range are ignored");
         Check(Write(101, 0).Kind == RunWriteKind.Ignore && Write(236, 5).Kind == RunWriteKind.Ignore, "anything else is not a run operation");
     }
 

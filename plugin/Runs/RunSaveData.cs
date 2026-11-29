@@ -101,8 +101,8 @@ public static class RunSaveData
     public static RunWrite Interpret(int subkey, IList<long> values)
     {
         long first = values != null && values.Count == 1 ? values[0] : 0;
-        if (subkey == ChosenLoot && first > 0) return new RunWrite { Kind = RunWriteKind.ChooseLoot, Index = (int)first - 1 };
-        if (subkey == ChosenTreasure && first > 0) return new RunWrite { Kind = RunWriteKind.ChooseTreasure, Index = (int)first - 1 };
+        if (subkey == ChosenLoot && first > 0 && first <= int.MaxValue) return new RunWrite { Kind = RunWriteKind.ChooseLoot, Index = (int)first - 1 };
+        if (subkey == ChosenTreasure && first > 0 && first <= int.MaxValue) return new RunWrite { Kind = RunWriteKind.ChooseTreasure, Index = (int)first - 1 };
         if (subkey == SeenRunComplete && first == 1) return new RunWrite { Kind = RunWriteKind.RunEndSeen };
         if (subkey == IsRunRetired && first == 1) return new RunWrite { Kind = RunWriteKind.Retire };
         return new RunWrite { Kind = RunWriteKind.Ignore };

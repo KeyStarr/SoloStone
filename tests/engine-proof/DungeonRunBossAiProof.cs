@@ -13,7 +13,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // Dungeon Run bosses played out by the boss AI (data/runs/loot-v1.json): every boss fights whole games against run decks of
 // each class, with the match settings NativeMatch.Configure builds from a run encounter (run Health, no boss Coin, the
 // player first, the round's boss mana, starting boards and hands, a passive treasure) and the decision path the live boss
-// uses (BotDriver.Forced, then BotDriver.Decide with BotDriver.ForBoss). The rule proofs script the boss's turns; this one
+// uses (BotDriver.Forced, then the shared RunBossPilot). The rule proofs script the boss's turns; this one
 // checks what only the AI shows: it plays its Hero Power, it never stalls or falls back, no task it picks is refused, and
 // each special boss's rule holds under real play (Tad never holds a card, A. F. Kay plays nothing before her sixth turn,
 // the Treasure Vault fight always ends in the player's favour by its fifth turn, George and Karl swap and both fall).
@@ -92,7 +92,7 @@ internal static class DungeonRunBossAiProof
     }
 
     // One fight. Returns nothing; everything goes to the tally.
-    private static void Fight(Content content, Boss boss, int seed, Tally tally)
+    private static void Fight(Content content, Boss boss, int seed, SkillCatalog skills, Tally tally)
     {
         var rng = new Random(seed * 7919 + boss.Id.Sum(ch => (int)ch));
         int round = boss.Rounds[seed % boss.Rounds.Length];
@@ -130,9 +130,12 @@ internal static class DungeonRunBossAiProof
         catch (Exception e) { tally.Failures.Add(label + ": start threw " + e.GetType().Name + ": " + e.Message); return; }
         tally.Games++;
 
-        var options = new Dictionary<int, DriverOptions> { { 1, BotDriver.ForBoss() }, { 2, BotDriver.ForBoss() } };
-        var budgets = new Dictionary<int, BotBudget> { { 1, BotBudget.ForStars(0).WithoutClock() }, { 2, BotBudget.ForStars(60).WithoutClock() } };
-        int decisions = 0, actionsThisTurn = 0, lastTurn = -1, steps = 0;
+        var encounter = new EncounterSpec { NpcHero = boss.Hero, NpcDeck = boss.Deck, PlayerBossesDefeated = round - 1 };
+        var pilot = RunBossPilot.Create(encounter, seed, "hard", skills, out var profile);
+        var host = (IGoldenPilotHost)pilot;
+        var playerOptions = BotDriver.ForBoss();
+        var playerBudget = BotBudget.ForStars(0).WithoutClock();
+        int playerDecision = 0, bossDecision = 0, actionsThisTurn = 0, lastTurn = -1, steps = 0;
         var heroesSeen = new HashSet<string> { boss.Hero };
         bool tadHeld = false;
         try
@@ -153,9 +156,10 @@ internal static class DungeonRunBossAiProof
                 if (game.Turn != lastTurn) { lastTurn = game.Turn; actionsThisTurn = 0; }
                 if (++actionsThisTurn > 120) { tally.Failures.Add(label + ": turn " + game.Turn + " runs past 120 actions (stall)"); break; }
 
-                var budget = budgets[actor.PlayerId];
-                var (task, trace) = BotDriver.Decide(game, actor.PlayerId, DeckStyle.Value,
-                    state => PilotDecision.From(BotSearch.Choose(state, budget)), ref decisions, options[actor.PlayerId]);
+                var (task, trace) = actor == game.Player2
+                    ? DecideBoss(game, pilot, host, profile, ref bossDecision)
+                    : BotDriver.Decide(game, actor.PlayerId, DeckStyle.Value,
+                        state => PilotDecision.From(BotSearch.Choose(state, playerBudget)), ref playerDecision, playerOptions);
                 if (actor == game.Player2 && trace.Kind == "fallback")
                 {
                     tally.Fallbacks++; tally.Note("fallback " + (loadout == null ? "-" : string.Join("+", loadout)) + ": " + (trace.FallbackReason ?? "").Split(':')[0]);
@@ -163,8 +167,9 @@ internal static class DungeonRunBossAiProof
                         try
                         {
                             // The same view and search outside Decide's catch, for the stack trace.
-                            int probe = decisions;
-                            var view = options[2].FairViewFactory(game, 2, unchecked(997 * game.Turn + probe * 31), DeckStyle.Value);
+                            int probe = bossDecision;
+                            int artificialSeed = unchecked(997 * game.Turn + probe * 31);
+                            var view = host.Options.FairViewFactory(game, 2, artificialSeed, DeckStyle.Value);
                             var fg = view.FingerprintGame;
                             foreach (var aura in fg.Auras)
                                 if (!fg.IdEntityDic.TryGetValue(aura.Owner.Id, out var owner) || !ReferenceEquals(owner, aura.Owner))
@@ -179,12 +184,12 @@ internal static class DungeonRunBossAiProof
                             }
                             foreach (var e in game.Player1.SetasideZone)
                                 Console.WriteLine("TRACE live setaside " + e.Id + " " + e.Card.Id + " pending " + e[SabberStoneCore.Actions.StartOfGameRules.Pending]);
-                            BotSearch.Choose(view, budget);
+                            pilot.Decide(view, new GoldenContext(game.Turn, probe, artificialSeed, profile, host.PublicInputs));
                             Console.WriteLine("TRACE " + label + ": the search did not throw again");
                         }
                         catch (Exception e) { Console.WriteLine("TRACE " + label + " turn " + game.Turn + ": " + e); }
                 }
-                var before = actor == game.Player2 ? Rules(game, boss, label, task, tally) : null;
+                if (actor == game.Player2) Rules(game, boss, label, task, tally);
                 LastStep = label + " turn " + game.Turn + " player " + actor.PlayerId + ": " + task.FullPrint();
                 if (Verbose) Console.WriteLine("STEP " + LastStep + " | hand2: " + string.Join(", ", game.Player2.HandZone.Select(c => c.Id + "=" + c.Card.Id + "/" + c.Zone?.Type + "/" + c.Controller.PlayerId)));
                 // As NativeMatch.Process: a choice is answered through the pending decision (TARGET choices of suspended
@@ -230,7 +235,7 @@ internal static class DungeonRunBossAiProof
     }
 
     // Boss-specific rules checked on the task the boss is about to play.
-    private static object Rules(Game game, Boss boss, string label, PlayerTask task, Tally tally)
+    private static void Rules(Game game, Boss boss, string label, PlayerTask task, Tally tally)
     {
         int taken = game.HistoryFacts.Query.TurnsTaken(game.Player2.Id);
         if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
@@ -244,13 +249,28 @@ internal static class DungeonRunBossAiProof
                 tally.Note("treasure played: " + task.Source.Card.Name);
         }
         if (task.PlayerTaskType == PlayerTaskType.HERO_POWER && boss.Id == "george-and-karl") tally.Note("power " + game.Player2.Hero.HeroPower.Card.Id);
-        return null;
+    }
+
+    private static (PlayerTask Task, DriverTrace Trace) DecideBoss(Game game, IFrameSlicedGoldenPilot pilot,
+        IGoldenPilotHost host, NpcProfile profile, ref int decision)
+    {
+        int next = decision + 1;
+        return BotDriver.Decide(game, game.Player2.PlayerId, DeckStyle.Value, view =>
+            pilot.Decide(view, new GoldenContext(game.Turn, next, unchecked(997 * game.Turn + next * 31), profile, host.PublicInputs))
+                .ToPilotDecision(), ref decision, host.Options);
+    }
+
+    private static SkillCatalog ReadSkills()
+    {
+        if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
+        return SkillCatalog.Parse(File.ReadAllText("data/npc/skills-v1.json"));
     }
 
     // seeds: games per boss. bosses: ids to play (null: all).
     internal static Dictionary<string, Tally> Sweep(int seeds, ICollection<string> only = null, Action<string> report = null)
     {
         var content = Load();
+        var skills = ReadSkills();
         var tallies = new Dictionary<string, Tally>();
         foreach (var boss in content.Bosses.Where(b => only == null || only.Contains(b.Id)))
         {
@@ -259,7 +279,7 @@ internal static class DungeonRunBossAiProof
             for (int seed = 1; seed <= seeds; seed++)
             {
                 // A game the engine never returns from (an endless loop inside one action) is a finding too: report it and stop.
-                var worker = new System.Threading.Thread(() => Fight(content, boss, seed, tally), 64 * 1024 * 1024) { IsBackground = true };
+                var worker = new System.Threading.Thread(() => Fight(content, boss, seed, skills, tally), 64 * 1024 * 1024) { IsBackground = true };
                 worker.Start();
                 if (!worker.Join(TimeSpan.FromSeconds(60)))
                 {
@@ -276,10 +296,43 @@ internal static class DungeonRunBossAiProof
         return tallies;
     }
 
+    private static void WaxRager()
+    {
+        var skills = ReadSkills();
+        foreach (int health in new[] { 6, 30 })
+        {
+            Game game = DungeonRunRound1Proof.Fight("LOOTA_BOSS_18h");
+            game.Player1.Hero.BaseHealth = health;
+            var wax = Core2026Proof.Summon(game.Player1, "LOOTA_840");
+            Core2026Proof.End(game);
+            game.Player2.BaseMana = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                var attacker = Core2026Proof.Summon(game.Player2, "CS2_182");
+                attacker.AttackDamage = 3;
+                attacker.IsExhausted = false;
+            }
+            var encounter = new EncounterSpec { NpcHero = game.Player2.Hero.Card.Id,
+                NpcDeck = game.Player2.DeckZone.Select(card => card.Card.Id).ToArray() };
+            var pilot = RunBossPilot.Create(encounter, 11, health == 6 ? "easy" : "hard", skills, out var profile);
+            var host = (IGoldenPilotHost)pilot;
+            int decision = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                var (action, trace) = DecideBoss(game, pilot, host, profile, ref decision);
+                Check(trace.Kind != "fallback" && action.Target == game.Player1.Hero && action.Target != wax,
+                    "boss attacks face over an endlessly resummoning Wax Rager at " + health + " Health");
+                Check(game.Process(action), "boss face attack accepted");
+            }
+            Check(health != 6 || game.Player1.PlayState == PlayState.LOST, "the boss finds both attacks to take lethal on Easy");
+        }
+    }
+
     // The proof run: the special bosses, a few games each.
     [GroupProof("dungeon-run-boss-ai")]
     internal static void Run()
     {
+        WaxRager();
         var special = new[] { "tad", "george-and-karl", "treasure-vault", "a-f-kay", "whompwhisker", "mushhuckster-max", "king-togwaggle" };
         var tallies = Sweep(3, special);
         foreach (var pair in tallies)

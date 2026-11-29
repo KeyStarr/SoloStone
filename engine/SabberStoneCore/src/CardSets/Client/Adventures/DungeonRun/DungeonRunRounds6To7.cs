@@ -129,7 +129,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             // Chronomancer Inara. Stolen Time (10): Destroy 3 of your Mana Crystals. Take an extra turn.
             register(47475, "LOOTA_BOSS_53h", DungeonRunCards.Plain);
             register(47474, "LOOTA_BOSS_53p", card => Untargeted(card, ComplexTask.Create(
-                new ManaCrystalEmptyTask(-3),
+                new CustomTask((game, controller, source, target, stack) => DungeonRunActiveTreasures.LoseManaCrystals(controller, 3)),
                 new ExtraTurnEffectTask())));
 
             // Inara's deck: Medivh's Karazhan cards and the heroic Looming Presence.

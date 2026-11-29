@@ -236,6 +236,12 @@ internal static class DungeonRunRounds6To7Proof
             Check(inara.CurrentPlayer == inara.Player1, "after the extra turn the player's turn");
         }
 
+        Game discounted = BossTurn("LOOTA_BOSS_53h");
+        discounted.Player2.Hero.HeroPower.Cost = 2;
+        Use(discounted);
+        Check(discounted.Player2.BaseMana == 7 && discounted.Player2.UsedMana == 0 && discounted.Player2.RemainingMana == 7,
+            "discounted Stolen Time loses two spent crystals and one unspent crystal");
+
         // Gnosh the Greatworm, Swallow Whole: the highest-Attack minion of either side dies; one of a tie at random;
         // swallowing a Poisonous minion kills Gnosh.
         Game gnosh = BossTurn("LOOTA_BOSS_21h");
@@ -363,6 +369,18 @@ internal static class DungeonRunRounds6To7Proof
         End(armor);
         Play(armor, armor.Player2, "CS2_029", armor.Player1.Hero);
         Check(armor.Player1.Hero.Damage == 1, "Animated Armor: Fireball deals 1");
+        armor.Player1.Hero.Armor = 5;
+        Play(armor, armor.Player2, "CS2_029", armor.Player1.Hero);
+        Check(armor.Player1.Hero.Armor == 4 && armor.Player1.Hero.Damage == 1, "Animated Armor also caps damage to Armor");
+        foreach (bool armorFirst in new[] { false, true })
+        {
+            Game redirected = DungeonRunRound1Proof.Fight("LOOTA_BOSS_53h");
+            if (armorFirst) Summon(redirected.Player1, "LOE_119");
+            var bolf = Summon(redirected.Player1, "AT_124");
+            if (!armorFirst) Summon(redirected.Player1, "LOE_119");
+            Play(redirected, redirected.Player1, "CS2_029", redirected.Player1.Hero);
+            Check(bolf.Damage == 6 && redirected.Player1.Hero.Damage == 0, "Animated Armor does not cap a hit redirected to Bolf");
+        }
 
         // Archmage's Insight: spells cost (0) for the rest of the turn.
         Game insight = DungeonRunRound1Proof.Fight("LOOTA_BOSS_53h");

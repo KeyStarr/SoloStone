@@ -736,10 +736,20 @@ public sealed class NativeMatch
     private readonly Dictionary<int, int> derivedPremiums = new Dictionary<int, int>();
     private readonly Stack<KeyValuePair<int, int>> premiumBlocks = new Stack<KeyValuePair<int, int>>();
 
+    private bool started;
+
     public void Start()
     {
-        if (Game != null)
-            throw new InvalidOperationException("Match already started.");
+        if (started) throw new InvalidOperationException("Match already started.");
+        PrepareStart();
+        started = true;
+        SendOpening();
+    }
+
+    // Debug missions are validated before the client picks a mission entity. Preparation sends no packets.
+    internal void PrepareStart()
+    {
+        if (Game != null) return;
 
         if (StartingPlayer.HasValue && StartingPlayer != 1 && StartingPlayer != 2)
             throw new InvalidOperationException("Starting player must be 1 or 2.");
@@ -765,7 +775,7 @@ public sealed class NativeMatch
                 : cosmeticCoin == 1 ? null : NativeCoinCard?.Invoke(cosmeticCoin);
             if (string.IsNullOrEmpty(cosmeticCoinCardId) || cosmeticCoinCardId == "GAME_005") cosmeticCoinCardId = null;
             if (pendingCosmetics != null) cosmetics.SnapshotMatchCoin(cosmeticCoin, cosmeticCoinCardId);
-            cosmeticBaseHero = playerDeck.Hero;
+            cosmeticBaseHero = Encounter?.PlayerHero ?? playerDeck.Hero;
             cosmeticHero = cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero);
             if (CosmeticDeckId is long deckId)
             {
@@ -796,10 +806,16 @@ public sealed class NativeMatch
             else OpponentPetCard = null;
         }
         activeEncounter = Encounter ?? DebugScenario?.Encounter;
-        // A boss with its own deck is not the ladder opponent: no world profile, plan, pilot or presentation (the client's
-        // mission entity speaks for it); the generic search plays it.
+        // The mission presents the boss. The pilot uses the boss's own deck and the saved difficulty.
         void ResolveNpcProfile()
         {
+#if ENGINE_SOURCE
+            if (BossDeck && Encounter != null)
+            {
+                npcPilot = RunBossPilot.Create(activeEncounter, seed, cosmetics?.NpcDifficulty, NpcWorldRuntime.World?.Catalogs.Skills, out npcProfile);
+                return;
+            }
+#endif
             npcProfile = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
             npcPilot = npcProfile != null ? NpcPilots.Create(npcProfile, line => BotTrace?.Invoke(line)) : null;
         }
@@ -865,7 +881,7 @@ public sealed class NativeMatch
         Game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
         Game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
 #endif
-        OpponentPlateName = NpcMemoryText.Plate(OpponentName, npcProfile != null ? NpcMemory : null);
+        OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 
         if (premiumDeckCards != null)
         {
@@ -915,7 +931,7 @@ public sealed class NativeMatch
         }
 #endif
         IdentifyStartingCoin();
-        if (npcProfile != null)
+        if (!BossDeck && npcProfile != null)
             npcPresentation = new NpcPresentation(npcProfile, PresentationSettings, MatchId, Game.Player2.PlayerId,
                 () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory);
         CaptureCosmeticPowerCards();
@@ -925,6 +941,10 @@ public sealed class NativeMatch
             .Where(card => card.Card.Id != "GAME_005").Select(card => card.Card.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         EngineStartCards = string.Join(",", initialCards);
         EngineStartCount = initialCards.Length;
+    }
+
+    private void SendOpening()
+    {
         ObserveRewardHistory(Game.PowerHistory.Last);
         SendHistory(Game.PowerHistory.Last);
 
@@ -2313,7 +2333,7 @@ public sealed class NativeMatch
         var options = (npcPilot as IGoldenPilotHost)?.Options;
         var view = options?.FairViewFactory == null
             ? FairBotState.Create(Game, BotPlayerId, context.ArtificialSeed, opponentDeck.Style)
-            : options.FairViewFactory(Game, BotPlayerId, context.ArtificialSeed, opponentDeck.Style);
+            : options.FairViewFactory(Game, BotPlayerId, context.ArtificialSeed, BossDeck ? DeckStyle.Value : opponentDeck.Style);
         view.FaultReporter = line => BotTrace?.Invoke(line);
         var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
             context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
@@ -2336,7 +2356,7 @@ public sealed class NativeMatch
                 int seed = unchecked(997 * Game.Turn + decisionIndex * 31);
                 var options = (npcPilot as IGoldenPilotHost)?.Options;
                 var view = options?.FairViewFactory == null ? FairBotState.Create(Game, BotPlayerId, seed, opponentDeck.Style)
-                    : options.FairViewFactory(Game, BotPlayerId, seed, opponentDeck.Style);
+                    : options.FairViewFactory(Game, BotPlayerId, seed, BossDeck ? DeckStyle.Value : opponentDeck.Style);
                 view.FaultReporter = line => BotTrace?.Invoke(line);
                 // Turn budget exhausted (clock cut, no planner line): never pass with free useful actions left because the
                 // one-ply fallback had no time to look at them (FastFinish.Fallback; other reasons keep the bounded fallback).
@@ -2368,7 +2388,7 @@ public sealed class NativeMatch
             matchRecorder.Write(r => (r as PlaytestRecord)?.CorrectDecision(decision));
             BotTrace?.Invoke("npc=" + npcProfile.Id + " resolve-fallback=" + decision.FallbackReason);
         }
-        if (task.PlayerTaskType == PlayerTaskType.END_TURN && decision.DriverKind == "search"
+        if (!BossDeck && task.PlayerTaskType == PlayerTaskType.END_TURN && decision.DriverKind == "search"
             && string.IsNullOrEmpty(decision.FallbackReason) && decision.Stop != "Clock" && npcRunner?.ClockCut != true
             && NpcConcession.ShouldConcede(Game, BotPlayerId, npcProfile, MatchId, publicEventIndex, true))
         {
@@ -7643,7 +7663,7 @@ public sealed class NativeMatch
         // Infinite turn, Defile wave trackers and companion roster are private on every transport path.
         if ((int)tag == 31020 || (int)tag == 31143 || ((int)tag >= 31060 && (int)tag <= 31073)) return true;
 #if ENGINE_SOURCE
-        return SabberStoneCore.Actions.CompanionRules.IsInternalTag(tag) || SabberStoneCore.Actions.NativeTailRules.IsInternalTag(tag) || SabberStoneCore.Actions.ObjectiveRules.IsInternalTag(tag) || SabberStoneCore.Actions.DeathContextRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.Actions.CombatRules.IsInternalTag(tag) || SabberStoneCore.Actions.BasicHeroPowerRules.IsInternalTag(tag) || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) || SabberStoneCore.Actions.CostRules.IsInternalTag(tag) || SabberStoneCore.Actions.Generic.IsDecisionInternalTag(tag) || SabberStoneCore.Actions.LeylineRules.IsInternalTag(tag)
+        return SabberStoneCore.Actions.CompanionRules.IsInternalTag(tag) || SabberStoneCore.Actions.NativeTailRules.IsInternalTag(tag) || SabberStoneCore.Actions.ObjectiveRules.IsInternalTag(tag) || SabberStoneCore.Actions.DeathContextRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag) || SabberStoneCore.Actions.CombatRules.IsInternalTag(tag) || SabberStoneCore.Actions.BasicHeroPowerRules.IsInternalTag(tag) || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) || SabberStoneCore.Actions.CostRules.IsInternalTag(tag) || SabberStoneCore.Actions.Generic.IsDecisionInternalTag(tag) || SabberStoneCore.Actions.LeylineRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.StatGainRules.IsInternalTag(tag) || SabberStoneCore.Actions.SwapRules.IsInternalTag(tag)
             || tag == SabberStoneCore.Actions.ColossalRules.RealizedFactor
             || SabberStoneCore.Actions.DormantRules.IsPrivateTag(tag) || SabberStoneCore.Actions.TemporaryRules.IsPrivateTag(tag)

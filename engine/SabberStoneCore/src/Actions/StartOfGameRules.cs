@@ -13,8 +13,9 @@ namespace SabberStoneCore.Actions
         public const GameTag Pending = (GameTag)32600;
         /// <summary>A run's loadout card (AddLoadout): both players are shown it, so the opponent AI's fair view may keep it.
         /// Any other set-aside Start of Game card (an unchosen Discover option) stays private.</summary>
-        public const GameTag Loadout = (GameTag)32601;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 32600 && (int)tag <= 32602;
+        public const GameTag Loadout = (GameTag)32603;
+        internal const GameTag StartingHand = (GameTag)32604;
+        public static bool IsInternalTag(GameTag tag) => tag == Pending || tag == Loadout || tag == StartingHand;
         private static readonly Dictionary<int, (Action<IPlayable> Effect, Func<Controller,bool> Eligible, int Priority)>
             Definitions = new Dictionary<int, (Action<IPlayable>, Func<Controller,bool>, int)>();
 

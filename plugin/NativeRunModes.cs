@@ -19,6 +19,9 @@ internal static class NativeRunModes
     {
         get
         {
+#if !ENGINE_SOURCE
+            return false;
+#else
             if (RunCatalog.All.Count == 0) return false;
 #if SOLOSTONE_RELEASE
             if (ready == null)
@@ -32,9 +35,10 @@ internal static class NativeRunModes
 #else
             return true;
 #endif
+#endif
         }
     }
-#if SOLOSTONE_RELEASE
+#if ENGINE_SOURCE && SOLOSTONE_RELEASE
     private static bool? ready;
 #endif
 
@@ -109,15 +113,23 @@ internal static class NativeRunModes
     // adventure screen, which shows the run as it now stands.
     private static void EndScreenShown(EndGameScreen __instance)
     {
-        if (phase != FightPhase.Ended || __instance?.m_hitbox == null) return;
-        __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => EndScreenContinue());
+        if (!OwnsMatch || __instance?.m_hitbox == null) return;
+        string shownFight = fightId;
+        __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
+            if (fightId == shownFight) EndScreenContinue();
+        });
         Trace("fight " + fightId + " end screen shown");
     }
 
     private static bool EndScreenContinue()
     {
-        if (phase != FightPhase.Ended) return true;
-        if (!leaving)
+        if (!OwnsMatch) return true;
+        if (phase == FightPhase.Settling && !TrySettleFight())
+        {
+            Notice("The fight result could not be saved. Select Continue again to retry.");
+            return false;
+        }
+        if (phase == FightPhase.Ended && !leaving)
         {
             leaving = true;
             Trace("fight " + fightId + " end screen continued: back to the adventure screen");
@@ -132,22 +144,44 @@ internal static class NativeRunModes
     private static bool PickerPlayReleased(AbsDeckPickerTrayDisplay __instance)
     {
         if (!InRunMode) return true;
-        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetPlayButtonEnabled").Invoke(__instance, new object[] { false });
-        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetHeroButtonsEnabled").Invoke(__instance, new object[] { false });
-        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "PlayGame").Invoke(__instance, null);
+        SetPickerEnabled(__instance, false);
+        pickerStarting = __instance;
+        try { AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "PlayGame").Invoke(__instance, null); }
+        catch (Exception error) { ReportStartFailure(error); }
+        finally { pickerStarting = null; }
         return false;
     }
+
+    private static AbsDeckPickerTrayDisplay pickerStarting;
+
+    private static void SetPickerEnabled(AbsDeckPickerTrayDisplay picker, bool enabled)
+    {
+        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetPlayButtonEnabled").Invoke(picker, new object[] { enabled });
+        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetHeroButtonsEnabled").Invoke(picker, new object[] { enabled });
+    }
+
+    private static void ReportStartFailure(Exception error)
+    {
+        log?.LogError("RUNMODE fight not started: " + error);
+        if (pickerStarting != null) SetPickerEnabled(pickerStarting, true);
+        Notice("The fight could not start. Select Play to try again.");
+    }
+
+    private static void Notice(string text) => DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
+        m_id = "solostone.run.notice", m_headerText = "Dungeon Run", m_text = text, m_responseDisplay = AlertPopup.ResponseDisplay.OK
+    });
 
     // The adventure screen is showing a shipped run mode.
     private static bool InRunMode => Enabled && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE
         && AdventureConfig.Get() != null && RunCatalog.All.Any(d => (int)AdventureConfig.Get().GetSelectedAdventure() == d.Client.Adventure);
 
     // ---- Boss fights ----
-    private enum FightPhase { None, Staged, Ended }
+    private enum FightPhase { None, Staged, Settling, Ended }
     private static FightPhase phase;
     private static string fightId;
-    private static RunDefinition fightDefinition;
+    private static RunEngine fightEngine;
     private static NativeMatch fightMatch;
+    private static (RunDefinition Definition, string Id)? failedStart;
 
     // A run fight owns the current match from staging until the player has left its game scene.
     internal static bool OwnsMatch => phase != FightPhase.None;
@@ -172,7 +206,7 @@ internal static class NativeRunModes
 #else
         const bool developer = true;
 #endif
-        return new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled, ClassCards), allowIncomplete: developer);
+        return new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled, ClassCards), allowIncomplete: developer, report: message => log?.LogWarning(message));
     }
 
     // The client's Dungeon Run play button (and every later adventure's) asks the server for a game with the chosen hero on
@@ -183,20 +217,19 @@ internal static class NativeRunModes
         RunDefinition definition = Enabled ? RunCatalog.ForScenario(missionId) : null;
         if (definition == null) return true;
         try { StartFight(definition, heroCardDbId); }
-        catch (Exception error)
-        {
-            log?.LogError("RUNMODE fight not started: " + error);
-            // A marker left by a fight that never staged would block every start until a restart: clear it.
-            try { if (LocalLadder.Profile?.RunFightUnderway(definition) == true) LocalLadder.Profile.RecoverInterrupted(); }
-            catch (Exception cleanup) { log?.LogError("RUNMODE fight marker not cleared: " + cleanup.Message); }
-            phase = FightPhase.None;
-        }
+        catch (Exception error) { ReportStartFailure(error); }
         return false;
     }
 
     private static void StartFight(RunDefinition definition, int heroCardDbId)
     {
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
+        if (OwnsMatch) throw new InvalidOperationException("A run fight is already staged.");
+        if (failedStart is { } failed)
+        {
+            profile.CancelRunFight(failed.Definition, failed.Id);
+            failedStart = null;
+        }
         RunEngine engine = EngineFor(definition);
         RunState run = profile.RunOf(definition);
         if (run == null || run.Status != RunStatus.Active)
@@ -211,16 +244,37 @@ internal static class NativeRunModes
             Trace("run started " + definition.Id + " class=" + cls + " hero=" + baseHero + " seed=" + run.Seed);
         }
         LocalRunFight fight = profile.BeginRunFight(engine);
-        EncounterSpec encounter = fight.Encounter.ToSpec(definition);
-        Trace("fight " + fight.Id + " round=" + fight.Encounter.Round + " boss=" + fight.Encounter.Boss.Id + " health=" + fight.Encounter.PlayerHealth
-            + " deck=" + encounter.PlayerDeck.Count + " passives=" + (encounter.PlayerLoadout?.Count ?? 0));
-        NativeMatch prepared = ClientBridge.PrepareRunMatch(encounter, Environment.TickCount & 0x7fffffff);
-        fightId = fight.Id; fightDefinition = definition; fightMatch = prepared; phase = FightPhase.Staged;
-        DebugScenario scenario = null;
+        try
+        {
+            EncounterSpec encounter = fight.Encounter.ToSpec(definition);
+            Trace("fight " + fight.Id + " round=" + fight.Encounter.Round + " boss=" + fight.Encounter.Boss.Id + " health=" + fight.Encounter.PlayerHealth
+                + " deck=" + encounter.PlayerDeck.Count + " passives=" + (encounter.PlayerLoadout?.Count ?? 0));
+            NativeMatch prepared = ClientBridge.PrepareRunMatch(encounter, Environment.TickCount & 0x7fffffff);
+            DebugScenario scenario = null;
 #if !SOLOSTONE_RELEASE
-        scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
+            scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
 #endif
-        ClientBridge.StartRunMatch(prepared, "run:" + fight.Id, scenario);
+            fightId = fight.Id;
+            fightEngine = engine;
+            fightMatch = prepared;
+            phase = FightPhase.Staged;
+            ClientBridge.StartRunMatch(prepared, "run:" + fight.Id, scenario);
+        }
+        catch
+        {
+            phase = FightPhase.None;
+            fightId = null;
+            fightEngine = null;
+            fightMatch = null;
+            failedStart = (definition, fight.Id);
+            try
+            {
+                profile.CancelRunFight(definition, fight.Id);
+                failedStart = null;
+            }
+            catch (Exception cleanup) { log?.LogError("RUNMODE fight marker not cleared: " + cleanup.Message); }
+            throw;
+        }
     }
 
     // The class hero of a hero skin's card (as a new deck maps it), or null for any other card.
@@ -239,23 +293,37 @@ internal static class NativeRunModes
     internal static void Observe(NativeMatch match)
     {
         if (phase != FightPhase.Staged || match == null || !ReferenceEquals(match, fightMatch) || match.Game?.State != SabberStoneCore.Enums.State.COMPLETE) return;
-        phase = FightPhase.Ended;
+        phase = FightPhase.Settling;
+        TrySettleFight();
+    }
+
+    private static bool TrySettleFight()
+    {
+        var match = fightMatch;
+        RunFightResult result;
+        RunState run;
         try
         {
             var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
-            RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won : outcome.Result == "Lost" ? RunFightResult.Lost : RunFightResult.Tied;
+            result = outcome.Result == "Won" ? RunFightResult.Won : outcome.Result == "Lost" ? RunFightResult.Lost : RunFightResult.Tied;
             // Cards the fight added to the run deck ("Add it to your Dungeon Deck"); engine builds only (ENGINE_SOURCE).
             IReadOnlyList<string> additions = null;
 #if ENGINE_SOURCE
             additions = SabberStoneCore.Actions.RunDeckRules.Of(match.Game.Player1);
 #endif
-            RunState run = LocalLadder.Profile.ResolveRunFight(EngineFor(fightDefinition), fightId, result, additions);
-            Trace("fight " + fightId + " " + result + " -> run " + run.Status + " round=" + run.Round + " next=" + (run.NextBoss ?? "-")
-                + " offer=" + (run.Offer?.Kind.ToString() ?? "-"));
+            run = LocalLadder.Profile.ResolveRunFight(fightEngine, fightId, result, additions);
         }
-        catch (Exception error) { log?.LogError("RUNMODE fight result not saved: " + error); }
+        catch (Exception error)
+        {
+            log?.LogError("RUNMODE fight result not saved: " + error);
+            return false;
+        }
+        phase = FightPhase.Ended;
+        Trace("fight " + fightId + " " + result + " -> run " + run.Status + " round=" + run.Round + " next=" + (run.NextBoss ?? "-")
+            + " offer=" + (run.Offer?.Kind.ToString() ?? "-"));
         // The ladder's screen state follows every staged match; a run fight releases it here (it has no ladder receipt).
         LocalLadder.RewardPresentationComplete();
+        return true;
     }
 
     // NativeUIProbe.Update: once the fight's game scene is gone, the fight no longer owns anything.
@@ -265,7 +333,7 @@ internal static class NativeRunModes
         if (phase == FightPhase.Ended && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY && !SceneMgr.Get().IsTransitioning())
         {
             Trace("fight " + fightId + " left its game scene for " + SceneMgr.Get().GetMode());
-            phase = FightPhase.None; fightId = null; fightMatch = null; leaving = false;
+            phase = FightPhase.None; fightId = null; fightEngine = null; fightMatch = null; leaving = false;
         }
     }
 
@@ -414,7 +482,7 @@ internal static class NativeRunModes
                 bool loot = write.Kind == RunWriteKind.ChooseLoot;
                 // A choice for the offer the client showed: loot for a loot offer, a treasure for a treasure offer.
                 // The client always shows three slots; with fewer options a slot is an empty crate, and choosing it does nothing.
-                if (run?.Offer != null && (run.Offer.Kind == RunRewardKind.Loot) == loot && write.Index < run.Offer.Options.Count)
+                if (run?.Offer != null && (run.Offer.Kind == RunRewardKind.Loot) == loot && write.Index >= 0 && write.Index < run.Offer.Options.Count)
                     profile.ChooseRunReward(engine, write.Index);
                 break;
             case RunWriteKind.RunEndSeen:

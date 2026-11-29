@@ -631,6 +631,10 @@ internal static class ClientBridge
     // Tells the client what game to expect (a vs-AI game; an encounter's mission) and queues the stage job.
     private static void QueueStagedMatch(bool nativeMatchmaking)
     {
+#if ENGINE_SOURCE
+        if (match.DebugScenario != null && match.ActiveEncounter?.MissionId > 0)
+            match.PrepareStart();
+#endif
         var manager = GameMgr.Get();
         Set(manager, "m_gameType", GameType.GT_VS_AI);
         Set(manager, "m_nextGameType", GameType.GT_VS_AI);
@@ -660,8 +664,8 @@ internal static class ClientBridge
         throw new InvalidOperationException("Native match could not be staged: " + error.Message, error);
     }
 
-    // A run mode's boss fight (NativeRunModes): the encounter replaces both decks and heroes; the match has no ladder record,
-    // pet, premium seat or NPC presentation, and never settles on the ladder. Checked like a ladder match before anything
+    // A run mode's boss fight (NativeRunModes): the encounter replaces both decks and heroes; the match keeps the player's cosmetics,
+    // uses the mission's boss presentation, and never settles on the ladder. Checked like a ladder match before anything
     // is staged, so a refusal stages nothing.
     internal static NativeMatch PrepareRunMatch(EncounterSpec encounter, int seed)
     {
@@ -1018,7 +1022,7 @@ internal static class ClientBridge
     private static bool SkipLocal() { return !staged; }
     private static bool SkipAccountPrompt() { return false; }
     private static bool AllowIdleThinkEmotes() { return OfflineProbe.IdleThinkEmotes.Value; }
-    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance);
+    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch;
     private static bool ShowLocalResult(EndGameScreen __instance)
     {
         if (!OwnsLocalPostMatch && !NativeResultsUI.OwnsScreen(__instance)) return true;

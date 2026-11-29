@@ -54,7 +54,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             // Orb of Destruction (3): Destroy 2 of your opponent's Mana Crystals and they discard 2 cards (random ones).
             register(46414, "LOOTA_811", card => Spell(card, new CustomTask((game, controller, source, target, stack) => {
                 var opponent = controller.Opponent;
-                for (int i = 0; i < 2; i++) LoseManaCrystal(opponent);
+                LoseManaCrystals(opponent, 2);
                 for (int i = 0; i < 2 && !opponent.HandZone.IsEmpty; i++)
                     Generic.DiscardBlock(opponent, opponent.HandZone[DungeonRunCards.Pick(game, opponent.HandZone.Count)]);
             })));
@@ -319,11 +319,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
         }
 
         // A Mana Crystal lost, a spent one first.
-        private static void LoseManaCrystal(Controller c)
+        internal static void LoseManaCrystals(Controller c, int count)
         {
-            if (c.BaseMana == 0) return;
-            Generic.ChangeManaCrystal(c, -1, true);
-            if (c.UsedMana > 0) c.UsedMana--;
+            int lost = Math.Min(count, c.BaseMana);
+            if (lost == 0) return;
+            Generic.ChangeManaCrystal(c, -lost, true);
+            c.UsedMana = Math.Max(0, c.UsedMana - lost);
         }
 
         private static void Spell(Card card, ISimpleTask task)

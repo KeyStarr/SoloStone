@@ -25,6 +25,9 @@ public sealed class RunAdmission
     public IReadOnlyCollection<string> ActiveTreasures { get; private set; }
     public IReadOnlyList<RunBlocked> Blocked { get; private set; }
     private IReadOnlyDictionary<string, IReadOnlyList<string>> pools;
+    private Func<string, bool> playableCard;
+
+    public bool CanPlay(string id) => !string.IsNullOrEmpty(id) && playableCard(id);
 
     // The cards a bundle of this bucket draws from: its list, and for a class-pool bucket also every playable collectible card
     // of its class (the classCards source given to Evaluate; none when it was not given).
@@ -73,6 +76,7 @@ public sealed class RunAdmission
         return new RunAdmission {
             Definition = definition,
             pools = pools,
+            playableCard = playable,
             Classes = Admit("class", definition.Classes.Select(c => Entry(c.Class, c.Deck))),
             Bosses = Admit("boss", definition.Bosses.Select(b => Entry(b.Id, b.AllCards()))),
             Buckets = Admit("bucket", definition.Buckets.Select(b => Entry(b.Id, b.Cards)), id => definition.Bucket(id).Title),

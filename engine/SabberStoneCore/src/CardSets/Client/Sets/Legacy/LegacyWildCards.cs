@@ -45,19 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
                 card.Implemented = true;
             });
             // Animated Armor (Chronomancer Inara's deck): Your hero can only take 1 damage at a time.
-            register(36111, "LOE_119", card => {
-                card.Power = new Power {
-                    Trigger = new Trigger(TriggerType.PREDAMAGE) {
-                        TriggerSource = TriggerSource.HERO,
-                        SingleTask = new FuncNumberTask(p => {
-                            var data = p.Game.CurrentEventData;
-                            if (data.EventNumber > 1) data.EventNumber = 1;
-                            return 0;
-                        })
-                    }
-                };
-                card.Implemented = true;
-            });
+            register(36111, "LOE_119", card => card.Implemented = true);
         }
     }
 }
