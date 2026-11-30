@@ -3,7 +3,7 @@
 # SoloStone
 
 > [!WARNING]
-> **Alpha 0.3.0.** SoloStone is in early playtesting, so bugs and blockers can happen. Feedback is very welcome:
+> **Alpha 0.4.0.** SoloStone is in early playtesting, so bugs and blockers can happen. Feedback is very welcome:
 > if anything goes wrong, tell us on [Discord](https://discord.gg/e45QgKHmC2) or open an
 > [issue](https://github.com/KeyStarr/SoloStone/issues).
 
@@ -16,7 +16,7 @@
 SoloStone is an unofficial offline single-player mod for Hearthstone®. It requires your own legally obtained Hearthstone client. Not affiliated with, endorsed by, or sponsored by Blizzard Entertainment. Hearthstone is a trademark or registered trademark of Blizzard Entertainment, Inc.
 
 **Play Hearthstone offline, on your own PC, against computer opponents.** You get the game's own screens, ranked and
-casual matches, deck building, packs and progress, all kept on your machine.
+casual matches, deck building, packs and progress, and Dungeon Run, all kept on your machine.
 
 [Just want to play?](#just-want-to-play) · [How it works](#how-it-works) · [Contributing](#contributing) · [Build from source](docs/BUILDING.md) · [Run the tests](docs/TESTING.md) ([how testing works](docs/TESTING-GUIDE.md))
 
@@ -25,7 +25,7 @@ casual matches, deck building, packs and progress, all kept on your machine.
 You need Windows 10 or 11 (64-bit), Hearthstone installed through Battle.net, and about 12.5 GB free.
 
 1. **Quit Battle.net**: right-click its icon in the tray, choose **Quit**. Do this every time before you play.
-2. Download **`SoloStone-Setup-0.3.0.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
+2. Download **`SoloStone-Setup-0.4.0.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
 3. Run it. Windows shows a blue **"Windows protected your PC"** page, because the installer has no paid code-signing
    certificate. Click **More info**, then **Run anyway**.
 4. Follow the five setup steps. When Windows asks for permission (for the firewall rules), click **Yes**.
@@ -39,6 +39,13 @@ Something went wrong? Tell us on [Discord](https://discord.gg/e45QgKHmC2). The f
   to the copy and blocks the copy from the internet. Your normal Hearthstone folder is only read.
 - **A local game with computer opponents.** Opponents have their own decks, skill levels and personalities. You climb
   a local ladder, build decks, open packs and earn rewards by playing.
+- **Dungeon Run.** The Kobolds & Catacombs roguelike, under **Modes**: pick a class, beat eight bosses, take loot and
+  treasures between fights, one loss ends the run. Bosses, loot and treasures follow the
+  [Hearthstone Wiki](https://hearthstone.wiki.gg/wiki/Dungeon_Run). Zephrys the Great can appear in the Mage, Priest and
+  Warlock "Unique" loot bundles. A win crowns the class, and wins with all nine classes earn the Candle King card
+  back. End-of-run rewards depend on bosses defeated. Runs that defeat at least one boss earn gold and dust, with
+  card packs starting at four bosses. Boss fights earn Hero XP and XP for your equipped pet, with more XP in later rounds.
+  Dungeon Run grants no ladder progress.
 - **One fixed card set.** The first release plays the Standard format as it stood just before the *Reign of the Black
   Empire* expansion (the "Violet Hold meta" in the files). It does not follow later balance changes.
 
