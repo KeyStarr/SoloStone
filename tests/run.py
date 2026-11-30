@@ -329,6 +329,7 @@ class Runner:
         return ok, time.monotonic() - started, log
 
     def run_dotnet(self, suite, log):
+        # A gate can supply the strict command prefix. The suite owns the args; the wrapper owns the evidence lock.
         if suite.name == 'transport-invariants' and self.strict_transport is not None:
             command = self.strict_transport(self.dotnet)
             if command is not None:
