@@ -1427,9 +1427,17 @@ public sealed class NativeMatch
             throw new InvalidOperationException("Match is already complete.");
         StopNpc();
         npcConcessionPending = false;
+        bool wasConceded = OpponentConceded;
         if (npc) OpponentConceded = true;
-        Process(ConcedeTask.Any(loser));
-        if (npc) NpcConcededForTest = true;
+        try { Process(ConcedeTask.Any(loser)); }
+        finally
+        {
+            if (npc)
+            {
+                NpcConcededForTest = Game.State == State.COMPLETE;
+                OpponentConceded = wasConceded || NpcConcededForTest;
+            }
+        }
         SendHistory(Game.PowerHistory.Last);
     }
 
