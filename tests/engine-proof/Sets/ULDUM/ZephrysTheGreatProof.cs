@@ -44,6 +44,9 @@ internal static class ZephrysTheGreatProof
         Determinism();
         PublicOnly();
         Documented();
+        MutualLethal();
+        MinionPlacements();
+        AttackLimits();
         Pool();
         Budget();
         Estimate();
@@ -200,6 +203,101 @@ internal static class ZephrysTheGreatProof
         Console.WriteLine("Zephrys " + name + ": " + Names(offers));
         if (must != null) Core2026Proof.Check(offers.Contains(must), name + ": expected " + Cards.FromId(must).Name + ", got " + Names(offers));
         if (mustNot != null) Core2026Proof.Check(!offers.Contains(mustNot), name + ": did not expect " + Cards.FromId(mustNot).Name);
+    }
+
+    private static void MutualLethal()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        p.Hero.Damage = p.Hero.BaseHealth - 2;
+        p.Hero.IsFrozen = true;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 2;
+        p.Opponent.Hero[GameTag.CANT_BE_TARGETED_BY_SPELLS] = 1;
+        p.BaseMana = 4;
+        var tie = g.CloneForSimulation(g.Seed);
+        Play(tie, tie.Player1, "CS2_062"); // Hellfire kills both heroes.
+        Core2026Proof.Check(tie.Player1.PlayState == PlayState.TIED && !ZephrysLethal.Can(tie, p.Id), "Hellfire draw is not lethal");
+        var offers = Wish(g, p, 4);
+        Core2026Proof.Check(offers.FirstOrDefault() == "CS2_093" && !offers.Contains("CS2_062"),
+            "Consecration wins and Hellfire draws: " + Names(offers));
+
+        CoreCostProof.Answer(g, p.Choice.Choices[0]);
+        p.Hero.HeroPower.IsExhausted = true;
+        var attacker = Ready(p, "CS2_200");
+        var taunt = Ready(p.Opponent, "EX1_097"); // Abomination's Deathrattle deals 2 to both heroes.
+        tie = g.CloneForSimulation(g.Seed);
+        Attack(tie, (Minion)tie.IdEntityDic[attacker.Id], (Minion)tie.IdEntityDic[taunt.Id]);
+        Core2026Proof.Check(tie.Player1.PlayState == PlayState.TIED, "Abomination's Deathrattle causes a tie");
+        Core2026Proof.Check(!ZephrysLethal.Can(g, p.Id), "attack search rejects a mutual-lethal Deathrattle");
+    }
+
+    private static void MinionPlacements()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        var left = Ready(p, "CS2_168"); var right = Ready(p, "CS2_171");
+        var enemy = Ready(p.Opponent, "CS2_182");
+        p.BaseMana = 4;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - left.AttackDamage - right.AttackDamage - 2;
+
+        List<(int ChooseOne, int TargetId, int Position)> Options(string id)
+        {
+            var probe = g.CloneForSimulation(g.Seed);
+            return ZephrysWish.PlayOptions(probe.Player1, Add(probe.Player1, id), ZephrysPool.Entries.Single(e => e.Id == id));
+        }
+
+        var vanilla = Options("CS2_033"); // Water Elemental has no target or placement effect.
+        Core2026Proof.Check(vanilla.Count == 1 && vanilla[0].Position == -1, "one simulation for an untargeted non-positional minion");
+        var targeted = Options("EX1_059"); // Crazed Alchemist can target any of the three minions.
+        Core2026Proof.Check(targeted.All(o => o.Position == -1) && targeted.Select(o => o.TargetId).OrderBy(id => id)
+            .SequenceEqual(new[] { left.Id, right.Id, enemy.Id }), "one simulation per target for a non-positional Battlecry");
+
+        var argus = Cards.FromId("EX1_093");
+        var placements = Options(argus.Id);
+        Core2026Proof.Check(placements.Select(o => o.Position).SequenceEqual(new[] { 0, 1, 2 }), "Defender of Argus keeps all three placements");
+        foreach (var option in placements)
+        {
+            var sim = g.CloneForSimulation(g.Seed);
+            Core2026Proof.Check(ZephrysWish.Play(sim, sim.Player1, argus, argus.Cost, true, option), "simulate Defender of Argus");
+            Core2026Proof.Check(ZephrysLethal.Can(sim, p.Id) == (option.Position == 1), "only the middle placement buffs both attackers for lethal");
+        }
+
+        var wolf = Ready(p.Opponent, "EX1_162");
+        p.BaseMana = 5;
+        var copies = Options("EX1_564");
+        Core2026Proof.Check(copies.Count(o => o.TargetId == enemy.Id) == 1 && copies.Count(o => o.TargetId == wolf.Id) == 3,
+            "Faceless Manipulator keeps extra placements when copying an adjacent aura");
+        Ready(p, "EX1_162");
+        Core2026Proof.Check(Options("CS2_033").Select(o => o.Position).SequenceEqual(new[] { 0, 1, 2, 3 }),
+            "an existing Dire Wolf aura makes a non-positional minion's placement matter");
+    }
+
+    private static void AttackLimits()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        var minion = Ready(p, "CS2_179");
+        minion[GameTag.MEGA_WINDFURY] = 1;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 4 * minion.AttackDamage;
+        Core2026Proof.Check(ZephrysLethal.Can(g, p.Id) && minion.NumAttacksThisTurn == 4, "minion lethal needs all four Mega-Windfury attacks");
+
+        foreach (var (tag, swings) in new[] { (GameTag.WINDFURY, 2), (GameTag.MEGA_WINDFURY, 4) })
+        foreach (bool onWeapon in new[] { false, true })
+        {
+            g = New(CardClass.WARRIOR); p = g.Player1;
+            var weapon = (Weapon)Entity.FromCard(p, Cards.FromId("CS2_080"));
+            p.Hero.AddWeapon(weapon);
+            if (onWeapon) weapon[tag] = 1;
+            else p.Hero[tag] = 1;
+            p.Hero.IsExhausted = false;
+            int damage = swings * p.Hero.AttackDamage;
+            p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - damage;
+            Core2026Proof.Check(ZephrysWish.FaceNow(p) == damage && ZephrysLethal.Can(g, p.Id) && p.Hero.NumAttacksThisTurn == swings,
+                "hero lethal needs " + swings + " swings from " + tag + (onWeapon ? " on the weapon" : " on the hero"));
+        }
+
+        g = New(CardClass.DRUID); p = g.Player1;
+        p.BaseMana = 2;
+        p.Hero[GameTag.MEGA_WINDFURY] = 1;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 4;
+        Core2026Proof.Check(ZephrysLethal.Can(g, p.Id), "Shapeshift grants an unarmed Mega-Windfury hero four lethal swings");
     }
 
     private static void Documented()
