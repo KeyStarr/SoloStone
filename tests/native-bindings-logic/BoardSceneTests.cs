@@ -9,6 +9,7 @@ internal static partial class BoardSceneTests
         CenteredParentKeepsItsCorner(new Collider { bounds = new Bounds(default, Vector3.one) });
         CenteredParentKeepsItsCorner(new PlayMakerFSM());
         PositionedParentKeepsItsCorner();
+        OutermostCornerPrecedesNestedName();
         Console.WriteLine("PASS board scene interaction bounds");
     }
 
@@ -60,6 +61,16 @@ internal static partial class BoardSceneTests
         Require(moved.Moved == 1 && moved.Expanded == 0 && moved.Lists[(int)Corner.BottomLeft].Single() == described
             && moved.Lists[(int)Corner.TopRight].Single() == describedHandle, "positioned parent moves to its own corner intact");
         Require(!BoardCornerLists.Normalize(moved.Lists).Changed, "positioned parent stays in its own corner");
+    }
+
+    private static void OutermostCornerPrecedesNestedName()
+    {
+        var root = new GameObject(1, "Board", default);
+        var topRight = root.Add(new GameObject(2, "TR", default));
+        var copied = topRight.Add(new GameObject(3, "BL_Prefab", default));
+        var collider = copied.Add(new GameObject(4, "Collider", default, new Collider()));
+        Require(new BoardScene(new Board(root.transform)).Describe(collider).ExplicitCorner == Corner.TopRight,
+            "outer corner scope takes precedence over a copied inner prefab name");
     }
 
     // BoardScene reads world-space bounds. The fixture uses an unrotated board with no camera or drag plane.

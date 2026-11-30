@@ -143,7 +143,7 @@ internal static class BoardCornerListsTests
     {
         var clickable = Prop(1, "Torch", Corner.TopLeft);
         var ambientFx = new Node(2, "FloatingMote", spatialCorner: Corner.BottomRight, interactive: false, ownGeometry: false);
-        var group = new Node(3, "CornerProps", interactive: true, ownGeometry: false, children: new[] { clickable, ambientFx });
+        var group = new Node(3, "CornerProps", null, null, null, false, true, false, clickable, ambientFx);
         var input = Lists(left: new[] { group });
         var result = Normalize(98, input, input, changed: false);
         Require(ReferenceEquals(input, result.Lists), "unlabeled non-interactive ambient FX does not split a TL corner container");
@@ -157,6 +157,11 @@ internal static class BoardCornerListsTests
         var result = Normalize(98, input, input, changed: false);
         Require(ReferenceEquals(input, result.Lists) && result.Expanded == 0 && result.Moved == 0,
             "an unclassifiable ambient wrapper cannot remove a board's corner replacement eligibility");
+
+        var missing = Lists(right: new Node[] { null });
+        var missingResult = Normalize(98, missing, missing, changed: false);
+        Require(ReferenceEquals(missing, missingResult.Lists),
+            "a board with missing objects remains compatible under the client's raw list-count check");
     }
 
     private static void DeadZoneInteractiveStaysCovered()
@@ -293,7 +298,7 @@ internal static class BoardCornerListsTests
         {
             int index = (int)corner;
             var actual = result.Lists[index];
-            Require(actual.SequenceEqual(expected[index]), $"board {board} {corner}: got [{string.Join(", ", actual.Select(node => node.Name))}]");
+            Require(actual.SequenceEqual(expected[index]), $"board {board} {corner}: got [{string.Join(", ", actual.Select(node => node?.Name ?? "<missing>"))}]");
         }
         var repeated = BoardCornerLists.Normalize(result.Lists);
         Require(!repeated.Changed && repeated.Expanded == 0 && repeated.Moved == 0, $"board {board} repeat is a no-op");
