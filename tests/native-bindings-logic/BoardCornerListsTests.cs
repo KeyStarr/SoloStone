@@ -147,13 +147,17 @@ internal static class BoardCornerListsTests
 
     private static void DeadZoneInteractiveStaysCovered()
     {
-        var deadZoneFallback = new Node(1, "NearCenterProp", null, null, Corner.BottomLeft, interactive: true, ownGeometry: true);
-        var exactCenter = new Node(2, "ExactCenterProp", null, null, null, interactive: true, ownGeometry: true);
-        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter);
+        var deadZoneFallback = new Node(1, "NearCenterProp", null, null, Corner.BottomLeft, true, true, true);
+        var exactCenter = new Node(2, "ExactCenterProp", null, null, null, true, true, true);
+        var meshChild = new Node(4, "VisualMesh", ownGeometry: true);
+        var parentCollider = new Node(5, "ExactCenterParentCollider", null, null, null, true, true, true, meshChild);
+        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter, parentCollider);
         var result = Normalize(97, Lists(left: new[] { shared }, right: new[] { shared }, bottomLeft: new[] { shared }, bottomRight: new[] { shared }),
-            Lists(left: new[] { exactCenter }, right: new[] { exactCenter }, bottomLeft: new[] { deadZoneFallback, exactCenter }, bottomRight: new[] { exactCenter }));
+            Lists(left: new[] { exactCenter, parentCollider }, right: new[] { exactCenter, parentCollider },
+                bottomLeft: new[] { deadZoneFallback, exactCenter, parentCollider }, bottomRight: new[] { exactCenter, parentCollider }));
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, deadZoneFallback, c)), "dead-zone interactive child stays covered by nearest quadrant");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, exactCenter, c)), "exact-center interactive child stays covered on all-corner shutdown");
+        Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentCollider, c)), "dead-center parent owning collider stays covered instead of recursing into mesh child");
     }
 
     private static void TransferExposesCrossCornerAncestor()

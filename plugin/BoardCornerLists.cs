@@ -14,27 +14,28 @@ internal static class BoardCornerLists
         internal readonly string Name;
         internal readonly Corner? AncestorCorner, SpatialCorner, FallbackCorner;
         internal readonly Corner? ExplicitCorner, DirectCorner;
-        internal readonly bool Interactive, OwnGeometry;
+        internal readonly bool OwnInteractive, Interactive, OwnGeometry;
         internal readonly IReadOnlyList<Node> Children;
 
         internal Node(int id, string name, Corner? ancestorCorner = null, Corner? spatialCorner = null,
             bool interactive = false, bool ownGeometry = false, params Node[] children)
-            : this(id, name, ancestorCorner, spatialCorner, spatialCorner, interactive, ownGeometry, children) { }
+            : this(id, name, ancestorCorner, spatialCorner, spatialCorner, interactive, interactive, ownGeometry, children) { }
 
         internal Node(int id, string name, Corner? ancestorCorner, Corner? spatialCorner, Corner? fallbackCorner,
-            bool interactive, bool ownGeometry, params Node[] children)
+            bool ownInteractive, bool interactive, bool ownGeometry, params Node[] children)
         {
             Id = id;
             Name = name;
             AncestorCorner = ancestorCorner;
             SpatialCorner = spatialCorner;
             FallbackCorner = fallbackCorner ?? spatialCorner;
-            Interactive = interactive;
+            OwnInteractive = ownInteractive;
+            Interactive = ownInteractive || interactive || children.Any(child => child.Interactive);
             OwnGeometry = ownGeometry;
             Children = children;
             // An enclosing named corner group (e.g. Board_CATA/TR/BaseClickables_TR) overrides a copy-pasted child prefix (BL_Barrel).
             ExplicitCorner = ancestorCorner ?? Token(name);
-            DirectCorner = ExplicitCorner ?? (interactive ? spatialCorner : null);
+            DirectCorner = ExplicitCorner ?? (Interactive ? spatialCorner : null);
         }
     }
 
@@ -197,7 +198,13 @@ internal static class BoardCornerLists
         {
             var branch = branches[node.Id];
             if (node.Children.Count == 0) return false;
-            if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0) return true;
+            if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0)
+            {
+                // Keep a dead-center node that directly owns an interaction component intact unless its children carry
+                // distinct claims or classifications that can take over coverage.
+                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0 && branch.Classified == 0) return false;
+                return true;
+            }
             if (node.DirectCorner is Corner target && target != corner) return true;
             // Already corner-scoped subtrees (e.g. Board_CATA/TR) are not split by child bounds or copy-pasted leaf names.
             return !node.OwnGeometry && !node.ExplicitCorner.HasValue
@@ -222,9 +229,9 @@ internal static class BoardCornerLists
                 }
                 else if (child.Interactive)
                 {
-                    // Preserve toggle coverage for an unresolved interactive child (e.g. exact dead-center collider)
-                    // so all-four-corner shutdown still disables it and corner lists never empty out.
-                    if (child.Children.Count != 0) Expand(child, source);
+                    // Preserve toggle coverage for an unresolved interactive node (e.g. exact dead-center collider),
+                    // keeping any parent that owns its own Collider/PlayMakerFSM instead of descending past it.
+                    if (!child.OwnInteractive && child.Children.Any(grandchild => grandchild.Interactive)) Expand(child, source);
                     else if ((Claims(child) & Bit(source)) == 0) output[(int)source].Add(child);
                 }
             }

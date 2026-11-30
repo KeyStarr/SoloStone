@@ -17,8 +17,10 @@ internal static class NativeBoardCorners
     {
         internal bool Normalized, Changed;
         internal int Expanded, Moved;
+        internal readonly bool[] Disabled = new bool[BoardCornerLists.Corners.Length];
         internal readonly HashSet<GameObject>[] Promoted = BoardCornerLists.Corners.Select(_ => new HashSet<GameObject>()).ToArray();
-        internal readonly HashSet<GameObject>[] RestoreInactive = BoardCornerLists.Corners.Select(_ => new HashSet<GameObject>()).ToArray();
+        internal readonly Dictionary<GameObject, bool> WasActive = new Dictionary<GameObject, bool>();
+        internal readonly Dictionary<GameObject, int> SuppressedBy = new Dictionary<GameObject, int>();
     }
 
     private static readonly ConditionalWeakTable<Board, Summary> Boards = new ConditionalWeakTable<Board, Summary>();
@@ -32,51 +34,98 @@ internal static class NativeBoardCorners
             postfix: new HarmonyMethod(typeof(NativeBoardCorners), nameof(AfterSetCornerEnabled)));
     }
 
-    private static void BeforeSetCornerEnabled(Board __instance, CornerReplacementPosition cornerPosition, bool enabled)
+    private static void BeforeSetCornerEnabled(Board __instance, CornerReplacementPosition __0, bool __1, ref List<GameObject> __state)
     {
         try
         {
             if (__instance == null) return;
-            Summary summary;
-            if (!Boards.TryGetValue(__instance, out summary))
+            if (!Boards.TryGetValue(__instance, out var summary))
             {
-                summary = NormalizeBoard(__instance);
+                summary = NormalizeBoard(__instance, out string message);
                 Boards.Add(__instance, summary);
+                if (message != null)
+                {
+                    try { log?.LogInfo(message); }
+                    catch { }
+                }
             }
-            if (!enabled && ToCorner(cornerPosition) is Corner corner)
+            if (!(ToCorner(__0) is Corner corner)) return;
+            int i = (int)corner;
+            int bit = 1 << i;
+            var list = ReadLists(__instance)[i];
+            if (list == null || summary.Promoted[i].Count == 0)
             {
-                int i = (int)corner;
-                var inactive = summary.RestoreInactive[i];
-                inactive.Clear();
-                var list = ReadLists(__instance)[i];
-                if (list != null && summary.Promoted[i].Count != 0)
-                    foreach (var obj in list)
-                        if (obj != null && summary.Promoted[i].Contains(obj) && !obj.activeSelf)
-                            inactive.Add(obj);
+                summary.Disabled[i] = !__1;
+                return;
+            }
+            if (!__1)
+            {
+                if (summary.Disabled[i]) return;
+                summary.Disabled[i] = true;
+                foreach (var obj in list)
+                {
+                    if (obj == null || !summary.Promoted[i].Contains(obj)) continue;
+                    int mask = summary.SuppressedBy.TryGetValue(obj, out int held) ? held : 0;
+                    if (mask == 0) summary.WasActive[obj] = obj.activeSelf;
+                    summary.SuppressedBy[obj] = mask | bit;
+                }
+                return;
+            }
+            if (!summary.Disabled[i]) return;
+            summary.Disabled[i] = false;
+            List<GameObject> filtered = null;
+            for (int j = 0; j < list.Count; j++)
+            {
+                var obj = list[j];
+                bool holdInactive = false;
+                if (obj != null && summary.Promoted[i].Contains(obj) && summary.SuppressedBy.TryGetValue(obj, out int held))
+                {
+                    int remaining = held & ~bit;
+                    if (remaining != 0)
+                    {
+                        summary.SuppressedBy[obj] = remaining;
+                        holdInactive = true;
+                    }
+                    else
+                    {
+                        summary.SuppressedBy.Remove(obj);
+                        bool wasActive = !summary.WasActive.TryGetValue(obj, out bool saved) || saved;
+                        summary.WasActive.Remove(obj);
+                        holdInactive = !wasActive;
+                    }
+                }
+                if (holdInactive)
+                {
+                    if (filtered == null) filtered = list.Take(j).ToList();
+                }
+                else if (filtered != null)
+                {
+                    filtered.Add(obj);
+                }
+            }
+            // Temporarily omit originally-inactive or still-suppressed promoted objects so native enable never wakes them.
+            if (filtered != null)
+            {
+                __state = list;
+                WriteList(__instance, corner, filtered);
             }
         }
         catch (Exception error) { log?.LogWarning("boards: corner normalization failed: " + error.GetBaseException().Message); }
     }
 
-    private static void AfterSetCornerEnabled(Board __instance, CornerReplacementPosition cornerPosition, bool enabled)
+    private static void AfterSetCornerEnabled(Board __instance, CornerReplacementPosition __0, List<GameObject> __state)
     {
+        if (__instance == null || __state == null) return;
         try
         {
-            if (__instance == null || !enabled || !Boards.TryGetValue(__instance, out var summary)) return;
-            if (ToCorner(cornerPosition) is Corner corner)
-            {
-                var inactive = summary.RestoreInactive[(int)corner];
-                if (inactive.Count == 0) return;
-                foreach (var obj in inactive)
-                    if (obj != null) obj.SetActive(false);
-                inactive.Clear();
-            }
+            if (ToCorner(__0) is Corner corner) WriteList(__instance, corner, __state);
         }
         catch (Exception error) { log?.LogWarning("boards: corner restore failed: " + error.GetBaseException().Message); }
     }
 
-    private static Summary NormalizeBoard(Board board)
+    private static Summary NormalizeBoard(Board board, out string logMessage)
     {
+        logMessage = null;
         var scene = new BoardScene(board);
         var lists = ReadLists(board);
         var originalSets = lists.Select(list => new HashSet<GameObject>(list ?? Enumerable.Empty<GameObject>())).ToArray();
@@ -98,10 +147,21 @@ internal static class NativeBoardCorners
             board.m_TopRightBoardAssets = next[(int)Corner.TopRight];
             board.m_BottomLeftBoardAssets = next[(int)Corner.BottomLeft];
             board.m_BottomRightBoardAssets = next[(int)Corner.BottomRight];
-            log?.LogInfo($"boards: normalized corners board={BoardId()} expanded={result.Expanded} moved={result.Moved}"
-                + $" counts={string.Join(",", ReadLists(board).Select(list => list?.Count ?? 0))}");
+            logMessage = $"boards: normalized corners board={BoardId()} expanded={result.Expanded} moved={result.Moved}"
+                + $" counts={string.Join(",", ReadLists(board).Select(list => list?.Count ?? 0))}";
         }
         return summary;
+    }
+
+    private static void WriteList(Board board, Corner corner, List<GameObject> list)
+    {
+        switch (corner)
+        {
+            case Corner.TopLeft: board.m_TopLeftBoardAssets = list; break;
+            case Corner.TopRight: board.m_TopRightBoardAssets = list; break;
+            case Corner.BottomLeft: board.m_BottomLeftBoardAssets = list; break;
+            case Corner.BottomRight: board.m_BottomRightBoardAssets = list; break;
+        }
     }
 
     private static Corner? ToCorner(CornerReplacementPosition position)
@@ -145,14 +205,14 @@ internal static class NativeBoardCorners
             int id = obj.GetInstanceID();
             if (nodes.TryGetValue(id, out var saved)) return saved.Node;
 
-            bool interactive = false, ownGeometry = false;
+            bool ownInteractive = false, ownGeometry = false;
             var geometry = new Geometry();
             foreach (var component in obj.GetComponents<Component>())
             {
                 switch (component)
                 {
                     case Collider collider:
-                        interactive = ownGeometry = true;
+                        ownInteractive = ownGeometry = true;
                         if (collider.enabled) Include(ref geometry.Colliders, collider.bounds);
                         break;
                     case Renderer renderer:
@@ -163,11 +223,12 @@ internal static class NativeBoardCorners
                             Include(ref geometry.EnabledRenderers, renderBounds);
                         break;
                     default:
-                        interactive |= IsFsm(component);
+                        ownInteractive |= IsFsm(component);
                         break;
                 }
             }
 
+            bool interactive = ownInteractive;
             var transform = obj.transform;
             var children = new Node[transform.childCount];
             for (int i = 0; i < children.Length; i++)
@@ -186,7 +247,7 @@ internal static class NativeBoardCorners
             bool hasPosition = extent.HasValue || (center - root.position).sqrMagnitude > 0.000001f;
             Corner? spatial = hasPosition ? Quadrant(center, 0.04f) : null;
             Corner? fallback = hasPosition ? (spatial ?? Quadrant(center, 0f)) : null;
-            var result = new Node(id, obj.name, AncestorCorner(transform), spatial, fallback, interactive, ownGeometry, children);
+            var result = new Node(id, obj.name, AncestorCorner(transform), spatial, fallback, ownInteractive, interactive, ownGeometry, children);
             Objects.Add(id, obj);
             nodes.Add(id, (result, geometry));
             return result;
