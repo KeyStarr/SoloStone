@@ -559,8 +559,16 @@ internal static class RunProfileChecks
             petXp = profile.PetXp(pet);
             runPetXp = profile.PetProgress.Single().RunXp;
         }
+        // A prerelease V17 save can already contain run XP. Keep it, and preserve its original bytes for recovery.
+        string currentVersion = $"<Version>{LocalProfile.SaveVersion}</Version>";
+        string currentXml = File.ReadAllText(path);
+        Check(LocalProfile.SaveVersion >= 18 && currentXml.Contains(currentVersion), "Dungeon Run XP writes a schema newer than V17");
+        File.WriteAllText(path, currentXml.Replace(currentVersion, "<Version>17</Version>"));
+        byte[] v17 = File.ReadAllBytes(path);
         using (var profile = new LocalProfile(path))
         {
+            Check(File.ReadAllBytes(path + ".v17.bak").SequenceEqual(v17)
+                && File.ReadAllText(path).Contains(currentVersion), "V17 upgrade preserves exact backup and persists the current schema");
             Reject(() => profile.ResolveRunFight(engine, firstFight, RunFightResult.Won, out _), "settled fight id remains spent after reload");
             Check(profile.ClassXp[mage] == classXp && profile.PetXp(pet) == petXp && profile.PetProgress.Single().RunXp == runPetXp
                 && profile.CanUsePetForm("PET_3_2") && profile.OwnedCount("CORE_SW_108", 1) == 2, "mixed match and boss XP and unlocks round-trip");

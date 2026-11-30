@@ -195,6 +195,13 @@ internal static class PluginSourcePins
             || !heroXp.Contains("level.CurrentLevel = ResultsLevel(xpAfter);", StringComparison.Ordinal))
             failures.Add("Dungeon Run: both results paths must use the same positive XP cache projection");
 
+        string rewardText = Body(results, "private static bool BeforeHeroRewardText(");
+        if (!runs.Contains("FightXpHero => phase == FightPhase.Ended && fightXp is { } xp\n        && xp.ClassXpAfter > xp.ClassXpBefore", StringComparison.Ordinal)
+            || !rewardText.Contains("NativeRunModes.FightXpHero", StringComparison.Ordinal)
+            || !rewardText.Contains(".Class != __0", StringComparison.Ordinal)
+            || !rewardText.Contains("LocalResultsXp.NextCoreRewardText(hero, __1)", StringComparison.Ordinal))
+            failures.Add("Dungeon Run: only the settled XP class uses the local Core reward tooltip");
+
         string noPet = Body(runs, "private static bool NoPetEndgame(");
         string exit = Body(runs, "internal static void Update(");
         int refresh = exit.IndexOf("NativeUIProbe.PublishProfileHeroLevels();", StringComparison.Ordinal);

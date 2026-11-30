@@ -193,6 +193,9 @@ internal static class NativeRunModes
         return false;
     }
 
+    internal static string FightXpHero => phase == FightPhase.Ended && fightXp is { } xp
+        && xp.ClassXpAfter > xp.ClassXpBefore ? xp.Hero : null;
+
     // The scoop may show before the frame observer settles. Publish only the XP returned by a successful commit.
     internal static bool PresentFightXp()
     {

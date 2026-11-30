@@ -163,10 +163,11 @@ internal static class NativeResultsUI
                 })));
     }
 
-    private static bool BeforeHeroRewardText(int __1, ref string __3, ref string __4, ref bool __result)
+    private static bool BeforeHeroRewardText(TAG_CLASS __0, int __1, ref string __3, ref string __4, ref bool __result)
     {
-        if (!Active) return true;
-        __3 = LocalResultsXp.NextCoreRewardText(flow.Receipt.HeroClass, __1);
+        string hero = Active ? flow.Receipt.HeroClass : NativeRunModes.FightXpHero;
+        if (hero == null || (!Active && (TAG_CLASS)(int)SabberStoneCore.Model.Cards.FromId(hero).Class != __0)) return true;
+        __3 = LocalResultsXp.NextCoreRewardText(hero, __1);
         __4 = ""; __result = __3.Length > 0;
         return false;
     }
