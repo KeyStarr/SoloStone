@@ -176,7 +176,7 @@ internal static class NativeRunModes
     // Before the screen shows anything, it waits for its rewards, achievements and cache to be ready. None of them load for a
     // run fight (UpdateRewards is skipped), so they are marked ready here; without that
     // the screen waited for good, and only the hitbox listener below answered a click. The player's pet does not frame the
-    // screen either: HasPetEndgame turns the end screen towards the pet. Boss pet XP is published silently after leaving.
+    // screen either: HasPetEndgame turns the end screen towards the pet. We start the pet XP bar after this screen.
     private static void EndScreenShowing(EndGameScreen __instance)
     {
         if (!OwnsMatch) return;
@@ -230,6 +230,11 @@ internal static class NativeRunModes
         if (!OwnsMatch) return true;
         if (continued == Time.frameCount) return false;
         continued = Time.frameCount;
+        if (PetMomentActive)
+        {
+            NativePetMoment.ContinueRunFight();
+            return false;
+        }
         if (phase == FightPhase.Staged && fightMatch.Game?.State != SabberStoneCore.Enums.State.COMPLETE) return false;
         if (!TrySettleFight())
         {
@@ -241,15 +246,31 @@ internal static class NativeRunModes
             }
             return false;
         }
-        if (phase == FightPhase.Ended && !leaving)
+        if (phase != FightPhase.Ended || leaving) return false;
+        if (fightXp is { } xp)
         {
-            leaving = true;
-            Trace("fight " + fightId + " end screen continued: back to the adventure screen");
-            Open();
+            string presentingFight = fightId;
+            PetMomentActive = true;
+            if (NativePetMoment.PresentRunFight(fightId, xp, () => {
+                if (!PetMomentActive || fightId != presentingFight) return;
+                PetMomentActive = false;
+                LeaveEndScreen();
+            })) return false;
+            PetMomentActive = false;
         }
+        LeaveEndScreen();
         return false;
     }
+
+    private static void LeaveEndScreen()
+    {
+        leaving = true;
+        Trace("fight " + fightId + " end screen continued: back to the adventure screen");
+        Open();
+    }
+
     private static bool leaving;
+    internal static bool PetMomentActive { get; private set; }
     private static int continued = -1, saveRefusals;
     // How often the end screen's continue may find the result unsaved before the fight is given up. The first refusals only
     // ask to try again (a save file can be busy for a moment): a save that refuses the result every time would otherwise hold
@@ -534,6 +555,11 @@ internal static class NativeRunModes
         if (scene == null || scene.GetMode() == SceneMgr.Mode.GAMEPLAY || scene.IsTransitioning()) return;
         if (phase == FightPhase.Settling && !TrySettleFight()) GiveUpFight();
         if (phase != FightPhase.Ended) return;
+        if (PetMomentActive)
+        {
+            PetMomentActive = false;
+            NativePetMoment.RetireRunFight();
+        }
         Trace("fight " + fightId + " left its game scene for " + scene.GetMode());
         phase = FightPhase.None; fightId = null; fightEngine = null; fightMatch = null; leaving = false;
         var xp = fightXp;

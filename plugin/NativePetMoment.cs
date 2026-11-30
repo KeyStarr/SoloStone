@@ -36,16 +36,31 @@ internal static class NativePetMoment
 
     internal static void Update() => step?.Update();
 
+    internal static bool PresentRunFight(string fightId, RunFightXp xp, Action finished)
+    {
+        var receipt = new LocalResultsReceipt {
+            MatchId = fightId, Pet = xp.PetFamily, PetXpBefore = xp.PetXpBefore, PetXpAfter = xp.PetXpAfter,
+        };
+        if (step == null || !receipt.HasPetXp) return false;
+        step.Present(receipt, finished, finished);
+        return true;
+    }
+
+    internal static void ContinueRunFight() => step?.ContinueClicked();
+    internal static void RetireRunFight() => step?.Retire();
+
+    private static bool PetMomentActive => NativeResultsUI.PetMomentActive || NativeRunModes.PetMomentActive;
+
     private static void AfterPetScroll(RewardScrollDataModel __result)
     {
-        if (__result != null && NativeResultsUI.ResultsPresenting) __result.AllowGoToCollection = false;
+        if (__result != null && (NativeResultsUI.ResultsPresenting || NativeRunModes.PetMomentActive)) __result.AllowGoToCollection = false;
     }
 
     // Native buttons on the level-up scroll (hide/favourite/collection) get stable test-control ids from their object names.
     // The level-up scroll's own controls take input during the pet moment; the results overlay must not cover them.
     internal static bool OwnsScrollInput(PegUIElement element)
     {
-        if (element == null || !NativeResultsUI.PetMomentActive) return false;
+        if (element == null || !PetMomentActive) return false;
         var scroll = NativePetHost.FindScroll();
         if (scroll == null) return false;
         var root = scroll.GetComponentInParent<WidgetInstance>()?.gameObject ?? scroll.gameObject;
@@ -54,7 +69,7 @@ internal static class NativePetMoment
 
     internal static IEnumerable<KeyValuePair<PegUIElement, string>> ScrollControls()
     {
-        if (!NativeResultsUI.PetMomentActive) yield break;
+        if (!PetMomentActive) yield break;
         var scroll = NativePetHost.FindScroll();
         if (scroll == null) yield break;
         var root = scroll.GetComponentInParent<WidgetInstance>()?.gameObject ?? scroll.gameObject;
