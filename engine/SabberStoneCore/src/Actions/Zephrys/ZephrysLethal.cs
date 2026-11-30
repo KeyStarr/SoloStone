@@ -45,7 +45,7 @@ namespace SabberStoneCore.Actions
             var power = me.Hero.HeroPower;
             bool basic = power != null && IsBasicPower(power.Card);
             // A Basic power adds up to 3 direct damage, or up to 2 attack for each remaining hero swing.
-            long powerReach = basic ? Math.Max(MaxPowerReach, 2L * RemainingAttacks(me.Hero)) : 0;
+            long powerReach = basic ? Math.Max(MaxPowerReach, 2L * HeroBuffSwings(me.Hero)) : 0;
             if (UpperBound(me) + powerReach < (long)me.Opponent.Hero.Health + me.Opponent.Hero.Armor) return false;
             if (basic)
             {
@@ -94,19 +94,19 @@ namespace SabberStoneCore.Actions
                 return false;
             }
 
-            // A Taunt blocks the hero: try each attacker on the first Taunt, then search on.
-            var taunt = attacks.Select(t => t.Target).OfType<Minion>().FirstOrDefault(m => m.HasTaunt);
-            if (taunt == null) return false;
-            foreach (var task in attacks.Where(t => t.Target?.Id == taunt.Id))
+            // Try every legal Taunt trade in budget, preferring attacks that can clear a blocker.
+            foreach (var task in attacks.Where(t => t.Target is Minion { HasTaunt: true })
+                         .OrderByDescending(t => t.Target is Minion { HasDivineShield: false } target
+                             && ((t.Source as ICharacter)?.AttackDamage ?? me.Hero.AttackDamage) >= target.Health))
             {
+                if (budget == 0) return false;
                 int attacker = task.Source?.Id ?? 0; // a hero attack has no source
                 var child = game.CloneForSimulation(game.Seed + attacker);
                 var copy = child.ControllerById(controllerId);
                 var replay = copy.Options().FirstOrDefault(t => t.PlayerTaskType == task.PlayerTaskType
-                    && (t.Source?.Id ?? 0) == attacker && t.Target?.Id == taunt.Id);
+                    && (t.Source?.Id ?? 0) == attacker && t.Target?.Id == task.Target.Id);
                 if (replay == null || !child.Process(replay)) continue;
                 if (Attack(child, controllerId, ref budget)) return true;
-                if (budget < 0) return false;
             }
             return false;
         }
@@ -123,12 +123,40 @@ namespace SabberStoneCore.Actions
             return total;
         }
 
-        internal static long RemainingAttackDamage(ICharacter attacker) => (long)attacker.AttackDamage * RemainingAttacks(attacker);
-
-        private static int RemainingAttacks(ICharacter attacker)
+        internal static long RemainingAttackDamage(ICharacter attacker)
         {
-            int limit = attacker is Hero hero ? hero.AttackLimit : CombatRules.AttackLimit(attacker);
-            return Math.Max(0, limit - attacker.NumAttacksThisTurn);
+            if (attacker is not Hero hero)
+                return (long)attacker.AttackDamage * Math.Max(0, CombatRules.AttackLimit(attacker) - attacker.NumAttacksThisTurn);
+            int swings = HeroWeaponSwings(hero);
+            long damage = (long)hero.AttackDamage * swings;
+            int unarmedSwings = HeroBuffSwings(hero) - swings;
+            if (unarmedSwings == 0) return damage;
+            hero.PeekStats(out int unarmedAttack, out _, out _);
+            return damage + (long)unarmedAttack * unarmedSwings;
+        }
+
+        internal static int HeroWeaponSwings(Hero hero, bool nextTurn = false)
+        {
+            int limit = nextTurn ? CombatRules.AttackLimit(hero) : hero.AttackLimit;
+            int remaining = HeroSwings(hero, limit, nextTurn);
+            return hero.Weapon is { IsImmune: false } weapon ? Math.Min(remaining, Math.Max(0, weapon.Durability)) : remaining;
+        }
+
+        internal static int HeroBuffSwings(Hero hero, bool nextTurn = false)
+        {
+            int swings = HeroWeaponSwings(hero, nextTurn);
+            if (hero.Weapon is not { IsImmune: false }) return swings;
+            // Attack buffs survive weapon breakage, but Windfury granted by the weapon does not.
+            int unarmedLimit = hero[GameTag.MEGA_WINDFURY] > 0 ? 4 : hero[GameTag.WINDFURY] > 0 ? 2 : 1;
+            return Math.Max(swings, HeroSwings(hero, unarmedLimit, nextTurn));
+        }
+
+        private static int HeroSwings(Hero hero, int limit, bool nextTurn)
+        {
+            if (nextTurn) return limit;
+            // Match CanAttack's separate allowance for an exhausted hero.
+            int extraLimit = hero.ExtraAttacksThisTurn > 0 ? DamageArithmetic.Add(hero.ExtraAttacksThisTurn, 1) : 0;
+            return Math.Max(0, Math.Max(hero.IsExhausted ? 0 : limit, extraLimit) - hero.NumAttacksThisTurn);
         }
     }
 }

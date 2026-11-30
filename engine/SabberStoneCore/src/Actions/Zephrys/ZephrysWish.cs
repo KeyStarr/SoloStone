@@ -285,7 +285,8 @@ namespace SabberStoneCore.Actions
         {
             bool positional = playable is Minion && (entry.Flags.HasFlag(WishFlags.Positional)
                 || playable.Card.Power?.Aura is AdjacentAura || me.BoardZone.AdjacentAuras.Count > 0
-                || me.BoardZone.AnyInteractable(m => m[DeathContextRules.AttackObserver] != 0 && !m.IsSilenced));
+                || me.BoardZone.AnyInteractable(m => !m.IsSilenced && !m.ToBeDestroyed
+                    && (m[DeathContextRules.AttackObserver] != 0 || m[DeathContextRules.PositionAnchor] != 0)));
             return me.Options().OfType<PlayCardTask>()
                 .Where(t => t.Source?.Id == playable.Id && ZephrysPool.TargetAllowed(entry, me, t.Target))
                 .Select(t => (t.ChooseOne, t.Target?.Id ?? 0, positional ||
@@ -420,7 +421,8 @@ namespace SabberStoneCore.Actions
             }
             var weapon = op.Hero.Weapon;
             if (weapon != null && weapon.AttackDamage > 0 && !op.Hero.IsFrozen)
-                for (int i = 0; i < CombatRules.AttackLimit(op.Hero); i++) hits.Add(weapon.AttackDamage);
+                for (int i = 0, swings = ZephrysLethal.HeroWeaponSwings(op.Hero, nextTurn: true); i < swings; i++)
+                    hits.Add(weapon.AttackDamage);
             hits.Sort();
             foreach (var taunt in WishView.Minions(me).Where(m => m.HasTaunt && !m.HasStealth).OrderBy(m => m.Health))
             {
@@ -446,18 +448,28 @@ namespace SabberStoneCore.Actions
             return face + HeroPowerFace(me, nextTurn: false);
         }
 
-        private static int HeroPowerFace(Controller c, bool nextTurn)
+        private static long HeroPowerFace(Controller c, bool nextTurn)
         {
             var power = c.Hero.HeroPower;
             if (power == null || !ZephrysLethal.IsBasicPower(power.Card)) return 0;
             if (!nextTurn && (power.IsExhausted || c.RemainingMana < power.Cost)) return 0;
             switch (power.Card.Name)
             {
-                case "Fireblast": case "Shapeshift": case "Dagger Mastery": case "Demon Claws": return 1;
-                case "Steady Shot": case "Fireblast Rank 2": case "Dire Shapeshift": case "Poisoned Daggers": return 2;
+                case "Fireblast": return 1;
+                case "Steady Shot": case "Fireblast Rank 2": return 2;
                 case "Ballista Shot": return 3;
-                default: return 0;
             }
+            var hero = c.Hero;
+            if (hero.IsFrozen || hero.CantAttackHeroes) return 0;
+            int swings = ZephrysLethal.HeroBuffSwings(hero, nextTurn);
+            return power.Card.Name switch
+            {
+                "Shapeshift" or "Demon Claws" => swings,
+                "Dire Shapeshift" => 2L * swings,
+                "Dagger Mastery" => Math.Min(2, swings),
+                "Poisoned Daggers" => 2L * Math.Min(2, swings),
+                _ => 0,
+            };
         }
 
         /// <summary>Stable seed mixing (SplitMix64 finaliser); never touches the live RNG.</summary>

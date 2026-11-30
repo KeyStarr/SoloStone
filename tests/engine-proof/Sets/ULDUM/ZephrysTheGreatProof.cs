@@ -46,7 +46,10 @@ internal static class ZephrysTheGreatProof
         Documented();
         MutualLethal();
         MinionPlacements();
+        VaultkeeperPlacement();
         AttackLimits();
+        SulthrazeOverkill();
+        WeaponDurability();
         Pool();
         Budget();
         Estimate();
@@ -228,6 +231,14 @@ internal static class ZephrysTheGreatProof
         Attack(tie, (Minion)tie.IdEntityDic[attacker.Id], (Minion)tie.IdEntityDic[taunt.Id]);
         Core2026Proof.Check(tie.Player1.PlayState == PlayState.TIED, "Abomination's Deathrattle causes a tie");
         Core2026Proof.Check(!ZephrysLethal.Can(g, p.Id), "attack search rejects a mutual-lethal Deathrattle");
+
+        var second = Ready(p, "CS2_200");
+        var chow = Ready(p.Opponent, "FP1_001");
+        chow.HasTaunt = true;
+        Core2026Proof.Check(ZephrysLethal.Can(g, p.Id), "search kills Taunted Zombie Chow first to survive Abomination");
+        Attack(g, second, chow);
+        Attack(g, attacker, taunt);
+        Core2026Proof.Check(ZephrysLethal.Won(p), "Zombie Chow heals the player before Abomination kills the opponent");
     }
 
     private static void MinionPlacements()
@@ -270,6 +281,36 @@ internal static class ZephrysTheGreatProof
             "an existing Dire Wolf aura makes a non-positional minion's placement matter");
     }
 
+    private static void VaultkeeperPlacement()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        var vaultkeeper = Ready(p, "BE_151");
+        vaultkeeper.Damage = vaultkeeper.BaseHealth - 1;
+        Ready(p, "CS2_182").IsExhausted = true;
+        Ready(p.Opponent, "CS2_179"); // Sen'jin Shieldmasta
+        p.Opponent.BoardZone.FirstInteractable.Damage = 2;
+        p.BaseMana = 9;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 10;
+
+        var krush = Cards.FromId("EX1_543");
+        var entry = ZephrysPool.Entries.Single(e => e.Id == krush.Id);
+        var probe = g.CloneForSimulation(g.Seed);
+        var playable = Add(probe.Player1, krush.Id);
+        var placements = ZephrysWish.PlayOptions(probe.Player1, playable, entry);
+        Core2026Proof.Check(placements.Select(o => o.Position).SequenceEqual(new[] { 0, 1, 2 }),
+            "Vaultkeeper keeps every King Krush placement");
+        foreach (var option in placements)
+        {
+            var sim = g.CloneForSimulation(g.Seed);
+            Core2026Proof.Check(ZephrysWish.Play(sim, sim.Player1, krush, krush.Cost, true, option), "simulate King Krush");
+            Core2026Proof.Check(ZephrysLethal.Can(sim, p.Id) == (option.Position < 2),
+                "only Krush beside Vaultkeeper gains +2 Attack for lethal after the Taunt trade");
+        }
+        ((Minion)probe.IdEntityDic[vaultkeeper.Id]).IsSilenced = true;
+        Core2026Proof.Check(ZephrysWish.PlayOptions(probe.Player1, playable, entry).Single().Position == -1,
+            "silenced Vaultkeeper does not affect placement");
+    }
+
     private static void AttackLimits()
     {
         var g = New(CardClass.WARRIOR); var p = g.Player1;
@@ -297,7 +338,55 @@ internal static class ZephrysTheGreatProof
         p.BaseMana = 2;
         p.Hero[GameTag.MEGA_WINDFURY] = 1;
         p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 4;
+        Core2026Proof.Check(ZephrysWish.FaceNow(p) == 4 && ZephrysWish.Danger(p.Opponent) == 4,
+            "Shapeshift reach counts four unarmed Mega-Windfury swings");
+        p.Hero.NumAttacksThisTurn = 1;
+        Core2026Proof.Check(ZephrysWish.FaceNow(p) == 3 && ZephrysWish.Danger(p.Opponent) == 4,
+            "Shapeshift reach subtracts spent swings only this turn");
+        p.Hero.NumAttacksThisTurn = 0;
         Core2026Proof.Check(ZephrysLethal.Can(g, p.Id), "Shapeshift grants an unarmed Mega-Windfury hero four lethal swings");
+
+        g = New(CardClass.DRUID); p = g.Player1;
+        p.BaseMana = 2;
+        p.Hero[GameTag.MEGA_WINDFURY] = 1;
+        p.Hero.AddWeapon((Weapon)Entity.FromCard(p, Cards.FromId("CS2_082")));
+        p.Hero.Weapon.Damage = p.Hero.Weapon.Durability - 1;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 5;
+        Core2026Proof.Check(ZephrysWish.FaceNow(p) == 5 && ZephrysWish.Danger(p.Opponent) == 5,
+            "count one dagger hit plus four Shapeshift swings across weapon breakage");
+        Core2026Proof.Check(ZephrysLethal.Can(g, p.Id), "weapon breakage leaves three lethal unarmed Shapeshift swings");
+    }
+
+    private static void SulthrazeOverkill()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        p.Hero.AddWeapon((Weapon)Entity.FromCard(p, Cards.FromId("TRL_325")));
+        var taunt = Ready(p.Opponent, "CS2_179");
+        taunt.Damage = 2;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - p.Hero.AttackDamage;
+
+        var sim = g.CloneForSimulation(g.Seed);
+        var trade = sim.Player1.Options().OfType<HeroAttackTask>().Single(t => t.Target.Id == taunt.Id);
+        Core2026Proof.Check(sim.Process(trade) && sim.Player1.Hero.ExtraAttacksThisTurn == 1 && sim.Player1.Hero.CanAttack,
+            "Sul'thraze Overkill grants another legal swing");
+        Core2026Proof.Check(ZephrysLethal.Can(g, p.Id), "lethal search counts the Overkill swing after clearing the Taunt");
+    }
+
+    private static void WeaponDurability()
+    {
+        var g = New(CardClass.WARRIOR); var p = g.Player1;
+        var dagger = (Weapon)Entity.FromCard(p, Cards.FromId("LOOTA_821"));
+        p.Hero.AddWeapon(dagger);
+        dagger.Damage = dagger.Durability - 1;
+        p.Opponent.Hero.Damage = p.Opponent.Hero.BaseHealth - 2;
+        Core2026Proof.Check(!ZephrysLethal.Can(g, p.Id) && p.Hero.NumAttacksThisTurn == 0,
+            "lethal bound prunes two damage with a 1-durability Vorpal Dagger");
+        Core2026Proof.Check(ZephrysWish.FaceNow(p) == 1 && ZephrysWish.Danger(p.Opponent) == 1,
+            "only one Vorpal Dagger swing counts for next-turn Pyroblast reach and opposing threat");
+
+        dagger.IsImmune = true;
+        Core2026Proof.Check(ZephrysWish.FaceNow(p) == 4 && ZephrysWish.Danger(p.Opponent) == 4,
+            "an Immune weapon keeps its durability for every swing");
     }
 
     private static void Documented()
