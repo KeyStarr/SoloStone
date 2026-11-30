@@ -8,6 +8,7 @@ internal static partial class BoardSceneTests
     {
         CenteredParentKeepsItsCorner(new Collider { bounds = new Bounds(default, Vector3.one) });
         CenteredParentKeepsItsCorner(new PlayMakerFSM());
+        PositionedParentKeepsItsCorner();
         Console.WriteLine("PASS board scene interaction bounds");
     }
 
@@ -33,6 +34,32 @@ internal static partial class BoardSceneTests
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void PositionedParentKeepsItsCorner()
+    {
+        var root = new GameObject(1, "Board", default);
+        var parentPosition = new Vector3(-2, 0, -2);
+        var parent = root.Add(new GameObject(2, "Parent", parentPosition,
+            new Collider { bounds = new Bounds(parentPosition, Vector3.one) }));
+        var handlePosition = new Vector3(3, 0, 3);
+        var handle = parent.Add(new GameObject(3, "Handle", handlePosition,
+            new Collider { bounds = new Bounds(handlePosition, Vector3.one) }));
+        var scene = new BoardScene(new Board(root.transform));
+        Node described = scene.Describe(parent);
+        Node describedHandle = scene.Describe(handle);
+        Require(described.SpatialCorner == Corner.BottomLeft && describedHandle.SpatialCorner == Corner.TopRight,
+            "parent and child geometry classify in opposite corners");
+
+        var empty = Array.Empty<Node>();
+        var ownList = new IReadOnlyList<Node>[] { empty, new[] { describedHandle }, new[] { described }, empty };
+        Require(!BoardCornerLists.Normalize(ownList).Changed, "foreign child claim does not remove a positioned parent");
+
+        var wrongList = new IReadOnlyList<Node>[] { empty, new[] { described, describedHandle }, empty, empty };
+        var moved = BoardCornerLists.Normalize(wrongList);
+        Require(moved.Moved == 1 && moved.Expanded == 0 && moved.Lists[(int)Corner.BottomLeft].Single() == described
+            && moved.Lists[(int)Corner.TopRight].Single() == describedHandle, "positioned parent moves to its own corner intact");
+        Require(!BoardCornerLists.Normalize(moved.Lists).Changed, "positioned parent stays in its own corner");
     }
 
     // BoardScene reads world-space bounds. The fixture uses an unrotated board with no camera or drag plane.

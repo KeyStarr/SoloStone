@@ -122,10 +122,10 @@ internal static class BoardCornerLists
             {
                 if (node == null || !seen.Add(node.Id)) continue;
                 var branch = branches[node.Id];
-                bool singleCornerDirect = !node.IsUnscopedWrapper && node.DirectCorner is Corner target && target != corner
-                    && (branch.Claims & ~Bit(target)) == 0
-                    && (node.ExplicitCorner.HasValue || (branch.Classified & ~Bit(target)) == 0);
-                if (singleCornerDirect)
+                bool relocateDirect = !node.IsUnscopedWrapper && node.DirectCorner is Corner target && target != corner
+                    && (node.OwnInteractive || ((branch.Claims & ~Bit(target)) == 0
+                        && (node.ExplicitCorner.HasValue || (branch.Classified & ~Bit(target)) == 0)));
+                if (relocateDirect)
                 {
                     Corner destination = node.DirectCorner.Value;
                     moved++;
@@ -200,14 +200,9 @@ internal static class BoardCornerLists
         bool MustExpand(Node node, Corner corner)
         {
             var branch = branches[node.Id];
-            if (node.Children.Count == 0) return false;
-            if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0)
-            {
-                // Keep a dead-center node that directly owns an interaction component intact so its own Collider/FSM
-                // is never dropped from toggle coverage, even when a descendant is claimed by another corner.
-                if (node.OwnInteractive && !node.DirectCorner.HasValue) return false;
-                return true;
-            }
+            // Replacing an interactive owner with only its children would lose the owner's collider or FSM.
+            if (node.Children.Count == 0 || node.OwnInteractive) return false;
+            if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0) return true;
             if (node.DirectCorner is Corner target && target != corner) return true;
             // Already corner-scoped subtrees (e.g. Board_CATA/TR) are not split by child bounds or copy-pasted leaf names.
             return node.IsUnscopedWrapper && (branch.Classified & ~Bit(corner)) != 0;

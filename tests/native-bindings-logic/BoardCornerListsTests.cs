@@ -18,7 +18,7 @@ internal static class BoardCornerListsTests
         DeadZoneInteractiveStaysCovered();
         SingleForeignPropInUnscopedContainer();
         ToggleTrackerPreservesInactiveAndSharedSuppression();
-        TransferExposesCrossCornerAncestor();
+        CrossCornerWrapperWithClaimedChild();
         Console.WriteLine("PASS board corner lists (7 boards, tokens, edge cases, toggle tracker, all-corner shutdown, idempotency, nulls and duplicates)");
     }
 
@@ -260,10 +260,10 @@ internal static class BoardCornerListsTests
         internal FakeProp(string name, bool active) { Name = name; Active = active; }
     }
 
-    private static void TransferExposesCrossCornerAncestor()
+    private static void CrossCornerWrapperWithClaimedChild()
     {
         var child = new Node(1, "Decor", spatialCorner: Corner.BottomRight, ownGeometry: true);
-        var parent = new Node(2, "Parent", spatialCorner: Corner.TopRight, interactive: true, children: new[] { child });
+        var parent = new Node(2, "Wrapper", null, Corner.TopRight, Corner.TopRight, false, true, false, child);
         var result = Normalize(1, Lists(bottomRight: new[] { child, parent }), Lists(bottomRight: new[] { child }));
         Require(result.Expanded == 1 && result.Moved == 0, "cross-corner parent with child claimed here expands cleanly");
     }
