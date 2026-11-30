@@ -12,22 +12,28 @@ internal static class BoardCornerLists
     {
         internal readonly int Id;
         internal readonly string Name;
-        internal readonly Corner? AncestorCorner, SpatialCorner;
+        internal readonly Corner? AncestorCorner, SpatialCorner, FallbackCorner;
         internal readonly Corner? ExplicitCorner, DirectCorner;
         internal readonly bool Interactive, OwnGeometry;
         internal readonly IReadOnlyList<Node> Children;
 
         internal Node(int id, string name, Corner? ancestorCorner = null, Corner? spatialCorner = null,
             bool interactive = false, bool ownGeometry = false, params Node[] children)
+            : this(id, name, ancestorCorner, spatialCorner, spatialCorner, interactive, ownGeometry, children) { }
+
+        internal Node(int id, string name, Corner? ancestorCorner, Corner? spatialCorner, Corner? fallbackCorner,
+            bool interactive, bool ownGeometry, params Node[] children)
         {
             Id = id;
             Name = name;
             AncestorCorner = ancestorCorner;
             SpatialCorner = spatialCorner;
+            FallbackCorner = fallbackCorner ?? spatialCorner;
             Interactive = interactive;
             OwnGeometry = ownGeometry;
             Children = children;
-            ExplicitCorner = Token(name) ?? ancestorCorner;
+            // An enclosing named corner group (e.g. Board_CATA/TR/BaseClickables_TR) overrides a copy-pasted child prefix (BL_Barrel).
+            ExplicitCorner = ancestorCorner ?? Token(name);
             DirectCorner = ExplicitCorner ?? (interactive ? spatialCorner : null);
         }
     }
@@ -45,11 +51,14 @@ internal static class BoardCornerLists
     private static readonly Regex CornerTokens = new Regex(
         @"(?:^|(?<=[_ -]))(TL|TR|BL|BR|Top[_ -]?Left|Top[_ -]?Right|Bottom[_ -]?Left|Bottom[_ -]?Right)(?=$|[_ -])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex CloneSuffix = new Regex(@"(?:\s*\(Clone\))+$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal static Corner? Token(string name)
     {
+        string cleaned = CloneSuffix.Replace(name ?? "", "");
         Corner? corner = null;
-        foreach (Match match in CornerTokens.Matches(name ?? ""))
+        foreach (Match match in CornerTokens.Matches(cleaned))
         {
             Corner found;
             switch (match.Value.Replace("_", "").Replace("-", "").Replace(" ", "").ToUpperInvariant())
@@ -97,8 +106,8 @@ internal static class BoardCornerLists
             foreach (var node in lists[(int)corner])
                 if (node != null) Inspect(node);
 
-        // Relocate direct cross-corner entries before expanding ancestors so a misassigned descendant
-        // (e.g. Darkmoon BL Eyeball listed in TR) does not force its true corner container (Board_DMF/BL) to expand.
+        // Step 1: Relocate direct cross-corner entries (including duplicate-claimed single-corner parents) before expanding
+        // ancestors, so a misassigned entry never forces its true corner mesh/container to split.
         var relocated = Corners.Select(_ => new List<Node>()).ToArray();
         var relocatedRetained = Corners.Select(_ => new HashSet<int>()).ToArray();
         var relocatedTransfers = Corners.Select(_ => new List<Node>()).ToArray();
@@ -111,13 +120,15 @@ internal static class BoardCornerLists
             {
                 if (node == null || !seen.Add(node.Id)) continue;
                 var branch = branches[node.Id];
-                bool multiCornerContainer = node.Children.Count != 0 && (Multiple(Claims(node))
-                    || !node.OwnGeometry && Multiple(branch.Classified));
-                if (!multiCornerContainer && node.DirectCorner is Corner target && target != corner)
+                bool singleCornerDirect = node.DirectCorner is Corner target && target != corner
+                    && (branch.Claims & ~Bit(target)) == 0
+                    && (node.ExplicitCorner.HasValue || (branch.Classified & ~Bit(target)) == 0);
+                if (singleCornerDirect)
                 {
+                    Corner destination = node.DirectCorner.Value;
                     moved++;
                     anyMoved = true;
-                    relocatedTransfers[(int)target].Add(node);
+                    relocatedTransfers[(int)destination].Add(node);
                 }
                 else
                 {
@@ -130,6 +141,7 @@ internal static class BoardCornerLists
         if (anyMoved)
             return FinalizePass(lists, relocated, relocatedRetained, relocatedTransfers, parents);
 
+        // Step 2: Expand shared/multi-corner containers once direct misassignments have settled.
         var output = Corners.Select(_ => new List<Node>()).ToArray();
         var retained = Corners.Select(_ => new HashSet<int>()).ToArray();
         var transfers = Corners.Select(_ => new List<Node>()).ToArray();
@@ -153,13 +165,13 @@ internal static class BoardCornerLists
 
         int Claims(Node node) => claims.TryGetValue(node.Id, out int mask) ? mask : 0;
 
-        Corner? Resolve(Node node)
+        Corner? Resolve(Node node, bool allowFallback)
         {
             if (node.DirectCorner is Corner direct) return direct;
             int mask = Claims(node);
             foreach (var corner in Corners)
                 if (mask == Bit(corner)) return corner;
-            return node.SpatialCorner;
+            return allowFallback && node.Interactive ? node.FallbackCorner : null;
         }
 
         (int Claims, int Classified) Inspect(Node node)
@@ -170,8 +182,11 @@ internal static class BoardCornerLists
                 parents[child.Id] = node;
                 var below = Inspect(child);
                 branch.Claims |= below.Claims | Claims(child);
-                int classified = Mask(Resolve(child));
-                if (classified == 0 || !child.OwnGeometry && Multiple(below.Classified)) classified |= below.Classified;
+                // Only explicit corner hints, exclusive claims, and interactive spatial props classify a container;
+                // unlabeled non-interactive ambient FX never splits an otherwise intact corner.
+                int classified = Mask(Resolve(child, allowFallback: false));
+                if (classified == 0 || !child.OwnGeometry && !child.ExplicitCorner.HasValue && Multiple(below.Classified))
+                    classified |= below.Classified;
                 branch.Classified |= classified;
             }
             branches.Add(node.Id, branch);
@@ -181,8 +196,12 @@ internal static class BoardCornerLists
         bool MustExpand(Node node, Corner corner)
         {
             var branch = branches[node.Id];
-            return node.Children.Count != 0 && (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0
-                || !node.OwnGeometry && Multiple(branch.Classified) && (branch.Classified & ~Bit(corner)) != 0);
+            if (node.Children.Count == 0) return false;
+            if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0) return true;
+            if (node.DirectCorner is Corner target && target != corner) return true;
+            // Already corner-scoped subtrees (e.g. Board_CATA/TR) are not split by child bounds or copy-pasted leaf names.
+            return !node.OwnGeometry && !node.ExplicitCorner.HasValue
+                && Multiple(branch.Classified) && (branch.Classified & ~Bit(corner)) != 0;
         }
 
         void Expand(Node node, Corner source)
@@ -190,8 +209,9 @@ internal static class BoardCornerLists
             expanded.Add(node.Id);
             foreach (var child in node.Children)
             {
-                Corner? owner = Resolve(child);
-                if (MustExpand(child, owner ?? source) || !owner.HasValue && branches[child.Id].Classified != 0) Expand(child, source);
+                Corner? owner = Resolve(child, allowFallback: true);
+                if (MustExpand(child, owner ?? source) || !owner.HasValue && branches[child.Id].Classified != 0)
+                    Expand(child, source);
                 else if (owner.HasValue)
                 {
                     Corner target = owner.Value;
@@ -199,6 +219,13 @@ internal static class BoardCornerLists
                     // A shared container can own props for a corner that never listed it.
                     if (target == source) output[(int)target].Add(child);
                     else transfers[(int)target].Add(child);
+                }
+                else if (child.Interactive)
+                {
+                    // Preserve toggle coverage for an unresolved interactive child (e.g. exact dead-center collider)
+                    // so all-four-corner shutdown still disables it and corner lists never empty out.
+                    if (child.Children.Count != 0) Expand(child, source);
+                    else if ((Claims(child) & Bit(source)) == 0) output[(int)source].Add(child);
                 }
             }
         }

@@ -17,6 +17,8 @@ internal static class NativeBoardCorners
     {
         internal bool Normalized, Changed;
         internal int Expanded, Moved;
+        internal readonly HashSet<GameObject>[] Promoted = BoardCornerLists.Corners.Select(_ => new HashSet<GameObject>()).ToArray();
+        internal readonly HashSet<GameObject>[] RestoreInactive = BoardCornerLists.Corners.Select(_ => new HashSet<GameObject>()).ToArray();
     }
 
     private static readonly ConditionalWeakTable<Board, Summary> Boards = new ConditionalWeakTable<Board, Summary>();
@@ -26,38 +28,92 @@ internal static class NativeBoardCorners
     {
         log = logger;
         harmony.Patch(AccessTools.Method(typeof(Board), "SetCornerEnabled", new[] { typeof(CornerReplacementPosition), typeof(bool) }),
-            prefix: new HarmonyMethod(typeof(NativeBoardCorners), nameof(BeforeSetCornerEnabled)));
+            prefix: new HarmonyMethod(typeof(NativeBoardCorners), nameof(BeforeSetCornerEnabled)),
+            postfix: new HarmonyMethod(typeof(NativeBoardCorners), nameof(AfterSetCornerEnabled)));
     }
 
-    private static void BeforeSetCornerEnabled(Board __instance)
+    private static void BeforeSetCornerEnabled(Board __instance, CornerReplacementPosition cornerPosition, bool enabled)
     {
         try
         {
-            if (__instance == null || Boards.TryGetValue(__instance, out _)) return;
-            var summary = new Summary();
-            Boards.Add(__instance, summary);
-            var scene = new BoardScene(__instance);
-            var lists = ReadLists(__instance);
-            var nodes = lists.Select(list => (IReadOnlyList<Node>)(list == null ? Array.Empty<Node>() : list.Select(scene.Describe).ToArray())).ToArray();
-            var result = BoardCornerLists.Normalize(nodes);
-            if (result.Changed)
+            if (__instance == null) return;
+            Summary summary;
+            if (!Boards.TryGetValue(__instance, out summary))
             {
-                var next = result.Lists.Select((list, i) => ReferenceEquals(list, nodes[i]) ? lists[i]
-                    : list.Select(node => scene.Objects[node.Id]).ToList()).ToArray();
-                __instance.m_TopLeftBoardAssets = next[(int)Corner.TopLeft];
-                __instance.m_TopRightBoardAssets = next[(int)Corner.TopRight];
-                __instance.m_BottomLeftBoardAssets = next[(int)Corner.BottomLeft];
-                __instance.m_BottomRightBoardAssets = next[(int)Corner.BottomRight];
+                summary = NormalizeBoard(__instance);
+                Boards.Add(__instance, summary);
             }
-            summary.Normalized = true;
-            summary.Changed = result.Changed;
-            summary.Expanded = result.Expanded;
-            summary.Moved = result.Moved;
-            if (result.Changed)
-                log.LogInfo($"boards: normalized corners board={BoardId()} expanded={result.Expanded} moved={result.Moved}"
-                    + $" counts={string.Join(",", ReadLists(__instance).Select(list => list?.Count ?? 0))}");
+            if (!enabled && ToCorner(cornerPosition) is Corner corner)
+            {
+                int i = (int)corner;
+                var inactive = summary.RestoreInactive[i];
+                inactive.Clear();
+                var list = ReadLists(__instance)[i];
+                if (list != null && summary.Promoted[i].Count != 0)
+                    foreach (var obj in list)
+                        if (obj != null && summary.Promoted[i].Contains(obj) && !obj.activeSelf)
+                            inactive.Add(obj);
+            }
         }
         catch (Exception error) { log?.LogWarning("boards: corner normalization failed: " + error.GetBaseException().Message); }
+    }
+
+    private static void AfterSetCornerEnabled(Board __instance, CornerReplacementPosition cornerPosition, bool enabled)
+    {
+        try
+        {
+            if (__instance == null || !enabled || !Boards.TryGetValue(__instance, out var summary)) return;
+            if (ToCorner(cornerPosition) is Corner corner)
+            {
+                var inactive = summary.RestoreInactive[(int)corner];
+                if (inactive.Count == 0) return;
+                foreach (var obj in inactive)
+                    if (obj != null) obj.SetActive(false);
+                inactive.Clear();
+            }
+        }
+        catch (Exception error) { log?.LogWarning("boards: corner restore failed: " + error.GetBaseException().Message); }
+    }
+
+    private static Summary NormalizeBoard(Board board)
+    {
+        var scene = new BoardScene(board);
+        var lists = ReadLists(board);
+        var originalSets = lists.Select(list => new HashSet<GameObject>(list ?? Enumerable.Empty<GameObject>())).ToArray();
+        var nodes = lists.Select(list => (IReadOnlyList<Node>)(list == null ? Array.Empty<Node>() : list.Select(scene.Describe).ToArray())).ToArray();
+        var result = BoardCornerLists.Normalize(nodes);
+        var summary = new Summary { Normalized = true, Changed = result.Changed, Expanded = result.Expanded, Moved = result.Moved };
+        if (result.Changed)
+        {
+            var next = result.Lists.Select((list, i) => ReferenceEquals(list, nodes[i]) ? lists[i]
+                : list.Select(node => scene.Objects[node.Id]).ToList()).ToArray();
+            for (int i = 0; i < next.Length; i++)
+            {
+                if (next[i] == null) continue;
+                foreach (var obj in next[i])
+                    if (obj != null && !originalSets[i].Contains(obj))
+                        summary.Promoted[i].Add(obj);
+            }
+            board.m_TopLeftBoardAssets = next[(int)Corner.TopLeft];
+            board.m_TopRightBoardAssets = next[(int)Corner.TopRight];
+            board.m_BottomLeftBoardAssets = next[(int)Corner.BottomLeft];
+            board.m_BottomRightBoardAssets = next[(int)Corner.BottomRight];
+            log?.LogInfo($"boards: normalized corners board={BoardId()} expanded={result.Expanded} moved={result.Moved}"
+                + $" counts={string.Join(",", ReadLists(board).Select(list => list?.Count ?? 0))}");
+        }
+        return summary;
+    }
+
+    private static Corner? ToCorner(CornerReplacementPosition position)
+    {
+        switch (position)
+        {
+            case CornerReplacementPosition.TOP_LEFT: return Corner.TopLeft;
+            case CornerReplacementPosition.TOP_RIGHT: return Corner.TopRight;
+            case CornerReplacementPosition.BOTTOM_LEFT: return Corner.BottomLeft;
+            case CornerReplacementPosition.BOTTOM_RIGHT: return Corner.BottomRight;
+            default: return null;
+        }
     }
 
     private static int BoardId() => GameMgr.Get()?.GetGameSetup()?.Board ?? 0;
@@ -68,18 +124,19 @@ internal static class NativeBoardCorners
 
     private sealed class BoardScene
     {
+        private readonly Board board;
         private readonly Transform root;
-        private readonly Vector3 origin;
+        private bool originResolved;
+        private Vector3 origin;
         internal readonly Camera Camera;
         internal readonly Dictionary<int, GameObject> Objects = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, (Node Node, Geometry Geometry)> nodes = new Dictionary<int, (Node, Geometry)>();
 
         internal BoardScene(Board board)
         {
+            this.board = board;
             root = board.transform;
             Camera = Camera.main;
-            var plane = board.FindCollider("DragPlane");
-            origin = root.InverseTransformPoint(plane == null ? root.position : plane.bounds.center);
         }
 
         internal Node Describe(GameObject obj)
@@ -96,9 +153,7 @@ internal static class NativeBoardCorners
                 {
                     case Collider collider:
                         interactive = ownGeometry = true;
-                        var bounds = collider.bounds;
-                        if (collider.enabled) Include(ref geometry.Colliders, bounds);
-                        else Include(ref geometry.DisabledColliders, bounds);
+                        if (collider.enabled) Include(ref geometry.Colliders, collider.bounds);
                         break;
                     case Renderer renderer:
                         ownGeometry |= renderer is MeshRenderer || renderer is SkinnedMeshRenderer;
@@ -124,13 +179,14 @@ internal static class NativeBoardCorners
                 Include(ref geometry.Colliders, childGeometry.Colliders);
                 Include(ref geometry.EnabledRenderers, childGeometry.EnabledRenderers);
                 Include(ref geometry.Renderers, childGeometry.Renderers);
-                Include(ref geometry.DisabledColliders, childGeometry.DisabledColliders);
             }
 
-            var extent = geometry.Colliders ?? geometry.EnabledRenderers ?? geometry.Renderers ?? geometry.DisabledColliders;
+            var extent = geometry.Colliders ?? geometry.EnabledRenderers ?? geometry.Renderers;
             var center = extent?.center ?? transform.position;
-            Corner? spatial = extent.HasValue || (center - root.position).sqrMagnitude > 0.000001f ? Quadrant(center) : null;
-            var result = new Node(id, obj.name, AncestorCorner(transform), spatial, interactive, ownGeometry, children);
+            bool hasPosition = extent.HasValue || (center - root.position).sqrMagnitude > 0.000001f;
+            Corner? spatial = hasPosition ? Quadrant(center, 0.04f) : null;
+            Corner? fallback = hasPosition ? (spatial ?? Quadrant(center, 0f)) : null;
+            var result = new Node(id, obj.name, AncestorCorner(transform), spatial, fallback, interactive, ownGeometry, children);
             Objects.Add(id, obj);
             nodes.Add(id, (result, geometry));
             return result;
@@ -138,7 +194,7 @@ internal static class NativeBoardCorners
 
         private struct Geometry
         {
-            internal Bounds? Colliders, EnabledRenderers, Renderers, DisabledColliders;
+            internal Bounds? Colliders, EnabledRenderers, Renderers;
         }
 
         private static void Include(ref Bounds? aggregate, Bounds? next)
@@ -150,20 +206,38 @@ internal static class NativeBoardCorners
             aggregate = bounds;
         }
 
-        internal Corner? Quadrant(Vector3 center)
+        internal Corner? Quadrant(Vector3 center, float viewportDeadzone = 0.04f)
         {
             if (Camera != null)
             {
                 var viewport = Camera.WorldToViewportPoint(center);
-                if (viewport.z > 0) return Quadrant(viewport.x - 0.5f, viewport.y - 0.5f, 0.04f);
+                if (viewport.z > 0) return Quadrant(viewport.x - 0.5f, viewport.y - 0.5f, viewportDeadzone);
             }
-            Vector3 local = root.InverseTransformPoint(center) - origin;
-            return Quadrant(local.x, local.z, 0.001f);
+            Vector3 local = root.InverseTransformPoint(center) - LocalOrigin();
+            return Quadrant(local.x, local.z, viewportDeadzone > 0f ? 0.001f : 0f);
+        }
+
+        private Vector3 LocalOrigin()
+        {
+            if (originResolved) return origin;
+            originResolved = true;
+            try
+            {
+                var plane = board.FindCollider("DragPlane");
+                if (plane != null && plane.bounds.size.sqrMagnitude > 0)
+                {
+                    origin = root.InverseTransformPoint(plane.bounds.center);
+                    return origin;
+                }
+            }
+            catch { }
+            origin = Vector3.zero;
+            return origin;
         }
 
         private static Corner? Quadrant(float x, float y, float deadzone)
         {
-            if (Math.Abs(x) < deadzone || Math.Abs(y) < deadzone) return null;
+            if (deadzone > 0f ? (Math.Abs(x) < deadzone || Math.Abs(y) < deadzone) : (x == 0f || y == 0f)) return null;
             if (x < 0) return y > 0 ? Corner.TopLeft : Corner.BottomLeft;
             return y > 0 ? Corner.TopRight : Corner.BottomRight;
         }
@@ -223,7 +297,7 @@ internal static class NativeBoardCorners
     {
         var bounds = collider == null ? default : collider.bounds;
         var center = bounds.size.sqrMagnitude > 0 ? bounds.center : transform.position;
-        var corner = BoardCornerLists.Token(transform.name) ?? scene.AncestorCorner(transform) ?? scene.Quadrant(center);
+        var corner = scene.AncestorCorner(transform) ?? BoardCornerLists.Token(transform.name) ?? scene.Quadrant(center);
         int? x = null, y = null;
         Collider hitTop = null;
         var camera = scene.Camera;

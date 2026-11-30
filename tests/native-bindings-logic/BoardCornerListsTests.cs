@@ -13,8 +13,11 @@ internal static class BoardCornerListsTests
         Blackrock();
         Darkmoon();
         Cataclysm();
+        DuplicateClaimPreservesSingleCornerParent();
+        AmbientFxDoesNotSplitCorner();
+        DeadZoneInteractiveStaysCovered();
         TransferExposesCrossCornerAncestor();
-        Console.WriteLine("PASS board corner lists (7 boards, tokens, all-corner shutdown, idempotency, nulls and duplicates)");
+        Console.WriteLine("PASS board corner lists (7 boards, tokens, edge cases, all-corner shutdown, idempotency, nulls and duplicates)");
     }
 
     private static void Tokens()
@@ -23,6 +26,7 @@ internal static class BoardCornerListsTests
             ("tl", Corner.TopLeft), ("LOOT-TR Candle", Corner.TopRight), ("Ground_Top_Left", Corner.TopLeft),
             ("Group-Top-Right-Fog", Corner.TopRight), ("UNG_BottomLeft", Corner.BottomLeft),
             ("Border Bottom_Right", Corner.BottomRight), ("DMF_BL_Eyedude", Corner.BottomLeft), ("Fx-Bottom-Right", Corner.BottomRight),
+            ("BL(Clone)", Corner.BottomLeft), ("TR (Clone)", Corner.TopRight), ("Clickables_TL(Clone)(Clone)", Corner.TopLeft),
             ("Bottle", null), ("TRain", null), ("Bright", null), ("TopLeftGround", null), ("Fx.BL", null), ("TL_FX_BR", null)
         })
             Require(BoardCornerLists.Token(name) == expected, "corner token " + name);
@@ -110,12 +114,46 @@ internal static class BoardCornerListsTests
     private static void Cataclysm()
     {
         var offset = new Node(1, "Offset", ancestorCorner: Corner.TopLeft, ownGeometry: true);
-        var controller = new Node(2, "TR_CataclysmEvent_Controller", interactive: true);
-        var drum = new Node(3, "BL_Drum_Clickable", spatialCorner: Corner.TopLeft, interactive: true, ownGeometry: true);
+        // Live board 143 puts copy-pasted BL_-prefixed props inside Board_CATA/TR/TR_CataclysmEvent_Controller/BaseClickables_TR.
+        var trBarrel = new Node(10, "BL_Barrel_Clickable", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
+        var trHorn = new Node(11, "BL_Horn_Clickable", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
+        var trBase = new Node(12, "BaseClickables_TR", ancestorCorner: Corner.TopRight, interactive: true, ownGeometry: false, children: new[] { trBarrel, trHorn });
+        var controller = new Node(2, "TR_CataclysmEvent_Controller", ancestorCorner: Corner.TopRight, interactive: true, ownGeometry: false, children: new[] { trBase });
+        var drum = new Node(3, "BL_Drum_Clickable", ancestorCorner: Corner.BottomLeft, spatialCorner: Corner.TopLeft, interactive: true, ownGeometry: true);
         var sets = Lists(new[] { offset, Group(4, "Clickables_TL") }, new[] { controller, Group(5, "TR", controller) },
             new[] { Group(6, "BL_CataclysmEvent_Controller", drum) }, new[] { Group(7, "BR_CATA_Prefab") });
         var result = Normalize(143, sets, sets, changed: false);
-        Require(ReferenceEquals(sets, result.Lists), "already-scoped Cataclysm lists retain identity");
+        Require(ReferenceEquals(sets, result.Lists), "already-scoped Cataclysm lists retain identity even with BL_-named children under TR");
+    }
+
+    private static void DuplicateClaimPreservesSingleCornerParent()
+    {
+        var child = new Node(1, "Prop", ancestorCorner: Corner.BottomLeft, spatialCorner: Corner.BottomLeft, interactive: true, ownGeometry: true);
+        var parent = new Node(2, "BL_MeshParent", spatialCorner: Corner.BottomLeft, interactive: true, ownGeometry: true, children: new[] { child });
+        var result = Normalize(99, Lists(right: new[] { parent }, bottomLeft: new[] { parent }),
+            Lists(bottomLeft: new[] { parent }));
+        Require(result.Moved == 1 && result.Expanded == 0, "duplicate-claimed BL parent stays intact in BL without stripping parent mesh");
+    }
+
+    private static void AmbientFxDoesNotSplitCorner()
+    {
+        var clickable = Prop(1, "Torch", Corner.TopLeft);
+        var ambientFx = new Node(2, "FloatingMote", spatialCorner: Corner.BottomRight, interactive: false, ownGeometry: false);
+        var group = new Node(3, "CornerProps", interactive: true, ownGeometry: false, children: new[] { clickable, ambientFx });
+        var input = Lists(left: new[] { group });
+        var result = Normalize(98, input, input, changed: false);
+        Require(ReferenceEquals(input, result.Lists), "unlabeled non-interactive ambient FX does not split a TL corner container");
+    }
+
+    private static void DeadZoneInteractiveStaysCovered()
+    {
+        var deadZoneFallback = new Node(1, "NearCenterProp", null, null, Corner.BottomLeft, interactive: true, ownGeometry: true);
+        var exactCenter = new Node(2, "ExactCenterProp", null, null, null, interactive: true, ownGeometry: true);
+        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter);
+        var result = Normalize(97, Lists(left: new[] { shared }, right: new[] { shared }, bottomLeft: new[] { shared }, bottomRight: new[] { shared }),
+            Lists(left: new[] { exactCenter }, right: new[] { exactCenter }, bottomLeft: new[] { deadZoneFallback, exactCenter }, bottomRight: new[] { exactCenter }));
+        Require(BoardCornerLists.Corners.Any(c => Hidden(result, deadZoneFallback, c)), "dead-zone interactive child stays covered by nearest quadrant");
+        Require(BoardCornerLists.Corners.Any(c => Hidden(result, exactCenter, c)), "exact-center interactive child stays covered on all-corner shutdown");
     }
 
     private static void TransferExposesCrossCornerAncestor()
@@ -123,7 +161,7 @@ internal static class BoardCornerListsTests
         var child = new Node(1, "Decor", spatialCorner: Corner.BottomRight, ownGeometry: true);
         var parent = new Node(2, "Parent", spatialCorner: Corner.TopRight, interactive: true, children: new[] { child });
         var result = Normalize(1, Lists(bottomRight: new[] { child, parent }), Lists(bottomRight: new[] { child }));
-        Require(result.Expanded == 1 && result.Moved == 1, "moving the parent exposes its cross-corner child in the same normalization");
+        Require(result.Expanded == 1 && result.Moved == 0, "cross-corner parent with child claimed here expands cleanly");
     }
 
     private static Node Group(int id, string name, params Node[] children) => new Node(id, name, children: children);
