@@ -444,6 +444,7 @@ internal static class NativeRunModes
     private static bool TrySettleFight()
     {
         var match = fightMatch;
+        LocalProfile profile = LocalLadder.Profile;
         RunFightResult result;
         RunState run;
         try
@@ -455,7 +456,7 @@ internal static class NativeRunModes
 #if ENGINE_SOURCE
             additions = SabberStoneCore.Actions.RunDeckRules.Of(match.Game.Player1);
 #endif
-            run = LocalLadder.Profile.ResolveRunFight(fightEngine, fightId, result, additions);
+            run = profile.ResolveRunFight(fightEngine, fightId, result, additions);
         }
         catch (Exception error)
         {
@@ -463,6 +464,7 @@ internal static class NativeRunModes
             return false;
         }
         phase = FightPhase.Ended;
+        if (run.Status != RunStatus.Active && run.BossesDefeated > 0) NativeCrafting.RefreshProfileDust(profile);
         Trace("fight " + fightId + " " + result + " -> run " + run.Status + " round=" + run.Round + " next=" + (run.NextBoss ?? "-")
             + " offer=" + (run.Offer?.Kind.ToString() ?? "-"));
         // The ladder's screen state follows every staged match; a run fight releases it here (it has no ladder receipt).
@@ -568,48 +570,29 @@ internal static class NativeRunModes
     // until the adventure screen is settled and the run-end banner ("Dungeon cleared with ...") is closed, then show
     // together in one batch: the currencies and packs first, the card backs behind them, so neither can overlap or drop
     // the other. Dismissed, they count as shown — and only then: closing the game with the popup up re-presents the same
-    // receipts next launch, never re-granting them.
-    private static bool presentingRewards;
-    // Bumped by every batch: a dismissal callback only clears presentingRewards while its batch is still the newest one, so
-    // a late callback from a batch the watchdog already stood down cannot end a newer batch's presentation.
-    private static int presentationToken;
-    private static RunDefinition rewardsWaiting;
-    // The batch under the client's display (LoadAndDisplayRewards), waiting for its callback: what it holds, since when,
-    // and what a fallback notice would say. Exactly these receipts and backs are acknowledged when it ends.
-    private static RunDefinition presentingDefinition;
-    private static List<string> presentingReceiptIds = new List<string>();
-    private static List<int> presentingBackIds = new List<int>();
-    private static string presentingSummary;
-    private static float presentingSince;
-    private const float PresentationTimeoutSeconds = 60f;
+    // receipts next launch, never re-granting them. Retire can also show on the Modes screen it returns to.
+    private static (RunDefinition Definition, bool AfterRetire)? rewardsWaiting;
+    private static RunRewardPresentation presentingRewards;
 
-    private static void QueueRunRewards(RunDefinition definition)
+    private static void QueueRunRewards(RunDefinition definition, bool afterRetire = false)
     {
-        if (definition != null) rewardsWaiting = definition;
+        if (definition != null) rewardsWaiting = (definition, afterRetire);
     }
 
     private static void PresentWaitingRunRewards()
     {
-        // Watchdog (NativeRewardUI's presentation fallback, bounded like its load timeout): the client's
-        // LoadAndDisplayRewards owes a callback, and a silent failure (a prefab that never loads) must not leave
-        // presentingRewards held forever, stalling every later popup. It only ever fires on a load that stalled BEFORE
-        // showing: once the batch is on screen (the client's reward display, or any dialog or popup over it) the callback
-        // is waiting on the player, not a stall, so the clock restarts while it is visible and a display that closes
-        // without its callback still gets one full stall window. After the timeout the batch is acknowledged with a
-        // plain notice instead — the grants were already committed with the run's end, so the player is told what they
-        // got and nothing waits on a presentation that will never answer. A late real callback after it is harmless:
-        // acknowledging the same ids again credits nothing.
-        if (presentingRewards && RewardPresentationVisible()) presentingSince = UnityEngine.Time.realtimeSinceStartup;
-        if (presentingRewards && UnityEngine.Time.realtimeSinceStartup - presentingSince > PresentationTimeoutSeconds)
+        if (presentingRewards != null)
         {
-            presentationToken++;
-            presentingRewards = false;
-            log?.LogWarning("RUNMODE run rewards not presented in " + (int)PresentationTimeoutSeconds + " s; falling back to a notice");
-            FallbackNotice(presentingDefinition, presentingReceiptIds, presentingBackIds, presentingSummary);
+            presentingRewards.Update();
+            return;
         }
-        if (rewardsWaiting == null || presentingRewards || !SceneMgr.IsInitialized() || SceneMgr.Get().IsTransitioning()
-            || SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE || BannerManager.Get()?.IsShowing == true) return;
-        RunDefinition definition = rewardsWaiting;
+        if (!(rewardsWaiting is { } waiting) || !NativeUIProbe.SceneSettled) return;
+        var mode = SceneMgr.Get().GetMode();
+        if (mode != SceneMgr.Mode.ADVENTURE && !(waiting.AfterRetire && mode == SceneMgr.Mode.GAME_MODE)) return;
+        var popups = PopupDisplayManager.Get();
+        if (popups?.RewardPopups == null || popups.IsShowing || RewardBoxesDisplay.Get() != null
+            || BannerManager.Get()?.IsShowing == true || DialogManager.Get()?.ShowingDialog() == true) return;
+        RunDefinition definition = waiting.Definition;
         rewardsWaiting = null;
         LocalProfile profile = LocalLadder.Profile;
         if (profile == null) return;
@@ -631,32 +614,123 @@ internal static class NativeRunModes
                 catch (Exception error) { log?.LogError("RUNMODE run rewards not marked shown: " + error.Message); }
             return;
         }
-        presentingRewards = true;
-        presentingSince = UnityEngine.Time.realtimeSinceStartup;
-        presentingDefinition = definition;
-        presentingReceiptIds = receiptIds;
-        presentingBackIds = backs;
-        presentingSummary = Summary(gold, dust, receipts.Sum(receipt => receipt.PackTypes.Count), backs);
-        Trace("run rewards shown: gold=" + gold + " dust=" + dust + " backs=" + string.Join(",", backs));
-        int token = ++presentationToken;
-        try
+        string summary = Summary(gold, dust, receipts.Sum(receipt => receipt.PackTypes.Count), backs);
+        presentingRewards = new RunRewardPresentation(waiting, items, receiptIds, backs, summary);
+        presentingRewards.LoadNext();
+    }
+
+    // LoadAndDisplayRewards gives callers only a final dismissal callback. Use the same native item UI with an explicit
+    // load callback so the watchdog runs only while the current prefab is loading, including between items.
+    private sealed class RunRewardPresentation
+    {
+        private const float LoadTimeoutSeconds = 60f;
+        private readonly (RunDefinition Definition, bool AfterRetire) request;
+        private readonly List<RewardData> items;
+        private readonly List<string> receiptIds;
+        private readonly List<int> backs;
+        private readonly string summary;
+        private readonly PegasusScene scene = SceneMgr.Get().GetScene();
+        private Reward reward;
+        private int next;
+        private float loadStarted;
+
+        internal RunRewardPresentation((RunDefinition Definition, bool AfterRetire) request, List<RewardData> items,
+            List<string> receiptIds, List<int> backs, string summary)
         {
-            RewardUtils.LoadAndDisplayRewards(items, () => {
-                // Only the newest batch clears the flag (the token): a late callback from one the watchdog stood down
-                // must not end a newer batch's presentation while its popup is still up.
-                if (token == presentationToken) presentingRewards = false;
-                Trace("run rewards dismissed");
-                // The batch's own lists, not the fields: a late callback after a newer batch began acknowledges only
-                // what it presented.
-                RunPresented(definition, receiptIds, backs);
-            });
+            this.request = request;
+            this.items = items;
+            this.receiptIds = receiptIds;
+            this.backs = backs;
+            this.summary = summary;
         }
-        catch (Exception error)
+
+        private bool InScene => NativeUIProbe.SceneSettled && SceneMgr.Get().GetScene() == scene;
+
+        internal void Update()
         {
-            log?.LogError("RUNMODE run rewards not shown: " + error);
-            presentationToken++;
-            presentingRewards = false;
-            FallbackNotice(definition, receiptIds, backs, presentingSummary);
+            if (!InScene || (reward is { } && reward == null))
+            {
+                presentingRewards = null;
+                ReleaseReward();
+                if (rewardsWaiting == null) rewardsWaiting = request;
+            }
+            else if (reward is null && Time.realtimeSinceStartup - loadStarted > LoadTimeoutSeconds)
+                FallBack("reward asset did not load within " + (int)LoadTimeoutSeconds + " s");
+        }
+
+        internal void LoadNext()
+        {
+            loadStarted = Time.realtimeSinceStartup;
+            try { items[next++].LoadRewardObject(Loaded); }
+            catch (Exception error) { FallBack(error.ToString()); }
+        }
+
+        private void Loaded(Reward loaded, object _)
+        {
+            if (loaded == null) return;
+            if (presentingRewards != this || !InScene)
+            {
+                UnityEngine.Object.Destroy(loaded.gameObject);
+                return;
+            }
+            reward = loaded;
+            try
+            {
+                if (!PopupDisplayManager.Get().RewardPopups.DisplayRewardObject(reward, OnShown))
+                {
+                    FallBack("native reward display refused the item");
+                    return;
+                }
+                reward.ScreenEffectsHandle.StartEffect(ScreenEffectParameters.BlurVignetteDesaturatePerspective);
+                Trace("run reward shown: " + next + "/" + items.Count + " (" + summary + ")");
+            }
+            catch (Exception error) { FallBack(error.ToString()); }
+        }
+
+        private void OnShown(object _)
+        {
+            if (presentingRewards != this || reward == null || !InScene) return;
+            reward.RegisterClickListener(Dismiss);
+            reward.EnableClickCatcher(true);
+        }
+
+        private void Dismiss(Reward clicked, object _)
+        {
+            clicked.RemoveClickListener(Dismiss);
+            clicked.EnableClickCatcher(false);
+            clicked.RegisterHideListener(OnHidden, null);
+            clicked.Hide(animate: true);
+        }
+
+        private void OnHidden(object _)
+        {
+            if (presentingRewards != this || !InScene) return;
+            ReleaseReward();
+            if (next < items.Count) LoadNext();
+            else
+            {
+                presentingRewards = null;
+                Trace("run rewards dismissed");
+                RunPresented(request.Definition, receiptIds, backs);
+            }
+        }
+
+        private void ReleaseReward()
+        {
+            if (reward != null)
+            {
+                reward.ScreenEffectsHandle.StopEffect();
+                UnityEngine.Object.Destroy(reward.gameObject);
+            }
+            reward = null;
+        }
+
+        private void FallBack(string reason)
+        {
+            presentingRewards = null;
+            ReleaseReward();
+            log?.LogWarning("RUNMODE run rewards not presented: " + reason + "; falling back to a notice");
+            FallbackNotice(request.Definition, receiptIds, backs, summary);
         }
     }
 
@@ -682,13 +756,6 @@ internal static class NativeRunModes
     private static void FallbackNotice(RunDefinition definition, List<string> receiptIds, List<int> backs, string summary) =>
         Notice("The run's rewards were already added to your profile: " + summary + ".",
             () => RunPresented(definition, receiptIds, backs));
-
-    // Whether the batch is on screen right now: the client's reward display itself, or any dialog or popup over it (the
-    // same openness the readiness checks in NativeUIProbe read).
-    private static bool RewardPresentationVisible() =>
-        RewardBoxesDisplay.Get() != null
-        || DialogManager.Get()?.ShowingDialog() == true
-        || PopupDisplayManager.Get()?.IsShowing == true;
 
     // What the fallback notice says the batch credited.
     private static string Summary(int gold, int dust, int packs, List<int> backs)
@@ -789,8 +856,9 @@ internal static class NativeRunModes
                 // wait on that marker: it queues the moment the retire itself is saved.
                 if (run != null && run.Status == RunStatus.Active)
                 {
-                    profile.RetireRun(engine);
-                    QueueRunRewards(definition);
+                    RunState retired = profile.RetireRun(engine);
+                    if (retired.BossesDefeated > 0) NativeCrafting.RefreshProfileDust(profile);
+                    QueueRunRewards(definition, afterRetire: true);
                 }
                 break;
         }
