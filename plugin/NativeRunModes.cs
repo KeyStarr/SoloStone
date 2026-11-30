@@ -251,10 +251,11 @@ internal static class NativeRunModes
         {
             string presentingFight = fightId;
             PetMomentActive = true;
+            petLastProgress = Time.realtimeSinceStartup;
             if (NativePetMoment.PresentRunFight(fightId, xp, () => {
                 if (!PetMomentActive || fightId != presentingFight) return;
                 PetMomentActive = false;
-                LeaveEndScreen();
+                if (SceneMgr.IsInitialized() && InPetScene(SceneMgr.Get())) LeaveEndScreen();
             })) return false;
             PetMomentActive = false;
         }
@@ -271,6 +272,7 @@ internal static class NativeRunModes
 
     private static bool leaving;
     internal static bool PetMomentActive { get; private set; }
+    private static float petLastProgress;
     private static int continued = -1, saveRefusals;
     // How often the end screen's continue may find the result unsaved before the fight is given up. The first refusals only
     // ask to try again (a save file can be busy for a moment): a save that refuses the result every time would otherwise hold
@@ -555,11 +557,6 @@ internal static class NativeRunModes
         if (scene == null || scene.GetMode() == SceneMgr.Mode.GAMEPLAY || scene.IsTransitioning()) return;
         if (phase == FightPhase.Settling && !TrySettleFight()) GiveUpFight();
         if (phase != FightPhase.Ended) return;
-        if (PetMomentActive)
-        {
-            PetMomentActive = false;
-            NativePetMoment.RetireRunFight();
-        }
         Trace("fight " + fightId + " left its game scene for " + scene.GetMode());
         phase = FightPhase.None; fightId = null; fightEngine = null; fightMatch = null; leaving = false;
         var xp = fightXp;
@@ -573,6 +570,22 @@ internal static class NativeRunModes
         if (petChanged) NativeUIProbe.PendingSilentPets = true;
         try { NativeUIProbe.RefreshCoreProgression(); }
         catch (Exception error) { log?.LogWarning("RUNMODE collection refresh: " + error.Message); }
+    }
+
+    private static bool InPetScene(SceneMgr scene) => scene != null
+        && scene.GetMode() == SceneMgr.Mode.GAMEPLAY && !scene.IsTransitionNowOrPending();
+
+    internal static void UpdatePetMoment()
+    {
+        if (!PetMomentActive) return;
+        bool inScene = SceneMgr.IsInitialized() && InPetScene(SceneMgr.Get());
+        if (inScene && NativePetMoment.RunFightAwaitingPlayer) petLastProgress = Time.realtimeSinceStartup;
+        if (inScene && Time.realtimeSinceStartup - petLastProgress < LocalResultsFlow.PetStallSeconds) return;
+        PetMomentActive = false;
+        NativePetMoment.RetireRunFight();
+        if (!inScene) return;
+        log?.LogWarning("RUNMODE pet XP presentation stalled; continuing to adventure");
+        LeaveEndScreen();
     }
 
     internal static void Open()

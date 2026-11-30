@@ -34,7 +34,11 @@ internal static class NativePetMoment
             postfix: new HarmonyMethod(typeof(NativePetMoment), nameof(AfterPetScroll)));
     }
 
-    internal static void Update() => step?.Update();
+    internal static void Update()
+    {
+        if (NativeRunModes.PetMomentActive) NativeRunModes.UpdatePetMoment();
+        step?.Update();
+    }
 
     internal static bool PresentRunFight(string fightId, RunFightXp xp, Action finished)
     {
@@ -42,10 +46,15 @@ internal static class NativePetMoment
             MatchId = fightId, Pet = xp.PetFamily, PetXpBefore = xp.PetXpBefore, PetXpAfter = xp.PetXpAfter,
         };
         if (step == null || !receipt.HasPetXp) return false;
+        // The scroll can change the equipped pet. Publish the saved XP first so that refresh cannot queue a second event.
+        NativeUIProbe.PendingSilentPets = true;
+        try { NativeUIProbe.RefreshPets(false); }
+        catch (Exception error) { log?.LogWarning("RUNMODE pet XP cache: " + error.Message); }
         step.Present(receipt, finished, finished);
         return true;
     }
 
+    internal static bool RunFightAwaitingPlayer => step?.AwaitingPlayer == true;
     internal static void ContinueRunFight() => step?.ContinueClicked();
     internal static void RetireRunFight() => step?.Retire();
 
