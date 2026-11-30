@@ -103,14 +103,16 @@ internal static partial class Program
         bool thinkingHover = false;
         for (int frame = 0; frame < 1000 && match.NpcRunner.Active && !thinkingHover; frame++)
         {
+            int packetCursor = userUi.Count;
             now += 50;
             match.TickNpc();
-            thinkingHover = match.NpcRunner.State == NpcTurnState.Thinking && userUi.Any(packet =>
+            thinkingHover = match.NpcRunner.State == NpcTurnState.Thinking && userUi.Skip(packetCursor).Any(packet =>
                 packet.PlayerId == game.Player2.PlayerId && packet.HasMouseInfo && bossCards.Contains(packet.MouseInfo.OverCard));
         }
         Check(thinkingHover, "boss focuses its own card during Thinking");
+        int beforeStop = userUi.Count;
         match.StopNpc();
-        Check(userUi.All(packet => packet.HasMouseInfo) && userUi.Last().MouseInfo.OverCard == 0,
+        Check(userUi.Count == beforeStop + 1 && userUi.All(packet => packet.HasMouseInfo) && userUi.Last().MouseInfo.OverCard == 0,
             "boss sends hover only and clears focus on stop");
     }
 
