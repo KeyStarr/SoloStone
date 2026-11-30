@@ -117,15 +117,16 @@ internal static class BoardCornerListsTests
     {
         var offset = new Node(1, "Offset", ancestorCorner: Corner.TopLeft, ownGeometry: true);
         // Live board 143 puts copy-pasted BL_-prefixed props inside Board_CATA/TR/TR_CataclysmEvent_Controller/BaseClickables_TR.
-        var trBarrel = new Node(10, "BL_Barrel_Clickable", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
+        var trCollider = new Node(13, "Collider", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
+        var trBarrel = new Node(10, "BL_Barrel_Clickable", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true, children: new[] { trCollider });
         var trHorn = new Node(11, "BL_Horn_Clickable", ancestorCorner: Corner.TopRight, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
         var trBase = new Node(12, "BaseClickables_TR", ancestorCorner: Corner.TopRight, interactive: true, ownGeometry: false, children: new[] { trBarrel, trHorn });
         var controller = new Node(2, "TR_CataclysmEvent_Controller", ancestorCorner: Corner.TopRight, interactive: true, ownGeometry: false, children: new[] { trBase });
         var drum = new Node(3, "BL_Drum_Clickable", ancestorCorner: Corner.BottomLeft, spatialCorner: Corner.TopLeft, interactive: true, ownGeometry: true);
-        var sets = Lists(new[] { offset, Group(4, "Clickables_TL") }, new[] { controller, Group(5, "TR", controller) },
+        var sets = Lists(new[] { offset, Group(4, "Clickables_TL") }, new[] { controller, Group(5, "TR", controller), trCollider },
             new[] { Group(6, "BL_CataclysmEvent_Controller", drum) }, new[] { Group(7, "BR_CATA_Prefab") });
         var result = Normalize(143, sets, sets, changed: false);
-        Require(ReferenceEquals(sets, result.Lists), "already-scoped Cataclysm lists retain identity even with BL_-named children under TR");
+        Require(ReferenceEquals(sets, result.Lists), "already-scoped Cataclysm lists retain identity even with BL_-named children and nested colliders under TR");
     }
 
     private static void DuplicateClaimPreservesSingleCornerParent()
@@ -168,6 +169,13 @@ internal static class BoardCornerListsTests
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentCollider, c)), "dead-center parent owning collider stays covered instead of recursing into mesh child");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentWithNamedDecor, c)), "dead-center parent owning collider stays covered even with named decorative child");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentWithInteractiveChild, c)), "dead-center parent owning collider stays covered even with interactive child");
+
+        // Dead-center parent in BL whose child handle is explicitly claimed by TR keeps its own collider covered in BL.
+        var claimedHandle = Prop(10, "CenterHandle", Corner.TopRight);
+        var claimedParent = new Node(11, "DeadCenterParent", null, null, null, true, true, true, claimedHandle);
+        var claimedResult = Normalize(97, Lists(right: new[] { claimedHandle }, bottomLeft: new[] { claimedParent }),
+            Lists(right: new[] { claimedHandle }, bottomLeft: new[] { claimedParent }), changed: false);
+        Require(Hidden(claimedResult, claimedParent, Corner.BottomLeft), "dead-center collider parent stays covered even when a child is claimed by TR");
     }
 
     private static void SingleForeignPropInUnscopedContainer()
@@ -181,6 +189,14 @@ internal static class BoardCornerListsTests
             && !Hidden(result, foreign, Corner.BottomLeft) && Hidden(result, foreign, Corner.TopRight)
             && !Hidden(result, blAmbient, Corner.TopRight) && Hidden(result, blAmbient, Corner.BottomLeft),
             "unscoped BL container with TR prop and BL ambient expands so TR hides only TR_Prop and BL keeps BL ambient");
+
+        // Nested unscoped wrappers (Outer -> Inner(TR_Prop, BL_Ambient)) must also expand instead of moving Inner into TR.
+        var inner = new Node(4, "Inner", null, Corner.TopRight, Corner.TopRight, false, true, false, foreign, blAmbient);
+        var outer = new Node(5, "Outer", null, Corner.TopRight, Corner.TopRight, false, true, false, inner);
+        var nested = Normalize(96, Lists(bottomLeft: new[] { outer }), Lists(right: new[] { foreign }, bottomLeft: new[] { blAmbient }));
+        Require(nested.Expanded == 2 && nested.Moved == 0
+            && !Hidden(nested, blAmbient, Corner.TopRight) && Hidden(nested, blAmbient, Corner.BottomLeft),
+            "nested unscoped BL wrapper splits so BL ambient never moves to TR");
     }
 
     private static void ToggleTrackerPreservesInactiveAndSharedSuppression()
@@ -189,29 +205,32 @@ internal static class BoardCornerListsTests
         var shared = new FakeProp("shared", active: true);
         var initiallyInactive = new FakeProp("inactive", active: false);
         var initiallyActive = new FakeProp("active", active: true);
+        var destroyed = new FakeProp("destroyed", active: true);
         tracker.Track(shared);
         tracker.Track(initiallyInactive);
         tracker.Track(initiallyActive);
+        tracker.Track(destroyed);
 
-        var tl = new List<FakeProp> { shared };
+        var tl = new List<FakeProp> { destroyed, shared };
         var bl = new List<FakeProp> { shared, initiallyInactive, initiallyActive };
 
         void Disable(Corner corner, List<FakeProp> list)
         {
-            tracker.OnDisable(corner, list, p => p.Active);
-            foreach (var p in list) p.Active = false;
+            tracker.OnDisable(corner, list, p => p.Destroyed ? (bool?)null : p.Active);
+            foreach (var p in list) if (!p.Destroyed) p.Active = false;
         }
         void Enable(Corner corner, List<FakeProp> list)
         {
-            var run = tracker.FilterEnable(corner, list, p => p.Active) ?? list;
-            foreach (var p in run) { p.Active = true; p.Wakes++; }
+            var run = tracker.FilterEnable(corner, list, p => p.Destroyed ? (bool?)null : p.Active) ?? list;
+            foreach (var p in run) if (!p.Destroyed) { p.Active = true; p.Wakes++; }
         }
 
-        // Disable BL, disable TL, then enable TL: shared prop must remain inactive while BL still suppresses it.
+        // Disable BL, disable TL, destroy one asset, then enable TL: destroyed asset must not break shared suppression.
         Disable(Corner.BottomLeft, bl);
         Disable(Corner.TopLeft, tl);
+        destroyed.Destroyed = true;
         Enable(Corner.TopLeft, tl);
-        Require(!shared.Active && shared.Wakes == 0, "early TL enable does not wake prop still suppressed by BL");
+        Require(!shared.Active && shared.Wakes == 0, "early TL enable with a destroyed entry still respects BL suppression");
 
         // Second disable on BL must not overwrite WasActive=true; subsequent enable wakes active props but not initiallyInactive.
         Disable(Corner.BottomLeft, bl);
@@ -227,7 +246,7 @@ internal static class BoardCornerListsTests
     private sealed class FakeProp
     {
         internal readonly string Name;
-        internal bool Active;
+        internal bool Active, Destroyed;
         internal int Wakes;
         internal FakeProp(string name, bool active) { Name = name; Active = active; }
     }

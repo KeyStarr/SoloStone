@@ -201,9 +201,9 @@ internal static class BoardCornerLists
             if (node.Children.Count == 0) return false;
             if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0)
             {
-                // Keep a dead-center node that directly owns an interaction component intact unless another corner
-                // explicitly claims a descendant, so its own Collider/PlayMakerFSM is never dropped from coverage.
-                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0) return false;
+                // Keep a dead-center node that directly owns an interaction component intact so its own Collider/FSM
+                // is never dropped from toggle coverage, even when a descendant is claimed by another corner.
+                if (node.OwnInteractive && !node.DirectCorner.HasValue) return false;
                 return true;
             }
             if (node.DirectCorner is Corner target && target != corner) return true;
@@ -218,7 +218,9 @@ internal static class BoardCornerLists
             foreach (var child in node.Children)
             {
                 Corner? owner = Resolve(child, allowFallback: true);
-                if (MustExpand(child, owner ?? source) || !owner.HasValue && !child.OwnInteractive && branches[child.Id].Classified != 0)
+                bool pureWrapper = !child.ExplicitCorner.HasValue && !child.OwnInteractive && !child.OwnGeometry && child.Children.Count != 0;
+                bool nestedForeignWrapper = pureWrapper && owner.HasValue && owner.Value != source && (Claims(child) & Bit(owner.Value)) == 0;
+                if (MustExpand(child, owner ?? source) || nestedForeignWrapper || !owner.HasValue && !child.OwnInteractive && branches[child.Id].Classified != 0)
                     Expand(child, source);
                 else if (owner.HasValue)
                 {
@@ -287,7 +289,7 @@ internal static class BoardCornerLists
         internal bool HasManaged => managed.Count != 0;
         internal void Track(T item) { if (item != null) managed.Add(item); }
 
-        internal void OnDisable(Corner corner, IReadOnlyList<T> list, Func<T, bool> isActiveSelf)
+        internal void OnDisable(Corner corner, IReadOnlyList<T> list, Func<T, bool?> activeState)
         {
             int i = (int)corner;
             if (disabled[i]) return;
@@ -298,15 +300,17 @@ internal static class BoardCornerLists
             {
                 var item = list[j];
                 if (item == null || !managed.Contains(item)) continue;
+                bool? active = activeState(item);
+                if (!active.HasValue) continue;
                 int held = suppressedBy.TryGetValue(item, out int mask) ? mask : 0;
-                if (held == 0) wasActive[item] = isActiveSelf(item);
+                if (held == 0) wasActive[item] = active.Value;
                 suppressedBy[item] = held | bit;
             }
         }
 
         // Returns null when every entry in list may run native SetActive(true), or a filtered list omitting
         // managed entries that are still suppressed by another disabled corner or were inactive before disable.
-        internal List<T> FilterEnable(Corner corner, IReadOnlyList<T> list, Func<T, bool> isActiveSelf)
+        internal List<T> FilterEnable(Corner corner, IReadOnlyList<T> list, Func<T, bool?> activeState)
         {
             int i = (int)corner;
             bool wasDisabled = disabled[i];
@@ -320,19 +324,28 @@ internal static class BoardCornerLists
                 bool holdInactive = false;
                 if (item != null && managed.Contains(item))
                 {
-                    int held = suppressedBy.TryGetValue(item, out int mask) ? mask : 0;
-                    int remaining = wasDisabled ? (held & ~bit) : held;
-                    if (remaining != 0)
+                    bool? active = activeState(item);
+                    if (!active.HasValue)
                     {
-                        suppressedBy[item] = remaining;
-                        holdInactive = true;
+                        suppressedBy.Remove(item);
+                        wasActive.Remove(item);
                     }
                     else
                     {
-                        if (held != 0) suppressedBy.Remove(item);
-                        bool savedActive = wasActive.TryGetValue(item, out bool active) && active;
-                        wasActive.Remove(item);
-                        holdInactive = !isActiveSelf(item) && !savedActive;
+                        int held = suppressedBy.TryGetValue(item, out int mask) ? mask : 0;
+                        int remaining = wasDisabled ? (held & ~bit) : held;
+                        if (remaining != 0)
+                        {
+                            suppressedBy[item] = remaining;
+                            holdInactive = true;
+                        }
+                        else
+                        {
+                            if (held != 0) suppressedBy.Remove(item);
+                            bool savedActive = wasActive.TryGetValue(item, out bool saved) && saved;
+                            wasActive.Remove(item);
+                            holdInactive = !active.Value && !savedActive;
+                        }
                     }
                 }
                 if (holdInactive)

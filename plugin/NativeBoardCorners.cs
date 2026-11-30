@@ -50,11 +50,11 @@ internal static class NativeBoardCorners
             var list = ReadLists(__instance)[(int)corner];
             if (!__1)
             {
-                summary.Tracker.OnDisable(corner, list, obj => obj.activeSelf);
+                summary.Tracker.OnDisable(corner, list, obj => obj == null ? (bool?)null : obj.activeSelf);
                 return;
             }
             // Temporarily omit originally-inactive or still-suppressed managed objects so native enable never wakes them.
-            var filtered = summary.Tracker.FilterEnable(corner, list, obj => obj.activeSelf);
+            var filtered = summary.Tracker.FilterEnable(corner, list, obj => obj == null ? (bool?)null : obj.activeSelf);
             if (filtered != null)
             {
                 __state = list;
@@ -266,9 +266,10 @@ internal static class NativeBoardCorners
 
         internal Corner? AncestorCorner(Transform transform)
         {
+            Corner? outermost = null;
             for (var parent = transform.parent; parent != null && parent != root; parent = parent.parent)
-                if (BoardCornerLists.Token(parent.name) is Corner hint) return hint;
-            return null;
+                if (BoardCornerLists.Token(parent.name) is Corner hint) outermost = hint;
+            return outermost;
         }
     }
 
