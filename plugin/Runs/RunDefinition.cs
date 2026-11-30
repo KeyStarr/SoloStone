@@ -11,7 +11,7 @@ public enum RunRewardKind { Loot, PassiveTreasure, ActiveTreasure }
 public sealed class RunClientIds
 {
     // The client's own ids for the adventure: its Dungeon Crawl display reads the run from the server save key.
-    public int Adventure, Mode, Scenario, Wing, ServerKey, ClientKey, Board;
+    public int Adventure, Mode, Scenario, Wing, ServerKey, ClientKey, Board, BossCardBack;
 }
 
 public sealed class RunRound
@@ -57,8 +57,7 @@ public sealed class RunBucket
     public string Id, Class, Title, Source;
     // The cards the bundle offers: the source's list minus Excluded.
     public IReadOnlyList<string> Cards;
-    // Cards the source lists that the bundle leaves out by the project's choice (Zephrys the Great in the Unique bundles:
-    // his "perfect card" wish is not documented). Kept in the file so the list still matches its source.
+    // Cards the bundle leaves out. Kept in the file so the list still matches its source.
     public IReadOnlyList<string> Excluded;
     // "pool": "class" (Dungeon Run's Mage, Priest and Warlock "Unique" bundles): the bundle draws from the listed cards and
     // every collectible card of the class, three different cards the run deck does not hold yet.
@@ -125,6 +124,7 @@ public sealed class RunDefinition
             ServerKey = Positive(NpcWorldJson.Integer(client, "serverKey"), "client.serverKey"),
             ClientKey = Positive(NpcWorldJson.Integer(client, "clientKey"), "client.clientKey"),
             Board = Positive(NpcWorldJson.Integer(client, "board"), "client.board"),
+            BossCardBack = NonNegative(client.ContainsKey("bossCardBack") ? NpcWorldJson.Integer(client, "bossCardBack") : 0, "client.bossCardBack"),
         };
         var health = NpcWorldJson.Object(root.TryGetValue("playerHealth", out object healthValue) ? healthValue : null);
         definition.BaseHealth = Positive(NpcWorldJson.Integer(health, "base"), "playerHealth.base");

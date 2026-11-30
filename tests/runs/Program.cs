@@ -68,6 +68,7 @@ internal static class Program
             RunDefinition definition = RunDefinition.Parse(File.ReadAllText(file));
             definitions.Add(definition);
             Check(Path.GetFileName(file) == definition.Id + "-v" + definition.Version + ".json", file + ": file name is <id>-v<version>.json");
+            if (definition.Id == "loot") Check(definition.Client.BossCardBack == 119, "loot: bosses use the Candle King card back (119)");
 
             var ids = definition.Classes.SelectMany(c => c.Deck)
                 .Concat(definition.Bosses.SelectMany(b => b.AllCards()))
@@ -109,10 +110,6 @@ internal static class Program
         Check(loot.Client.Scenario == 2663 && loot.Client.ServerKey == 24 && loot.Client.ClientKey == 42, "loot: client ids");
         Check(loot.Classes.Count == 9 && loot.Classes.All(c => c.Deck.Count == 10), "loot: nine classes with ten-card start decks");
         Check(loot.Rounds.Count == 8 && loot.Round(8).BossStartingMana == 2, "loot: eight rounds, the final boss starts with 2 mana");
-        // The Unique bundles leave out Zephrys the Great (undocumented wish); no other bundle excludes anything.
-        Check(loot.Buckets.Where(b => b.Excluded.Count > 0).Select(b => b.Id).OrderBy(id => id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
-            && loot.Buckets.Where(b => b.Excluded.Count > 0).All(b => b.Excluded.SequenceEqual(new[] { "ULD_003" }) && !b.Cards.Contains("ULD_003") && b.Cards.Count == 3),
-            "loot: the Unique bundles leave out Zephrys the Great");
         // Potion of Vitality doubles the starting Health at the start of each fight; the run screen shows the doubled value.
         Check(loot.DoubleStartingHealth.SequenceEqual(new[] { "LOOTA_800" }), "loot: Potion of Vitality doubles the starting Health");
         // Treasure Coffers (Treasure Vault) add one of the active treasures; the engine keeps its own copy of the list.
@@ -138,6 +135,10 @@ internal static class Program
         // Developer builds play an incomplete run: each round without an admitted boss fights an admitted one, and offers
         // with nothing admitted are skipped. Public builds refuse (checked above for every definition that is not ready).
         RunAdmission lootAdmission = RunAdmission.Evaluate(loot, Playable, Labelled, ClassCards);
+        var zephrysBuckets = loot.Buckets.Where(b => b.Cards.Contains("ULD_003")).OrderBy(b => b.Id, StringComparer.Ordinal).ToList();
+        Check(zephrysBuckets.Select(b => b.Id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
+            && zephrysBuckets.All(b => b.ClassPool && lootAdmission.Buckets.Contains(b.Id) && lootAdmission.Pool(b).Contains("ULD_003")),
+            "loot: Zephrys the Great can roll in the Mage, Priest and Warlock Unique bundles");
         var vitality = new RunEngine(lootAdmission, allowIncomplete: true).Start("PRIEST", "HERO_09", 5);
         int plain = new RunEngine(lootAdmission, allowIncomplete: true).FightStartHealth(vitality);
         vitality.Passives.Add("LOOTA_800");
@@ -358,6 +359,24 @@ internal static class Program
         Check(One(none, RunSaveData.IsRunActive) == 0 && One(none, RunSaveData.ChosenLoot) == 0 && none[RunSaveData.DeckCardList].Length == 0
             && One(none, 98) == 8 && One(none, 99) == 1 && none[84].Length == 0, "no run: inactive, empty deck, the class crowns");
         Check(RunSaveData.Owned().All(none.ContainsKey), "every owned subkey is sent, empty when unused (so stale values clear)");
+
+        // Pre-run Round 1 boss preview: matches Start(cls, hero, seed).NextBoss and fills NextBossFight + NextBossHealth.
+        for (long seed = 1; seed <= 12; seed++)
+            Check(engine.PreviewFirstBoss(seed) == engine.Start("MAGE", "HERO_08", seed).NextBoss,
+                "PreviewFirstBoss matches the Round 1 boss Start rolls for the same seed");
+        string previewId = engine.PreviewFirstBoss(42);
+        RunBoss previewBoss = definition.Boss(previewId);
+        var preview = RunSaveData.Project(definition, null, null, 0, Dbf, ClassId, Health, previewId);
+        Check(One(preview, RunSaveData.IsRunActive) == 0 && One(preview, RunSaveData.IsRunRetired) == 0
+            && One(preview, RunSaveData.NextBossFight) == Dbf(previewBoss.Hero) && One(preview, RunSaveData.NextBossHealth) == Health(previewBoss.Hero),
+            "no run with preview: inactive, shows the upcoming Round 1 boss and its Health");
+
+        RunState retired = engine.Start("WARRIOR", "HERO_01", 44);
+        engine.Retire(retired);
+        var afterRetire = RunSaveData.Project(definition, retired, null, 0, Dbf, ClassId, Health, previewId);
+        Check(One(afterRetire, RunSaveData.IsRunActive) == 0 && One(afterRetire, RunSaveData.IsRunRetired) == 0
+            && One(afterRetire, RunSaveData.NextBossFight) == Dbf(previewBoss.Hero) && One(afterRetire, RunSaveData.NextBossHealth) == Health(previewBoss.Hero),
+            "retired run: starts over immediately with the next run's Round 1 boss preview");
 
         RunState run = engine.Start("MAGE", "HERO_08", 42);
         var start = Project(run);

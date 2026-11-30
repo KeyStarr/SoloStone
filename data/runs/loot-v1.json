@@ -4,7 +4,7 @@
   "version": 1,
   "name": "Dungeon Run",
   "source": "https://hearthstone.wiki.gg/wiki/Dungeon_Run",
-  "client": { "adventure": 414, "mode": 5, "scenario": 2663, "wing": 1644, "serverKey": 24, "clientKey": 42, "board": 61 },
+  "client": { "adventure": 414, "mode": 5, "scenario": 2663, "wing": 1644, "serverKey": 24, "clientKey": 42, "board": 61, "bossCardBack": 119 },
   "playerHealth": { "base": 15, "perWin": 5 },
   "fight": { "playerFirst": true, "bossCoin": false },
   "rounds": [
@@ -766,7 +766,6 @@
     },
     {
       "id": "mage-unique", "class": "MAGE", "title": "LOOTA_Mage_32", "pool": "class",
-      "excluded": ["ULD_003"],
       "source": "https://hearthstone.wiki.gg/wiki/Dungeon_Run#Card_Buckets",
       "cards": [
         "ULD_003", "CFM_621", "LOE_011", "CFM_687"
@@ -946,7 +945,6 @@
     },
     {
       "id": "priest-unique", "class": "PRIEST", "title": "LOOTA_Priest_10", "pool": "class",
-      "excluded": ["ULD_003"],
       "source": "https://hearthstone.wiki.gg/wiki/Dungeon_Run#Card_Buckets",
       "cards": [
         "ULD_003", "CFM_621", "CFM_020", "LOE_011"
@@ -1215,7 +1213,6 @@
     },
     {
       "id": "warlock-unique", "class": "WARLOCK", "title": "LOOTA_Warlock_03", "pool": "class",
-      "excluded": ["ULD_003"],
       "source": "https://hearthstone.wiki.gg/wiki/Dungeon_Run#Card_Buckets",
       "cards": [
         "ULD_003", "CFM_621", "LOE_011", "CFM_750"
