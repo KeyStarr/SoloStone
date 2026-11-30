@@ -27,7 +27,7 @@ internal readonly struct RunFightXp
 
 // Run modes on the save (plugin/Runs drives the rules; LocalProfile.cs stores LocalRunSlot). Each operation is one commit:
 // the run, the fight marker, XP, the class tallies and the end-of-run reward move together or not at all. Run fights
-// never touch the match ledger, ladder, quests or achievements. Plugin-only half, like LocalProfileNpcWorld.cs: the
+// never touch the match ledger, ladder or quests. Full clears can grant Dungeon Run feats. Plugin-only half, like LocalProfileNpcWorld.cs: the
 // test projects that link LocalProfile.cs do not compile plugin/Runs.
 public sealed partial class LocalProfile
 {
@@ -54,6 +54,8 @@ public sealed partial class LocalProfile
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active) throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
         RunState state = engine.Start(cls, hero, seed);
+        if (slot.Definition == DungeonRunAchievements.Mode && engine.AllowIncomplete && !engine.Admission.IsReady)
+            state.DebugRun = true;
         slot.Run = ToRecord(state);
         return state;
     });
@@ -85,7 +87,7 @@ public sealed partial class LocalProfile
         ResolveRunFight(engine, fightId, result, out _, deckAdditions);
 
     internal RunState ResolveRunFight(RunEngine engine, string fightId, RunFightResult result, out RunFightXp xp,
-        IReadOnlyList<string> deckAdditions = null, bool conceded = false)
+        IReadOnlyList<string> deckAdditions = null, bool conceded = false, bool debugScenario = false)
     {
         var settled = CommitChange(next =>
         {
@@ -94,6 +96,8 @@ public sealed partial class LocalProfile
             RunState state = Usable(engine.Definition, slot.Run) ?? throw new InvalidOperationException("The run under way no longer fits its definition.");
             int round = state.Round;
             engine.ResolveFight(state, result, deckAdditions);
+            if (slot.Definition == DungeonRunAchievements.Mode && result != RunFightResult.Interrupted && debugScenario)
+                state.DebugRun = true;
             if (result == RunFightResult.Won)
             {
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
@@ -102,6 +106,7 @@ public sealed partial class LocalProfile
                 if (state.Status == RunStatus.Won)
                 {
                     wins.Runs++;
+                    if (state.DebugRun) wins.DebugRuns++;
                     foreach (int back in engine.Definition.EarnedCardBacks(cls => slot.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0))
                         if (!slot.CardBacks.Contains(back))
                         {
@@ -113,6 +118,8 @@ public sealed partial class LocalProfile
             }
             slot.FightId = null;
             slot.Run = ToRecord(state);
+            if (state.Status == RunStatus.Won && slot.Definition == DungeonRunAchievements.Mode && !state.DebugRun)
+                GrantDungeonRunFeats(next, UnclaimedDungeonRunFeats(next, slot));
             if (state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
             // Commit grants Core and class rewards from this updated snapshot before saving it.
             return (State: state, Xp: AwardRunFightXp(next, state.Hero, round, result, conceded));
@@ -280,7 +287,7 @@ public sealed partial class LocalProfile
         Offer = run.Offer == null ? null : new RunOffer {
             Kind = (RunRewardKind)Enum.Parse(typeof(RunRewardKind), run.Offer.Kind),
             Options = run.Offer.Options.Select(o => new RunOption { Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
-        RunEndSeen = run.RunEndSeen,
+        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun,
     };
 
     private static LocalRunRecord ToRecord(RunState state) => new LocalRunRecord {
@@ -290,6 +297,6 @@ public sealed partial class LocalProfile
         PendingRewards = state.PendingRewards.Select(kind => kind.ToString()).ToList(),
         Offer = state.Offer == null ? null : new LocalRunOffer { Kind = state.Offer.Kind.ToString(),
             Options = state.Offer.Options.Select(o => new LocalRunOption { Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
-        RunEndSeen = state.RunEndSeen,
+        RunEndSeen = state.RunEndSeen, DebugRun = state.DebugRun,
     };
 }
