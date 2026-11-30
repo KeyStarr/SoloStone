@@ -813,6 +813,7 @@ public sealed class NativeMatch
             if (BossDeck && Encounter != null)
             {
                 npcPilot = RunBossPilot.Create(activeEncounter, seed, cosmetics?.NpcDifficulty, NpcWorldRuntime.World?.Catalogs.Skills, out npcProfile);
+                PresentationSettings = new NpcPresentationSettings { Hover = true };
                 return;
             }
 #endif
@@ -931,7 +932,7 @@ public sealed class NativeMatch
         }
 #endif
         IdentifyStartingCoin();
-        if (!BossDeck && npcProfile != null)
+        if (npcProfile != null)
             npcPresentation = new NpcPresentation(npcProfile, PresentationSettings, MatchId, Game.Player2.PlayerId,
                 () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory);
         CaptureCosmeticPowerCards();
