@@ -16,6 +16,7 @@ internal static class BoardCornerLists
         internal readonly Corner? ExplicitCorner, DirectCorner;
         internal readonly bool OwnInteractive, Interactive, OwnGeometry;
         internal readonly IReadOnlyList<Node> Children;
+        internal bool IsUnscopedWrapper => !ExplicitCorner.HasValue && !OwnInteractive && !OwnGeometry && Children.Count != 0;
 
         internal Node(int id, string name, Corner? ancestorCorner = null, Corner? spatialCorner = null,
             bool interactive = false, bool ownGeometry = false, params Node[] children)
@@ -121,8 +122,7 @@ internal static class BoardCornerLists
             {
                 if (node == null || !seen.Add(node.Id)) continue;
                 var branch = branches[node.Id];
-                bool hasIndependentCorner = node.ExplicitCorner.HasValue || node.OwnInteractive || node.OwnGeometry || node.Children.Count == 0;
-                bool singleCornerDirect = hasIndependentCorner && node.DirectCorner is Corner target && target != corner
+                bool singleCornerDirect = !node.IsUnscopedWrapper && node.DirectCorner is Corner target && target != corner
                     && (branch.Claims & ~Bit(target)) == 0
                     && (node.ExplicitCorner.HasValue || (branch.Classified & ~Bit(target)) == 0);
                 if (singleCornerDirect)
@@ -185,8 +185,10 @@ internal static class BoardCornerLists
                 var below = Inspect(child);
                 branch.Claims |= below.Claims | Claims(child);
                 // Only explicit corner hints, exclusive claims, and interactive spatial props classify a container;
-                // unlabeled non-interactive ambient FX never splits an otherwise intact corner.
-                int classified = Mask(Resolve(child, allowFallback: false));
+                // unlabeled non-interactive ambient FX never splits an otherwise intact corner. Pure unscoped wrappers
+                // propagate descendant classifications so ambient geometry cannot mask a foreign interactive child.
+                int classified = child.IsUnscopedWrapper && below.Classified != 0
+                    ? below.Classified : Mask(Resolve(child, allowFallback: false));
                 if (classified == 0 || !child.OwnGeometry && !child.ExplicitCorner.HasValue && Multiple(below.Classified))
                     classified |= below.Classified;
                 branch.Classified |= classified;
@@ -208,8 +210,7 @@ internal static class BoardCornerLists
             }
             if (node.DirectCorner is Corner target && target != corner) return true;
             // Already corner-scoped subtrees (e.g. Board_CATA/TR) are not split by child bounds or copy-pasted leaf names.
-            return !node.OwnGeometry && !node.ExplicitCorner.HasValue && !node.OwnInteractive
-                && (branch.Classified & ~Bit(corner)) != 0;
+            return node.IsUnscopedWrapper && (branch.Classified & ~Bit(corner)) != 0;
         }
 
         void Expand(Node node, Corner source)
@@ -218,8 +219,8 @@ internal static class BoardCornerLists
             foreach (var child in node.Children)
             {
                 Corner? owner = Resolve(child, allowFallback: true);
-                bool pureWrapper = !child.ExplicitCorner.HasValue && !child.OwnInteractive && !child.OwnGeometry && child.Children.Count != 0;
-                bool nestedForeignWrapper = pureWrapper && owner.HasValue && owner.Value != source && (Claims(child) & Bit(owner.Value)) == 0;
+                bool nestedForeignWrapper = child.IsUnscopedWrapper && ((branches[child.Id].Classified & ~Bit(source)) != 0
+                    || owner.HasValue && owner.Value != source && (Claims(child) & Bit(owner.Value)) == 0);
                 if (MustExpand(child, owner ?? source) || nestedForeignWrapper || !owner.HasValue && !child.OwnInteractive && branches[child.Id].Classified != 0)
                     Expand(child, source);
                 else if (owner.HasValue)

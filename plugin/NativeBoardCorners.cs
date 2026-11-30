@@ -189,6 +189,7 @@ internal static class NativeBoardCorners
                 }
             }
 
+            var ownBounds = geometry;
             bool interactive = ownInteractive;
             var transform = obj.transform;
             var children = new Node[transform.childCount];
@@ -203,7 +204,9 @@ internal static class NativeBoardCorners
                 Include(ref geometry.Renderers, childGeometry.Renderers);
             }
 
-            var extent = geometry.Colliders ?? geometry.EnabledRenderers ?? geometry.Renderers;
+            // A child handle must not pull a parent with its own interaction into another corner.
+            var classificationGeometry = ownInteractive ? ownBounds : geometry;
+            var extent = classificationGeometry.Colliders ?? classificationGeometry.EnabledRenderers ?? classificationGeometry.Renderers;
             var center = extent?.center ?? transform.position;
             bool hasPosition = extent.HasValue || (center - root.position).sqrMagnitude > 0.000001f;
             Corner? spatial = hasPosition ? Quadrant(center, 0.04f) : null;

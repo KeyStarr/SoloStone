@@ -190,13 +190,22 @@ internal static class BoardCornerListsTests
             && !Hidden(result, blAmbient, Corner.TopRight) && Hidden(result, blAmbient, Corner.BottomLeft),
             "unscoped BL container with TR prop and BL ambient expands so TR hides only TR_Prop and BL keeps BL ambient");
 
-        // Nested unscoped wrappers (Outer -> Inner(TR_Prop, BL_Ambient)) must also expand instead of moving Inner into TR.
-        var inner = new Node(4, "Inner", null, Corner.TopRight, Corner.TopRight, false, true, false, foreign, blAmbient);
-        var outer = new Node(5, "Outer", null, Corner.TopRight, Corner.TopRight, false, true, false, inner);
-        var nested = Normalize(96, Lists(bottomLeft: new[] { outer }), Lists(right: new[] { foreign }, bottomLeft: new[] { blAmbient }));
-        Require(nested.Expanded == 2 && nested.Moved == 0
-            && !Hidden(nested, blAmbient, Corner.TopRight) && Hidden(nested, blAmbient, Corner.BottomLeft),
-            "nested unscoped BL wrapper splits so BL ambient never moves to TR");
+        // Nested unscoped wrappers (Outer -> Inner(TR_Prop, BL_Ambient)) must also expand, even when BL ambient
+        // geometry pulls the wrapper's aggregate bounds center into BL.
+        var innerTr = new Node(4, "Inner", null, Corner.TopRight, Corner.TopRight, false, true, false, foreign, blAmbient);
+        var outerTr = new Node(5, "Outer", null, Corner.TopRight, Corner.TopRight, false, true, false, innerTr);
+        var nestedTr = Normalize(96, Lists(bottomLeft: new[] { outerTr }), Lists(right: new[] { foreign }, bottomLeft: new[] { blAmbient }));
+        Require(nestedTr.Expanded == 2 && nestedTr.Moved == 0
+            && !Hidden(nestedTr, blAmbient, Corner.TopRight) && Hidden(nestedTr, blAmbient, Corner.BottomLeft),
+            "nested unscoped BL wrapper splits when aggregate center is TR");
+
+        var innerBl = new Node(6, "InnerBl", null, Corner.BottomLeft, Corner.BottomLeft, false, true, false, foreign, blAmbient);
+        var outerBl = new Node(7, "OuterBl", null, Corner.BottomLeft, Corner.BottomLeft, false, true, false, innerBl);
+        var nestedBl = Normalize(96, Lists(bottomLeft: new[] { outerBl }), Lists(right: new[] { foreign }, bottomLeft: new[] { blAmbient }));
+        Require(nestedBl.Expanded == 2 && nestedBl.Moved == 0
+            && !Hidden(nestedBl, foreign, Corner.BottomLeft) && Hidden(nestedBl, foreign, Corner.TopRight)
+            && !Hidden(nestedBl, blAmbient, Corner.TopRight) && Hidden(nestedBl, blAmbient, Corner.BottomLeft),
+            "nested unscoped BL wrapper splits even when BL ambient pulls aggregate center into BL");
     }
 
     private static void ToggleTrackerPreservesInactiveAndSharedSuppression()
