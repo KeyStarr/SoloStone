@@ -15,6 +15,7 @@ internal static class BoardCornerListsTests
         Cataclysm();
         DuplicateClaimPreservesSingleCornerParent();
         AmbientFxDoesNotSplitCorner();
+        UnclassifiedAmbientKeepsBoardCompatible();
         DeadZoneInteractiveStaysCovered();
         SingleForeignPropInUnscopedContainer();
         ToggleTrackerPreservesInactiveAndSharedSuppression();
@@ -146,6 +147,16 @@ internal static class BoardCornerListsTests
         var input = Lists(left: new[] { group });
         var result = Normalize(98, input, input, changed: false);
         Require(ReferenceEquals(input, result.Lists), "unlabeled non-interactive ambient FX does not split a TL corner container");
+    }
+
+    private static void UnclassifiedAmbientKeepsBoardCompatible()
+    {
+        var fx = new Node(1, "CenteredMist", ownGeometry: true);
+        var shared = Group(2, "Ambient", fx);
+        var input = Lists(right: new[] { shared }, bottomLeft: new[] { shared });
+        var result = Normalize(98, input, input, changed: false);
+        Require(ReferenceEquals(input, result.Lists) && result.Expanded == 0 && result.Moved == 0,
+            "an unclassifiable ambient wrapper cannot remove a board's corner replacement eligibility");
     }
 
     private static void DeadZoneInteractiveStaysCovered()

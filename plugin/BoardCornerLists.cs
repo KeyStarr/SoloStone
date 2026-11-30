@@ -90,7 +90,12 @@ internal static class BoardCornerLists
         {
             var next = NormalizePass(current, expanded, ref moved);
             if (ReferenceEquals(next, current))
+            {
+                // The client uses nonempty corner lists to decide whether the board supports corner replacements.
+                if (current.All(list => list.Count == 0) && lists.Any(list => list.Any(node => node != null)))
+                    return new Result(lists, false, 0, 0);
                 return new Result(current, !ReferenceEquals(current, lists), expanded.Count, moved);
+            }
             current = next;
         }
     }
