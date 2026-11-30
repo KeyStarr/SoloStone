@@ -273,6 +273,11 @@ internal static class NativeResultsUI
 
     private static void BeforeScoopShow(EndGameTwoScoop __instance, ref bool showXPBar)
     {
+        if (NativeRunModes.OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop)
+        {
+            showXPBar = NativeRunModes.PresentFightXp();
+            return;
+        }
         if (screen == null || __instance != screen.m_twoScoop) return;
         showXPBar = false;
         if (flow.Phase != LocalResultsPhase.AwaitNativeScreen) return;

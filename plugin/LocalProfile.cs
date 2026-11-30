@@ -383,7 +383,7 @@ public sealed class LocalProfileData
 
 // One run mode on this save (plugin/Runs; operations in LocalProfileRuns.cs): its run, in progress or the last one played,
 // whether a boss fight is under way, the per-class tallies, the end-of-run reward receipts (#27) and the client's own
-// flags for the mode. Run fights never become Matches rows and never move XP, ladder, quests or achievements; a run's
+// flags for the mode. Run fights never become Matches rows and never move ladder, quests or achievements; a run's
 // reward is paid once, at its end, through its receipt.
 public sealed class LocalRunSlot
 {
@@ -2071,7 +2071,7 @@ public sealed partial class LocalProfile : IDisposable
         OwnedHubThemes = data.OwnedHubThemes.ToList(), SelectedHubTheme = data.SelectedHubTheme,
         OwnedBoards = data.OwnedBoards.ToList(), SelectedBoard = data.SelectedBoard,
         OwnedPets = data.OwnedPets.ToList(), SelectedPet = data.SelectedPet,
-        PetProgress = data.PetProgress.Select(row => new LocalPetProgress { Pet = row.Pet, Xp = row.Xp }).ToList(),
+        PetProgress = CopyPetProgress(data).ToList(),
         PackSeed = data.PackSeed,
         PackSequence = data.PackSequence,
         Collection = data.Collection.Select(Copy).ToList(),
