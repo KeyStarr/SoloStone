@@ -17,10 +17,7 @@ internal static class NativeBoardCorners
     {
         internal bool Normalized, Changed;
         internal int Expanded, Moved;
-        internal readonly bool[] Disabled = new bool[BoardCornerLists.Corners.Length];
-        internal readonly HashSet<GameObject>[] Promoted = BoardCornerLists.Corners.Select(_ => new HashSet<GameObject>()).ToArray();
-        internal readonly Dictionary<GameObject, bool> WasActive = new Dictionary<GameObject, bool>();
-        internal readonly Dictionary<GameObject, int> SuppressedBy = new Dictionary<GameObject, int>();
+        internal readonly BoardCornerLists.ToggleTracker<GameObject> Tracker = new BoardCornerLists.ToggleTracker<GameObject>();
     }
 
     private static readonly ConditionalWeakTable<Board, Summary> Boards = new ConditionalWeakTable<Board, Summary>();
@@ -50,60 +47,14 @@ internal static class NativeBoardCorners
                 }
             }
             if (!(ToCorner(__0) is Corner corner)) return;
-            int i = (int)corner;
-            int bit = 1 << i;
-            var list = ReadLists(__instance)[i];
-            if (list == null || summary.Promoted[i].Count == 0)
-            {
-                summary.Disabled[i] = !__1;
-                return;
-            }
+            var list = ReadLists(__instance)[(int)corner];
             if (!__1)
             {
-                if (summary.Disabled[i]) return;
-                summary.Disabled[i] = true;
-                foreach (var obj in list)
-                {
-                    if (obj == null || !summary.Promoted[i].Contains(obj)) continue;
-                    int mask = summary.SuppressedBy.TryGetValue(obj, out int held) ? held : 0;
-                    if (mask == 0) summary.WasActive[obj] = obj.activeSelf;
-                    summary.SuppressedBy[obj] = mask | bit;
-                }
+                summary.Tracker.OnDisable(corner, list, obj => obj.activeSelf);
                 return;
             }
-            if (!summary.Disabled[i]) return;
-            summary.Disabled[i] = false;
-            List<GameObject> filtered = null;
-            for (int j = 0; j < list.Count; j++)
-            {
-                var obj = list[j];
-                bool holdInactive = false;
-                if (obj != null && summary.Promoted[i].Contains(obj) && summary.SuppressedBy.TryGetValue(obj, out int held))
-                {
-                    int remaining = held & ~bit;
-                    if (remaining != 0)
-                    {
-                        summary.SuppressedBy[obj] = remaining;
-                        holdInactive = true;
-                    }
-                    else
-                    {
-                        summary.SuppressedBy.Remove(obj);
-                        bool wasActive = !summary.WasActive.TryGetValue(obj, out bool saved) || saved;
-                        summary.WasActive.Remove(obj);
-                        holdInactive = !wasActive;
-                    }
-                }
-                if (holdInactive)
-                {
-                    if (filtered == null) filtered = list.Take(j).ToList();
-                }
-                else if (filtered != null)
-                {
-                    filtered.Add(obj);
-                }
-            }
-            // Temporarily omit originally-inactive or still-suppressed promoted objects so native enable never wakes them.
+            // Temporarily omit originally-inactive or still-suppressed managed objects so native enable never wakes them.
+            var filtered = summary.Tracker.FilterEnable(corner, list, obj => obj.activeSelf);
             if (filtered != null)
             {
                 __state = list;
@@ -141,7 +92,7 @@ internal static class NativeBoardCorners
                 if (next[i] == null) continue;
                 foreach (var obj in next[i])
                     if (obj != null && !originalSets[i].Contains(obj))
-                        summary.Promoted[i].Add(obj);
+                        summary.Tracker.Track(obj);
             }
             board.m_TopLeftBoardAssets = next[(int)Corner.TopLeft];
             board.m_TopRightBoardAssets = next[(int)Corner.TopRight];

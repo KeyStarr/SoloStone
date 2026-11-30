@@ -201,14 +201,14 @@ internal static class BoardCornerLists
             if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0)
             {
                 // Keep a dead-center node that directly owns an interaction component intact unless its children carry
-                // distinct claims or classifications that can take over coverage.
-                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0 && branch.Classified == 0) return false;
+                // cross-corner claims or interactive descendants that can take over coverage.
+                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0 && !node.Children.Any(child => child.Interactive)) return false;
                 return true;
             }
             if (node.DirectCorner is Corner target && target != corner) return true;
             // Already corner-scoped subtrees (e.g. Board_CATA/TR) are not split by child bounds or copy-pasted leaf names.
-            return !node.OwnGeometry && !node.ExplicitCorner.HasValue
-                && Multiple(branch.Classified) && (branch.Classified & ~Bit(corner)) != 0;
+            return !node.OwnGeometry && !node.ExplicitCorner.HasValue && !node.OwnInteractive
+                && (branch.Classified & ~Bit(corner)) != 0;
         }
 
         void Expand(Node node, Corner source)
@@ -217,7 +217,7 @@ internal static class BoardCornerLists
             foreach (var child in node.Children)
             {
                 Corner? owner = Resolve(child, allowFallback: true);
-                if (MustExpand(child, owner ?? source) || !owner.HasValue && branches[child.Id].Classified != 0)
+                if (MustExpand(child, owner ?? source) || !owner.HasValue && !child.OwnInteractive && branches[child.Id].Classified != 0)
                     Expand(child, source);
                 else if (owner.HasValue)
                 {
@@ -269,5 +269,76 @@ internal static class BoardCornerLists
             changed |= !same;
         }
         return changed ? result : lists;
+    }
+
+    internal sealed class ToggleTracker<T> where T : class
+    {
+        private readonly bool[] disabled = new bool[Corners.Length];
+        private readonly HashSet<T> managed = new HashSet<T>();
+        private readonly Dictionary<T, bool> wasActive = new Dictionary<T, bool>();
+        private readonly Dictionary<T, int> suppressedBy = new Dictionary<T, int>();
+
+        internal bool HasManaged => managed.Count != 0;
+        internal void Track(T item) { if (item != null) managed.Add(item); }
+
+        internal void OnDisable(Corner corner, IReadOnlyList<T> list, Func<T, bool> isActiveSelf)
+        {
+            int i = (int)corner;
+            if (disabled[i]) return;
+            disabled[i] = true;
+            if (list == null || managed.Count == 0) return;
+            int bit = Bit(corner);
+            for (int j = 0; j < list.Count; j++)
+            {
+                var item = list[j];
+                if (item == null || !managed.Contains(item)) continue;
+                int held = suppressedBy.TryGetValue(item, out int mask) ? mask : 0;
+                if (held == 0) wasActive[item] = isActiveSelf(item);
+                suppressedBy[item] = held | bit;
+            }
+        }
+
+        // Returns null when every entry in list may run native SetActive(true), or a filtered list omitting
+        // managed entries that are still suppressed by another disabled corner or were inactive before disable.
+        internal List<T> FilterEnable(Corner corner, IReadOnlyList<T> list, Func<T, bool> isActiveSelf)
+        {
+            int i = (int)corner;
+            bool wasDisabled = disabled[i];
+            disabled[i] = false;
+            if (list == null || managed.Count == 0) return null;
+            int bit = Bit(corner);
+            List<T> filtered = null;
+            for (int j = 0; j < list.Count; j++)
+            {
+                var item = list[j];
+                bool holdInactive = false;
+                if (item != null && managed.Contains(item))
+                {
+                    int held = suppressedBy.TryGetValue(item, out int mask) ? mask : 0;
+                    int remaining = wasDisabled ? (held & ~bit) : held;
+                    if (remaining != 0)
+                    {
+                        suppressedBy[item] = remaining;
+                        holdInactive = true;
+                    }
+                    else
+                    {
+                        if (held != 0) suppressedBy.Remove(item);
+                        bool savedActive = wasActive.TryGetValue(item, out bool active) && active;
+                        wasActive.Remove(item);
+                        holdInactive = !isActiveSelf(item) && !savedActive;
+                    }
+                }
+                if (holdInactive)
+                {
+                    if (filtered == null) filtered = list.Take(j).ToList();
+                }
+                else if (filtered != null)
+                {
+                    filtered.Add(item);
+                }
+            }
+            return filtered;
+        }
     }
 }

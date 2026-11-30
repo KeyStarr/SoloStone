@@ -16,8 +16,10 @@ internal static class BoardCornerListsTests
         DuplicateClaimPreservesSingleCornerParent();
         AmbientFxDoesNotSplitCorner();
         DeadZoneInteractiveStaysCovered();
+        SingleForeignPropInUnscopedContainer();
+        ToggleTrackerPreservesInactiveAndSharedSuppression();
         TransferExposesCrossCornerAncestor();
-        Console.WriteLine("PASS board corner lists (7 boards, tokens, edge cases, all-corner shutdown, idempotency, nulls and duplicates)");
+        Console.WriteLine("PASS board corner lists (7 boards, tokens, edge cases, toggle tracker, all-corner shutdown, idempotency, nulls and duplicates)");
     }
 
     private static void Tokens()
@@ -151,13 +153,76 @@ internal static class BoardCornerListsTests
         var exactCenter = new Node(2, "ExactCenterProp", null, null, null, true, true, true);
         var meshChild = new Node(4, "VisualMesh", ownGeometry: true);
         var parentCollider = new Node(5, "ExactCenterParentCollider", null, null, null, true, true, true, meshChild);
-        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter, parentCollider);
+        var namedDecor = new Node(6, "TR_Visual", ownGeometry: true);
+        var parentWithNamedDecor = new Node(7, "ExactCenterParentNamedDecor", null, null, null, true, true, true, namedDecor);
+        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor);
         var result = Normalize(97, Lists(left: new[] { shared }, right: new[] { shared }, bottomLeft: new[] { shared }, bottomRight: new[] { shared }),
-            Lists(left: new[] { exactCenter, parentCollider }, right: new[] { exactCenter, parentCollider },
-                bottomLeft: new[] { deadZoneFallback, exactCenter, parentCollider }, bottomRight: new[] { exactCenter, parentCollider }));
+            Lists(left: new[] { exactCenter, parentCollider, parentWithNamedDecor },
+                right: new[] { exactCenter, parentCollider, parentWithNamedDecor },
+                bottomLeft: new[] { deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor },
+                bottomRight: new[] { exactCenter, parentCollider, parentWithNamedDecor }));
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, deadZoneFallback, c)), "dead-zone interactive child stays covered by nearest quadrant");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, exactCenter, c)), "exact-center interactive child stays covered on all-corner shutdown");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentCollider, c)), "dead-center parent owning collider stays covered instead of recursing into mesh child");
+        Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentWithNamedDecor, c)), "dead-center parent owning collider stays covered even with named decorative child");
+    }
+
+    private static void SingleForeignPropInUnscopedContainer()
+    {
+        var foreign = Prop(1, "TR_Prop", Corner.TopRight);
+        var wrapper = new Node(2, "Wrapper", null, null, null, false, true, false, foreign);
+        var result = Normalize(96, Lists(bottomLeft: new[] { wrapper }), Lists(right: new[] { foreign }));
+        Require(result.Expanded == 1 && !Hidden(result, foreign, Corner.BottomLeft) && Hidden(result, foreign, Corner.TopRight),
+            "unscoped BL container with single TR prop expands into TR");
+    }
+
+    private static void ToggleTrackerPreservesInactiveAndSharedSuppression()
+    {
+        var tracker = new BoardCornerLists.ToggleTracker<FakeProp>();
+        var shared = new FakeProp("shared", active: true);
+        var initiallyInactive = new FakeProp("inactive", active: false);
+        var initiallyActive = new FakeProp("active", active: true);
+        tracker.Track(shared);
+        tracker.Track(initiallyInactive);
+        tracker.Track(initiallyActive);
+
+        var tl = new List<FakeProp> { shared };
+        var bl = new List<FakeProp> { shared, initiallyInactive, initiallyActive };
+
+        void Disable(Corner corner, List<FakeProp> list)
+        {
+            tracker.OnDisable(corner, list, p => p.Active);
+            foreach (var p in list) p.Active = false;
+        }
+        void Enable(Corner corner, List<FakeProp> list)
+        {
+            var run = tracker.FilterEnable(corner, list, p => p.Active) ?? list;
+            foreach (var p in run) { p.Active = true; p.Wakes++; }
+        }
+
+        // Disable BL, disable TL, then enable TL: shared prop must remain inactive while BL still suppresses it.
+        Disable(Corner.BottomLeft, bl);
+        Disable(Corner.TopLeft, tl);
+        Enable(Corner.TopLeft, tl);
+        Require(!shared.Active && shared.Wakes == 0, "early TL enable does not wake prop still suppressed by BL");
+
+        // Second disable on BL must not overwrite WasActive=true; subsequent enable wakes active props but not initiallyInactive.
+        Disable(Corner.BottomLeft, bl);
+        Enable(Corner.BottomLeft, bl);
+        Require(shared.Active && initiallyActive.Active && !initiallyInactive.Active && initiallyInactive.Wakes == 0,
+            "final BL enable wakes originally-active props and never wakes originally-inactive prop");
+
+        // Redundant second enable must still never wake initiallyInactive.
+        Enable(Corner.BottomLeft, bl);
+        Require(!initiallyInactive.Active && initiallyInactive.Wakes == 0, "redundant second enable never wakes originally-inactive prop");
+    }
+
+    private sealed class FakeProp
+    {
+        internal readonly string Name;
+        internal bool Active;
+        internal int Wakes;
+        internal FakeProp(string name, bool active) { Name = name; Active = active; }
     }
 
     private static void TransferExposesCrossCornerAncestor()
