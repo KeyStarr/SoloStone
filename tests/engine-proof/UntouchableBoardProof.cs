@@ -7,7 +7,7 @@ using static Core2026Proof;
 // an Untouchable one (a Dormant minion, or a permanent such as Nether Portal), while occupancy still does (hearthstone.wiki.gg
 // "Permanent" and "Dormant" pages). Each part stages Nether Portal (UNG_829t2) and a Dormant minion next to ordinary minions and runs one card; for the cards
 // that key on one specific card or on damage the sleeper is a sleeping copy of that card and the Portal is a bystander.
-// UntouchableBoardSourceCheck keeps new raw board reads out of CardSets/Client.
+// UntouchableBoardSourceCheck keeps new raw board reads out of CardSets/Client and CardSets/Sets.
 internal static class UntouchableBoardProof
 {
     private static void Verify(bool condition, string message) => Core2026Proof.Check(condition, "UntouchableBoard: " + message);

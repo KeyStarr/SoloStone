@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 // Source check for the "skip Untouchable minions" rule. Untouchable minions (Dormant ones and permanents such as Nether Portal)
 // cannot be targeted or counted by effects, but a raw enumeration of a BoardZone sees them. Every card under
-// engine/SabberStoneCore/src/CardSets/Client reads board minions through BoardZone.Interactable (or GetAll), or says why a raw
+// CardSets/Client and CardSets/Sets reads board minions through BoardZone.Interactable (or GetAll), or says why a raw
 // read is right with an "untouchable-ok: <reason>" comment on the same line or the line above. Occupancy (IsFull, FreeSpace,
 // SlotCount) is not a read of minions and is not flagged.
 internal static class UntouchableBoardSourceCheck
@@ -24,27 +24,32 @@ internal static class UntouchableBoardSourceCheck
     internal static void Run()
     {
         SelfTest();
-        string client = Path.Combine(EngineSrc(), "CardSets", "Client");
-        if (!Directory.Exists(client)) throw new Exception("UntouchableBoardSourceCheck: folder missing: " + client);
-        var files = Directory.GetFiles(client, "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToArray();
-        if (files.Length == 0) throw new Exception("UntouchableBoardSourceCheck: no .cs file under " + client);
+        string cardSets = Path.Combine(EngineSrc(), "CardSets");
+        var files = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string folder in new[] { "Client", "Sets" })
+        {
+            string root = Path.Combine(cardSets, folder);
+            var sources = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories);
+            if (sources.Length == 0) throw new Exception("UntouchableBoardSourceCheck: no .cs file under " + root);
+            files.UnionWith(sources);
+        }
         var found = new List<Finding>();
         foreach (var f in files) found.AddRange(Scan(File.ReadAllText(f), Rel(f)));
         if (found.Count != 0)
             throw new Exception("UntouchableBoardSourceCheck: " + found.Count + " unmarked raw read(s) of board minions or IsDormant. "
                 + "Use BoardZone.Interactable, or add `// untouchable-ok: <reason>` on the line or the line above.\n"
                 + string.Join("\n", found.Select(x => $"  {x.File}:{x.Line}: {x.Snippet}")));
-        Console.WriteLine($"PASS untouchable board source check: {files.Length} files under CardSets/Client, 0 unmarked raw reads");
+        Console.WriteLine($"PASS untouchable board source check: {files.Count} files under CardSets/Client and CardSets/Sets, 0 unmarked raw reads");
 
-        // Informational: the same rule is not enforced outside CardSets/Client yet.
+        // Informational: the same rule is not enforced outside the checked folders yet.
         int outside = 0; var perFile = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var f in Directory.GetFiles(EngineSrc(), "*.cs", SearchOption.AllDirectories))
         {
-            if (f.StartsWith(client + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
+            if (files.Contains(f)) continue;
             int n = Scan(File.ReadAllText(f), Rel(f), ignoreMarkers: true).Count;
             if (n != 0) { outside += n; perFile[Rel(f)] = n; }
         }
-        Console.WriteLine($"INFO raw board reads outside CardSets/Client (not enforced): {outside} in {perFile.Count} files");
+        Console.WriteLine($"INFO raw board reads outside the checked folders (not enforced): {outside} in {perFile.Count} files");
         if (Environment.GetEnvironmentVariable("UNTOUCHABLE_LIST_OUTSIDE") == "1")
             foreach (var kv in perFile) Console.WriteLine($"  {kv.Key}: {kv.Value}");
     }
