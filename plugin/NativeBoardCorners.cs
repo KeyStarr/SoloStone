@@ -101,6 +101,16 @@ internal static class NativeBoardCorners
             logMessage = $"boards: normalized corners board={BoardId()} expanded={result.Expanded} moved={result.Moved}"
                 + $" counts={string.Join(",", ReadLists(board).Select(list => list?.Count ?? 0))}";
         }
+        // Also track any object still shared across multiple final corner lists so early re-enables respect other disabled corners.
+        var seen = new HashSet<GameObject>();
+        foreach (var list in ReadLists(board))
+        {
+            if (list == null) continue;
+            var inCorner = new HashSet<GameObject>();
+            foreach (var obj in list)
+                if (obj != null && inCorner.Add(obj) && !seen.Add(obj))
+                    summary.Tracker.Track(obj);
+        }
         return summary;
     }
 

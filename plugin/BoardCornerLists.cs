@@ -121,7 +121,8 @@ internal static class BoardCornerLists
             {
                 if (node == null || !seen.Add(node.Id)) continue;
                 var branch = branches[node.Id];
-                bool singleCornerDirect = node.DirectCorner is Corner target && target != corner
+                bool hasIndependentCorner = node.ExplicitCorner.HasValue || node.OwnInteractive || node.OwnGeometry || node.Children.Count == 0;
+                bool singleCornerDirect = hasIndependentCorner && node.DirectCorner is Corner target && target != corner
                     && (branch.Claims & ~Bit(target)) == 0
                     && (node.ExplicitCorner.HasValue || (branch.Classified & ~Bit(target)) == 0);
                 if (singleCornerDirect)
@@ -200,9 +201,9 @@ internal static class BoardCornerLists
             if (node.Children.Count == 0) return false;
             if (Multiple(Claims(node)) || (branch.Claims & ~Bit(corner)) != 0)
             {
-                // Keep a dead-center node that directly owns an interaction component intact unless its children carry
-                // cross-corner claims or interactive descendants that can take over coverage.
-                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0 && !node.Children.Any(child => child.Interactive)) return false;
+                // Keep a dead-center node that directly owns an interaction component intact unless another corner
+                // explicitly claims a descendant, so its own Collider/PlayMakerFSM is never dropped from coverage.
+                if (node.OwnInteractive && (branch.Claims & ~Bit(corner)) == 0) return false;
                 return true;
             }
             if (node.DirectCorner is Corner target && target != corner) return true;
@@ -233,6 +234,11 @@ internal static class BoardCornerLists
                     // keeping any parent that owns its own Collider/PlayMakerFSM instead of descending past it.
                     if (!child.OwnInteractive && child.Children.Any(grandchild => grandchild.Interactive)) Expand(child, source);
                     else if ((Claims(child) & Bit(source)) == 0) output[(int)source].Add(child);
+                }
+                else if (child.SpatialCorner == source && (Claims(child) & Bit(source)) == 0)
+                {
+                    // Keep unlabeled decorative FX that belongs to the source corner when an unscoped wrapper expands.
+                    output[(int)source].Add(child);
                 }
             }
         }

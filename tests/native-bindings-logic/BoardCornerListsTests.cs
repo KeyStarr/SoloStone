@@ -155,25 +155,32 @@ internal static class BoardCornerListsTests
         var parentCollider = new Node(5, "ExactCenterParentCollider", null, null, null, true, true, true, meshChild);
         var namedDecor = new Node(6, "TR_Visual", ownGeometry: true);
         var parentWithNamedDecor = new Node(7, "ExactCenterParentNamedDecor", null, null, null, true, true, true, namedDecor);
-        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor);
+        var trHandle = Prop(8, "TR_Handle", Corner.TopRight);
+        var parentWithInteractiveChild = new Node(9, "ExactCenterParentInteractiveChild", null, null, null, true, true, true, trHandle);
+        var shared = Group(3, "Clickables", deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor, parentWithInteractiveChild);
         var result = Normalize(97, Lists(left: new[] { shared }, right: new[] { shared }, bottomLeft: new[] { shared }, bottomRight: new[] { shared }),
-            Lists(left: new[] { exactCenter, parentCollider, parentWithNamedDecor },
-                right: new[] { exactCenter, parentCollider, parentWithNamedDecor },
-                bottomLeft: new[] { deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor },
-                bottomRight: new[] { exactCenter, parentCollider, parentWithNamedDecor }));
+            Lists(left: new[] { exactCenter, parentCollider, parentWithNamedDecor, parentWithInteractiveChild },
+                right: new[] { exactCenter, parentCollider, parentWithNamedDecor, parentWithInteractiveChild },
+                bottomLeft: new[] { deadZoneFallback, exactCenter, parentCollider, parentWithNamedDecor, parentWithInteractiveChild },
+                bottomRight: new[] { exactCenter, parentCollider, parentWithNamedDecor, parentWithInteractiveChild }));
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, deadZoneFallback, c)), "dead-zone interactive child stays covered by nearest quadrant");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, exactCenter, c)), "exact-center interactive child stays covered on all-corner shutdown");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentCollider, c)), "dead-center parent owning collider stays covered instead of recursing into mesh child");
         Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentWithNamedDecor, c)), "dead-center parent owning collider stays covered even with named decorative child");
+        Require(BoardCornerLists.Corners.Any(c => Hidden(result, parentWithInteractiveChild, c)), "dead-center parent owning collider stays covered even with interactive child");
     }
 
     private static void SingleForeignPropInUnscopedContainer()
     {
         var foreign = Prop(1, "TR_Prop", Corner.TopRight);
-        var wrapper = new Node(2, "Wrapper", null, null, null, false, true, false, foreign);
-        var result = Normalize(96, Lists(bottomLeft: new[] { wrapper }), Lists(right: new[] { foreign }));
-        Require(result.Expanded == 1 && !Hidden(result, foreign, Corner.BottomLeft) && Hidden(result, foreign, Corner.TopRight),
-            "unscoped BL container with single TR prop expands into TR");
+        var blAmbient = new Node(3, "AmbientMist", spatialCorner: Corner.BottomLeft, interactive: false, ownGeometry: true);
+        // Mirrors Unity's aggregate collider bounds: the unscoped wrapper inherits spatialCorner=TopRight from TR_Prop.
+        var wrapper = new Node(2, "Wrapper", null, Corner.TopRight, Corner.TopRight, false, true, false, foreign, blAmbient);
+        var result = Normalize(96, Lists(bottomLeft: new[] { wrapper }), Lists(right: new[] { foreign }, bottomLeft: new[] { blAmbient }));
+        Require(result.Expanded == 1 && result.Moved == 0
+            && !Hidden(result, foreign, Corner.BottomLeft) && Hidden(result, foreign, Corner.TopRight)
+            && !Hidden(result, blAmbient, Corner.TopRight) && Hidden(result, blAmbient, Corner.BottomLeft),
+            "unscoped BL container with TR prop and BL ambient expands so TR hides only TR_Prop and BL keeps BL ambient");
     }
 
     private static void ToggleTrackerPreservesInactiveAndSharedSuppression()
