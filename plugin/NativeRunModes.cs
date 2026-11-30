@@ -228,6 +228,7 @@ internal static class NativeRunModes
     private static bool EndScreenContinue()
     {
         if (!OwnsMatch) return true;
+        if (!SceneMgr.IsInitialized() || !InPetScene(SceneMgr.Get())) return false;
         if (continued == Time.frameCount) return false;
         continued = Time.frameCount;
         if (PetMomentActive)
@@ -247,9 +248,10 @@ internal static class NativeRunModes
             return false;
         }
         if (phase != FightPhase.Ended || leaving) return false;
-        if (fightXp is { } xp)
+        if (!petMomentAttempted && fightXp is { } xp)
         {
             string presentingFight = fightId;
+            petMomentAttempted = true;
             PetMomentActive = true;
             petLastProgress = Time.realtimeSinceStartup;
             if (NativePetMoment.PresentRunFight(fightId, xp, () => {
@@ -270,7 +272,7 @@ internal static class NativeRunModes
         Open();
     }
 
-    private static bool leaving;
+    private static bool leaving, petMomentAttempted;
     internal static bool PetMomentActive { get; private set; }
     private static float petLastProgress;
     private static int continued = -1, saveRefusals;
@@ -559,6 +561,7 @@ internal static class NativeRunModes
         if (phase != FightPhase.Ended) return;
         Trace("fight " + fightId + " left its game scene for " + scene.GetMode());
         phase = FightPhase.None; fightId = null; fightEngine = null; fightMatch = null; leaving = false;
+        petMomentAttempted = false;
         var xp = fightXp;
         fightXp = null;
         if (!(xp is { } settled)) return;
