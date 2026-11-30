@@ -452,6 +452,7 @@ public sealed class NativeMatch
     public Func<PegasusGame.UserUI, bool> NativeNpcUserUI { get; set; }
     public Func<bool> NativeNpcStartingTaunt { get; set; }
     public bool OpponentConceded { get; private set; }
+    internal bool NpcConcededForTest { get; private set; }
     public bool HumanConceded { get; private set; }
     private int npcTurn = -1, recorderOptionIndex = -1, publicEventIndex;
     private bool npcStopped, resultRecorded;
@@ -1428,6 +1429,7 @@ public sealed class NativeMatch
         npcConcessionPending = false;
         if (npc) OpponentConceded = true;
         Process(ConcedeTask.Any(loser));
+        if (npc) NpcConcededForTest = true;
         SendHistory(Game.PowerHistory.Last);
     }
 

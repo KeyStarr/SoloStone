@@ -185,7 +185,7 @@ internal static class PluginSourcePins
             || !presentXp.Contains("if (!TrySettleFight() || !(fightXp is { } xp)) return false;", StringComparison.Ordinal)
             || !presentXp.Contains("PublishHeroXp(xp.Hero, xp.ClassXpBefore, xp.ClassXpAfter)", StringComparison.Ordinal)
             || !settle.Contains("out RunFightXp xp, additions,", StringComparison.Ordinal)
-            || !settle.Contains("conceded: outcome.Conceded, debugScenario: match.DebugScenario != null);\n            fightXp = xp;", StringComparison.Ordinal)
+            || !settle.Contains("conceded: outcome.Conceded, debugFight: match.DebugScenario != null || match.NpcConcededForTest);\n            fightXp = xp;", StringComparison.Ordinal)
             || !continued.Contains("if (!TrySettleFight())", StringComparison.Ordinal))
             failures.Add("Dungeon Run: the scoop needs committed XP and Continue must retry an unsaved result");
 

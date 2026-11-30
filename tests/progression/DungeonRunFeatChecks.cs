@@ -58,7 +58,7 @@ internal static class DungeonRunFeatChecks
             {
                 var fight = profile.BeginRunFight(engine);
                 state = profile.ResolveRunFight(engine, fight.Id, tieFirst ? RunFightResult.Tied : RunFightResult.Won, out _,
-                    debugScenario: debugFirst);
+                    debugFight: debugFirst);
             }
             while (state.Round < 8 || state.Offer != null)
             {
@@ -165,6 +165,62 @@ internal static class DungeonRunFeatChecks
         using (var profile = new LocalProfile(missingPath))
             Check(Earned(profile).Length == 11 && !Earned(profile).Contains(tie) && !Earned(profile).Contains(firstBoss),
                 "A tallied clear with no retained run cannot prove a boss or a tie.");
+        IncompleteResumeChecks(root, engine);
         Console.WriteLine("PASS Dungeon Run feats: live qualification, legacy evidence, progress, debug exclusions, and save-first notice retries");
+    }
+
+    private static void IncompleteResumeChecks(string root, RunEngine ready)
+    {
+        RunDefinition definition = ready.Definition;
+        // An admission with no loot bucket labels still allows fights and treasures in developer builds.
+        var incomplete = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => false), allowIncomplete: true);
+        Check(ready.Admission.IsReady && !incomplete.Admission.IsReady, "Resume proof must switch to an incomplete admission.");
+
+        foreach (bool throughReward in new[] { false, true })
+        {
+            string path = Path.Combine(root, throughReward ? "dungeon-resume-reward.xml" : "dungeon-resume-fight.xml");
+            using (var profile = new LocalProfile(path))
+            {
+                profile.StartRun(ready, "MAGE", "HERO_08", 29);
+                if (throughReward)
+                    profile.ResolveRunFight(ready, profile.BeginRunFight(ready).Id, RunFightResult.Won);
+            }
+
+            using (var profile = new LocalProfile(path))
+            {
+                Check(!profile.RunOf(definition).DebugRun, "Starting ready must keep the resumed run eligible.");
+                Action advance;
+                if (throughReward)
+                    advance = () => profile.ChooseRunReward(incomplete, 0);
+                else
+                {
+                    profile.CancelRunFight(definition, profile.BeginRunFight(incomplete).Id);
+                    profile.ResolveRunFight(incomplete, profile.BeginRunFight(incomplete).Id, RunFightResult.Interrupted);
+                    Check(!profile.RunOf(definition).DebugRun, "Canceled and interrupted fights must keep the run eligible.");
+                    string fightId = profile.BeginRunFight(incomplete).Id;
+                    advance = () => profile.ResolveRunFight(incomplete, fightId, RunFightResult.Won);
+                }
+                byte[] before = File.ReadAllBytes(path);
+                profile.CommitFailure = stage => { if (stage == "replace") throw new IOException("test fault"); };
+                Reject(advance);
+                Check(!profile.RunOf(definition).DebugRun && File.ReadAllBytes(path).SequenceEqual(before),
+                    "A failed incomplete-admission transition must preserve the eligible run and exact save.");
+                profile.CommitFailure = null;
+                advance();
+            }
+
+            using (var profile = new LocalProfile(path))
+            {
+                RunState state = profile.RunOf(definition);
+                Check(state.DebugRun, "A saved fight or reward choice under incomplete admission must mark the resumed run.");
+                while (state.Status == RunStatus.Active)
+                    state = state.Offer != null ? profile.ChooseRunReward(ready, 0)
+                        : profile.ResolveRunFight(ready, profile.BeginRunFight(ready).Id, RunFightResult.Won);
+                Check(state.Status == RunStatus.Won && profile.RunWins(definition).Single().Runs == 1
+                    && profile.PendingNonMatchAchievementNotice == null && profile.FeatsSnapshot().DungeonRunFeatUnlocks.Count == 0,
+                    "Returning to ready admission must preserve the win tally and block feat credit for the incomplete run.");
+            }
+        }
+        Console.WriteLine("PASS Dungeon Run feats: incomplete admission on resumed fights and rewards, including interrupted fights and save retries");
     }
 }

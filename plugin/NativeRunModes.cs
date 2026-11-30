@@ -483,7 +483,7 @@ internal static class NativeRunModes
             additions = SabberStoneCore.Actions.RunDeckRules.Of(match.Game.Player1);
 #endif
             run = profile.ResolveRunFight(fightEngine, fightId, result, out RunFightXp xp, additions,
-                conceded: outcome.Conceded, debugScenario: match.DebugScenario != null);
+                conceded: outcome.Conceded, debugFight: match.DebugScenario != null || match.NpcConcededForTest);
             fightXp = xp;
         }
         catch (Exception error)

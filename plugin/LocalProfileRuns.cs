@@ -54,8 +54,7 @@ public sealed partial class LocalProfile
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active) throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
         RunState state = engine.Start(cls, hero, seed);
-        if (slot.Definition == DungeonRunAchievements.Mode && engine.AllowIncomplete && !engine.Admission.IsReady)
-            state.DebugRun = true;
+        MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
         return state;
     });
@@ -87,7 +86,7 @@ public sealed partial class LocalProfile
         ResolveRunFight(engine, fightId, result, out _, deckAdditions);
 
     internal RunState ResolveRunFight(RunEngine engine, string fightId, RunFightResult result, out RunFightXp xp,
-        IReadOnlyList<string> deckAdditions = null, bool conceded = false, bool debugScenario = false)
+        IReadOnlyList<string> deckAdditions = null, bool conceded = false, bool debugFight = false)
     {
         var settled = CommitChange(next =>
         {
@@ -96,8 +95,7 @@ public sealed partial class LocalProfile
             RunState state = Usable(engine.Definition, slot.Run) ?? throw new InvalidOperationException("The run under way no longer fits its definition.");
             int round = state.Round;
             engine.ResolveFight(state, result, deckAdditions);
-            if (slot.Definition == DungeonRunAchievements.Mode && result != RunFightResult.Interrupted && debugScenario)
-                state.DebugRun = true;
+            if (result != RunFightResult.Interrupted) MarkDebugRun(engine, state, debugFight);
             if (result == RunFightResult.Won)
             {
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
@@ -148,7 +146,20 @@ public sealed partial class LocalProfile
         return new RunFightXp(hero, classBefore, progress?.Xp ?? 0, pet?.Pet, petBefore, pet?.Xp ?? 0);
     }
 
-    internal RunState ChooseRunReward(RunEngine engine, int index) => ChangeRun(engine, state => engine.Choose(state, index));
+    internal RunState ChooseRunReward(RunEngine engine, int index) => ChangeRun(engine, state =>
+    {
+        engine.Choose(state, index);
+        MarkDebugRun(engine, state);
+    });
+
+    // A resumed run can be using a different admission check than the one it started with.
+    private static void MarkDebugRun(RunEngine engine, RunState state, bool debugFight = false)
+    {
+        if (!state.DebugRun && state.Definition == DungeonRunAchievements.Mode
+            && (debugFight || engine.AllowIncomplete && !engine.Admission.IsReady))
+            state.DebugRun = true;
+    }
+
     internal RunState RetireRun(RunEngine engine) => ChangeRun(engine, engine.Retire, true);
     internal RunState MarkRunEndSeen(RunEngine engine) => ChangeRun(engine, engine.MarkRunEndSeen);
 

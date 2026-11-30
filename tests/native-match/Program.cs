@@ -4004,11 +4004,12 @@ internal static partial class Program
         var capture = new Capture();
         var match = StartAtHumanTurn(capture);
         int packetCursor = capture.Packets.Count;
-        Check(match.Game.CurrentPlayer == match.Game.Player1, "fixture: human turn");
+        Check(match.Game.CurrentPlayer == match.Game.Player1 && !match.NpcConcededForTest, "fixture: ordinary human turn");
         match.ConcedeNpcForTest();
         Check(match.Game.State == State.COMPLETE && match.Game.Player1.PlayState == PlayState.WON
             && match.Game.Player2.PlayState == PlayState.LOST, "NPC concede did not make the human win");
-        Check(match.OpponentConceded && !match.HumanConceded, "NPC concede not recorded as its own concession");
+        Check(match.OpponentConceded && !match.HumanConceded && match.NpcConcededForTest,
+            "The synthetic NPC concession must keep both its normal concession result and the debug marker.");
         var data = capture.Packets.Skip(packetCursor).Where(p => p.Id == 19)
             .SelectMany(p => ((PowerHistory)p.Message).List).ToList();
         Check(data.Any(x => x.HasTagChange && x.TagChange.Entity == match.Game.Player1.Id &&
