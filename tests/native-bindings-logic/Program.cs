@@ -16,5 +16,6 @@ NativeHomeTests.Run();
 NativeArenaBoundary.NativeArena.RunTests();
 StatusRoutineTests.Run();
 TurnBannerHoldTests.Run();
+BoardCornerListsTests.Run();
 PluginSourcePins.Run(root);
 Console.WriteLine("PASS native-bindings-logic");

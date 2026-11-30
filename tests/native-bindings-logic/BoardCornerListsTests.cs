@@ -1,0 +1,159 @@
+using Corner = BoardCornerLists.Corner;
+using Node = BoardCornerLists.Node;
+
+internal static class BoardCornerListsTests
+{
+    internal static void Run()
+    {
+        Tokens();
+        Kobolds();
+        ScopedClickables(26, "PlantA_Leaf", "TopLeft", "TopRight", "BottomLeft", "BottomRight");
+        ScopedClickables(54, "Braizer", "TL", "TR", "BL", "BR");
+        Stormwind();
+        Blackrock();
+        Darkmoon();
+        Cataclysm();
+        TransferExposesCrossCornerAncestor();
+        Console.WriteLine("PASS board corner lists (7 boards, tokens, all-corner shutdown, idempotency, nulls and duplicates)");
+    }
+
+    private static void Tokens()
+    {
+        foreach (var (name, expected) in new (string, Corner?)[] {
+            ("tl", Corner.TopLeft), ("LOOT-TR Candle", Corner.TopRight), ("Ground_Top_Left", Corner.TopLeft),
+            ("Group-Top-Right-Fog", Corner.TopRight), ("UNG_BottomLeft", Corner.BottomLeft),
+            ("Border Bottom_Right", Corner.BottomRight), ("DMF_BL_Eyedude", Corner.BottomLeft), ("Fx-Bottom-Right", Corner.BottomRight),
+            ("Bottle", null), ("TRain", null), ("Bright", null), ("TopLeftGround", null), ("Fx.BL", null), ("TL_FX_BR", null)
+        })
+            Require(BoardCornerLists.Token(name) == expected, "corner token " + name);
+    }
+
+    private static void Kobolds()
+    {
+        var tl = Group(1, "TL", Prop(11, "Candle", Corner.TopLeft), Prop(12, "Coin_Flipper", Corner.TopLeft));
+        var tr = Group(2, "TR", Prop(21, "Chest", Corner.TopRight), Prop(22, "Coin_Flipper", Corner.TopRight));
+        var bl = Group(3, "BL", Prop(31, "Coin_Flipper", Corner.BottomLeft), Prop(32, "Shroom_Large", Corner.BottomLeft));
+        var br = Group(4, "BR", Prop(41, "Hammer", Corner.BottomRight), Prop(42, "Coin_Flipper", Corner.BottomRight));
+        var helper = new Node(5, "Shared Controller");
+        var shared = Group(6, "Clickables", tl, tr, bl, br, helper);
+        var tlMist = new Node(7, "GameObject");
+        var trMist = new Node(8, "ICC_TR_UnderWisp");
+        var mist = Group(9, "BackMist", tlMist, trMist);
+        var ambient = new Node(10, "AmbientRock", spatialCorner: Corner.BottomRight, ownGeometry: true);
+
+        var result = Normalize(61, Lists(new[] { ambient, shared, tlMist, null, tlMist }, new[] { trMist, shared },
+            new[] { shared, mist }, new[] { shared }), Lists(new[] { ambient, tl, tlMist }, new[] { trMist, tr }, new[] { bl }, new[] { br }));
+        Require(result.Expanded == 2 && result.Moved == 0, "board 61 expansion summary");
+        Require(bl.Children.All(node => Hidden(result, node, Corner.BottomLeft)), "Arfus hides original BL props");
+        Require(tl.Children.Concat(tr.Children).Concat(br.Children).All(node => !Hidden(result, node, Corner.BottomLeft)), "Arfus leaves TL/TR/BR playable");
+        Require(tr.Children.All(node => Hidden(result, node, Corner.TopRight)), "Q'onzu hides original TR props");
+        Require(bl.Children.All(node => !Hidden(result, node, Corner.TopRight)), "Q'onzu leaves BL playable");
+        foreach (var prop in new[] { tl, tr, bl, br }.SelectMany(node => node.Children))
+            Require(BoardCornerLists.Corners.Any(corner => Hidden(result, prop, corner)), "all corners hide " + prop.Name);
+    }
+
+    private static void ScopedClickables(int board, string name, params string[] labels)
+    {
+        var corners = labels.Select((label, i) => Group(i + 1, label, Prop(i + 5, i == 2 ? name : "Prop", (Corner)i))).ToArray();
+        var nested = Group(9, "Container", corners[2], corners[3]);
+        var shared = Group(10, "Clickables", corners[0], corners[1], nested);
+        var result = Normalize(board, Lists(new[] { shared }, new[] { shared }, new[] { shared }, new[] { shared }),
+            corners.Select(node => (IReadOnlyList<Node>)new[] { node }).ToArray());
+        Require(result.Expanded == 2 && !Hidden(result, corners[2].Children[0], Corner.TopRight), $"board {board} keeps {name} active");
+    }
+
+    private static void Stormwind()
+    {
+        var lamp = Prop(1, "Lamp_Clickable", Corner.TopLeft);
+        var inn = Prop(2, "STW_InnDoor", Corner.TopRight);
+        var well = Prop(3, "WellBucket_Clickable", Corner.BottomLeft);
+        var barrel = Prop(4, "Barrel_N_Box", Corner.BottomRight);
+        var hay = Prop(5, "HayPile_Clickable", Corner.BottomRight);
+        var gryphon = Prop(6, "STW_Gryphon_Clickable", Corner.BottomRight);
+        var gryphon2 = new Node(7, "STW_Gryphon_Clickable 2", spatialCorner: Corner.BottomRight, interactive: true);
+        var shared = Group(8, "Clickables", lamp, inn, well, barrel, hay);
+        var fx = new Node(9, "FX_LightBugs_new", spatialCorner: Corner.BottomLeft, ownGeometry: true);
+
+        var result = Normalize(1, Lists(new[] { fx, gryphon, gryphon2 }, new[] { shared, inn, gryphon, gryphon2 },
+            new[] { well, gryphon, gryphon2 }, new[] { barrel, gryphon, gryphon2 }),
+            Lists(new[] { fx, lamp }, new[] { inn }, new[] { well }, new[] { barrel, gryphon, gryphon2, hay }));
+        Require(result.Moved == 6 && result.Expanded == 1, "Stormwind moved both Gryphon objects and expanded Clickables");
+    }
+
+    private static void Blackrock()
+    {
+        var chain = Prop(1, "Chain", Corner.TopRight);
+        var bucket = Prop(2, "Anvil_Bucket", Corner.BottomLeft);
+        var shared = Group(3, "Clickables", chain, bucket);
+        Normalize(7, Lists(right: new[] { shared }), Lists(right: new[] { chain }, bottomLeft: new[] { bucket }));
+    }
+
+    private static void Darkmoon()
+    {
+        var eyeball = new Node(1, "Eyeball", ancestorCorner: Corner.BottomLeft, spatialCorner: Corner.TopRight, interactive: true, ownGeometry: true);
+        var light = new Node(2, "Light8", ancestorCorner: Corner.BottomLeft, interactive: true, ownGeometry: true);
+        var left = Group(3, "BL", light);
+        var right = Group(4, "TR", Prop(5, "Light9", Corner.TopRight));
+        var shared = Group(6, "Clickables", left, right);
+        var cover = Group(7, "DMF_BL_Eyedude", eyeball);
+        var result = Normalize(89, Lists(right: new[] { shared, eyeball }, bottomLeft: new[] { cover }),
+            Lists(right: new[] { right }, bottomLeft: new[] { cover, left }));
+        Require(result.Moved == 1 && result.Expanded == 1, "Darkmoon keeps true corner ancestor intact while expanding Clickables");
+
+        var moving = new Node(8, "Eyeball", spatialCorner: Corner.BottomLeft, interactive: true, ownGeometry: true);
+        var destination = new Node(9, "Mesh", ownGeometry: true, children: new[] { moving });
+        var split = Normalize(89, Lists(right: new[] { moving }, bottomLeft: new[] { destination }),
+            Lists(bottomLeft: new[] { destination }));
+        Require(split.Moved == 1 && split.Expanded == 0, "Darkmoon destination mesh stays intact when misassigned child relocates into it");
+    }
+
+    private static void Cataclysm()
+    {
+        var offset = new Node(1, "Offset", ancestorCorner: Corner.TopLeft, ownGeometry: true);
+        var controller = new Node(2, "TR_CataclysmEvent_Controller", interactive: true);
+        var drum = new Node(3, "BL_Drum_Clickable", spatialCorner: Corner.TopLeft, interactive: true, ownGeometry: true);
+        var sets = Lists(new[] { offset, Group(4, "Clickables_TL") }, new[] { controller, Group(5, "TR", controller) },
+            new[] { Group(6, "BL_CataclysmEvent_Controller", drum) }, new[] { Group(7, "BR_CATA_Prefab") });
+        var result = Normalize(143, sets, sets, changed: false);
+        Require(ReferenceEquals(sets, result.Lists), "already-scoped Cataclysm lists retain identity");
+    }
+
+    private static void TransferExposesCrossCornerAncestor()
+    {
+        var child = new Node(1, "Decor", spatialCorner: Corner.BottomRight, ownGeometry: true);
+        var parent = new Node(2, "Parent", spatialCorner: Corner.TopRight, interactive: true, children: new[] { child });
+        var result = Normalize(1, Lists(bottomRight: new[] { child, parent }), Lists(bottomRight: new[] { child }));
+        Require(result.Expanded == 1 && result.Moved == 1, "moving the parent exposes its cross-corner child in the same normalization");
+    }
+
+    private static Node Group(int id, string name, params Node[] children) => new Node(id, name, children: children);
+    private static Node Prop(int id, string name, Corner corner) => new Node(id, name, spatialCorner: corner, interactive: true, ownGeometry: true);
+
+    private static IReadOnlyList<Node>[] Lists(Node[] left = null, Node[] right = null, Node[] bottomLeft = null, Node[] bottomRight = null)
+        => new IReadOnlyList<Node>[] { left ?? Array.Empty<Node>(), right ?? Array.Empty<Node>(), bottomLeft ?? Array.Empty<Node>(), bottomRight ?? Array.Empty<Node>() };
+
+    private static BoardCornerLists.Result Normalize(int board, IReadOnlyList<Node>[] original, IReadOnlyList<Node>[] expected, bool changed = true)
+    {
+        var result = BoardCornerLists.Normalize(original);
+        Require(result.Changed == changed, $"board {board} changed status");
+        foreach (var corner in BoardCornerLists.Corners)
+        {
+            int index = (int)corner;
+            var actual = result.Lists[index];
+            Require(actual.SequenceEqual(expected[index]), $"board {board} {corner}: got [{string.Join(", ", actual.Select(node => node.Name))}]");
+        }
+        var repeated = BoardCornerLists.Normalize(result.Lists);
+        Require(!repeated.Changed && repeated.Expanded == 0 && repeated.Moved == 0, $"board {board} repeat is a no-op");
+        return result;
+    }
+
+    private static bool Hidden(BoardCornerLists.Result result, Node prop, Corner corner)
+        => result.Lists[(int)corner].Any(node => Contains(node, prop));
+
+    private static bool Contains(Node node, Node prop) => node.Id == prop.Id || node.Children.Any(child => Contains(child, prop));
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
