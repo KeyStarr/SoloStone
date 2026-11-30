@@ -172,6 +172,7 @@ internal static class PluginSourcePins
         string rewardScale = Body(runs, "private static void ScaleRunReward(");
         if (!rewardScale.Contains("if (presentingRewards?.OwnsDungeonReward(__1) != true) return;", StringComparison.Ordinal)
             || !presentation.Contains("request.Definition.Id == \"loot\" && candidate != null && ReferenceEquals(reward, candidate)", StringComparison.Ordinal)
+            || !rewardScale.Contains("LocalRewardPresentation.RunRewardScale(__4.x, __4.y, __4.z)", StringComparison.Ordinal)
             || !rewardScale.Contains("__3 *= runRewardScale;", StringComparison.Ordinal)
             || !rewardScale.Contains("__4 *= runRewardScale;", StringComparison.Ordinal))
             failures.Add("Dungeon Run: scale both native animation targets only for the run's own reward.");

@@ -621,7 +621,7 @@ internal static class NativeRunModes
     private static void ScaleRunReward(Reward __1, ref Vector3 __3, ref Vector3 __4)
     {
         if (presentingRewards?.OwnsDungeonReward(__1) != true) return;
-        const float runRewardScale = 0.7f;
+        float runRewardScale = LocalRewardPresentation.RunRewardScale(__4.x, __4.y, __4.z);
         __3 *= runRewardScale;
         __4 *= runRewardScale;
     }
