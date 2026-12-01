@@ -345,6 +345,20 @@ internal static partial class Program
     // an offer before the pick, one TARGET row names the result after the pick, and the NPC's turn hands back to the human.
     private static void NpcGuessForcedPicksNative()
     {
+        var (_, timeoutMatch) = NpcGuessMatch();
+        var timeoutBot = timeoutMatch.Game.Player2;
+        var timeoutSource = Generic.DrawCard(timeoutBot, Cards.FromId("TIME_041"));
+        FlushFieldHistory(timeoutMatch);
+        InvokeProcess(timeoutMatch, timeoutBot.Options().First(t =>
+            t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == timeoutSource.Id));
+        FlushFieldHistory(timeoutMatch);
+        Check(timeoutBot.Choice != null, "Forefather NPC timeout: suspended guess is open");
+        timeoutMatch.TickTurnTimer(0);
+        timeoutMatch.TickTurnTimer(10000);
+        timeoutMatch.TickTurnTimer(15001);
+        Check(timeoutBot.Choice == null && timeoutMatch.Game.CurrentPlayer == timeoutMatch.Game.Player1,
+            "Forefather NPC timeout: watchdog answers the suspended guess and ends the turn");
+
         int cases = 0;
         foreach (string card in new[] { "TIME_041", "UNG_035" })
         foreach (int pick in new[] { 0, 1, 2 })
