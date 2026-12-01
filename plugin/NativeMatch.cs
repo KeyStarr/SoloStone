@@ -464,6 +464,11 @@ public sealed class NativeMatch
     public string MatchId { get; set; } = "headless";
     public bool SynchronousNpc { get; set; }
     internal Func<double> NpcClock { get; set; } = () => MonotonicMilliseconds;
+    // Keep NPC search frame-sliced on the gameplay thread with short slices, so turn handoff does not visibly tank FPS.
+    // Full background search is not safe here because decision jobs observe live native readiness and can execute actions.
+    private const double NpcSearchSliceMilliseconds = 4;
+    private const double NpcIdleSearchSliceMilliseconds = 8;
+    private const double NpcIdleMaxSearchSliceMilliseconds = 12;
     internal Func<bool> NativeNpcIdle { get; set; }
     // Diagnostic only: which native condition kept the board busy when an NPC idle wait hit its guard.
     internal Func<string> NativeNpcBusyReason { get; set; }
@@ -2381,6 +2386,9 @@ expire:
 #else
             null);
 #endif
+        npcRunner.SliceMilliseconds = NpcSearchSliceMilliseconds;
+        npcRunner.IdleSliceMilliseconds = NpcIdleSearchSliceMilliseconds;
+        npcRunner.MaxIdleSliceMilliseconds = NpcIdleMaxSearchSliceMilliseconds;
         npcRunner.Start();
     }
 
