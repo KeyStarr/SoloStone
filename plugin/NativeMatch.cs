@@ -984,7 +984,9 @@ public sealed class NativeMatch
                 Player2StartingMana = setup?.NpcStartingMana ?? 0,
                 SkipCoin = setup != null && !setup.NpcCoin,
                 Player1Loadout = setup?.PlayerLoadout,
+                Player1StartingBoard = setup?.PlayerBoard,
                 Player2StartingBoard = setup?.NpcBoard,
+                Player2StartingWeapon = setup?.NpcStartingWeapon,
                 Player1StartingHand = setup?.PlayerHand,
                 Player1RunBossesDefeated = setup?.PlayerBossesDefeated ?? 0,
 #endif

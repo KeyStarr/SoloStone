@@ -411,6 +411,14 @@ public sealed class LocalRunSlot
     // clears the marker and leaves the run as it was (same boss, same Health, same deck).
     public string FightId;
     public bool ShouldSerializeFightId() => FightId != null;
+    public string BonusFightId;
+    public bool ShouldSerializeBonusFightId() => BonusFightId != null;
+    public bool BonusDefeated;
+    public bool ShouldSerializeBonusDefeated() => BonusDefeated;
+    public bool BonusDebugWin;
+    public bool ShouldSerializeBonusDebugWin() => BonusDebugWin;
+    public List<string> UnlockedTreasures = new List<string>();
+    public bool ShouldSerializeUnlockedTreasures() => UnlockedTreasures != null && UnlockedTreasures.Count != 0;
     public List<LocalRunClassWins> Wins = new List<LocalRunClassWins>();
     public List<LocalRunFlag> ClientFlags = new List<LocalRunFlag>();
     // End-of-run rewards this mode paid (#27): one immutable receipt per finished run that defeated at least one boss,
@@ -1134,7 +1142,7 @@ public sealed partial class LocalProfile : IDisposable
         {
             // A run fight a quit or crash interrupted is fought again: only the marker clears; the run stays as it was.
             var replay = Snapshot();
-            foreach (var slot in replay.Runs) slot.FightId = null;
+            foreach (var slot in replay.Runs) { slot.FightId = null; slot.BonusFightId = null; }
             Commit(replay);
         }
         if (data.Pending == null) return;
@@ -2326,7 +2334,7 @@ public sealed partial class LocalProfile : IDisposable
             throw new InvalidOperationException("Invalid deck format.");
     }
 
-    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null);
+    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null);
 
     private static readonly string[] RunStatuses = { "Active", "Won", "Lost", "Retired" };
     private static readonly string[] RunTerminalStatuses = { "Won", "Lost", "Retired" };
@@ -2348,19 +2356,22 @@ public sealed partial class LocalProfile : IDisposable
         Require(profile.Runs != null && profile.Runs.All(slot => slot != null), "slots");
         Require(profile.Runs.Select(slot => slot.Definition).Distinct(StringComparer.Ordinal).Count() == profile.Runs.Count, "one slot per run mode");
         Require(!(profile.Pending != null && RunFightUnderway(profile)), "a ladder match and a run fight at once");
-        Require(profile.Runs.Count(slot => slot.FightId != null) <= 1, "two run fights at once");
+        Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0)) <= 1, "two run fights at once");
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
+            Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
+            Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
+            Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
             Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0 && w.Runs <= w.Bosses
                     && w.DebugRuns >= 0 && w.DebugRuns <= w.Runs)
                 && slot.Wins.Select(w => w.Class).Distinct(StringComparer.Ordinal).Count() == slot.Wins.Count, slot.Definition + " wins");
             Require(slot.ClientFlags != null && slot.ClientFlags.All(f => f != null && f.Subkey > 0 && f.Values != null && f.Values.Count <= 512)
                 && slot.ClientFlags.Select(f => f.Subkey).Distinct().Count() == slot.ClientFlags.Count, slot.Definition + " client flags");
-            // A granted card back needs a won run behind it (which classes, the run definition says) and is owned.
+            // A granted card back needs a won run or defeated bonus challenge behind it and is owned.
             Require(slot.CardBacks != null && slot.UnshownCardBacks != null && slot.CardBacks.All(id => id > 0)
                 && slot.CardBacks.Distinct().Count() == slot.CardBacks.Count && slot.UnshownCardBacks.Distinct().Count() == slot.UnshownCardBacks.Count
-                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0))
+                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0) || slot.BonusDefeated)
                 && slot.CardBacks.All(profile.OwnedCardBacks.Contains), slot.Definition + " card backs");
             // Paid run rewards are receipts, like the Arena ones: shape and bounds only. Amounts, pack types, table version
             // and pace are the history of their day, so a retuned table, a changed pool or a changed pace never makes a
@@ -2914,6 +2925,8 @@ public sealed partial class LocalProfile : IDisposable
     };
     private static LocalRunSlot Copy(LocalRunSlot slot) => slot == null ? null : new LocalRunSlot {
         Definition = slot.Definition, Run = Copy(slot.Run), FightId = slot.FightId,
+        BonusFightId = slot.BonusFightId, BonusDefeated = slot.BonusDefeated, BonusDebugWin = slot.BonusDebugWin,
+        UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList(),
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
         ClientFlags = (slot.ClientFlags ?? new List<LocalRunFlag>()).Select(f => f == null ? null : new LocalRunFlag { Subkey = f.Subkey, Values = f.Values?.ToList() }).ToList(),
         RunRewards = (slot.RunRewards ?? new List<LocalRunRewardReceipt>()).Select(Copy).ToList(),

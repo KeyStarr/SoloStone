@@ -17,12 +17,19 @@ internal static class RunCatalog
     internal static RunDefinition ForScenario(int scenario) =>
         scenario == 0 ? null : All.FirstOrDefault(definition => definition.Client.Scenario == scenario);
 
+    internal static RunDefinition ForBonusScenario(int scenario) =>
+        scenario == 0 ? null : All.FirstOrDefault(definition => definition.BonusChallenge != null && definition.BonusChallenge.Scenario == scenario);
+
+    internal static RunDefinition ForAdventure(int adventure) =>
+        adventure == 0 ? null : All.FirstOrDefault(definition => definition.Client.Adventure == adventure);
+
     private static IReadOnlyList<RunDefinition> Load()
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;
         var assembly = Assembly.GetExecutingAssembly();
         var definitions = new List<RunDefinition>();
         var saveKeys = new HashSet<int>();
+        var scenarios = new HashSet<int>();
         foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal))
         {
             using (Stream stream = assembly.GetManifestResourceStream(name))
@@ -30,8 +37,10 @@ internal static class RunCatalog
             {
                 RunDefinition definition = RunDefinition.Parse(reader.ReadToEnd());
                 if (definition.ResourceName != name) throw new InvalidDataException(name + " holds " + definition.ResourceName);
-                if (definitions.Any(d => d.Client.Scenario == definition.Client.Scenario))
+                if (!scenarios.Add(definition.Client.Scenario))
                     throw new InvalidDataException(name + ": scenario " + definition.Client.Scenario + " belongs to two run modes");
+                if (definition.BonusChallenge != null && !scenarios.Add(definition.BonusChallenge.Scenario))
+                    throw new InvalidDataException(name + ": bonus scenario " + definition.BonusChallenge.Scenario + " belongs to two run modes");
                 foreach (int key in new[] { definition.Client.ServerKey, definition.Client.ClientKey })
                     if (!saveKeys.Add(key)) throw new InvalidDataException(name + ": duplicate run save key " + key);
                 definitions.Add(definition);

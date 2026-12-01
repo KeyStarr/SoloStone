@@ -12,6 +12,14 @@ public sealed class RunClientIds
 {
     // The client's own ids for the adventure: its Dungeon Crawl display reads the run from the server save key.
     public int Adventure, Mode, Scenario, Wing, ServerKey, ClientKey, Board, BossCardBack;
+    public IReadOnlyList<int> ExtraWings = Array.Empty<int>();
+
+    public IEnumerable<int> AllWings()
+    {
+        yield return Wing;
+        if (ExtraWings != null)
+            foreach (int wing in ExtraWings) yield return wing;
+    }
 }
 
 public sealed class RunRound
@@ -25,7 +33,18 @@ public sealed class RunRound
 public sealed class RunClassStart
 {
     public string Class;
+    // Optional hero override for guest-hero modes (e.g. Darius Crowley GILA_600h). Null uses the player's chosen hero.
+    public string Hero;
     public IReadOnlyList<string> Deck;
+    public IReadOnlyList<string> StartingBoard = Array.Empty<string>();
+
+    public IEnumerable<string> AllCards()
+    {
+        if (Hero != null) yield return Hero;
+        foreach (string id in Deck) yield return id;
+        if (StartingBoard != null)
+            foreach (string id in StartingBoard) yield return id;
+    }
 }
 
 public sealed class RunBoss
@@ -37,18 +56,54 @@ public sealed class RunBoss
     // How often the boss comes up against the others of its round: the chance is weight / the round's total (default 4;
     // the Treasure Vault, a rare bonus encounter, has 1).
     public int Weight;
+    // Empty = any class; non-empty = only offered to runs of those classes.
+    public IReadOnlyList<string> Classes = Array.Empty<string>();
+    public bool MirrorsPlayerDeck;
+    public string StartingWeapon;
+    public string TreasureDrop;
     public IReadOnlyList<string> Deck;
     public IReadOnlyList<string> Board;
     // Cards the player gets in hand after the mulligans in this fight (The Darkness's Luminous Candles).
     public IReadOnlyList<string> PlayerHand;
 
+    public bool MatchesClass(string heroClass) =>
+        Classes == null || Classes.Count == 0 || Classes.Contains(heroClass, StringComparer.Ordinal);
+
     public IEnumerable<string> AllCards()
     {
         yield return Hero;
         yield return HeroPower;
+        if (StartingWeapon != null) yield return StartingWeapon;
+        if (TreasureDrop != null) yield return TreasureDrop;
         foreach (string id in Deck) yield return id;
         foreach (string id in Board) yield return id;
         foreach (string id in PlayerHand) yield return id;
+    }
+}
+
+public sealed class RunBonusChallenge
+{
+    public int Scenario, Wing, BossHealth, BossStartingMana, PlayerStartingHealth, Board, BossCardBack;
+    public string HeroClass, Hero, HeroPower, BossHero, BossHeroPower, BossWeapon, Source;
+    public bool PlayerFirst = true, BossCoin;
+    public IReadOnlyList<string> PlayerDeck = Array.Empty<string>();
+    public IReadOnlyList<string> BossDeck = Array.Empty<string>();
+    public IReadOnlyList<string> BossBoard = Array.Empty<string>();
+    public IReadOnlyList<string> PlayerHand = Array.Empty<string>();
+    public IReadOnlyList<string> PlayerBoard = Array.Empty<string>();
+
+    public IEnumerable<string> AllCards()
+    {
+        yield return Hero;
+        yield return HeroPower;
+        yield return BossHero;
+        yield return BossHeroPower;
+        if (BossWeapon != null) yield return BossWeapon;
+        foreach (string id in PlayerDeck) yield return id;
+        foreach (string id in BossDeck) yield return id;
+        foreach (string id in BossBoard) yield return id;
+        foreach (string id in PlayerHand) yield return id;
+        foreach (string id in PlayerBoard) yield return id;
     }
 }
 
@@ -71,6 +126,7 @@ public sealed class RunBucket
 // A cosmetic the run mode grants once (retail Dungeon Run: the Candle King card back for a run won with every class).
 public sealed class RunCardBackReward
 {
+    public string When = "allClasses";
     public int CardBack;
     public string Source;
 }
@@ -106,8 +162,32 @@ public sealed class RunDefinition
     public RunBucket Bucket(string id) => Buckets.FirstOrDefault(b => b.Id == id);
 
     // The card backs earned once a run was won with every class of the mode; runWins: run wins per class.
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> PassiveTreasuresByClass { get; private set; }
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ActiveTreasuresByClass { get; private set; }
+    public IReadOnlyList<string> LockedTreasures { get; private set; }
+    public RunBonusChallenge BonusChallenge { get; private set; }
+    public IReadOnlyList<string> ExtraCards { get; private set; }
+
+    public IReadOnlyList<string> PassiveTreasuresFor(string heroClass) =>
+        PassiveTreasuresByClass != null && heroClass != null && PassiveTreasuresByClass.TryGetValue(heroClass, out IReadOnlyList<string> pool)
+            ? pool : PassiveTreasures;
+
+    public IReadOnlyList<string> ActiveTreasuresFor(string heroClass) =>
+        ActiveTreasuresByClass != null && heroClass != null && ActiveTreasuresByClass.TryGetValue(heroClass, out IReadOnlyList<string> pool)
+            ? pool : ActiveTreasures;
+
+    public bool IsBonusUnlocked(Func<string, int> runWins) =>
+        BonusChallenge != null && Classes.All(c => runWins(c.Class) > 0);
+
     public IEnumerable<int> EarnedCardBacks(Func<string, int> runWins) =>
-        Classes.All(c => runWins(c.Class) > 0) ? CardBackRewards.Select(r => r.CardBack) : Enumerable.Empty<int>();
+        Classes.All(c => runWins(c.Class) > 0)
+            ? CardBackRewards.Where(r => r.When == "allClasses").Select(r => r.CardBack)
+            : Enumerable.Empty<int>();
+
+    public IEnumerable<int> EarnedBonusCardBacks(bool bonusDefeated) =>
+        bonusDefeated
+            ? CardBackRewards.Where(r => r.When == "bonusChallenge").Select(r => r.CardBack)
+            : Enumerable.Empty<int>();
 
     // NpcWorldJson.Parser must be installed (plugin: EmbeddedJson.Parse; tests: MiniJSON).
     public static RunDefinition Parse(string text)
@@ -121,11 +201,18 @@ public sealed class RunDefinition
             Source = NonEmpty(NpcWorldJson.Text(root, "source"), "source"),
         };
         var client = NpcWorldJson.Object(root.TryGetValue("client", out object clientValue) ? clientValue : null);
+        var extraWings = NpcWorldJson.List(client, "extraWings", false).Cast<object>()
+            .Select(w => Positive(w is long l && l >= int.MinValue && l <= int.MaxValue ? (int)l : throw new InvalidDataException("Expected integer in client.extraWings"), "client.extraWings"))
+            .ToList();
+        int mainWing = Positive(NpcWorldJson.Integer(client, "wing"), "client.wing");
+        if (extraWings.Contains(mainWing) || extraWings.Distinct().Count() != extraWings.Count)
+            throw new InvalidDataException("client.extraWings: duplicate wing id.");
         definition.Client = new RunClientIds {
             Adventure = Positive(NpcWorldJson.Integer(client, "adventure"), "client.adventure"),
             Mode = Positive(NpcWorldJson.Integer(client, "mode"), "client.mode"),
             Scenario = Positive(NpcWorldJson.Integer(client, "scenario"), "client.scenario"),
-            Wing = Positive(NpcWorldJson.Integer(client, "wing"), "client.wing"),
+            Wing = mainWing,
+            ExtraWings = extraWings,
             ServerKey = Positive(NpcWorldJson.Integer(client, "serverKey"), "client.serverKey"),
             ClientKey = Positive(NpcWorldJson.Integer(client, "clientKey"), "client.clientKey"),
             Board = Positive(NpcWorldJson.Integer(client, "board"), "client.board"),
@@ -161,7 +248,13 @@ public sealed class RunDefinition
             string cls = NpcWorldJson.Text(row, "class");
             if (!KnownClasses.Contains(cls)) throw new InvalidDataException("Unknown class: " + cls);
             if (classes.Any(c => c.Class == cls)) throw new InvalidDataException("Duplicate class: " + cls);
-            classes.Add(new RunClassStart { Class = cls, Deck = CardIds(NpcWorldJson.Strings(row, "deck", true), "classes." + cls + ".deck", false) });
+            string hero = NpcWorldJson.Text(row, "hero", false);
+            classes.Add(new RunClassStart {
+                Class = cls,
+                Hero = hero == null ? null : CardId(hero, "classes." + cls + ".hero"),
+                Deck = CardIds(NpcWorldJson.Strings(row, "deck", true), "classes." + cls + ".deck", false),
+                StartingBoard = CardIds(NpcWorldJson.Strings(row, "startingBoard"), "classes." + cls + ".startingBoard", true),
+            });
         }
         if (classes.Count == 0) throw new InvalidDataException("A run needs at least one class.");
         definition.Classes = classes;
@@ -175,6 +268,11 @@ public sealed class RunDefinition
             var bossRounds = NpcWorldJson.List(row, "rounds").Cast<object>().Select(r => RoundNumber(r, rounds.Count, id)).Distinct().ToList();
             if (bossRounds.Count == 0) throw new InvalidDataException(id + ": a boss needs at least one round.");
             string family = NpcWorldJson.Text(row, "family", false);
+            var bossClasses = Unique(NpcWorldJson.Strings(row, "classes"), id + ".classes");
+            string badBossClass = bossClasses.FirstOrDefault(c => classes.All(k => k.Class != c));
+            if (badBossClass != null) throw new InvalidDataException(id + ": unknown class " + badBossClass);
+            string weapon = NpcWorldJson.Text(row, "startingWeapon", false);
+            string drop = NpcWorldJson.Text(row, "treasureDrop", false);
             bosses.Add(new RunBoss {
                 Id = id,
                 Family = family == null ? id : Slug(family, id + ".family"),
@@ -183,6 +281,10 @@ public sealed class RunDefinition
                 Source = NonEmpty(NpcWorldJson.Text(row, "source"), id + ".source"),
                 Rounds = bossRounds,
                 Weight = DraftWeight(NpcWorldJson.Integer(row, "weight", DefaultWeight), id + ".weight"),
+                Classes = bossClasses,
+                MirrorsPlayerDeck = NpcWorldJson.Boolean(row, "mirrorsPlayerDeck", false),
+                StartingWeapon = weapon == null ? null : CardId(weapon, id + ".startingWeapon"),
+                TreasureDrop = drop == null ? null : CardId(drop, id + ".treasureDrop"),
                 // An empty deck is a boss without one (Treasure Vault); its hero's rules keep it from drawing.
                 Deck = Counted(NpcWorldJson.List(row, "deck"), id + ".deck", true),
                 Board = CardIds(NpcWorldJson.Strings(row, "board"), id + ".board", true),
@@ -227,20 +329,88 @@ public sealed class RunDefinition
         definition.DoubleStartingHealth = Unique(CardIds(NpcWorldJson.Strings(treasures, "doubleStartingHealth"), "treasures.doubleStartingHealth", true), "treasures.doubleStartingHealth");
         string notPassive = definition.DoubleStartingHealth.FirstOrDefault(id => !definition.PassiveTreasures.Contains(id));
         if (notPassive != null) throw new InvalidDataException("treasures.doubleStartingHealth: " + notPassive + " is not a passive treasure.");
+        definition.PassiveTreasuresByClass = ParseTreasuresByClass(treasures, "passiveByClass", definition.PassiveTreasures, classes);
+        definition.ActiveTreasuresByClass = ParseTreasuresByClass(treasures, "activeByClass", definition.ActiveTreasures, classes);
+        definition.LockedTreasures = Unique(CardIds(NpcWorldJson.Strings(treasures, "locked"), "treasures.locked", true), "treasures.locked");
+        string unknownLocked = definition.LockedTreasures.FirstOrDefault(id =>
+            !definition.PassiveTreasures.Contains(id) && !definition.ActiveTreasures.Contains(id));
+        if (unknownLocked != null) throw new InvalidDataException("treasures.locked: " + unknownLocked + " is not in passive or active treasures.");
+        foreach (RunBoss boss in bosses)
+            if (boss.TreasureDrop != null && !definition.PassiveTreasures.Contains(boss.TreasureDrop) && !definition.ActiveTreasures.Contains(boss.TreasureDrop))
+                throw new InvalidDataException("boss " + boss.Id + ": treasureDrop " + boss.TreasureDrop + " is not in passive or active treasures.");
+        definition.BonusChallenge = ParseBonusChallenge(root, client);
+        definition.ExtraCards = Unique(CardIds(NpcWorldJson.Strings(root, "extraCards"), "extraCards", true), "extraCards");
 
-        // "when": "allClasses" is the only condition: a run won with each of the mode's classes.
         var cardBacks = new List<RunCardBackReward>();
         foreach (object item in NpcWorldJson.List(root, "cardBackRewards", false))
         {
             var row = NpcWorldJson.Object(item);
             string when = NpcWorldJson.Text(row, "when");
-            if (when != "allClasses") throw new InvalidDataException("cardBackRewards.when must be \"allClasses\": " + when);
+            if (when != "allClasses" && when != "bonusChallenge")
+                throw new InvalidDataException("cardBackRewards.when must be \"allClasses\" or \"bonusChallenge\": " + when);
+            if (when == "bonusChallenge" && definition.BonusChallenge == null)
+                throw new InvalidDataException("cardBackRewards: \"bonusChallenge\" requires bonusChallenge.");
             int back = Positive(NpcWorldJson.Integer(row, "cardBack"), "cardBackRewards.cardBack");
             if (cardBacks.Any(r => r.CardBack == back)) throw new InvalidDataException("cardBackRewards: card back " + back + " is listed twice.");
-            cardBacks.Add(new RunCardBackReward { CardBack = back, Source = NonEmpty(NpcWorldJson.Text(row, "source"), "cardBackRewards.source") });
+            cardBacks.Add(new RunCardBackReward { When = when, CardBack = back, Source = NonEmpty(NpcWorldJson.Text(row, "source"), "cardBackRewards.source") });
         }
         definition.CardBackRewards = cardBacks;
         return definition;
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseTreasuresByClass(IDictionary<string, object> treasures,
+        string key, IReadOnlyList<string> allTreasures, IReadOnlyList<RunClassStart> classes)
+    {
+        if (!treasures.TryGetValue(key, out object value) || value == null) return null;
+        var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, object> entry in NpcWorldJson.Object(value))
+        {
+            if (classes.All(c => c.Class != entry.Key))
+                throw new InvalidDataException("treasures." + key + ": unknown run class " + entry.Key);
+            IReadOnlyList<string> ids = Unique(CardIds(NpcWorldJson.Array(entry.Value).Cast<object>()
+                .Select(v => v as string ?? throw new InvalidDataException("Expected string in treasures." + key + "." + entry.Key)),
+                "treasures." + key + "." + entry.Key, true), "treasures." + key + "." + entry.Key);
+            string unlisted = ids.FirstOrDefault(id => !allTreasures.Contains(id));
+            if (unlisted != null)
+                throw new InvalidDataException("treasures." + key + "." + entry.Key + ": " + unlisted + " is not in the treasure pool.");
+            map[entry.Key] = ids;
+        }
+        return map;
+    }
+
+    private static RunBonusChallenge ParseBonusChallenge(IDictionary<string, object> root, IDictionary<string, object> client)
+    {
+        if (!root.TryGetValue("bonusChallenge", out object value) || value == null) return null;
+        var row = NpcWorldJson.Object(value);
+        int defaultBoard = Positive(NpcWorldJson.Integer(client, "board"), "client.board");
+        int defaultBack = NonNegative(client.ContainsKey("bossCardBack") ? NpcWorldJson.Integer(client, "bossCardBack") : 0, "client.bossCardBack");
+        string weapon = NpcWorldJson.Text(row, "bossWeapon", false);
+        string heroClass = NpcWorldJson.Text(row, "heroClass", false);
+        if (heroClass != null && !KnownClasses.Contains(heroClass))
+            throw new InvalidDataException("bonusChallenge.heroClass: unknown class " + heroClass);
+        return new RunBonusChallenge {
+            Scenario = Positive(NpcWorldJson.Integer(row, "scenario"), "bonusChallenge.scenario"),
+            Wing = Positive(NpcWorldJson.Integer(row, "wing"), "bonusChallenge.wing"),
+            HeroClass = heroClass,
+            Hero = CardId(NpcWorldJson.Text(row, "hero"), "bonusChallenge.hero"),
+            HeroPower = CardId(NpcWorldJson.Text(row, "heroPower"), "bonusChallenge.heroPower"),
+            PlayerStartingHealth = NonNegative(NpcWorldJson.Integer(row, "playerHealth", 0), "bonusChallenge.playerHealth"),
+            PlayerDeck = Counted(NpcWorldJson.List(row, "playerDeck"), "bonusChallenge.playerDeck"),
+            PlayerHand = CardIds(NpcWorldJson.Strings(row, "playerHand"), "bonusChallenge.playerHand", true),
+            PlayerBoard = CardIds(NpcWorldJson.Strings(row, "playerBoard"), "bonusChallenge.playerBoard", true),
+            BossHero = CardId(NpcWorldJson.Text(row, "bossHero"), "bonusChallenge.bossHero"),
+            BossHeroPower = CardId(NpcWorldJson.Text(row, "bossHeroPower"), "bonusChallenge.bossHeroPower"),
+            BossHealth = NonNegative(NpcWorldJson.Integer(row, "bossHealth", 0), "bonusChallenge.bossHealth"),
+            BossStartingMana = NonNegative(NpcWorldJson.Integer(row, "bossStartingMana", 0), "bonusChallenge.bossStartingMana"),
+            BossDeck = Counted(NpcWorldJson.List(row, "bossDeck"), "bonusChallenge.bossDeck", true),
+            BossBoard = CardIds(NpcWorldJson.Strings(row, "bossBoard"), "bonusChallenge.bossBoard", true),
+            BossWeapon = weapon == null ? null : CardId(weapon, "bonusChallenge.bossWeapon"),
+            PlayerFirst = NpcWorldJson.Boolean(row, "playerFirst", true),
+            BossCoin = NpcWorldJson.Boolean(row, "bossCoin", false),
+            Board = Positive(NpcWorldJson.Integer(row, "board", defaultBoard), "bonusChallenge.board"),
+            BossCardBack = NonNegative(NpcWorldJson.Integer(row, "bossCardBack", defaultBack), "bonusChallenge.bossCardBack"),
+            Source = NonEmpty(NpcWorldJson.Text(row, "source"), "bonusChallenge.source"),
+        };
     }
 
     private static RunRewardKind RewardKind(string text)

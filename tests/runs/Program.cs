@@ -46,6 +46,7 @@ internal static class Program
         ClassPoolBundles();
         SaveDataProjection();
         BossWeights();
+        MonsterHuntFrameworkRules();
         ParserRejects();
         Console.WriteLine("PASS runs (" + checks + " checks)");
         return 0;
@@ -66,18 +67,24 @@ internal static class Program
             Check(Path.GetFileName(file) == definition.Id + "-v" + definition.Version + ".json", file + ": file name is <id>-v<version>.json");
             if (definition.Id == "loot") Check(definition.Client.BossCardBack == 119, "loot: bosses use the Candle King card back (119)");
 
-            var ids = definition.Classes.SelectMany(c => c.Deck)
+            var ids = definition.Classes.SelectMany(c => c.AllCards())
                 .Concat(definition.Bosses.SelectMany(b => b.AllCards()))
                 .Concat(definition.Buckets.SelectMany(b => b.Cards.Concat(new[] { b.Title })))
+                .Concat(definition.BonusChallenge?.AllCards() ?? Enumerable.Empty<string>())
+                .Concat(definition.ExtraCards ?? Enumerable.Empty<string>())
                 .Concat(definition.PassiveTreasures).Concat(definition.ActiveTreasures).Distinct().ToList();
             var unknown = ids.Where(id => Find(id) == null).ToList();
             Check(unknown.Count == 0, definition.Id + ": unknown card ids " + string.Join(", ", unknown));
 
             foreach (RunClassStart start in definition.Classes)
             {
-                CardClass cls = (CardClass)Enum.Parse(typeof(CardClass), start.Class);
-                var illegal = start.Deck.Where(id => Find(id).Class != cls && Find(id).Class != CardClass.NEUTRAL).ToList();
-                Check(illegal.Count == 0, definition.Id + " " + start.Class + ": start deck has other-class cards " + string.Join(", ", illegal));
+                if (start.Hero != null) Check(Find(start.Hero).Type == CardType.HERO, definition.Id + " " + start.Class + ": guest hero " + start.Hero + " is a hero card");
+                else
+                {
+                    CardClass cls = (CardClass)Enum.Parse(typeof(CardClass), start.Class);
+                    var illegal = start.Deck.Where(id => Find(id).Class != cls && Find(id).Class != CardClass.NEUTRAL).ToList();
+                    Check(illegal.Count == 0, definition.Id + " " + start.Class + ": start deck has other-class cards " + string.Join(", ", illegal));
+                }
                 Check(start.Deck.Distinct().Count() == start.Deck.Count, definition.Id + " " + start.Class + ": start deck has one copy of each card");
             }
             foreach (RunBoss boss in definition.Bosses)
@@ -203,6 +210,32 @@ internal static class Program
             }
             Check(devRun.Status == RunStatus.Active && devRun.BossesDefeated == 3, "an incomplete run keeps going in developer builds");
         }
+
+        RunDefinition gil = RunDefinition.Parse(Read("data", "runs", "gil-v1.json"));
+        Check(gil.Client.Adventure == 423 && gil.Client.Scenario == 2706 && gil.Client.ServerKey == 31 && gil.Client.ClientKey == 43
+            && gil.Client.Board == 64 && gil.Client.BossCardBack == 131
+            && gil.Client.AllWings().SequenceEqual(new[] { 1646, 1647, 1648, 1649, 1650 }), "gil: client ids and wings");
+        Check(gil.BaseHealth == 10 && gil.HealthPerWin == 5 && gil.Rounds.Count == 8 && gil.Round(8).BossStartingMana == 2,
+            "gil: Monster Hunt starts at 10 Health (+5/win) for 8 rounds");
+        Check(gil.Classes.Count == 4 && gil.ClassStart("WARRIOR").Hero == "GILA_600h"
+            && gil.ClassStart("WARRIOR").StartingBoard.SequenceEqual(new[] { "GILA_601" })
+            && gil.Classes.All(c => c.Deck.Count == 10 && c.Hero != null), "gil: 4 Monster Hunt guest heroes");
+        Check(gil.Bosses.Count == 46 && gil.Buckets.Count == 44 && gil.LockedTreasures.Count == 9,
+            "gil: 46 bosses, 44 buckets, and 9 locked boss-drop treasures");
+        Check(gil.Boss("face-collector").MirrorsPlayerDeck
+            && gil.Boss("captain-shivers").StartingWeapon == "LOOT_542"
+            && gil.Boss("the-scarecrow").StartingWeapon == "GILA_BOSS_33t",
+            "gil: Face Collector mirror deck plus Shivers and Scarecrow starting weapons");
+        Check(gil.BonusChallenge != null && gil.BonusChallenge.Scenario == 2821 && gil.BonusChallenge.Wing == 1650
+            && gil.BonusChallenge.BossHero == "GILA_BOSS_61h" && gil.BonusChallenge.BossHealth == 100
+            && gil.BonusChallenge.PlayerStartingHealth == 30 && gil.BonusChallenge.PlayerHand.Count == 3,
+            "gil: Hagatha bonus challenge configured");
+        Check(gil.CardBackRewards.Count == 1 && gil.CardBackRewards[0].When == "bonusChallenge" && gil.CardBackRewards[0].CardBack == 131
+            && !gil.IsBonusUnlocked(cls => cls == "WARRIOR" ? 0 : 1) && gil.IsBonusUnlocked(cls => 1)
+            && !gil.EarnedCardBacks(cls => 1).Any() && gil.EarnedBonusCardBacks(true).SequenceEqual(new[] { 131 }),
+            "gil: card back 131 is granted by winning the Hagatha bonus challenge");
+        RunAdmission gilAdmission = RunAdmission.Evaluate(gil, Playable, Labelled, ClassCards);
+        Check(gilAdmission.Problems().Count > 0 && !gilAdmission.IsReady, "gil: admission reports unimplemented GILA content");
         return definitions;
     }
 
@@ -669,6 +702,113 @@ internal static class Program
             "loot: the Treasure Vault is rare (weight 1), every other boss weight 4");
     }
 
+    private static void MonsterHuntFrameworkRules()
+    {
+        const string json = @"{
+  ""schema"": ""solostone.run/1"",
+  ""id"": ""mh-fixture"",
+  ""version"": 1,
+  ""name"": ""Monster Hunt Fixture"",
+  ""source"": ""https://hearthstone.wiki.gg/wiki/Monster_Hunt"",
+  ""client"": { ""adventure"": 9901, ""mode"": 5, ""scenario"": 9902, ""wing"": 9910, ""extraWings"": [9911, 9912], ""serverKey"": 9920, ""clientKey"": 9921, ""board"": 64, ""bossCardBack"": 131 },
+  ""playerHealth"": { ""base"": 10, ""perWin"": 5 },
+  ""fight"": { ""playerFirst"": true, ""bossCoin"": false },
+  ""rounds"": [
+    { ""round"": 1, ""rewards"": [""passiveTreasure"", ""activeTreasure""] },
+    { ""round"": 2, ""rewards"": [], ""bossStartingMana"": 2 }
+  ],
+  ""classes"": [
+    { ""class"": ""WARRIOR"", ""hero"": ""BOT_238"", ""startingBoard"": [""CS2_182""], ""deck"": [""CS2_106"", ""CS2_108"", ""CS2_120""] },
+    { ""class"": ""MAGE"", ""deck"": [""CS2_024"", ""CS2_029"", ""CS2_182""] }
+  ],
+  ""bosses"": [
+    { ""id"": ""mirror-w"", ""classes"": [""WARRIOR""], ""mirrorsPlayerDeck"": true, ""startingWeapon"": ""CS2_106"", ""treasureDrop"": ""CS2_023"", ""hero"": ""HERO_02"", ""heroPower"": ""CS2_049"", ""rounds"": [1], ""source"": ""fixture"", ""deck"": [] },
+    { ""id"": ""w-r1-plain"", ""classes"": [""WARRIOR""], ""hero"": ""HERO_02"", ""heroPower"": ""CS2_049"", ""rounds"": [1], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_120"", ""count"": 2 }] },
+    { ""id"": ""mage-r1"", ""classes"": [""MAGE""], ""hero"": ""HERO_04"", ""heroPower"": ""CS2_101"", ""rounds"": [1], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_182"", ""count"": 2 }] },
+    { ""id"": ""w-r2"", ""classes"": [""WARRIOR""], ""hero"": ""HERO_01"", ""heroPower"": ""CS2_102"", ""rounds"": [2], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_120"", ""count"": 2 }] },
+    { ""id"": ""m-r2"", ""classes"": [""MAGE""], ""hero"": ""HERO_08"", ""heroPower"": ""CS2_034"", ""rounds"": [2], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_182"", ""count"": 2 }] }
+  ],
+  ""buckets"": [],
+  ""treasures"": {
+    ""passive"": [""CS2_120"", ""CS2_121"", ""CS2_122"", ""CS2_168""],
+    ""passiveByClass"": { ""WARRIOR"": [""CS2_120"", ""CS2_121"", ""CS2_122""], ""MAGE"": [""CS2_168"", ""CS2_121"", ""CS2_122""] },
+    ""active"": [""CS2_023"", ""CS2_024"", ""CS2_025"", ""CS2_029""],
+    ""activeByClass"": { ""WARRIOR"": [""CS2_023"", ""CS2_024"", ""CS2_025"", ""CS2_029""], ""MAGE"": [""CS2_024"", ""CS2_025"", ""CS2_029""] },
+    ""doubleStartingHealth"": [],
+    ""locked"": [""CS2_023""]
+  },
+  ""bonusChallenge"": {
+    ""scenario"": 9903, ""wing"": 9912, ""heroClass"": ""WARRIOR"", ""hero"": ""HERO_01"", ""heroPower"": ""CS2_102"", ""playerHealth"": 30,
+    ""playerDeck"": [{ ""id"": ""CS2_106"", ""count"": 2 }], ""playerHand"": [""CS2_108""], ""playerBoard"": [""CS2_182""],
+    ""bossHero"": ""HERO_07"", ""bossHeroPower"": ""CS2_056"", ""bossHealth"": 100, ""bossStartingMana"": 2,
+    ""bossDeck"": [{ ""id"": ""CS2_120"", ""count"": 2 }], ""bossWeapon"": ""CS2_106"", ""source"": ""fixture""
+  },
+  ""extraCards"": [""CS2_182""],
+  ""cardBackRewards"": [
+    { ""when"": ""bonusChallenge"", ""cardBack"": 131, ""source"": ""fixture"" }
+  ]
+}";
+        RunDefinition def = RunDefinition.Parse(json);
+        Check(def.Client.AllWings().SequenceEqual(new[] { 9910, 9911, 9912 }), "mh fixture: ExtraWings included in AllWings()");
+        RunAdmission admission = RunAdmission.Evaluate(def, Playable, Labelled, ClassCards);
+        Check(admission.IsReady && admission.BonusChallengeAdmitted, "mh fixture: ready with bonus challenge");
+        var engine = new RunEngine(admission);
+
+        // Class boss filtering + Guest hero override + starting board + mirror deck + starting weapon.
+        RunState run = Enumerable.Range(1, 30).Select(s => engine.Start("WARRIOR", "HERO_01", s)).First(r => r.NextBoss == "mirror-w");
+        Check(run.Hero == "BOT_238" && run.NextBoss == "mirror-w", "mh fixture: Guest hero override and Warrior R1 boss");
+        RunEncounter enc = engine.NextEncounter(run);
+        Check(enc.PlayerBoard.SequenceEqual(new[] { "CS2_182" }) && enc.Boss.Deck.SequenceEqual(run.Deck),
+            "mh fixture: StartingBoard and MirrorsPlayerDeck populate encounter");
+        EncounterSpec spec = enc.ToSpec(def);
+        Check(spec.PlayerBoard.SequenceEqual(new[] { "CS2_182" }) && spec.NpcStartingWeapon == "CS2_106" && spec.NpcDeck.SequenceEqual(run.Deck),
+            "mh fixture: ToSpec forwards PlayerBoard and NpcStartingWeapon");
+
+        // Before mirror-w is defeated, locked CS2_023 never appears in ActiveTreasure offers.
+        bool seenBeforeUnlock = false;
+        for (int s = 1; s <= 20; s++)
+        {
+            RunState plainRun = engine.Start("WARRIOR", "HERO_01", s);
+            if (plainRun.NextBoss != "w-r1-plain") continue;
+            engine.ResolveFight(plainRun, RunFightResult.Won);
+            engine.Choose(plainRun, 0);
+            if (plainRun.Offer.Options.Any(o => o.Cards[0] == "CS2_023")) seenBeforeUnlock = true;
+        }
+        Check(!seenBeforeUnlock, "mh fixture: locked CS2_023 stays excluded until unlocked");
+
+        // Winning mirror-w unlocks boss TreasureDrop so locked treasure becomes offerable.
+        engine.ResolveFight(run, RunFightResult.Won);
+        Check(run.UnlockedTreasures.Contains("CS2_023"), "mh fixture: winning mirror-w unlocks CS2_023");
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.PassiveTreasure
+            && run.Offer.Options.Select(o => o.Cards[0]).All(def.PassiveTreasuresFor("WARRIOR").Contains),
+            "mh fixture: PassiveTreasuresFor filters by class");
+        engine.Choose(run, 0);
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.ActiveTreasure, "mh fixture: active treasure offer shown");
+        bool seenAfterUnlock = false;
+        for (int s = 1; s <= 30; s++)
+        {
+            RunState unlockedRun = engine.Start("WARRIOR", "HERO_01", s);
+            if (unlockedRun.NextBoss != "mirror-w") continue;
+            engine.ResolveFight(unlockedRun, RunFightResult.Won);
+            engine.Choose(unlockedRun, 0);
+            if (unlockedRun.Offer.Options.Any(o => o.Cards[0] == "CS2_023")) { seenAfterUnlock = true; break; }
+        }
+        Check(seenAfterUnlock, "mh fixture: unlocked treasure CS2_023 enters ActiveTreasure offer pool");
+        engine.Choose(run, 0);
+        Check(run.NextBoss == "w-r2", "mh fixture: Warrior R2 boss picked");
+        string passive = run.Passives[0];
+        engine.ResolveFight(run, RunFightResult.Tied, null, new[] { passive });
+        Check(run.Passives.Contains(passive), "mh fixture: tie does not apply passiveRemovals");
+        engine.ResolveFight(run, RunFightResult.Won, null, new[] { passive });
+        Check(!run.Passives.Contains(passive) && run.Status == RunStatus.Won, "mh fixture: win applies passiveRemovals");
+
+        // BonusChallenge ToBonusSpec + EarnedBonusCardBacks
+        EncounterSpec bonusSpec = def.BonusChallenge.ToBonusSpec(def);
+        Check(bonusSpec.MissionId == 9903 && bonusSpec.NpcStartingHealth == 100 && bonusSpec.PlayerStartingHealth == 30
+            && bonusSpec.NpcStartingWeapon == "CS2_106" && bonusSpec.PlayerBoard.SequenceEqual(new[] { "CS2_182" }),
+            "mh fixture: ToBonusSpec carries hero/boss HP, board, and weapon");
+    }
+
     private static void ParserRejects()
     {
         string fixture = Read("fixtures", "complete-run.json");
@@ -710,5 +850,9 @@ internal static class Program
         int rewardsAt = fixture.IndexOf("\"cardBackRewards\"", StringComparison.Ordinal);
         int cut = rewardsAt < 0 ? -1 : fixture.LastIndexOf(',', rewardsAt);
         Check(cut > 0 && RunDefinition.Parse(fixture.Substring(0, cut) + "}").CardBackRewards.Count == 0, "parser: cardBackRewards is optional");
+        Rejects("\"when\": \"allClasses\"", "\"when\": \"bonusChallenge\"", "bonusChallenge card back requires bonusChallenge block");
+        Rejects("\"wing\": 1644,", "\"wing\": 1644, \"extraWings\": [1644],", "extraWings duplicating main wing");
+        Rejects("\"passive\": [\"CS2_182\"", "\"locked\": [\"NOT_IN_POOL\"], \"passive\": [\"CS2_182\"", "locked treasure missing from pools");
+        Rejects("\"passive\": [\"CS2_182\"", "\"passiveByClass\": { \"UNKNOWN\": [] }, \"passive\": [\"CS2_182\"", "passiveByClass unknown class");
     }
 }

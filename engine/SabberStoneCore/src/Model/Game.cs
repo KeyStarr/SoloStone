@@ -850,6 +850,8 @@ namespace SabberStoneCore.Model
 			StartOfGameRules.AddLoadout(Player2, _gameConfig.Player2Loadout);
 			AddStartingBoard(Player1, _gameConfig.Player1StartingBoard);
 			AddStartingBoard(Player2, _gameConfig.Player2StartingBoard);
+			AddStartingWeapon(Player1, _gameConfig.Player1StartingWeapon);
+			AddStartingWeapon(Player2, _gameConfig.Player2StartingWeapon);
 			StageStartingHand(Player1, _gameConfig.Player1StartingHand);
 			StageStartingHand(Player2, _gameConfig.Player2StartingHand);
 			RunProgressRules.Apply(Player1, _gameConfig.Player1RunBossesDefeated);
@@ -890,6 +892,18 @@ namespace SabberStoneCore.Model
 				var minion = (Minion)Entity.FromCard(player, card, new EntityData { [GameTag.ZONE] = (int)Enums.Zone.PLAY });
 				player.BoardZone.Add(minion);
 			}
+		}
+
+		// A run boss's starting weapon: equipped on the hero before Start of Game.
+		private static void AddStartingWeapon(Controller player, string cardId)
+		{
+			if (string.IsNullOrEmpty(cardId)) return;
+			Card card = Cards.FromId(cardId);
+			if (card?.Type != CardType.WEAPON) throw new ArgumentException("Starting weapon card " + cardId + " is not a weapon.");
+			var weapon = (Weapon)Entity.FromCard(player, card, new EntityData { [GameTag.ZONE] = (int)Enums.Zone.PLAY });
+			weapon.Card.Power?.Aura?.Activate(weapon);
+			weapon.Card.Power?.Trigger?.Activate(weapon);
+			player.Hero.AddWeapon(weapon);
 		}
 
 		// Keep these cards set aside through mulligan and snapshots. They join the hand once the opening effects resolve.

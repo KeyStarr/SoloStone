@@ -23,6 +23,8 @@ public sealed class RunAdmission
     public IReadOnlyCollection<string> Buckets { get; private set; }
     public IReadOnlyCollection<string> PassiveTreasures { get; private set; }
     public IReadOnlyCollection<string> ActiveTreasures { get; private set; }
+    public bool BonusChallengeAdmitted { get; private set; }
+    public IReadOnlyList<string> MissingExtraCards { get; private set; }
     public IReadOnlyList<RunBlocked> Blocked { get; private set; }
     private IReadOnlyDictionary<string, IReadOnlyList<string>> pools;
     private Func<string, bool> playableCard;
@@ -74,15 +76,26 @@ public sealed class RunAdmission
             pools[bucket.Id] = bucket.Cards.Concat((classCards?.Invoke(bucket.Class) ?? new string[0]).Where(Playable))
                 .Distinct(StringComparer.Ordinal).ToList();
 
+        var bonusCards = definition.BonusChallenge == null ? new List<string>()
+            : definition.BonusChallenge.AllCards().Where(id => !Playable(id)).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
+        if (definition.BonusChallenge != null && bonusCards.Count > 0)
+            blocked.Add(new RunBlocked { Kind = "bonus", Id = "bonus", Missing = bonusCards });
+        var extraMissing = (definition.ExtraCards ?? Array.Empty<string>()).Where(id => !Playable(id))
+            .Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
+        if (extraMissing.Count > 0)
+            blocked.Add(new RunBlocked { Kind = "extra", Id = "extra", Missing = extraMissing });
+
         return new RunAdmission {
             Definition = definition,
             pools = pools,
             playableCard = playable,
-            Classes = Admit("class", definition.Classes.Select(c => Entry(c.Class, c.Deck))),
+            Classes = Admit("class", definition.Classes.Select(c => Entry(c.Class, c.AllCards()))),
             Bosses = Admit("boss", definition.Bosses.Select(b => Entry(b.Id, b.AllCards()))),
             Buckets = Admit("bucket", definition.Buckets.Select(b => Entry(b.Id, b.Cards)), id => definition.Bucket(id).Title),
             PassiveTreasures = Admit("passive", definition.PassiveTreasures.Select(t => Entry(t, new[] { t }))),
             ActiveTreasures = Admit("active", definition.ActiveTreasures.Select(t => Entry(t, new[] { t }))),
+            BonusChallengeAdmitted = bonusCards.Count == 0,
+            MissingExtraCards = extraMissing,
             Blocked = blocked,
         };
     }
@@ -96,8 +109,14 @@ public sealed class RunAdmission
         foreach (RunClassStart start in Definition.Classes)
             if (!Classes.Contains(start.Class)) problems.Add("class " + start.Class + ": start deck is not playable");
         foreach (RunRound round in Definition.Rounds)
+        {
             if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number)))
                 problems.Add("round " + round.Number + ": no admitted boss");
+            else if (Definition.Bosses.Any(b => b.Classes.Count > 0))
+                foreach (RunClassStart start in Definition.Classes)
+                    if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number) && b.MatchesClass(start.Class)))
+                        problems.Add("round " + round.Number + " (" + start.Class + "): no admitted boss");
+        }
         var kinds = Definition.Rounds.SelectMany(r => r.Rewards).Distinct().ToList();
         if (kinds.Contains(RunRewardKind.Loot))
             foreach (RunClassStart start in Definition.Classes)
@@ -111,8 +130,31 @@ public sealed class RunAdmission
         int nonrepeatable = PassiveTreasures.Count(id => !Definition.RepeatablePassives.Contains(id));
         int passiveNeeded = passiveOffers == 0 ? 0 : OfferSize + Math.Min(nonrepeatable, passiveOffers - 1);
         int activeNeeded = activeOffers == 0 ? 0 : OfferSize + activeOffers - 1;
-        if (PassiveTreasures.Count < passiveNeeded) problems.Add(PassiveTreasures.Count + " admitted passive treasures, needs " + passiveNeeded);
-        if (ActiveTreasures.Count < activeNeeded) problems.Add(ActiveTreasures.Count + " admitted active treasures, needs " + activeNeeded);
+        var locked = new HashSet<string>(Definition.LockedTreasures ?? Array.Empty<string>(), StringComparer.Ordinal);
+        if (Definition.PassiveTreasuresByClass == null)
+        {
+            int unlocked = PassiveTreasures.Count(t => !locked.Contains(t));
+            if (unlocked < passiveNeeded) problems.Add(unlocked + " admitted passive treasures, needs " + passiveNeeded);
+        }
+        else
+            foreach (RunClassStart start in Definition.Classes)
+            {
+                int unlocked = Definition.PassiveTreasuresFor(start.Class).Count(t => PassiveTreasures.Contains(t) && !locked.Contains(t));
+                if (unlocked < passiveNeeded) problems.Add("class " + start.Class + ": " + unlocked + " admitted passive treasures, needs " + passiveNeeded);
+            }
+        if (Definition.ActiveTreasuresByClass == null)
+        {
+            int unlocked = ActiveTreasures.Count(t => !locked.Contains(t));
+            if (unlocked < activeNeeded) problems.Add(unlocked + " admitted active treasures, needs " + activeNeeded);
+        }
+        else
+            foreach (RunClassStart start in Definition.Classes)
+            {
+                int unlocked = Definition.ActiveTreasuresFor(start.Class).Count(t => ActiveTreasures.Contains(t) && !locked.Contains(t));
+                if (unlocked < activeNeeded) problems.Add("class " + start.Class + ": " + unlocked + " admitted active treasures, needs " + activeNeeded);
+            }
+        if (!BonusChallengeAdmitted) problems.Add("bonus challenge is not playable");
+        if (MissingExtraCards.Count > 0) problems.Add("extra cards missing: " + string.Join(", ", MissingExtraCards));
         return problems;
     }
 

@@ -9,6 +9,13 @@ public sealed class LocalRunFight
     public RunEncounter Encounter;
 }
 
+// A bonus challenge fight under way (e.g. Hagatha Finale).
+public sealed class LocalBonusFight
+{
+    public string Id;
+    public EncounterSpec Spec;
+}
+
 internal readonly struct RunFightXp
 {
     internal readonly string Hero, PetFamily;
@@ -37,10 +44,25 @@ public sealed partial class LocalProfile
     internal RunState RunOf(RunDefinition definition)
     {
         var slot = data.Runs?.FirstOrDefault(s => s.Definition == definition.Id);
-        return slot?.Run == null ? null : Usable(definition, slot.Run);
+        RunState state = slot?.Run == null ? null : Usable(definition, slot.Run);
+        if (state != null) state.UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList();
+        return state;
     }
 
-    internal bool RunFightUnderway(RunDefinition definition) => data.Runs?.Any(s => s.Definition == definition.Id && s.FightId != null) == true;
+    internal bool RunFightUnderway(RunDefinition definition) =>
+        data.Runs?.Any(s => s.Definition == definition.Id && (s.FightId != null || s.BonusFightId != null)) == true;
+
+    internal bool BonusChallengeUnlocked(RunDefinition definition) =>
+        definition?.IsBonusUnlocked(cls => data.Runs?.FirstOrDefault(s => s.Definition == definition.Id)?.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0) == true;
+
+    internal bool BonusChallengeDefeated(RunDefinition definition) =>
+        data.Runs?.FirstOrDefault(s => s.Definition == definition.Id)?.BonusDefeated == true;
+
+    internal bool BonusFightUnderway(RunDefinition definition) =>
+        data.Runs?.Any(s => s.Definition == definition.Id && s.BonusFightId != null) == true;
+
+    internal IReadOnlyList<string> UnlockedRunTreasures(RunDefinition definition) =>
+        data.Runs?.FirstOrDefault(s => s.Definition == definition.Id)?.UnlockedTreasures.ToList() ?? new List<string>();
 
     internal IReadOnlyList<LocalRunClassWins> RunWins(RunDefinition definition) =>
         (data.Runs?.FirstOrDefault(s => s.Definition == definition.Id)?.Wins ?? new List<LocalRunClassWins>())
@@ -53,7 +75,7 @@ public sealed partial class LocalProfile
         LocalRunSlot slot = Slot(next, engine.Definition.Id, true);
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active) throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
-        RunState state = engine.Start(cls, hero, seed);
+        RunState state = engine.Start(cls, hero, seed, slot.UnlockedTreasures);
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
         return state;
@@ -86,18 +108,21 @@ public sealed partial class LocalProfile
         ResolveRunFight(engine, fightId, result, out _, deckAdditions);
 
     internal RunState ResolveRunFight(RunEngine engine, string fightId, RunFightResult result, out RunFightXp xp,
-        IReadOnlyList<string> deckAdditions = null, bool conceded = false, bool debugFight = false)
+        IReadOnlyList<string> deckAdditions = null, IReadOnlyList<string> passiveRemovals = null, bool conceded = false, bool debugFight = false)
     {
         var settled = CommitChange(next =>
         {
             LocalRunSlot slot = Slot(next, engine.Definition.Id, false);
             if (slot == null || slot.FightId == null || slot.FightId != fightId) throw new InvalidOperationException("No matching run fight.");
             RunState state = Usable(engine.Definition, slot.Run) ?? throw new InvalidOperationException("The run under way no longer fits its definition.");
+            state.UnlockedTreasures = slot.UnlockedTreasures.ToList();
             int round = state.Round;
-            engine.ResolveFight(state, result, deckAdditions);
+            engine.ResolveFight(state, result, deckAdditions, passiveRemovals);
             if (result != RunFightResult.Interrupted) MarkDebugRun(engine, state, debugFight);
             if (result == RunFightResult.Won)
             {
+                foreach (string unlocked in state.UnlockedTreasures)
+                    if (!slot.UnlockedTreasures.Contains(unlocked)) slot.UnlockedTreasures.Add(unlocked);
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
                 if (wins == null) slot.Wins.Add(wins = new LocalRunClassWins { Class = state.Class });
                 wins.Bosses++;
@@ -120,17 +145,77 @@ public sealed partial class LocalProfile
                 GrantDungeonRunFeats(next, UnclaimedDungeonRunFeats(next, slot));
             if (state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
             // Commit grants Core and class rewards from this updated snapshot before saving it.
-            return (State: state, Xp: AwardRunFightXp(next, state.Hero, round, result, conceded));
+            return (State: state, Xp: AwardRunFightXp(next, state.Hero, state.Class, round, result, conceded));
         });
         xp = settled.Xp;
         return settled.State;
     }
 
-    private static RunFightXp AwardRunFightXp(LocalProfileData next, string hero, int round, RunFightResult result, bool conceded)
+    internal LocalBonusFight BeginBonusFight(RunEngine engine) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        RunBonusChallenge bonus = engine.Definition.BonusChallenge ?? throw new InvalidOperationException(engine.Definition.Id + " has no bonus challenge.");
+        if (!engine.Admission.IsReady && !engine.AllowIncomplete)
+            throw new InvalidOperationException(engine.Definition.Id + " is not ready: " + string.Join("; ", engine.Admission.Problems()));
+        if (!engine.Admission.BonusChallengeAdmitted && !engine.AllowIncomplete)
+            throw new InvalidOperationException(engine.Definition.Id + " bonus challenge is not playable.");
+        LocalRunSlot slot = Slot(next, engine.Definition.Id, false);
+        if (slot == null || !engine.Definition.IsBonusUnlocked(cls => slot.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0))
+            throw new InvalidOperationException("The bonus challenge is not unlocked yet.");
+        slot.BonusFightId = Guid.NewGuid().ToString();
+        return new LocalBonusFight { Id = slot.BonusFightId, Spec = bonus.ToBonusSpec(engine.Definition) };
+    });
+
+    internal void CancelBonusFight(RunDefinition definition, string fightId) => CommitChange(next =>
+    {
+        var slot = Slot(next, definition.Id, false);
+        if (slot != null && slot.BonusFightId == fightId) slot.BonusFightId = null;
+        return 0;
+    });
+
+    internal bool ResolveBonusFight(RunEngine engine, string fightId, RunFightResult result, bool conceded = false, bool debugFight = false) =>
+        ResolveBonusFight(engine, fightId, result, out _, conceded, debugFight);
+
+    internal bool ResolveBonusFight(RunEngine engine, string fightId, RunFightResult result, out RunFightXp xp,
+        bool conceded = false, bool debugFight = false)
+    {
+        var settled = CommitChange(next =>
+        {
+            LocalRunSlot slot = Slot(next, engine.Definition.Id, false);
+            if (slot == null || slot.BonusFightId == null || slot.BonusFightId != fightId)
+                throw new InvalidOperationException("No matching bonus fight.");
+            RunBonusChallenge bonus = engine.Definition.BonusChallenge ?? throw new InvalidOperationException(engine.Definition.Id + " has no bonus challenge.");
+            slot.BonusFightId = null;
+            bool isDebug = debugFight || (engine.AllowIncomplete && !engine.Admission.IsReady);
+            if (result == RunFightResult.Won)
+            {
+                if (!slot.BonusDefeated)
+                {
+                    slot.BonusDefeated = true;
+                    slot.BonusDebugWin = isDebug;
+                }
+                else if (!isDebug)
+                    slot.BonusDebugWin = false;
+                foreach (int back in engine.Definition.EarnedBonusCardBacks(true))
+                    if (!slot.CardBacks.Contains(back))
+                    {
+                        slot.CardBacks.Add(back);
+                        slot.UnshownCardBacks.Add(back);
+                        if (!next.OwnedCardBacks.Contains(back)) next.OwnedCardBacks.Add(back);
+                    }
+            }
+            return (Won: slot.BonusDefeated, Xp: AwardRunFightXp(next, bonus.Hero, bonus.HeroClass, engine.Definition.Rounds.Count, result, conceded));
+        });
+        xp = settled.Xp;
+        return settled.Won;
+    }
+
+    private static RunFightXp AwardRunFightXp(LocalProfileData next, string hero, string heroClass, int round, RunFightResult result, bool conceded)
     {
         var award = RunRewardTable.Rewards().FightXp(round, result, conceded);
         GrindTier tier = GrindTiers.Find(next.GrindTier);
-        var progress = next.ClassXp.SingleOrDefault(row => row.Hero == hero);
+        string xpHero = next.ClassXp.Any(row => row.Hero == hero) ? hero : LocalCoreProgression.HeroForClass(heroClass);
+        var progress = xpHero == null ? null : next.ClassXp.SingleOrDefault(row => row.Hero == xpHero);
         int classBefore = progress?.Xp ?? 0;
         if (progress != null) progress.Xp = checked(classBefore + tier.ClassXp(award.Hero));
 
@@ -143,7 +228,7 @@ public sealed partial class LocalProfile
             pet.Xp = LocalShop.PetXpAfter(petBefore, gain, LocalShop.Default.PetXpCap(family));
             pet.RunXp += pet.Xp - petBefore;
         }
-        return new RunFightXp(hero, classBefore, progress?.Xp ?? 0, pet?.Pet, petBefore, pet?.Xp ?? 0);
+        return new RunFightXp(xpHero ?? hero, classBefore, progress?.Xp ?? 0, pet?.Pet, petBefore, pet?.Xp ?? 0);
     }
 
     internal RunState ChooseRunReward(RunEngine engine, int index) => ChangeRun(engine, state =>
@@ -155,8 +240,7 @@ public sealed partial class LocalProfile
     // A resumed run can be using a different admission check than the one it started with.
     private static void MarkDebugRun(RunEngine engine, RunState state, bool debugFight = false)
     {
-        if (!state.DebugRun && state.Definition == DungeonRunAchievements.Mode
-            && (debugFight || engine.AllowIncomplete && !engine.Admission.IsReady))
+        if (!state.DebugRun && (debugFight || engine.AllowIncomplete && !engine.Admission.IsReady))
             state.DebugRun = true;
     }
 
@@ -252,9 +336,10 @@ public sealed partial class LocalProfile
     private RunState ChangeRun(RunEngine engine, Action<RunState> change, bool payEndReward = false) => CommitChange(next =>
     {
         LocalRunSlot slot = Slot(next, engine.Definition.Id, false);
-        if (slot?.FightId != null) throw new InvalidOperationException("A run fight is under way.");
+        if (slot?.FightId != null || slot?.BonusFightId != null) throw new InvalidOperationException("A run fight is under way.");
         RunState state = slot?.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (state == null) throw new InvalidOperationException("No run of " + engine.Definition.Id + ".");
+        state.UnlockedTreasures = slot.UnlockedTreasures.ToList();
         change(state);
         slot.Run = ToRecord(state);
         if (payEndReward && state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);

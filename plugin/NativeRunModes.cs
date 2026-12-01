@@ -43,8 +43,8 @@ internal static class NativeRunModes
     private static bool? ready;
 #endif
 
-    // The run mode the Modes screen's entry opens (the first shipped one until there is a chooser).
-    internal static RunDefinition Current => RunCatalog.All.FirstOrDefault();
+    // The run mode the Modes screen's entry opens (Dungeon Run while only one chooser path is wired).
+    internal static RunDefinition Current => RunCatalog.All.FirstOrDefault(d => d.Id == "loot") ?? RunCatalog.All.FirstOrDefault();
 
     internal static void Install(Harmony harmony, ManualLogSource logger)
     {
@@ -502,10 +502,12 @@ internal static class NativeRunModes
             result = outcome.Result == "Won" ? RunFightResult.Won : outcome.Result == "Lost" ? RunFightResult.Lost : RunFightResult.Tied;
             // Cards the fight added to the run deck ("Add it to your Dungeon Deck"); engine builds only (ENGINE_SOURCE).
             IReadOnlyList<string> additions = null;
+            IReadOnlyList<string> removals = null;
 #if ENGINE_SOURCE
             additions = SabberStoneCore.Actions.RunDeckRules.Of(match.Game.Player1);
+            removals = SabberStoneCore.Actions.RunDeckRules.RemovedPassives(match.Game.Player1);
 #endif
-            run = profile.ResolveRunFight(fightEngine, fightId, result, out RunFightXp xp, additions,
+            run = profile.ResolveRunFight(fightEngine, fightId, result, out RunFightXp xp, additions, passiveRemovals: removals,
                 conceded: outcome.Conceded, debugFight: match.DebugScenario != null || match.NpcConcededForTest);
             fightXp = xp;
         }

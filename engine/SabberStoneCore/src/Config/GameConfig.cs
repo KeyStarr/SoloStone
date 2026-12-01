@@ -282,6 +282,14 @@ namespace SabberStoneCore.Config
 		[field: NonSerialized]
 		public IReadOnlyList<string> Player2StartingBoard { get; set; }
 
+		/// <summary>Weapon equipped on Player 1's hero at the start of the game, before Start of Game triggers.</summary>
+		[field: NonSerialized]
+		public string Player1StartingWeapon { get; set; }
+
+		/// <summary>Weapon equipped on Player 2's hero at the start of the game (e.g. Captain Shivers' Kingsbane).</summary>
+		[field: NonSerialized]
+		public string Player2StartingWeapon { get; set; }
+
 		/// <summary>Cards Player 1 gets in hand after the mulligans, before the first turn (The Darkness's Luminous Candles in
 		/// Dungeon Run); never part of the mulligan.</summary>
 		[field: NonSerialized]

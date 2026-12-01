@@ -13,6 +13,8 @@ namespace SabberStoneCore.Actions
     {
         private static readonly ConditionalWeakTable<Game, Dictionary<int, List<string>>> Additions =
             new ConditionalWeakTable<Game, Dictionary<int, List<string>>>();
+        private static readonly ConditionalWeakTable<Game, Dictionary<int, List<string>>> PassiveRemovals =
+            new ConditionalWeakTable<Game, Dictionary<int, List<string>>>();
 
         internal static void Add(Controller owner, Card card)
         {
@@ -23,6 +25,18 @@ namespace SabberStoneCore.Actions
 
         public static IReadOnlyList<string> Of(Controller owner) =>
             Additions.TryGetValue(owner.Game, out var byPlayer) && byPlayer.TryGetValue(owner.PlayerId, out var cards)
+                ? cards.ToArray() : new string[0];
+
+        internal static void RemovePassive(Controller owner, string cardId)
+        {
+            if (owner == null || string.IsNullOrEmpty(cardId)) return;
+            var byPlayer = PassiveRemovals.GetOrCreateValue(owner.Game);
+            if (!byPlayer.TryGetValue(owner.PlayerId, out var cards)) byPlayer[owner.PlayerId] = cards = new List<string>();
+            cards.Add(cardId);
+        }
+
+        public static IReadOnlyList<string> RemovedPassives(Controller owner) =>
+            PassiveRemovals.TryGetValue(owner.Game, out var byPlayer) && byPlayer.TryGetValue(owner.PlayerId, out var cards)
                 ? cards.ToArray() : new string[0];
     }
 }
