@@ -80,7 +80,16 @@ internal static partial class Program
         var countdown = capture.Last<PegasusGame.TurnTimer>(9);
         Check(countdown != null && countdown.Show && countdown.Turn == npcTurn && countdown.Seconds <= 5,
             "5s npc idle starts the native countdown");
-        match.TickTurnTimer(10001);
+        var type = typeof(NativeMatch);
+        var actionIndex = type.GetField("publicEventIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+        actionIndex.SetValue(match, (int)actionIndex.GetValue(match) + 1);
+        match.TickTurnTimer(6000);
+        Check(capture.Last<PegasusGame.TurnTimer>(9)?.Show == false, "npc action clears the old countdown");
+        match.TickTurnTimer(11000);
+        countdown = capture.Last<PegasusGame.TurnTimer>(9);
+        Check(countdown != null && countdown.Show && countdown.Turn == npcTurn,
+            "npc inactivity countdown re-arms after an action");
+        match.TickTurnTimer(16001);
         Check(g.Turn > npcTurn && g.CurrentPlayer == g.Player1, "idle npc auto-ends after countdown");
 
         g = NativeTailGame();
@@ -90,7 +99,7 @@ internal static partial class Program
         typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
         npcTurn = g.Turn;
         match.TickTurnTimer(0);
-        var type = typeof(NativeMatch);
+        type = typeof(NativeMatch);
         type.GetField("npcNoActionCountdown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(match, true);
         type.GetField("npcNoActionDeadline", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(match, long.MaxValue);
         match.TickTurnTimer(119999);

@@ -544,13 +544,27 @@ internal static partial class ClientBridge
         }
         if (!npcFailed)
         {
-            try { match?.TickTurnTimer(); match?.TickNpc(); }
+            try { match?.TickTurnTimer(); }
+            catch (Exception error)
+            {
+                log.LogWarning("LOCAL_NPC_TIMER_FAILED: " + error);
+            }
+            try { match?.TickNpc(); }
             catch (Exception error)
             {
                 npcFailed = true;
-                match?.StopNpc();
+                // A rendering/search exception must not disable the independent turn watchdog. Keep timer polling alive
+                // so a stalled NPC can still be forced out at the hard deadline.
                 log.LogError("LOCAL_NPC_FAILED: " + error);
                 NativeTestControl.SendFailed(error);
+            }
+        }
+        else
+        {
+            try { match?.TickTurnTimer(); }
+            catch (Exception error)
+            {
+                log.LogWarning("LOCAL_NPC_TIMER_RETRY_FAILED: " + error);
             }
         }
         if (!gameplay || !localConnected || match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE)
