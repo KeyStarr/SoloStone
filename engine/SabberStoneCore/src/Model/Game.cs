@@ -125,6 +125,7 @@ namespace SabberStoneCore.Model
 
 		internal void RestoreOfflinePools(OfflinePoolManifest manifest) => OfflinePools = manifest;
 		internal bool LegacyPoolReplay => _gameConfig.LegacyPoolReplay;
+        internal bool StartingDeckWasReversed => !_gameConfig.Shuffle && !_gameConfig.DrawWithRandom;
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
 		public GenerationFormat PoolFormat => _gameConfig.PoolFormat;
@@ -368,11 +369,13 @@ namespace SabberStoneCore.Model
 
 			if (setupHeroes)
 			{
-				_players[0].AddHeroAndPower(gameConfig.Player1HeroCard ?? Cards.HeroCard(gameConfig.Player1HeroClass));
+				var playerHero = gameConfig.Player1HeroCard ?? Cards.HeroCard(gameConfig.Player1HeroClass);
+				_players[0].AddHeroAndPower(playerHero, playerHero.Id == "ULDA_Explorers" ? Cards.FromId("ULDA_Reno_HP1") : null);
 				_players[0].BaseClass = _players[0].HeroClass;
 				ApplyStartingHealth(_players[0], gameConfig.Player1StartingHealth);
 
-				_players[1].AddHeroAndPower(gameConfig.Player2HeroCard ?? Cards.HeroCard(gameConfig.Player2HeroClass));
+				var opponentHero = gameConfig.Player2HeroCard ?? Cards.HeroCard(gameConfig.Player2HeroClass);
+				_players[1].AddHeroAndPower(opponentHero, Adventure.AdventureScenario.TavernHostPower(opponentHero));
 				_players[1].BaseClass = _players[1].HeroClass;
 				ApplyStartingHealth(_players[1], gameConfig.Player2StartingHealth);
 			}
@@ -770,6 +773,9 @@ namespace SabberStoneCore.Model
         internal void CheckDeadHeroes()
         {
             Actions.CorpseRules.ResurrectHeroes(this);
+            CardSets.Completion.HeistRules.SucceedRatKing(Player1);
+            CardSets.Completion.HeistRules.SucceedRatKing(Player2);
+            Adventure.TombsFinale.RescueExplorer(this);
             Actions.BossRules.TagInPartners(this);
 			// check dead heroes here again (TODO)
 			if (State != State.COMPLETE)
@@ -833,7 +839,10 @@ namespace SabberStoneCore.Model
 			FirstPlayer = _gameConfig.StartPlayer < 0
 				? _players[Random.Next(0, 2)]
 				: _players[_gameConfig.StartPlayer - 1];
-			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, FirstPlayer);
+			if (this[GameTag.IS_ADVENTURE_SCENARIO] == 0)
+				FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, FirstPlayer);
+			else if (Adventure.AdventureScenario.IsTavern(this))
+				FirstPlayer = Player1;
 			CurrentPlayer = FirstPlayer;
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Starting Player is {CurrentPlayer.Name}.");
@@ -948,7 +957,13 @@ namespace SabberStoneCore.Model
 			}
 
 			// set next step
-			NextStep = Step.BEGIN_DRAW;
+			if (Adventure.AdventureScenario.IsTavern(this))
+			{
+				Player1.NumTurnsLeft = Player2.NumTurnsLeft = 1;
+				if (History) PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+				NextStep = Step.MAIN_READY;
+			}
+			else NextStep = Step.BEGIN_DRAW;
 		}
 
 		// A run mode's starting Health replaces the hero card's own (max Health too); 0 keeps the card's. Set through the
@@ -979,14 +994,29 @@ namespace SabberStoneCore.Model
 
 			// Self-removing Start of Game sources are never dealt; with nothing else left the slot stays empty.
 			// A boss that draws nothing (BossRules) gets no opening hand.
-			void Deal(Controller p) { if (!StartOfGameRules.OpeningBlocked(p) && !BossRules.DrawsNothing(p)) Generic.Draw(p, StartOfGameRules.OpeningPick(p)); }
+			var guaranteedSlots = Adventure.AdventureRunDeck.HasRunDeck(Player1)
+				? Adventure.AdventureRunDeck.StartingHandSlots(Player1) : null;
+			bool adventureDeal = Adventure.AdventureRunDeck.HasRunDeck(Player1) || _players.Any(p =>
+				p.Hero.HeroPower.Card.Id == "DALA_BOSS_28p" || p.DeckZone.Any(card => card.Card.Id == "ULDA_030" || card.Card.Id == "ULDA_801t"));
+			void Deal(Controller p, IPlayable quest = null)
+			{
+				if (BossRules.DrawsNothing(p)) return;
+				var guaranteed = quest ?? (p == Player1 && guaranteedSlots?.Count > 0
+					? p.DeckZone.FirstOrDefault(card => guaranteedSlots.Contains(Adventure.AdventureRunDeck.Slot(card)) && !StartOfGameRules.Excluded(card)) : null);
+				if (guaranteed != null || !StartOfGameRules.OpeningBlocked(p))
+				{
+					var chosen = guaranteed ?? StartOfGameRules.OpeningPick(p);
+					if (!adventureDeal) Generic.Draw(p, chosen);
+					else if (!p.DeckZone.IsEmpty) Generic.AddHandPhase(p, p.DeckZone.Draw(chosen));
+				}
+			}
 
 			_players.ToList().ForEach(p =>
 			{
 				// quest draw if there is
 				// Tag 1192 marks a Sidequest; Sidequests are not part of this guaranteed Quest draw.
 				IPlayable quest = p.DeckZone.FirstOrDefault(q => q is Spell spell && spell.IsQuest && spell.Card[(GameTag)1192] == 0);
-				if (quest != null && !BossRules.DrawsNothing(p)) Generic.Draw(p, quest); else Deal(p);
+				Deal(p, quest);
 				Deal(p);
 				Deal(p);
 
@@ -996,7 +1026,8 @@ namespace SabberStoneCore.Model
 					Deal(p);
 
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
-					if (!_gameConfig.SkipCoin)
+					if (!_gameConfig.SkipCoin && (p != Player2 || !Adventure.AdventureRunDeck.HasRunDeck(Player1)
+						|| Adventure.AdventureRunDeck.BossGetsCoin(Player1)))
 					{
 						IPlayable coin = FromCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"), new EntityData
 						{
@@ -1060,6 +1091,7 @@ namespace SabberStoneCore.Model
 			// and a coin
 			//Generic.DrawCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"));
 
+			if (Adventure.AdventureRunDeck.HasRunDeck(Player1)) Adventure.AdventureScenario.AfterMulligan(this);
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);
@@ -1208,7 +1240,8 @@ namespace SabberStoneCore.Model
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 0, 0, effectIndex: -1)); // turn start effect
 
 			//CurrentPlayer.NumCardsToDraw = 1;
-			if (!Actions.BossRules.DrawsNothing(CurrentPlayer) && !Actions.DrawReplacementRules.TryReplaceNormalDraw(CurrentPlayer))
+			if (!Actions.BossRules.DrawsNothing(CurrentPlayer) && !CardSets.Completion.HeistRules.TavernSkipsDraw(CurrentPlayer)
+				&& !Actions.DrawReplacementRules.TryReplaceNormalDraw(CurrentPlayer))
                 using(Facts.TurnStartDraw()) Generic.Draw(CurrentPlayer);
 
 			if (History)
@@ -1224,7 +1257,7 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void MainStart()
 		{
-			MainDraw();
+			if (!Adventure.TombsFinale.OfferExplorer(this)) MainDraw();
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"[T:{Turn}/R:{Turn / 2}] with CurrentPlayer {CurrentPlayer.Name} " +
 					 $"[HP:{CurrentPlayer.Hero.Health}/M:{CurrentPlayer.RemainingMana}]");
@@ -1527,6 +1560,9 @@ namespace SabberStoneCore.Model
 			}
 
             Actions.CorpseRules.ResurrectHeroes(this);
+            CardSets.Completion.HeistRules.SucceedRatKing(Player1);
+            CardSets.Completion.HeistRules.SucceedRatKing(Player2);
+            Adventure.TombsFinale.RescueExplorer(this);
             Actions.BossRules.TagInPartners(this);
 
 			if (Player1.Hero.ToBeDestroyed)

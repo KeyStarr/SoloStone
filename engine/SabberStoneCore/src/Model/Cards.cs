@@ -337,6 +337,12 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		/// <param name="cardId"></param>
 		/// <returns></returns>
+		public static bool TryGetById(string cardId, out Card card)
+		{
+			card = null;
+			return cardId != null && Data.Cards.TryGetValue(cardId, out card);
+		}
+
 		public static Card FromId(string cardId)
 		{
 			return Data.Cards[cardId];

@@ -62,6 +62,10 @@ copyright header.
 
 Files inside engine/ that we added are not covered by the additional permission (see section 1).
 
+The Dalaran Heist and Tombs of Terror encounter scripts and run data adapt work from OpenHS Server
+(Renovice, https://github.com/Renovice/OpenHS-Server, GNU Affero General Public License version 3).
+SoloStone contributors adapted the scripts to SoloStone's offline rules engine, run saves and encounter handling.
+
 Inherited notices inside the engine:
   - engine/SabberStoneCore/src/Config/DeckSerializer.cs comes from HearthDb (https://github.com/HearthSim/HearthDb),
     MIT licence, Copyright (c) 2016 HearthSim. The licence text is in that file's header; the same wording is in

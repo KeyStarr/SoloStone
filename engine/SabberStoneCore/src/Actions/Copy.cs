@@ -54,6 +54,7 @@ namespace SabberStoneCore.Actions
                     tags.Remove(GameTag.CONTROLLER);
                     tags.Remove(GameTag.ZONE);
                     tags.Remove(GameTag.ZONE_POSITION);
+                    tags.Remove(Adventure.AdventureRunDeck.RunSlot);
                     tags.Remove(OutcastRules.PlayedFromEdgeTag);
                     tags[GameTag.EXHAUSTED] = 0;
                     tags[GameTag.ATTACKABLE_BY_RUSH] = 0;

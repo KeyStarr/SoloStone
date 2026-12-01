@@ -28,4 +28,8 @@
       <Compile Include="$(IntermediateOutputPath)BoardScene.g.cs" />
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <Compile Include="../../plugin/adventure/AdventureSaveFile.cs" />
+    <Compile Include="../../plugin/adventure/AdventureMissionRules.cs" />
+  </ItemGroup>
 </Project>

@@ -50,10 +50,13 @@ public static class DoomedMinionTests
     private static bool DiesWithinARound(Card enchantment)
     {
         var g = Fixture(CardClass.WARRIOR, CardClass.MAGE);
-        var minion = Board(g, true, "CS2_182");
+        // An area-damage curse or a board wipe can kill a Yeti. Probe with a healthy Ogre and a
+        // second body to distinguish an attachment that destroys its bearer from either effect.
+        var minion = Board(g, true, "CS2_200");
+        var witness = Board(g, true, "CS2_200");
         SabberStoneCore.Actions.Generic.AddEnchantmentBlock(g, enchantment, minion, minion);
         for (int i = 0; i < 2 && g.State != SabberStoneCore.Enums.State.COMPLETE; i++) g.Process(EndTurnTask.Any(g.CurrentPlayer));
-        return !g.Player1.BoardZone.Any(m => m.Id == minion.Id);
+        return !g.Player1.BoardZone.Any(m => m.Id == minion.Id) && g.Player1.BoardZone.Any(m => m.Id == witness.Id);
     }
 
     // Generated list, not a hand-written one: every printed enchantment is attached to a vanilla minion and the engine is

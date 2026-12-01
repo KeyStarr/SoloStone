@@ -72,9 +72,11 @@ namespace SabberStoneCore.Loader
                     cardDef.Configure?.Invoke(c);
 				}
 			}
+			CardSets.Completion.CompletionCards.Apply(Cards);
 			CardSets.Client.Reprints.Apply(Cards);
             CardSets.Client.RebalancedCore2026.Apply(Cards);
             LegacyPoweredUpRules.Apply(Cards);
+            Actions.StartOfGameRules.DeclareDungeonPassives(Cards.Values);
             CardIdentity.Build(Cards.Values, Cards);
 		}
 

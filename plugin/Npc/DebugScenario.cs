@@ -95,7 +95,11 @@ public sealed class DebugScenario
     public static Outcome LastOutcome { get; private set; }
     internal static void RecordOutcome(string status, string detail, string runId) =>
         LastOutcome = new Outcome { Status = status, Detail = detail, RunId = runId };
-    private static readonly string[] Keys = { "npcDeckTop", "humanDeckTop", "humanStartOfGame", "npcStartOfGame", "humanOpeningHand", "npcOpeningHand", "npcHand", "npcPlayNext", "humanHand", "npcBoard", "humanBoard", "npcBoardStats", "humanBoardStats", "humanHeroDamage", "humanBoardDamage", "humanHeroPower", "npcSummonStats", "humanHandMods", "humanHandHealth", "humanHandHealthWing", "humanHandClear", "humanManaRaw", "npcManaRaw", "npcMana", "humanMana", "humanCorpses", "npcCorpses", "humanSkin", "npcSkin", "heroAttack", "heroPower", "heroPowerUpgrade", "attackSecret", "attackArmor", "attackWeapon", "attackLethal", "humanSeat", "overdraw", "npcPet", "npcHero", "npcDeck", "missionId", "runId" };
+    private static readonly string[] ChapterTwists = { "DALA_829", "DALA_832", "DALA_833", "DALA_831", "DALA_830",
+        "ULDA_801", "ULDA_802", "ULDA_804", "ULDA_803" };
+    public string ChapterTwist { get; private set; }
+
+    private static readonly string[] Keys = { "chapterTwist", "npcDeckTop", "humanDeckTop", "humanStartOfGame", "npcStartOfGame", "humanOpeningHand", "npcOpeningHand", "npcHand", "npcPlayNext", "humanHand", "npcBoard", "humanBoard", "npcBoardStats", "humanBoardStats", "humanHeroDamage", "humanBoardDamage", "humanHeroPower", "npcSummonStats", "humanHandMods", "humanHandHealth", "humanHandHealthWing", "humanHandClear", "humanManaRaw", "npcManaRaw", "npcMana", "humanMana", "humanCorpses", "npcCorpses", "humanSkin", "npcSkin", "heroAttack", "heroPower", "heroPowerUpgrade", "attackSecret", "attackArmor", "attackWeapon", "attackLethal", "humanSeat", "overdraw", "npcPet", "npcHero", "npcDeck", "missionId", "runId" };
 
     public IReadOnlyList<string> NpcDeckTop { get; private set; } = new string[0];
     public IReadOnlyList<string> HumanDeckTop { get; private set; } = new string[0];
@@ -276,7 +280,11 @@ public sealed class DebugScenario
             boardDamage = WoundNumber(values, "humanBoardDamage", MaxBoardDamage);
         }
         if (values.ContainsKey("npcHero") && values.ContainsKey("npcSkin")) throw new ArgumentException("npcHero and npcSkin both set the NPC hero; give only one.");
+        values.TryGetValue("chapterTwist", out string twist);
+        if (twist != null && (!ChapterTwists.Contains(twist) || (known != null && !known(twist))))
+            throw new ArgumentException("Unknown adventure chapter twist: " + twist);
         return new DebugScenario {
+            ChapterTwist = twist,
             NpcHero = HeroCard(values, "npcHero", known), NpcDeck = Cards(values, "npcDeck", MaxDeck, known), MissionId = Number(values, "missionId", 1, 999999),
             HumanHeroDamage = heroDamage, HumanBoardDamage = boardDamage, HumanHeroPower = HeroPowerCard(values, "humanHeroPower", known),
             BoundRunId = boundRun, FirstPlayer = Seat(values),
@@ -540,6 +548,7 @@ public sealed class DebugScenario
         if (NpcCorpses.HasValue) lines.Add("npcCorpses=" + NpcCorpses.Value.ToString(CultureInfo.InvariantCulture));
         if (FirstPlayer.HasValue) lines.Add("humanSeat=" + (FirstPlayer == 1 ? "first" : "second"));
         if (Overdraw != null) lines.Add("overdraw=" + Overdraw);
+        if (ChapterTwist != null) lines.Add("chapterTwist=" + ChapterTwist);
         if (HumanSkin != null) lines.Add("humanSkin=" + HumanSkin);
         if (NpcSkin != null) lines.Add("npcSkin=" + NpcSkin);
         if (NpcHero != null) lines.Add("npcHero=" + NpcHero);
@@ -644,6 +653,15 @@ public sealed class DebugScenario
 #if ENGINE_SOURCE
     // Everything Apply needs, checked without touching the game: room for the new deck/hand cards (a hand card also leaves
     // space for that player's next draw, so it is not burned). Returns null when it fits, else the reason.
+    internal void ApplyChapterTwist(EngineGame game)
+    {
+        if (ChapterTwist == null) return;
+        int index = Array.IndexOf(ChapterTwists, ChapterTwist);
+        SabberStoneCore.Adventure.AdventureScenario.Apply(game, new SabberStoneCore.Adventure.MatchSetup {
+            PlotTwistCardId = ChapterTwist, Chapter = index < 5 ? index + 1 : index - 4
+        });
+    }
+
     public string Validate(EngineGame game)
     {
         string Fit(EngineController player, string name, int top, int hand)

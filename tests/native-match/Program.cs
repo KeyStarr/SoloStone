@@ -65,6 +65,7 @@ internal static partial class Program
     private static readonly System.Collections.Concurrent.ConcurrentQueue<string> evidenceInvalidations = new();
     private static void Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--card-lab") RegisterCardLabClientLibraries();
         typeof(SabberStoneCore.Model.HistoryFacts).GetField("EvidenceInvalidated",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
             .SetValue(null, (Action<string>)(reason => evidenceInvalidations.Enqueue(reason)));
@@ -81,6 +82,7 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Length == 3 && args[0] == "--card-lab") { CardLabAdmission(args[1], args[2]); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
         if (args.Contains("--softlock-only")) { NativeMatch.ClockFreeBot = true; ForefatherGuessNative(); AnnouncerRewindDeathKnightNative(); ForefatherFromDiscoverNative(); ForefatherNpcGuessNative(); NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative(); GlimmerrootGuessNative(); TimedChoiceCompletionNative(); return; }
         if (args.Contains("--ledgerline-only")) { NativeMatch.ClockFreeBot = true; NpcWorldIntegrationTests.LedgerlineForefatherGuess(); return; }

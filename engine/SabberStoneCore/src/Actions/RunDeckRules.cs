@@ -14,8 +14,24 @@ namespace SabberStoneCore.Actions
         private static readonly ConditionalWeakTable<Game, Dictionary<int, List<string>>> Additions =
             new ConditionalWeakTable<Game, Dictionary<int, List<string>>>();
 
+        // A local adventure fight (Dalaran Heist, Tombs of Terror, the Endless Dungeon) keeps its own run deck: the card is
+        // recorded there as a deck edit, with the copy in play holding its new slot when there is one.
+        internal static void Add(Controller owner, IPlayable played)
+        {
+            if (played == null) return;
+            // Only a card that is now its owner's and has no slot yet (Amulet of Domination's minion) takes the new slot;
+            // a Magic Mirror target keeps its own identity, and the run deck gets the card alone.
+            if (Adventure.AdventureRunDeck.HasRunDeck(owner))
+            {
+                if (played.Controller == owner && Adventure.AdventureRunDeck.Slot(played) == 0) Adventure.AdventureRunDeck.Add(owner, played);
+                else Adventure.AdventureRunDeck.AddCard(owner, played.Card);
+            }
+            else Add(owner, played.Card);
+        }
+
         internal static void Add(Controller owner, Card card)
         {
+            if (Adventure.AdventureRunDeck.HasRunDeck(owner)) { Adventure.AdventureRunDeck.AddCard(owner, card); return; }
             var byPlayer = Additions.GetOrCreateValue(owner.Game);
             if (!byPlayer.TryGetValue(owner.PlayerId, out var cards)) byPlayer[owner.PlayerId] = cards = new List<string>();
             cards.Add(card.Id);

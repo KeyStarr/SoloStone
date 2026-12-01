@@ -71,6 +71,7 @@ internal static class NativeModesMenu
 
     internal static void Open()
     {
+        NativeAdventure.CloseBook();
         log?.LogInfo("MODES open: " + string.Join(", ", Shown.Select(entry => entry.Name)));
         NativeUIProbe.Navigate(SceneMgr.Mode.GAME_MODE);
     }

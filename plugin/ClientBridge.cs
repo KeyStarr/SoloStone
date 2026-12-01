@@ -56,7 +56,7 @@ internal static class ClientBridge
     internal static void LoseForTest() => (match ?? throw new InvalidOperationException("No local match.")).LoseForTest();
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
-    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId : NativeRunModes.OwnsMatch ? matchId ?? "" : "";
+    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId : (NativeRunModes.OwnsMatch || NativeAdventure.Owns(match)) ? matchId ?? "" : "";
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
     private static bool ready, npcGameplaySeen, npcFailed;
@@ -387,13 +387,20 @@ internal static class ClientBridge
 #endif
         NativeConcedeStallRecovery.Update(staged && requested && localConnected && gameplay && match?.Game != null,
             match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE, match?.HumanConceded ?? false, matchId, log);
-        LocalLadder.Observe(match, message => log.LogError(message));
+#if ENGINE_SOURCE
+        if (NativeAdventure.Owns(match)) NativeAdventure.Observe(match);
+        else
+#endif
+            LocalLadder.Observe(match, message => log.LogError(message));
         NativeRunModes.Observe(match);
         NativeUIProbe.Update(ready);
         NativePlaytest.Update(match, runId);
         if (staged && !requested && Time.realtimeSinceStartup - stageTime > 90)
         {
             log.LogError("LOCAL_STAGE_TIMEOUT: native gameplay never requested match state");
+#if ENGINE_SOURCE
+            if (NativeAdventure.Owns(match)) { NativeAdventure.LaunchFailed("stage timeout"); return; }
+#endif
             LocalLadder.CancelUnstartedStage(message => log.LogError(message));
             Application.Quit(44);
             return;
@@ -699,7 +706,11 @@ internal static class ClientBridge
         try
         {
             match.MatchId = id;
+#if ENGINE_SOURCE
+            match.PlayerTurnTimerEnabled = prepared.Adventure != null ? prepared.HasAdventureTimer : NativeTurnTimerOption.Enabled;
+#else
             match.PlayerTurnTimerEnabled = NativeTurnTimerOption.Enabled;
+#endif
 #if ENGINE_SOURCE
             if (scenario != null)
             {
@@ -713,6 +724,21 @@ internal static class ClientBridge
             QueueStagedMatch(false);
         }
         catch (Exception error) { DropStagedMatch(error); }
+    }
+
+    internal static void ReleaseAdventure(NativeMatch battle)
+    {
+        if (!ReferenceEquals(match, battle)) return;
+        match.StopNpc();
+        playtestRecord?.Dispose();
+        playtestRecord = null;
+        staged = requested = localConnected = false;
+        match = null;
+        matchId = null;
+        StartMatch = null;
+        Option = null;
+        Choices = null;
+        Concede = null;
     }
 
     private static Dictionary<string, object> EncounterFacts(string opponentDeck)
@@ -1024,7 +1050,7 @@ internal static class ClientBridge
     private static bool SkipAccountPrompt() { return false; }
     private static bool AllowIdleThinkEmotes() { return OfflineProbe.IdleThinkEmotes.Value; }
     // A run fight's own end screen loads no rewards either; NativeRunModes.EndScreenShowing marks it loaded for that.
-    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch;
+    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch && !NativeAdventure.BattleActive;
     private static bool ShowLocalResult(EndGameScreen __instance)
     {
         if (!OwnsLocalPostMatch && !NativeResultsUI.OwnsScreen(__instance)) return true;
@@ -1092,7 +1118,7 @@ internal static class ClientBridge
     public static void ConcedeLocal()
     {
         if (match?.Game == null || match.Game.State == SabberStoneCore.Enums.State.COMPLETE) return;
-        LocalLadder.MarkConcede();
+        if (!NativeAdventure.Owns(match)) LocalLadder.MarkConcede();
         Concede?.Invoke();
     }
 
@@ -1277,12 +1303,18 @@ internal static class ClientBridge
             catch (Exception error)
             {
                 log.LogError("LOCAL_MATCH_START_FAILED " + error);
+#if ENGINE_SOURCE
+                if (NativeAdventure.Owns(match)) { NativeAdventure.LaunchFailed(error.GetBaseException().Message); return false; }
+#endif
                 LocalLadder.CancelUnstartedStage(message => log.LogError(message));
                 Application.Quit(45);
                 return false;
             }
-            LocalLadder.EngineStarted(message => log.LogError(message), match.FirstPlayer);
-            LocalLadder.NativeStarted();
+            if (!NativeAdventure.Owns(match))
+            {
+                LocalLadder.EngineStarted(message => log.LogError(message), match.FirstPlayer);
+                LocalLadder.NativeStarted();
+            }
         }
         return false;
     }

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Adventure;
 using SabberStoneCore.Auras;
+using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Identity;
@@ -65,7 +67,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             register(47443, "LOOTA_802e", card => Enchantment(card, Effects.SetCost(1)));
 
             // Khadgar's Scrying Orb: Your spells cost (1) less.
-            register(46428, "LOOTA_824", card => Passive(card, s => EnchantCards(s, s.Controller, "LOOTA_824e", p => p is Spell)));
+            register(46428, "LOOTA_824", card => {
+                Passive(card, s => {
+                    // The explorers' returning treasure discounts newly generated spells throughout the encounter.
+                    if (AdventureRunDeck.Slot(s) > 0 && s.Controller.Hero.Card.Id.StartsWith("ULDA_", StringComparison.Ordinal))
+                        s.Card.Power.Aura.Activate(s);
+                    else EnchantCards(s, s.Controller, "LOOTA_824e", p => p is Spell);
+                });
+                card.Power.Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) { Condition = SelfCondition.IsSpell };
+            });
             register(46427, "LOOTA_824e", card => Enchantment(card, Effects.AddCost(-1)));
 
             // Mysterious Tome: At the start of the game, play 3 random Secrets (distinct ones, of any class).

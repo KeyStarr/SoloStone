@@ -13,6 +13,8 @@ NativeCrafting.RunBatchTests();
 NativeCrafting.RunHookTests();
 NativeStringsTests.Run();
 NativeHomeTests.Run();
+AdventureSaveFileTests.Run();
+AdventureMissionRulesTests.Run();
 NativeArenaBoundary.NativeArena.RunTests();
 StatusRoutineTests.Run();
 TurnBannerHoldTests.Run();

@@ -22,6 +22,7 @@ __pycache__/
 # In a worktree some of these are symlinks, which a pattern with a trailing slash does not match, so the names that can
 # be links have none.
 /references
+/.artifacts-tests/
 /evidence
 /private
 /data/carddb

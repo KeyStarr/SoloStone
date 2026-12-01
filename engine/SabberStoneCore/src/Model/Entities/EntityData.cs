@@ -474,16 +474,17 @@ namespace SabberStoneCore.Model.Entities
 		/// <summary>Resets all tags from the container.</summary>
 		public void Reset()
 		{
-			// Remove except entity_id, zone and controller
+			// Zone moves reset card state but keep the identity of the physical run-deck card.
 			int[] buckets = Writable();
 			int k = 0;
-			Span<int> buffer = stackalloc int[6];
+			Span<int> buffer = stackalloc int[8];
 			for (int i = 0; i < buckets.Length; i += 2)
 			{
 				GameTag key = (GameTag) buckets[i];
 				if (key == GameTag.ENTITY_ID ||
 				    key == GameTag.CONTROLLER ||
-				    key == GameTag.ZONE)
+				    key == GameTag.ZONE ||
+				    key == Adventure.AdventureRunDeck.RunSlot)
 				{
 					buffer[k++] = (int)key;
 					buffer[k++] = buckets[i + 1];

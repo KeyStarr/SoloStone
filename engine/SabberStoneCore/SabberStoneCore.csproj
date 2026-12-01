@@ -45,6 +45,12 @@
     <NoWarn>1701;1702;0008;0049;</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../data/adventure/heist-pools.txt" LogicalName="Heist.heist-pools.txt" />
+    <EmbeddedResource Include="../../data/adventure/heist/boss-decks.json" LogicalName="Heist.heist/boss-decks.json" />
+    <EmbeddedResource Include="../../data/adventure/heist/loot-bundles.json" LogicalName="Heist.heist/loot-bundles.json" />
+    <EmbeddedResource Include="../../data/adventure/uldum-pools.txt" LogicalName="Uldum.uldum-pools.txt" />
+    <EmbeddedResource Include="../../data/adventure/uldum/boss-decks.json" LogicalName="Uldum.uldum/boss-decks.json" />
+    <EmbeddedResource Include="../../data/adventure/uldum/loot-bundles.json" LogicalName="Uldum.uldum/loot-bundles.json" />
     <EmbeddedResource Include="resources\Data\OfflinePoolCatalog.xml" LogicalName="SabberStoneCore.Resources.OfflinePoolCatalog.xml" />
     <EmbeddedResource Include="resources\Data\LegacyGenerationV1.xml" LogicalName="SabberStoneCore.Resources.LegacyGenerationV1.xml" />
     <!-- CardDefs.xml and ClientOverlay.xml stay private inputs of tools/gen_card_facts.py; never embed them. -->
