@@ -1676,6 +1676,11 @@ public sealed class NativeMatch
         {
             ObserveNpcNoAction(now);
             if (now >= npcHardDeadline) turnDeadline = Math.Min(turnDeadline, now);
+            if (now >= turnDeadline)
+            {
+                ForceNpcTimeout(Game.Turn, now >= npcHardDeadline);
+                return;
+            }
         }
 
         // The ordinary NPC clock pauses while the human owns a mandatory choice.
@@ -1794,6 +1799,61 @@ expire:
         }
         DriveUntilHumanInput();
     }
+
+#if ENGINE_SOURCE
+    private void ForceNpcTimeout(int expiredTurn, bool hard)
+    {
+        npcRunner?.Cancel();
+        npcConcessionPending = false;
+        npcPresentation?.ClearHover();
+        HideNpcRope();
+        try
+        {
+            // A suspendable battlecry (for example Futuristic Forefather) must be answered before EndTurnTask is legal.
+            for (int attempt = 0; attempt < 8 && Game.State == State.RUNNING && Game.Turn == expiredTurn; attempt++)
+            {
+                var decision = Game.GetPendingDecisions().FirstOrDefault(d =>
+                    d.Kind == SabberStoneCore.Model.Decisions.DecisionKind.SuspendedEffect ||
+                    d.Kind == SabberStoneCore.Model.Decisions.DecisionKind.GeneralChoice);
+                if (decision == null) break;
+                var owner = decision.ControllerId == Game.Player1.Id ? Game.Player1 : Game.Player2;
+                if (owner.Choice?.Choices == null || owner.Choice.Choices.Count == 0) break;
+                var pick = owner.Choice.Choices.First();
+                AnswerDecision(decision.Id, decision.ControllerId, new[] { pick });
+                SendHistory(Game.PowerHistory.Last);
+            }
+
+            if (Game.State == State.RUNNING && Game.Turn == expiredTurn && Game.Step == Step.MAIN_ACTION)
+            {
+                Process(EndTurnTask.Any(Game.Player2));
+                SendHistory(Game.PowerHistory.Last);
+                return;
+            }
+        }
+        catch (Exception error)
+        {
+            BotTrace?.Invoke("npc-timeout recovery-fault=" + error.GetType().Name + ":" + error.Message);
+        }
+
+        // If the suspended choice or normal end-turn path is damaged, conceding is the last UI unlock mechanism.
+        // It is also deliberately used at the absolute 120 s cap, even when the engine remains in a non-main step.
+        if (Game.State == State.RUNNING && Game.Turn == expiredTurn && (hard || Game.Player2.Choice != null))
+        {
+            try
+            {
+                Process(ConcedeTask.Any(Game.Player2));
+                SendHistory(Game.PowerHistory.Last);
+                BotTrace?.Invoke("npc-timeout forced-concession turn=" + expiredTurn);
+                return;
+            }
+            catch (Exception error)
+            {
+                BotTrace?.Invoke("npc-timeout concession-fault=" + error.GetType().Name + ":" + error.Message);
+            }
+        }
+        TimerTrace?.Invoke("npc-timeout unresolved turn=" + expiredTurn);
+    }
+#endif
 
     public enum OfflineEmote { Greetings, WellPlayed, Thanks, Wow, Oops, Threaten, Sorry }
     public bool NativeSorryTransportAvailable => false;
