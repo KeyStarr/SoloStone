@@ -76,20 +76,22 @@ internal static partial class Program
         typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
         int npcTurn = g.Turn;
         match.TickTurnTimer(0);
-        match.TickTurnTimer(5000);
+        match.TickTurnTimer(9999);
+        Check(capture.Last<PegasusGame.TurnTimer>(9) == null, "npc idle does not start the countdown before 10s");
+        match.TickTurnTimer(10000);
         var countdown = capture.Last<PegasusGame.TurnTimer>(9);
         Check(countdown != null && countdown.Show && countdown.Turn == npcTurn && countdown.Seconds <= 5,
-            "5s npc idle starts the native countdown");
+            "10s npc idle starts the native countdown");
         var type = typeof(NativeMatch);
         var actionIndex = type.GetField("publicEventIndex", BindingFlags.Instance | BindingFlags.NonPublic);
         actionIndex.SetValue(match, (int)actionIndex.GetValue(match) + 1);
-        match.TickTurnTimer(6000);
-        Check(capture.Last<PegasusGame.TurnTimer>(9)?.Show == false, "npc action clears the old countdown");
         match.TickTurnTimer(11000);
+        Check(capture.Last<PegasusGame.TurnTimer>(9)?.Show == false, "npc action clears the old countdown");
+        match.TickTurnTimer(21000);
         countdown = capture.Last<PegasusGame.TurnTimer>(9);
         Check(countdown != null && countdown.Show && countdown.Turn == npcTurn,
             "npc inactivity countdown re-arms after an action");
-        match.TickTurnTimer(16001);
+        match.TickTurnTimer(26001);
         Check(g.Turn > npcTurn && g.CurrentPlayer == g.Player1, "idle npc auto-ends after countdown");
 
         g = NativeTailGame();

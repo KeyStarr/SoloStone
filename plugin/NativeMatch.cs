@@ -1532,7 +1532,7 @@ public sealed class NativeMatch
     private Choice npcNoActionHumanChoice, npcNoActionBotChoice;
     private NpcTurnState npcNoActionRunnerState = NpcTurnState.Complete;
     private bool npcNoActionCountdown;
-    private const int NpcNoActionSeconds = 5;
+    private const int NpcNoActionSeconds = 10;
     private const int NpcNoActionCountdownSeconds = 5;
     private const int NpcHardTurnSeconds = 120;
     internal Func<int, bool> NativeNpcTurnSynchronized { get; set; }
