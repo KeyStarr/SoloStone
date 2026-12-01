@@ -77,6 +77,7 @@ namespace SabberStoneCore.Actions
 				RepeatRules.BeginHeroPowerEffect(c);
 				try
 				{
+					CannonRules.ClearPendingRefresh(game);
 					var blade = BasicHeroPowerRules.EquippedPoisonedBlade(c);
 					heroPower.ActivateTask(PowerActivation.POWER, target, chooseOne);
 					game.ProcessTasks();
@@ -101,6 +102,7 @@ namespace SabberStoneCore.Actions
 
 				game.DeathProcessingAndAuraUpdate();
 				BasicHeroPowerRules.AfterUse(heroPower);
+				CannonRules.ApplyPendingRefresh(heroPower);
                 game.CurrentEventData = null;
 				return true;
 			}

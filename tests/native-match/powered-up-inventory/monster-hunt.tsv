@@ -1,0 +1,14 @@
+id	class	reason	inventory	name
+GILA_400h	N	hero identity	legacy	Houndmaster Shaw
+GILA_400p	N	hero power	legacy	Dog Whistle
+GILA_400t	N	no conditional pre-play effect	legacy	Bloodhound
+GILA_500h3	N	hero identity	legacy	Tess Greymane
+GILA_500p2	N	hero power	legacy	Scavenge
+GILA_500p2t	N	no conditional pre-play effect	legacy	A Small Rock
+GILA_600h	N	hero identity	legacy	Darius Crowley
+GILA_600p	N	hero power	legacy	Fire!
+GILA_601	N	no conditional pre-play effect	legacy	Cannon
+GILA_604	N	no conditional pre-play effect	legacy	Extra Powder
+GILA_604e2	N	enchantment	legacy	Extra Powder Player Enchant
+GILA_900h	N	hero identity	legacy	Toki, Time-Tinker
+GILA_900p	N	hero power	legacy	Temporal Loop

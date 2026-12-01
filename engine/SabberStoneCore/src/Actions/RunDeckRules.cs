@@ -38,5 +38,23 @@ namespace SabberStoneCore.Actions
         public static IReadOnlyList<string> RemovedPassives(Controller owner) =>
             PassiveRemovals.TryGetValue(owner.Game, out var byPlayer) && byPlayer.TryGetValue(owner.PlayerId, out var cards)
                 ? cards.ToArray() : new string[0];
+
+        internal static Dictionary<int, List<string>> SnapshotAdditions(Game game)
+        {
+            if (game == null || !Additions.TryGetValue(game, out var byPlayer) || byPlayer.Count == 0) return null;
+            var copy = new Dictionary<int, List<string>>(byPlayer.Count);
+            foreach (var pair in byPlayer) copy[pair.Key] = new List<string>(pair.Value);
+            return copy;
+        }
+
+        internal static void RestoreAdditions(Game game, Dictionary<int, List<string>> saved)
+        {
+            if (game == null) return;
+            Additions.Remove(game);
+            if (saved == null || saved.Count == 0) return;
+            var copy = new Dictionary<int, List<string>>(saved.Count);
+            foreach (var pair in saved) copy[pair.Key] = new List<string>(pair.Value);
+            Additions.Add(game, copy);
+        }
     }
 }

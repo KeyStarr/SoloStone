@@ -457,6 +457,7 @@ namespace SabberStoneCore.Model
             SpellCompletion = detached ? null : game.SpellCompletion?.Clone();
             RewindDisabled = derivedSeed.HasValue || game.RewindDisabled;
             Rewind = RewindDisabled ? null : game.Rewind?.Clone();
+            Model.Rewind.TimeResetRules.CopyState(game, this);
             ClearWeapons = game.ClearWeapons == null ? null : new List<int>(game.ClearWeapons);
 
 			Seed = derivedSeed ?? game.Seed;
@@ -606,6 +607,8 @@ namespace SabberStoneCore.Model
                 if (answered) SettleTerminalState();
                 return answered;
             }
+            if (Model.Rewind.TimeResetRules.TryExecuteTemporalLoop(this, gameTask))
+                return true;
             if (gameTask is ActivateOldGodTask godActivation &&
                 (godActivation.Game != this || godActivation.DecisionId != _optionsDecisionId ||
                  !(godActivation.Source is Minion god) || !OldGodRules.CanActivate(godActivation.Controller, god))) return false;
@@ -647,6 +650,7 @@ namespace SabberStoneCore.Model
                 DrawReplacementRules.DeliverBacklog(Player1);
                 DrawReplacementRules.DeliverBacklog(Player2);
                 RewindRules.TrySettle(this);
+                Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
             }
             return result;
 		}
@@ -735,7 +739,7 @@ namespace SabberStoneCore.Model
 			return result;
 		}
 
-        private void SettleTerminalState()
+        internal void SettleTerminalState()
         {
             if (State != State.COMPLETE) return;
             // Presentation must end even when an interrupted action leaves the task queue stranded.
@@ -878,6 +882,7 @@ namespace SabberStoneCore.Model
 
 			// set next step
 			NextStep = Step.BEGIN_FIRST;
+			Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
 		}
 
 		// A run boss's starting board: minions in play from the start (each with its own auras and triggers live).
@@ -1088,6 +1093,7 @@ namespace SabberStoneCore.Model
             if (Player2.HandZone.Any(card => card.Card.Shatter != null)) ShatterRules.SettleOpening(Player2);
             TurnQueueRules.CaptureOpening(this);
 			NextStep = Step.MAIN_READY;
+			Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
 		}
 
 		/// <summary>
@@ -1629,6 +1635,8 @@ namespace SabberStoneCore.Model
             Actions.BasicHeroPowerRules.RefreshPortals(Player2);
             CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player1);
             CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player2);
+            Actions.CannonRules.RefreshCannons(Player1);
+            Actions.CannonRules.RefreshCannons(Player2);
 			foreach (var card in Player1.HandZone)
 				{ Actions.CostRules.RefreshManaNumbers(card); card.Card.UpdateHistoryDisplays(card); }
 			foreach (var card in Player2.HandZone)
