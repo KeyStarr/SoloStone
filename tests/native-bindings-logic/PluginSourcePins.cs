@@ -197,7 +197,8 @@ internal static class PluginSourcePins
         string support = Body(runs, "private static void RetireSupported(");
         if (!runs.Contains("AccessTools.PropertyGetter(typeof(AdventureDataDbfRecord), nameof(AdventureDataDbfRecord.DungeonCrawlIsRetireSupported))", StringComparison.Ordinal)
             || !runs.Contains("postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(RetireSupported))", StringComparison.Ordinal)
-            || !support.Contains("if (__result || !Enabled || Current is not { } definition) return;", StringComparison.Ordinal)
+            || !support.Contains("RunCatalog.ForAdventure(__instance.AdventureId)", StringComparison.Ordinal)
+            || !support.Contains("if (definition == null || !IsVisible(definition)) return;", StringComparison.Ordinal)
             || !support.Contains("__result = __instance.AdventureId == definition.Client.Adventure && __instance.ModeId == definition.Client.Mode;", StringComparison.Ordinal))
             failures.Add("Dungeon Run: the Retire getter must preserve native support and enable it only for the enabled run's adventure and mode");
         // Retire saves first: the screen is left only once the save answered, so a refused save leaves Retire to be chosen again.
@@ -220,7 +221,7 @@ internal static class PluginSourcePins
             failures.Add("Dungeon Run: the watchdog must time each load and pause while the native item is open");
         string rewardScale = Body(runs, "private static void ScaleRunReward(");
         if (!rewardScale.Contains("if (presentingRewards?.OwnsDungeonReward(__1) != true) return;", StringComparison.Ordinal)
-            || !presentation.Contains("request.Definition.Id == \"loot\" && candidate != null && ReferenceEquals(reward, candidate)", StringComparison.Ordinal)
+            || !presentation.Contains("request.Definition != null && candidate != null && ReferenceEquals(reward, candidate)", StringComparison.Ordinal)
             || !rewardScale.Contains("LocalRewardPresentation.RunRewardScale(__4.x, __4.y, __4.z)", StringComparison.Ordinal)
             || !rewardScale.Contains("__3 *= runRewardScale;", StringComparison.Ordinal)
             || !rewardScale.Contains("__4 *= runRewardScale;", StringComparison.Ordinal))
@@ -273,6 +274,14 @@ internal static class PluginSourcePins
             || !exit.Contains("NativeUIProbe.PendingSilentPets = true;", StringComparison.Ordinal)
             || !exit.Contains("NativeUIProbe.RefreshCoreProgression();", StringComparison.Ordinal))
             failures.Add("Dungeon Run: keep the pet endgame suppressed and refresh hero levels, collection and pet progress on exit");
+
+        foreach (string requiredHook in new[] {
+            "nameof(ShouldDisplayAdventure)", "nameof(CanPlayMode)", "nameof(OwnsWing)", "nameof(HasDefeatedScenario)", "nameof(FindGame)"
+        })
+            if (!runs.Contains(requiredHook, StringComparison.Ordinal))
+                failures.Add("Monster Hunt: missing multi-adventure hook " + requiredHook);
+        if (!settle.Contains("profile.ResolveBonusFight(", StringComparison.Ordinal))
+            failures.Add("Monster Hunt: TrySettleFight must settle bonus challenges via ResolveBonusFight");
     }
     // Deck-code import (#140): the clipboard import is served, never granting and never touching the server or the format.
     private static void DeckImportPins(string root, List<string> failures)

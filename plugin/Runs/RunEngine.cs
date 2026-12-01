@@ -236,7 +236,7 @@ public sealed class RunEngine
             return offer;
         }
         IEnumerable<string> pool = kind == RunRewardKind.PassiveTreasure
-            ? Definition.PassiveTreasuresFor(state.Class).Where(t => Admission.PassiveTreasures.Contains(t) && IsTreasureUnlocked(state, t) 
+            ? Definition.PassiveTreasuresFor(state.Class).Where(t => Admission.PassiveTreasures.Contains(t) && IsTreasureUnlocked(state, t)
                 && (Definition.RepeatablePassives.Contains(t) || !state.Passives.Contains(t)))
             : Definition.ActiveTreasuresFor(state.Class).Where(t => Admission.ActiveTreasures.Contains(t) && IsTreasureUnlocked(state, t) && !state.Deck.Contains(t));
         foreach (string treasure in Take(pool.ToList(), RunAdmission.OfferSize, random))

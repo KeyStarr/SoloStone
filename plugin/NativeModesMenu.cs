@@ -14,11 +14,16 @@ internal static class NativeModesMenu
 {
     internal sealed class Entry
     {
-        internal readonly string ButtonState, Name, Description;
+        internal readonly string ButtonState;
+        private readonly Func<string> name, description;
         internal readonly Func<bool> Available;
         internal readonly Action Open;
+        internal string Name => name();
+        internal string Description => description();
         internal Entry(string buttonState, string name, string description, Func<bool> available, Action open)
-        { ButtonState = buttonState; Name = name; Description = description; Available = available; Open = open; }
+            : this(buttonState, () => name, () => description, available, open) { }
+        internal Entry(string buttonState, Func<string> name, Func<string> description, Func<bool> available, Action open)
+        { ButtonState = buttonState; this.name = name; this.description = description; Available = available; Open = open; }
     }
 
     private static ManualLogSource log;

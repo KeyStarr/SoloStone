@@ -210,6 +210,7 @@ F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_playButton	*
 F	Assembly-CSharp	Actor	m_manaObject	UnityEngine.GameObject
 F	Assembly-CSharp	AdjustBuyingAmount	m_decrementClickable	*
 F	Assembly-CSharp	AdjustBuyingAmount	m_incrementClickable	*
+F	Assembly-CSharp	AdventureBonusChallengeDisplay	m_playButton	PlayButton
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	AdventureDungeonCrawlPlayMat
@@ -869,14 +870,19 @@ M	Assembly-CSharp	Actor	SetPremium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	Actor	UpdateAllComponents	System.Void(System.Boolean)
 M	Assembly-CSharp	ActorNames	GetHandActor	System.String(EntityDef,TAG_PREMIUM)
 M	Assembly-CSharp	AdjustBuyingAmount	RefreshQuantity	()
+M	Assembly-CSharp	AdventureChooserTray	BackToGameModes	*
+M	Assembly-CSharp	AdventureConfig	CanPlayMode	*
 M	Assembly-CSharp	AdventureConfig	ChangeSubScene	System.Void(Assets.AdventureData+Adventuresubscene,System.Boolean)
 M	Assembly-CSharp	AdventureConfig	ChangeSubSceneToSelectedAdventure	System.Void()
 M	Assembly-CSharp	AdventureConfig	Get	AdventureConfig()
+M	Assembly-CSharp	AdventureConfig	GetAdventurePlayerShouldSee	()
 M	Assembly-CSharp	AdventureConfig	GetSelectedAdventure	AdventureDbId()
 M	Assembly-CSharp	AdventureConfig	GetSelectedMode	AdventureModeDbId()
 M	Assembly-CSharp	AdventureConfig	OnAdventureSceneAwake	*
 M	Assembly-CSharp	AdventureConfig	ResetSubScene	System.Void()
 M	Assembly-CSharp	AdventureConfig	SetSelectedAdventureMode	System.Void(AdventureDbId,AdventureModeDbId)
+M	Assembly-CSharp	AdventureConfig	ShouldDisplayAdventure	*
+M	Assembly-CSharp	AdventureConfig	SubSceneGoBack	System.Void(System.Boolean)
 M	Assembly-CSharp	AdventureConfig	get_CurrentSubScene	Assets.AdventureData+Adventuresubscene()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_AdventureId	System.Int32()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_ModeId	System.Int32()
@@ -889,6 +895,12 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRetirePopupResponse	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRewardOptionSelected	*
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
+M	Assembly-CSharp	AdventureProgressMgr	CanPlayScenario	*
+M	Assembly-CSharp	AdventureProgressMgr	GetRewardsForDefeatingScenario	*
+M	Assembly-CSharp	AdventureProgressMgr	HasDefeatedScenario	*
+M	Assembly-CSharp	AdventureProgressMgr	IsWingEventActive	*
+M	Assembly-CSharp	AdventureProgressMgr	OwnsOneOrMoreAdventureWings	*
+M	Assembly-CSharp	AdventureProgressMgr	OwnsWing	*
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
 M	Assembly-CSharp	AlertPopup	Hide	*
@@ -1599,6 +1611,7 @@ M	Assembly-CSharp	GameMenu	OnSkipTutorialButtonReleased	*
 M	Assembly-CSharp	GameMenu	RestartButtonPressed	*
 M	Assembly-CSharp	GameMenu	Show	*
 M	Assembly-CSharp	GameMenu	ShowLoginTooltipIfNeeded	*
+M	Assembly-CSharp	GameMgr	FindGame	*
 M	Assembly-CSharp	GameMgr	FindGameWithHero	*
 M	Assembly-CSharp	GameMgr	Get	GameMgr()
 M	Assembly-CSharp	GameMgr	GetGameSetup	Network+GameSetup()
@@ -2567,6 +2580,7 @@ M	Assembly-CSharp	PetsManager	ShowNextReward	System.Boolean(System.Action)
 M	Assembly-CSharp	PlatformDependentValue`1	op_Implicit	!0(PlatformDependentValue`1<!0>)
 M	Assembly-CSharp	PlatformSettings	RecomputeDeviceSettings	()
 M	Assembly-CSharp	PlayButton	Disable	System.Void(System.Boolean)
+M	Assembly-CSharp	PlayButton	Enable	System.Void()
 M	Assembly-CSharp	PlayButton	SetSecondaryText	System.Void(System.String)
 M	Assembly-CSharp	PlayButton	SetTertiaryText	System.Void(System.String)
 M	Assembly-CSharp	PlayButton	SetText	System.Void(System.String)
@@ -3540,6 +3554,8 @@ T	Assembly-CSharp	AchievementSubcategoryDbfRecord
 T	Assembly-CSharp	Actor		
 T	Assembly-CSharp	ActorNames		
 T	Assembly-CSharp	AdjustBuyingAmount		
+T	Assembly-CSharp	AdventureBonusChallengeDisplay		
+T	Assembly-CSharp	AdventureChooserTray		
 T	Assembly-CSharp	AdventureConfig		
 T	Assembly-CSharp	AdventureDataDbfRecord		
 T	Assembly-CSharp	AdventureDbId		
@@ -3551,6 +3567,7 @@ T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
 T	Assembly-CSharp	AdventureLoadoutTreasuresDbfRecord		
 T	Assembly-CSharp	AdventureModeDbId		
+T	Assembly-CSharp	AdventureProgressMgr		
 T	Assembly-CSharp	AlertPopup		
 T	Assembly-CSharp	AlertPopup+Header		
 T	Assembly-CSharp	AlertPopup+PopupInfo		

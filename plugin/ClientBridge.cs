@@ -1296,7 +1296,8 @@ internal static partial class ClientBridge
             // A mission plays on its own board: the encounter's, else its run definition's (the scenario table names none).
             EncounterSpec encounter = match.ActiveEncounter;
             int mission = encounter?.MissionId ?? 0;
-            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId : RunCatalog.ForScenario(mission)?.Client.Board ?? 0;
+            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId
+                : RunCatalog.ForScenario(mission)?.Client.Board ?? RunCatalog.ForBonusScenario(mission)?.BonusChallenge?.Board ?? 0;
             int missionBoard = BoardChoice.ForEncounter(wanted, present);
             if (missionBoard > 0)
             {
