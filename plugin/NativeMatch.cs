@@ -1527,6 +1527,7 @@ public sealed class NativeMatch
     private int ropeTurn = -1;
     private long npcNoActionDeadline = long.MaxValue;
     private long npcHardDeadline = long.MaxValue;
+    private long npcBaseDeadline = long.MaxValue;
     private int npcNoActionEventIndex = -1;
     private Choice npcNoActionHumanChoice, npcNoActionBotChoice;
     private NpcTurnState npcNoActionRunnerState = NpcTurnState.Complete;
@@ -1572,7 +1573,8 @@ public sealed class NativeMatch
         turnDeadline = Game.CurrentPlayer == Game.Player1 && PlayerTurnTimerEnabled
             ? now + (humanShortFuse ? 7 : HumanTurnSeconds) * 1000L
             : Game.CurrentPlayer[GameTag.TIMEOUT] == 15 ? now + 15000
-            : Game.CurrentPlayer == Game.Player2 ? now + 75000 : long.MaxValue;
+            : Game.CurrentPlayer == Game.Player2 ? now + NpcHardTurnSeconds * 1000L : long.MaxValue;
+        npcBaseDeadline = Game.CurrentPlayer == Game.Player2 ? turnDeadline : long.MaxValue;
         if (Game.CurrentPlayer == Game.Player2)
         {
             npcNoActionDeadline = now + NpcNoActionSeconds * 1000L;
@@ -1629,6 +1631,10 @@ public sealed class NativeMatch
             npcNoActionRunnerState = npcRunner?.State ?? NpcTurnState.Complete;
             npcNoActionDeadline = now + NpcNoActionSeconds * 1000L;
             npcNoActionCountdown = false;
+            // A completed action cancels the old short fuse. Start a fresh inactivity window instead of leaving the
+            // previous countdown's deadline active.
+            turnDeadline = Math.Max(turnDeadline, npcBaseDeadline);
+            if (ropeTurn == Game.Turn) HideNpcRope();
             return;
         }
         if (npcNoActionCountdown || now < npcNoActionDeadline) return;
@@ -1642,10 +1648,12 @@ public sealed class NativeMatch
 
     internal void TickTurnTimer(long now)
     {
-        if (npcStopped && npcProfile != null) { HideNpcRope(); return; }
         if (Game == null || Game.State == State.COMPLETE) { HideNpcRope(); return; }
-        if (Game.Step != Step.MAIN_ACTION) return;
         bool npcTurn = Game.CurrentPlayer == Game.Player2;
+        bool hardExpired = npcTurn && timedTurn == Game.Turn && now >= npcHardDeadline;
+        // Keep the hard watchdog alive through combat/cleanup states. A stalled effect must not disable the only
+        // recovery path merely because the engine never returned to MAIN_ACTION.
+        if (Game.Step != Step.MAIN_ACTION && !hardExpired) return;
         bool shortened = Game.CurrentPlayer[GameTag.TIMEOUT] == 15;
         if (!npcTurn && !PlayerTurnTimerEnabled) HideNpcRope();
         if (!npcTurn && !shortened && !PlayerTurnTimerEnabled) return;
@@ -1655,6 +1663,7 @@ public sealed class NativeMatch
             && (NativeHumanTimerReady ?? NativeHumanInputReady)?.Invoke() != true) return;
         RefreshTurnDeadline(now);
         if (timedTurn != Game.Turn || Game.Step == Step.BEGIN_MULLIGAN) return;
+        hardExpired = npcTurn && now >= npcHardDeadline;
 
         if (!npcTurn && PlayerTurnTimerEnabled && humanTimeoutTag != Game.Player1[GameTag.TIMEOUT])
         {
@@ -1680,6 +1689,8 @@ public sealed class NativeMatch
         if (npcClockPausedAt >= 0)
         {
             turnDeadline += Math.Max(0, now - npcClockPausedAt);
+            if (npcBaseDeadline != long.MaxValue)
+                npcBaseDeadline += Math.Max(0, now - npcClockPausedAt);
             npcClockPausedAt = -1;
         }
         if (npcTurn && Game.Player1.Choice != null)
@@ -1740,6 +1751,23 @@ expire:
             if (Game.Player1.Choice != null) { SendHumanChoice(); return; }
         }
 #endif
+        if (Game.State != State.COMPLETE && Game.Turn == expiredTurn
+            && Game.Step != Step.MAIN_ACTION && Game.CurrentPlayer == Game.Player2 && hardExpired)
+        {
+            // The normal end-turn task is only legal in MAIN_ACTION. If an effect left the engine in a different
+            // quiescent step, use concession as an absolute last resort so the UI and concede control are released.
+            try
+            {
+                Process(ConcedeTask.Any(Game.Player2));
+                SendHistory(Game.PowerHistory.Last);
+                BotTrace?.Invoke("npc-hard-timeout concession turn=" + expiredTurn + " step=" + Game.Step);
+            }
+            catch (Exception error)
+            {
+                BotTrace?.Invoke("npc-hard-timeout recovery-fault=" + error.GetType().Name + ":" + error.Message);
+            }
+            return;
+        }
         if (Game.State != State.COMPLETE && Game.Turn == expiredTurn && Game.Step == Step.MAIN_ACTION)
         {
             if (Game.CurrentPlayer == Game.Player1 && PlayerTurnTimerEnabled)
@@ -1753,7 +1781,15 @@ expire:
             humanOptions = null;
             var end = EndTurnTask.Any(Game.CurrentPlayer);
             if (Game.CurrentPlayer == Game.Player2) RecordNpcTimeout(end);
-            Process(end);
+            try
+            {
+                Process(end);
+            }
+            catch (Exception error) when (Game.CurrentPlayer == Game.Player2 && hardExpired)
+            {
+                BotTrace?.Invoke("npc-hard-timeout end-turn-fault=" + error.GetType().Name + ":" + error.Message);
+                Process(ConcedeTask.Any(Game.Player2));
+            }
             SendHistory(Game.PowerHistory.Last);
         }
         DriveUntilHumanInput();
