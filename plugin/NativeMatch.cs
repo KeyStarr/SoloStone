@@ -1,4 +1,4 @@
-#if PINNED_CLIENT_ALIAS
+﻿#if PINNED_CLIENT_ALIAS
 extern alias pinnedClient;
 using EmoteType = pinnedClient::EmoteType;
 #endif
@@ -1520,6 +1520,15 @@ public sealed class NativeMatch
     private long turnDeadline;
     private long npcClockPausedAt = -1;
     private int ropeTurn = -1;
+    private long npcNoActionDeadline = long.MaxValue;
+    private long npcHardDeadline = long.MaxValue;
+    private int npcNoActionEventIndex = -1;
+    private Choice npcNoActionHumanChoice, npcNoActionBotChoice;
+    private NpcTurnState npcNoActionRunnerState = NpcTurnState.Complete;
+    private bool npcNoActionCountdown;
+    private const int NpcNoActionSeconds = 5;
+    private const int NpcNoActionCountdownSeconds = 5;
+    private const int NpcHardTurnSeconds = 120;
     internal Func<int, bool> NativeNpcTurnSynchronized { get; set; }
     internal Func<bool> NativeHumanInputReady { get; set; }
     internal Func<bool> NativeHumanTimerReady { get; set; }
@@ -1559,6 +1568,26 @@ public sealed class NativeMatch
             ? now + (humanShortFuse ? 7 : HumanTurnSeconds) * 1000L
             : Game.CurrentPlayer[GameTag.TIMEOUT] == 15 ? now + 15000
             : Game.CurrentPlayer == Game.Player2 ? now + 75000 : long.MaxValue;
+        if (Game.CurrentPlayer == Game.Player2)
+        {
+            npcNoActionDeadline = now + NpcNoActionSeconds * 1000L;
+            npcHardDeadline = now + NpcHardTurnSeconds * 1000L;
+            npcNoActionEventIndex = publicEventIndex;
+            npcNoActionHumanChoice = Game.Player1.Choice;
+            npcNoActionBotChoice = Game.Player2.Choice;
+            npcNoActionRunnerState = npcRunner?.State ?? NpcTurnState.Complete;
+            npcNoActionCountdown = false;
+        }
+        else
+        {
+            npcNoActionDeadline = long.MaxValue;
+            npcHardDeadline = long.MaxValue;
+            npcNoActionEventIndex = -1;
+            npcNoActionHumanChoice = null;
+            npcNoActionBotChoice = null;
+            npcNoActionRunnerState = NpcTurnState.Complete;
+            npcNoActionCountdown = false;
+        }
         if (Game.CurrentPlayer == Game.Player1 && PlayerTurnTimerEnabled)
         {
             PublishHumanTimerTag(humanShortFuse ? 7 : HumanTurnSeconds);
@@ -1575,6 +1604,36 @@ public sealed class NativeMatch
     }
 
     public void TickTurnTimer() => TickTurnTimer(TimerNow);
+
+    private bool NpcNoActionProgressed()
+    {
+        return npcNoActionEventIndex != publicEventIndex
+            || !ReferenceEquals(npcNoActionHumanChoice, Game.Player1.Choice)
+            || !ReferenceEquals(npcNoActionBotChoice, Game.Player2.Choice)
+            || npcNoActionRunnerState != (npcRunner?.State ?? NpcTurnState.Complete);
+    }
+
+    private void ObserveNpcNoAction(long now)
+    {
+        if (Game.CurrentPlayer != Game.Player2 || timedTurn != Game.Turn) return;
+        if (NpcNoActionProgressed())
+        {
+            npcNoActionEventIndex = publicEventIndex;
+            npcNoActionHumanChoice = Game.Player1.Choice;
+            npcNoActionBotChoice = Game.Player2.Choice;
+            npcNoActionRunnerState = npcRunner?.State ?? NpcTurnState.Complete;
+            npcNoActionDeadline = now + NpcNoActionSeconds * 1000L;
+            npcNoActionCountdown = false;
+            return;
+        }
+        if (npcNoActionCountdown || now < npcNoActionDeadline) return;
+        npcNoActionCountdown = true;
+        turnDeadline = Math.Min(turnDeadline, now + NpcNoActionCountdownSeconds * 1000L);
+        HideNpcRope();
+        send(9, new PegasusGame.TurnTimer { Turn = Game.Turn, Seconds = NpcNoActionCountdownSeconds, Show = true });
+        ropeTurn = Game.Turn;
+        TimerTrace?.Invoke("npc-no-action turn=" + Game.Turn + " countdown=" + NpcNoActionCountdownSeconds);
+    }
 
     internal void TickTurnTimer(long now)
     {
@@ -1599,10 +1658,16 @@ public sealed class NativeMatch
             HideNpcRope();
             PublishHumanTimerTag(humanShortFuse ? 7 : HumanTurnSeconds);
         }
+        if (npcTurn)
+        {
+            ObserveNpcNoAction(now);
+            if (now >= npcHardDeadline) turnDeadline = Math.Min(turnDeadline, now);
+        }
 
         // The ordinary NPC clock pauses while the human owns a mandatory choice.
         if (npcTurn && !shortened && Game.Player1.Choice != null)
         {
+            if (now >= turnDeadline) goto expire;
             if (npcClockPausedAt < 0) npcClockPausedAt = now;
             HideNpcRope();
             return;
@@ -1623,7 +1688,8 @@ public sealed class NativeMatch
             ropeTurn = Game.Turn;
         }
         if (now < turnDeadline
-            || ((npcTurn || !PlayerTurnTimerEnabled) && Game.Player1.Choice != null && NativeHumanInputReady?.Invoke() != true)) return;
+            || (!npcTurn && !PlayerTurnTimerEnabled && Game.Player1.Choice != null && NativeHumanInputReady?.Invoke() != true)) return;
+expire:
         int expiredTurn = Game.Turn;
         if (!npcTurn && PlayerTurnTimerEnabled)
         {
