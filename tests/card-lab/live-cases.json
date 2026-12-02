@@ -797,5 +797,171 @@
         "DALA_BOSS_48t"
       ]
     }
+  ],
+  "ULD_172": [
+    {
+      "name": "鱼人之灾把双方的冰风雪人变成鱼人",
+      "setup": {
+        "humanHand": "ULD_172",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_172",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "tags.49": 1,
+                "tags.200": 14
+              },
+              "equals": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULD_715": [
+    {
+      "name": "疯狂之灾为双方英雄装备剧毒匕首",
+      "setup": {
+        "humanHand": "ULD_715",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_715",
+          "expect": [
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "ULD_715t",
+                "tags.49": 1,
+                "tags.47": 2,
+                "tags.187": 2
+              },
+              "equals": 2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "ULD_715t"
+      ]
+    }
+  ],
+  "ULD_718": [
+    {
+      "name": "死亡之灾先沉默再消灭两侧麦田傀儡",
+      "setup": {
+        "humanHand": "ULD_718",
+        "humanMana": "10",
+        "humanBoard": "EX1_556",
+        "npcBoard": "EX1_556"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_718",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_556",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_556",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "skele21",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "skele21",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULD_707": [
+    {
+      "name": "愤怒之灾消灭受伤随从并留下满血随从",
+      "setup": {
+        "humanHand": "ULD_707",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182",
+        "humanBoardDamage": "1"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_707",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 2,
+                "live": true
+              },
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

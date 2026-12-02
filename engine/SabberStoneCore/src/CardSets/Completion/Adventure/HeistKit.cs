@@ -451,6 +451,7 @@ namespace SabberStoneCore.CardSets.Completion
 			ICharacter pick = others[g.Random.Next(others.Count)];
 			g.ProposedDefender = pick.Id;
 			g.CurrentEventData.EventTarget = pick;
+			g.CurrentEventData.ForgetfulRedirected = true;
 		}
 
 		// ---------------------------------------------------------------- brawls

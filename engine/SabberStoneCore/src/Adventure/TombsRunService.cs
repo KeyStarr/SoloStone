@@ -14,12 +14,12 @@ using SabberStoneCore.Model;
 
 namespace SabberStoneCore.Adventure
 {
-    /// <summary>Normal mode (save key 318): four plague lords and the explorers' final stand. The Heroic key serves previews.</summary>
+    /// <summary>The four Plague Lords and the explorers' final stand, with separate normal and heroic saves.</summary>
     internal sealed class TombsRunService
     {
         internal const int Normal = 318, Heroic = 380;
         // The client's Scenario ids: chapters one to five, and Bazaar Bob's tavern.
-        private const int FirstChapterScenario = 3428, Chapters = 4, TavernScenario = 3438;
+        private const int FirstChapterScenario = 3428, FirstHeroicScenario = 3433, Chapters = 4, TavernScenario = 3438, HeroicTavernScenario = 3439;
         private const int Defeated = 13, Deck = 14, Class = 15, Fought = 18, Next = 19, LootA = 23, LootB = 24, LootC = 25,
             Treasure = 26, LootHistory = 80, Active = 81, LostTo = 100, PickLoot = 101, PickTreasure = 102,
             BossHealth = 123, Health = 130, HeroId = 155, PowerId = 156, SeenComplete = 168, FirstTavern = 227,
@@ -179,8 +179,13 @@ namespace SabberStoneCore.Adventure
             new Random(unchecked(seed * 397 ^ (int)stage * 7919 ^ purpose * 104729));
         private static SubkeyChanges Empty(long key) => new SubkeyChanges { AdventureDataKey = key,
             Changed = new Dictionary<long, long[]>(), Removed = Array.Empty<long>() };
-        private static int ChapterOf(long scenario) =>
-            scenario >= FirstChapterScenario && scenario < FirstChapterScenario + Chapters ? (int)(scenario - FirstChapterScenario) + 1 : 0;
+        private static int ChapterOf(long scenario)
+        {
+            int first = scenario >= FirstHeroicScenario ? FirstHeroicScenario : FirstChapterScenario;
+            return scenario >= first && scenario < first + Chapters ? (int)(scenario - first) + 1 : 0;
+        }
+
+        private static int TavernFor(long key) => key == Heroic ? HeroicTavernScenario : TavernScenario;
 
         private static bool Valid(Run run)
         {
@@ -188,7 +193,7 @@ namespace SabberStoneCore.Adventure
             run.Extra ??= new Dictionary<string, long>();
             run.Met ??= new HashSet<string>();
             if (run.One(Active) == 0) return !run.Prepared;
-            if (run.One(Scenario) == TombsFinale.Scenario)
+            if (TombsFinale.IsScenario(run.One(Scenario)))
                 return run.One(Active) == 1 && run.Bosses.SequenceEqual(new[] { TombsFinale.BossId })
                     && run.One(Next) == Dbf(TombsFinale.BossId) && run.Many(Defeated).Length == 0;
             int wins = run.Many(Defeated).Length;
@@ -206,12 +211,16 @@ namespace SabberStoneCore.Adventure
 
         // ---------------------------------------------------------------- state
 
+        private static int[] CompletedWings(Run run) => Enumerable.Range(1, Chapters)
+            .Where(chapter => run.Many(HeroWingWins + chapter - 1).Length > 0).ToArray();
+
         private void Previews(Run run, long key)
         {
             var random = RandomFor(state.Seed, run.One(RunCounter), (int)key);
+            var completed = CompletedWings(run);
             run.Put(Next, Enumerable.Range(1, 5).Select(chapter =>
             {
-                string id = catalog.Preview(chapter, key == Heroic, random);
+                string id = catalog.Preview(chapter, key == Heroic, random, completed);
                 return id == null ? 0L : Dbf(id);
             }).ToArray());
         }
@@ -335,17 +344,17 @@ namespace SabberStoneCore.Adventure
         {
             var used = new HashSet<string>(run.Bosses.Concat(run.Met).Concat(alsoAvoid ?? Array.Empty<string>()));
             var random = RandomFor(run.Seed, wins * 31 + run.Met.Count, 7);
-            string other = catalog.Replacement(ChapterOf(run.One(Scenario)), wins + 1, key == Heroic, random, used);
+            string other = catalog.Replacement(ChapterOf(run.One(Scenario)), wins + 1, key == Heroic, random, used, CompletedWings(run));
             if (other == null) return false;
             run.Bosses[wins] = other;
             Show(run, Dbf(other), catalog.BossHealth(wins + 1, key == Heroic));
             return true;
         }
 
-        private void SetTavern(Run run)
+        private void SetTavern(Run run, long key)
         {
             var host = Cards.FromId(Host);
-            run.Put(Override, TavernScenario);
+            run.Put(Override, TavernFor(key));
             Show(run, host.AssetId, host.Health);
         }
 
@@ -395,7 +404,7 @@ namespace SabberStoneCore.Adventure
             string preview = null;
             var previews = run.Many(Next);
             if (previews.Length >= chapter) preview = CardAt(previews[chapter - 1])?.Id;
-            run.Bosses = catalog.BossSequence(chapter, key == Heroic, random, preview, null).ToArray();
+            run.Bosses = catalog.BossSequence(chapter, key == Heroic, random, preview, CompletedWings(run)).ToArray();
             if (run.Bosses.Length != TombsCatalog.Levels) return "no complete implemented boss sequence for chapter " + chapter;
             run.Met = new HashSet<string>();
             run.Extra = new Dictionary<string, long>();
@@ -432,19 +441,19 @@ namespace SabberStoneCore.Adventure
             return new TombsFinaleExplorer { Hero = explorer.Hero, Powers = powers, Deck = deck };
         }
 
-        private MatchStart PrepareFinale(Run run, long key)
+        private MatchStart PrepareFinale(Run run, long key, int scenarioId)
         {
-            if (run.One(Active) == 1 && run.One(Scenario) != TombsFinale.Scenario)
+            if (run.One(Active) == 1 && run.One(Scenario) != scenarioId)
                 return Unavailable("finish the active chapter before entering the Sanctum");
             if (!Enumerable.Range(0, Chapters).All(wing => run.Many(HeroWingWins + wing).Length > 0))
                 return Unavailable("defeat all four plague lords before entering the Sanctum");
             if (run.One(Active) == 0)
             {
                 long counter = checked(run.One(RunCounter) + 1);
-                run.Seed = RandomFor(state.Seed, counter, TombsFinale.Scenario).Next();
+                run.Seed = RandomFor(state.Seed, counter, scenarioId).Next();
                 run.Put(RunCounter, counter);
                 run.Put(Active, 1);
-                run.Put(Scenario, TombsFinale.Scenario);
+                run.Put(Scenario, scenarioId);
                 run.Put(Defeated);
                 run.Put(Fought);
                 run.Put(LostTo, 0);
@@ -457,14 +466,14 @@ namespace SabberStoneCore.Adventure
             var random = RandomFor(run.Seed, 0, 8);
             var phases = Enumerable.Range(1, 2).Select(i =>
             {
-                var (deck, extra) = catalog.PhaseDeck(TombsFinale.BossId, i, false, random);
+                var (deck, extra) = catalog.PhaseDeck(TombsFinale.BossId, i, key == Heroic, random);
                 return new BossPhase { HealthAtOrBelow = TombsCatalog.PhaseThresholds[i - 1],
                     HeroPowerCardId = "ULDA_BOSS_67p" + (i + 1), Deck = deck, ExtraCards = extra };
             }).ToArray();
-            var setup = new MatchSetup { ScenarioId = TombsFinale.Scenario, Chapter = 5,
+            var setup = new MatchSetup { ScenarioId = scenarioId, Chapter = 5,
                 PlayerHeroCardId = "ULDA_Explorers", PlayerHeroPowerCardId = "ULDA_Reno_HP1", PlayerStartHealth = 200,
                 PlayerDeck = Array.Empty<string>(), BossHeroCardId = TombsFinale.BossId, BossHealth = TombsCatalog.PlagueLordHealth,
-                BossHeroPowerCardId = "ULDA_BOSS_67p1", BossDeck = catalog.PhaseDeck(TombsFinale.BossId, 0, false, random).Deck,
+                BossHeroPowerCardId = "ULDA_BOSS_67p1", BossDeck = catalog.PhaseDeck(TombsFinale.BossId, 0, key == Heroic, random).Deck,
                 BossPhases = phases, TombsFinaleParty = new[] { FinaleExplorer(run, Explorers[CardClass.MAGE], 2572, random),
                     FinaleExplorer(run, Explorers[CardClass.PALADIN], 2578, random), FinaleExplorer(run, Explorers[CardClass.DRUID], 2569, random),
                     FinaleExplorer(run, Explorers[CardClass.HUNTER], 2575, random) } };
@@ -474,18 +483,24 @@ namespace SabberStoneCore.Adventure
 
         internal MatchStart PrepareMatch(long key, int scenarioId)
         {
-            if (key != Normal) return Unavailable($"unsupported key {key}");
+            if (!Known(key)) return Unavailable($"unsupported key {key}");
+            bool heroic = key == Heroic;
+            int first = heroic ? FirstHeroicScenario : FirstChapterScenario;
+            int finale = heroic ? TombsFinale.HeroicScenario : TombsFinale.Scenario;
+            int tavernId = TavernFor(key);
+            if (scenarioId != tavernId && (scenarioId < first || scenarioId > finale)) return Unavailable("scenario belongs to another adventure or difficulty");
+            if (heroic && scenarioId != tavernId && Begin(Normal).Many(HeroWingWins + scenarioId - first).Length == 0)
+                return Unavailable("complete this wing on normal before entering its heroic mission");
             var run = Begin(key);
-            if (scenarioId == TombsFinale.Scenario) return PrepareFinale(run, key);
+            if (scenarioId == finale) return PrepareFinale(run, key, scenarioId);
             if (run.One(Active) != 1)
             {
-                if (scenarioId == TavernScenario) return Unavailable("tavern requested outside a run");
+                if (scenarioId == tavernId) return Unavailable("tavern requested outside a run");
                 string error = Start(run, key, scenarioId);
                 if (error != null) return Unavailable(error);
             }
-            bool tavern = run.One(Override) == TavernScenario;
-            if (scenarioId != (tavern ? TavernScenario : run.One(Scenario))) return Unavailable("unexpected encounter for current progress");
-            bool heroic = key == Heroic;
+            bool tavern = run.One(Override) == tavernId;
+            if (scenarioId != (tavern ? tavernId : run.One(Scenario))) return Unavailable("unexpected encounter for current progress");
             int chapter = ChapterOf(run.One(Scenario));
             int wins = run.Many(Defeated).Length, level = wins + 1;
             var random = RandomFor(run.Seed, level * 13 + run.Met.Count, tavern ? 2 : 3);
@@ -535,11 +550,11 @@ namespace SabberStoneCore.Adventure
 
         internal SubkeyChanges Settle(long key, string matchId, MatchResult result)
         {
-            if (key != Normal || string.IsNullOrWhiteSpace(matchId) || result == null) return Empty(key);
+            if (!Known(key) || string.IsNullOrWhiteSpace(matchId) || result == null) return Empty(key);
             var run = Begin(key);
             if (!run.Prepared || run.One(Active) != 1 || !run.Settled.Add(matchId)) return Empty(key);
             run.Prepared = false;
-            if (run.One(Scenario) == TombsFinale.Scenario)
+            if (TombsFinale.IsScenario(run.One(Scenario)))
             {
                 long boss = Dbf(TombsFinale.BossId);
                 bool won = result.Outcome == MatchOutcomeKind.Won &&
@@ -553,7 +568,7 @@ namespace SabberStoneCore.Adventure
                 End(run, key, won ? 0 : boss, false);
                 return Commit(key, run);
             }
-            bool tavern = run.One(Override) == TavernScenario;
+            bool tavern = run.One(Override) == TavernFor(key);
             int chapter = ChapterOf(run.One(Scenario)), wins = run.Many(Defeated).Length;
             bool lord = !tavern && wins == TombsCatalog.Levels - 1;
             long opponent = run.One(Next);
@@ -566,7 +581,11 @@ namespace SabberStoneCore.Adventure
             {
                 // "Should a game end in a tie, the player will be given the chance to try the round again" (wiki): nothing but the
                 // Plague Lord's Health changes.
-                if (lord) KeepLordHealth(run, chapter, result.Stats?.BossHealth);
+                if (lord)
+                {
+                    KeepLordHealth(run, chapter, result.Stats?.BossHealth);
+                    SetBoss(run, key, wins);
+                }
                 return Commit(key, run);
             }
             if (!tavern && escape == null) { run.Extra.Remove(BonusMana); run.Extra.Remove(BonusDraws); }
@@ -586,7 +605,7 @@ namespace SabberStoneCore.Adventure
                 if (lord) KeepLordHealth(run, chapter, escape.Amount);
                 else run.Met.Add(run.Bosses[wins]);
                 run.Extra[Escaped] = 1;
-                SetTavern(run);
+                SetTavern(run, key);
             }
             else if (tavern) FinishTavern(run, key);
             else
@@ -694,7 +713,7 @@ namespace SabberStoneCore.Adventure
             run.Put(Treasure, catalog.TreasureOffer(count, owned, random).Select(Dbf).ToArray());
             run.Put(PickLoot); run.Put(PickTreasure);
             // "Between rounds 3 and 4 and rounds 5 and 6, the player will enter a Friendly Encounter with Bazaar Bob" (wiki).
-            if ((count == 3 || count == 5) && Cards.TryGetById(Host, out var host) && host.Implemented) SetTavern(run);
+            if ((count == 3 || count == 5) && Cards.TryGetById(Host, out var host) && host.Implemented) SetTavern(run, key);
             else SetBoss(run, key, count);
         }
 

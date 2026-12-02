@@ -21,6 +21,7 @@ namespace SabberStoneCore.Adventure
             [DataMember(Name = "sizes")] public int[] Sizes { get; set; }
             [DataMember(Name = "missing")] public int Missing { get; set; }
             [DataMember(Name = "cards")] public Entry[] Cards { get; set; }
+            [DataMember(Name = "heroicCards")] public Entry[] HeroicCards { get; set; }
         }
 
         [DataContract]
@@ -63,12 +64,16 @@ namespace SabberStoneCore.Adventure
             Pool = AdventureJson.BoolOr(row, "pool"),
             Sizes = AdventureJson.ArrayOr(row, "sizes").Select(AdventureJson.Int).ToArray(),
             Missing = AdventureJson.IntOr(row, "missing"),
-            Cards = AdventureJson.ArrayOr(row, "cards").Select(AdventureJson.Object).Select(entry => new Entry
+            Cards = Entries(row, "cards"),
+            HeroicCards = Entries(row, "heroicCards")
+        };
+
+        private static Entry[] Entries(Dictionary<string, object> row, string name) =>
+            AdventureJson.ArrayOr(row, name).Select(AdventureJson.Object).Select(entry => new Entry
             {
                 Id = AdventureJson.String(AdventureJson.Member(entry, "id")),
                 Count = AdventureJson.IntOr(entry, "count")
-            }).ToArray()
-        };
+            }).ToArray();
 
         private static Bundle ReadBundle(Dictionary<string, object> row) => new Bundle
         {
@@ -87,9 +92,10 @@ namespace SabberStoneCore.Adventure
             bosses = Read(directory, "heist/boss-decks.json").Select(ReadBoss).ToDictionary(b => b.Id);
             foreach (var boss in bosses.Values)
             {
-                foreach (var card in boss.Cards.Where(e => !Cards.TryGetById(e.Id, out _)))
+                foreach (var card in boss.Cards.Concat(boss.HeroicCards).Where(e => !Cards.TryGetById(e.Id, out _)))
                     Console.Error.WriteLine($"[adventure] Skipping unknown card {card.Id} in {boss.Id}.");
                 boss.Cards = boss.Cards.Where(e => e.Count > 0 && Cards.TryGetById(e.Id, out _)).ToArray();
+                boss.HeroicCards = boss.HeroicCards.Where(e => e.Count > 0 && Cards.TryGetById(e.Id, out _)).ToArray();
             }
             foreach (var bundle in Read(directory, "heist/loot-bundles.json").Select(ReadBundle))
             {
@@ -114,9 +120,11 @@ namespace SabberStoneCore.Adventure
             return array;
         }
 
-        internal List<string> OpponentDeck(string boss, int chapter, int level, Random random)
+        internal List<string> OpponentDeck(string boss, int chapter, int level, Random random, bool heroic = false)
         {
-            if (!bosses.TryGetValue(boss, out var deck) || deck.Cards.Length == 0)
+            bosses.TryGetValue(boss, out var deck);
+            var cards = heroic && deck?.HeroicCards.Length > 0 ? deck.HeroicCards : deck?.Cards;
+            if (cards == null || cards.Length == 0)
             {
                 Console.Error.WriteLine($"[adventure] Using a class deck for {boss}, whose deck list is missing.");
                 return RandomStart(Cards.FromId(boss).Class, random).Select(id => Cards.FromAssetId((int)id).Id).ToList();
@@ -124,14 +132,14 @@ namespace SabberStoneCore.Adventure
             bool lower = Pools.IsLowerLevel(boss, chapter, level);
             if (!deck.Pool)
             {
-                var fixedDeck = deck.Cards.SelectMany(c => Enumerable.Repeat(c.Id, c.Count)).ToList();
+                var fixedDeck = cards.SelectMany(c => Enumerable.Repeat(c.Id, c.Count)).ToList();
                 for (int i = 0; lower && i < deck.Missing && fixedDeck.Count > 0; i++) fixedDeck.RemoveAt(random.Next(fixedDeck.Count));
                 return fixedDeck;
             }
-            int size = deck.Sizes.Length == 0 ? deck.Cards.Length : lower ? deck.Sizes[0] : deck.Sizes[deck.Sizes.Length - 1];
+            int size = deck.Sizes.Length == 0 ? cards.Length : lower ? deck.Sizes[0] : deck.Sizes[deck.Sizes.Length - 1];
             var drawn = new List<string>(size);
             while (drawn.Count < size)
-                drawn.AddRange(Shuffled(deck.Cards, random).Take(size - drawn.Count).Select(e => e.Id));
+                drawn.AddRange(Shuffled(cards, random).Take(size - drawn.Count).Select(e => e.Id));
             return drawn;
         }
 

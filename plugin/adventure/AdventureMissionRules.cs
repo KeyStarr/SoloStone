@@ -13,6 +13,14 @@ internal static class AdventureMissionRules
         return true;
     }
 
+    internal static int WingProgress(int chapter, System.Collections.Generic.IReadOnlyDictionary<long, long[]> normal,
+        System.Collections.Generic.IReadOnlyDictionary<long, long[]> heroic)
+    {
+        long key = 308 + chapter;
+        if (normal == null || !normal.TryGetValue(key, out var wins) || wins.Length == 0) return 1;
+        return heroic != null && heroic.TryGetValue(key, out wins) && wins.Length > 0 ? 3 : 2;
+    }
+
     /// <summary>The mission to keep when the player selects <paramref name="adventure"/> and <paramref name="mode"/>: a mission of
     /// that adventure and mode stays, any other (another adventure's, or the same adventure's other mode) is dropped (0), as on a
     /// fresh start of the client.</summary>

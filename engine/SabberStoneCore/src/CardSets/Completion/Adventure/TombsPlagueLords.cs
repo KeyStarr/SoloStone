@@ -47,6 +47,20 @@ namespace SabberStoneCore.CardSets.Completion
 
 		private static void TombsPlagueLords(IDictionary<string, CardDef> cards)
 		{
+			// The four signature plague spells are part of the Plague Lords' phase decks.
+			cards.Add("ULD_172", new CardDef(new Power { PowerTask = new CustomTask((g, c, source, target, stack) =>
+			{
+				var pool = RandomCardTask.GetCardList(source, CardType.MINION, race: Race.MURLOC);
+				var minions = IncludeTask.GetEntities(EntityType.ALLMINIONS, c, source, target, null);
+				if (pool.Count == 0 || minions.Count == 0) return;
+				g.OnRandomHappened(true);
+				foreach (var minion in minions) Generic.ChangeEntityBlock(minion.Controller, minion, pool.Choose(g.Random), true);
+			}) }));
+			cards.Add("ULD_715", new CardDef(new Power { PowerTask = ComplexTask.Create(new WeaponTask("ULD_715t"), new WeaponTask("ULD_715t", opponent: true)) }));
+			cards.Add("ULD_715t", EngineOnly);
+			cards.Add("ULD_718", new CardDef(new Power { PowerTask = ComplexTask.Create(new SilenceTask(EntityType.ALLMINIONS), new DestroyTask(EntityType.ALLMINIONS)) }));
+			cards.Add("ULD_707", new CardDef(new Power { PowerTask = ComplexTask.Create(new IncludeTask(EntityType.ALLMINIONS), new FilterStackTask(SelfCondition.IsDamaged), new DestroyTask(EntityType.STACK)) }));
+
 			// ---------------------------------------------------------------- the hero cards
 			// After a Plague Lord takes damage it may enter its next phase. (Every phase's hero card: a fight that starts in a later
 			// phase starts with that phase's hero card.)

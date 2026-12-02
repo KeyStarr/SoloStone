@@ -16,6 +16,13 @@ internal static partial class Program
 {
     private static void TombsChapterAdmission(string id)
     {
+        if (AdmitPlagueLordPhase(id)) return;
+        if (id == "ULDA_BOSS_99h")
+        {
+            BazaarBobWire(id, 3438);
+            BazaarBobWire(id, 3439);
+            return;
+        }
         string twist = id switch {
             "ULDA_802" or "ULDA_802e" => "ULDA_802",
             "ULDA_803" or "ULDA_803e" or "ULDA_803e2" => "ULDA_803",
@@ -28,7 +35,8 @@ internal static partial class Program
         }
         if (id is "ULDA_Explorers" or "ULDA_BOSS_67d" or "ULDA_BOSS_67h")
         {
-            TombsRelayWire(id);
+            TombsRelayWire(id, 3432);
+            TombsRelayWire(id, 3437);
             return;
         }
         if (id is "ULDA_BOSS_67p1" or "ULDA_031" or "ULDA_032" or "ULDA_BOSS_67p2" or "ULDA_BOSS_67p2e"
@@ -39,6 +47,30 @@ internal static partial class Program
     private static bool TombsWireTag(List<PowerHistoryData> history, int entity, GameTag tag, int value) =>
         history.Any(e => e.HasTagChange && e.TagChange.Entity == entity && e.TagChange.Tag == (int)tag && e.TagChange.Value == value
             || SnapshotEntity(e) == entity && SnapshotTag(e, tag) == value);
+
+    private static void BazaarBobWire(string id, int scenario)
+    {
+        var setup = new MatchSetup { ScenarioId = scenario, IsTavern = true, Chapter = 2, BossesDefeated = 3,
+            PlayerHeroCardId = "ULDA_Finley", PlayerHeroPowerCardId = "ULDA_Finley_HP1", PlayerStartHealth = 30,
+            PlayerDeck = Enumerable.Repeat("CS2_182", 10).ToArray(), BossHeroCardId = id, BossHealth = 40, BossDeck = Array.Empty<string>() };
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "paladin", "mage", 1337) { Adventure = setup, Encounter = AdventureEncounter.For(setup, "Bazaar Bob") };
+        match.Start();
+        var game = match.Game;
+        var host = game.Player2;
+        var player = game.Player1;
+        var opening = History(capture, 0);
+        Check(host.Hero.Card.Id == id && host.HeroPowerDisabled && host.BoardZone.Count == 4 && host.BoardZone.All(m =>
+            opening.Any(e => SnapshotEntity(e) == m.Id && SnapshotName(e) == m.Card.Id)), "Bob's seat offers four visible guests at the bazaar");
+        AdmitFixture("tombs-bazaar-host", id, 2, capture.HistorySnapshots(), game);
+        Check(player.HeroPowerDisabled && player.BoardZone.Count == 4 && player.HandZone.Count == 5 && player.BaseMana == 2,
+            "Finley starts with two gold and five tavern spells");
+        int cursor = capture.Packets.Count;
+        SendEndTurn(match, capture);
+        Check(game.State == State.COMPLETE && player.PlayState == PlayState.WON && TombsWireTag(History(capture, cursor), player.Id,
+            GameTag.PLAYSTATE, (int)PlayState.WON), "leaving through the client's end-turn option records the explorer's win");
+        AdmitFixture("tombs-bazaar-visitor", id, 1, capture.HistorySnapshots(), game);
+    }
 
     private static void TombsTwistWire(string id, string twist, int seat)
     {
@@ -166,10 +198,10 @@ internal static partial class Program
         AdmitFixture("tombs-sanctum", id, owner.PlayerId, capture.HistorySnapshots(), game);
     }
 
-    private static void TombsRelayWire(string id)
+    private static void TombsRelayWire(string id, int scenario)
     {
         var commons = Enumerable.Repeat("CS2_182", 16).ToArray();
-        var setup = new MatchSetup { ScenarioId = 3432, Chapter = 5, PlayerHeroCardId = "ULDA_Explorers", PlayerHeroPowerCardId = "ULDA_Reno_HP1",
+        var setup = new MatchSetup { ScenarioId = scenario, Chapter = 5, PlayerHeroCardId = "ULDA_Explorers", PlayerHeroPowerCardId = "ULDA_Reno_HP1",
             PlayerDeck = Array.Empty<string>(), PlayerStartHealth = 200, BossHeroCardId = "ULDA_BOSS_67h", BossHeroPowerCardId = "ULDA_BOSS_67p1",
             BossDeck = commons, BossHealth = 300,
             TombsFinaleParty = new[] { "ULDA_Reno", "ULDA_Elise", "ULDA_Brann", "ULDA_Finley" }.Select(hero => new TombsFinaleExplorer {
@@ -190,6 +222,7 @@ internal static partial class Program
         Pick("ULDA_Reno", 4);
         Pick("ULDA_Reno_HP2", 2);
         var game = match.Game;
+        Check(game.Player2.Hero.HeroPower.Cost == (scenario == 3437 ? 0 : 2), "Tekahn's initial Hero Power has the scenario's cost");
         Check(game.Player1.Hero.Card.Id == "ULDA_Reno" && game.Player1.Hero.HeroPower.Card.Id == "ULDA_Reno_HP2" && game.Player1.Hero.Health == 50 && game.Player1.HandZone.Count == 4,
             "the explorer's seat receives its chosen hero, power, health and opening cards");
         AdmitFixture("tombs-relay-player-choice", id, 1, capture.HistorySnapshots(), game);

@@ -149,7 +149,8 @@ namespace SabberStoneCore.Enchants
                 case GameTag.ECHO: _data[1] += delta; break;
                 case GameTag.CANT_BE_TARGETED_BY_SPELLS: _data[2] += delta; break;
                 case GameTag.CANNOT_ATTACK_HEROES when Type == CardType.HERO: _data[4] += delta; break;
-                case GameTag.HEALTH_MINIMUM: break;
+                case GameTag.HEALTH_MINIMUM:
+                case GameTag.MEGA_WINDFURY: break;
                 default: this[tag] += delta; break;
             }
         }
@@ -314,6 +315,8 @@ namespace SabberStoneCore.Enchants
 						return Health;
                     case GameTag.HEALTH_MINIMUM:
                         return SetValue(_setEffects, t);
+                    case GameTag.MEGA_WINDFURY:
+                        return SetValue(_setEffects, t) > 0 ? 1 : 0;
 					//case GameTag.COST:
 					//	//return GetCost() - ((Entity)Owner)._data[GameTag.COST];
 					//	return GetCost() - Owner.GetNativeGameTag(GameTag.COST);

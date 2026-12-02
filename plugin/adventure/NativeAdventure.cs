@@ -24,7 +24,8 @@ internal static class NativeAdventure
     private const int TombsAdventureId = 513; // AdventureDbId.ULDUM
     private static readonly int[] TombsScenarios = { 3428, 3429, 3430, 3431, 3432 };
     private static AdventureDbId openedAdventure;
-    private static bool finalWingSeeded;
+    private static AdventureModeDbId openedMode;
+    private static bool chooseDifficultyOnEntry;
     internal static bool ChapterBookOpen => openedAdventure == AdventureDbId.DALARAN || openedAdventure == AdventureDbId.ULDUM;
     internal static void CloseBook() => openedAdventure = default;
     private static int[] tombsWings;
@@ -35,7 +36,6 @@ internal static class NativeAdventure
     private static AdventureSaveFile save;
     private static IDungeonRunService service;
     private static Action<GameSaveDataManager.SubkeySaveRequest> pushLocal;
-    private static bool wingsSeeded;
 
     // The match in flight.
     private static NativeMatch battle;
@@ -67,7 +67,8 @@ internal static class NativeAdventure
         Patch(harmony, AccessTools.Method(typeof(AdventureConfig), "OnAdventureSceneAwake"), nameof(AdventureSceneAwake), false);
         Patch(harmony, AccessTools.Method(typeof(AdventureProgressMgr), "IsWingEventActive", new[] { typeof(int) }), nameof(WingEventActive), true);
         Patch(harmony, AccessTools.Method(typeof(AdventureUtils), "IsAnomalyModeAvailable"), nameof(AnomalyUnavailable), false);
-        Patch(harmony, AccessTools.Method(typeof(AdventureConfig), "CanPlayMode"), nameof(HeroicLocked), false);
+        Patch(harmony, AccessTools.Method(typeof(AdventureConfig), "ShouldDisplayAdventure"), nameof(ShowOpenedBook), false);
+        Patch(harmony, AccessTools.Method(typeof(AdventureProgressMgr), "CanPlayScenario"), nameof(CheckFinaleProgress), false);
         selectedMission = AccessTools.Field(typeof(AdventureConfig), "m_SelectedMission");
         if (selectedMission == null || selectedMission.FieldType != typeof(ScenarioDbId)) log.LogWarning(Tag + "no selected chapter field: the chapter hooks stay off");
         else
@@ -107,7 +108,6 @@ internal static class NativeAdventure
         if (file == null) return null;
         if (service != null && file == profileFile) return service;
         profileFile = file;
-        wingsSeeded = finalWingSeeded = false;
         save = new AdventureSaveFile(AdventureSaveFile.PathFor(file), message => log.LogWarning(Tag + message));
         string data = Path.Combine(Path.GetDirectoryName(typeof(NativeAdventure).Assembly.Location) ?? ".", "adventure");
         try { service = factory(new RunStore(), new ClientData(), data); }
@@ -198,22 +198,28 @@ internal static class NativeAdventure
     private static bool WingEventActive(int __0, ref bool __result)
     {
         if (!Available || Array.IndexOf(HeistWings, __0) < 0 && Array.IndexOf(TombsWings(), __0) < 0) return true;
-        __result = __0 != FinalWing || FinalChapterUnlocked();
+        __result = __0 != FinalWing || AdventureMissionRules.TombsFinaleUnlocked(Service()?.ServerSubkeys(TombsServerKey));
         return false;
     }
 
     private static int FinalWing => GameDbf.Scenario?.GetRecord(3432)?.WingId ?? 0;
-    private static bool FinalChapterUnlocked() => AdventureMissionRules.TombsFinaleUnlocked(Service()?.ServerSubkeys(TombsServerKey));
+    // The two finales share one wing in the client, but each has its own campaign prerequisites.
+    private static void CheckFinaleProgress(int __0, ref bool __result)
+    {
+        if (__result && ChapterBookOpen && (__0 == 3432 || __0 == 3437))
+            __result = AdventureMissionRules.TombsFinaleUnlocked(Service()?.ServerSubkeys(
+                __0 == 3437 ? TombsHeroicServerKey : TombsServerKey));
+    }
 
-    // The chapter books offer the normal adventure rules.
+    // The chapter books use each chapter's fixed twist.
     private static void AnomalyUnavailable(AdventureDbId __0, ref bool __result)
     {
         if (Available && (__0 == AdventureDbId.ULDUM || __0 == AdventureDbId.DALARAN)) __result = false;
     }
 
-    private static void HeroicLocked(AdventureDbId __0, AdventureModeDbId __1, ref bool __result)
+    private static void ShowOpenedBook(AdventureDbId __0, ref bool __result)
     {
-        if (Available && (__0 == AdventureDbId.ULDUM || __0 == AdventureDbId.DALARAN) && __1 == AdventureModeDbId.DUNGEON_CRAWL_HEROIC) __result = false;
+        if (ChapterBookOpen && __0 != openedAdventure) __result = false;
     }
 
     // ---------------------------------------------------------------- the selected chapter (AdventureMissionRules)
@@ -225,6 +231,8 @@ internal static class NativeAdventure
     /// book opens on its first chapter instead of on the map page with a Heist chapter left selected.</summary>
     private static void DropOtherAdventuresMission(AdventureConfig __instance, AdventureDbId __0, AdventureModeDbId __1)
     {
+        if (ChapterBookOpen && __0 == openedAdventure &&
+            (__1 == AdventureModeDbId.DUNGEON_CRAWL || __1 == AdventureModeDbId.DUNGEON_CRAWL_HEROIC)) openedMode = __1;
         try
         {
             var mission = (ScenarioDbId)selectedMission.GetValue(__instance);
@@ -257,35 +265,40 @@ internal static class NativeAdventure
 
     private static void SeedWings()
     {
-        bool finale = FinalChapterUnlocked();
-        if (wingsSeeded && finale == finalWingSeeded) return;
         var manager = AdventureProgressMgr.Get();
-        if (manager == null) return;
+        var run = Service();
+        if (manager == null || run == null || !ChapterBookOpen) return;
         var progress = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateProgress");
         var flags = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingFlags");
         var ack = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingAck");
-        var tombs = TombsWings();
-        foreach (int wing in HeistWings.Concat(tombs).Where(wing => wing != FinalWing || finale))
+        bool tombs = openedAdventure == AdventureDbId.ULDUM;
+        var wings = tombs ? TombsWings() : HeistWings;
+        var normal = run.ServerSubkeys(tombs ? TombsServerKey : HeistServerKey);
+        var heroic = run.ServerSubkeys(tombs ? TombsHeroicServerKey : HeistHeroicServerKey);
+        for (int i = 0; i < wings.Length; i++)
         {
+            int wing = wings[i];
+            if (tombs && wing == FinalWing && !AdventureMissionRules.TombsFinaleUnlocked(normal)) continue;
             try
             {
-                progress?.Invoke(manager, new object[] { true, wing, 1 });
+                progress?.Invoke(manager, new object[] { true, wing, AdventureMissionRules.WingProgress(i + 1, normal, heroic) });
                 flags?.Invoke(manager, new object[] { true, wing, 1UL });
                 ack?.Invoke(manager, new object[] { wing, 1 });
             }
             catch (Exception error) { log.LogWarning(Tag + "wing " + wing + " not opened: " + (error.InnerException ?? error).Message); }
         }
-        wingsSeeded = tombs.Length == TombsScenarios.Length;
-        finalWingSeeded = finale;
     }
 
     private static void OpenBook(AdventureDbId adventure)
     {
         if (!HomeEntryReady) return;
         openedAdventure = adventure;
+        openedMode = AdventureModeDbId.DUNGEON_CRAWL;
+        var normal = Service()?.ServerSubkeys(adventure == AdventureDbId.ULDUM ? TombsServerKey : HeistServerKey);
+        chooseDifficultyOnEntry = Enumerable.Range(1, 5).Any(chapter => AdventureMissionRules.WingProgress(chapter, normal, null) >= 2);
         SeedWings();
         var config = AdventureConfig.Get();
-        config.SetSelectedAdventureMode(adventure, AdventureModeDbId.DUNGEON_CRAWL);
+        config.SetSelectedAdventureMode(adventure, openedMode);
         config.AnomalyModeActivated = false;
         NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
     }
@@ -293,7 +306,7 @@ internal static class NativeAdventure
     private static void AdventureSceneAwake(AdventureConfig __instance)
     {
         if (!ChapterBookOpen) return;
-        __instance.SetSelectedAdventureMode(openedAdventure, AdventureModeDbId.DUNGEON_CRAWL);
+        __instance.SetSelectedAdventureMode(openedAdventure, openedMode);
     }
 
     internal static void SceneLoaded()
@@ -301,9 +314,10 @@ internal static class NativeAdventure
         if (!ChapterBookOpen) return;
         SeedWings();
         var config = AdventureConfig.Get();
-        config.SetSelectedAdventureMode(openedAdventure, AdventureModeDbId.DUNGEON_CRAWL);
-        if (config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER)
+        config.SetSelectedAdventureMode(openedAdventure, openedMode);
+        if (!chooseDifficultyOnEntry && config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER)
             config.ChangeSubSceneToSelectedAdventure();
+        chooseDifficultyOnEntry = false;
     }
 
     // ---------------------------------------------------------------- the match
@@ -379,8 +393,7 @@ internal static class NativeAdventure
                 settledChanges = (Service() ?? throw new InvalidOperationException("No adventure save is loaded.")).Settle(battleKey, battleId, result);
             }
             Push(settledChanges, "settle");
-            if (battleKey == TombsServerKey && settledChanges.Changed != null
-                && settledChanges.Changed.Keys.Any(key => key >= 309 && key <= 312)) SeedWings();
+            if (settledChanges.Changed != null && settledChanges.Changed.Keys.Any(key => key >= 309 && key <= 313)) SeedWings();
             battleSettled = true;
         }
         catch (Exception error)

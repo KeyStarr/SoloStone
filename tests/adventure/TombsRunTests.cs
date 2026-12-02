@@ -33,11 +33,11 @@ internal static class TombsRunTests
     private static IDungeonRunService Service(Store store) =>
         new DungeonRunService(store, new Client(), Path.Combine(AppContext.BaseDirectory, "absent-external-catalog"));
 
-    private static void Select(IDungeonRunService svc, int deck = DeckId, string treasure = "ULDA_203")
+    private static void Select(IDungeonRunService svc, int deck = DeckId, string treasure = "ULDA_203", int scenario = Chapter1, long key = Key)
     {
-        foreach (var pair in new[] { (SelectScenario, (long)Chapter1), (SelectClass, (long)CardClass.MAGE), (SelectPower, Dbf("ULDA_Reno_HP1")),
+        foreach (var pair in new[] { (SelectScenario, (long)scenario), (SelectClass, (long)CardClass.MAGE), (SelectPower, Dbf("ULDA_Reno_HP1")),
             (SelectDeck, (long)deck), (SelectAnomaly, 0L), (SelectTreasure, treasure == null ? 0L : Dbf(treasure)) })
-            svc.ClientWrote(Key, pair.Item1, new[] { pair.Item2 });
+            svc.ClientWrote(key, pair.Item1, new[] { pair.Item2 });
     }
 
     private static MatchResult Result(MatchOutcomeKind outcome, int bossHealth, params DeckEdit[] edits) => new MatchResult
@@ -51,7 +51,7 @@ internal static class TombsRunTests
     {
         // The construction NativeMatch uses: the configured heroes, a shuffled deck, the mulligan unless it is a tavern.
         var game = new Game(new GameConfig { History = true, Logging = false, StartPlayer = setup.IsTavern ? 2 : 1,
-            RandomSeed = 4321, Shuffle = true, SkipMulligan = setup.ScenarioId == 3432, Player1HeroCard = Cards.FromId(setup.PlayerHeroCardId),
+            RandomSeed = 4321, Shuffle = true, SkipMulligan = setup.ScenarioId is 3432 or 3437, Player1HeroCard = Cards.FromId(setup.PlayerHeroCardId),
             Player2HeroCard = Cards.FromId(setup.BossHeroCardId), Player1Deck = setup.PlayerDeck.Select(Cards.FromId).ToList(),
             Player2Deck = setup.BossDeck.Select(Cards.FromId).ToList() });
         AdventureScenario.Apply(game, setup);
@@ -60,22 +60,23 @@ internal static class TombsRunTests
     }
 
     /// <summary>Takes the rewards on offer and visits the tavern when one is next.</summary>
-    private static void BetweenBosses(IDungeonRunService svc, string step)
+    private static void BetweenBosses(IDungeonRunService svc, string step, long key = Key, int scenario = Chapter1)
     {
-        var values = svc.ServerSubkeys(Key);
+        var values = svc.ServerSubkeys(key);
         if (values[LootA].Length == 4)
         {
             int size = values[DeckKey].Length;
-            svc.ClientWrote(Key, PickLoot, new long[] { 1 });
-            Check(svc.ServerSubkeys(Key)[DeckKey].Length == size + 3, "a loot bucket adds three cards " + step);
+            svc.ClientWrote(key, PickLoot, new long[] { 1 });
+            Check(svc.ServerSubkeys(key)[DeckKey].Length == size + 3, "a loot bucket adds three cards " + step);
         }
-        if (svc.ServerSubkeys(Key)[Treasure].Length > 0) svc.ClientWrote(Key, PickTreasure, new long[] { 1 });
-        if (svc.ServerSubkeys(Key)[Override].Single() != Tavern) return;
-        Check(svc.PrepareMatch(Key, Chapter1) == null, "a pending tavern comes before the next boss " + step);
-        var friendly = svc.PrepareMatch(Key, Tavern).Setup;
+        if (svc.ServerSubkeys(key)[Treasure].Length > 0) svc.ClientWrote(key, PickTreasure, new long[] { 1 });
+        int tavern = key == Heroic ? 3439 : Tavern;
+        if (svc.ServerSubkeys(key)[Override].Single() != tavern) return;
+        Check(svc.PrepareMatch(key, scenario) == null, "a pending tavern comes before the next boss " + step);
+        var friendly = svc.PrepareMatch(key, tavern).Setup;
         Check(friendly.IsTavern && friendly.BossHeroCardId == "ULDA_BOSS_99h", "Bazaar Bob hosts the tavern " + step);
-        svc.Settle(Key, "tavern-" + step, Win());
-        Check(svc.ServerSubkeys(Key)[Override].Single() == 0, "the tavern is over " + step);
+        svc.Settle(key, "tavern-" + step, Win());
+        Check(svc.ServerSubkeys(key)[Override].Single() == 0, "the tavern is over " + step);
     }
 
     /// <summary>Starts a run of chapter one and beats its seven ordinary bosses; the next fight is the Plague Lord.</summary>
@@ -132,6 +133,95 @@ internal static class TombsRunTests
         Check(service.ServerSubkeys(Key)[313].Contains(Dbf("ULDA_Explorers")), "the Sanctum victory survives settlement");
     }
 
+    private static void CheckFourChapters()
+    {
+        // Fixed RNG and empty saves give the four successive campaigns a reproducible mix of ordinary bosses.
+        var store = new Store { Text = "{\"Version\":1,\"Seed\":12345,\"Modes\":[],\"Tombs\":\"{\\\"Version\\\":1,\\\"Seed\\\":12345,\\\"Modes\\\":[]}\"}" };
+        var service = Service(store);
+        string[] lords = { "ULDA_BOSS_39h", "ULDA_BOSS_38h", "ULDA_BOSS_37h", "ULDA_BOSS_40h" };
+        string[] twists = { "ULDA_801", "ULDA_802", "ULDA_804", "ULDA_803" };
+        var chapterOneBosses = new HashSet<string> { "ULDA_BOSS_15h", "ULDA_BOSS_56h", "ULDA_BOSS_68h", "ULDA_BOSS_30h", "ULDA_BOSS_53h", "ULDA_BOSS_65h", "ULDA_BOSS_18h", "ULDA_BOSS_57h", "ULDA_BOSS_76h", "ULDA_BOSS_74h", "ULDA_BOSS_78h", "ULDA_BOSS_50h", "ULDA_BOSS_08h", "ULDA_BOSS_27h", "ULDA_BOSS_75h", "ULDA_BOSS_73h", "ULDA_BOSS_28h", "ULDA_BOSS_66h" };
+        bool shared = false;
+        Select(service, key: Heroic, scenario: 3433);
+        Check(service.PrepareMatch(Heroic, 3433) == null && service.PrepareMatch(Key, 3433) == null, "heroic missions require their normal wing and the heroic save key");
+        for (int wing = 0; wing < lords.Length; wing++)
+        {
+            int scenario = Chapter1 + wing;
+            string lord = lords[wing];
+            var seen = new HashSet<string>();
+            Select(service, scenario: scenario);
+            for (int level = 1; level <= 7; level++)
+            {
+                var setup = service.PrepareMatch(Key, scenario).Setup;
+                Check(seen.Add(setup.BossHeroCardId) && setup.PlotTwistCardId == twists[wing], "an ordinary boss keeps the active chapter's twist");
+                if (wing == 0) Check(chapterOneBosses.Contains(setup.BossHeroCardId), "initial run only meets Lost City bosses");
+                else if (chapterOneBosses.Contains(setup.BossHeroCardId)) shared = true;
+                string matchId = "wing-" + wing + "-" + level;
+                service.Settle(Key, matchId, Win());
+                BetweenBosses(service, matchId);
+            }
+            Check(service.PrepareMatch(Key, scenario).Setup.BossHeroCardId == lord, "the eighth boss is the chapter's own Plague Lord");
+            for (int phase = 2; phase <= 3; phase++)
+            {
+                int health = phase == 2 ? 200 : 100;
+                service.Settle(Key, "tie-" + wing + "-" + phase, Result(MatchOutcomeKind.Tied, health));
+                service = Service(store);
+                var retry = service.PrepareMatch(Key, scenario).Setup;
+                Check(retry.BossHealth == health && retry.BossHeroCardId == lord + phase && retry.BossHeroPowerCardId == HeistPools.BossPower(lord + phase, false).Id &&
+                    retry.BossPhases.Count == 3 - phase, "a tie exactly on the boundary retries in the saved phase of " + lord);
+            }
+            service.Settle(Key, "won-" + wing, Win());
+            service = Service(store);
+        }
+        Check(shared, "after the Lost City is cleared, its ordinary bosses roam the other chapters");
+        var normalFinale = service.PrepareMatch(Key, 3432).Setup;
+        Check(Play(normalFinale).Player2.Hero.HeroPower.Cost == 2, "normal Tekahn's opening Hero Power costs two mana");
+        service.Settle(Key, "normal-sanctum", Win());
+        Check(service.PrepareMatch(Heroic, 3437) == null, "normal campaign victories do not unlock the heroic Sanctum by themselves");
+        for (int wing = 0; wing < 4; wing++)
+        {
+            int scenario = 3433 + wing;
+            Select(service, scenario: scenario, key: Heroic);
+            for (int level = 1; level <= 7; level++)
+            {
+                var setup = service.PrepareMatch(Heroic, scenario).Setup;
+                Check(setup.BossHealth == new[] { 20, 25, 30, 40, 50, 60, 70 }[level - 1] && setup.PlotTwistCardId == twists[wing] &&
+                    setup.BossHeroPowerCardId == HeistPools.BossPower(setup.BossHeroCardId, true).Id, "heroic boss health, skill and wing twist");
+                string match = "heroic-wing-" + wing + "-" + level;
+                service.Settle(Heroic, match, Win());
+                BetweenBosses(service, match, Heroic, scenario);
+            }
+            var lord = service.PrepareMatch(Heroic, scenario).Setup;
+            Check(lord.BossHealth == 300 && lord.BossHeroCardId == lords[wing], "heroic wing has its own Plague Lord");
+            foreach (int phase in new[] { 2, 3 })
+            {
+                int health = phase == 2 ? 200 : 100;
+                service.Settle(Heroic, "heroic-tie-" + wing + "-" + phase, Result(MatchOutcomeKind.Tied, health));
+                service = Service(store);
+                var retry = service.PrepareMatch(Heroic, scenario).Setup;
+                Check(retry.BossHealth == health && retry.BossHeroCardId == lords[wing] + phase && retry.BossHeroPowerCardId == HeistPools.BossPower(retry.BossHeroCardId, true).Id &&
+                    service.ServerSubkeys(Key)[FinalBossHealth][wing] == 300, "saved heroic phase and normal boss health remain independent");
+            }
+            service.Settle(Heroic, "heroic-victory-" + wing, Win());
+        }
+        var heroicFinale = service.PrepareMatch(Heroic, 3437).Setup;
+        Check(!heroicFinale.BossDeck.SequenceEqual(normalFinale.BossDeck) && heroicFinale.BossDeck.Contains("ULDA_033"), "the heroic Sanctum uses Tekahn's heroic deck");
+        var finaleGame = Play(heroicFinale);
+        var boss = finaleGame.Player2.Hero;
+        Check(finaleGame.Player1.Choice?.Choices.Count == 4 && boss.Health == 300 && boss.HeroPower.Cost == 0, "heroic Sanctum opens with four explorers and a free Hero Power");
+        foreach (int phase in new[] { 2, 3 })
+        {
+            boss.Damage += 100;
+            AdventureScenario.AdvanceBossPhase(finaleGame);
+            Check(boss.HeroPower.Card.Id == "ULDA_BOSS_67p" + phase && boss.HeroPower.Cost == 0, "heroic Tekahn keeps a free Hero Power after each transition");
+        }
+        service.Settle(Heroic, "heroic-sanctum-loss", Result(MatchOutcomeKind.Lost, 40));
+        Check(Service(store).PrepareMatch(Heroic, 3437).Setup.BossHealth == 300, "heroic Sanctum resets after a loss");
+        service = Service(store);
+        service.Settle(Heroic, "heroic-sanctum-win", Win());
+        Check(service.ServerSubkeys(Heroic)[313].Contains(Dbf("ULDA_Explorers")), "heroic finale victory persists in the heroic slot");
+    }
+
     internal static void Run()
     {
         var store = new Store();
@@ -140,7 +230,7 @@ internal static class TombsRunTests
         Check(fresh[Next].Length == 5 && fresh[Next].All(id => id > 0 && CardAt(id).Type == CardType.HERO), "a preview boss for each chapter");
         Check(fresh[FinalBossHealth].SequenceEqual(new long[] { 300, 300, 300, 300, 300 }), "the Plague Lords start at 300 Health");
         Check(svc.PrepareMatch(Key, Chapter1) == null && svc.PrepareMatch(Key, Tavern) == null, "nothing to play before a hero is chosen");
-        Check(svc.PrepareMatch(Heroic, Chapter1) == null && svc.ServerSubkeys(Heroic)[Next].Length == 5, "Heroic shows its previews and starts nothing");
+        Check(svc.PrepareMatch(Heroic, Chapter1) == null && svc.ServerSubkeys(Heroic)[Next].Length == 5, "heroic previews reject a normal scenario id");
 
         // ---- a whole run: seven bosses, two taverns, the Plague Lord
         Select(svc);
@@ -278,6 +368,7 @@ internal static class TombsRunTests
         Check(random.PlayerDeck.Count == 10 && random.PlayerDeck.Count(id => Cards.FromId(id).Class == CardClass.MAGE || Cards.FromId(id).Class == CardClass.ROGUE) == 6 &&
             random.PlayerDeck.Count(id => Cards.FromId(id).Class == CardClass.NEUTRAL) == 4, "a random deck of the explorer's two classes");
         CheckFinale();
+        CheckFourChapters();
         Console.WriteLine("PASS Tombs of Terror run: eight levels, both taverns, plague-lord phases and saved health, four-explorer finale");
     }
 }

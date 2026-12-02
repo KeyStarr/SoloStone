@@ -13,7 +13,7 @@ internal static class AdventureEncounter
             MissionId = setup.ScenarioId,
             PlayerHero = setup.PlayerHeroCardId,
             PlayerDeck = setup.PlayerDeck ?? Array.Empty<string>(),
-            PlayerHasNoDeck = setup.ScenarioId == 3432,
+            PlayerHasNoDeck = setup.IsTombsFinale,
             FirstPlayer = setup.PlayerGoesFirst ? 1 : 2,
             NpcHero = setup.BossHeroCardId,
             NpcName = bossName,

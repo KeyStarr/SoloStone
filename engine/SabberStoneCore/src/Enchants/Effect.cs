@@ -238,6 +238,7 @@ namespace SabberStoneCore.Enchants
 								if (m.AttackableByRush)
 									m.AttackableByRush = false;
 								break;
+                            case GameTag.MEGA_WINDFURY when Value > 0:
                             case GameTag.WINDFURY when Value > 0:
                                 if (m.NumAttacksThisTurn > 0 && m.NumAttacksThisTurn < Actions.CombatRules.AttackLimit(m))
                                     m.IsExhausted = false;
@@ -327,7 +328,7 @@ namespace SabberStoneCore.Enchants
             if (Tag == GameTag.COST && playable is Playable costTarget)
             { costTarget._costManager?.RemoveCostAura(Operator, Value, sourceId); return; }
 
-            bool hadAttackKeyword = (Tag == GameTag.CHARGE || Tag == GameTag.RUSH || Tag == GameTag.WINDFURY)
+            bool hadAttackKeyword = (Tag == GameTag.CHARGE || Tag == GameTag.RUSH || Tag == GameTag.WINDFURY || Tag == GameTag.MEGA_WINDFURY)
                 && playable[Tag] > 0;
 			switch (Operator)
 			{

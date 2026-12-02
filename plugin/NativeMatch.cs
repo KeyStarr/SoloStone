@@ -562,7 +562,9 @@ public sealed class NativeMatch
     // A run mode's boss fight (set before Start). A debug scenario's boss keys stage the same thing when this is null.
 #if ENGINE_SOURCE
     internal SabberStoneCore.Adventure.MatchSetup Adventure { get; set; }
-    internal bool HasAdventureTimer => Adventure?.BossHeroPowerCardId == "DALA_BOSS_43p";
+    internal bool HasAdventureTimer => Adventure?.BossHeroPowerCardId == "DALA_BOSS_43p" ||
+        (Adventure == null && DebugScenario?.MissionId == 3191 && DebugScenario.NpcHero == "DALA_BOSS_43h" &&
+            Game?.Player2.Hero.HeroPower.Card.Id == "DALA_BOSS_43p");
 #endif
     internal EncounterSpec Encounter { get; set; }
     private EncounterSpec activeEncounter;
@@ -864,7 +866,7 @@ public sealed class NativeMatch
                 Shuffle = true,
                 RandomSeed = seed,
 #if ENGINE_SOURCE
-                SkipMulligan = Adventure?.ScenarioId == 3432,
+                SkipMulligan = Adventure?.IsTombsFinale == true,
 #else
                 SkipMulligan = false,
 #endif
@@ -925,6 +927,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
         ValidateDebugScenario();
+        if (HasAdventureTimer) PlayerTurnTimerEnabled = true;
         DebugScenario?.ApplyOpening(Game);
         if (scenarioSet && DebugScenario == null)
         {
@@ -964,7 +967,7 @@ public sealed class NativeMatch
         SendHistory(Game.PowerHistory.Last);
 
 #if ENGINE_SOURCE
-        if (Adventure != null && (Adventure.IsTavern || Adventure.ScenarioId == 3432)
+        if (Adventure != null && (Adventure.IsTavern || Adventure.IsTombsFinale)
             && Game.Player2.Choice?.ChoiceType != ChoiceType.MULLIGAN)
         {
             DriveUntilHumanInput();

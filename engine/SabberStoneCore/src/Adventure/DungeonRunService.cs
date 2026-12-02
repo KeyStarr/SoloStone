@@ -11,14 +11,17 @@ using SabberStoneCore.Model;
 
 namespace SabberStoneCore.Adventure
 {
-    /// <summary>The five normal chapters of the Dalaran Heist. Both server save keys can be served independently.
+    /// <summary>The five chapters of the Dalaran Heist with separate Normal and Heroic runs.
     /// Tombs of Terror's keys (318, 380) are answered by <see cref="TombsRunService"/>, whose state travels inside this one's.</summary>
     public sealed class DungeonRunService : IDungeonRunService
     {
-        private const int Normal = 55, Heroic = 344, Tavern = 3236;
+        private const int Normal = 55, Heroic = 344;
         private static readonly int[] Scenarios = { 3005, 3188, 3189, 3190, 3191 };
+        private static readonly int[] HeroicScenarios = { 3328, 3329, 3330, 3331, 3332 };
         private static readonly string[] Twists = { "DALA_829", "DALA_832", "DALA_833", "DALA_831", "DALA_830" };
-        private static int ChapterOf(long scenario) => scenario >= 0 && scenario <= int.MaxValue ? Array.IndexOf(Scenarios, (int)scenario) + 1 : 0;
+        private static int ChapterOf(long key, long scenario) => scenario >= 0 && scenario <= int.MaxValue
+            ? Array.IndexOf(key == Heroic ? HeroicScenarios : Scenarios, (int)scenario) + 1 : 0;
+        private static int TavernFor(long key) => key == Heroic ? 3359 : 3236;
         private static int EncounterCount(int chapter) => chapter == 5 ? 12 : 8;
         private const int Defeated = 13, Deck = 14, Class = 15, Fought = 18, Next = 19, LootA = 23, LootB = 24, LootC = 25,
             Treasure = 26, LootHistory = 80, Active = 81, LostTo = 100, PickLoot = 101, PickTreasure = 102,
@@ -84,7 +87,7 @@ namespace SabberStoneCore.Adventure
                 {
                     state = ReadSave(input);
                     if (state?.Version != 1 || state.Modes == null || state.Modes.Any(pair =>
-                        !Known(pair.Key) || !Valid(pair.Value))) throw new SerializationException("Invalid Heist save layout.");
+                        !Known(pair.Key) || !Valid(pair.Key, pair.Value))) throw new SerializationException("Invalid Heist save layout.");
                 }
                 catch (Exception ex) when (ex is SerializationException || ex is System.Xml.XmlException ||
                     ex is ArgumentException || ex is FormatException || ex is OverflowException)
@@ -112,13 +115,13 @@ namespace SabberStoneCore.Adventure
             state = next;
         }
 
-        private static bool Valid(Run run)
+        private static bool Valid(long key, Run run)
         {
             if (run?.Keys == null || run.Settled == null || run.Bosses == null || run.Keys.Values.Any(v => v == null))
                 return false;
             if (run.One(Active) == 0) return !run.Prepared;
             int wins = run.Many(Defeated).Length;
-            int chapter = ChapterOf(run.One(Scenario));
+            int chapter = ChapterOf(key, run.One(Scenario));
             if (run.One(Active) != 1 || chapter == 0 || run.Bosses.Length != EncounterCount(chapter) ||
                 wins >= run.Bosses.Length || !Heroes.TryGetValue((CardClass)run.One(Class), out var selected) ||
                 CardAt(run.One(HeroId))?.Id != selected.hero || CardAt(run.One(PowerId))?.Type != CardType.HERO_POWER ||
@@ -130,7 +133,7 @@ namespace SabberStoneCore.Adventure
                 run.Bosses.Any(id => !Cards.TryGetById(id, out var boss) || boss.Type != CardType.HERO))
                 return false;
             string next = CardAt(run.One(Next))?.Id;
-            return run.One(Override) == Tavern ? (wins == 3 || wins == 5) && (next == "DALA_BOSS_99h" || next == "DALA_BOSS_98h")
+            return run.One(Override) == TavernFor(key) ? (wins == 3 || wins == 5) && (next == "DALA_BOSS_99h" || next == "DALA_BOSS_98h")
                 : run.One(Override) == 0 && next == run.Bosses[wins];
         }
 
@@ -273,12 +276,14 @@ namespace SabberStoneCore.Adventure
             return null;
         }
 
-        private string Start(Run run, int scenarioId)
+        private string Start(Run run, long key, int scenarioId)
         {
             var cls = (CardClass)run.One(SelectClass);
             if (!Heroes.TryGetValue(cls, out var selected)) return "unknown class " + cls;
             if (!catalog.HasLoot(cls)) return "fewer than three eligible loot bundles for " + cls;
-            int chapter = ChapterOf(scenarioId);
+            int chapter = ChapterOf(key, scenarioId);
+            if (key == Heroic && (!state.Modes.TryGetValue(Normal, out var normal)
+                || normal.Many(HeroWingWins + chapter - 1).Length == 0)) return "complete this chapter on Normal first";
             if (run.One(SelectScenario) != 0 && run.One(SelectScenario) != scenarioId) return "chapter selection differs from queue";
             if (run.One(SelectAnomaly) != 0) return "anomaly mode is unavailable";
             var hero = Cards.FromId(selected.hero);
@@ -301,7 +306,7 @@ namespace SabberStoneCore.Adventure
             var deck = randomDeck ? HeistCatalog.RandomStart(cls, random) : chosen.ToArray();
             if ((!randomDeck && chosen.Count == 1) || deck.Any(id => CardAt(id) == null)) return "invalid starting deck " + deckId;
             var preview = CardAt(run.Many(Next).ElementAtOrDefault(chapter - 1));
-            run.Bosses = catalog.Pools.BossSequence(chapter, false, random, preview?.Id).ToArray();
+            run.Bosses = catalog.Pools.BossSequence(chapter, key == Heroic, random, preview?.Id).ToArray();
             if (run.Bosses.Length != EncounterCount(chapter)) return "no complete boss sequence for chapter " + chapter;
             run.Put(Active, 1); run.Put(RunCounter, counter); run.Put(Scenario, scenarioId);
             run.Put(HeroId, hero.AssetId); run.Put(PowerId, power.AssetId); run.Put(Power, power.AssetId);
@@ -325,30 +330,32 @@ namespace SabberStoneCore.Adventure
             lock (sync)
             {
                 if (TombsRunService.Known(adventureDataKey)) return tombs?.PrepareMatch(adventureDataKey, scenarioId);
-                if (adventureDataKey != Normal || (ChapterOf(scenarioId) == 0 && scenarioId != Tavern))
+                int tavernScenario = TavernFor(adventureDataKey);
+                if (!Known(adventureDataKey) || (ChapterOf(adventureDataKey, scenarioId) == 0 && scenarioId != tavernScenario))
                     return Unavailable($"unsupported key/scenario {adventureDataKey}/{scenarioId}");
                 var run = Begin(adventureDataKey);
                 if (run.One(Active) != 1)
                 {
-                    if (scenarioId == Tavern) return Unavailable("tavern requested outside a run");
-                    string error = Start(run, scenarioId);
+                    if (scenarioId == tavernScenario) return Unavailable("tavern requested outside a run");
+                    string error = Start(run, adventureDataKey, scenarioId);
                     if (error != null) return Unavailable(error);
                 }
-                bool tavern = run.One(Override) == Tavern;
-                if (scenarioId != (tavern ? Tavern : run.One(Scenario))) return Unavailable("unexpected encounter for current progress");
-                int chapter = ChapterOf(run.One(Scenario));
+                bool tavern = run.One(Override) == tavernScenario;
+                if (scenarioId != (tavern ? tavernScenario : run.One(Scenario))) return Unavailable("unexpected encounter for current progress");
+                int chapter = ChapterOf(adventureDataKey, run.One(Scenario));
+                bool heroic = adventureDataKey == Heroic;
                 int level = run.Many(Defeated).Length + 1;
                 var random = RandomFor(run.Seed, level, tavern ? 2 : 3);
                 var boss = CardAt(run.One(Next));
                 if (boss == null) return Unavailable("missing opponent");
-                var bossPower = tavern ? null : HeistPools.BossPower(boss.Id, false);
+                var bossPower = tavern ? null : HeistPools.BossPower(boss.Id, heroic);
                 if (!tavern && bossPower?.Implemented != true) return Unavailable("unimplemented boss power for " + boss.Id);
                 var setup = new MatchSetup { ScenarioId = scenarioId, IsTavern = tavern, PlayerHeroCardId = CardAt(run.One(HeroId)).Id,
                     PlayerHeroPowerCardId = CardAt(run.One(PowerId)).Id, BossHeroCardId = boss.Id, BossHealth = (int)run.One(BossHealth),
                     BossHeroPowerCardId = bossPower?.Id,
                     Chapter = chapter, BossesDefeated = level - 1,
                     BossBonusMana = tavern ? 0 : Math.Min(3, Math.Max(0, level - 5)), PlotTwistCardId = tavern ? null : Twists[chapter - 1],
-                    BossDeck = tavern ? new List<string>() : catalog.OpponentDeck(boss.Id, chapter, level, random) };
+                    BossDeck = tavern ? new List<string>() : catalog.OpponentDeck(boss.Id, chapter, level, random, heroic) };
                 HeistDeckSave.Read(run.Keys, setup);
                 if (tavern)
                 {
@@ -366,11 +373,11 @@ namespace SabberStoneCore.Adventure
             lock (sync)
             {
                 if (TombsRunService.Known(adventureDataKey)) return tombs?.Settle(adventureDataKey, matchId, result) ?? Empty(adventureDataKey);
-                if (adventureDataKey != Normal || string.IsNullOrWhiteSpace(matchId) || result == null) return Empty(adventureDataKey);
+                if (!Known(adventureDataKey) || string.IsNullOrWhiteSpace(matchId) || result == null) return Empty(adventureDataKey);
                 var run = Begin(adventureDataKey);
                 if (!run.Prepared || run.One(Active) != 1 || !run.Settled.Add(matchId)) return Empty(adventureDataKey);
                 run.Prepared = false;
-                bool tavern = run.One(Override) == Tavern;
+                bool tavern = run.One(Override) == TavernFor(adventureDataKey);
                 long opponent = run.One(Next);
                 if (result.Outcome == MatchOutcomeKind.Tied) return Commit(adventureDataKey, run);
                 run.Append(Fought, opponent);
@@ -407,7 +414,7 @@ namespace SabberStoneCore.Adventure
             if (count == run.Bosses.Length)
             {
                 run.Put(stat + 1, run.One(stat + 1) + 1); run.Put(RunWins, run.One(RunWins) + 1);
-                int wing = ChapterOf(run.One(Scenario)) - 1;
+                int wing = ChapterOf(key, run.One(Scenario)) - 1;
                 run.Append(PowerWingWins + wing, run.One(Power)); run.Append(DeckWingWins + wing, run.One(SelectDeck));
                 run.Append(HeroWingWins + wing, run.One(HeroId));
                 End(run, key, 0, false);
@@ -424,7 +431,7 @@ namespace SabberStoneCore.Adventure
             {
                 bool mechs = run.Many(Deck).Count(id => CardAt(id)?.IsRace(Race.MECHANICAL) == true) >= 4;
                 var host = Cards.FromId(mechs && random.Next(20) == 0 ? "DALA_BOSS_98h" : "DALA_BOSS_99h");
-                run.Put(Override, Tavern);
+                run.Put(Override, TavernFor(key));
                 SetOpponent(run, host.AssetId, host.Health);
             }
             else SetOpponent(run, Dbf(run.Bosses[count]), BossLives[count]);

@@ -196,22 +196,27 @@ namespace SabberStoneCore.Adventure
             return Enumerable.Range(0, 3).All(phase => Playable(PhaseHero(lord, phase), heroic));
         }
 
-        internal string Preview(int chapter, bool heroic, Random random)
+        // After a wing is cleared its ordinary bosses can appear at the same level in the other wings.
+        // See the original developer interview at gamesbeat.com/how-hearthstones-team-made-tomb-of-terrors-a-fun-and-distinct-solo-mode/.
+        private IEnumerable<string> OrdinaryBosses(int chapter, int level, IReadOnlyList<int> completed) =>
+            new[] { chapter }.Concat(completed).Distinct().SelectMany(wing => chapters[wing][level]).Distinct();
+
+        internal string Preview(int chapter, bool heroic, Random random, IReadOnlyList<int> completed)
         {
             if (!chapters.TryGetValue(chapter, out var levels)) return null;
             if (levels.Count == 1) return levels.Values.First().First(); // the final chapter: its one boss
-            var eligible = levels[1].Where(id => Playable(id, heroic)).ToArray();
+            var eligible = OrdinaryBosses(chapter, 1, completed).Where(id => Playable(id, heroic)).ToArray();
             return eligible.Length == 0 ? null : eligible[random.Next(eligible.Length)];
         }
 
         /// <summary>A boss for levels 1 to 7, each different, followed by the chapter's Plague Lord; empty when a level has no boss
         /// whose Hero Power works. <paramref name="preview"/>, when it is one of level 1's, is the first boss.</summary>
-        internal IReadOnlyList<string> BossSequence(int chapter, bool heroic, Random random, string preview, ISet<string> excluded)
+        internal IReadOnlyList<string> BossSequence(int chapter, bool heroic, Random random, string preview, IReadOnlyList<int> completed)
         {
             if (!HasChapter(chapter) || !PlagueLordPlayable(chapter, heroic)) return Array.Empty<string>();
-            var candidates = chapters[chapter].Where(pair => pair.Key < Levels).Select(pair =>
+            var candidates = Enumerable.Range(1, Levels - 1).Select(level =>
             {
-                var eligible = pair.Value.Where(id => Playable(id, heroic) && excluded?.Contains(id) != true).ToArray();
+                var eligible = OrdinaryBosses(chapter, level, completed).Where(id => Playable(id, heroic)).ToArray();
                 Shuffle(eligible, random);
                 return eligible;
             }).ToArray();
@@ -236,10 +241,10 @@ namespace SabberStoneCore.Adventure
         }
 
         /// <summary>Another boss for a level (1 to 7) that is none of <paramref name="used"/>; null when the level has no other.</summary>
-        internal string Replacement(int chapter, int level, bool heroic, Random random, ISet<string> used)
+        internal string Replacement(int chapter, int level, bool heroic, Random random, ISet<string> used, IReadOnlyList<int> completed)
         {
-            if (!chapters.TryGetValue(chapter, out var levels) || level >= Levels || !levels.TryGetValue(level, out var pool)) return null;
-            var eligible = pool.Where(id => Playable(id, heroic) && !used.Contains(id)).ToArray();
+            if (!HasChapter(chapter) || level < 1 || level >= Levels) return null;
+            var eligible = OrdinaryBosses(chapter, level, completed).Where(id => Playable(id, heroic) && !used.Contains(id)).ToArray();
             return eligible.Length == 0 ? null : eligible[random.Next(eligible.Length)];
         }
 

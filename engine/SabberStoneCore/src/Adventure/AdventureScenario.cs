@@ -43,7 +43,7 @@ namespace SabberStoneCore.Adventure
             AdventureRunDeck.Initialize(game.Player1, deck, passives, setup);
             RunProgressRules.Apply(game.Player1, Math.Max(0, setup.BossesDefeated));
             StorePhases(game, setup.BossPhases);
-            TombsFinale.Initialize(game, setup.TombsFinaleParty);
+            TombsFinale.Initialize(game, setup);
             if (setup.PlotTwistCardId == "ULDA_801")
                 Stage(game, setup.PlotTwistCardId)[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1;
             else if (setup.PlotTwistCardId != null) PlayOpeningSpell(game, setup.PlotTwistCardId);
@@ -171,7 +171,11 @@ namespace SabberStoneCore.Adventure
             var phase = reached[reached.Length - 1];
             int index = phase[PayloadRules.Generation];
             var power = phase[PayloadRules.Link] > 0 ? Cards.FromAssetId(phase[PayloadRules.Link]) : null;
-            if (power != null) HeistRules.ReplaceHeroPower(boss, hero, power);
+            if (power != null)
+            {
+                HeistRules.ReplaceHeroPower(boss, hero, power);
+                TombsFinale.ApplyPhaseCost(game);
+            }
             bool murlocLord = hero.Card.Id.StartsWith("ULDA_BOSS_39h", StringComparison.Ordinal);
             foreach (var old in boss.DeckZone.ToArray())
                 if (!murlocLord || old.Card.Id != "ULDA_801t") boss.SetasideZone.Add(boss.DeckZone.Remove(old));

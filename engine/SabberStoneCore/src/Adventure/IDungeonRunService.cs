@@ -110,6 +110,7 @@ namespace SabberStoneCore.Adventure
         public int PlayerExtraDraws;                   // extra cards the player draws after the mulligan in this game only (Tea Time)
         public IReadOnlyList<BossPhase> BossPhases;    // a Plague Lord's later phases, in order; null for an ordinary boss
         public IReadOnlyList<TombsFinaleExplorer> TombsFinaleParty { get; set; }
+        public bool IsTombsFinale => TombsFinaleParty?.Count > 0;
         public bool CountStats;                        // put the unlock counters' watcher on the player (the explorers)
     }
 

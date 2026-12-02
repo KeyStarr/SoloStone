@@ -2,7 +2,7 @@
 // Tombs of Terror: Bazaar Bob's tavern — the host (ULDA_BOSS_99h) and the tavern spells that are new in this adventure. Written for
 // SoloStone from the cards' own text and data and the public wiki (hearthstone.wiki.gg, Bazaar Bob); see TombsCommon.cs. Built on
 // the Dalaran Heist's tavern (HeistCards5.cs): the returning spells are that port's, and every change to the run goes through
-// AdventureRunDeck. Not scripted: House Special (ULDA_607) — "Bob's Bombastic Decks" are not public.
+// AdventureRunDeck. House Special (ULDA_607) requires Bob's four original deck recipes and their playable treasures.
 using System;
 using System.Collections.Generic;
 using System.Linq;

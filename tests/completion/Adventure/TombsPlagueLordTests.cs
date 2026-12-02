@@ -13,6 +13,28 @@ internal static class TombsPlagueLordTests
     private const string Warleader = "EX1_507";    // Murloc Warleader 3/3
     private const string Golem = "EX1_556";        // Harvest Golem: Deathrattle: Summon a 2/1 Damaged Golem
 
+    [CardTest("ULD_172", "ULD_715", "ULD_715t", "ULD_718", "ULD_707")]
+    private static void PlagueSpellsAffectBothBoards()
+    {
+        foreach (string spell in new[] { "ULD_172", "ULD_715", "ULD_718", "ULD_707" })
+        {
+            var game = H.NewGame();
+            foreach (var owner in new[] { game.Player1, game.Player2 })
+            {
+                H.Summon(owner, Golem);
+                H.Summon(owner, Yeti).Damage = 1;
+            }
+            H.Play(game, spell);
+            foreach (var owner in new[] { game.Player1, game.Player2 })
+            {
+                if (spell == "ULD_172") H.Check(owner.BoardZone.Count == 2 && owner.BoardZone.All(m => m.Card.IsRace(Race.MURLOC)), "both boards transform into Murlocs");
+                if (spell == "ULD_715") H.Check(owner.Hero.Weapon.Card.Id == "ULD_715t" && owner.Hero.Weapon.Poisonous && owner.Hero.Weapon.AttackDamage == 2 && owner.Hero.Weapon.Durability == 2, "both heroes equip a 2/2 Poisonous knife");
+                if (spell == "ULD_718") H.Eq(0, owner.BoardZone.Count, "every minion dies after being silenced, including the Harvest Golem");
+                if (spell == "ULD_707") H.Eq(Golem, owner.BoardZone.Single().Card.Id, "only the undamaged minion survives");
+            }
+        }
+    }
+
     /// <summary>A run game against a Plague Lord with these later phases; the player's first turn, 10 Mana.</summary>
     private static Game LordGame(string hero, string power, int health, params BossPhase[] phases)
     {

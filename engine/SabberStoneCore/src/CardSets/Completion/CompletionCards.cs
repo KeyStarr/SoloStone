@@ -14,7 +14,8 @@ namespace SabberStoneCore.CardSets.Completion
 
         internal static void Apply(Dictionary<string, Card> cards)
         {
-            foreach (var entry in DalaranHeistCards.Definitions().Concat(TombsOfTerrorCards.Definitions()))
+            foreach (var entry in DalaranHeistCards.Definitions().Concat(HeistDeckCards.Definitions())
+                .Concat(TombsOfTerrorCards.Definitions()))
             {
                 if (!cards.TryGetValue(entry.Key, out var card))
                     throw new InvalidOperationException("Missing adventure card definition: " + entry.Key);

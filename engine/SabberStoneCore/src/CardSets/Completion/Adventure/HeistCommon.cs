@@ -22,6 +22,14 @@ namespace SabberStoneCore.CardSets.Completion
             // The client's generic cost enchantments the treasures give (no other card here defines them).
             cards.Add("GBL_001e", new CardDef(new Enchants.Power { Enchant = new Enchants.Enchant(Enchants.Effects.SetCost(1)) }));
             cards.Add("GBL_009e", new CardDef(new Enchants.Power { Enchant = new Enchants.Enchant(Enchants.Effects.SetCost(0)) }));
+            // These two bosses can generate cards outside the adventure set.
+            cards.Add("PRO_001", new CardDef { Configure = EliteTaurenChieftain.Configure });
+            cards.Add("PRO_001a", new CardDef { Configure = EliteTaurenChieftain.ConfigureIAmMurloc });
+            cards.Add("PRO_001at", new CardDef(new Enchants.Power()));
+            cards.Add("PRO_001b", new CardDef { Configure = EliteTaurenChieftain.ConfigureRoguesDoIt });
+            cards.Add("PRO_001c", new CardDef { Configure = EliteTaurenChieftain.ConfigurePowerOfTheHorde });
+            cards.Add("DAL_431", new CardDef { Configure = SwampqueenHagatha.Configure });
+            cards.Add("DAL_431t", new CardDef { Configure = SwampqueenHagatha.ConfigureHorror });
             HeistTavern(cards);      // Bob's Tavern
             return PortKit.Adapt(cards);
         }

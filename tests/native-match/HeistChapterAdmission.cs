@@ -14,6 +14,11 @@ internal static partial class Program
 {
     private static void HeistChapterAdmission(string id)
     {
+        if (id == "DALA_BOSS_98h" || id == "DALA_BOSS_99h")
+        {
+            HeistTavernAdmission(id);
+            return;
+        }
         string twist = id switch {
             "DALA_829" or "DALA_829t" => "DALA_829",
             "DALA_832" or "DALA_832t" or "DALA_BOSS_48t" or "DALA_BOSS_48p" => "DALA_832",
@@ -106,7 +111,7 @@ internal static partial class Program
             typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
             FlushFieldHistory(match);
             game.StartGame();
-            game.CurrentPlayer.BaseMana = 10;
+            if (!setup.IsTavern) game.CurrentPlayer.BaseMana = 10;
             FlushFieldHistory(match);
             return (match, capture);
         }
@@ -186,18 +191,57 @@ internal static partial class Program
     private sealed class HeistAdmissionStore : IRunStore, IAdventureClientData
     {
         private string state;
+        private readonly string starter;
+        public HeistAdmissionStore(string starter = "CS2_182", int seed = 1337)
+        {
+            this.starter = starter;
+            state = "{\"Version\":1,\"Seed\":" + seed + ",\"Modes\":[]}";
+        }
         public string Load() => state;
         public void Save(string value) => state = value;
         public IReadOnlyList<long> DeckCards(int deckId) => deckId == 1966
-            ? Enumerable.Repeat((long)Cards.FromId("CS2_182").AssetId, 10).ToArray() : null;
+            ? Enumerable.Repeat((long)Cards.FromId(starter).AssetId, 10).ToArray() : null;
+    }
+
+    private static DungeonRunService HeistAdmissionRun(HeistAdmissionStore store, int scenario)
+    {
+        var run = new DungeonRunService(store, store, AppContext.BaseDirectory);
+        foreach (var (key, value) in new[] { (238, scenario), (239, 4), (236, 807), (237, 1966), (246, 0) })
+            run.ClientWrote(55, key, new long[] { value });
+        return run;
+    }
+
+    private static void HeistTavernAdmission(string id)
+    {
+        // This seeded Mech deck qualifies for Bartendotron's 1-in-20 tavern visit.
+        var store = id == "DALA_BOSS_98h" ? new HeistAdmissionStore("GVG_085", 2) : new HeistAdmissionStore("CS2_182", 0);
+        var run = HeistAdmissionRun(store, 3005);
+        for (int level = 1; level <= 3; level++)
+        {
+            Check(run.PrepareMatch(55, 3005) != null, "open Dalaran Bank encounter " + level);
+            run.Settle(55, "boss-" + level, new MatchResult { Outcome = MatchOutcomeKind.Won });
+        }
+        var tavern = run.PrepareMatch(55, 3236).Setup;
+        Check(tavern?.BossHeroCardId == id && tavern.IsTavern, "the run selects the requested tavern host");
+        foreach (int seat in new[] { 1, 2 })
+        {
+            var (match, capture) = HeistAdmissionMatch(tavern, seat, id);
+            var human = match.Game.Player1;
+            var host = match.Game.Player2;
+            Check(match.Game.CurrentPlayer == human && human.BaseMana == 2 && human.HandZone.Count == 5 &&
+                human.HeroPowerDisabled && host.HeroPowerDisabled && HeistVisible(capture, host.Hero.Id, id), "host opens a friendly encounter");
+            Check(host.BoardZone.Count == 4 && host.BoardZone.All(m => HeistVisible(capture, m.Id, m.Card.Id) &&
+                (id != "DALA_BOSS_98h" || m.IsRace(Race.MECHANICAL))), "the host's four recruitment offers arrive as public actors");
+            Check(match.Game.Process(EndTurnTask.Any(human)), "leave the tavern");
+            FlushFieldHistory(match);
+            Check(human.PlayState == PlayState.WON && match.Game[GameTag.MISSION_EVENT] == 102, "express departure and win without fighting the host");
+            AdmitFixture("dalaran-tavern", id, seat, capture.HistorySnapshots(), match.Game);
+        }
     }
 
     private static void HeistFinalistAdmission()
     {
-        var store = new HeistAdmissionStore();
-        var run = new DungeonRunService(store, store, AppContext.BaseDirectory);
-        foreach (var (key, value) in new[] { (238, 3191), (239, 4), (236, 807), (237, 1966), (246, 0) })
-            run.ClientWrote(55, key, new long[] { value });
+        var run = HeistAdmissionRun(new HeistAdmissionStore(), 3191);
         var finalists = new[] { "DALA_BOSS_43h", "DALA_BOSS_67h", "DALA_BOSS_69h", "DALA_BOSS_60h" };
         var win = new MatchResult { Outcome = MatchOutcomeKind.Won };
         for (int stage = 1; stage <= 12; stage++)

@@ -21,6 +21,11 @@ internal static class AdventureMissionRulesTests
             wins[chapter] = new long[] { 1 };
         }
         Check(AdventureMissionRules.TombsFinaleUnlocked(wins), "four Plague Lords unlock the finale");
+        var heroicWins = new Dictionary<long, long[]> { [309] = new long[] { 1 } };
+        Check(AdventureMissionRules.WingProgress(1, wins, heroicWins) == 3, "both difficulties completed in the first wing");
+        Check(AdventureMissionRules.WingProgress(2, wins, heroicWins) == 2, "normal completion opens heroic in that wing");
+        Check(AdventureMissionRules.WingProgress(5, wins, heroicWins) == 1, "other wings do not grant heroic access to the finale");
+        Check(!AdventureMissionRules.TombsFinaleUnlocked(heroicWins), "the heroic finale requires four heroic wins");
 
         // Choosing an adventure.
         Check(AdventureMissionRules.Kept(Bank, Heist, Normal, Tombs, Normal) == 0, "a Heist chapter is dropped when Tombs is chosen");

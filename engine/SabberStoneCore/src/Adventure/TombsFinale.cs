@@ -5,6 +5,7 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.CardSets.Completion;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -22,6 +23,8 @@ namespace SabberStoneCore.Adventure
     internal static class TombsFinale
     {
         internal const int Scenario = 3432;
+        internal const int HeroicScenario = 3437;
+        internal static bool IsScenario(long id) => id == Scenario || id == HeroicScenario;
         internal const string BossId = "ULDA_BOSS_67h";
         // A persistent entry for the selection and each explorer. Each explorer owns the entries for their loadout.
         private const int ChoiceKey = 19013, ExplorerKey = 19014, PowerKey = 19015, DeckKey = 19016;
@@ -45,12 +48,18 @@ namespace SabberStoneCore.Adventure
             }
         });
 
-        internal static void Initialize(Game game, IReadOnlyList<TombsFinaleExplorer> explorers)
+        internal static void Initialize(Game game, MatchSetup setup)
         {
+            var explorers = setup.TombsFinaleParty;
             if (explorers == null) return;
             var c = game.Player1;
             var encounter = PayloadRules.StoreCard(c, ChoiceKey, Cards.FromId("ULDA_BOSS_67d"), 0);
             encounter[PayloadRules.Value] = 1;
+            if (setup.ScenarioId == HeroicScenario)
+            {
+                encounter[GameTag.TAG_SCRIPT_DATA_NUM_2] = 1;
+                game.Player2.Hero.HeroPower.Cost = 0;
+            }
             foreach (var explorer in explorers)
             {
                 var member = PayloadRules.StoreCard(c, ExplorerKey, Cards.FromId(explorer.Hero), 0);
@@ -58,6 +67,13 @@ namespace SabberStoneCore.Adventure
                 foreach (var id in explorer.Deck) PayloadRules.StoreCard(member, DeckKey, Cards.FromId(id), 0);
             }
             c.Hero.IsImmune = true;
+        }
+
+        internal static void ApplyPhaseCost(Game game)
+        {
+            if (!game.Player2.Hero.Card.IsSameCardAs(Cards.FromId(BossId))) return;
+            if (PayloadRules.Entries(game.Player1, ChoiceKey).Any(e => e[GameTag.TAG_SCRIPT_DATA_NUM_2] != 0))
+                game.Player2.Hero.HeroPower.Cost = 0;
         }
 
         internal static void RescueExplorer(Game game)

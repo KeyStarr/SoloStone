@@ -5,7 +5,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-internal static class RunServiceTests
+internal static partial class RunServiceTests
 {
     private const int Key = 55, Bank = 3005, Tavern = 3236;
     private sealed class Store : IRunStore
@@ -30,10 +30,10 @@ internal static class RunServiceTests
     private static void Check(bool ok, string why) { if (!ok) throw new Exception(why); }
     private static IDungeonRunService Service(Store store) =>
         new DungeonRunService(store, new Client(), Path.Combine(AppContext.BaseDirectory, "absent-external-catalog"));
-    private static void Select(IDungeonRunService svc, int deck = 1966, int scenario = Bank)
+    private static void Select(IDungeonRunService svc, int deck = 1966, int scenario = Bank, int key = Key)
     {
         foreach (var pair in new[] { (238, scenario), (239, 4), (236, 807), (237, deck), (246, 0) })
-            svc.ClientWrote(Key, pair.Item1, new long[] { pair.Item2 });
+            svc.ClientWrote(key, pair.Item1, new long[] { pair.Item2 });
     }
     private static MatchResult Win(params DeckEdit[] edits) => new MatchResult { Outcome = MatchOutcomeKind.Won, DeckEdits = edits };
 
@@ -213,6 +213,8 @@ internal static class RunServiceTests
         {
             int scenario = scenarios[wing], count = wing == 4 ? 12 : 8;
             long preview = service.ServerSubkeys(Key)[19][wing];
+            Select(service, scenario: 3328 + wing, key: 344);
+            Check(service.PrepareMatch(344, 3328 + wing) == null, "each Heroic chapter awaits its own Normal victory");
             Select(service, scenario: scenario);
             var seen = new HashSet<string>();
             for (int level = 1; level <= count; level++)
@@ -243,6 +245,7 @@ internal static class RunServiceTests
             Check(keys[81].Single() == 0 && keys[13].Length == count && keys[249].Single() == wing + 1, "chapter clear " + scenario);
             Check(keys[299 + wing].Single() == 807 && keys[304 + wing].Single() == 1966 && keys[309 + wing].Single() == Dbf("DALA_Rakanishu"),
                 "chapter-specific records " + scenario);
+            service = HeroicChapterRun(store, service, wing, twists[wing]);
         }
         Console.WriteLine("PASS Dalaran: 44 encounters, five chapter twists, ten taverns, per-chapter records and reloads");
     }
