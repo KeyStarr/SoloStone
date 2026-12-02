@@ -21,7 +21,8 @@ namespace SabberStoneCore.Actions
         // and PartnerDown is set once he has been defeated. Private: never sent to the client.
         private const GameTag PartnerDamage = (GameTag)34700, PartnerArmor = (GameTag)34701, PartnerDown = (GameTag)34702;
         // 34703: RunProgressRules.Progress (the run's defeated bosses, on the player).
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 34700 && (int)tag <= 34703;
+        internal const GameTag HeistQuestTurns = (GameTag)34704; // Turns since Commander Bolan assigned the quest, stored on its enchantment.
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 34700 && (int)tag <= 34704;
 
         // The hero plays no cards before its Nth turn (A. F. Kay: none before her sixth; Tad: never).
         internal static void HoldCardsUntilTurn(Card hero, int turn) => HoldUntilTurn[hero.AssetId] = turn;
@@ -100,7 +101,7 @@ namespace SabberStoneCore.Actions
                 && target.Game.HistoryFacts.Query.TurnsTaken(target.Controller.Id) < turn;
         }
 
-        public static bool DrawsNothing(Controller controller) =>
-            NoDraws.Count != 0 && controller.Hero != null && NoDraws.Contains(controller.Hero.Card.AssetId);
+        internal static bool DrawsNothing(Card hero) => hero != null && NoDraws.Contains(hero.AssetId);
+        public static bool DrawsNothing(Controller controller) => DrawsNothing(controller.Hero?.Card);
     }
 }

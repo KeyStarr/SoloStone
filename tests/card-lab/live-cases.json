@@ -963,5 +963,144 @@
         }
       ]
     }
+  ],
+  "DALA_BOSS_75p": [
+    {
+      "name": "博兰发布悬赏后召唤任务随从",
+      "setup": {
+        "humanHeroPower": "DALA_BOSS_75p",
+        "humanMana": "10",
+        "chapterTwist": "DALA_830"
+      },
+      "steps": [
+        {
+          "click": "human/power/DALA_BOSS_75p",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "live": true
+              },
+              "beforeEquals": 0,
+              "atLeast": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_BOSS_56t": [
+    {
+      "name": "宿敌的帮凶以四攻四血进场",
+      "setup": {
+        "humanHand": "DALA_BOSS_56t",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/DALA_BOSS_56t",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "DALA_BOSS_56t",
+                "attack": 4,
+                "health": 4,
+                "live": true
+              },
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "LOE_023": [
+    {
+      "name": "黑市摊贩发现一张牌并加入手牌",
+      "setup": {
+        "humanHand": "LOE_023",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/LOE_023"
+        },
+        {
+          "choice": 0,
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DAL_377": [
+    {
+      "name": "九命兽魂发现死去的战利品贮藏者并再次抽牌",
+      "setup": {
+        "humanHand": "CS2_008,DAL_377",
+        "humanMana": "10",
+        "humanBoard": "EX1_096"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "human/board/EX1_096",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_096",
+                "player": 1,
+                "live": true
+              },
+              "delta": -1
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/DAL_377"
+        },
+        {
+          "choice": "EX1_096",
+          "offeredCardIds": [
+            "EX1_096"
+          ],
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "TRL_318": [
+    {
+      "name": "妖术领主复制起手的雪人和迅猛龙",
+      "setup": {
+        "humanOpeningHand": "TRL_318,CS2_182,CS2_172",
+        "humanMana": "10",
+        "humanSeat": "first"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/TRL_318",
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

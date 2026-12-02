@@ -92,9 +92,10 @@ namespace SabberStoneCore.Actions
 				if (game.History)
 					game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
-				c.HeroPowerActivationsThisTurn++;
 				// The Dalaran Heist's Stargazing (DALA_736): "You can use your Hero Power twice each turn" (its player enchantment DALA_736e).
-				heroPower.IsExhausted = c.HeroPowerActivationsThisTurn >= 1 + (c.AppliedEnchantments?.Count(e => e.Card.Id == "DALA_736e") ?? 0);
+				int extraUses = c.AppliedEnchantments?.Count(e => e.Card.Id == "DALA_736e") ?? 0;
+				heroPower.IsExhausted = c.HeroPowerActivationsThisTurn >= extraUses;
+				c.HeroPowerActivationsThisTurn++;
 				c.NumTimesHeroPowerUsedThisGame++;
 
 				game.TaskQueue.StartEvent();

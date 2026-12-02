@@ -289,7 +289,6 @@ namespace SabberStoneCore.CardSets.Completion
 				}
 			}));
 
-#if HEIST_LATER // stage 2: chapter 5 boss; quest-progress tags need the private-tag decision
 			// ================================================================ 75 Commander Bolan
 			// Live (session-20261007-113244 136833-142106; wiki Commander_Bolan): Immune from the start, no deck; "A Quest!" (DALA_BOSS_75p)
 			// gives the player one of five quests — an enchantment on his hero (NUM_2 the goal, NUM_1 the progress) whose card also marks each
@@ -355,12 +354,12 @@ namespace SabberStoneCore.CardSets.Completion
 				})
 			}));
 			foreach (string q in new[] { BolanBear, BolanMurloc, BolanTurtle, BolanHerb, BolanHogger })
-				cards.Add(q, new CardDef(new Power { NoScript = true })); // (a quest on his hero / its mark on a target: his hero's triggers read them)
-			Trigger BolanTurn(string quest, int index, System.Action<Game, Controller, IEntity, Enchantment> grow) => new Trigger(TriggerType.TURN_START)
+				cards.Add(q, new CardDef(new Power())); // (a quest on his hero / its mark on a target: his hero's triggers read them)
+			Trigger BolanTurn(string quest, System.Action<Game, Controller, IEntity, Enchantment> grow) => new Trigger(TriggerType.TURN_START)
 			{ Condition = new SelfCondition(p => BolanQuest(p.Controller, quest) != null),
 				SingleTask = new CustomTask((g, c, s, t, stack) => { if (BolanQuest(c, quest) is Enchantment q) grow(g, c, s, q); })
 			};
-			Trigger BolanKill(string mark, int index, System.Action<Game, Controller, IPlayable> killed) => new Trigger(TriggerType.DEATH)
+			Trigger BolanKill(string mark, System.Action<Game, Controller, IPlayable> killed) => new Trigger(TriggerType.DEATH)
 			{
 				TriggerSource = TriggerSource.ALL_MINIONS,
 				Condition = new SelfCondition(p => Marked(p, mark)),
@@ -370,37 +369,36 @@ namespace SabberStoneCore.CardSets.Completion
 					if (dead != null) killed(g, c, dead);
 				})
 			};
-			cards.Add("DALA_BOSS_75h", new CardDef(new Power
-			{
-				SkipsTurnDraw = true, // (no deck: he never draws — live)
-				Trigger = new MultiTrigger(
+			cards.Add("DALA_BOSS_75h", new CardDef { Configure = BossRules.MarkDrawsNothing });
+			cards["DALA_BOSS_75p"].Configure = BossRules.MarkStandingTrigger;
+			cards["DALA_BOSS_75p"].Power.Trigger = new MultiTrigger(
 					new Trigger(TriggerType.GAME_START) { SingleTask = new CustomTask((g, c, s, t, stack) => c.Hero[GameTag.IMMUNE] = 1) },
 					// Bear Liver: kill the bears — a new bear (Bearshark or Amani War Bear) when none of its bears is left (live: 20260929-122856
 					// turns 4 / 6 after a kill, 20261007-113244 turns 10 / 12; turn 8's block empty with his board full)
-					BolanKill(BolanBear, 3, (g, c, dead) => BolanProgress(g, c, BolanBear)),
-					BolanTurn(BolanBear, 4, (g, c, s, q) =>
+					BolanKill(BolanBear, (g, c, dead) => BolanProgress(g, c, BolanBear)),
+					BolanTurn(BolanBear, (g, c, s, q) =>
 					{
 						if (c.BoardZone.GetAll().Any(m => Marked(m, BolanBear))) return;
 						BolanSpawn(g, c, s, g.Random.Next(2) == 0 ? "ICC_419" : "TRL_550", BolanBear);
 					}),
 					// Murloc Infestation (DOUBT): a murloc each turn, Megafin on the quest's second turn; Megafin dead: done
-					BolanKill(BolanMurloc, 6, (g, c, dead) => { if (dead.Card.Id == "UNG_942t") BolanDefeated(g, c); }),
-					BolanTurn(BolanMurloc, 7, (g, c, s, q) =>
+					BolanKill(BolanMurloc, (g, c, dead) => { if (dead.Card.IsSameCardAs(Cards.FromId("UNG_942t"))) BolanDefeated(g, c); }),
+					BolanTurn(BolanMurloc, (g, c, s, q) =>
 					{
-						q[HsTag.QUEST_GROWN] = q[HsTag.QUEST_GROWN] + 1;
-						if (q[HsTag.QUEST_GROWN] == 2) BolanSpawn(g, c, s, "UNG_942t", BolanMurloc);
+						q[BossRules.HeistQuestTurns] = q[BossRules.HeistQuestTurns] + 1;
+						if (q[BossRules.HeistQuestTurns] == 2) BolanSpawn(g, c, s, "UNG_942t", BolanMurloc);
 						else if (RandomCard(g, x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC) && x.Cost <= 3) is Card mur) BolanSpawn(g, c, s, mur.Id, BolanMurloc);
 					}),
 					// Turtle Escort: each of his turns it lasts counts; hunters come on its first two (live: none on the 3rd and 4th); the turtle
 					// dead: the player loses the battle (user 2026-11-20: "if the turtle dies u lose the fight and the run ends")
-					BolanTurn(BolanTurtle, 9, (g, c, s, q) =>
+					BolanTurn(BolanTurtle, (g, c, s, q) =>
 					{
 						int n = q[GameTag.TAG_SCRIPT_DATA_NUM_1] + 1;
 						q[GameTag.TAG_SCRIPT_DATA_NUM_1] = n;
 						if (n >= BolanGoal(BolanTurtle)) { BolanDefeated(g, c); return; }
 						if (n < turtleHunters.Length) foreach (string h in turtleHunters[n]) BolanSpawn(g, c, s, h, null);
 					}),
-					BolanKill(BolanTurtle, 10, (g, c, dead) =>
+					BolanKill(BolanTurtle, (g, c, dead) =>
 					{
 						BolanQuest(c, BolanTurtle)?.Remove();
 						c.Opponent.Hero[GameTag.IMMUNE] = 0;
@@ -408,24 +406,22 @@ namespace SabberStoneCore.CardSets.Completion
 						g.DeathProcessingAndAuraUpdate();
 					}),
 					// Herbalist: pick the flowers (another each turn: Razorpetal Lasher, Humongous Razorleaf, The Voraxx)
-					BolanKill(BolanHerb, 13, (g, c, dead) => BolanProgress(g, c, BolanHerb)),
-					BolanTurn(BolanHerb, 14, (g, c, s, q) =>
+					BolanKill(BolanHerb, (g, c, dead) => BolanProgress(g, c, BolanHerb)),
+					BolanTurn(BolanHerb, (g, c, s, q) =>
 					{
-						q[HsTag.QUEST_GROWN] = q[HsTag.QUEST_GROWN] + 1;
-						BolanSpawn(g, c, s, herbs[System.Math.Min(q[HsTag.QUEST_GROWN] - 1, herbs.Length - 1)], BolanHerb);
+						q[BossRules.HeistQuestTurns] = q[BossRules.HeistQuestTurns] + 1;
+						BolanSpawn(g, c, s, herbs[System.Math.Min(q[BossRules.HeistQuestTurns] - 1, herbs.Length - 1)], BolanHerb);
 					}),
 					// Hogger: his Gnoll when given, Hogger himself on the quest's next turn (index 17, once); Hogger dead: done. (Live's Hogger was
 					// 4/10 — DOUBT, RESEARCH/live-checks.md)
-					BolanKill(BolanHogger, 16, (g, c, dead) => BolanDefeated(g, c)),
-					BolanTurn(BolanHogger, 17, (g, c, s, q) =>
+					BolanKill(BolanHogger, (g, c, dead) => BolanDefeated(g, c)),
+					BolanTurn(BolanHogger, (g, c, s, q) =>
 					{
-						if (q[HsTag.QUEST_GROWN] > 0) return;
-						q[HsTag.QUEST_GROWN] = 1;
+						if (q[BossRules.HeistQuestTurns] > 0) return;
+						q[BossRules.HeistQuestTurns] = 1;
 						BolanSpawn(g, c, s, "NEW1_040", BolanHogger);
-					}))
-			}));
+					}));
 
-#endif
 			// [DALA_BOSS_58t] The Wire / [DALA_BOSS_58t2] The Other Wire (Boommaster Flark) — While wires are touching, take 5 damage at the
 			// start of your turn. ("touching": next to each other on the board. Both carry the text; the pair hurts once — The Wire's
 			// trigger — DOUBT, not recorded)

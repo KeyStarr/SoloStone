@@ -18,7 +18,7 @@ internal static class AdventureEncounter
             NpcHero = setup.BossHeroCardId,
             NpcName = bossName,
             NpcDeck = setup.BossDeck ?? Array.Empty<string>(),
-            NpcHasNoDeck = setup.IsTavern,
+            NpcHasNoDeck = setup.IsTavern || setup.BossDeck?.Count == 0,
             NpcCoin = false,
             PlayerBossesDefeated = setup.BossesDefeated
         };

@@ -21,6 +21,10 @@ namespace SabberStoneCore.CardSets.Completion
         internal static Dictionary<string, CardDef> Definitions()
         {
             var cards = new Dictionary<string, CardDef> {
+                ["DALA_BOSS_56t"] = EngineOnly, // Rival Accomplice is a 4/4 with no rules text.
+                ["DAL_377"] = new CardDef { Configure = NineLives.Configure },
+                ["LOE_023"] = new CardDef(new Power { PowerTask = new DiscoverTask(DiscoverType.ONE_COST) }),
+                ["TRL_318"] = new CardDef { Configure = HexLordMalacrass.Configure },
                 ["ICCA01_008"] = EngineOnly, // Terrible Tank is a 2/3 with no rules text.
                 ["ICCA01_007"] = EngineOnly, // Its outgoing combat damage is handled in AttackPhase.
                 ["BRMA01_3"] = EngineOnly,    // BrawlSurvivor selects unsilenced Dark Iron Bouncers.

@@ -14,6 +14,11 @@ internal static partial class Program
 {
     private static void HeistChapterAdmission(string id)
     {
+        if (id.StartsWith("DALA_BOSS_75", StringComparison.Ordinal))
+        {
+            foreach (int first in new[] { 1, 2 }) BolanAdmission(id, first);
+            return;
+        }
         if (id == "DALA_BOSS_98h" || id == "DALA_BOSS_99h")
         {
             HeistTavernAdmission(id);
@@ -93,10 +98,10 @@ internal static partial class Program
         }
     }
 
-    private static (NativeMatch, Capture) HeistAdmissionMatch(MatchSetup setup, int first, string id)
+    private static (NativeMatch, Capture) HeistAdmissionMatch(MatchSetup setup, int first, string id, int initialSeed = 1337)
     {
         var fallback = Enumerable.Repeat("CS2_182", 30).ToArray();
-        for (int seed = 1337; seed < 1369; seed++)
+        for (int seed = initialSeed; seed < initialSeed + 32; seed++)
         {
             var game = new EngineGame(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.MAGE,
                 Player1HeroCard = setup.PlayerHeroCardId == null ? null : Cards.FromId(setup.PlayerHeroCardId),
@@ -116,6 +121,41 @@ internal static partial class Program
             return (match, capture);
         }
         throw new InvalidOperationException("No chapter opening summoned " + id);
+    }
+
+    private static void BolanAdmission(string id, int first)
+    {
+        var setup = new MatchSetup { Chapter = 5, ScenarioId = 3332, PlotTwistCardId = "DALA_830",
+            BossHeroCardId = "DALA_BOSS_75h", BossHeroPowerCardId = "DALA_BOSS_75p", BossDeck = Array.Empty<string>() };
+        for (int seed = 1; seed <= 64; seed++)
+        {
+            var (match, capture) = HeistAdmissionMatch(setup, first, id, seed);
+            var boss = match.Game.Player2;
+            Check(boss.Hero.IsImmune && HeistVisible(capture, boss.Hero.Id, boss.Hero.Card.Id), "Bolan's native hero appears");
+            if (first == 1) Check(match.Game.Process(EndTurnTask.Any(match.Game.Player1)), "Bolan's turn starts");
+            boss.BaseMana = 10;
+            FlushFieldHistory(match);
+            Check(match.Game.Process(HeroPowerTask.Any(boss)), "Bolan offers a quest");
+            FlushFieldHistory(match);
+            var quest = boss.Hero.AppliedEnchantments.Single(e => e.Card.Id.StartsWith("DALA_BOSS_75e"));
+            if (id.StartsWith("DALA_BOSS_75e") && quest.Card.Id != id) continue;
+            Check(HeistVisible(capture, quest.Id, quest.Card.Id) && quest[GameTag.TAG_SCRIPT_DATA_NUM_2] > 0
+                && History(capture, 0).Any(h => h.HasPowerStart && h.PowerStart.Source == boss.Hero.HeroPower.Id),
+                "hero power and its attached quest reach the client");
+            if (quest.Card.Id == "DALA_BOSS_75e5")
+            {
+                Check(boss.BoardZone.Any(m => m.Card.Id == "NEW1_040t" && HeistVisible(capture, m.Id, m.Card.Id)),
+                    "the gnoll appears when the Hogger quest is assigned");
+                Check(match.Game.Process(EndTurnTask.Any(boss)) && match.Game.Process(EndTurnTask.Any(boss.Opponent)),
+                    "the next Bolan turn starts");
+                FlushFieldHistory(match);
+            }
+            var summons = boss.BoardZone.Concat(match.Game.Player1.BoardZone).Where(m => m.AppliedEnchantments?.Any(e => e.Card == quest.Card) == true).ToArray();
+            Check(summons.Length > 0 && summons.All(m => HeistVisible(capture, m.Id, m.Card.Id)), "quest targets appear on their boards");
+            AdmitFixture("dalaran-bolan-quest", id, first, capture.HistorySnapshots(), match.Game);
+            return;
+        }
+        throw new InvalidOperationException("No Heroic Bolan encounter granted " + id);
     }
 
     private static bool HeistVisible(Capture capture, int entity, string card) =>

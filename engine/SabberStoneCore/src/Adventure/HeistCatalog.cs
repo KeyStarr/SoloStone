@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
@@ -13,30 +12,27 @@ namespace SabberStoneCore.Adventure
 {
     internal sealed class HeistCatalog
     {
-        [DataContract]
         private sealed class BossDeck
         {
-            [DataMember(Name = "id")] public string Id { get; set; }
-            [DataMember(Name = "pool")] public bool Pool { get; set; }
-            [DataMember(Name = "sizes")] public int[] Sizes { get; set; }
-            [DataMember(Name = "missing")] public int Missing { get; set; }
-            [DataMember(Name = "cards")] public Entry[] Cards { get; set; }
-            [DataMember(Name = "heroicCards")] public Entry[] HeroicCards { get; set; }
+            public string Id { get; set; }
+            public bool Pool { get; set; }
+            public int[] Sizes { get; set; }
+            public int Missing { get; set; }
+            public Entry[] Cards { get; set; }
+            public Entry[] HeroicCards { get; set; }
         }
 
-        [DataContract]
         private sealed class Entry
         {
-            [DataMember(Name = "id")] public string Id { get; set; }
-            [DataMember(Name = "count")] public int Count { get; set; }
+            public string Id { get; set; }
+            public int Count { get; set; }
         }
 
-        [DataContract]
         private sealed class Bundle
         {
-            [DataMember(Name = "class")] public string Class { get; set; }
-            [DataMember(Name = "id")] public string Id { get; set; }
-            [DataMember(Name = "cards")] public string[] Cards { get; set; }
+            public string Class { get; set; }
+            public string Id { get; set; }
+            public string[] Cards { get; set; }
         }
 
         internal static Stream Open(string directory, string file)

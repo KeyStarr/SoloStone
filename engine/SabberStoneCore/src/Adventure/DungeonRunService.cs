@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
@@ -41,24 +42,22 @@ namespace SabberStoneCore.Adventure
                 [CardClass.WARRIOR] = ("DALA_Chu", 84)
             };
 
-        [DataContract]
         private sealed class Save
         {
-            [DataMember] public int Version = 1;
-            [DataMember] public int Seed;
-            [DataMember] public Dictionary<long, Run> Modes = new Dictionary<long, Run>();
+            public int Version = 1;
+            public int Seed;
+            public Dictionary<long, Run> Modes = new Dictionary<long, Run>();
             /// <summary>The Tombs of Terror service's own state (absent in saves made before it existed).</summary>
-            [DataMember(EmitDefaultValue = false)] public string Tombs;
+            public string Tombs;
         }
 
-        [DataContract]
         private sealed class Run
         {
-            [DataMember] public Dictionary<long, long[]> Keys = new Dictionary<long, long[]>();
-            [DataMember] public int Seed;
-            [DataMember] public string[] Bosses = Array.Empty<string>();
-            [DataMember] public bool Prepared;
-            [DataMember] public HashSet<string> Settled = new HashSet<string>();
+            public Dictionary<long, long[]> Keys = new Dictionary<long, long[]>();
+            public int Seed;
+            public string[] Bosses = Array.Empty<string>();
+            public bool Prepared;
+            public HashSet<string> Settled = new HashSet<string>();
 
             public long[] Many(long key) => Keys.TryGetValue(key, out var array) ? array : Array.Empty<long>();
             public long One(long key) => Many(key).FirstOrDefault();
@@ -355,7 +354,7 @@ namespace SabberStoneCore.Adventure
                     BossHeroPowerCardId = bossPower?.Id,
                     Chapter = chapter, BossesDefeated = level - 1,
                     BossBonusMana = tavern ? 0 : Math.Min(3, Math.Max(0, level - 5)), PlotTwistCardId = tavern ? null : Twists[chapter - 1],
-                    BossDeck = tavern ? new List<string>() : catalog.OpponentDeck(boss.Id, chapter, level, random, heroic) };
+                    BossDeck = tavern || BossRules.DrawsNothing(boss) ? new List<string>() : catalog.OpponentDeck(boss.Id, chapter, level, random, heroic) };
                 HeistDeckSave.Read(run.Keys, setup);
                 if (tavern)
                 {
