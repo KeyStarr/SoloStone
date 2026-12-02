@@ -243,13 +243,14 @@ internal static partial class Program
     {
         foreach (var pair in new[] {
             (mission: 3005, human: "DALA_Rakanishu", boss: "DALA_BOSS_01h", power: "DALA_BOSS_01p"),
+            (mission: 3332, human: "DALA_Rakanishu", boss: "DALA_BOSS_75h", power: "DALA_BOSS_75p"),
             (mission: 3428, human: "ULDA_Reno", boss: "ULDA_BOSS_01h", power: "ULDA_BOSS_01p")
         })
         {
             var setup = new SabberStoneCore.Adventure.MatchSetup {
                 ScenarioId = pair.mission, PlayerHeroCardId = pair.human, PlayerStartHealth = 15,
                 BossHeroCardId = pair.boss, BossHeroPowerCardId = pair.power, BossHealth = 10,
-                PlayerDeck = MageRunDeck.Split(','), BossDeck = GiantRatDeck.Split(',')
+                PlayerDeck = MageRunDeck.Split(','), BossDeck = pair.boss == "DALA_BOSS_75h" ? Array.Empty<string>() : GiantRatDeck.Split(',')
             };
             var run = new Capture();
             var match = new NativeMatch(run.Send, "warrior", "warrior", 4242)
@@ -264,6 +265,9 @@ internal static partial class Program
             Check(hero.Name == pair.boss && !hero.Tags.Any(t => t.Name == (int)GameTag.SUPPRESS_ALL_SUMMON_VO && t.Value != 0),
                 pair.boss + " reaches the client's voice selector as the actual boss");
             Check(match.Game.Player2.Hero.HeroPower.Card.Id == pair.power, pair.boss + " has its encounter power");
+            if (pair.boss == "DALA_BOSS_75h")
+                Check(match.Game.Player2.DeckZone.Count == 0 && match.Game.Player2.HandZone.Count == 0 &&
+                    match.Game.Player1.Choice?.ChoiceType == ChoiceType.MULLIGAN, "Bolan's empty deck preserves the player's mulligan");
         }
     }
 
