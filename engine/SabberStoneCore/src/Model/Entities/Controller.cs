@@ -437,7 +437,7 @@ namespace SabberStoneCore.Model.Entities
 				else
 				{
 					IPlayable[] playables = handSpan[i].ChooseOnePlayables;
-					for (int j = 1; j < 3; j++)
+					for (int j = 1; j <= playables.Length; j++)
 						GetPlayCardTasks(handSpan[i], playables[j - 1], j);
 				}
 			}

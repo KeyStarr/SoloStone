@@ -135,6 +135,8 @@ internal static partial class Program
         if (args.Contains("--powered-up-inventory-only")) { PoweredUpInventory.ValidateClassifications(); return; }
         if (args.Contains("--run-staging-only")) { NativeMatch.ClockFreeBot = true; RunEncounterMatch(); RejectedScenarioDropsItsEncounter(); return; }
         if (args.Contains("--run-admission-only")) { NativeMatch.ClockFreeBot = true; RunTreasureAdmission(); FinishAdmissionSweep(); return; }
+        if (args.Contains("--freeze-regressions-only")) { NativeMatch.ClockFreeBot = true; FreezeRegressions(); return; }
+        if (args.Contains("--choice-admission-only")) { NativeMatch.ClockFreeBot = true; ChoiceAdmission(); return; }
         if (args.Contains("--admission-only")) { NativeMatch.ClockFreeBot = true; NativeAdmissionSweep(); return; }
         if (args.Contains("--empty-triggers-only")) { EmptyTriggerPresentation(); return; }
         if (args.Contains("--conditional-deathrattle-only")) { ConditionalDeathrattlePresentation(); return; }
@@ -262,6 +264,8 @@ internal static partial class Program
         GeneratedShuffleHistory();
         ShuffleBatchHistory();
         ModernSubSpellHistory();
+        FreezeRegressions();
+        ChoiceAdmission();
         ChooseOneSubOptionHistory();
         TerminalDiscoverSpellLifecycle();
         TemporaryVisualHistory();
@@ -1743,6 +1747,7 @@ internal static partial class Program
                 for (int decisions = 0; owner.Choice != null && decisions < 10; decisions++)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     owner = game.ControllerById(owner.Id);
                 }
@@ -1778,6 +1783,7 @@ internal static partial class Program
                 if (match.Game.Player1.Choice != null)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                 }
                 else PlayBestPacketAction(match, capture.Last<AllOptions>(14));
@@ -1856,6 +1862,7 @@ internal static partial class Program
                 {
                     var choice = capture.Last<EntityChoices>(17);
                     if (choice.ChoiceType == (int)ChoiceType.GENERAL) discovers++;
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     continue;
                 }
