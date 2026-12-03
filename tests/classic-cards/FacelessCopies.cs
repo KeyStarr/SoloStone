@@ -5,6 +5,61 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class ClassicScenarios
 {
+    private static void ClassicWindfuryAttacks()
+    {
+        foreach (bool history in new[] { false, true })
+        {
+            Case("warsong-worgen-windfury-history-" + history, () => {
+                var p = Match(CardClass.WARRIOR, history: history).Player1;
+                var worgen = PlayEnragedWorgen(p);
+                AttackEnemyHero(worgen);
+                Check(worgen.NumAttacksThisTurn == 1 && !worgen.IsExhausted, "one Windfury attack remains after the first hit");
+                AttackEnemyHero(worgen);
+                Check(worgen.NumAttacksThisTurn == 2 && worgen.IsExhausted && p.Opponent.Hero.Damage == 12 &&
+                    WorgenAttackOption(worgen) == null, "both Windfury attacks hit and a third is unavailable");
+            });
+
+            Case("faceless-worgen-independent-attacks-history-" + history, () => {
+                var p = Match(CardClass.WARRIOR, history: history).Player1;
+                var worgen = PlayEnragedWorgen(p);
+                AttackEnemyHero(worgen);
+                var copy = (Minion)Play(p, "EX1_564", worgen);
+                Check(copy.HasCharge && copy.HasWindfury && copy.AttackDamage == 6 && copy.Health == 2,
+                    "copy has the original's keywords, stats and damage");
+                Check(copy.NumAttacksThisTurn == 0, "copy has spent zero attacks");
+                if (history)
+                    Check(copy[GameTag.NUM_ATTACKS_THIS_TURN] == 0, "client sees zero spent attacks on the copy");
+                AttackEnemyHero(copy);
+                AttackEnemyHero(copy);
+                Check(copy.NumAttacksThisTurn == 2 && copy.IsExhausted && WorgenAttackOption(copy) == null &&
+                    worgen.NumAttacksThisTurn == 1 && p.Opponent.Hero.Damage == 18, "copy spent its two independent attacks");
+                Play(p, "CS2_089", copy);
+                Check(copy.AttackDamage == 5 && copy.Health == 3 && !copy.HasWindfury && copy.IsExhausted &&
+                    worgen.HasWindfury && worgen.AttackDamage == 6, "healing clears only the copy's Enrage");
+            });
+        }
+    }
+
+    private static Minion PlayEnragedWorgen(Controller p)
+    {
+        Play(p, "EX1_084"); // Warsong Commander
+        var worgen = (Minion)Play(p, "EX1_412");
+        Play(p, "EX1_603", worgen); // Cruel Taskmaster
+        Check(worgen.HasCharge && worgen.HasWindfury && worgen.AttackDamage == 6 && worgen.Health == 2,
+            "Warsong and Taskmaster give the Worgen Charge, Windfury and 6/2 stats");
+        return worgen;
+    }
+
+    private static PlayerTask WorgenAttackOption(Minion worgen) => worgen.Controller.Options().SingleOrDefault(task =>
+        task.PlayerTaskType == PlayerTaskType.MINION_ATTACK && task.Source.Id == worgen.Id &&
+        task.Target.Id == worgen.Controller.Opponent.Hero.Id);
+
+    private static void AttackEnemyHero(Minion worgen)
+    {
+        var attack = WorgenAttackOption(worgen);
+        Check(attack != null && worgen.Game.Process(attack), "Worgen cannot take its next attack");
+    }
+
     private static void FacelessCopies()
     {
         Case("faceless-enrage", () => {

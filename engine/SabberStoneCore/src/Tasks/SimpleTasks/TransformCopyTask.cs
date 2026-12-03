@@ -94,7 +94,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			minionSource = (Minion) Generic.ChangeEntity(controller, minionSource, minionTarget.Card, true, minionTarget, intercept: false);
 
 			minionTarget.CopyInternalAttributes(minionSource);
-            if (preserveBoardState) minionSource.NumAttacksThisTurn = attacks;
+            // Attacks are spent by the destination entity and do not transfer with the copied form.
+            minionSource.NumAttacksThisTurn = attacks;
             DeathContextRules.CopyShield(minionTarget, minionSource);
             var enrage = minionTarget.OngoingEffect as EnrageEffect;
             // Copied stats already include the bonus. The destination aura applies it from copied damage.
@@ -181,7 +182,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			//}
 
 			if (minionTarget.HasCharge)
-				minionSource.IsExhausted = false;
+				minionSource.IsExhausted = attacks >= CombatRules.AttackLimit(minionSource);
 			else if (minionTarget.IsRush)
 			{
 				minionSource.AttackableByRush = true;

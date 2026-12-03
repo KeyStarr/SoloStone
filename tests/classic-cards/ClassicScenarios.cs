@@ -12,10 +12,10 @@ internal static partial class ClassicScenarios
         c.Class == CardClass.NEUTRAL && c.Type == CardType.MINION && c.Rarity != Rarity.LEGENDARY)
         .OrderBy(c => c.Id, StringComparer.Ordinal).Take(15).SelectMany(c => new[] { c,c }).ToArray();
 
-    private static Game Match(CardClass hero = CardClass.DRUID, int seed = 42)
+    private static Game Match(CardClass hero = CardClass.DRUID, int seed = 42, bool history = true)
     {
         var g = new Game(new GameConfig { FormatType = FormatType.FT_CLASSIC, StartPlayer = 1, RandomSeed = seed,
-            Shuffle = false, SkipMulligan = true, Player1HeroClass = hero, Player2HeroClass = CardClass.MAGE,
+            Shuffle = false, SkipMulligan = true, History = history, Player1HeroClass = hero, Player2HeroClass = CardClass.MAGE,
             Player1Deck = NeutralPairs.ToList(), Player2Deck = NeutralPairs.ToList() });
         g.StartGame();
         foreach (var p in new[] { g.Player1,g.Player2 }) {
@@ -78,6 +78,7 @@ internal static partial class ClassicScenarios
         ZoneAndTimingBoundaries();
         EligibleMinionTargets();
         FacelessCopies();
+        ClassicWindfuryAttacks();
         Case("VAN_EX1_080-secret-play-and-trigger", () => {
             var g = Match();
             var p = g.Player1;

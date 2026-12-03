@@ -45,7 +45,7 @@ namespace SabberStoneCore.Loader
                 case "VAN_EX1_084":
                     card.Power = new Power { Trigger = new Trigger(TriggerType.SUMMON) {
                         TriggerSource = TriggerSource.FRIENDLY, Condition = SelfCondition.IsTagValue(GameTag.ATK, 3, RelaSign.LEQ),
-                        SingleTask = new SetGameTagTask(GameTag.CHARGE, 1, EntityType.EVENT_SOURCE) } };
+                        SingleTask = ComplexTask.Charge(EntityType.EVENT_SOURCE) } };
                     break;
                 case "VAN_EX1_103":
                     card.Power = new Power { PowerTask = ComplexTask.Create(new IncludeTask(EntityType.ALLMINIONS_NOSOURCE),
