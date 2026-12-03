@@ -22,10 +22,18 @@ internal static class NativeClassicFormatUi
     private static bool yearWasEnabled;
     private static MeshFilter badgeMesh;
     private static Mesh previousMesh;
+    private static Mesh classicIconFace;
     private static FieldInfo selectedSetFilter, setFilterToggle;
     private static Transform failedWrapper;
-    private static readonly ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>> pickerPositions =
-        new ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>>();
+    private sealed class PlayPickerLayout
+    {
+        internal readonly List<(Transform Target, Vector3 Position)> Positions = new List<(Transform, Vector3)>();
+        internal (Transform Source, Transform Target)[] Scales;
+        internal Renderer WildIcon;
+        internal GameObject WildBanner, ClassicRoot, ClassicBanner;
+    }
+    private static readonly ConditionalWeakTable<PegUIElement, PlayPickerLayout> playPickerLayouts =
+        new ConditionalWeakTable<PegUIElement, PlayPickerLayout>();
     private static readonly ConditionalWeakTable<Widget, Transform> collectionClassicSlots =
         new ConditionalWeakTable<Widget, Transform>();
     private static ManualLogSource log;
@@ -44,7 +52,7 @@ internal static class NativeClassicFormatUi
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "Awake"),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicPages)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "GetFormatPickerEvent", Type.EmptyTypes),
-            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(PrepareCollectionPicker)));
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(PrepareFormatPicker)));
         harmony.Patch(popupEvent, prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(SelectCollectionClassic)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "ShowFormatTypePickerPopup", Type.EmptyTypes),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(OpenCollectionClassicSlot)),
@@ -223,11 +231,19 @@ internal static class NativeClassicFormatUi
 
     internal static bool IsCollectionScreen => SceneMgr.Get()?.GetMode() == SceneMgr.Mode.COLLECTIONMANAGER;
 
-    private static void PrepareCollectionPicker(Widget ___m_formatTypePickerWidget, bool ___m_inHeroPicker, ref string __result)
+    private static void PrepareFormatPicker(DeckPickerTrayDisplay __instance, Widget ___m_formatTypePickerWidget,
+        bool ___m_inHeroPicker, ref string __result)
     {
         var picker = ___m_formatTypePickerWidget;
-        if (!NativeUIProbe.IsolatedLaunch || !___m_inHeroPicker || !IsCollectionScreen ||
-            LocalDecks.ClassicStarters.Count == 0 || picker == null || (__result != "2BUTTONS" && __result != "2BUTTONS_WILD")) return;
+        if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicStarters.Count == 0 || picker == null) return;
+        if (SceneMgr.Get()?.GetMode() == SceneMgr.Mode.TOURNAMENT)
+        {
+            // Use the full native row as the animation source, including the disabled Wild slot.
+            if (EnsureButton(picker.transform, __instance) != null && __result == "2BUTTONS")
+                __result = "3BUTTONS";
+            return;
+        }
+        if (!___m_inHeroPicker || !IsCollectionScreen || (__result != "2BUTTONS" && __result != "2BUTTONS_WILD")) return;
 
         try
         {
@@ -295,14 +311,41 @@ internal static class NativeClassicFormatUi
     {
         if (!ClassicCompatibility.Decorations) return;
         if (icon == null) icon = LoadMaterial(Icon);
-        if (icon != null) mesh.sharedMaterial = icon;
+        var filter = mesh.GetComponent<MeshFilter>();
+        if (icon == null || filter == null || filter.sharedMesh == null) return;
+        if (classicIconFace == null)
+        {
+            // The native shield has a trimmed, asymmetric UV map. This artwork needs its entire texture.
+            var bounds = filter.sharedMesh.bounds;
+            float radius = Mathf.Max(bounds.extents.x, bounds.extents.z);
+            float left = bounds.center.x - radius, right = bounds.center.x + radius;
+            float top = bounds.center.z - radius, bottom = bounds.center.z + radius;
+            float y = bounds.max.y;
+            classicIconFace = new Mesh {
+                name = "Classic picker icon face",
+                vertices = new[] { new Vector3(left, y, top), new Vector3(right, y, top),
+                    new Vector3(left, y, bottom), new Vector3(right, y, bottom) },
+                uv = new[] { UnityEngine.Vector2.one, UnityEngine.Vector2.up, UnityEngine.Vector2.right, UnityEngine.Vector2.zero },
+                normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up },
+                triangles = new[] { 0, 2, 1, 1, 2, 3 }
+            };
+        }
+        filter.sharedMesh = classicIconFace;
+        mesh.sharedMaterial = icon;
     }
 
-    internal static void RestorePickerPositions(PegUIElement button)
+    internal static void UpdatePlayPickerLayout(PegUIElement button)
     {
-        if (!pickerPositions.TryGetValue(button, out var positions)) return;
-        foreach (var (target, position) in positions)
+        if (!playPickerLayouts.TryGetValue(button, out var layout)) return;
+        foreach (var (target, position) in layout.Positions)
             if (target != null && target.localPosition != position) target.localPosition = position;
+        // The native row grows its icons and banners from zero scale during OPEN. Match the cloned Wild visuals.
+        foreach (var (source, target) in layout.Scales)
+            if (source != null && target != null && target.localScale != source.localScale) target.localScale = source.localScale;
+        bool showIcon = layout.WildIcon != null && layout.WildIcon.enabled && layout.WildIcon.gameObject.activeInHierarchy;
+        if (layout.ClassicRoot.activeSelf != showIcon) layout.ClassicRoot.SetActive(showIcon);
+        bool showBanner = layout.WildBanner.activeInHierarchy;
+        if (layout.ClassicBanner.activeSelf != showBanner) layout.ClassicBanner.SetActive(showBanner);
     }
 
     internal static PegUIElement EnsureButton(Transform popup, DeckPickerTrayDisplay tray)
@@ -314,8 +357,11 @@ internal static class NativeClassicFormatUi
         Transform standard = wrapper.Find("StandardFormat"), wild = wrapper.Find("WildFormat"), casual = wrapper.Find("Casual");
         if (standard == null || wild == null || casual == null) return null;
         var anchors = new[] { standard.Find("StandardButtonWrapper"), wild.Find("WildButtonWrapper"), casual.Find("CasualButtonWrapper") };
+        var homes = new[] { standard.Find("StandardActiveBone"), wild.Find("WildActiveBone"), casual.Find("CasualActiveBone") };
         Transform banner = wild.Find("WildDescriptionBannerWrapper");
-        if (anchors.Any(a => a == null) || banner == null || anchors[1].Find("WildButton_mesh") == null) return null;
+        if (anchors.Any(a => a == null) || homes.Any(h => h == null) || banner == null) return null;
+        var wildIcon = anchors[1].Find("WildButton_mesh")?.GetComponent<MeshRenderer>();
+        if (wildIcon == null) return null;
         var root = new GameObject("ClassicFormat");
         root.SetActive(false);
         root.layer = wild.gameObject.layer;
@@ -329,10 +375,10 @@ internal static class NativeClassicFormatUi
             Transform button = new GameObject("ClassicButtonWrapper").transform;
             button.gameObject.layer = anchors[1].gameObject.layer;
             button.SetParent(root.transform, false);
-            button.localPosition = anchors[1].localPosition;
-            button.localRotation = anchors[1].localRotation;
+            button.localPosition = homes[1].localPosition;
+            button.localRotation = homes[1].localRotation;
             button.localScale = anchors[1].localScale;
-            Transform mesh = UnityEngine.Object.Instantiate(anchors[1].Find("WildButton_mesh"), button, false);
+            Transform mesh = UnityEngine.Object.Instantiate(wildIcon.transform, button, false);
             Transform label = UnityEngine.Object.Instantiate(banner, root.transform, false);
             var texts = label.GetComponentsInChildren(ProfileFormKit.TextType, true);
             foreach (var t in label.GetComponentsInChildren<Transform>(true))
@@ -340,8 +386,8 @@ internal static class NativeClassicFormatUi
                     UnityEngine.Object.DestroyImmediate(t.gameObject);
             root.SetActive(true);
             SetClassicPickerText(texts);
-            SetClassicPickerIcon(mesh.GetComponent<Renderer>());
             var bounds = mesh.GetComponent<MeshFilter>().sharedMesh.bounds;
+            SetClassicPickerIcon(mesh.GetComponent<Renderer>());
             var collider = mesh.gameObject.AddComponent<BoxCollider>();
             collider.center = bounds.center;
             collider.size = bounds.size;
@@ -364,23 +410,30 @@ internal static class NativeClassicFormatUi
                 AccessTools.Method(typeof(Hearthstone.UI.PopupRoot), "ApplyPopupRendering")
                     .Invoke(popupRoot, new object[] { label, null, true, banner.gameObject.layer, true });
 
-            // Measure the visible buttons in wrapper space. The three format roots have different authored pivots.
+            // Measure the stationary anchors, since native OPEN animates the actual buttons from the switcher.
             var slots = new[] { anchors[0], anchors[1], button, anchors[2] };
-            var centers = anchors.Select(a => wrapper.InverseTransformPoint(a.position)).OrderBy(p => p.x).ToArray();
-            var positions = new List<(Transform Target, Vector3 Position)>(slots.Length * 2);
+            var rests = new[] { homes[0].localPosition, homes[1].localPosition, homes[1].localPosition, homes[2].localPosition };
+            var ends = new[] { homes[1], homes[2] }.Select(a => wrapper.InverseTransformPoint(a.position)).OrderBy(p => p.x).ToArray();
+            var layout = new PlayPickerLayout {
+                WildIcon = wildIcon, WildBanner = banner.gameObject, ClassicRoot = root, ClassicBanner = label.gameObject,
+                Scales = new[] { (wild, root.transform), (anchors[1], button), (wildIcon.transform, mesh),
+                    (banner, label), (banner.Find("WildBanner"), label.Find("WildBanner")) }
+            };
             for (int i = 0; i < slots.Length; ++i)
             {
                 Transform slot = slots[i];
-                Vector3 center = Vector3.Lerp(centers[0], centers[centers.Length - 1], i / 3f);
+                Vector3 center = Vector3.Lerp(ends[0], ends[1], i / 3f);
                 Transform owner = slot.parent;
+                slot.localPosition = rests[i];
                 owner.localScale *= 0.75f;
                 Vector3 scaled = wrapper.InverseTransformPoint(slot.position);
                 owner.localPosition += center - scaled;
                 // The native opening animation moves the format root and can also move the badge within it.
-                positions.Add((owner, owner.localPosition));
-                positions.Add((slot, slot.localPosition));
+                layout.Positions.Add((owner, owner.localPosition));
+                layout.Positions.Add((slot, slot.localPosition));
             }
-            pickerPositions.Add(hit, positions);
+            playPickerLayouts.Add(hit, layout);
+            UpdatePlayPickerLayout(hit);
             return hit;
         }
         catch (Exception error)

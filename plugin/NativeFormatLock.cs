@@ -81,7 +81,7 @@ internal static class NativeFormatLock
     private static MethodInfo Required(Type type, string name, Type[] args) =>
         AccessTools.Method(type, name, args) ?? throw new MissingMethodException(type.FullName, name);
 
-    private static float layoutReadyAt;
+    private static float layoutDeadline;
     private static bool reportedUnavailable;
     private static FormatType? switchingFormat;
     internal static void Restore(LocalProfile profile)
@@ -197,7 +197,7 @@ internal static class NativeFormatLock
             var widget = pickerField.GetValue(__instance) as Widget;
             if (!ReferenceEquals(widget, picker)) { Forget(); picker = widget; }
             pickerTray = __instance;
-            layoutReadyAt = Time.unscaledTime + 0.8f;
+            layoutDeadline = Time.unscaledTime + 2.8f;
             nextScanFrame = 0;
             Scan();
         }
@@ -223,8 +223,10 @@ internal static class NativeFormatLock
         if (picker == null) { if (buttons.Count != 0 || note != null) Forget(); return; }
         if (!picker.gameObject.activeInHierarchy) { HideNote(); return; }
         if (noteOwner != null && (!noteOwner.gameObject.activeInHierarchy || pickerTray == null || !pickerTray.IsModeSwitchShowing)) HideNote();
+        if (pickerTray == null || !pickerTray.IsModeSwitchShowing) return;
+        if (classicButton != null) NativeClassicFormatUi.UpdatePlayPickerLayout(classicButton);
         // Nested button widgets finish loading after OPEN and their states may rebuild, so keep re-applying while shown.
-        if (Time.frameCount < nextScanFrame || pickerTray == null || !pickerTray.IsModeSwitchShowing) return;
+        if (Time.frameCount < nextScanFrame) return;
         nextScanFrame = Time.frameCount + 10;
         Scan();
     }
@@ -247,11 +249,11 @@ internal static class NativeFormatLock
     {
         if (picker == null) return;
         Transform root = picker.transform;
-        if (!NativeClassicFormatUi.IsCollectionScreen && ClassicAvailable && classicButton == null && Time.unscaledTime >= layoutReadyAt)
+        if (!NativeClassicFormatUi.IsCollectionScreen && ClassicAvailable && classicButton == null)
         {
             classicButton = NativeClassicFormatUi.EnsureButton(root, pickerTray);
             if (classicButton == null && (NativeClassicFormatUi.Failed(root) ||
-                Time.unscaledTime >= layoutReadyAt + 2f && buttons.Values.Any(b => b.Element != null && b.Mode == "STANDARD" && Shown(VisualRoot(b.Element.transform, root))))) {
+                Time.unscaledTime >= layoutDeadline && buttons.Values.Any(b => b.Element != null && b.Mode == "STANDARD" && Shown(VisualRoot(b.Element.transform, root))))) {
                 ClassicCompatibility.Disable("The loaded format picker has no usable Classic controls.");
                 Restore(LocalLadder.Profile);
                 ReportClassicUnavailable();
@@ -259,7 +261,7 @@ internal static class NativeFormatLock
             if (classicButton != null) buttons[classicButton.GetInstanceID()] = (classicButton, "CLASSIC");
         }
         // The popup reuses its widget and reapplies the native button positions on each open.
-        if (classicButton != null) NativeClassicFormatUi.RestorePickerPositions(classicButton);
+        if (classicButton != null) NativeClassicFormatUi.UpdatePlayPickerLayout(classicButton);
         var found = new List<string>();
         // The popup's own Standard button tells "still loading" apart from "this button's inactive state hides it".
         bool standardShown = buttons.Values.Any(button => button.Element != null && button.Mode == "STANDARD"

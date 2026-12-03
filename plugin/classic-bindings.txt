@@ -62,7 +62,12 @@ decoration	M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	!
 decoration	M	UnityEngine.CoreModule	UnityEngine.Material	CopyPropertiesFromMaterial	System.Void(UnityEngine.Material)
 decoration	M	UnityEngine.CoreModule	UnityEngine.Material	set_renderQueue	System.Void(System.Int32)
 decoration	M	UnityEngine.CoreModule	UnityEngine.Material	set_shader	System.Void(UnityEngine.Shader)
+decoration	M	UnityEngine.CoreModule	UnityEngine.Mesh	set_normals	System.Void(UnityEngine.Vector3[])
+decoration	M	UnityEngine.CoreModule	UnityEngine.Mesh	set_triangles	System.Void(System.Int32[])
+decoration	M	UnityEngine.CoreModule	UnityEngine.Mesh	set_uv	System.Void(UnityEngine.Vector2[])
 decoration	M	UnityEngine.CoreModule	UnityEngine.Renderer	get_material	UnityEngine.Material()
+decoration	M	UnityEngine.CoreModule	UnityEngine.Vector2	get_right	UnityEngine.Vector2()
+decoration	M	UnityEngine.CoreModule	UnityEngine.Vector2	get_up	UnityEngine.Vector2()
 mode	M	UnityEngine.CoreModule	UnityEngine.Vector3	Lerp	UnityEngine.Vector3(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
 mode	P	*	UberText	GameStringLookup	*
 decoration	P	Assembly-CSharp	SetFilterItem	IconOffset	*
