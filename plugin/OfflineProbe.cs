@@ -208,8 +208,11 @@ public sealed class OfflineProbe : BaseUnityPlugin
         Logger.LogInfo("NETWORK_CANARIES_BLOCKED; login token fetching disabled");
         StartupTiming.Mark("network-canaries");
 #if ENGINE_SOURCE
-        harmony.Patch(AccessTools.Method(typeof(CardDbfRecord), nameof(CardDbfRecord.StripUnusedLocales)),
-            prefix: new HarmonyMethod(typeof(InstalledClassicCatalog), nameof(InstalledClassicCatalog.BeforeStripLocales)));
+        if (ClassicCompatibility.Enabled) {
+            try { harmony.Patch(AccessTools.Method(typeof(CardDbfRecord), nameof(CardDbfRecord.StripUnusedLocales)),
+                prefix: new HarmonyMethod(typeof(InstalledClassicCatalog), nameof(InstalledClassicCatalog.BeforeStripLocales))); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { ClassicCompatibility.Disable("Classic card hook: " + error.Message); }
+        }
 #endif
         // Register before native parsing so the account-only checkbox reloads as a local bool.
         if (AccessTools.Field(typeof(LocalOptions), "m_path").GetValue(LocalOptions.Get()) != null)

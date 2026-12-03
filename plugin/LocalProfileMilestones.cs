@@ -150,7 +150,7 @@ public sealed partial class LocalProfile
         var deck = profile.ClassicLegendDeck;
         if (deck != null && !deck.Legacy) {
             if (deck.MatchId != legendMatch) throw new InvalidOperationException("Invalid Classic Legend match.");
-            LedgerDeck(deck.DeckName, deck.Hero, deck.Cards, deck.Sideboards, true, ClassicFormat);
+            LocalDecks.ClassicDraft(deck.DeckName, deck.Hero, deck.Cards.ToArray(), deck.Sideboards, true, stored: true);
         }
     }
 

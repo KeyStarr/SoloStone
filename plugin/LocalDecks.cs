@@ -7,6 +7,21 @@ using EngineCard = SabberStoneCore.Model.Card;
 
 public enum DeckStyle { Tempo, Value, Control, Frost, Combo }
 
+// Separate from LocalDecks: recording a missing startup binding must never initialize the engine.
+internal static class ClassicCompatibility
+{
+    internal static string UnavailableReason { get; private set; }
+    internal static bool Recipes = true, Decorations = true;
+    internal static bool Enabled => UnavailableReason == null;
+    internal static void CheckCatalog(Action configure)
+    {
+        if (!Enabled) return;
+        try { configure(); }
+        catch (Exception error) when (!(error is OutOfMemoryException)) { Disable("Classic catalog: " + error.Message); }
+    }
+    internal static void Disable(string reason) { if (UnavailableReason == null) UnavailableReason = reason; }
+}
+
 public sealed class LocalSideboard : LocalDeckCardContainer
 {
     public string Source;
@@ -47,6 +62,7 @@ public sealed class LocalDeck
     }
     public List<EngineCard> Build()
     {
+        if (IsClassic && !ClassicCompatibility.Enabled) throw new InvalidOperationException("Classic is unavailable on this client.");
         var result = cards.Select(Cards.FromId).ToList();
         if (result.Count != LocalDecks.DeckSize(cards) || result.Any(c => c == null)) throw new InvalidOperationException("Invalid local deck " + Id);
 #if ENGINE_SOURCE
@@ -139,7 +155,9 @@ public static class LocalDecks
 
     public static readonly IReadOnlyList<string> ClassicHeroes = Array.AsReadOnly(
         Enumerable.Range(1, 9).Select(i => "HERO_0" + i).ToArray());
-    internal static readonly Lazy<EngineCard[]> ClassicCards = new Lazy<EngineCard[]>(() =>
+    private static readonly Lazy<EngineCard[]> emptyClassicCards = new Lazy<EngineCard[]>(Array.Empty<EngineCard>);
+    internal static Lazy<EngineCard[]> ClassicCards => ClassicCompatibility.Enabled ? installedClassicCards : emptyClassicCards;
+    private static readonly Lazy<EngineCard[]> installedClassicCards = new Lazy<EngineCard[]>(() =>
 #if ENGINE_SOURCE
         Cards.All.Where(c => Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_CLASSIC)).ToArray()
 #else
@@ -148,8 +166,19 @@ public static class LocalDecks
     );
     private static readonly Lazy<HashSet<string>> classicIds = new Lazy<HashSet<string>>(() =>
         new HashSet<string>(ClassicCards.Value.Select(c => c.Id), StringComparer.Ordinal));
-    public static bool IsLegalClassicCard(string id) => id != null && classicIds.Value.Contains(id);
-    public static IReadOnlyList<LocalDeck> ClassicStarters => classicStarters.Value;
+    internal static readonly Lazy<Dictionary<string, EngineCard>> ClassicLedger = new Lazy<Dictionary<string, EngineCard>>(() =>
+#if ENGINE_SOURCE
+        SabberStoneCore.Loader.InstalledClassicDefinitions.CollectionLedger().ToDictionary(c => c.Id, StringComparer.Ordinal)
+#else
+        new Dictionary<string, EngineCard>(StringComparer.Ordinal)
+#endif
+    );
+    internal static bool StoredClassicCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal) && ClassicLedger.Value.ContainsKey(id);
+    internal static bool HiddenClassicCard(string id) => StoredClassicCard(id) && (!ClassicCompatibility.Enabled || ClassicCards.Value.Length == 0);
+    internal static EngineCard StoredCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal)
+        && ClassicLedger.Value.TryGetValue(id, out var card) ? card : Cards.FromId(id);
+    public static bool IsLegalClassicCard(string id) => ClassicCompatibility.Enabled && id != null && classicIds.Value.Contains(id);
+    public static IReadOnlyList<LocalDeck> ClassicStarters => ClassicCompatibility.Enabled ? classicStarters.Value : Array.Empty<LocalDeck>();
     private static readonly Lazy<LocalDeck[]> classicStarters = new Lazy<LocalDeck[]>(() =>
         ClassicCards.Value.Length == 0 ? Array.Empty<LocalDeck>() : ClassicHeroes.Select(hero => {
             var cls = HeroClass(hero);
@@ -164,10 +193,11 @@ public static class LocalDecks
                 DeckStyle.Value, classCards.Select(c => c.Id).ToArray(), classic: true);
         }).ToArray());
 
-    internal static LocalDeck ClassicDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete)
+    internal static LocalDeck ClassicDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
     {
         if (boards != null && boards.Any()) throw new InvalidOperationException("Classic decks do not have sideboards.");
-        return CreateCustom(name, hero, ids, ClassicHeroes, classicIds.Value, complete, classic: true);
+        if (!stored && ClassicStarters.Count == 0) throw new InvalidOperationException("Classic is unavailable on this client.");
+        return CreateCustom(name, hero, ids, ClassicHeroes, stored ? (IEnumerable<string>)ClassicLedger.Value.Keys : classicIds.Value, complete, classic: true);
     }
 
     private static bool IsImplementedPlayerHero(string id)
@@ -1306,7 +1336,7 @@ public static class LocalDecks
             throw new InvalidOperationException("Unsupported local hero.");
         ValidateFabled(cardIds);
         var known = knownIds as HashSet<string> ?? new HashSet<string>(knownIds, StringComparer.Ordinal);
-        var cards = cardIds.Select(id => known.Contains(id) ? Cards.FromId(id) : null).ToArray();
+        var cards = cardIds.Select(id => known.Contains(id) ? (classic ? StoredCard(id) : Cards.FromId(id)) : null).ToArray();
         if (cards.Any(card => card == null)) throw new InvalidOperationException("Unknown local card.");
         var selectedClass = HeroClass(hero);
         if (cards.Any(card => !IsAllowedInDeck(card, selectedClass)))
@@ -1314,7 +1344,7 @@ public static class LocalDecks
         ValidateRunes(cards, selectedClass);
         if (cards.GroupBy(card => card.Id).Any(group => group.Count() > (group.First().Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY ? 1 : 2)))
             throw new InvalidOperationException("Deck exceeds the playable copy limit.");
-        if (!allowStoredCopyOverflow && !LocalCardCatalog.WithinCopyLimits(cardIds))
+        if (!classic && !allowStoredCopyOverflow && !LocalCardCatalog.WithinCopyLimits(cardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
         return new LocalDeck(name, hero, cardIds, classic);
     }

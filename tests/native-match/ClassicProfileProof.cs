@@ -134,6 +134,9 @@ internal static partial class Program
         var starters = LocalDecks.ClassicStarters;
         Check(starters.Count == 9 && starters.Select(d => d.Hero).Distinct().Count() == 9, "nine Classic starters");
         var classicIds = LocalDecks.ClassicCards.Value.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        Check(LocalDecks.ClassicLedger.Value.Count == classicIds.Count && LocalDecks.ClassicCards.Value.All(card =>
+            LocalDecks.ClassicLedger.Value.TryGetValue(card.Id, out var saved) && saved.Rarity == card.Rarity && saved.Class == card.Class),
+            "stored Classic identities, class and rarity match every installed collectible");
         var sandboxOptions = new ProfileOptions { AllCards = true };
         string sandboxPath = Path.Combine(Path.GetDirectoryName(path), "sandbox.xml");
         using (var sandbox = new LocalProfile(sandboxPath, sandboxOptions))
@@ -276,6 +279,33 @@ internal static partial class Program
                 p.IsDeckComplete(draftId) && p.ClassicLadder.StarIndex == classicStars && p.Ladder.StarIndex == standardStars &&
                 p.FeatsSnapshot().ClassicLegendDeck.Cards.SequenceEqual(starter.CardIds), "persisted Classic profile");
         }
+        foreach (var cause in new[] { "catalog", "ui" }) {
+            string copy = Path.Combine(Path.GetDirectoryName(path), cause + ".xml");
+            File.Copy(path, copy);
+            int packs;
+            using (var p = new LocalProfile(copy, options)) {
+                if (cause == "catalog") p.BeginNativePack(FairPackRules.Classic);
+                else p.Begin(starter.Id, starters[0].Id, 17, null, null, null, CasualRules.ClassicRanked);
+                packs = p.PackInventory.Where(row => row.PackType == FairPackRules.Classic).Sum(row => row.Count);
+            }
+            var before = XDocument.Load(copy);
+            var command = new System.Diagnostics.ProcessStartInfo("dotnet") { UseShellExecute = false };
+            foreach (string arg in new[] { typeof(Program).Assembly.Location, "--classic-fallback", copy, cause }) command.ArgumentList.Add(arg);
+            if (cause == "catalog") command.Environment.Remove("SOLOSTONE_CLASSIC_MATCH_CACHE");
+            using var child = System.Diagnostics.Process.Start(command);
+            child.WaitForExit();
+            Check(child.ExitCode == 0, "Standard fallback in a fresh process: " + cause);
+            using var restored = new LocalProfile(copy, options);
+            Check(restored.GetDraft(draftId).Cards.SequenceEqual(starter.CardIds) && restored.IsDeckComplete(draftId)
+                && restored.ClassicLadder.StarIndex == classicStars && restored.IsClassicPreferred
+                && restored.PackInventory.Single(row => row.PackType == FairPackRules.Classic).Count == packs
+                && restored.RankedHistory.Count == 3 && !restored.PackRevealPending && restored.Pending == null,
+                "Classic and new Standard progress coexist after support returns");
+            var after = XDocument.Load(copy);
+            foreach (string field in new[] { "Collection", "CustomDecks", "ClassicLadderState", "ClassicLegendDeck", "PackCounters", "Purchases" })
+                Check(before.Root.Element(field) != null && XNode.DeepEquals(before.Root.Element(field), after.Root.Element(field)),
+                    "fallback preserves saved " + field);
+        }
         var corrupt = XDocument.Load(path);
         corrupt.Descendants("ClassicLadderState").Single().Element("StarIndex").Value = "7";
         corrupt.Save(path);
@@ -284,5 +314,38 @@ internal static partial class Program
         catch (InvalidOperationException) { rejected = true; }
         Check(rejected, "corrupt Classic ladder rejected on load");
         Console.WriteLine("PASS Classic decks, ladder, milestones, packs, crafting and reload");
+    }
+
+    private static void ClassicFallback(string path, string cause)
+    {
+        if (cause == "catalog") {
+            var partial = new SabberStoneCore.Loader.InstalledClassicDefinitions();
+            partial.AddCard(42, "VAN_fixture", "fixture", "");
+            ClassicCompatibility.CheckCatalog(partial.Install);
+        } else {
+            var rows = ClientBindings.ReadRows(typeof(Program).Assembly.GetManifestResourceStream("classic-bindings.txt"));
+            const string picker = "M\tAssembly-CSharp\tDeckPickerTrayDisplay\tOnFormatTypePickerPopupEvent\t(System.String)";
+            var stripped = new ClientBindings.Client { Type = (assembly, name) => null };
+            var blockers = ClientBindings.CheckFeatures(new[] { picker }, stripped, rows, (feature, reason) => {
+                if (feature == "mode") ClassicCompatibility.Disable(reason);
+            });
+            Check(blockers.Count == 0, "missing Classic picker permits shared startup");
+        }
+        Check(!ClassicCompatibility.Enabled && LocalDecks.ClassicStarters.Count == 0 && !FairPackRules.IsKnown(FairPackRules.Classic),
+            "Classic is unavailable before engine and profile initialization");
+        using var p = new LocalProfile(path, new ProfileOptions { InfiniteDust = true });
+        p.RecoverInterrupted();
+        p.SetPreferredPlayMode(false, false);
+        Check(!p.HasPendingMatch && !p.PackRevealPending && !p.CustomDecks.Any(d => d.Format == LocalProfile.ClassicFormat)
+            && !p.OwnedCards.Any(c => c.Id.StartsWith("VAN_")) && !p.PackInventory.Any(row => row.PackType == FairPackRules.Classic)
+            && !LocalShop.Default.Products.Any(product => product.Id == "pack-classic"), "dormant items stay out of native projections");
+        var deck = LocalDecks.Get("mage");
+        var match = new NativeMatch((_, __) => { }, deck, "priest", 17);
+        match.Start();
+        Check(!match.IsClassic && match.Game.PoolFormat == SabberStoneCore.Config.GenerationFormat.Standard && match.Game.Player1.DeckZone.Count > 0, "Standard game starts with its deck");
+        Check(match.Game.Process(SabberStoneCore.Tasks.PlayerTasks.ConcedeTask.Any(match.Game.Player2)), "Standard match accepts the opponent concession");
+        var standard = p.Begin("mage", "priest", 17);
+        p.Settle(standard.Id, "Won", 12, false);
+        p.AcknowledgeRewardPresentation(standard.Id);
     }
 }

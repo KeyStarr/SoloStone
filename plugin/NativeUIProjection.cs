@@ -261,7 +261,7 @@ internal static class NativeUIProjection
     // entry for each id. Cards outside it exist natively only once owned (from the collection packet) and only in the
     // owned version, so they never list as missing and CanUpgradeCardToGolden answers NotUpgradable.
     internal static List<string> NativeCollectiblePool(IEnumerable<string> craftable, IEnumerable<LocalCardCount> owned = null) => Supported.Concat(CosmeticHeroPool)
-        .Concat(LocalDecks.ClassicCards.Value.Select(card => card.Id)).Concat(craftable ?? Enumerable.Empty<string>()).Concat(OwnedGrantOnlyIds(owned))
+        .Concat(LocalDecks.ClassicCards.Value.Select(card => card.Id)).Concat((craftable ?? Enumerable.Empty<string>()).Where(id => !LocalDecks.HiddenClassicCard(id))).Concat(OwnedGrantOnlyIds(owned))
         .Distinct(StringComparer.Ordinal).OrderBy(id => id).ToList();
     private static bool AdmittedGrantOnly(string id) => LocalWelcomeGift.HistoricalCardIds.Contains(id)
         && LocalProfile.KnownLedgerCard(id) && LocalCardCatalog.InActiveMeta(SabberStoneCore.Model.Cards.FromId(id));

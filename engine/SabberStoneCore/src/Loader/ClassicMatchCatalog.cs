@@ -14,6 +14,16 @@ namespace SabberStoneCore.Loader
 {
     public sealed class InstalledClassicDefinitions
     {
+        // The launch collectibles in the bundled Core, Expert and Hall of Fame definitions end at DBF 1754.
+        // This stable ledger allows an old save to be validated even on a fresh install without Classic assets.
+        public static IEnumerable<Card> CollectionLedger() => Cards.All.Where(c => c.Collectible && c.AssetId > 0 &&
+            c.AssetId <= 1754 && c.Type != CardType.HERO && (c.Set == CardSet.CORE || c.Set == CardSet.EXPERT1 || c.Set == CardSet.HOF))
+            .Select(c => new Card("VAN_" + c.Id, 0, new[] {
+                new Tag(GameTag.CARDTYPE, (int)c.Type), new Tag(GameTag.CLASS, (int)c.Class),
+                new Tag(GameTag.COLLECTIBLE, 1), new Tag(GameTag.CARD_SET, (int)CardSet.VANILLA),
+                new Tag(GameTag.RARITY, (int)(c.Id == "CS2_235" || c.Id == "CS2_236" ? Rarity.COMMON : c.Rarity))
+            }, new Dictionary<PlayReq, int>(), Array.Empty<string>(), Array.Empty<Tag>()));
+
         private readonly XElement root = new XElement("ClassicCatalog", new XAttribute("schema", 2));
         private readonly Dictionary<int, XElement> rows = new Dictionary<int, XElement>();
 
@@ -45,6 +55,17 @@ namespace SabberStoneCore.Loader
             ClassicMatchCatalog.SetInstalledCatalog(new XDocument(root));
         }
 
+        public static void InstallCache(string path, Func<string, int, bool> installed)
+        {
+            var doc = XDocument.Load(path);
+            if (doc.Root?.Name != "ClassicCatalog" || (string)doc.Root.Attribute("schema") != "2" ||
+                !doc.Root.Elements("Entity").All(e => installed((string)e.Attribute("CardID"), (int)e.Attribute("ID"))))
+                throw new InvalidDataException("Classic cache does not match the installed client.");
+            ClassicMatchCatalog.SetInstalledCatalog(doc);
+        }
+
+        public static void Disable() => ClassicMatchCatalog.Disable();
+
         private static void AddText(XElement entity, int tag, string text)
         {
             if (!string.IsNullOrEmpty(text))
@@ -60,18 +81,31 @@ namespace SabberStoneCore.Loader
         internal static bool Contains(string id) => Ids.Value.Contains(id);
 
         private static XDocument installed;
+        private static Card[] prepared;
 
         internal static void SetInstalledCatalog(XDocument catalog)
         {
             if (Document.IsValueCreated)
                 throw new InvalidOperationException("The engine loaded cards before the installed catalog was ready.");
-            installed = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            var cards = Validate(catalog);
+            if (!cards.Any(c => c.Id == "VAN_EX1_tk9"))
+                throw new InvalidDataException("Missing Classic Force of Nature token.");
+            prepared = cards;
+            installed = catalog;
+        }
+
+        internal static void Disable()
+        {
+            if (Document.IsValueCreated) return;
+            prepared = Array.Empty<Card>();
+            installed = new XDocument(new XElement("ClassicCatalog"));
         }
 
         private static XDocument Read()
         {
+            if (installed != null) return installed;
             string path = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
-            if (string.IsNullOrEmpty(path)) return installed ?? new XDocument(new XElement("ClassicCatalog"));
+            if (string.IsNullOrEmpty(path)) return new XDocument(new XElement("ClassicCatalog"));
             var doc = XDocument.Load(path);
             if (doc.Root?.Name != "ClassicCatalog" || (string)doc.Root.Attribute("schema") != "2")
                 throw new InvalidDataException("Unsupported Classic match catalog.");
@@ -81,8 +115,13 @@ namespace SabberStoneCore.Loader
         internal static Card[] Load()
         {
             if (Ids.Value.Count == 0) return Array.Empty<Card>();
-            var cards = CardLoader.LoadDefinitions(Document.Value, overlay: true);
-            if (cards.Length != 503 || cards.Select(c => c.AssetId).Distinct().Count() != 503 || Ids.Value.Count != 503 || cards.Count(c => c.Collectible) != 382 || cards.Any(c => !c.Id.StartsWith("VAN_", StringComparison.Ordinal) ||
+            return prepared ?? Validate(Document.Value);
+        }
+
+        internal static Card[] Validate(XDocument document)
+        {
+            var cards = CardLoader.LoadDefinitions(document, overlay: true);
+            if (cards.Length != 503 || cards.Select(c => c.AssetId).Distinct().Count() != 503 || cards.Select(c => c.Id).Distinct().Count() != 503 || cards.Count(c => c.Collectible) != 382 || cards.Any(c => !c.Id.StartsWith("VAN_", StringComparison.Ordinal) ||
                 c.Set != (c.Id == "VAN_NEW1_029e" ? CardSet.EXPERT1 : CardSet.VANILLA) || c.AssetId <= 0))
                 throw new InvalidDataException("Invalid Classic match definition.");
             return cards;

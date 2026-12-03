@@ -39,7 +39,24 @@ internal static class NativeFormatLock
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        NativeClassicFormatUi.Initialize(harmony, logger);
+        if (ClassicCompatibility.Enabled) {
+            var optional = new Harmony("solostone.classic.ui");
+            try { NativeClassicFormatUi.Initialize(optional, logger); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) {
+                optional.UnpatchSelf();
+                ClassicCompatibility.Disable("Classic UI hooks: " + error.Message);
+                logger.LogWarning(ClassicCompatibility.UnavailableReason);
+            }
+        }
+        if (ClassicCompatibility.Enabled && ClassicCompatibility.Decorations) {
+            var decorations = new Harmony("solostone.classic.decorations");
+            try { NativeClassicFormatUi.InstallDecorations(decorations); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) {
+                decorations.UnpatchSelf();
+                ClassicCompatibility.Decorations = false;
+                logger.LogWarning("Classic decorations unavailable: " + error.Message);
+            }
+        }
         pickerField = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_formatTypePickerWidget")
             ?? throw new MissingFieldException("DeckPickerTrayDisplay", "m_formatTypePickerWidget");
         stateCollectionField = AccessTools.Field(typeof(Clickable), "m_stateCollection")
@@ -65,6 +82,7 @@ internal static class NativeFormatLock
         AccessTools.Method(type, name, args) ?? throw new MissingMethodException(type.FullName, name);
 
     private static float layoutReadyAt;
+    private static bool reportedUnavailable;
     private static FormatType? switchingFormat;
     internal static void Restore(LocalProfile profile)
     {
@@ -79,6 +97,8 @@ internal static class NativeFormatLock
     private static bool ReadFormat(ref FormatType __result)
     {
         if (!NativeUIProbe.IsolatedLaunch) return true;
+        if (!ClassicCompatibility.Enabled && NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC)
+            NativeUIProbe.LocalDeckFormat = FormatType.FT_STANDARD;
         __result = NativeUIProbe.LocalDeckFormat;
         return false;
     }
@@ -89,12 +109,16 @@ internal static class NativeFormatLock
         if (switchingFormat.HasValue) __0 = switchingFormat.Value;
         else if (__0 == FormatType.FT_CLASSIC && ClassicAvailable) NativeUIProbe.LocalDeckFormat = __0;
         else if (__0 != FormatType.FT_UNKNOWN) __0 = NativeUIProbe.LocalDeckFormat;
+        if (__0 == FormatType.FT_CLASSIC && !ClassicCompatibility.Enabled) __0 = FormatType.FT_STANDARD;
         if (__0 == FormatType.FT_UNKNOWN) return true;
         NativeUIProbe.LocalDeckFormat = __0;
         if (__0 != FormatType.FT_CLASSIC) return true;
-        Options.Get().SetEnum(Option.FORMAT_TYPE, __0);
+        StoreClassicFormat(__0);
         return false;
     }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void StoreClassicFormat(FormatType format) => Options.Get().SetEnum(Option.FORMAT_TYPE, format);
 
     private static void StandardMode(ref VisualsFormatType __0)
     {
@@ -135,7 +159,7 @@ internal static class NativeFormatLock
             }
             catch (Exception error) { log?.LogWarning("NATIVE_FORMAT recovery: " + error.Message); }
         }
-        else if (target.HasValue && !PlayScreen)
+        else if (target.HasValue && !PlayScreen && ClassicAvailable)
             NativeClassicFormatUi.ReloadHeroes(__instance);
         else if (target.HasValue && PlayScreen)
         {
@@ -169,6 +193,7 @@ internal static class NativeFormatLock
         if (!NativeUIProbe.IsolatedLaunch || disabled) return;
         try
         {
+            ReportClassicUnavailable();
             var widget = pickerField.GetValue(__instance) as Widget;
             if (!ReferenceEquals(widget, picker)) { Forget(); picker = widget; }
             pickerTray = __instance;
@@ -211,6 +236,13 @@ internal static class NativeFormatLock
         picker = null; pickerTray = null; classicButton = null;
     }
 
+    private static void ReportClassicUnavailable()
+    {
+        if (ClassicCompatibility.Enabled || reportedUnavailable) return;
+        reportedUnavailable = true;
+        NativeProfileSelector.ShowNotice("This client is missing part of Classic. Standard is available and your Classic collection, decks and rank are saved.", "CLASSIC UNAVAILABLE");
+    }
+
     private static void Scan()
     {
         if (picker == null) return;
@@ -218,6 +250,12 @@ internal static class NativeFormatLock
         if (ClassicAvailable && classicButton == null && Time.unscaledTime >= layoutReadyAt)
         {
             classicButton = NativeClassicFormatUi.EnsureButton(root, pickerTray);
+            if (classicButton == null && (NativeClassicFormatUi.Failed(root) ||
+                Time.unscaledTime >= layoutReadyAt + 2f && buttons.Values.Any(b => b.Element != null && b.Mode == "STANDARD" && Shown(VisualRoot(b.Element.transform, root))))) {
+                ClassicCompatibility.Disable("The loaded format picker has no usable Classic controls.");
+                Restore(LocalLadder.Profile);
+                ReportClassicUnavailable();
+            }
             if (classicButton != null) buttons[classicButton.GetInstanceID()] = (classicButton, "CLASSIC");
         }
         var found = new List<string>();

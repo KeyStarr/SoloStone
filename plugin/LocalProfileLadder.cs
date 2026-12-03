@@ -53,6 +53,8 @@ public sealed partial class LocalProfile
     public bool IsClassicPreferred => data.PlayMode == CasualRules.ClassicMode || data.PlayMode == CasualRules.ClassicRanked;
     public void SetPreferredPlayMode(bool casual, bool classic)
     {
+        // A fallback session can play Standard without overwriting the format remembered on a compatible client.
+        if ((classic || IsClassicPreferred) && !FairPackRules.IsKnown(FairPackRules.Classic)) return;
         string mode = classic ? (casual ? CasualRules.ClassicMode : CasualRules.ClassicRanked) : casual ? CasualRules.Mode : null;
         if (mode == data.PlayMode) return;
         var next = Snapshot();

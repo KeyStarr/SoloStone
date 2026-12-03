@@ -65,7 +65,7 @@ public static class LocalCrafting
             && card.Type != (CardType)39) return CraftIneligibility.HeroOrNonCard; // Location, absent from the legacy engine enum.
         if (!card.Collectible) return CraftIneligibility.NotCollectible;
         if (card.Rarity == Rarity.FREE || LocalEconomy.StarterCollection.ContainsKey(cardId)) return CraftIneligibility.FreeCard;
-        if (!CraftableIds.Contains(cardId)) return CraftIneligibility.NotInCraftableSets;
+        if (LocalDecks.HiddenClassicCard(cardId) || !CraftableIds.Contains(cardId)) return CraftIneligibility.NotInCraftableSets;
         return CraftIneligibility.None;
     }
 

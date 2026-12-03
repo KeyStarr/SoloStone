@@ -68,6 +68,7 @@ internal static class LocalRematch
         // The ladder queue's history: Ranked only, like TryWorldEncounter (same match index and drift epoch). The last match is
         // Ranked (refused above otherwise), so it is also the newest row here.
         bool classic = last.Mode == CasualRules.ClassicRanked;
+        if (classic && !FairPackRules.IsKnown(FairPackRules.Classic)) { refusal = "Classic is unavailable on this client"; return null; }
         var matches = classic ? profile.ClassicRankedHistory : profile.RankedHistory;
         // The series count reads this history: never fewer rows than the cap, whatever the queue windows are tuned to.
         int depth = Math.Max(matchmaker.Rules.HistoryDepth, LadderMatchmaker.MaxRematchSeries);

@@ -23,6 +23,8 @@ The cache contains all 503 installed Classic definitions and stays under the ign
 The proof starts two disposable profiles, plays the same seed twice, compares the action traces, and checks settlement and reload.
 Remove the process environment variable when finished to return to the ordinary test catalog.
 
+`classic-profile-client` also opens a populated save in fresh processes with a missing Classic UI binding or an incomplete card table. It plays and settles Standard, then reopens the save with Classic restored and compares the collection, decks, ladder, purchases and pack counters. An interrupted Classic match releases its slot without a loss. A previously committed pack reveal finishes without drawing again. The launcher suite checks that a missing shared binding still refuses startup. Classic-only binding rows are listed by exact signature in `plugin/classic-bindings.txt`.
+
 ### Classic NPC deck gauntlet
 
 With the same catalog configured, run a schedule through the shipped NPC pilots on both seats.

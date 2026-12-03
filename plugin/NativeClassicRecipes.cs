@@ -11,8 +11,15 @@ internal static class NativeClassicRecipes
 
     internal static List<CollectionManager.TemplateDeck> ForClass(TAG_CLASS heroClass)
     {
-        if (LocalDecks.ClassicCards.Value.Length == 0) return new List<CollectionManager.TemplateDeck>();
-        if (byClass == null) byClass = Load();
+        if (!ClassicCompatibility.Enabled || !ClassicCompatibility.Recipes || LocalDecks.ClassicCards.Value.Length == 0) return new List<CollectionManager.TemplateDeck>();
+        if (byClass == null) {
+            try { byClass = Load(); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) {
+                ClassicCompatibility.Recipes = false;
+                UnityEngine.Debug.LogWarning("Classic recipes unavailable: " + error.Message);
+                return new List<CollectionManager.TemplateDeck>();
+            }
+        }
         return byClass.TryGetValue(heroClass, out var templates)
             ? new List<CollectionManager.TemplateDeck>(templates) : new List<CollectionManager.TemplateDeck>();
     }

@@ -26,27 +26,34 @@ internal static class NativeClassicFormatUi
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        NativeClassicMedal.Initialize(harmony);
         ClassicVersusIntro.Initialize(harmony, logger);
+        harmony.Patch(AccessTools.Method(typeof(RankMgr), nameof(RankMgr.IsFormatAllowedInLeague)),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AllowClassicLeague)));
         harmony.Patch(AccessTools.Method(typeof(CollectionManagerDisplay), "AddStandardSetFilters"),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicSetFilter)));
         harmony.Patch(AccessTools.Method(typeof(CollectionPageManager), "UpdateFiltersForDeck"),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(FilterClassicDeck)));
-        harmony.Patch(AccessTools.Method(typeof(HeroPickerButton), "SetClassIcon"),
-            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(ClassicHeroIcon)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "Awake"),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicPages)));
+        harmony.Patch(AccessTools.Method(typeof(GameUtils), "IsFormatPlayable", new[] { typeof(VisualsFormatType) }),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(Playable)));
+    }
+
+    internal static void InstallDecorations(Harmony harmony)
+    {
+        NativeClassicMedal.Initialize(harmony);
+        harmony.Patch(AccessTools.Method(typeof(HeroPickerButton), "SetClassIcon"),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(ClassicHeroIcon)));
         harmony.Patch(AccessTools.Method(typeof(SwitchFormatButton), "UpdateIcon"),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RestoreBadge)),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(UpdateBadge)));
-        harmony.Patch(AccessTools.Method(typeof(GameUtils), "IsFormatPlayable", new[] { typeof(VisualsFormatType) }),
-            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(Playable)));
     }
 
     private static void AddClassicSetFilter(CollectionManagerDisplay __instance, SetFilterTray ___m_setFilterTray)
     {
         if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicCards.Value.Length == 0) return;
         var set = GameDbf.GetIndex().GetCardSet(TAG_CARD_SET.VANILLA);
+        if (set == null) return;
         var callback = (SetFilterItem.ItemSelectedCallback)Delegate.CreateDelegate(typeof(SetFilterItem.ItemSelectedCallback),
             __instance, AccessTools.Method(typeof(CollectionManagerDisplay), "SetFilterCallback"));
         ___m_setFilterTray.AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
@@ -64,7 +71,7 @@ internal static class NativeClassicFormatUi
 
     private static void ClassicHeroIcon(GameObject ___m_heroClassIcon)
     {
-        if (!NativeUIProbe.IsolatedLaunch || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.COLLECTIONMANAGER
+        if (!ClassicCompatibility.Decorations || !NativeUIProbe.IsolatedLaunch || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.COLLECTIONMANAGER
             || Options.GetFormatType() != FormatType.FT_CLASSIC || ___m_heroClassIcon == null) return;
 
         // The current widget draws its normal icon even on the Classic tray. Keep the class's
@@ -91,9 +98,19 @@ internal static class NativeClassicFormatUi
         tray.StartCoroutine((IEnumerator)load.Invoke(tray, new object[] { null }));
     }
 
+    private static void AllowClassicLeague(FormatType __0, ref bool __result)
+    {
+        if (__0 == FormatType.FT_CLASSIC && NativeUIProbe.IsolatedLaunch && LocalDecks.ClassicStarters.Count != 0) __result = true;
+    }
+
     private static void AddClassicPages(IDictionary ___m_formatConfig)
     {
-        if (NativeUIProbe.IsolatedLaunch && !___m_formatConfig.Contains(VisualsFormatType.VFT_CLASSIC))
+        if (!NativeUIProbe.IsolatedLaunch || !ClassicCompatibility.Enabled) return;
+        if (___m_formatConfig == null || !___m_formatConfig.Contains(VisualsFormatType.VFT_STANDARD)) {
+            ClassicCompatibility.Disable("The deck tray has no compatible format configuration.");
+            return;
+        }
+        if (!___m_formatConfig.Contains(VisualsFormatType.VFT_CLASSIC))
             ___m_formatConfig.Add(VisualsFormatType.VFT_CLASSIC, ___m_formatConfig[VisualsFormatType.VFT_STANDARD]);
     }
 
@@ -105,9 +122,16 @@ internal static class NativeClassicFormatUi
 
     private static Material LoadMaterial(string reference)
     {
-        object loader = NativeUIProbe.RewardAssetLoader;
-        var load = loader.GetType().GetMethods().Single(m => m.Name == "LoadMaterial" && m.GetParameters().Length == 2);
-        return (Material)load.Invoke(loader, new[] { NativeRewardUI.AssetReference(load.GetParameters()[0].ParameterType, reference), false });
+        if (!ClassicCompatibility.Decorations) return null;
+        try {
+            object loader = NativeUIProbe.RewardAssetLoader;
+            var load = loader.GetType().GetMethods().Single(m => m.Name == "LoadMaterial" && m.GetParameters().Length == 2);
+            return (Material)load.Invoke(loader, new[] { NativeRewardUI.AssetReference(load.GetParameters()[0].ParameterType, reference), false });
+        } catch (Exception error) when (!(error is OutOfMemoryException)) {
+            ClassicCompatibility.Decorations = false;
+            log?.LogWarning("Classic artwork unavailable: " + error.Message);
+            return null;
+        }
     }
 
     private static void RestoreBadge(MeshRenderer ___m_buttonRenderer)
@@ -156,12 +180,15 @@ internal static class NativeClassicFormatUi
 
     internal static void PlayIntro(LocalProfile profile)
     {
+        if (!ClassicCompatibility.Decorations) return;
         var sound = SoundManager.Get();
         if (sound == null) return;
         var play = typeof(SoundManager).GetMethods().Single(m => m.Name == "LoadAndPlay" && m.GetParameters().Length == 1);
         play.Invoke(sound, new[] { NativeRewardUI.AssetReference(play.GetParameters()[0].ParameterType, Intro) });
         profile.MarkClassicIntroSeen();
     }
+
+    internal static bool Failed(Transform popup) => failedWrapper != null && failedWrapper.IsChildOf(popup);
 
     internal static PegUIElement EnsureButton(Transform popup, DeckPickerTrayDisplay tray)
     {
@@ -206,9 +233,10 @@ internal static class NativeClassicFormatUi
                 ProfileFormKit.UpdateNow(text);
 
             }
-            if (icon == null) icon = LoadMaterial(Icon);
-            if (icon == null) throw new InvalidOperationException("Classic picker material is unavailable");
-            mesh.GetComponent<Renderer>().sharedMaterial = icon;
+            if (ClassicCompatibility.Decorations) {
+                if (icon == null) icon = LoadMaterial(Icon);
+                if (icon != null) mesh.GetComponent<Renderer>().sharedMaterial = icon;
+            }
             var bounds = mesh.GetComponent<MeshFilter>().sharedMesh.bounds;
             var collider = mesh.gameObject.AddComponent<BoxCollider>();
             collider.center = bounds.center;
@@ -225,6 +253,13 @@ internal static class NativeClassicFormatUi
                     popupEvent.Invoke(tray, new object[] { "CLASSIC_BUTTON_CLICKED" });
             });
 
+            // These glyph meshes were created after the popup registered its authored children.
+            // A null set registers them for cleanup with the popup's own render pass.
+            var popupRoot = wrapper.GetComponentInParent<Hearthstone.UI.PopupRoot>();
+            if (popupRoot != null)
+                AccessTools.Method(typeof(Hearthstone.UI.PopupRoot), "ApplyPopupRendering")
+                    .Invoke(popupRoot, new object[] { label, null, true, banner.gameObject.layer, true });
+
             // Measure the visible buttons in wrapper space. The three format roots have different authored pivots.
             var slots = new[] { anchors[0], anchors[1], button, anchors[2] };
             var centers = anchors.Select(a => wrapper.InverseTransformPoint(a.position)).OrderBy(p => p.x).ToArray();
@@ -237,12 +272,6 @@ internal static class NativeClassicFormatUi
                 Vector3 scaled = wrapper.InverseTransformPoint(slot.position);
                 owner.localPosition += center - scaled;
             }
-            // These glyph meshes were created after the popup registered its authored children.
-            // A null set registers them for cleanup with the popup's own render pass.
-            var popupRoot = wrapper.GetComponentInParent<Hearthstone.UI.PopupRoot>();
-            if (popupRoot != null)
-                AccessTools.Method(typeof(Hearthstone.UI.PopupRoot), "ApplyPopupRendering")
-                    .Invoke(popupRoot, new object[] { label, null, true, banner.gameObject.layer, true });
             return hit;
         }
         catch (Exception error)

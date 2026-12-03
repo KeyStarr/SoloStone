@@ -12,8 +12,9 @@ internal static class InstalledClassicCatalog
 
     internal static void BeforeStripLocales(CardDbfRecord __instance)
     {
-        if (__instance.NoteMiniGuid?.StartsWith("VAN_", StringComparison.Ordinal) == true)
-            EngineRules(__instance);
+        if (!ClassicCompatibility.Enabled || __instance.NoteMiniGuid?.StartsWith("VAN_", StringComparison.Ordinal) != true) return;
+        try { EngineRules(__instance); }
+        catch (Exception error) when (!(error is OutOfMemoryException)) { ClassicCompatibility.Disable("Classic rules: " + error.Message); }
     }
 
     // The pinned CARD table stores enUS first, just as in the offline cache builder.
@@ -27,7 +28,15 @@ internal static class InstalledClassicCatalog
 
     internal static void Configure()
     {
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE"))) return;
+        var index = GameDbf.GetIndex();
+        if (!Enum.IsDefined(typeof(VisualsFormatType), "VFT_CLASSIC") || !Enum.IsDefined(typeof(PegasusShared.FormatType), "FT_CLASSIC") ||
+            index.GetCardSet(TAG_CARD_SET.VANILLA) == null)
+            throw new InvalidOperationException("The client has no Classic format or collection set.");
+        string cache = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
+        if (!string.IsNullOrEmpty(cache)) {
+            InstalledClassicDefinitions.InstallCache(cache, (id, dbf) => index.GetCardRecord(id)?.ID == dbf);
+            return;
+        }
         var catalog = new InstalledClassicDefinitions();
         foreach (var card in GameDbf.Card.GetRecords())
         {

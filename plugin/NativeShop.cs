@@ -85,6 +85,10 @@ internal sealed class NativeShopPurchase
         get
         {
             if (!ReferenceEquals(catalogue, LocalShop.Default)) Seed(null, null);
+            if (!FairPackRules.IsKnown(FairPackRules.Classic) && productMap.Remove(ClassicPackProductId)) {
+                offeredProducts = offeredProducts.Where(p => p.PackType != FairPackRules.Classic).ToArray();
+                CatalogueVersion++;
+            }
             return offeredProducts;
         }
     }

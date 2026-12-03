@@ -37,7 +37,7 @@ internal static partial class NativeMatchmaking
                 prefix: new HarmonyMethod(typeof(NativeMatchmaking), nameof(AllowHide)));
             harmony.Patch(Required(typeof(MatchingPopupDisplay), "OnGameplaySceneLoaded"),
                 postfix: new HarmonyMethod(typeof(NativeMatchmaking), nameof(GameplayLoaded)));
-            harmony.Patch(Required(typeof(MatchingPopupDisplay), "ShowPopup"),
+            if (ClassicCompatibility.Enabled && ClassicCompatibility.Decorations) harmony.Patch(Required(typeof(MatchingPopupDisplay), "ShowPopup"),
                 postfix: new HarmonyMethod(typeof(NativeMatchmaking), nameof(ShowClassicTrim)));
             available = true;
         }

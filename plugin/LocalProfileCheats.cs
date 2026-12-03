@@ -116,7 +116,7 @@ public sealed partial class LocalProfile
         ApplyWelcome(next);
         if (options.AllCards)
         {
-            foreach (var card in supportedCheatCards.Value)
+            foreach (var card in supportedCheatCards.Value.Where(card => !LocalDecks.HiddenClassicCard(card.Id)))
             {
                 int count = Playset(card.Id);
                 if (LocalCardCatalog.IsCore(card.Id))

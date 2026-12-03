@@ -11,16 +11,8 @@ internal sealed class NativeClassicMedal : MonoBehaviour
 
     internal static void Initialize(Harmony harmony)
     {
-        harmony.Patch(AccessTools.Method(typeof(RankMgr), nameof(RankMgr.IsFormatAllowedInLeague)),
-            postfix: new HarmonyMethod(typeof(NativeClassicMedal), nameof(AllowClassicLeague)));
         harmony.Patch(AccessTools.Method(typeof(RankedMedal), "Awake"),
             postfix: new HarmonyMethod(typeof(NativeClassicMedal), nameof(Attach)));
-    }
-
-    private static void AllowClassicLeague(FormatType __0, ref bool __result)
-    {
-        if (__0 == FormatType.FT_CLASSIC && NativeUIProbe.IsolatedLaunch && LocalDecks.ClassicStarters.Count != 0)
-            __result = true;
     }
 
     private static void Attach(RankedMedal __instance)

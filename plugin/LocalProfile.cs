@@ -694,8 +694,8 @@ public sealed partial class LocalProfile : IDisposable
     public int Gold => profileOptions.InfiniteGold ? ProfileCatalog.UnlimitedGold : data.GoldBalance;
     internal bool IsSandbox => profileOptions.IsSandbox();
     internal int StoredGoldBalance => data.GoldBalance;
-    public int UnopenedPacks => data.UnopenedPacks.Sum(pack => pack.Count);
-    public IReadOnlyList<LocalPackCount> PackInventory => data.UnopenedPacks.Select(Copy).ToArray();
+    public int UnopenedPacks => PackInventory.Sum(pack => pack.Count);
+    public IReadOnlyList<LocalPackCount> PackInventory => data.UnopenedPacks.Where(pack => FairPackRules.IsKnown(pack.PackType)).Select(Copy).ToArray();
     public long DustBalance => profileOptions.InfiniteDust ? ProfileCatalog.UnlimitedDust : data.DustBalance;
     public IReadOnlyDictionary<string, int> Acquired => data.Collection.ToDictionary(card => card.Id, card => card.Acquired);
     public IReadOnlyList<LocalPackProgress> PackCounters => data.PackCounters.Select(Copy).ToArray();
@@ -830,6 +830,12 @@ public sealed partial class LocalProfile : IDisposable
                 else data = loaded;
             }
             if (!snapshot) {
+                // The receipt and its cards have already been committed. Finish only the missing presentation.
+                if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Classic && !FairPackRules.IsKnown(FairPackRules.Classic))
+                    CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
+                var reward = PendingRewardPresentation;
+                if (reward != null && (reward.Mode == CasualRules.ClassicRanked || reward.Mode == CasualRules.ClassicMode) && !FairPackRules.IsKnown(FairPackRules.Classic))
+                    AcknowledgeRewardPresentation(reward.Id);
                 if (data.Pending == null && data.LadderCalibration == null && LegacyPrefix(data) > 0) {
                     var next = Snapshot();
                     if (TryCalibrateLadder(next)) Commit(next);
@@ -904,6 +910,7 @@ public sealed partial class LocalProfile : IDisposable
         }
         bool classicDeck = deck == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == deck)
             || data.CustomDecks.Any(d => d.Format == ClassicFormat && ("custom:" + d.Id == deck || deck == "custom" && d.Id == CustomDeck?.Id));
+        if (classicDeck && LocalDecks.ClassicStarters.Count == 0) throw new InvalidOperationException("Classic is unavailable on this client.");
         if (classicDeck != (mode == CasualRules.ClassicRanked || mode == CasualRules.ClassicMode))
             throw new InvalidOperationException("Match mode must agree with the deck format.");
         var chosenPet = DeckPet(deck, seed);
@@ -1103,9 +1110,10 @@ public sealed partial class LocalProfile : IDisposable
             Commit(replay);
         }
         if (data.Pending == null) return;
-        if (data.Pending.DebugScenario)
+        if (data.Pending.DebugScenario || (!FairPackRules.IsKnown(FairPackRules.Classic) &&
+            (data.Pending.Mode == CasualRules.ClassicRanked || data.Pending.Mode == CasualRules.ClassicMode)))
         {
-            // A scenario match interrupted by a quit or crash is dropped, never booked as an Abandoned ladder loss.
+            // Scenarios and interrupted matches in a retired format release the slot without recording a ladder loss.
             var dropped = Snapshot();
             dropped.Pending = null;
             Commit(dropped);
@@ -1603,11 +1611,11 @@ public sealed partial class LocalProfile : IDisposable
     public int TotalOwnedCount(string id) => OwnedCards.Where(card => card.Id == id).Sum(card => card.Count);
     public IReadOnlyList<LocalCardCount> OwnedCards {
         get {
-            var premium = data.PremiumCollection.Where(card => LocalClassRewards.IsAvailable(card.Id)).Select(Copy).ToList();
+            var premium = data.PremiumCollection.Where(card => !LocalDecks.HiddenClassicCard(card.Id) && LocalClassRewards.IsAvailable(card.Id)).Select(Copy).ToList();
             if (profileOptions.AllCosmetics)
             {
                 var indexed = premium.ToDictionary(card => PremiumKey(card.Id, card.Premium), StringComparer.Ordinal);
-                foreach (var floor in SupportedCheatPremium)
+                foreach (var floor in SupportedCheatPremium.Where(row => !LocalDecks.HiddenClassicCard(row.Id)))
                 {
                     string key = PremiumKey(floor.Id, floor.Premium);
                     if (!indexed.TryGetValue(key, out var row)) { row = Copy(floor); premium.Add(row); indexed.Add(key, row); }
@@ -1663,6 +1671,7 @@ public sealed partial class LocalProfile : IDisposable
         var decks = profile.CustomDecks.AsEnumerable();
         if (profile.CustomDeck != null && !profile.CustomDecks.Contains(profile.CustomDeck)) decks = decks.Append(profile.CustomDeck);
         foreach (var deck in decks) {
+            if (deck.Format == ClassicFormat && LocalDecks.ClassicStarters.Count == 0) continue;
             var changes = LocalCrafting.AssignOwnedPremiums(deck, owned);
             if (changes.Count > 0) logs.Add("DECK_PREMIUM_REPAIR id=" + deck.Id + " name=" + deck.Name + " cards=" + string.Join(",", changes));
         }
@@ -1968,7 +1977,7 @@ public sealed partial class LocalProfile : IDisposable
 
     private static Dictionary<string, int> OwnedCollection(LocalProfileData profile, bool availableOnly = true)
     {
-        var owned = CollectionMap(profile.Collection);
+        var owned = CollectionMap(profile.Collection.Where(row => !availableOnly || !LocalDecks.HiddenClassicCard(row.Id)));
         foreach (var card in LocalDecks.ClassicCards.Value.Where(c => c.Rarity == SabberStoneCore.Enums.Rarity.FREE)) owned[card.Id] = card.MaxAllowedInDeck;
         foreach (var card in profile.CoreGrants)
             if (!availableOnly || LocalCoreProgression.IsAvailable(card.Id))
@@ -1978,7 +1987,7 @@ public sealed partial class LocalProfile : IDisposable
 
     private static IEnumerable<LocalCustomDeck> VisibleDrafts(LocalProfileData profile)
     {
-        return profile.CustomDecks.Where(deck => LocalDecks.PlayerHeroes.Contains(deck.Hero)
+        return profile.CustomDecks.Where(deck => (deck.Format != ClassicFormat || LocalDecks.ClassicStarters.Count != 0) && LocalDecks.PlayerHeroes.Contains(deck.Hero)
             && deck.Cards.All(id => LedgerCardIndex.ContainsKey(id) || LocalDecks.IsCustomCard(id))
             && deck.Sideboards.SelectMany(row => row.Cards).All(id => LocalCardCatalog.InActiveMeta(SabberStoneCore.Model.Cards.FromId(id))))
             .OrderBy(deck => deck.SortOrder).ThenBy(deck => deck.Id).Take(MaximumCustomDecks);
@@ -2054,7 +2063,7 @@ public sealed partial class LocalProfile : IDisposable
         return text;
     }
 
-    private static string SummaryCardName(string id) => id == null ? "" : SabberStoneCore.Model.Cards.FromId(id)?.Name ?? id;
+    private static string SummaryCardName(string id) => id == null ? "" : (LocalDecks.HiddenClassicCard(id) ? id : SabberStoneCore.Model.Cards.FromId(id)?.Name ?? id);
 
     private static void AddCurrentBasic(Dictionary<string, int> collection)
     {
@@ -2473,8 +2482,8 @@ public sealed partial class LocalProfile : IDisposable
                 foreach (var board in saved.Sideboards) ValidateDeckEntries(board?.CardEntries, profile.Version);
                 if (saved.Cards == null || saved.Cards.Count > LocalDecks.DraftLimit(saved.Cards))
                     throw new InvalidOperationException("Local draft exceeds its deck-size limit.");
-                if (saved.Format == ClassicFormat) LocalDecks.ClassicDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false);
-                else if (saved.Cards.Any(LocalDecks.IsLegalClassicCard)) throw new InvalidOperationException("Classic cards require a Classic deck.");
+                if (saved.Format == ClassicFormat) LocalDecks.ClassicDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false, stored: true);
+                else if (saved.Cards.Any(LocalDecks.StoredClassicCard)) throw new InvalidOperationException("Classic cards require a Classic deck.");
                 else if (profile.Version >= 10 && NeedsExpandedDeckCatalog(saved.Cards))
                     LocalShop.ValidateDeck(saved.Name, saved.Hero, saved.Cards.Where(id => !LocalCardCatalog.IsCore(id)), saved.Sideboards, false, true, standardOnly: false);
                 else LocalDecks.ValidateStoredDraft(saved.Name, saved.Hero, saved.Cards);

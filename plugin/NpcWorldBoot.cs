@@ -58,7 +58,7 @@ internal static class NpcWorldBoot
     // Queue/offer time: the native DBF template index is available after the offline client has loaded.
     internal static void EnsureClassic()
     {
-        if (NpcWorldRuntime.ClassicRanked != null || NpcWorldRuntime.World == null) return;
+        if (!ClassicCompatibility.Enabled || NpcWorldRuntime.ClassicRanked != null || NpcWorldRuntime.World == null) return;
         var library = NpcDeckLibrary.Parse(Read("SoloStone.Npc.classic-decks-v1.json"));
         var adapted = library.Decks.Where(d => d.Id == "npc-classic-beast-tracker" || d.Id == "npc-classic-apprentice-burn"
             || d.Id == "npc-classic-recruit-captain").Select(budget => {
@@ -66,11 +66,12 @@ internal static class NpcWorldBoot
                 // Pick the closest native theme to the budget list; stable template IDs break ties in every language.
                 var ids = new HashSet<string>(budget.Cards.Select(c => c.Id));
                 var template = templates.OrderByDescending(t => t.m_cardIds.Where(p => ids.Contains(p.Key)).Sum(p => p.Value))
-                    .ThenBy(t => t.m_deckTemplateId).First();
+                    .ThenBy(t => t.m_deckTemplateId).FirstOrDefault();
+                if (template == null) return null;
                 return NpcDeckLibrary.BudgetRecipe(budget, template.m_cardIds.OrderBy(p => p.Key, StringComparer.Ordinal)
                     .SelectMany(p => Enumerable.Repeat(p.Key, p.Value)));
             });
-        NpcWorldRuntime.InstallClassic(new NpcDeckLibrary(library.Schema, library.LibraryVersion, library.ActiveMeta, library.Decks.Concat(adapted)));
+        NpcWorldRuntime.InstallClassic(new NpcDeckLibrary(library.Schema, library.LibraryVersion, library.ActiveMeta, library.Decks.Concat(adapted.Where(d => d != null))));
     }
 
     // The saved, unsettled match's NPC when it plays this deck (pins and names the deck while NpcWorldRuntime.Active is

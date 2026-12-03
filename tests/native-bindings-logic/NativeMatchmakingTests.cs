@@ -2,6 +2,8 @@ using System.Reflection;
 
 namespace NativeMatchmakingBoundary;
 
+internal static class ClassicCompatibility { internal static bool Enabled => true; internal static bool Decorations => true; }
+
 internal static class MatchmakingTests
 {
     private static Type controller;
