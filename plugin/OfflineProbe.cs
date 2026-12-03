@@ -179,6 +179,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
             prefix: new HarmonyMethod(typeof(OfflineProbe), nameof(Skip)));
         harmony.Patch(loginCheck,
             prefix: new HarmonyMethod(typeof(OfflineProbe), nameof(Disconnected)));
+        // The client can request LOCALE while its card database is loading.
+        NativeLanguageOption.Initialize(Logger, Config);
         harmony.Patch(launchOptions,
             prefix: new HarmonyMethod(typeof(OfflineProbe), nameof(LaunchOption)));
         harmony.Patch(AccessTools.Method(GameTypes.ByName("Blizzard.T5.Core.Utils.GeneralUtils"), "ExitApplication", Type.EmptyTypes),
@@ -292,7 +294,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeDeckInferenceOption.Initialize(Logger, Config);
         NativePlainCardsOption.Initialize(Logger, Config);
         NativeOpponentPetsOption.Initialize(Logger, Config);
-        NativeLanguageOption.Initialize(Logger, Config);
+        // Localized text can now access the engine catalogue installed by the startup checks.
+        LocalNativeText.RunningLocale = () => NativeLanguageOption.Running;
         // SoloStone Options: the Options plank and the panels holding the controls above.
         NativeOptionsPanels.Initialize(harmony, Logger);
         NativeReportUI.Initialize(harmony, Logger, launch);
