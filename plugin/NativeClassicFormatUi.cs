@@ -46,6 +46,9 @@ internal static class NativeClassicFormatUi
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "GetFormatPickerEvent", Type.EmptyTypes),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(PrepareCollectionPicker)));
         harmony.Patch(popupEvent, prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(SelectCollectionClassic)));
+        harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "ShowFormatTypePickerPopup", Type.EmptyTypes),
+            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(OpenCollectionClassicSlot)),
+            finalizer: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RestoreCollectionFormat)));
         harmony.Patch(AccessTools.Method(typeof(GameUtils), "IsFormatPlayable", new[] { typeof(VisualsFormatType) }),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(Playable)));
     }
@@ -257,6 +260,20 @@ internal static class NativeClassicFormatUi
         if (__0 == "CASUAL_BUTTON_CLICKED" && IsCollectionScreen && ___m_formatTypePickerWidget != null &&
             collectionClassicSlots.TryGetValue(___m_formatTypePickerWidget, out _))
             __0 = "CLASSIC_BUTTON_CLICKED";
+    }
+
+    private static void OpenCollectionClassicSlot(Widget ___m_formatTypePickerWidget,
+        ref VisualsFormatType ___m_visualsFormatType, out bool __state)
+    {
+        __state = ___m_visualsFormatType == VisualsFormatType.VFT_CLASSIC && IsCollectionScreen &&
+            ___m_formatTypePickerWidget != null && collectionClassicSlots.TryGetValue(___m_formatTypePickerWidget, out _);
+        // The native OPEN animation uses this value to return the selected badge to its slot.
+        if (__state) ___m_visualsFormatType = VisualsFormatType.VFT_CASUAL;
+    }
+
+    private static void RestoreCollectionFormat(ref VisualsFormatType ___m_visualsFormatType, bool __state)
+    {
+        if (__state) ___m_visualsFormatType = VisualsFormatType.VFT_CLASSIC;
     }
 
     internal static bool IsCollectionClassicButton(Widget picker, Clickable clickable) =>
