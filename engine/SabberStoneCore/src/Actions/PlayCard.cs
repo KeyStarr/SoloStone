@@ -47,6 +47,7 @@ namespace SabberStoneCore.Actions
                     !LocationRules.TargetsLocations(source.Card)) return false;
                 if (LocationRules.TargetsLocations(source.Card) &&
                     !LocationRules.ValidPlayTarget(c, source.Card, target)) return false;
+				if (GetPlayBranch(source, chooseOne) == null) return false;
 				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.PlayCard, c.Game, source);
 				// Preplay Phase : check the given source is playable
 				if (!skipPrePhase)
@@ -215,12 +216,8 @@ namespace SabberStoneCore.Actions
 					return false;
 				}
 
-				IPlayable subSource = source;
-				if (source.ChooseOne && !UsesChooseBoth(source) && !EitherSideRules.Supports(source.Card))
-				{
-					if (chooseOne < 1 || chooseOne > source.ChooseOnePlayables.Length) return false;
-					subSource = source.ChooseOnePlayables[chooseOne - 1];
-				}
+				IPlayable subSource = GetPlayBranch(source, chooseOne);
+				if (subSource == null) return false;
 
 				// check if we can play this card and the target is valid
 				if (!source.IsPlayableByPlayer || !subSource.IsPlayableByCardReq || !(LocationRules.TargetsLocations(subSource.Card)
@@ -232,6 +229,13 @@ namespace SabberStoneCore.Actions
 
 				return true;
 			};
+
+		private static IPlayable GetPlayBranch(IPlayable source, int chooseOne)
+		{
+			if (!source.ChooseOne || UsesChooseBoth(source) || EitherSideRules.Supports(source.Card)) return source;
+			var branches = source.ChooseOnePlayables;
+			return branches != null && chooseOne >= 1 && chooseOne <= branches.Length ? branches[chooseOne - 1] : null;
+		}
 
         public static Func<Controller, IPlayable, bool> PayPhase
             => (c, source) => CostRules.CommitPayment(c, source, CostRules.Quote(c, source));

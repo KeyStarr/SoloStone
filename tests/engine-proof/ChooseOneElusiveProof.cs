@@ -60,6 +60,7 @@ internal static class ChooseOneElusiveProof
         CombinedWrath(fandralAura: false);
         CombinedWrath(fandralAura: true);
         TargetlessLivingRootsWithFandral();
+        StaleLivingRootsOption();
         LivingRootsBranches();
         RepeatedLivingRootsWithFandral();
         AutoplayCombinedPowerOfTheWild();
@@ -148,6 +149,26 @@ internal static class ChooseOneElusiveProof
             "Fandral rejects targetless Living Roots with the Sapling option without spending mana or summoning");
     }
 
+    private static void StaleLivingRootsOption()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var fandral = Summon(p, "CORE_OG_044");
+        var roots = Add(p, "CORE_AT_037");
+        var enemy = p.Opponent.Hero;
+        int damage = enemy.Damage;
+        var option = p.Options().OfType<PlayCardTask>().SingleOrDefault(t => t.Source == roots && t.Target == enemy);
+        Core2026Proof.Check(p.ChooseBoth && option is { SkipPrePhase: true, ChooseOne: <= 0 },
+            "Controller.Options offers targeted combined Living Roots with skipPrePhase");
+        option.ChooseOne = 0;
+        Kill(game, fandral);
+        Core2026Proof.Check(!p.ChooseBoth, "Fandral's death removes Choose Both");
+        Core2026Proof.Check(!game.Process(option) && roots.Zone == p.HandZone && p.UsedMana == 0
+            && enemy.Damage == damage && p.BoardZone.IsEmpty,
+            "Living Roots rejects the stale Choose Both option before payment");
+    }
+
     private static void LivingRootsBranches()
     {
         var game = NewGame(); game.StartGame();
@@ -160,6 +181,9 @@ internal static class ChooseOneElusiveProof
             Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, roots, enemy, chooseOne: branch))
                 && roots.Zone == p.HandZone && p.UsedMana == 0 && enemy.Damage == damage && p.BoardZone.IsEmpty,
                 $"Living Roots rejects branch {branch} without Choose Both before payment");
+        Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, roots, enemy, chooseOne: 3, skipPrePhase: true))
+            && roots.Zone == p.HandZone && p.UsedMana == 0 && enemy.Damage == damage && p.BoardZone.IsEmpty,
+            "Living Roots rejects out-of-range branch 3 with skipPrePhase before payment");
         Core2026Proof.Check(game.Process(PlayCardTask.SpellTarget(p, roots, enemy, chooseOne: 1))
             && p.UsedMana == 1 && enemy.Damage == damage + 2 && p.BoardZone.IsEmpty,
             "Living Roots branch 1 deals damage");
