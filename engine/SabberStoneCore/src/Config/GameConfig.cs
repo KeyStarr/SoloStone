@@ -217,8 +217,12 @@ namespace SabberStoneCore.Config
 		// frozen legacy lists, like UnversionedDarkGiftReplay does for gifts. MemberwiseClone preserves it.
 		internal bool UnversionedRandomPoolReplay { get; set; }
 
-		// Older replay fingerprints include the shared tag map used for options created by a transform.
+		// This historical format shared Loti and transform option tags, advertised two branches,
+        // and left chosen GENERAL previews visible. Keep the serialized field name.
 		internal bool LegacyTransformedOptionTags { get; set; }
+
+        // Replays recorded before branch effects and native hero-power sub-options.
+        internal bool LegacyChoiceResolution { get; set; }
 
 		// Set by Game.MarkSearchCopy on an NPC's search copy; MemberwiseClone carries it to every clone of that copy.
 		internal bool SearchCopy { get; set; }

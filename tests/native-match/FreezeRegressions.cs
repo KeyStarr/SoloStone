@@ -8,6 +8,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Tasks.PlayerTasks;
 using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 
 internal static partial class Program
@@ -110,11 +111,64 @@ internal static partial class Program
         }
     }
 
+    private static void RewindRetiredBranches()
+    {
+        var (capture, match) = ChoiceRetirementMatch(CardClass.ROGUE);
+        var game = match.Game;
+        var npc = game.Player2;
+        void Process(PlayerTask task) { InvokeProcess(match, task); FlushFieldHistory(match); }
+        Process(EndTurnTask.Any(game.Player1));
+        npc.BaseMana = 10;
+        foreach (bool hidden in new[] { true, false })
+        {
+            var claw = Generic.DrawCard(npc, Cards.FromId("EX1_165"));
+            var branches = claw.ChooseOnePlayables;
+            FlushFieldHistory(match);
+            if (hidden)
+            {
+                Generic.ChangeEntityBlock(npc, claw, Cards.FromId("CS2_182"), true);
+                FlushFieldHistory(match);
+            }
+            int cursor = capture.Packets.Count;
+            Process(PlayCardTask.Any(npc, claw, zonePosition: 0, chooseOne: hidden ? -1 : 2));
+            if (hidden) continue;
+            var rows = History(capture, cursor);
+            int play = rows.FindIndex(r => r.HasPowerStart && r.PowerStart.Source == claw.Id
+                && r.PowerStart.Type == HistoryBlock.Type.PLAY && r.PowerStart.SubOption == 1);
+            int transform = rows.FindIndex(r => r.HasChangeEntity && r.ChangeEntity.Entity == claw.Id);
+            Check(play >= 0 && transform > play && rows.Skip(play + 1).Take(transform - play - 1).Any(r => r.HasPowerStart
+                && r.PowerStart.Source == claw.Id && r.PowerStart.Type == HistoryBlock.Type.POWER && r.PowerStart.SubOption == 1)
+                && branches.All(branch =>
+                rows.Take(play).Any(r => r.HasShowEntity && r.ShowEntity.Entity == branch.Id && r.ShowEntity.Name == branch.Card.Id
+                    && SnapshotTag(r, GameTag.PARENT_CARD) == claw.Id)
+                && rows.Skip(play).Take(transform - play).Any(r => r.HasTagChange && r.TagChange.Entity == branch.Id
+                    && r.TagChange.Tag == (int)GameTag.PARENT_CARD && r.TagChange.Value == 0)),
+                "NPC Claw reveals both choices before PLAY and detaches them at the transformation");
+        }
+        Process(EndTurnTask.Any(npc));
+        var player = game.Player1;
+        var rewind = Generic.DrawCard(player, Cards.FromId("TIME_003"));
+        player.BaseMana = 10;
+        var options = PublishOptions(match, capture);
+        match.SendOption(options.Id, options.Options.FindIndex(o => o.MainOption?.Id == rewind.Id), 0, -1, 1);
+        var choice = capture.Last<EntityChoices>(17);
+        var baseline = DeckDiscoverWireState(HistoryBefore(capture, options));
+        int reset = capture.Packets.Count;
+        match.SendChoices(choice.Id, new List<int> { game.Rewind.RewindEntityId });
+        var restored = History(capture, reset).Where(r => r.HasFullEntity && game.IdEntityDic.TryGetValue(r.FullEntity.Entity, out var actor)
+            && actor.Card.Id is "EX1_165a" or "EX1_165b" && actor.Controller == game.Player2).ToList();
+        Check(restored.Count == 4 && restored.Count(r => baseline[r.FullEntity.Entity].Card == "") == 2
+            && restored.All(r => r.FullEntity.Name == baseline[r.FullEntity.Entity].Card && SnapshotTag(r, GameTag.PARENT_CARD) == 0
+                && (r.FullEntity.Name != "" || SnapshotTag(r, GameTag.CREATOR) == 0)),
+            "Rewind checkpoint retired branches: " + string.Join(", ", restored.Select(r => $"{r.FullEntity.Entity} {baseline[r.FullEntity.Entity].Card}->{r.FullEntity.Name} parent={SnapshotTag(r, GameTag.PARENT_CARD)} creator={SnapshotTag(r, GameTag.CREATOR)}")));
+    }
+
     private static void FreezeRegressions()
     {
         RunJaraxxusPlay();
         AttendantAfterTrade();
         RewindAfterPowerChange();
-        Console.WriteLine("PASS Jaraxxus run, Arena trade and Rewind power replacement, including subsequent NPC turns");
+        RewindRetiredBranches();
+        Console.WriteLine("PASS Jaraxxus run, Arena trade, Rewind power replacement and NPC Choose One reveal/retirement privacy");
     }
 }

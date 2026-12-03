@@ -2117,7 +2117,7 @@ public sealed class NativeMatch
 #else
             (task.Target?.Id ?? 0) == target &&
 #endif
-            (!(task is PlayCardTask play) || play.ChooseOne == wantedChooseOne)).ToList();
+            (!(task is PlayCardTask || task is HeroPowerTask) || (task.ChooseOne > 0 ? task.ChooseOne : -1) == wantedChooseOne)).ToList();
         bool minionPlay = matches.Any(task => task is PlayCardTask play && (play.Source is Minion
 #if ENGINE_SOURCE
             || play.Source is BoardObject
@@ -7425,8 +7425,9 @@ public sealed class NativeMatch
                 && (actor.Target.AppliedEnchantments?.Contains(actor) == true
                     || pair.Value.Contains(publicTarget) && historicalZones.TryGetValue(actor.Id, out var zone)
                         && zone == EngineZone.PLAY);
-            bool choice = entity[GameTag.PARENT_CARD] > 0 && Game.IdEntityDic.ContainsKey(entity[GameTag.PARENT_CARD])
-                && Game.IdEntityDic[entity[GameTag.PARENT_CARD]].ChooseOnePlayables?.Any(option => option.Id == entity.Id) == true;
+            // FULL and CHANGE delimit a branch's wire lifetime, even when PLAY and transform share a batch.
+            bool choice = entity[GameTag.PARENT_CARD] > 0 && clientTransportCards.ContainsKey(entity.Id)
+                && !retiredChooseOneActors.Contains(entity.Id);
             var identity = IdentityAt(identityPosition, entity.Id, currentFirst: true, allowCurrent: true, definitionOnly: true);
             if (identity == null) continue;
             if (identity.Name != "EDR_102t" && entity[GameTag.IS_NIGHTMARE_BONUS] != 1 && !attached && !choice) continue;
@@ -7463,6 +7464,9 @@ public sealed class NativeMatch
             tags = snapshot.Tags;
         }
 #if ENGINE_SOURCE
+        // A retired option keeps its last disclosure. Its former parent may now be a public, unrelated card.
+        if (retiredChooseOneActors.Contains(id))
+            return resetEntities == null ? !revealedEntities.Contains(id) : rewindAnonymousEntities.Contains(id);
         if (privacyTargets.TryGetValue(id, out var targets))
         {
             var visited = new HashSet<int> { id };

@@ -34,9 +34,9 @@ internal static partial class Program
             WirePackets.Add((id, stream.ToArray()));
             Packets.Add((id, message));
         }
-        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0)
+        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0, int end = int.MaxValue)
         {
-            foreach (var packet in WirePackets.Skip(cursor).Where(p => p.Id == 19))
+            foreach (var packet in WirePackets.Skip(cursor).Take(end - cursor).Where(p => p.Id == 19))
             {
                 using var stream = new MemoryStream(packet.Bytes);
                 var history = new PowerHistory();

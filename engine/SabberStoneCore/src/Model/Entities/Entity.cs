@@ -458,7 +458,9 @@ namespace SabberStoneCore.Model.Entities
 			if (result.ChooseOne || EitherSideRules.Supports(result.Card))
 			{
                 var setaside = controller.SetasideZone;
-                result.ChooseOnePlayables = id < 0 ? ChooseOneOptions.Create(controller, result, true) :
+                bool legacyLoti = game.LegacyTwoBranchReplay && card.Id == "TRL_343";
+                result.ChooseOnePlayables = id < 0 || legacyLoti
+                    ? ChooseOneOptions.Create(controller, result, true, legacyLoti) :
                     ChooseOneOptions.Resolve(result.Card).Select(option =>
                         currentOptions?.FirstOrDefault(p => p?.Card.Id == option.Id) ?? setaside
                             .LastOrDefault(p => p[GameTag.PARENT_CARD] == result.Id && p.Card.Id == option.Id)).ToArray();

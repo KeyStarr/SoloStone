@@ -43,13 +43,14 @@ runner prints what is missing and skips. Commands, requirements and numbers are 
 
 The `--admission-only` slice includes `--choice-admission-only`. Every legal Choose One branch
 must have its own visible, parent-linked actor. Its native sub-option and target list must resolve
-to the same engine tasks. The sweep submits each branch of every implemented Choose One minion
-and spell in a fresh match. It also checks both effects of Kun and swaps a different Choose One
+to the same engine tasks at the published input packet. The sweep submits each branch of every
+implemented Choose One card or hero power in a fresh match. It also checks both effects of Kun and swaps a different Choose One
 card into Kun in hand to catch stale branch actors.
 
 For GENERAL choices, each advertised pick must map back to one engine pick and have a named client
 actor before input. The fixtures click each Discover and Assemble offer, including Thaw From Ice's
-Mother Duck → single Archmage Kalec path. Ordinary Discover delivers its chosen actor into hand.
+single Archmage Kalec preview and Lane 3's two Archmage Antonidas previews. The pinned Assemble
+display requires four cards. Smaller prompts use the ordinary picker with component text intact. Ordinary Discover delivers its chosen actor into hand.
 Assemble conceals both sets of previews and resumes with the assembled card and fresh play options.
 The engine offers up to two half replacements, so three follow-up offers cannot occur in this recipe.
 

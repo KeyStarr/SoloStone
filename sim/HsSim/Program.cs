@@ -365,7 +365,7 @@ public static class Program
         OfflinePoolManifest pools = schema == 3 ? PoolSnapshots.ForReplay(old.PoolManifestHash) : null;
         // Repairs replay with the recorded pool and transform-option policies unless the pool policy is being renewed.
         Simulation.Finish(fresh, Simulation.Run(fresh, pools: pools, frozenRandomPools: old.RandomPoolPolicyVersion == null && !renewPools,
-            legacyTransformOptionTags: !old.IndependentTransformOptionTags));
+            legacyTransformOptionTags: !old.IndependentTransformOptionTags, legacyChoiceResolution: !old.ResolvedChooseOneBranches));
         if (schema == 3)
         {
             if (fresh.PoolManifestHash != old.PoolManifestHash) throw new InvalidOperationException("pool snapshot was not used");
