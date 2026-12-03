@@ -1269,7 +1269,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
 					SingleTask = ComplexTask.Create(
-						new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
+						new ConditionTask(EntityType.EVENT_SOURCE, new SelfCondition(p => p.Zone?.Type == Zone.PLAY)),
 						new FlagTask(true, ComplexTask.Create(
 							new ConditionTask(EntityType.SOURCE, SelfCondition.IsHandFull),
 							new FlagTask(false, ComplexTask.Secret(

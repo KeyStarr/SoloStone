@@ -23,6 +23,7 @@ internal static class WindfuryAttackLimitProof
     {
         Fledgling();
         PlainWindfury();
+        DirectWindfury();
         AuraWindfury();
         Console.WriteLine("PASS windfury attack limit: first grant wakes attack #2, re-grant refuses #3, resets next turn; plain Windfury caps at 2");
     }
@@ -85,6 +86,23 @@ internal static class WindfuryAttackLimitProof
         Core2026Proof.Check(yeti.HasWindfury && CanAttackOption(yeti, p.Opponent.Hero), "granted Windfury wakes the second attack");
         Attack(game, yeti, p.Opponent.Hero);
         Core2026Proof.Check(yeti.NumAttacksThisTurn == 2 && !CanAttackOption(yeti, p.Opponent.Hero), "granted Windfury still caps at two");
+    }
+
+    private static void DirectWindfury()
+    {
+        var game = NewGame(); game.StartGame();
+        var owner = game.CurrentPlayer;
+        var attacker = Summon(owner, "CS2_182");
+        var target = owner.Opponent.Hero;
+        Attack(game, attacker, target);
+        Core2026Proof.Check(!CanAttackOption(attacker, target), "plain attacker exhausted after its first attack");
+        attacker.HasWindfury = true; // Enhance-o Mechano grants Windfury through this setter.
+        Core2026Proof.Check(CanAttackOption(attacker, target), "direct Windfury grant wakes the second attack");
+        Attack(game, attacker, target);
+        attacker.HasWindfury = false;
+        attacker.HasWindfury = true;
+        Core2026Proof.Check(attacker.NumAttacksThisTurn == 2 && !CanAttackOption(attacker, target),
+            "direct Windfury re-grant cannot wake a third attack");
     }
 
     private static void AuraWindfury()

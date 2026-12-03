@@ -8,13 +8,12 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static Core2026Proof;
 
-// Issues #328 and #289: one Dormant rule. A card built as a behaviour copy of a Dormant original (Watfin's mutated
-// offers) keeps its DormantDefinition (#328), and the two id-scoped sleepers — Imprisoned Vilefiend (CORE_BT_156)
-// and Slumbering Sprite (EDR_469) — run on Card.Dormant + DormantRules like every other Dormant card, with no
-// hardcoded ids left in Minion.StartDormant/DormantRules.LeavePlay (#289). Their pinned behaviour stays covered by
-// the dormant suite; this proof pins the unified entry points and the behaviour-copy path.
+// Shared Dormant lifecycle for CORE_BT_156, EDR_469, and Watfin's behaviour copies of MEND_040 (#328).
+// #289 stays open until Imprisoned Felmaw (BT_211) is admitted in its Wild wave.
 internal static class DormantUnifiedRuleProof
 {
+    private const GameTag EntryTurn = (GameTag)32005;
+
     private static Game NewGame() => new Game(new GameConfig { RandomSeed = 23, StartPlayer = 1, Shuffle = false,
         SkipMulligan = true, History = true, Logging = false,
         Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.WARRIOR });
@@ -25,6 +24,7 @@ internal static class DormantUnifiedRuleProof
         Definitions();
         BehaviourCopy();
         Vilefiend();
+        VilefiendRushOnAwakening();
         Sprite();
         Console.WriteLine("PASS dormant unified rule: definitions installed; behaviour copy keeps Dormant; Vilefiend 2-start sleep; Sprite hero-power wake");
     }
@@ -96,7 +96,41 @@ internal static class DormantUnifiedRuleProof
             "cloned Vilefiend wakes independently while the source keeps its clock");
     }
 
-    // #289: the external-condition sleeper wakes from its INSPIRE helper through DormantRules.Awaken.
+    private static void VilefiendRushOnAwakening()
+    {
+        foreach (bool replace in new[] { false, true })
+        {
+            var game = NewGame(); game.StartGame();
+            var owner = game.Player1;
+            var original = Summon(owner, "CS2_182");
+            var card = Cards.FromId("CORE_BT_156");
+            Minion sleeper;
+            if (replace)
+            {
+                sleeper = (Minion)Entity.FromCard(owner, card);
+                owner.BoardZone.Replace(original, sleeper);
+            }
+            else
+                sleeper = (Minion)Generic.ChangeEntityBlock(owner, original, card, true);
+
+            var path = replace ? "replacement" : "transform";
+            Core2026Proof.Check(sleeper.IsDormant && sleeper.IsRush && sleeper[EntryTurn] == game.Turn,
+                $"{path} initializes Vilefiend's sleep and records its entry turn");
+            Core2026Proof.Check(sleeper[GameTag.ATTACKABLE_BY_RUSH] == 0 && !game.RushMinions.Contains(sleeper.Id),
+                $"{path} leaves sleeping Vilefiend out of Rush state");
+            End(game); End(game);
+            Core2026Proof.Check(sleeper.IsDormant && sleeper[GameTag.ATTACKABLE_BY_RUSH] == 0 && !game.RushMinions.Contains(sleeper.Id),
+                $"{path} keeps Rush inactive after the first tick");
+            End(game); End(game);
+            Core2026Proof.Check(!sleeper.IsDormant && sleeper[GameTag.ATTACKABLE_BY_RUSH] == 1
+                && game.RushMinions.Count(id => id == sleeper.Id) == 1,
+                $"{path} registers Vilefiend for Rush on awakening");
+            owner.SetasideZone.Add(owner.BoardZone.Remove(sleeper));
+            Core2026Proof.Check(sleeper[EntryTurn] == 0, $"{path} clears Dormant entry turn on leaving play");
+        }
+    }
+
+    // The external-condition sleeper wakes from its INSPIRE helper through DormantRules.Awaken.
     private static void Sprite()
     {
         var game = NewGame(); game.StartGame();

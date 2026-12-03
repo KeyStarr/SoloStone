@@ -66,6 +66,21 @@ internal static class UntouchableBoardProof
                 && SelfCondition.IsOpBoardCount(1).Eval(source), "shared conditions see active minions");
         });
 
+        Parts(failures, "HasOp with only Dormant minions", () => {
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.CurrentPlayer;
+            var source = Add(owner, "CS2_182");
+            var sleeper = Sleeper(owner.Opponent);
+            sleeper[GameTag.ATK] = 8;
+            owner.Opponent.Hero[GameTag.ATK] = 3;
+            Verify(SelfCondition.HasOp(GameTag.ATK, 2, RelaSign.GEQ).Eval(source)
+                && SelfCondition.HasOp(GameTag.ATK, 4, RelaSign.LEQ).Eval(source),
+                "HasOp checks the hero even with no interactable minions");
+            Verify(!SelfCondition.HasOp(GameTag.ATK, 8, RelaSign.GEQ).Eval(source)
+                && !SelfCondition.HasOp(GameTag.ATK, 2, RelaSign.LEQ).Eval(source),
+                "HasOp skips the Dormant minion and rejects a hero outside the range");
+        });
+
         // "Costs (1) less for each enemy minion": 3 ordinary minions, a permanent and a sleeper cost 3, not 5.
         foreach (var (id, baseCost) in new[] { ("BE_733", 8), ("TIME_715", 5) })
             Parts(failures, id + " per-minion cost", () => {

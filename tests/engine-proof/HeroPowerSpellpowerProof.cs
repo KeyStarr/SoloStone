@@ -5,9 +5,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
-// Issue #363: Prophet Velen doubles "your spells and Hero Power" through one SPELLPOWER_DOUBLE controller aura, but
-// Generic.DamageCharFunc's HeroPower branch never applied it, so Voidform and every other damaging hero power missed
-// the doubling after a hero swap. The branch keeps stacking with HERO_POWER_DOUBLE.
+// Issue #363: Velen doubles damage from spells and hero powers. Atiesh only doubles spell damage.
 internal static class HeroPowerSpellpowerProof
 {
     private static Game NewGame(CardClass hero = CardClass.PRIEST) => new Game(new GameConfig {
@@ -32,22 +30,42 @@ internal static class HeroPowerSpellpowerProof
         new ReplaceHeroPower(Cards.FromId("EX1_625t")).Process(game, p, p.Hero, null);
         CheckPowerDamage(game, 8);
 
-        var mage = NewGame(CardClass.MAGE); mage.StartGame();
-        var m = mage.Player1; m.BaseMana = 10; m.UsedMana = 0;
-        Summon(m, "EX1_350");
-        Play(mage, m, "CS2_029", m.Opponent.Hero);
-        Core2026Proof.Check(m.Opponent.Hero.Damage == 12, "Fireball with one Velen doubles once (6 * 2)");
-        Console.WriteLine("PASS Velen doubles Voidform and Mind Spike per copy, and still doubles spells");
+        foreach (var (velen, atiesh) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        {
+            var mage = NewGame(CardClass.MAGE); mage.StartGame();
+            var m = mage.Player1;
+            m.BaseMana = 10;
+            if (velen) Summon(m, "EX1_350");
+            if (atiesh) Play(mage, m, "TIME_890t");
+            int powerMultiplier = velen ? 2 : 1;
+            CheckPowerDamage(mage, powerMultiplier);
+            new ReplaceHeroPower(Cards.FromId("ICC_830p")).Process(mage, m, m.Hero, null);
+            CheckPowerDamage(mage, 2 * powerMultiplier);
+
+            new ReplaceHeroPower(Cards.FromId("EDR_851p")).Process(mage, m, m.Hero, null);
+            m.Hero.HeroPower[GameTag.TAG_SCRIPT_DATA_NUM_1] = 2;
+            CheckPowerDamage(mage, 2 * powerMultiplier, targeted: false);
+            Core2026Proof.Check(m.BoardZone.CountInteractable(x => x.Card.Id == "EDR_851t") == 2,
+                "Blessing of the Wisp still summons two Wisps at Imbue 2");
+
+            m.Opponent.Hero.Damage = 0;
+            Play(mage, m, "CS2_029", m.Opponent.Hero);
+            int spellMultiplier = powerMultiplier * (atiesh ? 2 : 1);
+            Core2026Proof.Check(m.Opponent.Hero.Damage == 6 * spellMultiplier,
+                $"Fireball spell multiplier {spellMultiplier} (Velen {velen}, Atiesh {atiesh})");
+        }
+        Console.WriteLine("PASS Fireblast, Voidform, Blessing of the Wisp and Fireball with Velen, Atiesh and both");
     }
 
-    private static void CheckPowerDamage(Game game, int expected)
+    private static void CheckPowerDamage(Game game, int expected, bool targeted = true)
     {
         var owner = game.CurrentPlayer;
         var victim = owner.Opponent.Hero;
         owner.Hero.HeroPower.IsExhausted = false;
         owner.UsedMana = 0;
         int before = victim.Damage;
-        Core2026Proof.Check(game.Process(HeroPowerTask.Any(owner, victim)), "hero power use accepted");
+        Core2026Proof.Check(game.Process(HeroPowerTask.Any(owner, targeted ? victim : null)),
+            $"{owner.Hero.HeroPower.Card.Id} hero power use accepted");
         int damage = victim.Damage - before;
         Core2026Proof.Check(damage == expected, $"{owner.Hero.HeroPower.Card.Id} dealt {damage}, expected {expected}");
     }

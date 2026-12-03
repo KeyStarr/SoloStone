@@ -602,7 +602,7 @@ namespace SabberStoneCore.Model.Entities
                                     allOptions.Add(PlayCardTask.Any(this, playable, location, playable is Spell ? -1 : i, subOption, skipPrePhase));
                         return;
                     }
-					Character[] targets = GetTargets(card);
+					Character[] targets = GetTargets(card, playable.Card.Type);
                     if (playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0)
                         targets = playable.ValidPlayTargets.Cast<Character>().ToArray();
                     if (targets != null && card.SourceTargetingPredicate != null)
@@ -653,7 +653,7 @@ namespace SabberStoneCore.Model.Entities
 
 			// Returns null if targeting is not required
 			// Returns 0 Array if there is no available target
-			Character[] GetTargets(Card card)
+			Character[] GetTargets(Card card, CardType? parentType = null)
 			{
 				// Check it needs additional validation
 				if (!card.TargetingAvailabilityPredicate?.Invoke(this, card) ?? false)
@@ -730,10 +730,11 @@ namespace SabberStoneCore.Model.Entities
                         card.Type, card[GameTag.SPELL_SCHOOL], t)).ToArray();
 
                 // Filtering for target_if_available
+				bool blocksElusive = (parentType ?? card.Type) is CardType.SPELL or CardType.HERO_POWER;
 				TargetingPredicate p = card.TargetingPredicate;
 				if (p != null)
 				{
-					if (card.Type == CardType.SPELL || card.Type == CardType.HERO_POWER)
+					if (blocksElusive)
 					{
 						Character[] buffer = new Character[targets.Length];
 						int i = 0;
@@ -775,7 +776,7 @@ namespace SabberStoneCore.Model.Entities
 						return buffer;
 					}
 				}
-				else if (card.Type == CardType.SPELL || card.Type == CardType.HERO_POWER)
+				else if (blocksElusive)
 				{
 					Character[] buffer = new Character[targets.Length];
 					int i = 0;

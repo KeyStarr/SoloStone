@@ -516,6 +516,7 @@ namespace SabberStoneCore.Model.Entities
                 bool hadWindfury = HasWindfury;
                 this[GameTag.WINDFURY] = value ? 1 : 0;
                 if (hadWindfury && !HasWindfury) UpdateAttackReadinessAfterKeywordLoss();
+                else if (!hadWindfury && HasWindfury) UpdateAttackReadinessAfterWindfuryGain();
             }
 		}
 

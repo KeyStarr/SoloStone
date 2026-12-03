@@ -20,7 +20,18 @@ internal static class GodfreyReturnTaxProof
         Generic.Draw(owner, returned);
         Core2026Proof.Check(returned.Zone == owner.SetasideZone, "overdraw retained by Godfrey");
         owner.SetasideZone.Add(owner.HandZone.Remove(owner.HandZone.Last()));
-        DrawReplacementRules.DeliverBacklog(owner);
+        // Backlog delivery must work without the Staff of Trickery enchantment's effect.
+        var staffEnchant = Cards.FromId("JAIL_875e");
+        var staffPower = staffEnchant.Power;
+        try
+        {
+            staffEnchant.Power = null;
+            DrawReplacementRules.DeliverBacklog(owner);
+        }
+        finally
+        {
+            staffEnchant.Power = staffPower;
+        }
         Core2026Proof.Check(returned.Zone == owner.HandZone && returned.Cost == 1 && ordinary.Cost == 2,
             "Godfrey's discount applies only to the returned Drain Soul");
         Core2026Proof.Check(returned._costManager?.PersistentOperations().Contains((EffectOperator.SUB, 1)) == true,

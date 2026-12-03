@@ -1,3 +1,4 @@
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -10,8 +11,8 @@ using static Core2026Proof;
 // spell-targeted and Elusive keeps blocking them. The option entity's PARENT_CARD points at a MINION parent.
 internal static class ChooseOneElusiveProof
 {
-    private static Game NewGame() => new Game(new GameConfig { RandomSeed = 7, StartPlayer = 1, Shuffle = false,
-        SkipMulligan = true, History = true, Logging = false,
+    private static Game NewGame(bool history = true) => new Game(new GameConfig { RandomSeed = 7, StartPlayer = 1, Shuffle = false,
+        SkipMulligan = true, History = history, Logging = false,
         Player1HeroClass = CardClass.DRUID, Player2HeroClass = CardClass.WARRIOR });
 
     [GroupProof("choose-one-elusive")]
@@ -52,26 +53,39 @@ internal static class ChooseOneElusiveProof
         Core2026Proof.Check(minionParents >= 20 && spellParents >= 10,
             $"Choose One corpus swept (minion parents {minionParents}, spell parents {spellParents})");
         Core2026Proof.Check(minionOptions > minionParents * 2 - 1 && spellOptions > 0, "options inspected on both sides");
-        PlayedKeeper();
+        PlayedKeeper(history: true, transform: false);
+        PlayedKeeper(history: true, transform: true);
+        PlayedKeeper(history: false, transform: true);
         Console.WriteLine($"PASS choose one elusive: {minionParents} minion parents ({minionOptions} options) target NEW1_023; " +
             $"{spellParents} spell parents ({spellOptions} options) stay Elusive-blocked; Keeper Moonfire plays through");
     }
 
     // End to end: Keeper of the Grove picking Moonfire deals 2 to Faerie Dragon (#361's report).
-    private static void PlayedKeeper()
+    private static void PlayedKeeper(bool history, bool transform)
     {
-        var game = NewGame(); game.StartGame();
+        var game = NewGame(history); game.StartGame();
         var p = game.Player1;
         p.BaseMana = 10; p.UsedMana = 0;
         var faerie = (Minion)Entity.FromCard(game.Player2, Cards.FromId("NEW1_023"), zone: game.Player2.BoardZone);
         game.DeathProcessingAndAuraUpdate();
         Core2026Proof.Check(faerie.Untouchable == false && faerie.Card.CantBeTargetedBySpells, "Faerie Dragon is Elusive, not Untouchable");
-        var keeper = Add(p, "EX1_166");
-        // Base bug: the option validation rejected the Elusive target before the play could start.
-        Core2026Proof.Check(game.Process(PlayCardTask.Any(p, keeper, faerie, chooseOne: 1)), "Keeper play with Moonfire option on Faerie Dragon accepted");
+        var keeper = transform
+            ? Generic.ChangeEntityBlock(p, Add(p, "CS2_182"), Cards.FromId("EX1_166"), true)
+            : Add(p, "EX1_166");
+        Core2026Proof.Check(keeper.ChooseOnePlayables.All(option => option[GameTag.PARENT_CARD] == keeper.Id),
+            $"Keeper options carry parent ID (history {history}, transform {transform})");
+        var moonfire = p.Options().OfType<PlayCardTask>().FirstOrDefault(t =>
+            t.Source?.Id == keeper.Id && t.ChooseOne == 1 && t.Target?.Id == faerie.Id);
+        Core2026Proof.Check(moonfire != null, "Controller.Options offers Keeper Moonfire on Faerie Dragon");
+        Core2026Proof.Check(game.Process(moonfire), "offered Keeper Moonfire on Faerie Dragon accepted");
         Core2026Proof.Check(faerie.Damage == 2, "Moonfire option dealt 2 to Faerie Dragon");
         // Use a fresh target so failure specifically tests Elusive.
         var elusive = Summon(p.Opponent, "NEW1_023");
+        var plain = Summon(p.Opponent, "CS2_182");
+        var wrath = Add(p, "EX1_154");
+        var wrathOptions = p.Options().OfType<PlayCardTask>().Where(t => t.Source?.Id == wrath.Id).ToArray();
+        Core2026Proof.Check(wrathOptions.Any(t => t.Target?.Id == plain.Id)
+            && wrathOptions.All(t => t.Target?.Id != elusive.Id), "Wrath options still exclude Elusive targets");
         var bolt = Add(p, "CS2_029");
         Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, bolt, elusive)), "Fireball still cannot target Faerie Dragon");
     }

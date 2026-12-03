@@ -220,10 +220,10 @@ namespace SabberStoneCore.Conditions
 				   (me.Controller.Opponent.BoardZone.AnyInteractable(p => p[tag] == amount)
 				    || me.Controller.Opponent.Hero[tag] == amount)
 				|| relaSign == RelaSign.GEQ &&
-				   me.Controller.Opponent.BoardZone.AnyInteractable(p => p[tag] >= amount
+				   (me.Controller.Opponent.BoardZone.AnyInteractable(p => p[tag] >= amount)
 					|| me.Controller.Opponent.Hero[tag] >= amount)
 				|| relaSign == RelaSign.LEQ &&
-				   me.Controller.Opponent.BoardZone.AnyInteractable(p => p[tag] <= amount
+				   (me.Controller.Opponent.BoardZone.AnyInteractable(p => p[tag] <= amount)
 				    || me.Controller.Opponent.Hero[tag] <= amount));
 
 

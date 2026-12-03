@@ -261,6 +261,7 @@ namespace SabberStoneCore.Actions
             if (minion.Card.Dormant != null)
                 minion[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
             minion[Mode] = 0; minion[Remaining] = 0; minion[Condition] = 0; minion[LastTick] = 0;
+            minion[EntryTurn] = 0;
             minion.AttackableByRush = false;
         }
         internal static bool IsControlTransfer(Minion minion) => minion[Moving] != 0;

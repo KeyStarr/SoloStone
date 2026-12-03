@@ -46,11 +46,6 @@ namespace SabberStoneCore.Actions
 					amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
 					if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
 						amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-					// Prophet Velen doubles "your spells and Hero Power" through one SPELLPOWER_DOUBLE aura (#363);
-					// Voidform-style powers route here with applySpellDmg off, so the doubling must not depend on it.
-					int spellDouble = source.Controller.ControllerAuraEffects[GameTag.SPELLPOWER_DOUBLE];
-					if (spellDouble > 0)
-						amount = DamageArithmetic.Double(amount, spellDouble);
 				}
 				return target.TakeDamage(source, amount);
 			};
@@ -654,11 +649,7 @@ namespace SabberStoneCore.Actions
 
 				if (newCard.ChooseOne || EitherSideRules.Supports(newCard))
 				{
-					EntityData tags = null;
-					if (c.Game.History || EitherSideRules.Supports(newCard))
-					{
-						tags = ChooseOneOptions.OptionData(c, id, newCard);
-					}
+					EntityData tags = ChooseOneOptions.OptionData(c, id, newCard);
 
 					if (newCard.AssetId == 43310)
 					{
@@ -734,7 +725,7 @@ namespace SabberStoneCore.Actions
                         DormantRules.CopyState(dormantCopy, m);
                     }
                     if (m.Card.Dormant != null || DormantRules.HasState(m)) DormantRules.Initialize(m);
-					if (m.Controller == c.Game.CurrentPlayer)
+					if (m.Controller == c.Game.CurrentPlayer && !(m.IsDormant && DormantRules.HasState(m)))
 					{
 						if (!m.HasCharge)
 						{

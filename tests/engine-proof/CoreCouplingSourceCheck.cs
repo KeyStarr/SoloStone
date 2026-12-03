@@ -1,31 +1,57 @@
 using System.Text.RegularExpressions;
+using SabberStoneCore.Model;
 
 internal static class CoreCouplingSourceCheck
 {
-    // Track 3 baseline. Count occurrences so repeating an existing ID still increases coupling.
-    private const int CardIdLimit = 1364;
-    private const int ClientSetReferenceLimit = 34;
-    private static readonly Regex CardId = new(@"^@?""(?:[A-Z0-9]+_)+[0-9]{3}[A-Za-z0-9_]*""$");
-    private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*\.");
+    // At 8dc205f4 there were 1343 literal occurrences; Godfrey's discount removes one.
+    private const int CardIdLimit = 1342;
+    private const int ClientSetReferenceLimit = 36;
+    private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 
     [GroupProof("core-coupling")]
     internal static void Run()
     {
         string src = UntouchableBoardSourceCheck.EngineSrc();
         string cardSets = Path.Combine(src, "CardSets") + Path.DirectorySeparatorChar;
+        var catalog = Cards.All.Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
+        SelfTest(catalog);
         int ids = 0, references = 0;
         foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
         {
             if (file.StartsWith(cardSets, StringComparison.Ordinal)) continue;
-            string code = UntouchableBoardSourceCheck.Strip(File.ReadAllText(file), literal =>
-            {
-                if (CardId.IsMatch(literal)) ids++;
-            });
-            references += ClientSetReference.Matches(code).Count;
+            var count = Count(File.ReadAllText(file), catalog);
+            ids += count.Ids;
+            references += count.References;
         }
-        Core2026Proof.Check(ids <= CardIdLimit, $"Core card-ID literals grew to {ids} (limit {CardIdLimit})");
-        Core2026Proof.Check(references <= ClientSetReferenceLimit,
-            $"Core references to CardSets.Client.Sets grew to {references} (limit {ClientSetReferenceLimit})");
-        Console.WriteLine($"PASS core coupling: {ids}/{CardIdLimit} card-ID literals, {references}/{ClientSetReferenceLimit} client set references");
+        string counts = $"{ids}/{CardIdLimit} card-ID literals, {references}/{ClientSetReferenceLimit} client set references";
+        Core2026Proof.Check(ids <= CardIdLimit && references <= ClientSetReferenceLimit, "Core coupling grew: " + counts);
+        Console.WriteLine("PASS core coupling: " + counts);
+    }
+
+    private static (int Ids, int References) Count(string source, HashSet<string> catalog)
+    {
+        int ids = 0;
+        string code = UntouchableBoardSourceCheck.Strip(source, literal =>
+        {
+            int start = literal[0] == '@' ? 2 : 1;
+            if (catalog.Contains(literal[start..^1])) ids++;
+        });
+        return (ids, ClientSetReference.Matches(code).Count);
+    }
+
+    private static void SelfTest(HashSet<string> catalog)
+    {
+        Core2026Proof.Check(Count("""
+            var first = "Core_LOE_115";
+            var second = @"Core_LOE_115";
+            var unknown = "NOTACARD_999";
+            // "Core_LOE_115"
+            """, catalog) == (2, 0), "Core coupling counts repeated mixed-case catalog IDs and skips unknown IDs");
+        Core2026Proof.Check(Count("""
+            using SabberStoneCore.CardSets.Client.Sets;
+            var value = SabberStoneCore.CardSets.Client.Sets.SomeCard.Value;
+            // using SabberStoneCore.CardSets.Client.Sets;
+            var text = "CardSets.Client.Sets.Fake";
+            """, catalog) == (0, 2), "Core coupling counts client-set imports and qualified references");
     }
 }

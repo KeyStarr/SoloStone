@@ -12,7 +12,8 @@ internal static class SecretPlayedMinionProof
     internal static void Run()
     {
         foreach (var (id, hero) in new[] {
-            ("EX1_294", CardClass.MAGE), ("EX1_609", CardClass.HUNTER), ("EX1_379", CardClass.PALADIN) })
+            ("EX1_294", CardClass.MAGE), ("EX1_609", CardClass.HUNTER), ("EX1_379", CardClass.PALADIN),
+            ("ICC_082", CardClass.MAGE) })
         {
             var game = new Game(new GameConfig { RandomSeed = 3, StartPlayer = 1, Shuffle = false,
                 SkipMulligan = true, Player1HeroClass = hero, Player2HeroClass = CardClass.WARRIOR });
@@ -39,17 +40,42 @@ internal static class SecretPlayedMinionProof
             Core2026Proof.Check(secret.Zone == owner.SecretZone && owner.BoardZone.Count == 0,
                 id + " stays hidden after the played minion dies");
 
-            Play(game, enemy, "CORE_BT_156");
-            Core2026Proof.Check(secret.Zone == owner.SecretZone, id + " stays hidden when the played minion is Untouchable");
+            if (id != "ICC_082")
+            {
+                Play(game, enemy, "CORE_BT_156");
+                Core2026Proof.Check(secret.Zone == owner.SecretZone, id + " stays hidden when the played minion is Untouchable");
+            }
 
             var live = (Minion)Play(game, enemy, "CS2_182");
             Core2026Proof.Check(secret.Zone != owner.SecretZone, id + " reveals on a surviving minion");
             Core2026Proof.Check(id switch {
                 "EX1_294" => owner.BoardZone.Single().Card.Id == live.Card.Id,
                 "EX1_609" => live.Damage == 4,
+                "ICC_082" => owner.HandZone.Count(c => c.Card.Id == live.Card.Id) == 2,
                 _ => live.Health == 1
             }, id + " resolves on the surviving minion");
         }
-        Console.WriteLine("PASS Mirror Entity, Snipe and Repentance wait for a surviving, touchable played minion");
+        FrozenCloneAfterRunes(fullHand: false);
+        FrozenCloneAfterRunes(fullHand: true);
+        Console.WriteLine("PASS played-minion secrets handle departed, Dormant and mortally wounded minions");
+    }
+
+    private static void FrozenCloneAfterRunes(bool fullHand)
+    {
+        var game = new Game(new GameConfig { RandomSeed = 3, StartPlayer = 1, Shuffle = false,
+            SkipMulligan = true, Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR });
+        game.StartGame();
+        var owner = game.Player1;
+        var runes = Play(game, owner, "CORE_LOOT_101");
+        var clone = Play(game, owner, "ICC_082");
+        if (fullHand)
+            while (!owner.HandZone.IsFull) Add(owner, "CS2_182");
+        End(game);
+        var victim = Play(game, owner.Opponent, "CS2_231");
+        Core2026Proof.Check(runes.Zone != owner.SecretZone && victim.Zone == owner.Opponent.GraveyardZone,
+            "Explosive Runes triggers first and mortally wounds the played Wisp");
+        Core2026Proof.Check((clone.Zone == owner.SecretZone) == fullHand
+            && owner.HandZone.Count(c => c.Card.Id == victim.Card.Id) == (fullHand ? 0 : 2),
+            "Frozen Clone copies the mortally wounded Wisp while still on board if hand has space");
     }
 }

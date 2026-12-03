@@ -344,7 +344,7 @@ namespace SabberStoneCore.Model.Zones
 			}
 			Auras.ForEach(a => a.EntityAdded(newEntity));
 			AdjacentAuras.ForEach(a => a.BoardChanged = true);
-			if (!newEntity.HasCharge)
+			if (!newEntity.HasCharge && !(newEntity.IsDormant && Actions.DormantRules.HasState(newEntity)))
 			{
 				if (newEntity.IsRush)
 				{
