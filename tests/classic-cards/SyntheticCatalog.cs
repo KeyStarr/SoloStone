@@ -19,6 +19,18 @@ internal static class SyntheticCatalog
                     Tag(GameTag.CLASS, (int)CardClass.NEUTRAL), Tag(GameTag.ATK, 1),
                     Tag(GameTag.HEALTH, 3), Tag(GameTag.COLLECTIBLE, i < 382 ? 1 : 0)));
             }
+            root.SetAttributeValue("schema", 3);
+            var crocolisk = root.Elements("Entity").Single(e => (string)e.Attribute("CardID") == "VAN_CS2_120");
+            crocolisk.SetAttributeValue("base", "CS2_120");
+            crocolisk.Elements("Tag").Single(t => (int)t.Attribute("enumID") == (int)GameTag.HEALTH).Attribute("value").Remove();
+            root.SetAttributeValue("factsSha256", new string('0', 64));
+            root.Save(path);
+            try {
+                ClassicMatchCatalog.ReadCache(path);
+                throw new InvalidOperationException("Classic overlay accepted a different facts hash.");
+            }
+            catch (InvalidDataException) { }
+            root.SetAttributeValue("factsSha256", CardFacts.EmbeddedSha256.Value);
             root.Save(path);
             Environment.SetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE", path);
             var deck = minions.SelectMany(id => Enumerable.Repeat(Cards.FromId("VAN_" + id), 2)).ToList();
@@ -28,6 +40,8 @@ internal static class SyntheticCatalog
             var standard = new Game(new GameConfig { FormatType = FormatType.FT_STANDARD });
             var original = Cards.FromId("CS2_120");
             var variant = Cards.FromId("VAN_CS2_120");
+            if (variant.Health != original.Health || variant.ATK != 1 || original.ATK != 2 || variant.Cost != 0)
+                throw new InvalidDataException("Classic overlay did not inherit, override and omit the expected tags.");
             if (!Cards.IsFormatLegal(variant, FormatType.FT_CLASSIC) ||
                 Cards.IsFormatLegal(original, FormatType.FT_CLASSIC) || Cards.IsFormatLegal(variant, FormatType.FT_STANDARD) ||
                 ClassicMatchCatalog.Resolve(classic, original) != variant || ClassicMatchCatalog.Resolve(standard, original) != original ||

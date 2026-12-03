@@ -1,13 +1,38 @@
 using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
 if (args.SequenceEqual(new[] { "--synthetic" })) { SyntheticCatalog.Run(); return; }
-if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE")))
-    throw new InvalidOperationException("Set SOLOSTONE_CLASSIC_MATCH_CACHE to the local v2 catalog.");
-if (args.SequenceEqual(new[] { "--installed-tables" })) {
+string cache = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
+if (string.IsNullOrEmpty(cache))
+    throw new InvalidOperationException("Set SOLOSTONE_CLASSIC_MATCH_CACHE to the local Classic catalog or facts overlay.");
+if (args.Length == 2 && args[0] == "--overlay-parity") {
+    var expected = ClassicMatchCatalog.ReadCache(args[1]).Root.Elements("Entity").Select(CardLoader.ParseEntity).ToArray();
+    var actual = ClassicMatchCatalog.ReadCache(cache).Root.Elements("Entity").Select(CardLoader.ParseEntity).ToArray();
+    if (expected.Length != 503 || expected.Length != actual.Length)
+        throw new InvalidDataException("Classic overlay changed the catalog size.");
+    foreach (var (original, rebuilt) in expected.Zip(actual)) {
+        if (original.Id != rebuilt.Id || original.AssetId != rebuilt.AssetId || !original.Tags.SequenceEqual(rebuilt.Tags)
+            || !original.ReferencedTags.SequenceEqual(rebuilt.ReferencedTags))
+            throw new InvalidDataException("Classic overlay changed a definition: " + original.Id);
+    }
+    Console.WriteLine($"PASS Classic facts overlay reproduces all {actual.Length} definitions in order.");
+    return;
+}
+if (args.SequenceEqual(new[] { "--installed-tables" }) || args.Length == 2 && args[0] == "--pinned-bootstrap") {
     // Exercise the runtime entry point using the same two locally extracted DBF tables as the client.
-    var source = System.Xml.Linq.XDocument.Load(Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE"));
+    var source = ClassicMatchCatalog.ReadCache(cache);
     Environment.SetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE", null);
+    if (args.Length == 2) {
+        var assets = source.Root.Elements("Entity").ToDictionary(e => (string)e.Attribute("CardID"), e => (int)e.Attribute("ID"));
+        string status = InstalledClassicDefinitions.InstallPinned(args[1], (id, dbf) => assets.TryGetValue(id, out int value) && value == dbf,
+            () => ReadInstalledTables(source));
+        Console.WriteLine("PASS pinned Classic bootstrap: " + status);
+    }
+    else ReadInstalledTables(source).Install();
+}
+
+static InstalledClassicDefinitions ReadInstalledTables(System.Xml.Linq.XDocument source) {
     var catalog = new SabberStoneCore.Loader.InstalledClassicDefinitions();
     foreach (var e in source.Root.Elements("Entity")) {
         int dbf = (int)e.Attribute("ID");
@@ -20,7 +45,7 @@ if (args.SequenceEqual(new[] { "--installed-tables" })) {
             catalog.AddTag(dbf, tag, (int)t.Attribute("value"), t.Name.LocalName == "ReferencedTag");
         }
     }
-    catalog.Install();
+    return catalog;
 }
 var rows = Cards.All.Where(c => c.Id.StartsWith("VAN_", StringComparison.Ordinal)).OrderBy(c => c.AssetId).ToArray();
 Console.WriteLine($"Classic definitions={rows.Length} collectible={rows.Count(c => c.Collectible)}");

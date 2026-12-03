@@ -25,6 +25,29 @@ Remove the process environment variable when finished to return to the ordinary 
 
 `classic-profile-client` also opens a populated save in fresh processes with a missing Classic UI binding or an incomplete card table. It plays and settles Standard, then reopens the save with Classic restored and compares the collection, decks, ladder, purchases and pack counters. An interrupted Classic match releases its slot without a loss. A previously committed pack reveal finishes without drawing again. The launcher suite checks that a missing shared binding still refuses startup. Classic-only binding rows are listed by exact signature in `plugin/classic-bindings.txt`.
 
+### Testing the default Classic facts overlay
+
+The game verifies the installed Classic gameplay definitions against HearthSim build `254477`, then stores a sparse
+overlay at `cache/classic/overlay-254477.xml` under the SoloStone installation. It verifies the cached overlay and native
+card IDs on later launches. The generated data stays on the machine, and startup needs no download. If the installed
+rules differ from the pin, Classic needs an overlay from the pinned source. Standard can still open the same profile.
+
+To test cold and warm starts, begin with the v2 cache above and run this command twice against a new scratch directory.
+
+```powershell
+dotnet run -c Release --project tests/classic-cards/ClassicCards.csproj -- --pinned-bootstrap private/classic-overlay-proof
+```
+
+The first run generates an overlay, and the second reuses it. To provision a compatible client whose rules differ from
+the pin, set `$cardDefs` to the [exact `254477` CardDefs.xml](https://github.com/HearthSim/hsdata/blob/254477/CardDefs.xml)
+and `$install` to your SoloStone installation folder.
+
+```powershell
+python tools/classic_facts_overlay.py --hsdata $cardDefs (Join-Path $install 'cache/classic/overlay-254477.xml')
+```
+
+The tool verifies the source file's SHA-256. Keep the source XML and generated overlay out of Git.
+
 ### Classic NPC deck gauntlet
 
 With the same catalog configured, run a schedule through the shipped NPC pilots on both seats.

@@ -44,7 +44,12 @@ namespace SabberStoneCore.Loader
                     new XAttribute("value", value)));
         }
 
-        public void Install()
+        public void Install() => ClassicMatchCatalog.SetInstalledCatalog(Complete());
+
+        public static string InstallPinned(string cacheFolder, Func<string, int, bool> installed, Func<InstalledClassicDefinitions> readInstalled)
+            => PinnedClassicCatalog.Install(cacheFolder, installed, () => readInstalled().Complete());
+
+        private XDocument Complete()
         {
             foreach (var row in rows) {
                 string id = (string)row.Value.Attribute("CardID");
@@ -52,16 +57,20 @@ namespace SabberStoneCore.Loader
                     !row.Value.Elements("Tag").Any(t => (int)t.Attribute("enumID") == 363))
                     AddTag(row.Key, 363, 1, false);
             }
-            ClassicMatchCatalog.SetInstalledCatalog(new XDocument(root));
+            return new XDocument(root);
         }
 
         public static void InstallCache(string path, Func<string, int, bool> installed)
         {
-            var doc = XDocument.Load(path);
-            if (doc.Root?.Name != "ClassicCatalog" || (string)doc.Root.Attribute("schema") != "2" ||
-                !doc.Root.Elements("Entity").All(e => installed((string)e.Attribute("CardID"), (int)e.Attribute("ID"))))
-                throw new InvalidDataException("Classic cache does not match the installed client.");
+            var doc = ClassicMatchCatalog.ReadCache(path);
+            CheckInstalledIds(doc, installed);
             ClassicMatchCatalog.SetInstalledCatalog(doc);
+        }
+
+        internal static void CheckInstalledIds(XDocument doc, Func<string, int, bool> installed)
+        {
+            if (!doc.Root.Elements("Entity").All(e => installed((string)e.Attribute("CardID"), (int)e.Attribute("ID"))))
+                throw new InvalidDataException("Classic cache does not match the installed client.");
         }
 
         public static void Disable() => ClassicMatchCatalog.Disable();
@@ -106,10 +115,20 @@ namespace SabberStoneCore.Loader
             if (installed != null) return installed;
             string path = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
             if (string.IsNullOrEmpty(path)) return new XDocument(new XElement("ClassicCatalog"));
+            return ReadCache(path);
+        }
+
+        internal static XDocument ReadCache(string path)
+        {
             var doc = XDocument.Load(path);
-            if (doc.Root?.Name != "ClassicCatalog" || (string)doc.Root.Attribute("schema") != "2")
+            if (doc.Root?.Name != "ClassicCatalog")
                 throw new InvalidDataException("Unsupported Classic match catalog.");
-            return doc;
+            switch ((string)doc.Root.Attribute("schema"))
+            {
+                case "2": return doc;
+                case "3": return ClassicFactsOverlay.Expand(doc.Root);
+                default: throw new InvalidDataException("Unsupported Classic match catalog.");
+            }
         }
 
         internal static Card[] Load()

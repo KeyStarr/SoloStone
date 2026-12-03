@@ -14,7 +14,8 @@ internal static class InstalledClassicCatalog
     {
         if (!ClassicCompatibility.Enabled || __instance.NoteMiniGuid?.StartsWith("VAN_", StringComparison.Ordinal) != true) return;
         try { EngineRules(__instance); }
-        catch (Exception error) when (!(error is OutOfMemoryException)) { ClassicCompatibility.Disable("Classic rules: " + error.Message); }
+        // A verified cache can still load. A cold start will report the failed read during catalog setup.
+        catch (Exception error) when (!(error is OutOfMemoryException)) { }
     }
 
     // The pinned CARD table stores enUS first, just as in the offline cache builder.
@@ -26,7 +27,7 @@ internal static class InstalledClassicCatalog
         return values.Length == 0 ? string.Empty : values[0] ?? string.Empty;
     });
 
-    internal static void Configure()
+    internal static string Configure(string cacheFolder)
     {
         var index = GameDbf.GetIndex();
         if (!Enum.IsDefined(typeof(VisualsFormatType), "VFT_CLASSIC") || !Enum.IsDefined(typeof(PegasusShared.FormatType), "FT_CLASSIC") ||
@@ -35,8 +36,13 @@ internal static class InstalledClassicCatalog
         string cache = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
         if (!string.IsNullOrEmpty(cache)) {
             InstalledClassicDefinitions.InstallCache(cache, (id, dbf) => index.GetCardRecord(id)?.ID == dbf);
-            return;
+            return "loaded explicit test cache";
         }
+        return InstalledClassicDefinitions.InstallPinned(cacheFolder, (id, dbf) => index.GetCardRecord(id)?.ID == dbf, ReadInstalled);
+    }
+
+    private static InstalledClassicDefinitions ReadInstalled()
+    {
         var catalog = new InstalledClassicDefinitions();
         foreach (var card in GameDbf.Card.GetRecords())
         {
@@ -46,7 +52,7 @@ internal static class InstalledClassicCatalog
         }
         foreach (var record in GameDbf.CardTag.GetRecords())
             catalog.AddTag(record.CardId, record.TagId, record.TagValue, record.IsReferenceTag);
-        catalog.Install();
+        return catalog;
     }
 }
 #endif

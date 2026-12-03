@@ -118,7 +118,10 @@ internal static class ClientChecks
         // GameDbfIndex answers null for an unknown id. DefLoader.GetEntityDef would raise a client fatal error for one.
         var index = GameDbf.GetIndex();
 #if ENGINE_SOURCE
-        ClassicCompatibility.CheckCatalog(InstalledClassicCatalog.Configure);
+        ClassicCompatibility.CheckCatalog(() => {
+            string status = InstalledClassicCatalog.Configure(Path.Combine(Path.GetDirectoryName(reports), "cache", "classic"));
+            log.LogInfo("CLIENT_CHECK Classic " + status);
+        });
         if (!ClassicCompatibility.Enabled) {
             SabberStoneCore.Loader.InstalledClassicDefinitions.Disable();
             log.LogWarning("CLIENT_CHECK Classic unavailable: " + ClassicCompatibility.UnavailableReason);
