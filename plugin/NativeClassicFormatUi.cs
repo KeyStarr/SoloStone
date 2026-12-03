@@ -1,0 +1,256 @@
+using PegasusShared;
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+
+// The installed popup still sends Classic events, but no longer has a control to send one.
+internal static class NativeClassicFormatUi
+{
+    private const string Icon = "Icon_Classic.mat:0cb55844ed9d9cf428ec3159d69d9ee5";
+    private const string Badge = "SwitchFormatButton_Classic.mat:38fa392aef58eb345981787169443408";
+    private const string Intro = "VO_Innkeeper_Male_Dwarf_ClassicMode_06.prefab:f91da6f7e66fd754fb4e568d15d49116";
+    private static Material icon, badge, previousBadge;
+    private static MeshRenderer badgeOwner;
+    private static Renderer yearOverlay;
+    private static bool yearWasEnabled;
+    private static MeshFilter badgeMesh;
+    private static Mesh previousMesh;
+    private static Transform failedWrapper;
+    private static ManualLogSource log;
+    private static readonly MethodInfo popupEvent = AccessTools.Method(typeof(DeckPickerTrayDisplay), "OnFormatTypePickerPopupEvent", new[] { typeof(string) });
+
+    internal static void Initialize(Harmony harmony, ManualLogSource logger)
+    {
+        log = logger;
+        NativeClassicMedal.Initialize(harmony);
+        ClassicVersusIntro.Initialize(harmony, logger);
+        harmony.Patch(AccessTools.Method(typeof(CollectionManagerDisplay), "AddStandardSetFilters"),
+            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicSetFilter)));
+        harmony.Patch(AccessTools.Method(typeof(CollectionPageManager), "UpdateFiltersForDeck"),
+            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(FilterClassicDeck)));
+        harmony.Patch(AccessTools.Method(typeof(HeroPickerButton), "SetClassIcon"),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(ClassicHeroIcon)));
+        harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "Awake"),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicPages)));
+        harmony.Patch(AccessTools.Method(typeof(SwitchFormatButton), "UpdateIcon"),
+            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RestoreBadge)),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(UpdateBadge)));
+        harmony.Patch(AccessTools.Method(typeof(GameUtils), "IsFormatPlayable", new[] { typeof(VisualsFormatType) }),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(Playable)));
+    }
+
+    private static void AddClassicSetFilter(CollectionManagerDisplay __instance, SetFilterTray ___m_setFilterTray)
+    {
+        if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicCards.Value.Length == 0) return;
+        var set = GameDbf.GetIndex().GetCardSet(TAG_CARD_SET.VANILLA);
+        var callback = (SetFilterItem.ItemSelectedCallback)Delegate.CreateDelegate(typeof(SetFilterItem.ItemSelectedCallback),
+            __instance, AccessTools.Method(typeof(CollectionManagerDisplay), "SetFilterCallback"));
+        ___m_setFilterTray.AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
+            new UnityEngine.Vector2((float)set.FilterIconOffsetX, (float)set.FilterIconOffsetY), callback,
+            new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, FormatType.FT_CLASSIC, false, false);
+    }
+
+    private static void FilterClassicDeck(CollectionPageManager __instance, CollectionDeck __0)
+    {
+        if (NativeUIProbe.IsolatedLaunch && __0?.FormatType == FormatType.FT_CLASSIC)
+            __instance.FilterByCardSets(new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, false);
+    }
+
+    private static Material sepiaHeroIcon;
+
+    private static void ClassicHeroIcon(GameObject ___m_heroClassIcon)
+    {
+        if (!NativeUIProbe.IsolatedLaunch || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.COLLECTIONMANAGER
+            || Options.GetFormatType() != FormatType.FT_CLASSIC || ___m_heroClassIcon == null) return;
+
+        // The current widget draws its normal icon even on the Classic tray. Keep the class's
+        // atlas coordinates on its existing per-renderer material instance.
+        if (sepiaHeroIcon == null)
+            sepiaHeroIcon = LoadMaterial("HeroPickerButton_ClassIcon_Sepia.mat:4d2402d9346fe9e419597ba13270ab7f");
+        var material = ___m_heroClassIcon.GetComponent<Renderer>()?.material;
+        if (material == null || sepiaHeroIcon == null) return;
+        var offset = material.mainTextureOffset;
+        var scale = material.mainTextureScale;
+        int queue = material.renderQueue;
+        material.shader = sepiaHeroIcon.shader;
+        material.CopyPropertiesFromMaterial(sepiaHeroIcon);
+        material.name = sepiaHeroIcon.name + " (Instance)";
+        material.mainTextureOffset = offset;
+        material.mainTextureScale = scale;
+        material.renderQueue = queue;
+    }
+
+    internal static void ReloadHeroes(DeckPickerTrayDisplay tray)
+    {
+        // A format switch updates the valid classes but leaves the previously instantiated hero buttons in place.
+        var load = AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "LoadHeroButtons");
+        tray.StartCoroutine((IEnumerator)load.Invoke(tray, new object[] { null }));
+    }
+
+    private static void AddClassicPages(IDictionary ___m_formatConfig)
+    {
+        if (NativeUIProbe.IsolatedLaunch && !___m_formatConfig.Contains(VisualsFormatType.VFT_CLASSIC))
+            ___m_formatConfig.Add(VisualsFormatType.VFT_CLASSIC, ___m_formatConfig[VisualsFormatType.VFT_STANDARD]);
+    }
+
+    private static void Playable(VisualsFormatType __0, ref bool __result)
+    {
+        if (NativeUIProbe.IsolatedLaunch && __0 == VisualsFormatType.VFT_CLASSIC)
+            __result = LocalDecks.ClassicStarters.Count != 0;
+    }
+
+    private static Material LoadMaterial(string reference)
+    {
+        object loader = NativeUIProbe.RewardAssetLoader;
+        var load = loader.GetType().GetMethods().Single(m => m.Name == "LoadMaterial" && m.GetParameters().Length == 2);
+        return (Material)load.Invoke(loader, new[] { NativeRewardUI.AssetReference(load.GetParameters()[0].ParameterType, reference), false });
+    }
+
+    private static void RestoreBadge(MeshRenderer ___m_buttonRenderer)
+    {
+        if (badgeOwner == null || badgeOwner != ___m_buttonRenderer) return;
+        if (badgeOwner.sharedMaterial == badge) badgeOwner.sharedMaterial = previousBadge;
+        if (yearOverlay != null) yearOverlay.enabled = yearWasEnabled;
+        if (badgeMesh != null) badgeMesh.sharedMesh = previousMesh;
+        yearOverlay = null;
+        badgeMesh = null;
+        previousMesh = null;
+        badgeOwner = null;
+        previousBadge = null;
+    }
+
+    private static void UpdateBadge(SwitchFormatButton __instance, VisualsFormatType ___m_visualsFormatType, MeshRenderer ___m_buttonRenderer)
+    {
+        if (!NativeUIProbe.IsolatedLaunch || ___m_visualsFormatType != VisualsFormatType.VFT_CLASSIC || ___m_buttonRenderer == null) return;
+        try
+        {
+            if (badge == null) badge = LoadMaterial(Badge);
+            if (badge != null)
+            {
+                badgeOwner = ___m_buttonRenderer;
+                previousBadge = badgeOwner.sharedMaterial;
+                badgeOwner.sharedMaterial = badge;
+                var renderers = __instance.GetComponentsInChildren<MeshRenderer>(true);
+                yearOverlay = renderers.FirstOrDefault(r => r.name == "IconYear_Quad");
+                if (yearOverlay != null)
+                {
+                    yearWasEnabled = yearOverlay.enabled;
+                    yearOverlay.enabled = false;
+                }
+                var classicMesh = renderers.FirstOrDefault(r => r != badgeOwner && r.sharedMaterial == badge);
+                var source = classicMesh == null ? null : classicMesh.GetComponent<MeshFilter>();
+                badgeMesh = badgeOwner.GetComponent<MeshFilter>();
+                if (badgeMesh != null)
+                {
+                    previousMesh = badgeMesh.sharedMesh;
+                    if (source != null) badgeMesh.sharedMesh = source.sharedMesh;
+                }
+            }
+        }
+        catch (Exception error) { log.LogWarning("Classic switcher badge: " + error.Message); }
+    }
+
+    internal static void PlayIntro(LocalProfile profile)
+    {
+        var sound = SoundManager.Get();
+        if (sound == null) return;
+        var play = typeof(SoundManager).GetMethods().Single(m => m.Name == "LoadAndPlay" && m.GetParameters().Length == 1);
+        play.Invoke(sound, new[] { NativeRewardUI.AssetReference(play.GetParameters()[0].ParameterType, Intro) });
+        profile.MarkClassicIntroSeen();
+    }
+
+    internal static PegUIElement EnsureButton(Transform popup, DeckPickerTrayDisplay tray)
+    {
+        Transform wrapper = popup.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "FormatWrapper");
+        if (wrapper == null || wrapper == failedWrapper) return null;
+        Transform existing = wrapper.Find("ClassicFormat");
+        if (existing != null) return existing.GetComponentInChildren<PegUIElement>(true);
+        Transform standard = wrapper.Find("StandardFormat"), wild = wrapper.Find("WildFormat"), casual = wrapper.Find("Casual");
+        if (standard == null || wild == null || casual == null) return null;
+        var anchors = new[] { standard.Find("StandardButtonWrapper"), wild.Find("WildButtonWrapper"), casual.Find("CasualButtonWrapper") };
+        Transform banner = wild.Find("WildDescriptionBannerWrapper");
+        if (anchors.Any(a => a == null) || banner == null || anchors[1].Find("WildButton_mesh") == null) return null;
+        var root = new GameObject("ClassicFormat");
+        root.SetActive(false);
+        root.layer = wild.gameObject.layer;
+        root.transform.SetParent(wrapper, false);
+        root.transform.localRotation = wild.localRotation;
+        root.transform.localScale = wild.localScale;
+        root.transform.localPosition = wild.localPosition;
+        try
+        {
+            // Copy only the authored visuals. The Wild Clickable and its disabled-state/event bindings stay on Wild.
+            Transform button = new GameObject("ClassicButtonWrapper").transform;
+            button.gameObject.layer = anchors[1].gameObject.layer;
+            button.SetParent(root.transform, false);
+            button.localPosition = anchors[1].localPosition;
+            button.localRotation = anchors[1].localRotation;
+            button.localScale = anchors[1].localScale;
+            Transform mesh = UnityEngine.Object.Instantiate(anchors[1].Find("WildButton_mesh"), button, false);
+            Transform label = UnityEngine.Object.Instantiate(banner, root.transform, false);
+            var texts = label.GetComponentsInChildren(ProfileFormKit.TextType, true);
+            foreach (var t in label.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("UberText_RenderObject", StringComparison.Ordinal))
+                    UnityEngine.Object.DestroyImmediate(t.gameObject);
+            root.SetActive(true);
+            foreach (Component text in texts)
+            {
+                AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup").SetValue(text, false, null);
+                ProfileFormKit.SetText(text, text.name.EndsWith("_Header", StringComparison.Ordinal)
+                    ? NativeStrings.Get("GLOBAL_CLASSIC", "Classic")
+                    : NativeStrings.Get("GLUE_TOURNAMENT_CLASSIC_DESC", "Build a deck with Classic cards."));
+                ProfileFormKit.UpdateNow(text);
+
+            }
+            if (icon == null) icon = LoadMaterial(Icon);
+            if (icon == null) throw new InvalidOperationException("Classic picker material is unavailable");
+            mesh.GetComponent<Renderer>().sharedMaterial = icon;
+            var bounds = mesh.GetComponent<MeshFilter>().sharedMesh.bounds;
+            var collider = mesh.gameObject.AddComponent<BoxCollider>();
+            collider.center = bounds.center;
+            collider.size = bounds.size;
+            var hit = mesh.gameObject.AddComponent<PegUIElement>();
+            Transform glow = mesh.Find("ButtonHover_Glow");
+            if (glow != null)
+            {
+                hit.AddEventListener(UIEventType.ROLLOVER, _ => glow.gameObject.SetActive(true));
+                hit.AddEventListener(UIEventType.ROLLOUT, _ => glow.gameObject.SetActive(false));
+            }
+            hit.AddEventListener(UIEventType.RELEASE, _ => {
+                if (tray != null && tray.IsModeSwitchShowing)
+                    popupEvent.Invoke(tray, new object[] { "CLASSIC_BUTTON_CLICKED" });
+            });
+
+            // Measure the visible buttons in wrapper space. The three format roots have different authored pivots.
+            var slots = new[] { anchors[0], anchors[1], button, anchors[2] };
+            var centers = anchors.Select(a => wrapper.InverseTransformPoint(a.position)).OrderBy(p => p.x).ToArray();
+            for (int i = 0; i < slots.Length; ++i)
+            {
+                Transform slot = slots[i];
+                Vector3 center = Vector3.Lerp(centers[0], centers[centers.Length - 1], i / 3f);
+                Transform owner = slot.parent;
+                owner.localScale *= 0.75f;
+                Vector3 scaled = wrapper.InverseTransformPoint(slot.position);
+                owner.localPosition += center - scaled;
+            }
+            // These glyph meshes were created after the popup registered its authored children.
+            // A null set registers them for cleanup with the popup's own render pass.
+            var popupRoot = wrapper.GetComponentInParent<Hearthstone.UI.PopupRoot>();
+            if (popupRoot != null)
+                AccessTools.Method(typeof(Hearthstone.UI.PopupRoot), "ApplyPopupRendering")
+                    .Invoke(popupRoot, new object[] { label, null, true, banner.gameObject.layer, true });
+            return hit;
+        }
+        catch (Exception error)
+        {
+            failedWrapper = wrapper;
+            UnityEngine.Object.Destroy(root);
+            log.LogWarning("Classic picker button: " + error.Message);
+            return null;
+        }
+    }
+}

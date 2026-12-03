@@ -316,7 +316,7 @@ static partial class Program
         string bridge=PluginSource("ClientBridge.cs");
         string initialize=bridge.Substring(bridge.IndexOf("public static void Initialize(",StringComparison.Ordinal));
         initialize=initialize.Substring(0,initialize.IndexOf("internal static void OpenSaves()",StringComparison.Ordinal));
-        Check(!initialize.Contains("BindStartupPath") && Regex.IsMatch(initialize,@"#if STANDARD_PROOF\s+OpenSaves\(\);"),"ClientBridge.Initialize binds nothing, except a candidate's fixed snapshot");
+        Check(!initialize.Contains("BindStartupPath") && Regex.Matches(initialize,@"\bOpenSaves\(").Count==1 && Regex.IsMatch(initialize,@"#if STANDARD_PROOF\s+InstallNpcWorld\(\);\s+OpenSaves\(\);"),"ClientBridge.Initialize binds nothing, except a candidate's fixed snapshot");
         string results=PluginSource("NativeResultsUI.cs");
         Check(Regex.IsMatch(results,@"BlockNetCacheRequest\(method\.Name\)\)\s+harmony\.Patch\(method, prefix: new HarmonyMethod\(typeof\(NativeResultsUI\), nameof\(BeforeCacheRequest\)\) \{ priority = Priority\.First \}\);\s+//[^\n]*\n\s+else ClientChecks\.NoteSelfAdapting\(method\);"),"only the observing patches are optional: a blocked NetCache request stays required");
         foreach(string blocked in new[]{"RegisterScreenEndOfGame","RequestNetCacheObject","NetCacheReload_Internal"}) Check(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"plugin-source","client-bindings.txt")).Contains("M\tAssembly-CSharp\tNetCache\t"+blocked+"\t"),"a blocked NetCache request is a V1 row: "+blocked);

@@ -158,32 +158,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
             return;
         }
 #endif
-        NativePlaytest.Root = Reports + @"\";
-        ConfigureLoanerGroupPath(Root);
-        StartupTiming.Mark("card-catalogs");
-#if !SOLOSTONE_INSTALLER || SOLOSTONE_TEST_HOOKS
-        PlaytestQueue.KnobPath = Reports + @"\playtest-opponent";
-#endif
-        DebugScenario.Path = Reports + @"\debug-scenario";
-        DebugScenario.RunId = launch.RunId;
-        DebugScenario.ClearStale(DebugScenario.Path);   // a scenario file never survives into a new launch
-        // Test lanes 1-3 only: lane 0 (the owner's client, test control is live after every deploy) and the Deck never arm the knob.
-        PetPacingKnob.ClearStale(Reports + @"\pet-xp-pacing");
-        // Any -hs-native-ui-host selector (deck) disables it too, whether or not the launch validated as a Deck launch.
-        PetPacingKnob.Path = PetPacingKnob.PathFor(launch.LaneId, launch.Deck || Array.IndexOf(args, "-hs-native-ui-host") >= 0, Reports);
-        PetPacingKnob.RunId = launch.RunId;
-        PlaytestRecord.RecordDirectory = Reports + @"\playtest";
-#if !SOLOSTONE_RELEASE
-        CardDbExport.Root = Reports + @"\control";
-        CosmeticCoinExport.Root = Reports;
-#endif
-        string runId = launch.RunId;
         Logger.LogInfo("ISOLATED identity=" + identity + " localData=" + localData + (launch.Deck ? " host=deck" : ""));
         diagnosticLog = Logger;
-        LocalProfile.DeckRepairLog = message => Logger.LogInfo(message);
-#if !STANDARD_PROOF
-        LocalProfileBackups.Log = message => diagnosticLog.LogWarning(message);
-#endif
         var harmony = new Harmony(HarmonyId);
         var loginIntent = AccessTools.Method(typeof(Network), "SetShouldBeConnectedToAurora");
         var tokenFetch = AccessTools.Method(typeof(Hearthstone.Login.DesktopLoginTokenFetcher), "GetTokenIfAvailable");
@@ -245,6 +221,49 @@ public sealed class OfflineProbe : BaseUnityPlugin
         try { forceBoardStamp = System.IO.File.GetLastWriteTimeUtc(Config.ConfigFilePath); } catch (Exception) { }
 #endif
         StartupTiming.Mark("settings-seed-config");
+#if STANDARD_PROOF
+        InitializeGameplay(harmony, launch, args, identity);
+#else
+        initializeGameplay = () => InitializeGameplay(harmony, launch, args, identity);
+        ClientChecks.ArmCardCheck(Time.realtimeSinceStartup);
+#endif
+    }
+
+#if !STANDARD_PROOF
+    private Action initializeGameplay;
+    private void StartGameplay()
+    {
+        initializeGameplay();
+        initializeGameplay = null;
+    }
+#endif
+
+    private void InitializeGameplay(Harmony harmony, OfflineLaunchContext launch, string[] args, string identity)
+    {
+        string runId = launch.RunId;
+        NativePlaytest.Root = Reports + @"\";
+        ConfigureLoanerGroupPath(Root);
+        StartupTiming.Mark("card-catalogs");
+#if !SOLOSTONE_INSTALLER || SOLOSTONE_TEST_HOOKS
+        PlaytestQueue.KnobPath = Reports + @"\playtest-opponent";
+#endif
+        DebugScenario.Path = Reports + @"\debug-scenario";
+        DebugScenario.RunId = launch.RunId;
+        DebugScenario.ClearStale(DebugScenario.Path);   // a scenario file never survives into a new launch
+        // Test lanes 1-3 only: lane 0 (the owner's client, test control is live after every deploy) and the Deck never arm the knob.
+        PetPacingKnob.ClearStale(Reports + @"\pet-xp-pacing");
+        // Any -hs-native-ui-host selector (deck) disables it too, whether or not the launch validated as a Deck launch.
+        PetPacingKnob.Path = PetPacingKnob.PathFor(launch.LaneId, launch.Deck || Array.IndexOf(args, "-hs-native-ui-host") >= 0, Reports);
+        PetPacingKnob.RunId = launch.RunId;
+        PlaytestRecord.RecordDirectory = Reports + @"\playtest";
+#if !SOLOSTONE_RELEASE
+        CardDbExport.Root = Reports + @"\control";
+        CosmeticCoinExport.Root = Reports;
+#endif
+        LocalProfile.DeckRepairLog = message => Logger.LogInfo(message);
+#if !STANDARD_PROOF
+        LocalProfileBackups.Log = message => diagnosticLog.LogWarning(message);
+#endif
         GoldenPilot.ConfigureLethalHost(launch.Deck);
         Logger.LogInfo("NPC_LETHAL_MODE host=" + (launch.Deck ? "deck" : "windows")
             + " workers=" + (GoldenPilot.ParallelLethalEnabled ? 2 : 1));
@@ -300,7 +319,6 @@ public sealed class OfflineProbe : BaseUnityPlugin
 #if !SOLOSTONE_INSTALLER
         File.WriteAllText(Path.Combine(Reports, "plugin-loaded.txt"), runId + "\n" + identity + "\n" + DateTime.UtcNow.ToString("o"));
 #endif
-        ClientChecks.ArmCardCheck(Time.realtimeSinceStartup);
 #endif
     }
 
@@ -310,7 +328,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
     {
         try
         {
-            ClientChecks.Step step = ClientChecks.Tick(Time.realtimeSinceStartup);
+            ClientChecks.Step step = ClientChecks.Tick(Time.realtimeSinceStartup, StartGameplay);
             if (step == ClientChecks.Step.Waiting) return;
             if (step != ClientChecks.Step.Passed)
             {
@@ -388,7 +406,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
     {
 #if !STANDARD_PROOF
         TickSaveHold();
-        if (!enabled) return;
+        if (!enabled || initializeGameplay != null) return;
 #endif
         NativeReportUI.Update();
         if (startupMilestones) TraceStartupMilestones();

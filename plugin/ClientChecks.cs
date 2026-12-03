@@ -98,7 +98,7 @@ internal static class ClientChecks
         ClientCheckReport.Write(reports, runId, ClientCheckReport.Held, "cards", null);
     }
 
-    internal static Step Tick(float now)
+    internal static Step Tick(float now, Action initializeGameplay)
     {
         if (!armed) return Step.Waiting;
         if (!GameDbf.IsLoaded || DefLoader.Get() == null || !DefLoader.Get().HasLoadedEntityDefs() || GameDbf.GetIndex() == null)
@@ -111,6 +111,11 @@ internal static class ClientChecks
         armed = false;
         // GameDbfIndex answers null for an unknown id. DefLoader.GetEntityDef would raise a client fatal error for one.
         var index = GameDbf.GetIndex();
+#if ENGINE_SOURCE
+        InstalledClassicCatalog.Configure();
+#endif
+        initializeGameplay();
+        ClientBridge.InstallNpcWorld();
         var pool = LocalCardCatalog.ActivePoolIds();
         if (plantedCard != null) pool = pool.Concat(new[] { plantedCard }).ToArray();
         if (pool.Count == 0) return Refuse("cards", "This SoloStone build has no card pool.");

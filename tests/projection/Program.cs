@@ -47,8 +47,15 @@ Check(LocalCardCatalog.Current.Count == 252
 Check(LocalCardCatalog.LegacyGeneratedPublicIds.SequenceEqual(new[] {
     "CS2_tk1", "CS2_mirror", "CS2_101t", "EX1_110t", "skele21"
 }), "legacy generated audit closure is exact");
-object Call(string name, params object[] args) => (type!.GetMethod(name, BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)
-    ?? throw new MissingMethodException(type.FullName, name)).Invoke(null, args)!;
+object Call(string name, params object[] args)
+{
+    var method = type!.GetMethod(name, BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(type.FullName, name);
+    var parameters = method.GetParameters();
+    if (args.Length < parameters.Length && parameters.Skip(args.Length).All(p => p.IsOptional))
+        args = args.Concat(parameters.Skip(args.Length).Select(p => p.DefaultValue)).ToArray();
+    return method.Invoke(null, args)!;
+}
 void Reject(string name, params object[] args) { try { Call(name,args); throw new Exception("accepted invalid " + name); } catch(TargetInvocationException e) { Check(e.InnerException is ArgumentException || e.InnerException is InvalidOperationException,"reject invalid " + name); } }
 Check((long)Call("DeckId","custom") == 910000001L,"custom ID resolves stable reserved native ID");
 Check((long)Call("DeckId","paladin-control") == 910000009L,"last loaner ID resolves stable reserved native ID");
@@ -114,7 +121,7 @@ int loanerCount = NativeUIProjection.ProjectedLoanerKeys(0).Count;
 Check(loanerCount == 11 && NativeUIProjection.ProjectedLoanerKeys(0, "default").Count == 26,
     "release projects eleven Core starter loaners; explicit harness selector enables tests");
 int creationCap = NativeUIProjection.MaximumPersonalDecks;
-Check(creationCap == LocalProfile.MaximumCustomDecks && creationCap + NativeUIProjection.PlayerLoanerCapacity == NativeUIProjection.NativeDeckLimit
+Check(creationCap == LocalProfile.MaximumCustomDecks && creationCap + NativeUIProjection.PlayerLoanerCapacity + LocalDecks.ClassicStarters.Count == NativeUIProjection.NativeDeckLimit
     && loanerCount <= NativeUIProjection.PlayerLoanerCapacity
     && (bool)Call("CanCreateDraft",true,true,true,true,creationCap - 1,L(creationCap - 1))
     && !(bool)Call("CanCreateDraft",true,true,true,true,creationCap,L(creationCap)), "test loaners never reduce the personal creation slots");
@@ -139,8 +146,8 @@ Check(Enumerable.Range(0, cap + 2).All(p => L(p) == loanerCount)
     && !NativeUIProjection.CanAddPersonalDeck(cap, loanerCount)
     && NativeUIProjection.PersonalDeckBlocker(cap, loanerCount) == LocalProfile.PersonalDeckLimitMessage
     && cap + loanerCount <= NativeUIProjection.NativeDeckLimit
-    && !NativeUIProjection.CanAddPersonalDeck(cap - 1, NativeUIProjection.PlayerLoanerCapacity + 1)
-    && NativeUIProjection.PersonalDeckBlocker(cap - 1, NativeUIProjection.PlayerLoanerCapacity + 1) == NativeUIProjection.TrayFullMessage,
+    && !NativeUIProjection.CanAddPersonalDeck(cap - 1, NativeUIProjection.NativeDeckLimit - cap + 1)
+    && NativeUIProjection.PersonalDeckBlocker(cap - 1, NativeUIProjection.NativeDeckLimit - cap + 1) == NativeUIProjection.TrayFullMessage,
     "all loaners at every personal count; session adds stop only at the personal cap (tray ceiling is defence in depth)");
 // #57 review: New Deck needs the native slot gate AND room under the personal cap. With hidden starters (or a test-loaner
 // tray) the 111-slot native gate still has room at 100 personal decks; the personal gate must hide New Deck there.
@@ -1026,8 +1033,9 @@ Check((string)Call("PackTypeForBooster", 975) == "EMERALD_DREAM"
     "release fixtures include active EDR/JAIL and exclude inactive BE");
 var mixedPacks = allPackTypes.Select((packType, index) => (packType, index + 2)).Reverse().ToArray();
 var mixedStacks = PackStacks(mixedPacks);
-Check(mixedStacks.Select(stack => stack.boosterId).SequenceEqual(allPackTypes.Select(FairPackRules.NativeBoosterId))
-    && mixedStacks.Select(stack => stack.count).SequenceEqual(Enumerable.Range(2, allPackTypes.Length)),
+var expectedStacks = mixedPacks.Reverse().GroupBy(pack => FairPackRules.NativeBoosterId(pack.packType))
+    .Select(group => (group.Key, group.First().Item2));
+Check(mixedStacks.SequenceEqual(expectedStacks),
     "mixed inventory projects one real booster per type in Legacy then active pack order");
 Check(mixedStacks[0].boosterId == 1 && mixedStacks[1].boosterId == 713
     && mixedStacks.Select(stack => stack.boosterId).Distinct().Count() == mixedStacks.Count,
@@ -1068,7 +1076,7 @@ Check(((int[])Call("BoosterIdsToZero", Array.Empty<int>(), runningStacks)).Lengt
     "cleanup needs no actors before native tray initializes");
 foreach (string packType in allPackTypes)
 {
-    Check(FairPackRules.IsKnown(packType) && (string)Call("PackTypeForBooster", FairPackRules.NativeBoosterId(packType)) == packType,
+    Check(FairPackRules.IsKnown(packType) && (string)Call("PackTypeForBooster", FairPackRules.NativeBoosterId(packType)) == (packType == FairPackRules.Classic ? FairPackRules.Legacy : packType),
         "native booster round-trips known type " + packType);
     var expected = new[] { (FairPackRules.NativeBoosterId(packType), 1) };
     Check(PackStacks(Array.Empty<(string, int)>(), packType, 1).SequenceEqual(expected),
@@ -1440,8 +1448,9 @@ Check(NativeUIProjection.FormatPickerMode(new[] { "WILD_BUTTON_CLICKED" }, new[]
     && NativeUIProjection.FormatPickerMode(null, new[] { "Background" }) == null,
     "format picker buttons classify by their own events first, then the nearest single-mode name");
 Check(!NativeUIProjection.IsDisabledFormatMode("STANDARD") && !NativeUIProjection.IsDisabledFormatMode("CASUAL")
-    && !NativeUIProjection.IsDisabledFormatMode(null) && new[] { "WILD", "CLASSIC", "TWIST" }.All(NativeUIProjection.IsDisabledFormatMode),
-    "Standard and Casual stay selectable; Wild, Classic and Twist are shown but disabled");
+    && !NativeUIProjection.IsDisabledFormatMode(null) && new[] { "WILD", "TWIST" }.All(NativeUIProjection.IsDisabledFormatMode)
+    && NativeUIProjection.IsDisabledFormatMode("CLASSIC") == (LocalDecks.ClassicStarters.Count == 0),
+    "Classic picker follows catalog availability; Standard and Casual stay selectable, Wild and Twist disabled");
 var dimmedColor = NativeUIProjection.DisabledFormatTint((1f, 0.8f, 0.6f, 0.9f), (0.2f, 0.2f, 0.2f, 1f));
 var dimmedTint = NativeUIProjection.DisabledFormatTint(null, (1f, 1f, 1f, 0.5f));
 Check(dimmedColor.HasValue && dimmedColor.Value.Property == "_Color"

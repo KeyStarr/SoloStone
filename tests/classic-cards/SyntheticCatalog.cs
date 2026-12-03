@@ -1,0 +1,42 @@
+using System.Xml.Linq;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
+using SabberStoneCore.Model;
+
+internal static class SyntheticCatalog
+{
+    internal static void Run()
+    {
+        var path = Path.GetTempFileName();
+        try {
+            var root = new XElement("ClassicCatalog", new XAttribute("schema", 2));
+            string[] minions = "CS2_118 CS2_119 CS2_120 CS2_121 CS2_125 CS2_131 CS2_168 CS2_171 CS2_172 CS2_179 CS2_182 CS2_200 CS2_201 CS2_231 CS2_222".Split(' ');
+            for (int i = 0; i < 503; i++) {
+                string id = i < minions.Length ? "VAN_" + minions[i] : $"VAN_fixture_{i}";
+                root.Add(new XElement("Entity", new XAttribute("CardID", id), new XAttribute("ID", 990000 + i),
+                    Tag(GameTag.CARD_SET, 1646), Tag(GameTag.CARDTYPE, (int)CardType.MINION),
+                    Tag(GameTag.CLASS, (int)CardClass.NEUTRAL), Tag(GameTag.ATK, 1),
+                    Tag(GameTag.HEALTH, 3), Tag(GameTag.COLLECTIBLE, i < 382 ? 1 : 0)));
+            }
+            root.Save(path);
+            Environment.SetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE", path);
+            var deck = minions.SelectMany(id => Enumerable.Repeat(Cards.FromId("VAN_" + id), 2)).ToList();
+            var classic = new Game(new GameConfig { FormatType = FormatType.FT_CLASSIC,
+                Player1Deck = deck.ToList(), Player2Deck = deck.ToList() });
+            var standard = new Game(new GameConfig { FormatType = FormatType.FT_STANDARD });
+            var original = Cards.FromId("CS2_120");
+            var variant = Cards.FromId("VAN_CS2_120");
+            if (!Cards.IsFormatLegal(variant, FormatType.FT_CLASSIC) ||
+                Cards.IsFormatLegal(original, FormatType.FT_CLASSIC) || Cards.IsFormatLegal(variant, FormatType.FT_STANDARD) ||
+                ClassicMatchCatalog.Resolve(classic, original) != variant || ClassicMatchCatalog.Resolve(standard, original) != original ||
+                !Cards.RandomPool(classic).All.Any(c => c.Id == variant.Id) || Cards.RandomPool(standard).All.Any(c => c.Id == variant.Id))
+                throw new InvalidDataException("Synthetic Classic identity, admission or pool isolation failed.");
+            Console.WriteLine("PASS synthetic Classic identity, legality and pools");
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static XElement Tag(GameTag tag, int value) =>
+        new XElement("Tag", new XAttribute("enumID", (int)tag), new XAttribute("value", value));
+}

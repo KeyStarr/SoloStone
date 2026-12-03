@@ -8,17 +8,7 @@ using Hearthstone.UI;
 using PegasusShared;
 using UnityEngine;
 
-// SoloStone plays Standard ranked and Standard Casual (#37; NativeUIProbe.LocalDeckFormat). The deck picker's format toggle
-// opens the native picker, where Standard and Casual are selectable: Wild (and Classic/Twist if a layout shows them)
-// stay visible, greyed and click-dead, with a "Coming later" note on hover. Greyed the native way: Clickable.Active = false
-// plays the button's own authored "inactive" state and stops its click states (as the client disables a widget button);
-// the hover listener stays live, and the art is desaturated and dimmed through property blocks that survive state swaps.
-// Every other way into another mode is coerced:
-// Options.SetFormatType (hero picker, set filter, tutorials) and DeckPickerTrayDisplay.SwitchFormatTypeAndRankedPlayMode
-// (picker events, adventure/set-rotation flows) land on Standard or Casual; the choice is kept in
-// NativeUIProjection.CasualPlayMode (IN_RANKED_PLAY_MODE reads its inverse) and remembered per save.
-// Update runs every frame inside the probe's Update: it never throws; a failure logs once and disables the visual lock
-// (the coercions above still keep the client Standard).
+// The Play picker and Options share the format remembered by the active offline profile.
 internal static class NativeFormatLock
 {
     internal const string ComingLater = "Coming later";
@@ -30,6 +20,7 @@ internal static class NativeFormatLock
     private static bool disabled;
     private static Widget picker;
     private static DeckPickerTrayDisplay pickerTray;
+    private static PegUIElement classicButton;
     private static int nextScanFrame;
     private static string lastReport = "";
     // Picker buttons of the shown popup, keyed by instance id: classified mode and whether it is locked.
@@ -48,6 +39,7 @@ internal static class NativeFormatLock
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
+        NativeClassicFormatUi.Initialize(harmony, logger);
         pickerField = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_formatTypePickerWidget")
             ?? throw new MissingFieldException("DeckPickerTrayDisplay", "m_formatTypePickerWidget");
         stateCollectionField = AccessTools.Field(typeof(Clickable), "m_stateCollection")
@@ -56,6 +48,8 @@ internal static class NativeFormatLock
             ?? throw new MissingFieldException("Clickable", "m_boundsCollider");
         geometryCollidersField = AccessTools.Field(typeof(Clickable), "m_geometryColliders")
             ?? throw new MissingFieldException("Clickable", "m_geometryColliders");
+        harmony.Patch(Required(typeof(Options), "GetFormatType", Type.EmptyTypes),
+            prefix: new HarmonyMethod(typeof(NativeFormatLock), nameof(ReadFormat)));
         harmony.Patch(Required(typeof(Options), "SetFormatType", new[] { typeof(FormatType) }),
             prefix: new HarmonyMethod(typeof(NativeFormatLock), nameof(StandardFormat)));
         harmony.Patch(Required(typeof(DeckPickerTrayDisplay), "SwitchFormatTypeAndRankedPlayMode", new[] { typeof(VisualsFormatType) }),
@@ -70,22 +64,53 @@ internal static class NativeFormatLock
     private static MethodInfo Required(Type type, string name, Type[] args) =>
         AccessTools.Method(type, name, args) ?? throw new MissingMethodException(type.FullName, name);
 
-    private static void StandardFormat(ref FormatType __0)
+    private static float layoutReadyAt;
+    private static FormatType? switchingFormat;
+    internal static void Restore(LocalProfile profile)
     {
-        if (!NativeUIProbe.IsolatedLaunch || __0 == FormatType.FT_UNKNOWN || __0 == NativeUIProbe.LocalDeckFormat) return;
-        log?.LogInfo("NATIVE_FORMAT options " + __0 + " kept " + NativeUIProbe.LocalDeckFormat);
-        __0 = NativeUIProbe.LocalDeckFormat;
+        NativeUIProbe.LocalDeckFormat = profile.IsClassicPreferred && ClassicAvailable ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+        Options.SetFormatType(NativeUIProbe.LocalDeckFormat);
+    }
+
+    private static bool ClassicAvailable => LocalDecks.ClassicStarters.Count != 0;
+
+    // Retail rewrites Classic to Standard in both accessors. Use the same native option
+    // slot for Classic, so the deck tray, header and selection all read the same value.
+    private static bool ReadFormat(ref FormatType __result)
+    {
+        if (!NativeUIProbe.IsolatedLaunch) return true;
+        __result = NativeUIProbe.LocalDeckFormat;
+        return false;
+    }
+
+    private static bool StandardFormat(ref FormatType __0)
+    {
+        if (!NativeUIProbe.IsolatedLaunch) return true;
+        if (switchingFormat.HasValue) __0 = switchingFormat.Value;
+        else if (__0 == FormatType.FT_CLASSIC && ClassicAvailable) NativeUIProbe.LocalDeckFormat = __0;
+        else if (__0 != FormatType.FT_UNKNOWN) __0 = NativeUIProbe.LocalDeckFormat;
+        if (__0 == FormatType.FT_UNKNOWN) return true;
+        NativeUIProbe.LocalDeckFormat = __0;
+        if (__0 != FormatType.FT_CLASSIC) return true;
+        Options.Get().SetEnum(Option.FORMAT_TYPE, __0);
+        return false;
     }
 
     private static void StandardMode(ref VisualsFormatType __0)
     {
         if (!NativeUIProbe.IsolatedLaunch) return;
-        if (__0 != VisualsFormatType.VFT_STANDARD && __0 != VisualsFormatType.VFT_CASUAL)
-        {
-            log?.LogInfo("NATIVE_FORMAT mode " + __0 + " kept VFT_STANDARD");
+        if (__0 != VisualsFormatType.VFT_CASUAL && __0 != VisualsFormatType.VFT_STANDARD
+            && (__0 != VisualsFormatType.VFT_CLASSIC || !ClassicAvailable))
             __0 = VisualsFormatType.VFT_STANDARD;
+        if (!PlayScreen)
+        {
+            if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.COLLECTIONMANAGER)
+                switchingFormat = __0 == VisualsFormatType.VFT_CLASSIC ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+            return;
         }
-        NativeUIProjection.PickerSwitchActive = PlayScreen;
+        NativeUIProjection.PickerSwitchActive = true;
+        switchingFormat = __0 == VisualsFormatType.VFT_CASUAL ? NativeUIProbe.LocalDeckFormat
+            : __0 == VisualsFormatType.VFT_CLASSIC ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
     }
 
     private static bool PlayScreen => SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT;
@@ -93,26 +118,40 @@ internal static class NativeFormatLock
     // Only the Play screen's picker switch is a player choice: it is kept and remembered per save once the switch completes.
     // Finalizer: the single-use switch flag is cleared even when the native body throws (nothing is kept then). Other
     // switch callers (adventure InitMode forcing Wild/Standard) never touch the Standard/Casual choice.
-    private static Exception StandardModeDone(Exception __exception, VisualsFormatType __0)
+    private static Exception StandardModeDone(DeckPickerTrayDisplay __instance, Exception __exception, VisualsFormatType __0)
     {
         NativeUIProjection.PickerSwitchActive = false;
-        if (__exception == null && NativeUIProbe.IsolatedLaunch && PlayScreen) Keep(__0 == VisualsFormatType.VFT_CASUAL);
-        return __exception;
-    }
-
-    private static void Keep(bool casual)
-    {
-        if (NativeUIProjection.CasualPlayMode != casual) NativeUIProjection.CasualPlayMode = casual;
-        try
+        var target = switchingFormat;
+        switchingFormat = null;
+        if (__exception != null && target.HasValue)
         {
-            var profile = LocalLadder.Profile;
-            if (profile != null && profile.PrefersCasual != casual)
+            // The native switch may already have written both options. Recover the previous profile choice.
+            try
             {
-                profile.SetPreferredPlayMode(casual);
-                log?.LogInfo("NATIVE_FORMAT mode " + (casual ? "Casual" : "Standard") + " remembered");
+                var profile = LocalLadder.Profile;
+                NativeUIProjection.CasualPlayMode = profile.PrefersCasual;
+                Restore(profile);
+                Options.SetInRankedPlayMode(!profile.PrefersCasual);
             }
+            catch (Exception error) { log?.LogWarning("NATIVE_FORMAT recovery: " + error.Message); }
         }
-        catch (Exception error) { log?.LogWarning("NATIVE_FORMAT mode not remembered: " + error.Message); }
+        else if (target.HasValue && !PlayScreen)
+            NativeClassicFormatUi.ReloadHeroes(__instance);
+        else if (target.HasValue && PlayScreen)
+        {
+            NativeUIProbe.LocalDeckFormat = target.Value;
+            bool casual = __0 == VisualsFormatType.VFT_CASUAL;
+            NativeUIProjection.CasualPlayMode = casual;
+            try
+            {
+                var profile = LocalLadder.Profile;
+                profile.SetPreferredPlayMode(casual, target == FormatType.FT_CLASSIC);
+                if (__0 == VisualsFormatType.VFT_CLASSIC && !profile.HasSeenClassicIntro)
+                    NativeClassicFormatUi.PlayIntro(profile);
+            }
+            catch (Exception error) { log?.LogWarning("NATIVE_FORMAT " + error.Message); }
+        }
+        return __exception;
     }
 
     // Options.SetInRankedPlayMode: inside a picker switch the requested mode is adopted; every other caller (the deck
@@ -133,6 +172,7 @@ internal static class NativeFormatLock
             var widget = pickerField.GetValue(__instance) as Widget;
             if (!ReferenceEquals(widget, picker)) { Forget(); picker = widget; }
             pickerTray = __instance;
+            layoutReadyAt = Time.unscaledTime + 0.8f;
             nextScanFrame = 0;
             Scan();
         }
@@ -150,7 +190,7 @@ internal static class NativeFormatLock
     {
         disabled = true;
         try { HideNote(); } catch { }
-        log?.LogError("NATIVE_FORMAT picker lock disabled after failure (mode switches still stay Standard): " + error);
+        log?.LogError("NATIVE_FORMAT picker lock disabled after failure (mode restrictions remain active): " + error);
     }
 
     private static void Tick()
@@ -168,13 +208,18 @@ internal static class NativeFormatLock
     {
         HideNote();
         buttons.Clear(); inactiveHides.Clear(); deactivated.Clear(); listening.Clear();
-        picker = null; pickerTray = null;
+        picker = null; pickerTray = null; classicButton = null;
     }
 
     private static void Scan()
     {
         if (picker == null) return;
         Transform root = picker.transform;
+        if (ClassicAvailable && classicButton == null && Time.unscaledTime >= layoutReadyAt)
+        {
+            classicButton = NativeClassicFormatUi.EnsureButton(root, pickerTray);
+            if (classicButton != null) buttons[classicButton.GetInstanceID()] = (classicButton, "CLASSIC");
+        }
         var found = new List<string>();
         // The popup's own Standard button tells "still loading" apart from "this button's inactive state hides it".
         bool standardShown = buttons.Values.Any(button => button.Element != null && button.Mode == "STANDARD"

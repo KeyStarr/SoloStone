@@ -60,6 +60,8 @@ internal sealed class NativeShopPurchase
 {
     // Preserve the spike's STANDARD PMT id; expansion ids are stable across catalogue reordering.
     internal const long ProductId = 1900000001;
+    // Standard already occupies Classic booster 1's slot. Its unused booster 713 slot is reserved for the Classic offer.
+    internal const long ClassicPackProductId = 1900000713;
     internal const int MaxDeckNativeId = 128; // Equals LocalShop.MaxDeckNativeId (ShopTests pin it); test control links this file alone.
     // Reserved local PMT ranges; PmtId refuses anything else, and test control allows exactly these product ids.
     internal static bool IsLocalPmtId(long id) =>
@@ -112,7 +114,8 @@ internal sealed class NativeShopPurchase
         switch (product.Kind)
         {
             case "Pack": id = product.PackType == FairPackRules.Standard
-                ? ProductId : 1900000000L + FairPackRules.NativeBoosterId(product.PackType); break;
+                ? ProductId : product.PackType == FairPackRules.Classic ? ClassicPackProductId
+                : 1900000000L + FairPackRules.NativeBoosterId(product.PackType); break;
             case "CardBack": id = 1910000000L + NativeItemId(product); break;
             case "Coin": id = 1980000000L + NativeItemId(product); break;
             case "HeroSkin": id = 1920000000L + NativeItemId(product); break;

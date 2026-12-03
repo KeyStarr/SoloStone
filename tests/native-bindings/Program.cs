@@ -281,9 +281,17 @@ var hooks = new[] {
     ("CraftingManager", "TellServerAboutWhatUserDid", "NativeCrafting", "AfterClose"),
     ("MassDisenchant", "BlockUI", "NativeCrafting", "MassUnblocked"),
     ("Network", "AckCardSeenBefore", "NativeCollectionStatus", "AckSeen"),
+    ("Options", "GetFormatType", "NativeFormatLock", "ReadFormat"),
+    ("CollectionManagerDisplay", "AddStandardSetFilters", "NativeClassicFormatUi", "AddClassicSetFilter"),
+    ("CollectionPageManager", "UpdateFiltersForDeck", "NativeClassicFormatUi", "FilterClassicDeck"),
+    ("HeroPickerButton", "SetClassIcon", "NativeClassicFormatUi", "ClassicHeroIcon"),
+    ("DeckPickerTrayDisplay", "Awake", "NativeClassicFormatUi", "AddClassicPages"),
+    ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "RestoreBadge"),
+    ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "UpdateBadge"),
     ("Options", "SetFormatType", "NativeFormatLock", "StandardFormat"),
     ("DeckPickerTrayDisplay", "SwitchFormatTypeAndRankedPlayMode", "NativeFormatLock", "StandardMode"),
     ("Options", "SetInRankedPlayMode", "NativeFormatLock", "RankedPlayMode"),
+    ("GameUtils", "IsFormatPlayable", "NativeClassicFormatUi", "Playable"),
     ("DeckPickerTrayDisplay", "ShowFormatTypePickerPopup", "NativeFormatLock", "PickerShown"),
     // Test lanes must not persist or re-apply window geometry in the options file they share with lane 0.
     ("GraphicsManager", "Shutdown", "LaneWindow", "KeepSharedWindowOptions"),
@@ -455,8 +463,11 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         }
         else if (name.StartsWith("___", StringComparison.Ordinal))
         {
-            var field = Field(gameMetadata, typeName, name.Substring(3));
-            expected = field.DecodeSignature(signatures, (object)null) + "&";
+            var declaringType = patchName == "AddClassicSetFilter" && name == "___m_setFilterTray" ? "CollectibleDisplay" : typeName;
+            var field = Field(gameMetadata, declaringType, name.Substring(3));
+            // These picker patches read native fields by value. The other pinned patches require field references.
+            bool readOnlyPickerField = patchName == "AddClassicSetFilter" || patchName == "ClassicHeroIcon" || patchName == "AddClassicPages" || patchName == "RestoreBadge" || patchName == "UpdateBadge";
+            expected = field.DecodeSignature(signatures, (object)null) + (readOnlyPickerField ? "" : "&");
         }
         else
         {
@@ -473,6 +484,9 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         string actual = patchSignature.ParameterTypes[parameter.SequenceNumber - 1];
         bool typeMatches = actual == expected
             || (!expected.EndsWith("&", StringComparison.Ordinal) && actual == expected + "&");
+        // The native dictionary value type is private. The Classic tray only needs its IDictionary interface.
+        if (patchName == "AddClassicPages" && name == "___m_formatConfig" && actual == "IDictionary")
+            typeMatches = expected == "Dictionary`2<VisualsFormatType,VisualFormatTypeConfig>";
         if (!typeMatches) failures.Add(patchName + ": " + name + " type " + actual + " != " + expected);
     }
     if (patchSignature.ReturnType != "Boolean" && patchSignature.ReturnType != "Void")
@@ -541,9 +555,10 @@ if (finalizerSignature.ReturnType != "Exception" || finalizerParameters.Length !
 var modeDone = Method(pluginMetadata, "NativeFormatLock", "StandardModeDone");
 var modeDoneSignature = modeDone.DecodeSignature(signatures, (object)null);
 var modeDoneParameters = Parameters(pluginMetadata, modeDone);
-if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 2
-    || pluginMetadata.GetString(modeDoneParameters[0].Name) != "__exception" || modeDoneSignature.ParameterTypes[0] != "Exception"
-    || pluginMetadata.GetString(modeDoneParameters[1].Name) != "__0" || modeDoneSignature.ParameterTypes[1] != "VisualsFormatType"
+if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 3
+    || pluginMetadata.GetString(modeDoneParameters[0].Name) != "__instance" || modeDoneSignature.ParameterTypes[0] != "DeckPickerTrayDisplay"
+    || pluginMetadata.GetString(modeDoneParameters[1].Name) != "__exception" || modeDoneSignature.ParameterTypes[1] != "Exception"
+    || pluginMetadata.GetString(modeDoneParameters[2].Name) != "__0" || modeDoneSignature.ParameterTypes[2] != "VisualsFormatType"
     || !File.ReadAllText(Path.Combine(root, "plugin/NativeFormatLock.cs")).Contains("finalizer: new HarmonyMethod(typeof(NativeFormatLock), nameof(StandardModeDone))"))
     failures.Add("NativeFormatLock.StandardModeDone: invalid Harmony finalizer signature or registration");
 var pendingSend = Method(gameMetadata, "CollectionDeck", "SendChangesIfPending");
@@ -600,19 +615,14 @@ foreach (var contract in new[] {
     ("AchievementDataModel", "set_DisplayMode", new[] { "AchievementDisplayMode" }, "Void"),
     ("AchievementDataModel", "set_IsLocked", new[] { "Boolean" }, "Void"),
     ("SpellStateAudioSource", "Play", new[] { "SpellState" }, "Void"),
+    ("SoundManager", "Play", new[] { "AudioSource", "SoundDef", "AudioClip", "SoundOptions" }, "Boolean"),
+    ("SoundManager", "PlayClip", new[] { "SoundPlayClipArgs", "Boolean", "SoundOptions" }, "AudioSource"),
     ("SpellStateAudioSource", "PlayNow", Array.Empty<string>(), "Void")
 })
     try { MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures); }
     catch { failures.Add(contract.Item1 + "::" + contract.Item2 + " achievement toast contract changed"); }
 if (Field(gameMetadata, "BnetBar", "m_socialToastBone").DecodeSignature(signatures, (object)null) != "GameObject")
     failures.Add("BnetBar.m_socialToastBone achievement toast host changed");
-foreach (int row in new[] { 0x1474E, 0x1476A })
-{
-    var method = gameMetadata.GetMethodDefinition(MetadataTokens.MethodDefinitionHandle(row));
-    string owner = gameMetadata.GetString(gameMetadata.GetTypeDefinition(method.GetDeclaringType()).Name);
-    if (owner != "SoundManager" || gameMetadata.GetString(method.Name) != (row == 0x1474E ? "Play" : "PlayClip"))
-        failures.Add("SoundManager achievement audio observation token changed: 0x" + row.ToString("X"));
-}
 MethodSignature(pluginMetadata, "NativeAchievementToast", "BeforeHide", new[] { "AchievementToast" }, "Void", signatures);
 MethodSignature(pluginMetadata, "NativeAchievementToast", "BeforeSpellAudio", new[] { "Object", "Boolean&" }, "Void", signatures);
 MethodSignature(pluginMetadata, "NativeAchievementToast", "AfterSpellAudio", new[] { "Exception", "Boolean" }, "Exception", signatures);
@@ -1048,9 +1058,11 @@ if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Upda
     failures.Add("Home update lost its late-bound Journal enforcement and diagnostics");
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "LocalHubStart")).Contains(("NativeHomeUI", "BeginHub")))
     failures.Add("HUB load no longer resets Journal diagnostics");
-// Standard-only presentation: LocalDeckFormat headers/medals/results and the NativeFormatLock picker lock.
+// Native format picker, match formats, medals and results.
 foreach (var contract in new[] {
     ("DeckPickerTrayDisplay", "SwitchFormatTypeAndRankedPlayMode", new[] { "VisualsFormatType" }, "Void"),
+    ("SwitchFormatButton", "UpdateIcon", Array.Empty<string>(), "Void"),
+    ("DeckPickerTrayDisplay", "OnFormatTypePickerPopupEvent", new[] { "String" }, "Void"),
     ("DeckPickerTrayDisplay", "ShowFormatTypePickerPopup", Array.Empty<string>(), "Void"),
     ("DeckPickerTrayDisplay", "get_IsModeSwitchShowing", Array.Empty<string>(), "Boolean"),
     ("GameUtils", "GetStandardSets", Array.Empty<string>(), "TAG_CARD_SET[]"),
@@ -1097,6 +1109,7 @@ foreach (var contract in new[] {
     catch { failures.Add("Options::" + contract.Item1 + " Standard format contract missing"); }
 foreach (var contract in new[] {
     ("DeckPickerTrayDisplay", "m_formatTypePickerWidget", "Widget"), ("DeckPickerTrayDisplay", "m_switchFormatButton", "SwitchFormatButton"),
+    ("SwitchFormatButton", "m_buttonRenderer", "MeshRenderer"), ("SwitchFormatButton", "m_visualsFormatType", "VisualsFormatType"),
     ("Clickable", "m_stateCollection", "WidgetBehaviorStateCollection"), ("GameMgr", "m_nextFormatType", "FormatType"),
     ("Clickable", "m_boundsCollider", "Collider"), ("Clickable", "m_geometryColliders", "List`1<Collider>")
 })
@@ -1366,7 +1379,7 @@ foreach (var (owner, field, type) in new[] {
 })
     try { if (Field(gameMetadata, owner, field).DecodeSignature(signatures, (object)null) != type) failures.Add(owner + "." + field + " Deck field type changed"); }
     catch { failures.Add(owner + "." + field + " Deck field missing"); }
-foreach (var (method, target) in new[] { ("InitializeProbe", "Initialize"), ("Update", "Tick"), ("OnDestroy", "Shutdown") })
+foreach (var (method, target) in new[] { ("InitializeGameplay", "Initialize"), ("Update", "Tick"), ("OnDestroy", "Shutdown") })
     if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "OfflineProbe", method)).Contains(("DeckExperience", target)))
         failures.Add("OfflineProbe::" + method + " does not drive DeckExperience::" + target);
 // Production menus bind exact native owners and never submit diagnostic or transaction shortcuts.
@@ -1501,7 +1514,9 @@ catch (Exception error) { failures.Add("ChoiceCardMgr.ChoiceState opposing revea
     var loanerPath = Method(pluginMetadata, "OfflineProbe", "ConfigureLoanerGroupPath");
     if (StaticOwners(plugin, pluginMetadata, probeInit).Concat(Calls(plugin, pluginMetadata, probeInit).Select(call => call.Type)).Contains("NativeUIProjection"))
         failures.Add("OfflineProbe.InitializeProbe touches NativeUIProjection: its catalogs would initialize before the isolation guard");
-    if (!Calls(plugin, pluginMetadata, probeInit).Contains(("OfflineProbe", "ConfigureLoanerGroupPath"))
+    var gameplay = Method(pluginMetadata, "OfflineProbe", "InitializeGameplay");
+    if (Calls(plugin, pluginMetadata, probeInit).Contains(("OfflineProbe", "ConfigureLoanerGroupPath"))
+        || !Calls(plugin, pluginMetadata, gameplay).Contains(("OfflineProbe", "ConfigureLoanerGroupPath"))
         || (loanerPath.ImplAttributes & System.Reflection.MethodImplAttributes.NoInlining) == 0
         || !StaticOwners(plugin, pluginMetadata, loanerPath).Contains("NativeUIProjection"))
         failures.Add("OfflineProbe.ConfigureLoanerGroupPath no longer isolates the card catalog initialization");
@@ -1616,6 +1631,15 @@ try
     if (positionReward < 0 || punchScale <= positionReward || restScale <= punchScale
         || At(rewardDisplay, "RewardUtils.ShowReward") <= restScale)
         failures.Add("Dungeon Run: native reward display must position the item and pass both animation targets to ShowReward.");
+    var heroIntroIterator = gameMetadata.TypeDefinitions.Select(gameMetadata.GetTypeDefinition)
+        .Select(type => gameMetadata.GetString(type.Name))
+        .Single(name => name.StartsWith("<WaitForHeroesAndStartAnimations>d__", StringComparison.Ordinal));
+    var heroIntroCalls = ClientCalls(MethodSignature(gameMetadata, heroIntroIterator,
+        "MoveNext", Array.Empty<string>(), "Boolean", signatures));
+    if (heroIntroCalls.Count(call => call == "LoadingScreen.IsTransitioning") != 1
+        || heroIntroCalls.Count(call => call == "SoundManager.IsActive") != 3)
+        failures.Add("Classic versus intro expects one reveal and three announcer playback waits");
+
     var showWhenReady = MethodSignature(gameMetadata, gameMetadata.TypeDefinitions.Select(gameMetadata.GetTypeDefinition)
         .Select(type => gameMetadata.GetString(type.Name)).Single(name => name.StartsWith("<ShowTwoScoopWhenReady>d__", StringComparison.Ordinal)),
         "MoveNext", Array.Empty<string>(), "Boolean", signatures);

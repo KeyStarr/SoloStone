@@ -41,7 +41,7 @@ public sealed class LocalLegendDeck {
     public List<LocalSideboard> Sideboards = new List<LocalSideboard>();
     public bool Legacy;
 }
-public enum LocalTierGrantKind { Pack, Token, DeckKit, CardBack, Trophy, LegendDeck, Recipe, Challengers }
+public enum LocalTierGrantKind { Pack, Token, DeckKit, CardBack, Trophy, LegendDeck, Recipe, Challengers, Gold }
 public sealed class LocalTierGrant { public LocalTierGrantKind Kind; public string Ref; public int Count; }
 public sealed class LocalTierReward {
     public string MilestoneId; public bool FirstTime; public string OpponentNpcId; public string OpponentName;
@@ -335,6 +335,7 @@ public sealed class LocalShop
                     HubTheme = EmbeddedJson.Text(row, "HubTheme"), Board = EmbeddedJson.Integer(row, "Board", true), Pet = EmbeddedJson.Text(row, "Pet")
                 };
             }).ToList() };
+        if (!FairPackRules.IsKnown(FairPackRules.Classic)) parsed.Products?.RemoveAll(p => p?.Id == "pack-classic");
         if (root.TryGetValue("CosmeticsSource", out object source)) {
             var metadata = EmbeddedJson.Object(source);
             if (metadata.TryGetValue("ClientHeroSkins", out object skins)) {
@@ -1040,21 +1041,23 @@ public sealed partial class LocalProfile
     private static bool NeedsExpandedDeckCatalog(IEnumerable<string> ids) {
         return ids.Any(id => KnownLedgerCard(id) && !LocalDecks.IsCustomCard(id));
     }
-    internal static LocalDeck LedgerDeck(string name, string hero, IEnumerable<string> ids, IEnumerable<LocalSideboard> sideboards, bool complete) {
+    internal static LocalDeck LedgerDeck(string name, string hero, IEnumerable<string> ids, IEnumerable<LocalSideboard> sideboards, bool complete, string format = null) {
         var cards = ids?.ToArray() ?? throw new ArgumentNullException(nameof(ids));
+        if (format == ClassicFormat) return LocalDecks.ClassicDraft(name, hero, cards, sideboards, complete);
+        if (cards.Any(LocalDecks.IsLegalClassicCard)) throw new InvalidOperationException("Classic cards require a Classic deck.");
         if (!NeedsExpandedDeckCatalog(cards)) return (complete ? LocalDecks.Custom(name, hero, cards) : LocalDecks.Draft(name, hero, cards)).WithSideboards(sideboards, complete);
         LocalShop.ValidateDeck(name, hero, cards, sideboards, complete, standardOnly: false);
         return new LocalDeck(name, hero, cards).WithSideboards(sideboards, complete);
     }
     // The one card universe of a complete personal deck: deck completeness, the start checks and the match itself
     // all use it, so a deck the builder accepts can start (LocalDecks.Custom alone misses pack cards such as CATA_485).
-    internal static LocalDeck PlayableDeck(string name, string hero, IEnumerable<string> ids, IEnumerable<LocalSideboard> sideboards) {
+    internal static LocalDeck PlayableDeck(string name, string hero, IEnumerable<string> ids, IEnumerable<LocalSideboard> sideboards, string format = null) {
         // The expanded ledger path accepts every stored hero; a match needs an implemented one, as Custom requires.
         if (!LocalDecks.PlayerHeroes.Contains(hero)) throw new InvalidOperationException("Unsupported local hero.");
-        return LedgerDeck(name, hero, ids, sideboards, true);
+        return LedgerDeck(name, hero, ids, sideboards, true, format);
     }
     private static readonly Lazy<EngineCard[]> ledgerCards = new Lazy<EngineCard[]>(() => LocalCardCatalog.Current
-        .Concat(LocalShop.StandardCollectionCards)
+        .Concat(LocalShop.StandardCollectionCards).Concat(LocalDecks.ClassicCards.Value)
 #if ENGINE_SOURCE
         // Fabled companions are deck cards outside the collectible pack pool.
         .Concat(SabberStoneCore.CardSets.Client.StandardSets.CollectibleIds
@@ -1123,7 +1126,7 @@ public sealed partial class LocalProfile
         if (p.LegacyUnopenedPacks != 0 || p.UnopenedPacks == null || p.UnopenedPacks.Any(row => row == null || !FairPackRules.IsKnown(row.PackType)
                 || row.Count < 0 || row.Count > 1000000) || p.UnopenedPacks.Sum(row => (long)row.Count) > 1000000
             || p.UnopenedPacks.Select(row => row.PackType).Distinct().Count() != p.UnopenedPacks.Count
-            || p.PackCounters == null || p.PackCounters.Count != FairPackRules.PackTypes.Count + 1
+            || p.PackCounters == null || p.PackCounters.Count(row => row?.PackType != FairPackRules.Classic) != FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic) + 1
             || p.PackCounters.Any(row => row == null || !FairPackRules.IsKnown(row.PackType))
             || p.PackCounters.Select(row => row.PackType).Distinct().Count() != p.PackCounters.Count)
             throw new InvalidOperationException("Invalid typed pack ledger.");
@@ -1276,7 +1279,7 @@ public sealed partial class LocalProfile
                     throw new InvalidOperationException("Invalid class XP receipt.");
                 continue;
             }
-            int after = !ArenaRules.IsRanked(m.Mode) ? stars : NextStars(stars, m.Result);
+            int after = m.Mode != null ? stars : NextStars(stars, m.Result);
             if (m.Ladder == null) {
                 if (m.ClassXpBefore.HasValue || m.ClassXpAfter.HasValue || m.UnlockedCardIds != null || m.ProgressionRuleVersion != 0 || m.TierRewards != null || m.DustReward != 0)
                     throw new InvalidOperationException("Partial historical match receipt.");

@@ -27,6 +27,7 @@ public sealed class FairPackDraw
 public static class FairPackRules
 {
     public const int RuleVersion = 2;
+    public const string Classic = "CLASSIC";
     public const string Standard = "STANDARD";
     public const string Legacy = "LEGACY";
     // Pack rolls are deterministic and a pending pack is re-generated from its seed and sequence when a profile is validated,
@@ -260,6 +261,15 @@ public static class FairPackRules
         pools.Add(Standard, new Pool(pools.Values.SelectMany(p => p.Cards)));
         // Canonical UTF-8: id LF, comma-separated policy-ordered expansion sets LF, newestSet LF.
         string canonicalMeta = metaId + "\n" + string.Join(",", types.Skip(1)) + "\n" + newestSet + "\n";
+        #if ENGINE_SOURCE
+        var classic = Cards.All.Where(c => Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_CLASSIC) && c.Rarity != Rarity.FREE &&
+            c.Id != "VAN_NEW1_016" && c.Id != "VAN_EX1_062" && c.Id != "VAN_EX1_112" && c.Id != "VAN_PRO_001").ToArray();
+        if (classic.Length != 0) {
+            pools.Add(Classic, new Pool(classic));
+            boosters[Classic] = 1;
+            types = Array.AsReadOnly(types.Concat(new[] { Classic }).ToArray());
+        }
+#endif
         return new PackCatalogue(types, newestSet, Hash(Encoding.UTF8.GetBytes(canonicalMeta)), pools, boosters);
     }
 

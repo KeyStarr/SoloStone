@@ -8,6 +8,7 @@
     <GameReferences>$(MSBuildThisFileDirectory)../../references/game</GameReferences>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../shared/ClientTestInputs.cs" />
     <Compile Include="../../plugin/NativeStallClock.cs" Link="NativeStallClock.cs" />
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
     <Reference Include="Blizzard.T5.MiniJSON"><HintPath>../../references/game/Blizzard.T5.MiniJSON.dll</HintPath></Reference>
@@ -43,6 +44,7 @@
     <Compile Include="../../plugin/BotSearch.cs" Link="BotSearch.cs" />
     <Compile Include="../../plugin/BotDriver.cs" Link="BotDriver.cs" />
     <Compile Include="../../plugin/LocalBot.cs" Link="LocalBot.cs" />
+    <Compile Include="../../plugin/LocalCraftingLedger.cs" Link="LocalCraftingLedger.cs" />
     <Compile Include="../../plugin/LocalCrafting.cs" Link="LocalCrafting.cs" />
     <Compile Include="../../plugin/LocalProfile.cs" Link="LocalProfile.cs" />
     <Compile Include="../../plugin/LocalRematch.cs" Link="LocalRematch.cs" />
@@ -66,6 +68,7 @@
     <Reference Include="Assembly-CSharp">
       <HintPath>$(GameReferences)/Assembly-CSharp.dll</HintPath>
     </Reference>
+    <Reference Include="Blizzard.T5.Game" Condition="Exists('$(GameReferences)/Blizzard.T5.Game.dll')"><HintPath>$(GameReferences)/Blizzard.T5.Game.dll</HintPath></Reference>
     <Reference Include="Blizzard.T5.Core"><HintPath>$(GameReferences)/Blizzard.T5.Core.dll</HintPath></Reference>
     <Reference Include="UnityEngine">
       <HintPath>$(GameReferences)/UnityEngine.dll</HintPath>
