@@ -30,7 +30,8 @@ internal static class DormantUnifiedRuleProof
         Sprite();
         HelperlessTimedCondition();
         TimedListenerCopy();
-        Console.WriteLine("PASS dormant unified rule: behaviour copy, timed sleep, Sprite hero-power wake, helperless predicate wake, timed listener copy");
+        TimedListenerTransfer();
+        Console.WriteLine("PASS dormant unified rule: behaviour copy, timed sleep, Sprite hero-power wake, helperless predicate wake, timed listener copy and transfer");
     }
 
     private static void Definitions()
@@ -79,6 +80,28 @@ internal static class DormantUnifiedRuleProof
             Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.DeckZone);
         End(game);
         Core2026Proof.Check(p.Hero.Armor == 6, "both timed sleepers grant armor at the owner's turn end");
+    }
+
+    private static void TimedListenerTransfer()
+    {
+        var game = NewGame(); game.StartGame();
+        var owner = game.CurrentPlayer;
+        var recipient = owner.Opponent;
+        var card = Cards.FromId("EDR_979").Clone();
+        card.Dormant = new DormantDefinition(2, null, "EDR_979e2");
+        var sleeper = (Minion)Entity.FromCard(owner, card, zone: owner.BoardZone);
+        var listener = sleeper.AppliedEnchantments.Single();
+
+        End(game);
+        var draw = Entity.FromCard(recipient, Cards.FromId("CS2_182"), zone: recipient.DeckZone);
+        new ControlTask(EntityType.TARGET).Process(game, recipient, recipient.Hero, sleeper);
+        Core2026Proof.Check(sleeper.Controller == recipient && sleeper.IsDormant
+            && DormantRules.TurnsRemaining(sleeper) == 2, "control transfer preserves the timed sleep");
+        End(game);
+        Core2026Proof.Check(recipient.Hero.Armor == 3 && draw.Zone == recipient.HandZone,
+            "transferred sleeper grants armor and draws at its new controller's first turn end");
+        Core2026Proof.Check(sleeper.AppliedEnchantments.Single() == listener && listener.Controller == recipient,
+            "control transfer rebinds the existing Dormant listener");
     }
 
     // #328: Watfin.Offers builds its suspicious offer as new Card(...) + UseBehaviourFrom(original); the copy must

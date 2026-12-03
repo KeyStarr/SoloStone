@@ -110,7 +110,7 @@ namespace SabberStoneCore.Actions
             if (HasState(minion))
             {
                 if (minion[Mode] == 1) return false;
-                if (minion[Helper] != 0)
+                if (minion[Helper] != 0 || minion[WhileHelper] != 0)
                 {
                     foreach (int id in new[] { minion[Helper], minion[WhileHelper] })
                         if (minion.Game.IdEntityDic.TryGetValue(id, out var entity) && entity is Enchantment actor && actor.Controller != minion.Controller)

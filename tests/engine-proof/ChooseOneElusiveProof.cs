@@ -56,7 +56,8 @@ internal static class ChooseOneElusiveProof
         PlayedKeeper(history: true, transform: false);
         PlayedKeeper(history: true, transform: true);
         PlayedKeeper(history: false, transform: true);
-        CombinedWrath();
+        CombinedWrath(fandralAura: false);
+        CombinedWrath(fandralAura: true);
         IndependentOptionTags();
         Console.WriteLine($"PASS choose one elusive: {minionParents} minion parents ({minionOptions} options) target NEW1_023; " +
             $"{spellParents} spell parents ({spellOptions} options) stay Elusive-blocked; Keeper Moonfire plays through");
@@ -92,18 +93,27 @@ internal static class ChooseOneElusiveProof
         Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, bolt, elusive)), "Fireball still cannot target Faerie Dragon");
     }
 
-    private static void CombinedWrath()
+    private static void CombinedWrath(bool fandralAura)
     {
         var game = NewGame(); game.StartGame();
         var p = game.CurrentPlayer;
         p.BaseMana = 10; p.UsedMana = 0;
-        var faerie = Summon(p.Opponent, "NEW1_023");
+        var elusive = fandralAura ? Summon(p, "CORE_OG_044") : Summon(p.Opponent, "NEW1_023");
         var wrath = Add(p, "CORE_EX1_154");
         var draw = Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.DeckZone);
-        Generic.AddEnchantmentBlock(game, Cards.FromId("JAIL_861e"), p.Hero, wrath);
-        Core2026Proof.Check(wrath[GameTag.CHOOSE_BOTH] == 1, "Noxious Bribe marks Wrath with Choose Both");
+        if (fandralAura)
+        {
+            elusive[GameTag.CANT_BE_TARGETED_BY_SPELLS] = 1;
+            elusive[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] = 1;
+            Core2026Proof.Check(p.ChooseBoth && wrath[GameTag.CHOOSE_BOTH] == 0, "Fandral gives Wrath Choose Both through the controller aura");
+        }
+        else
+        {
+            Generic.AddEnchantmentBlock(game, Cards.FromId("JAIL_861e"), p.Hero, wrath);
+            Core2026Proof.Check(wrath[GameTag.CHOOSE_BOTH] == 1, "Noxious Bribe marks Wrath with Choose Both");
+        }
         Core2026Proof.Check(!p.Options().OfType<PlayCardTask>().Any(t => t.Source?.Id == wrath.Id),
-            "Controller.Options omits combined Wrath when Faerie Dragon is the only minion");
+            $"Controller.Options omits combined Wrath when {elusive.Card.Name} is the only minion");
         Core2026Proof.Check(!game.Process(PlayCardTask.Spell(p, wrath)) && wrath.Zone == p.HandZone
             && p.UsedMana == 0 && draw.Zone == p.DeckZone,
             "engine rejects targetless combined Wrath without spending mana or drawing");
@@ -112,8 +122,8 @@ internal static class ChooseOneElusiveProof
         var options = p.Options().OfType<PlayCardTask>().Where(t => t.Source?.Id == wrath.Id).ToArray();
         Core2026Proof.Check(options.Length == 1 && options[0].Target?.Id == yeti.Id,
             "combined Wrath offers only the ordinary minion");
-        Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, wrath, faerie)) && faerie.Damage == 0,
-            "engine rejects combined Wrath targeting Faerie Dragon");
+        Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, wrath, elusive)) && elusive.Damage == 0,
+            $"engine rejects combined Wrath targeting Elusive {elusive.Card.Name}");
         PlayEntity(game, p, wrath, yeti);
         Core2026Proof.Check(yeti.Damage == 4 && draw.Zone == p.HandZone,
             "combined Wrath resolves both branches on a legal target");

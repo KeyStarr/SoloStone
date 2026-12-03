@@ -602,7 +602,7 @@ namespace SabberStoneCore.Model.Entities
                                     allOptions.Add(PlayCardTask.Any(this, playable, location, playable is Spell ? -1 : i, subOption, skipPrePhase));
                         return;
                     }
-                    bool chooseBoth = playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0;
+                    bool chooseBoth = playable.ChooseOne && Actions.Generic.UsesChooseBoth(playable);
                     Character[] targets = chooseBoth
                         ? playable.ValidPlayTargets.Cast<Character>().ToArray()
                         : GetTargets(card, playable.Card.Type);
