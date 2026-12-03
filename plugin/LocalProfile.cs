@@ -862,6 +862,7 @@ public sealed partial class LocalProfile : IDisposable
         if (data.Pending.DebugScenario) return;
         var next = Snapshot();
         next.Pending.DebugScenario = true;
+        next.Pending.PlacementOpponent = null;
         Commit(next);
     }
 #endif

@@ -642,6 +642,14 @@ public sealed class DebugScenario
     }
 
 #if ENGINE_SOURCE
+#if !SOLOSTONE_RELEASE
+    internal void ValidateSandboxStage()
+    {
+        if (FirstPlayer.HasValue || NpcPet != null || Encounter != null || HumanSkin != null || NpcSkin != null
+            || BoundRunId != null || HumanStartOfGame.Count != 0 || NpcStartOfGame.Count != 0)
+            throw new InvalidOperationException("Launch-only scenario settings cannot be used with sandbox-stage.");
+    }
+#endif
     // Everything Apply needs, checked without touching the game: room for the new deck/hand cards (a hand card also leaves
     // space for that player's next draw, so it is not burned). Returns null when it fits, else the reason.
     public string Validate(EngineGame game)

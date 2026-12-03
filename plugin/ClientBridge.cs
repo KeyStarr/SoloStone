@@ -875,7 +875,7 @@ internal static class ClientBridge
     internal static NativeTestControl.View ReadTestControlView() => NativeTestControl.ReadView(match, matchId);
     internal static MiniJSON.JsonNode OpponentPetsTestState() => NativeOpponentPetsOption.State(match);
     // The in-match card sandbox (`sandbox-stage`): rebuild the live match in place (NativeMatch.SandboxStage). The pending
-    // record is marked DebugScenario first, so a match that was ever sandbox-staged can never settle into progression.
+    // record is marked DebugScenario after preparation and before the swap, so the staged game cannot affect progression.
     internal static Dictionary<string, object> SandboxStageForTest(string requestedMatch, string scenario)
     {
 #if ENGINE_SOURCE
@@ -883,8 +883,7 @@ internal static class ClientBridge
         if (!OwnsLiveMatch || requestedMatch != matchId)
             throw new InvalidOperationException("No active isolated native match");
         var parsed = DebugScenario.Parse(scenario, ClientKnowsCard);
-        LocalLadder.MarkSandboxStage(matchId);
-        return new Dictionary<string, object> { { "applied", match.SandboxStage(parsed) } };
+        return new Dictionary<string, object> { { "applied", match.SandboxStage(parsed, () => LocalLadder.MarkSandboxStage(requestedMatch)) } };
 #else
         throw new NotSupportedException("Sandbox staging requires EngineSource.");
 #endif
@@ -1342,8 +1341,14 @@ internal static class ClientBridge
         try
         {
             NativeTestControl.ObserveSend("option", __0, __1, __2, __3, __4);
+#if !SOLOSTONE_RELEASE
+            string optionMatch = matchId;
+#endif
             Option?.Invoke(__0, __1, __2, __3, __4);
             NativeTestControl.EngineAccepted();
+#if !SOLOSTONE_RELEASE
+            NativeTestControl.RecordAcceptedOption(optionMatch, __0, __1, __2, __3);
+#endif
         }
         catch (TurnExpiredException error) { NativeTestControl.SendRejected(error); }
         catch (Exception error) { NativeTestControl.SendFailed(error); throw; }

@@ -506,9 +506,14 @@ internal static partial class Program
     private sealed class DecisionKinds : IMatchRecorder
     {
         internal readonly List<string> Kinds = new List<string>();
+        internal readonly List<(int Index, int Seed, string Action)> Decisions = new();
         public bool Enabled => true;
         public void OnMulligan(int playerId, IReadOnlyList<int> kept) { }
-        public void OnDecision(GoldenContext context, GoldenDecision trace, string lethal, bool reuse, int nodes, double ms, double slice) => Kinds.Add(trace.DriverKind);
+        public void OnDecision(GoldenContext context, GoldenDecision trace, string lethal, bool reuse, int nodes, double ms, double slice)
+        {
+            Kinds.Add(trace.DriverKind);
+            Decisions.Add((context.DecisionIndex, context.ArtificialSeed, trace.Action.ToString()));
+        }
         public void OnHumanAction(int turn, string action, int index, IReadOnlyList<int> choices, bool conceded) { }
         public void OnEmote(int playerId, string emote, int eventIndex) { }
         public void OnConcession(int playerId, int turn) { }

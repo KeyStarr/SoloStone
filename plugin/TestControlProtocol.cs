@@ -438,9 +438,14 @@ internal sealed class ControlRequest
 #if !SOLOSTONE_RELEASE
     // sandbox-stage's scenario body: DebugScenario key=value lines. Shape only (non-empty, bounded, one key=value per line,
     // printable characters): the real grammar, card ids and client definitions are checked by DebugScenario.Parse in-game.
+    private const int SandboxScenarioLimit = 4096;
+
+    internal T DispatchSandboxStage<T>(Func<string, string, T> stage) =>
+        stage(Text("matchId"), Text("scenario", SandboxScenarioLimit));
+
     private void ScenarioText()
     {
-        string text = Text("scenario", 4096);
+        string text = Text("scenario", SandboxScenarioLimit);
         if (text.Any(ch => ch != '\n' && (char.IsControl(ch) || ch == '\0')))
             throw new FormatException("Invalid scenario text");
         foreach (string row in text.Split('\n'))

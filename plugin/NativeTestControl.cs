@@ -50,6 +50,7 @@ internal sealed partial class NativeTestControl
     private int[] expectedHeld;
     private bool inSubmission, observingSend, engineAccepted;
     private long sends, packets, mutations;
+    private JsonNode lastAcceptedOption;
     private int stableFrames, choiceBoundaryFrames, mulliganFrames, choiceReadyFrames, endTurnFrames;
     private string choiceReadyIdentity, submittedChoiceRevision, endTurnIdentity;
     private string mulliganIdentity, choiceEngineRevision;
@@ -539,6 +540,7 @@ internal sealed partial class NativeTestControl
                         };
                         view.State["idle"] = stableFrames >= 2 && active == null && fault == null;
                         view.State["canAct"] = view.CanAct; view.State["frozen"] = fault != null; view.State["fault"] = fault;
+                        view.State["lastAcceptedOption"] = lastAcceptedOption;
                         view.State["sends"] = sends; view.State["injectedPackets"] = packets; view.State["engineMutations"] = mutations;
                         connection.Reply(Reply(request, "settled", view.State)); return;
                     case "options": RequireMatch(request, view); connection.Reply(Reply(request, "settled", Options(view))); return;
@@ -779,7 +781,7 @@ internal sealed partial class NativeTestControl
                 if (!view.CanAct) throw new InvalidOperationException("Sandbox stage needs a settled player turn");
                 operation.Detail["inputKind"] = "sandbox-stage"; operation.Detail["runId"] = launch.RunId;
                 operation.Detail["matchId"] = view.MatchId;
-                var staged = ClientBridge.SandboxStageForTest(request.Text("matchId"), request.Text("scenario"));
+                var staged = request.DispatchSandboxStage(ClientBridge.SandboxStageForTest);
                 mutations++;
                 operation.Detail["applied"] = staged["applied"];
                 operation.Detail["staged"] = true;
@@ -1142,6 +1144,16 @@ internal sealed partial class NativeTestControl
         bool attributed = current.observingSend;
         current.observingSend = false;
         if (attributed && current.active != null) { current.engineAccepted = true; current.active.Detail["engineAccepted"] = true; }
+    }
+    internal static void RecordAcceptedOption(string matchId, int id, int index, int target, int sub)
+    {
+        var self = current;
+        if (self?.transport == null) return;
+        AssertMainThread();
+        self.lastAcceptedOption = new JsonNode {
+            { "matchId", matchId }, { "send", self.sends }, { "optionsId", id },
+            { "index", index }, { "target", target }, { "sub", sub }
+        };
     }
     internal static void SendFailed(Exception error) { if (current != null) { current.observingSend = false; if (current.active != null) current.Freeze("Engine send failed: " + error.Message); } }
     internal static void SendRejected(TurnExpiredException error)

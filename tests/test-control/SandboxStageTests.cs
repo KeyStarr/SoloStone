@@ -36,9 +36,13 @@ internal sealed partial class NativeTestControl
         // The bounds are inclusive: a 4096-character scenario and every DebugScenario key=value shape ride the wire.
         Check(TestControlProtocol.Parse(Request(",\"matchId\":\"m1\",\"scenario\":\"humanHandMods=EX1_166,3,-,-,-,golden\""))
             .Text("scenario").Contains("golden"), "hand-mod shape parses");
-        string longScenario = "humanDeckTop=" + string.Join(",", System.Linq.Enumerable.Repeat("EX1_166", 10));
-        Check(TestControlProtocol.Parse(Request(",\"matchId\":\"m1\",\"scenario\":\"" + longScenario + "\"")) != null
-            && longScenario.Length < 4096, "a largest legal deckTop rides the wire");
+        const string scenario = "humanMana=10";
+        string comment = "#" + new string('x', 4096 - scenario.Length - 2);
+        string longScenario = comment + "\n" + scenario;
+        var longRequest = TestControlProtocol.Parse(Request(",\"matchId\":\"m1\",\"scenario\":\"" + comment + "\\n" + scenario + "\""));
+        var dispatched = longRequest.DispatchSandboxStage((match, text) => (match, text));
+        Check(dispatched == ("m1", longScenario) && dispatched.text.Length == 4096,
+            "dispatch passes the complete 4096-character scenario to staging");
         Console.WriteLine($"PASS {checks} sandbox-stage protocol checks");
     }
 }
