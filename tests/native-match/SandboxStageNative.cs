@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using PegasusGame;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using NativeOption = PegasusGame.Option;
 
 internal static partial class Program
 {
@@ -91,6 +94,114 @@ internal static partial class Program
         }
         var first = StageAndTakeNpcDecision();
         Check(first.Index == 1 && StageAndTakeNpcDecision() == first, "identical stages repeat the first NPC decision, index and seed");
-        Console.WriteLine("PASS native sandbox stage: first turn, rejected stages, failed guard, repeated NPC decisions and stable pet actors");
+
+        Check(match.NpcPublicEventIndex > 0, "pre-stage actions used the NPC personality-roll index");
+        var oldHumanTurn = typeof(NativeMatch).GetField("npcHumanTurn",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        object oldHistory = oldHumanTurn.GetValue(match);
+        using var writer = new StringWriter();
+        using var journal = new PlaytestRecord(writer, new Dictionary<string, object> { { "type", "header" } });
+        match.Recorder = journal;
+        const string npcCostStage = "npcHand=TLC_248\nnpcHandMods=TLC_248,10,-,-,-\nnpcPlayNext=TLC_248\nnpcMana=10";
+        long sequenceBeforeStage = 0;
+        foreach (string text in new[] { stage, npcCostStage })
+        {
+            long before = journal.LastSequence;
+            match.SandboxStage(DebugScenario.Parse(text), Persist);
+            Check(match.NpcPublicEventIndex == 0 && !ReferenceEquals(oldHistory, oldHumanTurn.GetValue(match)),
+                "each stage resets the public roll index and human turn memory");
+            oldHistory = oldHumanTurn.GetValue(match);
+            Check(journal.LastSequence > Math.Max(before, sequenceBeforeStage), "journal sequence survives staging");
+            sequenceBeforeStage = journal.LastSequence;
+            SendEndTurn(match, packets);
+        }
+        Check(match.DebugScenario.ScriptedNpcPlaysRemaining == 0
+            && match.Game.Player2.BoardZone.Any(card => card.Card.Id == "TLC_248"),
+            "NPC spends ten mana on the staged 11-mana card and consumes npcPlayNext");
+        journal.Dispose();
+        var human = LocalDecks.Get("mage"); var npc = LocalDecks.Get("showcase-demon-hunter-outcast");
+        var config = new GameConfig {
+            Player1Name = "Player", Player2Name = npc.Opponent,
+            Player1HeroCard = Cards.FromId(human.Hero), Player2HeroCard = Cards.FromId(npc.Hero),
+            Player1HeroClass = Cards.FromId(human.Hero).Class, Player2HeroClass = Cards.FromId(npc.Hero).Class,
+            Player1Deck = human.Build(), Player2Deck = npc.Build(),
+            Player1Sideboards = human.Sideboards, Player2Sideboards = npc.Sideboards,
+            RandomSeed = 7, StartPlayer = 1, FormatType = FormatType.FT_WILD, Shuffle = true,
+            SkipMulligan = false, History = true, EnableCorpses = true
+        };
+        var stageRows = new List<string>();
+        foreach (string line in writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            using var document = JsonDocument.Parse(line);
+            var row = document.RootElement;
+            if (row.GetProperty("type").GetString() != "sandbox-stage") continue;
+            string canonical = row.GetProperty("scenario").GetString();
+            stageRows.Add(canonical);
+            var replay = new SabberStoneCore.Model.Game(config.Clone());
+            replay.StartGame();
+            DebugScenario.Parse(canonical).PrepareSandboxStage(replay);
+            Check(row.GetProperty("fingerprint").GetString() == MatchRecorder.Fingerprint(replay)
+                && row.GetProperty("rngState").GetString() == MatchRecorder.RandomState(replay),
+                "replay of stage " + stageRows.Count + " matches state and RNG");
+        }
+        Check(stageRows.SequenceEqual(new[] { stage, npcCostStage }.Select(text => DebugScenario.Parse(text).Canonical())),
+            "two successive stage events record their own canonical scenarios");
+
+        foreach (bool mixedBoard in new[] { false, true })
+        {
+            string board = mixedBoard ? "\nhumanBoard=CS2_182,CATA_185,CORE_BT_156\nnpcBoard=CS2_182,CATA_185,CORE_BT_156"
+                : "\nnpcBoard=CS2_182";
+            match.SandboxStage(DebugScenario.Parse("humanHand=AT_001\nhumanMana=10" + board), Persist);
+            int flameLance = match.Game.Player1.HandZone.Single(card => card.Card.Id == "AT_001").Id;
+            var targets = packets.Last<AllOptions>(14).Options.Single(option => option.MainOption?.Id == flameLance)
+                .MainOption.Targets.Select(target => target.Id).OrderBy(id => id);
+            var yetis = match.Game.Player1.BoardZone.Concat(match.Game.Player2.BoardZone)
+                .Where(card => card.Card.Id == "CS2_182").Select(card => card.Id).OrderBy(id => id);
+            Check(targets.SequenceEqual(yetis), "Flame Lance permits exactly the staged Yetis");
+        }
+
+        match.SandboxStage(DebugScenario.Parse("humanBoard=CS2_171\nhumanBoardStats=6,10\nnpcBoard=CATA_185\nnpcBoardStats=0,1"), Persist);
+        int killer = match.Game.Player1.BoardZone.Single().Id;
+        int victim = match.Game.Player2.BoardZone.Single().Id;
+        var attackOptions = packets.Last<AllOptions>(14);
+        int attack = attackOptions.Options.FindIndex(option => option.Type_ == NativeOption.Type.POWER && option.MainOption?.Id == killer);
+        Check(attack >= 0 && attackOptions.Options[attack].MainOption.Targets.Any(target => target.Id == victim),
+            "staged Charge minion can attack the Elusive victim");
+        match.SendOption(attackOptions.Id, attack, victim, -1, 0);
+        Check(match.Game.Player2.BoardZone.Count == 0
+            && match.Game.Player1.BoardZone.Any(card => card.Id == killer && card.Card.Id == "CATA_185"),
+            "Faceless Replicator transforms the surviving combat killer");
+
+        match.SandboxStage(DebugScenario.Parse("humanHandClear=1\nhumanHand=LOE_029\nhumanMana=10"), Persist);
+        int scarab = match.Game.Player1.HandZone.Single(card => card.Card.Id == "LOE_029").Id;
+        SendFixtureCard(match, packets, "LOE_029", 0);
+        var choice = packets.Last<EntityChoices>(17);
+        Check(choice.Source == scarab && choice.ChoiceType == (int)ChoiceType.GENERAL && choice.Entities.Count > 0,
+            "Jeweled Scarab offers Discover from the played entity");
+        int selected = choice.Entities[0];
+        match.SendChoices(choice.Id, new List<int> { selected });
+        Check(match.Game.Player1.HandZone.Any(card => card.Id == selected), "Discover delivers the selected entity to hand");
+
+        bool failDelivery = false;
+        var broken = new NativeMatch((id, message) => {
+            if (failDelivery) throw new IOException("client send failed");
+            packets.Send(id, message);
+        }, "mage", "warrior", 7) { StartingPlayer = 1, SynchronousNpc = true };
+        broken.Start();
+        broken.SendChoices(packets.Last<EntityChoices>(17).Id, new List<int>());
+        var previousGame = broken.Game;
+        var committedStage = DebugScenario.Parse(stage);
+        string receipt = null;
+        try
+        {
+            failDelivery = true;
+            broken.SandboxStage(committedStage, Persist, applied => receipt = applied);
+            throw new Exception("Stage hid the transport failure");
+        }
+        catch (IOException failure) when (failure.Message == "client send failed") { }
+        Check(receipt == broken.DebugScenarioApplied && receipt != null && broken.DebugScenario == committedStage
+            && broken.Game != previousGame && fixture.Profile.Pending.DebugScenario,
+            "delivery failure happens after the swap and committed stage receipt");
+        Console.WriteLine("PASS native sandbox stage: reset, guard, delivery fault, two replay fingerprints, NPC history, cost override and pet actors");
     }
 }

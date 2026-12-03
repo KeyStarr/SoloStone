@@ -446,7 +446,7 @@ public sealed class NativeMatch
     private long? npcLastPublicValue;
     private long npcTurnStartValue;
     private bool npcBigTurnSeen;
-    private readonly NpcPublicTurn npcHumanTurn = new NpcPublicTurn();
+    private NpcPublicTurn npcHumanTurn = new NpcPublicTurn();
     public int? NpcTurnNodes { get; set; }
     public NpcPresentationSettings PresentationSettings { get; set; } = new NpcPresentationSettings();
     public Func<PegasusGame.UserUI, bool> NativeNpcUserUI { get; set; }
@@ -600,13 +600,18 @@ public sealed class NativeMatch
     private static string ApplyScenarioAndPremiums(EngineGame game, DebugScenario scenario, Dictionary<int, int> premiums)
     {
         string applied = scenario.Apply(game);
+        ResolveScenarioPremiums(game, scenario, premiums);
+        return applied;
+    }
+
+    private static void ResolveScenarioPremiums(EngineGame game, DebugScenario scenario, Dictionary<int, int> premiums)
+    {
         // Resolve requested hand finishes against the actual CardDef before sending it to the client.
         foreach (var staged in scenario.StagedPremiums)
         {
             int resolved = ResolvePremium(staged.Value, game.IdEntityDic[staged.Key].Card);
             if (resolved != 0) premiums[staged.Key] = resolved;
         }
-        return applied;
     }
 
 #if !SOLOSTONE_RELEASE
@@ -618,7 +623,7 @@ public sealed class NativeMatch
     // so staging is one round trip and the client goes straight to the new turn's options. The scenario stays armed
     // (npcPlayNext keeps working through the normal play path), and the caller marks the pending record DebugScenario so the
     // match can never settle into progression. Returns the applied scenario's outcome text.
-    internal string SandboxStage(DebugScenario scenario, Action persistGuard)
+    internal string SandboxStage(DebugScenario scenario, Action persistGuard, Action<string> committed = null)
     {
         if (!started || Game == null) throw new InvalidOperationException("The match has not started.");
         if (Game.State != State.RUNNING) throw new InvalidOperationException("The match is over.");
@@ -629,21 +634,15 @@ public sealed class NativeMatch
         var premiums = new Dictionary<int, int>();
         var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums);
         int coinId = StartingCoinId(next);
-        scenario.ApplyOpening(next);
-        foreach (var decision in next.GetPendingDecisions().ToArray())
-            if (!next.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(decision.Id, decision.ControllerId,
-                decision.Options.Select(option => option.OptionId)), out string error))
-                throw new InvalidOperationException(error);
-        string applied = ApplyScenarioAndPremiums(next, scenario, premiums);
-        next.MainBegin();
-        string raw = scenario.ApplyAfterMainBegin(next);
-        applied = string.Join("; ", new[] { applied, raw }.Where(line => !string.IsNullOrEmpty(line)));
-        if (applied.Length == 0) applied = scenario.Describe();
+        string applied = scenario.PrepareSandboxStage(next);
+        ResolveScenarioPremiums(next, scenario, premiums);
         var pilot = CreateNpcPilot(sandboxNpcDifficulty, out var profile);
         var reset = SandboxStageBlock.Build(next);
 
         persistGuard();
         Game = next;
+        DebugScenario = scenario; DebugScenarioApplied = applied;
+        committed?.Invoke(applied);
         StopNpc();
         npcPilot = pilot; npcProfile = profile;
         // Per-game state a fresh game must not inherit. The transport caches (client view, privacy, proxies, premiums) are
@@ -651,6 +650,7 @@ public sealed class NativeMatch
         // timeline against the new snapshot.
         npcStopped = false; npcTurn = -1; npcConcessionPending = false; npcRunner = null;
         decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null;
+        publicEventIndex = 0; npcHumanTurn = new NpcPublicTurn();
         ResetNpcPresentation();
         timedTurn = -1; npcClockPausedAt = -1; humanAfk = false;
         openingNpcReady = false; openingNpcWaiting = false; openingNpcWaitStarted = -1;
@@ -662,7 +662,6 @@ public sealed class NativeMatch
         rewindPrivacy = null; rewindDerivedPremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null;
         derivedPremiums.Clear(); temporaryHandOrigins.Clear();
         minimumHealth = 30; rewardPlayStartedAt = null; rewardPlayMilliseconds = 0; rewardRewindTurns = null;
-        DebugScenario = scenario; DebugScenarioApplied = applied;
         entityPremiums.Clear();
         foreach (var pair in premiums) entityPremiums.Add(pair.Key, pair.Value);
         // The Coin may have been cleared from the hand, but its original wire identity still applies.
@@ -674,7 +673,8 @@ public sealed class NativeMatch
         rewardPlayStartedAt = RewardClock();
         global::DebugScenario.RecordOutcome("applied", applied, scenario.BoundRunId ?? global::DebugScenario.RunId);
         try { DebugScenarioLog?.Invoke("DEBUG_SCENARIO applied " + applied); } catch (Exception) { }
-        RecordedAction("sandbox-stage");
+        matchRecorder.Write(r => (r as PlaytestRecord)?.OnSandboxStage(scenario.Canonical()));
+        matchRecorder.PostAction(Game);
         // One GAME_RESET block over the fresh game's complete registry (SandboxStageBlock pins the exact rewind-reset shape).
         SendHistory(reset);
         Game.PowerHistory.Last.Clear();

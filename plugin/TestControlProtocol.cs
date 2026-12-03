@@ -440,8 +440,27 @@ internal sealed class ControlRequest
     // printable characters): the real grammar, card ids and client definitions are checked by DebugScenario.Parse in-game.
     private const int SandboxScenarioLimit = 4096;
 
-    internal T DispatchSandboxStage<T>(Func<string, string, T> stage) =>
-        stage(Text("matchId"), Text("scenario", SandboxScenarioLimit));
+    internal void DispatchSandboxStage(ControlOperation operation, Action<string, string, Action<string>> stage,
+        Action onCommitted, Action<string> freeze)
+    {
+        try
+        {
+            stage(Text("matchId"), Text("scenario", SandboxScenarioLimit), applied => {
+                operation.Detail["applied"] = applied;
+                operation.Detail["staged"] = true;
+                onCommitted();
+            });
+            operation.Phase = "settled";
+        }
+        catch (Exception error)
+        {
+            string reason = error.GetBaseException().Message;
+            bool committed = operation.Detail.ContainsKey("staged");
+            operation.Phase = committed ? "fault" : "rejected";
+            operation.Detail["error"] = committed ? "Committed sandbox stage delivery failed: " + reason : reason;
+            if (committed) freeze((string)operation.Detail["error"]);
+        }
+    }
 
     private void ScenarioText()
     {

@@ -876,14 +876,14 @@ internal static class ClientBridge
     internal static MiniJSON.JsonNode OpponentPetsTestState() => NativeOpponentPetsOption.State(match);
     // The in-match card sandbox (`sandbox-stage`): rebuild the live match in place (NativeMatch.SandboxStage). The pending
     // record is marked DebugScenario after preparation and before the swap, so the staged game cannot affect progression.
-    internal static Dictionary<string, object> SandboxStageForTest(string requestedMatch, string scenario)
+    internal static void SandboxStageForTest(string requestedMatch, string scenario, Action<string> committed)
     {
 #if ENGINE_SOURCE
         NativeTestControl.AssertMainThread();
         if (!OwnsLiveMatch || requestedMatch != matchId)
             throw new InvalidOperationException("No active isolated native match");
         var parsed = DebugScenario.Parse(scenario, ClientKnowsCard);
-        return new Dictionary<string, object> { { "applied", match.SandboxStage(parsed, () => LocalLadder.MarkSandboxStage(requestedMatch)) } };
+        match.SandboxStage(parsed, () => LocalLadder.MarkSandboxStage(requestedMatch), committed);
 #else
         throw new NotSupportedException("Sandbox staging requires EngineSource.");
 #endif

@@ -40,9 +40,29 @@ internal sealed partial class NativeTestControl
         string comment = "#" + new string('x', 4096 - scenario.Length - 2);
         string longScenario = comment + "\n" + scenario;
         var longRequest = TestControlProtocol.Parse(Request(",\"matchId\":\"m1\",\"scenario\":\"" + comment + "\\n" + scenario + "\""));
-        var dispatched = longRequest.DispatchSandboxStage((match, text) => (match, text));
-        Check(dispatched == ("m1", longScenario) && dispatched.text.Length == 4096,
-            "dispatch passes the complete 4096-character scenario to staging");
+        var operation = new ControlOperation(longRequest);
+        int commits = 0;
+        string frozen = null;
+        longRequest.DispatchSandboxStage(operation, (match, text, commit) => {
+            Check(match == "m1" && text == longScenario && text.Length == 4096,
+                "dispatch passes the complete 4096-character scenario to staging");
+            commit("humanMana=10");
+        }, () => commits++, reason => frozen = reason);
+        Check(operation.Phase == "settled" && commits == 1 && frozen == null, "successful stage settles");
+        operation = new ControlOperation(staged);
+        staged.DispatchSandboxStage(operation, (_, _, commit) => throw new InvalidOperationException("save failed"),
+            () => commits++, reason => frozen = reason);
+        Check(operation.Phase == "rejected" && !operation.Detail.ContainsKey("staged") && commits == 1 && frozen == null,
+            "failure before the swap rejects without freezing");
+        operation = new ControlOperation(staged);
+        staged.DispatchSandboxStage(operation, (_, _, commit) => {
+            commit("humanMana=10; humanHand=EX1_166");
+            throw new InvalidOperationException("client send failed");
+        }, () => commits++, reason => frozen = reason);
+        Check(operation.Phase == "fault" && commits == 2 && (bool)operation.Detail["staged"]
+            && (string)operation.Detail["applied"] == "humanMana=10; humanHand=EX1_166"
+            && frozen == (string)operation.Detail["error"] && frozen.Contains("client send failed"),
+            "post-swap failure identifies the committed stage and freezes mutations");
         Console.WriteLine($"PASS {checks} sandbox-stage protocol checks");
     }
 }

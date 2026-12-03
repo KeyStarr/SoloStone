@@ -779,15 +779,17 @@ internal sealed partial class NativeTestControl
                     throw new InvalidOperationException("No active isolated native match");
                 if (view.Terminal) throw new InvalidOperationException("The match is already over");
                 if (!view.CanAct) throw new InvalidOperationException("Sandbox stage needs a settled player turn");
-                operation.Detail["inputKind"] = "sandbox-stage"; operation.Detail["runId"] = launch.RunId;
-                operation.Detail["matchId"] = view.MatchId;
-                var staged = request.DispatchSandboxStage(ClientBridge.SandboxStageForTest);
-                mutations++;
-                operation.Detail["applied"] = staged["applied"];
-                operation.Detail["staged"] = true;
-                operation.Phase = "settled";
             }
             catch (Exception error) { Reject(operation, error.GetBaseException().Message); }
+            if (!operation.Finished)
+            {
+                operation.Detail["inputKind"] = "sandbox-stage"; operation.Detail["runId"] = launch.RunId;
+                operation.Detail["matchId"] = view.MatchId;
+                request.DispatchSandboxStage(operation, ClientBridge.SandboxStageForTest, () => {
+                    mutations++;
+                    ResetSampling();
+                }, reason => Freeze(reason, view.MatchId));
+            }
         }
         OperationReply(envelope.Connection, request, operation);
     }
@@ -1170,9 +1172,9 @@ internal sealed partial class NativeTestControl
         self.mulliganReleasePending = false;
         self.ResetSampling();
     }
-    private void LatchFault(string reason)
+    private void LatchFault(string reason, string matchId = null)
     {
-        if (fault == null) faultMatchId = active?.Request.Text("matchId")
+        if (fault == null) faultMatchId = matchId ?? active?.Request.Text("matchId")
             ?? (LocalLadder.Screen == "Playing" ? LocalLadder.MatchId : null);
         fault = reason;
     }
@@ -1227,9 +1229,9 @@ internal sealed partial class NativeTestControl
         try { var front = GameState.Get(); front?.SetSelectedOptionTarget(0); front?.SetSelectedOptionPosition(0); }
         catch (Exception error) { log.LogWarning("TEST_CONTROL drag selection reset: " + error.GetBaseException().Message); }
     }
-    private void Freeze(string reason)
+    private void Freeze(string reason, string matchId = null)
     {
-        AssertMainThread(); LatchFault(reason);
+        AssertMainThread(); LatchFault(reason, matchId);
         if (active != null)
         {
             active.Phase = "fault"; active.Detail["error"] = reason;
