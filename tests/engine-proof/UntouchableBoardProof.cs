@@ -1,4 +1,5 @@
 using SabberStoneCore.Enums;
+using SabberStoneCore.Conditions;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using static Core2026Proof;
@@ -46,6 +47,24 @@ internal static class UntouchableBoardProof
     internal static void Run()
     {
         var failures = new List<string>();
+
+        Parts(failures, "shared conditions", () => {
+            var g = QuestLifecycleProof.Fixture(); var owner = g.CurrentPlayer;
+            var source = Add(owner, "CS2_182");
+            Asleep(owner, "BOT_066"); Portal(owner.Opponent); Sleeper(owner.Opponent);
+            Verify(!SelfCondition.IsControllingRace(Race.DRAGON).Eval(source), "sleeping dual-type Dragon is skipped");
+            Verify(SelfCondition.IsZoneCount(Zone.PLAY, 0).Eval(source), "own board excludes dormant minions");
+            Verify(SelfCondition.IsOpZoneCount(Zone.PLAY, 0).Eval(source)
+                && SelfCondition.IsOpBoardCount(0).Eval(source), "opponent board excludes sleepers and permanents");
+            Verify(SelfCondition.IsZoneCount(Zone.HAND, owner.HandZone.Count).Eval(source)
+                && SelfCondition.IsOpZoneCount(Zone.DECK, owner.Opponent.DeckZone.Count).Eval(source),
+                "non-board zone counts stay raw");
+            Summon(owner, "BOT_066"); Summon(owner.Opponent, "CS2_182");
+            Verify(SelfCondition.IsControllingRace(Race.DRAGON).Eval(source)
+                && SelfCondition.IsZoneCount(Zone.PLAY, 1).Eval(source)
+                && SelfCondition.IsOpZoneCount(Zone.PLAY, 1).Eval(source)
+                && SelfCondition.IsOpBoardCount(1).Eval(source), "shared conditions see active minions");
+        });
 
         // "Costs (1) less for each enemy minion": 3 ordinary minions, a permanent and a sleeper cost 3, not 5.
         foreach (var (id, baseCost) in new[] { ("BE_733", 8), ("TIME_715", 5) })

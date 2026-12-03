@@ -290,9 +290,9 @@ namespace SabberStoneCore.CardSets
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = new SelfCondition(p =>
 					{
-						if (p.Controller.BoardZone.Count < 4)
+						if (p.Controller.BoardZone.CountExceptUntouchables < 4)
 							return false;
-						string[] boards = p.Controller.BoardZone.Select(m => m.Card.Id).OrderBy(x => x).ToArray();
+						string[] boards = p.Controller.BoardZone.Interactable.Select(m => m.Card.Id).OrderBy(x => x).ToArray();
 						for (int i = 0; i < boards.Length - 3; i++)
 							if (boards[i] == "ICC_829t2")
 								return boards[i + 3] == "ICC_829t5";
@@ -1269,9 +1269,11 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
 					SingleTask = ComplexTask.Create(
-						new ConditionTask(EntityType.SOURCE, SelfCondition.IsHandFull),
-						new FlagTask(false, ComplexTask.Secret(
-							new CopyTask(EntityType.EVENT_SOURCE, Zone.HAND, 2))))
+						new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
+						new FlagTask(true, ComplexTask.Create(
+							new ConditionTask(EntityType.SOURCE, SelfCondition.IsHandFull),
+							new FlagTask(false, ComplexTask.Secret(
+								new CopyTask(EntityType.EVENT_SOURCE, Zone.HAND, 2))))))
 				}
 			}));
 

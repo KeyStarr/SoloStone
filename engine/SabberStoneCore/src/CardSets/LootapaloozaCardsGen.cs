@@ -465,6 +465,7 @@ namespace SabberStoneCore.CardSets
 					new IncludeTask(EntityType.SOURCE),
 					new FuncPlayablesTask(p =>
 					{
+						// untouchable-ok: Physical edges control selection; the selected slots are checked below.
 						BoardZone board = p[0].Controller.Opponent.BoardZone;
 						if (board.HasLocations)
 						{
@@ -1919,9 +1920,8 @@ namespace SabberStoneCore.CardSets
 				PowerTask = ComplexTask.Create(
 					new ConditionTask(EntityType.SOURCE, new SelfCondition(p =>
 					{
-						BoardZone board = p.Controller.BoardZone;
-						if (board.Count < 5) return false;
-						string[] ids = board.Select(x => x.Card.Id).OrderBy(x => x).ToArray();
+						if (p.Controller.BoardZone.CountExceptUntouchables < 5) return false;
+						string[] ids = p.Controller.BoardZone.Interactable.Select(x => x.Card.Id).OrderBy(x => x).ToArray();
 						if (!ids.Contains("NEW1_009")) return false;
 						int index = Array.IndexOf(ids, "CS2_050");
 						if (index < 0) return false;

@@ -20,7 +20,7 @@ namespace SabberStoneCore.Model
             Conditions.SelfCondition awakenCondition = null)
         {
             if (turns < 0) throw new ArgumentOutOfRangeException(nameof(turns));
-            if (string.IsNullOrEmpty(conditionId)) throw new ArgumentException(nameof(conditionId));
+            if (!turns.HasValue && string.IsNullOrEmpty(conditionId)) throw new ArgumentException(nameof(conditionId));
             Turns = turns; ConditionId = conditionId; WhileDormantId = whileDormantId; OnAwaken = onAwaken;
             AwakenCondition = awakenCondition;
         }
@@ -69,9 +69,11 @@ namespace SabberStoneCore.Actions
         internal static void Validate(Card owner, System.Collections.Generic.IDictionary<string, Card> cards)
         {
             var definition = owner.Dormant;
-            if (owner.Type != CardType.MINION || !cards.TryGetValue(definition.ConditionId, out var condition)
-                || condition.Type != CardType.ENCHANTMENT || definition.AwakenCondition == null && condition[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 1
-                || definition.Turns > 0 && condition[(GameTag)451] != definition.Turns)
+            if (owner.Type != CardType.MINION ||
+                (!string.IsNullOrEmpty(definition.ConditionId) &&
+                 (!cards.TryGetValue(definition.ConditionId, out var condition) || condition.Type != CardType.ENCHANTMENT
+                  || definition.AwakenCondition == null && condition[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 1
+                  || definition.Turns > 0 && condition[(GameTag)451] != definition.Turns)))
                 throw new ArgumentException("Invalid Dormant definition/condition: " + owner.Id);
             if (definition.WhileDormantId != null && (!cards.TryGetValue(definition.WhileDormantId, out var helper) || helper.Type != CardType.ENCHANTMENT))
                 throw new ArgumentException("Invalid Dormant listener: " + owner.Id);
@@ -111,8 +113,9 @@ namespace SabberStoneCore.Actions
                             actor.RebindController(minion.Controller);
                     return false;
                 }
+                int condition = minion[Condition];
                 return Make(minion, minion[Mode] == 2 ? (int?)minion[Remaining] : null,
-                    Cards.FromAssetId(minion[Condition]).Id, minion);
+                    condition == 0 ? null : Cards.FromAssetId(condition).Id, minion);
             }
             var definition = minion.Card.Dormant;
             if (definition == null) return false;
@@ -125,12 +128,12 @@ namespace SabberStoneCore.Actions
             if (turns <= 0) throw new ArgumentOutOfRangeException(nameof(turns));
             if (minion == null || minion.Zone != minion.Controller.BoardZone || minion.ToBeDestroyed
                 || minion.Health <= 0 || source != null && source.Game != minion.Game || !minion.Controller.BoardZone.Slots.Contains(minion)) return false;
-            var condition = ConditionCard(conditionId);
-            if (minion.IsDormant && HasState(minion) && minion[Helper] != 0
-                && minion[Condition] == condition.AssetId && minion[Mode] == (turns.HasValue ? 2 : 3)
+            var condition = turns.HasValue && string.IsNullOrEmpty(conditionId) ? null : ConditionCard(conditionId);
+            int conditionDbf = condition?.AssetId ?? 0;
+            if (minion.IsDormant && HasState(minion) && (condition == null || minion[Helper] != 0)
+                && minion[Condition] == conditionDbf && minion[Mode] == (turns.HasValue ? 2 : 3)
                 && (!turns.HasValue || minion[Remaining] == turns.Value)) return false;
             RemoveHelpers(minion);
-            minion.RemoveDormantCondition();
             minion.ActivatedTrigger?.Remove();
             minion.OngoingEffect?.Remove();
             foreach (var aura in minion.Controller.BoardZone.Auras.ToArray()) aura.DeApply(minion);
@@ -139,13 +142,18 @@ namespace SabberStoneCore.Actions
             minion.Game.RushMinions.Remove(minion.Id);
             minion[Mode] = turns.HasValue ? 2 : 3;
             minion[Remaining] = turns ?? 0;
-            minion[Condition] = condition.AssetId;
+            minion[Condition] = conditionDbf;
             minion[EntryTurn] = minion.Game.Turn;
             minion[GameTag.DORMANT] = 1;
             minion[GameTag.DORMANT_VISUAL] = 1;
             minion[GameTag.UNTOUCHABLE] = 1;
-            var helper = Enchantment.GetInstance(minion.Controller, source as IPlayable ?? minion, minion, condition);
-            minion[Helper] = helper.Id;
+            // Some timed sleepers display their clock on the minion itself.
+            if (condition != null)
+            {
+                var helper = Enchantment.GetInstance(minion.Controller, source as IPlayable ?? minion, minion, condition);
+                minion[Helper] = helper.Id;
+                if (!minion.IsSilenced) condition.Power?.Trigger?.Activate(helper);
+            }
             if (!minion.IsSilenced && minion.Card.Dormant?.WhileDormantId != null)
             {
                 var card = ConditionCard(minion.Card.Dormant.WhileDormantId);
@@ -250,7 +258,7 @@ namespace SabberStoneCore.Actions
             minion[GameTag.DORMANT] = 0; minion[GameTag.DORMANT_VISUAL] = 0; minion[GameTag.UNTOUCHABLE] = 0;
             // Publish before bounce/reset drops the override; native SHOW merges omitted tags.
             minion[GameTag.DORMANT_AWAKENED_THIS_TURN] = 0;
-            if (minion.Card.Dormant != null || minion.Card.Id == "CORE_BT_156" || minion.Card.Id == "EDR_469")
+            if (minion.Card.Dormant != null)
                 minion[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
             minion[Mode] = 0; minion[Remaining] = 0; minion[Condition] = 0; minion[LastTick] = 0;
             minion.AttackableByRush = false;

@@ -221,11 +221,6 @@ namespace SabberStoneCore.Model.Zones
                 for (int i = Auras.Count - 1; i >= 0; i--) Auras[i].EntityAdded(entity);
             }
             entity.BoardEntryTurn = Game.Turn;
-            if (!Actions.DormantRules.HasState(entity))
-            {
-                entity.StartDormant();
-                entity.EnsureDormantCondition();
-            }
 
 			if (entity.Controller == Game.CurrentPlayer && !(entity.IsDormant && Actions.DormantRules.HasState(entity)))
 			{

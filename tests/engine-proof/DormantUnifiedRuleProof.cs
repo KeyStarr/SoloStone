@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
+using static Core2026Proof;
+
+// Issues #328 and #289: one Dormant rule. A card built as a behaviour copy of a Dormant original (Watfin's mutated
+// offers) keeps its DormantDefinition (#328), and the two id-scoped sleepers — Imprisoned Vilefiend (CORE_BT_156)
+// and Slumbering Sprite (EDR_469) — run on Card.Dormant + DormantRules like every other Dormant card, with no
+// hardcoded ids left in Minion.StartDormant/DormantRules.LeavePlay (#289). Their pinned behaviour stays covered by
+// the dormant suite; this proof pins the unified entry points and the behaviour-copy path.
+internal static class DormantUnifiedRuleProof
+{
+    private static Game NewGame() => new Game(new GameConfig { RandomSeed = 23, StartPlayer = 1, Shuffle = false,
+        SkipMulligan = true, History = true, Logging = false,
+        Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.WARRIOR });
+
+    [GroupProof("dormant-unified-rule")]
+    internal static void Run()
+    {
+        Definitions();
+        BehaviourCopy();
+        Vilefiend();
+        Sprite();
+        Console.WriteLine("PASS dormant unified rule: definitions installed; behaviour copy keeps Dormant; Vilefiend 2-start sleep; Sprite hero-power wake");
+    }
+
+    private static void Definitions()
+    {
+        var vilefiend = Cards.FromId("CORE_BT_156");
+        var sprite = Cards.FromId("EDR_469");
+        Core2026Proof.Check(vilefiend.Dormant != null && vilefiend.Dormant.Turns == 2, "Imprisoned Vilefiend carries a 2-start DormantDefinition");
+        Core2026Proof.Check(sprite.Dormant != null && sprite.Dormant.Turns == null, "Slumbering Sprite carries an external-condition DormantDefinition");
+        Core2026Proof.Check(Cards.FromId("EDR_469e").Power.Trigger != null, "Sprite condition helper keeps its INSPIRE awaken trigger");
+    }
+
+    // #328: Watfin.Offers builds its suspicious offer as new Card(...) + UseBehaviourFrom(original); the copy must
+    // keep the original's Dormant definition or a copied Ash Worm would enter play active.
+    private static void BehaviourCopy()
+    {
+        var original = Cards.FromId("MEND_040");
+        Core2026Proof.Check(original.Dormant != null && original.Dormant.AwakenCondition != null, "Ash Worm sleeps until the board is full");
+        var tags = new Dictionary<GameTag, int>(original.Tags);
+        tags.Remove(GameTag.COLLECTIBLE);
+        var raw = tags.Select(x => new Tag(x.Key, x.Value)).ToArray();
+        var custom = new Card("JAIL_EVENT_100t", 133446, raw, new Dictionary<PlayReq, int>(),
+            original.Entourage.ToArray(), original.RefTags.Select(x => new Tag(x.Key, x.Value)).ToArray(), preserveText: true);
+        custom.Implemented = true; custom.UseBehaviourFrom(original);
+        Core2026Proof.Check(custom.Dormant == original.Dormant, "UseBehaviourFrom copies the Dormant definition (#328)");
+
+        var game = NewGame(); game.StartGame();
+        var p = game.Player1;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var worm = (Minion)Entity.FromCard(p, custom);
+        Generic.SummonBlock(game, worm, -1, null);
+        game.DeathProcessingAndAuraUpdate();
+        Core2026Proof.Check(worm.IsDormant && worm.Untouchable && worm[GameTag.DORMANT] == 1, "behaviour-copied Ash Worm enters Dormant");
+        Core2026Proof.Check(!p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Source?.Id == worm.Id),
+            "sleeping copy cannot attack");
+        while (!p.BoardZone.IsFull) Summon(p, "CS2_182");
+        game.DeathProcessingAndAuraUpdate();
+        Core2026Proof.Check(!worm.IsDormant && !worm.Untouchable, "Ash Worm wakes when the board fills");
+    }
+
+    // Vilefiend displays its timer directly on the minion.
+    private static void Vilefiend()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.Player1;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var m = (Minion)Add(p, "CORE_BT_156");
+        PlayEntity(game, p, m);
+        Core2026Proof.Check(m.IsDormant && DormantRules.HasState(m) && m[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2,
+            "Vilefiend sleeps two owner starts through DormantRules");
+        Core2026Proof.Check(m.AppliedEnchantments?.Count is null or 0, "Vilefiend uses its own timer without a helper");
+        End(game);
+        Core2026Proof.Check(m[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2, "opponent start does not tick");
+        End(game);
+        Core2026Proof.Check(m[GameTag.TAG_SCRIPT_DATA_NUM_1] == 1 && m.IsDormant, "first owner start ticks to one");
+        End(game); End(game);
+        Core2026Proof.Check(!m.IsDormant, "second owner start awakens");
+        // Clone parity for the migrated sleeper.
+        var cloneGame = NewGame(); cloneGame.StartGame();
+        var q = cloneGame.Player1;
+        q.BaseMana = 10; q.UsedMana = 0;
+        var sleeper = (Minion)Add(q, "CORE_BT_156");
+        PlayEntity(cloneGame, q, sleeper);
+        End(cloneGame);
+        var clone = cloneGame.CloneExact(history: true);
+        End(clone); End(clone); End(clone); End(clone);
+        Core2026Proof.Check(!((Minion)clone.IdEntityDic[sleeper.Id]).IsDormant && sleeper.IsDormant && sleeper[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2,
+            "cloned Vilefiend wakes independently while the source keeps its clock");
+    }
+
+    // #289: the external-condition sleeper wakes from its INSPIRE helper through DormantRules.Awaken.
+    private static void Sprite()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.Player1;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var m = (Minion)Add(p, "EDR_469");
+        PlayEntity(game, p, m);
+        Core2026Proof.Check(m.IsDormant && DormantRules.HasState(m), "Sprite sleeps through DormantRules");
+        var helper = m.AppliedEnchantments.SingleOrDefault(e => e.Card.Id == "EDR_469e");
+        Core2026Proof.Check(helper != null && helper.ActivatedTrigger != null && helper.Target == m && helper.Creator == m,
+            "Sprite INSPIRE helper attached to its parent");
+        End(game); End(game);
+        p.UsedMana = 0;
+        Core2026Proof.Check(game.Process(HeroPowerTask.Any(p)), "owner hero power accepted");
+        Core2026Proof.Check(!m.IsDormant && !(m.AppliedEnchantments?.Any(e => e.Card.Id == "EDR_469e") ?? false),
+            "successful owner power awakens the Sprite and retires the helper");
+    }
+}

@@ -83,7 +83,8 @@ namespace SabberStoneCore.Actions
                 card[PayloadRules.Stored] = 0;
                 // Publish the private destination before cost/SHOW packets, including delayed flushes.
                 card[GameTag.ZONE] = (int)Zone.HAND;
-                card.Cost = System.Math.Max(0, card.Cost - 1);
+                // Use the existing cost enchantment effect without creating an actor linked to the hidden return.
+                Cards.FromId("JAIL_875e").Power.Enchant.ActivateTo(card, 1);
                 Generic.AddHandPhase(controller, card);
                 if (controller.Game.History) controller.Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }

@@ -46,6 +46,11 @@ namespace SabberStoneCore.Actions
 					amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
 					if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
 						amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
+					// Prophet Velen doubles "your spells and Hero Power" through one SPELLPOWER_DOUBLE aura (#363);
+					// Voidform-style powers route here with applySpellDmg off, so the doubling must not depend on it.
+					int spellDouble = source.Controller.ControllerAuraEffects[GameTag.SPELLPOWER_DOUBLE];
+					if (spellDouble > 0)
+						amount = DamageArithmetic.Double(amount, spellDouble);
 				}
 				return target.TakeDamage(source, amount);
 			};
@@ -527,14 +532,7 @@ namespace SabberStoneCore.Actions
                 }
 
                 if (p is Minion sleeping && sleeping.IsDormant)
-                {
-                    sleeping.RemoveDormantCondition();
-                    p[GameTag.DORMANT] = 0;
-                    p[GameTag.DORMANT_VISUAL] = 0;
-                    p[GameTag.UNTOUCHABLE] = 0;
-                    p[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
-                    sleeping.AttackableByRush = false;
-                }
+                    sleeping.LeaveDormant();
 
 				if (p.Card.Type == newCard.Type)
 				{
