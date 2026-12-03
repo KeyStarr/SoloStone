@@ -77,6 +77,7 @@ internal static partial class ClassicScenarios
         PlainSummons();
         ZoneAndTimingBoundaries();
         EligibleMinionTargets();
+        FacelessCopies();
         Case("VAN_EX1_080-secret-play-and-trigger", () => {
             var g = Match();
             var p = g.Player1;
