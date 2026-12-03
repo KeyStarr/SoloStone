@@ -326,9 +326,9 @@ public sealed class PlaytestRecord : IMatchRecorder, IDisposable
     }
     public void OnImplicitAction(string kind) { pending = Event(kind); }
 #if !SOLOSTONE_RELEASE
-    internal void OnSandboxStage(string scenario)
+    internal void OnSandboxStage(string scenario, int entityIdFloor)
     {
-        pending = Event("sandbox-stage"); pending["scenario"] = scenario;
+        pending = Event("sandbox-stage"); pending["scenario"] = scenario; pending["entityIdFloor"] = entityIdFloor;
     }
 #endif
     // Legacy opponents have no search trace. Preserve a runner's richer decision when present.

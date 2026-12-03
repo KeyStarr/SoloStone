@@ -695,8 +695,10 @@ public sealed class DebugScenario
             throw new InvalidOperationException("Launch-only scenario settings cannot be used with sandbox-stage.");
     }
 
-    internal string PrepareSandboxStage(EngineGame game)
+    internal string PrepareSandboxStage(EngineGame game, int entityIdFloor = 0)
     {
+        // SetIndexer restores both counters after reading their post-incrementing getters.
+        if (entityIdFloor > 0) game.SetIndexer(Math.Max(game.NextId, entityIdFloor), game.NextOop);
         ApplyOpening(game);
         foreach (var decision in game.GetPendingDecisions().ToArray())
             if (!game.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(decision.Id, decision.ControllerId,

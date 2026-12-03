@@ -13,6 +13,7 @@ internal static partial class Program
 {
     private static void SandboxStageNative()
     {
+        SandboxStageSuppressesPlayerTimer();
         using var fixture = new LikeMatchFixture(begin: true, PetFamilyWithNative(4));
         var packets = new Capture();
         var recorder = new DecisionKinds();
@@ -68,6 +69,32 @@ internal static partial class Program
         Check(pets.Length == 2, "both pet actors created");
         Check(match.ReceiveNativePetTreat(67) && !match.ReceiveNativePetTreat(67), "one starting treat before staging");
         int originalDeckCount = original.Player1.DeckZone.Count;
+
+        string fullBoard = "humanHandClear=1\nhumanHand=EX1_166\nhumanBoard="
+            + string.Join(",", Enumerable.Repeat("CS2_182", 7));
+        var openingTypes = original.IdEntityDic.ToDictionary(pair => pair.Key, pair => pair.Value.Card.Type);
+        match.SandboxStage(DebugScenario.Parse(fullBoard), Persist);
+        var yetiIds = match.Game.Player1.BoardZone.Select(card => card.Id).ToHashSet();
+        int fullBoardMax = match.Game.IdEntityDic.Max(pair => pair.Key);
+        Check(yetiIds.Count == 7 && yetiIds.All(id => id > openingTypes.Keys.Max()), "full-board Yetis have fresh IDs");
+        int resetCursor = packets.WirePackets.Count;
+        match.SandboxStage(DebugScenario.Parse("humanHandClear=1\nhumanHand=EX1_166\nnpcBoard=CS2_182\noverdraw=human-godfrey"), Persist);
+        var atlas = match.Game.Player1.AppliedEnchantments.Single(card => card.Card.Id == "JAIL_509e");
+        Check(match.Game.Player1.BoardZone.Count == 0 && match.Game.Player2.BoardZone.Count == 1
+            && atlas.Id > fullBoardMax, "0-vs-1 creates Godfrey's Atlas beyond the full-board registry");
+        Check(openingTypes.All(pair => match.Game.IdEntityDic.TryGetValue(pair.Key, out var entity) && entity.Card.Type == pair.Value)
+            && match.Game.IdEntityDic.All(pair => openingTypes.ContainsKey(pair.Key) || pair.Key > fullBoardMax && !pets.Contains(pair.Key)),
+            "restaging preserves opening IDs and card types and gives all new entities fresh IDs below the pet range");
+        var resetHistory = packets.HistorySnapshots(resetCursor).SelectMany(history => history.List).ToArray();
+        int resetAt = Array.FindIndex(resetHistory, row => row.HasResetGame);
+        Check(resetAt >= 0 && yetiIds.SetEquals(resetHistory.Take(resetAt)
+            .Where(row => row.HasTagChange && yetiIds.Contains(row.TagChange.Entity)
+                && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.REMOVEDFROMGAME)
+            .Select(row => row.TagChange.Entity)), "wire retires all seven old Yetis before RESET_GAME");
+        Check(resetHistory.Skip(resetAt).All(row => (!row.HasFullEntity || !yetiIds.Contains(row.FullEntity.Entity))
+            && (!row.HasTagChange || row.TagChange.Tag != (int)GameTag.CARDTYPE || !yetiIds.Contains(row.TagChange.Entity))),
+            "RESET_GAME never recycles a Yeti ID or changes its card type");
+        Console.WriteLine("PASS sandbox entity IDs: full-board to 0-vs-1 retires seven minions and assigns a fresh enchantment ID");
 
         (int Index, int Seed, string Action) StageAndTakeNpcDecision()
         {
@@ -139,7 +166,7 @@ internal static partial class Program
             stageRows.Add(canonical);
             var replay = new SabberStoneCore.Model.Game(config.Clone());
             replay.StartGame();
-            DebugScenario.Parse(canonical).PrepareSandboxStage(replay);
+            DebugScenario.Parse(canonical).PrepareSandboxStage(replay, row.GetProperty("entityIdFloor").GetInt32());
             Check(row.GetProperty("fingerprint").GetString() == MatchRecorder.Fingerprint(replay)
                 && row.GetProperty("rngState").GetString() == MatchRecorder.RandomState(replay),
                 "replay of stage " + stageRows.Count + " matches state and RNG");
@@ -226,5 +253,49 @@ internal static partial class Program
             && broken.Game != previousGame && fixture.Profile.Pending.DebugScenario,
             "delivery failure happens after the swap and committed stage receipt");
         Console.WriteLine("PASS native sandbox stage: reset, guard, delivery fault, two replay fingerprints, NPC history, cost override and pet actors");
+    }
+
+    private static void SandboxStageSuppressesPlayerTimer()
+    {
+        foreach (bool sandboxLaunch in new[] { false, true })
+        {
+            long now = 0;
+            var packets = new Capture();
+            var match = new NativeMatch(packets.Send, "mage", "warrior", 7) {
+                StartingPlayer = 1, SynchronousNpc = true, PlayerTurnTimerEnabled = true,
+                NativeHumanInputReady = () => true, TurnTimerClock = () => now,
+                DebugScenario = sandboxLaunch ? DebugScenario.Parse("humanMana=6\nsandboxLaunchId=" + RunA) : null,
+            };
+            match.Start();
+            match.SendChoices(packets.Last<EntityChoices>(17).Id, new List<int>());
+            int cursor = 0;
+            if (!sandboxLaunch)
+            {
+                match.TickTurnTimer();
+                Check(match.PlayerTurnTimerEnabled && packets.HistorySnapshots().SelectMany(history => history.List)
+                    .Any(row => row.HasTagChange && row.TagChange.Tag == (int)GameTag.TIMEOUT && row.TagChange.Value == 45),
+                    "regular match arms the 45-second clock before staging");
+                now = 26_000;
+                match.TickTurnTimer();
+                Check(packets.Last<PegasusGame.TurnTimer>(9).Show, "regular match shows the rope before staging");
+                cursor = packets.WirePackets.Count;
+                match.SandboxStage(DebugScenario.Parse("humanMana=6"), () => { });
+                Check(!packets.Last<PegasusGame.TurnTimer>(9).Show, "staging clears the existing rope");
+            }
+            else Check(match.SandboxLaunchId == RunA, "sandbox launch receipt was captured");
+            int options = match.HumanOptionsId;
+            match.TickTurnTimer();
+            now += 26_000;
+            match.TickTurnTimer();
+            now += 90_000;
+            match.TickTurnTimer();
+            Check(!match.PlayerTurnTimerEnabled && match.Game.Turn == 1 && match.Game.CurrentPlayer == match.Game.Player1
+                && match.HumanOptionsId == options
+                && !packets.Packets.Skip(cursor).Any(packet => packet.Message is PegasusGame.TurnTimer timer && timer.Show)
+                && !packets.HistorySnapshots(cursor).SelectMany(history => history.List)
+                    .Any(row => row.HasTagChange && row.TagChange.Tag == (int)GameTag.TIMEOUT && row.TagChange.Value == 45),
+                "sandbox never arms a rope, sends timeout, or ends the player's turn");
+        }
+        Console.WriteLine("PASS sandbox timer: launch receipt and in-match staging both suppress start and expiry");
     }
 }

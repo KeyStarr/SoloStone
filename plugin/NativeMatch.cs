@@ -638,13 +638,19 @@ public sealed class NativeMatch
         var premiums = new Dictionary<int, int>();
         var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums);
         int coinId = StartingCoinId(next);
-        string applied = scenario.PrepareSandboxStage(next);
+        // Pets and other presentation actors count down from int.MaxValue, above the engine ID range.
+        int entityIdFloor = checked(1 + clientTransportTags.Keys.Concat(wireEntities.Keys)
+            .Where(id => id <= nextDeckChoiceId)
+            .Concat(Game.IdEntityDic.Select(pair => pair.Key)).Append(highestWireEngineId).Max());
+        if (entityIdFloor > nextDeckChoiceId) throw new InvalidOperationException("Sandbox entity IDs reached the presentation ID range.");
+        string applied = scenario.PrepareSandboxStage(next, entityIdFloor);
         ResolveScenarioPremiums(next, scenario, premiums);
         var pilot = CreateNpcPilot(sandboxNpcDifficulty, out var profile);
         var reset = SandboxStageBlock.Build(next);
 
         persistGuard();
         Game = next;
+        sandboxStaged = true;
         DebugScenario = scenario; DebugScenarioApplied = applied;
         committed?.Invoke(applied);
         StopNpc();
@@ -677,7 +683,7 @@ public sealed class NativeMatch
         rewardPlayStartedAt = RewardClock();
         global::DebugScenario.RecordOutcome("applied", applied, scenario.BoundRunId ?? global::DebugScenario.RunId);
         try { DebugScenarioLog?.Invoke("DEBUG_SCENARIO applied " + applied); } catch (Exception) { }
-        matchRecorder.Write(r => (r as PlaytestRecord)?.OnSandboxStage(scenario.Canonical()));
+        matchRecorder.Write(r => (r as PlaytestRecord)?.OnSandboxStage(scenario.Canonical(), entityIdFloor));
         matchRecorder.PostAction(Game);
         // One GAME_RESET block over the fresh game's complete registry (SandboxStageBlock pins the exact rewind-reset shape).
         SendHistory(reset);
@@ -687,6 +693,9 @@ public sealed class NativeMatch
     }
     private GameConfig sandboxStartConfig;
     private string sandboxNpcDifficulty;
+    private int highestWireEngineId;
+    private bool sandboxStaged;
+    private bool SandboxDisablesPlayerTurnTimer => sandboxStaged || !string.IsNullOrEmpty(SandboxLaunchId);
 #endif
 #endif
     public EngineGame Game { get; private set; }
@@ -1545,7 +1554,16 @@ public sealed class NativeMatch
     }
 
     // Captured when the match is created. Options changes apply to the next match.
+#if !SOLOSTONE_RELEASE && ENGINE_SOURCE
+    private bool playerTurnTimerEnabled;
+    public bool PlayerTurnTimerEnabled
+    {
+        get => playerTurnTimerEnabled && !SandboxDisablesPlayerTurnTimer;
+        set => playerTurnTimerEnabled = value;
+    }
+#else
     public bool PlayerTurnTimerEnabled { get; set; }
+#endif
     internal Func<long> TurnTimerClock { get; set; }
     internal Action<string> TimerTrace { get; set; }
     private bool humanActed, humanAfk, humanShortFuse;
@@ -1686,6 +1704,9 @@ public sealed class NativeMatch
         bool npcTurn = Game.CurrentPlayer == Game.Player2;
         bool shortened = Game.CurrentPlayer[GameTag.TIMEOUT] == 15;
         if (!npcTurn && !PlayerTurnTimerEnabled) HideNpcRope();
+#if !SOLOSTONE_RELEASE && ENGINE_SOURCE
+        if (!npcTurn && SandboxDisablesPlayerTurnTimer) return;
+#endif
         if (!npcTurn && !shortened && !PlayerTurnTimerEnabled) return;
         // Wait only at the start (animation slush). Once armed, animations/menus/choices cannot pause the human clock.
         if (!npcTurn && !PlayerTurnTimerEnabled && NativeHumanInputReady?.Invoke() != true) return;
@@ -5473,6 +5494,10 @@ public sealed class NativeMatch
     {
         WireEntity Wire(int id)
         {
+#if !SOLOSTONE_RELEASE && ENGINE_SOURCE
+            // Rewind and restaging can evict IDs from the transport caches.
+            if (id <= nextDeckChoiceId) highestWireEngineId = Math.Max(highestWireEngineId, id);
+#endif
             if (!wireEntities.TryGetValue(id, out var known)) wireEntities[id] = known = new WireEntity();
             return known;
         }
