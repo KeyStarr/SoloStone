@@ -258,6 +258,8 @@ internal static class NativeFormatLock
             }
             if (classicButton != null) buttons[classicButton.GetInstanceID()] = (classicButton, "CLASSIC");
         }
+        // The popup reuses its widget and reapplies the native button positions on each open.
+        if (classicButton != null) NativeClassicFormatUi.RestorePickerPositions(classicButton);
         var found = new List<string>();
         // The popup's own Standard button tells "still loading" apart from "this button's inactive state hides it".
         bool standardShown = buttons.Values.Any(button => button.Element != null && button.Mode == "STANDARD"

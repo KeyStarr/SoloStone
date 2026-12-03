@@ -1,8 +1,10 @@
 using PegasusShared;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
@@ -20,6 +22,8 @@ internal static class NativeClassicFormatUi
     private static MeshFilter badgeMesh;
     private static Mesh previousMesh;
     private static Transform failedWrapper;
+    private static readonly ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>> pickerPositions =
+        new ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>>();
     private static ManualLogSource log;
     private static readonly MethodInfo popupEvent = AccessTools.Method(typeof(DeckPickerTrayDisplay), "OnFormatTypePickerPopupEvent", new[] { typeof(string) });
 
@@ -190,6 +194,13 @@ internal static class NativeClassicFormatUi
 
     internal static bool Failed(Transform popup) => failedWrapper != null && failedWrapper.IsChildOf(popup);
 
+    internal static void RestorePickerPositions(PegUIElement button)
+    {
+        if (!pickerPositions.TryGetValue(button, out var positions)) return;
+        foreach (var (target, position) in positions)
+            if (target != null && target.localPosition != position) target.localPosition = position;
+    }
+
     internal static PegUIElement EnsureButton(Transform popup, DeckPickerTrayDisplay tray)
     {
         Transform wrapper = popup.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "FormatWrapper");
@@ -263,6 +274,7 @@ internal static class NativeClassicFormatUi
             // Measure the visible buttons in wrapper space. The three format roots have different authored pivots.
             var slots = new[] { anchors[0], anchors[1], button, anchors[2] };
             var centers = anchors.Select(a => wrapper.InverseTransformPoint(a.position)).OrderBy(p => p.x).ToArray();
+            var positions = new List<(Transform Target, Vector3 Position)>(slots.Length * 2);
             for (int i = 0; i < slots.Length; ++i)
             {
                 Transform slot = slots[i];
@@ -271,7 +283,11 @@ internal static class NativeClassicFormatUi
                 owner.localScale *= 0.75f;
                 Vector3 scaled = wrapper.InverseTransformPoint(slot.position);
                 owner.localPosition += center - scaled;
+                // The native opening animation moves the format root and can also move the badge within it.
+                positions.Add((owner, owner.localPosition));
+                positions.Add((slot, slot.localPosition));
             }
+            pickerPositions.Add(hit, positions);
             return hit;
         }
         catch (Exception error)
