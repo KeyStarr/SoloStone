@@ -831,7 +831,8 @@ M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
 M	Assembly-CSharp	AlertPopup	Hide	*
 M	Assembly-CSharp	AlertPopup	UpdateLayout	*
 M	Assembly-CSharp	AlertPopup+ResponseCallback	Invoke	System.Void(AlertPopup+Response,System.Object)
-M	Assembly-CSharp	AlternateChoiceDisplayController	ShouldUseAssembleDisplayOption	*
+M	Assembly-CSharp	AlternateChoiceDisplayController	ShouldUseAssembleDisplayOption	(ChoiceCardMgr+ChoiceState,Entity)
+M	Assembly-CSharp	AlternateChoiceDisplayController	ShouldUseAssembleDisplayOption	System.Boolean(ChoiceCardMgr+ChoiceState,Entity)
 M	Assembly-CSharp	AnimatedLowPolyPack	Init	System.Void(System.Int32,UnityEngine.Vector3,UnityEngine.Vector3,System.Boolean,System.Boolean)
 M	Assembly-CSharp	AnimationUtil	ShowWithPunch	System.Void(UnityEngine.GameObject,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,System.String,System.Boolean,UnityEngine.GameObject,System.Object,AnimationUtil+DelOnShownWithPunch)
 M	Assembly-CSharp	ArcaneDustAmount	UpdateCurrentDustAmount	System.Void()

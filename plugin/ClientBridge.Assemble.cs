@@ -4,7 +4,8 @@ internal static partial class ClientBridge
 {
     internal static void InstallAssemblePicker(Harmony harmony)
     {
-        harmony.Patch(AccessTools.Method(typeof(AlternateChoiceDisplayController), "ShouldUseAssembleDisplayOption"),
+        harmony.Patch(AccessTools.Method(typeof(AlternateChoiceDisplayController), "ShouldUseAssembleDisplayOption",
+                new[] { typeof(ChoiceCardMgr.ChoiceState), typeof(Entity) }),
             prefix: new HarmonyMethod(typeof(ClientBridge), nameof(CheckAssembleDisplay)));
     }
 

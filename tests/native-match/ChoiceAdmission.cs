@@ -47,12 +47,36 @@ internal static partial class Program
             {
                 var snapshot = row.HasFullEntity ? row.FullEntity : row.HasShowEntity ? row.ShowEntity : row.ChangeEntity;
                 var tag = snapshot.Tags.LastOrDefault(t => t.Name == (int)key);
-                if (tag != null) value = tag.Value;
+                value = tag?.Value ?? (row.HasFullEntity ? 0 : value);
             }
             if (row.HasTagChange && row.TagChange.Entity == id && row.TagChange.Tag == (int)key)
                 value = row.TagChange.Value;
         }
         return value;
+    }
+
+    private static void RecreatedBranchClearsParent()
+    {
+        const int branchId = 124, parentId = 123;
+        var capture = new Capture();
+        capture.Send(19, new PowerHistory { List = new() {
+            new PowerHistoryData { FullEntity = new PowerHistoryEntity { Entity = branchId, Name = "ICC_832pa",
+                Tags = new() { new PegasusGame.Tag { Name = (int)GameTag.PARENT_CARD, Value = parentId } } } }
+        } });
+        var originalInput = new AllOptions { Id = 1 };
+        capture.Send(14, originalInput);
+        Check(TagAtInput(HistoryBefore(capture, originalInput), branchId, GameTag.PARENT_CARD) == parentId,
+            "original branch has its parent at input");
+
+        capture.Send(19, new PowerHistory { List = new() {
+            new PowerHistoryData { TagChange = new PowerHistoryTagChange {
+                Entity = branchId, Tag = (int)GameTag.ZONE, Value = (int)EngineZone.REMOVEDFROMGAME } },
+            new PowerHistoryData { FullEntity = new PowerHistoryEntity { Entity = branchId, Name = "ICC_832pa" } }
+        } });
+        var recreatedInput = new AllOptions { Id = 2 };
+        capture.Send(14, recreatedInput);
+        Check(TagAtInput(HistoryBefore(capture, recreatedInput), branchId, GameTag.PARENT_CARD) == 0,
+            "recreated branch without PARENT_CARD has no parent at input");
     }
 
     // A valid engine pick has to refer to a created, named client actor before packet 17.
@@ -105,7 +129,8 @@ internal static partial class Program
         var game = AccessTools.Field(typeof(GameState), "s_instance");
         object previous = game.GetValue(null);
         var display = RuntimeHelpers.GetUninitializedObject(typeof(AlternateChoiceDisplayController));
-        var select = AccessTools.Method(typeof(AlternateChoiceDisplayController), "ShouldUseAssembleDisplayOption");
+        var select = AccessTools.Method(typeof(AlternateChoiceDisplayController), "ShouldUseAssembleDisplayOption",
+            new[] { typeof(ChoiceCardMgr.ChoiceState), typeof(global::Entity) });
         bool UsesAssemble() => (bool)select.Invoke(display, new object[] { state, null });
         var harmony = new Harmony("solostone.tests.assemble-picker");
         try
@@ -239,6 +264,7 @@ internal static partial class Program
 
     private static void ChoiceAdmission()
     {
+        RecreatedBranchClearsParent();
         AssembleAdmission();
         int cards = 0, clicks = 0;
         TransformedKun();
@@ -300,13 +326,22 @@ internal static partial class Program
                     Check(match.ValidateOption(options.Id, index, task.ActionTarget?.Id ?? 0, sub, task is PlayCardTask placement ? placement.ZonePosition + 1 : 0).ChooseOne == branch,
                         card.Id + " resolves advertised click");
                 var play = legal.First();
+                int cursor = capture.Packets.Count;
                 match.SendOption(options.Id, index, play.ActionTarget?.Id ?? 0, sub, play is PlayCardTask selectedPlay ? selectedPlay.ZonePosition + 1 : 0);
                 clicks++;
                 Check(source.Zone != p.HandZone, card.Id + " selected branch played");
                 if (card.Id == "TRL_343")
                     Check(p.BoardZone.Any(m => m.Id == source.Id && m.Card.Id == actor.Card.Id[..^1] + "2"), "Loti branch form");
                 if (card.Id == "ICC_832p")
+                {
                     Check(p.Hero.Armor == (branch == 1 ? 3 : 0) && p.Hero.AttackDamage == (branch == 2 ? 3 : 0), "Malfurion power effect");
+                    var starts = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List)
+                        .Where(row => row.HasPowerStart && row.PowerStart.Source == source.Id).Select(row => row.PowerStart).ToArray();
+                    Check(starts.Single(start => (int)start.Type == (int)BlockType.PLAY).SubOption == branch - 1,
+                        "Malfurion PLAY selects chosen branch");
+                    Check(starts.Single(start => (int)start.Type == (int)BlockType.POWER).SubOption == branch - 1,
+                        "Malfurion POWER selects chosen branch");
+                }
                 if (card.Id == "ICC_832")
                     Check(p.BoardZone.Count(m => m.Card.Id == (branch == 1 ? "ICC_832t4" : "ICC_832t3")) == 2, "Malfurion summons");
                 if (card.Id == "EDR_525")
