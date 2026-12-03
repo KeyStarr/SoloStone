@@ -227,7 +227,11 @@ internal sealed class ControlRequest
     internal bool Mutation => Command == "cancel-target" || Command == "recover-choice" || Command == "act" || Command == "end-turn" || Command == "mulligan-confirm" || Command == "concede" || Command == "choose" || Command == "press" || Command == "shop-purchase"
         || Command == "squelch" || Command == "unsquelch" || Command == "emote" || Command == "npc-emote" || Command == "npc-concede" || Command == "human-defeat" || Command == "premium-unlock-prepare" || Command == "ui-hover" || Command == "ui-unhover" || Command == "ui-escape" || Command == "choice-click" || Command == "entity-drag" || Command == "ui-drag" || Command == "ui-scroll" || Command == "open-packs" || Command == "achievement-prime" || Command == "turn-timer-debug" || Command == "spell-stall-arm"
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
-        || Command == "clipboard-set" || Command == "collection-paste-check";
+        || Command == "clipboard-set" || Command == "collection-paste-check"
+#if !SOLOSTONE_RELEASE
+        || Command == "sandbox-stage"
+#endif
+        ;
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.
     internal static readonly string[] HumanEmotes = { "GREETINGS", "WELL_PLAYED", "THANKS", "WOW", "OOPS", "THREATEN" };
     // LocalTokenRarity names, accepted by craft-token-grant.
@@ -297,6 +301,10 @@ internal sealed class ControlRequest
             case "board-trace-read": extras = ""; break;
 #if !SOLOSTONE_RELEASE
             case "board-props": extras = ""; break;
+            // Lab card sandbox: rebuild the live match in place around a fresh staged game (NativeMatch.SandboxStage). The
+            // scenario is DebugScenario key=value lines (plugin/Npc/DebugScenario.cs); the full grammar is parsed on the
+            // main thread against the live card db, so the wire check only bounds shape and size.
+            case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
 #endif
             case "entity-drag":
                 extras = "matchId optionsId entityId target position click"; Text("matchId"); Integer("optionsId", 0); Integer("entityId", 1);
@@ -427,6 +435,23 @@ internal sealed class ControlRequest
         if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || id.Any(char.IsControl))
             throw new FormatException("Invalid shop ID: " + key);
     }
+#if !SOLOSTONE_RELEASE
+    // sandbox-stage's scenario body: DebugScenario key=value lines. Shape only (non-empty, bounded, one key=value per line,
+    // printable characters): the real grammar, card ids and client definitions are checked by DebugScenario.Parse in-game.
+    private void ScenarioText()
+    {
+        string text = Text("scenario", 4096);
+        if (text.Any(ch => ch != '\n' && (char.IsControl(ch) || ch == '\0')))
+            throw new FormatException("Invalid scenario text");
+        foreach (string row in text.Split('\n'))
+        {
+            string line = row.Trim();
+            if (line.Length == 0 || line[0] == '#') continue;
+            int split = line.IndexOf('=');
+            if (split <= 0 || split == line.Length - 1) throw new FormatException("Scenario lines must be key=value");
+        }
+    }
+#endif
     internal bool Has(string key) => Fields.ContainsKey(key);
     internal string Text(string key, int maxLength = 256)
     {

@@ -566,6 +566,9 @@ internal sealed partial class NativeTestControl
             if (request.Command == "squelch" || request.Command == "unsquelch" || request.Command == "emote" || request.Command == "npc-emote" || request.Command == "npc-concede"
                 || request.Command == "human-defeat" || request.Command == "premium-unlock-prepare" || request.Command == "achievement-prime" || request.Command == "turn-timer-debug" || request.Command == "spell-stall-arm" || request.Command == "cancel-target")
             { HandlePresence(envelope, view); return; }
+#if !SOLOSTONE_RELEASE
+            if (request.Command == "sandbox-stage") { HandleSandboxStage(envelope, view); return; }
+#endif
             // Lookup before busy/stale checks: a retry must return prior status even after the board changed.
             var prior = ledger.Find(request.Id);
             if (prior != null)
@@ -749,6 +752,44 @@ internal sealed partial class NativeTestControl
         }
         OperationReply(envelope.Connection, request, operation);
     }
+#if !SOLOSTONE_RELEASE
+    // The in-match card sandbox (`sandbox-stage`, lab builds only): one ledger-tracked mutation that rebuilds the live match
+    // in place around the staged scenario (ClientBridge.SandboxStageForTest -> NativeMatch.SandboxStage). Settles when the
+    // fresh game's RESET_GAME snapshot and options are out; the caller follows with `state`/`wait-until-idle` as for any turn.
+    private void HandleSandboxStage(ControlEnvelope envelope, View view)
+    {
+        AssertMainThread();
+        var request = envelope.Request;
+        var operation = ledger.Accept(request, out bool added);
+        if (!added) { OperationReply(envelope.Connection, request, operation); return; }
+        if (FaultBlocks(request, view)) Reject(operation, "Mutations frozen: " + fault);
+        else if (ControlBusy().Any(blocker => blocker != "fault")) Reject(operation, "Another mutation unresolved");
+        else if (press != null) Reject(operation, "UI press unresolved: " + press.Operation.Request.Id);
+        else if ((DateTime.UtcNow - request.ReceivedUtc).TotalSeconds > 10) Reject(operation, "Expired before execution");
+        else if (!Enabled(out string enabledToken) || token != enabledToken)
+        { Reject(operation, "Control flag changed"); Stop("Control flag changed"); }
+        else
+        {
+            try
+            {
+                RequireMatch(request, view);
+                if (GameState.Get() == null || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.GAMEPLAY || LocalLadder.Screen != "Playing")
+                    throw new InvalidOperationException("No active isolated native match");
+                if (view.Terminal) throw new InvalidOperationException("The match is already over");
+                if (!view.CanAct) throw new InvalidOperationException("Sandbox stage needs a settled player turn");
+                operation.Detail["inputKind"] = "sandbox-stage"; operation.Detail["runId"] = launch.RunId;
+                operation.Detail["matchId"] = view.MatchId;
+                var staged = ClientBridge.SandboxStageForTest(request.Text("matchId"), request.Text("scenario"));
+                mutations++;
+                operation.Detail["applied"] = staged["applied"];
+                operation.Detail["staged"] = true;
+                operation.Phase = "settled";
+            }
+            catch (Exception error) { Reject(operation, error.GetBaseException().Message); }
+        }
+        OperationReply(envelope.Connection, request, operation);
+    }
+#endif
     // #66 live test: what the real queue would draw next on this save (QueueForecast), read-only. picks[0] is the real next match.
     private static JsonNode NpcQueue(string mode, int count)
     {
@@ -1781,16 +1822,18 @@ internal sealed partial class NativeTestControl
         int id = request.Integer("entityId", 1);
         var entity = front.GetEntity(id);
         if (entity == null) throw new InvalidOperationException("Unknown entity");
-        // Hidden cards stay hidden: only the board and the friendly hand are aimable.
         int zone = entity.GetTag(GAME_TAG.ZONE);
-        if (zone != 1 && !(zone == 3 && entity.GetControllerId() == front.GetFriendlySidePlayer()?.GetPlayerId()))
-            throw new InvalidOperationException("Entity not in play or friendly hand");
+        // The open Choose One panel can render options outside both normal aimable zones.
+        bool subOption = front.IsInSubOptionMode() && front.GetOptionsPacket()?.List.Any(row =>
+            row.Subs?.Any(sub => sub.ID == id) == true) == true;
+        if (!subOption && zone != 1 && !(zone == 3 && entity.GetControllerId() == front.GetFriendlySidePlayer()?.GetPlayerId()))
+            throw new InvalidOperationException("Entity not in play, friendly hand or open Choose One panel");
         var card = entity.GetCard(); var actor = card?.GetActor();
         if (card == null || actor == null || !card.gameObject.activeInHierarchy || !actor.gameObject.activeInHierarchy)
             throw new InvalidOperationException("Entity has no visible actor");
         if (!TweenIdle(card.gameObject) || !TweenIdle(actor.gameObject)) throw new InvalidOperationException("Entity moving");
         var result = new JsonNode { { "entityId", id }, { "cardId", entity.GetCardId() }, { "zone", zone } };
-        if (zone == 3)
+        if (zone == 3 && !subOption)
         {
             // The client picks a hand card through its stand-in collider (InputManager.HandleLeftMouseDown), which stays where the layout put it
             // while the hovered card itself is lifted and enlarged: aim at the stand-in, never at the actor, and say what the cursor is on now.
@@ -2086,6 +2129,9 @@ internal sealed partial class NativeTestControl
                 { "state", game.State.ToString() }, { "step", game.Step.ToString() }, { "turn", game.Turn },
                 { "currentPlayerId", game.CurrentPlayer?.PlayerId ?? 0 }, { "firstPlayer", match.FirstPlayer }, { "seed", match.Seed },
                 { "botNodes", match.BotNodes }, { "botMilliseconds", match.BotMilliseconds }, { "botFallbacks", match.BotFallbacks },
+#if ENGINE_SOURCE
+                { "scriptedNpcPlaysRemaining", match.DebugScenario?.ScriptedNpcPlaysRemaining ?? 0 },
+#endif
                 { "human", EnginePlayer(match, game.Player1, true) }, { "opponent", EnginePlayer(match, game.Player2, false) }
             };
             var coin = game.Player1.HandZone.FirstOrDefault(card => card.Id == match.CosmeticCoinEntityId);

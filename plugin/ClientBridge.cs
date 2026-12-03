@@ -874,6 +874,21 @@ internal static class ClientBridge
 // Test control only (compiled out of a public build): reads, recovery and option validation for the endpoint.
     internal static NativeTestControl.View ReadTestControlView() => NativeTestControl.ReadView(match, matchId);
     internal static MiniJSON.JsonNode OpponentPetsTestState() => NativeOpponentPetsOption.State(match);
+    // The in-match card sandbox (`sandbox-stage`): rebuild the live match in place (NativeMatch.SandboxStage). The pending
+    // record is marked DebugScenario first, so a match that was ever sandbox-staged can never settle into progression.
+    internal static Dictionary<string, object> SandboxStageForTest(string requestedMatch, string scenario)
+    {
+#if ENGINE_SOURCE
+        NativeTestControl.AssertMainThread();
+        if (!OwnsLiveMatch || requestedMatch != matchId)
+            throw new InvalidOperationException("No active isolated native match");
+        var parsed = DebugScenario.Parse(scenario, ClientKnowsCard);
+        LocalLadder.MarkSandboxStage(matchId);
+        return new Dictionary<string, object> { { "applied", match.SandboxStage(parsed) } };
+#else
+        throw new NotSupportedException("Sandbox staging requires EngineSource.");
+#endif
+    }
     internal static Dictionary<string, object> TestControlEntities(string requestedMatch, int[] ids)
     {
         NativeTestControl.AssertMainThread();

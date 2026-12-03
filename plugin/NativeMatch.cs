@@ -603,6 +603,64 @@ public sealed class NativeMatch
         global::DebugScenario.RecordOutcome(status, DebugScenarioApplied, DebugScenario.BoundRunId ?? global::DebugScenario.RunId);
         try { DebugScenarioLog?.Invoke("DEBUG_SCENARIO " + status + " " + DebugScenarioApplied); } catch (Exception) { }
     }
+
+#if !SOLOSTONE_RELEASE
+    // The in-match card sandbox (test-control `sandbox-stage`, lab builds only). Rebuilds THIS live match in place around a
+    // fresh engine game with the debug scenario applied, and tells the client through the same RESET_GAME path a rewind reset
+    // uses: one complete-snapshot block, which AppendRewindReset turns into the reset packet, fresh FULL_ENTITY snapshots for
+    // every entity, correction tag changes for reused ids and REMOVEDFROMGAME for retired ones, rebuilding every transport
+    // cache. The match keeps its id, decks, seed, opponent, cosmetics and pending record; the fresh game skips the mulligan,
+    // so staging is one round trip and the client goes straight to the new turn's options. The scenario stays armed
+    // (npcPlayNext keeps working through the normal play path), and the caller marks the pending record DebugScenario so the
+    // match can never settle into progression. Returns the applied scenario's outcome text.
+    internal string SandboxStage(DebugScenario scenario)
+    {
+        if (!started || Game == null) throw new InvalidOperationException("The match has not started.");
+        if (Game.State != State.RUNNING) throw new InvalidOperationException("The match is over.");
+        if (humanChoices != null || Game.Player1.Choice != null) throw new InvalidOperationException("An entity choice is pending; answer it first.");
+        if (Game.Resolution.HasSuspendedEffect)
+            throw new InvalidOperationException("Effects are still resolving; wait for the turn to settle.");
+        StopNpc();
+        // Per-game state a fresh game must not inherit. The transport caches (client view, privacy, proxies, premiums) are
+        // deliberately NOT cleared here: AppendRewindReset consumes them while converting the reset block, retiring the old
+        // timeline against the new snapshot.
+        npcStopped = false; npcTurn = -1; npcConcessionPending = false; npcRunner = null;
+        timedTurn = -1; npcClockPausedAt = -1; humanAfk = false;
+        openingNpcReady = false; openingNpcWaiting = false; openingNpcWaitStarted = -1;
+        humanOptions = null; humanChoices = null; humanDecisionId = 0; humanDecisionController = 0;
+        expiredHumanOptions.Clear(); expiredHumanChoices.Clear();
+        powerControllers.Clear(); transferredPowers.Clear(); historicalMana.Clear();
+        startOfGameSources.Clear(); presentedStartOfGameSources.Clear();
+        playedCardIds.Clear(); enemyBoardMinions.Clear(); defeatedEnemyMinions.Clear(); rewardControllers.Clear();
+        rewindPrivacy = null; rewindDerivedPremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null;
+        derivedPremiums.Clear(); temporaryHandOrigins.Clear();
+        minimumHealth = 30; rewardPlayStartedAt = null; rewardPlayMilliseconds = 0; rewardRewindTurns = null;
+        // The fresh game: same decks, seed, starting player and encounter; the new scenario replaces any earlier one and
+        // the mulligan is skipped (Configure reads sandboxStaging), so the game pauses exactly where a scenario applies.
+        Game = null; DebugScenarioApplied = null; DebugScenario = scenario;
+        entityPremiums.Clear();
+        sandboxStaging = true;
+        try { PrepareStart(); }
+        finally { sandboxStaging = false; }
+        ApplyDebugScenario();
+        rewardPlayStartedAt = RewardClock();
+        Game.MainBegin();
+        try
+        {
+            string raw = DebugScenario != null && DebugScenarioApplied != null && !DebugScenarioApplied.StartsWith("FAILED", StringComparison.Ordinal)
+                ? DebugScenario.ApplyAfterMainBegin(Game) : null;
+            if (raw != null) DebugScenarioLog?.Invoke("DEBUG_SCENARIO after main-begin " + raw);
+        }
+        catch (Exception error) { DebugScenarioLog?.Invoke("DEBUG_SCENARIO after main-begin FAILED " + error.Message); }
+        RecordedAction("sandbox-stage");
+        // One GAME_RESET block over the fresh game's complete registry (SandboxStageBlock pins the exact rewind-reset shape).
+        SendHistory(SandboxStageBlock.Build(Game));
+        Game.PowerHistory.Last.Clear();
+        DriveUntilHumanInput();
+        return DebugScenarioApplied ?? "FAILED " + global::DebugScenario.LastOutcome?.Detail;
+    }
+    private bool sandboxStaging;
+#endif
 #endif
     public EngineGame Game { get; private set; }
     public string EngineStartHero { get; private set; }
@@ -856,8 +914,14 @@ public sealed class NativeMatch
                 StartPlayer = firstPlayer,
                 Shuffle = true,
                 RandomSeed = seed,
-                SkipMulligan = false,
                 History = true,
+                SkipMulligan =
+#if ENGINE_SOURCE
+#if !SOLOSTONE_RELEASE
+                    sandboxStaging ||
+#endif
+#endif
+                    false,
 #if ENGINE_SOURCE
                 EnableCorpses = true,
                 // The live match is FT_WILD (the client shows the format), but random effects play the Standard pool; an

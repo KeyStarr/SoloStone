@@ -687,6 +687,9 @@ public sealed class DebugScenario
         return null;
     }
     private int npcPlayWarnedTurn = -1, npcPlayPendingSource = -1, npcPlayPendingTarget = -1;
+#if !SOLOSTONE_RELEASE
+    internal int ScriptedNpcPlaysRemaining => NpcPlayNext.Count - npcPlayIndex;
+#endif
 
     // Called after the NPC processed a task: when it is the play NextNpcPlay offered, that step is done.
     public void NpcPlayProcessed(SabberStoneCore.Tasks.PlayerTasks.PlayerTask task, Action<string> log)
