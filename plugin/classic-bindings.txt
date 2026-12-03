@@ -34,6 +34,7 @@ recipes	M	Assembly-CSharp	DeckDbfRecord	get_Description	DbfLocValue()
 recipes	M	Assembly-CSharp	DeckDbfRecord	get_Name	DbfLocValue()
 recipes	M	Assembly-CSharp	DeckDbfRecord	get_TopCardId	System.Int32()
 mode	M	Assembly-CSharp	DeckPickerTrayDisplay	Awake	*
+mode	M	Assembly-CSharp	DeckPickerTrayDisplay	GetFormatPickerEvent	()
 mode	M	Assembly-CSharp	DeckPickerTrayDisplay	OnFormatTypePickerPopupEvent	(System.String)
 recipes	M	Assembly-CSharp	DeckTemplateDbfRecord	get_DeckId	System.Int32()
 recipes	M	Assembly-CSharp	DeckTemplateDbfRecord	get_FormatType	Assets.DeckTemplate+FormatType()

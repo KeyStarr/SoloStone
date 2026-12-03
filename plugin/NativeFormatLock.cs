@@ -247,7 +247,7 @@ internal static class NativeFormatLock
     {
         if (picker == null) return;
         Transform root = picker.transform;
-        if (ClassicAvailable && classicButton == null && Time.unscaledTime >= layoutReadyAt)
+        if (!NativeClassicFormatUi.IsCollectionScreen && ClassicAvailable && classicButton == null && Time.unscaledTime >= layoutReadyAt)
         {
             classicButton = NativeClassicFormatUi.EnsureButton(root, pickerTray);
             if (classicButton == null && (NativeClassicFormatUi.Failed(root) ||
@@ -270,7 +270,8 @@ internal static class NativeFormatLock
             int id = clickable.GetInstanceID();
             if (!buttons.TryGetValue(id, out var known) || known.Element == null)
             {
-                string mode = NativeUIProjection.FormatPickerMode(EventNames(clickable), NamesNearestFirst(clickable.transform, root));
+                string mode = NativeClassicFormatUi.IsCollectionClassicButton(picker, clickable) ? "CLASSIC"
+                    : NativeUIProjection.FormatPickerMode(EventNames(clickable), NamesNearestFirst(clickable.transform, root));
                 // Clickable.OnInitialize creates its PegUIElement; until then there is nothing to lock yet.
                 var element = clickable.GetComponent<PegUIElement>();
                 if (element == null) { found.Add(PathOf(clickable.transform, root) + "=" + (mode ?? "-") + "(pending)"); continue; }

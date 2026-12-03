@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using HarmonyLib;
+using Hearthstone.UI;
 using UnityEngine;
 
 // The installed popup still sends Classic events, but no longer has a control to send one.
@@ -25,6 +26,8 @@ internal static class NativeClassicFormatUi
     private static Transform failedWrapper;
     private static readonly ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>> pickerPositions =
         new ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>>();
+    private static readonly ConditionalWeakTable<Widget, Transform> collectionClassicSlots =
+        new ConditionalWeakTable<Widget, Transform>();
     private static ManualLogSource log;
     private static readonly MethodInfo popupEvent = AccessTools.Method(typeof(DeckPickerTrayDisplay), "OnFormatTypePickerPopupEvent", new[] { typeof(string) });
 
@@ -40,6 +43,9 @@ internal static class NativeClassicFormatUi
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(FilterClassicDeck)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "Awake"),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicPages)));
+        harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "GetFormatPickerEvent", Type.EmptyTypes),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(PrepareCollectionPicker)));
+        harmony.Patch(popupEvent, prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(SelectCollectionClassic)));
         harmony.Patch(AccessTools.Method(typeof(GameUtils), "IsFormatPlayable", new[] { typeof(VisualsFormatType) }),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(Playable)));
     }
@@ -212,6 +218,69 @@ internal static class NativeClassicFormatUi
 
     internal static bool Failed(Transform popup) => failedWrapper != null && failedWrapper.IsChildOf(popup);
 
+    internal static bool IsCollectionScreen => SceneMgr.Get()?.GetMode() == SceneMgr.Mode.COLLECTIONMANAGER;
+
+    private static void PrepareCollectionPicker(Widget ___m_formatTypePickerWidget, bool ___m_inHeroPicker, ref string __result)
+    {
+        var picker = ___m_formatTypePickerWidget;
+        if (!NativeUIProbe.IsolatedLaunch || !___m_inHeroPicker || !IsCollectionScreen ||
+            LocalDecks.ClassicStarters.Count == 0 || picker == null || (__result != "2BUTTONS" && __result != "2BUTTONS_WILD")) return;
+
+        try
+        {
+            if (!collectionClassicSlots.TryGetValue(picker, out _))
+            {
+                var wrapper = picker.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "FormatWrapper");
+                var slot = wrapper?.Find("Casual");
+                var mesh = slot?.Find("CasualButtonWrapper/CasualButton_mesh")?.GetComponent<MeshRenderer>();
+                var banner = slot?.Find("CasualDescriptionBannerWrapper");
+                if (mesh == null || banner == null || slot.GetComponentInChildren<Clickable>(true) == null) return;
+
+                var texts = banner.GetComponentsInChildren(ProfileFormKit.TextType, true);
+                if (texts.Length == 0) return;
+                SetClassicPickerText(texts);
+                SetClassicPickerIcon(mesh);
+                collectionClassicSlots.Add(picker, slot);
+            }
+
+            // The deck editor uses the Casual slot for Classic. Keep Wild visible when the client offered it.
+            if (__result == "2BUTTONS_WILD") __result = "3BUTTONS";
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException))
+        {
+            log?.LogWarning("Classic deck editor picker: " + error.Message);
+        }
+    }
+
+    private static void SelectCollectionClassic(Widget ___m_formatTypePickerWidget, ref string __0)
+    {
+        if (__0 == "CASUAL_BUTTON_CLICKED" && IsCollectionScreen && ___m_formatTypePickerWidget != null &&
+            collectionClassicSlots.TryGetValue(___m_formatTypePickerWidget, out _))
+            __0 = "CLASSIC_BUTTON_CLICKED";
+    }
+
+    internal static bool IsCollectionClassicButton(Widget picker, Clickable clickable) =>
+        IsCollectionScreen && collectionClassicSlots.TryGetValue(picker, out var slot) && clickable.transform.IsChildOf(slot);
+
+    private static void SetClassicPickerText(Component[] texts)
+    {
+        foreach (var text in texts)
+        {
+            AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup").SetValue(text, false, null);
+            ProfileFormKit.SetText(text, text.name.EndsWith("_Header", StringComparison.Ordinal)
+                ? NativeStrings.Get("GLOBAL_CLASSIC", "Classic")
+                : NativeStrings.Get("GLUE_TOURNAMENT_CLASSIC_DESC", "Build a deck with Classic cards."));
+            ProfileFormKit.UpdateNow(text);
+        }
+    }
+
+    private static void SetClassicPickerIcon(Renderer mesh)
+    {
+        if (!ClassicCompatibility.Decorations) return;
+        if (icon == null) icon = LoadMaterial(Icon);
+        if (icon != null) mesh.sharedMaterial = icon;
+    }
+
     internal static void RestorePickerPositions(PegUIElement button)
     {
         if (!pickerPositions.TryGetValue(button, out var positions)) return;
@@ -253,19 +322,8 @@ internal static class NativeClassicFormatUi
                 if (t.name.StartsWith("UberText_RenderObject", StringComparison.Ordinal))
                     UnityEngine.Object.DestroyImmediate(t.gameObject);
             root.SetActive(true);
-            foreach (Component text in texts)
-            {
-                AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup").SetValue(text, false, null);
-                ProfileFormKit.SetText(text, text.name.EndsWith("_Header", StringComparison.Ordinal)
-                    ? NativeStrings.Get("GLOBAL_CLASSIC", "Classic")
-                    : NativeStrings.Get("GLUE_TOURNAMENT_CLASSIC_DESC", "Build a deck with Classic cards."));
-                ProfileFormKit.UpdateNow(text);
-
-            }
-            if (ClassicCompatibility.Decorations) {
-                if (icon == null) icon = LoadMaterial(Icon);
-                if (icon != null) mesh.GetComponent<Renderer>().sharedMaterial = icon;
-            }
+            SetClassicPickerText(texts);
+            SetClassicPickerIcon(mesh.GetComponent<Renderer>());
             var bounds = mesh.GetComponent<MeshFilter>().sharedMesh.bounds;
             var collider = mesh.gameObject.AddComponent<BoxCollider>();
             collider.center = bounds.center;

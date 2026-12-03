@@ -14,7 +14,7 @@ site BlockingDiagnostics.Read | Property | (unknown type) # diagnostic: only log
 row M DeckPickerTrayDisplay OnFormatTypePickerPopupEvent (System.String) # the Classic release uses the native popup event handler
 row M AssetLoader LoadMaterial # Classic icon and badge loaded from the installed client
 row M SoundManager LoadAndPlay (AssetReference) # the Innkeeper intro uses the one-argument overload
-site NativeClassicFormatUi.EnsureButton | Method | (unknown type) # invokes the popup handler and sets the cloned UberText labels (UberText is outside references/game)
+site NativeClassicFormatUi.SetClassicPickerIcon | Method | (unknown type) # loads the installed Classic icon for the popup button
 site NativeClassicFormatUi.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument LoadMaterial overload
 site NativeClassicFormatUi.LoadMaterial | Method | (unknown type) # invokes LoadMaterial with a native AssetReference
 site NativeClassicFormatUi.PlayIntro | Enumerate | SoundManager.(members chosen at run time) # selects the one-argument LoadAndPlay overload
