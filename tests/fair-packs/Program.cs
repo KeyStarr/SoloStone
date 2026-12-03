@@ -2,6 +2,12 @@ using System.Text.Json;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
+// The pack harness controls the same availability input the plugin receives from startup and the picker.
+internal static class ClassicCompatibility
+{
+    internal static bool Enabled = true;
+}
+
 static class Program
 {
     const ulong Seed = 0x534f4c4f53544f4eUL;
@@ -26,6 +32,12 @@ static class Program
         RandomSequences();
         Calibration();
         Manifest();
+        var available = FairPackRules.PackTypes.ToArray();
+        ClassicCompatibility.Enabled = false;
+        Check(FairPackRules.PackTypes.SequenceEqual(available.Where(type => type != FairPackRules.Classic)) &&
+            !FairPackRules.IsKnown(FairPackRules.Classic) && FairPackRules.KnownStoredType(FairPackRules.Classic),
+            "losing Classic after the catalog loads keeps Standard packs available and Classic receipts valid");
+        ClassicCompatibility.Enabled = true;
         SignatureCapabilities();
         PackExclusions();
         ActiveMeta();
