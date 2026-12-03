@@ -216,7 +216,7 @@ namespace SabberStoneCore.Actions
 				}
 
 				// set choose one option
-				IPlayable subSource = chooseOne > 0 && source[GameTag.CHOOSE_BOTH] == 0 && !EitherSideRules.Supports(source.Card) ? source.ChooseOnePlayables[chooseOne - 1] : source;
+				IPlayable subSource = chooseOne > 0 && !UsesChooseBoth(source) && !EitherSideRules.Supports(source.Card) ? source.ChooseOnePlayables[chooseOne - 1] : source;
 
 				// check if we can play this card and the target is valid
 				if (!source.IsPlayableByPlayer || !subSource.IsPlayableByCardReq || !(LocationRules.TargetsLocations(subSource.Card)

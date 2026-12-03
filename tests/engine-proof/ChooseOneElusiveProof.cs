@@ -58,6 +58,7 @@ internal static class ChooseOneElusiveProof
         PlayedKeeper(history: false, transform: true);
         CombinedWrath(fandralAura: false);
         CombinedWrath(fandralAura: true);
+        TargetlessLivingRootsWithFandral();
         IndependentOptionTags();
         Console.WriteLine($"PASS choose one elusive: {minionParents} minion parents ({minionOptions} options) target NEW1_023; " +
             $"{spellParents} spell parents ({spellOptions} options) stay Elusive-blocked; Keeper Moonfire plays through");
@@ -127,6 +128,20 @@ internal static class ChooseOneElusiveProof
         PlayEntity(game, p, wrath, yeti);
         Core2026Proof.Check(yeti.Damage == 4 && draw.Zone == p.HandZone,
             "combined Wrath resolves both branches on a legal target");
+    }
+
+    private static void TargetlessLivingRootsWithFandral()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        p.BaseMana = 10; p.UsedMana = 0;
+        Summon(p, "CORE_OG_044");
+        var roots = Add(p, "CORE_AT_037");
+        Core2026Proof.Check(p.ChooseBoth && roots[GameTag.CHOOSE_BOTH] == 0,
+            "Fandral gives Living Roots Choose Both through the controller aura");
+        Core2026Proof.Check(!game.Process(PlayCardTask.Spell(p, roots, chooseOne: 2))
+            && roots.Zone == p.HandZone && p.UsedMana == 0 && p.BoardZone.Count == 1,
+            "Fandral rejects targetless Living Roots with the Sapling option without spending mana or summoning");
     }
 
     private static void IndependentOptionTags()
