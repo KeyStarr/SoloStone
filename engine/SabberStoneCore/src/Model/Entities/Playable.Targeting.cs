@@ -57,7 +57,14 @@ namespace SabberStoneCore.Model.Entities
 		public virtual bool IsValidPlayTarget(ICharacter target)
 		{
             if (ChooseOne && this[GameTag.CHOOSE_BOTH] > 0)
-                return target == null ? !GetValidPlayTargets().Any() && !Card.MustHaveTargetToPlay : GetValidPlayTargets().Contains(target);
+            {
+                if (target != null)
+                    return GetValidPlayTargets().Contains(target);
+
+                return !Card.MustHaveTargetToPlay
+                    && ChooseOnePlayables.Any(option => !option.Card.MustHaveTargetToPlay && option.Card.IsPlayableByCardReq(Controller))
+                    && !HasAnyValidPlayTargets;
+            }
 			if (target == null)
 			{
 				if (Card.MustHaveTargetToPlay)

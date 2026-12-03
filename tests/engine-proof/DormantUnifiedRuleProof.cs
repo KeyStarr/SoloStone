@@ -7,6 +7,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
 // Shared Dormant lifecycle for CORE_BT_156, EDR_469, and Watfin's behaviour copies of MEND_040 (#328).
@@ -28,7 +29,8 @@ internal static class DormantUnifiedRuleProof
         VilefiendRushOnAwakening();
         Sprite();
         HelperlessTimedCondition();
-        Console.WriteLine("PASS dormant unified rule: behaviour copy, timed sleep, Sprite hero-power wake, helperless predicate wake");
+        TimedListenerCopy();
+        Console.WriteLine("PASS dormant unified rule: behaviour copy, timed sleep, Sprite hero-power wake, helperless predicate wake, timed listener copy");
     }
 
     private static void Definitions()
@@ -54,6 +56,29 @@ internal static class DormantUnifiedRuleProof
         Summon(p, "CS2_182");
         Core2026Proof.Check(!sleeper.IsDormant && !sleeper.Untouchable && DormantRules.TurnsRemaining(sleeper) == 0,
             "helperless timed minion wakes during aura processing when its predicate becomes true");
+    }
+
+    private static void TimedListenerCopy()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        var card = Cards.FromId("EDR_979").Clone();
+        card.Dormant = new DormantDefinition(2, null, "EDR_979e2");
+        var sleeper = (Minion)Entity.FromCard(p, card, zone: p.BoardZone);
+        var listener = sleeper.AppliedEnchantments.Single();
+
+        new SummonCopyTask(EntityType.TARGET).Process(game, p, p.Hero, sleeper);
+        var copy = p.BoardZone.Slots.OfType<Minion>().Single(m => m != sleeper);
+        var copyListener = copy.AppliedEnchantments?.SingleOrDefault();
+        Core2026Proof.Check(copy.IsDormant && DormantRules.TurnsRemaining(copy) == 2
+            && copyListener?.Card.Id == "EDR_979e2" && copyListener.Id != listener.Id
+            && copyListener.Target == copy && copyListener.ActivatedTrigger != null,
+            "summon-copy of timed sleeper attaches its own active Dormant listener");
+        // Give the listeners cards to draw so fatigue does not absorb their armor.
+        for (int i = 0; i < 2; i++)
+            Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.DeckZone);
+        End(game);
+        Core2026Proof.Check(p.Hero.Armor == 6, "both timed sleepers grant armor at the owner's turn end");
     }
 
     // #328: Watfin.Offers builds its suspicious offer as new Card(...) + UseBehaviourFrom(original); the copy must

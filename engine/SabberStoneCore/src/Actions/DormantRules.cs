@@ -134,9 +134,12 @@ namespace SabberStoneCore.Actions
                 || minion.Health <= 0 || source != null && source.Game != minion.Game || !minion.Controller.BoardZone.Slots.Contains(minion)) return false;
             var condition = turns.HasValue && string.IsNullOrEmpty(conditionId) ? null : ConditionCard(conditionId);
             int conditionDbf = condition?.AssetId ?? 0;
+            string whileDormantId = minion.IsSilenced ? null : minion.Card.Dormant?.WhileDormantId;
             if (minion.IsDormant && HasState(minion) && (condition == null || minion[Helper] != 0)
                 && minion[Condition] == conditionDbf && minion[Mode] == (turns.HasValue ? 2 : 3)
-                && (!turns.HasValue || minion[Remaining] == turns.Value)) return false;
+                && (!turns.HasValue || minion[Remaining] == turns.Value)
+                && (whileDormantId == null || minion.AppliedEnchantments?.Any(actor =>
+                    actor.Id == minion[WhileHelper] && actor.Card.Id == whileDormantId) == true)) return false;
             RemoveHelpers(minion);
             minion.ActivatedTrigger?.Remove();
             minion.OngoingEffect?.Remove();
@@ -158,9 +161,9 @@ namespace SabberStoneCore.Actions
                 minion[Helper] = helper.Id;
                 if (!minion.IsSilenced) condition.Power?.Trigger?.Activate(helper);
             }
-            if (!minion.IsSilenced && minion.Card.Dormant?.WhileDormantId != null)
+            if (whileDormantId != null)
             {
-                var card = ConditionCard(minion.Card.Dormant.WhileDormantId);
+                var card = ConditionCard(whileDormantId);
                 var actor = Enchantment.GetInstance(minion.Controller, minion, minion, card);
                 minion[WhileHelper] = actor.Id;
                 card.Power.Trigger?.Activate(actor);

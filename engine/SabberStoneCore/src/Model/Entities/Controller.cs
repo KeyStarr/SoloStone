@@ -602,7 +602,8 @@ namespace SabberStoneCore.Model.Entities
                                     allOptions.Add(PlayCardTask.Any(this, playable, location, playable is Spell ? -1 : i, subOption, skipPrePhase));
                         return;
                     }
-                    Character[] targets = playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0
+                    bool chooseBoth = playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0;
+                    Character[] targets = chooseBoth
                         ? playable.ValidPlayTargets.Cast<Character>().ToArray()
                         : GetTargets(card, playable.Card.Type);
                     if (targets != null && card.SourceTargetingPredicate != null)
@@ -624,7 +625,7 @@ namespace SabberStoneCore.Model.Entities
 					{
 						if (targets.Length == 0)
 						{
-							if (card.MustHaveTargetToPlay)
+							if (chooseBoth ? !playable.IsValidPlayTarget(null) : card.MustHaveTargetToPlay)
 								return;
 
 							if (playable is Minion || playable is BoardObject)
