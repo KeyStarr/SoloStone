@@ -2241,10 +2241,9 @@ internal sealed partial class NativeTestControl
         view.State["debugScenario"] = scenarioOutcome == null ? null : new JsonNode {
             { "status", scenarioOutcome.Status }, { "detail", scenarioOutcome.Detail }, { "runId", scenarioOutcome.RunId } };
 #if !SOLOSTONE_RELEASE && ENGINE_SOURCE
-        var scenario = match?.DebugScenario;
-        if (!string.IsNullOrEmpty(view.MatchId) && scenario?.SandboxLaunchId != null)
+        if (!string.IsNullOrEmpty(view.MatchId) && match?.SandboxLaunchId != null)
             view.State["sandboxLaunch"] = new JsonNode {
-                { "matchId", view.MatchId }, { "runId", scenario.BoundRunId }, { "launchId", scenario.SandboxLaunchId } };
+                { "matchId", view.MatchId }, { "runId", match.SandboxLaunchRunId }, { "launchId", match.SandboxLaunchId } };
 #endif
         view.State["unresolvedLocalChange"] = zone?.HasUnresolvedLocalChange() ?? false;
         return view;

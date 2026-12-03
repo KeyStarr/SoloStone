@@ -711,6 +711,7 @@ internal sealed class UiElement
     // A control with a selection state (save picker rows, pace and Sandbox checkboxes): `selected` is serialized even when false.
     internal bool Selectable;
     internal long DeckId = -1;
+    internal bool Loaner;
     // The deck box's own deck, as the client holds it: `hslive decks` lists id, name and class without reading card art.
     internal string DeckName, DeckClass;
     // Normalized 1280x720 rect, top-left origin.
@@ -740,7 +741,7 @@ internal sealed class UiElement
             node.Add("hitTest", Hit ? "topmost" : "blocked");
         }
         if (StableFrames < UiRules.StableFrames && Unstable != null) node.Add("unstable", Unstable);
-        if (DeckId > 0) node.Add("deckId", DeckId);
+        if (DeckId > 0) { node.Add("deckId", DeckId); node.Add("loaner", Loaner); }
         if (DeckId > 0 && DeckName != null) node.Add("deckName", DeckName);
         if (DeckId > 0 && DeckClass != null) node.Add("deckClass", DeckClass);
         if (DeckId > 0 || Selectable || Id != null && Id.StartsWith("save.slot:", StringComparison.Ordinal)) node.Add("selected", Selected);

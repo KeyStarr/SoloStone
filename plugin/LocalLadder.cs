@@ -252,7 +252,7 @@ internal static class LocalLadder
             var queued = playtest;
             // One-shot debug scenario (engine-source builds only; null elsewhere): armed on the pending record below so the
             // match can never settle. Bound read failures throw before BeginLaunch for ranked, casual, playtest and rematch.
-            // The file is consumed once the match is staged (inside the launch callback).
+            // Reading claims and retires the file before the launch callback.
             DebugScenario scenario = DebugScenario.Read(null, message => Debug.LogWarning(message), ClientBridge.ClientKnowsCard,
                 DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
             LocalAchievementPendingContext achievementContext = encounter != null && playtest == null && scenario == null && NativeMatch.SupportsAchievementEvidence

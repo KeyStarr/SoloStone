@@ -251,7 +251,6 @@ public sealed class DebugScenario
 #endif
 #endif
     // The file this scenario was read from (null for Parse); Consume retires it.
-    public string SourcePath { get; private set; }
 
     // known: extra id check, e.g. the native client's own card definitions. Throws ArgumentException on the first problem;
     // nothing is partially accepted.
@@ -612,13 +611,21 @@ public sealed class DebugScenario
         path = path ?? Path;
         // A new stage must never report a previous match's applied scenario in this same launch.
         RecordOutcome("absent", "No scenario file for this match", runId);
+        if (string.IsNullOrEmpty(path)) return null;
         bool bound = false;
         string status = "unreadable";
+        string claimed = RetiredName(path, "claimed");
+        string retirement = "rejected";
+        bool ownsFile = false;
         try
         {
-            if (!File.Exists(path)) return null;
+            // A writer may publish the next scenario as soon as the shared name is free.
+            try { File.Move(path, claimed); }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+            ownsFile = true;
             var text = new System.Text.StringBuilder();
-            using (var reader = File.OpenText(path))
+            using (var reader = File.OpenText(claimed))
             {
                 string row;
                 while ((row = reader.ReadLine()) != null)
@@ -639,18 +646,21 @@ public sealed class DebugScenario
             if (scenario.BoundRunId == null) throw new InvalidOperationException("the file has no runId line (not bound to a launch)");
             if (!string.Equals(scenario.BoundRunId, runId, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("the file's runId belongs to another launch");
-            scenario.SourcePath = path;
             RecordOutcome("armed", scenario.Describe(), runId);
             log?.Invoke("DEBUG_SCENARIO armed " + scenario.Describe());
+            retirement = "applied";
             return scenario;
         }
         catch (Exception error)
         {
             RecordOutcome(status, error.Message, runId);
             log?.Invoke("DEBUG_SCENARIO " + status + ", nothing applied: " + error.Message);
-            Retire(path, "rejected", log);
-            if (bound) throw new InvalidOperationException("Debug scenario refused: " + error.Message, error);
+            if (bound || !ownsFile) throw new InvalidOperationException("Debug scenario refused: " + error.Message, error);
             return null;
+        }
+        finally
+        {
+            if (ownsFile) Retire(claimed, RetiredName(path, retirement), log);
         }
 #else
         return null;
@@ -663,22 +673,12 @@ public sealed class DebugScenario
         try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path); } catch (Exception) { }
     }
 
-    // Renames the file away so it can never apply to a second match. Throws when it cannot (the caller refuses the start).
-    public void Consume(Action<string> log = null)
-    {
-        if (SourcePath == null) return;
-        string target = RetiredName(SourcePath, "applied");
-        File.Move(SourcePath, target);
-        log?.Invoke("DEBUG_SCENARIO consumed -> " + System.IO.Path.GetFileName(target));
-        SourcePath = null;
-    }
-
     private static string RetiredName(string path, string kind) =>
-        path + "." + kind + "-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ", CultureInfo.InvariantCulture);
+        path + "." + kind + "-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N");
 
-    private static void Retire(string path, string kind, Action<string> log)
+    private static void Retire(string path, string target, Action<string> log)
     {
-        try { File.Move(path, RetiredName(path, kind)); }
+        try { File.Move(path, target); }
         catch (Exception error)
         {
             try { File.Delete(path); }

@@ -563,8 +563,6 @@ internal static class ClientBridge
             }
             catch (Exception error) { try { log.LogWarning("match-journal unavailable: " + error.Message); } catch { } }
             ArmStagedMatch();
-            // Last refusal point before the stage jobs queue: the file is retired here so it can never apply to a second match.
-            scenario?.Consume(message => log.LogInfo(message));
             QueueStagedMatch(nativeMatchmaking);
         }
         catch (Exception error)
@@ -709,7 +707,6 @@ internal static class ClientBridge
 #endif
             WireNativeMatch();
             ArmStagedMatch();
-            scenario?.Consume(message => log.LogInfo(message));
             QueueStagedMatch(false);
         }
         catch (Exception error) { DropStagedMatch(error); }

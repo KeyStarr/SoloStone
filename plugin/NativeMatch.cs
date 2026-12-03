@@ -571,6 +571,10 @@ public sealed class NativeMatch
     private List<string> BotDeckIds => activeEncounter != null && activeEncounter.ReplacesNpcDeck ? activeEncounter.NpcDeck.ToList() : opponentDeck.CardIds;
     internal Action<string> DebugScenarioLog { get; set; }
     internal string DebugScenarioApplied { get; private set; }
+#if !SOLOSTONE_RELEASE && ENGINE_SOURCE
+    internal string SandboxLaunchId { get; private set; }
+    internal string SandboxLaunchRunId { get; private set; }
+#endif
 #if ENGINE_SOURCE
     // Called right after StartGame, BEFORE anything is recorded: a scenario that cannot fit (deck or hand room) is dropped whole,
     // so neither the game nor the playtest header (written at the first recorded action) ever mentions it.
@@ -952,6 +956,10 @@ public sealed class NativeMatch
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
+#if !SOLOSTONE_RELEASE
+        SandboxLaunchId = DebugScenario?.SandboxLaunchId;
+        SandboxLaunchRunId = DebugScenario?.BoundRunId;
+#endif
         ValidateDebugScenario();
         DebugScenario?.ApplyOpening(Game);
         if (scenarioSet && DebugScenario == null)
