@@ -101,6 +101,7 @@ namespace SabberStoneCore.Model.Entities
 
         internal void UpdateAttackReadinessAfterWindfuryGain()
         {
+            if (BoardEntryTurn == Game.Turn && !HasCharge && !IsRush) return;
             if (IsExhausted && HasWindfury && !Untouchable && NumAttacksThisTurn > 0
                 && NumAttacksThisTurn < Actions.CombatRules.AttackLimit(this))
                 IsExhausted = false;

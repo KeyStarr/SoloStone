@@ -457,17 +457,12 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (result.Card.Id == "TRL_343")
 				{ // Wardruid Loti
-					var data = new EntityData
-					{
-						[GameTag.CREATOR] = result.Id,
-						[GameTag.PARENT_CARD] = result.Id
-					};
 					IPlayable[] playables = new[]
 					{
-						FromCard(in controller, Cards.FromId("TRL_343at1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343ct1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343dt1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343bt1"), data, controller.SetasideZone)
+						FromCard(in controller, Cards.FromId("TRL_343at1"), ChooseOneOptions.OptionData(controller, result.Id, result.Card), controller.SetasideZone),
+						FromCard(in controller, Cards.FromId("TRL_343ct1"), ChooseOneOptions.OptionData(controller, result.Id, result.Card), controller.SetasideZone),
+						FromCard(in controller, Cards.FromId("TRL_343dt1"), ChooseOneOptions.OptionData(controller, result.Id, result.Card), controller.SetasideZone),
+						FromCard(in controller, Cards.FromId("TRL_343bt1"), ChooseOneOptions.OptionData(controller, result.Id, result.Card), controller.SetasideZone)
 					};
 
 					result.ChooseOnePlayables = playables;

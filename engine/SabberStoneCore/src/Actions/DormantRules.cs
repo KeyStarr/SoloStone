@@ -54,9 +54,13 @@ namespace SabberStoneCore.Actions
             }
             if (!any) return;
             foreach (var minion in game.Player1.BoardZone.Concat(game.Player2.BoardZone).ToArray())
-                if (minion.IsDormant && !minion.IsSilenced && !minion.ToBeDestroyed &&
-                    minion.Card.Dormant?.AwakenCondition?.Eval(minion) == true &&
-                    minion[Condition] == Cards.FromId(minion.Card.Dormant.ConditionId).AssetId) Awaken(minion);
+            {
+                var definition = minion.Card.Dormant;
+                if (!minion.IsDormant || minion.IsSilenced || minion.ToBeDestroyed ||
+                    definition?.AwakenCondition?.Eval(minion) != true) continue;
+                int condition = string.IsNullOrEmpty(definition.ConditionId) ? 0 : Cards.FromId(definition.ConditionId).AssetId;
+                if (minion[Condition] == condition) Awaken(minion);
+            }
         }
 
         private static Card ConditionCard(string id)

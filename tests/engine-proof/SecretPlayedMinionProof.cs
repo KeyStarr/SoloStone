@@ -57,6 +57,7 @@ internal static class SecretPlayedMinionProof
         }
         FrozenCloneAfterRunes(fullHand: false);
         FrozenCloneAfterRunes(fullHand: true);
+        RunesSkipsZeroHealth();
         Console.WriteLine("PASS played-minion secrets handle departed, Dormant and mortally wounded minions");
     }
 
@@ -77,5 +78,25 @@ internal static class SecretPlayedMinionProof
         Core2026Proof.Check((clone.Zone == owner.SecretZone) == fullHand
             && owner.HandZone.Count(c => c.Card.Id == victim.Card.Id) == (fullHand ? 0 : 2),
             "Frozen Clone copies the mortally wounded Wisp while still on board if hand has space");
+    }
+
+    private static void RunesSkipsZeroHealth()
+    {
+        var game = new Game(new GameConfig { RandomSeed = 3, StartPlayer = 1, Shuffle = false,
+            SkipMulligan = true, Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR });
+        game.StartGame();
+        var owner = game.Player1;
+        var enemy = owner.Opponent;
+        var runes = Play(game, owner, "CORE_LOOT_101");
+        End(game);
+        var wisp = (Minion)Add(enemy, "CS2_231");
+        wisp.BaseHealth = 0;
+        Core2026Proof.Check(wisp.IsDead && !wisp.ToBeDestroyed, "zero-Health Wisp has no pending-death flag");
+        int health = enemy.Hero.Health;
+        PlayEntity(game, enemy, wisp);
+        Core2026Proof.Check(runes.Zone == owner.SecretZone && enemy.Hero.Health == health,
+            "Explosive Runes stays hidden and deals no excess damage on a zero-Health Wisp");
+        Core2026Proof.Check(wisp.Zone == enemy.BoardZone && wisp.Health == 0 && !wisp.ToBeDestroyed,
+            "zero-Health play reached the board without a pending death");
     }
 }

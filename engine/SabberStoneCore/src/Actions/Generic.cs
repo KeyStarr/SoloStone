@@ -649,27 +649,23 @@ namespace SabberStoneCore.Actions
 
 				if (newCard.ChooseOne || EitherSideRules.Supports(newCard))
 				{
-					EntityData tags = ChooseOneOptions.OptionData(c, id, newCard);
+					IPlayable CreateOption(Card option) => Entity.FromCard(c, option,
+						ChooseOneOptions.OptionData(c, id, newCard), c.SetasideZone);
 
 					if (newCard.AssetId == 43310)
 					{
 						var chooseOnes = new IPlayable[4];
-						chooseOnes[0] = Entity.FromCard(in c, Cards.FromId("TRL_343at1"), tags, c.SetasideZone);
-						chooseOnes[1] = Entity.FromCard(in c, Cards.FromId("TRL_343ct1"), tags, c.SetasideZone);
-						chooseOnes[2] = Entity.FromCard(in c, Cards.FromId("TRL_343dt1"), tags, c.SetasideZone);
-						chooseOnes[3] = Entity.FromCard(in c, Cards.FromId("TRL_343bt1"), tags, c.SetasideZone);
+						chooseOnes[0] = CreateOption(Cards.FromId("TRL_343at1"));
+						chooseOnes[1] = CreateOption(Cards.FromId("TRL_343ct1"));
+						chooseOnes[2] = CreateOption(Cards.FromId("TRL_343dt1"));
+						chooseOnes[3] = CreateOption(Cards.FromId("TRL_343bt1"));
 
 						p.ChooseOnePlayables = chooseOnes;
 					}
 					else
 					{
-						if (p.ChooseOnePlayables == null)
-							p.ChooseOnePlayables = new IPlayable[2];
-
-
 						Card[] options = ChooseOneOptions.Resolve(newCard);
-						p.ChooseOnePlayables[0] = Entity.FromCard(c, options[0], tags, c.SetasideZone);
-						p.ChooseOnePlayables[1] = Entity.FromCard(c, options[1], tags, c.SetasideZone);
+						p.ChooseOnePlayables = new[] { CreateOption(options[0]), CreateOption(options[1]) };
 					}
 				}
 

@@ -56,6 +56,8 @@ internal static class ChooseOneElusiveProof
         PlayedKeeper(history: true, transform: false);
         PlayedKeeper(history: true, transform: true);
         PlayedKeeper(history: false, transform: true);
+        CombinedWrath();
+        IndependentOptionTags();
         Console.WriteLine($"PASS choose one elusive: {minionParents} minion parents ({minionOptions} options) target NEW1_023; " +
             $"{spellParents} spell parents ({spellOptions} options) stay Elusive-blocked; Keeper Moonfire plays through");
     }
@@ -88,5 +90,43 @@ internal static class ChooseOneElusiveProof
             && wrathOptions.All(t => t.Target?.Id != elusive.Id), "Wrath options still exclude Elusive targets");
         var bolt = Add(p, "CS2_029");
         Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, bolt, elusive)), "Fireball still cannot target Faerie Dragon");
+    }
+
+    private static void CombinedWrath()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var faerie = Summon(p.Opponent, "NEW1_023");
+        var yeti = Summon(p.Opponent, "CS2_182");
+        var wrath = Add(p, "EX1_154");
+        Generic.AddEnchantmentBlock(game, Cards.FromId("JAIL_861e"), p.Hero, wrath);
+        Core2026Proof.Check(wrath[GameTag.CHOOSE_BOTH] == 1, "Noxious Bribe marks Wrath with Choose Both");
+        var options = p.Options().OfType<PlayCardTask>().Where(t => t.Source?.Id == wrath.Id).ToArray();
+        Core2026Proof.Check(options.Any(t => t.Target?.Id == yeti.Id) && options.All(t => t.Target?.Id != faerie.Id),
+            "combined Wrath offers the ordinary minion and excludes Faerie Dragon");
+        Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, wrath, faerie)) && faerie.Damage == 0,
+            "engine rejects combined Wrath targeting Faerie Dragon");
+        PlayEntity(game, p, wrath, yeti);
+        Core2026Proof.Check(yeti.Damage == 4, "combined Wrath resolves both branches on a legal target");
+    }
+
+    private static void IndependentOptionTags()
+    {
+        foreach (var (id, count) in new[] { ("EX1_166", 2), ("TRL_343", 4) })
+        foreach (bool transform in new[] { true, false })
+        {
+            var game = NewGame(); game.StartGame();
+            var p = game.CurrentPlayer;
+            var parent = transform ? Generic.ChangeEntityBlock(p, Add(p, "CS2_182"), Cards.FromId(id), true) : Add(p, id);
+            var options = parent.ChooseOnePlayables;
+            Core2026Proof.Check(options.Length == count && options.All(o => o[GameTag.ENTITY_ID] == o.Id)
+                && options.Select(o => o.Id).Distinct().Count() == count,
+                $"{id} options have distinct ENTITY_ID tags (transform {transform})");
+            foreach (var option in options)
+                option[GameTag.CARD_TARGET] = option.Id;
+            Core2026Proof.Check(options.All(o => o[GameTag.CARD_TARGET] == o.Id),
+                $"{id} options have independent CARD_TARGET tags (transform {transform})");
+        }
     }
 }

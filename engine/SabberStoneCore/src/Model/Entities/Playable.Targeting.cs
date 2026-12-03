@@ -139,7 +139,7 @@ namespace SabberStoneCore.Model.Entities
 		{
             if (ChooseOne && this[GameTag.CHOOSE_BOTH] > 0)
                 return ChooseOnePlayables.Where(p => p.Card.IsPlayableByCardReq(Controller))
-                    .SelectMany(p => p.ValidPlayTargets).Distinct().ToList();
+                    .SelectMany(p => p.ValidPlayTargets.Where(p.IsValidPlayTarget)).Distinct().ToList();
             var targets = Card.GetValidPlayTargets(Controller);
             return Card.SourceTargetingPredicate == null ? targets
                 : targets.Where(t => Card.SourceTargetingPredicate(this, t)).ToList();

@@ -293,8 +293,7 @@ namespace SabberStoneCore.Conditions
 		/// Checks whether a played minion can still be affected. A reset can clear its pending-death flag off board.
 		/// </summary>
 		public static readonly SelfCondition IsStillInPlay = new SelfCondition(me =>
-			me.Zone != null && me.Zone.Type == Zone.PLAY && !me.ToBeDestroyed
-			&& (!(me is Minion untouchable) || !untouchable.Untouchable));
+			me is Minion minion && minion.Zone == minion.Controller.BoardZone && !minion.IsDead && !minion.Untouchable);
 
 		public static readonly SelfCondition HasProperTargetsInBoard =
 			new SelfCondition(me => !me.Card.MustHaveTargetToPlay || me.HasAnyValidPlayTargets);

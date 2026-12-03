@@ -602,9 +602,9 @@ namespace SabberStoneCore.Model.Entities
                                     allOptions.Add(PlayCardTask.Any(this, playable, location, playable is Spell ? -1 : i, subOption, skipPrePhase));
                         return;
                     }
-					Character[] targets = GetTargets(card, playable.Card.Type);
-                    if (playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0)
-                        targets = playable.ValidPlayTargets.Cast<Character>().ToArray();
+                    Character[] targets = playable.ChooseOne && playable[GameTag.CHOOSE_BOTH] > 0
+                        ? playable.ValidPlayTargets.Cast<Character>().ToArray()
+                        : GetTargets(card, playable.Card.Type);
                     if (targets != null && card.SourceTargetingPredicate != null)
                     {
                         var source = playable;

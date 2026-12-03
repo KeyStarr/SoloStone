@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Conditions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -26,7 +27,8 @@ internal static class DormantUnifiedRuleProof
         Vilefiend();
         VilefiendRushOnAwakening();
         Sprite();
-        Console.WriteLine("PASS dormant unified rule: definitions installed; behaviour copy keeps Dormant; Vilefiend 2-start sleep; Sprite hero-power wake");
+        HelperlessTimedCondition();
+        Console.WriteLine("PASS dormant unified rule: behaviour copy, timed sleep, Sprite hero-power wake, helperless predicate wake");
     }
 
     private static void Definitions()
@@ -36,6 +38,22 @@ internal static class DormantUnifiedRuleProof
         Core2026Proof.Check(vilefiend.Dormant != null && vilefiend.Dormant.Turns == 2, "Imprisoned Vilefiend carries a 2-start DormantDefinition");
         Core2026Proof.Check(sprite.Dormant != null && sprite.Dormant.Turns == null, "Slumbering Sprite carries an external-condition DormantDefinition");
         Core2026Proof.Check(Cards.FromId("EDR_469e").Power.Trigger != null, "Sprite condition helper keeps its INSPIRE awaken trigger");
+    }
+
+    private static void HelperlessTimedCondition()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        var card = Cards.FromId("CS2_231").Clone();
+        card.Dormant = new DormantDefinition(2, null,
+            awakenCondition: new SelfCondition(m => m.Controller.BoardZone.Count == 2));
+        var sleeper = Entity.FromCard(p, card, zone: p.BoardZone) as Minion;
+        game.DeathProcessingAndAuraUpdate();
+        Core2026Proof.Check(sleeper.IsDormant && DormantRules.TurnsRemaining(sleeper) == 2
+            && sleeper.AppliedEnchantments?.Count is null or 0, "helperless minion sleeps while its predicate is false");
+        Summon(p, "CS2_182");
+        Core2026Proof.Check(!sleeper.IsDormant && !sleeper.Untouchable && DormantRules.TurnsRemaining(sleeper) == 0,
+            "helperless timed minion wakes during aura processing when its predicate becomes true");
     }
 
     // #328: Watfin.Offers builds its suspicious offer as new Card(...) + UseBehaviourFrom(original); the copy must

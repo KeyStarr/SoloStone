@@ -25,7 +25,8 @@ internal static class WindfuryAttackLimitProof
         PlainWindfury();
         DirectWindfury();
         AuraWindfury();
-        Console.WriteLine("PASS windfury attack limit: first grant wakes attack #2, re-grant refuses #3, resets next turn; plain Windfury caps at 2");
+        SilencedCharge();
+        Console.WriteLine("PASS windfury attack limit: grants respect attack count and summoning sickness");
     }
 
     private static void GrantWindfury(Minion minion)
@@ -48,6 +49,7 @@ internal static class WindfuryAttackLimitProof
         // Two 1/7 Mogu'shan Wardens absorb the swings (1 retaliate each) without tripping the after-hero-attack Adapt.
         var first = Summon(p.Opponent, "EX1_396");
         var second = Summon(p.Opponent, "EX1_396");
+        End(game); End(game);
         // Attack #1.
         Attack(game, fledgling, first);
         Core2026Proof.Check(fledgling.NumAttacksThisTurn == 1 && !CanAttackOption(fledgling, first), "one attack exhausts a plain attacker");
@@ -78,6 +80,7 @@ internal static class WindfuryAttackLimitProof
         var game = NewGame(); game.StartGame();
         var p = game.Player1;
         var yeti = Summon(p, "CS2_182");
+        End(game); End(game);
         Core2026Proof.Check(!yeti.HasWindfury, "fixture minion starts without Windfury");
         Attack(game, yeti, p.Opponent.Hero);
         Core2026Proof.Check(yeti.NumAttacksThisTurn == 1 && !CanAttackOption(yeti, p.Opponent.Hero), "plain minion exhausted after one attack");
@@ -94,6 +97,7 @@ internal static class WindfuryAttackLimitProof
         var owner = game.CurrentPlayer;
         var attacker = Summon(owner, "CS2_182");
         var target = owner.Opponent.Hero;
+        End(game); End(game);
         Attack(game, attacker, target);
         Core2026Proof.Check(!CanAttackOption(attacker, target), "plain attacker exhausted after its first attack");
         attacker.HasWindfury = true; // Enhance-o Mechano grants Windfury through this setter.
@@ -111,6 +115,7 @@ internal static class WindfuryAttackLimitProof
         var owner = game.CurrentPlayer;
         var attacker = Summon(owner, "CS2_182");
         var target = owner.Opponent.Hero;
+        End(game); End(game);
         Attack(game, attacker, target);
         var windfury = new Effect(GameTag.WINDFURY, EffectOperator.ADD, 1);
         windfury.ApplyAuraTo(attacker);
@@ -118,5 +123,21 @@ internal static class WindfuryAttackLimitProof
         Attack(game, attacker, target);
         windfury.ApplyAuraTo(attacker);
         Core2026Proof.Check(!CanAttackOption(attacker, target), "a second aura grant cannot wake a third attack");
+    }
+
+    private static void SilencedCharge()
+    {
+        var game = NewGame(); game.StartGame();
+        var owner = game.CurrentPlayer;
+        var rider = (Minion)Play(game, owner, "CS2_124");
+        var target = owner.Opponent.Hero;
+        Core2026Proof.Check(game.Process(MinionAttackTask.Any(owner, rider, target)), "fresh Wolfrider attacks with Charge");
+        rider.Silence();
+        Core2026Proof.Check(!rider.HasCharge && !rider.IsRush && rider.IsExhausted, "Silence restores summoning sickness");
+        GrantWindfury(rider);
+        Core2026Proof.Check(rider.HasWindfury && rider.IsExhausted && !CanAttackOption(rider, target),
+            "Windfury keeps the newly summoned, silenced Wolfrider exhausted");
+        Core2026Proof.Check(!game.Process(MinionAttackTask.Any(owner, rider, target)) && rider.NumAttacksThisTurn == 1,
+            "engine rejects a second attack from the silenced Wolfrider this turn");
     }
 }
