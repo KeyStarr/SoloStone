@@ -215,8 +215,12 @@ namespace SabberStoneCore.Actions
 					return false;
 				}
 
-				// set choose one option
-				IPlayable subSource = chooseOne > 0 && !UsesChooseBoth(source) && !EitherSideRules.Supports(source.Card) ? source.ChooseOnePlayables[chooseOne - 1] : source;
+				IPlayable subSource = source;
+				if (source.ChooseOne && !UsesChooseBoth(source) && !EitherSideRules.Supports(source.Card))
+				{
+					if (chooseOne < 1 || chooseOne > source.ChooseOnePlayables.Length) return false;
+					subSource = source.ChooseOnePlayables[chooseOne - 1];
+				}
 
 				// check if we can play this card and the target is valid
 				if (!source.IsPlayableByPlayer || !subSource.IsPlayableByCardReq || !(LocationRules.TargetsLocations(subSource.Card)

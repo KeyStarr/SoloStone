@@ -1918,15 +1918,9 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_518", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, new SelfCondition(p =>
-					{
-						if (p.Controller.BoardZone.CountExceptUntouchables < 5) return false;
-						string[] ids = p.Controller.BoardZone.Interactable.Select(x => x.Card.Id).OrderBy(x => x).ToArray();
-						if (!ids.Contains("NEW1_009")) return false;
-						int index = Array.IndexOf(ids, "CS2_050");
-						if (index < 0) return false;
-						return ids[index + 2] == "CS2_052";
-					})),
+					new ConditionTask(EntityType.SOURCE, new SelfCondition(p => p.Controller.BoardZone.CountExceptUntouchables >= 5
+						&& new[] { "CS2_050", "CS2_051", "CS2_052", "NEW1_009" }
+							.All(id => p.Controller.BoardZone.AnyInteractable(m => m.Card.Id == id)))),
 					new FlagTask(true, new SummonTask("NEW1_010")))
 			}));
 

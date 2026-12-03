@@ -1,6 +1,7 @@
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -59,6 +60,9 @@ internal static class ChooseOneElusiveProof
         CombinedWrath(fandralAura: false);
         CombinedWrath(fandralAura: true);
         TargetlessLivingRootsWithFandral();
+        LivingRootsBranches();
+        RepeatedLivingRootsWithFandral();
+        AutoplayCombinedPowerOfTheWild();
         IndependentOptionTags();
         Console.WriteLine($"PASS choose one elusive: {minionParents} minion parents ({minionOptions} options) target NEW1_023; " +
             $"{spellParents} spell parents ({spellOptions} options) stay Elusive-blocked; Keeper Moonfire plays through");
@@ -142,6 +146,71 @@ internal static class ChooseOneElusiveProof
         Core2026Proof.Check(!game.Process(PlayCardTask.Spell(p, roots, chooseOne: 2))
             && roots.Zone == p.HandZone && p.UsedMana == 0 && p.BoardZone.Count == 1,
             "Fandral rejects targetless Living Roots with the Sapling option without spending mana or summoning");
+    }
+
+    private static void LivingRootsBranches()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        p.BaseMana = 10; p.UsedMana = 0;
+        var enemy = p.Opponent.Hero;
+        int damage = enemy.Damage;
+        var roots = Add(p, "CORE_AT_037");
+        foreach (int branch in new[] { 0, 3 })
+            Core2026Proof.Check(!game.Process(PlayCardTask.SpellTarget(p, roots, enemy, chooseOne: branch))
+                && roots.Zone == p.HandZone && p.UsedMana == 0 && enemy.Damage == damage && p.BoardZone.IsEmpty,
+                $"Living Roots rejects branch {branch} without Choose Both before payment");
+        Core2026Proof.Check(game.Process(PlayCardTask.SpellTarget(p, roots, enemy, chooseOne: 1))
+            && p.UsedMana == 1 && enemy.Damage == damage + 2 && p.BoardZone.IsEmpty,
+            "Living Roots branch 1 deals damage");
+        Core2026Proof.Check(game.Process(PlayCardTask.Spell(p, Add(p, "CORE_AT_037"), chooseOne: 2))
+            && p.UsedMana == 2 && enemy.Damage == damage + 2 && p.BoardZone.Count == 2,
+            "Living Roots branch 2 summons two Saplings");
+
+        foreach (int branch in new[] { 1, 2 })
+        {
+            p.UsedMana = 0;
+            var minion = Add(p, "JAIL_455");
+            var side = branch == 1 ? p : p.Opponent;
+            Core2026Proof.Check(EitherSideRules.Supports(minion.Card)
+                && game.Process(PlayCardTask.Any(p, minion, chooseOne: branch, zonePosition: 0))
+                && minion.Zone == side.BoardZone, $"either-side branch {branch} plays onto the selected board");
+        }
+    }
+
+    private static void RepeatedLivingRootsWithFandral()
+    {
+        foreach (int branch in new[] { 0, 2 })
+        {
+            var game = NewGame(); game.StartGame();
+            var p = game.CurrentPlayer;
+            Summon(p, "CORE_OG_044");
+            Play(game, p, "EDR_464");
+            p.UsedMana = 0;
+            var roots = Add(p, "CORE_AT_037");
+            var target = p.Opponent.Hero;
+            int damage = target.Damage;
+            Core2026Proof.Check(game.Process(PlayCardTask.SpellTarget(p, roots, target, chooseOne: branch))
+                && target.Damage == damage + 4 && p.UsedMana == 1 && p.BoardZone.Count == 6,
+                $"Tyrande repeats both Living Roots effects on the surviving target with Fandral (branch {branch})");
+        }
+    }
+
+    private static void AutoplayCombinedPowerOfTheWild()
+    {
+        var game = NewGame(); game.StartGame();
+        var p = game.CurrentPlayer;
+        var yeti = Summon(p, "CS2_182");
+        var spell = Add(p, "EX1_160");
+        spell[GameTag.CHOOSE_BOTH] = 1;
+        var random = game.Random.CaptureState();
+        Core2026Proof.Check(!p.ChooseBoth && AutoPlayRules.Play(spell, p.Hero)
+            && game.Random.CaptureState().Equals(random), "locally combined Power of the Wild autoplays without a branch roll");
+        var effect = game.PowerHistory.Full.OfType<PowerHistoryEffectPlayStart>().Single(e => e.Source == spell.Id);
+        Core2026Proof.Check(game.PowerHistory.AutoChoiceOf(effect) is { LegalTargets: 0, Mode: 0, ModeCardId: null, ModeRandom: false },
+            "locally combined Power of the Wild records no selected mode");
+        Core2026Proof.Check(yeti.AttackDamage == 5 && yeti.Health == 6 && p.BoardZone.AnyInteractable(m => m.Card.Id == "EX1_160t"),
+            "autoplay resolves both Power of the Wild effects");
     }
 
     private static void IndependentOptionTags()

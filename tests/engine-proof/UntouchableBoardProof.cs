@@ -222,6 +222,28 @@ internal static class UntouchableBoardProof
             Verify(a2[GameTag.RUSH] == 1 && b2[GameTag.IMMUNE_WHILE_ATTACKING] > 0, "control: with nothing Untouchable the plain ends get Rush and Immune while attacking");
         });
 
+        Parts(failures, "Four Horsemen", () => {
+            var g = QuestLifecycleProof.Fixture(); var p = g.CurrentPlayer;
+            Play(g, p, "ICC_829");
+            Summon(p, "ICC_829t2"); Summon(p, "ICC_829t2");
+            Summon(p, "ICC_829t4"); Summon(p, "ICC_829t5");
+            Verify(g.State != State.COMPLETE, "duplicate Nazgrim does not replace Trollbane");
+            Summon(p, "ICC_829t3");
+            Verify(g.State == State.COMPLETE && p.PlayState == PlayState.WON,
+                "all four Horsemen defeat the opponent even with an extra Nazgrim");
+        });
+
+        foreach (var (fourthTotem, dormant, expected) in new[] { ("CS2_050", false, false),
+            ("CS2_051", true, false), ("CS2_051", false, true) })
+            Parts(failures, "Windshear Stormcaller", () => {
+                var g = QuestLifecycleProof.Fixture(); var p = g.CurrentPlayer;
+                Summon(p, "CS2_050"); Summon(p, "CS2_052"); Summon(p, "NEW1_009");
+                if (dormant) Asleep(p, fourthTotem); else Summon(p, fourthTotem);
+                var stormcaller = Play(g, p, "LOOT_518");
+                Verify(stormcaller.Zone == p.BoardZone && p.BoardZone.AnyInteractable(m => m.Card.Id == "NEW1_010") == expected,
+                    $"Stormcaller summons Al'Akir only with four distinct interactable basic Totems ({fourthTotem}, dormant {dormant})");
+            });
+
         // The helper itself: board order is kept, Untouchable minions are left out, occupancy still counts them.
         Parts(failures, "BoardZone.Interactable", () => {
             var g = QuestLifecycleProof.Fixture(); var p = g.Player1;

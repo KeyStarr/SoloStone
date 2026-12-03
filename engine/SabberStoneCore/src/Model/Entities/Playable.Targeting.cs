@@ -59,7 +59,7 @@ namespace SabberStoneCore.Model.Entities
             if (ChooseOne && Actions.Generic.UsesChooseBoth(this))
             {
                 if (target != null)
-                    return GetValidPlayTargets().Contains(target);
+                    return GetChooseBothPlayTargets().Contains(target);
 
                 return !Card.MustHaveTargetToPlay
                     && ChooseOnePlayables.Any(option => !option.Card.MustHaveTargetToPlay && option.Card.IsPlayableByCardReq(Controller))
@@ -138,6 +138,10 @@ namespace SabberStoneCore.Model.Entities
 
 		// Default targeting for spells and hero powers
 
+        internal List<ICharacter> GetChooseBothPlayTargets() =>
+            ChooseOnePlayables.Where(p => p.Card.IsPlayableByCardReq(Controller))
+                .SelectMany(p => p.ValidPlayTargets.Where(p.IsValidPlayTarget)).Distinct().ToList();
+
 		/// <summary>Gets the valid play targets.
 		/// This method defaults to targetting in the context of spells/hero powers.
 		/// </summary>
@@ -145,8 +149,7 @@ namespace SabberStoneCore.Model.Entities
 		private List<ICharacter> GetValidPlayTargets()
 		{
             if (ChooseOne && Actions.Generic.UsesChooseBoth(this))
-                return ChooseOnePlayables.Where(p => p.Card.IsPlayableByCardReq(Controller))
-                    .SelectMany(p => p.ValidPlayTargets.Where(p.IsValidPlayTarget)).Distinct().ToList();
+                return GetChooseBothPlayTargets();
             var targets = Card.GetValidPlayTargets(Controller);
             return Card.SourceTargetingPredicate == null ? targets
                 : targets.Where(t => Card.SourceTargetingPredicate(this, t)).ToList();
