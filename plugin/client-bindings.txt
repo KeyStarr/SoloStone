@@ -663,6 +663,8 @@ F	Assembly-CSharp	RibbonButtonsUI	m_prtbRibbon	*
 F	Assembly-CSharp	SceneMgr	m_scene	*
 F	Assembly-CSharp	ScreenEffectParameters	BlurVignetteDesaturatePerspective	ScreenEffectParameters
 F	Assembly-CSharp	SellableDeckProductPage	m_firstVariant	*
+F	Assembly-CSharp	SetFilterTray	m_selected	*
+F	Assembly-CSharp	SetFilterTray	m_toggleButton	*
 F	Assembly-CSharp	Shop	m_browser	*
 F	Assembly-CSharp	Shop	m_browserScroller	*
 F	Assembly-CSharp	Shop	m_shopTabController	*
@@ -1179,6 +1181,7 @@ M	Assembly-CSharp	CollectionManagerDisplay	ShowDeck	*
 M	Assembly-CSharp	CollectionPageManager	GetDeckTemplatePicker	DeckTemplatePicker()
 M	Assembly-CSharp	CollectionPageManager	UpdateFiltersForDeck	*
 M	Assembly-CSharp	CollectionPageManager	UpdateFiltersForDeck	System.Void(CollectionDeck,System.Collections.Generic.List`1<TAG_CLASS>,System.Boolean,BookPageManager+DelOnPageTransitionComplete,System.Object)
+M	Assembly-CSharp	CollectionSetFilterDropdownToggle	SetToggleIcon	System.Void(UnityEngine.Texture,UnityEngine.Vector2)
 M	Assembly-CSharp	CosmeticCoinDbfRecord	get_CardRecord	CardDbfRecord()
 M	Assembly-CSharp	CosmeticCoinManager	Get	*
 M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	(System.Int32,System.Boolean)
@@ -2543,6 +2546,8 @@ M	Assembly-CSharp	SceneMgr	get_LoadingScreen	LoadingScreen()
 M	Assembly-CSharp	ScreenEffectsHandle	StartEffect	System.Void(ScreenEffectParameters,System.Action)
 M	Assembly-CSharp	ScreenEffectsHandle	StopEffect	System.Void(System.Action)
 M	Assembly-CSharp	SellableDeckProductPage	GetFirstVariantToDisplay	*
+M	Assembly-CSharp	SetFilterItem	get_FormatType	PegasusShared.FormatType()
+M	Assembly-CSharp	SetFilterItem	get_IconTexture	UnityEngine.Texture()
 M	Assembly-CSharp	SetFilterTray	AddItem	SetFilterItem(System.String,System.String,System.Nullable`1<UnityEngine.Vector2>,SetFilterItem+ItemSelectedCallback,System.Collections.Generic.List`1<TAG_CARD_SET>,PegasusShared.FormatType,System.Boolean,System.Boolean)
 M	Assembly-CSharp	ShareableDeck	ParseDataFromDeckString	*
 M	Assembly-CSharp	ShareableDeck	Serialize	System.String(System.Boolean)
@@ -2800,6 +2805,7 @@ M	UnityEngine.CoreModule	UnityEngine.Component	GetComponent	UnityEngine.Componen
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInChildren	!!0()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInChildren	!!0(System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	!!0()
+M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	!!0(System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	UnityEngine.Component(System.Type)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponents	!!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	!!0[]()
@@ -3297,6 +3303,7 @@ P	Assembly-CSharp	Hearthstone.Store.ProductDataService	ProductMap	*
 P	Assembly-CSharp	Hearthstone.Store.ProductInfo	Description	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SourceEntityID	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SpellPrefabGUID	*
+P	Assembly-CSharp	SetFilterItem	IconOffset	*
 P	Assembly-CSharp	ShopInitialization	Status	*
 P	Assembly-CSharp	ShopInitialization	StatusMessage	*
 P	Assembly-CSharp	StoreManager	BattlePayAvailable	*
@@ -3429,6 +3436,7 @@ T	Assembly-CSharp	CollectionManager+OnMassDisenchant
 T	Assembly-CSharp	CollectionManager+TemplateDeck		
 T	Assembly-CSharp	CollectionManagerDisplay		
 T	Assembly-CSharp	CollectionPageManager		
+T	Assembly-CSharp	CollectionSetFilterDropdownToggle		
 T	Assembly-CSharp	CollectionUtils		
 T	Assembly-CSharp	CollectionUtils+ViewMode		
 T	Assembly-CSharp	CornerReplacementPosition		

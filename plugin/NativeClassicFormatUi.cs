@@ -21,6 +21,7 @@ internal static class NativeClassicFormatUi
     private static bool yearWasEnabled;
     private static MeshFilter badgeMesh;
     private static Mesh previousMesh;
+    private static FieldInfo selectedSetFilter, setFilterToggle;
     private static Transform failedWrapper;
     private static readonly ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>> pickerPositions =
         new ConditionalWeakTable<PegUIElement, List<(Transform Target, Vector3 Position)>>();
@@ -51,6 +52,12 @@ internal static class NativeClassicFormatUi
         harmony.Patch(AccessTools.Method(typeof(SwitchFormatButton), "UpdateIcon"),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RestoreBadge)),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(UpdateBadge)));
+        selectedSetFilter = AccessTools.Field(typeof(SetFilterTray), "m_selected")
+            ?? throw new MissingFieldException(nameof(SetFilterTray), "m_selected");
+        setFilterToggle = AccessTools.Field(typeof(SetFilterTray), "m_toggleButton")
+            ?? throw new MissingFieldException(nameof(SetFilterTray), "m_toggleButton");
+        harmony.Patch(AccessTools.PropertySetter(typeof(SetFilterItem), nameof(SetFilterItem.IconOffset)),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RefreshClassicFilterIcon)));
     }
 
     private static void AddClassicSetFilter(CollectionManagerDisplay __instance, SetFilterTray ___m_setFilterTray)
@@ -63,6 +70,17 @@ internal static class NativeClassicFormatUi
         ___m_setFilterTray.AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
             new UnityEngine.Vector2((float)set.FilterIconOffsetX, (float)set.FilterIconOffsetY), callback,
             new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, FormatType.FT_CLASSIC, false, false);
+    }
+
+    private static void RefreshClassicFilterIcon(SetFilterItem __instance, UnityEngine.Vector2? __0)
+    {
+        if (!NativeUIProbe.IsolatedLaunch || !__0.HasValue || __instance.FormatType != FormatType.FT_CLASSIC) return;
+        var texture = __instance.IconTexture;
+        if (texture == null) return;
+        // The native asset callback sets the row's texture and offset after the tray may already have selected it.
+        var tray = __instance.GetComponentInParent<SetFilterTray>(true);
+        if (tray != null && (selectedSetFilter.GetValue(tray) as SetFilterItem) == __instance)
+            (setFilterToggle.GetValue(tray) as CollectionSetFilterDropdownToggle)?.SetToggleIcon(texture, __0.Value);
     }
 
     private static void FilterClassicDeck(CollectionPageManager __instance, CollectionDeck __0)
