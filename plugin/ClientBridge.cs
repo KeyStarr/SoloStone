@@ -882,7 +882,7 @@ internal static class ClientBridge
         NativeTestControl.AssertMainThread();
         if (!OwnsLiveMatch || requestedMatch != matchId)
             throw new InvalidOperationException("No active isolated native match");
-        var parsed = DebugScenario.Parse(scenario, ClientKnowsCard);
+        var parsed = DebugScenario.ParseSandboxStage(scenario, match.FirstPlayer, ClientKnowsCard);
         match.SandboxStage(parsed, () => LocalLadder.MarkSandboxStage(requestedMatch), committed);
 #else
         throw new NotSupportedException("Sandbox staging requires EngineSource.");

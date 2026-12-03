@@ -147,6 +147,29 @@ internal static partial class Program
         Check(stageRows.SequenceEqual(new[] { stage, npcCostStage }.Select(text => DebugScenario.Parse(text).Canonical())),
             "two successive stage events record their own canonical scenarios");
 
+        const string costStage = "humanHand=TIME_034,CS2_029\nhumanHandHealth=TIME_034\nhumanHandHealthWing=CS2_029\nhumanManaRaw=32,333\nnpcManaRaw=6,777";
+        var costs = DebugScenario.ParseSandboxStage(costStage, match.FirstPlayer);
+        string appliedCosts = match.SandboxStage(costs, Persist);
+        Check(match.FirstPlayer == 1 && costs.FirstPlayer == null && !costs.Canonical().Contains("humanSeat")
+            && match.Game.Player1.RemainingMana == 32 && match.Game.Player2.BaseMana == 777
+            && appliedCosts.Contains("humanHandHealth=TIME_034") && appliedCosts.Contains("humanHandHealthWing=CS2_029"),
+            "restage applies raw mana and both Health-cost settings using the preserved first seat");
+        foreach (string text in costStage.Split('\n').Skip(1))
+        {
+            try
+            {
+                DebugScenario.ParseSandboxStage("humanHand=TIME_034,CS2_029\n" + text, 2);
+                throw new Exception("Restage accepted a first-seat prerequisite when human plays second: " + text);
+            }
+            catch (ArgumentException failure) when (failure.Message.Contains("needs humanSeat=first")) { }
+        }
+        try
+        {
+            DebugScenario.ParseSandboxStage(costStage + "\nhumanSeat=first", match.FirstPlayer);
+            throw new Exception("Restage accepted an explicit seat equal to the preserved seat");
+        }
+        catch (InvalidOperationException failure) when (failure.Message.Contains("Launch-only")) { }
+
         foreach (bool mixedBoard in new[] { false, true })
         {
             string board = mixedBoard ? "\nhumanBoard=CS2_182,CATA_185,CORE_BT_156\nnpcBoard=CS2_182,CATA_185,CORE_BT_156"

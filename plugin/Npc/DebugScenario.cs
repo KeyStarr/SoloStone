@@ -97,7 +97,7 @@ public sealed class DebugScenario
         LastOutcome = new Outcome { Status = status, Detail = detail, RunId = runId };
     private static readonly string[] Keys = { "npcDeckTop", "humanDeckTop", "humanStartOfGame", "npcStartOfGame", "humanOpeningHand", "npcOpeningHand", "npcHand", "npcPlayNext", "humanHand", "npcBoard", "humanBoard", "npcBoardStats", "humanBoardStats", "humanHeroDamage", "humanBoardDamage", "humanHeroPower", "npcSummonStats", "humanHandMods", "humanHandHealth", "humanHandHealthWing", "humanHandClear", "humanManaRaw", "npcManaRaw", "npcMana", "humanMana", "humanCorpses", "npcCorpses", "humanSkin", "npcSkin", "heroAttack", "heroPower", "heroPowerUpgrade", "attackSecret", "attackArmor", "attackWeapon", "attackLethal", "humanSeat", "overdraw", "npcPet", "npcHero", "npcDeck", "missionId", "runId",
 #if !SOLOSTONE_RELEASE
-        "npcHandMods",
+        "npcHandMods", "sandboxLaunchId",
 #endif
     };
 
@@ -238,12 +238,26 @@ public sealed class DebugScenario
     }
     // The launch the file names (not part of Canonical: a record's replay does not need it).
     public string BoundRunId { get; private set; }
+#if !SOLOSTONE_RELEASE
+    internal string SandboxLaunchId { get; private set; }
+#if ENGINE_SOURCE
+
+    internal static DebugScenario ParseSandboxStage(string text, int preservedFirstPlayer, Func<string, bool> known = null)
+    {
+        var stage = Parse(text, known, preservedFirstPlayer);
+        stage.ValidateSandboxStage();
+        return stage;
+    }
+#endif
+#endif
     // The file this scenario was read from (null for Parse); Consume retires it.
     public string SourcePath { get; private set; }
 
     // known: extra id check, e.g. the native client's own card definitions. Throws ArgumentException on the first problem;
     // nothing is partially accepted.
-    public static DebugScenario Parse(string text, Func<string, bool> known = null)
+    public static DebugScenario Parse(string text, Func<string, bool> known = null) => Parse(text, known, null);
+
+    private static DebugScenario Parse(string text, Func<string, bool> known, int? preservedFirstPlayer)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string row in (text ?? "").Split('\n'))
@@ -257,21 +271,35 @@ public sealed class DebugScenario
             if (values.ContainsKey(key)) throw new ArgumentException("Duplicate key: " + key);
             values.Add(key, value);
         }
-        if (values.Count == 0) throw new ArgumentException("Empty scenario.");
+#if !SOLOSTONE_RELEASE
+        string sandboxLaunchId = null;
+        if (values.TryGetValue("sandboxLaunchId", out string launchId))
+        {
+            if (!Guid.TryParseExact(launchId, "D", out Guid id)) throw new ArgumentException("Invalid sandboxLaunchId.");
+            sandboxLaunchId = id.ToString("D");
+            values.Remove("sandboxLaunchId");
+        }
+#endif
         string boundRun = null;
         if (values.TryGetValue("runId", out string run))
         {
             if (!System.Text.RegularExpressions.Regex.IsMatch(run, "^[0-9A-Fa-f-]{8,64}$")) throw new ArgumentException("runId is not a run id.");
             boundRun = run;
             values.Remove("runId");
-            if (values.Count == 0) throw new ArgumentException("Empty scenario.");
         }
+        if (values.Count == 0) throw new ArgumentException("Empty scenario.");
+        int? firstPlayer = Seat(values);
+#if !SOLOSTONE_RELEASE
+        if (preservedFirstPlayer.HasValue && firstPlayer.HasValue)
+            throw new InvalidOperationException("Launch-only scenario settings cannot be used with sandbox-stage.");
+#endif
+        bool humanFirst = (preservedFirstPlayer ?? firstPlayer) == 1;
         if (values.TryGetValue("humanHandClear", out string clear) && clear == "1" && values.ContainsKey("humanOpeningHand"))
             throw new ArgumentException("humanHandClear=1 would discard the cards humanOpeningHand places; give only one.");
         var humanHand = Cards(values, "humanHand", MaxHand, known);
         var npcHand = Cards(values, "npcHand", MaxHand, known);
-        var handHealth = HandHealth(values, "humanHandHealth", humanHand);
-        var handHealthWing = HandHealth(values, "humanHandHealthWing", humanHand);
+        var handHealth = HandHealth(values, "humanHandHealth", humanHand, humanFirst);
+        var handHealthWing = HandHealth(values, "humanHandHealthWing", humanHand, humanFirst);
         if (handHealth.Intersect(handHealthWing).Any())
             throw new ArgumentException("humanHandHealth and humanHandHealthWing list the same card: give each card one Health cost.");
         int heroDamage = WoundNumber(values, "humanHeroDamage", MaxHeroDamage);
@@ -287,7 +315,7 @@ public sealed class DebugScenario
         return new DebugScenario {
             NpcHero = HeroCard(values, "npcHero", known), NpcDeck = Cards(values, "npcDeck", MaxDeck, known), MissionId = Number(values, "missionId", 1, 999999),
             HumanHeroDamage = heroDamage, HumanBoardDamage = boardDamage, HumanHeroPower = HeroPowerCard(values, "humanHeroPower", known),
-            BoundRunId = boundRun, FirstPlayer = Seat(values),
+            BoundRunId = boundRun, FirstPlayer = firstPlayer,
             Overdraw = Choice(values, "overdraw", "human", "npc", "human-godfrey", "npc-godfrey"),
             HumanSkin = Skin(values, "humanSkin", known), NpcSkin = Skin(values, "npcSkin", known),
             HeroAttack = Choice(values, "heroAttack", "human", "npc"),
@@ -302,11 +330,13 @@ public sealed class DebugScenario
             NpcHand = npcHand, HumanHand = humanHand, NpcPlayNext = NpcPlays(values, known),
             HumanHandMods = HandMods(values, "humanHandMods", humanHand, known),
 #if !SOLOSTONE_RELEASE
+            SandboxLaunchId = sandboxLaunchId,
             NpcHandMods = HandMods(values, "npcHandMods", npcHand, known),
 #endif
             HumanHandHealth = handHealth, HumanHandHealthWing = handHealthWing,
             HumanHandClear = Number(values, "humanHandClear", 0, 1) == 1,
-            HumanManaRaw = ManaRawValue(values, "humanManaRaw", "humanMana"), NpcManaRaw = ManaRawValue(values, "npcManaRaw", "npcMana"),
+            HumanManaRaw = ManaRawValue(values, "humanManaRaw", "humanMana", humanFirst),
+            NpcManaRaw = ManaRawValue(values, "npcManaRaw", "npcMana", humanFirst),
             NpcBoard = Cards(values, "npcBoard", MaxBoard, known), HumanBoard = Cards(values, "humanBoard", MaxBoard, known),
             NpcBoardStats = Stats(values, "npcBoardStats", "npcBoard"), HumanBoardStats = Stats(values, "humanBoardStats", "humanBoard"),
             NpcSummonStats = SummonRule(values, "npcSummonStats", known),
@@ -358,11 +388,11 @@ public sealed class DebugScenario
 
     // CUR,MAX written straight to the player's mana tags (0..999, CUR <= MAX). Both seats need the human to play first: the NPC's
     // own turn start would refill its tags, and a human second turn would refill ours.
-    private static ManaRaw ManaRawValue(Dictionary<string, string> values, string key, string plainKey)
+    private static ManaRaw ManaRawValue(Dictionary<string, string> values, string key, string plainKey, bool humanFirst)
     {
         if (!values.TryGetValue(key, out string text)) return null;
         if (values.ContainsKey(plainKey)) throw new ArgumentException(key + " replaces " + plainKey + "; give only one.");
-        if (!values.TryGetValue("humanSeat", out string seat) || seat != "first")
+        if (!humanFirst)
             throw new ArgumentException(key + " needs humanSeat=first (a later turn start would refill the counter).");
         var parts = text.Split(',').Select(part => part.Trim()).ToArray();
         if (parts.Length != 2) throw new ArgumentException(key + " must be CUR,MAX, e.g. 32,333 (got '" + text + "').");
@@ -380,10 +410,10 @@ public sealed class DebugScenario
 
     // Card ids placed by humanHand that cost Health this turn. The override expires after the current turn, so only a human who plays
     // first can use it.
-    private static IReadOnlyList<string> HandHealth(Dictionary<string, string> values, string key, IReadOnlyList<string> hand)
+    private static IReadOnlyList<string> HandHealth(Dictionary<string, string> values, string key, IReadOnlyList<string> hand, bool humanFirst)
     {
         if (!values.TryGetValue(key, out string text)) return new string[0];
-        if (!values.TryGetValue("humanSeat", out string seat) || seat != "first")
+        if (!humanFirst)
             throw new ArgumentException(key + " needs humanSeat=first (the Health cost lasts only the current turn).");
         var ids = text.Split(',').Select(id => id.Trim()).ToArray();
         foreach (string id in ids)
@@ -661,7 +691,7 @@ public sealed class DebugScenario
     internal void ValidateSandboxStage()
     {
         if (FirstPlayer.HasValue || NpcPet != null || Encounter != null || HumanSkin != null || NpcSkin != null
-            || BoundRunId != null || HumanStartOfGame.Count != 0 || NpcStartOfGame.Count != 0)
+            || BoundRunId != null || SandboxLaunchId != null || HumanStartOfGame.Count != 0 || NpcStartOfGame.Count != 0)
             throw new InvalidOperationException("Launch-only scenario settings cannot be used with sandbox-stage.");
     }
 
