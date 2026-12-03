@@ -127,7 +127,7 @@ namespace SabberStoneCore.Model
 		internal bool LegacyPoolReplay => _gameConfig.LegacyPoolReplay;
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
-		public GenerationFormat PoolFormat => FormatType == FormatType.FT_CLASSIC ? GenerationFormat.Classic : _gameConfig.PoolFormat;
+		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
 		internal Util.DeepCloneableRandom Random { get; set; }
 

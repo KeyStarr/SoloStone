@@ -160,6 +160,10 @@ internal static partial class ClassicScenarios
                 Check(p.Opponent.HandZone.Count == 1, "opponent receives a song");
                 var song = p.HandZone.Single();
                 if (!songs.Add(song.Card.Id)) continue;
+                string songId = song.Card.Id;
+                p = Game.LoadSnapshot(p.Game.SaveSnapshot()).Player1;
+                song = p.HandZone.Single();
+                Check(song.Card.Id == songId, "generated song survived snapshot");
                 p.UsedMana = 0;
                 var action = p.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source == song);
                 Check(p.Game.Process(action), "legal song play");

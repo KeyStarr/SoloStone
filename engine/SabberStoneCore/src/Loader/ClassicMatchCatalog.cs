@@ -112,6 +112,7 @@ namespace SabberStoneCore.Loader
         }
 
         private static readonly Dictionary<string, Card> ScopedCards = new Dictionary<string, Card>(StringComparer.Ordinal);
+        internal static IEnumerable<Card> ScopedDefinitions => ScopedCards.Values;
         internal static Card Resolve(Game game, Card card)
         {
             if (game?.FormatType != FormatType.FT_CLASSIC || card == null) return card;

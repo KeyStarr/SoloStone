@@ -15,6 +15,29 @@ internal static partial class Program
         finally { temp.Delete(true); }
     }
 
+    private static void ClassicRulesAcrossLocales()
+    {
+        const string id = "VAN_CS2_032";
+        const string english = "All minions take 4 damage.";
+        const string german = "Alle Diener erleiden 4 Schaden.";
+        var card = (CardDbfRecord)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(CardDbfRecord));
+        var text = (DbfLocValue)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(DbfLocValue));
+        HarmonyLib.AccessTools.Field(typeof(CardDbfRecord), "m_noteMiniGuid").SetValue(card, id);
+        HarmonyLib.AccessTools.Field(typeof(CardDbfRecord), "m_textInHand").SetValue(card, text);
+        var locales = HarmonyLib.AccessTools.Field(typeof(DbfLocValue), "m_locValues");
+        locales.SetValue(text, new[] { english, german });
+        InstalledClassicCatalog.BeforeStripLocales(card);
+        // Model the record after the client selects German and releases the other strings.
+        locales.SetValue(text, null);
+        HarmonyLib.AccessTools.Field(typeof(DbfLocValue), "m_currentLocaleValue").SetValue(text, german);
+        HarmonyLib.AccessTools.Field(typeof(DbfLocValue), "m_stripped").SetValue(text, true);
+        string rules = InstalledClassicCatalog.EngineRules(card);
+        Check(rules == english && CardFrequency.IsAreaThreat(rules.ToLowerInvariant()),
+            "Classic area damage remains recognizable after a non-English client strips the DBF record");
+        Check(!LocalNativeText.TryGetOverride(true, id, value => value, "deDE", out _),
+            "the client displays its own localized Classic printing");
+    }
+
     private static void ClassicPilotPositions()
     {
         ClassicTestGame Position(CardClass hero, int mana, int health, params string[] hand)
@@ -105,11 +128,19 @@ internal static partial class Program
 
     private static void VerifyClassicProfile(string path)
     {
+        ClassicRulesAcrossLocales();
         NpcWorldIntegrationTests.ClassicQueues();
         ClassicPilotPositions();
         var starters = LocalDecks.ClassicStarters;
         Check(starters.Count == 9 && starters.Select(d => d.Hero).Distinct().Count() == 9, "nine Classic starters");
         var classicIds = LocalDecks.ClassicCards.Value.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var sandboxOptions = new ProfileOptions { AllCards = true };
+        string sandboxPath = Path.Combine(Path.GetDirectoryName(path), "sandbox.xml");
+        using (var sandbox = new LocalProfile(sandboxPath, sandboxOptions))
+            sandbox.PersistNewProfile(sandboxOptions);
+        using (var sandbox = new LocalProfile(sandboxPath, sandboxOptions))
+            Check(classicIds.Count == 382 && LocalDecks.ClassicCards.Value.All(c => sandbox.OwnedCount(c.Id) == c.MaxAllowedInDeck),
+                "sandbox collection grants a full Classic playset, including non-pack cards");
         var collectionPool = NativeUIProjection.NativeCollectiblePool(Array.Empty<string>());
         Check(classicIds.Count == 382 && collectionPool.Count(classicIds.Contains) == 382
             && classicIds.All(id => NativeUIProjection.IsNativeCollectible(id, null)),

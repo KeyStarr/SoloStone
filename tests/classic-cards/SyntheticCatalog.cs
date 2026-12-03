@@ -22,8 +22,9 @@ internal static class SyntheticCatalog
             root.Save(path);
             Environment.SetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE", path);
             var deck = minions.SelectMany(id => Enumerable.Repeat(Cards.FromId("VAN_" + id), 2)).ToList();
-            var classic = new Game(new GameConfig { FormatType = FormatType.FT_CLASSIC,
-                Player1Deck = deck.ToList(), Player2Deck = deck.ToList() });
+            var config = new GameConfig { FormatType = FormatType.FT_CLASSIC,
+                Player1Deck = deck.ToList(), Player2Deck = deck.ToList(), SkipMulligan = true };
+            var classic = new Game(config);
             var standard = new Game(new GameConfig { FormatType = FormatType.FT_STANDARD });
             var original = Cards.FromId("CS2_120");
             var variant = Cards.FromId("VAN_CS2_120");
@@ -33,6 +34,11 @@ internal static class SyntheticCatalog
                 !Cards.RandomPool(classic).All.Any(c => c.Id == variant.Id) || Cards.RandomPool(standard).All.Any(c => c.Id == variant.Id))
                 throw new InvalidDataException("Synthetic Classic identity, admission or pool isolation failed.");
             Console.WriteLine("PASS synthetic Classic identity, legality and pools");
+            classic.StartGame();
+            var restored = Game.LoadSnapshot(classic.SaveSnapshot(), config);
+            if (restored.PoolFormat != GenerationFormat.Classic || !Cards.RandomPool(restored).All.Contains(variant))
+                throw new InvalidDataException("Restoring with the original Classic configuration changed the pool.");
+            Console.WriteLine("PASS Classic snapshot with the original configuration");
         }
         finally { File.Delete(path); }
     }

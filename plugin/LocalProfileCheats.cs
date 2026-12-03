@@ -14,10 +14,13 @@ public sealed partial class LocalProfile
         new HashSet<string>(LocalShop.StandardCollectionCards.Where(card => card != null).Select(card => card.Id), StringComparer.Ordinal));
     private static readonly Lazy<EngineCard[]> supportedCheatCards = new Lazy<EngineCard[]>(() => LocalCardCatalog.Supported
         .Concat(LocalDecks.LegalDeckbuildingCards)
-        .Concat(FairPackRules.PackTypes.SelectMany(type => FairPackRules.Eligible(type, FairPackRules.RuleVersion)))
+        .Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic)
+            .SelectMany(type => FairPackRules.Eligible(type, FairPackRules.RuleVersion)))
         .Concat(LocalShop.StandardCollectionCards)
         .Where(card => card != null && card.Collectible && card.Implemented && LocalCardCatalog.InActiveMeta(card)
             && (card.Type != CardType.HERO || collectionCardIds.Value.Contains(card.Id) && !LocalCoreProgression.Heroes.Contains(card.Id)))
+        // Every profile already owns Classic Basic cards. Include the other collectibles even when packs exclude them.
+        .Concat(LocalDecks.ClassicCards.Value.Where(card => card.Rarity != Rarity.FREE))
         .GroupBy(card => card.Id, StringComparer.Ordinal).Select(group => group.First())
         .OrderBy(card => card.Id, StringComparer.Ordinal).ToArray());
     private static readonly Lazy<LocalCardCount[]> supportedCheatPremium = new Lazy<LocalCardCount[]>(() => {

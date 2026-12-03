@@ -393,6 +393,7 @@ F	Assembly-CSharp	CraftingUI	m_craftValue	*
 F	Assembly-CSharp	CraftingUI	m_disenchantValue	*
 F	Assembly-CSharp	CurrencyManager	m_walletDataModel	*
 F	Assembly-CSharp	CurrencyManager+CurrencyCache	m_status	*
+F	Assembly-CSharp	DbfLocValue	m_locValues	*
 F	Assembly-CSharp	DeckOptionsMenu	m_deck	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_currentPageIndex	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatTypePickerWidget	*
@@ -1009,6 +1010,7 @@ M	Assembly-CSharp	CardBackManager	HandleFavoriteToggle	(System.Int32)
 M	Assembly-CSharp	CardBackManager	HandleFavoriteToggle	*
 M	Assembly-CSharp	CardBackManager	SetCollectionCardBackOwned	System.Void(System.Int32)
 M	Assembly-CSharp	CardBackManager	get_TheRandomCardBackID	System.Int32()
+M	Assembly-CSharp	CardDbfRecord	StripUnusedLocales	*
 M	Assembly-CSharp	CardDbfRecord	get_Name	DbfLocValue()
 M	Assembly-CSharp	CardDbfRecord	get_NoteMiniGuid	System.String()
 M	Assembly-CSharp	CardDbfRecord	get_TextInHand	DbfLocValue()
