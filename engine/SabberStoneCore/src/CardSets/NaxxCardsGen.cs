@@ -457,7 +457,7 @@ namespace SabberStoneCore.CardSets
 					EitherTurn = true,
 					SingleTask = ComplexTask.SummonAllFriendlyDiedThisTurn()
 				}
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [FP1_014] Stalagg - COST:5 [ATK:7/HP:4]

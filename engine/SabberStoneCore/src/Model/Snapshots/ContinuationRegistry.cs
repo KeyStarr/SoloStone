@@ -35,6 +35,9 @@ namespace SabberStoneCore.Model.Snapshots
             var seen = new HashSet<object>(ReferenceEquality.Instance);
             foreach (Card card in Cards.All.OrderBy(c => c.Id, StringComparer.Ordinal))
                 Visit(card, "card/" + card.Id + "/v1", seen);
+            // These definitions formerly had a Beast predicate under the graveyard task chain.
+            Visit(ComplexTask.LegacySummonRandomDeadMinionChain(), "card/GIL_571/v1/<Power>k__BackingField/<PowerTask>k__BackingField", seen);
+            Visit(ComplexTask.LegacySummonRandomDeadMinionChain(), "card/ICC_825/v1/<Power>k__BackingField/<DeathrattleTask>k__BackingField", seen);
             foreach (var recipe in Actions.AssembleRules.SummonRecipes)
             {
                 _keys.Add(recipe.Run, recipe.Key);

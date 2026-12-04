@@ -206,7 +206,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				// TODO Test: Witching Hour_GIL_571
 				PowerTask = ComplexTask.SummonRandomMinionThatDied(Race.BEAST)
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ------------------------------------------ SPELL - DRUID
 			// [GIL_637] Ferocious Howl - COST:3

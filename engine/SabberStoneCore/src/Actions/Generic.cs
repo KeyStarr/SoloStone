@@ -575,8 +575,7 @@ namespace SabberStoneCore.Actions
 					p.Card = newCard;
 					// Detaching the old auras above read Attack and Health, which cached the old card's printed values.
 					if (removeEnchantments && p is Minion fresh) fresh.DropCachedStats();
-					Playable pp = (Playable)p;
-					pp._modifiedCost = pp._costManager?.EntityChanged(newCard.Cost);
+					((Playable)p).RebaseTransformedCost(newCard.Cost);
 				}
 				else
 				{
@@ -643,10 +642,10 @@ namespace SabberStoneCore.Actions
 					c.Game.IdEntityDic[id] = entity;
 
 					Playable pp = (Playable)p;
-					if (pp._costManager != null)
-						entity._modifiedCost = pp._costManager.EntityChanged(newCard.Cost);
+					entity._explicitCost = pp._explicitCost;
 					entity._costManager = pp._costManager;
                     entity._costOverlay = pp._costOverlay;
+					entity.RebaseTransformedCost(newCard.Cost);
 					p = entity;
 				}
                 if (rebasePrepare)
@@ -722,7 +721,10 @@ namespace SabberStoneCore.Actions
                     if (TemporaryRules.IsTemporary(p)) TemporaryRules.OnHandEntry(p);
 				}
 				else if (deck != null)
+				{
 					deck.Auras.ForEach(a => a.EntityAdded(p));
+					p.Power?.Trigger?.Activate(p, TriggerActivation.DECK);
+				}
 				else if (board != null && p is Minion m)
 				{
                     m.BoardEntryTurn = c.Game.Turn;

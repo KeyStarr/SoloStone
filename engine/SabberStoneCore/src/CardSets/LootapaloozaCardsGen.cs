@@ -1327,12 +1327,11 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_187", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_FRIENDLY_MINION_DIED_THIS_GAME,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.GRAVEYARD),
-					new FilterStackTask(SelfCondition.IsDeathrattleMinion, SelfCondition.IsTagValue(GameTag.TO_BE_DESTROYED, 1)),
+					ComplexTask.SelectFriendlyDeathrattles(),
 					new RandomTask(2, EntityType.STACK),
 					new CopyTask(EntityType.STACK, Zone.PLAY, addToStack: true),
 					new AddEnchantmentTask("LOOT_187e", EntityType.STACK))
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - PRIEST
 			// [LOOT_278] Unidentified Elixir - COST:3
@@ -1387,7 +1386,7 @@ namespace SabberStoneCore.CardSets
 					TriggerActivation = TriggerActivation.HAND,
 					SingleTask = ComplexTask.ProgressSpellStoneUpdate("LOOT_507t")
 				}
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ---------------------------------------- WEAPON - PRIEST
 			// [LOOT_209] Dragon Soul - COST:3
@@ -1546,7 +1545,7 @@ namespace SabberStoneCore.CardSets
 					TriggerActivation = TriggerActivation.HAND,
 					SingleTask = ComplexTask.ProgressSpellStoneUpdate("LOOT_507t2")
 				}
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - PRIEST
 			// [LOOT_507t2] Greater Diamond Spellstone (*) - COST:7
@@ -1557,7 +1556,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_507t2", new CardDef(new Power
 			{
 				PowerTask = SpecificTask.DiamondSpellstone(4)
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 		}
 

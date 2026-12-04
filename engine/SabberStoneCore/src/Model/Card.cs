@@ -356,6 +356,10 @@ namespace SabberStoneCore.Model
 						PlayAvailabilityPredicate +=
 							TargetingPredicates.ReqFriendlyMinionOfRaceDiedThisTurn((Race) requirement.Value);
 						break;
+					case PlayReq.REQ_FRIENDLY_MINIONS_OF_RACE_DIED_THIS_GAME:
+						PlayAvailabilityPredicate +=
+							TargetingPredicates.ReqFriendlyMinionsOfRaceDiedThisGame((Race) requirement.Value);
+						break;
 					case PlayReq.REQ_MUST_PLAY_OTHER_CARD_FIRST:
 						PlayAvailabilityPredicate += (c, card) => false;
 						break;
@@ -565,6 +569,10 @@ namespace SabberStoneCore.Model
 				case PlayReq.REQ_FRIENDLY_MINION_OF_RACE_DIED_THIS_TURN:
 					PlayAvailabilityPredicate +=
 						TargetingPredicates.ReqFriendlyMinionOfRaceDiedThisTurn((Race) requirement.Value);
+					break;
+				case PlayReq.REQ_FRIENDLY_MINIONS_OF_RACE_DIED_THIS_GAME:
+					PlayAvailabilityPredicate +=
+						TargetingPredicates.ReqFriendlyMinionsOfRaceDiedThisGame((Race) requirement.Value);
 					break;
 				case PlayReq.REQ_MUST_PLAY_OTHER_CARD_FIRST:
 					PlayAvailabilityPredicate += (c, card) => false;

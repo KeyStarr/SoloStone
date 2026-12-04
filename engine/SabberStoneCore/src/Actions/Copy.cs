@@ -76,7 +76,11 @@ namespace SabberStoneCore.Actions
                 CostRules.ClearScalarAuraMemory((Playable)copiedEntity);
 
 				if (modifiedCost.HasValue && !CostRules.HasManaNumbers(source))
-					copiedEntity.Cost = modifiedCost.Value;
+                {
+                    copiedEntity.Cost = modifiedCost.Value;
+                    if (!((Playable)source)._explicitCost.HasValue && modifiedCost.Value == source.Card.Cost)
+                        ((Playable)copiedEntity)._explicitCost = null;
+                }
 
                 // Suppress printed powers first; realized buffs and copied attachments follow below.
                 if (!preserveBoardMinionState && source is Minion silencedSource && silencedSource.IsSilenced)

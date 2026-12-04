@@ -122,20 +122,13 @@ namespace SabberStoneCore.Loader
 		{
 			return (c, card) =>
 			{
-				int num = c.NumFriendlyMinionsThatDiedThisTurn;
-				ReadOnlySpan<IPlayable> span = c.GraveyardZone.GetSpan();
-				for (int i = span.Length - 1, k = 0; k < num; --i)
-				{
-					if (span[i].Card.Type != CardType.MINION || !span[i].ToBeDestroyed)
-						continue;
-					k++;
-					if (span[i].Card.IsRace(race))
-						return true;
-				}
-
-				return false;
+				var history = c.Game.HistoryFacts.Query;
+				return history.FriendlyDeaths(c.Id, history.ThisTurn, race).Any();
 			};
 		}
+
+		public static AvailabilityPredicate ReqFriendlyMinionsOfRaceDiedThisGame(Race race) =>
+			(c, card) => c.Game.HistoryFacts.Query.FriendlyDeaths(c.Id, race: race).Any();
 
 		public static readonly AvailabilityPredicate ReqSecretZoneCapForNonSecret
 			= (c, card) => !c.SecretZone.IsFull;

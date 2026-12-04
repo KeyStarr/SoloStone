@@ -577,8 +577,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("TRL_566", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_FRIENDLY_MINION_OF_RACE_DIED_THIS_TURN,20},{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
-				PowerTask = ComplexTask.SummonAllFriendlyDiedThisTurn(SelfCondition.IsRace(Race.BEAST))
-			}));
+				PowerTask = ComplexTask.SummonAllFriendlyDiedThisTurn(Race.BEAST)
+			}) { Configure = card => card.ConsumesHistory = true });
 			// ---------------------------------------- WEAPON - HUNTER
 			// [TRL_111] Headhunter's Hatchet - COST:2 [ATK:2/HP:0]
 			// - Set: troll, Rarity: common

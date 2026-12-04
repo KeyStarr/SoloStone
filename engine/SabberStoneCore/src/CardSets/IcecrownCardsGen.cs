@@ -1058,7 +1058,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("ICC_825", new CardDef(new Power
 			{
 				DeathrattleTask = ComplexTask.SummonRandomMinionThatDied(Race.BEAST)
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - HUNTER
 			// [ICC_049] Toxic Arrow - COST:2
@@ -1714,7 +1714,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("ICC_213", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_FRIENDLY_MINION_DIED_THIS_GAME,0},{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
 				PowerTask = new DiscoverTask(DiscoverType.DIED_THIS_GAME)
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - PRIEST
 			// [ICC_235] Shadow Essence - COST:6

@@ -167,6 +167,7 @@ namespace SabberStoneCore.Actions
             foreach (long handle in handles) RemoveApplication(source, handle);
             RemoveNumericEnchantments(source);
             source._costManager?.ResetEnchantments();
+            source._explicitCost = null;
             InfinityRules.RecordCost(source, SabberStoneCore.Enchants.EffectOperator.SET, source.Card.Cost);
             RememberScalarSet(source, source.Card.Cost);
             source._modifiedCost = source.Card.Cost - source[ScalarAuraReduction];

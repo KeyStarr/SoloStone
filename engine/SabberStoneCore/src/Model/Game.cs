@@ -1640,20 +1640,18 @@ namespace SabberStoneCore.Model
 		}
 
 		/// <summary>
-		/// Checks for entities which are pending to be destroyed and updated 
+		/// Checks for entities which are pending to be destroyed and updated
 		/// active auras accordingly.
 		/// </summary>
-		public void DeathProcessingAndAuraUpdate() => DeathProcessingAndAuraUpdate(false);
-
-		internal void DeathProcessingAndAuraUpdate(bool drainDeathrattleTasks)
+		public void DeathProcessingAndAuraUpdate()
 		{
 			// The outermost cleanup starts the cycle budget; nested cleanups spend from it.
 			if (_cleanupDepth++ == 0 && !CycleBudgetExhausted) _cleanupCycles = 0;
-			try { DeathProcessingSteps(drainDeathrattleTasks); }
+			try { DeathProcessingSteps(); }
 			finally { _cleanupDepth--; }
 		}
 
-		private void DeathProcessingSteps(bool drainDeathrattleTasks)
+		private void DeathProcessingSteps()
 		{
             using var resolution = Resolution.Enter(ResolutionKind.Cleanup);
             using var deathContext = Actions.DeathContextRules.EnterDeaths(this);
@@ -1684,7 +1682,9 @@ namespace SabberStoneCore.Model
 				}
 
 				using (Resolution.Enter(ResolutionKind.DeathResolution))
-                    DrainTasks(drainDeathrattleTasks); // Death Resolution Phase
+                    // The shared death-resolution phase always finishes one Deathrattle's queued work before the next
+                    // sibling, whichever board clear created the deaths (Poison Seeds and Twisting Nether alike).
+                    DrainTasks(true); // Death Resolution Phase
 				ResolveReborns();
 				// The Death Phase ends: its Deathrattle and Reborn summons resolve before the next Death Creation Step.
 				if (SummonedMinions.Count != 0)
@@ -1694,7 +1694,7 @@ namespace SabberStoneCore.Model
 				}
 			} while (DeadMinions.Count != 0 || DeadBoardObjects.Count != 0);
 			TaskQueue.EndEvent();
-            if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate(drainDeathrattleTasks);
+            if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate();
 
 			AuraUpdate();	// Aura Update (Other) step(Not implemented)
             Actions.Generic.ResolveDeferredSummons(this);

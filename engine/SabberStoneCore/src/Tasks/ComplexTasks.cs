@@ -225,8 +225,7 @@ namespace SabberStoneCore.Tasks
 		{
 			return new CustomTask((game, controller, source, target, stack) =>
 			{
-				var deaths = game.HistoryFacts.Query.Deaths().Where(death => death.ControllerId == controller.Id
-					&& death.DefinitionKnown && (!race.HasValue || death.Definition.ReadDefinition().IsRace(race.Value))).ToArray();
+				var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id, race: race).ToArray();
 				if (deaths.Length > amount)
 				{
 					deaths = amount == 1 ? new[] { deaths[game.Random.Next(deaths.Length)] }
@@ -252,6 +251,32 @@ namespace SabberStoneCore.Tasks
 				}
 			});
 		}
+
+		internal static ISimpleTask SelectFriendlyDeathrattles() => new CustomTask((g, c, s, t, stack) =>
+		{
+			var bodies = new List<IPlayable>();
+			foreach (var death in g.HistoryFacts.Query.FriendlyDeaths(c.Id))
+			{
+				Card card = death.Definition.ReadDefinition();
+				if (g.IdEntityDic.TryGetValue(death.EntityId, out IPlayable entity)
+					&& entity is Minion body && body.Zone == c.GraveyardZone && death.Definition.Matches(body.Card))
+				{
+					if (body.HasDeathrattle) bodies.Add(body);
+				}
+				else if (card.Deathrattle)
+				{
+					bodies.Add(Entity.FromCard(c, card, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }, c.SetasideZone));
+				}
+			}
+			stack.Playables = bodies;
+		});
+
+		// Keep the original callback paths for archived Witching Hour and Abominable Bowman definitions.
+		internal static ISimpleTask LegacySummonRandomDeadMinionChain() => Create(
+			new IncludeTask(EntityType.GRAVEYARD),
+			new FilterStackTask(SelfCondition.IsDead, SelfCondition.IsRace(Race.BEAST)),
+			new RandomTask(1, EntityType.STACK),
+			new CopyTask(EntityType.STACK, Zone.PLAY));
 
 		public static ISimpleTask SummonRandomMinion(GameTag tag, int value)
 		{
@@ -422,31 +447,20 @@ namespace SabberStoneCore.Tasks
 				}),
 				new DiscardTask(EntityType.STACK));
 
-		public static ISimpleTask SummonAllFriendlyDiedThisTurn(SelfCondition condition = null)
+		/// <summary>Summons this turn's recorded friendly deaths in death order.</summary>
+		public static ISimpleTask SummonAllFriendlyDiedThisTurn(Race? race = null)
 		{
 			return new CustomTask((g, c, s, t, stack) =>
 			{
 				BoardZone board = c.BoardZone;
 				if (board.IsFull) return;
 
-				int num = c.NumFriendlyMinionsThatDiedThisTurn;
-				ReadOnlySpan<IPlayable> graveyard = c.GraveyardZone.GetSpan();
-				Span<int> buffer = stackalloc int[num]; int k = 0;
-
-				for (int i = graveyard.Length - 1, j = 0; j < num; --i)
+				var history = g.HistoryFacts.Query;
+				var deaths = history.FriendlyDeaths(c.Id, history.ThisTurn, race).ToArray();
+				foreach (var death in deaths)
 				{
-					if (!graveyard[i].ToBeDestroyed) continue;
-					if (graveyard[i].Card.Type != CardType.MINION) continue;
-					j++;
-					if ((!condition?.Eval(graveyard[i]) ?? false)) continue;
-					buffer[k++] = i;
-				}
-
-				for (--k; k >= 0; --k)
-				{
-					Entity.FromCard(in c, graveyard[buffer[k]].Card,
-						zone: board, creator: in s);
 					if (board.IsFull) return;
+					Entity.FromCard(c, death.Definition.ReadDefinition(), zone: board, creator: s);
 				}
 			});
 		}

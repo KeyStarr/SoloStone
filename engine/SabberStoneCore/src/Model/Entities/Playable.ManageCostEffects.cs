@@ -192,7 +192,7 @@ namespace SabberStoneCore.Model.Entities
 			/// </summary>
 			/// <param name="newCardCost"></param>
 			/// <returns></returns>
-			internal int EntityChanged(int newCardCost)
+			internal int EntityChanged(int newCardCost, int? explicitCost)
 			{
 				for (int i = 0; i < _costEnchantments.Count; i++)
 				{
@@ -211,6 +211,7 @@ namespace SabberStoneCore.Model.Entities
 					}
 				}
 
+                newCardCost = explicitCost ?? newCardCost;
                 // Retained transforms store an aura-inclusive legacy scalar; overlays need the signed input.
                 TransformBaseCost = newCardCost;
 				newCardCost = GetCostInternal(newCardCost);
@@ -278,6 +279,8 @@ namespace SabberStoneCore.Model.Entities
 
 		internal CostManager _costManager;
 		internal int? _modifiedCost;
+        // Reading Cost can cache the printed cost, even before a setter assigns the same value.
+        internal int? _explicitCost;
         internal EntityCostState _costOverlay;
 
         internal int NumericCost
@@ -307,11 +310,17 @@ namespace SabberStoneCore.Model.Entities
         {
             if (persistent) { InfinityRules.RecordCost(this, EffectOperator.SET, value); CostRules.RememberScalarSet(this, value); }
             _modifiedCost = value;
+            if (persistent) _explicitCost = value;
             _costManager?.ScalarChanged();
             if (persistent && CostRules.HasManaNumbers(this))
                 CostRules.Manager(this).AddCostEnchantment(EffectOperator.SET, value);
             if (Card.Shatter != null) _costManager?.QueueUpdate();
             if (_history) Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.COST, Cost));
+        }
+
+        internal void RebaseTransformedCost(int printedCost)
+        {
+            _modifiedCost = _costManager?.EntityChanged(printedCost, _explicitCost) ?? _explicitCost;
         }
 
 		internal void ResetCost()
@@ -323,6 +332,7 @@ namespace SabberStoneCore.Model.Entities
             CostRules.ClearScalarAuraMemory(this);
 			_costManager = null;
 			_modifiedCost = null;
+            _explicitCost = null;
 			if (OngoingEffect is AdaptiveCostEffect ace)
 				ace.Remove();
             else if (Card.Id == "CATA_470t1" && Zone?.Type == Enums.Zone.HAND && OngoingEffect is MultiAura combined)

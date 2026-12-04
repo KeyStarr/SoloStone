@@ -38,7 +38,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 p.Destroy();
             }
 
-			if (_forcedDeathPhase) game.DeathProcessingAndAuraUpdate(drainDeathrattleTasks: true);
+			if (_forcedDeathPhase) game.DeathProcessingAndAuraUpdate();
 
 			return TaskState.COMPLETE;
 		}

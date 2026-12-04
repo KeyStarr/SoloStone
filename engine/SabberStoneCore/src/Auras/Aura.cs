@@ -252,6 +252,8 @@ namespace SabberStoneCore.Auras
 			}
 
 			Util.PriorityQueue<AuraUpdateInstruction> queue = AuraUpdateInstructionsQueue;
+			bool held = Type == AuraType.HAND_AND_DECK || Type == AuraType.OP_HAND_AND_DECK;
+			List<IPlayable> movedFromHeldZone = null;
 
 			while (queue.Count != 0)
 			{
@@ -266,17 +268,35 @@ namespace SabberStoneCore.Auras
 						UpdateInternal();
 						break;
 					case Instruction.Add:
-						if (!addAllProcessed && InHeldAuraZone(inst.Src))
-							Apply(inst.Src);
+						if (!addAllProcessed)
+						{
+							IPlayable added = held ? CurrentEntity(inst.Src) : inst.Src;
+							if (!held || InHeldAuraZone(added)) Apply(added);
+						}
 						break;
 					case Instruction.Remove:
-						DeApply(inst.Src);
+						IPlayable removed = held ? CurrentEntity(inst.Src) : inst.Src;
+						if (removed == null) break;
+						DeApply(removed);
+						if (held) (movedFromHeldZone ??= new List<IPlayable>()).Add(removed);
 						break;
 					default:
 						throw new ArgumentOutOfRangeException();
 				}
 			}
+
+			// AddAll may already have processed a card that moved from deck to hand. Restore its aura after removals.
+			if (movedFromHeldZone != null)
+				foreach (IPlayable queued in movedFromHeldZone)
+				{
+					IPlayable current = CurrentEntity(queued);
+					if (InHeldAuraZone(current)) Apply(current);
+				}
 		}
+
+		// Held transforms can replace the queued object while keeping its entity id.
+		private IPlayable CurrentEntity(IPlayable queued) =>
+			Game.IdEntityDic.TryGetValue(queued.Id, out IPlayable current) ? current : null;
 
 		/// <summary>
 		/// Removes this aura instance from the game.
@@ -386,9 +406,8 @@ namespace SabberStoneCore.Auras
 
 		private bool InHeldAuraZone(IPlayable entity)
 		{
-			if (Type != AuraType.HAND_AND_DECK && Type != AuraType.OP_HAND_AND_DECK) return true;
 			var controller = Type == AuraType.HAND_AND_DECK ? Owner.Controller : Owner.Controller.Opponent;
-			return entity.Zone == controller.HandZone || entity.Zone == controller.DeckZone;
+			return entity != null && (entity.Zone == controller.HandZone || entity.Zone == controller.DeckZone);
 		}
 
 		private void UpdateInternal()

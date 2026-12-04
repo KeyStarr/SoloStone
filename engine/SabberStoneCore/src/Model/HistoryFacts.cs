@@ -254,6 +254,9 @@ namespace SabberStoneCore.Model
 		public IEnumerable<SpellCastFact> Casts(HistoryWindow? window=null) => Events<SpellCastFact>(window);
 		public IEnumerable<MinionSummonedFact> Summons(HistoryWindow? window=null) => Events<MinionSummonedFact>(window);
 		public IEnumerable<MinionDiedFact> Deaths(HistoryWindow? window=null) => Events<MinionDiedFact>(window);
+		internal IEnumerable<MinionDiedFact> FriendlyDeaths(int controllerId, HistoryWindow? window = null, Race? race = null) =>
+			Deaths(window).Where(death => death.ControllerId == controllerId && death.DefinitionKnown
+				&& (!race.HasValue || death.Definition.ReadDefinition().IsRace(race.Value)));
 		public IEnumerable<HandEnteredFact> HandEntries(HistoryWindow? window=null) => Events<HandEnteredFact>(window);
 		public IEnumerable<ShuffleOperationFact> Shuffles(HistoryWindow? window=null) => Events<ShuffleOperationFact>(window).Where(f=>f.IsFirst);
 		public IEnumerable<DiscoverCompletedFact> Discoveries(HistoryWindow? window=null) => Events<DiscoverCompletedFact>(window);

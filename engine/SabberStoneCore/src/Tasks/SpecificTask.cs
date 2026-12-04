@@ -524,18 +524,18 @@ namespace SabberStoneCore.Tasks
 		public static ISimpleTask DiamondSpellstone(int i)
 		{
 			return ComplexTask.Create(
-				new IncludeTask(EntityType.GRAVEYARD),
-				new FuncPlayablesTask(list =>
+				new CustomTask((game, controller, source, target, stack) =>
 				{
-					list[0].Game.OnRandomHappened(true);
-					Util.DeepCloneableRandom rnd = list[0].Game.Random;
-					return list
-						.Where(p => p is Minion && p.ToBeDestroyed)
-						.Select(p => p.Card)
-						.Distinct(CardIdentity.Comparer) // one resurrected per different card, a reprint is the same card (#225)
-						.OrderBy(p => rnd.Next())
+					var pool = game.HistoryFacts.Query.FriendlyDeaths(controller.Id)
+						.Select(death => death.Definition.ReadDefinition())
+						.Distinct(CardIdentity.Comparer) // A reprint is the same card (#225).
+						.ToArray();
+					game.OnRandomHappened(true);
+					Util.DeepCloneableRandom rnd = game.Random;
+					stack.Playables = pool
+						.OrderBy(card => rnd.Next())
 						.Take(i)
-						.Select(p => Entity.FromCard(list[0].Controller, Cards.FromId(p.Id)))
+						.Select(card => Entity.FromCard(controller, card))
 						.ToList();
 				}),
 				new SummonStackTask());
@@ -641,7 +641,18 @@ namespace SabberStoneCore.Tasks
 				Controller c = p.Controller;
 				Controller op = c.Opponent;
 
+				// A held-cost aura rides the zone object it registered on and the entities it discounted; swapping
+				// the zone objects alone would hand both to the other controller. Detach the deck auras (and their
+				// discounts) first, swap, then rebind each aura to its controller's new deck and re-apply it there.
 				DeckZone temp = c.DeckZone;
+				DeckZone other = op.DeckZone;
+				Auras.Aura[] deckAuras = temp.Auras.Concat(other.Auras).Distinct().ToArray();
+				foreach (var aura in deckAuras)
+					foreach (var card in temp.Concat(other))
+						aura.DeApply(card);
+				temp.Auras.Clear();
+				other.Auras.Clear();
+
 				temp.ForEach(x =>
 				{
 					x.Controller = op;
@@ -656,6 +667,15 @@ namespace SabberStoneCore.Tasks
 				c.DeckZone.Controller = c;
 				op.DeckZone = temp;
 				temp.Controller = op;
+
+				// The swapped decks are re-registered per target controller; queue re-application for the new decks.
+				foreach (var aura in deckAuras)
+				{
+					DeckZone deck = aura.Type == Auras.AuraType.OP_HAND_AND_DECK
+						? aura.Owner.Controller.Opponent.DeckZone : aura.Owner.Controller.DeckZone;
+					deck.Auras.Add(aura);
+					deck.ForEach(aura.EntityAdded);
+				}
 
 				return 0;
 			});

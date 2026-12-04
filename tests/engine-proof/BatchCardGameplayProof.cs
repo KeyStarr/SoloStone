@@ -1,10 +1,13 @@
+using System.IO;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Snapshots;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
 internal static class BatchCardGameplayProof
@@ -13,11 +16,20 @@ internal static class BatchCardGameplayProof
     internal static void Run()
     {
         PoisonSeeds();
+        TwistingNetherDeathrattleOrder();
         DragonSoul();
         Amirdrassil();
         LocationDefinitionCompatibility();
+        PreV8LocationArchiveDecode();
+        ArchivedDeathSelectionDefinitions();
         Soletos();
-        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), Sol'etos (one and both halves)");
+        DeckPatchesTransformTrigger();
+        MalorneDeathSelection();
+        HeldCostAuraOrdering();
+        HeldCostAuraSupersededTransform();
+        TogwaggleDeckSwap();
+        KeymasterAlabasterExplicitCost();
+        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Twisting Nether shares the serialized Deathrattle order, Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), pre-v8 archive decode, archived death-selection definitions, Sol'etos (one and both halves), deck-transform Patches, Malorne death selection, held-cost aura ordering, superseded queued additions, Togwaggle deck swap, Keymaster Alabaster explicit cost");
     }
 
     private static void PoisonSeeds()
@@ -51,6 +63,370 @@ internal static class BatchCardGameplayProof
                 $"Poison Seeds: full enemy board, Creeper played first={creeperFirst}");
         }
     }
+
+    // The shared death-resolution phase serializes sibling Deathrattles whichever clear caused the deaths: under
+    // Twisting Nether the Creeper's Spiders must already stand on the board when the Sheep explodes (review 2, #10).
+    private static void TwistingNetherDeathrattleOrder()
+    {
+        foreach (bool creeperFirst in new[] { false, true })
+        {
+            var game = QuestLifecycleProof.Fixture();
+            var p = game.Player1;
+            End(game);
+            Play(game, p.Opponent, creeperFirst ? "FP1_002" : "GVG_076");
+            Play(game, p.Opponent, creeperFirst ? "GVG_076" : "FP1_002");
+            while (!p.Opponent.BoardZone.IsFull) Summon(p.Opponent, "CS2_182");
+            End(game);
+            Play(game, p, "EX1_312");
+            Core2026Proof.Check(creeperFirst
+                    ? p.Opponent.BoardZone.IsEmpty
+                    : p.Opponent.BoardZone.Count == 2 && p.Opponent.BoardZone.All(m => m.Card.Id == "FP1_002t"),
+                $"Twisting Nether: Creeper played first={creeperFirst}, the shared phase orders the Deathrattles like Poison Seeds");
+        }
+    }
+
+    // A deck card transformed into Patches must arm Patches' deck trigger (review 2, #1).
+    private static void DeckPatchesTransformTrigger()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        int deckSize = p.DeckZone.Count;
+        var top = p.DeckZone.TopCard;
+        Core2026Proof.Check(Generic.ChangeEntityBlock(p, top, Cards.FromId("CFM_637"), false) == top
+            && top.Card.Id == "CFM_637" && top.Zone == p.DeckZone && p.DeckZone.Count == deckSize,
+            "a deck card transforms into Patches and stays in the deck");
+        Play(game, p, "CS2_146");
+        var patches = p.BoardZone.SingleOrDefault(m => m.Card.Id == "CFM_637");
+        Core2026Proof.Check(patches != null && !p.DeckZone.Any(c => c.Card.Id == "CFM_637"),
+            "playing the friendly Pirate summons the transformed Patches from the deck");
+    }
+
+    // Every death-history selection must see Malorne's death even though its body left the graveyard again
+    // (review 2, findings 2, 3, 4, 11, 12) and every such card is enrolled as a history consumer (#13).
+    private static void MalorneDeathSelection()
+    {
+        foreach (string id in new[] {
+            "FP1_013", "EX1_190", "BRM_017", "KAR_204", "DAL_721", "DAL_724", "GIL_571", "BOT_912",
+            "ICC_825", "TRL_566", "LOOT_507", "LOOT_507t", "LOOT_507t2", "OG_133", "LOOT_187", "ICC_213",
+            "CFM_621t37", "CFM_621t38", "CFM_621t39", "TIME_620" })
+        {
+            var fixture = QuestLifecycleProof.Fixture();
+            Core2026Proof.Check(!fixture.HistoryFacts.HasConsumers, "fixture starts without history consumers");
+            Add(fixture.Player1, id);
+            Core2026Proof.Check(fixture.HistoryFacts.HasConsumers, id + " enrolls when admitted to the game");
+        }
+
+        // Kel'Thuzad returns Malorne at the end of the turn it died in (#3).
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        int deckSize = p.DeckZone.Count;
+        Summon(p, "FP1_013");
+        var malorne = Summon(p, "GVG_035");
+        Kill(game, malorne);
+        Core2026Proof.Check(p.DeckZone.Count == deckSize + 1 && p.GraveyardZone.IsEmpty,
+            "fixture: Malorne died this turn and left the graveyard empty");
+        End(game);
+        var returned = p.BoardZone.SingleOrDefault(m => m.Card.Id == "GVG_035");
+        Core2026Proof.Check(returned != null && returned.Id != malorne.Id && returned.AttackDamage == 9 && returned.Health == 7
+            && p.DeckZone.Count == deckSize + 1,
+            "Kel'Thuzad summons a fresh Malorne from the recorded death while the original stays in the deck");
+
+        // Revenge of the Wild stays playable and returns Malorne (#2).
+        game = QuestLifecycleProof.Fixture();
+        p = game.Player1;
+        var revenge = Add(p, "TRL_566");
+        Core2026Proof.Check(!p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == revenge.Id),
+            "Revenge of the Wild is not playable before a friendly Beast died this turn");
+        malorne = Summon(p, "GVG_035");
+        Kill(game, malorne);
+        Core2026Proof.Check(p.GraveyardZone.IsEmpty && p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == revenge.Id),
+            "holding Revenge of the Wild after Malorne's death enumerates options without crashing and is playable");
+        PlayEntity(game, p, revenge);
+        Core2026Proof.Check(p.BoardZone.Count == 1 && p.BoardZone[0].Card.Id == "GVG_035"
+            && p.BoardZone[0].AttackDamage == 9 && p.BoardZone[0].Health == 7,
+            "Revenge of the Wild returns the Beast that died this turn from the recorded death");
+
+        // Lesser Diamond Spellstone resurrects Malorne from the recorded death (#4).
+        game = QuestLifecycleProof.Fixture();
+        p = game.Player1;
+        malorne = Summon(p, "GVG_035");
+        var creeper = Summon(p, "FP1_002");
+        Kill(game, malorne);
+        Kill(game, Summon(p, "GVG_035"));
+        Kill(game, creeper);
+        Core2026Proof.Check(p.GraveyardZone.Count == 1 && p.GraveyardZone[0].Card.Id == "FP1_002",
+            "fixture: only the Creeper body is in the graveyard");
+        Play(game, p, "LOOT_507");
+        Core2026Proof.Check(p.BoardZone.Count == 4
+            && p.BoardZone.Count(m => m.Card.Id == "GVG_035") == 1 && p.BoardZone.Single(m => m.Card.Id == "GVG_035").AttackDamage == 9
+            && p.BoardZone.Single(m => m.Card.Id == "GVG_035").Health == 7
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002") == 1
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002t") == 2,
+            "Lesser Diamond Spellstone resurrects two different friendly minions, Malorne included");
+
+        // Witching Hour needs the recorded Beast death to be playable at all (#12).
+        game = QuestLifecycleProof.Fixture();
+        p = game.Player1;
+        var witching = Add(p, "GIL_571");
+        Core2026Proof.Check(!p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == witching.Id),
+            "Witching Hour is not playable without a friendly Beast death this game");
+        Kill(game, Summon(p.Opponent, "CS2_182"));
+        Core2026Proof.Check(!p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == witching.Id),
+            "an enemy death does not make Witching Hour playable");
+        malorne = Summon(p, "GVG_035");
+        Kill(game, malorne);
+        Core2026Proof.Check(p.GraveyardZone.IsEmpty && p.Options().Any(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == witching.Id),
+            "Malorne's recorded death makes Witching Hour playable with an empty graveyard");
+        PlayEntity(game, p, witching);
+        Core2026Proof.Check(p.BoardZone.Count == 1 && p.BoardZone[0].Card.Id == "GVG_035"
+            && p.BoardZone[0].AttackDamage == 9 && p.BoardZone[0].Health == 7,
+            "Witching Hour summons a random friendly Beast that died, Malorne included");
+
+        // N'Zoth selects its Deathrattle minions from the recorded deaths (#11).
+        game = QuestLifecycleProof.Fixture();
+        p = game.Player1;
+        malorne = Summon(p, "GVG_035");
+        creeper = Summon(p, "FP1_002");
+        var plain = Summon(p, "CS2_182");
+        Kill(game, malorne);
+        Kill(game, creeper);
+        Kill(game, plain);
+        Play(game, p, "OG_133");
+        Core2026Proof.Check(p.BoardZone.Count == 5
+            && p.BoardZone.Count(m => m.Card.Id == "OG_133") == 1
+            && p.BoardZone.Count(m => m.Card.Id == "GVG_035") == 1
+            && p.BoardZone.Single(m => m.Card.Id == "GVG_035").AttackDamage == 9
+            && p.BoardZone.Single(m => m.Card.Id == "GVG_035").Health == 7
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002") == 1
+            && p.BoardZone.Count(m => m.Card.Id == "CS2_182") == 0
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002t") == 2,
+            "N'Zoth summons the friendly Deathrattle minions that died this game, Malorne included, not the plain one");
+
+        // Twilight's Call summons 1/1 copies of friendly Deathrattle minions that died, Malorne included (#11).
+        game = QuestLifecycleProof.Fixture();
+        p = game.Player1;
+        malorne = Summon(p, "GVG_035");
+        creeper = Summon(p, "FP1_002");
+        Kill(game, malorne);
+        Kill(game, creeper);
+        Play(game, p, "LOOT_187");
+        Core2026Proof.Check(p.BoardZone.Count == 4
+            && p.BoardZone.Count(m => m.Card.Id == "GVG_035") == 1 && p.BoardZone.Single(m => m.Card.Id == "GVG_035").AttackDamage == 1
+            && p.BoardZone.Single(m => m.Card.Id == "GVG_035").Health == 1
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002") == 1
+            && p.BoardZone.Count(m => m.Card.Id == "FP1_002t") == 2,
+            "Twilight's Call summons 1/1 copies of two friendly Deathrattle minions that died, Malorne included");
+    }
+
+    // Khadgar's Scrying Orb must discount cards Small Backpacks drew in the same Start of Game window, whichever
+    // treasure resolves first (review 2, #7).
+    private static void HeldCostAuraOrdering()
+    {
+        foreach (string[] loadout in new[] { new[] { "LOOTA_824", "LOOTA_804" }, new[] { "LOOTA_804", "LOOTA_824" } })
+        {
+            var game = new Game(new SabberStoneCore.Config.GameConfig {
+                StartPlayer = 1, Player1HeroClass = SabberStoneCore.Enums.CardClass.MAGE,
+                Player2HeroCard = Cards.FromId("LOOTA_BOSS_42h"), Player2HeroClass = SabberStoneCore.Enums.CardClass.SHAMAN,
+                Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_029"), 12).ToList(),
+                Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_120"), 12).ToList(),
+                Shuffle = false, SkipMulligan = true, History = true, RandomSeed = 11, SkipCoin = true,
+                Player1Loadout = loadout });
+            game.StartGame();
+            var p = game.Player1;
+            Core2026Proof.Check(p.HandZone.Concat(p.DeckZone).Any() && p.HandZone.Concat(p.DeckZone).All(c => c.Cost == 3),
+                $"Orb before Backpacks={loadout[0] == "LOOTA_824"}: every Fireball in hand and deck costs 3");
+            var drawn = p.HandZone.First();
+            PlayEntity(game, p, drawn, p.Opponent.Hero);
+            Core2026Proof.Check(p.UsedMana == 3, "the drawn Fireball charges 3 in both loadout orders");
+        }
+    }
+
+    // A card added to the deck and transformed twice before the aura update keeps the discount on the entity that
+    // now owns its id, in the live game and in CloneExact alike (review 2, #6).
+    private static void HeldCostAuraSupersededTransform()
+    {
+        var orb = new Game(new SabberStoneCore.Config.GameConfig {
+            StartPlayer = 1, Player1HeroClass = SabberStoneCore.Enums.CardClass.MAGE,
+            Player2HeroCard = Cards.FromId("LOOTA_BOSS_42h"), Player2HeroClass = SabberStoneCore.Enums.CardClass.SHAMAN,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_029"), 12).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_120"), 12).ToList(),
+            Shuffle = false, SkipMulligan = true, History = true, RandomSeed = 11, SkipCoin = true,
+            Player1Loadout = new[] { "LOOTA_824" } });
+        orb.StartGame();
+        var owner = orb.Player1;
+        var fireball = owner.DeckZone.AddGenerated(Cards.FromId("CS2_029"), owner.Hero);
+        var yeti = Generic.ChangeEntityBlock(owner, fireball, Cards.FromId("CS2_182"), false);
+        var back = Generic.ChangeEntityBlock(owner, yeti, Cards.FromId("CS2_029"), false);
+        Core2026Proof.Check(back.Card.Id == "CS2_029" && back.Zone == owner.DeckZone && back != fireball,
+            "fixture: the queued deck addition was superseded by a transform and its reversal");
+        var clone = orb.CloneExact();
+        foreach (var game in new[] { orb, clone })
+        {
+            var p = game.Player1;
+            game.AuraUpdate();
+            Core2026Proof.Check(p.DeckZone.Single(c => c.Id == back.Id).Cost == 3 && p.DeckZone.All(c => c.Cost == 3),
+                "the pending aura addition lands on the live entity that owns the id");
+        }
+    }
+
+    // King Togwaggle's deck swap must not carry the Orb's zone registrations or discounts across controllers (#8).
+    private static void TogwaggleDeckSwap()
+    {
+        var game = new Game(new SabberStoneCore.Config.GameConfig {
+            StartPlayer = 1, Player1HeroClass = SabberStoneCore.Enums.CardClass.MAGE,
+            Player2HeroCard = Cards.FromId("LOOTA_BOSS_42h"), Player2HeroClass = SabberStoneCore.Enums.CardClass.SHAMAN,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_029"), 12).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_029"), 12).ToList(),
+            Shuffle = false, SkipMulligan = true, History = true, RandomSeed = 11, SkipCoin = true,
+            Player1Loadout = new[] { "LOOTA_824" } });
+        game.StartGame();
+        var p = game.Player1;
+        var op = p.Opponent;
+        var mine = p.DeckZone.ToArray();
+        Core2026Proof.Check(mine.All(c => c.Cost == 3) && op.DeckZone.All(c => c.Cost == 4),
+            "fixture: the Orb discounts its owner's deck Fireballs to 3, the opponent's stay 4");
+        Play(game, p, "LOOT_541");
+        game.AuraUpdate();
+        Core2026Proof.Check(op.DeckZone.Any(c => mine.Contains(c)) && p.DeckZone.All(c => !mine.Contains(c)),
+            "fixture: the decks actually swapped");
+        Core2026Proof.Check(p.DeckZone.All(c => c.Cost == 3),
+            "after the swap the Orb owner's received deck is discounted");
+        Core2026Proof.Check(op.DeckZone.Where(c => mine.Contains(c)).All(c => c.Cost == 4),
+            "the opponent's swapped-in Fireballs do not inherit the Orb discount");
+        var drawn = Generic.Draw(p, p.DeckZone.TopCard);
+        game.AuraUpdate();
+        PlayEntity(game, p, drawn, op.Hero);
+        Core2026Proof.Check(p.UsedMana == 3, "the Orb owner pays 3 for a Fireball drawn from the swapped deck");
+    }
+
+    // Keymaster Alabaster's 1-cost copy keeps its explicit cost across the copy's own retained hand transform (#9).
+    private static void KeymasterAlabasterExplicitCost()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        var op = p.Opponent;
+        Summon(p, "CORE_SCH_717");
+        var scoutCard = Cards.FromId("CATA_552");
+        Core2026Proof.Check(Generic.ChangeEntityBlock(op, op.DeckZone.TopCard, scoutCard, false).Card == scoutCard,
+            "fixture: the opponent's top deck card is an Ebonscale Scout");
+        var drawnScout = Generic.Draw(op);
+        Core2026Proof.Check(drawnScout.Card == scoutCard && drawnScout.Zone == op.HandZone,
+            "fixture: the opponent drew the Scout");
+        var copy = p.HandZone.FirstOrDefault(c => c.Card == scoutCard);
+        Core2026Proof.Check(copy != null && copy.Cost == 1 && copy.Zone == p.HandZone,
+            "Keymaster Alabaster puts a 1-cost copy of the drawn card in its owner's hand");
+        Play(game, p, "NEW1_023");
+        var transformed = p.HandZone.FirstOrDefault(c => c.Id == copy.Id);
+        Core2026Proof.Check(transformed != null && transformed.Card.Id == "CATA_552t" && transformed.Cost == 1,
+            "the transformed Scout retains the 1-cost assignment");
+        PlayEntity(game, p, transformed, Summon(p.Opponent, "CS2_182"));
+        Core2026Proof.Check(p.UsedMana == 1, "the transformed copy still charges 1");
+
+        var fireball = Add(p, "CS2_029");
+        fireball.Cost = fireball.Card.Cost;
+        var clone = game.CloneExact();
+        foreach (var fixture in new[] { game, clone })
+        {
+            IPlayable held = fixture.IdEntityDic[fireball.Id];
+            var ogre = Generic.ChangeEntityBlock(held.Controller, held, Cards.FromId("CS2_200"), false);
+            Core2026Proof.Check(ogre.Cost == 4, "an explicit assignment equal to printed cost survives a type change");
+        }
+    }
+
+    private static void ArchivedDeathSelectionDefinitions()
+    {
+        foreach (var (cardId, deathrattle, powerField) in new[] {
+            ("GIL_571", false, "<PowerTask>k__BackingField"),
+            ("ICC_825", true, "<DeathrattleTask>k__BackingField") })
+        {
+            string key = $"card/{cardId}/v1/<Power>k__BackingField/{powerField}/_tasks/1/_selfConditions/1/_function";
+            var archived = ReadV7Definition(cardId, deathrattle ? 3 : 9, writer =>
+            {
+                WriteRecipe(writer, nameof(FilterStackTask));
+                WriteNulls(writer, 3); // IsTrigger, State, relation predicates
+                writer.Write((byte)4); // Array collection
+                writer.Write(-1);
+                writer.Write(19); // SelfCondition
+                writer.Write(1);
+                WriteObject(writer, 19);
+                writer.Write((byte)5); // Definition callback
+                writer.Write(1);
+                writer.Write(key);
+                WriteNulls(writer, 2); // Callback owner, entity selector
+            });
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var beast = Summon(owner, "GVG_035");
+            var nonBeast = Summon(owner, "CS2_182");
+            var stack = new TaskStack { Playables = new List<IPlayable> { beast, nonBeast } };
+            var task = deathrattle ? archived.Power.DeathrattleTask : archived.Power.PowerTask;
+            task.Process(game, owner, beast, null, stack);
+            Core2026Proof.Check(archived.Id == cardId && stack.Playables.SequenceEqual(new[] { beast }),
+                cardId + " decodes its historical Beast callback and preserves its predicate");
+
+            var live = SnapshotCodec.DecodeDefinition(SnapshotCodec.EncodeDefinition(Cards.FromId(cardId), detached: true));
+            Core2026Proof.Check((deathrattle ? live.Power.DeathrattleTask : live.Power.PowerTask) is CustomTask,
+                cardId + " live death selection also round-trips");
+        }
+    }
+
+    private static void PreV8LocationArchiveDecode()
+    {
+        var card = ReadV7Definition("FIR_907", 7, writer =>
+        {
+            WriteObject(writer, 47); // LocationActivation
+            writer.Write((byte)1); // Scalar
+            writer.Write(400); // Boolean
+            writer.Write(false); // RequiresFreeSlot is the first field in v7.
+            writer.Write((byte)1);
+            writer.Write(48); // LocationTargetKind
+            writer.Write(1L); // Minion
+            WriteNulls(writer, 1); // TargetCondition
+            WriteRecipe(writer, nameof(FlagTask));
+            WriteNulls(writer, 4); // IsTrigger, State, check flag, nested task
+        });
+        var activation = card.Power.LocationActivation;
+        Core2026Proof.Check(card.Id == "FIR_907" && activation?.Task is FlagTask
+            && activation.Target == LocationTargetKind.Minion && !activation.RequiresFreeSlot
+            && !activation.ClearsSlotBeforeFinalEffect,
+            "a v7 location archive decodes with slot clearing disabled");
+    }
+
+    // Published v7 field order and wire IDs, independent of the current definition writer and field walker.
+    private static Card ReadV7Definition(string id, int powerFieldIndex, Action<BinaryWriter> writePowerField)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write((byte)255);
+        writer.Write((byte)255);
+        writer.Write((byte)7);
+        WriteObject(writer, 121); // Card
+        WriteNulls(writer, 24); // Card fields before Id
+        writer.Write((byte)1); // Scalar
+        writer.Write(417); // String
+        writer.Write(id);
+        WriteNulls(writer, 13); // Card fields between Id and Power
+        WriteObject(writer, 50); // Power
+        WriteNulls(writer, powerFieldIndex);
+        writePowerField(writer);
+        WriteNulls(writer, 12 - powerFieldIndex); // Remaining Power fields
+        WriteNulls(writer, 21); // Remaining Card fields
+        return SnapshotCodec.DecodeDefinition(Convert.ToBase64String(stream.ToArray()));
+    }
+
+    private static void WriteObject(BinaryWriter writer, int typeId)
+    {
+        writer.Write((byte)3);
+        writer.Write(typeId);
+    }
+
+    private static void WriteRecipe(BinaryWriter writer, string task)
+    {
+        writer.Write((byte)7);
+        writer.Write($"legacy-task/{task}/v1");
+    }
+
+    private static void WriteNulls(BinaryWriter writer, int count) => writer.Write(new byte[count]);
 
     private static void DragonSoul()
     {
