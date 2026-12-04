@@ -298,7 +298,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         File.Move(marker + ".tmp", marker);
 #else
 #if !SOLOSTONE_INSTALLER
-        File.WriteAllText(Path.Combine(Reports, "plugin-loaded.txt"), runId + "\n" + identity + "\n" + DateTime.UtcNow.ToString("o"));
+        WriteLaunchMarker(Path.Combine(Reports, "plugin-loaded.txt"), runId + "\n" + identity + "\n" + DateTime.UtcNow.ToString("o"));
 #endif
         ClientChecks.ArmCardCheck(Time.realtimeSinceStartup);
 #endif
@@ -347,12 +347,21 @@ public sealed class OfflineProbe : BaseUnityPlugin
 #if SOLOSTONE_INSTALLER
             // The launcher's health check: this release runs on this client, checks included. It waits for this file.
             string marker = launch.RunId + "\n" + WindowsIdentity.GetCurrent().Name + "\n" + DateTime.UtcNow.ToString("o");
-            InstallerRuntime.Prepare(() => File.WriteAllText(Path.Combine(Reports, "plugin-loaded.txt"), marker));
+            InstallerRuntime.Prepare(() => WriteLaunchMarker(Path.Combine(Reports, "plugin-loaded.txt"), marker));
 #endif
         }
         catch (Exception error) { Fatal(error); }
     }
 #endif
+
+    // #197: the launcher's wait loop reads this file while it is being written, so it appears whole or not
+    // at all: the side file lands first, then the swap, like every other marker the plugin writes.
+    private static void WriteLaunchMarker(string path, string text)
+    {
+        File.WriteAllText(path + ".tmp", text);
+        if (File.Exists(path)) File.Replace(path + ".tmp", path, null);
+        else File.Move(path + ".tmp", path);
+    }
 
 #if STANDARD_PROOF
     private static string HashFile(string path)

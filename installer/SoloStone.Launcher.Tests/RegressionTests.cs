@@ -151,12 +151,13 @@ static partial class Program
         string delete="\""+netsh+"\" advfirewall firewall delete rule name=\""+name+"\" program=\""+exe+"\"";
         string add="\""+netsh+"\" advfirewall firewall add rule name=\""+name+"\" program=\""+exe+"\" dir=out action=block enable=yes profile=any protocol=any localip=any remoteip=any interfacetype=any";
         var apply=FirewallPlan.Elevation(record,true,system);
-        Check(apply.FileName==cmd && apply.WorkingDirectory==system && apply.UseShellExecute && apply.Verb=="runas",
+        Check(apply.Length==1,"a single executable needs one elevated command");
+        Check(apply[0].FileName==cmd && apply[0].WorkingDirectory==system && apply[0].UseShellExecute && apply[0].Verb=="runas",
             "elevate only absolute System32 cmd with System32 working directory");
-        Check(apply.Arguments=="/d /v:off /s /c \""+delete+" & "+add+"\"","exact quoted apply chain disables AutoRun and delayed expansion");
-        Check(FirewallPlan.CommandLine(apply)=="\""+cmd+"\" "+apply.Arguments,"dry-run prints exact executable and arguments, including deletion prelude");
+        Check(apply[0].Arguments=="/d /v:off /s /c \""+delete+" & "+add+"\"","exact quoted apply chain disables AutoRun and delayed expansion");
+        Check(FirewallPlan.CommandLine(apply[0])=="\""+cmd+"\" "+apply[0].Arguments,"dry-run prints exact executable and arguments, including deletion prelude");
         var remove=FirewallPlan.Elevation(record,false,system);
-        Check(FirewallPlan.CommandLine(remove)=="\""+cmd+"\" /d /v:off /s /c \""+delete+" & exit /b 0\"",
+        Check(FirewallPlan.CommandLine(remove[0])=="\""+cmd+"\" /d /v:off /s /c \""+delete+" & exit /b 0\"",
             "exact removal dry-run tolerates absent rules before authoritative read-back");
         Check(FirewallPlan.CmdQuote("space ! (å)")=="\"space ! (å)\"","quoted Unicode, spaces and literal exclamation/parentheses accepted");
         foreach(char bad in new[]{'&','|','<','>','^','%','"','\r','\n','\t','\0'}) {
@@ -184,14 +185,65 @@ static partial class Program
         const string helper="Helper tool! (å).exe";
         record.Files[helper]=new string('A',64);
         var multiple=FirewallPlan.Elevation(record,true,system);
-        Check(multiple.Arguments.Contains("program=\""+Path.Combine(record.Client,helper)+"\""),"helper path stays quoted without expansion");
-        Check(multiple.Arguments.Split(new[]{" delete rule "},StringSplitOptions.None).Length==3
-            && multiple.Arguments.Split(new[]{" add rule "},StringSplitOptions.None).Length==3
-            && multiple.Arguments.Contains(" && \""+netsh+"\" advfirewall firewall add"),"every fixed EXE deleted then added, with add failure stopping chain");
+        Check(multiple.Length==1,"two executables still fit one command");
+        Check(multiple[0].Arguments.Contains("program=\""+Path.Combine(record.Client,helper)+"\""),"helper path stays quoted without expansion");
+        Check(multiple[0].Arguments.Split(new[]{" delete rule "},StringSplitOptions.None).Length==3
+            && multiple[0].Arguments.Split(new[]{" add rule "},StringSplitOptions.None).Length==3
+            && multiple[0].Arguments.Contains(" && \""+netsh+"\" advfirewall firewall add"),"every fixed EXE deleted then added, with add failure stopping chain");
         record.Files.Remove(helper);
-        for(int i=0;i<100;i++) record.Files["Helper"+i+".exe"]=new string('A',64);
-        Refuses(()=>FirewallPlan.Elevation(record,true,system),"overlong command refused rather than truncated");
-        for(int i=0;i<100;i++) record.Files.Remove("Helper"+i+".exe");
+        FirewallChunkTests(record);
+    }
+    // #236: 0.3.0 refused to install firewall rules for 41 copied executables, because one cmd.exe
+    // command line cannot carry them all. The plan now splits into batches, each inside cmd's limit,
+    // and the union of rules across the batches must cover every executable with nothing dropped.
+    static void FirewallChunkTests(InstallRecord record) {
+        string temp=Path.GetDirectoryName(record.Root);
+        var many=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=Path.Combine(temp,"chunk-root"),
+            ClientPath=Path.Combine(temp,"a quite long installation folder for the copied game","nested one level deeper still","client"),
+            Files=new Dictionary<string,string>() };
+        const int executables=60;
+        for(int i=0;i<executables;i++)
+            many.Files["Hearthstone_Data/StreamingAssets/subfolder with a long name/module-"+i.ToString("00")+"/copied executable with a longer name-"+i.ToString("00")+".exe"]=new string('A',64);
+        many.Files["Hearthstone.exe"]=new string('B',64);
+        string system=Path.Combine(Path.GetDirectoryName(record.Root),"Windows tools","System32");
+        string[] expected=FirewallPlan.Programs(many).Select(exe=>FirewallPlan.Name(many,exe)).ToArray();
+        Check(expected.Length==executables+1,"long-path fixture recorded every executable");
+        Func<string,string,string[]> names=(arguments,marker)=>arguments.Split(new[]{marker},StringSplitOptions.None).Skip(1)
+            .Select(piece=>piece.Substring(0,piece.IndexOf('"'))).ToArray();
+        foreach(bool apply in new[]{true,false}) {
+            var starts=FirewallPlan.Elevation(many,apply,system);
+            Check(starts.Length>1,"many long-path executables split into several elevated batches: "+starts.Length);
+            var deletes=new List<string>(); var adds=new List<string>();
+            foreach(var start in starts) {
+                Check(FirewallPlan.CommandLine(start).Length<=FirewallPlan.CommandLimit,"every batch stays inside the Windows command-line limit");
+                Check(start.FileName.EndsWith("cmd.exe",StringComparison.Ordinal) && start.UseShellExecute && start.Verb=="runas"
+                    && start.Arguments.StartsWith("/d /v:off /s /c \"",StringComparison.Ordinal) && start.Arguments.EndsWith("\"",StringComparison.Ordinal),
+                    "each batch is the same hardened elevated cmd");
+                string[] batchDeletes=names(start.Arguments," delete rule name=\"");
+                string[] batchAdds=names(start.Arguments," add rule name=\"");
+                Check(start.Arguments.IndexOf(" add rule ",StringComparison.Ordinal)<0
+                    || start.Arguments.IndexOf(" delete rule ",StringComparison.Ordinal)<start.Arguments.IndexOf(" add rule ",StringComparison.Ordinal),
+                    "a batch deletes before it adds");
+                // The lab's elevation handoff accepts one shape per line (installer_live.py): deletes, then
+                // either adds joined by " && " or a trailing zero exit. Each batch must keep it on its own.
+                string inner=start.Arguments.Substring(start.Arguments.IndexOf("/c \"",StringComparison.Ordinal)+4).TrimEnd('"');
+                string[] parts=inner.Split(new[]{" & "},StringSplitOptions.None);
+                if(parts[parts.Length-1]=="exit /b 0")
+                    foreach(string piece in parts.Take(parts.Length-1)) Check(piece.Contains(" delete rule "),"a removal batch is deletes, then the zero exit");
+                else {
+                    foreach(string piece in parts.Take(parts.Length-1)) Check(piece.Contains(" delete rule "),"an apply batch's body is deletes");
+                    foreach(string piece in parts[parts.Length-1].Split(new[]{" && "},StringSplitOptions.None)) Check(piece.Contains(" add rule "),"an apply batch's tail is adds joined by &&");
+                }
+                deletes.AddRange(batchDeletes); adds.AddRange(batchAdds);
+            }
+            Check(deletes.SequenceEqual(expected),"the batches together delete every executable's rule exactly once, in order");
+            if(apply) Check(adds.SequenceEqual(expected),"the batches together add every executable's rule exactly once, in order");
+            else {
+                Check(adds.Count==0,"removal adds nothing");
+                foreach(var start in starts)
+                    Check(start.Arguments.EndsWith("exit /b 0\"",StringComparison.Ordinal),"every removal batch ends with a zero exit");
+            }
+        }
     }
     static void CopyFixture(string source,string destination) {
         foreach(string file in Safety.Tree(source)) {

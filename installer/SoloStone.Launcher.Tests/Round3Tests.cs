@@ -152,7 +152,11 @@ static partial class Program
         var a=NewFixture(temp); Check(Update(a,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); string kept=a.Code;
         Check(!a.Engine().ReportHealth(Health.Classify(false,false,49),"x").Restored && a.Code==kept && a.Engine().Held()==null,"a full disk at first start restores nothing");
         string probe=PluginSource("OfflineProbe.cs");
-        Check(probe.Contains("InstallerRuntime.Prepare(() => OfflineGuard.ResolveHeldLaunch(") && probe.Contains("InstallerRuntime.Prepare(launch.ResolveSaves)") && probe.Contains("InstallerRuntime.Prepare(() => OfflineGuard.SeedProfileIfMissing(") && Regex.IsMatch(probe,@"InstallerRuntime\.Prepare\(\(\) => File\.WriteAllText\(Path\.Combine\(Reports, ""plugin-loaded\.txt"""),"resolve, seed and marker are setup steps, behind the symbol");
+        Check(probe.Contains("InstallerRuntime.Prepare(() => OfflineGuard.ResolveHeldLaunch(") && probe.Contains("InstallerRuntime.Prepare(launch.ResolveSaves)") && probe.Contains("InstallerRuntime.Prepare(() => OfflineGuard.SeedProfileIfMissing(") && Regex.IsMatch(probe,@"InstallerRuntime\.Prepare\(\(\) => WriteLaunchMarker\(Path\.Combine\(Reports, ""plugin-loaded\.txt"""),"resolve, seed and marker are setup steps, behind the symbol");
+        // #197: the marker the launcher's wait loop reads appears whole or not at all: side file first, then the swap.
+        Check(Regex.IsMatch(probe,@"private static void WriteLaunchMarker\(string path, string text\)") && Regex.IsMatch(probe,@"File\.WriteAllText\(path \+ ""\.tmp"", text\)")
+            && Regex.IsMatch(probe,@"if \(File\.Exists\(path\)\) File\.Replace\(path \+ ""\.tmp"", path, null\)") && Regex.IsMatch(probe,@"else File\.Move\(path \+ ""\.tmp"", path\)"),
+            "the launch marker is written atomically (tmp, then replace or move)");
 #endif
         // Item 8.
         string program=Source("Program.cs");

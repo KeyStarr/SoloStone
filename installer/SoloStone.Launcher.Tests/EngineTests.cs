@@ -236,7 +236,16 @@ static partial class Program
         WriteRel(saves,"profiles/.deleted/x/profile.xml",ProfileXml(99,pending:"old")); WriteRel(saves,"profiles/.creating-1/profile.xml","garbage");
         Check(Saves.Scan(saves).MaxVersion==15 && Saves.Scan(saves).Problem==null,"soft-deleted and half-created slots are not live saves");
         Func<string,SaveScan> with=xml=>{ File.WriteAllText(Path.Combine(slot,"profile.xml"),xml); return Saves.Scan(saves); };
-        Check(with(ProfileXml(15,pending:"<Match/>")).Pending!=null,"pending match refused");
+        // #149: a stored <Pending> match is settled by the game itself on its next start, so it is idle
+        // for the launcher; rewards and pack reveals have no such settle path and still wait.
+        Check(with(ProfileXml(15,pending:"<Match/>")).Problem==null,"stored pending match without a lock is idle");
+        string lockPath=Path.Combine(slot,"profile.xml.lock");
+        using(var held=new FileStream(lockPath,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+            var locked=Saves.Scan(saves);
+            Check(locked.Pending!=null && locked.Pending.Contains("running game"),"a held save lock still refuses: a running game is using the save");
+        }
+        File.Delete(lockPath);
+        Check(with(ProfileXml(15,pending:"<Match/>")).Problem==null,"a leftover lock nobody holds is idle again");
         Check(with(ProfileXml(15,reward:"abc")).Pending!=null,"pending reward presentation refused");
         Check(with(ProfileXml(15,pack:"true")).Pending!=null,"pending pack reveal refused");
         Check(with(ProfileXml(15,pending:"   ")).Problem==null,"blank pending is idle");
@@ -330,10 +339,18 @@ static partial class Program
         result=Update(f,"2.0.0"); Check(result.Outcome==UpdateOutcome.Refused && result.Message.Contains("already running") && f.Code==code,"running client refuses the swap");
         Check(new Backups(f.Root).List().Length==0,"refusal makes no backup");
         f.Host.Busy=null; string slotProfile=Directory.GetFiles(Path.Combine(f.Saves,"profiles"),"profile.xml",SearchOption.AllDirectories).Single();
-        File.WriteAllText(slotProfile,ProfileXml(15,pending:"m"));
-        result=f.Engine().Apply(BuildRelease(f,"2.0.0"),false); Check(result.Outcome==UpdateOutcome.Refused && result.Message.Contains("pending") && f.Code==code,"pending match in any slot refuses the swap");
         File.WriteAllText(slotProfile,"garbage");
         result=f.Engine().Apply(BuildRelease(f,"2.0.0"),false); Check(result.Outcome==UpdateOutcome.Refused && result.Message.Contains("cannot be read") && f.Code==code,"unreadable save refuses the swap with a reason");
+        // #149: a stored pending match no longer refuses the update; the game settles it on its next start.
+        File.WriteAllText(slotProfile,ProfileXml(15,pending:"m"));
+        Check(Update(f,"2.0.0").Outcome==UpdateOutcome.Swapped,"a stored pending match in any slot updates without a refusal");
+        // An actively held save lock is a running game and still refuses.
+        var g=NewFixture(temp); string gCode=g.Code; g.Host.Busy="busy"; Update(g,"2.0.0"); g.Host.Busy=null;
+        using(var held=new FileStream(Path.Combine(g.Saves,"profile.xml.lock"),FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+            var refused=g.Engine().Apply(BuildRelease(g,"2.0.0"),false);
+            Check(refused.Outcome==UpdateOutcome.Refused && refused.Message.Contains("running game") && g.Code==gCode,"an actively held save lock still refuses the swap");
+        }
+        File.Delete(Path.Combine(g.Saves,"profile.xml.lock"));
         // Never not-newer.
         f=NewFixture(temp); code=f.Code;
         foreach(string version in new[]{"1.0.0","0.9.0"}) {
@@ -459,13 +476,22 @@ static partial class Program
             bool done=!crashed; FsOps.DeleteTree(g.Base);
             if(done) { Check(point>10,"rollback crash matrix covered: "+point); break; }
         }
-        // Refused while busy or pending.
+        // Refused while busy or holding a save lock; a stored pending match alone no longer refuses (#149).
         var h=NewFixture(temp);
         Check(Update(h,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); h.Engine().ReportHealth(HealthOutcome.Confirmed,null);
         string code=h.Code;
         h.Host.Busy="running"; Check(h.Engine().Rollback().Outcome==RollbackOutcome.NotIdle && h.Code==code,"rollback refused while a client runs"); h.Host.Busy=null;
         File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(15,pending:"m"));
-        Check(h.Engine().Rollback().Outcome==RollbackOutcome.NotIdle && h.Code==code,"rollback refused with a pending match");
+        Check(h.Engine().Rollback().Outcome==RollbackOutcome.Done,"a stored pending match no longer refuses a rollback: the game settles it on next start");
+        // A fresh install for the lock, schema and restore chain below.
+        h=NewFixture(temp);
+        Check(Update(h,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); h.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        code=h.Code;
+        using(var held=new FileStream(Path.Combine(h.Saves,"profile.xml.lock"),FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+            var lockRefused=h.Engine().Rollback();
+            Check(lockRefused.Outcome==RollbackOutcome.NotIdle && lockRefused.Message.Contains("running game") && h.Code==code,"rollback refused while a save lock is held");
+        }
+        File.Delete(Path.Combine(h.Saves,"profile.xml.lock"));
         // Refused by schema, then restore path. The save moved to a version the previous plugin cannot read.
         File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(16));
         string newer=TreeHash(h.Saves);
@@ -475,16 +501,17 @@ static partial class Program
         Check(TreeHash(h.Saves)==newer,"refused rollback leaves saves alone");
         var engineH=h.Engine();
         h.Host.Busy="running"; Refuses(()=>engineH.RestoreBackup(refused.BackupId),"restore refused while a client runs"); h.Host.Busy=null;
+        using(var heldRestore=new FileStream(Path.Combine(h.Saves,"profile.xml.lock"),FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            Refuses(()=>engineH.RestoreBackup(refused.BackupId),"restore refused while a save lock is held");
+        File.Delete(Path.Combine(h.Saves,"profile.xml.lock"));
+        // #149: a stored pending match no longer refuses a restore either; the game settles it on its next start.
         File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(16,pending:"m"));
         string pendingTree=TreeHash(h.Saves);
-        Refuses(()=>engineH.RestoreBackup(refused.BackupId),"restore refused with a pending match");
-        Check(TreeHash(h.Saves)==pendingTree,"refused restore leaves saves alone");
-        File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(16));
         File.WriteAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"),"changed after backup");
         var restored=engineH.RestoreBackup(refused.BackupId);
-        Check(restored.Message.Contains("Progress since the update is lost"),"restore states the lost progress");
+        Check(restored.Message.Contains("Progress since the update is lost"),"restore with a stored pending match proceeds");
         Check(File.ReadAllText(Path.Combine(h.Saves,"profile.xml"))==ProfileXml(15),"backup back in the save tree");
-        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo,"saves","profile.xml"))==ProfileXml(16) && TreeHash(Path.Combine(restored.MovedAsideTo,"saves"))==newer,"current saves moved aside, never deleted");
+        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo,"saves","profile.xml"))==ProfileXml(16,pending:"m") && TreeHash(Path.Combine(restored.MovedAsideTo,"saves"))==pendingTree,"current saves moved aside, never deleted");
         Check(File.ReadAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"))=="player settings" && File.ReadAllText(Path.Combine(restored.MovedAsideTo,"config","player.cfg"))=="changed after backup","config restored, the replaced one kept");
         Check(Path.GetDirectoryName(restored.MovedAsideTo)==new Backups(h.Root).Folder && new Backups(h.Root).List().Length==1,"replaced tree is not a pruned backup");
         var now=h.Engine().Rollback();

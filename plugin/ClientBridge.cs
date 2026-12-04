@@ -1239,12 +1239,17 @@ internal static class ClientBridge
         return false;
     }
 
+    // #185: the client's own DisconnectFromGameServer never runs, in a staged match or at the menu. An
+    // offline install has no game server to disconnect from, so the original's state change can only
+    // strand the client's reconnect UI: its idle-timeout call at the main menu flagged the client
+    // offline and left a Reconnect button that retries a server that does not exist. While a local
+    // match is staged the same suppression keeps the link's state ours (staged disconnect handling).
     private static bool Disconnect(Network.DisconnectReason __0)
     {
-        if (!staged) return true;
+        bool stagedMatch = staged;
         localConnected = false;
         match?.StopNpc();
-        log.LogWarning("LOCAL_DISCONNECT " + __0);
+        log.LogWarning("LOCAL_DISCONNECT " + __0 + (stagedMatch ? "" : " (no staged match)"));
         return false;
     }
 

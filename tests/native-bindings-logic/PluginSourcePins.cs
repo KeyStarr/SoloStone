@@ -110,6 +110,16 @@ internal static class PluginSourcePins
             if (!creation.Contains(required)) failures.Add("Creation portrait hook lost: " + required);
         if (!File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs")).Contains("NativeCreationPortrait.Install(harmony, log)"))
             failures.Add("Creation portrait hook is not installed by ClientBridge");
+        // #185: the game-server connection hooks stay installed, and the client's own disconnect never runs
+        // its original: an offline install has no game server, in a staged match or at an idle menu.
+        string bridge = File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs"));
+        if (!bridge.Contains("\"IsConnectedToGameServer\", nameof(Connected)") || !bridge.Contains("\"DisconnectFromGameServer\", nameof(Disconnect)"))
+            failures.Add("the game-server connection hooks must stay installed (QueueDispatcher.IsConnectedToGameServer, Network.DisconnectFromGameServer)");
+        int disconnectAt = bridge.IndexOf("private static bool Disconnect(Network.DisconnectReason __0)", StringComparison.Ordinal);
+        int disconnectEnd = bridge.IndexOf("private static bool DropSend(", disconnectAt, StringComparison.Ordinal);
+        string disconnectBody = disconnectAt < 0 || disconnectEnd < 0 ? "" : bridge.Substring(disconnectAt, disconnectEnd - disconnectAt);
+        if (!disconnectBody.Contains("return false;") || disconnectBody.Contains("return true;") || disconnectBody.Contains("if (!staged)"))
+            failures.Add("DisconnectFromGameServer must never run its original: an offline install has no game server, in a staged match or at an idle menu (#185)");
         DeckImportPins(root, failures);
         RunModePins(root, failures);
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));

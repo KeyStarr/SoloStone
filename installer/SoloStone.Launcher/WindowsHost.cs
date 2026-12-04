@@ -81,9 +81,11 @@ namespace SoloStone
             if(apply && !new HashSet<string>(executables,StringComparer.OrdinalIgnoreCase).SetEquals(Executables(record)))
                 throw new InvalidOperationException("The copied executable list differs from the verified install record. "+InstallRecord.StartOver);
             CheckOwnedRules(record);
-            var start=FirewallPlan.Elevation(record,apply,Environment.GetFolderPath(Environment.SpecialFolder.System));
-            if(dryRun!=null) { dryRun(FirewallPlan.CommandLine(start)); return; }
+            // #236: many copied executables need one elevated command per batch, each within cmd's 8191-character limit.
+            var starts=FirewallPlan.Elevation(record,apply,Environment.GetFolderPath(Environment.SpecialFolder.System));
+            if(dryRun!=null) { foreach(var start in starts) dryRun(FirewallPlan.CommandLine(start)); return; }
             try {
+                foreach(var start in starts) {
 #if SOLOSTONE_TEST_HOOKS
                 // The lab cannot answer a UAC prompt. The same fixed command line goes to the test driver, which runs it elevated.
                 if(TestElevation.Active) { if(TestElevation.Handoff(FirewallPlan.CommandLine(start))!=0) throw new InvalidOperationException("Firewall changes failed. The copy will not launch until protection is verified."); }
@@ -92,6 +94,7 @@ namespace SoloStone
                 using(var child=Process.Start(start)) {
                     child.WaitForExit();
                     if(child.ExitCode!=0) throw new InvalidOperationException("Firewall changes failed. The copy will not launch until protection is verified.");
+                }
                 }
             } catch(Win32Exception e) when(e.NativeErrorCode==1223) {
                 throw new FirewallCancelledException(!apply);
@@ -142,12 +145,15 @@ namespace SoloStone
                     string identity=WindowsIdentity.GetCurrent().Name;
                     bool timedOut;
                     if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run && lines[1]==identity,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run))) {
+                        // #197: the exit code read before any kill. A killed client reports a meaningless code, which mislabeled timeouts.
+                        int? exitCode=client.HasExited?(int?)client.ExitCode:null;
                         if(!client.HasExited) { client.Kill(); client.WaitForExit(); }
                         LaunchGrant.Remove(reports);
-                        var outcome=Health.Classify(false,timedOut,timedOut?(int?)null:client.ExitCode);
-                        var health=engine.ReportHealth(outcome,timedOut?"The game did not confirm the mod in time.":ExitMessage(client.ExitCode,reports,run,record));
+                        var outcome=Health.Classify(false,timedOut,timedOut?null:exitCode);
+                        string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run,record));
+                        var health=engine.ReportHealth(outcome,stop);
                         if(health.Restored) throw new UpdateRestoredException(health.Message);
-                        throw new InvalidOperationException(client.ExitCode!=0 ? ExitMessage(client.ExitCode,reports,run,record) : "The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.");
+                        throw new InvalidOperationException(stop);
                     }
                     LaunchGrant.Remove(reports);
                     engine.ReportHealth(HealthOutcome.Confirmed,null);
@@ -177,19 +183,30 @@ namespace SoloStone
             }
         }
         static bool WaitMarker(Process client,string path,Func<string[],bool> validate,int seconds,out bool timedOut,Func<bool> holding=null) {
-            DateTime deadline=DateTime.UtcNow.AddSeconds(seconds), limit=DateTime.UtcNow.AddSeconds(Math.Max(seconds,Health.ChecksWaitSeconds));
-            timedOut=false;
-            while(DateTime.UtcNow<deadline || (holding!=null && DateTime.UtcNow<limit && holding())) {
-                if(client.HasExited) return false;
+            // #197: the client's own log beside the marker file is the progress signal that keeps a slow first
+            // boot (BepInEx extraction, an antivirus scan) waiting instead of killing the client at the deadline.
+            string clientLog=Path.Combine(Path.GetDirectoryName(path),"Unity.log");
+            long lastLength=-1; DateTime lastWrite=DateTime.MinValue;
+            Func<bool> progressing=()=>{
+                try {
+                    if(!File.Exists(clientLog)) return false;
+                    var file=new FileInfo(clientLog);
+                    bool advanced=file.Length>lastLength || file.LastWriteTimeUtc>lastWrite;
+                    lastLength=file.Length; lastWrite=file.LastWriteTimeUtc;
+                    return advanced;
+                } catch(IOException) { return false; }
+            };
+            Func<LaunchWait.Poll> poll=()=>{
+                if(client.HasExited) return LaunchWait.Poll.Exited;
                 Safety.NoLinks(path);
                 if(File.Exists(path)) {
-                    if(new FileInfo(path).Length>8192) return false;
-                    try { if(validate(File.ReadAllLines(path))) return true; } catch(IOException) {}
+                    if(new FileInfo(path).Length>8192) return LaunchWait.Poll.Bad;
+                    try { if(validate(File.ReadAllLines(path))) return LaunchWait.Poll.Ready; } catch(IOException) {}
                 }
-                Thread.Sleep(200);
-            }
-            timedOut=true;
-            return false;
+                return LaunchWait.Poll.Waiting;
+            };
+            return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,
+                ()=>DateTime.UtcNow,ms=>Thread.Sleep(ms),out timedOut);
         }
         static string ExitMessage(int code,string reports,string run,InstallRecord record) {
             switch(code) {

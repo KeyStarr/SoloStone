@@ -39,22 +39,85 @@ namespace SoloStone
     }
     public static partial class FirewallPlan
     {
-        public static ProcessStartInfo Elevation(InstallRecord record,bool apply,string systemDirectory) {
+        // cmd.exe stops reading at 8191 characters, so a plan for many copied executables is split into
+        // batches (#236), each its own elevated command. Never execute a truncated security plan.
+        public const int CommandLimit=8191;
+        public static ProcessStartInfo[] Elevation(InstallRecord record,bool apply,string systemDirectory) {
             CmdQuote(systemDirectory);
             systemDirectory=Safety.Canonical(systemDirectory);
             if(!string.Equals(Path.GetFileName(systemDirectory),"System32",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Windows System32 directory is required for firewall changes.");
-            string netsh=CmdQuote(Path.Combine(systemDirectory,"netsh.exe"));
+            string cmdPath=Path.Combine(systemDirectory,"cmd.exe"), netsh=CmdQuote(Path.Combine(systemDirectory,"netsh.exe"));
             // Missing rules make netsh delete return 1. Attempt every fixed deletion; read-back is authoritative.
-            string commands=string.Join(" & ",Create(record,false).Select(command=>netsh+" "+command));
-            commands+=apply?" & "+string.Join(" && ",Create(record,true).Select(command=>netsh+" "+command)):" & exit /b 0";
-            var start=new ProcessStartInfo(Path.Combine(systemDirectory,"cmd.exe"),"/d /v:off /s /c \""+commands+"\"") {
-                UseShellExecute=true, Verb="runas", WorkingDirectory=systemDirectory };
-            // cmd has an 8191-character limit. Never execute a truncated security plan.
-            if(CommandLine(start).Length>8191) throw new InvalidOperationException("Firewall command exceeds the Windows command-line limit. Choose a shorter installation path or fewer copied executables.");
-            return start;
+            string[] deletes=Create(record,false), adds=apply?Create(record,true):new string[0];
+            // The whole command line counts against the limit, not just the arguments. A batch holds whole
+            // executables only (its deletes, then their adds), so a rule is never added before its own delete,
+            // and every batch keeps the one shape the elevation handoff accepts.
+            int fixedLength=CmdQuote(cmdPath).Length+" /d /v:off /s /c \"".Length+1;
+            var starts=new List<ProcessStartInfo>();
+            for(int at=0;at<deletes.Length;) {
+                int count=0; long size=fixedLength, tail=!apply?11:0; // " & exit /b 0" ends a removal batch
+                while(at+count<deletes.Length) {
+                    int i=at+count;
+                    long with=(count==0?0:3)+netsh.Length+1+deletes[i].Length; // " & " joins a delete
+                    if(apply) with+=(count==0?3:4)+netsh.Length+1+adds[i].Length; // " & " joins the first add, " && " the rest
+                    if(count>0 && size+with+tail+1>CommandLimit) break;
+                    if(count==0 && size+with+tail+1>CommandLimit)
+                        throw new InvalidOperationException("A firewall command for one executable exceeds the Windows command-line limit. Choose a shorter installation path.");
+                    size+=with; count++;
+                }
+                var inner=new System.Text.StringBuilder();
+                for(int i=at;i<at+count;i++) inner.Append((i>at?" & ":"")+netsh+" "+deletes[i]);
+                if(apply) for(int i=at;i<at+count;i++) inner.Append((i==at?" & ":" && ")+netsh+" "+adds[i]);
+                else inner.Append(" & exit /b 0");
+                var start=new ProcessStartInfo(cmdPath,"/d /v:off /s /c \""+inner+"\"") {
+                    UseShellExecute=true, Verb="runas", WorkingDirectory=systemDirectory };
+                if(CommandLine(start).Length>CommandLimit) throw new InvalidOperationException("Firewall command exceeds the Windows command-line limit. Choose a shorter installation path or fewer copied executables.");
+                starts.Add(start);
+                at+=count;
+            }
+            return starts.ToArray();
         }
         public static string CommandLine(ProcessStartInfo start) => CmdQuote(start.FileName)+" "+start.Arguments;
+    }
+    // The launch handshake wait (#197): the plugin's marker, with the plain deadline extended while a
+    // reason to keep waiting holds. Pure delegates and an injected clock, so the logic is testable offline.
+    public static class LaunchWait
+    {
+        public enum Poll { Waiting, Ready, Bad, Exited }
+        // poll: one look at the client and its marker. holding: the plugin's own check is still running
+        // (its hold window). progressing: the client is alive and its log still advances (a slow first
+        // boot: BepInEx extraction, an antivirus scan), which must not be killed at the plain deadline.
+        public static bool Wait(Func<Poll> poll,Func<bool> holding,Func<bool> progressing,int seconds,int holdSeconds,int slowSeconds,
+            Func<DateTime> now,Action<int> sleep,out bool timedOut) {
+            DateTime start=now();
+            DateTime deadline=start.AddSeconds(seconds), holdLimit=start.AddSeconds(Math.Max(seconds,holdSeconds)), slowLimit=start.AddSeconds(Math.Max(seconds,slowSeconds));
+            for(;;) {
+                timedOut=false;
+                Poll state=poll();
+                if(state==Poll.Ready) return true;
+                if(state==Poll.Bad || state==Poll.Exited) return false;
+                DateTime at=now();
+                if(at<deadline
+                    || holding!=null && at<holdLimit && holding()
+                    || progressing!=null && at<slowLimit && progressing()) { sleep(200); continue; }
+                timedOut=true;
+                return false;
+            }
+        }
+    }
+    // The stop message when the game never confirmed the plugin (#197). timedOut and the exit code read
+    // BEFORE any kill decide it: a killed client reports a meaningless code, which used to print
+    // "The game stopped (exit -1)" for what was really a slow start timing out.
+    public static class LaunchStop
+    {
+        public const string TimeoutMessage="The game did not confirm the mod in time. SoloStone was stopped; your installation and saves were kept.";
+        public const string NoConfirmMessage="The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.";
+        public static string Message(bool timedOut,int? exitCode,Func<int,string> exitMessage) {
+            if(timedOut) return TimeoutMessage;
+            if(exitCode!=null && exitCode!=0) return exitMessage(exitCode.Value);
+            return NoConfirmMessage;
+        }
     }
     public static partial class LaunchGrant
     {

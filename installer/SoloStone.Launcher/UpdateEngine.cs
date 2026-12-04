@@ -231,7 +231,10 @@ namespace SoloStone
             scan.Count++; scan.MaxVersion=Math.Max(scan.MaxVersion,version);
             string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
             if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
-            if(HasContent(node.SelectSingleNode("Pending"))) scan.Pending=scan.Pending??"A match is still pending. Finish or concede it in the game first.";
+            // #149: a stored <Pending> match alone never blocks an update, rollback or restore. The game settles an
+            // interrupted match itself on its next start (a real match is booked Abandoned, a debug match dropped:
+            // LocalProfile.RecoverInterrupted), and the running game is already refused by the .lock check above.
+            // Rewards and pack reveals have no such settle-on-start path, so they still wait for the player.
             if(HasContent(node.SelectSingleNode("PendingRewardPresentationId"))) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
             if(pack=="true") scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
         }
@@ -419,6 +422,9 @@ namespace SoloStone
         public const int FirstStartSeconds=120, RetryStartSeconds=300;
         // The plugin confirms only after its card check, and that can outlast a slow first start. While it reports a hold it is alive and working, so it gets this long, past its own limit.
         public const int ChecksWaitSeconds=330;
+        // #197: while the client is alive and its log still advances (a first boot doing BepInEx extraction or
+        // an antivirus scan), the marker wait extends to this bound instead of killing a slow healthy start.
+        public const int SlowStartSeconds=600;
         // Health means the mod loaded: the plugin's marker. Its save picker can wait for a person, so a bound save is not part of it.
         // 40 and 42: the mod itself failed. A timeout, a startup error (50) or any other crash may be this machine: restore, wait a day, try once more.
         // Exit 0 means the player closed it. 41, 46, 47 and 48 are the plugin refusing this launch, and 49 a full disk or bad save, which say nothing about the release.

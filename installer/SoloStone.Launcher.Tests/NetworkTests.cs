@@ -59,6 +59,22 @@ static partial class Program
         var stream=Serve("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ndata");
         var sink=new MemoryStream();
         Check(web.Get(stream.url,100,sink,none).Body==null && Encoding.ASCII.GetString(sink.ToArray())=="data","downloads stream to the sink");
+        // #284: the machine's system web proxy is transport only. The request itself keeps every pin, sends
+        // no credentials or cookies, and a loopback URL never detours through a proxy.
+        var request=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(new Uri("https://github.com/owner/repo"));
+        WebHttp.Prepare(request);
+        var selected=WebHttp.SystemProxy(new Uri("https://github.com/owner/repo"));
+        Check((request.Proxy==null)==(selected==null),"the system web proxy is selected for update requests");
+        Check(WebHttp.SystemProxy(new Uri("http://127.0.0.1:9/x"))==null,"a loopback URL never detours through a proxy");
+        Check(!request.UseDefaultCredentials && request.Credentials==null && request.CookieContainer==null && !request.PreAuthenticate,
+            "no default credentials, cookies or pre-auth are sent, proxy or not");
+        Check(!request.AllowAutoRedirect && request.UserAgent==UpdateClient.UserAgent && !request.KeepAlive,"the transport settings are unchanged by the proxy switch");
+        Check(Tls.Describe(new System.Net.WebException("proxy",System.Net.WebExceptionStatus.ProxyNameResolutionFailure)).Contains("system proxy"),
+            "a proxy resolution failure names the system proxy");
+        Check(Tls.Describe(new System.Net.WebException("tls",System.Net.WebExceptionStatus.SecureChannelFailure)).Contains("secure connection"),
+            "a TLS failure keeps its own wording");
+        Check(Tls.Describe(new System.Net.WebException("net",System.Net.WebExceptionStatus.ConnectFailure))=="The network or GitHub is not reachable.",
+            "an ordinary network failure keeps its wording");
     }
     const string RawBase="https://raw.githubusercontent.com/owner/repo/main/";
     static void NetworkTests(string temp) {
