@@ -1946,9 +1946,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_133", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					ComplexTask.SelectFriendlyDeathrattles(),
-					new SummonCopyTask(EntityType.STACK, true))
+				PowerTask = ComplexTask.SummonFriendlyDeathrattles()
 			}) { Configure = card => card.ConsumesHistory = true });
 
 			// --------------------------------------- MINION - NEUTRAL

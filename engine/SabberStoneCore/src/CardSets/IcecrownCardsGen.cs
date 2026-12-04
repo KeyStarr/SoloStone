@@ -2925,12 +2925,17 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_098", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.GRAVEYARD),
-					new FilterStackTask(SelfCondition.IsDeathrattleMinion),
-					new RandomTask(1, EntityType.STACK),
-					new CopyTask(EntityType.STACK, Zone.HAND))
-			}));
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+                {
+                    if (c.HandZone.IsFull) return;
+                    var deaths = ComplexTask.PickDeathrattles(c, 1);
+                    if (deaths.Length == 0) return;
+                    var copy = Entity.FromCard(c, deaths[0].Definition.ReadDefinition(),
+                        new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
+                    PayloadRules.MarkCopy(c, copy);
+                    Generic.AddHandPhase(c, copy);
+                })
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [ICC_099] Ticking Abomination - COST:4 [ATK:5/HP:6]

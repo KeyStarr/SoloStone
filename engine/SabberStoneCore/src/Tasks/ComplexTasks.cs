@@ -252,24 +252,65 @@ namespace SabberStoneCore.Tasks
 			});
 		}
 
-		internal static ISimpleTask SelectFriendlyDeathrattles() => new CustomTask((g, c, s, t, stack) =>
-		{
-			var bodies = new List<IPlayable>();
-			foreach (var death in g.HistoryFacts.Query.FriendlyDeaths(c.Id))
-			{
-				Card card = death.Definition.ReadDefinition();
-				if (g.IdEntityDic.TryGetValue(death.EntityId, out IPlayable entity)
-					&& entity is Minion body && body.Zone == c.GraveyardZone && death.Definition.Matches(body.Card))
-				{
-					if (body.HasDeathrattle) bodies.Add(body);
-				}
-				else if (card.Deathrattle)
-				{
-					bodies.Add(Entity.FromCard(c, card, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }, c.SetasideZone));
-				}
-			}
-			stack.Playables = bodies;
-		});
+        internal static Minion RecordedDeathBody(Controller owner, MinionDiedFact death)
+        {
+            var game = owner.Game;
+            return game.IdEntityDic.TryGetValue(death.EntityId, out IPlayable entity)
+                && entity is Minion body && body.Zone == owner.GraveyardZone && death.Definition.Matches(body.Card)
+                && !game.HistoryFacts.Query.Deaths(new HistoryWindow(death.Sequence + 1, long.MaxValue))
+                    .Any(later => later.EntityId == death.EntityId) ? body : null;
+        }
+
+        internal static Minion SummonRecordedDeath(Controller owner, IEntity source, MinionDiedFact death, int position = -1)
+        {
+            var body = RecordedDeathBody(owner, death);
+            var minion = (Minion)Entity.FromCard(owner, death.Definition.ReadDefinition(),
+                new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
+            PayloadRules.MarkCopy(owner, minion);
+            if (body != null) PayloadRules.CopyState(body, minion, resummon: true);
+            Generic.SummonBlock(owner.Game, minion, position, source);
+            return minion;
+        }
+
+        internal static MinionDiedFact[] PickDeathrattles(Controller owner, int count)
+        {
+            var game = owner.Game;
+            var deaths = game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id).ToArray();
+            if (deaths.Length > count)
+            {
+                deaths = count == 1 ? new[] { deaths[game.Random.Next(deaths.Length)] }
+                    : deaths.ChooseNElements(count, game.Random);
+                game.OnRandomHappened(true);
+            }
+            if (game.History && deaths.Length != 0)
+                game.PowerHistory.SelectTargets(deaths.Select(death => RecordedDeathBody(owner, death)).OfType<Minion>());
+            return deaths;
+        }
+
+        internal static ISimpleTask SummonFriendlyDeathrattles(bool twilight = false) => new CustomTask((g, c, s, t, stack) =>
+        {
+            MinionDiedFact[] deaths;
+            if (twilight)
+                deaths = PickDeathrattles(c, 2);
+            else
+            {
+                if (c.BoardZone.IsFull) return;
+                deaths = g.HistoryFacts.Query.FriendlyDeathrattles(c.Id).ToArray();
+                if (deaths.Length == 0) return;
+                deaths.Shuffle(g.Random);
+                g.OnRandomHappened(true);
+            }
+
+            var summoned = new List<IPlayable>();
+            foreach (var death in deaths)
+            {
+                if (c.BoardZone.IsFull) break;
+                summoned.Add(SummonRecordedDeath(c, s, death));
+            }
+            if (twilight)
+                new AddEnchantmentTask("LOOT_187e", EntityType.STACK).Process(g, c, s, t,
+                    new TaskStack { Playables = summoned });
+        });
 
 		// Keep the original callback paths for archived Witching Hour and Abominable Bowman definitions.
 		internal static ISimpleTask LegacySummonRandomDeadMinionChain() => Create(

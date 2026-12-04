@@ -528,7 +528,7 @@ public static class Program
 #endif
                 if (Canonical.Sha(Canonical.History(repeat)) != record.HistorySha)
                     throw new InvariantException("determinism.history", "repeat history differs");
-                if (Canonical.Sha(Canonical.State(repeat)) != record.StateSha)
+                if (Canonical.Sha(Canonical.RecordedState(repeat)) != record.StateSha)
                     throw new InvariantException("determinism.state", "repeat state differs");
                 deterministic++;
                 if (cloneProbes)

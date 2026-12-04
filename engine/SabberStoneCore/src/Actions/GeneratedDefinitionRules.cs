@@ -200,6 +200,7 @@ namespace SabberStoneCore.Actions
             var requirements = new Dictionary<PlayReq, int>();
             if (first.Id == "CFM_621t2" || second.Id == "CFM_621t2") requirements[PlayReq.REQ_TARGET_TO_PLAY] = 0;
             var result = Build(template, tags, first.Text + "\n" + second.Text, requirements);
+            result.ConsumesHistory = first.ConsumesHistory || second.ConsumesHistory;
             result.Power = new Power { PowerTask = Chain(first.Power.PowerTask, second.Power.PowerTask) };
             return result;
         }

@@ -25,11 +25,15 @@ internal static class BatchCardGameplayProof
         Soletos();
         DeckPatchesTransformTrigger();
         MalorneDeathSelection();
+        ReplayedMalorneDeathrattle();
+        RemainingDeathrattleConsumers();
+        PotionHistoryEnrollment();
+        CopiedCostTransform();
         HeldCostAuraOrdering();
         HeldCostAuraSupersededTransform();
         TogwaggleDeckSwap();
         KeymasterAlabasterExplicitCost();
-        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Twisting Nether shares the serialized Deathrattle order, Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), pre-v8 archive decode, archived death-selection definitions, Sol'etos (one and both halves), deck-transform Patches, Malorne death selection, held-cost aura ordering, superseded queued additions, Togwaggle deck swap, Keymaster Alabaster explicit cost");
+        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Twisting Nether shares the serialized Deathrattle order, Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), pre-v8 archive decode, archived death-selection definitions, Sol'etos (one and both halves), deck-transform Patches, Malorne death selection and replay, three additional Deathrattle consumers, potion history enrollment, copied cost transform, held-cost aura ordering, superseded queued additions, Togwaggle deck swap, Keymaster Alabaster explicit cost");
     }
 
     private static void PoisonSeeds()
@@ -108,7 +112,7 @@ internal static class BatchCardGameplayProof
         foreach (string id in new[] {
             "FP1_013", "EX1_190", "BRM_017", "KAR_204", "DAL_721", "DAL_724", "GIL_571", "BOT_912",
             "ICC_825", "TRL_566", "LOOT_507", "LOOT_507t", "LOOT_507t2", "OG_133", "LOOT_187", "ICC_213",
-            "CFM_621t37", "CFM_621t38", "CFM_621t39", "TIME_620" })
+            "CFM_621t37", "CFM_621t38", "CFM_621t39", "TIME_620", "ICC_098", "EDR_892", "TRL_537" })
         {
             var fixture = QuestLifecycleProof.Fixture();
             Core2026Proof.Check(!fixture.HistoryFacts.HasConsumers, "fixture starts without history consumers");
@@ -202,6 +206,9 @@ internal static class BatchCardGameplayProof
             && p.BoardZone.Count(m => m.Card.Id == "FP1_002t") == 2,
             "N'Zoth summons the friendly Deathrattle minions that died this game, Malorne included, not the plain one");
 
+        Core2026Proof.Check(!p.SetasideZone.Any(m => m.Card.Id == "GVG_035"),
+            "N'Zoth leaves no placeholder for a departed Malorne");
+
         // Twilight's Call summons 1/1 copies of friendly Deathrattle minions that died, Malorne included (#11).
         game = QuestLifecycleProof.Fixture();
         p = game.Player1;
@@ -216,6 +223,112 @@ internal static class BatchCardGameplayProof
             && p.BoardZone.Count(m => m.Card.Id == "FP1_002") == 1
             && p.BoardZone.Count(m => m.Card.Id == "FP1_002t") == 2,
             "Twilight's Call summons 1/1 copies of two friendly Deathrattle minions that died, Malorne included");
+        Core2026Proof.Check(!p.SetasideZone.Any(m => m.Card.Id == "GVG_035"),
+            "Twilight's Call leaves no placeholder for a departed Malorne");
+
+        Kill(game, p.BoardZone.Single(m => m.Card.Id == "GVG_035"));
+        while (!p.BoardZone.IsFull) Summon(p, "CS2_182");
+        Play(game, p, "LOOT_187");
+        Core2026Proof.Check(!p.SetasideZone.Any(m => m.Card.Id == "GVG_035") && p.BoardZone.IsFull,
+            "Twilight's Call creates no placeholder when the chosen deaths cannot fit");
+    }
+
+    private static void ReplayedMalorneDeathrattle()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var owner = game.Player1;
+        var malorne = Summon(owner, "GVG_035");
+        Kill(game, malorne);
+        PlayEntity(game, owner, Generic.Draw(owner, malorne));
+        malorne.Silence();
+        Kill(game, malorne);
+
+        var deaths = game.HistoryFacts.Query.Deaths().Where(death => death.EntityId == malorne.Id).ToArray();
+        Core2026Proof.Check(deaths.Length == 2 && deaths[0].HadDeathrattle && !deaths[1].HadDeathrattle
+            && malorne.Zone == owner.GraveyardZone, "the same Malorne dies once with Deathrattle and once silenced");
+        foreach (var fixture in new[] { game, Game.LoadSnapshot(game.SaveSnapshot()) })
+        {
+            owner = fixture.Player1;
+            Play(fixture, owner, "OG_133");
+            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card.Id == "GVG_035" && m.HasDeathrattle) == 1
+                && owner.BoardZone.Count(m => m.Card.Id == "GVG_035") == 1
+                && !owner.SetasideZone.Any(m => m.Card.Id == "GVG_035"),
+                "N'Zoth resurrects only the qualifying Malorne death, including after snapshot load");
+        }
+    }
+
+    private static void RemainingDeathrattleConsumers()
+    {
+        foreach (string id in new[] { "ICC_098", "EDR_892", "TRL_537" })
+        {
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var malorne = Summon(owner, "GVG_035");
+            Kill(game, malorne);
+            Core2026Proof.Check(malorne.Zone == owner.DeckZone && !owner.GraveyardZone.Contains(malorne),
+                "Malorne has left the graveyard before " + id + " selects a death");
+
+            var consumer = (Minion)Play(game, owner, id);
+            switch (id)
+            {
+                case "ICC_098":
+                    Core2026Proof.Check(owner.HandZone.Count(m => m.Card == malorne.Card) == 1,
+                        "Tomb Lurker adds the departed Malorne to hand");
+                    break;
+                case "EDR_892":
+                    Kill(game, consumer);
+                    Core2026Proof.Check(owner.BoardZone.Count(m => m.Card == malorne.Card) == 2,
+                        "Ferocious Felbat resurrects and copies the departed Malorne");
+                    break;
+                case "TRL_537":
+                    Core2026Proof.Check(consumer.AppliedEnchantments.Single(e => e.Card.Id == "TRL_537e").CapturedCard == malorne.Card,
+                        "Da Undatakah captures the departed Malorne's Deathrattle");
+                    Kill(game, consumer);
+                    Core2026Proof.Check(consumer.Zone == owner.DeckZone, "Da Undatakah executes Malorne's Deathrattle");
+                    break;
+            }
+            Core2026Proof.Check(malorne.Zone == owner.DeckZone && !owner.SetasideZone.Any(m => m.Card == malorne.Card),
+                id + " leaves the original in deck and creates no placeholder");
+        }
+    }
+
+    private static void PotionHistoryEnrollment()
+    {
+        var ichor = Cards.FromId("CFM_621t37");
+        var ingredient = Cards.FromId("CFM_621t10");
+        foreach (var potion in new[] { GeneratedDefinitionRules.Potion(ichor, ingredient),
+            GeneratedDefinitionRules.Potion(ingredient, ichor) })
+        {
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var malorne = Summon(owner, "GVG_035");
+            Kill(game, malorne);
+            Core2026Proof.Check(!game.HistoryFacts.HasConsumers && potion.ConsumesHistory,
+                "Ichor of Undeath marks either ingredient order as a history consumer");
+            var spell = Entity.FromCard(owner, potion, zone: owner.HandZone);
+            Core2026Proof.Check(game.HistoryFacts.HasConsumers, "admitting the composed potion enrolls history");
+            PlayEntity(game, owner, spell);
+            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card == malorne.Card) == 1,
+                "the composed potion resurrects the departed Malorne");
+        }
+    }
+
+    private static void CopiedCostTransform()
+    {
+        foreach (bool assigned in new[] { false, true })
+        {
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var yeti = Add(owner, "CS2_182");
+            if (assigned) yeti.Cost = 4;
+            Effects.ReduceCost(1).ApplyTo(yeti);
+            var copy = Generic.Copy(owner, owner.Hero, yeti, Zone.HAND);
+            Core2026Proof.Check(yeti.Cost == 3 && copy.Cost == 3, "the copy keeps the discounted Chillwind Yeti cost");
+            var ogre = Cards.FromId("CS2_200");
+            foreach (var held in new[] { yeti, copy })
+                Core2026Proof.Check(Generic.ChangeEntityBlock(owner, held, ogre, false).Cost == (assigned ? 3 : 5),
+                    "both Boulderfist Ogres rebase the -1 discount and retain any explicit assignment");
+        }
     }
 
     // Khadgar's Scrying Orb must discount cards Small Backpacks drew in the same Start of Game window, whichever
@@ -368,6 +481,62 @@ internal static class BatchCardGameplayProof
             Core2026Proof.Check((deathrattle ? live.Power.DeathrattleTask : live.Power.PowerTask) is CustomTask,
                 cardId + " live death selection also round-trips");
         }
+
+        const string power = "/<Power>k__BackingField/<PowerTask>k__BackingField";
+        const string upgrade = "/<Power>k__BackingField/<Trigger>k__BackingField/SingleTask/_tasks/5/_taskToDo/_tasks/1/_card";
+        foreach (var (cardId, key) in new[] {
+            ("OG_133", "card/OG_133/v1" + power + "/_tasks/1/_selfConditions/1/_function"),
+            ("LOOT_187", "card/LOOT_187/v1" + power + "/_tasks/1/_selfConditions/1/_function") })
+        {
+            var archived = ReadV7Definition(cardId, 9, writer =>
+            {
+                WriteRecipe(writer, nameof(FilterStackTask));
+                WriteNulls(writer, 3);
+                writer.Write((byte)4); // SelfCondition array
+                writer.Write(-1);
+                writer.Write(19);
+                writer.Write(1);
+                WriteObject(writer, 19);
+                WriteDefinitionCallback(writer, key);
+                WriteNulls(writer, 1); // Entity selector
+            });
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var source = Summon(owner, "CS2_182");
+            var dead = Summon(owner, "FP1_002");
+            Kill(game, dead);
+            var stack = new TaskStack { Playables = new List<IPlayable> { source, dead } };
+            archived.Power.PowerTask.Process(game, owner, source, null, stack);
+            Core2026Proof.Check(archived.Id == cardId && stack.Playables.SequenceEqual(new[] { dead }),
+                cardId + " decodes and runs the historical destroyed-minion predicate");
+        }
+
+        string path = "card/LOOT_507/v1";
+        int count = 2;
+        foreach (string id in new[] { "LOOT_507", "LOOT_507t", "LOOT_507t2" })
+        {
+            string key = path + power + "/_tasks/1/<Function>k__BackingField";
+            var archived = ReadV7Definition(id, 9, writer =>
+            {
+                WriteRecipe(writer, nameof(FuncPlayablesTask));
+                WriteNulls(writer, 2);
+                WriteDefinitionCallback(writer, key);
+            });
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var stack = new TaskStack { Playables = new List<IPlayable>() };
+            foreach (string deadId in new[] { "CS2_182", "CS2_200", "CS2_231", "CS2_171" })
+            {
+                var minion = Summon(owner, deadId);
+                Kill(game, minion);
+                stack.Playables.Add(minion);
+            }
+            archived.Power.PowerTask.Process(game, owner, owner.Hero, null, stack);
+            Core2026Proof.Check(archived.Id == id && stack.Playables.Count == count && stack.Playables.All(m => !m.ToBeDestroyed),
+                id + " decodes its historical callback and selects the rank's number of fresh minions");
+            path += upgrade;
+            count++;
+        }
     }
 
     private static void PreV8LocationArchiveDecode()
@@ -424,6 +593,14 @@ internal static class BatchCardGameplayProof
     {
         writer.Write((byte)7);
         writer.Write($"legacy-task/{task}/v1");
+    }
+
+    private static void WriteDefinitionCallback(BinaryWriter writer, string key)
+    {
+        writer.Write((byte)5);
+        writer.Write(1);
+        writer.Write(key);
+        WriteNulls(writer, 1); // Definition callbacks have no runtime owner.
     }
 
     private static void WriteNulls(BinaryWriter writer, int count) => writer.Write(new byte[count]);
