@@ -22,12 +22,12 @@ namespace SabberStoneCore.Actions
         private const string ComponentPrefix = "generated/component/v1/";
         private static readonly GameTag[] Keywords = {
             GameTag.TAUNT, GameTag.CHARGE, GameTag.RUSH, GameTag.STEALTH, GameTag.DIVINE_SHIELD,
-            GameTag.WINDFURY, GameTag.LIFESTEAL, GameTag.POISONOUS, GameTag.REBORN,
+            GameTag.WINDFURY, GameTag.MEGA_WINDFURY, GameTag.LIFESTEAL, GameTag.POISONOUS, GameTag.REBORN,
             GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS,
             GameTag.BATTLECRY, GameTag.DEATHRATTLE, GameTag.COMBO, GameTag.FREEZE,
             GameTag.CANT_ATTACK, GameTag.OVERLOAD, GameTag.ECHO, GameTag.REWIND, GameTag.TRADEABLE, GameTag.OUTCAST,
             (GameTag)1824, (GameTag)4548, (GameTag)32, (GameTag)3744, (GameTag)4028,
-            DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
+            BonusEffects.Elusive, CombatRules.Cleave, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
         };
 
         public static Card Creation(Card dragon, Card undead)

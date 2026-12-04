@@ -85,6 +85,13 @@ namespace SabberStoneCore.Actions
         {
             var c = card.Controller; var game = c.Game;
             if (game.State == State.COMPLETE) return false;
+            if (card is Unknown && game.HistoryFacts.IsProjected)
+            {
+                // A fair simulation can consume a hidden card, but has no definition to resolve.
+                Generic.RemoveFromZone(c, card);
+                c.GraveyardZone.Add(card);
+                return false;
+            }
             if ((card is Minion || card is BoardObject) && c.BoardZone.IsFull)
             {
                 if (drawWhenFull && card.Zone == c.DeckZone) Generic.Draw(c, card);

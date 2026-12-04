@@ -258,7 +258,7 @@ namespace SabberStoneCore.Auras
 						UpdateInternal();
 						break;
 					case Instruction.Add:
-						if (!addAllProcessed)
+						if (!addAllProcessed && InHeldAuraZone(inst.Src))
 							Apply(inst.Src);
 						break;
 					case Instruction.Remove:
@@ -295,6 +295,14 @@ namespace SabberStoneCore.Auras
 					break;
 				case AuraType.OP_HAND:
 					Owner.Controller.Opponent.HandZone.Auras.Remove(this);
+					break;
+				case AuraType.HAND_AND_DECK:
+					Owner.Controller.HandZone.Auras.Remove(this);
+					Owner.Controller.DeckZone.Auras.Remove(this);
+					break;
+				case AuraType.OP_HAND_AND_DECK:
+					Owner.Controller.Opponent.HandZone.Auras.Remove(this);
+					Owner.Controller.Opponent.DeckZone.Auras.Remove(this);
 					break;
 				case AuraType.HANDS:
 					Owner.Controller.HandZone.Auras.Remove(this);
@@ -368,6 +376,13 @@ namespace SabberStoneCore.Auras
 			AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(playable, Instruction.Remove), 1);
 		}
 
+		private bool InHeldAuraZone(IPlayable entity)
+		{
+			if (Type != AuraType.HAND_AND_DECK && Type != AuraType.OP_HAND_AND_DECK) return true;
+			var controller = Type == AuraType.HAND_AND_DECK ? Owner.Controller : Owner.Controller.Opponent;
+			return entity.Zone == controller.HandZone || entity.Zone == controller.DeckZone;
+		}
+
 		private void UpdateInternal()
 		{
 			if (!On) return;
@@ -414,6 +429,14 @@ namespace SabberStoneCore.Auras
 					break;
 				case AuraType.OP_HAND:
 					Owner.Controller.Opponent.HandZone.ForEach(Apply);
+					break;
+				case AuraType.HAND_AND_DECK:
+					Owner.Controller.HandZone.ForEach(Apply);
+					Owner.Controller.DeckZone.ForEach(Apply);
+					break;
+				case AuraType.OP_HAND_AND_DECK:
+					Owner.Controller.Opponent.HandZone.ForEach(Apply);
+					Owner.Controller.Opponent.DeckZone.ForEach(Apply);
 					break;
 				case AuraType.HANDS:
 					Owner.Controller.HandZone.ForEach(Apply);
@@ -708,6 +731,14 @@ namespace SabberStoneCore.Auras
 					break;
 				case AuraType.OP_HAND:
 					owner.Controller.Opponent.HandZone.Auras.Add(aura);
+					break;
+				case AuraType.HAND_AND_DECK:
+					owner.Controller.HandZone.Auras.Add(aura);
+					owner.Controller.DeckZone.Auras.Add(aura);
+					break;
+				case AuraType.OP_HAND_AND_DECK:
+					owner.Controller.Opponent.HandZone.Auras.Add(aura);
+					owner.Controller.Opponent.DeckZone.Auras.Add(aura);
 					break;
 				case AuraType.HANDS:
 					owner.Controller.HandZone.Auras.Add(aura);

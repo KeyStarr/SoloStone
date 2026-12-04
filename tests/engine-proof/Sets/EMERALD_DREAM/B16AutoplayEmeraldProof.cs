@@ -10,8 +10,25 @@ internal static class B16AutoplayEmeraldProof
     {
         StandardSetsProof.Case("EDR_031", Unpinned_Ohnahra);
         Unpinned_OhnahraCastsCrossClassHeraldSpell();
+        OhnahraWithMaskedDeck();
         StandardSetsProof.Case("FIR_907", Amirdrassil);
     }
+    private static void OhnahraWithMaskedDeck()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        Summon(p, "EDR_031");
+        var fair = FairBotState.Create(game, p.PlayerId, 17, DeckStyle.Value);
+        var deck = fair.FingerprintGame.Player1.DeckZone;
+        Core2026Proof.Check(deck.TopCard is Unknown, "Ohnahra fixture masks the deck's identities");
+        int count = deck.Count;
+        var simulated = fair.ForReplyEndTurn().FingerprintGame;
+        Core2026Proof.Check(simulated.Player1.DeckZone.Count == count - 3
+            && simulated.Player1.GraveyardZone.Count(card => card is Unknown) == 3
+            && simulated.Player1.BoardZone.Count == 1 && p.DeckZone.Count == count,
+            "Ohnahra consumes three anonymous cards without resolving hidden effects or mutating the live game");
+    }
+
     private static void Unpinned_OhnahraCastsCrossClassHeraldSpell()
     {
         var game = LocationProofs.Game(); var p = game.Player1;

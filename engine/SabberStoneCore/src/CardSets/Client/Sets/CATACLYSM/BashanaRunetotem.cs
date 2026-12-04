@@ -16,18 +16,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                int count = System.Math.Min(3, c.HandZone.FreeSpace); if (count == 0) return;
+                // Roll a full valid 3-spell tuple totalling 12 first, then cap the carved Treants at the free
+                // hand slots: a nearly-full hand still gets 1 or 2 of the three spells instead of none (#327).
                 var pool = OfflineCardPools.Candidates(g, c.BaseClass, CataclysmPools.NatureSpell(), DbfId);
                 var tuples = new List<Card[]>();
-                var none = new Card[] { null };
                 foreach (var first in pool)
-                foreach (var second in count > 1 ? pool : none)
-                foreach (var third in count > 2 ? pool : none)
-                    if (first.Cost + (second?.Cost ?? 0) + (third?.Cost ?? 0) == 12)
-                        tuples.Add(new[] { first, second, third }.Take(count).ToArray());
+                foreach (var second in pool)
+                foreach (var third in pool)
+                    if (first.Cost + second.Cost + third.Cost == 12)
+                        tuples.Add(new[] { first, second, third });
                 if (tuples.Count == 0) return;
                 var chosen = tuples[g.Random.Next(tuples.Count)]; g.OnRandomHappened(true);
-                foreach (var spell in chosen)
+                foreach (var spell in chosen.Take(c.HandZone.FreeSpace))
                 {
                     var treant = Entity.FromCard(c, Cards.FromId("MEND_046t"),
                         new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });

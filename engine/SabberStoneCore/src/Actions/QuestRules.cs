@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.EffectSystem;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -164,15 +165,43 @@ namespace SabberStoneCore.Actions
                     try
                     {
                         int position = Math.Min(first.ZonePosition, second.ZonePosition);
+                        // Stat buffs carried by the halves (e.g. +2 Health, +3/+3) live on their enchantments,
+                        // which retiring the halves removes; carry them over to the combined card (#329).
+                        var carried = StatEnchantments(first).Concat(StatEnchantments(second)).ToList();
                         RetireHiddenHandCard(first);
                         RetireHiddenHandCard(second);
                         var result = Entity.FromCard(controller, Cards.FromId(pair.Result), new EntityData {
                             [GameTag.ZONE] = (int)Zone.HAND, [GameTag.DISPLAYED_CREATOR] = first.Id
                         });
                         hand.Add(result, position);
+                        foreach (var (enchantmentCard, creator, num1, num2) in carried)
+                            Generic.AddEnchantmentBlock(controller.Game, enchantmentCard, creator, result, num1, num2);
                     }
                     finally { if (history) controller.Game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd()); }
                 }
+            }
+        }
+
+        internal static bool RetainCombineBuff(Card target, Card buff) =>
+            HandPairs.Any(pair => target.Id == pair.First || target.Id == pair.Second || target.Id == pair.Result) && IsCombineBuff(buff);
+
+        private static bool IsCombineBuff(Card card)
+        {
+            var enchant = card.Power?.Enchant;
+            return enchant != null && !enchant.IsOneTurnEffect && !enchant.RemoveWhenPlayed
+                && card[GameTag.TAG_ONE_TURN_EFFECT] == 0
+                && enchant.Effects.Any(effect => (effect.Tag == GameTag.ATK || effect.Tag == GameTag.HEALTH)
+                    && effect.Operator == EffectOperator.ADD);
+        }
+
+        private static IEnumerable<(Card enchantmentCard, IPlayable creator, int num1, int num2)> StatEnchantments(
+            IPlayable half)
+        {
+            foreach (var enchantment in half.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+            {
+                if (!IsCombineBuff(enchantment.Card)) continue;
+                yield return (enchantment.Card, enchantment.Creator ?? half, enchantment.ScriptTag1,
+                    enchantment.NativeTags.TryGetValue(GameTag.TAG_SCRIPT_DATA_NUM_2, out int health) ? health : -1);
             }
         }
 

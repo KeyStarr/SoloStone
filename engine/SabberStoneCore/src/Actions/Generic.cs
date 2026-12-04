@@ -411,7 +411,7 @@ namespace SabberStoneCore.Actions
                 ? g.PowerHistory.Visual(g, Presentation.VisualPhase.BoardBuff, creator, target) : null;
             int costEnchantmentId = 0;
             // Jailbird's retained discount needs its actor even without presentation history.
-			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
+			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || QuestRules.RetainCombineBuff(target.Card, enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
 			{	// Create Enchantment instance Only when it is needed.
 				// As an owner entity for Auras, Triggers or Deathrattle tasks.
 				// We also maintain Modular (Magnetic) Enchantments for Kangor's Endless Army.
@@ -502,12 +502,15 @@ namespace SabberStoneCore.Actions
 				p.OngoingEffect?.Remove();
 
 				HandZone hand = p.Zone as HandZone;
+				DeckZone deck = p.Zone as DeckZone;
 				BoardZone board = p.Zone as BoardZone;
 				int id = p.Id;
 
 				// Detach the target from Auras
 				if (hand != null)
 					hand.Auras.ForEach(a => a.DeApply(p));
+				else if (deck != null)
+					deck.Auras.ForEach(a => a.DeApply(p));
 				else if
 					(board != null && p is Minion)
 				{
@@ -635,7 +638,7 @@ namespace SabberStoneCore.Actions
 					else if
 						(board != null && p is Minion oldMinion && entity is Minion newMinion)
 						board.ChangeEntity(oldMinion, newMinion);
-					else if (p.Zone is DeckZone deck)
+					else if (deck != null)
 						deck.ChangeEntity(p, entity);
 
 					c.Game.IdEntityDic[id] = entity;
@@ -719,6 +722,8 @@ namespace SabberStoneCore.Actions
                     CostRules.RefreshHandAuras(c.Game);
                     if (TemporaryRules.IsTemporary(p)) TemporaryRules.OnHandEntry(p);
 				}
+				else if (deck != null)
+					deck.Auras.ForEach(a => a.EntityAdded(p));
 				else if (board != null && p is Minion m)
 				{
                     m.BoardEntryTurn = c.Game.Turn;

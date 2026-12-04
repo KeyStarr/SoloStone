@@ -1402,7 +1402,9 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_209", new CardDef(new Power
 			{
 				Trigger = new MultiTrigger(
-					new Trigger(TriggerType.CAST_SPELL)
+					// AFTER_CAST: the 5/5 Dragon appears after the third spell resolves, so it cannot be
+					// buffed by that spell's own effect (#362).
+					new Trigger(TriggerType.AFTER_CAST)
 					{
 						TriggerSource = TriggerSource.FRIENDLY,
 						SingleTask = ComplexTask.Create(
