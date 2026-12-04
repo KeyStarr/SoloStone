@@ -318,11 +318,17 @@ static partial class Program
     // batch runner's own sentence — the finished batch count included — and asking again must re-run every batch and
     // finish the rules. The test never builds the cancelled-permission exception itself: it comes out of
     // FirewallBatches.Run, the same loop WindowsHost.Firewall drives, from a declined prompt (Win32 error 1223).
+    // The fake also models the firewall rule table every netsh command of a batch that really ran would change,
+    // so the test can see the partial rules a decline leaves and the exact one-rule-per-executable a retry finishes.
     sealed class BatchPromptOps : IWizardOps
     {
         readonly ProcessStartInfo[] starts; readonly FakeWizardOps inner = new FakeWizardOps();
         public int DeclineFrom = int.MaxValue;
         public readonly List<string> Ran = new List<string>();
+        // program path -> (rule name, is the dir=out action=block add). netsh values cannot contain quotes (CmdSafe),
+        // so the regex reads each sub-command's name="..." program="..." pair straight off the batch command line.
+        public readonly Dictionary<string,(string Name,bool Block)> Rules = new Dictionary<string,(string,bool)>(StringComparer.OrdinalIgnoreCase);
+        static readonly Regex RuleCommand = new Regex("(?<op>delete|add) rule name=\"(?<name>[^\"]*)\" program=\"(?<program>[^\"]*)\"(?<block> dir=out action=block)?");
         public BatchPromptOps(ProcessStartInfo[] starts) { this.starts = starts; inner.Current = InstallState.Committed; }
         public string[] FindClients() => inner.FindClients();
         public string DefaultTarget => inner.DefaultTarget;
@@ -336,9 +342,15 @@ static partial class Program
         public InstallRecord Load() => inner.Load();
         public void ApplyFirewall(InstallRecord record) => FirewallBatches.Run(starts, true, start => {
             Ran.Add(FirewallPlan.CommandLine(start));
-            if (Ran.Count >= DeclineFrom) throw new Win32Exception(1223); // the player clicks No on this UAC prompt
+            if (Ran.Count >= DeclineFrom) throw new Win32Exception(1223); // the player clicks No: this batch never ran
+            foreach (Match match in RuleCommand.Matches(FirewallPlan.CommandLine(start))) {
+                if (match.Groups["op"].Value == "delete") Rules.Remove(match.Groups["program"].Value);
+                else Rules[match.Groups["program"].Value] = (match.Groups["name"].Value, match.Groups["block"].Success);
+            }
             return 0;
         });
+        public static string[] AddedPrograms(ProcessStartInfo start) =>
+            RuleCommand.Matches(FirewallPlan.CommandLine(start)).Where(m => m.Groups["op"].Value == "add").Select(m => m.Groups["program"].Value).ToArray();
         public void SaveSettings(bool on) => inner.SaveSettings(on);
         public void RemovePartial() => inner.RemovePartial();
         public void Log(string line) => inner.Log(line);
@@ -369,11 +381,23 @@ static partial class Program
         Check(m.Message.Contains("may already be in place") && m.Message.Contains(Texts.AskAgain),
             "the reason says what may have changed and how to go on: " + m.Message);
         Check(ops.Ran.Count == 2, "the first batch finished and the decline stopped the second: " + ops.Ran.Count + " attempted");
+        string[] everyExe = FirewallPlan.Programs(record);
+        string[] firstBatchExes = BatchPromptOps.AddedPrograms(starts[0]);
+        Check(firstBatchExes.Length > 0 && firstBatchExes.Length < everyExe.Length,
+            "the fixture's first batch covers only part of the executables: " + firstBatchExes.Length + " of " + everyExe.Length);
+        Check(ops.Rules.Count == firstBatchExes.Length && firstBatchExes.All(exe => ops.Rules.ContainsKey(exe)),
+            "after the decline only the finished batch's rules exist — partial coverage, as the message says: "
+            + ops.Rules.Count + " rules for " + firstBatchExes.Length + " first-batch executables, " + everyExe.Length + " in total");
         ops.DeclineFrom = int.MaxValue; // Ask again: every prompt is answered this time
         runner.Run(m.Args(), CancellationToken.None);
         Check(m.Phase == RunPhase.Done && m.ExitCode == 0, "asking again finishes the firewall rules");
         Check(ops.Ran.Count == 2 + starts.Length, "the retry re-ran every batch: " + ops.Ran.Count + " of " + (2 + starts.Length));
         Check(ops.Ran.Skip(2).SequenceEqual(starts.Select(FirewallPlan.CommandLine)), "the retry repeats the same batches in the same order");
+        Check(ops.Rules.Count == everyExe.Length,
+            "the finished rules are exactly one per executable, no duplicate from the re-run first batch: " + ops.Rules.Count + " of " + everyExe.Length);
+        foreach (string exe in everyExe)
+            Check(ops.Rules.TryGetValue(exe, out var rule) && rule.Block && rule.Name == FirewallPlan.Name(record, exe),
+                "the retry left exactly the expected block rule for " + exe);
     }
     static LauncherModel Started(FakeLauncherOps ops, bool preAccepted = false, string restartNote = null) {
         var m = new LauncherModel(preAccepted);

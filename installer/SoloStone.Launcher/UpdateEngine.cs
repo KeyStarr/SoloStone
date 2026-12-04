@@ -742,7 +742,8 @@ namespace SoloStone
             if(!Safety.Same(Hashes.FileHash(temp),sha)) { Atomic.DeleteWritable(temp); throw new InvalidOperationException("An update file changed while it was copied."); }
             Atomic.Transient(()=>File.Move(temp,to)); Point(label+":placed"); Atomic.DeleteWritable(from); Point(label+":dropped");
         }
-        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{ if(File.Exists(to)) { File.SetAttributes(to,FileAttributes.Normal); File.Delete(to); } File.Copy(from,to,false); });
+        // DeleteWritable, not an inline clear+delete: a read-only leftover (client.config, #186) must not stop the retry.
+        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{ Atomic.DeleteWritable(to); File.Copy(from,to,false); });
         void Forward(SwapMove move) {
             if(move.Op=="move") { MoveFile(move.Src,move.Dst,move.Sha,"move:"+Path.GetFileName(move.Dst)); return; }
             string temp=move.Dst+".solostone-tmp";
