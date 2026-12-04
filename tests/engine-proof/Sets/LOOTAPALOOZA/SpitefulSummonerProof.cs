@@ -52,7 +52,18 @@ internal static class SpitefulSummonerProof
         Core2026Proof.Check(picked == spell || picked == cheap, "the reveal picked one of the eligible spells");
         var fresh = p.BoardZone.Single(m => m != second && !before.Contains(m.Id));
         Core2026Proof.Check(fresh.Cost == picked.Cost, "the summon's Cost matches whichever spell was revealed");
-        Console.WriteLine("PASS Spiteful Summoner: no, one and two spells; selection, reveal and matching summon");
+        Summon(p, "CS2_182");
+        var fullBoardPlay = Add(p, "LOOT_539");
+        Core2026Proof.Check(p.BoardZone.FreeSpace == 1, "Spiteful Summoner will take the last board slot");
+        revealsBefore = RevealBlocks(game);
+        int graveyard = p.GraveyardZone.Count;
+        int entities = game.IdEntityDic.Count;
+        PlayEntity(game, p, fullBoardPlay);
+        Core2026Proof.Check(p.BoardZone.IsFull && fullBoardPlay.Zone == p.BoardZone
+            && RevealBlocks(game) == revealsBefore + 1, "Spiteful Summoner still reveals a spell in the last slot");
+        Core2026Proof.Check(p.GraveyardZone.Count == graveyard && game.IdEntityDic.Count == entities,
+            "the full board leaves the graveyard and entity count unchanged after the reveal");
+        Console.WriteLine("PASS Spiteful Summoner: no, one and two spells, matching summon, and reveal on a full board");
     }
 
     private static int RevealBlocks(Game game) => game.PowerHistory.Full

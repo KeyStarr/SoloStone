@@ -30,6 +30,7 @@ namespace SabberStoneCore.Model
             cards["CORE_KAR_062"].PoweredUpWhen(HoldingDragon);
             cards["CORE_LOE_039"].PoweredUpWhen(AnotherMech);
             cards["CORE_TRL_111"].PoweredUpWhen(ControlsBeast);
+            cards["TRL_111"].PoweredUpWhen(ControlsBeast);
             cards["CORE_BRM_013"].PoweredUpWhen(EmptyHand);
             cards["EX1_085"].PoweredUpWhen(FourEnemyMinions);
             cards["EX1_408"].PoweredUpWhen(MortalStrike);

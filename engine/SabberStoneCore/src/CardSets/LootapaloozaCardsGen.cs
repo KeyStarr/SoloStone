@@ -3523,9 +3523,11 @@ namespace SabberStoneCore.CardSets
 						if (stack?.Playables != null && stack.Playables.Count > 0)
 							SabberStoneCore.Actions.Generic.RevealCardBlock((IPlayable)s, stack.Playables[0]);
 					}),
-					new GetGameTagTask(GameTag.COST, EntityType.STACK),
-					new RandomMinionNumberTask(GameTag.COST),
-					new SummonTask())
+					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+					new FlagTask(true, ComplexTask.Create(
+						new GetGameTagTask(GameTag.COST, EntityType.STACK),
+						new RandomMinionNumberTask(GameTag.COST),
+						new SummonTask())))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

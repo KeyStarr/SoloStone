@@ -32,12 +32,12 @@ internal static partial class Program
             Check(owner.ExtraBattlecry == doubled, "Battle Totem activates through the encounter loadout");
             // Both decks hold a spell beside the minions: a spell must never be revealed or named by the Joust.
             var myMinion = (Minion)EngineEntity.FromCard(owner, Cards.FromId("CS2_182"));   // Yeti, Cost 4
-            var mySpell = EngineEntity.FromCard(owner, Cards.FromId("CS2_029"));            // Fireball
-            SetDeck(owner, new[] { myMinion, mySpell });
+            var mySpell = EngineEntity.FromCard(owner, Cards.FromId("CS2_032"));            // Flamestrike
+            SetDeck(owner, new[] { mySpell, myMinion });
             var foe = owner.Opponent;
             var foeMinion = (Minion)EngineEntity.FromCard(foe, Cards.FromId("CS2_121"));    // Cleric, Cost 1
             var foeSpell = EngineEntity.FromCard(foe, Cards.FromId("CS2_029"));
-            SetDeck(foe, emptyOpponentMinions ? new IPlayable[] { foeSpell } : new IPlayable[] { foeMinion, foeSpell });
+            SetDeck(foe, emptyOpponentMinions ? new[] { foeSpell } : new[] { foeSpell, foeMinion });
             var elekk = EngineEntity.FromCard(owner, Cards.FromId("AT_058"), zone: owner.HandZone);
             FlushFieldHistory(match);
             int cursor = capture.Packets.Count;

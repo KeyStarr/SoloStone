@@ -41,22 +41,27 @@ internal static partial class Program
         }
         var packets = capture.HistorySnapshots(cursor).ToList();
         var played = packets.SelectMany(packet => packet.List).ToList();
-        Check(owner.Hero.Card.Id == "CATA_190h" && Math.Max(0, LastVariant(played, owner.Hero.Id)) == 0,
-            "the played Deathwing hero carries text variant 0 at count 0");
+        const GameTag choices = GameTag.TAG_SCRIPT_DATA_NUM_1;
+        Check(owner.Hero.Card.Id == "CATA_190h" && LastVariant(played, owner.Hero.Id) == 0
+            && owner.Hero[choices] == 1
+            && ReplayNativeEntityTags(NativeHistory(capture), owner.Hero.Id)[(int)choices] == 1,
+            "the played Deathwing hero shows variant 0 and Choose 1 at count 0");
         Check(played.All(row => !row.HasTagChange || !row.TagChange.ChangeDef || row.TagChange.Entity != owner.Hero.Id),
             "the tiered hero never receives stat definition changes");
         CheckPlayAdmission(capture, "Deathwing");
         game.PowerHistory.Last.Clear();
-        foreach (int variant in new[] { 1, 0, 1, 2 })
+        foreach (var (variant, count) in new[] { (1, 1), (0, 2), (1, 2), (2, 4) })
         {
             cursor = capture.Packets.Count;
             new SabberStoneCore.EffectSystem.EffectContext(game, owner.Id, owner.Hero.Id).Herald();
             game.DeathProcessingAndAuraUpdate();
             FlushFieldHistory(match);
-            Check(LastVariant(History(capture, cursor), owner.Hero.Id) == variant,
-                "#278 the in-play hero updates to variant " + variant);
+            Check(LastVariant(History(capture, cursor), owner.Hero.Id) == variant
+                && owner.Hero[choices] == count
+                && ReplayNativeEntityTags(NativeHistory(capture), owner.Hero.Id)[(int)choices] == count,
+                $"#278 the in-play hero shows variant {variant} and Choose {count}");
         }
         capture.SerializeAll();
-        Console.WriteLine("PASS Deathwing tier text: 955 variant follows the Herald count held and in play, R7 holds");
+        Console.WriteLine("PASS Deathwing tier text: 955 variants and Cataclysm choice counts, R7 holds");
     }
 }

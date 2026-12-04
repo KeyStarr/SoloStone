@@ -195,7 +195,7 @@ namespace SabberStoneCore.Actions
 						if (span[i].Card.Type != type) continue;
 						buffer[k++] = i;
 					}
-					card = k == 0 ? null : span[rnd.Next(k)];
+					card = k == 0 ? null : span[buffer[rnd.Next(k)]];
 
 					span = c.Opponent.DeckZone.GetSpan();
 					k = 0;
@@ -204,7 +204,7 @@ namespace SabberStoneCore.Actions
 						if (span[i].Card.Type != type) continue;
 						buffer[k++] = i;
 					}
-					cardOp = k == 0 ? null : span[rnd.Next(k)];
+					cardOp = k == 0 ? null : span[buffer[rnd.Next(k)]];
 				}
 
 				bool success = (card?.Cost ?? -1) > (cardOp?.Cost ?? -1);

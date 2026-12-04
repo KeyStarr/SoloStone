@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using PegasusGame;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -24,7 +25,7 @@ internal static partial class Program
             var (capture, match) = ChoiceRetirementMatch(CardClass.HUNTER);
             var owner = match.Game.Player1;
             var niri = LeaveBoardSummon(match, owner, "TLC_836");
-            var minion = (Minion)Generic.DrawCard(owner, Cards.FromId(id));
+            var minion = DrawBoardTransportMinion(match, owner, id);
             if (id == "CS2_127") Generic.AddEnchantmentBlock(match.Game, Cards.FromId("LOOT_204e"), owner.Hero, minion);
             Check(minion.Cost == 1, id + " enters play at cost 1");
             FlushFieldHistory(match);
@@ -44,12 +45,12 @@ internal static partial class Program
             var (capture, match) = ChoiceRetirementMatch(CardClass.WARRIOR);
             var owner = match.Game.Player1;
             LeaveBoardSummon(match, owner, "CS2_182");
-            var maiev = (Minion)Generic.DrawCard(owner, Cards.FromId("JAIL_850"));
+            var maiev = DrawBoardTransportMinion(match, owner, "JAIL_850");
             FlushFieldHistory(match);
             int cursor = capture.Packets.Count;
             SendBoardTransportOption(match, capture, maiev, 2);
             CheckDroppedBoardActor(capture, cursor, maiev, 2);
-            var minion = (Minion)Generic.DrawCard(owner, Cards.FromId("EX1_008"));
+            var minion = DrawBoardTransportMinion(match, owner, "EX1_008");
             FlushFieldHistory(match);
             cursor = capture.Packets.Count;
             SendBoardTransportOption(match, capture, minion, 2);
@@ -64,6 +65,15 @@ internal static partial class Program
             CheckPlayAdmission(capture, "Maiev");
         }
         Console.WriteLine("PASS after-play board actors: Niri ordinary/discounted, Maiev and awakened minion, R7");
+    }
+
+    private static Minion DrawBoardTransportMinion(NativeMatch match, Controller owner, string id)
+    {
+        var minion = (Minion)EngineEntity.FromCard(owner, Cards.FromId(id), zone: owner.DeckZone);
+        FlushFieldHistory(match);
+        Check(Generic.Draw(owner, minion) == minion && minion.Zone == owner.HandZone,
+            id + " draws the existing deck entity");
+        return minion;
     }
 
     [GroupProof("weapon-retirement-drag", ProofKind.Native)]
@@ -103,7 +113,29 @@ internal static partial class Program
             && ReplayNativeEntityTags(NativeHistory(capture), owner.Hero.Id).GetValueOrDefault((int)GameTag.WEAPON) == 0,
             "Ooze leaves the Rogue weapon slot empty and the hero cannot attack");
         CheckPlayAdmission(capture, "Wicked Knife, Assassin's Blade and Ooze");
-        Console.WriteLine("PASS weapon retirement: predicted Blade equip, Ooze empties slot, R7");
+
+        var (twigCapture, twigMatch) = ChoiceRetirementMatch(CardClass.DRUID);
+        var druid = twigMatch.Game.Player1;
+        var twig = (Weapon)EngineEntity.FromCard(druid, Cards.FromId("LOOT_392"), zone: druid.HandZone);
+        var replacement = (Weapon)EngineEntity.FromCard(druid, Cards.FromId("CS2_080"), zone: druid.HandZone);
+        FlushFieldHistory(twigMatch);
+        SendBoardTransportOption(twigMatch, twigCapture, twig, 0);
+        Check(druid.Hero.Weapon == twig && druid.UsedMana == 4, "Twig equipped with four spent crystals");
+        var twigDrag = new DragClient(druid, replacement.Id);
+        int twigCursor = twigCapture.Packets.Count;
+        SendBoardTransportOption(twigMatch, twigCapture, replacement, 0);
+        twigDrag.Apply(twigCapture.HistorySnapshots(twigCursor));
+        Check(twigDrag.IgnoredLists == 1 && twigDrag.CardZone[twig.Id] == (int)EngineZone.GRAVEYARD
+            && twig.Zone == druid.GraveyardZone && druid.Hero.Weapon == replacement
+            && twigDrag.CardZone[replacement.Id] == (int)EngineZone.PLAY,
+            "replacing Twig retires its actor despite the predicted equip");
+        Check(druid.UsedMana == 0 && druid.BaseMana == 10
+            && History(twigCapture, twigCursor).Count(row => row.HasPowerStart && row.PowerStart.Source == twig.Id
+                && row.PowerStart.Type == HistoryBlock.Type.TRIGGER
+                && row.PowerStart.TriggerKeyword == (int)GameTag.DEATHRATTLE) == 1,
+            "Twig's replacement resolves one Deathrattle and refreshes the spent crystals");
+        CheckPlayAdmission(twigCapture, "Twig and Assassin's Blade");
+        Console.WriteLine("PASS weapon retirement: predicted Blade equip, Ooze empties slot, Twig Deathrattle once, R7");
     }
 
     [GroupProof("pyros-printed-cost", ProofKind.Native)]
@@ -149,9 +181,32 @@ internal static partial class Program
             int mana = owner.UsedMana;
             SendBoardTransportOption(match, capture, returned, 1);
             Check(owner.UsedMana == mana + 6, "returned Pyros charges six mana");
+
+            returned.ToBeDestroyed = true;
+            match.Game.DeathProcessingAndAuraUpdate();
+            var finalForm = (Playable)owner.HandZone.Single(card => card.Card.Id == "UNG_027t4");
+            Check(finalForm.Card.Cost == 10 && finalForm.Cost == 10, "Pyros Deathrattle returns the 10/10 at cost ten");
+            var operation = cheatDeath ? EffectOperator.ADD : EffectOperator.SUB;
+            int effective = cheatDeath ? 12 : 8;
+            CostRules.AddModifier(finalForm, operation, 2);
+            owner.UsedMana = 0;
+            owner.TemporaryMana = cheatDeath ? 2 : 0;
+            FlushFieldHistory(match);
+            var finalRows = NativeHistory(capture);
+            var finalDefinitions = finalRows.Select(row => row.FullEntity ?? row.ShowEntity ?? row.ChangeEntity)
+                .Where(entity => entity?.Entity == finalForm.Id && entity.Name == "UNG_027t4").ToList();
+            Check(finalDefinitions.Count != 0 && finalDefinitions.All(entity => entity.DefTags.Any(tag =>
+                    tag.Name == (int)GameTag.COST && tag.Value == 10))
+                && finalForm.Cost == effective
+                && ReplayNativeEntityTags(finalRows, finalForm.Id).GetValueOrDefault((int)GameTag.COST) == effective,
+                $"Pyros 10/10 retains printed cost 10 and shows effective cost {effective}");
+            int available = owner.RemainingMana;
+            SendBoardTransportOption(match, capture, finalForm, 1);
+            Check(finalForm.Zone == owner.BoardZone && available - owner.RemainingMana == effective,
+                $"Pyros 10/10 charges {effective} mana");
             CheckPlayAdmission(capture, "Pyros");
         }
-        Console.WriteLine("PASS Pyros: printed and effective cost 6, control, payment, with/without Cheat Death");
+        Console.WriteLine("PASS Pyros: printed costs 6 and 10, discount and surcharge, exact payment, with/without Cheat Death");
     }
 
     private static void SendBoardTransportOption(NativeMatch match, Capture capture, IPlayable card, int slot)
