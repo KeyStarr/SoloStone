@@ -1886,7 +1886,9 @@ M	Assembly-CSharp	Hub	HandleGameModesButtonPressed	*
 M	Assembly-CSharp	Hub	OnBoxButtonPressed	*
 M	Assembly-CSharp	Hub	Start	*
 M	Assembly-CSharp	IDraggableCollectionVisual	OnStopDragToReorder	System.Void()
+M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	()
 M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	*
+M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	System.Void()
 M	Assembly-CSharp	InputCollection	GetMouseButton	System.Boolean(System.Int32)
 M	Assembly-CSharp	InputCollection	GetMousePosition	UnityEngine.Vector3()
 M	Assembly-CSharp	InputManager	DropHeldSpellLikeCard	*

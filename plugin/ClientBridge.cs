@@ -132,7 +132,9 @@ internal static class ClientBridge
         Patch(harmony, typeof(GameMenu), "ConcedeButtonPressed", nameof(MenuConcede));
         Patch(harmony, typeof(Network), "DisconnectFromGameServer", nameof(Disconnect));
         // #185: the client's idle kicker is stopped at its own source (see SuppressIdleKick), not by muting the disconnect.
-        Patch(harmony, typeof(InactivePlayerKicker), "CheckInactivity", nameof(SuppressIdleKick));
+        // The pinned client's method is the parameterless instance one; selecting by name alone would drift onto any overload
+        // a later client adds, so the empty parameter list is part of the pin (and of the binding manifest row).
+        Patch(harmony, typeof(InactivePlayerKicker), "CheckInactivity", nameof(SuppressIdleKick), Type.EmptyTypes);
         Patch(harmony, typeof(CardTextBuilder), "GetDefaultCardName", nameof(LocalCardName));
         Patch(harmony, typeof(CardTextBuilder), "GetRawCardTextInHand", nameof(LocalRawCardText), new[] { typeof(string) });
         // Pinned builder names the Soldier from the CONTROLLER's tag 4534 only; a cross-class card in hand needs its own (NativeHeraldText).

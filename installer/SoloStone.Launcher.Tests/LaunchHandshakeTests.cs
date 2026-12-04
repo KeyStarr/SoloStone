@@ -109,5 +109,37 @@ static partial class Program
         Check(LaunchStop.Message(false,42,code=>"exit "+code)=="exit 42","a real exit code keeps its own message");
         Check(LaunchStop.TimeoutMessage.Contains("did not confirm the mod in time") && LaunchStop.NoConfirmMessage.Contains("offline safety plugin"),
             "both stop messages stay the player's words");
+        // #review: startup cleanup takes only the exact "plugin-loaded.txt.<32-hex GUID>.tmp" shape the plugin writes
+        // (ProfileStartupStatus.WriteLaunchMarker). A legacy plugin-loaded.txt.tmp — plain or a symlink — is not ours:
+        // it is left alone instead of deleted or aborting the launch, while genuine stale temps are cleaned.
+        string markerFolder=Path.Combine(temp,"marker-temps"); Directory.CreateDirectory(markerFolder);
+        string legacy=Path.Combine(markerFolder,"plugin-loaded.txt.tmp");
+        File.WriteAllText(legacy,"left by an old version");
+        string lookalike=Path.Combine(markerFolder,"plugin-loaded.txt.nothex.tmp");
+        File.WriteAllText(lookalike,"wrong shape");
+        string shortId=Path.Combine(markerFolder,"plugin-loaded.txt."+new string('a',31)+".tmp");
+        File.WriteAllText(shortId,"one hex digit short");
+        string genuine=Path.Combine(markerFolder,"plugin-loaded.txt."+Guid.NewGuid().ToString("N")+".tmp");
+        File.WriteAllText(genuine,"half written by a crashed run");
+        MarkerTemps.RemoveStale(markerFolder);
+        Check(File.Exists(legacy) && File.ReadAllText(legacy)=="left by an old version"
+            && File.Exists(lookalike) && File.Exists(shortId),
+            "a legacy plugin-loaded.txt.tmp and other lookalike names are ignored by startup cleanup");
+        Check(!File.Exists(genuine),"a genuine 32-hex-GUID stale marker temp is cleaned");
+        // A symlink at the legacy name is ignored exactly like a regular file; one at a genuine name is still refused.
+        string victim=Path.Combine(markerFolder,"victim.txt"); File.WriteAllText(victim,"precious");
+        File.Delete(legacy);
+        if(LinkFile(legacy,victim,"a legacy plugin-loaded.txt.tmp symlink is ignored by startup cleanup")) {
+            MarkerTemps.RemoveStale(markerFolder);
+            Check(File.Exists(legacy) && File.ReadAllText(victim)=="precious",
+                "a legacy plugin-loaded.txt.tmp symlink is neither followed nor deleted, and the launch path continues past it");
+            File.Delete(legacy);
+        }
+        string planted=Path.Combine(markerFolder,"plugin-loaded.txt."+Guid.NewGuid().ToString("N")+".tmp");
+        if(LinkFile(planted,victim,"a symlinked genuine marker temp is refused")) {
+            Refuses(()=>MarkerTemps.RemoveStale(markerFolder),"Linked files");
+            Check(File.Exists(planted) && File.ReadAllText(victim)=="precious","a planted symlink at a genuine temp name is not deleted through");
+            File.Delete(planted);
+        }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -84,9 +85,28 @@ namespace SoloStone
         // what actually happened. Running the step again is safe: every batch re-deletes its rules before adding them.
         public static string ChangesFailed(bool apply,int finished,int total) {
             if(finished<=0) return "Firewall changes failed. The copy will not launch until protection is verified.";
-            return "Firewall changes failed after "+finished+" of "+total+" steps finished, so some SoloStone firewall rules are already "
+            return "Firewall changes failed after "+finished+" of "+total+" steps finished, so some SoloStone firewall rules may already have been "
                 +(apply?"in place. Try setup or repair again to finish them. The copy will not launch until protection is verified."
                        :"removed. Click Uninstall again to finish removing them.");
+        }
+    }
+    // #236 review: the elevated batch loop, shared by WindowsHost.Firewall and the window tests. Each batch is its own
+    // UAC prompt; a later one can be declined or fail after an earlier one already ran. A removal batch that exits
+    // zero may still have removed nothing (its rules were already absent), so the stop sentences only ever say rules
+    // may have been removed. run starts one batch and answers its exit code; a declined prompt reaches it as Win32
+    // error 1223, the one cancel Windows reports.
+    public static class FirewallBatches
+    {
+        public static void Run(ProcessStartInfo[] starts,bool apply,Func<ProcessStartInfo,int> run) {
+            int finished=0;
+            try {
+                foreach(var start in starts) {
+                    if(run(start)!=0) throw new InvalidOperationException(FirewallPlan.ChangesFailed(apply,finished,starts.Length));
+                    finished++;
+                }
+            } catch(Win32Exception e) when(e.NativeErrorCode==1223) {
+                throw new FirewallCancelledException(!apply,finished,starts.Length);
+            }
         }
     }
     // The launch handshake wait (#197): the plugin's marker, with the plain deadline extended while a
@@ -169,6 +189,28 @@ namespace SoloStone
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         }
         public static void Remove(string reports) { string path=PathIn(reports); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path); }
+    }
+    // The plugin's launch-marker side files (#review): exactly "plugin-loaded.txt.<32-hex GUID>.tmp", one unique
+    // name per write (ProfileStartupStatus.WriteLaunchMarker). Startup cleanup removes only that shape: a legacy
+    // "plugin-loaded.txt.tmp" or any other name on the same stem is not ours to delete, and a matched name is
+    // link-checked before it is deleted, so a planted symlink is refused rather than followed.
+    public static class MarkerTemps
+    {
+        const string Prefix="plugin-loaded.txt.";
+        const string Suffix=".tmp";
+        public static bool IsMarkerTemp(string fileName) {
+            return fileName.Length==Prefix.Length+32+Suffix.Length
+                && fileName.StartsWith(Prefix,StringComparison.Ordinal)
+                && fileName.EndsWith(Suffix,StringComparison.Ordinal)
+                && fileName.Substring(Prefix.Length,32).All(Uri.IsHexDigit);
+        }
+        public static void RemoveStale(string reports) {
+            foreach(string stale in Directory.GetFiles(reports,"plugin-loaded.txt.*.tmp")) {
+                if(!IsMarkerTemp(Path.GetFileName(stale))) continue;
+                Safety.NoLinks(stale);
+                File.Delete(stale);
+            }
+        }
     }
     public static class Relaunch
     {

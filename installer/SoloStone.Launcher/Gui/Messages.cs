@@ -16,9 +16,11 @@ namespace SoloStone
         static string Cancelled(bool removing,int finished,int total) {
             if(finished<=0) return removing ? RemovingText
                 : "Firewall permission was cancelled. SoloStone was kept, but can't start until the firewall rules are added.";
+            // A removal batch that ran can still have removed nothing (its rules were already absent, and the batch
+            // forces exit zero), so a retry that stops part-way never claims a deletion that did not happen.
             return removing
-                ? "Permission wasn't given after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules were already removed. Click Uninstall again to finish."
-                : "Firewall permission was cancelled after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules are already in place. SoloStone was kept; start it again so every rule is added.";
+                ? "Permission wasn't given after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules may already have been removed. Click Uninstall again to finish."
+                : "Firewall permission was cancelled after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules may already be in place. SoloStone was kept; start it again so every rule is added.";
         }
     }
     public static class Messages

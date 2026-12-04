@@ -29,14 +29,21 @@ internal static class LaunchMarkerTests
             Check(File.ReadAllText(path).StartsWith("run-3\n", StringComparison.Ordinal) && File.ReadAllText(stale) == "stale bytes",
                 "a pre-existing temp file is neither truncated nor used");
             Check(Directory.GetFiles(folder).Length == 2, "only the marker and the stale temp exist after the write");
-            // A temp name planted as a symlink to a victim file is never written through.
+            // A temp name planted as a symlink to a victim file is never written through. Creating a file symlink
+            // needs elevation or Developer Mode on Windows (GitHub Actions runners have neither), so only that
+            // sub-check is skipped, with a note; the marker replacement and cleanup checks still run everywhere.
             string victim = Path.Combine(folder, "victim.txt");
             File.WriteAllText(victim, "precious");
             File.Delete(stale);
-            File.CreateSymbolicLink(stale, victim);
+            bool linked = true;
+            try { File.CreateSymbolicLink(stale, victim); }
+            catch (UnauthorizedAccessException) { linked = false; Console.WriteLine("NOTE launch marker: this account cannot create file symlinks; skipping the symlinked-temp sub-check"); }
+            catch (IOException) { linked = false; Console.WriteLine("NOTE launch marker: this account cannot create file symlinks; skipping the symlinked-temp sub-check"); }
             ProfileStartupStatus.WriteLaunchMarker(path, "run-4\nPLAYER\\user\n2026-12-04T00:03:00Z");
-            Check(File.ReadAllText(path).StartsWith("run-4\n", StringComparison.Ordinal), "the write succeeds beside a planted symlink");
-            Check(File.ReadAllText(victim) == "precious", "a symlinked temp name is never written through");
+            Check(File.ReadAllText(path).StartsWith("run-4\n", StringComparison.Ordinal),
+                linked ? "the write succeeds beside a planted symlink" : "the write succeeds beside a leftover temp name");
+            if (linked)
+                Check(File.ReadAllText(victim) == "precious", "a symlinked temp name is never written through");
             // A failed write cleans up its own unique side file.
             string blocked = Path.Combine(folder, "blocked.txt");
             var standingIn = Directory.CreateDirectory(blocked); // a directory where the marker should land

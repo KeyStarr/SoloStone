@@ -203,19 +203,20 @@ static partial class Program
             && new FirewallCancelledException(false).Message.Contains("can't start until the firewall rules are added"),
             "a first-prompt cancel keeps the original sentences");
         var removePartial=new FirewallCancelledException(true,1,2).Message;
-        Check(!removePartial.Contains("nothing was removed") && removePartial.Contains("1 of 2") && removePartial.Contains("already removed") && removePartial.Contains("Uninstall again"),
-            "declining the second of two uninstall prompts says some rules were already removed");
+        Check(!removePartial.Contains("nothing was removed") && removePartial.Contains("1 of 2") && removePartial.Contains("may already have been removed")
+            && !removePartial.Contains("were already removed") && removePartial.Contains("Uninstall again"),
+            "declining the second of two uninstall prompts says which rules may already have been removed: "+removePartial);
         var applyPartial=new FirewallCancelledException(false,1,2).Message;
-        Check(applyPartial.Contains("1 of 2") && applyPartial.Contains("already in place") && !applyPartial.Contains("nothing was removed"),
-            "declining the second of two apply prompts says some rules are already in place");
+        Check(applyPartial.Contains("1 of 2") && applyPartial.Contains("may already be in place") && !applyPartial.Contains("nothing was removed"),
+            "declining the second of two apply prompts says which rules may already be in place");
         Check(FirewallPlan.ChangesFailed(true,0,2)=="Firewall changes failed. The copy will not launch until protection is verified.",
             "a first-batch failure keeps the original sentence");
         string removeFailed=FirewallPlan.ChangesFailed(false,1,2);
-        Check(removeFailed.Contains("1 of 2") && removeFailed.Contains("already removed") && removeFailed.Contains("Uninstall again"),
-            "a second-batch uninstall failure says what is left to remove");
+        Check(removeFailed.Contains("1 of 2") && removeFailed.Contains("may already have been removed") && !removeFailed.Contains("are already removed") && removeFailed.Contains("Uninstall again"),
+            "a second-batch uninstall failure says what may be left to remove: "+removeFailed);
         string applyFailed=FirewallPlan.ChangesFailed(true,1,3);
-        Check(applyFailed.Contains("1 of 3") && applyFailed.Contains("already in place") && applyFailed.Contains("protection is verified"),
-            "a second-batch apply failure says what is in place and what still blocks the copy");
+        Check(applyFailed.Contains("1 of 3") && applyFailed.Contains("may already have been in place") && applyFailed.Contains("protection is verified"),
+            "a second-batch apply failure says what may be in place and what still blocks the copy");
         // Retry: the plan is a pure function of the record and its batches carry their own deletes, so a retry
         // re-runs every batch and repairs a part-finished state.
         var many=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=Path.Combine(temp,"partial-root"),
@@ -233,10 +234,11 @@ static partial class Program
             foreach(var start in first)
                 Check(start.Arguments.IndexOf(" delete rule ",StringComparison.Ordinal)>=0,"every batch of a retry carries its own deletes first");
         }
-        // The loop that counts finished batches and passes them to both stop paths.
-        string host=Source("WindowsHost.cs");
-        Check(host.Contains("int finished=0;") && host.Contains("FirewallPlan.ChangesFailed(apply,finished,starts.Length)")
-            && host.Contains("new FirewallCancelledException(!apply,finished,starts.Length)") && host.Contains("finished++;"),
+        // The loop that counts finished batches and passes them to both stop paths (#236 review: it is FirewallBatches
+        // in CoreLauncher.cs, so the wizard tests drive it through a real cancellation too).
+        string batches=Source("CoreLauncher.cs");
+        Check(batches.Contains("int finished=0;") && batches.Contains("FirewallPlan.ChangesFailed(apply,finished,starts.Length)")
+            && batches.Contains("new FirewallCancelledException(!apply,finished,starts.Length)") && batches.Contains("finished++;"),
             "the elevated loop counts finished batches and reports them on cancel and on failure");
     }
     // #236: 0.3.0 refused to install firewall rules for 41 copied executables, because one cmd.exe

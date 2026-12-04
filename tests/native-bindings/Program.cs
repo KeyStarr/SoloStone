@@ -416,6 +416,11 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
     {
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String", "TAG_PREMIUM", "CardValueDbfRecord&" }, "CardValue", signatures),
+        // #185: the idle-kick patch selects the parameterless overload with Type.EmptyTypes, so the pinned client
+        // must keep exactly instance void CheckInactivity() — a new overload or a signature change is a drift this
+        // check names, not a silent patch onto whatever still matches the bare name.
+        ("InactivePlayerKicker", "CheckInactivity") => MethodSignature(gameMetadata, typeName, methodName,
+            Array.Empty<string>(), "Void", signatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String&" }, "Boolean", signatures),
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,
@@ -425,6 +430,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
     var arguments = Parameters(gameMetadata, original);
+    if (typeName == "InactivePlayerKicker" && methodName == "CheckInactivity" && (original.Attributes & MethodAttributes.Static) != 0)
+        failures.Add("InactivePlayerKicker::CheckInactivity must stay an instance method: the idle-kick patch pins instance System.Void()");
     if (typeName == "UnopenedPack"
         && ((original.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public
             || (arguments.Single().Attributes & ParameterAttributes.Out) == 0))

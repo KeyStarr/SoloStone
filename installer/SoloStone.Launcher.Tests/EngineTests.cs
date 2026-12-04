@@ -219,6 +219,29 @@ static partial class Program
         Check(InstallRecord.Load(f.Root).ReleaseVersion=="2.0.0","the record names the new version");
         FsOps.DeleteTree(f.Base);
     }
+    // #review: a crash immediately after the cross-volume copy leaves the swap temp read-only (File.Copy carries the
+    // read-only attribute of the installed client.config, #186). The rollback deletes that temp by name, and Windows
+    // refuses to delete a read-only file, so every swap/rollback temp cleanup clears the attribute first.
+    static void ReadOnlyTempRollback(string temp) {
+        var f=NewFixture(temp); f.Host.SameVolume=(a,b)=>false; // force the copy+delete path of MoveFile
+        string config=Path.Combine(f.Client,"client.config");
+        File.SetAttributes(config,FileAttributes.ReadOnly);
+        string oldCode=f.Code, savesBefore=TreeHash(f.Saves);
+        var staleTemp=Path.Combine(f.Root,"releases","1.0.0","client","client.config.solostone-tmp");
+        var release=BuildRelease(f,"2.0.0");
+        // Immediately after CopyFresh of the read-only installed client.config. The app payload's own client.config
+        // move carries the same label, so the temp's presence tells the two apart (the app copy is not read-only).
+        var engine=f.Engine(label=>{ if(label=="move:client.config:copied" && File.Exists(staleTemp)) throw new SimulatedCrash(); });
+        engine.Stage(ZipOf(f,"2.0.0"),release);
+        try { engine.Apply(release,false); }
+        catch(SimulatedCrash) { }
+        Check(File.Exists(staleTemp) && new FileInfo(staleTemp).IsReadOnly,"the interrupted cross-volume copy left a read-only swap temp (Unix maps the attribute to a write bit)");
+        // The rollback's first act on that move is deleting the reverse temp by name; a read-only one must not stop it.
+        f.Engine().Resume();
+        Check(f.Code==oldCode && TreeHash(f.Saves)==savesBefore && !f.Engine().JournalActive,"the rollback finishes over the read-only temp and restores the old tree");
+        Check(!File.Exists(staleTemp),"the read-only swap temp is deleted, not refused");
+        FsOps.DeleteTree(f.Base);
+    }
     // Who may do what after a kill: the app folder's launcher hands off, and refuses plainly when nothing can help.
     static void HandOffRules(string temp) {
         // Old launcher, swap cut short: the staged launcher finishes the undo.
@@ -715,6 +738,7 @@ static partial class Program
         CrashMatrix(temp,true,AfterCrash.Uninstall);
         IdenticalLauncher(temp);
         ReadOnlyConfigUpdate(temp);
+        ReadOnlyTempRollback(temp);
         HandOffRules(temp);
         PendingHealthTests(temp);
         HealthTests(temp);

@@ -85,26 +85,17 @@ namespace SoloStone
             var starts=FirewallPlan.Elevation(record,apply,Environment.GetFolderPath(Environment.SpecialFolder.System));
             if(dryRun!=null) { foreach(var start in starts) dryRun(FirewallPlan.CommandLine(start)); return; }
             // #236: each batch is its own UAC prompt. A later one can be declined or fail after an earlier one
-            // already changed rules, so the finished count rides along and the stop messages say what actually
-            // happened instead of claiming nothing was removed. Running the step again re-executes every batch,
-            // deletes first, so a part-finished state repairs itself.
-            int finished=0;
-            try {
-                foreach(var start in starts) {
+            // already ran, so the finished count rides along in FirewallBatches and the stop messages say what
+            // actually happened instead of claiming nothing was removed. Running the step again re-executes every
+            // batch, deletes first, so a part-finished state repairs itself.
+            FirewallBatches.Run(starts,apply,start=>{
 #if SOLOSTONE_TEST_HOOKS
                 // The lab cannot answer a UAC prompt. The same fixed command line goes to the test driver, which runs it elevated.
-                if(TestElevation.Active) { if(TestElevation.Handoff(FirewallPlan.CommandLine(start))!=0) throw new InvalidOperationException(FirewallPlan.ChangesFailed(apply,finished,starts.Length)); }
+                if(TestElevation.Active) return TestElevation.Handoff(FirewallPlan.CommandLine(start));
                 else
 #endif
-                using(var child=Process.Start(start)) {
-                    child.WaitForExit();
-                    if(child.ExitCode!=0) throw new InvalidOperationException(FirewallPlan.ChangesFailed(apply,finished,starts.Length));
-                }
-                finished++;
-                }
-            } catch(Win32Exception e) when(e.NativeErrorCode==1223) {
-                throw new FirewallCancelledException(!apply,finished,starts.Length);
-            }
+                { using(var child=Process.Start(start)) { child.WaitForExit(); return child.ExitCode; } }
+            });
             if(apply) VerifyFirewall(record,executables);
             else if(HasRules(record)) throw new InvalidOperationException("Some SoloStone firewall rules remain. Uninstall was stopped.");
         }
@@ -139,7 +130,9 @@ namespace SoloStone
                     string path=Path.Combine(reports,name); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path);
                 }
                 // The plugin's marker side files carry a unique name per write; a crash mid-write can still leave one behind.
-                foreach(string stale in Directory.GetFiles(reports,"plugin-loaded.*.tmp")) { Safety.NoLinks(stale); File.Delete(stale); }
+                // Only the exact "plugin-loaded.txt.<32-hex GUID>.tmp" shape is ours: a legacy plugin-loaded.txt.tmp or any
+                // other lookalike is left alone (MarkerTemps), so cleanup never deletes or chokes on a file it does not own.
+                MarkerTemps.RemoveStale(reports);
                 LaunchGrant.Write(reports,run,grant,facts.Version);
                 var start=new ProcessStartInfo(Path.Combine(record.Client,"Hearthstone.exe")) {
                     UseShellExecute=false, WorkingDirectory=record.Client,

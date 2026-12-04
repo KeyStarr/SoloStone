@@ -25,18 +25,22 @@ sealed class FakeHttp : IHttp
 }
 static partial class Program
 {
-    // One-shot HTTP/1.1 on loopback, enough to prove what WebHttp really sends and refuses to do.
-    static (Uri url,System.Threading.Tasks.Task<string> request) Serve(string response) {
+    // HTTP/1.1 on loopback, enough to prove what WebHttp really sends and refuses to do. One connection per
+    // request (the transport sends Connection: close), so `requests` answers that many before it stops.
+    static (Uri url,System.Threading.Tasks.Task<string> request) Serve(string response,int requests=1) {
         var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0); listener.Start();
         var url=new Uri("http://127.0.0.1:"+((System.Net.IPEndPoint)listener.LocalEndpoint).Port+"/f");
         var task=System.Threading.Tasks.Task.Run(()=>{
-            using(var socket=listener.AcceptTcpClient()) using(var stream=socket.GetStream()) {
-                var buffer=new byte[8192]; var seen=new StringBuilder();
-                while(!seen.ToString().Contains("\r\n\r\n")) { int read=stream.Read(buffer,0,buffer.Length); if(read==0) break; seen.Append(Encoding.ASCII.GetString(buffer,0,read)); }
-                byte[] bytes=Encoding.ASCII.GetBytes(response); stream.Write(bytes,0,bytes.Length); stream.Flush();
-                listener.Stop();
-                return seen.ToString();
-            }
+            var all=new StringBuilder();
+            for(int answered=0;answered<requests;answered++)
+                using(var socket=listener.AcceptTcpClient()) using(var stream=socket.GetStream()) {
+                    var buffer=new byte[8192]; var head=new StringBuilder();
+                    while(!head.ToString().Contains("\r\n\r\n")) { int read=stream.Read(buffer,0,buffer.Length); if(read==0) break; head.Append(Encoding.ASCII.GetString(buffer,0,read)); }
+                    all.Append(head);
+                    byte[] bytes=Encoding.ASCII.GetBytes(response); stream.Write(bytes,0,bytes.Length); stream.Flush();
+                }
+            listener.Stop();
+            return all.ToString();
         });
         return (url,task);
     }
@@ -79,6 +83,29 @@ static partial class Program
             "a TLS failure keeps its own wording");
         Check(Tls.Describe(new System.Net.WebException("net",System.Net.WebExceptionStatus.ConnectFailure))=="The network or GitHub is not reachable.",
             "an ordinary network failure keeps its wording");
+    }
+    // #review: a real 407 from the wire, not a FakeHttp reply. The loopback server answers every request of a whole
+    // UpdateService.Check with 407 (the optional signing-key fetch first, then the release manifest), the real
+    // WebHttp.Get turns it into a reply, and the status the launcher window displays must carry the proxy sign-in
+    // sentence rather than a generic offline line.
+    static void Real407UpdateCheck(string temp) {
+        var served=Serve("HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",2);
+        var rootKey=new TestKey(); var signingKey=new TestKey();
+        string root=Path.Combine(temp,"proxy-407"); Directory.CreateDirectory(root);
+        var config=UpdateConfig.From(rootKey.Public,signingKey.Public,"owner/repo",0);
+        var engine=new UpdateEngine(root,new FakeHost { SaveRoot=Path.Combine(temp,"proxy-407-saves") });
+        UpdateStatus status;
+        Environment.SetEnvironmentVariable("SOLOSTONE_TEST_UPDATE_BASE",served.url.GetLeftPart(UriPartial.Authority)+"/");
+        try { status=new UpdateService(root,config,new WebHttp(),engine).Check(CancellationToken.None); }
+        finally { Environment.SetEnvironmentVariable("SOLOSTONE_TEST_UPDATE_BASE",null); }
+        Check(status.State==UpdateState.Failed && status.Message.Contains(Tls.ProxySignInRequired),
+            "a real 407 through WebHttp.Get and UpdateService.Check ends in the proxy sign-in sentence: "+status.Message);
+        string wire=served.request.Result;
+        Check(wire.Contains("GET /raw.githubusercontent.com/owner/repo/main/release-manifest.json ") && wire.Contains("User-Agent: "+UpdateClient.UserAgent),
+            "the update check really went through the transport to the manifest URL");
+        var model=new LauncherModel(); model.BeginStart(); model.UpdateChecked(status);
+        Check(model.Update==UpdateUi.Failed && model.UpdateText==status.Message && model.UpdateText.Contains("(407)"),
+            "the launcher window's update line shows the proxy sign-in message");
     }
     const string RawBase="https://raw.githubusercontent.com/owner/repo/main/";
     static void NetworkTests(string temp) {
@@ -135,6 +162,7 @@ static partial class Program
         proxy=null;
         try { client.FetchText("a407",100,none); } catch(InvalidOperationException e) { proxy=e; }
         Check(proxy!=null && proxy.Message==Tls.ProxySignInRequired,"a 407 after a redirect gets the same sentence");
+        Real407UpdateCheck(temp);
         var cancelled=new CancellationTokenSource(); cancelled.Cancel();
         Throws<OperationCanceledException>(()=>client.FetchText("f.json",100,cancelled.Token),"cancel respected");
         using(var duringRequest=new CancellationTokenSource()) {
