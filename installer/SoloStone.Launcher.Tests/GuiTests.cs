@@ -325,9 +325,11 @@ static partial class Program
         readonly ProcessStartInfo[] starts; readonly FakeWizardOps inner = new FakeWizardOps();
         public int DeclineFrom = int.MaxValue;
         public readonly List<string> Ran = new List<string>();
-        // program path -> (rule name, is the dir=out action=block add). netsh values cannot contain quotes (CmdSafe),
-        // so the regex reads each sub-command's name="..." program="..." pair straight off the batch command line.
-        public readonly Dictionary<string,(string Name,bool Block)> Rules = new Dictionary<string,(string,bool)>(StringComparer.OrdinalIgnoreCase);
+        // One entry per add: (rule name, program path, is the dir=out action=block add). netsh values cannot contain
+        // quotes (CmdSafe), so the regex reads each sub-command's name="..." program="..." pair straight off the batch
+        // command line. Adds append and a delete removes only its own name and program, so a retry that skipped a
+        // deletion or deleted the wrong name would leave a duplicate or leftover the one-per-executable checks catch.
+        public readonly List<(string Name,string Program,bool Block)> Rules = new List<(string,string,bool)>();
         static readonly Regex RuleCommand = new Regex("(?<op>delete|add) rule name=\"(?<name>[^\"]*)\" program=\"(?<program>[^\"]*)\"(?<block> dir=out action=block)?");
         public BatchPromptOps(ProcessStartInfo[] starts) { this.starts = starts; inner.Current = InstallState.Committed; }
         public string[] FindClients() => inner.FindClients();
@@ -344,8 +346,10 @@ static partial class Program
             Ran.Add(FirewallPlan.CommandLine(start));
             if (Ran.Count >= DeclineFrom) throw new Win32Exception(1223); // the player clicks No: this batch never ran
             foreach (Match match in RuleCommand.Matches(FirewallPlan.CommandLine(start))) {
-                if (match.Groups["op"].Value == "delete") Rules.Remove(match.Groups["program"].Value);
-                else Rules[match.Groups["program"].Value] = (match.Groups["name"].Value, match.Groups["block"].Success);
+                if (match.Groups["op"].Value == "delete")
+                    Rules.RemoveAll(r => r.Name.Equals(match.Groups["name"].Value, StringComparison.OrdinalIgnoreCase)
+                        && r.Program.Equals(match.Groups["program"].Value, StringComparison.OrdinalIgnoreCase));
+                else Rules.Add((match.Groups["name"].Value, match.Groups["program"].Value, match.Groups["block"].Success));
             }
             return 0;
         });
@@ -385,7 +389,7 @@ static partial class Program
         string[] firstBatchExes = BatchPromptOps.AddedPrograms(starts[0]);
         Check(firstBatchExes.Length > 0 && firstBatchExes.Length < everyExe.Length,
             "the fixture's first batch covers only part of the executables: " + firstBatchExes.Length + " of " + everyExe.Length);
-        Check(ops.Rules.Count == firstBatchExes.Length && firstBatchExes.All(exe => ops.Rules.ContainsKey(exe)),
+        Check(ops.Rules.Count == firstBatchExes.Length && firstBatchExes.All(exe => ops.Rules.Any(r => r.Program.Equals(exe, StringComparison.OrdinalIgnoreCase))),
             "after the decline only the finished batch's rules exist — partial coverage, as the message says: "
             + ops.Rules.Count + " rules for " + firstBatchExes.Length + " first-batch executables, " + everyExe.Length + " in total");
         ops.DeclineFrom = int.MaxValue; // Ask again: every prompt is answered this time
@@ -393,11 +397,13 @@ static partial class Program
         Check(m.Phase == RunPhase.Done && m.ExitCode == 0, "asking again finishes the firewall rules");
         Check(ops.Ran.Count == 2 + starts.Length, "the retry re-ran every batch: " + ops.Ran.Count + " of " + (2 + starts.Length));
         Check(ops.Ran.Skip(2).SequenceEqual(starts.Select(FirewallPlan.CommandLine)), "the retry repeats the same batches in the same order");
-        Check(ops.Rules.Count == everyExe.Length,
+        Check(ops.Rules.Count == everyExe.Length && everyExe.All(exe => ops.Rules.Count(r => r.Program.Equals(exe, StringComparison.OrdinalIgnoreCase)) == 1),
             "the finished rules are exactly one per executable, no duplicate from the re-run first batch: " + ops.Rules.Count + " of " + everyExe.Length);
-        foreach (string exe in everyExe)
-            Check(ops.Rules.TryGetValue(exe, out var rule) && rule.Block && rule.Name == FirewallPlan.Name(record, exe),
+        foreach (string exe in everyExe) {
+            var rules = ops.Rules.Where(r => r.Program.Equals(exe, StringComparison.OrdinalIgnoreCase)).ToList();
+            Check(rules.Count == 1 && rules[0].Block && rules[0].Name == FirewallPlan.Name(record, exe),
                 "the retry left exactly the expected block rule for " + exe);
+        }
     }
     static LauncherModel Started(FakeLauncherOps ops, bool preAccepted = false, string restartNote = null) {
         var m = new LauncherModel(preAccepted);
