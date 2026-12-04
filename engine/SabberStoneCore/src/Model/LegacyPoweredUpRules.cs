@@ -35,6 +35,12 @@ namespace SabberStoneCore.Model
             cards["EX1_408"].PoweredUpWhen(MortalStrike);
             cards["EX1_409"].PoweredUpWhen(WeaponEquipped);
             cards["EX1_625"].PoweredUpWhen(InShadowform);
+            // #366: the Beast-conditional classic cards share the Headhunter's Hatchet glow predicate, so the hand cue
+            // tracks a friendly Beast entering and leaving the board while their powers answer the same condition.
+            cards["EX1_539"].PoweredUpWhen(ControlsBeast);   // Kill Command: 5 damage instead of 3
+            cards["GVG_080"].PoweredUpWhen(ControlsBeast);   // Druid of the Fang: transforms with a Beast
+            cards["AT_010"].PoweredUpWhen(ControlsBeast);    // Ram Wrangler: summons a random Beast with a Beast
+            cards["LOE_073"].PoweredUpWhen(ControlsBeast);   // Fossilized Devilsaur: gains Taunt with a Beast
         }
     }
 }
