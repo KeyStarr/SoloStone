@@ -171,6 +171,14 @@ namespace SabberStoneCore.Auras
 
 			if (!cloning && !Restless)
 				instance.AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(Instruction.AddAll), 1);
+			else if (cloning && Game != null && Game != owner.Game
+				&& (Type == AuraType.HAND_AND_DECK || Type == AuraType.OP_HAND_AND_DECK))
+				foreach (var pending in AuraUpdateInstructionsQueue)
+				{
+					var source = pending.Src == null ? null : owner.Game.IdEntityDic[pending.Src.Id];
+					int priority = pending.Instruction == Instruction.RemoveAll ? 0 : pending.Instruction == Instruction.Add ? 2 : 1;
+					instance.AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(source, pending.Instruction), priority);
+				}
 
 			#region WIP: Correct History
 			//if (cloning || !owner.Game.History) return;

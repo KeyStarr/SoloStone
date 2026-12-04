@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -115,7 +116,7 @@ namespace SabberStoneCore.Loader
 			= (c, card) => c.Hero.Weapon != null;
 
 		public static readonly AvailabilityPredicate ReqFriendlyMinionDiedThisGame
-			= (c, card) => c.GraveyardZone.Any(q => q is Minion m && m.ToBeDestroyed);
+			= (c, card) => c.Game.HistoryFacts.Query.Deaths().Any(death => death.ControllerId == c.Id);
 
 		public static AvailabilityPredicate ReqFriendlyMinionOfRaceDiedThisTurn(Race race)
 		{

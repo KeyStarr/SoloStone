@@ -1057,7 +1057,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_825", new CardDef(new Power
 			{
-				DeathrattleTask = ComplexTask.SummonRandomMinionThatDied(SelfCondition.IsRace(Race.BEAST))
+				DeathrattleTask = ComplexTask.SummonRandomMinionThatDied(Race.BEAST)
 			}));
 
 			// ----------------------------------------- SPELL - HUNTER

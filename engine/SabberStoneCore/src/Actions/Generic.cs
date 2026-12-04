@@ -411,7 +411,7 @@ namespace SabberStoneCore.Actions
                 ? g.PowerHistory.Visual(g, Presentation.VisualPhase.BoardBuff, creator, target) : null;
             int costEnchantmentId = 0;
             // Jailbird's retained discount needs its actor even without presentation history.
-			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || QuestRules.RetainCombineBuff(target.Card, enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
+			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
 			{	// Create Enchantment instance Only when it is needed.
 				// As an owner entity for Auras, Triggers or Deathrattle tasks.
 				// We also maintain Modular (Magnetic) Enchantments for Kangor's Endless Army.
@@ -576,8 +576,7 @@ namespace SabberStoneCore.Actions
 					// Detaching the old auras above read Attack and Health, which cached the old card's printed values.
 					if (removeEnchantments && p is Minion fresh) fresh.DropCachedStats();
 					Playable pp = (Playable)p;
-					if (pp._costManager != null)
-						pp._modifiedCost = pp._costManager.EntityChanged(newCard.Cost);
+					pp._modifiedCost = pp._costManager?.EntityChanged(newCard.Cost);
 				}
 				else
 				{

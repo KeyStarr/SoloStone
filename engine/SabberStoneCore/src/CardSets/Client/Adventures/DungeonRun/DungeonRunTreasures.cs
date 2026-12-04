@@ -82,8 +82,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             register(46429, "LOOTA_825e", card => Enchantment(card, new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 3)));
 
             // Scepter of Summoning: your minions that cost (5) or more cost (5), whenever they arrive (#376).
-            register(46410, "LOOTA_803", card => CostAura(card, Effects.SetCost(5),
-                new SelfCondition(p => p is Minion && p.Cost >= 5)));
+            register(46410, "LOOTA_803", card => CostAura(card, new Effect(GameTag.COST, EffectOperator.CAP, 5),
+                SelfCondition.IsMinion));
             register(46409, "LOOTA_803e", card => Enchantment(card, Effects.SetCost(5)));
 
             // Small Backpacks: At the start of the game, draw 2 cards.

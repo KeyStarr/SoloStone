@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -16,18 +17,16 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                // Roll a full valid 3-spell tuple totalling 12 first, then cap the carved Treants at the free
-                // hand slots: a nearly-full hand still gets 1 or 2 of the three spells instead of none (#327).
+                int count = Math.Min(3, c.HandZone.FreeSpace);
+                if (count == 0) return;
                 var pool = OfflineCardPools.Candidates(g, c.BaseClass, CataclysmPools.NatureSpell(), DbfId);
                 var tuples = new List<Card[]>();
-                foreach (var first in pool)
-                foreach (var second in pool)
-                foreach (var third in pool)
-                    if (first.Cost + second.Cost + third.Cost == 12)
-                        tuples.Add(new[] { first, second, third });
+                var carving = new Card[count];
+                int best = -1;
+                FindCarvings(0, 0);
                 if (tuples.Count == 0) return;
                 var chosen = tuples[g.Random.Next(tuples.Count)]; g.OnRandomHappened(true);
-                foreach (var spell in chosen.Take(c.HandZone.FreeSpace))
+                foreach (var spell in chosen)
                 {
                     var treant = Entity.FromCard(c, Cards.FromId("MEND_046t"),
                         new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
@@ -37,6 +36,24 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowOwner);
                     treant[GameTag.TAG_SCRIPT_DATA_NUM_1] = carved.Id;
                     Generic.AddHandPhase(c, treant);
+                }
+
+                void FindCarvings(int slot, int total)
+                {
+                    if (slot == count)
+                    {
+                        if (total < best) return;
+                        if (total > best) tuples.Clear();
+                        best = total;
+                        tuples.Add(carving.ToArray());
+                        return;
+                    }
+                    foreach (var spell in pool)
+                        if (total + spell.Cost <= 12)
+                        {
+                            carving[slot] = spell;
+                            FindCarvings(slot + 1, total + spell.Cost);
+                        }
                 }
             }) };
         }

@@ -1414,9 +1414,9 @@ namespace SabberStoneCore.CardSets
 							new SetGameTagNumberTask(GameTag.CUSTOM_KEYWORD_EFFECT, EntityType.SOURCE),
 							new NumberConditionTask(3, RelaSign.EQ),
 							new FlagTask(true, ComplexTask.Create(
-								new SummonTask("LOOT_209t"),
 								new SetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_1, 0, EntityType.SOURCE),
-								new SetGameTagTask(GameTag.CUSTOM_KEYWORD_EFFECT, 0, EntityType.SOURCE))))
+								new SetGameTagTask(GameTag.CUSTOM_KEYWORD_EFFECT, 0, EntityType.SOURCE),
+								new SummonTask("LOOT_209t"))))
 					},
 					new Trigger(TriggerType.TURN_END)
 					{

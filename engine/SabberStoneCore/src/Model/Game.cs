@@ -1622,7 +1622,9 @@ namespace SabberStoneCore.Model
 		/// <summary>
 		/// Process enqueued tasks.
 		/// </summary>
-		internal void ProcessTasks()
+		internal void ProcessTasks() => DrainTasks(false);
+
+		private void DrainTasks(bool drainDeathrattleTasks)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.TaskDrain);
 			TaskQueue queue = TaskQueue;
@@ -1630,7 +1632,7 @@ namespace SabberStoneCore.Model
             queue.ObserveOrder();
 			while (!queue.IsEmpty)
 			{
-				if (queue.Process() != TaskState.COMPLETE)
+				if (queue.Process(drainDeathrattleTasks) != TaskState.COMPLETE)
 				{
 					Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : "Something really bad happend during proccessing, please analyze!");
 				}
@@ -1641,15 +1643,17 @@ namespace SabberStoneCore.Model
 		/// Checks for entities which are pending to be destroyed and updated 
 		/// active auras accordingly.
 		/// </summary>
-		public void DeathProcessingAndAuraUpdate()
+		public void DeathProcessingAndAuraUpdate() => DeathProcessingAndAuraUpdate(false);
+
+		internal void DeathProcessingAndAuraUpdate(bool drainDeathrattleTasks)
 		{
 			// The outermost cleanup starts the cycle budget; nested cleanups spend from it.
 			if (_cleanupDepth++ == 0 && !CycleBudgetExhausted) _cleanupCycles = 0;
-			try { DeathProcessingSteps(); }
+			try { DeathProcessingSteps(drainDeathrattleTasks); }
 			finally { _cleanupDepth--; }
 		}
 
-		private void DeathProcessingSteps()
+		private void DeathProcessingSteps(bool drainDeathrattleTasks)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.Cleanup);
             using var deathContext = Actions.DeathContextRules.EnterDeaths(this);
@@ -1680,7 +1684,7 @@ namespace SabberStoneCore.Model
 				}
 
 				using (Resolution.Enter(ResolutionKind.DeathResolution))
-                    ProcessTasks(); // Death Resolution Phase
+                    DrainTasks(drainDeathrattleTasks); // Death Resolution Phase
 				ResolveReborns();
 				// The Death Phase ends: its Deathrattle and Reborn summons resolve before the next Death Creation Step.
 				if (SummonedMinions.Count != 0)
@@ -1690,7 +1694,7 @@ namespace SabberStoneCore.Model
 				}
 			} while (DeadMinions.Count != 0 || DeadBoardObjects.Count != 0);
 			TaskQueue.EndEvent();
-            if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate();
+            if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate(drainDeathrattleTasks);
 
 			AuraUpdate();	// Aura Update (Other) step(Not implemented)
             Actions.Generic.ResolveDeferredSummons(this);

@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Model;
@@ -220,13 +221,36 @@ namespace SabberStoneCore.Tasks
 				new FlagTask(true, new SummonOpTask()));
 		}
 
-		public static ISimpleTask SummonRandomMinionThatDied(SelfCondition selfCondition = null, int amount = 1)
+		public static ISimpleTask SummonRandomMinionThatDied(Race? race = null, int amount = 1)
 		{
-			return Create(
-				new IncludeTask(EntityType.GRAVEYARD),
-				new FilterStackTask(SelfCondition.IsDead, selfCondition),
-				new RandomTask(amount, EntityType.STACK),
-				new CopyTask(EntityType.STACK, Zone.PLAY));
+			return new CustomTask((game, controller, source, target, stack) =>
+			{
+				var deaths = game.HistoryFacts.Query.Deaths().Where(death => death.ControllerId == controller.Id
+					&& death.DefinitionKnown && (!race.HasValue || death.Definition.ReadDefinition().IsRace(race.Value))).ToArray();
+				if (deaths.Length > amount)
+				{
+					deaths = amount == 1 ? new[] { deaths[game.Random.Next(deaths.Length)] }
+						: deaths.ChooseNElements(amount, game.Random);
+					game.OnRandomHappened(true);
+				}
+
+				var bodies = deaths.Select(death => game.IdEntityDic.TryGetValue(death.EntityId, out var body)
+					&& body.Zone == controller.GraveyardZone && death.Definition.Matches(body.Card) ? body : null).ToArray();
+				if (game.History) game.PowerHistory.SelectTargets(bodies.Where(body => body != null));
+				using var historyShuffle = game.Facts.Shuffle(controller.Id);
+				for (int i = 0; i < deaths.Length && !controller.BoardZone.IsFull; i++)
+				{
+					if (bodies[i] is IPlayable body)
+						Generic.Copy(controller, source, body, Zone.PLAY);
+					else
+					{
+						var minion = (Minion)Entity.FromCard(controller, deaths[i].Definition.ReadDefinition(),
+							new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
+						PayloadRules.MarkCopy(controller, minion);
+						Generic.SummonBlock(game, minion, -1, source);
+					}
+				}
+			});
 		}
 
 		public static ISimpleTask SummonRandomMinion(GameTag tag, int value)

@@ -1,7 +1,9 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Snapshots;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static Core2026Proof;
 
@@ -13,8 +15,9 @@ internal static class BatchCardGameplayProof
         PoisonSeeds();
         DragonSoul();
         Amirdrassil();
+        LocationDefinitionCompatibility();
         Soletos();
-        Console.WriteLine("PASS Poison Seeds (3 board shapes), Dragon Soul (order and turn reset), Amirdrassil (3 charges), Sol'etos (one and both halves)");
+        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), Sol'etos (one and both halves)");
     }
 
     private static void PoisonSeeds()
@@ -30,6 +33,22 @@ internal static class BatchCardGameplayProof
                 Core2026Proof.Check(owner.BoardZone.Count == count && owner.BoardZone.All(m =>
                     m.Card.Id == "FP1_019t" && m.AttackDamage == 2 && m.Health == 2),
                     $"Poison Seeds {friendly}/{enemy}: each side gets one Treant per destroyed minion");
+        }
+
+        foreach (bool creeperFirst in new[] { false, true })
+        {
+            var game = QuestLifecycleProof.Fixture();
+            var p = game.Player1;
+            End(game);
+            Play(game, p.Opponent, creeperFirst ? "FP1_002" : "GVG_076");
+            Play(game, p.Opponent, creeperFirst ? "GVG_076" : "FP1_002");
+            while (!p.Opponent.BoardZone.IsFull) Summon(p.Opponent, "CS2_182");
+            End(game);
+            Play(game, p, "FP1_019");
+            Core2026Proof.Check(p.BoardZone.IsEmpty && p.Opponent.BoardZone.IsFull
+                && p.Opponent.BoardZone.Count(m => m.Card.Id == "FP1_019t" && m.Health == 2) == (creeperFirst ? 7 : 5)
+                && p.Opponent.BoardZone.Count(m => m.Card.Id == "FP1_002t" && m.Health == 1) == (creeperFirst ? 0 : 2),
+                $"Poison Seeds: full enemy board, Creeper played first={creeperFirst}");
         }
     }
 
@@ -62,6 +81,59 @@ internal static class BatchCardGameplayProof
             End(game);
             End(game);
         }
+
+        while (!p.BoardZone.IsFull) Summon(p, "CS2_182");
+        for (int i = 0; i < 3; i++) Play(game, p, "CS2_008", p.Opponent.Hero);
+        Core2026Proof.Check(weapon[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0 && weapon[GameTag.CUSTOM_KEYWORD_EFFECT] == 0
+            && p.BoardZone.Count(m => m.Card.Id == "LOOT_209t") == 2, "Dragon Soul resets both counters on a full board");
+        Kill(game, yeti);
+        for (int i = 0; i < 3; i++) Play(game, p, "CS2_008", p.Opponent.Hero);
+        Core2026Proof.Check(p.BoardZone.IsFull && p.BoardZone.Last().Card.Id == "LOOT_209t"
+            && p.BoardZone.Last().AttackDamage == 5 && p.BoardZone.Last().Health == 5
+            && weapon[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0 && weapon[GameTag.CUSTOM_KEYWORD_EFFECT] == 0,
+            "Dragon Soul summons a 5/5 after opening a slot and casting three more spells in the same turn");
+    }
+
+    private static void LocationDefinitionCompatibility()
+    {
+        var legacy = Cards.FromId("FIR_907").Clone();
+        legacy.Power = new Power { LocationActivation = new LocationActivation {
+            Task = legacy.Power.LocationActivation.Task,
+            Target = LocationTargetKind.Minion,
+            RequiresFreeSlot = true
+        } };
+        string legacyEncoded = SnapshotCodec.EncodeDefinition(legacy, detached: true);
+        byte[] legacyRaw = Convert.FromBase64String(legacyEncoded);
+        Core2026Proof.Check(!(legacyRaw.Length >= 3 && legacyRaw[0] == 255 && legacyRaw[1] == 255 && legacyRaw[2] == 8),
+            "default ClearsSlotBeforeFinalEffect keeps pre-v8 definition wire format");
+        var decodedLegacy = SnapshotCodec.DecodeDefinition(legacyEncoded);
+        var legacyActivation = decodedLegacy.Power.LocationActivation;
+        Core2026Proof.Check(decodedLegacy.Id == "FIR_907" && legacyActivation.Target == LocationTargetKind.Minion
+            && legacyActivation.RequiresFreeSlot && legacyActivation.Task != null
+            && !legacyActivation.ClearsSlotBeforeFinalEffect
+            && SnapshotCodec.EncodeDefinition(decodedLegacy, detached: true) == legacyEncoded,
+            "pre-v8 LocationActivation decodes Target/RequiresFreeSlot cleanly and defaults ClearsSlotBeforeFinalEffect to false");
+
+        foreach (var loc in Cards.All.Where(c => c.Power?.LocationActivation != null
+            && !c.Power.LocationActivation.ClearsSlotBeforeFinalEffect))
+        {
+            string encoded = SnapshotCodec.EncodeDefinition(loc, detached: true);
+            byte[] raw = Convert.FromBase64String(encoded);
+            Core2026Proof.Check(!(raw.Length >= 3 && raw[0] == 255 && raw[1] == 255 && raw[2] == 8),
+                loc.Id + " stays on pre-v8 definition wire format");
+            var roundTrip = SnapshotCodec.DecodeDefinition(encoded);
+            Core2026Proof.Check(roundTrip.Power.LocationActivation.Target == loc.Power.LocationActivation.Target
+                && roundTrip.Power.LocationActivation.RequiresFreeSlot == loc.Power.LocationActivation.RequiresFreeSlot
+                && !roundTrip.Power.LocationActivation.ClearsSlotBeforeFinalEffect,
+                loc.Id + " pre-v8 LocationActivation round-trips cleanly");
+        }
+
+        string current = SnapshotCodec.EncodeDefinition(Cards.FromId("FIR_907"), detached: true);
+        var restored = SnapshotCodec.DecodeDefinition(current);
+        Core2026Proof.Check(Convert.FromBase64String(current).Take(3).SequenceEqual(new byte[] { 255, 255, 8 })
+            && restored.Power.LocationActivation.ClearsSlotBeforeFinalEffect
+            && !restored.Power.LocationActivation.RequiresFreeSlot && SnapshotCodec.EncodeDefinition(restored) == current,
+            "version 8 preserves Amirdrassil's new final-charge slot rule");
     }
 
     private static void Amirdrassil()
@@ -121,6 +193,9 @@ internal static class BatchCardGameplayProof
             Generic.AddEnchantmentBlock(game, health, p.Hero, first);
             Generic.AddEnchantmentBlock(game, health, p.Hero, first);
             Generic.AddEnchantmentBlock(game, stats, p.Hero, first, 3);
+            Effects.SetCost(1).ApplyTo(first);
+            Core2026Proof.Check(first.Cost == 1 && ((Minion)first).AttackDamage == first.Card.ATK + 3
+                && ((Minion)first).Health == first.Card.Health + 7, "first half has stat and cost buffs before combining");
             int firstId = first.Id;
 
             game = Game.LoadSnapshot(game.SaveSnapshot());
@@ -132,20 +207,19 @@ internal static class BatchCardGameplayProof
                 {
                     var second = p.HandZone.Single(c => c.Id != firstId);
                     Generic.AddEnchantmentBlock(game, stats, p.Hero, second, 1, 2);
+                    Effects.SetCost(2).ApplyTo(second);
+                    Core2026Proof.Check(second.Cost == 2 && ((Minion)second).AttackDamage == second.Card.ATK + 1
+                        && ((Minion)second).Health == second.Card.Health + 2, "second half has stat and cost buffs before combining");
                 }
             }
 
             var combined = (Minion)p.HandZone.Single();
-            Core2026Proof.Check(combined.Card.Id == "TLC_817t5" && combined.AttackDamage == combined.Card.ATK + 3 + (both ? 1 : 0)
-                && combined.Health == combined.Card.Health + 7 + (both ? 2 : 0),
-                "Sol'etos carries additive stats from each half, including script values");
-            Core2026Proof.Check(combined.AppliedEnchantments.Count == (both ? 4 : 3)
-                && combined.AppliedEnchantments.All(e => e.Target == combined && e.Creator == p.Hero),
-                "Sol'etos receives each buff once, bound to the combined card");
-            Core2026Proof.Check(game.IdEntityDic[firstId].AppliedEnchantments.Count == 0, "consumed half releases its enchantments");
+            Core2026Proof.Check(combined.Card.Id == "TLC_817t5" && combined.Cost == 5 && combined.AttackDamage == 8
+                && combined.Health == 8 && (combined.AppliedEnchantments?.Count ?? 0) == 0,
+                $"Sol'etos combines into a fresh 5-cost 8/8 (both halves buffed={both}, history={history})");
             PlayEntity(game, p, combined);
-            Core2026Proof.Check(combined.AttackDamage == combined.Card.ATK + 3 + (both ? 1 : 0)
-                && combined.Health == combined.Card.Health + 7 + (both ? 2 : 0), "Sol'etos keeps the buffs on play");
+            Core2026Proof.Check(p.UsedMana == 5 && p.BoardZone.All(m => m.AttackDamage == 8 && m.Health == 8),
+                "Sol'etos and its Battlecry copy enter as 8/8s after paying 5 mana");
         }
     }
 }

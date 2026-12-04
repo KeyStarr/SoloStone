@@ -92,6 +92,7 @@ namespace SabberStoneCore.Model.Entities
 			}
 
             internal bool HasAuraEffects => _costEffects.Count != 0;
+            private bool HasCostCap => _costEffects.Exists(e => e.Operator == EffectOperator.CAP);
 
             internal void HashAuras(StringBuilder hash)
             {
@@ -162,7 +163,7 @@ namespace SabberStoneCore.Model.Entities
 			public int GetCost(int c)
 			{
 				// A retained transform's scalar already includes its auras; replay from the signed pre-aura input.
-				int cost = _toBeUpdated ? GetCostInternal(TransformBaseCost ?? c) : _cachedValue;
+				int cost = _toBeUpdated || HasCostCap ? GetCostInternal(TransformBaseCost ?? c) : _cachedValue;
 
 				return cost > 0 ? cost : 0;
 			}
@@ -230,6 +231,7 @@ namespace SabberStoneCore.Model.Entities
 
 				// 2. Apply cost aura effects next. (e.g. Naga Sea Witch, Sorcerer's Apprentice)
 				long wide = c;
+				int cap = int.MaxValue;
 				var effects = _costEffects;
 				for (int i = 0; includeAuras && i < effects.Count; i++)
 				{
@@ -245,6 +247,9 @@ namespace SabberStoneCore.Model.Entities
 						case EffectOperator.SET:
 							wide = e.Value;
 							break;
+						case EffectOperator.CAP:
+							cap = Math.Min(cap, e.Value);
+							break;
 						default:
 							throw new ArgumentOutOfRangeException();
 					}
@@ -253,6 +258,7 @@ namespace SabberStoneCore.Model.Entities
 				// 3. Lastly apply Adaptive Cost Effect (e.g. Giants)
 				c = AttributeArithmetic.Clamp(wide);
 				c = GeneratedDefinitionRules.ApplyAdaptive(_adaptiveCostEffect, c);
+				c = Math.Min(c, cap);
 
                 // Overlay evaluation must not overwrite HEAD's permanent cache (notably SET auras).
                 if (cache)

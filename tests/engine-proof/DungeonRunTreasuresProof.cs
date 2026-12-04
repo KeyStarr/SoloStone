@@ -1,6 +1,7 @@
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -153,6 +154,60 @@ internal static class DungeonRunTreasuresProof
         var exact = Add(scepter.Player1, "CS2_155");
         scepter.AuraUpdate();
         Check(cheap.Cost == 4 && exact.Cost == 5, "Scepter distinguishes minions below and at the threshold");
+        Effects.AddCost(4).ApplyTo(cheap);
+        Check(cheap.Cost == 5, "Scepter caps the same Yeti when its cost rises from 4 to 8");
+        Effects.SetCost(1).ApplyTo(cheap);
+        Check(cheap.Cost == 1, "Scepter leaves that Yeti at 1 after a downward crossing");
+        PlayEntity(scepter, scepter.Player1, cheap);
+        Check(scepter.Player1.UsedMana == 1, "Scepter pays the new lower cost");
+
+        var p1 = scepter.Player1;
+        var yeti = Cards.FromId("CS2_182");
+        var ogre = Cards.FromId("CS2_200");
+        foreach (bool inDeck in new[] { false, true })
+        {
+            var held = inDeck ? p1.DeckZone.AddGenerated(yeti, p1.Hero) : Add(p1, yeti.Id);
+            scepter.AuraUpdate();
+            Check(held.Cost == 4, "Yeti cost cached before transform");
+            Check(Generic.ChangeEntityBlock(p1, held, ogre, false) == held, "same-type transform keeps the entity");
+            scepter.AuraUpdate();
+            Check(held.Card == ogre && held.Cost == 5, $"Scepter caps transformed Ogre (in deck={inDeck})");
+            Effects.ReduceCost(1).ApplyTo(held);
+            Generic.ChangeEntityBlock(p1, held, yeti, false);
+            scepter.AuraUpdate();
+            Check(held.Card == yeti && held.Cost == 3, $"transform back preserves -1 cost modifier (in deck={inDeck})");
+        }
+
+        var orb = Fight("LOOTA_824");
+        var fireball = orb.Player1.DeckZone.AddGenerated(Cards.FromId("CS2_029"), orb.Player1.Hero);
+        var clone = orb.CloneExact();
+        foreach (var game in new[] { clone, orb })
+        {
+            var owner = game.Player1;
+            var generated = owner.DeckZone.Single(card => card.Id == fireball.Id);
+            game.AuraUpdate();
+            Check(generated.Cost == 3, "Orb preserves pending deck aura work across CloneExact");
+            Generic.Draw(owner, generated);
+            game.AuraUpdate();
+            PlayEntity(game, owner, generated, owner.Opponent.Hero);
+            Check(owner.UsedMana == 3, "pending deck aura charges 3 for Fireball after draw in both games");
+        }
+
+        foreach (string id in new[] { "CS1_112", "CORE_CS1_112" })
+        {
+            orb = Fight("LOOTA_824", Enumerable.Repeat(id, 12).ToArray(), hero: CardClass.PRIEST);
+            var owner = orb.Player1;
+            var nova = owner.DeckZone.TopCard;
+            int deckCost = nova.Cost;
+            Check(Generic.Draw(owner, nova) == nova, "Holy Nova draws from the discounted deck list");
+            orb.AuraUpdate();
+            int drawnCost = nova.Cost;
+            PlayEntity(orb, owner, nova);
+            int paid = orb.HistoryFacts.Query.LatestPlay(nova.Id).PaidCost;
+            Check(deckCost == nova.Card.Cost - 1 && drawnCost == deckCost && paid == deckCost && owner.UsedMana == paid,
+                $"{id}: deck-list cost {deckCost}, drawn cost {drawnCost}, mana paid {paid}");
+            Console.WriteLine($"PASS Orb Holy Nova {id}: deck-list {deckCost}, drawn {drawnCost}, paid {paid}");
+        }
     }
 
 }
