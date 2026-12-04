@@ -411,10 +411,15 @@ else
             .SequenceEqual(new[] { "__0", "__result" }))
         failures.Add("ProofCardPlayable: invalid exact string-overload Harmony prefix signature");
 }
+var qualifiedSignatures = new TypeNames(qualified: true);
 foreach (var (typeName, methodName, patchType, patchName) in hooks)
 {
     var original = (typeName, methodName) switch
     {
+        ("CollectionManager", "FilterOutCardWithCoreOrWondersCounterparts") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "System.Collections.Generic.List`1<CollectibleCard>" }, "System.Void", qualifiedSignatures),
+        ("Options", "SetBool") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Option", "System.Boolean" }, "System.Void", qualifiedSignatures),
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String", "TAG_PREMIUM", "CardValueDbfRecord&" }, "CardValue", signatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
@@ -1786,8 +1791,8 @@ static MethodDefinition Method(MetadataReader reader, string typeName, string me
 }
 static MethodDefinition MethodSignature(MetadataReader reader, string typeName, string methodName, string[] parameterTypes, string returnType, TypeNames signatures)
 {
-    return reader.TypeDefinitions.Select(reader.GetTypeDefinition).Where(t => reader.GetString(t.Name) == typeName)
-        .SelectMany(type => type.GetMethods()).Select(reader.GetMethodDefinition).Single(method => reader.GetString(method.Name) == methodName
+    return reader.TypeDefinitions.Where(handle => signatures.GetTypeFromDefinition(reader, handle, 0) == typeName)
+        .SelectMany(handle => reader.GetTypeDefinition(handle).GetMethods()).Select(reader.GetMethodDefinition).Single(method => reader.GetString(method.Name) == methodName
         && method.DecodeSignature(signatures, (object)null).ParameterTypes.SequenceEqual(parameterTypes)
         && method.DecodeSignature(signatures, (object)null).ReturnType == returnType);
 }
@@ -1830,11 +1835,26 @@ static HashSet<string> UserStrings(MetadataReader reader)
 static Parameter[] Parameters(MetadataReader reader, MethodDefinition method) => method.GetParameters()
     .Select(reader.GetParameter).Where(p => p.SequenceNumber != 0).OrderBy(p => p.SequenceNumber).ToArray();
 
-sealed class TypeNames : ISignatureTypeProvider<string, object>
+sealed class TypeNames(bool qualified = false) : ISignatureTypeProvider<string, object>
 {
-    public string GetPrimitiveType(PrimitiveTypeCode code) => code.ToString();
-    public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte kind) => reader.GetString(reader.GetTypeDefinition(handle).Name);
-    public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte kind) => reader.GetString(reader.GetTypeReference(handle).Name);
+    public string GetPrimitiveType(PrimitiveTypeCode code) => (qualified ? "System." : "") + code;
+    public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte kind)
+    {
+        var type = reader.GetTypeDefinition(handle);
+        var parent = type.GetDeclaringType();
+        return qualified && !parent.IsNil
+            ? GetTypeFromDefinition(reader, parent, kind) + "+" + reader.GetString(type.Name)
+            : Name(reader, type.Namespace, type.Name);
+    }
+    public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte kind)
+    {
+        var type = reader.GetTypeReference(handle);
+        return qualified && type.ResolutionScope.Kind == HandleKind.TypeReference
+            ? GetTypeFromReference(reader, (TypeReferenceHandle)type.ResolutionScope, kind) + "+" + reader.GetString(type.Name)
+            : Name(reader, type.Namespace, type.Name);
+    }
+    private string Name(MetadataReader reader, StringHandle space, StringHandle name) =>
+        (qualified && !space.IsNil ? reader.GetString(space) + "." : "") + reader.GetString(name);
     public string GetTypeFromSpecification(MetadataReader reader, object context, TypeSpecificationHandle handle, byte kind) => reader.GetTypeSpecification(handle).DecodeSignature(this, context);
     public string GetGenericInstantiation(string genericType, ImmutableArray<string> arguments) => genericType + "<" + string.Join(",", arguments) + ">";
     public string GetSZArrayType(string type) => type + "[]";

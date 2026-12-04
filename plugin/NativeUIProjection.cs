@@ -198,16 +198,14 @@ internal static class NativeUIProjection
     internal static int DeckCopyCount(IEnumerable<string> ids, string cardId) =>
         ids.Count(id => LocalCardCatalog.CopyGroup(id) == LocalCardCatalog.CopyGroup(cardId));
 
-    // #184: offline the client's own reprint merge (CollectionManager.FilterOutCardWithCoreOrWondersCounterparts) never
-    // fires, because a Core reprint's set tag reads INVALID without server timings, so a save that owns a Wild Classic
-    // printing and its Core reprint (every owned Classic copy grants it, #87) listed two cards with one name. The Classic
-    // printing folds away once the Core reprint is owned at its full playset for that version: below that the Classic tile
-    // still completes the playset for deck building, exactly as retail's own counterpart filter keeps it.
-    internal static bool MergesIntoCoreReprint(string cardId, int premium, Func<string, int, int> ownedCount)
+    // #184: offline the client's Core set tag reads INVALID without server timings, so its counterpart filter misses
+    // Classic reprints. Use the filtered tile count for the same premium, or -1 when that tile is absent.
+    internal static bool MergesIntoCoreReprint(string cardId, int premium, int classicOwned, Func<string, int, int> listedOwnedCount)
     {
         if (cardId == null || !LocalProfile.ClassicReprints.TryGetValue(cardId, out string core)) return false;
-        int owned = ownedCount(core, premium);
-        return owned > 0 && owned >= LocalCrafting.Playset(core);
+        int coreOwned = listedOwnedCount(core, premium);
+        if (coreOwned < 0) return false;
+        return coreOwned >= LocalCrafting.Playset(core) || (coreOwned > 0 && classicOwned == 0);
     }
 
     // Retail caps the native deck tray at 27 decks (DeckTrayDeckListContent 27 slots + 2 spare sections, picker pages

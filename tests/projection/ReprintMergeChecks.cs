@@ -12,30 +12,56 @@ internal static class ReprintMergeChecks
         Check(LocalProfile.ClassicReprints.TryGetValue("CS2_024", out string frostboltCore) && frostboltCore == "CORE_CS2_024",
             "Classic Frostbolt maps to its Core reprint");
 
-        // A save that owns the Classic playset always owns the Core reprint at full playset (#87 grant): one entry.
-        Check(NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, (id, premium) => id == "CORE_CS2_024" ? 2 : 0),
+        // Retail's FilterOutCardWithCoreOrWondersCounterparts compares the two printings' owned counts from the tiles
+        // the search kept; Listed answers from that filtered result and -1 marks a tile the search removed.
+        Func<string, int, int> Listed(params (string Id, int Premium, int Owned)[] tiles) => (id, premium) =>
+        {
+            foreach (var tile in tiles)
+                if (tile.Id == id && tile.Premium == premium) return tile.Owned;
+            return -1;
+        };
+        // Core at its full playset folds the Classic printing away (a save owning the Classic playset always holds the
+        // Core reprint at full playset too, #87 grant, so the reported duplicate collapses to one entry).
+        Check(NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 2, Listed(("CS2_024", 0, 2), ("CORE_CS2_024", 0, 2)))
+            && NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 2, Listed(("CS2_024", 0, 2), ("CORE_CS2_024", 0, 3))),
             "fully owned Core reprint folds the Classic printing away");
-        // Below the playset the Classic tile stays: it still completes the copy-group playset for deck building,
-        // exactly as retail's FilterOutCardWithCoreOrWondersCounterparts keeps it.
-        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, (id, premium) => id == "CORE_CS2_024" ? 1 : 0),
-            "partial Core reprint keeps the Classic tile");
-        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, (id, premium) => 0),
+        // Below the playset with a Classic copy owned, both tiles stay: the Classic tile still completes the copy-group
+        // playset for deck building, exactly as retail's counterpart filter keeps it (1 Core + 1 Classic, 1 + 2).
+        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 1, Listed(("CS2_024", 0, 1), ("CORE_CS2_024", 0, 1)))
+            && !NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 2, Listed(("CS2_024", 0, 2), ("CORE_CS2_024", 0, 1))),
+            "partial Core reprint keeps the Classic tile a player still owns");
+        // Only the Core side owned below the playset (1 non-Legendary Core copy + 0 Classic): retail folds the unowned
+        // Classic tile, whose copies the Core tile already covers.
+        Check(NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 0, Listed(("CS2_024", 0, 0), ("CORE_CS2_024", 0, 1))),
+            "unowned Classic printing folds below the Core playset");
+        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 1, Listed(("CS2_024", 0, 1), ("CORE_CS2_024", 0, 0)))
+            && !NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 0, Listed(("CS2_024", 0, 0), ("CORE_CS2_024", 0, 0))),
             "unowned Core reprint keeps the Classic tile");
-        // Versions merge per version, as the native counterpart filter compares the same premium type.
-        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, (id, premium) => id == "CORE_CS2_024" && premium == 1 ? 1 : 0)
-            && NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, (id, premium) => id == "CORE_CS2_024" && premium == 1 ? 2 : 0),
-            "golden printings fold only at their own playset");
+        // The Core tile must be in the filtered result: retail walks that list, so a search without it (Legacy-only,
+        // craftable-only) keeps the Classic printing even at full Core ownership or with the Classic side unowned.
+        Check(!NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 2, Listed(("CS2_024", 0, 2)))
+            && !NativeUIProjection.MergesIntoCoreReprint("CS2_024", 0, 0, Listed(("CS2_024", 0, 0))),
+            "a search without the Core tile keeps the Classic printing");
+        // Apply the same ownership rule to Golden tiles. A Normal-only Core tile cannot hide Golden Classic.
+        Check(NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, 0, Listed(("CS2_024", 1, 0), ("CORE_CS2_024", 1, 2)))
+            && NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, 0, Listed(("CS2_024", 1, 0), ("CORE_CS2_024", 1, 1)))
+            && !NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, 1, Listed(("CS2_024", 1, 1), ("CORE_CS2_024", 1, 1)))
+            && !NativeUIProjection.MergesIntoCoreReprint("CS2_024", 1, 1, Listed(("CS2_024", 1, 1), ("CS2_024", 0, 2), ("CORE_CS2_024", 0, 2))),
+            "golden printings fold according to same-premium ownership");
         // A legendary pair folds at one copy.
         string legendaryClassic = LocalProfile.ClassicReprints.First(pair =>
             LocalCrafting.Playset(pair.Value) == 1 && LocalCrafting.Playset(pair.Key) == 1).Key;
-        Check(NativeUIProjection.MergesIntoCoreReprint(legendaryClassic, 0,
-            (id, premium) => id == LocalProfile.ClassicReprints[legendaryClassic] ? 1 : 0),
+        Check(NativeUIProjection.MergesIntoCoreReprint(legendaryClassic, 0, 1,
+                Listed((legendaryClassic, 0, 1), (LocalProfile.ClassicReprints[legendaryClassic], 0, 1)))
+            && !NativeUIProjection.MergesIntoCoreReprint(legendaryClassic, 0, 1,
+                Listed((legendaryClassic, 0, 1), (LocalProfile.ClassicReprints[legendaryClassic], 0, 0))),
             "legendary reprint folds at its single-copy playset");
-        // Cards without a Core reprint, the reprint itself, and unknown ids never merge.
-        Check(!NativeUIProjection.MergesIntoCoreReprint("CORE_CS2_024", 0, (id, premium) => int.MaxValue)
-            && !NativeUIProjection.MergesIntoCoreReprint("EX1_277", 0, (id, premium) => int.MaxValue)
-            && !NativeUIProjection.MergesIntoCoreReprint(null, 0, (id, premium) => int.MaxValue)
-            && !NativeUIProjection.MergesIntoCoreReprint("CORE_DRG_107", 0, (id, premium) => int.MaxValue),
+        // Cards without a Core reprint, the reprint itself, and unknown ids never merge, whatever the list holds.
+        Func<string, int, int> everything = (id, premium) => int.MaxValue;
+        Check(!NativeUIProjection.MergesIntoCoreReprint("CORE_CS2_024", 0, 2, everything)
+            && !NativeUIProjection.MergesIntoCoreReprint("EX1_277", 0, 2, everything)
+            && !NativeUIProjection.MergesIntoCoreReprint(null, 0, 2, everything)
+            && !NativeUIProjection.MergesIntoCoreReprint("CORE_DRG_107", 0, 2, everything),
             "Core printings, reprint-less cards and unknown ids never merge");
 
         // #184's second half: the collection explains an earn-only Core card instead of a disenchant button.

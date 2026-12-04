@@ -170,8 +170,8 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(Options), "GetBoolImpl", nameof(OnboardingOption), new[] { typeof(Option), typeof(bool).MakeByRefType() });
         // #272: the client marks its own remove-card tip seen through SetBool; keep that flag in the save.
         Hook(harmony, typeof(Options), "SetBool", nameof(MarkRemoveCardTipSeen), new[] { typeof(Option), typeof(bool) });
-        // #184: fold Wild Classic printings into their owned Core reprints in the collection's card list.
-        harmony.Patch(Required(typeof(CollectionManager), "FilterOutCardWithCoreOrWondersCounterparts"),
+        // #184: fold Wild Classic tiles into their Core counterparts within the filtered results.
+        harmony.Patch(Required(typeof(CollectionManager), "FilterOutCardWithCoreOrWondersCounterparts", new[] { typeof(List<CollectibleCard>) }),
             postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(MergeClassicReprints)));
         Hook(harmony, typeof(TutorialDeathKnightDeckBuilding), "HasSeenTutorial", nameof(DeathKnightTipSeen), new[] { typeof(GameSaveKeySubkeyId) });
         Hook(harmony, typeof(TutorialDeathKnightDeckBuilding), "SetTutorialSeen", nameof(MarkDeathKnightTipSeen), new[] { typeof(GameSaveKeySubkeyId) });
@@ -2121,19 +2121,19 @@ internal static partial class NativeUIProbe
         catch (Exception error) { log.LogWarning("NATIVE_UI remove-card tip flag not saved: " + error.Message); }
         return true;
     }
-    // #184: after the client's own counterpart merge (a no-op offline), also fold a Wild Classic printing into its Core
-    // reprint once the reprint is owned at its full playset for that version. Display only: ownership, counts and deck
-    // legality keep their per-printing truth.
+    // #184: retail compares tiles that survived the search, so Legacy-only and craftable-only results keep Classic.
     private static void MergeClassicReprints(List<CollectibleCard> __0)
     {
-        if (!active || __0 == null) return;
-        var manager = CollectionManager.Get();
-        if (manager == null) return;
+        if (!active || __0 == null || __0.Count == 0) return;
+        var listed = new Dictionary<(string, int), int>(__0.Count);
+        foreach (CollectibleCard tile in __0)
+            if (tile != null && tile.CardId != null && !listed.ContainsKey((tile.CardId, (int)tile.PremiumType)))
+                listed[(tile.CardId, (int)tile.PremiumType)] = tile.OwnedCount;
+        Func<string, int, int> listedOwnedCount = (id, premium) => listed.TryGetValue((id, premium), out int owned) ? owned : -1;
         for (int i = __0.Count - 1; i >= 0; i--)
         {
             CollectibleCard card = __0[i];
-            if (NativeUIProjection.MergesIntoCoreReprint(card?.CardId, (int)(card?.PremiumType ?? TAG_PREMIUM.NORMAL),
-                (id, premium) => manager.GetOwnedCount(id, (TAG_PREMIUM)premium)))
+            if (card != null && NativeUIProjection.MergesIntoCoreReprint(card.CardId, (int)card.PremiumType, card.OwnedCount, listedOwnedCount))
                 __0.RemoveAt(i);
         }
     }

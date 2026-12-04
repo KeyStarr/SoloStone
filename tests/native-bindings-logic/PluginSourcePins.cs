@@ -124,8 +124,9 @@ internal static class PluginSourcePins
         string probe = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProbe.cs"));
         foreach (string required in new[] {
             "Hook(harmony, typeof(Options), \"SetBool\", nameof(MarkRemoveCardTipSeen), new[] { typeof(Option), typeof(bool) })",
-            "Required(typeof(CollectionManager), \"FilterOutCardWithCoreOrWondersCounterparts\")",
+            "Required(typeof(CollectionManager), \"FilterOutCardWithCoreOrWondersCounterparts\", new[] { typeof(List<CollectibleCard>) })",
             "nameof(MergeClassicReprints)",
+            "(id, premium) => listed.TryGetValue((id, premium), out int owned) ? owned : -1",
             "Profile?.SeenRemoveCardTip ?? false" })
             if (!probe.Contains(required)) failures.Add("Collection UI fix lost its wiring: " + required);
         string profile = File.ReadAllText(Path.Combine(root, "plugin/LocalProfile.cs"));
@@ -133,7 +134,8 @@ internal static class PluginSourcePins
             "SeenRemoveCardTip = data.SeenRemoveCardTip" })
             if (!profile.Contains(required)) failures.Add("remove-card tip flag lost its save plumbing: " + required);
         string projection = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProjection.cs"));
-        foreach (string required in new[] { "case \"HAS_REMOVED_CARD_FROM_DECK\":", "internal static bool MergesIntoCoreReprint(" })
+        foreach (string required in new[] { "case \"HAS_REMOVED_CARD_FROM_DECK\":", "internal static bool MergesIntoCoreReprint(",
+            "if (coreOwned < 0) return false;" })
             if (!projection.Contains(required)) failures.Add("projection lost the collection fix: " + required);
     }
 
