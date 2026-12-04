@@ -18,10 +18,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;
-                var pool = g.HistoryFacts.Query.FriendlyDeathrattles(c.Id).Where(death =>
+                var pool = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Where(death =>
                 {
                     var definition = death.Definition.ReadDefinition();
-                    return definition.Cost >= 5 && !definition.IsSameCardAs(s.Card);
+                    return definition.Deathrattle && definition.Cost >= 5 && !definition.IsSameCardAs(s.Card);
                 }).ToArray();
                 if (pool.Length == 0) return;
                 var selected = pool.Length == 1 ? pool[0] : pool[g.Random.Next(pool.Length)];

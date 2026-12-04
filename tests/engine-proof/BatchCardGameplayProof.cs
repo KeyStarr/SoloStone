@@ -25,15 +25,17 @@ internal static class BatchCardGameplayProof
         Soletos();
         DeckPatchesTransformTrigger();
         MalorneDeathSelection();
+        FullBoardDiamondSpellstone();
         ReplayedMalorneDeathrattle();
         RemainingDeathrattleConsumers();
-        PotionHistoryEnrollment();
+        UndatakahSkipsGrantedDeathrattle();
+        ComposedHistoryEnrollment();
         CopiedCostTransform();
         HeldCostAuraOrdering();
         HeldCostAuraSupersededTransform();
         TogwaggleDeckSwap();
         KeymasterAlabasterExplicitCost();
-        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Twisting Nether shares the serialized Deathrattle order, Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), pre-v8 archive decode, archived death-selection definitions, Sol'etos (one and both halves), deck-transform Patches, Malorne death selection and replay, three additional Deathrattle consumers, potion history enrollment, copied cost transform, held-cost aura ordering, superseded queued additions, Togwaggle deck swap, Keymaster Alabaster explicit cost");
+        Console.WriteLine("PASS Poison Seeds (3 board shapes and 2 Deathrattle orders), Twisting Nether shares the serialized Deathrattle order, Dragon Soul (including full board), Amirdrassil (3 charges and definition compatibility), pre-v8 archive decode, archived death-selection definitions, Sol'etos (one and both halves), deck-transform Patches, Malorne death selection and replay, full-board Diamond Spellstone, three additional Deathrattle consumers, Da Undatakah skips granted Deathrattles, composed history enrollment, copied cost transform, held-cost aura ordering, superseded queued additions, Togwaggle deck swap, Keymaster Alabaster explicit cost");
     }
 
     private static void PoisonSeeds()
@@ -233,6 +235,20 @@ internal static class BatchCardGameplayProof
             "Twilight's Call creates no placeholder when the chosen deaths cannot fit");
     }
 
+    private static void FullBoardDiamondSpellstone()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var owner = game.Player1;
+        var spellstone = Add(owner, "LOOT_507");
+        Kill(game, Summon(owner, "EX1_165"));
+        while (!owner.BoardZone.IsFull) Summon(owner, "CS2_182");
+        int entities = game.IdEntityDic.Count;
+        int setaside = owner.SetasideZone.Count;
+        PlayEntity(game, owner, spellstone);
+        Core2026Proof.Check(owner.BoardZone.IsFull && game.IdEntityDic.Count == entities && owner.SetasideZone.Count == setaside,
+            "Diamond Spellstone on a full board creates no zoneless minion or set-aside Choose One entities");
+    }
+
     private static void ReplayedMalorneDeathrattle()
     {
         var game = QuestLifecycleProof.Fixture();
@@ -292,10 +308,40 @@ internal static class BatchCardGameplayProof
         }
     }
 
-    private static void PotionHistoryEnrollment()
+    private static void UndatakahSkipsGrantedDeathrattle()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var owner = game.Player1;
+        var ogre = Summon(owner, "CS2_200");
+        Play(game, owner, "EX1_158");
+        Kill(game, ogre);
+        Core2026Proof.Check(game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id).Single().EntityId == ogre.Id,
+            "Soul of the Forest counts as a Deathrattle on Boulderfist Ogre's recorded death");
+        var malorne = Summon(owner, "GVG_035");
+        Kill(game, malorne);
+        var undatakah = (Minion)Play(game, owner, "TRL_537");
+        Core2026Proof.Check(undatakah.AppliedEnchantments.Single(e => e.Card.Id == "TRL_537e").CapturedCard == malorne.Card,
+            "Da Undatakah captures Malorne and skips Boulderfist Ogre's granted Deathrattle");
+        Kill(game, undatakah);
+        Core2026Proof.Check(undatakah.Zone == owner.DeckZone, "Da Undatakah executes Malorne's Deathrattle without a null task");
+    }
+
+    private static void ComposedHistoryEnrollment()
     {
         var ichor = Cards.FromId("CFM_621t37");
         var ingredient = Cards.FromId("CFM_621t10");
+        var potionBase = Cards.FromId("CFM_621t11");
+        foreach (var definition in new[] {
+            Card.CreateKazakusPotion(potionBase, ichor, ingredient, modifyTags: true),
+            Card.CreateKazakusPotion(potionBase, ingredient, ichor, modifyTags: true),
+            GeneratedDefinitionRules.Creation(Cards.FromId("NEW1_023"), Cards.FromId("FP1_013")) })
+        {
+            var fresh = QuestLifecycleProof.Fixture();
+            Core2026Proof.Check(!fresh.HistoryFacts.HasConsumers, "fresh game has no history consumers");
+            Entity.FromCard(fresh.Player1, definition, zone: fresh.Player1.HandZone);
+            Core2026Proof.Check(fresh.HistoryFacts.HasConsumers, definition.Id + " enrolls history on admission into a fresh game");
+        }
+
         foreach (var potion in new[] { GeneratedDefinitionRules.Potion(ichor, ingredient),
             GeneratedDefinitionRules.Potion(ingredient, ichor) })
         {

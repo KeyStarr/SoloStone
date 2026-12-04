@@ -20,7 +20,7 @@ internal static class RavenousFelhunterProof
             var g = original.CloneExact(history: true); var p = g.Player1;
             var dead = Summon(p, eligible);
             Generic.AddEnchantmentBlock(g, Cards.FromId("CS2_009e"), p.Hero, dead);
-            if (!highCost) dead.Silence();
+            dead.Silence();
             Kill(g, dead);
             var location = LocationProofs.Location(p);
             var left = Summon(p, "CS2_171"); var source = PlayAt(g, p, id, 2); var right = Summon(p, "CS2_171");
@@ -53,12 +53,6 @@ internal static class RavenousFelhunterProof
             p.GraveyardZone.Add(Entity.FromCard(p, Cards.FromId(eligible)));
             var wrongCost = Summon(p, excluded); wrongCost.Silence(); Kill(g, wrongCost);
             var ordinary = Summon(p, highCost ? "CS2_200" : "CS2_182"); Kill(g, ordinary);
-            if (highCost)
-            {
-                var silenced = Summon(p, eligible);
-                silenced.Silence();
-                Kill(g, silenced);
-            }
             var source = (Minion)Play(g, p, id); Kill(g, source);
             Core2026Proof.Check(p.BoardZone.Count == 0, "exclude opponent deaths, discard/burn, wrong cost, non-Deathrattle and own identity");
             source = (Minion)Play(g, p, id); Kill(g, source);

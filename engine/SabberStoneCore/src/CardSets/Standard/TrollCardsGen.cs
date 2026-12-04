@@ -2826,7 +2826,8 @@ namespace SabberStoneCore.CardSets.Standard
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
                 {
                     Card enchantment = Cards.FromId("TRL_537e");
-                    foreach (var death in ComplexTask.PickDeathrattles(c, 3))
+                    foreach (var death in ComplexTask.PickDeathrattles(c, 3,
+                        death => death.Definition.ReadDefinition().Power?.DeathrattleTask != null))
                         Generic.AddEnchantmentBlock(g, enchantment, (IPlayable)s, s, 0, 0,
                             capturedCard: death.Definition.ReadDefinition());
                 })

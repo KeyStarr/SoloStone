@@ -1286,6 +1286,7 @@ namespace SabberStoneCore.Model
 		{
 			// TODO: Use placeholders
 			Card potion = firstCard.Clone();
+			potion.ConsumesHistory = firstCard.ConsumesHistory || secondCard.ConsumesHistory || thirdCard.ConsumesHistory;
 
 			potion.Text = secondCard.Text + "\n" + thirdCard.Text;
 

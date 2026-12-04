@@ -272,10 +272,11 @@ namespace SabberStoneCore.Tasks
             return minion;
         }
 
-        internal static MinionDiedFact[] PickDeathrattles(Controller owner, int count)
+        internal static MinionDiedFact[] PickDeathrattles(Controller owner, int count, Func<MinionDiedFact, bool> eligible = null)
         {
             var game = owner.Game;
-            var deaths = game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id).ToArray();
+            var pool = game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id);
+            var deaths = (eligible == null ? pool : pool.Where(eligible)).ToArray();
             if (deaths.Length > count)
             {
                 deaths = count == 1 ? new[] { deaths[game.Random.Next(deaths.Length)] }

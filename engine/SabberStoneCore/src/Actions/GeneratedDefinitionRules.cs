@@ -57,6 +57,7 @@ namespace SabberStoneCore.Actions
                 requirements[dragon.MustHaveTargetToPlay || undead.MustHaveTargetToPlay
                     ? PlayReq.REQ_TARGET_TO_PLAY : PlayReq.REQ_TARGET_IF_AVAILABLE] = 0;
             var result = Build(template, tags, dragon.Text + "\n" + undead.Text, requirements);
+            result.ConsumesHistory = dragon.ConsumesHistory || undead.ConsumesHistory;
             result.UseGeneratedTargeting();
             result.Dormant = dragon.Dormant ?? undead.Dormant; // Unpinned (owner ruling 2026-11-18, #181): a Dormant part makes the creation Dormant.
             result.Entourage = dragon.Entourage.Concat(undead.Entourage).Distinct().ToArray();

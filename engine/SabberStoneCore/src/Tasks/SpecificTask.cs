@@ -523,6 +523,7 @@ namespace SabberStoneCore.Tasks
 
 		public static ISimpleTask DiamondSpellstone(int i)
 		{
+			// Keep the callback path used by archived task lists.
 			return ComplexTask.Create(
 				new CustomTask((game, controller, source, target, stack) =>
 				{
@@ -532,13 +533,15 @@ namespace SabberStoneCore.Tasks
 						.ToArray();
 					game.OnRandomHappened(true);
 					Util.DeepCloneableRandom rnd = game.Random;
-					stack.Playables = pool
-						.OrderBy(card => rnd.Next())
-						.Take(i)
-						.Select(card => Entity.FromCard(controller, card))
-						.ToList();
-				}),
-				new SummonStackTask());
+					var selected = pool.OrderBy(card => rnd.Next()).Take(i).ToArray();
+					stack.Playables = Array.Empty<IPlayable>(); // Archived lists still run SummonStackTask after this callback.
+					foreach (var card in selected)
+					{
+						if (controller.BoardZone.IsFull) break;
+						var minion = (Minion)Entity.FromCard(controller, card);
+						Generic.SummonBlock(game, minion, -1, source);
+					}
+				}));
 		}
 
 		public static ISimpleTask Kingsbane
