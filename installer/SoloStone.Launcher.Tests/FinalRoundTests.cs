@@ -155,7 +155,7 @@ static partial class Program
         // The launch uses it, and nothing is left of the settings guard.
         string host=Source("WindowsHost.cs");
         Check(host.Contains("-uid \"+ClientIdentity.GameUid") && !host.Contains("HSNativeUIPrototype") && ClientIdentity.GameUid=="SoloStone","the installed launcher owns its uid");
-        Check(!host.Contains("Guard(") && !host.Contains("Watched") && !host.Contains("watch") && !File.Exists(Path.Combine(AppContext.BaseDirectory,"launcher-source","RegistryGuard.cs")),"the launch no longer saves, polls or restores a registry key");
+        Check(!host.Contains("Guard(") && !host.Contains("Watched") && !host.Replace("Stopwatch","").Contains("watch") && !File.Exists(Path.Combine(AppContext.BaseDirectory,"launcher-source","RegistryGuard.cs")),"the launch no longer saves, polls or restores a registry key (its Stopwatch is the launch wait's monotonic clock, #197)");
         Check(!host.Contains("D:\\\\"),"no read of the player's install folder");
         var off=new FakeLauncherOps { Resumed=ResumeOutcome.HandedOff }; new LauncherRunner(new LauncherModel(),off,Inline).Start(System.Threading.CancellationToken.None);
         Check(off.Calls.Contains("Resume") && !off.Calls.Contains("Status"),"a launcher that hands off to a helper reads no status and offers nothing");

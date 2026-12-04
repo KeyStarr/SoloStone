@@ -131,6 +131,8 @@ internal static class ClientBridge
         Patch(harmony, typeof(Network), "Concede", nameof(SendConcede));
         Patch(harmony, typeof(GameMenu), "ConcedeButtonPressed", nameof(MenuConcede));
         Patch(harmony, typeof(Network), "DisconnectFromGameServer", nameof(Disconnect));
+        // #185: the client's idle kicker is stopped at its own source (see SuppressIdleKick), not by muting the disconnect.
+        Patch(harmony, typeof(InactivePlayerKicker), "CheckInactivity", nameof(SuppressIdleKick));
         Patch(harmony, typeof(CardTextBuilder), "GetDefaultCardName", nameof(LocalCardName));
         Patch(harmony, typeof(CardTextBuilder), "GetRawCardTextInHand", nameof(LocalRawCardText), new[] { typeof(string) });
         // Pinned builder names the Soldier from the CONTROLLER's tag 4534 only; a cross-class card in hand needs its own (NativeHeraldText).
@@ -1239,19 +1241,24 @@ internal static class ClientBridge
         return false;
     }
 
-    // #185: the client's own DisconnectFromGameServer never runs, in a staged match or at the menu. An
-    // offline install has no game server to disconnect from, so the original's state change can only
-    // strand the client's reconnect UI: its idle-timeout call at the main menu flagged the client
-    // offline and left a Reconnect button that retries a server that does not exist. While a local
-    // match is staged the same suppression keeps the link's state ours (staged disconnect handling).
+    // #185: a staged local match owns the link, so the client's own disconnect never runs its original while
+    // one is up. Everywhere else the original keeps its retail meaning: the client's own cleanup for reasons such
+    // as Unload and GameCanceled must still run, exactly as before. The menu idle kick that used to strand the
+    // reconnect UI is stopped at its own source, InactivePlayerKicker.CheckInactivity (SuppressIdleKick below).
     private static bool Disconnect(Network.DisconnectReason __0)
     {
-        bool stagedMatch = staged;
+        if (!staged) return true;
         localConnected = false;
         match?.StopNpc();
-        log.LogWarning("LOCAL_DISCONNECT " + __0 + (stagedMatch ? "" : " (no staged match)"));
+        log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
     }
+
+    // #185: InactivePlayerKicker.CheckInactivity is what actually kicks an idle player after the client's idle
+    // timeout (~30 minutes at the main menu): it raises the client's fatal-error path and opens the reconnect
+    // helper dialog for a game server that does not exist offline. It never runs its original here. The kicker's
+    // Update calls it every frame, so the guard stays trivial, silent and allocation-free.
+    private static bool SuppressIdleKick() => false;
 
     private static bool DropSend(int __0, IProtoBuf __1, Action __2)
     {

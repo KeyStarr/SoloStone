@@ -3,13 +3,23 @@ using System.IO;
 
 namespace SoloStone
 {
-    // Windows reported "permission was cancelled" (error 1223), or the prompt timed out, for the firewall step. Nothing else was changed:
-    // setup keeps the copy, and uninstall stops before it removes anything (the rules go first).
+    // Windows reported "permission was cancelled" (error 1223), or the prompt timed out, for the firewall step.
+    // Nothing else was changed: setup keeps the copy, and uninstall stops before it removes anything (the rules go
+    // first). With many copied executables the plan is several elevated batches, each its own UAC prompt (#236):
+    // a later prompt can be declined after an earlier batch already changed rules, so the partial constructor says
+    // what actually happened instead of claiming nothing was removed.
     public sealed class FirewallCancelledException : InvalidOperationException
     {
         public const string RemovingText = "Permission wasn't given, so nothing was removed. Click Uninstall again.";
-        public FirewallCancelledException(bool removing=false) : base(removing ? RemovingText
-            : "Firewall permission was cancelled. SoloStone was kept, but can't start until the firewall rules are added.") { }
+        public FirewallCancelledException(bool removing=false) : base(Cancelled(removing,0,1)) { }
+        public FirewallCancelledException(bool removing,int finished,int total) : base(Cancelled(removing,finished,total)) { }
+        static string Cancelled(bool removing,int finished,int total) {
+            if(finished<=0) return removing ? RemovingText
+                : "Firewall permission was cancelled. SoloStone was kept, but can't start until the firewall rules are added.";
+            return removing
+                ? "Permission wasn't given after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules were already removed. Click Uninstall again to finish."
+                : "Firewall permission was cancelled after "+finished+" of "+total+" permission steps, so some SoloStone firewall rules are already in place. SoloStone was kept; start it again so every rule is added.";
+        }
     }
     public static class Messages
     {

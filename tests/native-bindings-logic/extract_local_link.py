@@ -11,7 +11,11 @@ Path(sys.argv[1]).write_text(
     "internal static partial class ClientLinkTests {\n"
     + text[start:end] + "\n"
     "}\n"
-    "internal static class Network { internal enum DisconnectReason { Idle, Timeout, Unknown } }\n"
+    # The pinned client's own enum (Assembly-CSharp Network+DisconnectReason), member for member, so the
+    # boundary tests can only spell reasons that exist: there is no Idle or Timeout member to hide behind.
+    "internal static class Network { internal enum DisconnectReason {\n"
+    "Unload, GameState_Restart, EndGameScreen, GameState_Reconnect, DALA_Tavern, ULDA_Dungeon, ULDA_Tavern,\n"
+    "TB_BaconShop_Tutorial, TB_RoadToNR_Tavern, Network_Unreachable, DisconnectAfterFailedPings, GameCanceled, LeaveSpectator } }\n"
     "}\n",
     encoding="utf-8",
 )

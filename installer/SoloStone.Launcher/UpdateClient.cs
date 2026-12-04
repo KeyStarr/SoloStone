@@ -35,13 +35,16 @@ namespace SoloStone
                     return "The system proxy could not be reached. Check Windows proxy settings, then try again.";
                 var refused=web.Response as HttpWebResponse;
                 if(refused!=null && (int)refused.StatusCode==407)
-                    return "The system proxy refused the update check without a sign-in (407). Download the update from the SoloStone releases page, or exempt SoloStone in the proxy.";
+                    return ProxySignInRequired;
                 return "The network or GitHub is not reachable.";
             }
             if(error is InvalidOperationException) return error.Message;
             if(error is IOException || error is UnauthorizedAccessException) return "A file could not be written. Check available space on this drive.";
             return "The network or GitHub is not reachable.";
         }
+        // The proxy answered 407: it wants a sign-in SoloStone never sends. One sentence for both shapes it
+        // arrives in: a WebException from the transport, and the HttpReply WebHttp.Get returns for it.
+        public const string ProxySignInRequired="The system proxy refused the update check without a sign-in (407). Download the update from the SoloStone releases page, or exempt SoloStone in the proxy.";
     }
     public sealed class WebHttp : IHttp
     {
@@ -51,7 +54,12 @@ namespace SoloStone
         // credentials are ever offered to the proxy or the site. A loopback URL (the lab mock) stays direct.
         internal static IWebProxy SystemProxy(Uri url) {
             try {
-                if(IPAddress.TryParse(url.Host,out var address) && address.Equals(IPAddress.Loopback)) return null;
+#if SOLOSTONE_TEST_HOOKS
+                // The same loopback predicate UpdateClient.AllowedTestUrl uses (127.0.0.1, localhost, [::1]):
+                // the lab mock stays direct, whatever spelling it was given. A release build never sees a
+                // loopback URL (every one is a pinned HTTPS GitHub host), so this lives with the hook.
+                if(url.IsLoopback) return null;
+#endif
                 return WebRequest.GetSystemWebProxy();
             } catch(InvalidOperationException) { return null; }
         }
@@ -136,6 +144,9 @@ namespace SoloStone
                 catch(WebException) { cancel.ThrowIfCancellationRequested(); throw; }
                 cancel.ThrowIfCancellationRequested();
                 if(reply.Status==200) return reply;
+                // 407 arrives here as a reply, not a WebException, so Tls.Describe never saw it: name the proxy
+                // sign-in plainly instead of "Update server answered 407".
+                if(reply.Status==407) throw new InvalidOperationException(Tls.ProxySignInRequired);
                 if(reply.Status!=301 && reply.Status!=302 && reply.Status!=303 && reply.Status!=307 && reply.Status!=308)
                     throw new InvalidOperationException("Update server answered "+reply.Status+".");
                 if(hops==MaxRedirects || string.IsNullOrEmpty(reply.Location) || !Uri.TryCreate(url,reply.Location,out Uri next))

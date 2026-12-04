@@ -185,6 +185,40 @@ static partial class Program
             FsOps.DeleteTree(f.Base);
         }
     }
+    // #186 follow-up (review round): a player following the old advice sets client.config read-only. That must not
+    // break a later cross-volume update: the swap clears the read-only attribute on every file it deletes or
+    // replaces, on both ends of a cross-volume move. The committed refusal now recommends the tracker exclusion.
+    static void ReadOnlyConfigUpdate(string temp) {
+        var f=NewFixture(temp); f.Host.SameVolume=(a,b)=>false; // force the copy+delete path of MoveFile
+        string config=Path.Combine(f.Client,"client.config");
+        // The delete helper itself: a read-only file goes, and only that file.
+        string victim=Path.Combine(temp,"read-only-victim-"+Guid.NewGuid().ToString("N"));
+        File.WriteAllText(victim,"locked"); File.SetAttributes(victim,FileAttributes.ReadOnly);
+        Check(new FileInfo(victim).IsReadOnly,"the fixture really is read-only (Unix maps the attribute to a write bit)");
+        Atomic.DeleteWritable(victim);
+        Check(!File.Exists(victim),"a read-only file is deleted after its attribute is cleared");
+        Atomic.DeleteWritable(Path.Combine(temp,"absent-"+Guid.NewGuid().ToString("N")));
+        Check(true,"deleting an absent file is a no-op");
+        // A cross-volume swap whose new payload rewrites client.config, over the read-only old one.
+        string work=Path.Combine(f.Base,"build-ro");
+        var payload=WriteAppTree(work,"2.0.0",15,"plugin 2.0.0",new[]{"NewOnly.dll"},new[]{"BepInEx/plugins/newextra.dll"});
+        File.WriteAllText(Path.Combine(work,"payload","client.config"),"rewritten by the new release");
+        payload.Files["client.config"]=Hashes.FileHash(Path.Combine(work,"payload","client.config"));
+        Json.Save(Path.Combine(work,"payload.json"),payload);
+        string zip=Path.Combine(f.Base,"release-ro.zip");
+        if(File.Exists(zip)) File.Delete(zip);
+        ZipFile.CreateFromDirectory(work,zip);
+        var latest=Latest(zip,"2.0.0");
+        File.SetAttributes(config,FileAttributes.ReadOnly);
+        Check(new FileInfo(config).IsReadOnly,"the installed client.config is read-only before the update");
+        var engine=f.Engine(); engine.Stage(zip,latest); f.Host.HelperResult=null;
+        var result=engine.Apply(latest,false); result=f.Host.HelperResult??result;
+        Check(result.Outcome==UpdateOutcome.Swapped,"a read-only client.config does not stop a cross-volume update: "+result.Message);
+        var after=new FileInfo(config);
+        Check(File.ReadAllText(config)=="rewritten by the new release" && !after.IsReadOnly,"the new client.config is in place and writable again");
+        Check(InstallRecord.Load(f.Root).ReleaseVersion=="2.0.0","the record names the new version");
+        FsOps.DeleteTree(f.Base);
+    }
     // Who may do what after a kill: the app folder's launcher hands off, and refuses plainly when nothing can help.
     static void HandOffRules(string temp) {
         // Old launcher, swap cut short: the staged launcher finishes the undo.
@@ -680,6 +714,7 @@ static partial class Program
         CrashMatrix(temp,true,AfterCrash.SetupRerun);
         CrashMatrix(temp,true,AfterCrash.Uninstall);
         IdenticalLauncher(temp);
+        ReadOnlyConfigUpdate(temp);
         HandOffRules(temp);
         PendingHealthTests(temp);
         HealthTests(temp);

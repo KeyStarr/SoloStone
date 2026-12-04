@@ -192,6 +192,52 @@ static partial class Program
             && multiple[0].Arguments.Contains(" && \""+netsh+"\" advfirewall firewall add"),"every fixed EXE deleted then added, with add failure stopping chain");
         record.Files.Remove(helper);
         FirewallChunkTests(record);
+        FirewallPartialPromptTests(record);
+    }
+    // #236 review: several elevated batches mean several UAC prompts. A later prompt declined or failed after an
+    // earlier batch finished must be reported as the partial change it is, never as "nothing was removed"; and a
+    // retry re-executes the whole plan (deletes first), so a part-finished state repairs itself.
+    static void FirewallPartialPromptTests(InstallRecord record) {
+        string temp=Path.GetDirectoryName(record.Root);
+        Check(new FirewallCancelledException(true).Message==FirewallCancelledException.RemovingText
+            && new FirewallCancelledException(false).Message.Contains("can't start until the firewall rules are added"),
+            "a first-prompt cancel keeps the original sentences");
+        var removePartial=new FirewallCancelledException(true,1,2).Message;
+        Check(!removePartial.Contains("nothing was removed") && removePartial.Contains("1 of 2") && removePartial.Contains("already removed") && removePartial.Contains("Uninstall again"),
+            "declining the second of two uninstall prompts says some rules were already removed");
+        var applyPartial=new FirewallCancelledException(false,1,2).Message;
+        Check(applyPartial.Contains("1 of 2") && applyPartial.Contains("already in place") && !applyPartial.Contains("nothing was removed"),
+            "declining the second of two apply prompts says some rules are already in place");
+        Check(FirewallPlan.ChangesFailed(true,0,2)=="Firewall changes failed. The copy will not launch until protection is verified.",
+            "a first-batch failure keeps the original sentence");
+        string removeFailed=FirewallPlan.ChangesFailed(false,1,2);
+        Check(removeFailed.Contains("1 of 2") && removeFailed.Contains("already removed") && removeFailed.Contains("Uninstall again"),
+            "a second-batch uninstall failure says what is left to remove");
+        string applyFailed=FirewallPlan.ChangesFailed(true,1,3);
+        Check(applyFailed.Contains("1 of 3") && applyFailed.Contains("already in place") && applyFailed.Contains("protection is verified"),
+            "a second-batch apply failure says what is in place and what still blocks the copy");
+        // Retry: the plan is a pure function of the record and its batches carry their own deletes, so a retry
+        // re-runs every batch and repairs a part-finished state.
+        var many=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=Path.Combine(temp,"partial-root"),
+            ClientPath=Path.Combine(temp,"another quite long installation folder for the copied game","nested one level deeper still","client"),
+            Files=new Dictionary<string,string>() };
+        for(int i=0;i<40;i++)
+            many.Files["Hearthstone_Data/StreamingAssets/subfolder with a long name/module-"+i.ToString("00")+"/copied executable with a longer name-"+i.ToString("00")+".exe"]=new string('A',64);
+        many.Files["Hearthstone.exe"]=new string('B',64);
+        string system=Path.Combine(Path.GetDirectoryName(record.Root),"Windows tools","System32");
+        foreach(bool apply in new[]{true,false}) {
+            var first=FirewallPlan.Elevation(many,apply,system);
+            var again=FirewallPlan.Elevation(many,apply,system);
+            Check(first.Length>1 && first.Select(FirewallPlan.CommandLine).SequenceEqual(again.Select(FirewallPlan.CommandLine)),
+                "a retry rebuilds the same batches in the same order"+(apply?"":" (removal)"));
+            foreach(var start in first)
+                Check(start.Arguments.IndexOf(" delete rule ",StringComparison.Ordinal)>=0,"every batch of a retry carries its own deletes first");
+        }
+        // The loop that counts finished batches and passes them to both stop paths.
+        string host=Source("WindowsHost.cs");
+        Check(host.Contains("int finished=0;") && host.Contains("FirewallPlan.ChangesFailed(apply,finished,starts.Length)")
+            && host.Contains("new FirewallCancelledException(!apply,finished,starts.Length)") && host.Contains("finished++;"),
+            "the elevated loop counts finished batches and reports them on cancel and on failure");
     }
     // #236: 0.3.0 refused to install firewall rules for 41 copied executables, because one cmd.exe
     // command line cannot carry them all. The plan now splits into batches, each inside cmd's limit,

@@ -84,20 +84,26 @@ namespace SoloStone
             // #236: many copied executables need one elevated command per batch, each within cmd's 8191-character limit.
             var starts=FirewallPlan.Elevation(record,apply,Environment.GetFolderPath(Environment.SpecialFolder.System));
             if(dryRun!=null) { foreach(var start in starts) dryRun(FirewallPlan.CommandLine(start)); return; }
+            // #236: each batch is its own UAC prompt. A later one can be declined or fail after an earlier one
+            // already changed rules, so the finished count rides along and the stop messages say what actually
+            // happened instead of claiming nothing was removed. Running the step again re-executes every batch,
+            // deletes first, so a part-finished state repairs itself.
+            int finished=0;
             try {
                 foreach(var start in starts) {
 #if SOLOSTONE_TEST_HOOKS
                 // The lab cannot answer a UAC prompt. The same fixed command line goes to the test driver, which runs it elevated.
-                if(TestElevation.Active) { if(TestElevation.Handoff(FirewallPlan.CommandLine(start))!=0) throw new InvalidOperationException("Firewall changes failed. The copy will not launch until protection is verified."); }
+                if(TestElevation.Active) { if(TestElevation.Handoff(FirewallPlan.CommandLine(start))!=0) throw new InvalidOperationException(FirewallPlan.ChangesFailed(apply,finished,starts.Length)); }
                 else
 #endif
                 using(var child=Process.Start(start)) {
                     child.WaitForExit();
-                    if(child.ExitCode!=0) throw new InvalidOperationException("Firewall changes failed. The copy will not launch until protection is verified.");
+                    if(child.ExitCode!=0) throw new InvalidOperationException(FirewallPlan.ChangesFailed(apply,finished,starts.Length));
                 }
+                finished++;
                 }
             } catch(Win32Exception e) when(e.NativeErrorCode==1223) {
-                throw new FirewallCancelledException(!apply);
+                throw new FirewallCancelledException(!apply,finished,starts.Length);
             }
             if(apply) VerifyFirewall(record,executables);
             else if(HasRules(record)) throw new InvalidOperationException("Some SoloStone firewall rules remain. Uninstall was stopped.");
@@ -132,6 +138,8 @@ namespace SoloStone
                 foreach(string name in new[]{"plugin-loaded.txt","save-bound.txt","save-bound.txt.tmp"}) {
                     string path=Path.Combine(reports,name); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path);
                 }
+                // The plugin's marker side files carry a unique name per write; a crash mid-write can still leave one behind.
+                foreach(string stale in Directory.GetFiles(reports,"plugin-loaded.*.tmp")) { Safety.NoLinks(stale); File.Delete(stale); }
                 LaunchGrant.Write(reports,run,grant,facts.Version);
                 var start=new ProcessStartInfo(Path.Combine(record.Client,"Hearthstone.exe")) {
                     UseShellExecute=false, WorkingDirectory=record.Client,
@@ -140,11 +148,14 @@ namespace SoloStone
                         +(previous==null?"":" -hs-profile-previous-run "+previous+" -hs-profile-relaunch-token "+token)
                         +" -logFile "+FirewallPlan.Quote(Path.Combine(reports,"Unity.log"))
                 };
+                // #197: the log baseline is read before the client starts, so an unchanged log from a previous
+                // run never counts as progress during the slow-start extension below.
+                var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));
                 DateTime started=DateTime.UtcNow; progress("Starting SoloStone…");
                 using(var client=Process.Start(start)) {
                     string identity=WindowsIdentity.GetCurrent().Name;
                     bool timedOut;
-                    if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run && lines[1]==identity,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run))) {
+                    if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run && lines[1]==identity,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run),bootLog)) {
                         // #197: the exit code read before any kill. A killed client reports a meaningless code, which mislabeled timeouts.
                         int? exitCode=client.HasExited?(int?)client.ExitCode:null;
                         if(!client.HasExited) { client.Kill(); client.WaitForExit(); }
@@ -182,20 +193,10 @@ namespace SoloStone
                 }
             }
         }
-        static bool WaitMarker(Process client,string path,Func<string[],bool> validate,int seconds,out bool timedOut,Func<bool> holding=null) {
-            // #197: the client's own log beside the marker file is the progress signal that keeps a slow first
-            // boot (BepInEx extraction, an antivirus scan) waiting instead of killing the client at the deadline.
-            string clientLog=Path.Combine(Path.GetDirectoryName(path),"Unity.log");
-            long lastLength=-1; DateTime lastWrite=DateTime.MinValue;
-            Func<bool> progressing=()=>{
-                try {
-                    if(!File.Exists(clientLog)) return false;
-                    var file=new FileInfo(clientLog);
-                    bool advanced=file.Length>lastLength || file.LastWriteTimeUtc>lastWrite;
-                    lastLength=file.Length; lastWrite=file.LastWriteTimeUtc;
-                    return advanced;
-                } catch(IOException) { return false; }
-            };
+        // log: the client's own log beside the marker, baselined before launch. Only plugin-loaded.txt gets it
+        // (#review): a save switch on an already-loaded client must still fail within its plain window, not the
+        // slow-start cap, however busy the log stays.
+        static bool WaitMarker(Process client,string path,Func<string[],bool> validate,int seconds,out bool timedOut,Func<bool> holding=null,ClientLogProgress log=null) {
             Func<LaunchWait.Poll> poll=()=>{
                 if(client.HasExited) return LaunchWait.Poll.Exited;
                 Safety.NoLinks(path);
@@ -205,8 +206,12 @@ namespace SoloStone
                 }
                 return LaunchWait.Poll.Waiting;
             };
-            return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,
-                ()=>DateTime.UtcNow,ms=>Thread.Sleep(ms),out timedOut);
+            // #197: monotonic elapsed (a Stopwatch), never the wall clock, so a system clock jump cannot
+            // shorten or extend the deadline, the hold window or the slow-start cap.
+            var clock=Stopwatch.StartNew();
+            Func<bool> progressing=log==null?null:new Func<bool>(log.Advanced);
+            return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,Health.SlowQuietSeconds,
+                ()=>clock.ElapsedMilliseconds,ms=>Thread.Sleep(ms),out timedOut);
         }
         static string ExitMessage(int code,string reports,string run,InstallRecord record) {
             switch(code) {

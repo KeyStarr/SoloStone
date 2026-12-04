@@ -66,6 +66,10 @@ static partial class Program
         var selected=WebHttp.SystemProxy(new Uri("https://github.com/owner/repo"));
         Check((request.Proxy==null)==(selected==null),"the system web proxy is selected for update requests");
         Check(WebHttp.SystemProxy(new Uri("http://127.0.0.1:9/x"))==null,"a loopback URL never detours through a proxy");
+        // #284 review: every loopback spelling stays direct, the same predicate UpdateClient.AllowedTestUrl uses.
+        Check(WebHttp.SystemProxy(new Uri("http://localhost:9/x"))==null && WebHttp.SystemProxy(new Uri("http://[::1]:9/x"))==null
+            && WebHttp.SystemProxy(new Uri("http://LOCALHOST:9/x"))==null,"localhost and [::1] stay direct too, not only 127.0.0.1");
+        Check(WebHttp.SystemProxy(new Uri("http://127.5.4.3:9/x"))==null,"any 127/8 address is loopback and stays direct");
         Check(!request.UseDefaultCredentials && request.Credentials==null && request.CookieContainer==null && !request.PreAuthenticate,
             "no default credentials, cookies or pre-auth are sent, proxy or not");
         Check(!request.AllowAutoRedirect && request.UserAgent==UpdateClient.UserAgent && !request.KeepAlive,"the transport settings are unchanged by the proxy switch");
@@ -118,6 +122,19 @@ static partial class Program
         http.Routes[RawBase+"e"]=()=>new HttpReply { Status=500 };
         Refuses(()=>client.FetchText("e",100,none),"server error refuses");
         Refuses(()=>client.FetchText("absent",100,none),"404 refuses");
+        // #284 review: the transport turns a 407 into a reply, so Follow sees it before Tls.Describe ever gets a
+        // WebException. The complete update-check path must still end in the proxy sign-in sentence.
+        http.Routes[RawBase+"p407"]=()=>new HttpReply { Status=407 };
+        Exception proxy=null;
+        try { client.FetchText("p407",100,none); } catch(InvalidOperationException e) { proxy=e; }
+        Check(proxy!=null && proxy.Message==Tls.ProxySignInRequired,"a 407 reply becomes the proxy sign-in sentence, not \"Update server answered 407\"");
+        Check(Tls.Describe(proxy).Contains("407") && Tls.Describe(proxy).Contains("proxy") && Tls.Describe(proxy).Contains("releases page"),
+            "the update line the player reads names the proxy and the way out");
+        http.Routes[RawBase+"a407"]=()=>new HttpReply { Status=302,Location="https://github.com/then407" };
+        http.Routes["https://github.com/then407"]=()=>new HttpReply { Status=407 };
+        proxy=null;
+        try { client.FetchText("a407",100,none); } catch(InvalidOperationException e) { proxy=e; }
+        Check(proxy!=null && proxy.Message==Tls.ProxySignInRequired,"a 407 after a redirect gets the same sentence");
         var cancelled=new CancellationTokenSource(); cancelled.Cancel();
         Throws<OperationCanceledException>(()=>client.FetchText("f.json",100,cancelled.Token),"cancel respected");
         using(var duringRequest=new CancellationTokenSource()) {

@@ -195,6 +195,8 @@ var hooks = new[] {
     ("BnetBar", "HandleEscapeKey", "NativeReportUI", "BeforeEscape"),
     ("BnetBar", "HandleEscapeKey", "NativeProfileSelector", "BeforeEscape"),
     ("MulliganManager", "IsCoinCard", "ClientBridge", "RecognizeStartingCoin"),
+    // #185: the menu idle kick is stopped at its own source; the pinned client must keep this exact private method.
+    ("InactivePlayerKicker", "CheckInactivity", "ClientBridge", "SuppressIdleKick"),
     ("CosmeticCoinManager", "RequestSetFavoriteCosmeticCoin", "NativeUIProbe", "SelectLocalCoin"),
     ("TransitionPopup", "EnableCancelButtonIfPossible", "NativeMatchmaking", "AllowCancel"),
     ("MatchingPopupDisplay", "OnNavigateBack", "NativeMatchmaking", "BlockBack"),

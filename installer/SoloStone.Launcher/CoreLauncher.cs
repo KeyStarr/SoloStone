@@ -79,31 +79,69 @@ namespace SoloStone
             return starts.ToArray();
         }
         public static string CommandLine(ProcessStartInfo start) => CmdQuote(start.FileName)+" "+start.Arguments;
+        // #236: what a player reads when an elevated firewall batch fails. Several batches mean several UAC
+        // prompts, and a later one can fail after an earlier one already changed rules, so the sentence says
+        // what actually happened. Running the step again is safe: every batch re-deletes its rules before adding them.
+        public static string ChangesFailed(bool apply,int finished,int total) {
+            if(finished<=0) return "Firewall changes failed. The copy will not launch until protection is verified.";
+            return "Firewall changes failed after "+finished+" of "+total+" steps finished, so some SoloStone firewall rules are already "
+                +(apply?"in place. Try setup or repair again to finish them. The copy will not launch until protection is verified."
+                       :"removed. Click Uninstall again to finish removing them.");
+        }
     }
     // The launch handshake wait (#197): the plugin's marker, with the plain deadline extended while a
-    // reason to keep waiting holds. Pure delegates and an injected clock, so the logic is testable offline.
+    // reason to keep waiting holds. Pure delegates and an injected monotonic clock, so the logic is testable offline.
     public static class LaunchWait
     {
         public enum Poll { Waiting, Ready, Bad, Exited }
         // poll: one look at the client and its marker. holding: the plugin's own check is still running
-        // (its hold window). progressing: the client is alive and its log still advances (a slow first
-        // boot: BepInEx extraction, an antivirus scan), which must not be killed at the plain deadline.
-        public static bool Wait(Func<Poll> poll,Func<bool> holding,Func<bool> progressing,int seconds,int holdSeconds,int slowSeconds,
-            Func<DateTime> now,Action<int> sleep,out bool timedOut) {
-            DateTime start=now();
-            DateTime deadline=start.AddSeconds(seconds), holdLimit=start.AddSeconds(Math.Max(seconds,holdSeconds)), slowLimit=start.AddSeconds(Math.Max(seconds,slowSeconds));
+        // (its hold window). progressing: the client's log moved since the previous sample (a slow first
+        // boot: BepInEx extraction, an antivirus scan), sampled throughout startup so nothing between two
+        // samples is missed; every move resets a short quiet window, so a log that writes once a second
+        // keeps the wait alive past the plain deadline and a log that stops ends it quietSeconds after its
+        // last change. All of it is bounded by slowSeconds. elapsed is monotonic time (a Stopwatch), never
+        // the wall clock: a system clock jump must not shorten or extend the wait.
+        public static bool Wait(Func<Poll> poll,Func<bool> holding,Func<bool> progressing,int seconds,int holdSeconds,int slowSeconds,int quietSeconds,
+            Func<long> elapsed,Action<int> sleep,out bool timedOut) {
+            long start=elapsed();
+            long deadline=start+seconds*1000L, holdLimit=start+Math.Max(seconds,holdSeconds)*1000L, slowLimit=start+Math.Max(seconds,slowSeconds)*1000L;
+            long quiet=quietSeconds*1000L, lastChange=start; bool everChanged=false;
             for(;;) {
                 timedOut=false;
                 Poll state=poll();
                 if(state==Poll.Ready) return true;
                 if(state==Poll.Bad || state==Poll.Exited) return false;
-                DateTime at=now();
+                long at=elapsed();
+                if(progressing!=null && at<slowLimit && progressing()) { everChanged=true; lastChange=at; }
                 if(at<deadline
                     || holding!=null && at<holdLimit && holding()
-                    || progressing!=null && at<slowLimit && progressing()) { sleep(200); continue; }
+                    || everChanged && at<slowLimit && at-lastChange<quiet) { sleep(200); continue; }
                 timedOut=true;
                 return false;
             }
+        }
+    }
+    // #197: the client's own log beside the marker file, read against a baseline taken before the client
+    // started, so an unchanged log left by a previous run never reads as progress (the first sample used to
+    // count any existing log as one). Pure file logic, testable offline; the launcher passes Advanced() to
+    // LaunchWait as its progressing delegate.
+    public sealed class ClientLogProgress
+    {
+        readonly string log; long length; DateTime write;
+        ClientLogProgress(string log,long length,DateTime write) { this.log=log; this.length=length; this.write=write; }
+        public static ClientLogProgress Baseline(string log) {
+            try { var file=new FileInfo(log); if(file.Exists) return new ClientLogProgress(log,file.Length,file.LastWriteTimeUtc); }
+            catch(IOException) { }
+            return new ClientLogProgress(log,-1,DateTime.MinValue);
+        }
+        public bool Advanced() {
+            try {
+                var file=new FileInfo(log);
+                long length=file.Exists?file.Length:-1; DateTime write=file.Exists?file.LastWriteTimeUtc:DateTime.MinValue;
+                bool advanced=length!=this.length || write!=this.write;
+                this.length=length; this.write=write;
+                return advanced;
+            } catch(IOException) { return false; }
         }
     }
     // The stop message when the game never confirmed the plugin (#197). timedOut and the exit code read

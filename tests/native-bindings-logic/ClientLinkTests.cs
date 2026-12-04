@@ -1,6 +1,7 @@
 // #185: the real ClientBridge connection hooks, compiled from the plugin source against this file's
-// boundary stubs. Menu idle must never flag the client offline through its own disconnect path, and a
-// staged match's disconnect handling must not change.
+// boundary stubs. The menu idle kick is stopped at its own source (InactivePlayerKicker.CheckInactivity,
+// SuppressIdleKick); DisconnectFromGameServer keeps its retail meaning outside a staged match, so the
+// client's own cleanup for Unload and GameCanceled still runs.
 namespace ClientLinkBoundary;
 
 internal static partial class ClientLinkTests
@@ -13,27 +14,31 @@ internal static partial class ClientLinkTests
 
     internal static void Run()
     {
-        // The menu, no match ever staged: the client's idle timeout calls DisconnectFromGameServer.
-        // SoloStone owns the link state entirely (there is no game server), so the original never runs.
+        // The menu, no match ever staged: the client's idle kicker never runs its kick, and the client's own
+        // disconnects keep their native cleanup instead of being muted from the outside.
         staged = false; localConnected = false; match = null; log.Warnings.Clear();
+        Check(!SuppressIdleKick(), "the client's idle kick (InactivePlayerKicker.CheckInactivity) never runs its original: offline there is no game server to be kicked from");
         bool ignored = false;
-        bool original = Connected(ref ignored);
-        Check(original, "with no staged match the connection query answers the client's own state");
-        bool suppressed = !Disconnect(Network.DisconnectReason.Idle);
-        Check(suppressed && !localConnected && match == null, "an idle menu disconnect never reaches the client's own state machine");
-        Check(log.Warnings.Single().Contains("LOCAL_DISCONNECT") && log.Warnings.Single().Contains("no staged match"),
-            "the suppressed idle disconnect is logged as such");
-
+        Check(Connected(ref ignored), "with no staged match the connection query answers the client's own state");
+        // The pinned client's real reasons for leaving on its own: the original must run, changing nothing of ours.
+        foreach (Network.DisconnectReason clean in new[] { Network.DisconnectReason.Unload, Network.DisconnectReason.GameCanceled })
+        {
+            localConnected = false; match = new Npc(); log.Warnings.Clear();
+            Check(Disconnect(clean), "a clean exit (" + clean + ") still runs the client's own disconnect cleanup");
+            Check(!localConnected && match.Stops == 0 && log.Warnings.Count == 0,
+                "outside a staged match the hook touches no launcher-side state: " + clean);
+        }
         // A staged local match: the link is ours while it runs, exactly as before.
         staged = true; localConnected = true; match = new Npc(); log.Warnings.Clear();
         bool answer = false;
         Check(!Connected(ref answer) && answer, "a staged local match answers connected to the game-server query");
-        Check(!Disconnect(Network.DisconnectReason.Timeout) && !localConnected && match.Stops == 1,
+        Check(!Disconnect(Network.DisconnectReason.EndGameScreen) && !localConnected && match.Stops == 1,
             "a staged match's disconnect is suppressed, the link marked down and the NPC stopped");
-        Check(log.Warnings.Single().Contains("LOCAL_DISCONNECT") && !log.Warnings.Single().Contains("no staged match"),
-            "a staged disconnect keeps its log line");
+        Check(log.Warnings.Single().Contains("LOCAL_DISCONNECT") && log.Warnings.Single().Contains("EndGameScreen"),
+            "a staged disconnect keeps its log line with its reason");
         answer = false;
         Check(Connected(ref answer), "after the staged link ends the query answers the client's own state again");
+        Check(!SuppressIdleKick(), "the idle-kick guard stays trivially off inside a staged match too: an offline match has no server to return to");
     }
     private static void Check(bool value, string message) { if (!value) throw new Exception("client link: " + message); }
 }

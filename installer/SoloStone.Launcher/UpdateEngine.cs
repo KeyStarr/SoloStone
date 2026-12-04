@@ -425,6 +425,9 @@ namespace SoloStone
         // #197: while the client is alive and its log still advances (a first boot doing BepInEx extraction or
         // an antivirus scan), the marker wait extends to this bound instead of killing a slow healthy start.
         public const int SlowStartSeconds=600;
+        // The extension lasts only this long past the log's last change: a log that writes even once a second
+        // keeps the wait alive, and one that stopped ends it promptly instead of holding the full cap.
+        public const int SlowQuietSeconds=3;
         // Health means the mod loaded: the plugin's marker. Its save picker can wait for a person, so a bound save is not part of it.
         // 40 and 42: the mod itself failed. A timeout, a startup error (50) or any other crash may be this machine: restore, wait a day, try once more.
         // Exit 0 means the player closed it. 41, 46, 47 and 48 are the plugin refusing this launch, and 49 a full disk or bad save, which say nothing about the release.
@@ -725,24 +728,24 @@ namespace SoloStone
             Atomic.Delete(reverseTemp); // A crash may have left it going the other way.
             bool hasFrom=File.Exists(from), hasTo=File.Exists(to);
             if(hasTo && Safety.Same(Hashes.FileHash(to),sha)) {
-                if(hasFrom) { Point(label+":drop"); Atomic.Transient(()=>File.Delete(from)); Point(label+":dropped"); }
+                if(hasFrom) { Point(label+":drop"); Atomic.DeleteWritable(from); Point(label+":dropped"); }
                 return;
             }
             if(!hasFrom || !Safety.Same(Hashes.FileHash(from),sha)) throw new InvalidOperationException("An update file is missing or changed ("+Path.GetFileName(from)+"). "+InstallRecord.StartOver);
-            if(hasTo) { Point(label+":clear"); Atomic.Transient(()=>File.Delete(to)); }
+            if(hasTo) { Point(label+":clear"); Atomic.DeleteWritable(to); }
             Directory.CreateDirectory(Path.GetDirectoryName(to));
             if(SameVolume(from,to)) { Point(label+":rename"); Atomic.Transient(()=>File.Move(from,to)); Point(label+":renamed"); return; }
             Point(label+":copy"); CopyFresh(from,temp); Point(label+":copied");
             if(!Safety.Same(Hashes.FileHash(temp),sha)) { Atomic.Delete(temp); throw new InvalidOperationException("An update file changed while it was copied."); }
-            Atomic.Transient(()=>File.Move(temp,to)); Point(label+":placed"); Atomic.Transient(()=>File.Delete(from)); Point(label+":dropped");
+            Atomic.Transient(()=>File.Move(temp,to)); Point(label+":placed"); Atomic.DeleteWritable(from); Point(label+":dropped");
         }
-        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{ if(File.Exists(to)) File.Delete(to); File.Copy(from,to,false); });
+        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{ if(File.Exists(to)) { File.SetAttributes(to,FileAttributes.Normal); File.Delete(to); } File.Copy(from,to,false); });
         void Forward(SwapMove move) {
             if(move.Op=="move") { MoveFile(move.Src,move.Dst,move.Sha,"move:"+Path.GetFileName(move.Dst)); return; }
             string temp=move.Dst+".solostone-tmp";
             Atomic.Delete(temp);
             if(File.Exists(move.Dst) && Safety.Same(Hashes.FileHash(move.Dst),move.Sha)) return;
-            Atomic.Delete(move.Dst);
+            Atomic.DeleteWritable(move.Dst);
             Directory.CreateDirectory(Path.GetDirectoryName(move.Dst));
             Point("copy:"+Path.GetFileName(move.Dst)); CopyFresh(move.Src,temp); Point("copied:"+Path.GetFileName(move.Dst));
             if(!Safety.Same(Hashes.FileHash(temp),move.Sha)) { Atomic.Delete(temp); throw new InvalidOperationException("An update file changed while it was copied."); }
@@ -753,7 +756,7 @@ namespace SoloStone
             if(move.Op=="keep") return; // The previous launcher: Undo replaces the exe from this copy last.
             string temp=move.Dst+".solostone-tmp";
             Atomic.Delete(temp);
-            if(File.Exists(move.Dst)) { Point("undo-copy:"+Path.GetFileName(move.Dst)); Atomic.Transient(()=>File.Delete(move.Dst)); Point("undo-copied:"+Path.GetFileName(move.Dst)); }
+            if(File.Exists(move.Dst)) { Point("undo-copy:"+Path.GetFileName(move.Dst)); Atomic.DeleteWritable(move.Dst); Point("undo-copied:"+Path.GetFileName(move.Dst)); }
         }
         void VerifyForward(SwapJournal journal) {
             foreach(var move in journal.Moves)

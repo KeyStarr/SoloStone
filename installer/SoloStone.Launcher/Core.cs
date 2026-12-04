@@ -384,12 +384,14 @@ namespace SoloStone
         }
         // #186: client.config is the one file another tool rewrites under SoloStone. Name it and the way out;
         // every other file keeps the generic integrity refusal. The steps stay honest: setup refuses while
-        // SoloStone is installed, so the way back is uninstall (keeping saves) and setup again.
+        // SoloStone is installed, so the way back is uninstall (keeping saves) and setup again. The advice is the
+        // tracker exclusion, not setting the file read-only: a read-only client.config only trades one refusal
+        // for update trouble later.
         static string FileProblem(string key) {
             if (Safety.Same(key,"client.config"))
                 return "File check failed: client.config, which another tool has changed since setup. Deck trackers such as "
                     + "Hearthstone Deck Tracker, Firestone or NetEase Toolbox rewrite this file when they run. Restore client.config "
-                    + "and set it read-only (or exclude the SoloStone folder in the tracker), or uninstall SoloStone from Windows Settings "
+                    + "and exclude the SoloStone folder in the tracker so it stops rewriting the file, or uninstall SoloStone from Windows Settings "
                     + "keeping your saves and run setup again, then start SoloStone. Only the supported, unchanged client and SoloStone payload can be used.";
             return "File check failed: " + key + ". Only the supported, unchanged client and SoloStone payload can be used.";
         }

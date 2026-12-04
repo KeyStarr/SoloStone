@@ -524,9 +524,10 @@ static partial class Program
         Check(!how.Contains("approved") && !how.Contains("legal") && !how.Contains("licensed"), "and makes no legal claim");
         Check(Messages.Friendly(new UnauthorizedAccessException()).Contains("denied") && Messages.Friendly(new IOException()).Contains("Battle.net") && Messages.Friendly(new OperationCanceledException()).StartsWith("Stopped"), "plain messages for system errors");
         Check(new FirewallCancelledException() is InvalidOperationException && new FirewallCancelledException().Message.Contains("cancelled"), "the cancelled prompt is its own error but still an invalid operation");
-        // Uninstall removes the rules first, so a refused or timed-out prompt there has removed nothing. Inno shows exit 6 as the same short line.
+        // Uninstall removes the rules first, so a refused or timed-out first prompt has removed nothing. Several
+        // batches (#236) mean an earlier prompt may already have removed its share; Inno's exit-6 line stays honest about that.
         string iss = Source("SoloStone.iss");
         Check(new FirewallCancelledException(true).Message == FirewallCancelledException.RemovingText && Source("Program.cs").Contains("e is FirewallCancelledException?6:")
-            && iss.Contains("(Code = 6)") && iss.Contains("Permission wasn''t given, so nothing was removed. Click Uninstall again.") && !iss.Contains("unused sibling"), "a refused uninstall prompt says nothing was removed");
+            && iss.Contains("(Code = 6)") && iss.Contains("Permission wasn''t given.") && iss.Contains("already removed") && !iss.Contains("unused sibling"), "a refused uninstall prompt keeps its facts straight");
     }
 }
