@@ -33,6 +33,22 @@ if (!Field(gameMetadata, "GameState", "m_queuedChoices").DecodeSignature(signatu
     throw new Exception("Choice diagnostics queue contract changed");
 MethodSignature(gameMetadata, "MulliganManager", "IsCoinCard", new[] { "Card" }, "Boolean", signatures);
 foreach (var contract in new[] {
+    ("EmoteHandler", "DetermineAvailableEmotes", Array.Empty<string>(), "Void"),
+    ("EmoteHandler", "ShowEmotes", Array.Empty<string>(), "Void"),
+    ("EmoteHandler", "ChangeAvailableEmotes", Array.Empty<string>(), "Void"),
+    ("EmoteOption", "UpdateEmoteType", Array.Empty<string>(), "Void"),
+    ("Card", "GetEmoteEntry", new[] { "EmoteType", "Boolean" }, "EmoteEntry"),
+    ("Card", "TransitionToZone", new[] { "Zone", "ZoneChange" }, "Void"),
+    ("Card", "ReleaseCardSpell", new[] { "ISpell&" }, "Void"),
+    ("Card", "SuppressKeywordDeaths", new[] { "Boolean" }, "Void"),
+    ("Card", "SetKeywordDeathDelaySec", new[] { "Single" }, "Void"),
+    ("Entity", "OnRealTimeFullEntity", new[] { "HistFullEntity" }, "Void"),
+    ("Entity", "SetRealTimeIsDormant", new[] { "Int32" }, "Void")
+}) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
+if (Field(gameMetadata, "EmoteHandler", "m_SorryEmoteOverride").DecodeSignature(signatures, (object)null) != "EmoteOption"
+    || Field(gameMetadata, "Card", "m_customDeathSpellOverride").DecodeSignature(signatures, (object)null) != "ISpell")
+    throw new Exception("Sorry slot or recycled minion death override field changed");
+foreach (var contract in new[] {
     ("CollectionCardVisual", "OnDrag", Array.Empty<string>(), "Void"),
     ("DeckTrayCosmeticCoinContent", "WidgetEventListener", new[] { "String" }, "Void"),
     ("CollectionInputMgr", "DropCard", new[] { "Boolean" }, "Void"),

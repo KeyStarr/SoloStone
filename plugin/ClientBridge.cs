@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Reflection;
 using BepInEx.Logging;
 using Blizzard.T5.Jobs;
 using Blizzard.T5.Core.Utils;
@@ -160,6 +161,14 @@ internal static class ClientBridge
             catch (Exception) { return null; }
         };
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
+        if (DeathOverride != null && ReleaseCardSpell != null)
+            Patch(harmony, typeof(Card), nameof(Card.TransitionToZone), nameof(ResetDeckFlightDeathOverride), new[] { typeof(Zone), typeof(ZoneChange) });
+        try
+        {
+            harmony.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.OnRealTimeFullEntity)),
+                postfix: new HarmonyMethod(typeof(ClientBridge), nameof(InitializeDormantActor)));
+        }
+        catch (Exception error) { log.LogWarning("Dormant actor initialization hook unavailable: " + error.Message); }
         NativeCreationPortrait.Install(harmony, log);
         NativeNpcPresence.Install(harmony, log, () => staged ? match : null);
         StartupTiming.Mark("bridge-npc-presence");
@@ -170,6 +179,29 @@ internal static class ClientBridge
             harmony.Patch(instantiate, postfix: new HarmonyMethod(typeof(ClientBridge), nameof(BoardLoadRejected)));
         }
         catch (Exception error) { log.LogWarning("boards: synchronous rejection hook unavailable " + error); }
+    }
+
+    private static readonly FieldInfo DeathOverride = AccessTools.Field(typeof(Card), "m_customDeathSpellOverride");
+    private static readonly MethodInfo ReleaseCardSpell = AccessTools.Method(typeof(Card), "ReleaseCardSpell");
+
+    // Typhoon's power installs a death override, but board-to-deck flight never consumes it.
+    private static void ResetDeckFlightDeathOverride(Card __instance, Zone __0)
+    {
+        if (!staged || match == null || __0 == __instance.GetZone()
+            || !(__0 is ZoneHand || __0 is ZonePlay && __instance.GetZone() is ZoneDeck)) return;
+        var deathOverride = DeathOverride.GetValue(__instance);
+        if (deathOverride == null) return;
+        var spell = new[] { deathOverride };
+        ReleaseCardSpell.Invoke(__instance, spell);
+        DeathOverride.SetValue(__instance, null);
+        __instance.SuppressKeywordDeaths(false);
+        __instance.SetKeywordDeathDelaySec(0.3f);
+    }
+
+    private static void InitializeDormantActor(Entity __instance)
+    {
+        // The native FULL initializer omits the real-time Dormant field set by TAG_CHANGE.
+        if (staged && match != null) __instance.SetRealTimeIsDormant(__instance.IsDormant() ? 1 : 0);
     }
 
     // Save hold released (V1 and V2 passed), or a candidate build's fixed snapshot. The native bootstrap that waits for a bound save starts from here; an
@@ -590,6 +622,8 @@ internal static class ClientBridge
         match.NativeHumanChoicePresentation = HumanChoicePresentation;
 #endif
         match.NativeNpcSquelched = NativeNpcPresence.NpcSquelched;
+        match.NativeHumanSorrySupported = NativeNpcPresence.HumanSorrySupported;
+        match.NativeNpcSorrySupported = NativeNpcPresence.NpcSorrySupported;
         match.NativeNpcUserUI = SendNpcUserUI;
         // START taunt playback is not reliably exposed by client state; qualification may override the default.
         match.NativeNpcStartingTaunt = () => match.PresentationSettings.NativeStartingTaunt;

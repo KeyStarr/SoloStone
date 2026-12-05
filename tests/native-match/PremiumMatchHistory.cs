@@ -9,12 +9,66 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 using EngineZone = SabberStoneCore.Enums.Zone;
 
 // Premium deck copies and the golden hero are presentation only: entity tag PREMIUM plus quality flags.
 internal static partial class Program
 {
     private const int DiamondQuality = 1932, SignatureQuality = 2589;
+
+    private static void StartingCoinPremium()
+    {
+        var source = LocalDecks.Get("mage");
+        var deck = LocalDecks.Custom("Coin premium", source.Hero, source.CardIds);
+        string pair = deck.CardIds.GroupBy(id => id).First(group => group.Count() == 2).Key;
+        foreach (var (first, otherCopy, plain) in new[] { (2, 1, false), (2, 0, false), (2, 2, false), (2, 1, true), (1, 1, false) })
+        {
+            var entries = deck.CardIds.Select(id => new LocalDeckCard { Id = id, Premium = 1 }).ToList();
+            entries.Last(card => card.Id == pair).Premium = otherCopy;
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, deck, "warrior", 8427, cardEntries: entries)
+                { StartingPlayer = first, PlainCards = plain };
+            match.Start();
+            if (first == 1) Check(match.CosmeticCoinEntityId == 0, "first player receives no Coin");
+            else
+            {
+                Check(match.CosmeticCoinEntityId != 0, "second player receives a Coin");
+                var coin = NativeHistory(capture).Last(row => SnapshotEntity(row) == match.CosmeticCoinEntityId && SnapshotName(row) == "GAME_005");
+                AssertPremiumSnapshot(coin, otherCopy == 1 && !plain ? 1 : 0, "opening Coin uses every copy's finish");
+            }
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS opening Coin premium: 5 cases with duplicate copies, first seat and Plain Cards");
+    }
+
+    private static void RebornPremiumHistory()
+    {
+        foreach (bool bot in new[] { false, true })
+        foreach (var (id, premium) in new[] { ("TLC_817t5", 3), ("TIME_045", 3), ("TLC_817t5", 2), ("TLC_817t5", 1), ("TLC_817t5", 0) })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var owner = match.Game.CurrentPlayer;
+            var body = (Minion)EngineEntity.FromCard(owner, Cards.FromId(id), zone: owner.BoardZone);
+            var premiums = (Dictionary<int, int>)typeof(NativeMatch).GetField("entityPremiums",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
+            if (premium != 0) premiums[body.Id] = premium;
+            FlushFieldHistory(match);
+            var original = History(capture, 0).Last(row => row.HasFullEntity && row.FullEntity.Entity == body.Id);
+            Check(SnapshotTag(original, GameTag.PREMIUM) == premium, id + ": source premium");
+            int cursor = capture.Packets.Count;
+            body.Destroy();
+            match.Game.DeathProcessingAndAuraUpdate();
+            FlushFieldHistory(match);
+            var returned = owner.BoardZone.Single(card => card.Card.Id == id && card.Id != body.Id);
+            var full = History(capture, cursor).Single(row => row.HasFullEntity && row.FullEntity.Entity == returned.Id);
+            Check(SnapshotTag(full, GameTag.DISPLAYED_CREATOR) == body.Id && returned.Health == 1, id + ": Reborn source and health");
+            if (premium != 0) AssertPremiumSnapshot(full, premium, id + ": returned premium");
+            else Check(SnapshotTag(full, GameTag.PREMIUM) == 0, id + ": normal remains normal");
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS Reborn premium: Sol'etos and Whelp of the Infinite, all four finishes, both seats");
+    }
 
     private static void PremiumDeckAndGoldenHeroHistory()
     {

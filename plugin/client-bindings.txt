@@ -308,6 +308,7 @@ F	Assembly-CSharp	BuyProductEventArgs	PaymentCurrency	CurrencyType
 F	Assembly-CSharp	BuyProductEventArgs	PmtProductId	System.Int64
 F	Assembly-CSharp	BuyProductEventArgs	Quantity	System.Int32
 F	Assembly-CSharp	Card	m_beingDrawnByOpponent	*
+F	Assembly-CSharp	Card	m_customDeathSpellOverride	*
 F	Assembly-CSharp	CardBackInfoManager	m_currentCardBackIdx	*
 F	Assembly-CSharp	CardBackInfoManager	m_description	*
 F	Assembly-CSharp	CardBackInfoManager	m_isStoreTransactionActive	*
@@ -436,7 +437,10 @@ F	Assembly-CSharp	DraftDisplay	m_netCacheReady	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
+F	Assembly-CSharp	EmoteHandler	m_DefaultEmotes	System.Collections.Generic.List`1<EmoteOption>
+F	Assembly-CSharp	EmoteHandler	m_SorryEmoteOverride	*
 F	Assembly-CSharp	EmoteHandler	m_availableEmotes	*
+F	Assembly-CSharp	EmoteOption	m_EmoteType	EmoteType
 F	Assembly-CSharp	EmoteOption	m_currentEmoteType	*
 F	Assembly-CSharp	EndGameScreen	OnTwoScoopsShown	EndGameScreen+OnTwoScoopsShownHandler
 F	Assembly-CSharp	EndGameScreen	m_achievesReady	*
@@ -976,6 +980,7 @@ M	Assembly-CSharp	CameraUtils	CreateInputBlocker	UnityEngine.GameObject(UnityEng
 M	Assembly-CSharp	CameraUtils	FindFirstByLayerMask	UnityEngine.Camera(UnityEngine.LayerMask)
 M	Assembly-CSharp	Card	EnableAttacking	System.Void(System.Boolean)
 M	Assembly-CSharp	Card	GetActor	Actor()
+M	Assembly-CSharp	Card	GetEmoteEntry	EmoteEntry(EmoteType,System.Boolean)
 M	Assembly-CSharp	Card	GetEntity	Entity()
 M	Assembly-CSharp	Card	GetPlaySpell	Spell(System.Int32,System.Boolean)
 M	Assembly-CSharp	Card	GetZone	Zone()
@@ -984,9 +989,14 @@ M	Assembly-CSharp	Card	IsActorReady	System.Boolean()
 M	Assembly-CSharp	Card	IsShown	System.Boolean()
 M	Assembly-CSharp	Card	OnActorChanged	(Actor)
 M	Assembly-CSharp	Card	OnActorChanged	*
+M	Assembly-CSharp	Card	ReleaseCardSpell	*
 M	Assembly-CSharp	Card	SetDoNotSort	System.Void(System.Boolean)
+M	Assembly-CSharp	Card	SetKeywordDeathDelaySec	System.Void(System.Single)
 M	Assembly-CSharp	Card	ShowCard	System.Void()
 M	Assembly-CSharp	Card	ShowSecretTrigger	()
+M	Assembly-CSharp	Card	SuppressKeywordDeaths	System.Void(System.Boolean)
+M	Assembly-CSharp	Card	TransitionToZone	(Zone,ZoneChange)
+M	Assembly-CSharp	Card	TransitionToZone	*
 M	Assembly-CSharp	Card	get_HasCardDef	System.Boolean()
 M	Assembly-CSharp	CardBackDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	CardBackInfoManager	EnterPreview	(System.Int32,CollectionCardVisual)
@@ -1346,8 +1356,12 @@ M	Assembly-CSharp	DraftManager	SetUndergroundState	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	System.Void(System.Boolean)
 M	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*
 M	Assembly-CSharp	DraftScene	OnUIScreenLoaded	*
+M	Assembly-CSharp	EmoteHandler	ChangeAvailableEmotes	System.Void()
+M	Assembly-CSharp	EmoteHandler	DetermineAvailableEmotes	*
 M	Assembly-CSharp	EmoteHandler	Get	EmoteHandler()
 M	Assembly-CSharp	EmoteHandler	IsValidEmoteTypeForOpponent	System.Boolean(EmoteType)
+M	Assembly-CSharp	EmoteHandler	ShowEmotes	*
+M	Assembly-CSharp	EmoteOption	UpdateEmoteType	System.Void()
 M	Assembly-CSharp	EndGameScreen	Awake	*
 M	Assembly-CSharp	EndGameScreen	ContinueButtonPress_Common	*
 M	Assembly-CSharp	EndGameScreen	ContinueButtonPress_PrevMode	*
@@ -1375,6 +1389,7 @@ M	Assembly-CSharp	EnemyEmoteHandler	IsSquelched	System.Boolean(System.Int32)
 M	Assembly-CSharp	Entity	GetCard	Card()
 M	Assembly-CSharp	Entity	GetController	Player()
 M	Assembly-CSharp	Entity	GetHero	Entity()
+M	Assembly-CSharp	Entity	GetHeroCard	Card()
 M	Assembly-CSharp	Entity	GetName	System.String()
 M	Assembly-CSharp	Entity	GetPetCard	Card()
 M	Assembly-CSharp	Entity	GetWeaponCard	Card()
@@ -1382,6 +1397,8 @@ M	Assembly-CSharp	Entity	HasHandTarget	System.Boolean()
 M	Assembly-CSharp	Entity	IsBusy	System.Boolean()
 M	Assembly-CSharp	Entity	IsControlledByOpposingSidePlayer	System.Boolean()
 M	Assembly-CSharp	Entity	IsLoadingAssets	System.Boolean()
+M	Assembly-CSharp	Entity	OnRealTimeFullEntity	*
+M	Assembly-CSharp	Entity	SetRealTimeIsDormant	System.Void(System.Int32)
 M	Assembly-CSharp	EntityBase	GetATK	System.Int32()
 M	Assembly-CSharp	EntityBase	GetCardId	System.String()
 M	Assembly-CSharp	EntityBase	GetCardSet	()
@@ -1401,6 +1418,7 @@ M	Assembly-CSharp	EntityBase	GetTag	System.Int32(GAME_TAG)
 M	Assembly-CSharp	EntityBase	HasReferencedTag	(GAME_TAG)
 M	Assembly-CSharp	EntityBase	HasReferencedTag	*
 M	Assembly-CSharp	EntityBase	HasTag	System.Boolean(GAME_TAG)
+M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityDef	GetFlavorText	System.String()
@@ -3423,6 +3441,7 @@ T	Assembly-CSharp	DraftManager
 T	Assembly-CSharp	DraftScene		
 T	Assembly-CSharp	DropdownControl		
 T	Assembly-CSharp	EditableDeckTray		
+T	Assembly-CSharp	EmoteEntry		
 T	Assembly-CSharp	EmoteHandler		
 T	Assembly-CSharp	EmoteOption		
 T	Assembly-CSharp	EmoteType		
@@ -3818,6 +3837,8 @@ T	Assembly-CSharp	VisualsFormatType
 T	Assembly-CSharp	Zone		
 T	Assembly-CSharp	ZoneChange		
 T	Assembly-CSharp	ZoneChangeList		
+T	Assembly-CSharp	ZoneDeck		
+T	Assembly-CSharp	ZoneHand		
 T	Assembly-CSharp	ZoneMgr		
 T	Assembly-CSharp	ZonePlay		
 T	Assembly-CSharp	floatyObj		
