@@ -46,6 +46,7 @@ internal static class RunProfileChecks
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
         DungeonRunFeatChecks.Run(dir);
+        MonsterHuntFeatChecks.Run(dir);
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);
         // Drives a run of cls to a chosen end: bosses wins first (its offers drained), then a loss, a retire, or all eight.
         RunState EndRun(LocalProfile profile, string cls, string hero, long seed, int bosses, string end)

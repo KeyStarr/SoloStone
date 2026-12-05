@@ -122,7 +122,10 @@ internal static class LocalAchievementFeatTable
                 R("first-signature-mastery", 10, "Unlock your first Signature through card mastery."),
                 R("first-diamond-mastery", 25, "Unlock your first Diamond through card mastery."),
                 R("fifty-golden-masteries", 25, "Unlock 50 Golden cards through card mastery."),
-                R("all-premium-deck", 25, "Win with a personal deck containing only premium cards.")))
+                R("all-premium-deck", 25, "Win with a personal deck containing only premium cards."))),
+        new Category("modes", "Modes", "game_modes",
+            new Subcategory("monster-hunt", "Monster Hunt", "GRYPHON",
+                MonsterHuntAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
     };
 }
 
@@ -204,9 +207,13 @@ internal sealed class LocalAchievementFeats
         Validate(state);
         var unlocks = state.Unlocks.ToDictionary(row => row.Id, row => row.UnlockedUtc, StringComparer.Ordinal);
         if (profile != null)
+        {
             foreach (var row in profile.DungeonRunFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
+            foreach (var row in profile.MonsterHuntFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
+        }
         var catalog = LocalAchievementCatalog.All.ToDictionary(row => row.Id, StringComparer.Ordinal);
         var dungeon = profile?.Runs.FirstOrDefault(slot => slot.Definition == DungeonRunAchievements.Mode);
+        var hunt = profile?.Runs.FirstOrDefault(slot => slot.Definition == MonsterHuntAchievements.Mode);
         var all = new List<LocalFeat>();
         var categories = new List<LocalFeatCategory>();
         int subIndex = 0, order = 0;
@@ -228,7 +235,7 @@ internal sealed class LocalAchievementFeats
                         RewardText = definition.Reward.GrantKindCount == 0 ? row.Points + " Feats points"
                             : LocalAchievementPresentation.SavedRewardText(LocalAchievementGrantReceipt.FromCatalog(row.Id)),
                         NativeId = AchievementIdBase + CatalogIndex(row.Id), SortOrder = order++, Earned = earned, Quota = quota,
-                        Progress = earned ? quota : Math.Max(0, Math.Min(quota, RawProgress(row.Id, state.Career, dungeon, unlocks))),
+                        Progress = earned ? quota : Math.Max(0, Math.Min(quota, RawProgress(row.Id, state.Career, dungeon, hunt, unlocks))),
                         UnlockedUnixSeconds = earned ? UnixSeconds(unlockedUtc) : 0
                     };
                     feats.Add(feat); all.Add(feat);
@@ -461,11 +468,13 @@ internal sealed class LocalAchievementFeats
             case DungeonRunAchievements.AllClasses: return DungeonRunAchievements.Classes.Length;
             case DungeonRunAchievements.AllBosses: return DungeonRunAchievements.Bosses.Length;
             case DungeonRunAchievements.ThreeClears: return 3;
+            case MonsterHuntAchievements.AllHeroes: return MonsterHuntAchievements.Hunters.Length;
+            case MonsterHuntAchievements.ThreeClears: return 3;
             default: return 1;
         }
     }
 
-    private static int RawProgress(string id, LocalAchievementCareer career, LocalRunSlot dungeon,
+    private static int RawProgress(string id, LocalAchievementCareer career, LocalRunSlot dungeon, LocalRunSlot hunt,
         IReadOnlyDictionary<string, string> unlocks)
     {
         switch (id)
@@ -484,6 +493,10 @@ internal sealed class LocalAchievementFeats
                 return DungeonRunAchievements.Bosses.Count(boss => unlocks.ContainsKey(DungeonRunAchievements.BossFeat(boss.Id)));
             case DungeonRunAchievements.ThreeClears:
                 return DungeonRunAchievements.Classes.Max(name => DungeonRunAchievements.Clears(dungeon, name));
+            case MonsterHuntAchievements.AllHeroes:
+                return MonsterHuntAchievements.Hunters.Count(hunter => MonsterHuntAchievements.Clears(hunt, hunter.Class) > 0);
+            case MonsterHuntAchievements.ThreeClears:
+                return MonsterHuntAchievements.Hunters.Max(hunter => MonsterHuntAchievements.Clears(hunt, hunter.Class));
             // made-to-measure is a per-match condition (ten crafted cards in the winning deck): a 0/1 bar, not an owned count.
             default: return 0;
         }
@@ -505,6 +518,8 @@ internal sealed class LocalAchievementFeats
     {
         if (DungeonRunAchievements.IsFeat(id))
             return "Completed Dungeon Runs count. Debug scenarios do not count.";
+        if (MonsterHuntAchievements.IsFeat(id))
+            return "Completed Monster Hunts and their Final Challenge count. Debug scenarios do not count.";
         if (id == "the-complete-works")
             return "Collection completion uses durable owned cards. Tokens and temporarily loaned cards do not count.";
         if (id == "welcome-to-legend" || id == "among-the-hundred" || id == "there-can-be-only-one")

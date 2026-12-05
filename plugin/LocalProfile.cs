@@ -316,6 +316,8 @@ public sealed class LocalProfileData
     // Separate optional ledger keeps V18 saves readable by builds whose achievement catalog predates these feats.
     public List<LocalDungeonRunFeatUnlock> DungeonRunFeatUnlocks = new List<LocalDungeonRunFeatUnlock>();
     public bool ShouldSerializeDungeonRunFeatUnlocks() => DungeonRunFeatUnlocks?.Count > 0;
+    public List<LocalMonsterHuntFeatUnlock> MonsterHuntFeatUnlocks = new List<LocalMonsterHuntFeatUnlock>();
+    public bool ShouldSerializeMonsterHuntFeatUnlocks() => MonsterHuntFeatUnlocks?.Count > 0;
     public List<string> PendingAchievementToastMatchIds = new List<string>();
     [XmlIgnore] public bool PendingAchievementToastMatchIdsSpecified;
     public LocalCardTokens CardTokens = new LocalCardTokens();
@@ -762,7 +764,9 @@ public sealed partial class LocalProfile : IDisposable
     public string Rank => RankName(Stars);
     public LocalAchievementState Achievements => Copy(data.Achievements);
     internal LocalProfileData FeatsSnapshot() => Snapshot();
-    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
+        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id
+        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -862,7 +866,7 @@ public sealed partial class LocalProfile : IDisposable
                     if (TryCalibrateLadder(next)) Commit(next);
                 }
                 ApplyMilestoneCatchUp();
-                BackfillDungeonRunFeats();
+                BackfillRunFeats();
             }
         }
         catch { lease.Dispose(); throw; }
@@ -2144,6 +2148,8 @@ public sealed partial class LocalProfile : IDisposable
         },
         Achievements = Copy(data.Achievements), PendingNonMatchAchievementNoticeId = data.PendingNonMatchAchievementNoticeId,
         DungeonRunFeatUnlocks = data.DungeonRunFeatUnlocks.Select(row => new LocalDungeonRunFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
+        MonsterHuntFeatUnlocks = data.MonsterHuntFeatUnlocks.Select(row => new LocalMonsterHuntFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(data).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(data.CardTokens), DeckKits = data.DeckKits.Select(Copy).ToList(), Trophies = data.Trophies.Select(Copy).ToList(),

@@ -143,6 +143,8 @@ public sealed partial class LocalProfile
             slot.Run = ToRecord(state);
             if (state.Status == RunStatus.Won && slot.Definition == DungeonRunAchievements.Mode && !state.DebugRun)
                 GrantDungeonRunFeats(next, UnclaimedDungeonRunFeats(next, slot));
+            if (state.Status == RunStatus.Won && slot.Definition == MonsterHuntAchievements.Mode && !state.DebugRun)
+                GrantMonsterHuntFeats(next, UnclaimedMonsterHuntFeats(next, slot));
             if (state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
             // Commit grants Core and class rewards from this updated snapshot before saving it.
             return (State: state, Xp: AwardRunFightXp(next, state.Hero, state.Class, round, result, conceded));
@@ -203,6 +205,8 @@ public sealed partial class LocalProfile
                         slot.UnshownCardBacks.Add(back);
                         if (!next.OwnedCardBacks.Contains(back)) next.OwnedCardBacks.Add(back);
                     }
+                if (!isDebug && slot.Definition == MonsterHuntAchievements.Mode)
+                    GrantMonsterHuntFeats(next, UnclaimedMonsterHuntFeats(next, slot));
             }
             return (Won: slot.BonusDefeated, Xp: AwardRunFightXp(next, bonus.Hero, bonus.HeroClass, engine.Definition.Rounds.Count, result, conceded));
         });
