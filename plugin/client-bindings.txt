@@ -10,7 +10,6 @@ A	UnityEngine.InputLegacyModule
 A	UnityEngine.PhysicsModule			
 A	UnityEngine.ScreenCaptureModule			
 A	blizzard.bgsclient			
-C	*	Blizzard.Commerce.TransactionData	.ctor	(Blizzard.Commerce.ProductId,System.String,System.UInt32,System.Boolean)
 C	Assembly-CSharp	AlertPopup+PopupInfo	.ctor	System.Void()
 C	Assembly-CSharp	AlertPopup+ResponseCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	AnimationUtil+DelOnShownWithPunch	.ctor	System.Void(System.Object,System.IntPtr)
@@ -22,7 +21,7 @@ C	Assembly-CSharp	ButtonListMenu	.ctor	System.Void()
 C	Assembly-CSharp	BuyProductEventArgs	.ctor	System.Void(System.Int64,CurrencyType,System.Int32,System.Boolean)
 C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
-C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean)
+C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
@@ -104,6 +103,7 @@ C	Assembly-CSharp	UniversalInputManager+TextInputCompletedCallback	.ctor	System.
 C	Assembly-CSharp	UniversalInputManager+TextInputParams	.ctor	System.Void()
 C	Assembly-CSharp	UniversalInputManager+TextInputUnfocusedCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	UniversalInputManager+TextInputUpdatedCallback	.ctor	System.Void(System.Object,System.IntPtr)
+C	Blizzard.Commerce.Wrapper	Blizzard.Commerce.TransactionData	.ctor	(Blizzard.Commerce.ProductId,System.String,System.UInt32,System.Boolean)
 C	Blizzard.T5.JobQueue	Blizzard.T5.Jobs.JobDefinition	.ctor	System.Void(System.String,System.Collections.Generic.IEnumerator`1<Blizzard.T5.Jobs.IAsyncJobResult>,Blizzard.T5.Jobs.IJobDependency[])
 C	Blizzard.T5.JobQueue	Hearthstone.Core.Processor+ScheduledCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Blizzard.T5.MiniJSON	MiniJSON.JsonList	.ctor	System.Void()
@@ -188,10 +188,6 @@ E	Assembly-CSharp	DraftDisplay	NotifySceneLoadedWhenReady	*
 E	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*
 E	Assembly-CSharp	PackOpeningDirector	NewHighlightsReadyImpl	*
 E	Assembly-CSharp	ShopBrowser	LoadSectionsCoroutine	()
-F	*	UberText	m_RenderQueue	*
-F	*	com.blizzard.commerce.Model.Page	pageId	*
-F	*	com.blizzard.commerce.Model.Placement	page	*
-F	*	com.blizzard.commerce.Model.Placement	placementId	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_backButton	UIBButton
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_collectionButton	UIBButton
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroActor	*
@@ -742,6 +738,10 @@ F	Assembly-CSharp	ZoneMgr	m_localChangeListHistory	*
 F	Assembly-CSharp	ZoneMgr	m_pendingLocalChangeLists	*
 F	Assembly-CSharp	floatyObj	magnitude	System.Single
 F	Assembly-CSharp	floatyObj2	magnitude	System.Single
+F	Blizzard.Commerce.Model.CSharp	com.blizzard.commerce.Model.Page	pageId	*
+F	Blizzard.Commerce.Model.CSharp	com.blizzard.commerce.Model.Placement	page	*
+F	Blizzard.Commerce.Model.CSharp	com.blizzard.commerce.Model.Placement	placementId	*
+F	Blizzard.T5.UberText.Runtime	UberText	m_RenderQueue	*
 F	UnityEngine.CoreModule	UnityEngine.Color	a	System.Single
 F	UnityEngine.CoreModule	UnityEngine.Color	b	System.Single
 F	UnityEngine.CoreModule	UnityEngine.Color	g	System.Single
@@ -774,14 +774,6 @@ F	blizzard.bgsclient	PegasusGame.PowerHistoryStart	HasTriggerKeyword	System.Bool
 F	blizzard.bgsclient	PegasusGame.UserUI	HasEmote	System.Boolean
 F	blizzard.bgsclient	PegasusGame.UserUI	HasMouseInfo	System.Boolean
 F	blizzard.bgsclient	PegasusUtil.MedalInfoData	HasLegendRank	System.Boolean
-M	*	Blizzard.Commerce.CommerceWrapper	get_Instance	*
-M	*	Blizzard.Commerce.ProductId	CreateFrom	(System.Int64)
-M	*	Localization	GetActualLocale	()
-M	*	UberText	GetBounds	()
-M	*	UberText	GetLocalizedFont	()
-M	*	UberText	GetTextBounds	()
-M	*	UberText	UpdateNow	(System.Boolean)
-M	*	iTween	Count	(UnityEngine.GameObject)
 M	Assembly-CSharp	AbsDeckPickerTrayDisplay	OnPlayGameButtonReleased	*
 M	Assembly-CSharp	AbsDeckPickerTrayDisplay	PlayGame	*
 M	Assembly-CSharp	AbsDeckPickerTrayDisplay	SetHeroButtonsEnabled	*
@@ -1033,7 +1025,7 @@ M	Assembly-CSharp	CollectibleDisplay	GetPageManager	CollectiblePageManager()
 M	Assembly-CSharp	CollectibleDisplay	GetViewMode	CollectionUtils+ViewMode()
 M	Assembly-CSharp	CollectibleDisplay	UpdateCurrentPageCardLocks	System.Void(System.Boolean)
 M	Assembly-CSharp	CollectiblePageManager	RefreshCurrentPageContents	System.Void()
-M	Assembly-CSharp	CollectionDeck	AddCard	System.Boolean(System.String,TAG_PREMIUM,System.Boolean,EntityDef,DeckRule+RuleType[])
+M	Assembly-CSharp	CollectionDeck	AddCard	System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[])
 M	Assembly-CSharp	CollectionDeck	ClearSideboards	System.Void()
 M	Assembly-CSharp	CollectionDeck	CopyFrom	System.Void(CollectionDeck)
 M	Assembly-CSharp	CollectionDeck	CountCardsByStatus	*
@@ -1053,7 +1045,7 @@ M	Assembly-CSharp	CollectionDeck	GetShareableDeck	ShareableDeck()
 M	Assembly-CSharp	CollectionDeck	GetSlots	System.Collections.Generic.List`1<CollectionDeckSlot>()
 M	Assembly-CSharp	CollectionDeck	GetSlotsIncludingSideboards	System.Collections.Generic.IEnumerable`1<CollectionDeckSlot>()
 M	Assembly-CSharp	CollectionDeck	HasClass	System.Boolean(TAG_CLASS)
-M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32)
+M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 M	Assembly-CSharp	CollectionDeck	IsBeingEdited	System.Boolean()
 M	Assembly-CSharp	CollectionDeck	MarkNetworkContentsLoaded	System.Void()
 M	Assembly-CSharp	CollectionDeck	NetworkContentsLoaded	System.Boolean()
@@ -1079,9 +1071,9 @@ M	Assembly-CSharp	CollectionDeckBoxVisual	SetDeckID	*
 M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	(System.Boolean)
 M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	*
 M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	System.Void(System.Boolean)
-M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM)
+M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	GetEntityDef	EntityDef()
-M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM)
+M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	get_CardID	System.String()
 M	Assembly-CSharp	CollectionDeckSlot	get_Count	System.Int32()
 M	Assembly-CSharp	CollectionDeckSlot	get_NumSubCards	System.Int32()
@@ -1120,10 +1112,10 @@ M	Assembly-CSharp	CollectionManager	GetEditedDeck	CollectionDeck()
 M	Assembly-CSharp	CollectionManager	GetHeroPremium	(TAG_CLASS)
 M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	(PegasusShared.FormatType,TAG_CLASS)
 M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	*
-M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM)
+M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	GetOwnedCount	System.Int32(System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionManager	GetTotalOwnedCount	System.Int32(System.String)
-M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM)
+M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	Init	System.Void()
 M	Assembly-CSharp	CollectionManager	IsFullyLoaded	System.Boolean()
 M	Assembly-CSharp	CollectionManager	IsInEditMode	System.Boolean()
@@ -1165,7 +1157,7 @@ M	Assembly-CSharp	CraftingManager	Get	CraftingManager()
 M	Assembly-CSharp	CraftingManager	GetCardValue	*
 M	Assembly-CSharp	CraftingManager	GetNumClientTransactions	System.Int32()
 M	Assembly-CSharp	CraftingManager	GetPendingClientTransaction	CraftingPendingTransaction()
-M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&)
+M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&)
 M	Assembly-CSharp	CraftingManager	OnCardCreated	System.Void(Network+CardSaleResult)
 M	Assembly-CSharp	CraftingManager	OnCardDisenchanted	System.Void(Network+CardSaleResult)
 M	Assembly-CSharp	CraftingManager	OnCardUpgraded	System.Void(Network+CardSaleResult)
@@ -1747,16 +1739,16 @@ M	Assembly-CSharp	Hearthstone.Store.ProductDataService	GetProductSectionDataMode
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	GetTabs	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	HasLoadedSections	System.Boolean()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	IsCatalogReady	System.Boolean()
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	ReconcileHearthstoneServerAndCommerceSdkProducts	System.Collections.Generic.IList`1<Hearthstone.Store.ProductInfo>()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RefreshShopPageRequests	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RefreshWebshopWidgetSectionCandidates	*
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	SetProduct	(Network+Bundle)
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RemoveInvalidProductInfos	System.Void()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	TryGetProduct	(System.Int64,Hearthstone.Store.ProductInfo&)
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateProductStatus	System.Void()
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateServerProduct	(Network+Bundle)
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateTabNotificationStates	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_Catalog	ProductCatalog()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_CatalogNetworkPages	CatalogNetworkPages()
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_ProductCatalog	System.Collections.Generic.HashSet`1<System.Int64>()
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_KnownPmtIds	System.Collections.Generic.HashSet`1<System.Int64>()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_ShopPlacementIds	System.Collections.Generic.HashSet`1<System.String>()
 M	Assembly-CSharp	Hearthstone.Store.ProductInfo	GetPriceDataModel	Hearthstone.DataModels.PriceDataModel(CurrencyType)
 M	Assembly-CSharp	Hearthstone.Store.ProductInfo	UpdatePrices	(Network+Bundle)
@@ -1904,8 +1896,8 @@ M	Assembly-CSharp	LeagueRankDbfRecord	get_Stars	System.Int32()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_WinStreakThreshold	System.Int32()
 M	Assembly-CSharp	LocalOptions	Get	LocalOptions()
 M	Assembly-CSharp	LoginManager	Get	*
-M	Assembly-CSharp	LuckyDrawButton	OnEnable	*
-M	Assembly-CSharp	LuckyDrawButton	SetButtonEnabledAndVisible	*
+M	Assembly-CSharp	LuckyDrawButton	Awake	*
+M	Assembly-CSharp	LuckyDrawButton	RefreshData	*
 M	Assembly-CSharp	LuckyDrawButton	ShowLuckyDraw	*
 M	Assembly-CSharp	LuckyDrawButtonController	Show	*
 M	Assembly-CSharp	MassDisenchant	BlockUI	*
@@ -2472,7 +2464,7 @@ M	Assembly-CSharp	RewardData	get_RewardType	Reward+Type()
 M	Assembly-CSharp	RewardPopups	DisplayRewardObject	System.Boolean(Reward,AnimationUtil+DelOnShownWithPunch)
 M	Assembly-CSharp	RewardPopups	ShowRewardsForAdventureUnlocks	*
 M	Assembly-CSharp	RewardUtils	GetNextHeroLevelRewardText	*
-M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.String&)
+M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&)
 M	Assembly-CSharp	RewardUtils	RewardItemTypeToCurrencyType	CurrencyType(RewardItemType)
 M	Assembly-CSharp	RewardUtils	ShowReward	(UserAttentionBlocker,Reward,System.Boolean,UnityEngine.Vector3,UnityEngine.Vector3,AnimationUtil+DelOnShownWithPunch,System.Object)
 M	Assembly-CSharp	SPJEntryButton	Awake	*
@@ -2687,6 +2679,8 @@ M	Assembly-CSharp	ZoneChangeList	GetChanges	System.Collections.Generic.List`1<Zo
 M	Assembly-CSharp	ZoneMgr	Get	ZoneMgr()
 M	Assembly-CSharp	ZoneMgr	HasActiveLocalChange	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	HasPendingLocalChange	System.Boolean()
+M	Blizzard.Commerce.Wrapper	Blizzard.Commerce.CommerceWrapper	get_Instance	*
+M	Blizzard.Commerce.Wrapper	Blizzard.Commerce.ProductId	CreateFrom	(System.Int64)
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	Add	System.Void(!0,!1)
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	get_Item	!1(!0)
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	get_Keys	Blizzard.T5.Core.Map`2+KeyCollection<!0,!1>()
@@ -2695,11 +2689,17 @@ M	Blizzard.T5.Core	Blizzard.T5.Core.Utils.GeneralUtils	ExitApplication	()
 M	Blizzard.T5.JobQueue	Hearthstone.Core.Processor	QueueJob	Blizzard.T5.Jobs.JobDefinition(System.String,System.Collections.Generic.IEnumerator`1<Blizzard.T5.Jobs.IAsyncJobResult>,Blizzard.T5.Jobs.IJobDependency[])
 M	Blizzard.T5.JobQueue	Hearthstone.Core.Processor	QueueJob	System.Boolean(Blizzard.T5.Jobs.JobDefinition)
 M	Blizzard.T5.JobQueue	Hearthstone.Core.Processor	ScheduleCallback	System.Boolean(System.Single,System.Boolean,Hearthstone.Core.Processor+ScheduledCallback,System.Object)
+M	Blizzard.T5.Localization	Localization	GetActualLocale	()
 M	Blizzard.T5.MiniJSON	MiniJSON.Json	Deserialize	System.Object(System.String)
 M	Blizzard.T5.MiniJSON	MiniJSON.Json	Serialize	System.String(System.Object)
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	Get	!!0()
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	IsAvailable	System.Boolean()
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	TryGet	System.Boolean(!!0&)
+M	Blizzard.T5.UberText.Runtime	UberText	GetBounds	()
+M	Blizzard.T5.UberText.Runtime	UberText	GetLocalizedFont	()
+M	Blizzard.T5.UberText.Runtime	UberText	GetTextBounds	()
+M	Blizzard.T5.UberText.Runtime	UberText	UpdateNow	(System.Boolean)
+M	Blizzard.T5.iTween	iTween	Count	(UnityEngine.GameObject)
 M	UnityEngine.CoreModule	UnityEngine.Application	OpenURL	System.Void(System.String)
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void()
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void(System.Int32)
@@ -3217,15 +3217,6 @@ M	blizzard.bgsclient	PegasusUtil.MedalInfoData	set_StarsPerWin	System.Void(Syste
 M	blizzard.bgsclient	PegasusUtil.MedalInfoData	set_Streak	System.Void(System.Int32)
 M	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange	get_RewardTrackType	System.Int32()
 M	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse	set_Decks	System.Void(PegasusUtil.DeckContents)
-P	*	UberText	Alignment	*
-P	*	UberText	Height	*
-P	*	UberText	RenderOnObject	*
-P	*	UberText	ResizeToFit	*
-P	*	UberText	Text	*
-P	*	UberText	TextColor	*
-P	*	UberText	Width	*
-P	*	UberText	WordWrap	*
-P	*	UnityEngine.AudioListener	volume	*
 P	Assembly-CSharp	AdventureDataDbfRecord	DungeonCrawlIsRetireSupported	*
 P	Assembly-CSharp	CardSetDbfRecord	IsCoreCardSet	*
 P	Assembly-CSharp	CardSetDbfRecord	IsFeaturedCardSet	*
@@ -3244,10 +3235,15 @@ P	Assembly-CSharp	StoreManager	BattlePayAvailable	*
 P	Assembly-CSharp	StoreManager	FeaturesReady	*
 P	Assembly-CSharp	StoreManager	Status	*
 P	Assembly-CSharp	TooltipZone	LayerOverride	*
-T	*	UberText		
-T	*	UnityEngine.AudioClip		
-T	*	UnityEngine.AudioSource		
-T	*	iTween		
+P	Blizzard.T5.UberText.Runtime	UberText	Alignment	*
+P	Blizzard.T5.UberText.Runtime	UberText	Height	*
+P	Blizzard.T5.UberText.Runtime	UberText	RenderOnObject	*
+P	Blizzard.T5.UberText.Runtime	UberText	ResizeToFit	*
+P	Blizzard.T5.UberText.Runtime	UberText	Text	*
+P	Blizzard.T5.UberText.Runtime	UberText	TextColor	*
+P	Blizzard.T5.UberText.Runtime	UberText	Width	*
+P	Blizzard.T5.UberText.Runtime	UberText	WordWrap	*
+P	UnityEngine.AudioModule	UnityEngine.AudioListener	volume	*
 T	Assembly-CSharp	AbsDeckPickerTrayDisplay		
 T	Assembly-CSharp	AchieveManager		
 T	Assembly-CSharp	AchievementCategoryDbfRecord		
@@ -3834,6 +3830,10 @@ T	Blizzard.T5.MiniJSON	MiniJSON.Json
 T	Blizzard.T5.MiniJSON	MiniJSON.JsonList		
 T	Blizzard.T5.MiniJSON	MiniJSON.JsonNode		
 T	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager		
+T	Blizzard.T5.UberText.Runtime	UberText		
+T	Blizzard.T5.iTween	iTween		
+T	UnityEngine.AudioModule	UnityEngine.AudioClip		
+T	UnityEngine.AudioModule	UnityEngine.AudioSource		
 T	UnityEngine.CoreModule	UnityEngine.Application		
 T	UnityEngine.CoreModule	UnityEngine.Behaviour		
 T	UnityEngine.CoreModule	UnityEngine.Bounds		

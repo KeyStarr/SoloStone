@@ -56,13 +56,13 @@ static partial class Program
         f.Host=new FakeHost { SaveRoot=f.Saves, Root=f.Root };
         var payload=WriteAppTree(f.App,"1.0.0",15,"plugin 1.0.0",new[]{"OldOnly.dll","sub/old.txt"},new[]{"BepInEx/plugins/oldextra.dll"});
         WriteRel(f.App,"unins000.exe","inno uninstaller"); WriteRel(f.App,".solostone-app","owner");
-        string source=Path.Combine(b,"game"); var tested=FakeClient(source,"37.0.0");
+        string source=Path.Combine(b,"game"); var tested=FakeClient(source,"37.2.0");
         var files=new Dictionary<string,string>(tested.Files);
         foreach(string file in Safety.Tree(source)) { string rel=file.Substring(source.Length+1).Replace(Path.DirectorySeparatorChar,'/'); string t=Path.Combine(f.Client,rel.Replace('/',Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(t)); File.Copy(file,t); }
         foreach(var row in payload.Files) { string t=Safety.Child(f.Client,row.Key); Directory.CreateDirectory(Path.GetDirectoryName(t)); File.Copy(Safety.Child(Path.Combine(f.App,"payload"),row.Key),t); }
         WriteRel(f.Client,"BepInEx/config/player.cfg","player settings");
         // A real install carries the patch and its recorded hashes, so every swap, undo and rollback in these tests carries them too.
-        f.Record=new InstallRecord { Schema=2, InstallId=Guid.NewGuid().ToString("N"), Root=f.Root, Source=source, ClientPath=f.Client, ClientVersion="37.0.0", ReleaseVersion="1.0.0", Files=files, Payload=payload, IdentityFiles=ClientIdentity.Apply(f.Client) };
+        f.Record=new InstallRecord { Schema=2, InstallId=Guid.NewGuid().ToString("N"), Root=f.Root, Source=source, ClientPath=f.Client, ClientVersion="37.2.0", ReleaseVersion="1.0.0", Files=files, Payload=payload, IdentityFiles=ClientIdentity.Apply(f.Client) };
         File.WriteAllText(Path.Combine(f.Client,InstallRecord.Marker),f.Record.InstallId);
         File.WriteAllText(Path.Combine(f.App,".solostone-app"),f.Record.InstallId);
         Json.Save(Path.Combine(f.Root,"install.json"),f.Record);
@@ -617,7 +617,7 @@ static partial class Program
         // Status report: local facts for the launcher window.
         var report=StatusReport.Build(f.Root,engine,TestedClient.Compiled(),config,new NoBindingManifest(),null);
         Check(report.Installed && report.ReleaseVersion=="2.0.0" && report.PreviousVersion=="1.0.0" && report.ClientPath==f.Client && report.LatestVersion=="3.0.0" && report.UpdatesConfigured && report.Backups.Length==1,"status report");
-        Check(report.Verdict.Kind==VerdictKind.Allow && !report.Verdict.Exact && report.Verdict.TestedVersion=="37.0.0","status includes the live verdict: "+report.Verdict.Message);
+        Check(report.Verdict.Kind==VerdictKind.Allow && !report.Verdict.Exact && report.Verdict.TestedVersion=="37.2.0","status includes the live verdict: "+report.Verdict.Message);
         var parsed=JsonBytes.Parse<StatusReport>(Encoding.UTF8.GetBytes(report.ToJson()));
         Check(parsed.ReleaseVersion=="2.0.0" && parsed.Verdict.Kind==VerdictKind.Allow,"status --json round trip");
         var empty=StatusReport.Build(Path.Combine(temp,"status-none"),new UpdateEngine(Path.Combine(temp,"status-none"),new FakeHost { SaveRoot=Path.Combine(temp,"status-saves") }),TestedClient.Compiled(),config,new NoBindingManifest(),null);
@@ -629,7 +629,7 @@ static partial class Program
         Check(CheckClient.Run(Path.Combine(temp,"status-none"),null,TestedClient.Compiled(),config,new NoBindingManifest(),null).Kind==VerdictKind.Block,"check-client without an install blocks");
         // Signed list reaches the gate through a real manifest.
         var facts=ClientFacts.Read(f.Client);
-        var signed=ManifestJson(8,"3.0.0",tested:"{\"version\":\"37.0.0\",\"files\":{"+string.Join(",",facts.Files.Select(r=>"\""+r.Key+"\":\""+r.Value+"\""))+"}}");
+        var signed=ManifestJson(8,"3.0.0",tested:"{\"version\":\"37.2.0\",\"files\":{"+string.Join(",",facts.Files.Select(r=>"\""+r.Key+"\":\""+r.Value+"\""))+"}}");
         publish(signed,8); service.Check(none);
         Check(CheckClient.Run(f.Root,null,TestedClient.Compiled(),config,new NoBindingManifest(),null).Exact,"signed tested list makes this client exactly tested");
         var blocked=ManifestJson(9,"3.0.0",knownBad:"{\"files\":{"+string.Join(",",facts.Files.Select(r=>"\""+r.Key+"\":\""+r.Value+"\""))+"}}");

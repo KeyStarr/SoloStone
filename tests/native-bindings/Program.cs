@@ -360,8 +360,8 @@ var failures = new List<string>();
     // change here is a failure of this check, not of a launch.
     try { if (Field(gameMetadata, "Actor", "m_usingInitialPortraitMaterial").DecodeSignature(signatures, (object)null) != "Boolean") failures.Add("Actor.m_usingInitialPortraitMaterial is no longer Boolean: re-check the golden Creation material hook"); }
     catch (Exception error) { failures.Add("Actor.m_usingInitialPortraitMaterial is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
-    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", new[] { "TAG_PREMIUM" }, "AssetHandle`1<Material>", signatures); }
-    catch (Exception error) { failures.Add("CardDef.GetPortraitMaterial(TAG_PREMIUM) returning AssetHandle<Material> is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
+    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", new[] { "TAG_PREMIUM", "Int32" }, "AssetHandle`1<Material>", signatures); }
+    catch (Exception error) { failures.Add("CardDef.GetPortraitMaterial(TAG_PREMIUM, Int32) returning AssetHandle<Material> is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
     foreach (string required in new[] { "\"m_usingInitialPortraitMaterial\"", "\"GetPortraitMaterial\"", "SetPortraitMaterial(material, -1)", "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN", "material.mainTexture == null" })
         if (!creation.Contains(required)) failures.Add("NativeCreationPortrait golden material hook lost: " + required);
 }
@@ -413,7 +413,7 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
     var original = (typeName, methodName) switch
     {
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
-            new[] { "String", "TAG_PREMIUM", "CardValueDbfRecord&" }, "CardValue", signatures),
+            new[] { "String", "TAG_PREMIUM", "Int32", "CardValueDbfRecord&" }, "CardValue", signatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String&" }, "Boolean", signatures),
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,
@@ -606,11 +606,11 @@ foreach (var contract in new[] {
     catch { failures.Add(contract.Item1 + "::" + contract.Item2 + " achievement toast contract changed"); }
 if (Field(gameMetadata, "BnetBar", "m_socialToastBone").DecodeSignature(signatures, (object)null) != "GameObject")
     failures.Add("BnetBar.m_socialToastBone achievement toast host changed");
-foreach (int row in new[] { 0x1474E, 0x1476A })
+foreach (int row in new[] { 0x14965, 0x14981 })
 {
     var method = gameMetadata.GetMethodDefinition(MetadataTokens.MethodDefinitionHandle(row));
     string owner = gameMetadata.GetString(gameMetadata.GetTypeDefinition(method.GetDeclaringType()).Name);
-    if (owner != "SoundManager" || gameMetadata.GetString(method.Name) != (row == 0x1474E ? "Play" : "PlayClip"))
+    if (owner != "SoundManager" || gameMetadata.GetString(method.Name) != (row == 0x14965 ? "Play" : "PlayClip"))
         failures.Add("SoundManager achievement audio observation token changed: 0x" + row.ToString("X"));
 }
 MethodSignature(pluginMetadata, "NativeAchievementToast", "BeforeHide", new[] { "AchievementToast" }, "Void", signatures);
@@ -950,13 +950,13 @@ foreach (var contract in new[] {
     ("CollectionManager", "OnMassDisenchantResponse", Array.Empty<string>(), "Void"),
     ("MassDisenchant", "BlockUI", new[] { "Boolean" }, "Void"),
     ("CollectionDeck", "MarkNetworkContentsLoaded", Array.Empty<string>(), "Void"),
-    ("CollectionDeck", "InsertSlotWithCard", new[] { "String", "TAG_PREMIUM", "Boolean", "Int32" }, "CollectionDeckSlot"),
+    ("CollectionDeck", "InsertSlotWithCard", new[] { "String", "TAG_PREMIUM", "Int32", "Boolean", "Int32" }, "CollectionDeckSlot"),
     ("CollectionDeck", "GetAllSideboards", Array.Empty<string>(), "Dictionary`2<String,SideboardDeck>"),
     ("CollectionDeckTray", "GetDecksContent", Array.Empty<string>(), "DeckTrayDeckListContent"),
     ("DeckTrayDeckListContent", "RefreshMissingCardIndicators", Array.Empty<string>(), "Void"),
     ("CraftingManager", "ResetUnCommitedArcaneDustChanges", Array.Empty<string>(), "Void"),
     // Collection seen state and dust frame (NativeCollectionStatus): native marks seen, then acknowledges once.
-    ("CollectionManager", "MarkAllInstancesAsSeen", new[] { "String", "TAG_PREMIUM" }, "Void"),
+    ("CollectionManager", "MarkAllInstancesAsSeen", new[] { "String", "TAG_PREMIUM", "Int32" }, "Void"),
     ("Network", "AckCardSeenBefore", new[] { "Int32", "TAG_PREMIUM" }, "Void"),
     ("GameUtils", "TranslateDbIdToCardId", new[] { "Int32", "Boolean" }, "String"),
     ("BnetBar", "ToggleActive", new[] { "Boolean" }, "Void"),
@@ -1024,7 +1024,7 @@ MethodSignature(pluginMetadata, "NativeCrafting", "CoreCardSet", new[] { "CardSe
     foreach (var call in new[] { ("GameDbfIndex", "GetCardSet"), ("CardSetDbfRecord", "get_IsFeaturedCardSet"), ("CardSetDbfRecord", "get_IsCoreCardSet") })
         if (soulbound.Count(found => found == call) != 1)
             failures.Add("CraftingUI soulbound card-set call sites changed: " + call.Item1 + "::" + call.Item2);
-    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", new[] { "EntityDef&", "TAG_PREMIUM&" }, "Boolean", signatures);
+    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", new[] { "EntityDef&", "TAG_PREMIUM&", "Int32&" }, "Boolean", signatures);
 }
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft"))
     .Contains(("NativeUIProbe", "IsUnrestoredCraftingRecipe")))

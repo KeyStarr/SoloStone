@@ -198,8 +198,8 @@ static partial class Program
         // The real registrations against the rows. Compiler-made iterator classes count as their method.
         var iterator=typeof(BindingFixture<>).GetNestedTypes(BindingFlags.NonPublic).Single(t=>t.Name.StartsWith("<Iterate>",StringComparison.Ordinal));
         var none=new MethodBase[0];
-        var covered=ClientBindings.Uncovered(new MethodBase[]{typeof(BindingFixture<>).GetMethod("Plain"),iterator.GetMethod("MoveNext",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public),typeof(string).GetMethod("Trim",Type.EmptyTypes),typeof(Console).GetMethod("SetOut")},
-            new[]{"M\t*\tBindingFixture`1\tPlain\t*","E\t*\tBindingFixture`1\tIterate\t*"},none);
+        var covered=ClientBindings.Uncovered(new MethodBase[]{typeof(BindingFixture<>).GetMethod("Plain"),typeof(BindingFixture<>).GetProperty("Property").GetGetMethod(true),iterator.GetMethod("MoveNext",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public),typeof(string).GetMethod("Trim",Type.EmptyTypes),typeof(Console).GetMethod("SetOut")},
+            new[]{"M\t*\tBindingFixture`1\tPlain\t*","P\t*\tBindingFixture`1\tProperty\t*","E\t*\tBindingFixture`1\tIterate\t*"},none);
         Check(covered.Count==0,"named patches are covered, and the runtime's own patched methods are not the client's: "+string.Join(";",covered));
         Check(ClientBindings.Uncovered(new MethodBase[]{typeof(BindingFixture<>).GetMethod("Plain")},new[]{"M\t*\tBindingFixture`1\tOther\t*"},none).Single()=="BindingFixture`1.Plain","a patch no row names is reported");
         var observed=typeof(BindingFixture<>).GetMethod("Plain");

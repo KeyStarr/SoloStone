@@ -132,7 +132,7 @@ internal static class NativeCreationPortrait
             var def = DefLoader.Get()?.GetCardDef(dbfId);
             if (def?.CardDef == null) { def?.Dispose(); throw new InvalidOperationException("part CardDef unavailable"); }
             Defs.Add(def);
-            object handle = (getPortraitMaterial ?? (getPortraitMaterial = typeof(CardDef).GetMethod("GetPortraitMaterial", new[] { typeof(TAG_PREMIUM) }))).Invoke(def.CardDef, new object[] { premium });
+            object handle = (getPortraitMaterial ?? (getPortraitMaterial = typeof(CardDef).GetMethod("GetPortraitMaterial", new[] { typeof(TAG_PREMIUM), typeof(int) }))).Invoke(def.CardDef, new object[] { premium, 0 });
             Handles.Add(handle);
             var material = handle?.GetType().GetProperty("Asset", BindingFlags.Public | BindingFlags.Instance)?.GetValue(handle, null) as Material;
             if (material == null) throw new InvalidOperationException("part has no " + premium + " portrait material");

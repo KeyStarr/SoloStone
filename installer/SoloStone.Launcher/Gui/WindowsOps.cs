@@ -97,7 +97,16 @@ namespace SoloStone
             WindowsHost.RequireIdle(root);
             return WindowsHost.Launch(record, bundle, Engine(progress), acceptWarning, progress);
         }
-        public RollbackResult Rollback() => Engine().Rollback();
+        public RollbackResult Rollback() {
+            var result = Engine().Rollback();
+            if (result.Outcome == RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(root) != null) {
+                WindowsHost.RequireIdle(root);
+                var restored = ClientUpgrade.RestoreBackup(root, WindowsHost.RegisteredFolders());
+                if (restored.FirewallUpdateNeeded || !WindowsHost.HasRules(restored.Record)) WindowsHost.Firewall(restored.Record, true);
+                return new RollbackResult { Outcome = RollbackOutcome.Done, Version = restored.RestoredVersion, Message = "Rolled back client copy to Hearthstone " + restored.RestoredVersion + "." };
+            }
+            return result;
+        }
         public RestoreResult RestoreBackup(string id) => Engine().RestoreBackup(id);
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;
@@ -106,6 +115,29 @@ namespace SoloStone
             var record = InstallRecord.Load(root);
             Safety.Destinations(record, WindowsHost.RegisteredFolders());
             WindowsHost.Firewall(record, true);
+        }
+        public ClientUpgradePlan PlanClientUpgrade(string source) {
+            string chosen = string.IsNullOrWhiteSpace(source) ? InstallRecord.Load(root).Source : source;
+            return ClientUpgrade.Plan(root, chosen, TestedClient.Compiled(), new ManifestStore(root, UpdateConfig.Compiled()).Current(),
+                new NoBindingManifest(), WindowsHost.RegisteredFolders(), WindowsHost.SaveRoot, WindowsHost.IdleFailures(root));
+        }
+        public ClientUpgradeResult UpgradeClient(string source, bool acceptWarning, bool allowNoRollback, Action<string> progress, CancellationToken cancel) {
+            WindowsHost.RequireIdle(root);
+            var own = new Options { Command = "upgrade-client", Root = root };
+            var result = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
+                Root = root, Source = source, Bundle = bundle, SaveRoot = WindowsHost.SaveRoot,
+                Registered = WindowsHost.RegisteredFolders(), Check = facts => Program.CheckFolder(facts, own, WindowsHost.IdleFailures(root)),
+                AcceptedWarning = acceptWarning, AllowNoRollback = allowNoRollback, Progress = progress, Cancel = cancel
+            });
+            if (result.FirewallUpdateNeeded || !WindowsHost.HasRules(result.Record)) {
+                progress("Windows will ask permission to update the copy's internet block…");
+                WindowsHost.Firewall(result.Record, true);
+            }
+            return result;
+        }
+        public long DeleteClientBackup() {
+            WindowsHost.RequireIdle(root);
+            return ClientUpgrade.DeleteBackup(root, WindowsHost.RegisteredFolders());
         }
         // Goes through the same command as the command line, so every uninstall check still runs. Returns the Inno uninstaller to start after this window closes.
         public string Uninstall(bool deleteSaves, Action<string> progress) {

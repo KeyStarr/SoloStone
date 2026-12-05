@@ -246,7 +246,7 @@ partial class NativeBundleHarness
         else if (name != "m_hasUpdatedProductStatusOnce") throw new Exception(name);
     }
     private static object Call(Service service, string method, Network.Bundle bundle) {
-        if (method != "SetProduct") throw new Exception(method);
+        if (method != "UpdateServerProduct") throw new Exception(method);
         service.SetProduct(bundle); return true;
     }
     private static ProductInfo FindInfo(long pmt) => products.Infos[pmt];

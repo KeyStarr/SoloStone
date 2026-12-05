@@ -95,14 +95,19 @@ namespace SoloStone
         [DataMember(Name="journalPhase")] public string JournalPhase;
         [DataMember(Name="backups")] public string[] Backups;
         [DataMember(Name="updateNote")] public string UpdateNote;
+        [DataMember(Name="clientSourcePath")] public string ClientSourcePath;
+        [DataMember(Name="clientBackupVersion")] public string ClientBackupVersion;
+        [DataMember(Name="clientBackupBytes")] public long ClientBackupBytes;
         // Local read only: the launcher window and agents use the same facts. No network.
         public static StatusReport Build(string root,UpdateEngine engine,TestedClient compiled,UpdateConfig config,IBindingCheck binding,IEnumerable<string> safetyFailures) {
             var report=new StatusReport { TestedVersion=compiled.Version, UpdatesConfigured=config.Configured, CheckForUpdates=Settings.Load(root).CheckForUpdates };
             try {
                 var record=InstallRecord.Load(root);
-                report.Installed=true; report.ClientPath=record.Client; report.ClientVersion=record.ClientVersion; report.ReleaseVersion=record.ReleaseVersion;
+                report.Installed=true; report.ClientPath=record.Client; report.ClientSourcePath=record.Source; report.ClientVersion=record.ClientVersion; report.ReleaseVersion=record.ReleaseVersion;
                 report.Verdict=CheckClient.Run(root,null,compiled,config,binding,safetyFailures);
                 report.TestedVersion=report.Verdict.TestedVersion??compiled.Version;
+                var clientBackup=ClientUpgrade.BackupInfo(root);
+                if(clientBackup!=null) { report.ClientBackupVersion=clientBackup.ClientVersion; report.ClientBackupBytes=clientBackup.Bytes; }
             } catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) { report.InstallProblem=ReadError(e); }
             var manifest=new ManifestStore(root,config).Current();
             report.ManifestSeq=manifest?.Seq??0; report.LatestVersion=manifest?.Latest.Version;

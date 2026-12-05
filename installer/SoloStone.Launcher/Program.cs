@@ -121,8 +121,34 @@ namespace SoloStone
                     if(!o.DryRun) progress("Firewall rules verified."); return 0;
                 }
                 if(o.Command=="update") return RunUpdate(o,engine,progress);
+                if(o.Command=="upgrade-client") {
+                    WindowsHost.RequireIdle(o.Root);
+                    var upgraded=ClientUpgrade.Upgrade(new ClientUpgradeOptions { Root=o.Root, Source=o.Source, Bundle=bundle, SaveRoot=WindowsHost.SaveRoot,
+                        Registered=WindowsHost.RegisteredFolders(), Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)),
+                        AcceptedWarning=o.AcceptWarning, AllowNoRollback=o.NoRollback, Progress=progress });
+                    if(upgraded.FirewallUpdateNeeded || !WindowsHost.HasRules(upgraded.Record)) {
+                        progress("Windows will ask permission to update the copy's internet block…");
+                        WindowsHost.Firewall(upgraded.Record,true);
+                    }
+                    progress("Client copy updated to "+upgraded.Record.ClientVersion+(upgraded.BackupCreated?" (previous "+upgraded.PreviousVersion+" copy kept for rollback).":"."));
+                    return 0;
+                }
+                if(o.Command=="delete-client-backup") {
+                    WindowsHost.RequireIdle(o.Root);
+                    long freed=ClientUpgrade.DeleteBackup(o.Root,WindowsHost.RegisteredFolders());
+                    progress("Deleted previous client backup copy (freed "+ClientUpgrade.Gb(freed)+").");
+                    return 0;
+                }
                 if(o.Command=="rollback") {
-                    var result=engine.Rollback(); progress(result.Message);
+                    var result=engine.Rollback();
+                    if(result.Outcome==RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(o.Root)!=null) {
+                        WindowsHost.RequireIdle(o.Root);
+                        var restored=ClientUpgrade.RestoreBackup(o.Root,WindowsHost.RegisteredFolders(),progress);
+                        if(restored.FirewallUpdateNeeded || !WindowsHost.HasRules(restored.Record)) WindowsHost.Firewall(restored.Record,true);
+                        progress("Rolled back client copy to Hearthstone "+restored.RestoredVersion+".");
+                        return 0;
+                    }
+                    progress(result.Message);
                     return result.Outcome==RollbackOutcome.Done?0:1;
                 }
                 if(o.Command=="restore-backup") { progress(engine.RestoreBackup(o.BackupId).Message); return 0; }

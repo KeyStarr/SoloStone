@@ -61,8 +61,8 @@ internal static class NativeHiddenEntries
         "OptionsMenu.Awake", "OptionsMenu.Show", "OptionsMenu.UpdateUI", "OptionsMenu.UpdateOtherUI",
         "DeckPickerTrayDisplay.SetReplayableTutorialActive", "ReplayableTutorialPopup.Awake",
         "BoxProductBanner.Start", "PRTBButton.Start", "PRTBButton.ShowInternal",
-        "SPJEntryButton.Awake", "SPJEntryButton.ShowButton", "LuckyDrawButton.OnEnable",
-        "LuckyDrawButton.SetButtonEnabledAndVisible", "Hearthstone.Progression.JournalButton.Awake",
+        "SPJEntryButton.Awake", "SPJEntryButton.ShowButton", "LuckyDrawButton.Awake",
+        "LuckyDrawButton.RefreshData", "Hearthstone.Progression.JournalButton.Awake",
         "Hearthstone.Progression.JournalButton.OnReady",
         "CurrencyFrame.Bind", "CurrencyFrame.Show"
     };

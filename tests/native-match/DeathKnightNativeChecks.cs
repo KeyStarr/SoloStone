@@ -33,7 +33,7 @@ internal static partial class Program
                 foreach (string id in ids)
                 {
                     var slot = new CollectionDeckSlot { CardID = id };
-                    slot.SetCount(1, TAG_PREMIUM.NORMAL);
+                    slot.SetCount(1, TAG_PREMIUM.NORMAL, 0);
                     working.GetSlots().Add(slot);
                 }
             }

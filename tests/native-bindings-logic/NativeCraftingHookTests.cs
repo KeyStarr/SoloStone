@@ -812,8 +812,8 @@ internal sealed class CraftingManager
     internal Network.CardSaleResult.SaleResult LastSaleAction;
     internal TAG_PREMIUM LastSalePremium;
     internal EntityDef Shown; internal TAG_PREMIUM ShownPremium;
-    internal bool GetShownCardInfo(out EntityDef entityDef, out TAG_PREMIUM premium)
-    { entityDef = Shown; premium = ShownPremium; return Shown != null; }
+    internal bool GetShownCardInfo(out EntityDef entityDef, out TAG_PREMIUM premium, out int variantId)
+    { entityDef = Shown; premium = ShownPremium; variantId = 0; return Shown != null; }
 }
 internal sealed class CollectionManager
 {
@@ -828,7 +828,7 @@ internal sealed class CollectionManager
     }
     internal readonly Dictionary<(string, TAG_PREMIUM), int> PremiumCounts = new();
     internal List<CardModification> LastChanges = new();
-    internal int GetNumCopiesInCollection(string id, TAG_PREMIUM premium)
+    internal int GetNumCopiesInCollection(string id, TAG_PREMIUM premium, int variantId = 0)
     {
         // Count synchronization reads separately from the injected OnCardsModified failure.
         NativeCrafting.Attempts["sync"] = NativeCrafting.Attempts.GetValueOrDefault("sync") + 1;

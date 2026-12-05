@@ -85,6 +85,16 @@ sealed class FakeLauncherOps : ILauncherOps
     public string SkippedVersion() { Calls.Add("SkippedVersion"); return Skipped; }
     public void SkipVersion(string version) { Calls.Add("SkipVersion:" + version); if (SkipFails != null) throw SkipFails; Skipped = version; }
     public void RepairFirewall() { Calls.Add("RepairFirewall"); if (FirewallFails != null) { var e = FirewallFails; FirewallFails = null; throw e; } }
+    public ClientUpgradePlan UpgradePlanResult = new ClientUpgradePlan { Source = @"C:\Games\Hearthstone", Target = @"C:\SoloStone\client", CurrentClientVersion = "37.0.0", SourceVerdict = Program.AllowVerdict(), Space = UpgradeSpaceKind.WithRollback };
+    public ClientUpgradeResult UpgradeResult;
+    public long DeleteBackupFreed = 14L * 1024 * 1024 * 1024;
+    public ClientUpgradePlan PlanClientUpgrade(string source) { Calls.Add("PlanClientUpgrade:" + source); return UpgradePlanResult; }
+    public ClientUpgradeResult UpgradeClient(string source, bool acceptWarning, bool allowNoRollback, Action<string> progress, CancellationToken cancel) {
+        Calls.Add("UpgradeClient:" + source + ":warn=" + acceptWarning + ":noRollback=" + allowNoRollback);
+        progress("Copying updated client…");
+        return UpgradeResult ?? new ClientUpgradeResult { Record = new InstallRecord { ClientVersion = "37.2.0" }, PreviousVersion = "37.0.0", BackupCreated = !allowNoRollback, BackupBytes = allowNoRollback ? 0 : DeleteBackupFreed };
+    }
+    public long DeleteClientBackup() { Calls.Add("DeleteClientBackup"); Report.ClientBackupVersion = null; Report.ClientBackupBytes = 0; return DeleteBackupFreed; }
 }
 
 static partial class Program

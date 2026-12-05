@@ -112,7 +112,7 @@ internal static partial class NativeUIProbe
         // Read the slots directly (what GetCardsWithPremiumStatus flattens) to skip a lossy card id -> dbid -> card id round trip.
         foreach (var slot in deck.GetSlots())
             foreach (var premium in new[] { TAG_PREMIUM.DIAMOND, TAG_PREMIUM.SIGNATURE, TAG_PREMIUM.GOLDEN, TAG_PREMIUM.NORMAL })
-                for (int copy = slot.GetCount(premium); copy > 0; copy--)
+                for (int copy = slot.GetCount(premium, 0); copy > 0; copy--)
                     entries.Add(new LocalDeckCard { Id = slot.CardID, Premium = (int)premium });
         return entries;
     }
@@ -221,10 +221,10 @@ internal static partial class NativeUIProbe
         foreach (var group in slots.Where(row => changed.Contains(row.Slot.CardID)).GroupBy(row => row.Slot.CardID))
         {
             var available = Enum.GetValues(typeof(TAG_PREMIUM)).Cast<TAG_PREMIUM>().ToDictionary(premium => premium,
-                premium => manager.GetOwnedCount(group.Key, premium) + manager.GetTrialCardCount(group.Key, premium));
+                premium => manager.GetOwnedCount(group.Key, premium) + manager.GetTrialCardCount(group.Key, premium, 0));
             foreach (var row in group)
             {
-                var owned = available.ToDictionary(pair => pair.Key, pair => Math.Min(row.Slot.GetCount(pair.Key), Math.Max(pair.Value, 0)));
+                var owned = available.ToDictionary(pair => pair.Key, pair => Math.Min(row.Slot.GetCount(pair.Key, 0), Math.Max(pair.Value, 0)));
                 foreach (var pair in owned) available[pair.Key] -= pair.Value;
                 int ownedCount = owned.Values.Sum();
                 row.Slot.Owned = ownedCount > 0;
@@ -233,14 +233,14 @@ internal static partial class NativeUIProbe
                 CollectionDeckSlot missing = null;
                 foreach (var pair in owned)
                 {
-                    int count = row.Slot.GetCount(pair.Key) - pair.Value;
+                    int count = row.Slot.GetCount(pair.Key, 0) - pair.Value;
                     if (count > 0)
                     {
-                        if (missing == null) missing = row.Deck.InsertSlotWithCard(group.Key, pair.Key, false, count)
+                        if (missing == null) missing = row.Deck.InsertSlotWithCard(group.Key, pair.Key, 0, false, count)
                             ?? throw new InvalidOperationException("Cannot split crafting ownership slot: " + group.Key);
-                        else missing.SetCount(count, pair.Key);
+                        else missing.SetCount(count, pair.Key, 0);
                     }
-                    row.Slot.SetCount(pair.Value, pair.Key);
+                    row.Slot.SetCount(pair.Value, pair.Key, 0);
                 }
             }
         }
@@ -284,7 +284,7 @@ internal static partial class NativeUIProbe
     {
         var manager = CollectionManager.Get();
         RestoreDraftVersions(native, entries, (id, premium) => manager.GetOwnedCount(id, (TAG_PREMIUM)premium)
-            + manager.GetTrialCardCount(id, (TAG_PREMIUM)premium));
+            + manager.GetTrialCardCount(id, (TAG_PREMIUM)premium, 0));
     }
 
     internal static void RestoreDraftVersions(CollectionDeck native, System.Collections.Generic.IEnumerable<LocalDeckCard> entries,
@@ -316,9 +316,9 @@ internal static partial class NativeUIProbe
             if (capacity != 0) continue;
             // Raise before lowering so the slot never reads empty.
             for (int premium = 0; premium < 4; premium++)
-                if (assigned[premium] > 0) owned[0].SetCount(assigned[premium], (TAG_PREMIUM)premium);
+                if (assigned[premium] > 0) owned[0].SetCount(assigned[premium], (TAG_PREMIUM)premium, 0);
             for (int premium = 0; premium < 4; premium++)
-                if (assigned[premium] == 0 && owned[0].GetCount((TAG_PREMIUM)premium) != 0) owned[0].SetCount(0, (TAG_PREMIUM)premium);
+                if (assigned[premium] == 0 && owned[0].GetCount((TAG_PREMIUM)premium, 0) != 0) owned[0].SetCount(0, (TAG_PREMIUM)premium, 0);
         }
         AlignFabledCompanions(native);
     }
@@ -336,18 +336,18 @@ internal static partial class NativeUIProbe
         foreach (var primary in native.GetSlots().ToArray())
         {
             var bundle = LocalDecks.FabledBundle(primary.CardID);
-            var versions = Enumerable.Range(0, 4).Where(premium => primary.GetCount((TAG_PREMIUM)premium) > 0).ToArray();
+            var versions = Enumerable.Range(0, 4).Where(premium => primary.GetCount((TAG_PREMIUM)premium, 0) > 0).ToArray();
             if (bundle.Count == 0 || versions.Length != 1) continue;
             var version = (TAG_PREMIUM)versions[0];
             foreach (var companion in native.GetSlots().Where(slot => bundle.Contains(slot.CardID)))
             {
                 int count = companion.Count;
-                if (count == 0 || companion.GetCount(version) == count) continue;
+                if (count == 0 || companion.GetCount(version, 0) == count) continue;
                 // Raise before lowering so the slot never reads empty.
-                companion.SetCount(count, version);
+                companion.SetCount(count, version, 0);
                 for (int premium = 0; premium < 4; premium++)
-                    if ((TAG_PREMIUM)premium != version && companion.GetCount((TAG_PREMIUM)premium) != 0)
-                        companion.SetCount(0, (TAG_PREMIUM)premium);
+                    if ((TAG_PREMIUM)premium != version && companion.GetCount((TAG_PREMIUM)premium, 0) != 0)
+                        companion.SetCount(0, (TAG_PREMIUM)premium, 0);
             }
         }
     }
@@ -404,7 +404,7 @@ internal static partial class NativeUIProbe
             {
                 // Native add sets Owned and splits blue ghosts exactly as it does in the main deck;
                 // a version that is no longer owned falls back to a Normal ghost there.
-                if (!sideboard.AddCard(card.Id, (TAG_PREMIUM)card.Premium, allowInvalid: true))
+                if (!sideboard.AddCard(card.Id, (TAG_PREMIUM)card.Premium, 0, allowInvalid: true))
                     throw new InvalidOperationException("Native sideboard rejected saved card: " + row.Source + "/" + card.Id);
             }
             sideboard.InitCardCount();

@@ -164,7 +164,9 @@ internal static class ClientBindings
         foreach (string row in rows)
         {
             string[] p = row.Split('\t');
-            if (p.Length == 5 && (p[0] == "M" || p[0] == "C" || p[0] == "E")) named.Add(p[2] + "." + p[3]);
+            if (p.Length != 5) continue;
+            if (p[0] == "M" || p[0] == "C" || p[0] == "E") named.Add(p[2] + "." + p[3]);
+            else if (p[0] == "P") { named.Add(p[2] + ".get_" + p[3]); named.Add(p[2] + ".set_" + p[3]); }
         }
         var uncovered = new List<string>();
         foreach (MethodBase method in patched)

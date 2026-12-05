@@ -186,7 +186,7 @@ site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager.Run
 # NativeCosmeticCheck+<CheckPet>d__33.MoveNext
 
 # NativeCrafting.Prefix
-row M CraftingManager GetCardValue # Prefix(...) with a byref parameter list the scanner cannot read: CraftingManager.GetCardValue(string, premium, CardValueDbfRecord&)
+row M CraftingManager GetCardValue # Prefix(...) with a byref parameter list the scanner cannot read: CraftingManager.GetCardValue(string, premium, int, CardValueDbfRecord&)
 site NativeCrafting.Prefix | Method | (unknown type) # the rows above cover the one call that passes MakeByRefType parameters; the other Prefix calls are plain typeof and name literals the scanner reads
 
 # NativeCrafting.SetUiText
@@ -317,8 +317,8 @@ row M Hub HandleAreanaButtonPressed # NativeHiddenEntries string table (hides re
 row M Hub HandleBaconButtonPressed # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
 row M Hub HandleGameModesButtonPressed # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
 row M Hub OnBoxButtonPressed # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
-row M LuckyDrawButton OnEnable # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
-row M LuckyDrawButton SetButtonEnabledAndVisible # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
+row M LuckyDrawButton Awake # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
+row M LuckyDrawButton RefreshData # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
 row M LuckyDrawButton ShowLuckyDraw # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
 row M LuckyDrawButtonController Show # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
 row M MiscellaneousMenu OnCreditsButtonReleased # NativeHiddenEntries string table (hides retail UI); a miss only warns and leaves the retail control showing
