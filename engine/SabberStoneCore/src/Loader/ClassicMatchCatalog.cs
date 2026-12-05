@@ -69,7 +69,7 @@ namespace SabberStoneCore.Loader
 
         public static void InstallPinnedCache(string path, Func<string, int, bool> installed)
         {
-            var doc = PinnedClassicCatalog.RequirePin(ClassicMatchCatalog.ReadCache(path));
+            var doc = ClassicMatchCatalog.ReadPinnedCache(path);
             CheckInstalledIds(doc, installed);
             ClassicMatchCatalog.SetInstalledCatalog(doc);
         }
@@ -122,8 +122,10 @@ namespace SabberStoneCore.Loader
             if (installed != null) return installed;
             string path = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
             if (string.IsNullOrEmpty(path)) return new XDocument(new XElement("ClassicCatalog"));
-            return ReadCache(path);
+            return ReadPinnedCache(path);
         }
+
+        internal static XDocument ReadPinnedCache(string path) => PinnedClassicCatalog.RequirePin(ReadCache(path));
 
         internal static XDocument ReadCache(string path)
         {
