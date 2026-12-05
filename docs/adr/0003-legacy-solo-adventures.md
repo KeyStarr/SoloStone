@@ -11,18 +11,47 @@ paid retail solo adventure, *Galakrond's Awakening*, shipped in January 2020.
 
 In retail Hearthstone, boss decks, encounter scripts, treasure pools, and opponent AI live on Blizzard's servers, so
 any offline implementation must reconstruct them as approximations. At the same time, those cards, boss powers,
-treasures, and run mechanics form a rich toolbox of reusable building blocks for original community modes (such as
-Endless Dungeon) and future custom campaigns.
+treasures, and run mechanics form a rich pool of reusable building blocks for original community modes (such as Endless
+Dungeon) and future custom campaigns.
 
-SoloStone needs a clear scope and architectural policy before accepting new adventure pull requests so that campaigns
-stay modular, cleanly disableable, and isolated from ladder, Arena, and save-format guarantees.
+## Problem
+
+Should SoloStone include older legacy retail solo adventures alongside free modes—and if so, how should they be framed
+and structured so they do not leak into ladder/Arena pools, tangle up core code, or corrupt saves if switched off?
+
+## Possible Solutions
+
+### 1. Support legacy retail solo adventures behind clean, switchable seams
+Allow legacy retail solo content (lagging behind any future paid solo release), frame them honestly as *reimagined solo
+adventures*, wire reusable mechanics into the engine, and enforce three isolation seams before merging new campaigns.
+- **Pros:** Keeps adventure contributors inside one upstream codebase instead of pushing them toward rival forks while
+  no Mod API exists; builds a shared library of boss powers, treasures, and mechanics for custom modes; ensures every
+  campaign can be switched off cleanly without breaking saves or replays.
+- **Cons:** Requires a small upfront framework seam (including migrating Dungeon Run) and stricter per-PR isolation and
+  toggle tests.
+
+### 2. Exclude older legacy solo adventures from core permanently
+Only ship free retail PvE modes and original modes in core; leave older legacy adventures to external third-party mods
+or forks.
+- **Pros:** Narrower initial maintenance surface and a simpler content boundary.
+- **Cons:** While no public Mod API exists, contributors cannot ship adventures as clean external mods and are pushed to
+  maintain separate forks across retail client updates; reusable boss powers, treasures, and mechanics stay fragmented
+  outside the shared engine.
+
+### 3. Merge hard-wired adventure PRs directly into core without shared seams
+Accept contributor adventure PRs directly without a shared adventure interface or per-campaign switch.
+- **Pros:** Fastest initial merge for ready-made contributor work.
+- **Cons:** Risks leaking adventure cards into normal Discover/random pools, creates cross-campaign dependencies, leaves
+  Dungeon Run on a separate legacy path, and makes disabling an adventure unsafe for saves and replays.
 
 ## Decision
 
+SoloStone chooses **Option 1**:
+
 1. **Support legacy retail solo adventures, with a lag rule for any future paid release.** SoloStone allows legacy
    retail solo content (both free modes and older legacy adventures). If retail ever launches a new paid solo adventure,
-   SoloStone skips it until a subsequent paid solo adventure releases—matching the project's lag rule for Standard
-   expansions.
+   SoloStone skips it until a subsequent paid solo adventure releases—matching the project's Standard expansion lag rule
+   (staying at least one expansion behind the latest retail release).
 2. **Frame them honestly as *reimagined solo adventures*.** Because boss decks, encounter rules, and AI are
    reconstructed approximations rather than exact retail scripts, adventures are presented as *reimagined solo
    adventures* and are never pitched as retail substitutes or giveaways.
@@ -45,28 +74,7 @@ stay modular, cleanly disableable, and isolated from ladder, Arena, and save-for
    and save/resume, after target retail client compatibility ([ADR 0002](0002-retail-client-version-policy.md)) and the
    shared adventure seams are in place.
 
-## Alternatives Considered
-
-### Keep older legacy solo adventures out of SoloStone permanently
-
-- **Pros:** Narrower initial maintenance surface and a simpler content boundary.
-- **Cons:** While no public Mod API exists, contributors cannot ship adventures as clean external mods and are pushed
-  toward maintaining separate forks across retail client updates; reusable boss powers, treasures, and mechanics stay
-  fragmented outside the shared engine.
-
-Rejected in favor of supporting legacy adventures behind clean, switchable seams while keeping the lag rule for any
-future retail release.
-
-### Merge hard-wired adventure PRs directly into core without shared seams
-
-- **Pros:** Faster initial merge for ready-made contributor work.
-- **Cons:** Risks leaking adventure cards into normal Discover and random pools, creates cross-campaign dependencies,
-  leaves Dungeon Run on a separate legacy path, and makes disabling an adventure unsafe for existing saves and replays.
-
-Rejected because the three seams are small compared to the long-term maintenance cost of untangling hard-wired
-campaigns later.
-
-## Consequences
+## Impact
 
 - **Positive:**
   - Keeps adventure contributors working inside one upstream codebase instead of fragmenting into rival forks.
@@ -75,5 +83,5 @@ campaigns later.
   - Sets honest player expectations around reconstructed boss decks and AI.
 - **Trade-off (accepted):**
   - Requires a small upfront framework PR (and migrating existing Dungeon Run onto it) before merging new adventures.
-  - Contributors splitting large multi-adventure PRs must land one adventure at a time with explicit toggle and save
-    tests.
+  - Contributors with large multi-adventure PRs must split and land one adventure at a time with explicit toggle and
+    save tests.

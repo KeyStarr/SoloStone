@@ -1,7 +1,7 @@
 # Architecture Decision Records (ADRs)
 
-This folder records SoloStone's major architectural and project-boundary decisions: why we built things a certain way,
-what alternatives we rejected, and what trade-offs we accept.
+This folder records SoloStone's major architectural and project-boundary decisions: what problem forced a choice, what
+options were evaluated, what we chose, and what trade-offs we accept.
 
 It complements the project's high-level design documentation (tracked in #402) so maintainers do not repeatedly re-litigate
 settled questions and contributors can understand the project's constraints before proposing changes.
@@ -33,17 +33,21 @@ settled questions and contributors can understand the project's constraints befo
 
 ## Context
 
-What problem or question forced a decision, and what constraints apply.
+Background facts and project constraints.
+
+## Problem
+
+The specific tension or question that forces a decision.
+
+## Possible Solutions
+
+The viable options evaluated, with their main pros and cons.
 
 ## Decision
 
-What SoloStone chooses to do.
+What SoloStone chooses to do and why.
 
-## Alternatives Considered
-
-Other viable options and why they were not chosen.
-
-## Consequences
+## Impact
 
 What gets easier, what gets harder, and what trade-offs we accept.
 ```

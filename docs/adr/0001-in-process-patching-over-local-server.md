@@ -9,50 +9,44 @@ SoloStone lets a player run Hearthstone offline on their own PC against local co
 legally obtained client. The project has hard boundaries: no servers, no online mode, no matchmaking, no monetization,
 and no redistribution of Blizzard files.
 
-There are two main architectural ways to run the game offline without live servers:
+## Problem
 
-1. **In-process client patching:** Load a mod plugin inside a separate, firewall-isolated copy of the client
-   (via BepInEx and Harmony), intercept game calls in memory, and run the local rules engine, AI opponents, and save
-   storage inside the same process.
-2. **Local network protocol server:** Run a separate local server process that implements the client's network protocol
-   and redirect the client's network traffic to `localhost`.
+How should SoloStone run Hearthstone offline without live servers while keeping the strictly single-player, no-server
+boundary unmistakable in code and keeping maintenance realistic for a small hobby project?
+
+## Possible Solutions
+
+### 1. In-process client patching
+Load a mod plugin inside a separate, firewall-isolated copy of the client (via BepInEx and Harmony), intercept game
+calls in memory, and run the local rules engine, AI opponents, and save storage inside the same process.
+- **Pros:** Zero server code or networking stack; high friction against repurposing into unauthorized multiplayer;
+  direct control over offline saves, AI opponents, custom single-player modes, and hiding retail online UI.
+- **Cons:** Retail updates periodically change internal method signatures, requiring plugin binding updates.
+
+### 2. Local network protocol server (emulator)
+Run a separate local server process that implements the client's network protocol and redirect client traffic to
+`localhost`.
+- **Pros:** Network protocols can sometimes change more slowly across patches than internal client method signatures.
+- **Cons:** Mirrors standalone server-emulator architecture and lowers the barrier for third parties to adapt the
+  project into an unauthorized multiplayer server; requires reverse-engineering and maintaining the full login,
+  collection, shop, presence, and match protocols; still requires client patches to hide retail online UI and add
+  offline-only features.
 
 ## Decision
 
-SoloStone uses **in-process client patching** (no server process, no networking stack, and mandatory outbound firewall
-blocking on the client copy) rather than implementing a network protocol server.
+SoloStone uses **in-process client patching** (Option 1), with no server process, no networking stack, and mandatory
+outbound firewall blocking on the client copy.
 
-## Why
+- **Single-player intent is encoded in the architecture.** Zero server code, zero network protocol layer, and enforced
+  outbound firewall isolation make it unmistakable—in code as well as in documentation—that SoloStone is strictly an
+  offline single-player mod, not a server emulator.
+- **High friction against unauthorized multiplayer hosting.** Turning SoloStone into a hosted multiplayer service would
+  require decoupling game logic from the client process and building a full networking stack from scratch (transport,
+  auth, matchmaking, hidden-information security, reconnects, and sync).
+- **Avoids maintaining a wire-protocol emulator** while still giving full control over offline UX and custom
+  single-player modes.
 
-- **Single-player intent is encoded in the architecture.** Having zero server code, zero network protocol layer, and an
-  enforced outbound firewall makes it unmistakable—in code as well as in documentation—that SoloStone is strictly an
-  offline single-player mod, not a standalone server emulator.
-- **Higher friction against unauthorized multiplayer hosting.** Turning SoloStone into a hosted multiplayer service
-  would require decoupling game logic from the client process and building a full networking stack from scratch:
-  client–server transport, authentication, matchmaking, hidden-information security (preventing clients from seeing
-  opponent hands and decks), reconnects, and state synchronization. Even with modern agentic AI coding tools, this
-  remains a substantial barrier and makes SoloStone an unattractive base for unauthorized multiplayer servers.
-- **Avoids maintaining a full wire-protocol emulator.** Re-implementing the client's full login, collection, shop,
-  presence, and match network protocols is a large reverse-engineering burden. Retail updates also change wire messages,
-  and a local server would still require client-side patches to hide retail online/store controls and support custom
-  offline modes.
-- **Better fit for offline single-player features.** Running in-process gives clean control over offline saves,
-  custom single-player modes, AI opponents, and hiding retail online UI.
-
-## Alternatives Considered
-
-### Local network protocol server (emulator)
-
-- **Pros:** In some games, a network-protocol boundary changes more slowly across client patches than internal client
-  method signatures, potentially allowing one server build to talk to a wider range of client versions.
-- **Cons:** Mirrors standalone server-emulator architecture; lowers the barrier for third parties to adapt the project into
-  an unauthorized multiplayer server; requires reverse-engineering and maintaining the full client–server protocol; and
-  still needs client patching for offline UI changes and custom single-player features.
-
-Rejected because it conflicts with SoloStone's strictly offline, no-server boundary and adds a large protocol maintenance
-surface without eliminating client patches.
-
-## Consequences
+## Impact
 
 - **Positive:**
   - Strictly offline by construction—no server to host, expose, or repurpose for multiplayer.
@@ -61,5 +55,5 @@ surface without eliminating client patches.
 - **Trade-off (accepted):**
   - Retail Hearthstone updates periodically rename or change internal method signatures, so SoloStone must update its
     plugin bindings and ship a matching release when moving to a new retail client.
-  - This cost is mitigated by automated static binding and IL checks (`tests/native-bindings` and the plugin's startup
-    binding check) that identify broken client signatures rapidly before runtime.
+  - Mitigated by automated static binding and startup checks (`tests/native-bindings`) that pinpoint broken signatures
+    quickly before runtime.
