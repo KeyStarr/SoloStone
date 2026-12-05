@@ -444,7 +444,7 @@ internal static partial class NativeUIProbe
                     State(receipt == null ? "PackArmed:ready for transaction" : "PackArmed:pending receipt ready");
                 }
             }
-            if (replayRunning && Time.realtimeSinceStartup - replayBegan > 30)
+            if (replayRunning && !doneAcknowledged && Time.realtimeSinceStartup - replayBegan > 30)
             {
                 var director = Field(armedPack, "m_director") as PackOpeningDirector;
                 // Mass highlights show five cards at a time; prove the batch was fed as well as the director surviving.
@@ -2103,8 +2103,10 @@ internal static partial class NativeUIProbe
     {
         if (!__state) return;
         massPageReceipt = null; massPageReady = false; massRevealAllStarted = false;
-        replayRunning = false; massBoosterFed = false; replayArmed = true; armedPack = null; revealDirector = null;
+        massHighlightsFinished = false; massSummaryDismissed = false; doneAcknowledged = false;
+        replayRunning = false; massBoosterFed = false; replayArmed = true; revealDirector = null;
         PublishBoosters();
+        armedPack = null;
         State("RevealComplete:ready for next pack");
     }
     private static int onboardingReads, onboardingUnseen, dkReads;
