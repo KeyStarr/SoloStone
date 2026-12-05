@@ -60,12 +60,13 @@ internal static partial class NativeUIProbe
         // A pasted deck code is served only with the plan its import made (PlanDeckCodeImport); that plan fills the draft.
         DeckCodePlan import = deckSourceType == DeckSourceType.DECK_SOURCE_TYPE_PASTED_DECK && pastedDeckHashString != null
             ? TakePendingImport() : null;
-        bool classic = Options.GetFormatType() == FormatType.FT_CLASSIC;
+        var collectionFormat = Options.GetFormatType();
+        bool classic = import?.IsClassic ?? collectionFormat == FormatType.FT_CLASSIC;
         bool allowed = NativeUIProjection.CanCreateDraft(deckType == DeckType.NORMAL_DECK,
             NativeUIProjection.OwnsCreateSource(deckSourceType == DeckSourceType.DECK_SOURCE_TYPE_NORMAL,
                 deckSourceType == DeckSourceType.DECK_SOURCE_TYPE_PASTED_DECK, pastedDeckHashString != null, import != null),
             hero != null && (classic ? LocalDecks.ClassicHeroes.Contains(hero) : Heroes.Contains(hero)),
-            classic ? import == null : Options.GetFormatType() == FormatType.FT_STANDARD,
+            import != null || collectionFormat == FormatType.FT_CLASSIC || collectionFormat == FormatType.FT_STANDARD,
             Profile.CustomDecks.Count, SessionLoanerKeys().Count());
         // The import never switches the format: the client's own format change on paste is coerced back by NativeFormatLock.
         if (import != null && hero != null && hero != import.Hero) allowed = false;
@@ -80,7 +81,7 @@ internal static partial class NativeUIProbe
 
         // The import's draft, cards and sideboards land in the one commit; a refusal or failure leaves no deck behind.
         if (!NativeUIProjection.TryCreateDraft(() => import == null ? Profile.CreateDraft(name, hero, classic ? LocalProfile.ClassicFormat : LocalProfile.StandardFormat)
-                : Profile.CreateDraftFromCode(ImportDeckName(name, hero, import), hero, import.Cards, import.Sideboards),
+                : Profile.CreateDraftFromCode(ImportDeckName(name, hero, import), hero, import.Cards, import.Sideboards, import.IsClassic),
             error => { if (import != null) { LastImportStage = "commit-failed"; LastImportError = Unwrap(error).Message; } ReportDeckError(import == null ? "create" : "import", candidateId, error); },
             out LocalCustomDeck saved)) return false;
         if (import != null) importCreated = true;
