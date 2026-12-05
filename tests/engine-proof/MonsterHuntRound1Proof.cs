@@ -23,7 +23,7 @@ internal static class MonsterHuntRound1Proof
         VerifyBossPairings(1, 1, 12);
     }
 
-    internal static void VerifyBossPairings(int firstRound, int lastRound, int expected)
+    internal static void VerifyBossPairings(int firstRound, int lastRound, int expected, bool auditFairView = false)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
         Check(RunBossPilot.Shipped != null, "the shipped boss skill catalog is available");
@@ -52,6 +52,9 @@ internal static class MonsterHuntRound1Proof
                     Player1HeroCard = Cards.FromId(fighter), Player2HeroCard = Cards.FromId(boss.GetProperty("hero").GetString()),
                     Player1Deck = Deck(hunterDeck), Player2Deck = Deck(mirror ? hunterDeck : bossDeck), Player2StartingWeapon = weapon,
                     Player1StartingBoard = hunter.TryGetProperty("startingBoard", out var board) ? Strings(board) : null,
+                    Player1StartingHand = boss.TryGetProperty("playerHand", out var hand) ? Strings(hand) : null,
+                    Player2StartingBoard = boss.TryGetProperty("board", out var enemyBoard) ? Strings(enemyBoard) : null,
+                    Player1RunBossesDefeated = debut - 1,
                     Player1StartingHealth = health.GetProperty("base").GetInt32() + (debut - 1) * health.GetProperty("perWin").GetInt32(),
                     Player2StartingMana = round.TryGetProperty("bossStartingMana", out var mana) ? mana.GetInt32() : 0,
                     StartPlayer = rules.GetProperty("playerFirst").GetBoolean() ? 1 : -1,
@@ -64,7 +67,7 @@ internal static class MonsterHuntRound1Proof
                     NpcHero = config.Player2HeroCard.Id, NpcDeck = mirror ? hunterDeck : bossDeck,
                     NpcStartingWeapon = weapon, PlayerBossesDefeated = debut - 1
                 };
-                PlayFight(game, encounter, bossId + "/" + fighter);
+                PlayFight(game, encounter, bossId + "/" + fighter, auditFairView);
                 outcomes.Add(bossId + "/" + fighter + "=" + game.Player1.PlayState + " (" + game.Turn + " turns)");
             }
         }
@@ -126,19 +129,29 @@ internal static class MonsterHuntRound1Proof
         Check(game.Process(power), "boss Hero Power accepted");
     }
 
-    private static void PlayFight(Game game, EncounterSpec encounter, string label)
+    internal static void PlayFight(Game game, EncounterSpec encounter, string label, bool auditFairView = false,
+        Func<Controller, PlayerTask, PlayerTask> hunterAction = null)
     {
+        const int actionLimit = 300;
         game.StartGame();
         foreach (var player in new[] { game.Player1, game.Player2 })
-            Check(game.Process(ChooseTask.Mulligan(player, new List<int>())), label + " mulligan accepted");
+            if (player.Choice?.ChoiceType == ChoiceType.MULLIGAN)
+                Check(game.Process(ChooseTask.Mulligan(player, new List<int>())), label + " mulligan accepted");
         if (game.Step == Step.BEGIN_MULLIGAN) game.MainBegin();
 
         var pilot = RunBossPilot.Create(encounter, 171, "medium", null, out var profile);
         var host = (IGoldenPilotHost)pilot;
+        if (auditFairView)
+        {
+            var view = host.Options.FairViewFactory(game, game.Player2.PlayerId, 171, DeckStyle.Value).FingerprintGame;
+            Check(view.Player1.HandZone.Count == game.Player1.HandZone.Count && view.Player1.HandZone.All(card => card is Unknown)
+                && view.Player1.DeckZone.Count == game.Player1.DeckZone.Count && view.Player1.DeckZone.All(card => card is Unknown),
+                label + " starting hand and deck are hidden from the shipped boss pilot");
+        }
         var budget = BotBudget.ForStars(0).WithoutClock();
         var playerOptions = BotDriver.ForBoss();
         int bossDecisions = 0, hunterDecisions = 0;
-        for (int step = 0; step < 300 && game.State == State.RUNNING; step++)
+        for (int step = 0; step < actionLimit && game.State == State.RUNNING; step++)
         {
             var actor = game.Player1.Choice != null ? game.Player1 : game.Player2.Choice != null ? game.Player2 : game.CurrentPlayer;
             var (task, trace) = actor == game.Player2
@@ -147,6 +160,7 @@ internal static class MonsterHuntRound1Proof
                     view => PilotDecision.From(BotSearch.Choose(view, budget)), ref hunterDecisions, playerOptions);
             Check(task != null && (actor != game.Player2 || trace.Kind != "fallback"),
                 label + " selected an action on turn " + game.Turn + " (" + trace.FallbackReason + ")");
+            if (actor == game.Player1 && hunterAction != null) task = hunterAction(actor, task);
             if (task is ChooseTask choose)
             {
                 var pending = game.GetPendingDecisions().Single(d => d.ControllerId == actor.Id);
@@ -155,6 +169,7 @@ internal static class MonsterHuntRound1Proof
             }
             else Check(game.Process(task), label + " action accepted on turn " + game.Turn);
         }
-        Check(game.State == State.COMPLETE && bossDecisions > 0, label + " reaches a result with the shipped boss AI");
+        Check(game.State == State.COMPLETE && bossDecisions > 0,
+            $"{label} did not finish within {actionLimit} actions ({game.State}, {game.Step}, turn {game.Turn}, {bossDecisions} boss decisions)");
     }
 }
