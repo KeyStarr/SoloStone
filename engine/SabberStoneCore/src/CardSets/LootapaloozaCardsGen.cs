@@ -4135,6 +4135,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new DrawTask(true, 3),
+					new FilterStackTask(new SelfCondition(card => card.Zone == card.Controller.HandZone)),
 					new AddEnchantmentTask("LOOT_998le", EntityType.STACK))
 			}));
 
