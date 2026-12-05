@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SoloStone.LauncherWindow"
+        Title="SoloStone"
+        Width="480" Height="340"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="26,22,26,20">
+    <!-- Header -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+      <Border x:Name="StatusPill" DockPanel.Dock="Right" VerticalAlignment="Center"
+              CornerRadius="12" Padding="10,4" Background="#2034C759">
+        <TextBlock x:Name="StatusPillText" Text="Ready" FontSize="11" FontWeight="SemiBold" Foreground="#34C759" />
+      </Border>
+      <StackPanel Spacing="2">
+        <TextBlock Text="SoloStone" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock x:Name="VersionLine" Text="Offline Hearthstone" FontSize="12" Opacity="0.6" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Bottom utility bar -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4">
+        <Button Classes="subtle" Content="Saves" Click="OnOpenSaves" />
+        <Button Classes="subtle" Content="Logs" Click="OnOpenLogs" />
+      </StackPanel>
+      <Button x:Name="UninstallButton" DockPanel.Dock="Right" Classes="subtle"
+              Content="Uninstall…" Click="OnUninstall" />
+    </DockPanel>
+
+    <!-- Main body -->
+    <StackPanel Spacing="14">
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock x:Name="HeadlineText" FontWeight="SemiBold" TextWrapping="Wrap" Text="Checking installation…" />
+          <TextBlock x:Name="DetailText" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,4,0,0">
+            <TextBlock x:Name="TestedLine" FontSize="12" Opacity="0.62" />
+            <TextBlock x:Name="YourLine" FontSize="12" Opacity="0.62" />
+          </StackPanel>
+          <CheckBox x:Name="WarningConfirm" IsVisible="False" Margin="0,6,0,0"
+                    Content="I understand. Play with this client anyway." IsCheckedChanged="OnWarningChanged" />
+        </StackPanel>
+      </Border>
+
+      <!-- Inline uninstall confirmation (hidden unless Uninstall clicked) -->
+      <Border x:Name="UninstallPanel" Classes="card" IsVisible="False" BorderBrush="#60FF453A">
+        <StackPanel Spacing="8">
+          <TextBlock TextWrapping="Wrap" FontSize="12"
+                     Text="Remove SoloStone's isolated copy of Hearthstone? Your own Hearthstone is never touched." />
+          <CheckBox x:Name="DeleteSavesCheck" Content="Also delete my saves (cannot be undone)" FontSize="12" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="Keep SoloStone" Click="OnCancelUninstall" />
+            <Button Classes="primary" Background="#D93829" Content="Uninstall" Click="OnConfirmUninstall" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Button x:Name="PlayButton" Classes="primary" HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center" Height="40" FontSize="15"
+              Content="Play" Click="OnPlay" />
+
+      <TextBlock x:Name="NoticeText" FontSize="12" Opacity="0.78" TextWrapping="Wrap" IsVisible="False" />
+    </StackPanel>
+  </DockPanel>
+</Window>

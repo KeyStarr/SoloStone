@@ -50,8 +50,10 @@ internal static class InstallerRuntime
     // Majors must match tested-client.json (a launcher test proves it). Minor, patch and hashes are the launcher's policy.
     internal const int CompiledMajor=37;
     internal static string Resolve(string executable, string localData, string[] args, bool candidate, bool wine)
-        => Resolve(executable,localData,args,candidate,wine,WindowsInstallPaths.RegisteredFolders,
-            install=>FirewallRegistry.Verify(install,FirewallProtection.Executables(install)),RuntimeCosmeticVersion);
+        => MacHost.IsMacOS
+            ? Resolve(executable, localData, args, candidate, wine, () => new string[0], _ => { }, RuntimeCosmeticVersion)
+            : Resolve(executable, localData, args, candidate, wine, WindowsInstallPaths.RegisteredFolders,
+                install => FirewallRegistry.Verify(install, FirewallProtection.Executables(install)), RuntimeCosmeticVersion);
 
     // A compile-time reference would inline the value from our reference DLLs, so this reads the running client's.
     private static string RuntimeCosmeticVersion() {
@@ -87,8 +89,14 @@ internal static class InstallerRuntime
         var install=InstallRecord.Load(root);
         Safety.Destination(install.Client,folders);
         Safety.Tree(install.Client).ToArray();
-        if(!Safety.Same(PhysicalPaths.Long(Path.GetFullPath(executable)),Path.Combine(install.Client,"Hearthstone.exe"))
-            || !Safety.Same(localData,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
+        string expectedExe = MacHost.IsMacOS
+            ? Path.Combine(install.Client, "Hearthstone.app", "Contents", "MacOS", "Hearthstone")
+            : Path.Combine(install.Client, "Hearthstone.exe");
+        string expectedLocalData = MacHost.IsMacOS
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if(!Safety.Same(PhysicalPaths.Long(Path.GetFullPath(executable)),expectedExe)
+            || !Safety.Same(localData,expectedLocalData)
             || install.Payload==null)
             throw new InvalidOperationException("Installer identity or copy path rejected.");
         // Never redirect LOCALAPPDATA/USERPROFILE. Current user's existing save location stays unchanged.

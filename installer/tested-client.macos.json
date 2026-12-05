@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "version": "37.0.0",
+  "build": "254477",
+  "files": {
+    "Hearthstone.app/Contents/MacOS/Hearthstone": "D77C2945E666B462C064C16DF309D174E6A183ADE92819BDC15254CE772374FC",
+    "Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib": "8DD1158579748E350F45FD430AAF0AE7D6E81275843597C29EB78C4840D6EE18",
+    "Hearthstone.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll": "7F81D2AB2277958DEA4351C41812921A00EE263A6A7ABF1A5CFB4EB0794F26E5",
+    "Hearthstone.app/Contents/Resources/Data/Managed/blizzard.bgsclient.dll": "C16F10A16AC84EFB11BA921B9A1B84A4D8BB66EBE7BB59A20BE4631F5B60098C"
+  }
+}

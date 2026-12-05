@@ -52,6 +52,8 @@ internal static class ClientChecks
         reports = reportsFolder; runId = run; log = logger;
         ClientCheckReport.Write(reports, runId, ClientCheckReport.Held, "bindings", null);
         rows = ClientBindings.ReadRows(typeof(ClientChecks).Assembly.GetManifestResourceStream(ClientBindings.Resource));
+        if (MacHost.IsMacOS)
+            rows = rows.Where(r => !r.Contains("\tUnityTouchScreenService\t") && !r.Contains("\tPowerSource\t")).ToArray();
         var planted = new List<string>();
         ReadPlant(reports, ref planted);
         var missing = ClientBindings.Missing(rows.Concat(planted), RunningClient());

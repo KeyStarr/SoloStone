@@ -30,9 +30,9 @@ public sealed class OfflineLaunchContext
 #else
     public string Root => InstalledRoot ?? OfflineGuard.LaneRoot(LaneId);
 #endif
-    public string Reports => Root + @"\reports";
+    public string Reports => Path.Combine(Root, "reports");
 #if !SOLOSTONE_RELEASE
-    public string ClientPath => Root + @"\client\Hearthstone.exe";
+    public string ClientPath => Path.Combine(Root, "client", MacHost.IsMacOS ? "Hearthstone.app/Contents/MacOS/Hearthstone" : "Hearthstone.exe");
     public int ControlPort => 18765 + LaneId;
 #endif
 #if !SOLOSTONE_INSTALLER
@@ -72,6 +72,11 @@ public sealed class OfflineLaunchContext
     }
 }
 
+internal static class MacHost
+{
+    internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
+}
+
 // Is this process running with an elevated token? Unity's Mono answers WindowsPrincipal.IsInRole(Administrator) from the token's group list, deny-only
 // groups included, so a member of Administrators at normal (filtered) integrity reads as an administrator there although the process has no admin
 // rights. The real question is elevation, which is what the launcher (a .NET Framework process, where IsInRole honours the filter) refuses too.
@@ -83,12 +88,18 @@ internal static class TokenElevation
     [DllImport("advapi32", SetLastError = true)] private static extern bool GetTokenInformation(IntPtr token, int information, out int value, int length, out int returned);
     [DllImport("kernel32")] private static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("libc")] private static extern uint geteuid();
 
     // Fails closed: a token that cannot be read is treated as elevated.
     internal static bool Decide(bool queried, int tokenIsElevated) => !queried || tokenIsElevated != 0;
 
     internal static bool IsElevated()
     {
+        if (MacHost.IsMacOS)
+        {
+            try { return geteuid() == 0; }
+            catch (Exception) { return true; }
+        }
         IntPtr token = IntPtr.Zero;
         try
         {
@@ -109,6 +120,7 @@ public static class OfflineGuard
     public const string StandardSnapshot = "standard-2026-10-17-core-tradeable";
 #endif
     public const string DeckHost = "deck";
+    public const string MacHostName = "macos";
 #if !SOLOSTONE_RELEASE
     private const string LocalData = @"C:\Us"+@"ers\HSNative"+@"UIProbe\AppData\Local";
 
@@ -219,9 +231,30 @@ public static class OfflineGuard
     {
         string value = Selector(args, "-hs-native-ui-host", false);
         if (value == null) return false;
+        if (value == MacHostName && MacHost.IsMacOS) return false;
         if (value != DeckHost || !wine) throw new InvalidOperationException("Deck host selector rejected");
         return true;
     }
+
+    public static bool MacLaunch(string[] args)
+    {
+        string value = Selector(args, "-hs-native-ui-host", false);
+        if (value == null) return false;
+        if (value != MacHostName) return false;
+        if (!MacHost.IsMacOS) throw new InvalidOperationException("macOS host selector rejected");
+        return true;
+    }
+
+#if !SOLOSTONE_RELEASE
+    public static bool IsMacIsolated(string executable, string localData, string[] args, int lane)
+    {
+        if (!MacHost.IsMacOS || lane != 0 || string.IsNullOrEmpty(executable) || string.IsNullOrEmpty(localData)) return false;
+        string macRoot = Selector(args, "-hs-macos-root", false);
+        if (string.IsNullOrEmpty(macRoot)) return false;
+        string expected = Path.GetFullPath(Path.Combine(macRoot, "client", "Hearthstone.app", "Contents", "MacOS", "Hearthstone"));
+        return string.Equals(Path.GetFullPath(executable), expected, StringComparison.Ordinal);
+    }
+#endif
 
 #if !SOLOSTONE_RELEASE
     public static bool IsDeckIsolated(string executable, string localData, int lane)
@@ -250,17 +283,24 @@ public static class OfflineGuard
     {
         int lane = LaunchLane(args);
         bool deck = DeckLaunch(args, wine);
+        bool mac = MacLaunch(args);
         string installedRoot = null;
 #if SOLOSTONE_INSTALLER
         installedRoot = InstallerRuntime.Resolve(executable, localData, args, candidate, wine);
 #endif
 #if SOLOSTONE_RELEASE
-        if (installedRoot == null || deck) throw new InvalidOperationException("Isolation guard rejected process");
+        if (installedRoot == null || deck || mac) throw new InvalidOperationException("Isolation guard rejected process");
 #else
-        if (installedRoot == null && (deck ? !IsDeckIsolated(executable, localData, lane) : !IsIsolated(identity, machine, executable, localData, lane)))
+        if (mac)
+        {
+            if (!IsMacIsolated(executable, localData, args, lane))
+                throw new InvalidOperationException("Isolation guard rejected process");
+            installedRoot = Path.GetFullPath(Selector(args, "-hs-macos-root", true));
+        }
+        else if (installedRoot == null && (deck ? !IsDeckIsolated(executable, localData, lane) : !IsIsolated(identity, machine, executable, localData, lane)))
             throw new InvalidOperationException("Isolation guard rejected process");
 #endif
-        if (deck && candidate) throw new InvalidOperationException("Candidate is Windows-only");
+        if ((deck || mac) && candidate) throw new InvalidOperationException("Candidate is Windows-only");
         string run = Selector(args, "-hs-native-ui-run", true);
         if (!Guid.TryParseExact(run, "D", out _)) throw new InvalidOperationException("Invalid prototype launch ID");
         if (candidate && lane != 0) throw new InvalidOperationException("Candidate requires lane zero");
@@ -268,16 +308,17 @@ public static class OfflineGuard
         if (candidate ? snapshot != StandardSnapshot : snapshot != null)
             throw new InvalidOperationException("Candidate selector rejected");
 #if SOLOSTONE_RELEASE
-        string saves = PublicNames.SaveRoot(localData) + @"\";
+        string saves = PublicNames.SaveRoot(localData) + Path.DirectorySeparatorChar;
 #else
         // Lab saves keep the lab's name; only an installed copy uses the public one (I2b).
-        string saves = (deck || installedRoot != null ? localData : LocalData) + @"\HearthstoneOffline\";
+        string saves = Path.Combine(deck || mac || installedRoot != null ? localData : LocalData, "HearthstoneOffline") + Path.DirectorySeparatorChar;
 #if SOLOSTONE_INSTALLER
-        if (installedRoot != null) saves = PublicNames.SaveRoot(localData) + @"\";
+        if (installedRoot != null && !mac) saves = PublicNames.SaveRoot(localData) + Path.DirectorySeparatorChar;
 #endif
 #endif
-        string profile = saves
-            + (candidate ? @"tests\" + StandardSnapshot + @"\" : lane == 0 ? "" : @"lanes\" + lane + @"\") + "profile.xml";
+        string profile = candidate ? Path.Combine(saves, "tests", StandardSnapshot, "profile.xml")
+            : lane == 0 ? Path.Combine(saves, "profile.xml")
+            : Path.Combine(saves, "lanes", lane.ToString(), "profile.xml");
         // Windows path semantics are checked on Windows; selector tests also run on macOS.
         if (Path.DirectorySeparatorChar == '\\')
         {
@@ -288,7 +329,7 @@ public static class OfflineGuard
             profile = canonical;
         }
         string rootProfile = profile;
-        bool selector = !candidate && lane == 0 && Path.DirectorySeparatorChar == '\\';
+        bool selector = !candidate && lane == 0 && (Path.DirectorySeparatorChar == '\\' || MacHost.IsMacOS);
         string relaunchPrevious = null, relaunchToken = null;
         if (selector)
         {
