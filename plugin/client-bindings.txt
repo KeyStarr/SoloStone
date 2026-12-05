@@ -335,6 +335,8 @@ F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_isMagicItemDiscover	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_isShopChoice	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_preTaskList	PowerTaskList
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_waitingToStart	System.Boolean
+F	Assembly-CSharp	CollectibleDisplay	m_setFilterTray	*
+F	Assembly-CSharp	CollectibleDisplay	m_setFilterTray	SetFilterTray
 F	Assembly-CSharp	CollectionDeck	BrawlLibraryItemId	System.Int32
 F	Assembly-CSharp	CollectionDeck	CardBackID	System.Nullable`1<System.Int32>
 F	Assembly-CSharp	CollectionDeck	CosmeticCoinID	System.Nullable`1<System.Int32>
@@ -396,6 +398,8 @@ F	Assembly-CSharp	CurrencyManager+CurrencyCache	m_status	*
 F	Assembly-CSharp	DbfLocValue	m_locValues	*
 F	Assembly-CSharp	DeckOptionsMenu	m_deck	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_currentPageIndex	*
+F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatConfig	*
+F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatConfig	System.Collections.Generic.Dictionary`2<VisualsFormatType,DeckPickerTrayDisplay+VisualFormatTypeConfig>
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatTypePickerWidget	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_leftArrow	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_playButton	*
@@ -902,6 +906,10 @@ M	Assembly-CSharp	Board	SetCornerEnabled	(CornerReplacementPosition,System.Boole
 M	Assembly-CSharp	BoardDbfRecord	get_NoteDesc	System.String()
 M	Assembly-CSharp	BoardDbfRecord	get_Prefab	System.String()
 M	Assembly-CSharp	BoosterDbfRecord	get_ArenaPrefab	System.String()
+M	Assembly-CSharp	BoosterDbfRecord	get_Name	()
+M	Assembly-CSharp	BoosterDbfRecord	get_Name	*
+M	Assembly-CSharp	BoosterDbfRecord	get_ShortName	()
+M	Assembly-CSharp	BoosterDbfRecord	get_ShortName	*
 M	Assembly-CSharp	BoosterDbfRecord	get_StorePrefab	System.String()
 M	Assembly-CSharp	BoosterPackRewardData	get_Count	System.Int32()
 M	Assembly-CSharp	BoosterPackRewardData	get_Id	System.Int32()
@@ -1017,6 +1025,7 @@ M	Assembly-CSharp	CardDbfRecord	get_Name	DbfLocValue()
 M	Assembly-CSharp	CardDbfRecord	get_NoteMiniGuid	System.String()
 M	Assembly-CSharp	CardDbfRecord	get_TextInHand	DbfLocValue()
 M	Assembly-CSharp	CardEffect	GetSpell	(System.Boolean)
+M	Assembly-CSharp	CardInfoPane	UpdateContent	()
 M	Assembly-CSharp	CardSetDbfRecord	get_FilterIconOffsetX	System.Double()
 M	Assembly-CSharp	CardSetDbfRecord	get_FilterIconOffsetY	System.Double()
 M	Assembly-CSharp	CardSetDbfRecord	get_FilterIconTexture	System.String()
@@ -1145,6 +1154,7 @@ M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	(PegasusShared.Fo
 M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	*
 M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionManager	GetOwnedCount	System.Int32(System.String,TAG_PREMIUM)
+M	Assembly-CSharp	CollectionManager	GetThemeShowing	(CollectionDeck)
 M	Assembly-CSharp	CollectionManager	GetTotalOwnedCount	System.Int32(System.String)
 M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionManager	Init	System.Void()
@@ -2554,6 +2564,7 @@ M	Assembly-CSharp	ShareableDeck	ParseDataFromDeckString	*
 M	Assembly-CSharp	ShareableDeck	Serialize	System.String(System.Boolean)
 M	Assembly-CSharp	ShareableDeck	get_DeckContents	PegasusUtil.DeckContents()
 M	Assembly-CSharp	ShareableDeck	get_DeckName	System.String()
+M	Assembly-CSharp	ShareableDeck	get_FormatType	PegasusShared.FormatType()
 M	Assembly-CSharp	ShareableDeck	get_HeroCardDbId	System.Int32()
 M	Assembly-CSharp	Shared.Scripts.Game.Shop.Product.Attribute	CreateFrom	Shared.Scripts.Util.Maybe`1<Shared.Scripts.Game.Shop.Product.Attribute>(System.String,System.String)
 M	Assembly-CSharp	Shared.Scripts.Game.Shop.Product.AttributeSet	AddAttributeIfValid	System.Void(Shared.Scripts.Util.Maybe`1<Shared.Scripts.Game.Shop.Product.Attribute>)
@@ -2598,7 +2609,6 @@ M	Assembly-CSharp	SlidingTray	ToggleTraySlider	System.Void(System.Boolean,UnityE
 M	Assembly-CSharp	SoundManager	Get	SoundManager()
 M	Assembly-CSharp	SoundManager	IsActive	(UnityEngine.AudioSource)
 M	Assembly-CSharp	SoundManager	IsInitialized	System.Boolean()
-M	Assembly-CSharp	SoundManager	LoadAndPlay	(AssetReference)
 M	Assembly-CSharp	SoundManager	LoadAndPlayClip	*
 M	Assembly-CSharp	SoundManager	Play	(UnityEngine.AudioSource,SoundDef,UnityEngine.AudioClip,SoundManager+SoundOptions)
 M	Assembly-CSharp	SoundManager	Play	*
@@ -3408,6 +3418,7 @@ T	Assembly-CSharp	CardDbfRecord
 T	Assembly-CSharp	CardDef		
 T	Assembly-CSharp	CardEffect		
 T	Assembly-CSharp	CardHeroDbfRecord		
+T	Assembly-CSharp	CardInfoPane		
 T	Assembly-CSharp	CardListPanel		
 T	Assembly-CSharp	CardListPopup		
 T	Assembly-CSharp	CardListPopup+Info		

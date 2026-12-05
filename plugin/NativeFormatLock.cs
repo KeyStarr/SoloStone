@@ -86,18 +86,19 @@ internal static class NativeFormatLock
     private static FormatType? switchingFormat;
     internal static void Restore(LocalProfile profile)
     {
-        NativeUIProbe.LocalDeckFormat = profile.IsClassicPreferred && ClassicAvailable ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+        NativeUIProbe.LocalDeckFormat = profile.IsClassicPreferred && ClassicPlayAvailable ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
         Options.SetFormatType(NativeUIProbe.LocalDeckFormat);
     }
 
-    private static bool ClassicAvailable => LocalDecks.ClassicStarters.Count != 0;
+    internal static bool ClassicPlayAvailable => NpcWorldRuntime.HasClassicOpponents && LocalDecks.ClassicStarters.Count != 0;
+    private static bool ClassicAvailable => PlayScreen ? ClassicPlayAvailable : LocalDecks.ClassicStarters.Count != 0;
 
     // Retail rewrites Classic to Standard in both accessors. Use the same native option
     // slot for Classic, so the deck tray, header and selection all read the same value.
     private static bool ReadFormat(ref FormatType __result)
     {
         if (!NativeUIProbe.IsolatedLaunch) return true;
-        if (!ClassicCompatibility.Enabled && NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC)
+        if (!ClassicAvailable && NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC)
             NativeUIProbe.LocalDeckFormat = FormatType.FT_STANDARD;
         __result = NativeUIProbe.LocalDeckFormat;
         return false;
@@ -170,8 +171,6 @@ internal static class NativeFormatLock
             {
                 var profile = LocalLadder.Profile;
                 profile.SetPreferredPlayMode(casual, target == FormatType.FT_CLASSIC);
-                if (__0 == VisualsFormatType.VFT_CLASSIC && !profile.HasSeenClassicIntro)
-                    NativeClassicFormatUi.PlayIntro(profile);
             }
             catch (Exception error) { log?.LogWarning("NATIVE_FORMAT " + error.Message); }
         }

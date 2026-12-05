@@ -129,6 +129,7 @@ internal static partial class Program
     private static void VerifyClassicProfile(string path)
     {
         ClassicRulesAcrossLocales();
+        ClassicJaraxxusHistory();
         NpcWorldIntegrationTests.ClassicQueues();
         ClassicPilotPositions();
         var starters = LocalDecks.ClassicStarters;
@@ -181,6 +182,7 @@ internal static partial class Program
         foreach (var type in xml.Descendants("PackType").Where(e => e.Value == FairPackRules.Classic).ToArray()) type.Parent.Remove();
         xml.Save(path);
         int standardStars, classicStars;
+        string unseenClassic;
         long draftId;
         using (var p = new LocalProfile(path, options)) {
             Check((p.CustomDecks.Single().Format ?? LocalProfile.StandardFormat) == LocalProfile.StandardFormat, "old Standard save loads");
@@ -211,9 +213,6 @@ internal static partial class Program
             p.Settle(standard.Id, "Won", 12, false);
             p.AcknowledgeRewardPresentation(standard.Id);
             standardStars = p.Ladder.StarIndex;
-            Check(!p.HasSeenClassicIntro, "old profile intro starts unseen");
-            p.MarkClassicIntroSeen();
-            p.MarkClassicIntroSeen();
             p.SetPreferredPlayMode(true, true);
             Check(p.IsClassicPreferred && p.PrefersCasual, "Classic Casual preference");
             p.SetPreferredPlayMode(false, false);
@@ -263,22 +262,47 @@ internal static partial class Program
             Check(p.Gold == gold - 100, "idempotent pack purchase");
             p.CommitChange(next => { next.UnopenedPacks.Add(new LocalPackCount { PackType = FairPackRules.Legacy, Count = 1 }); return true; });
             var stacks = NativeUIProjection.ProjectedPackStacks(p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
-            Check(stacks.Single(s => s.boosterId == 1).count == 1 && NativeUIProjection.PackTypeForBooster(1, p) == FairPackRules.Legacy,
-                "old Legacy pack has its own opening while both types are held");
-            p.OpenPack(FairPackRules.Legacy);
-            Check(NativeUIProjection.PackTypeForBooster(1, p) == FairPackRules.Classic, "native booster maps to held Classic packs");
-            var pack = p.OpenPack(FairPackRules.Classic);
+            Check(stacks.Single(s => s.boosterId == 23).count == 1 && stacks.Single(s => s.boosterId == 1).count > 0,
+                "old Legacy and purchased Classic packs are both visible");
+            var pack = p.OpenPack(NativeUIProjection.PackTypeForBooster(1));
+            Check(p.PackInventory.Single(row => row.PackType == FairPackRules.Legacy).Count == 1,
+                "opening Classic first keeps the Legacy inventory");
+            p.OpenPack(NativeUIProjection.PackTypeForBooster(23));
             Check(pack.Cards.Count == 5 && pack.Cards.All(c => pool.Any(row => row.Id == c.Id)), "open Classic pack");
             string craft = pool.First(c => c.Rarity == Rarity.COMMON && p.OwnedCount(c.Id) == 0).Id;
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CommitBatch(craft, CraftDirection.Craft, 1, 0).Ok && ledger.CommitBatch(craft, CraftDirection.Disenchant, 1, 1).Ok, "Classic crafting");
             Check(ledger.CommitBatch(craft, CraftDirection.Craft, 1, 0).Ok && LocalCrafting.CommitUpgrade(p, craft, 1, 1, 0).Ok && p.OwnedCount(craft, 1) == 1, "Classic Golden upgrade");
+            unseenClassic = craft;
+            p.CommitChange(next => {
+                if (!next.UnseenCards.Any(row => row.Id == craft && row.Premium == 1))
+                    next.UnseenCards.Add(new LocalCardSeen { Id = craft, Premium = 1, Seen = 0 });
+                return true;
+            });
+            Check(p.UnseenCards.Any(row => row.Id == craft && row.Premium == 1), "fixture has a Classic Golden NEW marker");
+
+            var code = NativeDeckCodeImport.Plan(starter.Hero, "Classic code", null,
+                starter.CardIds.GroupBy(id => id).Select(group => (group.Key, group.Count())), null, classic: true);
+            Check(code.IsClassic && code.Dropped == 0 && code.Cards.Count == 30, "Classic deck code admits all 30 cards");
+            var imported = p.CreateDraftFromCode(code.Name, code.Hero, code.Cards, code.Sideboards, code.IsClassic);
+            Check(imported.Format == LocalProfile.ClassicFormat && p.IsDeckComplete(imported.Id),
+                "Classic code creates a complete Classic draft");
         }
         using (var p = new LocalProfile(path, options)) {
-            Check(p.HasSeenClassicIntro && p.IsClassicPreferred && !p.PrefersCasual && p.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
+            Check(p.IsClassicPreferred && !p.PrefersCasual && p.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
                 p.IsDeckComplete(draftId) && p.ClassicLadder.StarIndex == classicStars && p.Ladder.StarIndex == standardStars &&
                 p.FeatsSnapshot().ClassicLegendDeck.Cards.SequenceEqual(starter.CardIds), "persisted Classic profile");
         }
+        string v18Path = Path.Combine(Path.GetDirectoryName(path), "v18.xml");
+        var v18 = XDocument.Load(path);
+        v18.Root.Element("Version").Value = "18";
+        v18.Save(v18Path);
+        var v18Bytes = File.ReadAllBytes(v18Path);
+        using (var upgraded = new LocalProfile(v18Path, options))
+            Check(upgraded.IsClassicPreferred && upgraded.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
+                XDocument.Load(v18Path).Root.Element("Version").Value == "19", "V18 upgrades with Classic preference and decks intact");
+        Check(File.ReadAllBytes(v18Path + ".v18.bak").SequenceEqual(v18Bytes), "V18 migration saves a byte-exact backup");
+
         foreach (var cause in new[] { "catalog", "ui" }) {
             string copy = Path.Combine(Path.GetDirectoryName(path), cause + ".xml");
             File.Copy(path, copy);
@@ -301,6 +325,8 @@ internal static partial class Program
                 && restored.PackInventory.Single(row => row.PackType == FairPackRules.Classic).Count == packs
                 && restored.RankedHistory.Count == 3 && !restored.PackRevealPending && restored.Pending == null,
                 "Classic and new Standard progress coexist after support returns");
+            Check(restored.UnseenCards.Any(row => row.Id == unseenClassic && row.Premium == 1),
+                "Standard fallback preserves the Classic Golden NEW marker");
             var after = XDocument.Load(copy);
             foreach (string field in new[] { "Collection", "CustomDecks", "ClassicLadderState", "ClassicLegendDeck", "PackCounters", "Purchases" })
                 Check(before.Root.Element(field) != null && XNode.DeepEquals(before.Root.Element(field), after.Root.Element(field)),

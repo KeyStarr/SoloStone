@@ -62,6 +62,7 @@ Console.WriteLine("PASS gameplay drag native Update/pointer/cleanup and spell Ch
 foreach (var contract in new[] {
     ("ShareableDeck", "get_HeroCardDbId", Array.Empty<string>(), "Int32"),
     ("ShareableDeck", "get_DeckName", Array.Empty<string>(), "String"),
+    ("ShareableDeck", "get_FormatType", Array.Empty<string>(), "FormatType"),
     ("GameUtils", "TranslateDbIdToCardId", new[] { "Int32", "Boolean" }, "String"),
     ("CollectionManagerDisplay", "OnDeckCreatedFromClipboard", new[] { "Int64", "String" }, "Void"),
     ("CollectionManagerDisplay", "CreateDeckFromClipboard", new[] { "ShareableDeck" }, "Void"),
@@ -284,6 +285,8 @@ var hooks = new[] {
     ("Options", "GetFormatType", "NativeFormatLock", "ReadFormat"),
     ("CollectionManagerDisplay", "AddStandardSetFilters", "NativeClassicFormatUi", "AddClassicSetFilter"),
     ("CollectionPageManager", "UpdateFiltersForDeck", "NativeClassicFormatUi", "FilterClassicDeck"),
+    ("CardInfoPane", "UpdateContent", "NativeClassicFormatUi", "BeginCardInfoPaneUpdate"),
+    ("CollectionManager", "GetThemeShowing", "NativeClassicFormatUi", "CardInfoPaneTheme"),
     ("HeroPickerButton", "SetClassIcon", "NativeClassicFormatUi", "ClassicHeroIcon"),
     ("DeckPickerTrayDisplay", "Awake", "NativeClassicFormatUi", "AddClassicPages"),
     ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "RestoreBadge"),
@@ -463,10 +466,9 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         }
         else if (name.StartsWith("___", StringComparison.Ordinal))
         {
-            var declaringType = patchName == "AddClassicSetFilter" && name == "___m_setFilterTray" ? "CollectibleDisplay" : typeName;
-            var field = Field(gameMetadata, declaringType, name.Substring(3));
+            var field = Field(gameMetadata, typeName, name.Substring(3));
             // These picker patches read native fields by value. The other pinned patches require field references.
-            bool readOnlyPickerField = patchName == "AddClassicSetFilter" || patchName == "ClassicHeroIcon" || patchName == "AddClassicPages" || patchName == "RestoreBadge" || patchName == "UpdateBadge";
+            bool readOnlyPickerField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge";
             expected = field.DecodeSignature(signatures, (object)null) + (readOnlyPickerField ? "" : "&");
         }
         else
@@ -484,9 +486,6 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         string actual = patchSignature.ParameterTypes[parameter.SequenceNumber - 1];
         bool typeMatches = actual == expected
             || (!expected.EndsWith("&", StringComparison.Ordinal) && actual == expected + "&");
-        // The native dictionary value type is private. The Classic tray only needs its IDictionary interface.
-        if (patchName == "AddClassicPages" && name == "___m_formatConfig" && actual == "IDictionary")
-            typeMatches = expected == "Dictionary`2<VisualsFormatType,VisualFormatTypeConfig>";
         if (!typeMatches) failures.Add(patchName + ": " + name + " type " + actual + " != " + expected);
     }
     if (patchSignature.ReturnType != "Boolean" && patchSignature.ReturnType != "Void")
@@ -1639,6 +1638,15 @@ try
     if (heroIntroCalls.Count(call => call == "LoadingScreen.IsTransitioning") != 1
         || heroIntroCalls.Count(call => call == "SoundManager.IsActive") != 3)
         failures.Add("Classic versus intro expects one reveal and three announcer playback waits");
+    var cardInfoPaneCalls = ClientCalls(MethodSignature(gameMetadata, "CardInfoPane", "UpdateContent", Array.Empty<string>(), "Void", signatures));
+    if (!cardInfoPaneCalls.Contains("CollectionManager.GetThemeShowing"))
+        failures.Add("Classic crafting card info pane expects CardInfoPane.UpdateContent to query CollectionManager.GetThemeShowing");
+    var endCardInfoPane = Method(pluginMetadata, "NativeClassicFormatUi", "EndCardInfoPaneUpdate");
+    var endCardInfoPaneSig = endCardInfoPane.DecodeSignature(signatures, (object)null);
+    var endCardInfoPaneParams = Parameters(pluginMetadata, endCardInfoPane);
+    if (endCardInfoPaneSig.ReturnType != "Void" || endCardInfoPaneParams.Length != 1
+        || pluginMetadata.GetString(endCardInfoPaneParams[0].Name) != "__state" || endCardInfoPaneSig.ParameterTypes[0] != "Boolean")
+        failures.Add("EndCardInfoPaneUpdate: invalid Harmony finalizer signature (void, bool __state)");
 
     var showWhenReady = MethodSignature(gameMetadata, gameMetadata.TypeDefinitions.Select(gameMetadata.GetTypeDefinition)
         .Select(type => gameMetadata.GetString(type.Name)).Single(name => name.StartsWith("<ShowTwoScoopWhenReady>d__", StringComparison.Ordinal)),

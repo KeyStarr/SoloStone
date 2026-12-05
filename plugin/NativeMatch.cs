@@ -4858,7 +4858,7 @@ public sealed class NativeMatch
             var row = list[at];
             if (End(row)) depth++;
             else if (Start(row)) depth--;
-            else if (depth == 0 && row.HasFullEntity && row.FullEntity.Name == "EX1_tk33")
+            else if (depth == 0 && row.HasFullEntity && (row.FullEntity.Name == "EX1_tk33" || row.FullEntity.Name == "VAN_EX1_tk33"))
             {
                 creation = at;
                 break;

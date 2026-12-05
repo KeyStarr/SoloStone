@@ -21,6 +21,8 @@
     <Compile Include="../shared/FairViewFixture.cs" Link="FairViewFixture.cs" />
     <Compile Include="../../plugin/NativeUIProjection.cs" Link="NativeUIProjection.cs" />
     <Compile Include="../../plugin/NativeDeckEditorSave.cs" Link="NativeDeckEditorSave.cs" />
+    <Compile Include="../../plugin/NativeDeckCodeImport.cs" Link="NativeDeckCodeImport.cs" />
+    <Compile Include="../../plugin/NativeDeckCodeProfile.cs" Link="NativeDeckCodeProfile.cs" />
     <Compile Include="../../plugin/NativeDeckRunes.cs" Link="NativeDeckRunes.cs" />
     <Compile Include="../../plugin/ClientBindings.cs" Link="ClientBindings.cs" />
     <EmbeddedResource Include="../../plugin/classic-bindings.txt" LogicalName="classic-bindings.txt" />

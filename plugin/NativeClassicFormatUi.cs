@@ -15,7 +15,6 @@ internal static class NativeClassicFormatUi
 {
     private const string Icon = "Icon_Classic.mat:0cb55844ed9d9cf428ec3159d69d9ee5";
     private const string Badge = "SwitchFormatButton_Classic.mat:38fa392aef58eb345981787169443408";
-    private const string Intro = "VO_Innkeeper_Male_Dwarf_ClassicMode_06.prefab:f91da6f7e66fd754fb4e568d15d49116";
     private static Material icon, badge, previousBadge;
     private static MeshRenderer badgeOwner;
     private static Renderer yearOverlay;
@@ -23,7 +22,7 @@ internal static class NativeClassicFormatUi
     private static MeshFilter badgeMesh;
     private static Mesh previousMesh;
     private static Mesh classicIconFace;
-    private static FieldInfo selectedSetFilter, setFilterToggle;
+    private static FieldInfo setFilterTray, formatConfig, selectedSetFilter, setFilterToggle;
     private static Transform failedWrapper;
     private sealed class PlayPickerLayout
     {
@@ -37,18 +36,29 @@ internal static class NativeClassicFormatUi
     private static readonly ConditionalWeakTable<Widget, Transform> collectionClassicSlots =
         new ConditionalWeakTable<Widget, Transform>();
     private static ManualLogSource log;
+    [ThreadStatic]
+    private static bool updatingCardInfoPane;
     private static readonly MethodInfo popupEvent = AccessTools.Method(typeof(DeckPickerTrayDisplay), "OnFormatTypePickerPopupEvent", new[] { typeof(string) });
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
         ClassicVersusIntro.Initialize(harmony, logger);
+        setFilterTray = AccessTools.Field(typeof(CollectibleDisplay), "m_setFilterTray")
+            ?? throw new MissingFieldException(nameof(CollectibleDisplay), "m_setFilterTray");
+        formatConfig = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_formatConfig")
+            ?? throw new MissingFieldException(nameof(DeckPickerTrayDisplay), "m_formatConfig");
         harmony.Patch(AccessTools.Method(typeof(RankMgr), nameof(RankMgr.IsFormatAllowedInLeague)),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AllowClassicLeague)));
         harmony.Patch(AccessTools.Method(typeof(CollectionManagerDisplay), "AddStandardSetFilters"),
-            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicSetFilter)));
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicSetFilter)));
         harmony.Patch(AccessTools.Method(typeof(CollectionPageManager), "UpdateFiltersForDeck"),
             prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(FilterClassicDeck)));
+        harmony.Patch(AccessTools.Method(typeof(CardInfoPane), "UpdateContent", Type.EmptyTypes),
+            prefix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(BeginCardInfoPaneUpdate)),
+            finalizer: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(EndCardInfoPaneUpdate)));
+        harmony.Patch(AccessTools.Method(typeof(CollectionManager), "GetThemeShowing", new[] { typeof(CollectionDeck) }),
+            postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(CardInfoPaneTheme)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "Awake"),
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(AddClassicPages)));
         harmony.Patch(AccessTools.Method(typeof(DeckPickerTrayDisplay), "GetFormatPickerEvent", Type.EmptyTypes),
@@ -77,14 +87,14 @@ internal static class NativeClassicFormatUi
             postfix: new HarmonyMethod(typeof(NativeClassicFormatUi), nameof(RefreshClassicFilterIcon)));
     }
 
-    private static void AddClassicSetFilter(CollectionManagerDisplay __instance, SetFilterTray ___m_setFilterTray)
+    private static void AddClassicSetFilter(CollectionManagerDisplay __instance)
     {
         if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicCards.Value.Length == 0) return;
         var set = GameDbf.GetIndex().GetCardSet(TAG_CARD_SET.VANILLA);
         if (set == null) return;
         var callback = (SetFilterItem.ItemSelectedCallback)Delegate.CreateDelegate(typeof(SetFilterItem.ItemSelectedCallback),
             __instance, AccessTools.Method(typeof(CollectionManagerDisplay), "SetFilterCallback"));
-        ___m_setFilterTray.AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
+        ((SetFilterTray)setFilterTray.GetValue(__instance)).AddItem(NativeStrings.Get("GLOBAL_CLASSIC", "Classic"), set.FilterIconTexture,
             new UnityEngine.Vector2((float)set.FilterIconOffsetX, (float)set.FilterIconOffsetY), callback,
             new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, FormatType.FT_CLASSIC, false, false);
     }
@@ -104,6 +114,25 @@ internal static class NativeClassicFormatUi
     {
         if (NativeUIProbe.IsolatedLaunch && __0?.FormatType == FormatType.FT_CLASSIC)
             __instance.FilterByCardSets(new System.Collections.Generic.List<TAG_CARD_SET> { TAG_CARD_SET.VANILLA }, false);
+    }
+
+    // The card info pane has no Classic theme assets in this client; use the Standard pane theme
+    // while keeping the card's Classic set label and the Classic collection book theme.
+    private static void BeginCardInfoPaneUpdate(out bool __state)
+    {
+        __state = updatingCardInfoPane;
+        updatingCardInfoPane = true;
+    }
+
+    private static void EndCardInfoPaneUpdate(bool __state)
+    {
+        updatingCardInfoPane = __state;
+    }
+
+    private static void CardInfoPaneTheme(ref FormatType __result)
+    {
+        if (updatingCardInfoPane && NativeUIProbe.IsolatedLaunch)
+            __result = (FormatType)NativeUIProjection.CardInfoPaneTheme((int)__result);
     }
 
     private static Material sepiaHeroIcon;
@@ -139,24 +168,26 @@ internal static class NativeClassicFormatUi
 
     private static void AllowClassicLeague(FormatType __0, ref bool __result)
     {
-        if (__0 == FormatType.FT_CLASSIC && NativeUIProbe.IsolatedLaunch && LocalDecks.ClassicStarters.Count != 0) __result = true;
+        if (__0 == FormatType.FT_CLASSIC && NativeUIProbe.IsolatedLaunch)
+            __result = NativeFormatLock.ClassicPlayAvailable;
     }
 
-    private static void AddClassicPages(IDictionary ___m_formatConfig)
+    private static void AddClassicPages(DeckPickerTrayDisplay __instance)
     {
         if (!NativeUIProbe.IsolatedLaunch || !ClassicCompatibility.Enabled) return;
-        if (___m_formatConfig == null || !___m_formatConfig.Contains(VisualsFormatType.VFT_STANDARD)) {
+        var pages = (IDictionary)formatConfig.GetValue(__instance);
+        if (pages == null || !pages.Contains(VisualsFormatType.VFT_STANDARD)) {
             ClassicCompatibility.Disable("The deck tray has no compatible format configuration.");
             return;
         }
-        if (!___m_formatConfig.Contains(VisualsFormatType.VFT_CLASSIC))
-            ___m_formatConfig.Add(VisualsFormatType.VFT_CLASSIC, ___m_formatConfig[VisualsFormatType.VFT_STANDARD]);
+        if (!pages.Contains(VisualsFormatType.VFT_CLASSIC))
+            pages.Add(VisualsFormatType.VFT_CLASSIC, pages[VisualsFormatType.VFT_STANDARD]);
     }
 
     private static void Playable(VisualsFormatType __0, ref bool __result)
     {
         if (NativeUIProbe.IsolatedLaunch && __0 == VisualsFormatType.VFT_CLASSIC)
-            __result = LocalDecks.ClassicStarters.Count != 0;
+            __result = IsCollectionScreen ? LocalDecks.ClassicStarters.Count != 0 : NativeFormatLock.ClassicPlayAvailable;
     }
 
     private static Material LoadMaterial(string reference)
@@ -217,16 +248,6 @@ internal static class NativeClassicFormatUi
         catch (Exception error) { log.LogWarning("Classic switcher badge: " + error.Message); }
     }
 
-    internal static void PlayIntro(LocalProfile profile)
-    {
-        if (!ClassicCompatibility.Decorations) return;
-        var sound = SoundManager.Get();
-        if (sound == null) return;
-        var play = typeof(SoundManager).GetMethods().Single(m => m.Name == "LoadAndPlay" && m.GetParameters().Length == 1);
-        play.Invoke(sound, new[] { NativeRewardUI.AssetReference(play.GetParameters()[0].ParameterType, Intro) });
-        profile.MarkClassicIntroSeen();
-    }
-
     internal static bool Failed(Transform popup) => failedWrapper != null && failedWrapper.IsChildOf(popup);
 
     internal static bool IsCollectionScreen => SceneMgr.Get()?.GetMode() == SceneMgr.Mode.COLLECTIONMANAGER;
@@ -238,6 +259,7 @@ internal static class NativeClassicFormatUi
         if (!NativeUIProbe.IsolatedLaunch || LocalDecks.ClassicStarters.Count == 0 || picker == null) return;
         if (SceneMgr.Get()?.GetMode() == SceneMgr.Mode.TOURNAMENT)
         {
+            if (!NativeFormatLock.ClassicPlayAvailable) return;
             // Use the full native row as the animation source, including the disabled Wild slot.
             if (EnsureButton(picker.transform, __instance) != null && __result == "2BUTTONS")
                 __result = "3BUTTONS";

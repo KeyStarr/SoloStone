@@ -382,8 +382,6 @@ public sealed class LocalProfileData
     // cards and class progress are untouched). Optional, no version bump: absent means every starter shows.
     public List<string> HiddenLoaners = new List<string>();
     public bool ShouldSerializeHiddenLoaners() => HiddenLoaners != null && HiddenLoaners.Count != 0;
-    public bool HasSeenClassicIntro;
-    public bool ShouldSerializeHasSeenClassicIntro() => HasSeenClassicIntro;
     public bool SeenMassPackTooltip;
     public bool ShouldSerializeSeenMassPackTooltip() => SeenMassPackTooltip;
     public int SeenDeathKnightTips;
@@ -653,12 +651,6 @@ public sealed partial class LocalProfile : IDisposable
         if (SeenDeathKnightTip(bit)) return false;
         var next = Snapshot(); next.SeenDeathKnightTips |= 1 << bit; Commit(next);
         return true;
-    }
-    public bool HasSeenClassicIntro => data.HasSeenClassicIntro;
-    public void MarkClassicIntroSeen()
-    {
-        if (data.HasSeenClassicIntro) return;
-        var next = Snapshot(); next.HasSeenClassicIntro = true; Commit(next);
     }
     public bool MarkMassPackTooltipSeen()
     {
@@ -2112,7 +2104,7 @@ public sealed partial class LocalProfile : IDisposable
         CardTokens = Copy(data.CardTokens), DeckKits = data.DeckKits.Select(Copy).ToList(), Trophies = data.Trophies.Select(Copy).ToList(),
         LegendDeck = Copy(data.LegendDeck), MilestoneCatchUp = Copy(data.MilestoneCatchUp), Welcome = Copy(data.Welcome),
         HiddenLoaners = (data.HiddenLoaners ?? new List<string>()).ToList(),
-        SeenMassPackTooltip = data.SeenMassPackTooltip, HasSeenClassicIntro = data.HasSeenClassicIntro,
+        SeenMassPackTooltip = data.SeenMassPackTooltip,
         SeenDeathKnightTips = data.SeenDeathKnightTips,
         Runs = (data.Runs ?? new List<LocalRunSlot>()).Select(Copy).ToList(),
         PurchaseSequence = data.PurchaseSequence, Purchases = data.Purchases.Select(Copy).ToList(),
@@ -3044,7 +3036,8 @@ public sealed partial class LocalProfile : IDisposable
     {
         var owned = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var pair in OwnedCollection(profile)) if (pair.Value > 0) owned[SeenKey(pair.Key, 0)] = pair.Value;
-        foreach (var card in profile.PremiumCollection.Where(card => card != null && card.Count > 0 && LocalClassRewards.IsAvailable(card.Id)))
+        foreach (var card in profile.PremiumCollection.Where(card => card != null && card.Count > 0
+            && !LocalDecks.HiddenClassicCard(card.Id) && LocalClassRewards.IsAvailable(card.Id)))
         {
             string key = SeenKey(card.Id, card.Premium);
             owned[key] = checked((owned.TryGetValue(key, out int count) ? count : 0) + card.Count);
