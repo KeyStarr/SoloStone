@@ -25,10 +25,35 @@ internal static class WildY0bM3BProof
 
     private static void Check(bool condition, string message) => Core2026Proof.Check(condition, message);
 
+    private static void NerubianAmbushFullBoard()
+    {
+        var game = WildSetsProof.CreateGame(1, GenerationFormat.Wild);
+        var opponent = game.Player1;
+        var drawer = game.Player2;
+        for (int i = 0; i < 7; i++) Summon(opponent, Yeti);
+
+        var replacement = Entity.FromCard(drawer, Cards.FromId(Yeti), zone: drawer.DeckZone);
+        Entity.FromCard(drawer, Cards.FromId("AT_035t"), zone: drawer.DeckZone);
+        Generic.Draw(drawer);
+        game.DeathProcessingAndAuraUpdate();
+        Check(opponent.BoardZone.Count == 7 && opponent.BoardZone.All(m => m.Card.Id == Yeti),
+            "an Ambush drawn mid-turn leaves a full enemy board intact");
+        Check(drawer.HandZone.SingleOrDefault() == replacement, "a mid-turn Ambush draws its replacement");
+
+        ParkHand(drawer);
+        var turnReplacement = Entity.FromCard(drawer, Cards.FromId(Yeti), zone: drawer.DeckZone);
+        Entity.FromCard(drawer, Cards.FromId("AT_035t"), zone: drawer.DeckZone);
+        End(game);
+        Check(game.CurrentPlayer == drawer && opponent.BoardZone.Count == 7 && opponent.BoardZone.All(m => m.Card.Id == Yeti),
+            "a turn-start Ambush leaves a full enemy board intact");
+        Check(drawer.HandZone.SingleOrDefault() == turnReplacement, "a turn-start Ambush draws its replacement");
+    }
+
     [GroupProof("wild-y0b-m3b-cards", ProofKind.WildCards)]
     internal static void Run()
     {
         if (BlockedRun) Blocked();
+        NerubianAmbushFullBoard();
 
         WildSetsProof.Held("AT_024", "37.0 effect needs matching card text", (g, p, id) => {
             var friendly = Summon(p, Imp); var enemy = Summon(p.Opponent, Imp); var yeti = Summon(p, Yeti);
