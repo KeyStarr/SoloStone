@@ -1506,7 +1506,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			var nerubianAmbush = ComplexTask.Create(
 				new ConditionTask(EntityType.SOURCE, SelfCondition.IsOpNotBoardFull),
-				new FlagTask(true, new SummonOpTask("AT_036t")),
+				new FlagTask(true, new SummonOpTask("FP1_007t")),
 				new DrawTask());
 			cards.Add("AT_035t", new CardDef(new Power
 			{
