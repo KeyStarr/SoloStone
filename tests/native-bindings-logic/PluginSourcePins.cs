@@ -108,8 +108,16 @@ internal static class PluginSourcePins
             "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN",
             "UseFirstDragonPremiumMaterial(__instance, entity, texture)", "material.mainTexture == null", "material.mainTexture = partTexture" })
             if (!creation.Contains(required)) failures.Add("Creation portrait hook lost: " + required);
-        if (!File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs")).Contains("NativeCreationPortrait.Install(harmony, log)"))
+        var bridge = ReleaseSource(File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs")));
+        if (!bridge.Contains("NativeCreationPortrait.Install(harmony, log)"))
             failures.Add("Creation portrait hook is not installed by ClientBridge");
+        var presence = ReleaseSource(File.ReadAllText(Path.Combine(root, "plugin/NativeNpcPresence.cs")));
+        if (!bridge.Contains("match.NativeHumanSorrySupported = NativeNpcPresence.HumanSorrySupported")
+            || !presence.Contains("\"DetermineAvailableEmotes\"), nameof(SelectSorryEmote)")
+            || !presence.Contains("nameof(EmoteHandler.ShowEmotes)), nameof(RefreshSorryEmote)")
+            || !presence.Contains("nameof(BeforeDetermineEmotes), postfix: false")
+            || !bridge.Contains("NativeNpcPresence.RestoreSorryEmote();"))
+            failures.Add("Release must refresh and install the native Wow-to-Sorry menu slot");
         DeckImportPins(root, failures);
         RunModePins(root, failures);
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
