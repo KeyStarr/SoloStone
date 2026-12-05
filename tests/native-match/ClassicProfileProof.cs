@@ -287,6 +287,34 @@ internal static partial class Program
             var imported = p.CreateDraftFromCode(code.Name, code.Hero, code.Cards, code.Sideboards, code.IsClassic);
             Check(imported.Format == LocalProfile.ClassicFormat && p.IsDeckComplete(imported.Id),
                 "Classic code creates a complete Classic draft");
+
+            var classicRecipes = LocalShop.Default.Recipes.Where(r => r.IsClassic).ToArray();
+            Check(classicRecipes.Length == 12
+                && classicRecipes.Count(r => r.Tag == "meta") == 9
+                && classicRecipes.Count(r => r.Tag == "fan") == 3
+                && LocalDecks.ClassicHeroes.All(hero => classicRecipes.Any(r => r.Tag == "meta" && r.Hero == hero)),
+                "twelve curated 2014 Classic shop recipes cover all nine classes");
+            p.CommitChange(next => { next.GoldBalance = 50000; return true; });
+            int classicDeckPrice = p.PurchasePrice("deck-classic-zoo-warlock");
+            Check(classicDeckPrice > 100, "Classic ready-made deck prices missing VAN_ cards plus recipe");
+            var deckReceipt = p.Purchase("deck-classic-zoo-warlock", 1, classicDeckPrice, "classic-shop-deck-1");
+            Check(deckReceipt.Granted.DeckId.HasValue
+                && deckReceipt.Granted.RecipeId == "classic-zoo-warlock"
+                && deckReceipt.Granted.Cards.Count > 0
+                && deckReceipt.Granted.Cards.All(c => c.CardId.StartsWith("VAN_", StringComparison.Ordinal)),
+                "Classic shop deck grants only VAN_ cards and a saved deck");
+            var boughtClassic = p.GetDraft(deckReceipt.Granted.DeckId.Value);
+            Check(boughtClassic != null
+                && boughtClassic.Format == LocalProfile.ClassicFormat
+                && boughtClassic.SourceRecipeId == "classic-zoo-warlock"
+                && boughtClassic.Cards.Count == 30
+                && p.IsDeckComplete(boughtClassic.Id),
+                "purchased Classic shop deck is saved as a complete Classic deck");
+            var boughtSnapshot = LocalProfile.LedgerDeck(boughtClassic.Name, boughtClassic.Hero, boughtClassic.Cards, boughtClassic.Sideboards, true, boughtClassic.Format);
+            NativeUIProjection.ValidateStart(p, "custom:" + boughtClassic.Id, boughtSnapshot, true);
+            var boughtMatch = new NativeMatch((_, __) => { }, boughtSnapshot, starters[0].Id, 19);
+            boughtMatch.Start();
+            Check(boughtMatch.Game.FormatType == FormatType.FT_CLASSIC, "purchased Classic shop deck plays a Classic match");
         }
         using (var p = new LocalProfile(path, options)) {
             Check(p.IsClassicPreferred && !p.PrefersCasual && p.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
@@ -364,7 +392,8 @@ internal static partial class Program
         p.SetPreferredPlayMode(false, false);
         Check(!p.HasPendingMatch && !p.PackRevealPending && !p.CustomDecks.Any(d => d.Format == LocalProfile.ClassicFormat)
             && !p.OwnedCards.Any(c => c.Id.StartsWith("VAN_")) && !p.PackInventory.Any(row => row.PackType == FairPackRules.Classic)
-            && !LocalShop.Default.Products.Any(product => product.Id == "pack-classic"), "dormant items stay out of native projections");
+            && !LocalShop.Default.Products.Any(product => product.IsClassicOffer)
+            && !LocalShop.Default.Recipes.Any(recipe => recipe.IsClassic), "dormant items stay out of native projections");
         var deck = LocalDecks.Get("mage");
         var match = new NativeMatch((_, __) => { }, deck, "priest", 17);
         match.Start();

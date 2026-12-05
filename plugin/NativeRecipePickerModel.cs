@@ -20,7 +20,7 @@ internal sealed class NativeRecipeTemplates
     {
         if (format != FormatType.FT_WILD && format != FormatType.FT_STANDARD) return new List<CollectionManager.TemplateDeck>();
         var entitlements = new HashSet<string>(owned, StringComparer.Ordinal);
-        return recipes.Where(recipe => entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString())
+        return recipes.Where(recipe => !recipe.IsClassic && entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString())
             .Select(recipe => templates[recipe.Id]).ToList();
     }
 
@@ -57,12 +57,12 @@ internal sealed class NativeRecipeTemplates
     {
         if (recipe == null || !library.Recipes.Contains(recipe) || !owned.Contains(recipe.Id, StringComparer.Ordinal))
             throw new InvalidOperationException("Recipe is not owned or no longer available.");
-        if (draft == null || draft.Hero != recipe.Hero)
+        if (draft == null || draft.Hero != recipe.Hero || (draft.Format == LocalProfile.ClassicFormat) != recipe.IsClassic)
             throw new InvalidOperationException("Recipe does not match the current draft.");
         var built = library.BuildDeck(recipe, ownedCount).Deck;
         var result = new LocalCustomDeck {
             Id = draft.Id, SortOrder = draft.SortOrder, Name = built.Name, Hero = built.Hero,
-            Cards = built.CardIds, SourceRecipeId = recipe.Id,
+            Format = draft.Format, Cards = built.CardIds, SourceRecipeId = recipe.Id,
             Sideboards = built.Sideboards.Select(board => new LocalSideboard { Source = board.Key, Cards = board.Value.ToList() }).ToList()
         };
         LocalCrafting.AssignOwnedPremiums(result, ownedVersion ?? ((id, premium) => premium == 0 ? ownedCount(id) : 0), true);

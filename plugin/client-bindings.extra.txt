@@ -24,7 +24,7 @@ site NativeClassicFormatUi.SetClassicPickerIcon | Method | (unknown type) # load
 site NativeClassicFormatUi.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument LoadMaterial overload
 site NativeClassicFormatUi.LoadMaterial | Method | (unknown type) # invokes LoadMaterial with a native AssetReference
 site NativeClassicFormatUi.ClassicHeroIcon | Method | (unknown type) # AssetLoader.LoadMaterial for the native sepia class icon
-site NativeClassicFormatUi.UpdateBadge | Method | (unknown type) # loads the badge through the same Material loader
+site NativeClassicFormatUi.LoadClassicBadgeMaterial | Method | (unknown type) # loads the badge through the same Material loader
 
 # ClientBridge.HumanChoicePresentation
 row F ChoiceCardMgr m_friendlyChoicesShown # BlockingDiagnostics.Get on a typed ChoiceCardMgr: whether the friendly choice cards are shown

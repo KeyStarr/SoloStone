@@ -190,6 +190,14 @@ internal static class NativeClassicFormatUi
             __result = IsCollectionScreen ? LocalDecks.ClassicStarters.Count != 0 : NativeFormatLock.ClassicPlayAvailable;
     }
 
+    internal static Material LoadClassicBadgeMaterial()
+    {
+        if (badge == null) badge = LoadMaterial(Badge);
+        if (badge != null) return badge;
+        if (icon == null) icon = LoadMaterial(Icon);
+        return icon;
+    }
+
     private static Material LoadMaterial(string reference)
     {
         if (!ClassicCompatibility.Decorations) return null;

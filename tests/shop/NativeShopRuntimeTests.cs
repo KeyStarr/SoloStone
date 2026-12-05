@@ -475,10 +475,11 @@ partial class NativeBundleHarness
             new() { ParentTabData = new Tab { Id = "runestones" } },
             new() { ParentTabData = new Tab { Id = "cards" } },
             new() { ParentTabData = new Tab { Id = "decks_1" } }, new() { ParentTabData = new Tab { Id = "decks_2" } },
+            new() { ParentTabData = new Tab { Id = "classic" } },
             new() { ParentTabData = new Tab { Id = "featured" } }, new() { ParentTabData = new Tab { Id = "skins" } },
             new() { ParentTabData = new Tab { Id = "themes" } }, new() { ParentTabData = new Tab { Id = "solostone" } } };
-        Isolated = false; LocalTabs(ref tabs); check(tabs.Count == 8, "retail tabs untouched outside isolation");
-        Isolated = true; LocalTabs(ref tabs); check(tabs.Select(t => t.ParentTabData.Id).SequenceEqual(new[] { "cards", "decks_1", "decks_2", "skins", "themes" }), "five local categories survive filtering; foreign tabs hidden");
+        Isolated = false; LocalTabs(ref tabs); check(tabs.Count == 9, "retail tabs untouched outside isolation");
+        Isolated = true; LocalTabs(ref tabs); check(tabs.Select(t => t.ParentTabData.Id).SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "skins", "themes" }), "six local categories survive filtering; foreign tabs hidden");
         foreach (string kind in new[] { "CardBack", "HeroSkin" }) {
             var cosmetic = NativeShopPurchase.Products.First(p => p.Kind == kind);
             var model = products.GetProductDataModel(NativeShopPurchase.PmtId(cosmetic));
