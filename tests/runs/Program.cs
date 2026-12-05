@@ -36,9 +36,13 @@ internal static class Program
     private static bool Playable(string id) { EngineCard card = Find(id); return card != null && card.Implemented; }
     private static bool Labelled(string id) => Find(id) != null;
 
-    // As the plugin's: every collectible card of a class, one id per name.
+    // As the plugin's: every deckable Wild collectible card of a class, one id per name (excludes hero portraits, skins, and VAN_).
     private static IEnumerable<string> ClassCards(string cardClass) =>
-        EngineCards.All.Where(c => c.Collectible && c.Class.ToString() == cardClass)
+        EngineCards.All.Where(c =>
+            EngineCards.IsFormatLegal(c, FormatType.FT_WILD)
+            && c.Set != CardSet.HERO_SKINS
+            && !c.Id.StartsWith("VAN_", StringComparison.Ordinal)
+            && c.Class.ToString() == cardClass)
             .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
 
@@ -100,8 +104,15 @@ internal static class Program
             RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, ClassCards);
             Check(admission.IsReady == (admission.Problems().Count == 0), definition.Id + ": readiness agrees with its problems");
             foreach (RunBucket bucket in definition.Buckets.Where(b => b.ClassPool))
-                Check(admission.Pool(bucket).Count > bucket.Cards.Count && bucket.Cards.All(admission.Pool(bucket).Contains)
-                    && admission.Pool(bucket).Except(bucket.Cards).All(id => Playable(id)), bucket.Id + ": a class pool adds the class's playable cards to its list");
+            {
+                IReadOnlyList<string> pool = admission.Pool(bucket);
+                Check(pool.Count > bucket.Cards.Count && bucket.Cards.All(pool.Contains)
+                    && pool.Except(bucket.Cards).All(id => Playable(id)), bucket.Id + ": a class pool adds the class's playable cards to its list");
+                var portraits = pool.Where(id => id.StartsWith("HERO_", StringComparison.Ordinal) || Find(id).Set == CardSet.HERO_SKINS).ToList();
+                Check(portraits.Count == 0, bucket.Id + ": a class pool excludes base heroes and hero skins (" + string.Join(", ", portraits) + ")");
+                var classic = pool.Where(id => id.StartsWith("VAN_", StringComparison.Ordinal)).ToList();
+                Check(classic.Count == 0, bucket.Id + ": a class pool excludes Classic VAN_ cards (" + string.Join(", ", classic) + ")");
+            }
             foreach (string line in admission.Report()) Console.WriteLine(line);
             if (!admission.IsReady)
                 Throws<InvalidOperationException>(() => new RunEngine(admission).Start(definition.Classes[0].Class, "HERO_08", 1),
@@ -141,6 +152,11 @@ internal static class Program
         Check(zephrysBuckets.Select(b => b.Id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
             && zephrysBuckets.All(b => b.ClassPool && lootAdmission.Buckets.Contains(b.Id) && lootAdmission.Pool(b).Contains("ULD_003")),
             "loot: Zephrys the Great can roll in the Mage, Priest and Warlock Unique bundles");
+        // Playable Hero cards (Death Knights) remain eligible in Unique class pools while base hero portraits (HERO_07/08/09) stay out.
+        Check(!lootAdmission.Pool(loot.Bucket("mage-unique")).Contains("HERO_08") && lootAdmission.Pool(loot.Bucket("mage-unique")).Contains("ICC_833")
+            && !lootAdmission.Pool(loot.Bucket("priest-unique")).Contains("HERO_09") && lootAdmission.Pool(loot.Bucket("priest-unique")).Contains("ICC_830")
+            && !lootAdmission.Pool(loot.Bucket("warlock-unique")).Contains("HERO_07") && lootAdmission.Pool(loot.Bucket("warlock-unique")).Contains("ICC_831"),
+            "loot: Unique class pools exclude HERO_07/08/09 portraits and keep playable Death Knight Hero cards");
         var vitality = new RunEngine(lootAdmission, allowIncomplete: true).Start("PRIEST", "HERO_09", 5);
         int plain = new RunEngine(lootAdmission, allowIncomplete: true).FightStartHealth(vitality);
         vitality.Passives.Add("LOOTA_800");

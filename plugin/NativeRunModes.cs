@@ -364,10 +364,14 @@ internal static class NativeRunModes
         return failedStart == null;
     }
 
-    // Every collectible card of a class, one id per name (a reprint shares its original's name), for class-pool buckets.
+    // Every deckable Wild collectible card of a class, one id per name (a reprint shares its original's name), for class-pool
+    // buckets. Excludes base hero portraits (HERO_01..HERO_11), hero skins, and Classic VAN_ cards while keeping playable Hero cards.
     private static IEnumerable<string> ClassCards(string cardClass) =>
-        SabberStoneCore.Model.Cards.All.Where(c => c.Collectible && c.Class.ToString() == cardClass
-            && !c.Id.StartsWith("VAN_", StringComparison.Ordinal))
+        SabberStoneCore.Model.Cards.All.Where(c =>
+            SabberStoneCore.Model.Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_WILD)
+            && c.Set != SabberStoneCore.Enums.CardSet.HERO_SKINS
+            && !c.Id.StartsWith("VAN_", StringComparison.Ordinal)
+            && c.Class.ToString() == cardClass)
             .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
 
