@@ -1991,7 +1991,7 @@ internal static class NativeShop
         if (product.Kind == "HubTheme") return true; // The look itself is checked live before verify=false (catalogue).
         if (product.Kind == "Board") return product.Board == LocalHubCosmetics.RandomBoard || GameDbf.Board.GetRecord(product.Board.Value) != null;
         if (product.Kind == "Pet") return product.Pet == null || NativeUIProbe.PetEntryValid(product);
-        return GameDbf.Booster.GetRecord(id) != null;
+        return !string.IsNullOrEmpty(GameDbf.Booster.GetRecord(id)?.StorePrefab);
     }
     private static bool UpdateAvailability(ProductCatalog __instance)
     {

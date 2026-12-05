@@ -119,7 +119,7 @@ static class Program
         const string canonicalMeta = "violet-hold\nEMERALD_DREAM,THE_LOST_CITY,TIME_TRAVEL,CATACLYSM,ESCAPEFROM_VIOLET_HOLD\nESCAPEFROM_VIOLET_HOLD\n";
         Check(FairPackRules.MetaHash == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonicalMeta))).ToLowerInvariant(),
             "Meta hash pins canonical active meta");
-        Check(FairPackRules.IsKnown("LEGACY") && !FairPackRules.PackTypes.Contains("LEGACY") && FairPackRules.NativeBoosterId("LEGACY") == 1, "Legacy only routed");
+        Check(FairPackRules.IsKnown("LEGACY") && !FairPackRules.PackTypes.Contains("LEGACY") && FairPackRules.NativeBoosterId("LEGACY") == 23, "Legacy only routed");
         Check(FairPackRules.NewestSet == policy.NewestSet && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "Newest reward set comes from real pool");
         Check(!FairPackRules.IsKnown(null) && !FairPackRules.IsKnown("standard"), "Exact type identity");
         var union = types.Skip(1).SelectMany(t => FairPackRules.Eligible(t, 1)).Select(c => c.Id).Order().ToArray();
@@ -181,7 +181,7 @@ static class Program
         Check(union.SequenceEqual(pre.Eligible("STANDARD", 1).Select(c => c.Id)), "Pre-BE active Standard union");
         Reject(() => pre.NativeBoosterId("BE"));
         Reject(() => pre.Eligible("BE", 1));
-        Check(pre.IsKnown("LEGACY") && pre.NativeBoosterId("LEGACY") == 1, "Pre-BE Legacy routing retained");
+        Check(pre.IsKnown("LEGACY") && pre.NativeBoosterId("LEGACY") == 23, "Pre-BE Legacy routing retained");
         Reject(() => pre.Eligible("LEGACY", 1));
         var be = FairPackRules.LoadCatalogue("black-empire", new[] { "BE", "CORE" }.Concat(PreBE.Reverse()), "BE");
         Check(be.PackTypes.SequenceEqual(WithInstalledPacks(new[] { "STANDARD" }.Concat(PreBE).Append("BE"))), "BE pack types in policy order");

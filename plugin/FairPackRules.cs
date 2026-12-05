@@ -28,6 +28,8 @@ public static class FairPackRules
 {
     public const int RuleVersion = 2;
     public const string Classic = "CLASSIC";
+    // Use the installed alternate Classic pack art for the legacy inventory stack.
+    internal const int LegacyBoosterId = 23;
     public const string Standard = "STANDARD";
     public const string Legacy = "LEGACY";
     // Pack rolls are deterministic and a pending pack is re-generated from its seed and sequence when a profile is validated,
@@ -166,7 +168,7 @@ public static class FairPackRules
         internal int NativeBoosterId(string type)
         {
             if (!IsKnown(type)) throw new ArgumentOutOfRangeException(nameof(type), "Unknown pack type.");
-            return type == Legacy ? 1 : Convert.ToInt32(boosters[type]);
+            return type == Legacy ? LegacyBoosterId : Convert.ToInt32(boosters[type]);
         }
         internal IReadOnlyList<EngineCard> Eligible(string type, int version) => GetPool(type, version).Cards;
         internal Pool GetPool(string type, int version)

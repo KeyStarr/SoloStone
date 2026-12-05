@@ -961,9 +961,9 @@ internal static class NativeUIProjection
         && savedIds.All(ValidPackCardKey)
         && summaryIds != null && summaryIds.SequenceEqual(savedIds, StringComparer.Ordinal);
     // Retail hoovers a stack only for these: never Legacy (single opens) or a booster this build does not know.
-    internal static bool MassOpenable(int boosterId, bool pendingReveal, LocalProfile profile = null)
+    internal static bool MassOpenable(int boosterId, bool pendingReveal)
     {
-        string type = PackTypeForBooster(boosterId, profile);
+        string type = PackTypeForBooster(boosterId);
         return !pendingReveal && FairPackRules.IsKnown(type) && type != FairPackRules.Legacy;
     }
     internal static LocalCardCount[] PackGrantDeltas(LocalProfile profile, IReadOnlyDictionary<string, int> grants, Func<string, int, int> nativeCount) =>
@@ -1007,16 +1007,14 @@ internal static class NativeUIProjection
         {
             counts.TryGetValue(type, out int count);
             count = ProjectedPackCount(count, type == pendingType ? pendingPacks : 0, revealRunning);
-            if (count > 0 && !stacks.Any(row => row.boosterId == FairPackRules.NativeBoosterId(type))) stacks.Add((FairPackRules.NativeBoosterId(type), count));
+            if (count > 0) stacks.Add((FairPackRules.NativeBoosterId(type), count));
         }
         return stacks;
     }
     internal static int[] BoosterIdsToZero(IEnumerable<int> actorBoosterIds,
         IReadOnlyList<(int boosterId, int count)> stacks) =>
         actorBoosterIds.Except(stacks.Select(stack => stack.boosterId)).ToArray();
-    internal static string PackTypeForBooster(int boosterId, LocalProfile profile = null) =>
-        boosterId == 1 && profile != null && FairPackRules.IsKnown(FairPackRules.Classic)
-            && !profile.PackInventory.Any(p => p.PackType == FairPackRules.Legacy && p.Count > 0) ? FairPackRules.Classic :
+    internal static string PackTypeForBooster(int boosterId) =>
         new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes)
             .FirstOrDefault(type => FairPackRules.NativeBoosterId(type) == boosterId);
     internal static bool TryProjectPackOpenability(bool probeActive, int boosterId,
@@ -1183,6 +1181,9 @@ internal static class NativeUIProjection
         return (property, source.R * DisabledFormatBrightness, source.G * DisabledFormatBrightness,
             source.B * DisabledFormatBrightness, source.A);
     }
+    // CardInfoPane lacks Classic theme assets in this client; use the Standard pane theme
+    // (FormatType.FT_CLASSIC = 3 -> FormatType.FT_STANDARD = 2) while leaving other formats unchanged.
+    internal static int CardInfoPaneTheme(int formatType) => formatType == 3 ? 2 : formatType;
     internal static int DeathKnightTipBit(string subkeyName)
     {
         switch (subkeyName)

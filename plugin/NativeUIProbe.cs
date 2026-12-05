@@ -206,6 +206,8 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameUtils), "IsFakePackOpeningEnabled", nameof(FakePack));
         Hook(harmony, typeof(GameUtils), "GetFakePackCount", nameof(FakeCount));
         Hook(harmony, typeof(UnopenedPack), "CanOpenPack", nameof(OpenLocalPack), new[] { typeof(string).MakeByRefType() });
+        Hook(harmony, typeof(BoosterDbfRecord), "get_Name", nameof(LegacyPackName), Type.EmptyTypes);
+        Hook(harmony, typeof(BoosterDbfRecord), "get_ShortName", nameof(LegacyPackName), Type.EmptyTypes);
         try
         {
             harmony.Patch(Required(typeof(PackOpening), "OpenBooster", new[] { typeof(UnopenedPack), typeof(int) }),
@@ -1705,12 +1707,12 @@ internal static partial class NativeUIProbe
             bool resumed = Profile.PackRevealPending;
             if (__0 == null) throw new InvalidOperationException("Native opening pack missing");
             int boosterId = __0.GetBoosterId();
-            string packType = NativeUIProjection.PackTypeForBooster(boosterId, Profile)
+            string packType = NativeUIProjection.PackTypeForBooster(boosterId)
                 ?? throw new InvalidOperationException("Unknown native booster ID: " + boosterId);
             int beforePacks = Profile.UnopenedPacks, beforeSequence = Profile.PackSequence, beforeGold = Profile.StoredGoldBalance;
             var beforeCollection = PackOwnership();
             // A pending reveal resumes whole (one pack or a mass batch), whatever the gesture picked up.
-            if (!resumed && __1 > 1 && !NativeUIProjection.MassOpenable(boosterId, resumed, Profile))
+            if (!resumed && __1 > 1 && !NativeUIProjection.MassOpenable(boosterId, resumed))
                 throw new InvalidOperationException("Mass opening is not available for pack type " + packType);
             var batch = Profile.BeginNativePacks(resumed ? Profile.LastPack.PackType : packType, resumed ? 1 : __1);
             LocalPackResult committed = batch[batch.Count - 1];
@@ -2064,7 +2066,7 @@ internal static partial class NativeUIProbe
     }
     private static void MassOpenableOnly(UnopenedPack __0, ref bool __result)
     {
-        if (active && __result && __0 != null && !NativeUIProjection.MassOpenable(__0.GetBoosterId(), Profile.PackRevealPending, Profile)) __result = false;
+        if (active && __result && __0 != null && !NativeUIProjection.MassOpenable(__0.GetBoosterId(), Profile.PackRevealPending)) __result = false;
     }
     private static void RememberPendingReceipt()
     {
@@ -2631,6 +2633,14 @@ internal static partial class NativeUIProbe
             "failure=" + failure.Replace('\r',' ').Replace('\n',' ')
         });
 #endif
+    }
+
+    private static bool LegacyPackName(BoosterDbfRecord __instance, ref DbfLocValue __result)
+    {
+        if (!active || __instance.ID != FairPackRules.LegacyBoosterId) return true;
+        __result = new DbfLocValue();
+        __result.SetString("Legacy Pack");
+        return false;
     }
 
     internal static bool SceneSettled => ready && !sceneWaiting && SceneMgr.IsInitialized()

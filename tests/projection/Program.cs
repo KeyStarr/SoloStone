@@ -1033,25 +1033,24 @@ Check((string)Call("PackTypeForBooster", 975) == "EMERALD_DREAM"
     "release fixtures include active EDR/JAIL and exclude inactive BE");
 var mixedPacks = allPackTypes.Select((packType, index) => (packType, index + 2)).Reverse().ToArray();
 var mixedStacks = PackStacks(mixedPacks);
-var expectedStacks = mixedPacks.Reverse().GroupBy(pack => FairPackRules.NativeBoosterId(pack.packType))
-    .Select(group => (group.Key, group.First().Item2));
+var expectedStacks = mixedPacks.Reverse().Select(pack => (FairPackRules.NativeBoosterId(pack.packType), pack.Item2));
 Check(mixedStacks.SequenceEqual(expectedStacks),
     "mixed inventory projects one real booster per type in Legacy then active pack order");
-Check(mixedStacks[0].boosterId == 1 && mixedStacks[1].boosterId == 713
+Check(mixedStacks[0].boosterId == 23 && mixedStacks[1].boosterId == 713
     && mixedStacks.Select(stack => stack.boosterId).Distinct().Count() == mixedStacks.Count,
     "Legacy and Standard use pinned distinct native booster IDs");
 var pendingPacks = new[] { (FairPackRules.Standard, 3), (FairPackRules.Legacy, 2) };
-Check(PackStacks(pendingPacks, FairPackRules.Standard, 1).SequenceEqual(new[] { (1, 2), (713, 4) }),
+Check(PackStacks(pendingPacks, FairPackRules.Standard, 1).SequenceEqual(new[] { (23, 2), (713, 4) }),
     "pending Standard receipt adds one only to Standard stack");
-Check(PackStacks(pendingPacks, FairPackRules.Legacy, 1).SequenceEqual(new[] { (1, 3), (713, 3) }),
+Check(PackStacks(pendingPacks, FairPackRules.Legacy, 1).SequenceEqual(new[] { (23, 3), (713, 3) }),
     "pending Legacy receipt adds one only to Legacy stack");
-Check(PackStacks(pendingPacks, FairPackRules.Standard, 1, true).SequenceEqual(new[] { (1, 2), (713, 3) }),
+Check(PackStacks(pendingPacks, FairPackRules.Standard, 1, true).SequenceEqual(new[] { (23, 2), (713, 3) }),
     "running receipt does not add another pack to any stack");
-Check(PackStacks(pendingPacks, FairPackRules.Standard, 40).SequenceEqual(new[] { (1, 2), (713, 43) }),
+Check(PackStacks(pendingPacks, FairPackRules.Standard, 40).SequenceEqual(new[] { (23, 2), (713, 43) }),
     "pending batch adds every pack only to its own stack");
-Check(PackStacks(pendingPacks, FairPackRules.Standard, 40, true).SequenceEqual(new[] { (1, 2), (713, 3) }),
+Check(PackStacks(pendingPacks, FairPackRules.Standard, 40, true).SequenceEqual(new[] { (23, 2), (713, 3) }),
     "running batch does not add packs to any stack");
-Check(PackStacks(pendingPacks, FairPackRules.Standard).SequenceEqual(new[] { (1, 2), (713, 3) }),
+Check(PackStacks(pendingPacks, FairPackRules.Standard).SequenceEqual(new[] { (23, 2), (713, 3) }),
     "stale pending type without pending receipt adds nothing");
 Check(PackStacks(new[] { (FairPackRules.Standard, 0), (FairPackRules.Legacy, 0) }).Count == 0,
     "zero-count inventory omits empty stacks");
@@ -1076,7 +1075,7 @@ Check(((int[])Call("BoosterIdsToZero", Array.Empty<int>(), runningStacks)).Lengt
     "cleanup needs no actors before native tray initializes");
 foreach (string packType in allPackTypes)
 {
-    Check(FairPackRules.IsKnown(packType) && (string)Call("PackTypeForBooster", FairPackRules.NativeBoosterId(packType)) == (packType == FairPackRules.Classic ? FairPackRules.Legacy : packType),
+    Check(FairPackRules.IsKnown(packType) && (string)Call("PackTypeForBooster", FairPackRules.NativeBoosterId(packType)) == packType,
         "native booster round-trips known type " + packType);
     var expected = new[] { (FairPackRules.NativeBoosterId(packType), 1) };
     Check(PackStacks(Array.Empty<(string, int)>(), packType, 1).SequenceEqual(expected),
@@ -1480,6 +1479,12 @@ Check(!NativeUIProjection.TryGetOnboardingOption(false, "HAS_SEEN_COLLECTIONMANA
     && !NativeUIProjection.TryGetOnboardingOption(true, "SOUND", out _)
     && !NativeUIProjection.TryGetOnboardingOption(true, null, out _),
     "onboarding projection preserves inactive, gameplay, unrelated and unknown options");
+Check(NativeUIProjection.CardInfoPaneTheme(3) == 2
+    && NativeUIProjection.CardInfoPaneTheme(2) == 2
+    && NativeUIProjection.CardInfoPaneTheme(1) == 1
+    && NativeUIProjection.CardInfoPaneTheme(4) == 4
+    && NativeUIProjection.CardInfoPaneTheme(0) == 0,
+    "card info pane maps Classic theme to Standard and leaves other formats unchanged");
 EndpointZeroTagsProjectionTests.Run();
 Console.WriteLine("PROJECTION TESTS PASS");
 class Publisher { private void OnNetCacheObjReceived<T>(T value) {} }

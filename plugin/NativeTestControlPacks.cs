@@ -34,7 +34,7 @@ internal sealed partial class NativeTestControl
                     && count <= pack.MassPackOpeningPackLimit(stack.GetBoosterId())
                     && (bool)AccessTools.Method(typeof(PackOpening), "IsMassPackOpenable").Invoke(pack, new object[] { stack });
                 int Available(UnopenedPack stack) => Math.Min(stack.GetCount(), profile?.PackInventory
-                    .FirstOrDefault(row => row.PackType == NativeUIProjection.PackTypeForBooster(stack.GetBoosterId(), profile))?.Count ?? 0);
+                    .FirstOrDefault(row => row.PackType == NativeUIProjection.PackTypeForBooster(stack.GetBoosterId()))?.Count ?? 0);
                 var target = candidates.FirstOrDefault(stack => Available(stack) >= count && (count == 1 || MassAllowed(stack)))
                     ?? candidates.OrderByDescending(Available).FirstOrDefault();
                 string blocker = TestControlPacks.Blocker(count, pack != null, profile?.PackRevealPending == true,
