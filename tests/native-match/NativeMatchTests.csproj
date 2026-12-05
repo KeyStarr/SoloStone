@@ -21,6 +21,7 @@
     <Compile Include="../../plugin/NativeUIProjection.cs" Link="NativeUIProjection.cs" />
     <Compile Include="../../plugin/NativeDeckEditorSave.cs" Link="NativeDeckEditorSave.cs" />
     <Compile Include="../../plugin/NativeDeckRunes.cs" Link="NativeDeckRunes.cs" />
+    <Compile Include="../../plugin/adventure/AdventureEncounter.cs" />
     <Compile Include="../../plugin/NativeMatch.cs" Link="NativeMatch.cs" />
     <Compile Include="../../plugin/NativePetReactions.cs" Link="NativePetReactions.cs" />
     <Compile Include="../../plugin/NativePetLikes.cs" Link="NativePetLikes.cs" />

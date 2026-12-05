@@ -107,11 +107,20 @@ namespace SabberStoneCore.Actions
         public static int QualifiedSource(IPlayable card, int cost)
         {
             if (!(card is Spell)) return 0;
+            if (card.Card.HasOverload && card.Controller.Hero?.HeroPower is HeroPower stormswell
+                && (stormswell.Card.Id == "DALA_BOSS_20p" || stormswell.Card.Id == "DALA_BOSS_20px"))
+                return stormswell.Id;
             bool other = card.Card.Class != CardClass.NEUTRAL && !CardClassRules.IsAllowedInDeck(card.Card,card.Controller.HeroClass);
             return card.Controller.BoardZone.FirstOrDefault(m => !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed &&
                 (m.Card.Id == "TIME_852t1" && card.Card[GameTag.SPELL_SCHOOL] == 1
                     && card.Controller.BoardZone.Any(dragon => dragon != m && dragon.Card.IsRace(Race.DRAGON) && !dragon.IsDormant && !dragon.ToBeDestroyed)
                 || Sources.TryGetValue(m.Card.AssetId,out var kind) && (kind == OneCost && cost == 1 || kind == OtherClass && other)))?.Id ?? 0;
+        }
+
+        internal static void AddCast(Spell spell, IPlayable source)
+        {
+            spell[Remaining]++;
+            if (spell[Origin] == 0) spell[Origin] = source.Id;
         }
 
         public static void Grant(Controller controller, IPlayable source, string enchantment, int count = 1, int schools = 0)

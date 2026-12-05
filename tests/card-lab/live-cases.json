@@ -1,0 +1,1106 @@
+{
+  "DALA_BOSS_30t": [
+    {
+      "name": "下水道老鼠继承濒死英雄时保留自身的七点生命",
+      "setup": {
+        "chapterTwist": "DALA_831",
+        "humanBoard": "DALA_BOSS_30t",
+        "humanBoardDamage": "3",
+        "humanHeroDamage": "29",
+        "humanHand": "CS2_008"
+      },
+      "opening": [
+        {
+          "path": "client.boardActors",
+          "where": {
+            "cardId": "DALA_BOSS_30t",
+            "player": 1,
+            "live": true,
+            "attack": 1,
+            "health": 7
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.human.health",
+          "equals": 1
+        }
+      ],
+      "steps": [
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "human/hero",
+          "expect": [
+            {
+              "path": "client.human.health",
+              "equals": 7
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "DALA_BOSS_30t",
+                "player": 1,
+                "live": true
+              },
+              "delta": -1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_829": [
+    {
+      "name": "银行钱箱被火球击破，双方各获得两枚幸运币",
+      "setup": {
+        "chapterTwist": "DALA_829",
+        "humanHand": "CS2_029"
+      },
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "DALA_829",
+            "tags.49": 4
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.boardActors",
+          "where": {
+            "player": 2,
+            "cardId": "DALA_829t",
+            "live": true,
+            "attack": 0,
+            "health": 3
+          },
+          "equals": 1
+        }
+      ],
+      "steps": [
+        {
+          "drag": "human/hand/CS2_029",
+          "target": "opponent/board/DALA_829t",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 2,
+                "cardId": "DALA_829t",
+                "live": true
+              },
+              "delta": -1
+            },
+            {
+              "path": "client.human.handCount",
+              "delta": 1
+            },
+            {
+              "path": "client.opponent.handCount",
+              "delta": 2
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "GAME_005",
+                "tags.49": 3,
+                "tags.50": 1
+              },
+              "delta": 2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_829t"
+      ]
+    }
+  ],
+  "DALA_832": [
+    {
+      "name": "紫罗兰监狱给对手放置牢笼，悬停牌号指向囚犯",
+      "setup": {
+        "chapterTwist": "DALA_832",
+        "humanHand": "CS2_231"
+      },
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "DALA_832",
+            "tags.49": 4
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.boardActors",
+          "where": {
+            "player": 2,
+            "cardId": "DALA_832t",
+            "live": true
+          },
+          "equals": 1
+        }
+      ],
+      "steps": [
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "DALA_832t",
+                "tags.49": 1,
+                "tags.50": 2
+              },
+              "field": "tags.1132",
+              "atLeast": 1
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_832t"
+      ]
+    }
+  ],
+  "DALA_833": [
+    {
+      "name": "达拉然街道双方各有三辆摊车，玩家填满剩余四格",
+      "setup": {
+        "chapterTwist": "DALA_833",
+        "humanHand": "CS2_231,CS2_231,CS2_231,CS2_231"
+      },
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "DALA_833",
+            "tags.49": 4
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.boardActors",
+          "where": {
+            "player": 1,
+            "cardId": [
+              "DALA_833t",
+              "DALA_833t2",
+              "DALA_833t3",
+              "DALA_833t4"
+            ],
+            "live": true
+          },
+          "equals": 3
+        },
+        {
+          "path": "client.boardActors",
+          "where": {
+            "player": 2,
+            "cardId": [
+              "DALA_833t",
+              "DALA_833t2",
+              "DALA_833t3",
+              "DALA_833t4"
+            ],
+            "live": true
+          },
+          "equals": 3
+        }
+      ],
+      "steps": [
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "CS2_231",
+                "live": true
+              },
+              "equals": 1
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "CS2_231",
+                "live": true
+              },
+              "equals": 2
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "CS2_231",
+                "live": true
+              },
+              "equals": 3
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "CS2_231",
+                "live": true
+              },
+              "equals": 4
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_831": [
+    {
+      "name": "下水道中，玩家手牌和敌方召唤的雪人都变成 5 攻 4 血",
+      "setup": {
+        "chapterTwist": "DALA_831",
+        "humanHand": "CS2_182",
+        "npcBoard": "CS2_182"
+      },
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "DALA_831",
+            "tags.49": 4
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "DALA_831e",
+            "tags.49": 1
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.boardActors",
+          "where": {
+            "player": 2,
+            "cardId": "CS2_182",
+            "live": true,
+            "attack": 5,
+            "health": 4
+          },
+          "equals": 1
+        }
+      ],
+      "steps": [
+        {
+          "drag": "human/hand/CS2_182",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "CS2_182",
+                "live": true,
+                "attack": 5,
+                "health": 4
+              },
+              "equals": 1
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "DALA_831e2",
+                "tags.49": 1
+              },
+              "atLeast": 2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_831e",
+        "DALA_831e2"
+      ]
+    }
+  ],
+  "DALA_BOSS_43p": [
+    {
+      "name": "诺洛娅出战时，客户端仅给玩家设置 30 秒回合标签",
+      "setup": {
+        "npcHero": "DALA_BOSS_43h",
+        "missionId": "3191",
+        "humanHand": "CS2_231"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_231",
+          "expect": [
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "DALA_BOSS_43p",
+                "tags.49": 1
+              },
+              "equals": 1
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "tags.30": 1,
+                "tags.7": 30
+              },
+              "equals": 1
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "tags.30": 2,
+                "tags.7": 75
+              },
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_BOSS_60p": [
+    {
+      "name": "卡德加召唤肯瑞托元素，下一个月火术命中两次",
+      "setup": {
+        "humanHeroPower": "DALA_BOSS_60p",
+        "humanHand": "CS2_008"
+      },
+      "steps": [
+        {
+          "click": "human/power/DALA_BOSS_60p",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "DALA_504",
+                "live": true,
+                "attack": 2,
+                "health": 3
+              },
+              "delta": 1
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "opponent/hero",
+          "expect": [
+            {
+              "path": "client.opponent.health",
+              "delta": -2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_504"
+      ]
+    }
+  ],
+  "DALA_BOSS_60px": [
+    {
+      "name": "卡德加召唤肯瑞托元素，下一个月火术命中两次",
+      "setup": {
+        "humanHeroPower": "DALA_BOSS_60px",
+        "humanHand": "CS2_008"
+      },
+      "steps": [
+        {
+          "click": "human/power/DALA_BOSS_60px",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "DALA_504",
+                "live": true,
+                "attack": 2,
+                "health": 3
+              },
+              "delta": 1
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "opponent/hero",
+          "expect": [
+            {
+              "path": "client.opponent.health",
+              "delta": -2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_504"
+      ]
+    }
+  ],
+  "ULDA_801": [
+    {
+      "name": "第一场首领战，双方换牌后才各洗入一张鱼人惊喜",
+      "setup": {
+        "chapterTwist": "ULDA_801",
+        "humanHandClear": "0"
+      },
+      "replaceOpeningHand": true,
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "ULDA_801",
+            "tags.49": 4
+          },
+          "beforeEquals": 0,
+          "equals": 1
+        },
+        {
+          "path": "client.opponent.deckCount",
+          "delta": 1
+        }
+      ],
+      "steps": []
+    }
+  ],
+  "ULDA_801t": [
+    {
+      "name": "第一回合奥术智慧抽到鱼人惊喜，场上出现一个 1/1 鱼人宝宝",
+      "setup": {
+        "humanDeckTop": "CS2_182,ULDA_801t,CS2_182",
+        "humanHand": "CS2_023"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_023",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "LOEA10_3",
+                "player": 1,
+                "live": true,
+                "attack": 1,
+                "health": 1
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "live": true
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "ULDA_801t",
+                "tags.49": 3
+              },
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_802": [
+    {
+      "name": "灼热沙丘的回合结束时，由最右侧的精灵击中对手",
+      "setup": {
+        "humanBoard": "CS2_182,CS2_231",
+        "npcMana": "0",
+        "chapterTwist": "ULDA_802"
+      },
+      "steps": [
+        {
+          "endTurn": true,
+          "waitForHumanTurn": true,
+          "expect": [
+            {
+              "path": "client.opponent.health",
+              "delta": -1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_803": [
+    {
+      "name": "起源大厅受伤随从的攻击力增加一点",
+      "setup": {
+        "humanBoard": "CS2_182",
+        "chapterTwist": "ULDA_803",
+        "humanHand": "CS2_008"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "human/board/CS2_182",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 1,
+                "live": true,
+                "attack": 5,
+                "health": 4
+              },
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_804": [
+    {
+      "name": "卡塔图陵墓开场双方各得一座永恒墓穴",
+      "setup": {
+        "chapterTwist": "ULDA_804"
+      },
+      "steps": [],
+      "opening": [
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "ULDA_804t",
+            "tags.49": 1,
+            "tags.50": 1
+          },
+          "equals": 1
+        },
+        {
+          "path": "client.entities",
+          "where": {
+            "cardId": "ULDA_804t",
+            "tags.49": 1,
+            "tags.50": 2
+          },
+          "equals": 1
+        }
+      ]
+    }
+  ],
+  "ULDA_BOSS_67p1": [
+    {
+      "name": "泰卡恩用唤醒烈焰将圣殿魔像变成燃烧的魔像",
+      "setup": {
+        "humanHeroPower": "ULDA_BOSS_67p1",
+        "humanBoard": "ULDA_031"
+      },
+      "steps": [
+        {
+          "click": "human/power/ULDA_BOSS_67p1",
+          "target": "human/board/ULDA_031",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "ULDA_032",
+                "player": 1,
+                "live": true
+              },
+              "equals": 1
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "ULDA_031",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_033": [
+    {
+      "name": "拉卡尼休的战吼强化现有的狗头人跟班",
+      "setup": {
+        "humanHand": "ULDA_033",
+        "humanBoard": "DAL_614"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULDA_033",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "DAL_614",
+                "player": 1,
+                "live": true,
+                "attack": 4,
+                "health": 4
+              },
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_BOSS_67p3": [
+    {
+      "name": "灵魂火葬场让打出冰风雪人的一方失去四点生命",
+      "setup": {
+        "humanHeroPower": "ULDA_BOSS_67p3",
+        "humanHand": "CS2_182"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_182",
+          "expect": [
+            {
+              "path": "client.human.health",
+              "delta": -4
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULDA_BOSS_67t": [
+    {
+      "name": "最终灾祸在泰卡恩一侧召唤四位上古之神",
+      "setup": {
+        "humanHand": "ULDA_BOSS_67t",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULDA_BOSS_67t",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "OG_042",
+                "player": 1,
+                "live": true
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "OG_133",
+                "player": 1,
+                "live": true
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "OG_134",
+                "player": 1,
+                "live": true
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "OG_280",
+                "player": 1,
+                "live": true
+              },
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_BOSS_48p": [
+    {
+      "name": "虚空领主放逐肉用僵尸，虚空转换将其重新召唤到对方场上",
+      "setup": {
+        "humanHeroPower": "DALA_BOSS_48p",
+        "humanHeroDamage": "10",
+        "npcBoard": "FP1_001",
+        "humanHand": "DALA_BOSS_48t",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "click": "human/power/DALA_BOSS_48p",
+          "target": "opponent/board/FP1_001",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "FP1_001",
+                "player": 2,
+                "live": true
+              },
+              "delta": -1
+            },
+            {
+              "path": "client.human.health",
+              "delta": 0
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/DALA_BOSS_48t",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "FP1_001",
+                "player": 2,
+                "live": true,
+                "attack": 2,
+                "health": 3
+              },
+              "delta": 1
+            },
+            {
+              "path": "client.human.health",
+              "delta": 0
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "DALA_BOSS_48t"
+      ]
+    }
+  ],
+  "ULD_172": [
+    {
+      "name": "鱼人之灾把双方的冰风雪人变成鱼人",
+      "setup": {
+        "humanHand": "ULD_172",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_172",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.entities",
+              "where": {
+                "tags.49": 1,
+                "tags.200": 14
+              },
+              "equals": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULD_715": [
+    {
+      "name": "疯狂之灾为双方英雄装备剧毒匕首",
+      "setup": {
+        "humanHand": "ULD_715",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_715",
+          "expect": [
+            {
+              "path": "client.entities",
+              "where": {
+                "cardId": "ULD_715t",
+                "tags.49": 1,
+                "tags.47": 2,
+                "tags.187": 2
+              },
+              "equals": 2
+            }
+          ]
+        }
+      ],
+      "alsoTests": [
+        "ULD_715t"
+      ]
+    }
+  ],
+  "ULD_718": [
+    {
+      "name": "死亡之灾先沉默再消灭两侧麦田傀儡",
+      "setup": {
+        "humanHand": "ULD_718",
+        "humanMana": "10",
+        "humanBoard": "EX1_556",
+        "npcBoard": "EX1_556"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_718",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_556",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_556",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "skele21",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "skele21",
+                "player": 2,
+                "live": true
+              },
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ULD_707": [
+    {
+      "name": "愤怒之灾消灭受伤随从并留下满血随从",
+      "setup": {
+        "humanHand": "ULD_707",
+        "humanMana": "10",
+        "humanBoard": "CS2_182",
+        "npcBoard": "CS2_182",
+        "humanBoardDamage": "1"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/ULD_707",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 1,
+                "live": true
+              },
+              "equals": 0
+            },
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "CS2_182",
+                "player": 2,
+                "live": true
+              },
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_BOSS_75p": [
+    {
+      "name": "博兰发布悬赏后召唤任务随从",
+      "setup": {
+        "humanHeroPower": "DALA_BOSS_75p",
+        "humanMana": "10",
+        "chapterTwist": "DALA_830"
+      },
+      "steps": [
+        {
+          "click": "human/power/DALA_BOSS_75p",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "live": true
+              },
+              "beforeEquals": 0,
+              "atLeast": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DALA_BOSS_56t": [
+    {
+      "name": "宿敌的帮凶以四攻四血进场",
+      "setup": {
+        "humanHand": "DALA_BOSS_56t",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/DALA_BOSS_56t",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "player": 1,
+                "cardId": "DALA_BOSS_56t",
+                "attack": 4,
+                "health": 4,
+                "live": true
+              },
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "LOE_023": [
+    {
+      "name": "黑市摊贩发现一张牌并加入手牌",
+      "setup": {
+        "humanHand": "LOE_023",
+        "humanMana": "10"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/LOE_023"
+        },
+        {
+          "choice": 0,
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "DAL_377": [
+    {
+      "name": "九命兽魂发现死去的战利品贮藏者并再次抽牌",
+      "setup": {
+        "humanHand": "CS2_008,DAL_377",
+        "humanMana": "10",
+        "humanBoard": "EX1_096"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/CS2_008",
+          "target": "human/board/EX1_096",
+          "expect": [
+            {
+              "path": "client.boardActors",
+              "where": {
+                "cardId": "EX1_096",
+                "player": 1,
+                "live": true
+              },
+              "delta": -1
+            }
+          ]
+        },
+        {
+          "drag": "human/hand/DAL_377"
+        },
+        {
+          "choice": "EX1_096",
+          "offeredCardIds": [
+            "EX1_096"
+          ],
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "TRL_318": [
+    {
+      "name": "妖术领主复制起手的雪人和迅猛龙",
+      "setup": {
+        "humanOpeningHand": "TRL_318,CS2_182,CS2_172",
+        "humanMana": "10",
+        "humanSeat": "first"
+      },
+      "steps": [
+        {
+          "drag": "human/hand/TRL_318",
+          "expect": [
+            {
+              "path": "client.human.handCount",
+              "delta": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

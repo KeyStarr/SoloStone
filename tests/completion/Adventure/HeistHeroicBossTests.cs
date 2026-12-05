@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Adventure;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+
+internal static class HeistHeroicBossTests
+{
+    [CardTest("TRL_318")]
+    private static void MalacrassCopiesOpeningCardsExceptHimself()
+    {
+        var game = H.NewGame(deck1: new[] { "TRL_318", HK.Yeti, HK.Raptor, HK.Arcane, HK.Archer });
+        H.Play(game, "TRL_318");
+        H.Check(game.Player1.HandZone.Select(c => c.Card.Id).SequenceEqual(new[] { HK.Yeti, HK.Raptor }),
+            "the two opening cards excluding Malacrass and the first turn draw");
+    }
+
+    [CardTest("DALA_BOSS_56t", "LOE_023")]
+    private static void RivalAccompliceAndDarkPeddler()
+    {
+        var game = H.NewGame(p1: CardClass.WARLOCK);
+        var accomplice = (Minion)H.Play(game, "DALA_BOSS_56t");
+        H.Check(accomplice.Health == 4 && accomplice.AttackDamage == 4, "Rival Accomplice enters as a 4/4");
+        H.Play(game, "LOE_023");
+        var options = game.Player1.Choice.Choices.Select(id => game.IdEntityDic[id].Card).ToArray();
+        H.Check(options.Length == 3 && options.All(c => c.Cost == 1), "three one-Cost Discover offers");
+        H.Choose(game, 1);
+        H.Eq(options[1].Id, game.Player1.HandZone.Single().Card.Id, "chosen one-Cost card goes to the hand");
+    }
+
+    [CardTest("DAL_377")]
+    private static void NineLivesDiscoversAndTriggersAFriendlyDeathrattle()
+    {
+        var game = H.NewGame(p1: CardClass.HUNTER);
+        var spell = H.Give(game.Player1, "DAL_377");
+        H.Check(!H.CanPlay(game, spell), "requires a dead friendly Deathrattle minion");
+        H.Kill(game, H.Summon(game.Player1, "EX1_096")); // Loot Hoarder draws a card.
+        H.Play(game, spell);
+        H.Choose(game);
+        H.Check(game.Player1.HandZone.Any(c => c.Card.Id == "EX1_096") && game.Player1.HandZone.Count == 3,
+            "gain the hoarder and draw again for its Deathrattle");
+    }
+
+    private static Game StartBolan(int seed)
+    {
+        var game = new Game(new GameConfig { StartPlayer = 2, Shuffle = false, SkipMulligan = true, History = true,
+            RandomSeed = seed, Player1HeroClass = CardClass.MAGE, Player2HeroCard = H.Card("DALA_BOSS_75h"),
+            Player1Deck = Enumerable.Repeat(H.Card(HK.Yeti), 30).ToList(), Player2Deck = new List<Card>() });
+        AdventureScenario.Apply(game, new MatchSetup { Chapter = 5, ScenarioId = 3332, BossHeroCardId = "DALA_BOSS_75h",
+            BossHeroPowerCardId = "DALA_BOSS_75p", PlayerDeck = Enumerable.Repeat(HK.Yeti, 30).ToArray(), BossDeck = new string[0] });
+        game.StartGame();
+        H.Check(game.Player2.Hero.IsImmune && game.Player2.HandZone.Count == 0, "Bolan begins immune without a hand");
+        game.Player2.BaseMana = 10;
+        H.HeroPower(game);
+        return game;
+    }
+
+    [CardTest("DALA_BOSS_75h", "DALA_BOSS_75p", "DALA_BOSS_75e1", "DALA_BOSS_75e2", "DALA_BOSS_75e3", "DALA_BOSS_75e4", "DALA_BOSS_75e5")]
+    private static void CommanderBolanCompletesEachQuestAndPenalizesAFailedEscort()
+    {
+        var covered = new HashSet<string>();
+        for (int seed = 1; seed <= 60 && covered.Count < 5; seed++)
+        {
+            var game = StartBolan(seed);
+            var owner = game.Player2;
+            var quest = owner.Hero.AppliedEnchantments.Single(e => e.Card.Id.StartsWith("DALA_BOSS_75e"));
+            if (!covered.Add(quest.Card.Id)) continue;
+            int goal = quest[GameTag.TAG_SCRIPT_DATA_NUM_2];
+            H.Check(goal > 0, "visible quest goal for " + quest.Card.Id);
+            for (int turn = 0; turn <= 8 && game.State != State.COMPLETE; turn++)
+            {
+                foreach (var marked in owner.BoardZone.Where(m => m.AppliedEnchantments?.Any(e => e.Card == quest.Card) == true).ToArray())
+                    H.Kill(game, marked);
+                if (game.State == State.COMPLETE) break;
+                H.EndTurn(game);
+                H.EndTurn(game);
+            }
+            H.Check(game.State == State.COMPLETE && game.Player1.PlayState == PlayState.WON, "player finishes " + quest.Card.Id);
+            if (quest.Card.Id == "DALA_BOSS_75e3")
+            {
+                var failed = StartBolan(seed);
+                H.Kill(failed, failed.Player1.BoardZone.Single(m => m.Card.Id == "CS2_119"));
+                H.Eq(PlayState.LOST, failed.Player1.PlayState, "losing the escorted turtle ends the run");
+            }
+        }
+        H.Eq(5, covered.Count, "all five Commander Bolan quests exercised");
+    }
+}

@@ -54,8 +54,16 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			game.Log(LogLevel.INFO, BlockType.PLAY, "ReplaceHeroPower",
 				!game.Logging ? "" : $"{controller.Hero} power replaced by {power}");
 
-			controller.SetasideZone.Add(controller.Hero.HeroPower);
+			HeroPower old = controller.Hero.HeroPower;
+			controller.SetasideZone.Add(old);
 			controller.Hero.HeroPower = power;
+			// A replaced Hero Power stops working at once: a Passive's trigger and aura go with it (live 2026-11-25, Noz
+			// Timbertail's Backstabber kept buffing Stealth minions after Wisprider Imbued the power into Blessing of the Bronze).
+			if (old != null && old != power)
+			{
+				old.ActivatedTrigger?.Remove();
+				old.OngoingEffect?.Remove();
+			}
             Actions.BasicHeroPowerRules.ActivatePassive(power);
             CardSets.Client.Sets.MugZee.Refresh(controller);
 

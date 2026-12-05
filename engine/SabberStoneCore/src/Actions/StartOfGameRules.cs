@@ -31,6 +31,47 @@ namespace SabberStoneCore.Actions
 
         public static bool HasEffect(Card card) => card != null && Definitions.ContainsKey(card.AssetId);
 
+        /// <summary>Loader, after every card module: a dungeon passive (DUNGEON_PASSIVE_BUFF) still scripted as a spell's
+        /// PowerTask is declared here the way the Dungeon Run treasures are, so every run passive resolves as a Start of Game
+        /// effect of its set-aside card instead of being cast (a cast copy would count as a spell the player cast).</summary>
+        internal static void DeclareDungeonPassives(IEnumerable<Card> cards)
+        {
+            foreach (var card in cards)
+                if (card[GameTag.DUNGEON_PASSIVE_BUFF] != 0 && card.Power?.PowerTask != null && !HasEffect(card))
+                    Definitions.Add(card.AssetId, (RunPowerTask, null, 0));
+        }
+
+        // The script runs from its set-aside card the way a Start of Game trigger does: no cast, no spell activation in history.
+        private static void RunPowerTask(IPlayable source)
+        {
+            var game = source.Game;
+            game.TaskQueue.StartEvent();
+            try
+            {
+                game.TaskQueue.Enqueue(source.Card.Power.PowerTask, source.Controller, source, null);
+                game.ProcessTasks();
+            }
+            finally { game.TaskQueue.EndEvent(); }
+        }
+
+        /// <summary>Adventure passives (Dalaran Heist, Tombs of Terror, Endless Dungeon): the run's set-aside original resolves
+        /// its declared effect at once, in the opening order its adventure keeps (AdventureScenario.AfterMulligan). False when
+        /// the card declares no Start of Game effect; the caller then keeps the legacy cast.</summary>
+        public static bool TryResolveNow(IPlayable source)
+        {
+            if (source == null || !Definitions.TryGetValue(source.Card.AssetId, out var definition)) return false;
+            var game = source.Game;
+            source[Pending] = -1;
+            if (definition.Eligible != null && !definition.Eligible(source.Controller)) return true;
+            if (game.History) game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(
+                BlockType.TRIGGER, source.Id, "", -1, 0, effectIndex: -1));
+            definition.Effect(source);
+            game.ProcessTasks();
+            if (game.History) game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+            game.DeathProcessingAndAuraUpdate();
+            return true;
+        }
+
         /// <summary>Run modes' loadout (Dungeon Run's passive treasures): each card is set aside for its owner before the
         /// deal and resolves with the other Start of Game sources after both mulligans. A card without a declared Start of
         /// Game effect would do nothing, so it is refused.</summary>
@@ -83,7 +124,8 @@ namespace SabberStoneCore.Actions
         /// <summary>Only excluded sources remain: deal nothing rather than an excluded card.</summary>
         internal static bool OpeningBlocked(Controller c) => c.DeckZone.Any(Excluded) && c.DeckZone.All(Excluded);
 
-        private static bool Excluded(IPlayable e) => e[Pending] == 1 && NeverOpening.Contains(e.Card.AssetId);
+        internal static bool Excluded(IPlayable e) => e.Card.Id == "ULDA_801t" ||
+            e[Pending] == 1 && NeverOpening.Contains(e.Card.AssetId);
 
         /// <summary>Runs in MainBegin: retail lands Start of Game effects after both mulligans, before MAIN_READY
         /// (data/rules-evidence/start-of-game/sog-timing-generic.yaml). Eligibility stays captured before the deal.</summary>

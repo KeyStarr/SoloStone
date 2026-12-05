@@ -148,11 +148,15 @@ namespace SabberStoneCore.Actions
         private static bool PreDrawPhase(Controller controller, bool emptySource = false)
         {
             if (!emptySource && !controller.DeckZone.IsEmpty) return true;
+            // The Dalaran Heist's Elixir of Vim (its player enchantment DALA_747e): "You are Immune to Fatigue" — the draw does nothing.
+            if (controller.AppliedEnchantments?.Exists(e => e.Card.Id == "DALA_747e") == true) return false;
             int fatigueDamage = controller.Hero.Fatigue == 0 ? 1 : controller.Hero.Fatigue + 1;
             if (controller.Game.History)
                 controller.Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.FATIGUE, controller.Hero.Id, "", -1, 0));
             // Advance on the draw attempt, including prevented or redirected damage.
             controller.Hero.Fatigue = fatigueDamage;
+            // Tombs of Terror's Lich Baz'hial (Broken Phylactery ULDA_BOSS_52p2): "You take double damage from fatigue."
+            if (controller.Hero.HeroPower?.Card.Id == "ULDA_BOSS_52p2") fatigueDamage *= 2;
             using (controller.Game.Facts.Fatigue()) DamageCharFunc(controller.Hero, controller.Hero, fatigueDamage, false);
             if (controller.Game.History) controller.Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             return false;

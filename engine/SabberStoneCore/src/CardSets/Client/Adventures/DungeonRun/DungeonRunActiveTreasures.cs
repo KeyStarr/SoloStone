@@ -251,7 +251,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             register(46417, "LOOTA_813", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
-                Spell(card, ComplexTask.Create(new SummonCopyTask(EntityType.TARGET), AddTargetToDungeonDeck()));
+                Spell(card, ComplexTask.Create(new SummonCopyTask(EntityType.TARGET, addToStack: true), AddCopyToDungeonDeck()));
             });
 
             // Amulet of Domination (2): Take control of an enemy minion. Add it to your Dungeon Deck.
@@ -301,7 +301,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
         private const string Hilt = "LOOTA_842b";
 
         private static ISimpleTask AddTargetToDungeonDeck() => new CustomTask((game, controller, source, target, stack) => {
-            if (target != null) RunDeckRules.Add(controller, target.Card);
+            RunDeckRules.Add(controller, target);
+        });
+
+        // Magic Mirror: in a local adventure run the summoned copy is the card that joins the deck (it takes the new slot).
+        private static ISimpleTask AddCopyToDungeonDeck() => new CustomTask((game, controller, source, target, stack) => {
+            var copy = stack?.Playables?.LastOrDefault();
+            RunDeckRules.Add(controller, copy ?? target);
         });
 
         // Blade and Hilt leave the game (wherever the opening deal put them) and Quel'Delar is added to the hand.

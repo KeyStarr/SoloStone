@@ -250,6 +250,9 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
         NativeRunModes.Install(harmony, log);
+#if ENGINE_SOURCE
+        NativeAdventure.Initialize(harmony, log);
+#endif
         Hook(harmony, typeof(CollectionManager), "SendCreateDeck", nameof(CreateLocalDraft));
         InitializeCosmeticTrayBinding(harmony);
         Hook(harmony, typeof(CollectionManager), "OnDeckDeletedWhileOffline", nameof(DeleteLocalDraft));
@@ -399,7 +402,11 @@ internal static partial class NativeUIProbe
             if (sceneWaiting && SplashScreen.Get() == null && !SceneMgr.Get().IsTransitioning() && SceneMgr.Get().GetMode() == target)
             {
                 sceneWaiting = false; State("SceneLoaded:" + target);
-                if (target == SceneMgr.Mode.ADVENTURE) NativeRunModes.SceneLoaded();
+                if (target == SceneMgr.Mode.ADVENTURE)
+                {
+                    if (NativeAdventure.ChapterBookOpen) NativeAdventure.SceneLoaded();
+                    else NativeRunModes.SceneLoaded();
+                }
             }
             if (sceneWaiting && Time.realtimeSinceStartup - sceneBegan > 60)
                 throw new TimeoutException("Native scene did not finish: " + target);
@@ -414,6 +421,9 @@ internal static partial class NativeUIProbe
             RoutePendingRewardHome();
             RouteFinishedMatchToPicker();
             NativeRunModes.Update();
+#if ENGINE_SOURCE
+            NativeAdventure.Update();
+#endif
             BindPicker();
             NativeRematchUI.Update(pickerTray);
             NativeDeckPickerGuide.Update(pickerTray);
@@ -468,7 +478,7 @@ internal static partial class NativeUIProbe
     {
         if (!SceneMgr.IsInitialized()) return;
         // A run fight's game scene belongs to its run mode, which leaves it for the adventure screen itself.
-        bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active && !NativeRunModes.OwnsMatch;
+        bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active && !NativeRunModes.OwnsMatch && !NativeAdventure.BattleActive;
         if (LocalRewardPresentation.ShouldRouteFinishedToPicker(stable, Profile?.PendingRewardPresentation != null,
             Profile?.Pending != null, LocalLadder.Screen, SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY))
             Navigate(SceneMgr.Mode.TOURNAMENT);
@@ -626,7 +636,7 @@ internal static partial class NativeUIProbe
         {
             if (auditingEffective && !auditingOriginal) return true;
             if (!active || auditingOriginal || !SceneMgr.IsInitialized()) return false;
-            return NativeUIProjection.DefinitionContext(true, false, true, PreviewStatsContext, LocalLadder.Screen);
+            return NativeAdventure.BattleActive || NativeUIProjection.DefinitionContext(true, false, true, PreviewStatsContext, LocalLadder.Screen);
         }
     }
 #if !STANDARD_PROOF
@@ -1612,7 +1622,7 @@ internal static partial class NativeUIProbe
             mode = NativeArena.NavigationTarget(mode);
             if (!NativeResultsUI.CanNavigate(mode == SceneMgr.Mode.HUB)) return;
             if (mode != SceneMgr.Mode.HUB && mode != SceneMgr.Mode.PACKOPENING && mode != SceneMgr.Mode.COLLECTIONMANAGER && mode != SceneMgr.Mode.TOURNAMENT && mode != SceneMgr.Mode.DRAFT
-                && !(mode == SceneMgr.Mode.ADVENTURE && NativeRunModes.Enabled) && !(mode == SceneMgr.Mode.GAME_MODE && NativeModesMenu.Enabled))
+                && !(mode == SceneMgr.Mode.ADVENTURE && (NativeRunModes.Enabled || NativeAdventure.Available)) && !(mode == SceneMgr.Mode.GAME_MODE && NativeModesMenu.Enabled))
                 throw new ArgumentException("Unsupported native UI target");
             // Arena refused (its notice is up): from HUB stay put; from anywhere else (the post-game route) go home, never strand.
             if (mode == SceneMgr.Mode.DRAFT && !NativeArena.PrepareScene())
@@ -2125,9 +2135,17 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(k => NativeUIProjection.AllowedPreference(k.ToString()) || NativeRunModes.OwnsKey(k)
-            || NativeRunModes.IgnoresKey(k));
+            || NativeAdventure.IsAdventureKey(k) || NativeRunModes.IgnoresKey(k));
         if (valid) foreach (var key in __0)
         {
+#if ENGINE_SOURCE
+            if (NativeAdventure.IsAdventureKey(key))
+            {
+                EnsurePreference(key);
+                NativeAdventure.Serve(key, SaveLocal);
+                continue;
+            }
+#endif
             if (NativeRunModes.OwnsKey(key)) NativeRunModes.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
             else if (!NativeRunModes.IgnoresKey(key)) EnsurePreference(key);
         }
@@ -2138,11 +2156,21 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(r => r != null
-            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values) || NativeRunModes.OwnsKey(r.Key)));
+            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values) || NativeRunModes.OwnsKey(r.Key) || NativeAdventure.IsAdventureKey(r.Key)));
         try
         {
             if (valid) foreach (var request in __0)
             {
+#if ENGINE_SOURCE
+                if (NativeAdventure.IsAdventureKey(request.Key))
+                {
+                    EnsurePreference(request.Key);
+                    try { NativeAdventure.Accept(request, SaveLocal); }
+                    catch (Exception error) { valid = false; log.LogWarning("Adventure save failed: " + error.Message); continue; }
+                    if (NativeAdventure.IsClientKey(request.Key)) SaveLocal(request);
+                    continue;
+                }
+#endif
                 if (NativeRunModes.OwnsKey(request.Key))
                 {
                     // A run write the save refuses (a busy file, a fight still marked) is answered as a failed save: the screen

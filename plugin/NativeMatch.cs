@@ -560,6 +560,12 @@ public sealed class NativeMatch
     // One-shot debug scenario: opening overrides before offers; remaining settings after both mulligans.
     internal DebugScenario DebugScenario { get; set; }
     // A run mode's boss fight (set before Start). A debug scenario's boss keys stage the same thing when this is null.
+#if ENGINE_SOURCE
+    internal SabberStoneCore.Adventure.MatchSetup Adventure { get; set; }
+    internal bool HasAdventureTimer => Adventure?.BossHeroPowerCardId == "DALA_BOSS_43p" ||
+        (Adventure == null && DebugScenario?.MissionId == 3191 && DebugScenario.NpcHero == "DALA_BOSS_43h" &&
+            Game?.Player2.Hero.HeroPower.Card.Id == "DALA_BOSS_43p");
+#endif
     internal EncounterSpec Encounter { get; set; }
     private EncounterSpec activeEncounter;
     // The encounter this match is built from: before Start the one it will use (the client is told its mission before the
@@ -840,6 +846,9 @@ public sealed class NativeMatch
             if (!StableSeed.TestFirstPlayer.HasValue)
 #endif
                 firstPlayer = StableSeed.ApplyFirstPlayerRules(firstPlayer, humanCards.Select(card => card.Id), botCards.Select(card => card.Id));
+#if ENGINE_SOURCE
+            if (Adventure != null) firstPlayer = Adventure.PlayerGoesFirst ? 1 : 2;
+#endif
             return new GameConfig
             {
                 Player1Name = "Player",
@@ -856,7 +865,11 @@ public sealed class NativeMatch
                 StartPlayer = firstPlayer,
                 Shuffle = true,
                 RandomSeed = seed,
+#if ENGINE_SOURCE
+                SkipMulligan = Adventure?.IsTombsFinale == true,
+#else
                 SkipMulligan = false,
+#endif
                 History = true,
 #if ENGINE_SOURCE
                 EnableCorpses = true,
@@ -880,6 +893,8 @@ public sealed class NativeMatch
         var config = Configure(activeEncounter);
         Game = new EngineGame(config);
 #if ENGINE_SOURCE
+        if (Adventure != null) SabberStoneCore.Adventure.AdventureScenario.Apply(Game, Adventure);
+        else DebugScenario?.ApplyChapterTwist(Game);
         Game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
         Game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
 #endif
@@ -912,6 +927,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
         ValidateDebugScenario();
+        if (HasAdventureTimer) PlayerTurnTimerEnabled = true;
         DebugScenario?.ApplyOpening(Game);
         if (scenarioSet && DebugScenario == null)
         {
@@ -950,6 +966,14 @@ public sealed class NativeMatch
         ObserveRewardHistory(Game.PowerHistory.Last);
         SendHistory(Game.PowerHistory.Last);
 
+#if ENGINE_SOURCE
+        if (Adventure != null && (Adventure.IsTavern || Adventure.IsTombsFinale)
+            && Game.Player2.Choice?.ChoiceType != ChoiceType.MULLIGAN)
+        {
+            DriveUntilHumanInput();
+            return;
+        }
+#endif
         if (Game.Player2.Choice == null || Game.Player2.Choice.ChoiceType != ChoiceType.MULLIGAN)
             throw new InvalidOperationException("Bot mulligan was not created.");
         PowerEntityChoices botChoices = PowerChoicesBuilder.EntityChoices(Game, Game.Player2.Choice);
@@ -1452,7 +1476,11 @@ public sealed class NativeMatch
     private Random timeoutRandom;
     private readonly HashSet<int> expiredHumanOptions = new HashSet<int>();
     private readonly HashSet<int> expiredHumanChoices = new HashSet<int>();
-    private int HumanTurnSeconds => Game.CurrentPlayer[GameTag.TIMEOUT] == 15 ? 15 : Game.Turn <= 2 ? 45 : 75;
+    private int HumanTurnSeconds => Game.CurrentPlayer[GameTag.TIMEOUT] == 15 ? 15 :
+#if ENGINE_SOURCE
+        HasAdventureTimer ? 25 :
+#endif
+        Game.Turn <= 2 ? 45 : 75;
     private long TimerNow => TurnTimerClock?.Invoke() ?? MonotonicMilliseconds;
 
     private void NoteHumanTimerAction()
@@ -1475,7 +1503,11 @@ public sealed class NativeMatch
     {
         send(19, new NativePowerHistory { List = new List<PowerHistoryData> {
             new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
-                Entity = Game.Player1.Id, Tag = (int)GameTag.TIMEOUT, Value = seconds } }
+                Entity = Game.Player1.Id, Tag = (int)GameTag.TIMEOUT, Value =
+#if ENGINE_SOURCE
+                HasAdventureTimer && seconds == 25 ? 30 :
+#endif
+                seconds } }
         } });
     }
 

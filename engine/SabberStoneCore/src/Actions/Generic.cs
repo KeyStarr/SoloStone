@@ -647,6 +647,7 @@ namespace SabberStoneCore.Actions
                     entity._costOverlay = pp._costOverlay;
 					p = entity;
 				}
+                if (removeEnchantments) CardSets.Completion.DalaranHeistCards.ApplyActiveStench(p);
                 if (rebasePrepare)
                 {
                     p[GameTag.PREPARE] = newCard[GameTag.PREPARE];

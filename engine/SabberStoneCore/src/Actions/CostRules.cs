@@ -284,7 +284,10 @@ namespace SabberStoneCore.Actions
             if (source.Zone == source.Controller.HandZone)
                 amount -= source.AppliedEnchantments?.Where(e => e.Card.Id == "TIME_030e1")
                     .Sum(e => e[GameTag.TAG_SCRIPT_DATA_NUM_1]) ?? 0;
-            return Math.Max(0, amount - DeathwingDiscount(source));
+            amount = Math.Max(0, amount - DeathwingDiscount(source));
+            if (!(source is HeroPower) && source.Controller.AppliedEnchantments?.Exists(e => e.Card.Id == "DALA_735e") == true)
+                amount /= 2;
+            return amount;
         }
 
         public static int EffectiveCost(IPlayable source) => source.Cost;

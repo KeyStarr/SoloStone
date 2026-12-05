@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System;
+using System.Linq;
 using SabberStoneCore.Model;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -77,7 +78,9 @@ namespace SabberStoneCore.Actions
 				try
 				{
 					var blade = BasicHeroPowerRules.EquippedPoisonedBlade(c);
-					heroPower.ActivateTask(PowerActivation.POWER, target, chooseOne);
+					var activation = heroPower.Power?.ComboTask != null && heroPower.Card[GameTag.COMBO] > 0 && c.IsComboActive
+						? PowerActivation.COMBO : PowerActivation.POWER;
+					heroPower.ActivateTask(activation, target, chooseOne);
 					game.ProcessTasks();
 					BasicHeroPowerRules.ApplyPoisonedBlade(game, c, heroPower, blade);
 				}
@@ -89,7 +92,9 @@ namespace SabberStoneCore.Actions
 				if (game.History)
 					game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
-				heroPower.IsExhausted = true;
+				// The Dalaran Heist's Stargazing (DALA_736): "You can use your Hero Power twice each turn" (its player enchantment DALA_736e).
+				int extraUses = c.AppliedEnchantments?.Count(e => e.Card.Id == "DALA_736e") ?? 0;
+				heroPower.IsExhausted = c.HeroPowerActivationsThisTurn >= extraUses;
 				c.HeroPowerActivationsThisTurn++;
 				c.NumTimesHeroPowerUsedThisGame++;
 

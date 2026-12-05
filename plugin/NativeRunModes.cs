@@ -600,6 +600,7 @@ internal static class NativeRunModes
     {
         RunDefinition definition = Current;
         if (definition == null) return;
+        NativeAdventure.CloseBook();
         AdventureConfig.Get().SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
         log?.LogInfo("RUNMODE open " + definition.Id + " adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode);
         openPending = true;

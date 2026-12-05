@@ -8,6 +8,7 @@ public sealed class EncounterSpec
     // The player's side. Null hero or deck keeps the player's own deck; a run passes its run deck (any size, no deck rules).
     public string PlayerHero;
     public IReadOnlyList<string> PlayerDeck;
+    public bool PlayerHasNoDeck; // The Tombs finale starts with a hero choice and deals that hero’s deck afterwards.
     public int PlayerStartingHealth;
     public IReadOnlyList<string> PlayerLoadout;
     // Cards the player gets in hand after the mulligans (a run boss's rule).
@@ -34,7 +35,7 @@ public sealed class EncounterSpec
     // NpcCardBack: the boss's card back id (Dungeon Run: 119 Candle King); 0 keeps the default.
     public int MissionId, BoardId, NpcCardBack;
 
-    public bool ReplacesPlayerDeck => PlayerDeck != null && PlayerDeck.Count > 0;
+    public bool ReplacesPlayerDeck => PlayerDeck != null && (PlayerDeck.Count > 0 || PlayerHasNoDeck);
     public bool ReplacesNpcDeck => NpcDeck != null && (NpcDeck.Count > 0 || NpcHasNoDeck);
     public bool IsMission => MissionId != 0;
 }

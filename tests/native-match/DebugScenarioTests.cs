@@ -26,6 +26,7 @@ internal static partial class Program
         DebugScenarioHandMods();
         DebugScenarioManaRawAndClear();
         DebugScenarioBossMatch();
+        AdventureMissionPresentation();
         RunEncounterMatch();
         RejectedScenarioDropsItsEncounter();
         DebugScenarioNpcPlayNext();
@@ -235,6 +236,38 @@ internal static partial class Program
                     "a mission's CreateGame names the boss as the AI player's HERO_ENTITY");
             }
             else Check(aiPlayer.GameAccountId.Lo != 0, "contrast: without a mission the NPC keeps its own game account");
+        }
+    }
+
+    private static void AdventureMissionPresentation()
+    {
+        foreach (var pair in new[] {
+            (mission: 3005, human: "DALA_Rakanishu", boss: "DALA_BOSS_01h", power: "DALA_BOSS_01p"),
+            (mission: 3332, human: "DALA_Rakanishu", boss: "DALA_BOSS_75h", power: "DALA_BOSS_75p"),
+            (mission: 3428, human: "ULDA_Reno", boss: "ULDA_BOSS_01h", power: "ULDA_BOSS_01p")
+        })
+        {
+            var setup = new SabberStoneCore.Adventure.MatchSetup {
+                ScenarioId = pair.mission, PlayerHeroCardId = pair.human, PlayerStartHealth = 15,
+                BossHeroCardId = pair.boss, BossHeroPowerCardId = pair.power, BossHealth = 10,
+                PlayerDeck = MageRunDeck.Split(','), BossDeck = pair.boss == "DALA_BOSS_75h" ? Array.Empty<string>() : GiantRatDeck.Split(',')
+            };
+            var run = new Capture();
+            var match = new NativeMatch(run.Send, "warrior", "warrior", 4242)
+                { Encounter = AdventureEncounter.For(setup, "Boss"), Adventure = setup };
+            match.Start();
+            Check(match.ActiveEncounter.MissionId == pair.mission, pair.boss + " stages the chapter's native mission");
+            var entries = run.HistorySnapshots().SelectMany(h => h.List).ToList();
+            var ai = entries.First(e => e.HasCreateGame).CreateGame.Players.Single(p => p.Id == match.Game.Player2.PlayerId);
+            int heroId = ai.Entity.Tags.Single(t => t.Name == (int)GameTag.HERO_ENTITY).Value;
+            Check(ai.GameAccountId.Hi == 0 && ai.GameAccountId.Lo == 0, pair.boss + " uses the mission AI seat");
+            var hero = entries.Single(e => e.HasFullEntity && e.FullEntity.Entity == heroId).FullEntity;
+            Check(hero.Name == pair.boss && !hero.Tags.Any(t => t.Name == (int)GameTag.SUPPRESS_ALL_SUMMON_VO && t.Value != 0),
+                pair.boss + " reaches the client's voice selector as the actual boss");
+            Check(match.Game.Player2.Hero.HeroPower.Card.Id == pair.power, pair.boss + " has its encounter power");
+            if (pair.boss == "DALA_BOSS_75h")
+                Check(match.Game.Player2.DeckZone.Count == 0 && match.Game.Player2.HandZone.Count == 0 &&
+                    match.Game.Player1.Choice?.ChoiceType == ChoiceType.MULLIGAN, "Bolan's empty deck preserves the player's mulligan");
         }
     }
 
