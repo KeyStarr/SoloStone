@@ -264,15 +264,19 @@ internal static class B15CombatContextEdges
     private static void Unpinned_FrostmourneOrder(Game g,Controller p)
     {
         Play(g,p,"CORE_RLK_086"); var weapon=p.Hero.Weapon;
-        var a=Summon(p.Opponent,"CS2_231"); var b=Summon(p.Opponent,"CS2_171");
+        var b=Summon(p.Opponent,"CS2_171"); var a=Summon(p.Opponent,"CS2_231");
         Core2026Proof.Check(g.Process(HeroAttackTask.Any(p,a)),"Frostmourne first kill");
         Core2026Proof.Check(PayloadRules.Entries(weapon,DeathContextRules.KillKey).Length==1,"first weapon kill retained");
         p.Hero.NumAttacksThisTurn=0; p.Hero.IsExhausted=false; weapon.Damage=2;
-        foreach(var next in Futures(g))
+        foreach (int slots in new[] { 1, 2 })
+        foreach (var next in Futures(g.CloneExact(history: g.History)))
         {
             var owner=next.IdEntityDic[weapon.Id].Controller;
+            for (int i = 0; i < 7 - slots; i++) Summon(owner, "CS2_182");
             Core2026Proof.Check(next.Process(HeroAttackTask.Any(owner,(Minion)next.IdEntityDic[b.Id])),"Frostmourne final kill");
-            Core2026Proof.Check(owner.BoardZone.Select(m=>m.Card.Id).SequenceEqual(new[]{"CS2_231","CS2_171"}),"Frostmourne ordered previous and final kills survive clone/load");
+            Core2026Proof.Check(owner.BoardZone.Where(m => m.Card.Id != "CS2_182").Select(m => m.Card.Id)
+                .SequenceEqual(new[] { "CS2_231", "CS2_171" }.Take(slots)),
+                "Frostmourne fills the available slots in kill order, including after clone or load");
         }
     }
     private static void Unpinned_SurvivingDracorex(Game g,Controller p)
