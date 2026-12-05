@@ -160,10 +160,10 @@ internal static partial class MonsterHuntHeroesProof
         var opposingSpell = PlayToHand(enemy, "CS2_029");
         var opposingWeapon = PlayToHand(enemy, "CS2_106");
         game.AuraUpdate();
-        Check(fireball.Cost == 4 && moonfire.Cost == 0 && weapon.Cost == weapon.Card.Cost - 2 &&
+        Check(fireball.Cost == 4 && moonfire.Cost == 1 && weapon.Cost == weapon.Card.Cost - 2 &&
             player.HandZone.Where(card => card.Card.Type == CardType.MINION).All(card => card.Cost == 4) &&
             opposingSpell.Cost == 4 && opposingWeapon.Cost == opposingWeapon.Card.Cost,
-            "cost auras stack only for the correct type and side");
+            $"cost auras affect the correct type and side and respect Apprentice's floor (Fireball {fireball.Cost}, Moonfire {moonfire.Cost})");
         enemy.BoardZone.Single().Silence();
         game.AuraUpdate();
         Check(fireball.Cost == 3 && moonfire.Cost == 0, "removing the opposing aura leaves Sorcerer's Apprentice while printed zero remains zero");
