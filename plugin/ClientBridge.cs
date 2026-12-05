@@ -81,6 +81,15 @@ internal static partial class ClientBridge
         __result = __instance.GetEntity(choice.Source)?.HasHandTarget() == true;
     }
 
+    private static bool BeforeLocalPowerAnimation(PowerTaskList __1, ref bool __result)
+    {
+        if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER
+            || __1.GetSourceEntity(false)?.GetCardId() != "GILA_604") return true;
+        // Extra Powder's legacy impact throws in the pinned client. Use the native task path for its tag changes.
+        __result = false;
+        return false;
+    }
+
     private static string reports;
 
     public static void Initialize(Harmony harmony, ManualLogSource logger, OfflineLaunchContext launch)
@@ -96,6 +105,10 @@ internal static partial class ClientBridge
         NativeBigCardLoadRecovery.Initialize(harmony, logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
+        var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
+            new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
+        if (powerAnimation?.ReturnType == typeof(bool))
+            harmony.Patch(powerAnimation, prefix: new HarmonyMethod(typeof(ClientBridge), nameof(BeforeLocalPowerAnimation)));
         NativeSigilGuard.Initialize(harmony, logger);
         NativeTurnBannerHold.Initialize(harmony, logger);
         ProfileStartupStatus.ClearBound(reports);

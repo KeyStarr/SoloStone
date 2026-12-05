@@ -230,7 +230,7 @@ internal static class WildY0bM3BProof
             var a = Summon(p, id); var b = Summon(p, id);
             End(g);
             Play(g, p.Opponent, "CS2_032");
-            Check(p.Hero.Damage == 8 && a.Zone.Type == Zone.GRAVEYARD && b.Zone.Type == Zone.GRAVEYARD, "two Wrathguards both trigger from one Flamestrike");
+            Check(p.Hero.Damage == 10 && a.Zone.Type == Zone.GRAVEYARD && b.Zone.Type == Zone.GRAVEYARD, "two Wrathguards both trigger from one Flamestrike");
             End(g);
             p.Hero.Damage = 0;
             var last = Summon(p, id);

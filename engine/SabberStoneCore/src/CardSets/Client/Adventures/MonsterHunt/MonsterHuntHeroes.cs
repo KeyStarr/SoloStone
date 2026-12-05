@@ -88,7 +88,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                 card.Power = new Power {
                     PowerTask = new CustomTask((game, controller, source, target, stack) => {
                         if (CannonRules.FireCannons(controller) && source is HeroPower power)
-                            CannonRules.MarkRefresh(power);
+                            BasicHeroPowerRules.RequestRefresh(power);
                     })
                 };
                 MonsterHuntCards.Plain(card);

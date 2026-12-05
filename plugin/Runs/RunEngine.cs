@@ -23,7 +23,8 @@ public sealed class RunEngine
     public RunAdmission Admission { get; private set; }
     private readonly Action<string> report;
     // Developer builds only: a run starts before its content is complete, and a round without an admitted boss fights any
-    // admitted boss. Public builds never set it; there a run waits until every round and offer can be filled.
+    // admitted boss. A full-catalog run can preview its final boss while that encounter is still under development.
+    // Public builds never set it; there a run waits until every round and offer can be filled.
     public bool AllowIncomplete { get; private set; }
 
     public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null)
@@ -39,7 +40,8 @@ public sealed class RunEngine
     public string PreviewFirstBoss(long seed, string cls = null)
     {
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
-        return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Seed = seed });
+        return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Seed = seed },
+            preview: true);
     }
 
     public RunState Start(string cls, string hero, long seed, IReadOnlyList<string> unlockedTreasures = null)
@@ -71,6 +73,9 @@ public sealed class RunEngine
         RequireBetweenFights(state);
         if (state.Offer != null) throw new InvalidOperationException("Choose the pending reward before the next fight.");
         RunBoss boss = Definition.Boss(state.NextBoss);
+        if (boss == null || !Admission.Bosses.Contains(boss.Id)
+            || IsFullCatalogFinal(state) && !boss.Rounds.Contains(state.Round))
+            throw new InvalidOperationException(Definition.Name + ": the Round " + state.Round + " encounter is not available in this build.");
         if (boss.MirrorsPlayerDeck)
             boss = new RunBoss {
                 Id = boss.Id, Family = boss.Family, Hero = boss.Hero, HeroPower = boss.HeroPower, Source = boss.Source,
@@ -267,15 +272,22 @@ public sealed class RunEngine
 
     // A boss of the current round whose family was not fought yet this run; if every family was, any boss of the round
     // but the one just faced (a tie in a round with one boss faces it again).
-    private string PickBoss(RunState state)
+    private string PickBoss(RunState state, bool preview = false)
     {
         var round = Definition.Bosses.Where(b => b.Rounds.Contains(state.Round) && b.MatchesClass(state.Class) && Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
-        if (round.Count == 0 && AllowIncomplete) round = Definition.Bosses.Where(b => b.MatchesClass(state.Class) && Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
+        if (round.Count == 0 && AllowIncomplete)
+            round = Definition.Bosses.Where(b => b.MatchesClass(state.Class)
+                && (IsFullCatalogFinal(state) ? b.Rounds.Contains(state.Round) : Admission.Bosses.Contains(b.Id)))
+                .Select(b => b.Id).ToList();
         var foughtFamilies = new HashSet<string>(state.BossesFought.Select(id => Definition.Boss(id)?.Family ?? id), StringComparer.Ordinal);
         var fresh = round.Where(id => !foughtFamilies.Contains(Definition.Boss(id).Family)).ToList();
         var candidates = fresh.Count > 0 ? fresh : round.Where(id => id != state.NextBoss).ToList();
         if (candidates.Count == 0) candidates = round;
-        if (candidates.Count == 0) throw new InvalidOperationException(Definition.Id + ": round " + state.Round + " has no admitted boss.");
+        if (candidates.Count == 0)
+        {
+            if (preview) return null;
+            throw new InvalidOperationException(Definition.Id + ": round " + state.Round + " has no admitted boss.");
+        }
         var random = Draw(state, BossDraw);
         // Equal weights keep the plain uniform draw (the same picks as before weights existed).
         var weights = candidates.Select(id => Definition.Boss(id).Weight).ToList();
@@ -288,6 +300,8 @@ public sealed class RunEngine
         }
         return candidates[candidates.Count - 1];
     }
+
+    private bool IsFullCatalogFinal(RunState state) => Definition.RequiresFullAdmission && state.Round == Definition.Rounds.Count;
 
     private static Random Draw(RunState state, long purpose) => new Random(StableSeed.Derive(state.Seed, state.Step++, purpose));
 

@@ -1,6 +1,7 @@
 {
   "schema": "solostone.run/1",
   "id": "gil",
+  "requiresFullAdmission": true,
   "version": 1,
   "name": "Monster Hunt",
   "source": "https://hearthstone.wiki.gg/wiki/Monster_Hunt",
@@ -5320,6 +5321,10 @@
     "GILA_900p",
     "GILA_BOSS_61t",
     "GILA_BOSS_61t3",
+    "GILA_BOSS_61te",
+    "GILA_BOSS_48e",
+    "GILA_BOSS_48e2",
+    "LOOTA_832",
     "EX1_277",
     "NEW1_012",
     "UNG_941",

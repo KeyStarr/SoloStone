@@ -236,7 +236,7 @@ namespace SabberStoneCore.CardSets
 					new DestroyTask(EntityType.TARGET, true),
 					new FlagTask(true, new CopyTask(EntityType.TARGET, Zone.PLAY)),
 					new FlagTask(false, new CopyTask(EntityType.TARGET, Zone.PLAY, toOpponent: true)))
-			}));
+			}) { Configure = card => card.AddTargetingPredicate(target => !Entity.IsLegendary(target)) });
 
 		}
 
@@ -669,7 +669,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("FP1_028e", new CardDef(new Power
 			{
-				Enchant = new OngoingEnchant(Effects.Attack_N(1))
+				Enchant = new OngoingEnchant(Effects.Attack_N(1), Effects.Health_N(1))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL

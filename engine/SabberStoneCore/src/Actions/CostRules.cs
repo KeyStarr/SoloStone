@@ -276,6 +276,10 @@ namespace SabberStoneCore.Actions
                     if (rule.OnlyTemporary || rule.HeroPower && rule.Reduction > 0)
                         amount = Math.Max(0, amount - rule.Reduction);
                 }
+            // Actual Echo copies keep their floor even when the aura that granted Echo leaves play.
+            if (amount == 0 && source.Zone == source.Controller.HandZone && source[GameTag.GHOSTLY] == 1 &&
+                source.Card[GameTag.NON_KEYWORD_ECHO] == 0)
+                return 1;
             return amount;
         }
 

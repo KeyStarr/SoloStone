@@ -13,21 +13,22 @@ namespace SabberStoneCore.Actions
     // attack step with Secrets (an on-attack trigger), in the order the cards came into play.
     public static class ForgetfulRules
     {
-        public static Trigger Trigger() => new Trigger(TriggerType.ATTACK) {
-            TriggerSource = TriggerSource.SELF,
+        public static Trigger Trigger(TriggerSource attacks = TriggerSource.SELF) => new Trigger(TriggerType.ATTACK) {
+            TriggerSource = attacks,
             SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                var current = game.CurrentEventData?.EventTarget as ICharacter;
-                if (current == null) return;
+                var attack = game.CurrentEventData;
+                if (!(attack?.EventSource is ICharacter attacker) || !(attack.EventTarget is ICharacter current)) return;
+                var enemy = attacker.Controller.Opponent;
                 var others = new List<ICharacter>();
-                if (controller.Opponent.Hero != current) others.Add(controller.Opponent.Hero);
-                others.AddRange(controller.Opponent.BoardZone.Interactable.Where(m => m != current && !m.IsDead));
+                if (enemy.Hero != current) others.Add(enemy.Hero);
+                others.AddRange(enemy.BoardZone.Interactable.Where(m => m != current && !m.IsDead));
                 if (others.Count == 0) return;
                 game.OnRandomHappened(true);
                 if (game.Random.Next(2) == 0) return;
                 var wrong = others[game.Random.Next(others.Count)];
                 game.ProposedDefender = wrong.Id;
-                game.CurrentEventData.EventTarget = wrong;
-                game.CurrentEventData.ForgetfulRedirected = true;
+                attack.EventTarget = wrong;
+                attack.ForgetfulRedirected = true;
             })
         };
     }

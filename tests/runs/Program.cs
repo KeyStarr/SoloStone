@@ -235,8 +235,203 @@ internal static class Program
             && !gil.EarnedCardBacks(cls => 1).Any() && gil.EarnedBonusCardBacks(true).SequenceEqual(new[] { 131 }),
             "gil: card back 131 is granted by winning the Hagatha bonus challenge");
         RunAdmission gilAdmission = RunAdmission.Evaluate(gil, Playable, Labelled, ClassCards);
-        Check(gilAdmission.Problems().Count > 0 && !gilAdmission.IsReady, "gil: admission reports unimplemented GILA content");
+        Check(gil.RequiresFullAdmission && gilAdmission.IsReady && gilAdmission.Blocked.Count == 0,
+            "gil: the shipped cards and labels satisfy full admission");
+        foreach (string missing in new[] { gil.Bosses[0].Hero, gil.Buckets[0].Title, gil.PassiveTreasures[0], gil.ActiveTreasures[0] })
+            Check(!RunAdmission.Evaluate(gil, id => id != missing, id => id != missing).IsReady,
+                "gil: full admission requires " + missing);
+        var noBosses = RunAdmission.Evaluate(gil, id => !gil.Bosses.Any(b => b.Hero == id), _ => true);
+        var developer = new RunEngine(noBosses, allowIncomplete: true);
+        Check(developer.PreviewFirstBoss(1) == null, "gil: the developer lobby can project a run without a preview boss");
+        Throws<InvalidOperationException>(() => developer.Start("MAGE", null, 1), "gil: play still fails without an eligible boss");
+        MonsterHuntRoundOne(gilAdmission);
+        MonsterHuntRoundsTwoAndThree(gilAdmission);
+        MonsterHuntCampaign(gilAdmission);
         return definitions;
+    }
+
+    private static void MonsterHuntRoundOne(RunAdmission admission)
+    {
+        var gil = admission.Definition;
+        var engine = new RunEngine(admission);
+        string[] bosses = { "a-mangy-wolf", "gobbles", "rottooth" };
+        Check(bosses.All(admission.Bosses.Contains), "gil: all three shared Round 1 bosses are admitted");
+        foreach (var hunter in gil.Classes)
+        {
+            foreach (string boss in bosses)
+            {
+                int seed = Enumerable.Range(0, 100).First(value => engine.PreviewFirstBoss(value, hunter.Class) == boss);
+                var run = engine.Start(hunter.Class, null, seed);
+                var encounter = engine.NextEncounter(run);
+                var spec = encounter.ToSpec(gil);
+                Check(encounter.Boss.Id == boss && spec.PlayerHero == hunter.Hero && spec.PlayerDeck.SequenceEqual(hunter.Deck)
+                    && spec.PlayerStartingHealth == 10 && spec.MissionId == 2706 && spec.BoardId == 64 && spec.NpcCardBack == 131
+                    && spec.NpcDeck.SequenceEqual(gil.Boss(boss).Deck) &&
+                    (spec.PlayerBoard ?? Array.Empty<string>()).SequenceEqual(hunter.StartingBoard),
+                    "gil: Round 1 preview matches the native encounter for " + hunter.Class + " vs " + boss);
+                engine.ResolveFight(run, RunFightResult.Won);
+                Check(run.BossesDefeated == 1 && run.Offer.Kind == RunRewardKind.PassiveTreasure &&
+                    run.Offer.Options.Count == 3 && run.Offer.Options.All(option =>
+                        gil.PassiveTreasuresFor(hunter.Class).Contains(option.Cards.Single())),
+                    "gil: a Round 1 win offers three eligible passive treasures");
+                engine.Choose(run, 0);
+                Check(run.Passives.Count == 1 && run.Offer.Kind == RunRewardKind.Loot && run.Offer.Options.Count == 3,
+                    "gil: the first passive is saved and followed by a loot offer");
+                engine.Choose(run, 0);
+                int expectedHealth = run.Passives.Any(gil.DoubleStartingHealth.Contains) ? 30 : 15;
+                Check(run.Offer == null && run.Round == 2 && run.Deck.Count == 13 && engine.FightStartHealth(run) == expectedHealth,
+                    "gil: choosing the first bundle completes the reward sequence");
+            }
+        }
+    }
+
+    private static void MonsterHuntRoundsTwoAndThree(RunAdmission admission)
+    {
+        var gil = admission.Definition;
+        var engine = new RunEngine(admission, allowIncomplete: true);
+        var band = gil.Bosses.Where(boss => boss.Rounds.Contains(2) || boss.Rounds.Contains(3)).ToArray();
+        Check(band.Length == 12 && band.All(boss => admission.Bosses.Contains(boss.Id)),
+            "gil: all twelve Rounds 2–3 bosses and their complete decks are admitted");
+        var drops = band.Where(boss => boss.TreasureDrop != null).Select(boss => boss.TreasureDrop).ToHashSet();
+        Check(drops.Count == 4 && drops.All(gil.LockedTreasures.Contains), "gil: four signature rewards start locked");
+
+        foreach (var hunter in gil.Classes)
+        {
+            foreach (var boss in band)
+            {
+                foreach (int round in boss.Rounds.Where(round => round == 2 || round == 3))
+                {
+                    var run = Enumerable.Range(0, 256).Select(seed => Reach(hunter.Class, round, seed))
+                        .First(state => state.NextBoss == boss.Id);
+                    var encounter = engine.NextEncounter(run).ToSpec(gil);
+                    int baseHealth = 10 + 5 * (round - 1);
+                    Check(encounter.NpcHero == boss.Hero && encounter.NpcDeck.SequenceEqual(boss.Deck)
+                        && encounter.PlayerStartingHealth == baseHealth
+                        && engine.FightStartHealth(run) == (baseHealth << run.Passives.Count(gil.DoubleStartingHealth.Contains)),
+                        $"gil: {hunter.Class} fights {boss.Id} with its authored deck in Round {round}");
+                }
+            }
+        }
+
+        var observed = new HashSet<string>();
+        foreach (int seed in Enumerable.Range(0, 512))
+        {
+            var run = Reach("MAGE", 3, seed);
+            var boss = gil.Boss(run.NextBoss);
+            Check(!run.UnlockedTreasures.Any(drops.Contains), "gil: none of the four rewards can unlock before Round 3");
+            engine.ResolveFight(run, RunFightResult.Won);
+            Check(run.Round == 4 && gil.Boss(run.NextBoss).Rounds.Contains(4)
+                && run.Offer.Kind == RunRewardKind.ActiveTreasure && run.Offer.Options.Count == 3,
+                "gil: Round 3 victory transitions to the active reward and the admitted Round 4 boss");
+            Check(run.UnlockedTreasures.Where(drops.Contains).SequenceEqual(
+                boss.TreasureDrop == null ? Array.Empty<string>() : new[] { boss.TreasureDrop }),
+                "gil: a signature reward unlocks only for defeating its owner");
+            var signature = run.Offer.Options.Select(option => option.Cards.Single()).Where(drops.Contains).ToArray();
+            Check(signature.All(run.UnlockedTreasures.Contains), "gil: other bosses' signature cards cannot appear in the offer");
+            foreach (var reward in signature) observed.Add(reward);
+            engine.Choose(run, 0);
+            Check(run.Offer.Kind == RunRewardKind.Loot && run.Deck.Count == 17, "gil: Round 3 active pick precedes its loot");
+            engine.Choose(run, 0);
+            Check(run.Offer == null && run.Deck.Count == 20 && engine.NextEncounter(run).Boss.Rounds.Contains(4),
+                "gil: both Round 3 offers settle before the Round 4 fight");
+            if (observed.SetEquals(drops)) break;
+        }
+        Check(observed.SetEquals(drops), "gil: every unlocked signature reward can appear in the next active offer");
+
+        RunState Reach(string hunter, int round, int seed)
+        {
+            var run = engine.Start(hunter, null, seed);
+            while (run.Round < round)
+            {
+                engine.ResolveFight(run, RunFightResult.Won);
+                while (run.Offer != null) engine.Choose(run, 0);
+            }
+            return run;
+        }
+    }
+
+    private static void MonsterHuntCampaign(RunAdmission admission)
+    {
+        var gil = admission.Definition;
+        var engine = new RunEngine(admission);
+        var regular = gil.Bosses.Where(boss => boss.Rounds.Any(round => round <= 7)).ToArray();
+        Check(regular.Length == 42 && regular.All(boss => admission.Bosses.Contains(boss.Id)),
+            "gil: all 42 regular bosses have complete playable decks");
+        Check(admission.Bosses.Count == 46 && admission.BonusChallengeAdmitted,
+            "gil: all four Nemeses and the Hagatha challenge are admitted");
+        var seen = new HashSet<string>();
+        var drops = regular.Where(boss => boss.TreasureDrop != null).Select(boss => boss.TreasureDrop).ToHashSet();
+        var offeredDrops = new HashSet<string>();
+        var offeredBuckets = new HashSet<string>();
+        var bucketByTitle = gil.Buckets.ToDictionary(bucket => bucket.Title);
+        foreach (var hunter in gil.Classes)
+        {
+            foreach (int seed in Enumerable.Range(0, 512))
+            {
+                var run = engine.Start(hunter.Class, null, seed);
+                for (int round = 1; round <= 7; round++)
+                {
+                    var fight = engine.NextEncounter(run);
+                    var spec = fight.ToSpec(gil);
+                    Check(fight.Boss.Rounds.Contains(round) && fight.Boss.MatchesClass(hunter.Class)
+                        && spec.PlayerBossesDefeated == round - 1, "gil: the developer run respects regular boss eligibility");
+                    if (fight.Boss.MirrorsPlayerDeck)
+                        Check(spec.NpcDeck.SequenceEqual(run.Deck), "gil: Face Collector mirrors the current deck, including reward picks");
+                    if (fight.Boss.Id == "the-scarecrow")
+                        Check(spec.NpcStartingWeapon == "GILA_BOSS_33t", "gil: The Scarecrow begins with Scythe equipped");
+                    seen.Add(fight.Boss.Id);
+                    engine.ResolveFight(run, RunFightResult.Won);
+                    if (fight.Boss.TreasureDrop != null)
+                        Check(run.UnlockedTreasures.Contains(fight.Boss.TreasureDrop), "gil: beating a signature boss unlocks its treasure");
+                    while (run.Offer != null)
+                    {
+                        Check(run.Offer.Options.Count == 3, "gil: every reward offers three options");
+                        if (run.Offer.Kind == RunRewardKind.Loot)
+                        {
+                            Check(run.Offer.Options.Select(option => option.Title).Distinct().Count() == 3,
+                                "gil: a loot offer shows three distinct buckets");
+                            foreach (var option in run.Offer.Options)
+                            {
+                                var bucket = bucketByTitle[option.Title];
+                                Check(bucket.Class == hunter.Class && admission.Buckets.Contains(bucket.Id) &&
+                                    option.Cards.Count == 3 && option.Cards.All(bucket.Cards.Contains),
+                                    "gil: loot contains three cards from the hunter's authored bucket");
+                                offeredBuckets.Add(bucket.Id);
+                            }
+                        }
+                        else if (run.Offer.Kind == RunRewardKind.PassiveTreasure)
+                            Check(run.Offer.Options.All(o => gil.PassiveTreasuresFor(hunter.Class).Contains(o.Cards.Single()) &&
+                                !run.Passives.Contains(o.Cards.Single())), "gil: passive offers are class eligible and unowned");
+                        if (run.Offer.Kind == RunRewardKind.ActiveTreasure)
+                            foreach (string id in run.Offer.Options.Select(option => option.Cards.Single()))
+                            {
+                                Check(gil.ActiveTreasuresFor(hunter.Class).Contains(id) && !run.Deck.Contains(id),
+                                    "gil: active offers are class eligible and unowned");
+                                if (drops.Contains(id))
+                                {
+                                    Check(run.UnlockedTreasures.Contains(id), "gil: a boss's signature treasure cannot be offered before unlock");
+                                    offeredDrops.Add(id);
+                                }
+                            }
+                        engine.Choose(run, 0);
+                    }
+                }
+                var finale = gil.Boss(run.NextBoss);
+                Check(run.Status == RunStatus.Active && run.Round == 8 && run.BossesDefeated == 7
+                    && finale.Rounds.SequenceEqual(new[] { 8 }) && finale.MatchesClass(hunter.Class),
+                    "gil: seven accounted wins reach the correct hunter-specific Round 8 preview");
+                var finalFight = engine.NextEncounter(run);
+                Check(finalFight.Boss == finale && (finale.Id != "captain-shivers"
+                    || finalFight.ToSpec(gil).NpcStartingWeapon == "LOOT_542"),
+                    "gil: the selected Nemesis starts with its authored loadout");
+                engine.ResolveFight(run, RunFightResult.Won);
+                Check(run.Status == RunStatus.Won && run.BossesDefeated == 8 && run.Offer == null,
+                    "gil: defeating the Nemesis completes the eight-boss run");
+            }
+        }
+        Check(seen.SetEquals(regular.Select(boss => boss.Id)), "gil: deterministic trajectories visit all 42 regular bosses");
+        Check(offeredBuckets.SetEquals(gil.Buckets.Select(bucket => bucket.Id)), "gil: deterministic trajectories offer all 44 loot buckets");
+        Check(offeredDrops.SetEquals(drops), "gil: unlocked signatures missing from offers: " + string.Join(", ", drops.Except(offeredDrops)));
     }
 
     private static string Describe(RunState s) =>

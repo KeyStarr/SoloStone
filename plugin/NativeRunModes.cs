@@ -1124,7 +1124,7 @@ internal static class NativeRunModes
             RunEngine engine = EngineFor(definition);
             RunState run = profile.RunOf(definition);
             bool idle = run == null || run.Status == RunStatus.Retired || (run.Status != RunStatus.Active && run.RunEndSeen);
-            string preview = idle ? engine.PreviewFirstBoss(PendingSeed(definition)) : null;
+            string preview = idle && IsVisible(definition) ? engine.PreviewFirstBoss(PendingSeed(definition)) : null;
             int health = run == null ? 0 : engine.FightStartHealth(run);
             var wins = profile.RunWins(definition).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
             values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, Health, preview);

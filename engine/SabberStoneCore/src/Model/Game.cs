@@ -128,6 +128,28 @@ namespace SabberStoneCore.Model
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
 		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
 		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
+        internal bool HistoricalCardReplay => LegacyPoolReplay || UnversionedRandomPoolReplay;
+        internal bool MonsterHunt => IsMonsterHuntHero(_gameConfig.Player1HeroCard) || IsMonsterHuntHero(_gameConfig.Player2HeroCard);
+
+        private static bool IsMonsterHuntHero(Card card) => card?.Id.StartsWith("GILA_", StringComparison.Ordinal) == true;
+
+        internal Card CardForHistoricalReplay(Card card)
+        {
+            if (!HistoricalCardReplay || card.Id is not ("EX1_093" or "EX1_284" or "EX1_085") ||
+                !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
+            var historical = card.Clone();
+            switch (card.Id)
+            {
+                case "EX1_093":
+                    historical.SetPrintedStats(2, 3);
+                    historical.SetPrintedRaces(Race.INVALID);
+                    historical.Tags.Remove(GameTag.CARDRACE);
+                    break;
+                case "EX1_284": historical.SetPrintedStats(4, 4); break;
+                case "EX1_085": historical.SetPrintedCost(3); break;
+            }
+            return historical;
+        }
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
 		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
@@ -647,6 +669,7 @@ namespace SabberStoneCore.Model
 			finally { _snapshotOperationDepth--; }
             if (_snapshotOperationDepth == 0)
             {
+                if (Model.Rewind.TimeResetRules.TryRestartMatch(this, _gameConfig)) return result;
                 DrawReplacementRules.DeliverBacklog(Player1);
                 DrawReplacementRules.DeliverBacklog(Player2);
                 RewindRules.TrySettle(this);
@@ -780,6 +803,7 @@ namespace SabberStoneCore.Model
 			// check dead heroes here again (TODO)
 			if (State != State.COMPLETE)
 			{
+                if (Model.Rewind.TimeResetRules.CanRestartAfterDeath(this)) return;
 				if (Player1.Hero.ToBeDestroyed)
 				{
 					if (Player2.Hero.ToBeDestroyed)
@@ -1084,6 +1108,7 @@ namespace SabberStoneCore.Model
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);
+            CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.OfferOpeningPassive(this);
 			if (Player1[NativeTailRules.NozdormuEnabled] != 0) Player1.TimeOut = 15;
 			if (Player2[NativeTailRules.NozdormuEnabled] != 0) Player2.TimeOut = 15;
 
@@ -1548,37 +1573,7 @@ namespace SabberStoneCore.Model
 				DeadMinions.Clear();
 			}
 
-            Actions.CorpseRules.ResurrectHeroes(this);
-            Actions.BossRules.TagInPartners(this);
-
-			if (Player1.Hero.ToBeDestroyed)
-			{
-				// TODO: Temporary approach. Should change the whole structure.
-				if (State == State.COMPLETE)
-					return;
-
-				if (Player2.Hero.ToBeDestroyed)
-				{
-					Player1.PlayState = PlayState.TIED;
-					Player2.PlayState = PlayState.TIED;
-				}
-				else
-					Player1.PlayState = PlayState.LOSING;
-
-				NextStep = Step.FINAL_WRAPUP;
-			}
-			else if (Player2.Hero.ToBeDestroyed)
-			{
-				// TODO: Temporary approach. Should change the whole structure.
-				if (State == State.COMPLETE)
-					return;
-
-				Player2.PlayState = PlayState.LOSING;
-
-				if (State == State.COMPLETE)
-					return;
-				NextStep = Step.FINAL_WRAPUP;
-			}
+            CheckDeadHeroes();
 		}
 
 		private void ResolveReborns()

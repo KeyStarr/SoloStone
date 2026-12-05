@@ -43,6 +43,17 @@ namespace SabberStoneCore.Tasks
 			return StateTaskList.Chain(list);
 		}
 
+		internal static ISimpleTask DrawAfter(ISimpleTask effect)
+		{
+			var draw = new DrawTask();
+			return new CustomTask((game, controller, source, target, stack) =>
+			{
+				effect.Process(game, controller, source, target, stack);
+				// The replacement draw is independent of whether the drawn card could perform its effect.
+				draw.Process(game, controller, source, target, stack);
+			});
+		}
+
 		internal static ISimpleTask GetRandomEntourageCardToHand(bool opponent = false)
 			=> Create(
 				new RandomEntourageTask(),
@@ -339,6 +350,47 @@ namespace SabberStoneCore.Tasks
 				new DrawStackTask());
 		}
 
+		// A multi-keyword card can fill only one slot. Keep the choices that leave the most later slots fillable.
+		public static ISimpleTask DrawOneFromEachCategory(params SelfCondition[] categories)
+		{
+			return new CustomTask((game, controller, source, target, stack) =>
+			{
+				for (int slot = 0; slot < categories.Length; slot++)
+				{
+					var candidates = controller.DeckZone.Where(card => categories[slot].Eval(card)).ToArray();
+					if (candidates.Length == 0) continue;
+
+					if (candidates.Length > 1 && slot + 1 < categories.Length)
+					{
+						var later = categories.Skip(slot + 1)
+							.Select(condition => controller.DeckZone.Where(card => condition.Eval(card)).ToArray()).ToArray();
+						var ranked = candidates.Select(card => (Card: card, Slots: FillableSlots(later, 0, new HashSet<IPlayable> { card }))).ToArray();
+						int best = ranked.Max(pick => pick.Slots);
+						candidates = ranked.Where(pick => pick.Slots == best).Select(pick => pick.Card).ToArray();
+					}
+
+					var chosen = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
+					if (game.History) game.PowerHistory.SelectTargets(new[] { chosen });
+					if (candidates.Length > 1) game.OnRandomHappened(true);
+					Generic.Draw(controller, chosen);
+				}
+			});
+		}
+
+		private static int FillableSlots(IPlayable[][] categories, int slot, HashSet<IPlayable> reserved)
+		{
+			if (slot == categories.Length) return 0;
+			int best = FillableSlots(categories, slot + 1, reserved);
+			foreach (var card in categories[slot])
+			{
+				if (!reserved.Add(card)) continue;
+				best = Math.Max(best, 1 + FillableSlots(categories, slot + 1, reserved));
+				reserved.Remove(card);
+				if (best == categories.Length - slot) break;
+			}
+			return best;
+		}
+
 		public static ISimpleTask PutSecretFromDeck =>
 			Create(
 				new ConditionTask(EntityType.SOURCE, new SelfCondition(p => p.Controller.SecretZone.IsFull)),
@@ -369,6 +421,12 @@ namespace SabberStoneCore.Tasks
 					}))));
 
 		internal static void PlaceSecretFromDeck(Spell secret)
+		{
+			secret.Controller.DeckZone.Remove(secret);
+			PlaceSecret(secret);
+		}
+
+		internal static void PlaceSecret(Spell secret)
 		{
 			Controller owner = secret.Controller;
 			if (owner.SecretZone.IsFull) return;

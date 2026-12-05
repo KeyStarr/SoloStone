@@ -29,7 +29,6 @@ internal static class WildY0bM2DProof
         WildSetsProof.Case("GVG_084", FlyingMachine);
         WildSetsProof.Case("GVG_086", SiegeEngine);
         WildSetsProof.Held("GVG_087", SteamwheedleSniper);
-        WildSetsProof.Held("GVG_088", "held: Forgetful needs proposed attack Secret redirection", OgreNinja);
         WildSetsProof.Case("GVG_089", Illuminator);
         WildSetsProof.Case("GVG_090", MadderBomber);
         WildSetsProof.Case("GVG_091", ArcaneNullifier);
@@ -577,7 +576,7 @@ internal static class WildY0bM2DProof
 
     // ---- GVG_088 Ogre Ninja -----------------------------------------------------------------------------------------
 
-    private static void OgreNinja(Game g, Controller p, string id)
+    internal static void OgreNinja(Game g, Controller p, string id)
     {
         var opp = p.Opponent;
         var ninja = (Minion)Play(g, p, id);
@@ -721,8 +720,9 @@ internal static class WildY0bM2DProof
         var enemy = Summon(opp, "CS2_182"); enemy.IsExhausted = false;
         var attackTargets = opp.Options().Where(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Source?.Id == enemy.Id).Select(t => t.Target.Id).ToList();
         Check(attackTargets.Count == 1 && attackTargets[0] == nullifier.Id, "Taunt: it is the only attack target");
+        nullifier.BaseHealth = 6;
         PlayEntity(g, opp, Add(opp, "CS2_032"));
-        Check(nullifier.Damage == 4, "Flamestrike hits it");
+        Check(nullifier.Damage == 5, "Flamestrike hits it");
         Check(!Targetable(opp, Add(opp, "CS2_024"), nullifier), "no single-target spell");
         Resume(g, next => Check(!Targetable(Get(next, opp), Add(Get(next, opp), "CS2_029"), Get(next, nullifier)), "clone keeps Elusive"));
         // battlecries may target it (it is not a spell or hero power)

@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Model;
@@ -140,60 +141,26 @@ namespace SabberStoneCore.Tasks
 			);
 
 		public static ISimpleTask Doppelgangster
-			=> ComplexTask.Create(
-				new IncludeTask(EntityType.SOURCE),
-				new FuncPlayablesTask(p =>
+			=> new CustomTask((game, owner, source, target, stack) => {
+				if (source is not Minion minion || minion.Zone != owner.BoardZone || owner.BoardZone.IsFull) return;
+				var (left, right) = minion.Card.Id switch
 				{
-					var s = (Minion) p[0];
-					Controller c = s.Controller;
-					Minion left = null;
-					Minion right = null;
-					int space = c.BoardZone.FreeSpace;
-					switch (s.Card.Id)
-					{
-						case "CFM_668":
-							if (space > 0)
-								left = (Minion) Entity.FromCard(c, Cards.FromId("CFM_668t"));
-							if (space > 1)
-								right = (Minion) Entity.FromCard(c, Cards.FromId("CFM_668t2"));
-							break;
-						case "CFM_668t":
-							if (space > 0)
-								left = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668t2"));
-							if (space > 1)
-								right = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668"));
-							break;
-						case "CFM_668t2":
-							if (space > 0)
-								left = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668t"));
-							if (space > 1)
-								right = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668"));
-							break;
-						default:
-							throw new NotImplementedException();
-					}
-					if (left != null)
-					{
-						Generic.SummonBlock.Invoke(c.Game, left, s.ZonePosition, s);
-						s.AppliedEnchantments?.ForEach(e => Enchantment.CopyAttachment(in c, left, left, e));
-						//left[GameTag.ATK] = s[GameTag.ATK];
-						//left[GameTag.HEALTH] = s[GameTag.HEALTH];
-						left.AttackDamage = s.AttackDamage;
-						left.BaseHealth = s.BaseHealth;
-
-						if (right != null)
-						{
-							Generic.SummonBlock.Invoke(c.Game, right, s.ZonePosition + 1, s);
-							s.AppliedEnchantments?.ForEach(e => Enchantment.CopyAttachment(in c, right, right, e));
-							//right[GameTag.ATK] = s[GameTag.ATK];
-							//right[GameTag.HEALTH] = s[GameTag.HEALTH];
-							right.AttackDamage = s.AttackDamage;
-							right.BaseHealth = s.BaseHealth;
-						}
-					}
-					return null;
-				})
-			);
+					"CFM_668" => ("CFM_668t", "CFM_668t2"),
+					"CFM_668t" => ("CFM_668t2", "CFM_668"),
+					"CFM_668t2" => ("CFM_668t", "CFM_668"),
+					_ => throw new InvalidOperationException("Unknown Doppelgangster printing: " + minion.Card.Id)
+				};
+				int slots = owner.BoardZone.FreeSpace;
+				Generic.Copy(owner, source, minion, Zone.PLAY, zonePosition: minion.ZonePosition,
+					preserveBoardMinionState: true, copyDefinition: Cards.FromId(left));
+				if (slots > 1 && !owner.BoardZone.IsFull)
+				{
+					bool sourceInPlay = minion.Zone == owner.BoardZone;
+					Generic.Copy(owner, source, minion, Zone.PLAY,
+						zonePosition: sourceInPlay ? minion.ZonePosition + 1 : Math.Min(minion.LastBoardPosition, owner.BoardZone.SlotCount),
+						preserveBoardMinionState: sourceInPlay, copyDefinition: Cards.FromId(right));
+				}
+			});
 
 		public static ISimpleTask MayorNoggenfogger =>
 			new CustomTask((g, c, s, t, stack) =>
@@ -509,15 +476,9 @@ namespace SabberStoneCore.Tasks
 					{
 						var target = (Minion) list[1];
 						int health = target.Health;
-						int amount = 6 + target.Controller.CurrentSpellPower + list[0][GameTag.SPELLPOWER];
-						amount *= (int) Math.Pow(2, target.Controller.ControllerAuraEffects[GameTag.SPELLPOWER_DOUBLE]);
-						if (health >= amount)
-						{
-							Generic.DamageCharFunc(list[0], target, 6, true);
-							return null;
-						}
-						target.TakeDamage(list[0], health);
-						target.Controller.Hero.TakeDamage(list[0], amount - health);
+						int amount = SpellDamageRules.Amount(list[0], 6);
+						target.TakeDamage(list[0], Math.Min(health, amount));
+						if (amount > health) target.Controller.Hero.TakeDamage(list[0], amount - health);
 						return null;
 					}))));
 
@@ -551,13 +512,19 @@ namespace SabberStoneCore.Tasks
 					var tags = new EntityData
 					{
 						{GameTag.ATK, p[GameTag.ATK]},
+						{GameTag.DURABILITY, p[GameTag.DURABILITY]},
 						{GameTag.POISONOUS, p[GameTag.POISONOUS]},
 						{GameTag.LIFESTEAL, p[GameTag.LIFESTEAL]}
 					};
 					IPlayable newWeapon = Entity.FromCard(p.Controller, p.Card, tags);
+					var expiringEffects = p.Game.OneTurnEffects.Where(entry => entry.entityId == p.Id).ToArray();
+					foreach (var entry in expiringEffects)
+						p.Game.OneTurnEffects.Add((newWeapon.Id, entry.effect));
 					p.AppliedEnchantments?.ForEach(e =>
 					{
 						Enchantment instance = Enchantment.CopyAttachment(p.Controller, newWeapon, newWeapon, e);
+						if (e.IsOneTurnActive)
+							instance.ExpireAtEndOfTurn();
 						if (e[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0)
 						{
 							instance[GameTag.TAG_SCRIPT_DATA_NUM_1] = e[GameTag.TAG_SCRIPT_DATA_NUM_1];
@@ -811,14 +778,17 @@ namespace SabberStoneCore.Tasks
 				if (!secretClasses.Contains(cls))
 					cls = CardClass.MAGE;
 
-				Card[] candidates = ClassSecrets(source.Game, cls, source)
+				var classSecrets = ClassSecrets(source.Game, cls, source, includeWildSecrets: true);
+				if (classSecrets.Length == 0 && cls != CardClass.MAGE)
+					classSecrets = ClassSecrets(source.Game, CardClass.MAGE, source, includeWildSecrets: true);
+				Card[] candidates = classSecrets
 					.Where(c => !existing.HasSameCard(c)).ToArray();
 
 				Card[] choices = CardIdentity.Distinct(candidates).ChooseNElements(3, source.Game.Random); // three different Secrets (#225)
 
 				if (candidates.Length == 0) return 0;
 
-				Generic.CreateChoiceCards(source.Controller, source, null, ChoiceType.GENERAL, ChoiceAction.CAST,
+				Generic.CreateChoiceCards(source.Controller, source, null, ChoiceType.GENERAL, ChoiceAction.PUT_SECRET,
 					choices, null);
 				source.Game.Facts.MarkDiscover(source.Controller);
 				return 0;
@@ -837,12 +807,29 @@ namespace SabberStoneCore.Tasks
 				g.OnRandomHappened(true);
 			});
 
+		public static ISimpleTask PutRandomSecret(CardClass cardClass) =>
+			new CustomTask((g, c, s, t, stack) =>
+			{
+				if (c.SecretZone.IsFull) return;
+				var candidates = CardIdentity.Distinct(ClassSecrets(g, cardClass, s, includeWildSecrets: true)
+					.Where(card => !c.SecretZone.HasSameCard(card)).ToArray());
+				if (candidates.Length == 0) return;
+				var secret = (Spell)Entity.FromCard(c, candidates.Choose(g.Random),
+					new EntityData { [GameTag.CREATOR] = s.Id });
+				ComplexTask.PlaceSecret(secret);
+				g.OnRandomHappened(true);
+			});
+
 		// The match's secret pool: cached on the pool instance (per manifest), or in the frozen format memo for legacy replays.
-		private static Card[] ClassSecrets(Game game, CardClass cardClass, IEntity source)
+		private static Card[] ClassSecrets(Game game, CardClass cardClass, IEntity source, bool includeWildSecrets = false)
 		{
 			var pool = Cards.RandomPool(game, PoolDestination.Other, source);
-			return pool.Legacy ? GetFormatTypeClassSecrets(game.FormatType, cardClass)
-				: pool.WithoutSource(pool.Secrets(cardClass), source).ToArray();
+			if (pool.Legacy) return GetFormatTypeClassSecrets(game.FormatType, cardClass);
+			var secrets = pool.Secrets(cardClass);
+			if (includeWildSecrets && game.PoolFormat == GenerationFormat.Wild)
+				secrets = CardIdentity.Distinct(secrets.Concat(GetFormatTypeClassSecrets(FormatType.FT_WILD, cardClass)
+					.Where(card => card.Collectible && card.Implemented && !card.ExcludeFromLegacyRandomPools)).ToArray());
+			return pool.WithoutSource(secrets, source).ToArray();
 		}
 
 		private static Card[] GetFormatTypeClassSecrets(FormatType format, CardClass cardClass)

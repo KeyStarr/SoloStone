@@ -155,6 +155,10 @@ public sealed class RunAdmission
             }
         if (!BonusChallengeAdmitted) problems.Add("bonus challenge is not playable");
         if (MissingExtraCards.Count > 0) problems.Add("extra cards missing: " + string.Join(", ", MissingExtraCards));
+        if (Definition.RequiresFullAdmission)
+            foreach (var group in Blocked.Where(entry => entry.Kind == "boss" || entry.Kind == "bucket" ||
+                entry.Kind == "passive" || entry.Kind == "active").GroupBy(entry => entry.Kind))
+                problems.Add(group.Count() + " blocked " + group.Key + " entries");
         return problems;
     }
 

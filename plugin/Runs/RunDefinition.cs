@@ -133,6 +133,7 @@ public sealed class RunCardBackReward
 
 public sealed class RunDefinition
 {
+    public bool RequiresFullAdmission { get; private set; }
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
     public static readonly IReadOnlyList<string> KnownClasses = new[] {
@@ -196,6 +197,7 @@ public sealed class RunDefinition
         if (NpcWorldJson.Text(root, "schema") != Schema) throw new InvalidDataException("Run definition schema must be " + Schema);
         var definition = new RunDefinition {
             Id = Slug(NpcWorldJson.Text(root, "id"), "id"),
+            RequiresFullAdmission = NpcWorldJson.Boolean(root, "requiresFullAdmission", false),
             Version = Positive(NpcWorldJson.Integer(root, "version"), "version"),
             Name = NonEmpty(NpcWorldJson.Text(root, "name"), "name"),
             Source = NonEmpty(NpcWorldJson.Text(root, "source"), "source"),

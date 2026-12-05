@@ -1,11 +1,29 @@
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
     /// <summary>Printed deck membership, including modern class masks and historical faction groups.</summary>
     public static class CardClassRules
     {
+        private const GameTag NonRogueHandEntries = (GameTag)32703;
+
+        public static bool IsInternalTag(GameTag tag) => tag == NonRogueHandEntries;
+
+        internal static int CountNonRogueHandEntries(Controller controller) => controller[NonRogueHandEntries];
+
+        internal static void RecordHandEntry(IPlayable card)
+        {
+            if (card.Game.MonsterHunt && IsFromAnotherClass(card.Card, CardClass.ROGUE))
+                card.Controller[NonRogueHandEntries]++;
+        }
+
+        internal static void HideHandEntryCount(Controller controller) => controller.NativeTags.Remove(NonRogueHandEntries);
+
+        internal static bool IsFromAnotherClass(Card card, CardClass heroClass) =>
+            card.Class != CardClass.INVALID && !IsAllowedInDeck(card, heroClass);
+
         public static bool IsAllowedInDeck(Card card, CardClass heroClass)
         {
             if (card == null) return false;

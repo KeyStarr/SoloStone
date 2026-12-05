@@ -10,7 +10,7 @@ namespace SabberStoneCore.Actions
 {
 	public partial class Generic
 	{
-		public static IPlayable Copy(in Controller controller, in IEntity creator, in IPlayable source, Zone targetZone, bool deathrattle = false, Action<IPlayable> initialize = null, int zonePosition = -1, bool preserveBoardMinionState = false, bool preserveCapturedState = false, bool deferSummonAfter = false)
+		public static IPlayable Copy(in Controller controller, in IEntity creator, in IPlayable source, Zone targetZone, bool deathrattle = false, Action<IPlayable> initialize = null, int zonePosition = -1, bool preserveBoardMinionState = false, bool preserveCapturedState = false, bool deferSummonAfter = false, Card copyDefinition = null)
 		{
             if (preserveBoardMinionState && !(source is Minion && source.Game == controller.Game && source.Zone == source.Controller.BoardZone && targetZone == Zone.PLAY))
                 throw new ArgumentException("Board minion state requires a same-game board-to-board minion copy.");
@@ -68,7 +68,7 @@ namespace SabberStoneCore.Actions
                     tags.Remove((GameTag)955);
                 }
 
-				copiedEntity = Entity.FromCard(in controller, source.Card, tags);
+				copiedEntity = Entity.FromCard(in controller, copyDefinition ?? source.Card, tags);
                 if (source[HandProgressRules.PrivateAttachmentTarget] != 0)
                     copiedEntity[HandProgressRules.PrivateAttachmentTarget] = copiedEntity.Id;
 
@@ -176,7 +176,7 @@ namespace SabberStoneCore.Actions
 			}
 			else
 			{
-				copiedEntity = Entity.FromCard(in controller, source.Card);
+				copiedEntity = Entity.FromCard(in controller, copyDefinition ?? source.Card);
                 if (source[HandProgressRules.PrivateAttachmentTarget] != 0)
                     copiedEntity[HandProgressRules.PrivateAttachmentTarget] = copiedEntity.Id;
 				copiedEntity.NativeTags.Add(GameTag.DISPLAYED_CREATOR, creator.Id);

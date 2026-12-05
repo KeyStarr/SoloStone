@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
@@ -10,14 +9,11 @@ using SabberStoneCore.Model.Entities;
 namespace SabberStoneCore.Actions
 {
     /// <summary>
-    /// Darius Crowley's Cannon permanent geometry, damage scaling, and Hero Power refresh state.
+    /// Darius Crowley's Cannon permanent geometry and damage scaling.
     /// </summary>
     public static class CannonRules
     {
-        private sealed class RefreshBox { internal int PowerId; }
-
         public const GameTag FiresThisGame = (GameTag)34800;
-        private static readonly ConditionalWeakTable<Game, RefreshBox> PendingRefresh = new ConditionalWeakTable<Game, RefreshBox>();
 
         /// <summary>Total damage dealt per Cannon shot for <paramref name="owner"/>.</summary>
         public static int CannonDamage(Controller owner)
@@ -56,28 +52,6 @@ namespace SabberStoneCore.Actions
             }
         }
 
-        internal static void ClearPendingRefresh(Game game)
-        {
-            if (game != null && PendingRefresh.TryGetValue(game, out RefreshBox box))
-                box.PowerId = 0;
-        }
-
-        internal static void MarkRefresh(HeroPower power)
-        {
-            if (power?.Game == null) return;
-            PendingRefresh.GetOrCreateValue(power.Game).PowerId = power.Id;
-        }
-
-        internal static void ApplyPendingRefresh(HeroPower power)
-        {
-            if (power?.Game == null) return;
-            if (PendingRefresh.TryGetValue(power.Game, out RefreshBox box) && box.PowerId == power.Id)
-            {
-                box.PowerId = 0;
-                power.IsExhausted = false;
-            }
-        }
-
         /// <summary>
         /// Fires all friendly Cannons left-to-right at opposite enemies (or enemy hero if none are opposite).
         /// Returns <c>true</c> if any enemy minion was mortally wounded by the shots.
@@ -96,7 +70,7 @@ namespace SabberStoneCore.Actions
             if (cannons.Count == 0) return false;
 
             owner[FiresThisGame] = owner[FiresThisGame] + 1;
-            NotifyCannonFired(owner);
+            CardSets.Client.Adventures.MonsterHunt.MonsterHuntTreasures.AfterCannonFire(owner);
 
             Controller enemy = owner.Opponent;
             int enemyCount = enemy.BoardZone.SlotCount;
@@ -134,9 +108,5 @@ namespace SabberStoneCore.Actions
             return killedAny;
         }
 
-        // Internal seam for Milestone 4 Cannon passives (GILA_602 Victorious Rally, GILA_603 Tactical Reinforcements).
-        internal static Action<Controller> OnCannonFired;
-
-        private static void NotifyCannonFired(Controller owner) => OnCannonFired?.Invoke(owner);
     }
 }

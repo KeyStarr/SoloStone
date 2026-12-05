@@ -28,6 +28,27 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
                 card.Implemented = true;
             });
 
+            register(2022, "GVG_054", card => Forgetful(card, TriggerSource.HERO)); // Ogre Warmaul
+            register(2033, "GVG_065", card => Forgetful(card, TriggerSource.SELF)); // Ogre Brute
+            register(2056, "GVG_088", card => Forgetful(card, TriggerSource.SELF)); // Ogre Ninja
+            register(2080, "GVG_112", card => Forgetful(card, TriggerSource.ALL_MINIONS)); // Mogor the Ogre
+
+            register(530, "NEW1_016", card => {
+                card.Power = new Power { PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsRace(Race.PIRATE)) };
+                card.Implemented = true;
+            });
+            register(47516, "GIL_655", card => {
+                card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
+                    TriggerSource = TriggerSource.MINIONS,
+                    SingleTask = new AddEnchantmentTask("GIL_655e", EntityType.SOURCE)
+                } };
+                card.Implemented = true;
+            });
+            register(49484, "GIL_655e", card => {
+                card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1)) };
+                card.Implemented = true;
+            });
+
             // King of Beasts (Bristlesnarl's deck).
             register(2014, "GVG_046", card => {
                 card.Power = new Power {
@@ -46,6 +67,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
             });
             // Animated Armor (Chronomancer Inara's deck): Your hero can only take 1 damage at a time.
             register(36111, "LOE_119", card => card.Implemented = true);
+        }
+
+        private static void Forgetful(Card card, TriggerSource attacks)
+        {
+            card.Power = new Power { Trigger = Actions.ForgetfulRules.Trigger(attacks) };
+            card.Implemented = true;
         }
     }
 }

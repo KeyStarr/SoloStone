@@ -4033,7 +4033,8 @@ internal static partial class Program
                 option.MainOption?.Id == sourceId);
         Check(index >= 0, "accepted-action fixture lacks option for " + sourceId + " target " + targetId);
         int cursor = capture.Packets.Count;
-        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion ? 1 : 0;
+        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion minion &&
+            minion.Zone == minion.Controller.HandZone ? 1 : 0;
         match.SendOption(options.Id, index, targetId, -1, position);
         int historyPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 19);
         int optionsPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 14);

@@ -983,6 +983,7 @@ internal sealed partial class NativeTestControl
             { "hasActor", card != null && card.GetActor() != null }, { "liveActor", HasLiveActor(card) },
             // The ARMOR the client holds (a hero card in hand shows it on the card).
             { "armor", entity?.GetTag(GAME_TAG.ARMOR) ?? 0 },
+            { "questProgress", entity?.GetTag((GAME_TAG)(int)SabberStoneCore.Enums.GameTag.QUEST_PROGRESS) ?? 0 },
             { "herald", HeraldDiagnostic(entity) }
         };
     }

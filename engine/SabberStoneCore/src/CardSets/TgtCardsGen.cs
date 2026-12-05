@@ -252,13 +252,8 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_041", new CardDef(new Power
 			{
-				Trigger = TriggerBuilder
-					.Type(TriggerType.SUMMON)
-					.SetTask(new AddEnchantmentTask("AT_041e", EntityType.SOURCE))
-					.SetSource(TriggerSource.FRIENDLY)
-					.SetCondition(SelfCondition.IsRace(Race.BEAST))
-					.SetActivation(TriggerActivation.HAND)
-					.GetTrigger()
+				Aura = new AdaptiveCostEffect(p => p.Game.HistoryFacts.Query.Summons().Count(f =>
+					f.ControllerId == p.Controller.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST)))
 			}));
 
 			// ----------------------------------------- MINION - DRUID
@@ -1421,10 +1416,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_036", new CardDef(new Power
 			{
-				// TODO Check powerlog
-				DeathrattleTask = ComplexTask.Create(
-					new ReturnHandTask(EntityType.SOURCE),
-					new SummonTask("AT_036t"))
+				DeathrattleTask = new SummonTask("AT_036t", SummonSide.DEATHRATTLE)
 			}));
 
 			// ------------------------------------------ SPELL - ROGUE
@@ -1493,7 +1485,10 @@ namespace SabberStoneCore.CardSets
 			// [AT_036t] Nerubian (*) - COST:4 [ATK:4/HP:4]
 			// - Set: tgt,
 			// --------------------------------------------------------
-			cards.Add("AT_036t", new CardDef());
+			cards.Add("AT_036t", new CardDef(new Power
+			{
+				DeathrattleTask = new SummonTask("AT_036", SummonSide.DEATHRATTLE)
+			}));
 
 			// ------------------------------------------ SPELL - ROGUE
 			// [AT_035t] Nerubian Ambush! (*) - COST:3

@@ -129,7 +129,23 @@ namespace SabberStoneCore.Actions
                 if (hand.Any(card => card.Card.Shatter != null)) ShatterRules.StabilizeHand(hand.Controller);
         }
 
-        private static void TransferController(IPlayable card, Controller receiver)
+        public static void ExchangeHands(Controller owner)
+        {
+            var opponent = owner.Opponent;
+            var outgoing = owner.HandZone.ToArray();
+            var incoming = opponent.HandZone.ToArray();
+            using var first = owner.HandZone.BeginCardStateMutation();
+            using var second = opponent.HandZone.BeginCardStateMutation();
+            foreach (var card in outgoing) owner.HandZone.Remove(card);
+            foreach (var card in incoming) opponent.HandZone.Remove(card);
+            foreach (var card in outgoing) TransferController(card, opponent);
+            foreach (var card in incoming) TransferController(card, owner);
+            foreach (var card in incoming) Generic.AddHandPhase(owner, card);
+            foreach (var card in outgoing) Generic.AddHandPhase(opponent, card);
+            owner.Game.AuraUpdate();
+        }
+
+        internal static void TransferController(IPlayable card, Controller receiver)
         {
             card.Controller = receiver;
             card[GameTag.CONTROLLER] = receiver.PlayerId;

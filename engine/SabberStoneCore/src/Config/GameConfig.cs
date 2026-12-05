@@ -241,8 +241,15 @@ namespace SabberStoneCore.Config
 		/// </summary>
 		public bool DrawWithRandom { get; set; } = false;
 
-		// Run modes (Dungeon Run and later adventures). Setup-only: they shape the game while it is built, and what they set
-		// lives on in entity tags, so snapshots leave them out and a restored game reads their defaults (the ordinary game).
+		// Run modes use these fields at encounter start. The snapshot codec saves them separately so an
+		// adventure restart after a turn rewind can build the encounter again.
+
+		internal bool HasRunSetup => Player1StartingHealth != 0 || Player2StartingHealth != 0 ||
+			Player1StartingMana != 0 || Player2StartingMana != 0 || SkipCoin || Player1RunBossesDefeated != 0 ||
+			Player1Loadout?.Count > 0 || Player2Loadout?.Count > 0 ||
+			Player1StartingBoard?.Count > 0 || Player2StartingBoard?.Count > 0 ||
+			Player1StartingHand?.Count > 0 || Player2StartingHand?.Count > 0 ||
+			Player1StartingWeapon != null || Player2StartingWeapon != null;
 
 		/// <summary>Player 1 hero's starting Health; 0 keeps the hero card's own.</summary>
 		[field: NonSerialized]

@@ -12,12 +12,13 @@ using static Core2026Proof;
 
 // Monster Hunt Milestone 3 proof: Cannon geometry/refresh/scaling, Temporal Loop turn-start reset,
 // and all 4 playable heroes (Houndmaster Shaw, Tess Greymane, Darius Crowley, Toki Time-Tinker).
-internal static class MonsterHuntHeroesProof
+internal static partial class MonsterHuntHeroesProof
 {
     private static void Check(bool value, string message) => Core2026Proof.Check(value, "monster hunt heroes: " + message);
 
     private static Game HeroFight(string heroId, string[] startingBoard = null, string[] p1Hand = null,
-        string[] p2Board = null, string[] p1Deck = null, string[] p2Deck = null, bool skipMulligan = true, int seed = 11)
+        string[] p2Board = null, string[] p1Deck = null, string[] p2Deck = null, bool skipMulligan = true, int seed = 11,
+        string[] loadout = null, bool history = true, int playerHealth = 20, bool wildPool = false)
     {
         Card heroCard = Cards.FromId(heroId);
         var config = new GameConfig {
@@ -29,14 +30,17 @@ internal static class MonsterHuntHeroesProof
             Player2Deck = (p2Deck ?? Enumerable.Repeat("CS2_120", 12).ToArray()).Select(Cards.FromId).ToList(),
             Shuffle = false,
             SkipMulligan = skipMulligan,
-            History = true,
+            History = history,
+            FormatType = wildPool ? FormatType.FT_WILD : FormatType.FT_STANDARD,
+            PoolFormat = wildPool ? GenerationFormat.Wild : GenerationFormat.Standard,
             RandomSeed = seed,
             SkipCoin = true,
-            Player1StartingHealth = 20,
+            Player1StartingHealth = playerHealth,
             Player2StartingHealth = 30,
             Player1StartingBoard = startingBoard,
             Player1StartingHand = p1Hand,
             Player2StartingBoard = p2Board,
+            Player1Loadout = loadout,
         };
         var game = new Game(config);
         game.StartGame();
@@ -336,6 +340,12 @@ internal static class MonsterHuntHeroesProof
         RunDeckRules.Add(g.Player1, Cards.FromId("CS2_182"));
         Check(RunDeckRules.Of(g.Player1).Count == 1, "RunDeckRules recorded addition before Temporal Loop");
 
+        Game resumed = Game.LoadSnapshot(g.SaveSnapshot());
+        Check(RunDeckRules.Of(resumed.Player1).Count == 1, "snapshot retains the current run deck journal");
+        UseHeroPower(resumed, resumed.Player1);
+        Check(resumed.Turn == startTurn && resumed.Player1.BoardZone.Count == 0 && RunDeckRules.Of(resumed.Player1).Count == 0,
+            "Temporal Loop still restores the original turn and its journal after a mid-turn snapshot reload");
+
         UseHeroPower(g, g.Player1);
         Check(g.Turn == startTurn && g.Player1.HandZone.Count == startHand && g.Player1.BoardZone.Count == 0,
             "Temporal Loop restores turn, hand, and board on Turn 3+");
@@ -351,9 +361,9 @@ internal static class MonsterHuntHeroesProof
         int resetIdx = last.FindIndex(e => e is PowerHistoryResetGame);
         Check(resetIdx > 0
             && last[0] is PowerHistoryBlockStart b && b.BlockType == BlockType.GAME_RESET
-            && last[resetIdx] is PowerHistoryResetGame reset && reset.SourceIsRewind
+            && last[resetIdx] is PowerHistoryResetGame reset && !reset.SourceIsRewind
             && last.Any(e => e is PowerHistoryBlockEnd),
-            "Temporal Loop emits top-level GAME_RESET with SourceIsRewind=true");
+            "Temporal Loop emits top-level GAME_RESET with SourceIsRewind=false");
 
         // Snapshot & CloneExact continue to work cleanly on a Toki game.
         byte[] saved = g.SaveSnapshot();

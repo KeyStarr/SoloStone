@@ -313,6 +313,17 @@ namespace SabberStoneCore.CardSets.Standard
 
 		}
 
+		private static bool TriggersRatTrap(IPlayable source)
+		{
+			int plays = source.Controller.NumCardsPlayedThisTurn;
+			if (plays < 3 || source is Spell { IsCountered: true }) return false;
+			var history = source.Game.HistoryFacts.Query;
+			int countered = history.Casts(history.ThisTurn).Count(f =>
+				f.ControllerId == source.Controller.Id && f.CasterKind == HistoryCastKind.Player &&
+				f.Outcome == HistoryCastOutcome.Countered);
+			return plays - countered == 3;
+		}
+
 		private static void Hunter(IDictionary<string, CardDef> cards)
 		{
 			// ---------------------------------------- MINION - HUNTER
@@ -467,7 +478,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
-					Condition = new SelfCondition(p => p.Controller.NumCardsPlayedThisTurn == 3),
+					Condition = new SelfCondition(TriggersRatTrap),
 					SingleTask = ComplexTask.Secret(new SummonTask("GIL_577t"))
 				}
 			}));
@@ -1092,11 +1103,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_813", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_NUM_MINION_SLOTS,1},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new SummonCopyTask(EntityType.TARGET, false, true),
-					new GetGameTagTask(GameTag.HEALTH, EntityType.STACK),
-					new MathSubstractionTask(1),
-					new SetGameTagNumberTask(GameTag.DAMAGE, EntityType.STACK))
+			PowerTask = new CustomTask((game, owner, source, target, stack) => {
+				if (target is not Minion minion || minion.Zone != owner.BoardZone || owner.BoardZone.IsFull) return;
+				Generic.Copy(owner, source, target, Zone.PLAY, preserveBoardMinionState: true,
+					initialize: copy => ((Minion)copy).InitDamage(Math.Max(0, ((Minion)copy).BaseHealth - 1)));
+			})
 			}));
 
 		}
@@ -1299,7 +1310,7 @@ namespace SabberStoneCore.CardSets.Standard
 				Trigger = new Trigger(TriggerType.PLAY_CARD)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
-					Condition = new SelfCondition(p => p.Card.Class != p.Controller.HeroClass),
+					Condition = new SelfCondition(p => Actions.CardClassRules.IsFromAnotherClass(p.Card, p.Controller.HeroClass)),
 					SingleTask = new AddEnchantmentTask("GIL_672e", EntityType.SOURCE)
 				}
 			}));
@@ -1812,12 +1823,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_537", new CardDef(new Power
 			{
-				// TODO [GIL_537] Deadly Arsenal && Test: Deadly Arsenal_GIL_537
-				// RevealCardBlock
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.DECK),
 					new FilterStackTask(SelfCondition.IsWeapon),
 					new RandomTask(1, EntityType.STACK),
+					new CustomTask((g, c, s, t, stack) => Generic.RevealCardBlock((IPlayable)s, stack.Playables[0])),
 					new GetGameTagTask(GameTag.ATK, EntityType.STACK),
 					new DamageNumberTask(EntityType.ALLMINIONS, true))
 			}));
@@ -1986,11 +1996,12 @@ namespace SabberStoneCore.CardSets.Standard
 			// - REQ_MINION_TARGET = 0
 			// - REQ_TARGET_WITH_RACE = 11
 			// --------------------------------------------------------
-			cards.Add("GIL_125", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_WITH_RACE,11}}, new Power
+			cards.Add("GIL_125", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new RandomTask(3, EntityType.ALLMINIONS_NOSOURCE),
-					new AddEnchantmentTask("GIL_125e", EntityType.STACK))
+					ComplexTask.BuffRandomMinion(EntityType.ALLMINIONS_NOSOURCE, "GIL_125e"),
+					ComplexTask.BuffRandomMinion(EntityType.ALLMINIONS_NOSOURCE, "GIL_125e"),
+					ComplexTask.BuffRandomMinion(EntityType.ALLMINIONS_NOSOURCE, "GIL_125e"))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -2241,10 +2252,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_578", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					ComplexTask.DrawFromDeck(1, SelfCondition.HasRush),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsLifestealCard),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsDeathrattleCard))
+				PowerTask = ComplexTask.DrawOneFromEachCategory(
+					SelfCondition.HasRush, SelfCondition.IsLifestealCard, SelfCondition.IsDeathrattleCard)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -2354,10 +2363,9 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = new Trigger(TriggerType.DRAW)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsMinion,
-					SingleTask = ComplexTask.Create(
-						new CopyTask(EntityType.TARGET, Zone.PLAY, addToStack: true),
-						new AddEnchantmentTask("GIL_620e", EntityType.STACK))
+					SingleTask = new CopyTask(EntityType.TARGET, Zone.PLAY, entryEnchantment: "GIL_620e")
 				}
 			}));
 
@@ -2414,6 +2422,8 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				PowerTask = ComplexTask.Create(
 					new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardCount(1)),
+					new ConditionTask(EntityType.SOURCE,
+						new SelfCondition(p => p.Controller.Opponent.BoardZone.CountExceptUntouchables == 0)),
 					new FlagTask(true, new AddEnchantmentTask("GIL_624e", EntityType.SOURCE)))
 			}));
 
@@ -2495,7 +2505,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_682", new CardDef(new Power
 			{
-				PowerTask = new SummonTask("GIL_682t", 2)
+				PowerTask = new SummonOpTask("GIL_682t", 2)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -2874,12 +2884,9 @@ namespace SabberStoneCore.CardSets.Standard
 				DeathrattleTask = ComplexTask.Create(
 					new CustomTask((g, c, s, t, stack) =>
 						{
-							if (!(g.IdEntityDic[t[GameTag.TAG_SCRIPT_DATA_NUM_1]] is Minion m))
-								return;
-							if (m.IsSilenced ||
-								!m.NativeTags.TryGetValue(GameTag.VOODOO_LINK, out int v) ||
-								v == 0 ||
-								m.Zone.Type != Zone.PLAY) return;
+							if (!(t is Enchantment dollCurse) || !g.IdEntityDic.TryGetValue(t[GameTag.TAG_SCRIPT_DATA_NUM_1], out var target) ||
+								!(target is Minion m) || m.Zone?.Type != Zone.PLAY ||
+								m.AppliedEnchantments?.Any(curse => curse.Card.Id == "GIL_614e1" && curse.Creator?.Id == dollCurse.Creator?.Id) != true) return;
 							stack.Flag = true;
 							stack.Playables = new IPlayable[] { m };
 						}),
@@ -2989,7 +2996,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_665e", new CardDef(new Power
 			{
-				Enchant = new Enchant(ATK.Effect(EffectOperator.SUB, 2))
+				Enchant = new Enchant(ATK.Effect(EffectOperator.SUB, 2)),
+				Trigger = new Trigger(TriggerType.TURN_START)
+				{
+					SingleTask = RemoveEnchantmentTask.Task
+				}
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL

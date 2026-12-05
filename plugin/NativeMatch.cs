@@ -2297,8 +2297,18 @@ public sealed class NativeMatch
         foreach (IPowerHistoryEntry entry in entries ?? Enumerable.Empty<IPowerHistoryEntry>())
         {
 #if ENGINE_SOURCE
-            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame)
+            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame reset)
             {
+                if (!reset.SourceIsRewind)
+                {
+                    // Adventures settle their own rewards. Restart the native counters from the new board.
+                    playedCardIds.Clear();
+                    enemyBoardMinions.Clear();
+                    defeatedEnemyMinions.Clear();
+                    rewardControllers.Clear();
+                    minimumHealth = Math.Max(0, Game.Player1.Hero.Health);
+                    continue;
+                }
                 if (rewindRewards == null) throw new InvalidOperationException("Rewind reward checkpoint is missing.");
                 playedCardIds.Clear(); playedCardIds.UnionWith(rewindRewards.Played);
                 enemyBoardMinions.Clear(); enemyBoardMinions.UnionWith(rewindRewards.Board);
@@ -5793,11 +5803,11 @@ public sealed class NativeMatch
 
     private int AppendRewindReset(NativePowerHistory packet, List<IPowerHistoryEntry> entries, int start)
     {
-        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset) || !reset.SourceIsRewind)
-            throw new InvalidOperationException("GAME_RESET requires a Rewind reset payload.");
+        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset))
+            throw new InvalidOperationException("GAME_RESET requires a reset payload.");
         int end = entries.FindIndex(start + 2, entry => entry is PowerHistoryBlockEnd);
         if (end < 0 || entries.Skip(start + 2).Take(end - start - 2).Any(entry => !(entry is PowerHistoryFullEntity)))
-            throw new InvalidOperationException("Rewind reset must be one complete snapshot block.");
+            throw new InvalidOperationException("A game reset must be one complete snapshot block.");
         var fulls = entries.Skip(start + 2).Take(end - start - 2).Cast<PowerHistoryFullEntity>().ToArray();
         int max = fulls.Max(full => full.Entity.Id);
         var previous = clientTransportTags.ToDictionary(pair => pair.Key, pair => new Dictionary<int, int>(pair.Value));
@@ -5830,7 +5840,7 @@ public sealed class NativeMatch
         foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
         premiumBlocks.Clear();
         // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
-        if (rewindDerivedPremiums != null)
+        if (reset.SourceIsRewind && rewindDerivedPremiums != null)
         {
             derivedPremiums.Clear();
             foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
@@ -5850,10 +5860,10 @@ public sealed class NativeMatch
         foreach (var full in fulls.Where(full => !string.IsNullOrEmpty(full.Entity.Name)))
             engineIdentityHistory[full.Entity.Id] = full.Entity;
         effectPlayScopes.Clear(); scopedRevealSource = 0;
-        if (rewindPrivacy != null)
+        if (reset.SourceIsRewind && rewindPrivacy != null)
             foreach (var pair in rewindPrivacy.Where(pair => pair.Key <= max))
                 privacyTargets[pair.Key] = new HashSet<int>(pair.Value.Where(id => id <= max));
-        if (rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
+        if (reset.SourceIsRewind && rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
         var resetEntities = fulls.ToDictionary(full => full.Entity.Id, full => full.Entity);
         foreach (var entity in new[] { reset.CreateGame.Game }.Concat(reset.CreateGame.Players.Select(player => player.PowerEntity)))
             resetEntities.Add(entity.Id, new EngineHistoryEntity { Id = entity.Id, Tags = entity.Tags });
@@ -5888,6 +5898,12 @@ public sealed class NativeMatch
                     }
         packet.List.Add(ToNativeHistory(entries[start]));
         var resetPacket = ToNativeHistory(reset);
+        // A scenario reset rebuilds an already dealt turn. The mission client releases its turn-start
+        // input block on NEXT_STEP MAIN_START -> MAIN_ACTION, even when the new snapshot is already playable.
+        var resetGameEntity = resetPacket.ResetGame.CreateGame.GameEntity;
+        var nextStep = resetGameEntity.Tags.FirstOrDefault(tag => tag.Name == (int)GameTag.NEXT_STEP);
+        bool resumeScenarioTurn = !reset.SourceIsRewind && nextStep?.Value == (int)Step.MAIN_ACTION;
+        if (resumeScenarioTurn) nextStep.Value = (int)Step.MAIN_START;
         packet.List.Add(resetPacket); TrackVisibility(resetPacket);
         var restored = new Dictionary<int, Dictionary<int, int>>();
         restored[resetPacket.ResetGame.CreateGame.GameEntity.Id] = resetPacket.ResetGame.CreateGame.GameEntity.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5898,7 +5914,7 @@ public sealed class NativeMatch
         {
             var entity = new EngineHistoryEntity { Id = full.Entity.Id, Name = full.Entity.Name,
                 Tags = new Dictionary<GameTag, int>(full.Entity.Tags) };
-            if (rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
+            if (reset.SourceIsRewind && rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
             var native = ToNativeHistoryEntity(entity, resetEntities: resetEntities);
             snapshots.Add(native);
             restored[native.Entity] = native.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5938,7 +5954,15 @@ public sealed class NativeMatch
                 packet.List.Add(update); TrackVisibility(update);
             }
         packet.List.Add(ToNativeHistory(entries[end]));
-        if (rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
+        if (resumeScenarioTurn)
+        {
+            var ready = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                Entity = resetGameEntity.Id, Tag = (int)GameTag.NEXT_STEP, Value = (int)Step.MAIN_ACTION
+            } };
+            packet.List.Add(ready);
+            TrackVisibility(ready);
+        }
+        if (reset.SourceIsRewind && rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
         // All caches were rebuilt from the restored registry; candidate IDs above max are gone.
         if (clientTransportTags.Keys.Any(id => id > max)) throw new InvalidOperationException("Rewind cache cutoff failed.");
         hasRewound = true;
@@ -8172,8 +8196,9 @@ public sealed class NativeMatch
             || SabberStoneCore.Actions.AuraSpellRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.HealingRules.IsInternalTag(tag) || SabberStoneCore.Actions.ShatterRules.IsInternalTag(tag) || SabberStoneCore.Actions.HandProgressRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.CardClassRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AutonomousTurnRules.IsInternalTag(tag)
-            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag);
+            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || tag == SabberStoneCore.Actions.CannonRules.FiresThisGame;
 #else
         return false;
 #endif

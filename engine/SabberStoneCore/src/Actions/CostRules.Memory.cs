@@ -15,6 +15,7 @@ namespace SabberStoneCore.Actions
             ScalarAuraBase = (GameTag)31264, ScalarAuraReduction = (GameTag)31265;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31261 && (int)tag <= 31267;
         private const GameTag DreamQualified = (GameTag)31266, DreamCastQualified = (GameTag)31267;
+        internal static int ScalarAuraApplications(IPlayable source) => source[ScalarAuraCount];
         internal static int ScalarReduction(IPlayable source) => source[ScalarAuraReduction];
         internal static int? CopyableScalar(Playable source) => source.NativeTags.TryGetValue(ScalarAuraBase, out int value) ? value : source._costManager?.TransformBaseCost ?? source._modifiedCost;
         public static bool QualifiedHeldDreams(IPlayable source) => source[DreamQualified] != 0;
@@ -116,7 +117,7 @@ namespace SabberStoneCore.Actions
                 ?? Array.Empty<(SabberStoneCore.Enchants.EffectOperator Operator, int Value)>())
                 Manager((Playable)copy).AddCostEnchantment(operation.Operator, operation.Value);
         }
-        // Summoning Portal's legacy scalar arithmetic stays intact; only its aura-free input is remembered.
+        // Keep the first scalar input so permanent cost changes and copies can exclude these auras.
         internal static void BeginScalarAura(Playable source, int reduction)
         {
             if (source[ScalarAuraCount] == 0) source.NativeTags[ScalarAuraBase] = source._modifiedCost ?? source.Card.Cost;
