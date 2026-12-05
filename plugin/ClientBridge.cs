@@ -30,6 +30,8 @@ internal static class ClientBridge
     private static bool localConnected;
     private static float stageTime;
     private static NativeMatch match;
+    // The match staged or under way (null between matches).
+    internal static NativeMatch ActiveMatch => match;
     private static string runId, matchId;
     private static PlaytestRecord playtestRecord;
     internal static bool OwnsLiveMatch => staged && requested && localConnected && match?.Game != null
@@ -56,7 +58,8 @@ internal static class ClientBridge
     internal static void LoseForTest() => (match ?? throw new InvalidOperationException("No local match.")).LoseForTest();
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
-    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId : NativeRunModes.OwnsMatch ? matchId ?? "" : "";
+    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId
+        : NativeRunModes.OwnsMatch || match?.HotSeat == true ? matchId ?? "" : "";
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
     private static bool ready, npcGameplaySeen, npcFailed;
