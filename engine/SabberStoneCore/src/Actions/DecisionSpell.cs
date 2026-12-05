@@ -39,7 +39,7 @@ namespace SabberStoneCore.Actions
                 if (game.History && recipe != null)
                 {
                     game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, spell.Id, "",
-                        spell.ChooseOne && chooseOne > 0 && !UsesChooseBoth(spell) ? chooseOne - 1 : -1, target?.Id ?? 0));
+                        spell.ChooseOne && chooseOne > 0 && !UsesChooseBoth(spell) ? Loader.ChooseOneOrder.ClientIndex(spell.Card, chooseOne) : -1, target?.Id ?? 0));
                     if (target != null)
                         game.PowerHistory.Add(new PowerHistoryMetaData { Type = MetaDataType.TARGET,
                             Data = spell.Id, Info = new List<int> { target.Id } });

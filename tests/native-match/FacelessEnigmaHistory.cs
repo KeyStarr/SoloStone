@@ -92,7 +92,8 @@ internal static partial class Program
         Check(play >= 0, "hidden Secret has PLAY block");
         // PowerProcessor.ShouldShowPlayedBigCard always returns true for the opposing seat, regardless of ForceShowBigCard.
         // HistoryInfo.CanDuplicateEntity accepts a still-hidden actor only with SECRET (or another special presentation tag).
-        foreach (var expected in new[] { (GameTag.SECRET, 1), (GameTag.CARDTYPE, (int)CardType.SPELL) })
+        // CLASS is public as in retail (the Secret's colour); every hidden Secret here is a Mage Secret.
+        foreach (var expected in new[] { (GameTag.SECRET, 1), (GameTag.CARDTYPE, (int)CardType.SPELL), (GameTag.CLASS, (int)CardClass.MAGE) })
             Check(answer.Take(play).Any(e => e.HasTagChange && e.TagChange.Entity == id
                 && e.TagChange.Tag == (int)expected.Item1 && e.TagChange.Value == expected.Item2),
                 "hidden Secret publishes " + expected.Item1 + " before PLAY/big-card preparation");

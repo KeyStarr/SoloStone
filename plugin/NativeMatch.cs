@@ -852,7 +852,9 @@ public sealed class NativeMatch
                 Player2HeroClass = botHero.Class,
                 Player2HeroCard = botHero,
                 Player2Deck = botCards,
-                FormatType = FormatType.FT_WILD,
+                // Classic 2014: a Classic save plays FT_CLASSIC with the classic random pool (ActiveMatchFormat). An encounter
+                // (a run's boss fight) plays its legacy Wild cards in any save.
+                FormatType = setup != null ? FormatType.FT_WILD : ActiveMatchFormat.Format,
                 StartPlayer = firstPlayer,
                 Shuffle = true,
                 RandomSeed = seed,
@@ -862,7 +864,7 @@ public sealed class NativeMatch
                 EnableCorpses = true,
                 // The live match is FT_WILD (the client shows the format), but random effects play the Standard pool; an
                 // encounter (a run's boss fight, a debug scenario's boss keys) plays the Wild pool its legacy cards come from.
-                PoolFormat = setup != null ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
+                PoolFormat = setup != null ? SabberStoneCore.Config.GenerationFormat.Wild : ActiveMatchFormat.Pool,
                 Player1Sideboards = setup != null && setup.ReplacesPlayerDeck ? null : playerDeck?.Sideboards,
                 Player2Sideboards = setup != null && setup.ReplacesNpcDeck ? null : opponentDeck?.Sideboards,
                 Player1StartingHealth = setup?.PlayerStartingHealth ?? 0,
@@ -4478,9 +4480,12 @@ public sealed class NativeMatch
         if (owner == BotPlayerId && DefinitionTag(played.Name, GameTag.SECRET, TagValue(played.Tags, GameTag.SECRET)) == 1)
         {
             // Opponent PLAY always opens a big card; CanDuplicateEntity needs SECRET even for a nameless actor.
+            // CLASS is public, as in retail: the client colours the hidden Secret by it (without it a Paladin Secret looks like a Mage one).
             foreach (var tag in new[] { new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
-                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) })
+                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL),
+                new KeyValuePair<GameTag, int>(GameTag.CLASS, DefinitionTag(played.Name, GameTag.CLASS, TagValue(played.Tags, GameTag.CLASS))) })
             {
+                if (tag.Value == 0) continue;
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = sourceId, Tag = (int)tag.Key, Value = tag.Value } };
                 packet.List.Add(change);

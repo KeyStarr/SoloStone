@@ -24,6 +24,20 @@ namespace SabberStoneCore.Model
             Conditions.Add(card.Id, condition);
         }
 
+        // A Classic VAN card plays with its original's behaviour (Classic2014), so its hand glow follows the original's
+        // condition too (Classic Kill Command glows with a Beast in play). Run after every card registered its own.
+        internal static void InheritClassic(Dictionary<string, Card> cards)
+        {
+            var byDbf = cards.Values.GroupBy(c => c.AssetId).ToDictionary(g => g.Key, g => g.First());
+            foreach (var pair in CardSets.Client.Classic2014.Loaded)
+            {
+                if (!byDbf.TryGetValue(pair.Key, out Card copy) || !byDbf.TryGetValue(pair.Value, out Card original)) continue;
+                if (!Conditions.ContainsKey(copy.Id)
+                    && Conditions.TryGetValue(original.Id, out var condition))
+                    Conditions.Add(copy.Id, condition);
+            }
+        }
+
         public static bool HasCondition(Card card) => Conditions.ContainsKey(card.Id)
             || card[GameTag.OUTCAST] == 1 || card[KindredTag] == 1
             || card.Id == "CATA_470t1" && GeneratedDefinitionRules.Parts(card).Any(HasCondition);

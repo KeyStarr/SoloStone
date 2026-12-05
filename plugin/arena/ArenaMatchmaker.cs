@@ -33,6 +33,8 @@ public sealed class ArenaRequest
 public sealed class ArenaDeckCatalog
 {
     public const string ResourceName = "SoloStone.Npc.arena-decks-v1.json";
+    // Classic 2014: the Classic save's Arena decks, drafted under the Classic Arena rules (rulesVersion 2).
+    public const string ClassicResourceName = "SoloStone.Npc.arena-classic-decks-v1.json";
     public const string Admission = "arena";
     public const int BucketCount = 5;
     public NpcDeckLibrary Library { get; }

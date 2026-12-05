@@ -15,7 +15,8 @@ internal static class NativeRunModes
 
     // The public build shows run modes once the shipped one is complete against this engine and this client (a boss for
     // every round, loot for every class, both treasure pools); developer and test-hook builds always show them (an
-    // incomplete run plays there). Decided once the client's cards have loaded.
+    // incomplete run plays there). Decided once the client's cards have loaded. A Classic 2014 save never shows them: Dungeon
+    // Run is a 2017 mode, hidden there like Standard, Wild and Twist.
     internal static bool Enabled
     {
         get
@@ -23,7 +24,7 @@ internal static class NativeRunModes
 #if !ENGINE_SOURCE
             return false;
 #else
-            if (RunCatalog.All.Count == 0) return false;
+            if (RunCatalog.All.Count == 0 || ActiveSaveMeta.IsClassic) return false;
 #if SOLOSTONE_RELEASE
             if (ready == null)
             {
