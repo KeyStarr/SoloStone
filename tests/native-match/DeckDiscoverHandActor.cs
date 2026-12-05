@@ -21,6 +21,7 @@ internal static partial class Program
     // original, which is drawn normally. Opponent view: only nameless proxy ids may appear, never deck ids.
     private static void DeckDiscoverHandActor()
     {
+        LegacyTrackingOffers();
         var failures = new List<string>();
         foreach (string cardId in new[] { "EDR_856", "CORE_DS1_184", "JAIL_734", "TLC_515", "TIME_701" })
         foreach (bool opponent in new[] { false, true })
@@ -187,6 +188,54 @@ internal static partial class Program
             var wire = new PowerHistory(); wire.Deserialize(stream); result.AddRange(wire.List);
         }
         return result;
+    }
+
+    private static void LegacyTrackingOffers()
+    {
+        var capture = new Capture();
+        var encounter = new EncounterSpec {
+            PlayerHero = "HERO_05", PlayerStartingHealth = 25,
+            PlayerDeck = new[] { "NEW1_022", "EX1_536", "CS2_119", "DS1_185", "DS1_178",
+                "EX1_531", "EX1_538", "EX1_539", "NEW1_031", "LOE_105", "EX1_544", "LOE_029" },
+            PlayerHand = new[] { "DS1_184" },
+            NpcHero = "LOOTA_BOSS_11h", NpcDeck = Enumerable.Repeat("EX1_392", 30).ToArray(),
+            NpcStartingHealth = 20, MissionId = 2663, FirstPlayer = 1,
+        };
+        var match = new NativeMatch(capture.Send, "mage", "warrior", 4242) { Encounter = encounter };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var owner = match.Game.Player1;
+        Check(ReferenceEquals(match.ActiveEncounter, encounter), "legacy Tracking uses the Dungeon Run encounter");
+        var tracking = owner.HandZone.Single(card => card.Card.Id == "DS1_184");
+        var top = owner.DeckZone.Reverse().Take(3).ToArray();
+        var options = capture.Last<AllOptions>(14);
+        int play = options.Options.FindIndex(option => option.MainOption?.Id == tracking.Id);
+        Check(play >= 0, "legacy Tracking is playable");
+        match.SendOption(options.Id, play, 0, -1, 0);
+
+        var choice = capture.Last<EntityChoices>(17);
+        Check(choice.CountMin == 1 && choice.CountMax == 1 && choice.Entities.Count == 3
+            && owner.Choice.Choices.SequenceEqual(top.Select(card => card.Id)),
+            "legacy Tracking requires one of the top three cards");
+        var before = DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0));
+        Check(choice.Entities.Zip(top).All(pair => before.TryGetValue(pair.First, out var state)
+            && state == (pair.Second.Card.Id, (int)EngineZone.SETASIDE)),
+            "legacy Tracking names all three client offers before the choice packet");
+        Check(choice.Entities.All(id => top.All(card => card.Id != id))
+            && top.All(card => before[card.Id].Card == ""), "only legacy Tracking's display actors carry card identities");
+
+        int chosen = choice.Entities[1];
+        match.SendChoices(choice.Id, new List<int> { chosen });
+        var after = DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0));
+        Check(owner.Choice == null && owner.HandZone.Contains(top[1])
+            && after[top[1].Id] == (top[1].Card.Id, (int)EngineZone.HAND),
+            "legacy Tracking's chosen original reaches the hand with its identity");
+        Check(top.Where(card => card.Id != top[1].Id).All(card => card.Zone == owner.SetasideZone && after[card.Id].Card == ""),
+            "legacy Tracking's rejected cards stay out of the deck and remain hidden");
+        Check(capture.Last<EntitiesChosen>(13).ChooseEntities.Entities.Single() == chosen
+            && after[chosen].Zone == (int)EngineZone.REMOVEDFROMGAME,
+            "legacy Tracking acknowledges and retires the chosen display actor");
+        Console.WriteLine("PASS legacy Tracking presents three named choices and delivers the selected card");
     }
 
     private static Dictionary<int, (string Card, int Zone)> DeckDiscoverWireState(IEnumerable<PowerHistoryData> rows)

@@ -2759,10 +2759,18 @@ public sealed class NativeMatch
         humanOptions = null;
 #if ENGINE_SOURCE
         deckChoiceOriginals.Clear(); privateDeckOffers.Clear();
-        if (choices.ChoiceType == ChoiceType.GENERAL && choices.Entities.Any(id => Game.IdEntityDic[id].Zone?.Type == EngineZone.DECK))
+        // Legacy Tracking moves its top three cards to SETASIDE while they still have anonymous deck actors.
+        bool legacyTracking = choices.ChoiceType == ChoiceType.GENERAL
+            && Game.Player1.Choice.ChoiceAction == ChoiceAction.HAND
+            && Game.IdEntityDic.TryGetValue(choices.SourceId, out var source)
+            && source.Card.Id == "DS1_184";
+        bool NeedsOfferProxy(IPlayable offer) => offer.Zone?.Type == EngineZone.DECK
+            || legacyTracking && offer.Zone?.Type == EngineZone.SETASIDE;
+
+        if (choices.ChoiceType == ChoiceType.GENERAL && choices.Entities.Any(id => NeedsOfferProxy(Game.IdEntityDic[id])))
         {
             var history = new NativePowerHistory();
-            // ChoiceCardMgr forces hand actors. Never let it touch an original DECK Card.
+            // ChoiceCardMgr forces hand actors. Keep the originals separate so the chosen card can move to HAND.
             // Match DiscoverRealRules' private SETASIDE display actors without changing engine decisions/RNG.
             privateDeckOffers.UnionWith(choices.Entities.Where(id => Game.IdEntityDic[id].Zone?.Type == EngineZone.DECK));
             RefreshPrivacyTargets();
@@ -2771,7 +2779,7 @@ public sealed class NativeMatch
             {
                 int original = choices.Entities[i];
                 var offered = Game.IdEntityDic[original];
-                if (offered.Zone?.Type != EngineZone.DECK) continue;
+                if (!NeedsOfferProxy(offered)) continue;
                 // Published after SendHistory at the suspended decision boundary: no earlier entry is being named.
                 var snapshot = PowerHistoryBuilder.ShowEntity(offered).Entity;
                 int proxy = nextDeckChoiceId--;
