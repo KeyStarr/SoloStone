@@ -63,6 +63,8 @@ internal static class MonsterHuntFeatChecks
         {
             int points = MonsterHuntAchievements.Feats().Sum(feat => feat.Points);
             var feats = LocalAchievementFeats.Create(reopened.Achievements, reopened.FeatsSnapshot());
+            Check(feats.Categories.Count == 5 && feats.Categories.Select(category => category.RetailIcon).Distinct().Count() == 5,
+                "Each feat category has its own slot in the native Journal");
             Check(Earned(reopened).Count == 8 && reopened.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie &&
                 feats.All.Where(feat => feat.CategoryId == "modes" && feat.SubcategoryId == "monster-hunt" && feat.Earned)
                     .Sum(feat => feat.Points) == points, "The Modes section and unacknowledged toasts survive reload");
