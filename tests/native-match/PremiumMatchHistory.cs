@@ -22,7 +22,7 @@ internal static partial class Program
         var source = LocalDecks.Get("mage");
         var deck = LocalDecks.Custom("Coin premium", source.Hero, source.CardIds);
         string pair = deck.CardIds.GroupBy(id => id).First(group => group.Count() == 2).Key;
-        foreach (var (first, otherCopy, plain) in new[] { (2, 1, false), (2, 0, false), (2, 2, false), (2, 1, true), (1, 1, false) })
+        foreach (var (first, otherCopy, plain) in new[] { (2, 1, false), (2, 0, false), (2, 2, false), (2, 3, false), (2, 1, true), (1, 1, false) })
         {
             var entries = deck.CardIds.Select(id => new LocalDeckCard { Id = id, Premium = 1 }).ToList();
             entries.Last(card => card.Id == pair).Premium = otherCopy;
@@ -35,39 +35,100 @@ internal static partial class Program
             {
                 Check(match.CosmeticCoinEntityId != 0, "second player receives a Coin");
                 var coin = NativeHistory(capture).Last(row => SnapshotEntity(row) == match.CosmeticCoinEntityId && SnapshotName(row) == "GAME_005");
-                AssertPremiumSnapshot(coin, otherCopy == 1 && !plain ? 1 : 0, "opening Coin uses every copy's finish");
+                AssertPremiumSnapshot(coin, otherCopy > 0 && !plain ? 1 : 0, "opening Coin uses every copy's finish");
             }
             capture.SerializeAll();
         }
-        Console.WriteLine("PASS opening Coin premium: 5 cases with duplicate copies, first seat and Plain Cards");
+        var npcDeck = LocalDecks.Get("warrior").CardIds.ToArray();
+        string allPremiumNpc = Enumerable.Range(0, 100).Select(i => "npc.n.all-premium-" + i).First(id =>
+            NpcPremiums.Assign(id, "warrior", LadderRules.LegendIndex, null, npcDeck, BestFinish).All(premium => premium > 0));
+        foreach (var (npcId, plain, expected) in new[] { (allPremiumNpc, false, 1), (allPremiumNpc, true, 0), ((string)null, false, 0) })
+        {
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "mage", "warrior", 8427) {
+                StartingPlayer = 1, PlainCards = plain,
+                OpponentPremiumSeat = new NpcPremiumSeat(npcId, "warrior", LadderRules.LegendIndex, null)
+            };
+            match.Start();
+            var game = match.Game;
+            var npc = game.Player2;
+            var coin = npc.HandZone.Single(card => card.Card.Id == "GAME_005");
+            Check(match.CosmeticCoinEntityId == 0, "NPC Coin must not use the human's skin");
+            var hidden = NativeHistory(capture).Where(row => SnapshotEntity(row) == coin.Id).ToArray();
+            Check(hidden.Length > 0 && hidden.All(row => SnapshotName(row).Length == 0
+                && SnapshotTag(row, GameTag.PREMIUM) == 0), "NPC Coin's finish stays hidden in hand");
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            InvokeProcess(match, EndTurnTask.Any(game.Player1));
+            FlushFieldHistory(match);
+            var shown = PlayFor(npc, match, capture, coin).Last(row => SnapshotEntity(row) == coin.Id && SnapshotName(row) == "GAME_005");
+            AssertPremiumSnapshot(shown, expected, "NPC second seat's starting Coin");
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS opening Coin premium: 9 cases with duplicate copies, both recipients and Plain Cards");
     }
 
     private static void RebornPremiumHistory()
     {
-        foreach (bool bot in new[] { false, true })
-        foreach (var (id, premium) in new[] { ("TLC_817t5", 3), ("TIME_045", 3), ("TLC_817t5", 2), ("TLC_817t5", 1), ("TLC_817t5", 0) })
+        const string deckId = "test-standard-mecha-hunter";
+        var deck = LocalDecks.Get(deckId).Build().Select(card => card.Id).ToArray();
+        foreach (var (id, premium) in new[] { ("TIME_045", 3), ("TLC_106", 2), ("TIME_045", 1), ("TIME_045", 0) })
         {
-            var (match, capture) = AnimationMatch(bot);
-            var owner = match.Game.CurrentPlayer;
-            var body = (Minion)EngineEntity.FromCard(owner, Cards.FromId(id), zone: owner.BoardZone);
-            var premiums = (Dictionary<int, int>)typeof(NativeMatch).GetField("entityPremiums",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
-            if (premium != 0) premiums[body.Id] = premium;
+            int rank = premium == 1 ? LadderRules.LegendIndex - 1 : LadderRules.LegendIndex;
+            string npcId = premium == 0 ? null : Enumerable.Range(0, 100).Select(i => "npc.n.reborn-" + i).First(candidate =>
+                NpcPremiums.Assign(candidate, deckId, rank, null, deck, BestFinish)[Array.IndexOf(deck, id)] == premium);
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "mage", deckId, 8427) {
+                StartingPlayer = 1, OpponentPremiumSeat = new NpcPremiumSeat(npcId, deckId, rank, null)
+            };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var game = match.Game;
+            InvokeProcess(match, EndTurnTask.Any(game.Player1));
             FlushFieldHistory(match);
-            var original = History(capture, 0).Last(row => row.HasFullEntity && row.FullEntity.Entity == body.Id);
-            Check(SnapshotTag(original, GameTag.PREMIUM) == premium, id + ": source premium");
-            int cursor = capture.Packets.Count;
-            body.Destroy();
-            match.Game.DeathProcessingAndAuraUpdate();
+            var owner = game.Player2;
+            var body = (Minion)owner.HandZone.Concat(owner.DeckZone).Single(card => card.Card.Id == id);
+            if (premium == 2) Check(body.Card[(GameTag)DiamondQuality] == 1, "Reborn fixture needs a genuine Diamond definition");
+            if (body.Zone == owner.DeckZone) Generic.Draw(owner, body);
+            owner.BaseMana = 10;
+            owner.UsedMana = 0;
+            var played = PlayFor(owner, match, capture, body);
+            var original = played.Last(row => SnapshotEntity(row) == body.Id && SnapshotName(row) == id);
+            AssertPremiumSnapshot(original, premium, id + " original");
+            Check(body.Zone == owner.BoardZone, id + " entered play");
+            body[GameTag.REBORN] = 1;
             FlushFieldHistory(match);
-            var returned = owner.BoardZone.Single(card => card.Card.Id == id && card.Id != body.Id);
-            var full = History(capture, cursor).Single(row => row.HasFullEntity && row.FullEntity.Entity == returned.Id);
-            Check(SnapshotTag(full, GameTag.DISPLAYED_CREATOR) == body.Id && returned.Health == 1, id + ": Reborn source and health");
-            if (premium != 0) AssertPremiumSnapshot(full, premium, id + ": returned premium");
-            else Check(SnapshotTag(full, GameTag.PREMIUM) == 0, id + ": normal remains normal");
+            if (premium != 0) AssertPremiumReplay(capture, body.Id, premium, id + " in play");
+            CheckReborn(body, premium);
+
+            if (premium == 3)
+            {
+                var source = owner.BoardZone.Single(card => card.Card.Id == id);
+                int cursor = capture.Packets.Count;
+                game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, 0));
+                var soletos = (Minion)EngineEntity.FromCard(owner, Cards.FromId("TLC_817t5"), zone: owner.BoardZone, creator: source);
+                game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+                FlushFieldHistory(match);
+                var full = History(capture, cursor).Single(row => row.HasFullEntity && row.FullEntity.Entity == soletos.Id);
+                AssertPremiumSnapshot(full, 3, "Sol'etos original");
+                CheckReborn(soletos, 3);
+            }
             capture.SerializeAll();
+
+            void CheckReborn(Minion originalBody, int expected)
+            {
+                int cursor = capture.Packets.Count;
+                originalBody.Destroy();
+                game.DeathProcessingAndAuraUpdate();
+                FlushFieldHistory(match);
+                string cardId = originalBody.Card.Id;
+                var returned = owner.BoardZone.Single(card => card.Card.Id == cardId && card.Id != originalBody.Id);
+                var full = History(capture, cursor).Single(row => row.HasFullEntity && row.FullEntity.Entity == returned.Id);
+                Check(SnapshotTag(full, GameTag.DISPLAYED_CREATOR) == originalBody.Id && returned.Health == 1, cardId + " Reborn source and health");
+                AssertPremiumSnapshot(full, expected, cardId + " Reborn");
+                if (expected != 0) AssertPremiumReplay(capture, returned.Id, expected, cardId + " Reborn");
+            }
         }
-        Console.WriteLine("PASS Reborn premium: Sol'etos and Whelp of the Infinite, all four finishes, both seats");
+        Console.WriteLine("PASS Reborn premium: Signature Sol'etos, Diamond Umbra, Signature/Golden/Normal Whelp");
     }
 
     private static void PremiumDeckAndGoldenHeroHistory()
@@ -584,7 +645,8 @@ internal static partial class Program
         var tags = ReplayNativeEntityTags(NativeHistory(capture), entityId);
         int Tag(int name) => tags.TryGetValue(name, out int value) ? value : 0;
         Check(Tag((int)GameTag.PREMIUM) == premium && Tag(DiamondQuality) == (premium == 2 ? 1 : 0)
-            && Tag(SignatureQuality) == (premium == 3 ? 1 : 0), label + " merged premium tags are inconsistent");
+            && Tag(SignatureQuality) == (premium == 3 ? 1 : 0), label + " expected premium " + premium
+                + $", received {Tag((int)GameTag.PREMIUM)} with Diamond={Tag(DiamondQuality)} and Signature={Tag(SignatureQuality)}");
     }
 
     private static string EngineIdentity(SabberStoneCore.Model.Game game) => string.Join(",",

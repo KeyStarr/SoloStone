@@ -125,6 +125,12 @@ internal static partial class Program
             }
             else Check(match.ReceiveNativeEmote((int)EmoteType.SORRY) && !match.ReceiveNativeEmote((int)EmoteType.SORRY),
                 "native human Sorry enabled with rate limit");
+            g.State = State.COMPLETE;
+            Check(!NativeMatch.SorryUnlocked(p) && match.AvailableEmotes(p.Id).Contains(NativeMatch.OfflineEmote.Wow)
+                && !match.AvailableEmotes(p.Id).Contains(NativeMatch.OfflineEmote.Sorry), "completed staged game removes Guard's emote substitution");
+            match.NativeNpcSorrySupported = () => true;
+            Check(!match.SendNpcPresentation(new NpcPresentationEvent(g.Player2.PlayerId, "Sorry")), "completed game cannot send Guard Sorry");
+            g.State = State.RUNNING;
             match.EmotesSquelched=true;Check(!match.TryEmote(p.Opponent.Id,NativeMatch.OfflineEmote.Greetings),"squelch retained");
             capture.SerializeAll();
         }

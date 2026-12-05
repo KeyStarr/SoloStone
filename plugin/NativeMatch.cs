@@ -693,12 +693,15 @@ public sealed class NativeMatch
     // NativeMatch stays client-free (proof/transport builds compile it): ClientBridge installs the DBF lookup.
     internal static Func<int, string> NativeCoinCard = _ => null;
 
-    private void IdentifyStartingCoin()
+    private void IdentifyStartingCoin(bool humanPremiumDeck, bool npcPremiumDeck)
     {
         // Only the engine's second-player gift, before any later generated cards can exist.
-        cosmeticCoinEntityId = Game.FirstPlayer.PlayerId == HumanPlayerId ? 0 : Game.Player1.HandZone
-            .Where(card => card.Card.Id == "GAME_005" && card[GameTag.CREATOR] == HumanPlayerId)
+        var recipient = Game.FirstPlayer.Opponent;
+        bool human = recipient == Game.Player1;
+        int coin = recipient.HandZone.Where(card => card.Card.Id == "GAME_005" && card[GameTag.CREATOR] == recipient.PlayerId)
             .Select(card => card.Id).SingleOrDefault();
+        if (human) cosmeticCoinEntityId = coin;
+        if (coin != 0 && (human ? humanPremiumDeck : npcPremiumDeck)) entityPremiums[coin] = 1;
     }
 
     internal string TransportCardId(int entityId, string cardId)
@@ -885,6 +888,53 @@ public sealed class NativeMatch
 #endif
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 
+        AssignStartingPremiums();
+        bool humanPremiumDeck = AllPremium(Game.Player1), npcPremiumDeck = AllPremium(Game.Player2);
+        Game.StartGame();
+#if ENGINE_SOURCE
+        bool scenarioSet = DebugScenario != null;
+        ValidateDebugScenario();
+        DebugScenario?.ApplyOpening(Game);
+        if (scenarioSet && DebugScenario == null)
+        {
+            // A rejected scenario must not leave its NPC hero, skin or deck behind (a run's own encounter stays). Nothing has
+            // been sent yet: recreate from the same seed and assign finishes to the actual starting decks.
+            if (Encounter == null) activeEncounter = null;
+            ResolveNpcProfile();
+            var ordinary = Configure(activeEncounter);
+            if (ordinary.Player2HeroCard.Id != config.Player2HeroCard.Id || !ordinary.Player2Deck.SequenceEqual(config.Player2Deck)
+                || ordinary.PoolFormat != config.PoolFormat)
+            {
+                config = ordinary;
+                Game = new EngineGame(config);
+                Game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
+                Game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
+                AssignStartingPremiums();
+                humanPremiumDeck = AllPremium(Game.Player1);
+                npcPremiumDeck = AllPremium(Game.Player2);
+                Game.StartGame();
+            }
+        }
+#endif
+        IdentifyStartingCoin(humanPremiumDeck, npcPremiumDeck);
+        if (npcProfile != null)
+            npcPresentation = new NpcPresentation(npcProfile, PresentationSettings, MatchId, Game.Player2.PlayerId,
+                () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory);
+        CaptureCosmeticPowerCards();
+        EngineStartHero = Game.Player1.Hero.Card.Id;
+        EngineStartOpponentHero = Game.Player2.Hero.Card.Id;
+        string[] initialCards = Game.Player1.DeckZone.Concat(Game.Player1.HandZone)
+            .Where(card => card.Card.Id != "GAME_005").Select(card => card.Card.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        EngineStartCards = string.Join(",", initialCards);
+        EngineStartCount = initialCards.Length;
+    }
+
+    private bool AllPremium(Controller owner) => owner.DeckZone.Count > 0
+        && owner.DeckZone.All(card => entityPremiums.TryGetValue(card.Id, out int premium) && premium > 0);
+
+    private void AssignStartingPremiums()
+    {
+        entityPremiums.Clear();
         if (premiumDeckCards != null)
         {
             var premiums = premiumDeckCards.GroupBy(card => card.Id, StringComparer.Ordinal)
@@ -908,44 +958,6 @@ public sealed class NativeMatch
             }
             catch (Exception error) { BotTrace?.Invoke("npc premium fallback: " + error.Message); }
         }
-        bool goldenDeck = Game.Player1.DeckZone.Count > 0
-            && Game.Player1.DeckZone.All(card => SourcePremium(card.Id) == 1);
-        Game.StartGame();
-#if ENGINE_SOURCE
-        bool scenarioSet = DebugScenario != null;
-        ValidateDebugScenario();
-        DebugScenario?.ApplyOpening(Game);
-        if (scenarioSet && DebugScenario == null)
-        {
-            // A rejected scenario must not leave its NPC hero, skin or deck behind (a run's own encounter stays). Nothing has
-            // been sent or recorded yet: recreate from the same seed; the player's deck entities keep their ids, and with
-            // them their premium assignments.
-            if (Encounter == null) activeEncounter = null;
-            ResolveNpcProfile();
-            var ordinary = Configure(activeEncounter);
-            if (ordinary.Player2HeroCard.Id != config.Player2HeroCard.Id || !ordinary.Player2Deck.SequenceEqual(config.Player2Deck)
-                || ordinary.PoolFormat != config.PoolFormat)
-            {
-                config = ordinary;
-                Game = new EngineGame(config);
-                Game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
-                Game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
-                Game.StartGame();
-            }
-        }
-#endif
-        IdentifyStartingCoin();
-        if (goldenDeck && cosmeticCoinEntityId != 0) entityPremiums[cosmeticCoinEntityId] = 1;
-        if (npcProfile != null)
-            npcPresentation = new NpcPresentation(npcProfile, PresentationSettings, MatchId, Game.Player2.PlayerId,
-                () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory);
-        CaptureCosmeticPowerCards();
-        EngineStartHero = Game.Player1.Hero.Card.Id;
-        EngineStartOpponentHero = Game.Player2.Hero.Card.Id;
-        string[] initialCards = Game.Player1.DeckZone.Concat(Game.Player1.HandZone)
-            .Where(card => card.Card.Id != "GAME_005").Select(card => card.Card.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
-        EngineStartCards = string.Join(",", initialCards);
-        EngineStartCount = initialCards.Length;
     }
 
     private void SendOpening()
@@ -1699,7 +1711,7 @@ public sealed class NativeMatch
     internal static bool SorryUnlocked(Controller owner)
     {
 #if ENGINE_SOURCE
-        return owner != null && owner[SabberStoneCore.Actions.NativeTailRules.SorryEnabled] != 0;
+        return owner != null && owner.Game.State != State.COMPLETE && owner[SabberStoneCore.Actions.NativeTailRules.SorryEnabled] != 0;
 #else
         return false;
 #endif
@@ -6322,7 +6334,9 @@ public sealed class NativeMatch
 
 #if ENGINE_SOURCE
     // Board initialization records sleep after insertion. Put it in the entry task list before the client places the actor.
-    private static void PrepareDormantEntries(List<PowerHistoryData> rows)
+    internal bool NativeDormantFullInitialization { get; set; }
+
+    private void PrepareDormantEntries(List<PowerHistoryData> rows)
     {
         for (int at = 0; at < rows.Count; at++)
         {
@@ -6345,7 +6359,8 @@ public sealed class NativeMatch
             if (entry < 0) continue;
             var start = rows[entry];
             bool creation = start.HasFullEntity && start.FullEntity.Tags.Any(t => t.Name == (int)GameTag.ZONE && t.Value == (int)EngineZone.PLAY);
-            if (!creation && !(start.HasTagChange && start.TagChange.Value == (int)EngineZone.PLAY)) continue;
+            if (creation ? !NativeDormantFullInitialization
+                : !(start.HasTagChange && start.TagChange.Value == (int)EngineZone.PLAY)) continue;
 
             var sleep = rows.Skip(at).TakeWhile(row => row.HasTagChange && row.TagChange.Entity == change.Entity
                 && row.TagChange.Value == 1 && row.TagChange.Tag is (int)GameTag.DORMANT or (int)GameTag.DORMANT_VISUAL

@@ -229,7 +229,7 @@ internal sealed class ControlRequest
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
         || Command == "clipboard-set" || Command == "collection-paste-check";
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.
-    internal static readonly string[] HumanEmotes = { "GREETINGS", "WELL_PLAYED", "THANKS", "WOW", "OOPS", "THREATEN" };
+    internal static readonly string[] HumanEmotes = { "GREETINGS", "WELL_PLAYED", "THANKS", "WOW", "OOPS", "THREATEN", "SORRY" };
     // LocalTokenRarity names, accepted by craft-token-grant.
     internal static readonly string[] CraftTokenRarities = { "Common", "Rare", "Epic", "Legendary" };
     internal ControlRequest(JsonNode fields)

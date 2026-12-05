@@ -115,7 +115,8 @@ internal static class PluginSourcePins
         if (!bridge.Contains("match.NativeHumanSorrySupported = NativeNpcPresence.HumanSorrySupported")
             || !presence.Contains("\"DetermineAvailableEmotes\"), nameof(SelectSorryEmote)")
             || !presence.Contains("nameof(EmoteHandler.ShowEmotes)), nameof(RefreshSorryEmote)")
-            || !presence.Contains("options[wow] = sorry;"))
+            || !presence.Contains("nameof(BeforeDetermineEmotes), postfix: false")
+            || !bridge.Contains("NativeNpcPresence.RestoreSorryEmote();"))
             failures.Add("Release must refresh and install the native Wow-to-Sorry menu slot");
         DeckImportPins(root, failures);
         RunModePins(root, failures);

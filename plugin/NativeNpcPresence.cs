@@ -32,6 +32,8 @@ internal static class NativeNpcPresence
     private static readonly FieldInfo CurrentEmoteType = AccessTools.Field(typeof(EmoteOption), "m_currentEmoteType");
     private static readonly FieldInfo SorryEmote = AccessTools.Field(typeof(EmoteHandler), "m_SorryEmoteOverride");
     private static bool sorryMenuInstalled;
+    private static GuardSorrySlot<EmoteOption> guardSorrySlot;
+    private static EmoteHandler guardSorryHandler;
     // Per game entity (one match): requests made (native or ours), when, and whether presence was reported.
     private static GameEntity tracked;
     private static bool nativeRequested, reported;
@@ -46,6 +48,7 @@ internal static class NativeNpcPresence
         TryPatch(harmony, AccessTools.Method(typeof(RemoteActionHandler), "CanReceiveEnemyEmote"), nameof(CanReceiveEnemyEmote), postfix: false);
         TryPatch(harmony, AccessTools.Method(typeof(Player), "UpdateName"), nameof(UpdateOpponentName), postfix: true);
         sorryMenuInstalled = SorryEmote != null && AvailableEmotes != null
+            && TryPatch(harmony, AccessTools.Method(typeof(EmoteHandler), "DetermineAvailableEmotes"), nameof(BeforeDetermineEmotes), postfix: false)
             && TryPatch(harmony, AccessTools.Method(typeof(EmoteHandler), "DetermineAvailableEmotes"), nameof(SelectSorryEmote), postfix: true)
             && TryPatch(harmony, AccessTools.Method(typeof(EmoteHandler), nameof(EmoteHandler.ShowEmotes)), nameof(RefreshSorryEmote), postfix: false);
         if (PlayerName == null) log?.LogWarning("npc-presence: Player.m_name missing; native opponent name unavailable");
@@ -79,26 +82,38 @@ internal static class NativeNpcPresence
     private static bool ShouldSelectSorry() => NativeMatch.SorryUnlocked(activeMatch?.Invoke()?.Game?.Player1)
         && HumanSorrySupported();
 
+    private static void BeforeDetermineEmotes(EmoteHandler __instance)
+    {
+        if (ReferenceEquals(__instance, guardSorryHandler)) RestoreSorryEmote();
+    }
+
     private static void SelectSorryEmote(EmoteHandler __instance)
     {
-        if (!Local || !sorryMenuInstalled || !(SorryEmote.GetValue(__instance) is EmoteOption sorry) || sorry == null
+        if (!ShouldSelectSorry() || guardSorrySlot != null || !(SorryEmote.GetValue(__instance) is EmoteOption sorry) || sorry == null
             || !(AvailableEmotes.GetValue(__instance) is List<EmoteOption> options)) return;
         int wow = __instance.m_DefaultEmotes?.FindIndex(option => option != null && option.m_EmoteType == EmoteType.WOW) ?? -1;
-        if (ShouldSelectSorry() && wow >= 0 && wow < options.Count && options[wow] != sorry)
-        {
-            options[wow].gameObject.SetActive(false);
-            options[wow] = sorry;
-            sorry.gameObject.SetActive(true);
-            sorry.UpdateEmoteType();
-        }
-        else if (!options.Contains(sorry)) sorry.gameObject.SetActive(false);
+        guardSorrySlot = GuardSorrySlot<EmoteOption>.Replace(options, wow, sorry, option => option.gameObject.activeSelf, SetEmoteActive);
+        if (guardSorrySlot == null) return;
+        guardSorryHandler = __instance;
+        sorry.UpdateEmoteType();
     }
 
     private static void RefreshSorryEmote(EmoteHandler __instance)
     {
-        if (!Local || !sorryMenuInstalled || !(SorryEmote.GetValue(__instance) is EmoteOption sorry)
-            || !(AvailableEmotes.GetValue(__instance) is List<EmoteOption> options)) return;
-        if (options.Contains(sorry) != ShouldSelectSorry()) __instance.ChangeAvailableEmotes();
+        if (guardSorrySlot != null && (!ReferenceEquals(__instance, guardSorryHandler) || !ShouldSelectSorry())) RestoreSorryEmote();
+        SelectSorryEmote(__instance);
+    }
+
+    private static void SetEmoteActive(EmoteOption option, bool active)
+    {
+        if (option != null) option.gameObject.SetActive(active);
+    }
+
+    internal static void RestoreSorryEmote()
+    {
+        guardSorrySlot?.Restore(SetEmoteActive);
+        guardSorrySlot = null;
+        guardSorryHandler = null;
     }
 
     // Squelch state of the NPC (native right-click on the opponent hero); false while no handler exists.

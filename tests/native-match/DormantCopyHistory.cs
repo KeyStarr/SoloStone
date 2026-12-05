@@ -14,8 +14,10 @@ internal static partial class Program
     private static void DormantCopyHistory()
     {
         foreach (bool bot in new[] { false, true })
+        foreach (bool hookAvailable in new[] { false, true })
         {
             var (match, capture) = AnimationMatch(botTurn: bot);
+            match.NativeDormantFullInitialization = hookAvailable;
             var owner = match.Game.CurrentPlayer;
             owner.BaseMana = 10; owner.UsedMana = 0;
             var source = (Minion)Generic.DrawCard(owner, Cards.FromId("EDR_469"));
@@ -27,30 +29,37 @@ internal static partial class Program
             var copy = (Minion)Generic.Copy(owner, owner.Hero, source, SabberStoneCore.Enums.Zone.PLAY);
             FlushFieldHistory(match);
             var rows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToList();
-            CheckDormantFull(rows, copy, "copied sleeper");
+            CheckDormantFull(rows, copy, hookAvailable, "copied sleeper");
             Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
                 .Select(p => (System.Collections.Generic.IReadOnlyList<PegasusGame.PowerHistoryData>)p.List)).Count == 0,
                 "Dormant copy native admission");
             capture.SerializeAll();
         }
-        Console.WriteLine("PASS Dormant copy entering visuals for both owners");
+        Console.WriteLine("PASS Dormant copy entering visuals for both owners with and without the FULL hook");
     }
 
-    private static void CheckDormantFull(System.Collections.Generic.List<PegasusGame.PowerHistoryData> rows, Minion minion, string label)
+    private static void CheckDormantFull(System.Collections.Generic.List<PegasusGame.PowerHistoryData> rows, Minion minion,
+        bool hookAvailable, string label)
     {
         var full = rows.Single(r => r.HasFullEntity && r.FullEntity.Entity == minion.Id);
-        Check(SnapshotTag(full, GameTag.ZONE) == (int)EngineZone.PLAY && SnapshotTag(full, GameTag.DORMANT) == 1
-            && SnapshotTag(full, GameTag.DORMANT_VISUAL) == 1 && SnapshotTag(full, GameTag.UNTOUCHABLE) == 1
-            && SnapshotTag(full, GameTag.TAUNT) == 0, label + ": FULL initializes Dormant, hiding Taunt");
-        Check(!rows.Any(r => r.HasTagChange && r.TagChange.Entity == minion.Id
-            && r.TagChange.Tag == (int)GameTag.DORMANT && r.TagChange.Value == 1), label + ": no second sleep event");
+        Check(SnapshotTag(full, GameTag.ZONE) == (int)EngineZone.PLAY, label + " FULL has board position");
+        foreach (var tag in new[] { GameTag.DORMANT, GameTag.DORMANT_VISUAL, GameTag.UNTOUCHABLE })
+        {
+            int delta = rows.FindIndex(r => r.HasTagChange && r.TagChange.Entity == minion.Id
+                && r.TagChange.Tag == (int)tag && r.TagChange.Value == 1);
+            Check(hookAvailable ? SnapshotTag(full, tag) == 1 && delta == -1 : delta > rows.IndexOf(full),
+                label + " " + tag + " follows Dormant actor hook availability");
+        }
+        if (hookAvailable) Check(SnapshotTag(full, GameTag.TAUNT) == 0, label + " FULL hides Taunt while Dormant");
     }
 
     private static void DormantEntryHistory()
     {
         foreach (bool bot in new[] { false, true })
+        foreach (bool hookAvailable in new[] { false, true })
         {
             var (match, capture) = AnimationMatch(bot);
+            match.NativeDormantFullInitialization = hookAvailable;
             var game = match.Game;
             var owner = game.CurrentPlayer;
             var minion = (Minion)Generic.DrawCard(owner, Cards.FromId(bot ? "TLC_253" : "EDR_979"));
@@ -92,8 +101,8 @@ internal static partial class Program
             Generic.SummonBlock(game, pending, -1, summoned);
             FlushFieldHistory(match);
             rows = History(capture, cursor);
-            CheckDormantFull(rows, summoned, "effect summon");
-            CheckDormantFull(rows, pending, "generated sleeper");
+            CheckDormantFull(rows, summoned, hookAvailable, "effect summon");
+            CheckDormantFull(rows, pending, hookAvailable, "generated sleeper");
             capture.SerializeAll();
         }
         Console.WriteLine("PASS Dormant play, predicted slot, effect/pending summons and Taunt wake, both seats");
