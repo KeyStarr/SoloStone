@@ -128,7 +128,47 @@ internal static partial class Program
                 if (expected != 0) AssertPremiumReplay(capture, returned.Id, expected, cardId + " Reborn");
             }
         }
-        Console.WriteLine("PASS Reborn premium: Signature Sol'etos, Diamond Umbra, Signature/Golden/Normal Whelp");
+
+        // Also cover a genuine human-seat Diamond deck entry via cardEntries.
+        {
+            var source = LocalDecks.Get("player-core-mage");
+            var cards = source.CardIds.ToList();
+            cards[0] = "TLC_106";
+            var humanDeck = LocalProfile.PlayableDeck("Human Diamond Reborn", source.Hero, cards, null);
+            var entries = humanDeck.CardIds.Select(cardId => new LocalDeckCard
+                { Id = cardId, Premium = cardId == "TLC_106" ? 2 : 0 }).ToList();
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, humanDeck, "warrior", 8427, cardEntries: entries)
+                { StartingPlayer = 1 };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var game = match.Game;
+            var human = game.Player1;
+            var body = (Minion)human.HandZone.Concat(human.DeckZone).Single(card => card.Card.Id == "TLC_106");
+            Check(body.Card[(GameTag)DiamondQuality] == 1, "human Reborn fixture needs a genuine Diamond definition");
+            if (body.Zone == human.DeckZone) Generic.Draw(human, body);
+            human.BaseMana = 10;
+            human.UsedMana = 0;
+            FlushFieldHistory(match);
+            var inHand = NativeHistory(capture).Last(row => SnapshotEntity(row) == body.Id && SnapshotName(row) == "TLC_106");
+            AssertPremiumSnapshot(inHand, 2, "human TLC_106 before play");
+            AssertPremiumReplay(capture, body.Id, 2, "human TLC_106 before play");
+            PlayFor(human, match, capture, body);
+            Check(body.Zone == human.BoardZone, "human TLC_106 entered play");
+            body[GameTag.REBORN] = 1;
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            body.Destroy();
+            game.DeathProcessingAndAuraUpdate();
+            FlushFieldHistory(match);
+            var returned = human.BoardZone.Single(card => card.Card.Id == "TLC_106" && card.Id != body.Id);
+            var full = History(capture, cursor).Single(row => row.HasFullEntity && row.FullEntity.Entity == returned.Id);
+            Check(SnapshotTag(full, GameTag.DISPLAYED_CREATOR) == body.Id && returned.Health == 1, "human TLC_106 Reborn source and health");
+            AssertPremiumSnapshot(full, 2, "human TLC_106 Reborn");
+            AssertPremiumReplay(capture, returned.Id, 2, "human TLC_106 Reborn");
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS Reborn premium: Signature Sol'etos, human & NPC Diamond Umbra, Signature/Golden/Normal Whelp");
     }
 
     private static void PremiumDeckAndGoldenHeroHistory()
