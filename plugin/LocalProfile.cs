@@ -576,7 +576,8 @@ public sealed partial class LocalProfile : IDisposable
     // them and stamps each deck's Format; decks still holding Wild cards stay as they are and cannot be queued until edited.
     private const int ClassicMigrationVersion = 16;
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
-    private const int CurrentVersion = 18;
+    // V19: Classic play preferences and match modes are unreadable by the V18 release.
+    private const int CurrentVersion = 19;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -755,7 +756,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -3061,7 +3062,9 @@ public sealed partial class LocalProfile : IDisposable
         var rows = (next.UnseenCards ?? new List<LocalCardSeen>()).Where(row => row != null && row.Id != null)
             .GroupBy(row => SeenKey(row.Id, row.Premium), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Min(row => row.Seen), StringComparer.Ordinal);
-        var unseen = new List<LocalCardSeen>();
+        var unseen = (next.UnseenCards ?? new List<LocalCardSeen>())
+            .Where(row => row != null && LocalDecks.HiddenClassicCard(row.Id))
+            .Select(row => new LocalCardSeen { Id = row.Id, Premium = row.Premium, Seen = row.Seen }).ToList();
         foreach (var pair in SeenOwned(next).OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             long seen = rows.TryGetValue(pair.Key, out int row) ? row
