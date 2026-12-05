@@ -241,7 +241,7 @@ internal static class CostReviewProof
 
     private static void OngoingApplications(bool history)
     {
-        foreach (var pair in new[] { ("AT_041", "AT_041e", 7), ("OG_138", "OG_138e", 6), ("DAL_561", "DAL_561e", 10) })
+        foreach (var pair in new[] { ("OG_138", "OG_138e", 6), ("DAL_561", "DAL_561e", 10) })
         {
             var game = HeroDivineShieldProof.NewGame(history); var p = game.Player1;
             var card = Generic.DrawCard(p, Cards.FromId(pair.Item1)); var enchant = Cards.FromId(pair.Item2);

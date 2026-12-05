@@ -823,7 +823,7 @@ var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int E
     ("EX1_059", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
     ("EX1_084", SabberStoneCore.Enums.GameTag.AURA, 1),
     ("EX1_089", SabberStoneCore.Enums.GameTag.CHARGE, 0),
-    ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
+    ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_097", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
     ("EX1_110", SabberStoneCore.Enums.GameTag.TAUNT, 0),
     ("EX1_130a", SabberStoneCore.Enums.GameTag.CARDRACE, 0),

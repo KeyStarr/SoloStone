@@ -86,7 +86,7 @@ internal static class PoolCacheIsolationProof
 
     // Class-disjoint oracle: every result must come from this game's class pool, never the other's.
     private static void ByClass(string name, CardClass a, CardClass b, Func<Game, Card[]> run,
-        Func<Game, HashSet<Card>> pool, Func<Card, bool> classCard)
+        Func<Game, IEnumerable<Card>> pool, Func<Card, bool> classCard)
     {
         foreach (var setting in Settings)
         foreach (var order in new[] { new[] { a, b }, new[] { b, a } })
@@ -97,9 +97,10 @@ internal static class PoolCacheIsolationProof
             {
                 var game = NewGame(setting, cls, cls == a ? b : a, seed);
                 var offered = run(game);
-                var allowed = pool(game);
-                Check(offered.Length > 0 && offered.All(allowed.Contains),
-                    $"{name} {setting.Name} {cls} after {order[0]} seed={seed}: {Ids(offered.Where(c => !allowed.Contains(c)))} outside own pool");
+                // Historical replays can receive a different printing of the same pool identity.
+                var allowed = pool(game).Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
+                Check(offered.Length > 0 && offered.All(card => allowed.Contains(card.Id)),
+                    $"{name} {setting.Name} {cls} after {order[0]} seed={seed}: {Ids(offered.Where(card => !allowed.Contains(card.Id)))} outside own pool");
                 classHits += offered.Count(classCard);
                 _cases++;
             }
@@ -146,7 +147,7 @@ internal static class PoolCacheIsolationProof
             (DiscoverType.BATTLECRY, p => p[GameTag.BATTLECRY] == 1 && p.Type == CardType.MINION),
             (DiscoverType.DRAGON, p => p.IsRace(Race.DRAGON)) })
             ByClass("Discover " + type, CardClass.MAGE, CardClass.WARRIOR, g => Offer(g, new DiscoverTask(type)),
-                g => FilterSetsOf(g, g.Player1.BaseClass, filter).SelectMany(s => s).ToHashSet(),
+                g => FilterSetsOf(g, g.Player1.BaseClass, filter).SelectMany(s => s),
                 c => c.Class != CardClass.NEUTRAL);
         Exact("Discover SPELL", s => FilterSets(s, CardClass.MAGE, p => p.Type == CardType.SPELL),
             g => Offer(g, new DiscoverTask(DiscoverType.SPELL)), (sets, rng) => DiscoverTask.GetChoices(sets, 3, rng));
@@ -324,7 +325,7 @@ internal static class PoolCacheIsolationProof
         ByClass("RandomMinion class legendary", CardClass.MAGE, CardClass.WARRIOR,
             g => Generated(g, new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY, classAndMultiOnlyFlag: true),
                 Entity.FromCard(g.Player1, Cards.FromId("KAR_096"))),
-            g => Cards.RandomPool(g, PoolDestination.Summon).ClassAndNeutral(g.Player1.HeroClass).Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY).ToHashSet(),
+            g => Cards.RandomPool(g, PoolDestination.Summon).ClassAndNeutral(g.Player1.HeroClass).Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY),
             c => c.Class != CardClass.NEUTRAL);
         // Jeweled Macaw-style race pool from one source in every setting. A summon never rolls its own source.
         var macaw = Cards.FromId("CORE_UNG_912");
