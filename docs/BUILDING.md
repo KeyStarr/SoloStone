@@ -146,6 +146,58 @@ python3 installer/package_linux.py --staged <stage folder> --version <version> -
 It writes `SoloStone-linux-<version>/` and `SoloStone-linux-<version>.tar.gz` into the output folder, which must be
 outside your checkout. The launcher is self-contained, so players need no .NET installed.
 
+## 7. Build for macOS: `SoloStone.app` and `.dmg`
+
+`installer/build-macos.py` builds the self-contained `.NET 10` macOS launcher (`installer/SoloStone.Launcher.Mac`),
+fetches and hash-verifies the macOS loader files from `installer/loader-inputs.macos.json` (Unity Doorstop 4.6.0
+universal `libdoorstop.dylib`, BepInEx 5.4.23.6, and the Unix Unity Mono class libraries), compiles the release plugin
+(`SoloStone.Plugin.dll` + `SabberStoneCore.dll`), and assembles `SoloStone.app`.
+
+On a Mac (Apple Silicon `osx-arm64` or Intel `osx-x64`) with the reference folders from step 1 (on macOS, the game's
+managed DLLs live in `Hearthstone.app/Contents/Resources/Data/Managed`):
+
+```sh
+python3 installer/build-macos.py \
+    --out /tmp/solostone-macos \
+    --version <version> \
+    --rid osx-arm64 \
+    --repo <owner/name> \
+    --client-reference <your macOS Hearthstone folder> \
+    --dmg
+```
+
+What it does:
+- Fetches and SHA-256-verifies every file in `installer/loader-inputs.macos.json` (pass `--loader-cache <dir>` to reuse
+  downloaded archives).
+- Builds the release plugin (`EngineSource=true`, `Installer=true`) and scans `SoloStone.Plugin.dll` for any stray
+  test-hook markers.
+- Compares every payload file by SHA-256 against `--client-reference` to verify that no Hearthstone client file is
+  included in the bundle.
+- Publishes `SoloStone.Launcher.Mac` as a self-contained app (stripping `.pdb` symbols), bundles `NOTICE`, `LICENSE`,
+  `LICENSE-ADDITIONAL-PERMISSION.md`, `LICENSES/`, and `SOURCE.txt` into `Contents/Resources/LEGAL/`, ad-hoc signs
+  `SoloStone.app`, and (with `--dmg`) creates `SoloStone-<version>-macos-<arch>.dmg` containing `SoloStone.app` and an
+  `/Applications` symlink.
+
+To cross-compile `SoloStone.app` on Windows or Linux and finish signing/packaging on macOS, omit `--dmg` on the build
+machine, copy `SoloStone.app` to the Mac, and run:
+
+```sh
+python3 installer/build-macos.py \
+    --staged-app <path to SoloStone.app> \
+    --client-reference <your macOS Hearthstone folder> \
+    --out /tmp/solostone-dmg \
+    --version <version> \
+    --rid osx-arm64 \
+    --dmg
+```
+
+For an unsigned `.dmg` downloaded through a browser, macOS Gatekeeper may quarantine the copied app; clear it after
+dragging to Applications with:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/SoloStone.app
+```
+
 ## Reproducing a release
 
 The release notes record the tool versions and the hash of every reference file that built the download. Our

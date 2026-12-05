@@ -413,8 +413,11 @@ namespace SoloStone
             DoorstopVersion=PlainJson.Str(map,"doorstopVersion"), SourceRevision=PlainJson.Str(map,"sourceRevision"), EngineSha256=PlainJson.Str(map,"engineSha256"),
             PluginSha256=PlainJson.Str(map,"pluginSha256"), Files=PlainJson.Strings(map,"files") };
         public void Verify(string folder) {
+            bool unix = Path.DirectorySeparatorChar == '/';
+            bool loaderOk = unix ? Files != null && Files.ContainsKey("libdoorstop.dylib")
+                : Files != null && Files.ContainsKey("winhttp.dll") && Files.ContainsKey("doorstop_config.ini");
             if (Schema!=1 || string.IsNullOrEmpty(DoorstopVersion) || string.IsNullOrEmpty(SourceRevision)
-                || Files==null || !Files.ContainsKey("winhttp.dll") || !Files.ContainsKey("doorstop_config.ini")
+                || !loaderOk
                 || !Files.ContainsKey("client.config") || !Files.ContainsKey("BepInEx/core/BepInEx.dll")
                 || !Files.ContainsKey("BepInEx/core/BepInEx.Preloader.dll") || !Files.ContainsKey("BepInEx/unstripped_corlib/mscorlib.dll") || !Files.ContainsKey("BepInEx/core/0Harmony.dll")
                 || !Files.ContainsKey(PublicNames.PluginPayloadPath) || !Files.ContainsKey("BepInEx/plugins/SabberStoneCore.dll")
