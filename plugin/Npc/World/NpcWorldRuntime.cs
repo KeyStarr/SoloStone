@@ -30,7 +30,7 @@ public static class NpcWorldRuntime
     // It pins that deck (served even if a later library un-admits it) and names it after the NPC while Active is unset.
     public static Func<string, string> PendingNpcForDeck { get; private set; }
 
-    internal static Action LoadClassicLibrary;
+    internal static bool HasClassicOpponents => ClassicRanked != null && ClassicCasual != null;
 
     public static bool Installed { get { return World != null; } }
 
@@ -122,7 +122,6 @@ public static class NpcWorldRuntime
     public static void Uninstall()
     {
         ClearClassic();
-        LoadClassicLibrary = null;
         NpcWorldHooks.Reset();
         if (clientSeams)
         {

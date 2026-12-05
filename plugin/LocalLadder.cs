@@ -185,7 +185,6 @@ internal static class LocalLadder
             // Every check that can refuse runs first: Begin commits Pending only for a match that is ready to stage.
             bool classic = resolved?.IsClassic == true || selected == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == selected);
             if (selected == LocalDecks.ClassicProofId) casual = true;
-            else if (classic) NpcWorldRuntime.LoadClassicLibrary?.Invoke();
             if (rematch && casual) throw new InvalidOperationException("Rematch unavailable: " + LocalRematch.CasualRefusal);
             if (arena && (rematch || casual || personal)) throw new InvalidOperationException("Arena has no rematch, Casual or saved-deck start.");
             if (arena && (resolved == null || !ReferenceEquals(resolved, LocalDecks.ArenaDeck) || selected != resolved.Id))
@@ -392,7 +391,6 @@ internal static class LocalLadder
     private static LadderMatchmaker LastRankedMatchmaker()
     {
         if (profile.History.LastOrDefault()?.Mode != CasualRules.ClassicRanked) return NpcWorldRuntime.Matchmaker as LadderMatchmaker;
-        NpcWorldRuntime.LoadClassicLibrary?.Invoke();
         return NpcWorldRuntime.ClassicRanked;
     }
 

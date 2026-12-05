@@ -35,8 +35,8 @@ internal static class InstalledClassicCatalog
             throw new InvalidOperationException("The client has no Classic format or collection set.");
         string cache = Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE");
         if (!string.IsNullOrEmpty(cache)) {
-            InstalledClassicDefinitions.InstallCache(cache, (id, dbf) => index.GetCardRecord(id)?.ID == dbf);
-            return "loaded explicit test cache";
+            InstalledClassicDefinitions.InstallPinnedCache(cache, (id, dbf) => index.GetCardRecord(id)?.ID == dbf);
+            return "loaded explicit pinned cache";
         }
         return InstalledClassicDefinitions.InstallPinned(cacheFolder, (id, dbf) => index.GetCardRecord(id)?.ID == dbf, ReadInstalled);
     }

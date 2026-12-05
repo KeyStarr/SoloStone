@@ -67,6 +67,13 @@ namespace SabberStoneCore.Loader
             ClassicMatchCatalog.SetInstalledCatalog(doc);
         }
 
+        public static void InstallPinnedCache(string path, Func<string, int, bool> installed)
+        {
+            var doc = PinnedClassicCatalog.RequirePin(ClassicMatchCatalog.ReadCache(path));
+            CheckInstalledIds(doc, installed);
+            ClassicMatchCatalog.SetInstalledCatalog(doc);
+        }
+
         internal static void CheckInstalledIds(XDocument doc, Func<string, int, bool> installed)
         {
             if (!doc.Root.Elements("Entity").All(e => installed((string)e.Attribute("CardID"), (int)e.Attribute("ID"))))
