@@ -1664,16 +1664,27 @@ internal static class NativeShop
         prerequisiteVersion = NativeShopPurchase.CatalogueVersion; prerequisiteFrame = frame;
         return result;
     }
-    private static string EvaluatePrerequisite()
+    private static void PrepareColdStartOffers()
     {
-        if (!NativeUIProbe.Active || Profile == null) return "local projection not active";
-        if (!GameDbf.IsLoaded) return "shop DBF unavailable";
+        if (!seeded && NativeShopPurchase.Products.Any(p => !NativeEntryValid(p)))
+            NativeShopPurchase.Seed(NativeEntryValid, Refuse);
+    }
+    private static string EvaluatePackPrerequisite()
+    {
+        bool anyPack = false;
         foreach (var product in NativeShopPurchase.Products.Where(p => p.Kind == "Pack"))
         {
+            anyPack = true;
             int booster = FairPackRules.NativeBoosterId(product.PackType);
             var record = GameDbf.Booster.GetRecord(booster);
             if (record == null || string.IsNullOrEmpty(record.StorePrefab)) return "booster " + booster + " store asset reference missing";
         }
+        return anyPack ? null : "no usable pack offers available";
+    }
+    private static string EvaluatePrerequisite()
+    {
+        if (!NativeUIProbe.Active || Profile == null) return "local projection not active";
+        if (!GameDbf.IsLoaded) return "shop DBF unavailable";
         // A GameDbf reload drops injected rows while bundles remain; SellableDeckProductPage would null-deref.
         if (NativeShopPurchase.Products.Any(NativeShopDecks.Missing))
         {
@@ -1681,6 +1692,9 @@ internal static class NativeShop
             // Before seeding, SeedCatalog excludes offers whose records cannot be built.
             if (seeded && NativeShopPurchase.Products.Any(NativeShopDecks.Missing)) return "synthetic deck records missing";
         }
+        PrepareColdStartOffers();
+        string packError = EvaluatePackPrerequisite();
+        if (packError != null) return packError;
         if (CollectionManager.Get() == null || NetCache.Get()?.GetNetObject<NetCache.NetCacheCollection>() == null
             || NetCache.Get().GetNetObject<NetCache.NetCacheCardBacks>() == null) return "collection caches unavailable";
         if (StoreManager.Get() == null || NativeUIProbe.RewardAssetLoader == null) return "store or asset loader unavailable";

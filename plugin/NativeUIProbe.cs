@@ -266,6 +266,8 @@ internal static partial class NativeUIProbe
             finalizer: new HarmonyMethod(typeof(NativeUIProbe), nameof(FinishLocalReorder)));
         foreach (string name in new[] { "AddPendingDeckRename", "AddPendingDeckEdit" })
             Hook(harmony, typeof(CollectionManager), name, nameof(ReadOnly));
+        harmony.Patch(Required(typeof(CollectionManagerDisplay), "CanPasteShareableDeck", new[] { typeof(ShareableDeck), typeof(string).MakeByRefType() }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(AllowClassicClipboardPaste)));
         Hook(harmony, typeof(CollectionManagerDisplay), "CreateDeckFromClipboard", nameof(PlanDeckCodeImport));
         Hook(harmony, typeof(CollectionManagerDisplay), "OnDeckCreatedFromClipboard", nameof(ProjectImportedDeck));
         harmony.Patch(Required(typeof(CollectionManagerDisplay), "CreateDeckFromClipboard"),
@@ -1476,6 +1478,13 @@ internal static partial class NativeUIProbe
                 log.LogInfo("NATIVE_PICKER_FORMAT_REFUSED deck=" + custom.Id + " format=" + format);
                 DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
                     m_headerText = NativeStandardText.FormatDeckHeader, m_text = NativeStandardText.FormatDeckBody(format),
+                    m_responseDisplay = AlertPopup.ResponseDisplay.OK
+                });
+                return;
+            }
+            if (local.IsClassic && !NativeFormatLock.ClassicPlayAvailable) {
+                DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
+                    m_headerText = NativeStandardText.FormatDeckHeader, m_text = "Classic play is not available on this client.",
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK
                 });
                 return;

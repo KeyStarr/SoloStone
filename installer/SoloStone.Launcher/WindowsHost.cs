@@ -147,6 +147,7 @@ namespace SoloStone
                         var outcome=Health.Classify(false,timedOut,timedOut?(int?)null:client.ExitCode);
                         var health=engine.ReportHealth(outcome,timedOut?"The game did not confirm the mod in time.":ExitMessage(client.ExitCode,reports,run,record));
                         if(health.Restored) throw new UpdateRestoredException(health.Message);
+                        if(!string.IsNullOrEmpty(health.Message)) throw new InvalidOperationException(health.Message);
                         throw new InvalidOperationException(client.ExitCode!=0 ? ExitMessage(client.ExitCode,reports,run,record) : "The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.");
                     }
                     LaunchGrant.Remove(reports);
