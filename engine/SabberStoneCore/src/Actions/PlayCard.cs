@@ -66,7 +66,7 @@ namespace SabberStoneCore.Actions
 				// Start play block
 				if (history)
 					game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.PLAY, source.Id, "",
-                        source.ChooseOne && chooseOne > 0 && !UsesChooseBoth(source) ? chooseOne - 1 : 0, target?.Id ?? 0));
+                        source.ChooseOne && chooseOne > 0 && !UsesChooseBoth(source) ? Loader.ChooseOneOrder.ClientIndex(source.Card, chooseOne) : 0, target?.Id ?? 0));
 
 				game.CurrentEventData = new EventMetaData(source, target);
 

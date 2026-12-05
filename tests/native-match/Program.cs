@@ -1723,7 +1723,8 @@ internal static partial class Program
                     .SetEquals(legal.Where(task => task.ChooseOne <= 0 && task.ActionTarget != null).Select(task => task.ActionTarget.Id)), "Standard card legal native targets: " + id);
                 if (source.ChooseOne && !owner.ChooseBoth)
                 {
-                    var branches = legal.Select(task => task.ChooseOne).Where(branch => branch > 0).Distinct().OrderBy(branch => branch).ToArray();
+                    var branches = legal.Select(task => task.ChooseOne).Where(branch => branch > 0).Distinct()
+                        .OrderBy(branch => SabberStoneCore.Loader.ChooseOneOrder.ClientIndex(source.Card, branch)).ToArray();
                     Check(option.SubOptions.Count == branches.Length, "Standard Choose One native branches: " + id);
                     for (int branch = 0; branch < option.SubOptions.Count; branch++)
                         Check(option.SubOptions[branch].Id == source.ChooseOnePlayables[branches[branch] - 1].Id

@@ -43,6 +43,7 @@ internal static partial class Program
             ["--hero-replacement-only"] = HeroReplaceHistoryProof.Run,
             ["--wild-fx-history-only"] = WildFxHistoryProof.Run,
             ["--weapon-equip-history-only"] = WeaponEquipHistoryProof.Run,
+            ["--classic-only"] = ClassicMatchTests.Run,
         };
         var unknown = args.Where(arg => !slices.ContainsKey(arg)).ToArray();
         if (unknown.Length != 0) throw new ArgumentException("Unknown argument: " + string.Join(" ", unknown));

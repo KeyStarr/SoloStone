@@ -35,6 +35,8 @@ namespace SabberStoneCore.Model
             cards["EX1_408"].PoweredUpWhen(MortalStrike);
             cards["EX1_409"].PoweredUpWhen(WeaponEquipped);
             cards["EX1_625"].PoweredUpWhen(InShadowform);
+            cards["EX1_539"].PoweredUpWhen(ControlsBeast); // Kill Command: 5 damage with a Beast (its power's condition).
+            PoweredUp.InheritClassic(cards);
         }
     }
 }

@@ -88,7 +88,8 @@ namespace SabberStoneCore.Kettle
 				};
 				result.PowerOptionList.Add(mainOption);
 
-				for (int i = 1; i < 3; i++)
+				// Offered in the client's printed order (ChooseOneOrder); the native side maps a pick back by entity id.
+				foreach (int i in Loader.ChooseOneOrder.Branches(playCards.First(p => p.Source.Id == sourceId).Source.Card))
 				{
 					var subOptions = playCards.Where(p => p.Source.Id == sourceId && p.ChooseOne == i).ToList();
 					if (subOptions.Any())

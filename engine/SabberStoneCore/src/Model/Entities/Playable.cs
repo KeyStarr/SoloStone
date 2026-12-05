@@ -374,7 +374,7 @@ namespace SabberStoneCore.Model.Entities
                     deathId: activation == PowerActivation.DEATHRATTLE ? (fromDeath ? Id : -Id) : 0, historyCast: historyCast,
                     triggerKeyword: activation == PowerActivation.DEATHRATTLE ? (int)GameTag.DEATHRATTLE : (int?)null,
                     subOption: activation != PowerActivation.DEATHRATTLE && source.ChooseOne && source.ChooseOnePlayables != null
-                        ? Array.IndexOf(source.ChooseOnePlayables, this) : -1);
+                        ? Loader.ChooseOneOrder.ClientIndex(source.Card, Array.IndexOf(source.ChooseOnePlayables, this) + 1) : -1);
 			}
 			else
 				Game.TaskQueue.Enqueue(in task, Controller, this, target,
@@ -404,6 +404,7 @@ namespace SabberStoneCore.Model.Entities
 		public virtual void Destroy()
 		{
             if (Actions.DrawReplacementRules.DestroyOffboard(this)) return;
+            Kettle.PowerHistory.NameSelected(this); // a selected destroy (Deadly Shot) names its victim first
 			ToBeDestroyed = true;
 			Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"{this} just got set to be destroyed.");
 			//return this;
