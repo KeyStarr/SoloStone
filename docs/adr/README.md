@@ -12,6 +12,7 @@ settled questions and contributors can understand the project's constraints befo
 |---|---|---|---|
 | [0001](0001-in-process-patching-over-local-server.md) | Modify the client in-process instead of implementing a local network server | Accepted | 2026-12-05 |
 | [0002](0002-retail-client-version-policy.md) | Track the latest retail client version and upgrade copies cleanly | Accepted | 2026-12-05 |
+| [0003](0003-legacy-solo-adventures.md) | Support reimagined legacy solo adventures behind clean seams | Accepted | 2026-12-05 |
 
 ## Rules
 
