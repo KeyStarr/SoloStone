@@ -110,21 +110,20 @@ internal static class OptionsPanelLayout
         return plan;
     }
 
-    // Options' Other group: where the SoloStone Options plank may go, best first. `shake` is Disable Screen Shake, `above` the
-    // hidden spectator row over it (its native slot), `slot` the hidden Miscellaneous plank under it (null when the client has
-    // none), `plank` the plank's size. "above": in the spectator slot right under the Other header (fills the empty gap above
-    // Screen Shake). "below": in Miscellaneous's slot under Screen Shake. The plank never comes closer to Screen Shake than a
-    // tenth of its height.
-    internal const float ShakeGap = .1f;
-    internal static List<KeyValuePair<string, PanelRect>> ButtonSlots(PanelRect shake, PanelRect above, PanelRect? slot, float plankWidth, float plankHeight)
+    // Options' Other group: where the two planks may go, best first. `shake` is Enable Screen Shake (already shifted up into
+    // the hidden spectator slot under Other when present), `above` is that spectator slot, `slot` the hidden Miscellaneous plank
+    // (for horizontal column alignment), `plank` the size of one of our planks. "below": SoloStone Options then Tracker Options
+    // directly under Enable Screen Shake. "around": fallback with SoloStone Options above Screen Shake and Tracker Options below.
+    internal const float ShakeGap = .1f, PlankGap = .25f;
+    internal static List<KeyValuePair<string, PanelRect[]>> ButtonSlots(PanelRect shake, PanelRect above, PanelRect? slot, float plankWidth, float plankHeight)
     {
         float x = (slot ?? shake).CenterX - plankWidth / 2;
-        float under = Math.Min(slot?.CenterY ?? shake.Y - plankHeight, shake.Y - plankHeight * ShakeGap - plankHeight / 2);
+        float under = shake.Y - plankHeight * PlankGap - plankHeight / 2;
         float over = Math.Max(above.CenterY, shake.Top + plankHeight * ShakeGap + plankHeight / 2);
         PanelRect At(float middle) => new PanelRect(x, middle - plankHeight / 2, plankWidth, plankHeight);
-        return new List<KeyValuePair<string, PanelRect>> {
-            new KeyValuePair<string, PanelRect>("above", At(over)),
-            new KeyValuePair<string, PanelRect>("below", At(under))
+        return new List<KeyValuePair<string, PanelRect[]>> {
+            new KeyValuePair<string, PanelRect[]>("below", new[] { At(under), At(under - plankHeight * (1 + PlankGap)) }),
+            new KeyValuePair<string, PanelRect[]>("around", new[] { At(over), At(under) })
         };
     }
 }

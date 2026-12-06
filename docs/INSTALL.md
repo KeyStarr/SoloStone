@@ -133,9 +133,9 @@ yours, the SoloStone version, update status, **Play**, **Roll back**, the update
 
 ## SoloStone settings in Options
 
-The game's **Options** has an extra button in its Other group: **SoloStone Options**. It opens a window like the one
-**Sound Options** opens (with **Tracker Options** inside it). **Back** or Escape returns to the previous window, and
-**Done** or a click outside closes it.
+The game's **Options** has two extra buttons in its Other group: **SoloStone Options** and **Tracker Options**. Each
+opens a window like the one **Sound Options** opens. **Back** or Escape returns to Options, and **Done** or a click
+outside the window closes it.
 
 **SoloStone Options** holds these. Turn Timer, NPC Deck Guess, Show Plain Cards, and Show Opponents' Pets take effect
 from the next match. Language and UI Mode apply on the next start. The other settings change at once.
@@ -152,10 +152,9 @@ from the next match. Language and UI Mode apply on the next start. The other set
 - **Pace: <tier>** opens the Pace page, and its **Back** returns to this window. The button is hidden during a match.
 - **Language: <name>** is covered under "Game language" below.
 - **UI Mode: <mode>** switches between **Desktop**, **Tablet**, and **Phone** layouts on the next start.
-- **Tracker Options** opens the match overlay switches; its **Back** returns to this window.
 - **Restore Starter Decks** appears only while you have a starter deck hidden.
 
-**Tracker Options** (inside **SoloStone Options**) turns the match overlays on and off. All overlays start **off by default**; use **Enable All / Disable All** to flip them all at once, or toggle each one individually. One column has Countdown, Deck Tracker, Opponent Tracker,
+**Tracker Options** turns the match overlays on and off. All overlays start **off by default**; use **Enable All / Disable All** to flip them all at once, or toggle each one individually. One column has Countdown, Deck Tracker, Opponent Tracker,
 Attack Counter, Secret Helper and Card History. The other has the deck tracker's Card Art, Deck Stats and Mulligan
 Guide, then Hand Chips and Counter Chips. A change applies at once.
 
@@ -187,7 +186,7 @@ in the new one. You can switch Battle.net back afterwards: the copy keeps the fi
 
 ## Match overlays
 
-All match overlays are **off by default**. Turn them all on at once with **Enable All** (or toggle individual overlays) in **Options → SoloStone Options → Tracker Options**:
+All match overlays are **off by default**. Turn them all on at once with **Enable All** (or toggle individual overlays) in **Options → Tracker Options**:
 
 - **Deck Tracker** lists the cards still in your deck down the right edge of the screen, under the deck's name. It
   counts only cards you have seen leave or enter your deck, so a card shuffled in face down shows as "Unknown card".
