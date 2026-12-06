@@ -12,6 +12,32 @@ internal static partial class Program
 {
     private static void CompanionAndLarvaProjection()
     {
+        foreach (bool bot in new[] { false, true })
+        foreach (var id in new[] { "MEND_300", "MEND_303", "MEND_307" })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var player = match.Game.CurrentPlayer;
+            var old = CompanionRules.Roster(player);
+            var source = Generic.DrawCard(player, Cards.FromId(id));
+            FlushHistory(match);
+            int cursor = capture.WirePackets.Count;
+            InvokeProcess(match, PlayCardTask.Any(player, source));
+            FlushHistory(match);
+            var rows = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToArray();
+            var previews = rows.Where(row => row.HasMetaData && (int)row.MetaData.Type == (int)MetaDataType.SHOW_BIG_CARD)
+                .Select(row => row.MetaData.Info.Single()).ToArray();
+            Check(previews.Distinct().Count() == 3 && previews.Length == 3, id + " presents every companion slot");
+            var roster = CompanionRules.Roster(player);
+            for (int i = 0; i < previews.Length; i++)
+            {
+                var actor = rows.TakeWhile(row => !(row.HasMetaData && row.MetaData.Info.Contains(previews[i])))
+                    .Single(row => row.HasFullEntity && row.FullEntity.Entity == previews[i]).FullEntity;
+                Check(actor.Name == roster[i] && actor.Tags.Any(tag => tag.Name == (int)GameTag.TRANSFORMED_FROM_CARD
+                    && tag.Value == Cards.FromId(old[i]).AssetId), id + " names both sides of the transformation");
+            }
+            var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(packet => (IReadOnlyList<PowerHistoryData>)packet.List));
+            Check(faults.Count == 0, id + " native admission: " + string.Join("; ", faults));
+        }
         for (int i = 1; i <= 11; i++)
         {
             var capture = new Capture(); var match = StartAtHumanTurn(capture);

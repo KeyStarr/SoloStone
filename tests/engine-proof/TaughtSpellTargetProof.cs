@@ -84,8 +84,31 @@ internal static class TaughtSpellTargetProof
             int randomEvents = 0;
             g.RandomHappenedEvent += (_, _) => randomEvents++;
             PlayEntity(g, p, token, enemy);
-            Check((enemy.Damage == 1 || enemy.Damage == 3) && randomEvents == 1,
-                id + " chooses a Wrath mode and keeps the chosen target");
+            if (id == "MEND_046t")
+            {
+                Check(enemy.Damage == 0 && p.Choice?.Choices.Count == 2, "carved Wrath waits for a mode");
+                PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+                Check(enemy.Damage == 3 && randomEvents == 0, "chosen Wrath mode keeps the original target");
+            }
+            else
+                Check((enemy.Damage == 1 || enemy.Damage == 3) && randomEvents == 1,
+                    id + " chooses a Wrath mode and keeps the chosen target");
+        }
+        var carved = ImbueProof.Make(CardClass.DRUID);
+        var treant = Add(carved.Player1, "MEND_046t");
+        Teach(treant, "CORE_TSC_650");
+        PlayEntity(carved, carved.Player1, treant);
+        Check(carved.Player1.BoardZone.Count == 1, "Flipper Friends waits for the Treant's choice");
+        foreach (bool orca in new[] { true, false })
+        {
+            var next = orca ? carved.CloneExact(history: true) : Game.LoadSnapshot(carved.SaveSnapshot());
+            var p = next.Player1;
+            var offers = p.Choice.Choices.Select(id => next.IdEntityDic[id]).ToArray();
+            Check(offers.Select(option => option.Card.Id).SequenceEqual(new[] { "TSC_650a", "TSC_650d" }),
+                "carved Flipper Friends offers Orca and Otters after restoring a pending play");
+            PlayerDecisionProof.Answer(next, offers[orca ? 0 : 1].Id);
+            Check(p.BoardZone.Count(m => m.Card.Id == (orca ? "TSC_650t" : "TSC_650t4")) == (orca ? 1 : 6)
+                && p.GraveyardZone.Count(c => c.Card.Id == "CORE_TSC_650") == 1, "selected branch casts Flipper Friends once");
         }
         var randomGame = ImbueProof.Make(CardClass.DRUID);
         Summon(randomGame.Player2, "CS2_182");

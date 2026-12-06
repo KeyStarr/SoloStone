@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using PegasusGame;
@@ -48,6 +49,29 @@ internal static partial class Program
                     && e.TagChange.Tag == (int)GameTag.CARD_TARGET && e.TagChange.Value == chosen.Id),
                 id + " cast Hex CARD_TARGET reaches serialized wire for " + (bot ? "NPC" : "human"));
             capture.SerializeAll();
+        }
+        foreach (bool orca in new[] { true, false })
+        {
+            var (match, capture) = AnimationMatch();
+            var g = match.Game; var p = g.Player1;
+            var treant = EngineEntity.FromCard(p, Cards.FromId("MEND_046t"), zone: p.HandZone);
+            var carved = PayloadRules.StoreCard(treant, 1, Cards.FromId("CORE_TSC_650"),
+                PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowOwner);
+            treant[GameTag.TAG_SCRIPT_DATA_NUM_1] = carved.Id;
+            FlushFieldHistory(match);
+            InvokeProcess(match, PlayCardTask.Any(p, treant));
+            FlushFieldHistory(match);
+            Check(p.Choice != null && p.BoardZone.Count == 1, "carved spell waits for an answer");
+            typeof(NativeMatch).GetMethod("SendHumanChoice", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(match, null);
+            var choice = capture.Last<EntityChoices>(17);
+            Check(choice.Entities.Select(id => g.IdEntityDic[id].Card.Id).SequenceEqual(new[] { "TSC_650a", "TSC_650d" }),
+                "native Treant picker names the Orca and Otters options");
+            match.SendChoices(choice.Id, new List<int> { choice.Entities[orca ? 0 : 1] });
+            Check(p.Choice == null && p.BoardZone.Count(m => m.Card.Id == (orca ? "TSC_650t" : "TSC_650t4")) == (orca ? 1 : 6),
+                "native chosen Flipper Friends branch resolves");
+            var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(packet =>
+                (IReadOnlyList<PowerHistoryData>)packet.List));
+            Check(faults.Count == 0, "carved Choose One admission: " + string.Join("; ", faults));
         }
         Console.WriteLine("PASS taught spell native options: Treant/Pupil chosen Hex, human/NPC");
     }
