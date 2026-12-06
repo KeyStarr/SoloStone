@@ -389,6 +389,8 @@ var hooks = new[] {
     ("BnetBarMenuButton", "ShowGameMenuTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
     ("RankedPlayDisplay", "ShowMedalTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
     ("RankedPlayDisplay", "ShowChestTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
+    ("ManaCrystalMgr", "Start", "NativeTouchUiOption", "DisablePhoneManaTrayShadows"),
+    ("ManaCrystalMgr", "UpdateLayout", "NativeTouchUiOption", "DisablePhoneManaTrayShadows"),
     ("InputManager", "HandleRightMouseUp", "NativeTouchUiOption", "BeforeRightClickClose"),
     ("InputManager", "HandleRightMouseUp", "NativeTouchUiOption", "AfterRightClickClose"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),

@@ -574,6 +574,7 @@ F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_lastObjectTwoFingerDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_touchedDownOnSmallHand	*
 F	Assembly-CSharp	LocalOptions	m_path	*
+F	Assembly-CSharp	ManaCrystalMgr	manaTrayPhone	SlidingTray
 F	Assembly-CSharp	MassDisenchant	m_disenchantButton	NormalButton
 F	Assembly-CSharp	MassPackOpeningSummary	m_cards	*
 F	Assembly-CSharp	MassPackOpeningSummary	m_numPacksOpened	*
@@ -2072,6 +2073,8 @@ M	Assembly-CSharp	LuckyDrawButton	OnEnable	System.Void() | M	Assembly-CSharp	Luc
 M	Assembly-CSharp	LuckyDrawButton	SetButtonEnabledAndVisible	System.Void(System.Boolean) | M	Assembly-CSharp	LuckyDrawButton	RefreshData	System.Boolean()
 M	Assembly-CSharp	LuckyDrawButton	ShowLuckyDraw	*
 M	Assembly-CSharp	LuckyDrawButtonController	Show	*
+M	Assembly-CSharp	ManaCrystalMgr	Start	()
+M	Assembly-CSharp	ManaCrystalMgr	UpdateLayout	()
 M	Assembly-CSharp	MassDisenchant	BlockUI	*
 M	Assembly-CSharp	MassDisenchant	Get	MassDisenchant()
 M	Assembly-CSharp	MassDisenchant	UpdateContents	*
@@ -3077,10 +3080,12 @@ M	UnityEngine.CoreModule	UnityEngine.Renderer	get_enabled	System.Boolean()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	get_forceRenderingOff	System.Boolean()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	get_isVisible	System.Boolean()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	get_material	UnityEngine.Material()
+M	UnityEngine.CoreModule	UnityEngine.Renderer	get_shadowCastingMode	UnityEngine.Rendering.ShadowCastingMode()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	get_sharedMaterial	UnityEngine.Material()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	get_sortingOrder	System.Int32()
 M	UnityEngine.CoreModule	UnityEngine.Renderer	set_enabled	System.Void(System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Renderer	set_forceRenderingOff	System.Void(System.Boolean)
+M	UnityEngine.CoreModule	UnityEngine.Renderer	set_shadowCastingMode	System.Void(UnityEngine.Rendering.ShadowCastingMode)
 M	UnityEngine.CoreModule	UnityEngine.Renderer	set_sharedMaterial	System.Void(UnityEngine.Material)
 M	UnityEngine.CoreModule	UnityEngine.Resources	FindObjectsOfTypeAll	!!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Screen	get_height	System.Int32()
@@ -3808,6 +3813,7 @@ T	Assembly-CSharp	LeagueRankDbfRecord
 T	Assembly-CSharp	LoadingScreen		
 T	Assembly-CSharp	LocalOptions		
 T	Assembly-CSharp	LuckyDrawButton		
+T	Assembly-CSharp	ManaCrystalMgr		
 T	Assembly-CSharp	MassDisenchant		
 T	Assembly-CSharp	MatchingPopupDisplay		
 T	Assembly-CSharp	MedalInfoTranslator		
@@ -4122,6 +4128,7 @@ T	UnityEngine.CoreModule	UnityEngine.RectOffset
 T	UnityEngine.CoreModule	UnityEngine.RenderTexture		
 T	UnityEngine.CoreModule	UnityEngine.RenderTextureFormat		
 T	UnityEngine.CoreModule	UnityEngine.Renderer		
+T	UnityEngine.CoreModule	UnityEngine.Rendering.ShadowCastingMode		
 T	UnityEngine.CoreModule	UnityEngine.Resources		
 T	UnityEngine.CoreModule	UnityEngine.Screen		
 T	UnityEngine.CoreModule	UnityEngine.Shader		

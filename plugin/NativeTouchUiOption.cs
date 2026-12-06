@@ -104,6 +104,13 @@ internal static class NativeTouchUiOption
                         harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "ShowChestTooltip", Type.EmptyTypes), prefix: skipTooltip);
                     }
                     catch (Exception error) { log?.LogWarning("UI_MODE phone hover tooltips unavailable: " + error.Message); }
+                    try
+                    {
+                        var noShadows = new HarmonyMethod(typeof(NativeTouchUiOption), nameof(DisablePhoneManaTrayShadows));
+                        harmony.Patch(AccessTools.Method(typeof(ManaCrystalMgr), "Start", Type.EmptyTypes), postfix: noShadows);
+                        harmony.Patch(AccessTools.Method(typeof(ManaCrystalMgr), "UpdateLayout", Type.EmptyTypes), postfix: noShadows);
+                    }
+                    catch (Exception error) { log?.LogWarning("UI_MODE phone mana tray shadows unavailable: " + error.Message); }
                 }
             }
             log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
@@ -309,6 +316,14 @@ internal static class NativeTouchUiOption
         && __1 != null && __1.linkedCard != null && __1.linkedCard.GetZone() == hand);
 
     private static bool SkipPhoneHoverTooltip() => !UniversalInputManager.UsePhoneUI;
+
+    private static void DisablePhoneManaTrayShadows(ManaCrystalMgr __instance)
+    {
+        if (!UniversalInputManager.UsePhoneUI || __instance == null || __instance.manaTrayPhone == null) return;
+        foreach (var renderer in __instance.manaTrayPhone.GetComponentsInChildren<Renderer>(true))
+            if (renderer.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off)
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
 
     private static void BeforeRightClickClose(InputManager __instance)
     {
