@@ -34,9 +34,9 @@ internal static partial class Program
             WirePackets.Add((id, stream.ToArray()));
             Packets.Add((id, message));
         }
-        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0)
+        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0, int end = int.MaxValue)
         {
-            foreach (var packet in WirePackets.Skip(cursor).Where(p => p.Id == 19))
+            foreach (var packet in WirePackets.Skip(cursor).Take(end - cursor).Where(p => p.Id == 19))
             {
                 using var stream = new MemoryStream(packet.Bytes);
                 var history = new PowerHistory();
@@ -81,6 +81,9 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
+        if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
+        if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
         if (args.Contains("--softlock-only")) { NativeMatch.ClockFreeBot = true; ForefatherGuessNative(); AnnouncerRewindDeathKnightNative(); ForefatherFromDiscoverNative(); ForefatherNpcGuessNative(); NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative(); GlimmerrootGuessNative(); TimedChoiceCompletionNative(); return; }
         if (args.Contains("--ledgerline-only")) { NativeMatch.ClockFreeBot = true; NpcWorldIntegrationTests.LedgerlineForefatherGuess(); return; }
@@ -135,6 +138,8 @@ internal static partial class Program
         if (args.Contains("--powered-up-inventory-only")) { PoweredUpInventory.ValidateClassifications(); return; }
         if (args.Contains("--run-staging-only")) { NativeMatch.ClockFreeBot = true; RunEncounterMatch(); RejectedScenarioDropsItsEncounter(); return; }
         if (args.Contains("--run-admission-only")) { NativeMatch.ClockFreeBot = true; RunTreasureAdmission(); FinishAdmissionSweep(); return; }
+        if (args.Contains("--freeze-regressions-only")) { NativeMatch.ClockFreeBot = true; FreezeRegressions(); return; }
+        if (args.Contains("--choice-admission-only")) { NativeMatch.ClockFreeBot = true; ChoiceAdmission(); return; }
         if (args.Contains("--admission-only")) { NativeMatch.ClockFreeBot = true; NativeAdmissionSweep(); return; }
         if (args.Contains("--empty-triggers-only")) { EmptyTriggerPresentation(); return; }
         if (args.Contains("--conditional-deathrattle-only")) { ConditionalDeathrattlePresentation(); return; }
@@ -152,6 +157,7 @@ internal static partial class Program
             ConcedeFinishesThroughEngine(); NpcConcedeForTestWinsThroughEngine(); LoseForTestIsAPlainLoss();
             Console.WriteLine("PASS engine-ending tests: human concede, NPC concede and fault handling, plain loss"); return;
         }
+        if (args.Contains("--sandbox-stage-only")) { NativeMatch.ClockFreeBot = true; SandboxStageNative(); return; }
         if (args.Contains("--debug-scenario-only")) { NativeMatch.ClockFreeBot = true; DebugScenarioTests(); return; }
         if (args.Contains("--turn-timer-only")) { PlayerTurnTimerTests(); return; }
         if (args.Contains("--npc-rope-only")) { NpcRopeClock(); return; }
@@ -171,6 +177,7 @@ internal static partial class Program
         RewindPresentationTags();
         CoinFlipTests();
         DebugScenarioTests();
+        SandboxStageNative();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");
         HeroSkinPresentationTests();
@@ -262,6 +269,8 @@ internal static partial class Program
         GeneratedShuffleHistory();
         ShuffleBatchHistory();
         ModernSubSpellHistory();
+        FreezeRegressions();
+        ChoiceAdmission();
         ChooseOneSubOptionHistory();
         TerminalDiscoverSpellLifecycle();
         TemporaryVisualHistory();
@@ -293,6 +302,7 @@ internal static partial class Program
         OverloadManaParity();
         PrintedCardTags();
         JadeGolemProjection();
+        DeathwingTierTextHistory();
         if (args.Contains("--printed-tags-only")) return;
         if (args.Contains("--history-fields-only"))
         {
@@ -606,7 +616,7 @@ internal static partial class Program
     }
 
     private static readonly Lazy<HashSet<string>> PinnedClientIds = new Lazy<HashSet<string>>(() => {
-        using var file = File.OpenRead("data/carddb/37.0.0.254477/cards.json.gz");
+        using var file = File.OpenRead(ClientTestInputs.CardDatabase);
         using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
         using var export = System.Text.Json.JsonDocument.Parse(gzip);
         return export.RootElement.GetProperty("cards").EnumerateArray()
@@ -1579,7 +1589,7 @@ internal static partial class Program
 
     private static void StandardBatchLoanerTransport(bool admissionOnly = false, string admissionCard = null)
     {
-        using var input = File.OpenRead("data/carddb/37.0.0.254477/cards.json.gz");
+        using var input = File.OpenRead(ClientTestInputs.CardDatabase);
         using var gzip = new GZipStream(input, CompressionMode.Decompress);
         using var export = JsonDocument.Parse(gzip);
         var definitions = export.RootElement.GetProperty("cards").EnumerateArray()
@@ -1606,7 +1616,7 @@ internal static partial class Program
             }
         }
         Check(NativeMatch.TransportCardId("DS1h_292") == "HERO_05bp", "Hunter hero power uses the native identity");
-        var standardLoaners = LocalDecks.TestLoaners.ToArray();
+        var standardLoaners = LocalDecks.TestLoaners.Where(deck => !deck.IsClassic).ToArray();
         Check(standardLoaners.Length == 105, "all 105 test loaners reach native transport");
         var transportIds = standardLoaners.SelectMany(deck => deck.CardIds).Distinct(StringComparer.Ordinal).ToArray();
         // Preserve the three pre-existing historical compatibility seats; new Past modules stay generated-only.
@@ -1743,6 +1753,7 @@ internal static partial class Program
                 for (int decisions = 0; owner.Choice != null && decisions < 10; decisions++)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     owner = game.ControllerById(owner.Id);
                 }
@@ -1778,6 +1789,7 @@ internal static partial class Program
                 if (match.Game.Player1.Choice != null)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                 }
                 else PlayBestPacketAction(match, capture.Last<AllOptions>(14));
@@ -1856,6 +1868,7 @@ internal static partial class Program
                 {
                     var choice = capture.Last<EntityChoices>(17);
                     if (choice.ChoiceType == (int)ChoiceType.GENERAL) discovers++;
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     continue;
                 }

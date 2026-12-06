@@ -63,7 +63,7 @@ namespace SabberStoneCore.Tasks
 					ReadOnlySpan<Minion> minions = p.Controller.BoardZone.GetSpan();
 					Span<int> notContained = stackalloc int[4];
 					int k = 0;
-					var entourage = LegacyGenerationV1.Entourage(p.Card);
+					var entourage = p.Game.FormatType == FormatType.FT_CLASSIC ? p.Card.Entourage : LegacyGenerationV1.Entourage(p.Card);
 					for (int i = 0; i < entourage.Length; i++)
 					{
 						string id = entourage[i];
@@ -71,7 +71,7 @@ namespace SabberStoneCore.Tasks
 						for (int j = 0; j < minions.Length; j++)
 						{
 							Minion m = minions[j];
-							if (id == m.Card.Id)
+							if (id == m.Card.Id || p.Game.FormatType == FormatType.FT_CLASSIC && m.Card.Id == "VAN_" + id)
 							{
 								flag = true;
 								break;
@@ -501,7 +501,7 @@ namespace SabberStoneCore.Tasks
 
 		public static ISimpleTask ExplosiveRunes
 			=> ComplexTask.Create(
-				new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsNotDead, SelfCondition.IsNotUntouchable),
+				new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
 				new FlagTask(true, ComplexTask.Secret(
 					new IncludeTask(EntityType.SOURCE),
 					new IncludeTask(EntityType.EVENT_SOURCE, null, true),

@@ -418,6 +418,12 @@ namespace SabberStoneCore.Model
         internal void SetPrintedCharge(bool charge)
         { Charge = charge; if (charge) Tags[GameTag.CHARGE] = 1; else Tags.Remove(GameTag.CHARGE); }
 
+        internal void SetPrintedSpellPower(int amount)
+        { SpellPower = amount; Tags[GameTag.SPELLPOWER] = amount; }
+
+        internal void SetPrintedCantAttack()
+        { CantAttack = true; Tags[GameTag.CANT_ATTACK] = 1; }
+
         internal void SetPrintedLifesteal(bool lifesteal)
         { LifeSteal = lifesteal; if (lifesteal) Tags[GameTag.LIFESTEAL] = 1; else Tags.Remove(GameTag.LIFESTEAL); }
 
@@ -455,6 +461,9 @@ namespace SabberStoneCore.Model
 			PlayAvailabilityPredicate = original.PlayAvailabilityPredicate;
 			MustHaveTargetToPlay = original.MustHaveTargetToPlay;
 			TargetingType = original.TargetingType;
+			// A behaviour copy is the same card body (Watfin's mutated offers, reprints): its Dormant definition
+			// travels with it, or a copied Dormant minion would enter play active (#328).
+			Dormant = original.Dormant;
 		}
 
 		internal void SetPlayRequirements(Dictionary<PlayReq, int> playReqs)
