@@ -62,6 +62,7 @@ static partial class Program
             FinalRoundRecovery(temp);
             FinalRoundHealth(temp);
             LastRoundTests(temp);
+            LinuxTests(temp);
             ElevationSourceRegressions();
             LaunchHandshakeTests(temp);
             PreflightRegressions(temp);
