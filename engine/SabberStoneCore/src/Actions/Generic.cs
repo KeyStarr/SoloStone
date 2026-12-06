@@ -656,8 +656,7 @@ namespace SabberStoneCore.Actions
 
 				if (newCard.ChooseOne || EitherSideRules.Supports(newCard))
 				{
-                    p.ChooseOnePlayables = ChooseOneOptions.Create(c, p, c.Game.History || EitherSideRules.Supports(newCard),
-                        c.Game.LegacyTwoBranchReplay);
+                    p.ChooseOnePlayables = ChooseOneOptions.Create(c, p, true, c.Game.LegacyTwoBranchReplay);
 				}
 
 				//switch (p.Zone.Type)
