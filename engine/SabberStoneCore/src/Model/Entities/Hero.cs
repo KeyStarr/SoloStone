@@ -117,7 +117,7 @@ namespace SabberStoneCore.Model.Entities
 				SingleTask: SetGameTagTask { Tag: GameTag.EXHAUSTED, Amount: 0, Type: EntityType.HERO }
 			};
 
-		internal int AttackLimit => HasUnlimitedWeaponAttacks ? int.MaxValue : Actions.CombatRules.AttackLimit(this);
+		public int AttackLimit => HasUnlimitedWeaponAttacks ? int.MaxValue : Actions.CombatRules.AttackLimit(this);
 
 		internal void UpdateAttackReadinessAfterAttackLimitChange(int previousLimit)
 		{
