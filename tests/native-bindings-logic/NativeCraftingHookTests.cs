@@ -1008,7 +1008,8 @@ internal static partial class NativeCrafting
         Assert(ledger.Commits == 0 && ledger.OwnedCount(classicLegendary) == 4 && ledger.OwnedCount(classicCommon) == 3 && Popups.Count == 1,
             "CommitMass refuses to sell behind an incomplete preview");
 
-        // Stale preview mismatch: ledger changes between PreviewMass and CommitMass -> CommitMass refuses instead of selling unpreviewed cards.
+        // Stale preview mismatch (added card or changed quantity): CommitMass refuses, keeps button disabled through
+        // recovery and MassUnblocked, and reopening the dialog (PreviewMass) refreshes the snapshot and allows commit.
         ledger = ResetHooks();
         ledger.Counts[classicCommon] = 3;
         previewList = new List<CollectibleCard> {
@@ -1019,8 +1020,39 @@ internal static partial class NativeCrafting
         Assert(previewList.Count == 1 && MassDisenchant.Get().m_disenchantButton.Enabled, "initial preview valid");
         ledger.Counts[classicLegendary] = 4; // unpreviewed extra added before commit
         CommitMass();
-        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicLegendary) == 4 && ledger.OwnedCount(classicCommon) == 3 && Popups.Count == 1,
-            "CommitMass refuses when ledger extras no longer match the displayed preview");
+        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicLegendary) == 4 && ledger.OwnedCount(classicCommon) == 3 && Popups.Count == 1
+            && !MassDisenchant.Get().m_disenchantButton.Enabled,
+            "CommitMass refuses when ledger extras no longer match the displayed preview and disables button");
+        MassUnblocked(false);
+        Assert(!MassDisenchant.Get().m_disenchantButton.Enabled,
+            "MassUnblocked keeps button disabled after stale-preview refusal");
+
+        // Quantity change on the same card also refuses, stays disabled until PreviewMass reopens, then commits.
+        ledger = ResetHooks();
+        ledger.Counts[classicCommon] = 3; CollectionManager.Get().Counts[classicCommon] = 3;
+        previewList = new List<CollectibleCard> {
+            new() { CardId = classicCommon, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 3, DefaultMaxCopiesPerDeck = 2 }
+        };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        ledger.Counts[classicCommon] = 4; // quantity drifted after preview
+        CommitMass();
+        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicCommon) == 4 && Popups.Count == 1
+            && !MassDisenchant.Get().m_disenchantButton.Enabled,
+            "CommitMass refuses quantity drift on the same card and disables button");
+        MassUnblocked(false);
+        Assert(!MassDisenchant.Get().m_disenchantButton.Enabled, "MassUnblocked keeps button disabled after quantity-drift refusal");
+        Popups.Clear();
+        previewList = new List<CollectibleCard> {
+            new() { CardId = classicCommon, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 4, DefaultMaxCopiesPerDeck = 2 }
+        };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        Assert(previewList.Count == 1 && previewList[0].IsCraftableDisenchantCount == 2 && MassDisenchant.Get().m_disenchantButton.Enabled,
+            "reopening PreviewMass clears stale state and previews updated quantity");
+        CommitMass();
+        Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCommon) == 2 && ledger.DustBalance == 1040 && Popups.Count == 0,
+            "CommitMass succeeds cleanly after reopening PreviewMass");
 
         // Golden-only Classic duplicates: neither mass selection nor PreviewMass nor HasMassExtras lights up.
         ledger = ResetHooks();

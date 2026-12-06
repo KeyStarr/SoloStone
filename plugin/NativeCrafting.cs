@@ -815,7 +815,10 @@ internal static class NativeCrafting
             if (preview == null || !preview.Ok) throw new InvalidOperationException(preview?.Error ?? "Mass disenchant refused.");
             if (massPreviewed != null && (preview.Cards.Count != massPreviewed.Count
                 || preview.Cards.Any(card => !massPreviewed.TryGetValue(card.CardId, out int shown) || shown != checked(-card.CountDelta))))
+            {
+                massPreviewIncomplete = true;
                 throw new InvalidOperationException("Mass disenchant preview is out of date. Reopen the collection and try again.");
+            }
             ids = preview.Cards.Select(card => card.CardId).ToArray();
             if (!TryMassTotals(preview.Cards.Select(card => {
                 LocalCrafting.TryGetPrice(card.CardId, out _, out int sell);
