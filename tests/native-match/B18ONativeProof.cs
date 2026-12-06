@@ -32,6 +32,7 @@ internal static partial class Program
         Unpinned_IllusionPrivacyAndEmotes();
         Unpinned_TimeoutChoice();
         Unpinned_DelayedNativeTurn();
+        Unpinned_NpcNoActionWatchdogs();
     }
     private static void Unpinned_DelayedNativeTurn()
     {
@@ -64,6 +65,49 @@ internal static partial class Program
         busy = false;
         match.TickTurnTimer(start + 80001);
         Check(g.Turn > turn, "ready client expires without refreshing the started deadline");
+    }
+
+    private static void Unpinned_NpcNoActionWatchdogs()
+    {
+        var g = NativeTailGame();
+        Check(g.Process(EndTurnTask.Any(g.Player1)), "fixture enters npc turn");
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send) { NativeHumanInputReady = () => false };
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        int npcTurn = g.Turn;
+        match.TickTurnTimer(0);
+        match.TickTurnTimer(9999);
+        Check(capture.Last<PegasusGame.TurnTimer>(9) == null, "npc idle does not start the countdown before 10s");
+        match.TickTurnTimer(10000);
+        var countdown = capture.Last<PegasusGame.TurnTimer>(9);
+        Check(countdown != null && countdown.Show && countdown.Turn == npcTurn && countdown.Seconds <= 5,
+            "10s npc idle starts the native countdown");
+        var type = typeof(NativeMatch);
+        var actionIndex = type.GetField("publicEventIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+        actionIndex.SetValue(match, (int)actionIndex.GetValue(match) + 1);
+        match.TickTurnTimer(11000);
+        Check(capture.Last<PegasusGame.TurnTimer>(9)?.Show == false, "npc action clears the old countdown");
+        match.TickTurnTimer(21000);
+        countdown = capture.Last<PegasusGame.TurnTimer>(9);
+        Check(countdown != null && countdown.Show && countdown.Turn == npcTurn,
+            "npc inactivity countdown re-arms after an action");
+        match.TickTurnTimer(26001);
+        Check(g.Turn > npcTurn && g.CurrentPlayer == g.Player1, "idle npc auto-ends after countdown");
+
+        g = NativeTailGame();
+        Check(g.Process(EndTurnTask.Any(g.Player1)), "hard-cap fixture enters npc turn");
+        capture = new Capture();
+        match = new NativeMatch(capture.Send) { NativeHumanInputReady = () => false };
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        npcTurn = g.Turn;
+        match.TickTurnTimer(0);
+        type = typeof(NativeMatch);
+        type.GetField("npcNoActionCountdown", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(match, true);
+        type.GetField("npcNoActionDeadline", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(match, long.MaxValue);
+        match.TickTurnTimer(119999);
+        Check(g.Turn == npcTurn, "npc hard cap does not fire early");
+        match.TickTurnTimer(120000);
+        Check(g.Turn > npcTurn && g.CurrentPlayer == g.Player1, "npc hard cap forces end turn at 120s");
     }
 
     private static SabberStoneCore.Model.Game NativeTailGame(bool timed=false)
