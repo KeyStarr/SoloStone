@@ -20,6 +20,14 @@ internal static partial class Program
         var original = me.HandZone.First(card => card.Card.Id == "CS2_182");
         var wisp = HandProgressRules.TransformHeld(original, Cards.FromId("CS2_231"));
         Check(wisp.Id == original.Id && game.Process(PlayCardTask.Any(me, wisp)), "play transformed starting card without changing entity id");
+        // An in-place deck transform (like Envoy of the Glade) drawn afterwards must not credit Drawn to the original card.
+        int drawnBeforeDeckTransform = match.CardStats.Drawn.Count;
+        var deckCard = me.DeckZone[0];
+        Generic.ChangeEntityBlock(me, deckCard, Cards.FromId("CS2_231"), true);
+        var drawnDeckCard = Generic.Draw(me, deckCard);
+        Check(drawnDeckCard.Id == deckCard.Id && drawnDeckCard.Card.Id == "CS2_231"
+            && match.CardStats.Drawn.Count == drawnBeforeDeckTransform,
+            "drawing a deck-transformed starting card does not credit Drawn to the original card");
         them.Hero.Card = Cards.FromId(them.BaseClass == CardClass.MAGE ? "HERO_01" : "HERO_08");
         Check(match.CardStats.OpponentClass == them.BaseClass.ToString() && match.CardStats.Played.Count == 0,
             "matchup uses the starting hero class and does not credit the original hand card for the transformed play");
@@ -34,10 +42,19 @@ internal static partial class Program
         var alias = (int)typeof(NativeMatch).GetMethod("NewPrivateReturnId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(match, new object[] { sheep.Id, them.PlayerId });
         var chips = new Dictionary<int, Chip>();
+        // Hidden Temporary tags that native transport never exposed must not leak into OpponentHandChips.
         OpponentHandChips.Collect(game, match, chips);
-        Check(!chips.ContainsKey(sheep.Id) && chips.TryGetValue(alias, out var chip) && chip.Tags.Contains(ChipTag.Temporary)
-            && chip.Detail.Contains("It is Sheep."), "wire actor retains modern Temporary and the last public form");
-        Console.WriteLine("PASS tracker facts: transformed play, base class and bounced Temporary Sheep on a new wire actor");
+        Check(!chips.ContainsKey(sheep.Id) && chips.TryGetValue(alias, out var hiddenChip) && !hiddenChip.Tags.Contains(ChipTag.Temporary)
+            && hiddenChip.Detail.Contains("It is Sheep."), "wire actor keeps last public form without leaking hidden Temporary");
+        // Once native transport exposes GHOSTLY on the visible entity, the red Temporary chip appears.
+        var clientTags = (Dictionary<int, Dictionary<int, int>>)typeof(NativeMatch)
+            .GetField("clientTransportTags", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
+        clientTags[sheep.Id] = new Dictionary<int, int> { [(int)GameTag.GHOSTLY] = 1 };
+        chips.Clear();
+        OpponentHandChips.Collect(game, match, chips);
+        Check(!chips.ContainsKey(sheep.Id) && chips.TryGetValue(alias, out var visibleChip) && visibleChip.Tags.Contains(ChipTag.Temporary)
+            && visibleChip.Detail.Contains("It is Sheep."), "wire actor shows Temporary when exposed by native transport");
+        Console.WriteLine("PASS tracker facts: transformed play/draw, base class, and transport-visible Temporary Sheep on a new wire actor");
     }
 
     private static void RunTreasureAdmission(string onlyCard = null)

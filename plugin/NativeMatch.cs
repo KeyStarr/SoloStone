@@ -399,9 +399,10 @@ public sealed class NativeMatch
     internal bool OpponentDealt(int entity) => opponentDealtIds != null && opponentDealtIds.Contains(entity);
     private List<string> statsOffered, statsKept;
     private List<int> statsOpening;
-    // The history fact count when the player answered the mulligan: the opening deal before it enters the hand too, and a card
-    // thrown back was never drawn.
+    // The history fact count and PowerHistory length when the player answered the mulligan: the opening deal before it
+    // enters the hand too, and a card thrown back was never drawn.
     private long statsMulliganFacts;
+    private int statsMulliganHistory;
 #endif
     private readonly HashSet<int> enemyBoardMinions = new HashSet<int>();
     private readonly HashSet<int> defeatedEnemyMinions = new HashSet<int>();
@@ -1731,6 +1732,11 @@ public sealed class NativeMatch
         }
     }
 
+    // Whether native transport exposed a Temporary/Ghostly marker on this entity to the human client.
+    internal bool IsVisibleTemporary(int entityId) =>
+        clientTransportTags.TryGetValue(entityId, out var tags)
+        && tags.TryGetValue((int)GameTag.GHOSTLY, out int ghostly) && ghostly != 0;
+
     // Read-only, for the deck tracker's header (NativeMatchTracker): the name of the deck the player chose.
     internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true ? "Dungeon Run" : playerDeck?.Name;
 
@@ -1983,13 +1989,14 @@ public sealed class NativeMatch
         }
         bool statsMulligan = owner == Game.Player1 && owner.Choice?.ChoiceType == ChoiceType.MULLIGAN && statsStartingCards != null;
         long statsBefore = statsMulligan ? Game.HistoryFacts.RecordCount : 0;
+        int statsHistoryBefore = statsMulligan ? (Game.PowerHistory?.Full?.Count ?? 0) : 0;
         List<int> statsOffer = statsMulligan ? owner.Choice.Choices.ToList() : null;
         CopyTransportBridge.Enter(this, Game);
         try
         {
             if (!Game.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(id, controller, kept), out var error))
                 throw new InvalidOperationException(error);
-            if (statsMulligan) RecordMulligan(statsOffer, kept, statsBefore);
+            if (statsMulligan) RecordMulligan(statsOffer, kept, statsBefore, statsHistoryBefore);
             NoteOpposingAnswer(controller, kept);
         }
         finally { CopyTransportBridge.Exit(); }
@@ -2181,11 +2188,12 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
     // The mulligan for the deck stats, right after the player's answer: what was offered and kept, and the hand it left. Both
     // mulligans are in by then, so the first turn may already have begun: its turn-start draw is not part of the opening hand.
-    private void RecordMulligan(List<int> offered, int[] kept, long factsBefore)
+    private void RecordMulligan(List<int> offered, int[] kept, long factsBefore, int historyBefore)
     {
         try
         {
             statsMulliganFacts = factsBefore;
+            statsMulliganHistory = historyBefore;
             statsOffered = offered.Where(statsStartingCards.ContainsKey).Select(entity => statsStartingCards[entity]).ToList();
             statsKept = kept.Where(statsStartingCards.ContainsKey).Select(entity => statsStartingCards[entity]).ToList();
             var turnDraws = new HashSet<int>(Game.HistoryFacts.Records.Where(fact => fact.Sequence > factsBefore).OfType<HandEnteredFact>()
@@ -2208,7 +2216,9 @@ public sealed class NativeMatch
             var played = new HashSet<int>();
             foreach (var fact in Game.HistoryFacts.Records)
             {
-                if (fact is HandEnteredFact hand && fact.Sequence > statsMulliganFacts && fact.ControllerId == me && statsStartingCards.ContainsKey(hand.EntityId))
+                if (fact is HandEnteredFact hand && fact.Sequence > statsMulliganFacts && fact.ControllerId == me
+                    && statsStartingCards.TryGetValue(hand.EntityId, out var drawnOriginal)
+                    && DrawnAsOriginal(hand.EntityId, drawnOriginal))
                     drawn.Add(hand.EntityId);
                 else if (fact is CardPlayedFact play && fact.ControllerId == me && statsStartingCards.TryGetValue(play.EntityId, out var original)
                     && SabberStoneCore.Model.Cards.FromAssetId(play.DbfId)?.Id == original) played.Add(play.EntityId);
@@ -2221,6 +2231,54 @@ public sealed class NativeMatch
                 Opening = Cards(statsOpening), Drawn = Cards(drawn), Played = Cards(played)
             };
         }
+    }
+
+    // True when a starting card entered Player1's hand while still its original definition (not transformed in deck first,
+    // such as by Envoy of the Glade; a later hand/board transform like Polymorph still counts as drawn).
+    private bool DrawnAsOriginal(int entityId, string original)
+    {
+        if (Game.IdEntityDic.TryGetValue(entityId, out var current) && current.Card.Id == original) return true;
+        var full = Game.PowerHistory?.Full;
+        if (full == null) return false;
+        int start = 0;
+        for (int i = full.Count - 1; i >= 0; i--)
+            if (full[i] is SabberStoneCore.Kettle.PowerHistoryResetGame) { start = i; break; }
+        int drawStart = Math.Max(start, statsMulliganHistory);
+        string name = original;
+        int controller = 0, zone = 0;
+        for (int i = start; i < full.Count; i++)
+        {
+            var entry = full[i];
+            if (entry is PowerHistoryFullEntity fe && fe.Entity.Id == entityId)
+            {
+                if (!string.IsNullOrEmpty(fe.Entity.Name)) name = fe.Entity.Name;
+                if (fe.Entity.Tags.TryGetValue(GameTag.CONTROLLER, out int c)) controller = c;
+                if (fe.Entity.Tags.TryGetValue(GameTag.ZONE, out int z)) zone = z;
+            }
+            else if (entry is PowerHistoryShowEntity se && se.Entity.Id == entityId)
+            {
+                if (!string.IsNullOrEmpty(se.Entity.Name)) name = se.Entity.Name;
+                if (se.Entity.Tags.TryGetValue(GameTag.CONTROLLER, out int c)) controller = c;
+                if (se.Entity.Tags.TryGetValue(GameTag.ZONE, out int z)) zone = z;
+                if (i >= drawStart && controller == HumanPlayerId && zone == (int)EngineZone.HAND && name == original) return true;
+            }
+            else if (entry is PowerHistoryChangeEntity ce && ce.Entity.Id == entityId)
+            {
+                if (!string.IsNullOrEmpty(ce.Entity.Name)) name = ce.Entity.Name;
+                if (ce.Entity.Tags.TryGetValue(GameTag.CONTROLLER, out int c)) controller = c;
+                if (ce.Entity.Tags.TryGetValue(GameTag.ZONE, out int z)) zone = z;
+            }
+            else if (entry is SabberStoneCore.Kettle.PowerHistoryTagChange tc && tc.EntityId == entityId)
+            {
+                if (tc.Tag == GameTag.CONTROLLER) controller = tc.Value;
+                else if (tc.Tag == GameTag.ZONE)
+                {
+                    zone = tc.Value;
+                    if (i >= drawStart && controller == HumanPlayerId && zone == (int)EngineZone.HAND && name == original) return true;
+                }
+            }
+        }
+        return false;
     }
 #else
     public LocalMatchCardStats CardStats => null;

@@ -1,6 +1,7 @@
 #if ENGINE_SOURCE
 using System;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
 
 // The attack counters' sums, from the public board. The side whose turn it is: what it can still deal this turn (each
@@ -17,9 +18,19 @@ internal static class AttackCounter
         Hero hero = side.Hero;
         if (hero != null && hero.CanAttack)
         {
-            int swings = Math.Max(1, hero.AttackLimit - hero.NumAttacksThisTurn);
-            if (hero.Weapon != null) swings = Math.Min(swings, hero.Weapon.Durability);
-            total += hero.AttackDamage * swings;
+            int remaining = Math.Max(1, hero.AttackLimit - hero.NumAttacksThisTurn);
+            if (hero.Weapon != null)
+            {
+                int armed = Math.Min(remaining, Math.Max(0, hero.Weapon.Durability));
+                total += hero.AttackDamage * armed;
+                int unarmedAttack = Math.Max(0, hero.AttackDamage - Math.Max(0, hero.Weapon.AttackDamage));
+                // After the weapon breaks, only the hero's own Windfury / Mega-Windfury remains.
+                int unarmedLimit = hero[GameTag.MEGA_WINDFURY] > 0 ? 4 : hero[GameTag.WINDFURY] > 0 ? 2 : 1;
+                int unarmedSwings = Math.Max(0, unarmedLimit - hero.NumAttacksThisTurn - armed);
+                if (unarmedAttack > 0 && unarmedSwings > 0) total += unarmedAttack * unarmedSwings;
+            }
+            else
+                total += hero.AttackDamage * remaining;
         }
         return total;
     }

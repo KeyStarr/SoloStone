@@ -207,7 +207,7 @@ These overlays show during a match:
 - **Counter Chips** puts a chip on a hero power that was Imbued, with how many times, and beside a quest or sidequest
   with its progress. On by default.
 - **Secret Helper** lists possible Secrets beside the opponent's hero. The list uses their class and the match format.
-  Trapped Room uses Hunter, Mage and Paladin Secrets. When a Secret goes off, the helper rules it out for the Secrets
+  Trapped Room uses Hunter, Mage, Paladin and Rogue Secrets. When a Secret goes off, the helper rules it out for the Secrets
   that were already in play beside it. It doesn't rule anything out when a Secret stays hidden. Hover a tile to see the
   full card. On by default.
 - **Card History** applies to cards that resurrect minions that died, recast the spells you cast, or repeat the

@@ -130,9 +130,13 @@ internal static class NativeMatchTracker
                 var card = SabberStoneCore.Model.Cards.FromAssetId(fact.DbfId);
                 if (card == null || card.Id == "GAME_005" || card.Type == SabberStoneCore.Enums.CardType.HERO_POWER
                     || card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT) continue;
-                // Flare sends face-down Secrets to the graveyard without showing their identity.
-                if (card.IsSecret && !card.IsQuest && (!game.IdEntityDic.TryGetValue(source.EntityId, out var entity)
-                    || entity[SabberStoneCore.Enums.GameTag.REVEALED] == 0)) continue;
+                // Flare sends face-down Secrets to the graveyard without showing their identity,
+                // whereas public discards (e.g. Orb of Destruction) and steals to Player1 (e.g. Kezan Mystic) do reveal it.
+                if (card.IsSecret && !card.IsQuest && !(fact is SabberStoneCore.Model.CardDiscardedFact)
+                    && (!game.IdEntityDic.TryGetValue(source.EntityId, out var entity)
+                        || entity[SabberStoneCore.Enums.GameTag.REVEALED] == 0
+                            && entity.Controller != game.Player1
+                            && !game.HistoryFacts.Query.Transfers().Any(t => t.EntityId == source.EntityId && t.ControllerId == game.Player1.Id))) continue;
                 if (match.OpponentStartedWith(source.EntityId)) { if (!revealed.ContainsKey(source.EntityId)) revealed[source.EntityId] = card.Id; }
                 else if (fact is SabberStoneCore.Model.CardPlayedFact && fact.ControllerId == them.Id && !created.ContainsKey(source.EntityId)) created[source.EntityId] = card.Id;
             }

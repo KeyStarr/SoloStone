@@ -37,7 +37,8 @@ internal static class OpponentHandChips
         foreach (var card in them.HandZone)
         {
             entries.TryGetValue(card.Id, out var entry);
-            var hand = new HandFacts { Temporary = card[SabberStoneCore.Enums.GameTag.GHOSTLY] == 1 || SabberStoneCore.Actions.TemporaryRules.IsTemporary(card) };
+            // Read only the Temporary/Ghostly marker native transport exposed to the human client.
+            var hand = new HandFacts { Temporary = match.IsVisibleTemporary(card.Id) };
             if (entry == null || entry.Sequence < firstTurn.Sequence)
             {
                 hand.Turn = 0;

@@ -63,6 +63,11 @@ internal static class WeaponKeywordProof
                 var weapon = game.Player1.Hero.Weapon;
                 weapon.Durability = 1;
                 Core2026Proof.Check(AttackCounter.NextTurn(game.Player1) == weapon.AttackDamage, "one durability buys only one Windfury swing");
+                // Weapon-only Windfury breaks after 1 swing even with bonus hero attack; hero Windfury keeps the unarmed 2nd swing.
+                game.Player1.Hero[GameTag.ATK] = 1;
+                Core2026Proof.Check(AttackCounter.ThisTurn(game.Player1) == weapon.AttackDamage + 1, "weapon Windfury stops after 1-durability weapon breaks");
+                game.Player1.Hero[GameTag.WINDFURY] = 1;
+                Core2026Proof.Check(AttackCounter.ThisTurn(game.Player1) == weapon.AttackDamage + 2, "hero Windfury adds the unarmed swing after weapon breaks");
             }
             foreach (string unchanged in new[] { "hero", "weapon", "equip" })
             {
@@ -113,6 +118,11 @@ internal static class WeaponKeywordProof
                 var weapon = game.Player1.Hero.Weapon;
                 weapon.Durability = 1;
                 Core2026Proof.Check(AttackCounter.NextTurn(game.Player1) == weapon.AttackDamage, "one durability buys only one Windfury swing");
+                // Weapon-only Windfury breaks after 1 swing even with bonus hero attack; hero Windfury keeps the unarmed 2nd swing.
+                game.Player1.Hero[GameTag.ATK] = 1;
+                Core2026Proof.Check(AttackCounter.ThisTurn(game.Player1) == weapon.AttackDamage + 1, "weapon Windfury stops after 1-durability weapon breaks");
+                game.Player1.Hero[GameTag.WINDFURY] = 1;
+                Core2026Proof.Check(AttackCounter.ThisTurn(game.Player1) == weapon.AttackDamage + 2, "hero Windfury adds the unarmed swing after weapon breaks");
             }
             foreach (string unchanged in new[] { "hero", "weapon", "equip", "unequipped-weapon", "other-source" })
             {

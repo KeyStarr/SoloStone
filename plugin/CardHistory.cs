@@ -53,8 +53,8 @@ internal sealed class HistoryQuery
         // enough: school, cost, order, and other restrictions change the eligible cards.
         string subject = @"(?:a |an |all |\d+ |random |different |your |friendly |enemy |deathrattle )*(?:minions?|(?:"
             + string.Join("|", Races.Keys) + @")s?(?: minions?)?)";
-        var effect = Regex.Match(t, @"\b(?:summon (?:a copy of )?(?<subject>" + subject + @") that died this (?:game|match)|resurrect (?<subject>"
-            + subject + @")(?: that died this (?:game|match))?)(?:[.!]|$)");
+        var effect = Regex.Match(t, @"\b(?:(?:summon (?:(?:a copy|\d+/\d+ copies) of )?|discover )(?<subject>" + subject
+            + @") that died this (?:game|match)|resurrect (?<subject>" + subject + @")(?: that died this (?:game|match))?)(?:[.!]|$)");
         if (!effect.Success) return null;
         string before = effect.Groups["subject"].Value;
         var query = new HistoryQuery {

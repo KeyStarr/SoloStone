@@ -973,10 +973,18 @@ public sealed class FairBotState
     // Overlay candidates come only from the public hero and match format, never the boss's live deck.
     internal static IEnumerable<EngineCard> TrackerSecretPool(SabberStoneCore.Config.GenerationFormat format, CardClass heroClass, string heroId)
     {
-        var classes = heroId == "LOOTA_BOSS_48h" ? new[] { CardClass.HUNTER, CardClass.MAGE, CardClass.PALADIN } : new[] { heroClass };
+        var classes = heroId == "LOOTA_BOSS_48h"
+            ? new[] { CardClass.HUNTER, CardClass.MAGE, CardClass.PALADIN, CardClass.ROGUE }
+            : new[] { heroClass };
         var cards = format == SabberStoneCore.Config.GenerationFormat.Wild
             ? Cards.All.Where(card => classes.Contains(card.Class) && card.IsSecret && Cards.IsFormatLegal(card, FormatType.FT_WILD))
             : classes.SelectMany(cls => SecretPool(format, cls)).Select(Cards.FromId);
+        // Elder Brandlemar's public Hero Power (Dampen Magic) installs Counterspell despite Shaman having no class Secrets.
+        if (heroId == "LOOTA_BOSS_35h")
+        {
+            var counterspell = Cards.FromId("EX1_287");
+            if (counterspell != null) cards = cards.Concat(new[] { counterspell });
+        }
         return cards.Where(card => card.Power?.Trigger != null && !card.IsQuest)
             .OrderBy(card => card.Id, StringComparer.Ordinal).GroupBy(card => card.Name).Select(group => group.First());
     }

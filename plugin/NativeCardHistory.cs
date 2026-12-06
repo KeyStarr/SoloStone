@@ -97,14 +97,17 @@ internal static class NativeCardHistory
         var whose = query.Enemy ? owner.Opponent : owner;
         IEnumerable<RecordedCard> cards;
         if (query.Kind == HistoryKind.Died)
-            cards = whose.GraveyardZone
-                .Where(e => e is SabberStoneCore.Model.Entities.Minion && e[SabberStoneCore.Enums.GameTag.TO_BE_DESTROYED] == 1)
-                .Select(e => Describe(e.Card));
+            cards = game.HistoryFacts.Query.Events<SabberStoneCore.Model.MinionDiedFact>()
+                .Where(death => death.ControllerId == whose.Id)
+                .Select(death => Describe(SabberStoneCore.Model.Cards.FromAssetId(death.DbfId), death.HadDeathrattle))
+                .Where(card => card != null);
         else
             cards = whose.PlayHistory
                 .Where(p => p.SourceCard != null && (whose == game.Player1 || !p.SourceCard.IsSecret
-                    || game.IdEntityDic.TryGetValue(p.SourceId, out var source) && source[SabberStoneCore.Enums.GameTag.REVEALED] == 1
-                        && source.Card.Id == p.SourceCard.Id)
+                    || game.IdEntityDic.TryGetValue(p.SourceId, out var source) && source.Card.Id == p.SourceCard.Id
+                        && (source[SabberStoneCore.Enums.GameTag.REVEALED] == 1
+                            || source.Controller == game.Player1
+                            || game.HistoryFacts.Query.Transfers().Any(t => t.EntityId == p.SourceId && t.ControllerId == game.Player1.Id)))
                     && (query.Kind == HistoryKind.Spells ? p.SourceCard.Type == SabberStoneCore.Enums.CardType.SPELL
                     : (!query.MinionsOnly || p.SourceCard.Type == SabberStoneCore.Enums.CardType.MINION)
                         && (!query.Other || p.SourceCard.Id != playable.Card.Id) && p.SourceCard[SabberStoneCore.Enums.GameTag.BATTLECRY] == 1))
@@ -114,8 +117,10 @@ internal static class NativeCardHistory
         cachedTitle = query.Title(all.Count(query.Keeps));
     }
 
-    private static RecordedCard Describe(SabberStoneCore.Model.Card card) => new RecordedCard {
-        Id = card.Id, Name = card.Name, Cost = card.Cost, Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY, Races = card.Races.Select(r => r.ToString()).ToList(), Deathrattle = card[SabberStoneCore.Enums.GameTag.DEATHRATTLE] == 1 };
+    private static RecordedCard Describe(SabberStoneCore.Model.Card card, bool? hadDeathrattle = null) => card == null ? null : new RecordedCard {
+        Id = card.Id, Name = card.Name, Cost = card.Cost, Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY,
+        Races = card.Races.Select(r => r.ToString()).ToList(),
+        Deathrattle = hadDeathrattle ?? (card[SabberStoneCore.Enums.GameTag.DEATHRATTLE] == 1) };
 #endif
 
     // The models beside the hovered card, built once per card and history, placed every frame.

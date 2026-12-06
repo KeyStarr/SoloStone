@@ -80,6 +80,10 @@ static partial class Program
         Check(HistoryQuery.For("Summon a copy of an enemy minion that died this game.").Enemy,"history: enemy minions that died");
         var raise=HistoryQuery.For("Battlecry: Resurrect 2 friendly Deathrattle minions.");
         Check(raise.Kind==HistoryKind.Died && raise.Deathrattle,"history: Resurrect");
+        var servitude = HistoryQuery.For("Discover a friendly minion that died this game. Summon it.");
+        Check(servitude != null && servitude.Kind == HistoryKind.Died && !servitude.Enemy && !servitude.Deathrattle, "history: Eternal Servitude");
+        var twilight = HistoryQuery.For("Summon 1/1 copies of 2 friendly Deathrattle minions that died this game.");
+        Check(twilight != null && twilight.Kind == HistoryKind.Died && !twilight.Enemy && twilight.Deathrattle, "history: Twilight's Call");
         Check(HistoryQuery.For("Deal 6 damage.")==null && HistoryQuery.For("")==null,"history: other cards ask nothing");
         var pool=new[]{new RecordedCard{Id="A",Name="Loot Hoarder",Deathrattle=true},new RecordedCard{Id="B",Name="Wisp"},
             new RecordedCard{Id="A",Name="Loot Hoarder",Deathrattle=true},new RecordedCard{Id="C",Name="Boar",Races=new[]{"BEAST"}}};

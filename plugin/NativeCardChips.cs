@@ -82,13 +82,30 @@ internal static class NativeCardChips
             var hand = opposing?.GetHandZone()?.GetCards();
             if (hand != null)
             {
+                var placed = new List<KeyValuePair<Rect, Chip>>();
                 foreach (Card card in hand)
                 {
                     if (!chips.TryGetValue(card.GetEntity()?.GetEntityId() ?? 0, out var chip)) continue;
                     var rect = CardRect(card);
                     if (rect.width <= 0) continue;
-                    var area = Pill(chip, rect.center.x, rect.yMax - pillHeight * .45f, size * 6f);
-                    if (area.Contains(Event.current.mousePosition)) { hovered = chip; hoveredArea = area; }
+                    placed.Add(new KeyValuePair<Rect, Chip>(rect, chip));
+                }
+                if (placed.Count > 0)
+                {
+                    float gap = Mathf.Max(3f, size * .35f), maxRoom = size * 6f;
+                    var centres = placed.Select(p => p.Key.center.x).OrderBy(x => x).ToList();
+                    foreach (var pair in placed)
+                    {
+                        float x = pair.Key.center.x, nearest = float.MaxValue;
+                        for (int i = 0; i < centres.Count; i++)
+                        {
+                            float delta = Mathf.Abs(centres[i] - x);
+                            if (delta > .5f && delta < nearest) nearest = delta;
+                        }
+                        float room = Mathf.Min(nearest - gap, maxRoom);
+                        var area = Pill(pair.Value, x, pair.Key.yMax - pillHeight * .45f, room);
+                        if (area.Contains(Event.current.mousePosition)) { hovered = pair.Value; hoveredArea = area; }
+                    }
                 }
             }
             foreach (var player in new[] { state.GetFriendlySidePlayer(), opposing })

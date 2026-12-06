@@ -74,7 +74,9 @@ internal static class OwnSecretFairnessTests
                 DriverTests.Check(pool.All(card => SabberStoneCore.CardSets.Client.StandardSets.CollectibleIds.Contains(card.Id)), "tracker Standard rotation");
         }
         var bossClasses = FairBotState.TrackerSecretPool(SabberStoneCore.Config.GenerationFormat.Wild, CardClass.HUNTER, "LOOTA_BOSS_48h").Select(c => c.Class).Distinct().ToHashSet();
-        DriverTests.Check(bossClasses.SetEquals(new[] { CardClass.HUNTER, CardClass.PALADIN, CardClass.MAGE }), "tracker Trapped Room class pool");
+        DriverTests.Check(bossClasses.SetEquals(new[] { CardClass.HUNTER, CardClass.PALADIN, CardClass.MAGE, CardClass.ROGUE }), "tracker Trapped Room class pool");
+        var brandlemar = FairBotState.TrackerSecretPool(SabberStoneCore.Config.GenerationFormat.Wild, CardClass.SHAMAN, "LOOTA_BOSS_35h").Select(c => c.Id).ToArray();
+        DriverTests.Check(brandlemar.Contains("EX1_287"), "tracker Elder Brandlemar includes Counterspell");
         var flareGame = Build(2, IceBarrier);
         var victim = flareGame.CurrentPlayer.Opponent.SecretZone.Single();
         var flare = Entity.FromCard(flareGame.CurrentPlayer, Cards.FromId("EX1_544"), zone: flareGame.CurrentPlayer.HandZone);
