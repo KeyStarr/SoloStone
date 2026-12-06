@@ -376,8 +376,11 @@ var hooks = new[] {
     ("GraphicsManager", "Shutdown", "LaneWindow", "KeepSharedWindowOptions"),
     ("GraphicsManager", "InitializeScreen", "LaneWindow", "KeepSharedWindowOptions"),
     ("OptionsMenu", "Awake", "NativeOptionsPanels", "AddButtons"),
+    ("OptionsMenu", "Awake", "NativeTouchUiOption", "PatchGraphicsSetup"),
     ("BnetBar", "HandleEscapeKey", "NativeOptionsPanels", "BeforeEscape"),
     ("PlatformSettings", "RecomputeDeviceSettings", "NativeTouchUiOption", "AfterRecompute"),
+    ("UniversalInputManager", "UpdateInput", "NativeTouchUiOption", "BeforeUpdateInput"),
+    ("PegUI", "MouseInputUpdate", "NativeTouchUiOption", "BeforeMouseInputUpdate"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),
@@ -524,6 +527,12 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         _ => Method(gameMetadata, typeName, methodName)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
+    if (patchName == "PatchGraphicsSetup")
+    {
+        const string instructions = "IEnumerable`1<CodeInstruction>";
+        MethodSignature(pluginMetadata, patchType, patchName, new[] { instructions }, instructions, signatures);
+        continue;
+    }
     var arguments = Parameters(gameMetadata, original);
     if (typeName == "InactivePlayerKicker" && methodName == "CheckInactivity" && (original.Attributes & MethodAttributes.Static) != 0)
         failures.Add("InactivePlayerKicker::CheckInactivity must stay an instance method: the idle-kick patch pins instance System.Void()");

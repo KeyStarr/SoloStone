@@ -1,7 +1,5 @@
 using BepInEx.Configuration;
 
-// Global setting for experimental PC touch/mobile UI mode (Off, Touch, Tablet, Phone). Read once at startup; a change
-// applies from the next start. A failed save restores the previous value.
 internal sealed class TouchUiSettings
 {
     private readonly ConfigFile file;
@@ -11,9 +9,8 @@ internal sealed class TouchUiSettings
     internal TouchUiSettings(ConfigFile file)
     {
         this.file = file;
-        mode = file.Bind(TouchUiMode.Section, TouchUiMode.ConfigKey, TouchUiMode.Off,
-            "Experimental PC touch/mobile UI mode for the next start: Off, Touch, Tablet, or Phone. "
-            + "Off keeps the normal PC UI. Also in Options > SoloStone Options.");
+        mode = file.Bind(TouchUiMode.Section, TouchUiMode.ConfigKey, TouchUiMode.Desktop,
+            "Choose Desktop, Tablet, or Phone layout for the next start. All layouts support mouse and touch.");
     }
 
     internal void Set(string value)

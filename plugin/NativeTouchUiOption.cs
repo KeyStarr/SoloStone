@@ -1,20 +1,24 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 
-// Experimental PC touch/mobile UI switch (Off / Touch / Tablet / Phone).
-// Runs early during OfflineProbe startup (before HearthstoneApplication.PreInitialization calls
-// PlatformSettings.RecomputeDeviceSettings) so PlatformDependentValue<T> and CompositeAssetCatalog see the chosen
-// screen and input categories while keeping OSCategory.PC intact for Windows/Proton paths and Data/Win bundles.
+// Set the screen before the client selects its assets. Input follows the active device in every layout.
 internal static class NativeTouchUiOption
 {
     private static readonly FieldInfo ResolvedField = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
-    private static readonly MethodInfo UpdateTouchModeMethod = AccessTools.Method(typeof(UniversalInputManager), "UpdateIsTouchMode", Type.EmptyTypes);
+    private static readonly FieldInfo IsTouchModeField = AccessTools.Field(typeof(UniversalInputManager), "m_isTouchMode");
+    private static readonly TouchInputSwitch inputSwitch = new TouchInputSwitch();
+    private static int lastSyncFrame = -1;
+    private static bool warnedInputSync;
     private static TouchUiSettings settings;
     private static ManualLogSource log;
-    private static string running = TouchUiMode.Off;
+    private static string running = TouchUiMode.Desktop;
     private static UIBButton button;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
@@ -25,23 +29,33 @@ internal static class NativeTouchUiOption
     {
         log = logger;
         ScreenCategory previousScreen = default;
-        InputCategory previousInput = default;
         bool applied = false;
         try
         {
             settings = new TouchUiSettings(file);
             running = settings.Mode;
+            MethodInfo updateInput = AccessTools.Method(typeof(UniversalInputManager), "UpdateInput", Type.EmptyTypes)
+                ?? throw new MissingMethodException("UniversalInputManager", "UpdateInput");
+            MethodInfo mouseInputUpdate = AccessTools.Method(typeof(PegUI), "MouseInputUpdate", Type.EmptyTypes)
+                ?? throw new MissingMethodException("PegUI", "MouseInputUpdate");
+            harmony.Patch(updateInput, prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeUpdateInput)));
+            harmony.Patch(mouseInputUpdate, prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeMouseInputUpdate)));
             if (TouchUiMode.IsActive(running))
             {
                 MethodInfo recompute = AccessTools.Method(typeof(PlatformSettings), "RecomputeDeviceSettings", Type.EmptyTypes)
                     ?? throw new MissingMethodException("PlatformSettings", "RecomputeDeviceSettings");
                 harmony.Patch(recompute, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRecompute)));
                 previousScreen = PlatformSettings.s_screen;
-                previousInput = PlatformSettings.s_input;
                 applied = true;
                 Apply(running);
+                try
+                {
+                    harmony.Patch(AccessTools.Method(typeof(OptionsMenu), "Awake", Type.EmptyTypes),
+                        transpiler: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(PatchGraphicsSetup)));
+                }
+                catch (Exception error) { log?.LogWarning("UI_MODE graphics options unavailable: " + error.Message); }
             }
-            log?.LogInfo("TOUCH_UI mode=" + running + " screen=" + PlatformSettings.s_screen
+            log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
                 + " input=" + PlatformSettings.s_input + " os=" + PlatformSettings.s_os);
         }
         catch (Exception error)
@@ -51,17 +65,13 @@ internal static class NativeTouchUiOption
                 try
                 {
                     PlatformSettings.s_screen = previousScreen;
-                    PlatformSettings.s_input = previousInput;
-                    ResetCachedValue(UniversalInputManager.IsTouchDevice);
                     ResetCachedValue(UniversalInputManager.UsePhoneUI);
-                    var input = UniversalInputManager.Get();
-                    if (input != null && UpdateTouchModeMethod != null) UpdateTouchModeMethod.Invoke(input, null);
                 }
                 catch (Exception) { }
             }
             settings = null;
-            running = TouchUiMode.Off;
-            log?.LogWarning("TOUCH_UI unavailable, keeping default PC UI: " + error.Message);
+            running = TouchUiMode.Desktop;
+            log?.LogWarning("UI_MODE unavailable, keeping default PC UI: " + error.Message);
         }
     }
 
@@ -73,24 +83,94 @@ internal static class NativeTouchUiOption
         }
         catch (Exception error)
         {
-            log?.LogWarning("TOUCH_UI reapply failed: " + error.Message);
+            log?.LogWarning("UI_MODE reapply failed: " + error.Message);
         }
     }
 
     private static void Apply(string mode)
     {
-        if (!TouchUiMode.IsActive(mode)) return;
-        PlatformSettings.s_input = InputCategory.Touch;
         if (TouchUiMode.UsesPhoneScreen(mode)) PlatformSettings.s_screen = ScreenCategory.Phone;
         else if (TouchUiMode.UsesTabletScreen(mode)) PlatformSettings.s_screen = ScreenCategory.Tablet;
-        else PlatformSettings.s_screen = ScreenCategory.PC;
+        else return;
 
-        // Clear cached resolution on UniversalInputManager's static PlatformDependentValue<bool> flags in case anything
-        // read them before RecomputeDeviceSettings ran.
-        ResetCachedValue(UniversalInputManager.IsTouchDevice);
         ResetCachedValue(UniversalInputManager.UsePhoneUI);
-        var input = UniversalInputManager.Get();
-        if (input != null && UpdateTouchModeMethod != null) UpdateTouchModeMethod.Invoke(input, null);
+    }
+
+    private static void BeforeUpdateInput() => SyncInputMode();
+    private static void BeforeMouseInputUpdate() => SyncInputMode();
+
+    private static bool PcTouchGraphics => PlatformSettings.s_os == OSCategory.PC && TouchUiMode.IsActive(running);
+
+    private static IEnumerable<CodeInstruction> PatchGraphicsSetup(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var phone = AccessTools.Field(typeof(UniversalInputManager), nameof(UniversalInputManager.UsePhoneUI));
+        var resolution = AccessTools.Field(typeof(OptionsMenu), nameof(OptionsMenu.m_graphicsRes));
+        var choices = AccessTools.Method(typeof(OptionsMenu), "GetGoodGraphicsResolution", Type.EmptyTypes);
+        int i = phone == null ? -1 : code.FindIndex(op => op.LoadsField(phone));
+        int list = choices?.ReturnType == typeof(List<GraphicsResolution>) ? code.FindIndex(op => op.Calls(choices)) : -1;
+        if (i < 0 || i + 4 >= code.Count || resolution == null || i != code.FindLastIndex(op => op.LoadsField(phone))
+            || code[i + 1].opcode != OpCodes.Call || !(code[i + 1].operand is MethodInfo read)
+            || read.DeclaringType != typeof(PlatformDependentValue<bool>) || read.Name != "op_Implicit"
+            || (code[i + 2].opcode != OpCodes.Brtrue && code[i + 2].opcode != OpCodes.Brtrue_S)
+            || code[i + 3].opcode != OpCodes.Ldarg_0 || !code[i + 4].LoadsField(resolution)
+            || list <= i + 4 || list != code.FindLastIndex(op => op.Calls(choices)))
+        {
+            log?.LogWarning("UI_MODE unsupported Options graphics setup");
+            return code;
+        }
+
+        code[i].opcode = OpCodes.Ldarg_0;
+        code[i].operand = null;
+        code[i + 1].operand = ((Func<OptionsMenu, bool>)SkipGraphicsSetup).Method;
+        code.Insert(list + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(NativeTouchUiOption), nameof(Include720p))));
+        return code;
+    }
+
+    private static bool SkipGraphicsSetup(OptionsMenu menu)
+    {
+        if (!PcTouchGraphics) return UniversalInputManager.UsePhoneUI;
+        if (menu.m_graphicsRes == null || menu.m_graphicsQuality == null || menu.m_fullScreenCheckbox == null)
+        {
+            log?.LogWarning("UI_MODE graphics controls missing from Options");
+            return true;
+        }
+        menu.m_graphicsRes.gameObject.SetActive(true);
+        menu.m_graphicsQuality.gameObject.SetActive(true);
+        menu.m_fullScreenCheckbox.gameObject.SetActive(true);
+        return false;
+    }
+
+    private static List<GraphicsResolution> Include720p(List<GraphicsResolution> choices)
+    {
+        if (!PcTouchGraphics) return choices;
+        var mode = GraphicsResolution.list.Find(r => r.x == 1280 && r.y == 720);
+        if (mode != null && !choices.Contains(mode)) choices.Add(mode);
+        return choices;
+    }
+
+    private static void SyncInputMode()
+    {
+        try
+        {
+            int frame = Time.frameCount;
+            if (frame == lastSyncFrame || settings == null) return;
+            lastSyncFrame = frame;
+            var input = UniversalInputManager.Get();
+            if (input == null || IsTouchModeField == null) return;
+
+            var mouse = Input.mousePosition;
+            bool down = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
+            bool held = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
+            bool wantTouch = inputSwitch.Update(Input.touchCount, down, held, mouse.x, mouse.y, Input.mouseScrollDelta.y, Time.unscaledTime);
+            if (input.IsTouchMode() != wantTouch) IsTouchModeField.SetValue(input, wantTouch);
+        }
+        catch (Exception error)
+        {
+            if (warnedInputSync) return;
+            warnedInputSync = true;
+            log?.LogWarning("UI_MODE input sync failed: " + error.Message);
+        }
     }
 
     private static void ResetCachedValue(PlatformDependentValue<bool> value)
@@ -101,7 +181,7 @@ internal static class NativeTouchUiOption
 
     internal static void Attach(UIBButton plank)
     {
-        if (settings == null) throw new InvalidOperationException("touch UI settings unavailable");
+        if (settings == null) throw new InvalidOperationException("UI Mode settings unavailable");
         NativeButtonKit.Fit(plank, 1f);
         plank.AddEventListener(UIEventType.RELEASE, _ => Cycle());
         button = plank;
@@ -117,7 +197,7 @@ internal static class NativeTouchUiOption
         }
         catch (Exception error)
         {
-            log?.LogWarning("TOUCH_UI sync: " + error.Message);
+            log?.LogWarning("UI_MODE sync: " + error.Message);
         }
     }
 
@@ -128,11 +208,11 @@ internal static class NativeTouchUiOption
             if (settings == null) return;
             string next = TouchUiMode.Next(settings.Mode);
             settings.Set(next);
-            log?.LogInfo("TOUCH_UI next=" + next + " running=" + running + " applies=next-start");
+            log?.LogInfo("UI_MODE next=" + next + " running=" + running + " applies=next-start");
         }
         catch (Exception error)
         {
-            log?.LogWarning("TOUCH_UI not saved: " + error.Message);
+            log?.LogWarning("UI_MODE not saved: " + error.Message);
         }
         Sync();
     }
