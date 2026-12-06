@@ -37,5 +37,18 @@ static partial class Program
         Check(TouchUiMode.Label("Off", "Off") == "Touch UI: Off", "matching running and saved mode omits restart tag");
         Check(TouchUiMode.Label("Off", "Phone") == "Touch UI: Phone (restart)", "pending mode change shows restart tag");
         Check(TouchUiMode.Label("phone", "PHONE") == "Touch UI: Phone", "label compares normalized modes");
+        Check(TouchUiMode.Id == "options.touch-ui", "Touch UI option id uses kebab-case");
+
+        FpsRect desktopBrand = FpsCounterLayout.PlaceBrand(1280, 800, 180, 20, phoneUi: false);
+        FpsRect phoneBrand = FpsCounterLayout.PlaceBrand(1280, 800, 180, 20, phoneUi: true);
+        FpsRect phoneFps = FpsCounterLayout.PlaceFps(1280, 800, phoneBrand, 70, 22);
+        Check(FpsCounterLayout.OnScreen(desktopBrand, 1280, 800) && FpsCounterLayout.OnScreen(phoneBrand, 1280, 800)
+            && FpsCounterLayout.OnScreen(phoneFps, 1280, 800),
+            "brand and FPS labels stay on screen in both desktop and Phone UI");
+        Check(Math.Abs(phoneBrand.X - desktopBrand.X) < .01f && phoneBrand.Y > desktopBrand.Y
+            && Math.Abs(phoneBrand.Y - 800 * FpsCounterLayout.PhoneTopOffsetShare) < .01f,
+            "Phone UI drops the brand label below the top-right bar while keeping the same right edge");
+        Check(FpsCounterLayout.DirectlyBelow(phoneBrand, phoneFps, 800),
+            "FPS label stacks directly beneath the offset Phone UI brand label");
     }
 }

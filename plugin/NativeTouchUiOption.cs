@@ -24,6 +24,9 @@ internal static class NativeTouchUiOption
     internal static void Initialize(Harmony harmony, ManualLogSource logger, ConfigFile file)
     {
         log = logger;
+        ScreenCategory previousScreen = default;
+        InputCategory previousInput = default;
+        bool applied = false;
         try
         {
             settings = new TouchUiSettings(file);
@@ -33,6 +36,9 @@ internal static class NativeTouchUiOption
                 MethodInfo recompute = AccessTools.Method(typeof(PlatformSettings), "RecomputeDeviceSettings", Type.EmptyTypes)
                     ?? throw new MissingMethodException("PlatformSettings", "RecomputeDeviceSettings");
                 harmony.Patch(recompute, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRecompute)));
+                previousScreen = PlatformSettings.s_screen;
+                previousInput = PlatformSettings.s_input;
+                applied = true;
                 Apply(running);
             }
             log?.LogInfo("TOUCH_UI mode=" + running + " screen=" + PlatformSettings.s_screen
@@ -40,6 +46,19 @@ internal static class NativeTouchUiOption
         }
         catch (Exception error)
         {
+            if (applied)
+            {
+                try
+                {
+                    PlatformSettings.s_screen = previousScreen;
+                    PlatformSettings.s_input = previousInput;
+                    ResetCachedValue(UniversalInputManager.IsTouchDevice);
+                    ResetCachedValue(UniversalInputManager.UsePhoneUI);
+                    var input = UniversalInputManager.Get();
+                    if (input != null && UpdateTouchModeMethod != null) UpdateTouchModeMethod.Invoke(input, null);
+                }
+                catch (Exception) { }
+            }
             settings = null;
             running = TouchUiMode.Off;
             log?.LogWarning("TOUCH_UI unavailable, keeping default PC UI: " + error.Message);
@@ -83,6 +102,7 @@ internal static class NativeTouchUiOption
     internal static void Attach(UIBButton plank)
     {
         if (settings == null) throw new InvalidOperationException("touch UI settings unavailable");
+        NativeButtonKit.Fit(plank, 1f);
         plank.AddEventListener(UIEventType.RELEASE, _ => Cycle());
         button = plank;
         Sync();

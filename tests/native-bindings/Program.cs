@@ -377,6 +377,7 @@ var hooks = new[] {
     ("GraphicsManager", "InitializeScreen", "LaneWindow", "KeepSharedWindowOptions"),
     ("OptionsMenu", "Awake", "NativeOptionsPanels", "AddButtons"),
     ("BnetBar", "HandleEscapeKey", "NativeOptionsPanels", "BeforeEscape"),
+    ("PlatformSettings", "RecomputeDeviceSettings", "NativeTouchUiOption", "AfterRecompute"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),

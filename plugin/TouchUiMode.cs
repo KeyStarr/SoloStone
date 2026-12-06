@@ -22,7 +22,7 @@ internal static class TouchUiMode
 
     internal const string Section = "Display";
     internal const string ConfigKey = "TouchUi";
-    internal const string Id = "options.touchUi";
+    internal const string Id = "options.touch-ui";
     internal const string ObjectName = "SoloStoneTouchUiOption";
 
     internal static string Parse(string value)

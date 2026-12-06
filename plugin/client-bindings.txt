@@ -643,6 +643,10 @@ F	Assembly-CSharp	PackOpeningDirector	m_massPackOpeningHighlights	*
 F	Assembly-CSharp	PackOpeningDirector	m_massPackOpeningSummary	*
 F	Assembly-CSharp	PegUI	m_UICams	*
 F	Assembly-CSharp	PegUI	m_dragToleranceDpiAdjustmentFactor	*
+F	Assembly-CSharp	PlatformDependentValue`1	resolved	*
+F	Assembly-CSharp	PlatformSettings	s_input	InputCategory
+F	Assembly-CSharp	PlatformSettings	s_os	OSCategory
+F	Assembly-CSharp	PlatformSettings	s_screen	ScreenCategory
 F	Assembly-CSharp	Player	m_name	*
 F	Assembly-CSharp	PowerProcessor	m_busyTaskList	*
 F	Assembly-CSharp	PowerProcessor	m_currentTaskList	*
@@ -754,6 +758,7 @@ F	Assembly-CSharp	UIBButton	m_ButtonText	*
 F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*
+F	Assembly-CSharp	UniversalInputManager	IsTouchDevice	PlatformDependentValue`1<System.Boolean>
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	PlatformDependentValue`1<System.Boolean>
 F	Assembly-CSharp	UniversalInputManager	m_gameDialogActiveCount	*
 F	Assembly-CSharp	UniversalInputManager	m_mousePosition	*
@@ -2172,6 +2177,7 @@ M	Assembly-CSharp	NetCache+NetCacheFeatures	set_ContinuousQuickOpenEnabled	Syste
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_DuelsCardDenylist	System.Void(System.Collections.Generic.List`1<System.Int32>)
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_EnableArenaPhaseMessageFTUXTracking	System.Void(System.Boolean)
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_EnableArenaPhaseMessages	System.Void(System.Boolean)
+M	Assembly-CSharp	NetCache+NetCacheFeatures	set_EnablePlayingFromMiniHand	System.Void(System.Boolean)
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_EnableUpgradeToGolden	System.Void(System.Boolean)
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_MassCatchupPackOpeningEnabled	System.Void(System.Boolean)
 M	Assembly-CSharp	NetCache+NetCacheFeatures	set_MassPackOpeningEnabled	System.Void(System.Boolean)
@@ -2491,6 +2497,7 @@ M	Assembly-CSharp	PetsManager	Get	PetsManager()
 M	Assembly-CSharp	PetsManager	GetRewardPresenter	Hearthstone.Progression.RewardPresenter()
 M	Assembly-CSharp	PetsManager	ShowNextReward	System.Boolean(System.Action)
 M	Assembly-CSharp	PlatformDependentValue`1	op_Implicit	!0(PlatformDependentValue`1<!0>)
+M	Assembly-CSharp	PlatformSettings	RecomputeDeviceSettings	()
 M	Assembly-CSharp	PlayButton	Disable	System.Void(System.Boolean)
 M	Assembly-CSharp	PlayButton	SetSecondaryText	System.Void(System.String)
 M	Assembly-CSharp	PlayButton	SetTertiaryText	System.Void(System.String)
@@ -2824,6 +2831,7 @@ M	Assembly-CSharp	UniversalInputManager	IsDialogActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTextInputActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTouchMode	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	SetGameDialogActive	System.Void(System.Boolean)
+M	Assembly-CSharp	UniversalInputManager	UpdateIsTouchMode	()
 M	Assembly-CSharp	UniversalInputManager	UseTextInput	System.Void(UniversalInputManager+TextInputParams,System.Boolean)
 M	Assembly-CSharp	UnopenedPack	CanOpenPack	*
 M	Assembly-CSharp	UnopenedPack	GetBoosterId	System.Int32()
@@ -3739,6 +3747,7 @@ T	Assembly-CSharp	IDraggableCollectionVisual
 T	Assembly-CSharp	IGamemodeAvailabilityService		
 T	Assembly-CSharp	IGamemodeAvailabilityService+Status		
 T	Assembly-CSharp	InactivePlayerKicker		
+T	Assembly-CSharp	InputCategory		
 T	Assembly-CSharp	InputCollection		
 T	Assembly-CSharp	InputManager		
 T	Assembly-CSharp	LeagueDbfRecord		
@@ -3820,6 +3829,7 @@ T	Assembly-CSharp	Notification
 T	Assembly-CSharp	Notification+PopUpArrowDirection		
 T	Assembly-CSharp	NotificationManager		
 T	Assembly-CSharp	NotificationManager+PopupTextType		
+T	Assembly-CSharp	OSCategory		
 T	Assembly-CSharp	OfflineDataCache		
 T	Assembly-CSharp	Option		
 T	Assembly-CSharp	OptionDataTables		
@@ -3844,6 +3854,7 @@ T	Assembly-CSharp	PetUtility
 T	Assembly-CSharp	PetVariantDbfRecord		
 T	Assembly-CSharp	PetsManager		
 T	Assembly-CSharp	PlatformDependentValue`1		
+T	Assembly-CSharp	PlatformSettings		
 T	Assembly-CSharp	PlayButton		
 T	Assembly-CSharp	Player		
 T	Assembly-CSharp	Player+Side		
@@ -3898,6 +3909,7 @@ T	Assembly-CSharp	SceneMgr+Mode
 T	Assembly-CSharp	SceneMgr+OnSceneLoadCompleteForSceneDrivenTransition		
 T	Assembly-CSharp	SceneMgr+ScenePreLoadCallback		
 T	Assembly-CSharp	SceneMgr+TransitionHandlerType		
+T	Assembly-CSharp	ScreenCategory		
 T	Assembly-CSharp	ScreenEffectParameters		
 T	Assembly-CSharp	ScreenEffectsHandle		
 T	Assembly-CSharp	ScrollbarControl		
