@@ -63,6 +63,14 @@ internal static class TouchUiOptionChecks
                 if (option.TouchControls || file.SaveOnConfigSet != automatic)
                     throw new Exception("Failed save changed Touch Controls or config policy");
             }
+            if (Math.Abs(TouchUiMode.ViewportClampDelta(0.20f, 0.45f, 0.02f)) > 1e-5f)
+                throw new Exception("In-bounds tooltip should not shift");
+            if (Math.Abs(TouchUiMode.ViewportClampDelta(-0.10f, 0.13f, 0.02f) - 0.12f) > 1e-5f)
+                throw new Exception("Bottom-clipped tooltip should lift inside margin");
+            if (Math.Abs(TouchUiMode.ViewportClampDelta(0.85f, 1.08f, 0.02f) - (-0.10f)) > 1e-5f)
+                throw new Exception("Top-clipped tooltip should pull down inside margin");
+            if (Math.Abs(TouchUiMode.ViewportClampDelta(-0.20f, 0.90f, 0.02f) - 0.15f) > 1e-5f)
+                throw new Exception("Oversized tooltip should center in viewport");
             Console.WriteLine("PASS UI Mode and Touch Controls defaults, persistence, failed save rollback");
         }
         finally { Directory.Delete(root, true); }

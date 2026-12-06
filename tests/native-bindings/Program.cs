@@ -390,6 +390,9 @@ var hooks = new[] {
     ("BnetBarMenuButton", "ShowGameMenuTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
     ("RankedPlayDisplay", "ShowMedalTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
     ("RankedPlayDisplay", "ShowChestTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
+    ("TooltipZone", "ShowGameplayTooltip", "NativeTouchUiOption", "BeforePhoneGameplayTooltip"),
+    ("TooltipZone", "ShowGameplayTooltipLarge", "NativeTouchUiOption", "BeforePhoneGameplayTooltipLarge"),
+    ("TooltipZone", "ShowGameplayTooltipLarge", "NativeTouchUiOption", "AfterPhoneGameplayTooltipLarge"),
     ("ManaCrystalMgr", "Start", "NativeTouchUiOption", "DisablePhoneManaTrayShadows"),
     ("ManaCrystalMgr", "UpdateLayout", "NativeTouchUiOption", "DisablePhoneManaTrayShadows"),
     ("InputManager", "HandleRightMouseUp", "NativeTouchUiOption", "BeforeRightClickClose"),
@@ -537,6 +540,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "UserAttentionBlocker", "Reward", "Boolean", "Vector3", "Vector3", "DelOnShownWithPunch", "Object" },
             "Boolean", signatures),
+        ("TooltipZone", "ShowGameplayTooltip") or ("TooltipZone", "ShowGameplayTooltipLarge") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "String", "String", "Vector3", "Int32" }, "Void", signatures),
         _ => Method(gameMetadata, typeName, methodName)
     };
     var patch = Method(pluginMetadata, patchType, patchName);

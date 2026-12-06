@@ -24,7 +24,9 @@ internal static class NativeTouchUiOption
     private static GameObject miniHandPress;
     private static HitInfoMask getInputHitMask;
     private static Action<InputManager> handleMouseOffCard;
+    private static Func<int, Camera> findCameraByLayer;
     private static bool rightClickCloseHand;
+    private static bool phoneGameplayTooltipCreated;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
     internal static CheckBox TouchCheckbox => NativeOptionsPanels.OnScreen(touchCheckbox) ? touchCheckbox : null;
@@ -108,6 +110,15 @@ internal static class NativeTouchUiOption
                             new[] { typeof(TooltipZone), typeof(string), typeof(string) }), prefix: skipTooltip);
                         harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "ShowMedalTooltip", Type.EmptyTypes), prefix: skipTooltip);
                         harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "ShowChestTooltip", Type.EmptyTypes), prefix: skipTooltip);
+                        var findCameraMethod = AccessTools.Method(typeof(CameraUtils), "FindFirstByLayer", new[] { typeof(int) });
+                        if (findCameraMethod != null)
+                            findCameraByLayer = (Func<int, Camera>)Delegate.CreateDelegate(typeof(Func<int, Camera>), findCameraMethod);
+                        var gameplayTooltipArgs = new[] { typeof(string), typeof(string), typeof(Vector3), typeof(int) };
+                        harmony.Patch(AccessTools.Method(typeof(TooltipZone), "ShowGameplayTooltip", gameplayTooltipArgs),
+                            prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforePhoneGameplayTooltip)));
+                        harmony.Patch(AccessTools.Method(typeof(TooltipZone), "ShowGameplayTooltipLarge", gameplayTooltipArgs),
+                            prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforePhoneGameplayTooltipLarge)),
+                            postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterPhoneGameplayTooltipLarge)));
                     }
                     catch (Exception error) { log?.LogWarning("UI_MODE phone hover tooltips unavailable: " + error.Message); }
                     try
@@ -343,6 +354,72 @@ internal static class NativeTouchUiOption
     }
 
     private static bool SkipPhoneHoverTooltip() => !UniversalInputManager.UsePhoneUI;
+
+    private static bool BeforePhoneGameplayTooltip(TooltipZone __instance, string headline, string bodytext, Vector3 localOffset, int index)
+    {
+        if (!UniversalInputManager.UsePhoneUI || __instance == null) return true;
+        __instance.ShowGameplayTooltipLarge(headline, bodytext, localOffset, index);
+        return false;
+    }
+
+    private static void BeforePhoneGameplayTooltipLarge(TooltipZone __instance, int index) =>
+        phoneGameplayTooltipCreated = UniversalInputManager.UsePhoneUI && __instance != null && !__instance.IsShowingTooltip(index);
+
+    private static void AfterPhoneGameplayTooltipLarge(TooltipZone __instance, Vector3 localOffset, int index)
+    {
+        bool created = phoneGameplayTooltipCreated;
+        phoneGameplayTooltipCreated = false;
+        if (!created || __instance == null) return;
+        var tooltipGo = __instance.GetTooltipObject(index);
+        if (tooltipGo == null) return;
+        var universal = UniversalInputManager.Get();
+        if (universal != null && !universal.IsTouchMode() && __instance.touchTooltipLocation != null)
+        {
+            if (__instance.tooltipDisplayLocation != null)
+                tooltipGo.transform.position += __instance.touchTooltipLocation.position - __instance.tooltipDisplayLocation.position;
+            else
+            {
+                tooltipGo.transform.position = __instance.touchTooltipLocation.position;
+                tooltipGo.transform.localPosition += localOffset;
+            }
+            tooltipGo.transform.rotation = __instance.touchTooltipLocation.rotation;
+        }
+        ClampTooltipToViewport(tooltipGo, __instance.gameObject.layer);
+    }
+
+    private static void ClampTooltipToViewport(GameObject tooltipGo, int fallbackLayer)
+    {
+        var camera = (findCameraByLayer?.Invoke(tooltipGo.layer))
+            ?? (findCameraByLayer?.Invoke(fallbackLayer))
+            ?? Camera.main;
+        if (camera == null) return;
+        var bounds = TransformUtil.ComputeSetPointBounds(tooltipGo);
+        if (bounds.size == Vector3.zero) return;
+        Vector3 min = bounds.min, max = bounds.max;
+        float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
+        float minY = float.PositiveInfinity, maxY = float.NegativeInfinity;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = new Vector3(
+                (i & 1) == 0 ? min.x : max.x,
+                (i & 2) == 0 ? min.y : max.y,
+                (i & 4) == 0 ? min.z : max.z);
+            var vp = camera.WorldToViewportPoint(corner);
+            if (vp.z <= 0f) return;
+            if (vp.x < minX) minX = vp.x;
+            if (vp.x > maxX) maxX = vp.x;
+            if (vp.y < minY) minY = vp.y;
+            if (vp.y > maxY) maxY = vp.y;
+        }
+        const float margin = 0.02f;
+        float dx = TouchUiMode.ViewportClampDelta(minX, maxX, margin);
+        float dy = TouchUiMode.ViewportClampDelta(minY, maxY, margin);
+        if (dx == 0f && dy == 0f) return;
+        var centerVp = camera.WorldToViewportPoint(bounds.center);
+        if (centerVp.z <= 0f) return;
+        var targetWorld = camera.ViewportToWorldPoint(new Vector3(centerVp.x + dx, centerVp.y + dy, centerVp.z));
+        tooltipGo.transform.position += targetWorld - bounds.center;
+    }
 
     private static void DisablePhoneManaTrayShadows(ManaCrystalMgr __instance)
     {

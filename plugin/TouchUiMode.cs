@@ -44,4 +44,14 @@ internal static class TouchUiMode
         string current = Parse(running), next = Parse(saved);
         return "UI Mode: " + next + (next == current ? "" : " (restart)");
     }
+
+    internal static float ViewportClampDelta(float min, float max, float margin)
+    {
+        if (max < min) return 0f;
+        float low = margin, high = 1f - margin;
+        if (max - min >= high - low) return 0.5f - (min + max) * 0.5f;
+        if (min < low) return low - min;
+        if (max > high) return high - max;
+        return 0f;
+    }
 }
