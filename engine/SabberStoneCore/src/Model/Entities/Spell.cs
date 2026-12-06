@@ -77,6 +77,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			get
 			{
+                if (IsAura && Controller.SecretZone.IsFull) return false;
 				// check if we can play this secret
 				if (IsSecret && (Controller.SecretZone.IsFull || Controller.SecretZone.HasSameCard(Card)))
 				{

@@ -572,6 +572,7 @@ namespace SabberStoneCore.Model.Entities
 						return;
 					case CardType.SPELL:
 					{
+                        if (playable is Spell { IsAura: true } && SecretZone.IsFull) return;
 						if (card.IsSecret)
 						{
 							if (SecretZone.IsFull) // REQ_SECRET_CAP

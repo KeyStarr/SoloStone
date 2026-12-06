@@ -208,10 +208,12 @@ namespace SabberStoneCore.Actions
 			    }
 			    else
 			    {
-				    //spell.Power?.Trigger?.Activate(spell);
-				    if (spell.Power?.Trigger != null && spell.ActivatedTrigger == null)
-					    spell.Power.Trigger.Activate(spell);
-				    if (!AuraSpellRules.IsActive(spell) && !ObjectiveRules.IsActive(spell)) spell.Power?.Aura?.Activate(spell);
+                    // A timed Aura activates its listeners only when Install secures its slot.
+                    if (!spell.IsAura)
+                    {
+                        if (spell.ActivatedTrigger == null) spell.Power?.Trigger?.Activate(spell);
+                        if (!ObjectiveRules.IsActive(spell)) spell.Power?.Aura?.Activate(spell);
+                    }
 
 				    if (spell.Power?.PowerTask is DecisionSpellTask decision && !IsTrackedSpellBody(game, spell))
                         game.TaskQueue.Execute(decision, c, spell, target,

@@ -38,9 +38,8 @@ namespace SabberStoneCore.Actions
 				if (EitherSideRules.Supports(source.Card) && !EitherSideRules.Valid(c, source, target, zonePosition, chooseOne)) return false;
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
-                if (source.Card.IsSecret && c.SecretZone.ModernQuests.Count != 0 && c.SecretZone.IsFull) return false;
-                if (source.Card.IsQuest && (QuestDefinition.TryGet(source.Card.AssetId, out _) || c.SecretZone.ModernQuests.Count != 0)
-                    && !QuestRules.CanInstall(c, source.Card)) return false;
+                if ((source.Card.IsSecret || source is Spell { IsAura: true }) && c.SecretZone.IsFull) return false;
+                if (source.Card.IsQuest && !QuestRules.CanInstall(c, source.Card)) return false;
                 if (PrepareRules.BlocksPlay(source)) return false;
                 if (PlayLockRules.BlocksPlay(source)) return false;
                 if (target != null && !(target is ICharacter) &&

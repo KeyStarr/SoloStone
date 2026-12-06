@@ -32,8 +32,8 @@ internal static class PaladinAurasProof
             var g = HeroDivineShieldProof.NewGame(history); var p = g.Player1;
             var first = Install(p, "TIME_700");
             var second = Install(p, "TIME_700");
-            Core2026Proof.Check(Active(p).Length == 2 && p.SecretZone.OccupiedSecretSlots == 0,
-                "duplicate independent public Auras do not occupy Secret slots");
+            Core2026Proof.Check(Active(p).Length == 2 && p.SecretZone.OccupiedSecretSlots == 2,
+                "independent public Auras each occupy one shared slot");
             var publicView = g.CloneExact(history);
             publicView.ProjectHistoryForFairView(2);
             Core2026Proof.Check(!publicView.HistoryFacts.Query.StartedInDeck(first.Id, p.Id),
@@ -66,10 +66,39 @@ internal static class PaladinAurasProof
             leave.AuraUpdate();
             Core2026Proof.Check(taxed.Cost == 4, "leave-play removes continuous cost effect");
         }
+        SharedCapacity();
         FullBoardExpiry();
         Unpinned_InstanceExtension();
         RecastAndRewind();
         Console.WriteLine("PASS timed Paladin Aura facility: instances, clocks, expiry, leave-play, clone/load");
+    }
+
+    private static void SharedCapacity()
+    {
+        var g = HeroDivineShieldProof.NewGame(true); var p = g.Player1;
+        var held = (Spell)Add(p, "TTN_851");
+        var retained = p.Options().First(task => task.Source?.Id == held.Id);
+        var active = Install(p, "TIME_700");
+        Play(g, p, "TLC_426");
+        foreach (string id in new[] { "EX1_287", "EX1_289", "EX1_295" }) Play(g, p, id);
+        p.UsedMana = 0;
+        Core2026Proof.Check(p.SecretZone.IsFull && !p.Options().Any(task => task.Source?.Id == held.Id)
+            && !g.Process(retained) && held.Zone == p.HandZone && p.UsedMana == 0,
+            "a stale Aura option cannot pay for a sixth slot");
+        int entities = g.IdEntityDic.Count;
+        Generic.CastSpell(p, g, active, null, 0);
+        Core2026Proof.Check(g.IdEntityDic.Count == entities && AuraSpellRules.Remaining(active) == 3,
+            "full area cannot repeat or refresh an active Aura");
+        var forced = (Spell)Entity.FromCard(p, Cards.FromId("TTN_851"));
+        Generic.CastSpell(p, g, forced, null, 0);
+        Core2026Proof.Check(forced.Zone == p.GraveyardZone && forced.ActivatedTrigger == null && forced.OngoingEffect == null,
+            "blocked automatic Aura leaves no trigger or passive effect");
+        Play(g, p, "EDR_259");
+        Core2026Proof.Check(held.Zone == p.HandZone && p.SecretZone.Auras.Single() == active,
+            "full area keeps Ursol's prospective capture in hand");
+        for (int i = 0; i < 6; i++) End(g);
+        Core2026Proof.Check(active.Zone == p.GraveyardZone && !p.SecretZone.IsFull
+            && p.Options().Any(task => task.Source?.Id == held.Id), "expiry reopens a shared slot");
     }
 
     private static void FullBoardExpiry()

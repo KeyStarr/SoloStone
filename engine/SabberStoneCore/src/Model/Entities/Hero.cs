@@ -145,10 +145,12 @@ namespace SabberStoneCore.Model.Entities
 			{
 				RemoveWeapon();
 				weapon.OrderOfPlay = Game.NextOop;
+				int previousWeaponAttack = weapon.AttackDamage;
 				Weapon = weapon;
 				Weapon[GameTag.ZONE] = (int)Enums.Zone.PLAY;
 				Weapon[GameTag.ZONE_POSITION] = 0;
 				EquippedWeapon = weapon.Id;
+				weapon.PublishArmorAttackChange(previousWeaponAttack);
 			}
 			finally
 			{
@@ -190,8 +192,11 @@ namespace SabberStoneCore.Model.Entities
 			if (Weapon.AppliedEnchantments != null && Weapon[GameTag.KEEP_ENCHANTMENTS] != 1)
 				for (int i = Weapon.AppliedEnchantments.Count - 1; i >= 0; i--)
 					Weapon.AppliedEnchantments[i].Remove();
+			var removedWeapon = Weapon;
+			int previousWeaponAttack = removedWeapon.AttackDamage;
 			Weapon = null;
 			EquippedWeapon = 0;
+			removedWeapon.PublishArmorAttackChange(previousWeaponAttack);
 			UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
 		}
 
