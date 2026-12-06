@@ -24,7 +24,7 @@ internal sealed class MatchTrackerSettings
     internal bool CounterChips { get => counterChips.Value; set => Save(counterChips, value); }
     internal bool CardHistory { get => cardHistory.Value; set => Save(cardHistory, value); }
     // Any of the overlays that need the match's game: all but the turn countdown.
-    internal bool AnyTracker => DeckTracker || AttackCounter || OpponentTracker || CardChips || SecretHelper || CounterChips || CardHistory;
+    internal bool AnyTracker => DeckTracker || AttackCounter || OpponentTracker || CardChips || SecretHelper || CounterChips || CardHistory || MulliganGuide;
     // Whether any Tracker Options toggle is on, for the Enable All / Disable All master button.
     internal bool AnyEnabled => all.Any(entry => entry.Value);
     private readonly ConfigFile file;

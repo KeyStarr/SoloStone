@@ -274,9 +274,9 @@ internal static class NativeMatchTracker
             if (settings.CardChips || settings.CounterChips) NativeCardChips.Draw();
             if (settings.CardHistory) NativeCardHistory.Draw();
             if (settings.SecretHelper) NativeSecretHelper.Draw();
+            if (settings.MulliganGuide && stats != null) MulliganGuide();
             if (!settings.DeckTracker || view == null) return;
             bool statsShown = settings.DeckStats && stats != null, columns = statsShown && MatchOverlay.StatsShown;
-            if (statsShown && settings.MulliganGuide) MulliganGuide();
             int height = Screen.height, width = Screen.width;
             int lines = view.Rows.Count + (view.Unknown > 0 ? 1 : 0);
             float extra = (statsShown ? StatsLine : 0f) + (columns ? StatsLine * 2 : 0f) + (view.UnseenRemoved > 0 ? 1f : 0f) + 1f;

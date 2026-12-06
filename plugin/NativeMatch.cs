@@ -397,6 +397,9 @@ public sealed class NativeMatch
     // The cards dealt to the opponent before their mulligan: in their opening hand, these were kept, the others came in the mulligan.
     private HashSet<int> opponentDealtIds;
     internal bool OpponentDealt(int entity) => opponentDealtIds != null && opponentDealtIds.Contains(entity);
+    // The entity id of the second-player starting Coin (0 when Player 2 goes first or has no Coin), so Hand Chips never reads hidden hand definitions.
+    private int opponentCoinId;
+    internal bool IsOpponentCoin(int entity) => opponentCoinId > 0 && entity == opponentCoinId;
     private List<string> statsOffered, statsKept;
     private List<int> statsOpening;
     // The history fact count and PowerHistory length when the player answered the mulligan: the opening deal before it
@@ -1034,6 +1037,9 @@ public sealed class NativeMatch
             .ToDictionary(card => card.Id, card => card.Card.Id);
         opponentStartingIds = new HashSet<int>(Game.Player2.DeckZone.Concat(Game.Player2.HandZone).Where(card => card.Card.Id != "GAME_005").Select(card => card.Id));
         opponentDealtIds = new HashSet<int>(Game.Player2.HandZone.Select(card => card.Id));
+        opponentCoinId = Game.FirstPlayer.PlayerId == Game.Player2.PlayerId ? 0
+            : Game.Player2.HandZone.Where(card => card.Card.Id == "GAME_005" && card[GameTag.CREATOR] == Game.Player2.PlayerId)
+                .Select(card => card.Id).SingleOrDefault();
 #endif
     }
 

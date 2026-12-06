@@ -42,7 +42,7 @@ internal static class OpponentHandChips
             if (entry == null || entry.Sequence < firstTurn.Sequence)
             {
                 hand.Turn = 0;
-                if (card.Card.Id == "GAME_005") hand.Origin = HandOrigin.Coin;
+                if (match.IsOpponentCoin(card.Id)) hand.Origin = HandOrigin.Coin;
                 else if (entry != null && entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.Generated) hand.Origin = HandOrigin.Created;
                 else hand.Origin = match.OpponentDealt(card.Id) ? HandOrigin.Kept : HandOrigin.Mulligan;
             }

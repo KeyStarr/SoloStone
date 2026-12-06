@@ -54,7 +54,16 @@ internal static partial class Program
         OpponentHandChips.Collect(game, match, chips);
         Check(!chips.ContainsKey(sheep.Id) && chips.TryGetValue(alias, out var visibleChip) && visibleChip.Tags.Contains(ChipTag.Temporary)
             && visibleChip.Detail.Contains("It is Sheep."), "wire actor shows Temporary when exposed by native transport");
-        Console.WriteLine("PASS tracker facts: transformed play/draw, base class, and transport-visible Temporary Sheep on a new wire actor");
+        // Privately transforming an opponent opening-hand card into The Coin must not leak "Coin" onto its chip.
+        var realCoin = them.HandZone.Single(c => c.Card.Id == "GAME_005");
+        var hiddenNonCoin = them.HandZone.First(c => c.Id != realCoin.Id && c.Id != sheep.Id);
+        var transformedCoin = HandProgressRules.TransformHeld(hiddenNonCoin, Cards.FromId("GAME_005"));
+        chips.Clear();
+        OpponentHandChips.Collect(game, match, chips);
+        Check(chips.TryGetValue(realCoin.Id, out var coinChip) && coinChip.Label == "Coin", "real second-player Coin keeps Coin chip");
+        Check(chips.TryGetValue(transformedCoin.Id, out var fakeCoinChip) && fakeCoinChip.Label != "Coin",
+            "privately transformed opening-hand Coin must not leak Coin chip");
+        Console.WriteLine("PASS tracker facts: transformed play/draw, base class, transport-visible Temporary, and hidden Coin privacy");
     }
 
     private static void RunTreasureAdmission(string onlyCard = null)

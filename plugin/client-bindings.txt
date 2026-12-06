@@ -3215,6 +3215,7 @@ M	UnityEngine.CoreModule	UnityEngine.Vector3	op_Subtraction	UnityEngine.Vector3(
 M	UnityEngine.CoreModule	UnityEngine.Vector3	op_UnaryNegation	UnityEngine.Vector3(UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Vector3	set_Item	System.Void(System.Int32,System.Single)
 M	UnityEngine.IMGUIModule	UnityEngine.Event	Use	System.Void()
+M	UnityEngine.IMGUIModule	UnityEngine.Event	get_button	System.Int32()
 M	UnityEngine.IMGUIModule	UnityEngine.Event	get_current	UnityEngine.Event()
 M	UnityEngine.IMGUIModule	UnityEngine.Event	get_delta	UnityEngine.Vector2()
 M	UnityEngine.IMGUIModule	UnityEngine.Event	get_mousePosition	UnityEngine.Vector2()

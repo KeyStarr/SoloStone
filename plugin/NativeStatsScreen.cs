@@ -19,6 +19,9 @@ internal static class NativeStatsScreen
     private static IReadOnlyList<DeckStatsEntry> book;
     private static int selected;
     private static float listScroll, detailScroll, listHeight, detailHeight;
+    private static int dragPane;
+    private static float dragStartY, dragLastY;
+    private static bool dragged;
     private static GameObject blocker;
 
     internal static bool IsOpen => open;
@@ -46,7 +49,7 @@ internal static class NativeStatsScreen
         {
             var profile = LocalLadder.Profile ?? throw new InvalidOperationException("no profile");
             book = profile.DeckStatsBook();
-            selected = 0; listScroll = detailScroll = 0;
+            selected = 0; listScroll = detailScroll = 0; dragPane = 0; dragged = false;
             var box = Box.Get();
             Camera view = box == null ? null : CameraUtils.FindFirstByLayerMask(1 << box.gameObject.layer);
             if (view != null && blocker == null)
@@ -63,7 +66,7 @@ internal static class NativeStatsScreen
 
     internal static void Close(string why)
     {
-        open = false; book = null;
+        open = false; book = null; dragPane = 0; dragged = false;
         if (blocker != null) UnityEngine.Object.Destroy(blocker);
         blocker = null;
         try { CardArt.Clear(); } catch (Exception) { }
@@ -130,14 +133,11 @@ internal static class NativeStatsScreen
             selected = Mathf.Clamp(selected, 0, book.Count - 1);
             var list = new Rect(px + pad, top, pw * .27f, bottom - top);
             var detail = new Rect(list.xMax + pad, top, px + pw - pad - list.xMax - pad, bottom - top);
-            if (current.type == EventType.ScrollWheel)
-            {
-                float step = current.delta.y * line * .9f;
-                if (list.Contains(current.mousePosition)) { listScroll = Mathf.Clamp(listScroll + step, 0, Mathf.Max(0, listHeight - list.height)); current.Use(); }
-                else if (detail.Contains(current.mousePosition)) { detailScroll = Mathf.Clamp(detailScroll + step, 0, Mathf.Max(0, detailHeight - detail.height)); current.Use(); }
-            }
-            DeckList(list, line);
+            bool listTap = HandleScroll(current, list, detail, line);
+            DeckList(list, line, listTap);
             Detail(detail, book[selected], line);
+            DrawScrollbar(list, listScroll, listHeight, line);
+            DrawScrollbar(detail, detailScroll, detailHeight, line);
         }
         catch (Exception error)
         {
@@ -146,11 +146,67 @@ internal static class NativeStatsScreen
         }
     }
 
-    private static void DeckList(Rect area, float line)
+    // Both mouse wheel and pointer/touch drag scroll either pane; returns true only on a non-drag release that started in the deck list.
+    private static bool HandleScroll(Event current, Rect list, Rect detail, float line)
+    {
+        float listMax = Mathf.Max(0, listHeight - list.height), detailMax = Mathf.Max(0, detailHeight - detail.height);
+        listScroll = Mathf.Clamp(listScroll, 0, listMax);
+        detailScroll = Mathf.Clamp(detailScroll, 0, detailMax);
+        if (current.type == EventType.ScrollWheel)
+        {
+            float step = current.delta.y * line * .9f;
+            if (list.Contains(current.mousePosition)) { listScroll = Mathf.Clamp(listScroll + step, 0, listMax); current.Use(); }
+            else if (detail.Contains(current.mousePosition)) { detailScroll = Mathf.Clamp(detailScroll + step, 0, detailMax); current.Use(); }
+            return false;
+        }
+        if (current.type == EventType.MouseDown && current.button == 0)
+        {
+            dragPane = list.Contains(current.mousePosition) ? 1 : detail.Contains(current.mousePosition) ? 2 : 0;
+            dragStartY = dragLastY = current.mousePosition.y;
+            dragged = false;
+            return false;
+        }
+        if (current.type == EventType.MouseDrag && dragPane != 0)
+        {
+            float y = current.mousePosition.y;
+            if (!dragged && Mathf.Abs(y - dragStartY) > line * .35f) dragged = true;
+            if (dragged)
+            {
+                float dy = dragLastY - y;
+                if (dragPane == 1) listScroll = Mathf.Clamp(listScroll + dy, 0, listMax);
+                else detailScroll = Mathf.Clamp(detailScroll + dy, 0, detailMax);
+                current.Use();
+            }
+            dragLastY = y;
+            return false;
+        }
+        if (current.type == EventType.MouseUp && dragPane != 0)
+        {
+            bool tap = current.button == 0 && dragPane == 1 && !dragged;
+            bool consume = dragged;
+            dragPane = 0; dragged = false;
+            if (consume) current.Use();
+            return tap;
+        }
+        return false;
+    }
+
+    private static void DrawScrollbar(Rect area, float scroll, float contentHeight, float line)
+    {
+        if (contentHeight <= area.height + 1f) return;
+        float barW = Mathf.Max(3f, line * .18f);
+        float thumbH = Mathf.Max(line * 1.2f, area.height * (area.height / contentHeight));
+        float ratio = scroll / Mathf.Max(1f, contentHeight - area.height);
+        float thumbY = area.y + ratio * (area.height - thumbH);
+        GUI.DrawTexture(new Rect(area.xMax - barW, thumbY, barW, thumbH), border);
+    }
+
+    private static void DeckList(Rect area, float line, bool allowTap)
     {
         GUI.BeginGroup(area, new GUIContent(), hidden);
         try
         {
+            Event current = Event.current;
             float y = -listScroll, rowHeight = line * 2.3f;
             for (int i = 0; i < book.Count; i++)
             {
@@ -161,7 +217,11 @@ internal static class NativeStatsScreen
                 var stats = entry.Stats;
                 Text(new Rect(row.x + line * .5f, row.y + line * 1.1f, row.width - line, line * .9f),
                     DeckStatsText.ClassName(entry.Class) + "   " + DeckStatsText.Record(stats.Wins, stats.Losses), small, Align.Left);
-                if (GUI.Button(row, "", hidden) && i != selected) { selected = i; detailScroll = 0; CardArt.Clear(); }
+                if (allowTap && row.Contains(current.mousePosition))
+                {
+                    if (i != selected) { selected = i; detailScroll = 0; CardArt.Clear(); }
+                    current.Use();
+                }
                 y += rowHeight;
             }
             listHeight = y + listScroll;
