@@ -431,9 +431,10 @@ namespace SoloStone
         public const string Marker=".solostone-client"; public const int CurrentSchema=2;
         [DataMember(Name="schema")] public int Schema;
         [DataMember(Name="installId")] public string InstallId;
-        [DataMember(Name="root")] public string Root;
-        [DataMember(Name="source")] public string Source;
-        [DataMember(Name="clientPath")] public string ClientPath;
+        public string Root, Source, ClientPath;
+        [DataMember(Name="root")] private string DiskRoot { get => RecordPaths.Map(Root,RecordPaths.ToDisk); set => Root=RecordPaths.Map(value,RecordPaths.FromDisk); }
+        [DataMember(Name="source")] private string DiskSource { get => RecordPaths.Map(Source,RecordPaths.ToDisk); set => Source=RecordPaths.Map(value,RecordPaths.FromDisk); }
+        [DataMember(Name="clientPath")] private string DiskClientPath { get => RecordPaths.Map(ClientPath,RecordPaths.ToDisk); set => ClientPath=RecordPaths.Map(value,RecordPaths.FromDisk); }
         [DataMember(Name="clientVersion")] public string ClientVersion;
         [DataMember(Name="releaseVersion")] public string ReleaseVersion;
         [DataMember(Name="files")] public Dictionary<string,string> Files;
@@ -441,11 +442,6 @@ namespace SoloStone
         // Hashes of the two data files setup patched (ClientIdentity). Not in Files: that is checked against the unpatched source too. Null on a copy from before the patch existed.
         [DataMember(Name="identityFiles")] public Dictionary<string,string> IdentityFiles;
         public string Client => ClientPath;
-#if !SOLOSTONE_PLUGIN
-        [OnSerializing] void ToDisk(StreamingContext context) { Root=RecordPaths.Map(Root,RecordPaths.ToDisk); Source=RecordPaths.Map(Source,RecordPaths.ToDisk); ClientPath=RecordPaths.Map(ClientPath,RecordPaths.ToDisk); }
-        [OnSerialized] void Restore(StreamingContext context) { FromDisk(context); }
-        [OnDeserialized] void FromDisk(StreamingContext context) { Root=RecordPaths.Map(Root,RecordPaths.FromDisk); Source=RecordPaths.Map(Source,RecordPaths.FromDisk); ClientPath=RecordPaths.Map(ClientPath,RecordPaths.FromDisk); }
-#endif
         public string Stage => StageOf(ClientPath);
         public static string StageOf(string client) => client+".solostone-staging";
         // What a player can really do: setup refuses while an install record exists, so it is always uninstall first. Uninstall needs a readable install record.

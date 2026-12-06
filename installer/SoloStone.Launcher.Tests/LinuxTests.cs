@@ -42,6 +42,11 @@ static partial class Program
         try {
             RecordPaths.ToDisk=mapped.ToWine; RecordPaths.FromDisk=mapped.FromWine;
             string file=Path.Combine(root,"install.json");
+            RecordPaths.ToDisk=path=>path==record.Source ? throw new IOException("injected path conversion failure") : mapped.ToWine(path);
+            bool failed=false;
+            try { Json.Save(file,record); } catch(Exception ex) when(ex.GetBaseException() is IOException) { failed=true; }
+            Check(failed && record.Root==root && record.Source=="/mnt/a/games/Hearthstone" && record.ClientPath==Path.Combine(root,"client"),"failed serialization preserves host paths for retry");
+            RecordPaths.ToDisk=mapped.ToWine;
             Json.Save(file,record);
             string text=Encoding.UTF8.GetString(File.ReadAllBytes(file));
             Check(text.Contains(@"C:\\profiles\\a\\AppData\\Local\\SoloStone\\client") && text.Contains(@"Z:\\mnt\\a\\games\\Hearthstone") && !text.Contains(temp),"install.json holds the game's spelling");
