@@ -1,0 +1,10 @@
+# 本地生成物，绝不入库
+payload.zip
+*.bin
+*.exe
+*.pdb
+app.ico
+.tmp/
+.shots/
+diagnostics/
+saves-backups/
