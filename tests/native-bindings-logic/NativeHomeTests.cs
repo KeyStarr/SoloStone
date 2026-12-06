@@ -336,6 +336,22 @@ internal static class NativeHomeTests
                 "Phone drawer refresh applies Feats icon scale 0.7");
         }
         finally { UniversalInputManager.UsePhoneUI = false; }
+        int eventsBeforeClose = featsWidget.Events.Count;
+        foreach (var state in new[] { Box.State.LOADING, Box.State.OPEN })
+        {
+            feats.CurrentState = state;
+            fJournal.position += new UnityEngine.Vector3(0, -1, 0);
+            NativeHomeUI.SyncJournalPosition(feats);
+            Check(NativeHomeUI.DrawerFeatsPresent(feats) && !NativeHomeUI.DrawerFeatsVisible(feats)
+                && featsWidget.transform.position == fJournal.position + iconOffset && !featsWidget.Hidden,
+                "Feats follows the sliding drawer during " + state);
+        }
+        featsWidget.Hide();
+        NativeHomeUI.HideJournalLabels(feats, null);
+        Check(featsWidget.Hidden && featsWidget.Events.Count == eventsBeforeClose,
+            "OPEN while still in HUB cannot re-show or re-enable Feats");
+        drawerParent.gameObject.SetActive(false);
+        Check(!NativeHomeUI.DrawerFeatsPresent(feats), "Feats disappears with the drawer hierarchy");
         NativeAchievements.HomeJournalReady = false;
         Console.WriteLine("PASS native home disabled modes, tooltip, decorative plate, drawer labels, spacing and pack badge adapter");
     }
@@ -406,7 +422,10 @@ internal sealed class Box : UnityEngine.Component
     public override UnityEngine.Component[] GetComponentsInChildren(Type type, bool includeInactive) =>
         Texts.Where(t => type.IsAssignableFrom(t.GetType())).Cast<UnityEngine.Component>().Concat(base.GetComponentsInChildren(type, includeInactive)).ToArray();
     public void SetBoxButtonInteractions(bool enabled, BoxMenuButton button, bool updateText = false) => button.DisabledVisual = !enabled;
-    public bool IsInStateWithButtons() => true;
+    public enum State { HUB_WITH_DRAWER, LOADING, OPEN }
+    public State CurrentState = State.HUB_WITH_DRAWER;
+    public State GetState() => CurrentState;
+    public bool IsInStateWithButtons() => CurrentState != State.LOADING;
 }
 namespace UnityEngine
 {

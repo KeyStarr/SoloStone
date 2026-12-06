@@ -559,8 +559,7 @@ internal static class NativeAchievements
         foreach (TooltipZone zone in widget.GetComponentsInChildren<TooltipZone>(true)) zone.HideTooltip();
     }
 
-    // Keep the standalone Journal widget aligned with the Hub drawer: hide it (and any tooltip) when leaving Hub
-    // (e.g. opening Modes), and keep its Clickable active while the drawer is up.
+    // The standalone widget follows the drawer through its closing animation, until Store disappears.
     private static void SyncDrawerButton()
     {
         if (disabled) return;
@@ -568,19 +567,17 @@ internal static class NativeAchievements
         {
             Box box = Box.Get();
             var widget = box?.m_journalButtonWidget;
-            bool visible = widget != null && NativeHomeUI.DrawerFeatsVisible(box);
+            if (widget == null) { lastDrawerWidget = null; return; }
+            bool visible = NativeHomeUI.DrawerFeatsVisible(box);
             bool changed = widget != lastDrawerWidget || visible != lastDrawerVisible;
             lastDrawerWidget = widget;
             lastDrawerVisible = visible;
-            if (widget == null) return;
             if (!visible)
             {
-                var template = (widget as WidgetInstance)?.Widget as WidgetTemplate;
-                if (changed || (template != null && !template.IsDesiredHidden))
-                {
-                    HideDrawerTooltip(widget);
-                    if (template != null) widget.Hide();
-                }
+                if (changed) HideDrawerTooltip(widget);
+                if (NativeHomeUI.DrawerFeatsPresent(box)) NativeHomeUI.SyncJournalPosition(box);
+                else if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)
+                    widget.Hide();
                 return;
             }
             if (Time.realtimeSinceStartup < nextDrawerCheck) return;

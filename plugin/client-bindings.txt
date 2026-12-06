@@ -568,6 +568,7 @@ F	Assembly-CSharp	HistoryManager+BigCardEntry	m_finishedCallback	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_waitForSecretSpell	*
 F	Assembly-CSharp	InputManager	m_dragging	System.Boolean
 F	Assembly-CSharp	InputManager	m_lastInputDrag	*
+F	Assembly-CSharp	InputManager	m_lastMouseDownPosition	UnityEngine.Vector3
 F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	*
 F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_lastObjectTwoFingerDown	UnityEngine.GameObject
@@ -938,6 +939,7 @@ M	Assembly-CSharp	BnetBar	ToggleActive	System.Void(System.Boolean)
 M	Assembly-CSharp	BnetBar	TryGetRelevantCurrencyFrame	System.Boolean(CurrencyType,CurrencyFrame&)
 M	Assembly-CSharp	BnetBar	Update	*
 M	Assembly-CSharp	BnetBar	UpdateLayout	*
+M	Assembly-CSharp	BnetBarMenuButton	ShowGameMenuTooltip	(TooltipZone,System.String,System.String)
 M	Assembly-CSharp	BnetBarMenuButton	UpdateHighlight	()
 M	Assembly-CSharp	BnetBarMenuButton	UpdateHighlight	*
 M	Assembly-CSharp	BnetPresenceMgr	SetGameFieldBlob	*
@@ -2046,10 +2048,12 @@ M	Assembly-CSharp	InputManager	GetHeldCard	Card()
 M	Assembly-CSharp	InputManager	HandleLeftMouseDown	()
 M	Assembly-CSharp	InputManager	HandleLeftMouseUp	()
 M	Assembly-CSharp	InputManager	HandleRightMouseUp	()
+M	Assembly-CSharp	InputManager	HandleUpdateWhileLeftMouseButtonIsDown	()
 M	Assembly-CSharp	InputManager	HidePhoneHand	System.Void()
 M	Assembly-CSharp	InputManager	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	InputManager	PermitDecisionMakingInput	System.Boolean()
 M	Assembly-CSharp	InputManager	ShowPhoneHand	()
+M	Assembly-CSharp	InputManager	TryHandleClickOnCard	(UnityEngine.GameObject,CardStandIn)
 M	Assembly-CSharp	InputManager	UseHandEnlarge	System.Boolean()
 M	Assembly-CSharp	InputManager	get_LeftMouseButtonDown	System.Boolean()
 M	Assembly-CSharp	LeagueDbfRecord	get_LeagueLevel	System.Int32()
@@ -2612,6 +2616,8 @@ M	Assembly-CSharp	RankMgr	Get	RankMgr()
 M	Assembly-CSharp	RankMgr	GetLocalPlayerMedalInfo	MedalInfoTranslator()
 M	Assembly-CSharp	RankMgr	IsFormatAllowedInLeague	*
 M	Assembly-CSharp	RankedMedal	Awake	*
+M	Assembly-CSharp	RankedPlayDisplay	ShowChestTooltip	()
+M	Assembly-CSharp	RankedPlayDisplay	ShowMedalTooltip	()
 M	Assembly-CSharp	RankedRewardDisplay	ActivateDebugEquivalentsOfEndGameScreen	*
 M	Assembly-CSharp	RankedRewardDisplay	Initialize	System.Void(TranslatedMedalInfo,System.Collections.Generic.List`1<System.Collections.Generic.List`1<RewardData>>,System.Action)
 M	Assembly-CSharp	RankedRewardDisplay	Show	System.Void()
@@ -2884,6 +2890,8 @@ M	Assembly-CSharp	ZoneChange	GetSourceZone	Zone()
 M	Assembly-CSharp	ZoneChangeList	GetChanges	System.Collections.Generic.List`1<ZoneChange>()
 M	Assembly-CSharp	ZoneHand	GetMousedOverCard	()
 M	Assembly-CSharp	ZoneHand	HandEnlarged	System.Boolean()
+M	Assembly-CSharp	ZoneHand	HandleInput	System.Void()
+M	Assembly-CSharp	ZoneHand	get_CurrentStandIn	CardStandIn()
 M	Assembly-CSharp	ZoneMgr	Get	ZoneMgr()
 M	Assembly-CSharp	ZoneMgr	HasActiveLocalChange	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	HasPendingLocalChange	System.Boolean()
@@ -3930,6 +3938,7 @@ T	Assembly-CSharp	RankMgr
 T	Assembly-CSharp	RankedIntroPopup		
 T	Assembly-CSharp	RankedIntroPopup+RankedIntroPopupInfo		
 T	Assembly-CSharp	RankedMedal		
+T	Assembly-CSharp	RankedPlayDisplay		
 T	Assembly-CSharp	RankedRewardDisplay		
 T	Assembly-CSharp	RankedStarArray		
 T	Assembly-CSharp	RemoteActionHandler		

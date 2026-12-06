@@ -384,6 +384,11 @@ var hooks = new[] {
     ("InputManager", "HandleLeftMouseDown", "NativeTouchUiOption", "AfterMiniHandPress"),
     ("InputManager", "HandleLeftMouseUp", "NativeTouchUiOption", "PatchMiniHandRelease"),
     ("ZoneHand", "GetMousedOverCard", "NativeTouchUiOption", "AfterHandMouseOver"),
+    ("InputManager", "HandleUpdateWhileLeftMouseButtonIsDown", "NativeTouchUiOption", "BeforeExpandedHandHold"),
+    ("InputManager", "TryHandleClickOnCard", "NativeTouchUiOption", "BeforeExpandedHandRelease"),
+    ("BnetBarMenuButton", "ShowGameMenuTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
+    ("RankedPlayDisplay", "ShowMedalTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
+    ("RankedPlayDisplay", "ShowChestTooltip", "NativeTouchUiOption", "SkipPhoneHoverTooltip"),
     ("InputManager", "HandleRightMouseUp", "NativeTouchUiOption", "BeforeRightClickClose"),
     ("InputManager", "HandleRightMouseUp", "NativeTouchUiOption", "AfterRightClickClose"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
@@ -575,7 +580,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         else if (name.StartsWith("___", StringComparison.Ordinal))
         {
             var field = Field(gameMetadata, typeName, name.Substring(3));
-            bool readOnlyField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge" || patchName == "AfterMiniHandPress";
+            bool readOnlyField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge"
+                || patchName == "AfterMiniHandPress" || (patchName == "BeforeExpandedHandHold" && name == "___m_dragging");
             expected = field.DecodeSignature(signatures, (object)null) + (readOnlyField ? "" : "&");
         }
         else

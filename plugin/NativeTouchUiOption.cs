@@ -86,11 +86,24 @@ internal static class NativeTouchUiOption
                         getInputHitMask = (HitInfoMask)Delegate.CreateDelegate(typeof(HitInfoMask), hitMethod);
                         harmony.Patch(AccessTools.Method(typeof(ZoneHand), "GetMousedOverCard", Type.EmptyTypes),
                             postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterHandMouseOver)));
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleUpdateWhileLeftMouseButtonIsDown", Type.EmptyTypes),
+                            prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeExpandedHandHold)));
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "TryHandleClickOnCard", new[] { typeof(GameObject), typeof(CardStandIn) }),
+                            prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeExpandedHandRelease)));
                         harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleRightMouseUp", Type.EmptyTypes),
                             prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeRightClickClose)),
                             postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRightClickClose)));
                     }
                     catch (Exception error) { log?.LogWarning("UI_MODE phone hand mouse controls unavailable: " + error.Message); }
+                    try
+                    {
+                        var skipTooltip = new HarmonyMethod(typeof(NativeTouchUiOption), nameof(SkipPhoneHoverTooltip));
+                        harmony.Patch(AccessTools.Method(typeof(BnetBarMenuButton), "ShowGameMenuTooltip",
+                            new[] { typeof(TooltipZone), typeof(string), typeof(string) }), prefix: skipTooltip);
+                        harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "ShowMedalTooltip", Type.EmptyTypes), prefix: skipTooltip);
+                        harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "ShowChestTooltip", Type.EmptyTypes), prefix: skipTooltip);
+                    }
+                    catch (Exception error) { log?.LogWarning("UI_MODE phone hover tooltips unavailable: " + error.Message); }
                 }
             }
             log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
@@ -241,14 +254,21 @@ internal static class NativeTouchUiOption
 
     private static void AfterHandMouseOver(ZoneHand __instance, ref Card __result)
     {
-        if (__result != null || __instance == null || !UniversalInputManager.UsePhoneUI) return;
+        if (__instance == null || !UniversalInputManager.UsePhoneUI) return;
         var universal = UniversalInputManager.Get();
         if (universal == null || universal.IsTouchMode()) return;
         var input = InputManager.Get();
         if (input == null || input.GetFriendlyHand() != __instance || !__instance.HandEnlarged()) return;
-        if (input.GetHeldCard() != null || input.GetBattlecrySourceCard() != null) return;
+        if (input.GetHeldCard() != null) return;
         var game = GameState.Get();
         if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()) return;
+        if (input.GetBattlecrySourceCard() != null && !game.CanTargetCardsInHand()) return;
+        if (!input.LeftMouseButtonDown)
+        {
+            __result = null;
+            return;
+        }
+        if (__result != null) return;
         var camera = Camera.main;
         if (camera == null || getInputHitMask == null
             || !getInputHitMask(universal, camera, (LayerMask)CardRaycastLayerMask, out RaycastHit hit, false, false)) return;
@@ -256,6 +276,39 @@ internal static class NativeTouchUiOption
         if (standIn != null && standIn.linkedCard != null && standIn.linkedCard.GetZone() == __instance)
             __result = standIn.linkedCard;
     }
+
+    private static bool IsHoldingExpandedHandCard(InputManager input, bool dragging, GameObject lastDown) =>
+        UniversalInputManager.UsePhoneUI && UniversalInputManager.Get()?.IsTouchMode() == false
+        && !dragging && input.GetHeldCard() == null && input.GetFriendlyHand() is ZoneHand hand && hand.HandEnlarged()
+        && lastDown != null && lastDown.GetComponent<CardStandIn>() is CardStandIn standIn
+        && standIn.linkedCard != null && standIn.linkedCard.GetZone() == hand
+        && GameState.Get() is GameState game && (input.GetBattlecrySourceCard() == null || game.CanTargetCardsInHand())
+        && !game.IsMulliganManagerActive() && !game.IsGameOver() && !game.IsInChoiceMode()
+        && ChoiceCardMgr.Get()?.IsFriendlyShown() != true;
+
+    private static bool BeforeExpandedHandHold(InputManager __instance, bool ___m_dragging,
+        ref GameObject ___m_lastObjectMousedDown, ref Vector3 ___m_lastMouseDownPosition)
+    {
+        if (!IsHoldingExpandedHandCard(__instance, ___m_dragging, ___m_lastObjectMousedDown)) return true;
+        var hand = __instance.GetFriendlyHand();
+        hand.HandleInput();
+        var currentStandIn = hand.CurrentStandIn;
+        float y = Input.mousePosition.y;
+        if (currentStandIn != null && currentStandIn.linkedCard?.GetZone() == hand && currentStandIn.gameObject != ___m_lastObjectMousedDown)
+        {
+            ___m_lastObjectMousedDown = currentStandIn.gameObject;
+            ___m_lastMouseDownPosition.y = y;
+        }
+        return y - ___m_lastMouseDownPosition.y > Mathf.Max(45f, Screen.height * 0.06f);
+    }
+
+    private static bool BeforeExpandedHandRelease(InputManager __instance, CardStandIn __1) =>
+        !(UniversalInputManager.UsePhoneUI && UniversalInputManager.Get()?.IsTouchMode() == false
+        && __instance.GetHeldCard() == null && GameState.Get()?.CanTargetCardsInHand() != true
+        && __instance.GetFriendlyHand() is ZoneHand hand && hand.HandEnlarged()
+        && __1 != null && __1.linkedCard != null && __1.linkedCard.GetZone() == hand);
+
+    private static bool SkipPhoneHoverTooltip() => !UniversalInputManager.UsePhoneUI;
 
     private static void BeforeRightClickClose(InputManager __instance)
     {

@@ -397,9 +397,17 @@ internal static class NativeHomeUI
     private const float FeatsIconScale = 1.25f, PhoneFeatsIconScale = 0.7f;
     internal static float FeatsScaleFor(bool phoneUi) => phoneUi ? PhoneFeatsIconScale : FeatsIconScale;
 
+    internal static bool DrawerFeatsPresent(Box box) =>
+        box != null && box.m_StoreButton != null && box.m_StoreButton.gameObject.activeInHierarchy;
+
     internal static bool DrawerFeatsVisible(Box box) =>
-        box != null && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.IsInStateWithButtons()
-        && box.m_StoreButton != null && box.m_StoreButton.gameObject.activeInHierarchy;
+        DrawerFeatsPresent(box) && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.GetState() == Box.State.HUB_WITH_DRAWER;
+
+    internal static void SyncJournalPosition(Box box)
+    {
+        var store = box.m_StoreButton.transform.parent;
+        PlaceJournalWidget(box, store?.parent?.Find(JournalSlotName), store);
+    }
 
     // Put the Journal widget in its drawer slot at the Store icon's offset within its own slot.
     private static void PlaceJournalWidget(Box box, Transform journal, Transform store)
@@ -413,7 +421,7 @@ internal static class NativeHomeUI
         if (widget.position != target) widget.position = target;
         if (widget.localScale != scale) widget.localScale = scale;
         // Retail drawer refreshes send DISABLE_INTERACTION while journal data is missing; re-enable after each (re)placement.
-        if (moved) box.m_journalButtonWidget.TriggerEvent("ENABLE_INTERACTION");
+        if (moved && DrawerFeatsVisible(box)) box.m_journalButtonWidget.TriggerEvent("ENABLE_INTERACTION");
     }
 
     private static IEnumerable<string> Children(Transform parent)
