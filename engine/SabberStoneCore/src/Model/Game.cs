@@ -129,7 +129,7 @@ namespace SabberStoneCore.Model
 		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
 		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
-		public GenerationFormat PoolFormat => _gameConfig.PoolFormat;
+		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
 		internal Util.DeepCloneableRandom Random { get; set; }
 
@@ -812,7 +812,7 @@ namespace SabberStoneCore.Model
 		{
 			if (OfflinePools == null)
 			{
-				OfflinePools = _gameConfig.ReplayPools ?? OfflinePoolManifest.Installed;
+				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic : OfflinePoolManifest.Installed);
 				// Filling consumes RNG; pin first, preserving player 1/player 2/start draw order.
 				if (_gameConfig.FillDecks)
 				{
@@ -1613,6 +1613,8 @@ namespace SabberStoneCore.Model
             CardSets.Client.Sets.GennCursedKing.Refresh(Player2);
             Actions.BasicHeroPowerRules.RefreshPortals(Player1);
             Actions.BasicHeroPowerRules.RefreshPortals(Player2);
+            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player1);
+            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player2);
 			foreach (var card in Player1.HandZone)
 				{ Actions.CostRules.RefreshManaNumbers(card); card.Card.UpdateHistoryDisplays(card); }
 			foreach (var card in Player2.HandZone)
