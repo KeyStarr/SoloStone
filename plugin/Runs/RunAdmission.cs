@@ -34,6 +34,16 @@ public sealed class RunAdmission
     public IReadOnlyList<string> Pool(RunBucket bucket) =>
         bucket.ClassPool && pools.TryGetValue(bucket.Id, out var pool) ? pool : bucket.Cards;
 
+    // Eligible collectible cards of a class, one id per name (a reprint shares its original's name), for class-pool buckets.
+    internal static IEnumerable<string> ClassCards(string cardClass) =>
+        SabberStoneCore.Model.Cards.All.Where(c => c.Collectible && c.Class.ToString() == cardClass
+            && !c.Id.StartsWith("VAN_", StringComparison.Ordinal))
+#if ENGINE_SOURCE
+            .Where(SabberStoneCore.Model.OfflinePoolPolicy.Load().AllowsCard)
+#endif
+            .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
+            .OrderBy(id => id, StringComparer.Ordinal).ToList();
+
     // playable: the engine implements the card and the client can show it. labelled: the client can show the card; used for
     // display-only cards (a loot bucket's title card), which never enter play.
     // classCards: the collectible card ids of a class (CardClass name), for class-pool buckets.
@@ -104,10 +114,11 @@ public sealed class RunAdmission
                 int count = Definition.Buckets.Count(b => b.Class == start.Class && Buckets.Contains(b.Id));
                 if (count < OfferSize) problems.Add("class " + start.Class + ": " + count + " admitted loot buckets, needs " + OfferSize);
             }
-        // A run never offers the same treasure twice, so each pool needs a full offer for every time it is offered.
+        // Only a picked, nonrepeatable treasure shrinks its pool. Reserve enough options for the last offer.
         int passiveOffers = Definition.Rounds.Sum(r => r.Rewards.Count(k => k == RunRewardKind.PassiveTreasure));
         int activeOffers = Definition.Rounds.Sum(r => r.Rewards.Count(k => k == RunRewardKind.ActiveTreasure));
-        int passiveNeeded = passiveOffers == 0 ? 0 : OfferSize + passiveOffers - 1;
+        int nonrepeatable = PassiveTreasures.Count(id => !Definition.RepeatablePassives.Contains(id));
+        int passiveNeeded = passiveOffers == 0 ? 0 : OfferSize + Math.Min(nonrepeatable, passiveOffers - 1);
         int activeNeeded = activeOffers == 0 ? 0 : OfferSize + activeOffers - 1;
         if (PassiveTreasures.Count < passiveNeeded) problems.Add(PassiveTreasures.Count + " admitted passive treasures, needs " + passiveNeeded);
         if (ActiveTreasures.Count < activeNeeded) problems.Add(ActiveTreasures.Count + " admitted active treasures, needs " + activeNeeded);

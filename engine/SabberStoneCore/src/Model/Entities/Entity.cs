@@ -328,7 +328,7 @@ namespace SabberStoneCore.Model.Entities
 
 		/// <summary>Builds a new subclass of entity that can be added to a SabberStone game instance.</summary>
 		/// <param name="controller">The controller of the entity.</param>
-		/// <param name="card">The card from which the entity must be derived.</param>
+		/// <param name="definition">The card from which the entity must be derived.</param>
 		/// <param name="tags">The tags preset for the entity.</param>
 		/// <param name="zone">The zone in which the entity must spawn.</param>
 		/// <param name="id">The EntityID to assign to the newly created entity.</param>
@@ -341,8 +341,14 @@ namespace SabberStoneCore.Model.Entities
 			IDictionary<GameTag, int> tags = null,
 			in IZone zone = null, in int id = -1, in int zonePos = -1,
 			in IEntity creator = null, int rebornFrom = 0)
-		{
-			Game game = controller.Game;
+		    => Create(controller, Loader.ClassicMatchCatalog.Resolve(controller.Game, card), tags, zone, id, zonePos, creator, rebornFrom);
+
+        private static IPlayable Create(in Controller controller, in Card card, IDictionary<GameTag, int> tags,
+            in IZone zone, in int id, in int zonePos, in IEntity creator, int rebornFrom)
+        {
+            Game game = controller.Game;
+            var currentOptions = id >= 0 && game.IdEntityDic.TryGetValue(id, out var previous)
+                ? previous.ChooseOnePlayables : null;
 
 			tags = tags ?? new EntityData();
 			//tags[GameTag.CARD_ID] = card.AssetId;
@@ -460,42 +466,13 @@ namespace SabberStoneCore.Model.Entities
 
 			if (result.ChooseOne || EitherSideRules.Supports(result.Card))
 			{
-				if (result.Card.Id == "TRL_343")
-				{ // Wardruid Loti
-					var data = new EntityData
-					{
-						[GameTag.CREATOR] = result.Id,
-						[GameTag.PARENT_CARD] = result.Id
-					};
-					IPlayable[] playables = new[]
-					{
-						FromCard(in controller, Cards.FromId("TRL_343at1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343ct1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343dt1"), data, controller.SetasideZone),
-						FromCard(in controller, Cards.FromId("TRL_343bt1"), data, controller.SetasideZone)
-					};
-
-					result.ChooseOnePlayables = playables;
-				}
-				else
-				{
-
-					Card[] options = ChooseOneOptions.Resolve(result.Card);
-					result.ChooseOnePlayables = new IPlayable[2];
-					result.ChooseOnePlayables[0] =
-						id < 0 ? FromCard(controller,
-								options[0],
-								ChooseOneOptions.OptionData(controller, result.Id, result.Card),
-								controller.SetasideZone) :
-							controller.SetasideZone.ToList().Find(p => p[GameTag.CREATOR] == result.Id && p.Card.Id == options[0].Id);
-
-					result.ChooseOnePlayables[1] =
-						id < 0 ? FromCard(controller,
-								options[1],
-								ChooseOneOptions.OptionData(controller, result.Id, result.Card),
-								controller.SetasideZone) :
-							controller.SetasideZone.ToList().Find(p => p[GameTag.CREATOR] == result.Id && p.Card.Id == options[1].Id);
-				}
+                var setaside = controller.SetasideZone;
+                bool legacyLoti = game.LegacyTwoBranchReplay && card.Id == "TRL_343";
+                result.ChooseOnePlayables = id < 0 || legacyLoti
+                    ? ChooseOneOptions.Create(controller, result, true, legacyLoti) :
+                    ChooseOneOptions.Resolve(result.Card).Select(option =>
+                        currentOptions?.FirstOrDefault(p => p?.Card.Id == option.Id) ?? setaside
+                            .LastOrDefault(p => p[GameTag.PARENT_CARD] == result.Id && p.Card.Id == option.Id)).ToArray();
 			}
 
 			Actions.RunProgressRules.OnCreated(controller, result);

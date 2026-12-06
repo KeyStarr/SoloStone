@@ -36,16 +36,12 @@ internal static class Program
     private static bool Playable(string id) { EngineCard card = Find(id); return card != null && card.Implemented; }
     private static bool Labelled(string id) => Find(id) != null;
 
-    // As the plugin's: every collectible card of a class, one id per name.
-    private static IEnumerable<string> ClassCards(string cardClass) =>
-        EngineCards.All.Where(c => c.Collectible && c.Class.ToString() == cardClass)
-            .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
-            .OrderBy(id => id, StringComparer.Ordinal).ToList();
-
     private static int Main(string[] args)
     {
         NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
-        RewardTable(ShippedDefinitions());
+        var shipped = ShippedDefinitions();
+        RewardTable(shipped);
+        DungeonRunDraft(shipped.Single(d => d.Id == "loot"));
         FixtureRules();
         ClassPoolBundles();
         SaveDataProjection();
@@ -95,7 +91,7 @@ internal static class Program
             foreach (RunBucket bucket in definition.Buckets)
                 Check(bucket.Source.StartsWith("https://hearthstone.wiki.gg/wiki/", StringComparison.Ordinal), bucket.Id + ": names its wiki source");
 
-            RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, ClassCards);
+            RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, RunAdmission.ClassCards);
             Check(admission.IsReady == (admission.Problems().Count == 0), definition.Id + ": readiness agrees with its problems");
             foreach (RunBucket bucket in definition.Buckets.Where(b => b.ClassPool))
                 Check(admission.Pool(bucket).Count > bucket.Cards.Count && bucket.Cards.All(admission.Pool(bucket).Contains)
@@ -134,7 +130,13 @@ internal static class Program
 
         // Developer builds play an incomplete run: each round without an admitted boss fights an admitted one, and offers
         // with nothing admitted are skipped. Public builds refuse (checked above for every definition that is not ready).
-        RunAdmission lootAdmission = RunAdmission.Evaluate(loot, Playable, Labelled, ClassCards);
+        RunAdmission lootAdmission = RunAdmission.Evaluate(loot, Playable, Labelled, RunAdmission.ClassCards);
+        var magePool = lootAdmission.Pool(loot.Bucket("mage-unique"));
+        Check(!magePool.Contains("BE_257"), "Mage Unique excludes unreleased Thaw From Ice");
+        Check(new[] { "KAR_009", "EDR_804", "BE_EVENT_101" }.All(magePool.Contains),
+            "Mage Unique includes historical, active Standard and active extra cards");
+        foreach (var extra in new[] { "BE_036", "BE_EVENT_100", "BE_EVENT_101", "BE_EVENT_102" }.Select(EngineCards.FromId))
+            Check(RunAdmission.ClassCards(extra.Class.ToString()).Contains(extra.Id), extra.Id + " remains eligible for its class");
         var zephrysBuckets = loot.Buckets.Where(b => b.Cards.Contains("ULD_003")).OrderBy(b => b.Id, StringComparer.Ordinal).ToList();
         Check(zephrysBuckets.Select(b => b.Id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
             && zephrysBuckets.All(b => b.ClassPool && lootAdmission.Buckets.Contains(b.Id) && lootAdmission.Pool(b).Contains("ULD_003")),
@@ -194,8 +196,103 @@ internal static class Program
 
     private static string Describe(RunState s) =>
         string.Join("|", s.Status, s.Step, s.Round, s.NextBoss, s.LostTo, string.Join(",", s.Deck), string.Join(",", s.Passives),
-            string.Join(",", s.BossesFought), string.Join(",", s.PendingRewards),
-            s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.Title + "=" + string.Join(",", o.Cards))));
+            string.Join(",", s.BossesFought), string.Join(",", s.PendingRewards), string.Join(",", s.ChosenBuckets),
+            s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))));
+
+    private static void DungeonRunDraft(RunDefinition loot)
+    {
+        const string cthun = "OG_280", potion = "LOOTA_800";
+        var engine = new RunEngine(RunAdmission.Evaluate(loot, Playable, Labelled, RunAdmission.ClassCards));
+        var cults = loot.Buckets.Where(b => b.GuaranteedCard != null).ToList();
+        Check(cults.Select(b => b.Class).SequenceEqual(new[] { "DRUID", "PRIEST", "ROGUE", "WARLOCK" })
+            && cults.All(b => b.GuaranteedCard == cthun && b.ChosenWeight == 5 && engine.Admission.Buckets.Contains(b.Id)),
+            "only the four Cult buckets guarantee C'Thun and get a post-pick weight");
+
+        void WinToLoot(RunState state)
+        {
+            engine.ResolveFight(state, RunFightResult.Won);
+            while (state.Offer.Kind != RunRewardKind.Loot) engine.Choose(state, 0);
+            Check(state.Offer.Options.Select(o => o.BucketId).Distinct().Count() == 3, "three different bucket options");
+        }
+
+        foreach (RunBucket cult in cults)
+        {
+            bool sawAfterPassing = false, tookCult = false;
+            for (long seed = 0; seed < 100; seed++)
+            {
+                var state = engine.Start(cult.Class, "HERO_08", seed);
+                WinToLoot(state);
+                int pick = state.Offer.Options.FindIndex(o => o.BucketId == cult.Id);
+                if (pick < 0) continue;
+                var cards = state.Offer.Options[pick].Cards;
+                Check(cards.Count == 3 && cards.Count(id => id == cthun) == 1, cult.Id + " shows exactly one guaranteed C'Thun");
+                var picked = state.Clone();
+                engine.Choose(picked, pick);
+                Check(picked.ChosenBuckets.Contains(cult.Id) && picked.Deck.Contains(cthun), "taking Cult commits the weight and cards");
+                tookCult = true;
+                engine.Choose(state, (pick + 1) % 3);
+                Check(!state.ChosenBuckets.Contains(cult.Id) && !state.Deck.Contains(cthun), "passing Cult does not commit its weight or cards");
+                WinToLoot(state);
+                var offeredAgain = state.Offer.Options.Find(o => o.BucketId == cult.Id);
+                if (offeredAgain == null) continue;
+                Check(offeredAgain.Cards.Count(id => id == cthun) == 1, "passing Cult leaves the C'Thun guarantee in place");
+                sawAfterPassing = true;
+            }
+            Check(tookCult && sawAfterPassing, "the seed sample exercises an initial and a declined Cult offer for " + cult.Class);
+        }
+
+        RunBucket druidCult = cults[0];
+        RunState sample = engine.Start(druidCult.Class, "HERO_06", 42);
+        sample.Deck.Add(cthun); // Own C'Thun, e.g. via a fight addition, without having taken Cult.
+        int baseline = 0, boosted = 0;
+        bool sawAnother = false, sawWithout = false;
+        for (long seed = 0; seed < 2000; seed++)
+        {
+            var before = sample.Clone();
+            before.Seed = seed;
+            var after = before.Clone();
+            after.ChosenBuckets.Add(druidCult.Id);
+            WinToLoot(before);
+            WinToLoot(after);
+            if (before.Offer.Options.Any(o => o.BucketId == druidCult.Id)) baseline++;
+            var weighted = after.Offer.Options.Find(o => o.BucketId == druidCult.Id);
+            if (weighted == null) continue;
+            boosted++;
+            sawAnother |= weighted.Cards.Contains(cthun);
+            sawWithout |= !weighted.Cards.Contains(cthun);
+        }
+        Check(baseline >= 440 && baseline <= 560 && boosted >= 540 && boosted <= 660 && boosted > baseline + 40,
+            "Cult weight is modest and only choice-driven (" + baseline + " then " + boosted + " in 2000 seeds)");
+        Check(sawAnother && sawWithout, "later Cult offers can naturally contain another C'Thun");
+
+        RunState twoPotions = null;
+        for (long seed = 0; seed < 200 && twoPotions == null; seed++)
+        {
+            var run = engine.Start("MAGE", "HERO_08", seed);
+            while (run.Round < 8)
+            {
+                engine.ResolveFight(run, RunFightResult.Won);
+                if (run.Offer.Kind == RunRewardKind.PassiveTreasure)
+                {
+                    var options = run.Offer.Options.Select(o => o.Cards.Single()).ToList();
+                    Check(options.Count == 3 && options.Distinct().Count() == 3, "passive screens have three distinct treasures");
+                    int pick = options.IndexOf(potion);
+                    if (pick < 0) break;
+                    engine.Choose(run, pick);
+                }
+                while (run.Offer != null) engine.Choose(run, 0);
+            }
+            if (run.Round == 8) twoPotions = run;
+        }
+        Check(twoPotions != null && twoPotions.Passives.SequenceEqual(new[] { potion, potion }), "Potion can be taken from both passive offers");
+        RunEncounter encounter = engine.NextEncounter(twoPotions);
+        var display = RunSaveData.Project(loot, twoPotions, null, engine.FightStartHealth(twoPotions),
+            id => Find(id).AssetId, cls => (int)Enum.Parse(typeof(CardClass), cls), id => Find(id)[GameTag.HEALTH]);
+        Check(encounter.PlayerHealth == 50 && encounter.Passives.SequenceEqual(new[] { potion, potion })
+            && display[RunSaveData.HeroHealth].Single() == 200
+            && display[RunSaveData.DeckCardList].Count(id => id == Find(potion).AssetId) == 2,
+            "both Potions reach the final fight loadout and are projected with 200 Health");
+    }
 
     // Plays a whole run, always winning and taking the given option; returns the state after each transition.
     private static List<string> PlayToWin(RunEngine engine, long seed, int pick)
@@ -587,6 +684,12 @@ internal static class Program
         Rejects("\"id\": \"rogue-a\"", "\"id\": \"rogue-a\", \"weight\": 0", "a boss weight below 1");
         Rejects("\"title\": \"LOOTA_Mage_22\", \"source\": \"fixture\",", "\"title\": \"LOOTA_Mage_22\", \"source\": \"fixture\", \"excluded\": [\"ULD_003\"],",
             "an excluded card that is not in the bundle's list");
+        Rejects("\"title\": \"LOOTA_Mage_22\",", "\"title\": \"LOOTA_Mage_22\", \"guaranteedCard\": \"ULD_003\",",
+            "a guaranteed card outside its bucket");
+        Rejects("\"title\": \"LOOTA_Mage_22\",", "\"title\": \"LOOTA_Mage_22\", \"chosenWeight\": 0,",
+            "a chosen bucket weight below 1");
+        Rejects("\"passive\": [", "\"repeatablePassives\": [\"CS2_022\"], \"passive\": [",
+            "a repeatable passive outside the passive pool");
         Rejects("\"when\": \"allClasses\"", "\"when\": \"anyClass\"", "an unknown card back condition");
         Rejects("\"cardBack\": 119,", "\"cardBack\": 0,", "a card back id that is not positive");
         Rejects("{ \"when\": \"allClasses\", \"cardBack\": 119, \"source\": \"fixture\" }",

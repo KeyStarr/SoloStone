@@ -2,6 +2,7 @@ using MiniJSON;
 using UnityEngine;
 
 NativeTestControl.CheckBoardTrace();
+NativeTestControl.CheckSandboxStageProtocol();
 
 foreach (string command in new[] { "emote", "npc-emote" })
 {
