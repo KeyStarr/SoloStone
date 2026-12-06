@@ -386,6 +386,9 @@ internal static class NativeOptionsPanels
                 NativePlainCardsOption.Attach, NativePlainCardsOption.Sync);
             AddCheck(panel, check, 0, "opponentPets", NativeOpponentPetsOption.Id, NativeOpponentPetsOption.ObjectName, NativeOpponentPetsOption.Label,
                 NativeOpponentPetsOption.Attach, NativeOpponentPetsOption.Sync);
+            if (NativeTouchUiOption.Available)
+                AddCheck(panel, check, 0, "touchControls", TouchUiMode.TouchId, TouchUiMode.TouchObjectName, TouchUiMode.TouchLabel,
+                    NativeTouchUiOption.AttachTouch, NativeTouchUiOption.SyncTouch);
             if (NativeOptionsPace.Available)
                 AddPlank(panel, reset, 1, "pace", NativeOptionsPaceText.Id, NativeOptionsPaceText.ObjectName, NativeOptionsPace.Attach, NativeOptionsPace.Sync, NativeOptionsPace.Wanted);
             if (NativeOptionsDifficulty.Available)

@@ -12,6 +12,7 @@ internal static class TouchUiOptionChecks
             var file = new ConfigFile(path, false);
             var option = new TouchUiSettings(file);
             if (option.Mode != TouchUiMode.Desktop) throw new Exception("UI Mode must default to Desktop");
+            if (option.TouchControls) throw new Exception("Touch Controls must default to off");
             option.Set("phone");
             if (new TouchUiSettings(new ConfigFile(path, false)).Mode != TouchUiMode.Phone)
                 throw new Exception("UI Mode Phone setting did not persist");
@@ -24,13 +25,34 @@ internal static class TouchUiOptionChecks
             if (new TouchUiSettings(new ConfigFile(path, false)).Mode != TouchUiMode.Desktop)
                 throw new Exception("Unknown UI Mode value did not normalize to Desktop");
             option.Set("Tablet");
+            file.SaveOnConfigSet = false;
+            foreach (bool enabled in new[] { true, false })
+            {
+                option.SetTouchControls(enabled);
+                var saved = new ConfigFile(path, false);
+                if (saved.Bind("Display", "TouchControls", !enabled, "").Value != enabled
+                    || option.TouchControls != enabled || file.SaveOnConfigSet)
+                    throw new Exception("Touch Controls did not persist or changed the config policy");
+                var reloaded = new TouchUiSettings(saved);
+                if (reloaded.TouchControls != enabled || reloaded.Mode != TouchUiMode.Tablet)
+                    throw new Exception("Reload did not preserve Touch Controls and the selected layout");
+            }
+            file.SaveOnConfigSet = true;
             // A directory at the config path forces Save to fail.
             File.Delete(path); Directory.CreateDirectory(path);
             try { option.Set(TouchUiMode.Phone); throw new Exception("Expected config write failure"); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
             if (option.Mode != TouchUiMode.Tablet || !file.SaveOnConfigSet)
                 throw new Exception("Failed save changed UI Mode setting or config policy");
-            Console.WriteLine("PASS UI Mode default Desktop, mode persistence, normalization, failed save rollback");
+            foreach (bool automatic in new[] { true, false })
+            {
+                file.SaveOnConfigSet = automatic;
+                try { option.SetTouchControls(true); throw new Exception("Expected config write failure"); }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
+                if (option.TouchControls || file.SaveOnConfigSet != automatic)
+                    throw new Exception("Failed save changed Touch Controls or config policy");
+            }
+            Console.WriteLine("PASS UI Mode and Touch Controls defaults, persistence, failed save rollback");
         }
         finally { Directory.Delete(root, true); }
     }

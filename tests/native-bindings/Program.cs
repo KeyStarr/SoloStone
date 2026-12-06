@@ -379,8 +379,6 @@ var hooks = new[] {
     ("OptionsMenu", "Awake", "NativeTouchUiOption", "PatchGraphicsSetup"),
     ("BnetBar", "HandleEscapeKey", "NativeOptionsPanels", "BeforeEscape"),
     ("PlatformSettings", "RecomputeDeviceSettings", "NativeTouchUiOption", "AfterRecompute"),
-    ("UniversalInputManager", "UpdateInput", "NativeTouchUiOption", "BeforeUpdateInput"),
-    ("PegUI", "MouseInputUpdate", "NativeTouchUiOption", "BeforeMouseInputUpdate"),
     ("UIBScrollable", "Awake", "NativeTouchUiOption", "EnableDragScroll"),
     ("InputManager", "HandleLeftMouseDown", "NativeTouchUiOption", "AfterMiniHandPress"),
     ("InputManager", "HandleLeftMouseUp", "NativeTouchUiOption", "PatchMiniHandRelease"),

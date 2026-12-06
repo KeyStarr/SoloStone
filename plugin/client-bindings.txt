@@ -764,10 +764,10 @@ F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
 F	Assembly-CSharp	UIBScrollable	m_ScrollOnMouseDrag	System.Boolean
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*
+F	Assembly-CSharp	UniversalInputManager	IsTouchDevice	PlatformDependentValue`1<System.Boolean>
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	*
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	PlatformDependentValue`1<System.Boolean>
 F	Assembly-CSharp	UniversalInputManager	m_gameDialogActiveCount	*
-F	Assembly-CSharp	UniversalInputManager	m_isTouchMode	*
 F	Assembly-CSharp	UniversalInputManager	m_mousePosition	*
 F	Assembly-CSharp	UniversalInputManager+TextInputParams	m_alignment	*
 F	Assembly-CSharp	UniversalInputManager+TextInputParams	m_canceledCallback	UniversalInputManager+TextInputCanceledCallback
@@ -2494,7 +2494,6 @@ M	Assembly-CSharp	PackOpeningDirector	get_IsDoneButtonShown	System.Boolean()
 M	Assembly-CSharp	PegUI	AddInputCamera	System.Void(UnityEngine.Camera)
 M	Assembly-CSharp	PegUI	FindHitElement	PegUIElement()
 M	Assembly-CSharp	PegUI	Get	PegUI()
-M	Assembly-CSharp	PegUI	MouseInputUpdate	()
 M	Assembly-CSharp	PegUI	RemoveInputCamera	System.Void(UnityEngine.Camera)
 M	Assembly-CSharp	PegUIElement	AddEventListener	System.Boolean(UIEventType,UIEvent+Handler)
 M	Assembly-CSharp	PegUIElement	ClearEventListeners	System.Void()
@@ -2855,7 +2854,7 @@ M	Assembly-CSharp	UniversalInputManager	IsDialogActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTextInputActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTouchMode	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	SetGameDialogActive	System.Void(System.Boolean)
-M	Assembly-CSharp	UniversalInputManager	UpdateInput	()
+M	Assembly-CSharp	UniversalInputManager	UpdateIsTouchMode	()
 M	Assembly-CSharp	UniversalInputManager	UseTextInput	System.Void(UniversalInputManager+TextInputParams,System.Boolean)
 M	Assembly-CSharp	UnopenedPack	CanOpenPack	*
 M	Assembly-CSharp	UnopenedPack	GetBoosterId	System.Int32()
@@ -3173,12 +3172,9 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	set_wordWrap	System.Void(System.B
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyleState	set_textColor	System.Void(UnityEngine.Color)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	get_systemCopyBuffer	System.String()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	set_systemCopyBuffer	System.Void(System.String)
-M	UnityEngine.InputLegacyModule	UnityEngine.Input	GetMouseButton	System.Boolean(System.Int32)
-M	UnityEngine.InputLegacyModule	UnityEngine.Input	GetMouseButtonDown	System.Boolean(System.Int32)
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_anyKey	System.Boolean()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mousePosition	UnityEngine.Vector3()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mouseScrollDelta	UnityEngine.Vector2()
-M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_touchCount	System.Int32()
 M	UnityEngine.PhysicsModule	UnityEngine.BoxCollider	get_center	UnityEngine.Vector3()
 M	UnityEngine.PhysicsModule	UnityEngine.BoxCollider	get_size	UnityEngine.Vector3()
 M	UnityEngine.PhysicsModule	UnityEngine.BoxCollider	set_center	System.Void(UnityEngine.Vector3)

@@ -8,21 +8,20 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-// Set the screen before the client selects its assets. Input follows the active device in every layout.
+// Set the layout before the client selects its assets. Input can change while the game is running.
 internal static class NativeTouchUiOption
 {
     private static readonly FieldInfo ResolvedField = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
-    private static readonly FieldInfo IsTouchModeField = AccessTools.Field(typeof(UniversalInputManager), "m_isTouchMode");
-    private static readonly TouchInputSwitch inputSwitch = new TouchInputSwitch();
-    private static int lastSyncFrame = -1;
-    private static bool warnedInputSync;
+    private static readonly MethodInfo UpdateTouchModeMethod = AccessTools.Method(typeof(UniversalInputManager), "UpdateIsTouchMode", Type.EmptyTypes);
     private static TouchUiSettings settings;
     private static ManualLogSource log;
     private static string running = TouchUiMode.Desktop;
     private static UIBButton button;
+    private static CheckBox touchCheckbox;
     private static GameObject miniHandPress;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
+    internal static CheckBox TouchCheckbox => NativeOptionsPanels.OnScreen(touchCheckbox) ? touchCheckbox : null;
     internal static bool Available => settings != null;
     internal static string Running => running;
 
@@ -30,25 +29,24 @@ internal static class NativeTouchUiOption
     {
         log = logger;
         ScreenCategory previousScreen = default;
-        bool applied = false;
+        InputCategory previousInput = default;
+        bool applying = false;
         try
         {
             settings = new TouchUiSettings(file);
             running = settings.Mode;
-            MethodInfo updateInput = AccessTools.Method(typeof(UniversalInputManager), "UpdateInput", Type.EmptyTypes)
-                ?? throw new MissingMethodException("UniversalInputManager", "UpdateInput");
-            MethodInfo mouseInputUpdate = AccessTools.Method(typeof(PegUI), "MouseInputUpdate", Type.EmptyTypes)
-                ?? throw new MissingMethodException("PegUI", "MouseInputUpdate");
-            harmony.Patch(updateInput, prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeUpdateInput)));
-            harmony.Patch(mouseInputUpdate, prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeMouseInputUpdate)));
+            if (ResolvedField == null) throw new MissingFieldException("PlatformDependentValue<bool>", "resolved");
+            if (UpdateTouchModeMethod == null) throw new MissingMethodException("UniversalInputManager", "UpdateIsTouchMode");
+            MethodInfo recompute = AccessTools.Method(typeof(PlatformSettings), "RecomputeDeviceSettings", Type.EmptyTypes)
+                ?? throw new MissingMethodException("PlatformSettings", "RecomputeDeviceSettings");
+            previousScreen = PlatformSettings.s_screen;
+            previousInput = PlatformSettings.s_input;
+            harmony.Patch(recompute, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRecompute)));
+            applying = true;
+            if (TouchUiMode.IsActive(running)) ApplyScreen(running);
+            ApplyTouchControls(settings.TouchControls);
             if (TouchUiMode.IsActive(running))
             {
-                MethodInfo recompute = AccessTools.Method(typeof(PlatformSettings), "RecomputeDeviceSettings", Type.EmptyTypes)
-                    ?? throw new MissingMethodException("PlatformSettings", "RecomputeDeviceSettings");
-                harmony.Patch(recompute, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRecompute)));
-                previousScreen = PlatformSettings.s_screen;
-                applied = true;
-                Apply(running);
                 try
                 {
                     harmony.Patch(AccessTools.Method(typeof(OptionsMenu), "Awake", Type.EmptyTypes),
@@ -79,12 +77,14 @@ internal static class NativeTouchUiOption
         }
         catch (Exception error)
         {
-            if (applied)
+            if (applying)
             {
                 try
                 {
                     PlatformSettings.s_screen = previousScreen;
+                    PlatformSettings.s_input = previousInput;
                     ResetCachedValue(UniversalInputManager.UsePhoneUI);
+                    RefreshTouchMode();
                 }
                 catch (Exception) { }
             }
@@ -98,7 +98,9 @@ internal static class NativeTouchUiOption
     {
         try
         {
-            if (TouchUiMode.IsActive(running)) Apply(running);
+            if (settings == null) return;
+            if (TouchUiMode.IsActive(running)) ApplyScreen(running);
+            ApplyTouchControls(settings.TouchControls);
         }
         catch (Exception error)
         {
@@ -106,7 +108,7 @@ internal static class NativeTouchUiOption
         }
     }
 
-    private static void Apply(string mode)
+    private static void ApplyScreen(string mode)
     {
         if (TouchUiMode.UsesPhoneScreen(mode)) PlatformSettings.s_screen = ScreenCategory.Phone;
         else if (TouchUiMode.UsesTabletScreen(mode)) PlatformSettings.s_screen = ScreenCategory.Tablet;
@@ -115,11 +117,22 @@ internal static class NativeTouchUiOption
         ResetCachedValue(UniversalInputManager.UsePhoneUI);
     }
 
-    private static void BeforeUpdateInput() => SyncInputMode();
-    private static void BeforeMouseInputUpdate() => SyncInputMode();
+    private static void ApplyTouchControls(bool enabled)
+    {
+        PlatformSettings.s_input = enabled ? InputCategory.Touch : InputCategory.Mouse;
+        RefreshTouchMode();
+    }
+
+    private static void RefreshTouchMode()
+    {
+        ResetCachedValue(UniversalInputManager.IsTouchDevice);
+        var input = UniversalInputManager.Get();
+        if (input != null) UpdateTouchModeMethod.Invoke(input, null);
+    }
 
     private static ZoneHand CollapsedHandForClick(InputManager input)
     {
+        if (UniversalInputManager.Get()?.IsTouchMode() == true) return null;
         if (!UniversalInputManager.UsePhoneUI || !input.UseHandEnlarge() || input.GetHeldCard() != null
             || input.GetBattlecrySourceCard() != null) return null;
         var hand = input.GetFriendlyHand();
@@ -251,33 +264,9 @@ internal static class NativeTouchUiOption
         return choices;
     }
 
-    private static void SyncInputMode()
-    {
-        try
-        {
-            int frame = Time.frameCount;
-            if (frame == lastSyncFrame || settings == null) return;
-            lastSyncFrame = frame;
-            var input = UniversalInputManager.Get();
-            if (input == null || IsTouchModeField == null) return;
-
-            var mouse = Input.mousePosition;
-            bool down = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
-            bool held = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
-            bool wantTouch = inputSwitch.Update(Input.touchCount, down, held, mouse.x, mouse.y, Input.mouseScrollDelta.y, Time.unscaledTime);
-            if (input.IsTouchMode() != wantTouch) IsTouchModeField.SetValue(input, wantTouch);
-        }
-        catch (Exception error)
-        {
-            if (warnedInputSync) return;
-            warnedInputSync = true;
-            log?.LogWarning("UI_MODE input sync failed: " + error.Message);
-        }
-    }
-
     private static void ResetCachedValue(PlatformDependentValue<bool> value)
     {
-        if (value == null || ResolvedField == null) return;
+        if (value == null) return;
         ResolvedField.SetValue(value, false);
     }
 
@@ -301,6 +290,33 @@ internal static class NativeTouchUiOption
         {
             log?.LogWarning("UI_MODE sync: " + error.Message);
         }
+    }
+
+    internal static void AttachTouch(CheckBox box)
+    {
+        if (settings == null) throw new InvalidOperationException("Touch Controls settings unavailable");
+        box.AddEventListener(UIEventType.RELEASE, _ => {
+            try { settings.SetTouchControls(box.IsChecked()); }
+            catch (Exception error) { log?.LogWarning("UI_MODE touch controls not saved: " + error.Message); }
+            try
+            {
+                ApplyTouchControls(settings.TouchControls);
+                log?.LogInfo("UI_MODE touchControls=" + settings.TouchControls + " applies=now");
+            }
+            catch (Exception error) { log?.LogWarning("UI_MODE touch controls apply failed: " + error.Message); }
+            SyncTouch();
+        });
+        touchCheckbox = box;
+        SyncTouch();
+    }
+
+    internal static void SyncTouch()
+    {
+        try
+        {
+            if (touchCheckbox != null && settings != null) touchCheckbox.SetChecked(settings.TouchControls);
+        }
+        catch (Exception error) { log?.LogWarning("UI_MODE touch controls sync: " + error.Message); }
     }
 
     private static void Cycle()

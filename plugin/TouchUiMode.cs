@@ -14,6 +14,11 @@ internal static class TouchUiMode
     internal const string Id = "options.ui-mode";
     internal const string ObjectName = "SoloStoneUiModeOption";
 
+    internal const string TouchConfigKey = "TouchControls";
+    internal const string TouchId = "options.touch-controls";
+    internal const string TouchObjectName = "SoloStoneTouchControlsCheckbox";
+    internal const string TouchLabel = "Touch Controls";
+
     internal static string Parse(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return Desktop;
@@ -38,38 +43,5 @@ internal static class TouchUiMode
     {
         string current = Parse(running), next = Parse(saved);
         return "UI Mode: " + next + (next == current ? "" : " (restart)");
-    }
-}
-
-internal sealed class TouchInputSwitch
-{
-    private const float TouchReleaseGraceSeconds = 0.15f;
-    private const float MouseMoveThresholdSq = 16f;
-    private float lastTouchAt = float.NegativeInfinity;
-    private float lastTouchX, lastTouchY;
-    private bool hasLastTouchPos;
-    internal bool TouchMode { get; private set; }
-
-    internal bool Update(int touchCount, bool anyMouseDown, bool anyMouseHeld, float mouseX, float mouseY, float scrollY, float now)
-    {
-        if (touchCount > 0)
-        {
-            TouchMode = true;
-            lastTouchAt = now;
-            lastTouchX = mouseX;
-            lastTouchY = mouseY;
-            hasLastTouchPos = true;
-            return true;
-        }
-
-        if (TouchMode)
-        {
-            float dx = mouseX - lastTouchX, dy = mouseY - lastTouchY;
-            bool moved = hasLastTouchPos && dx * dx + dy * dy > MouseMoveThresholdSq;
-            // Unity can report a tap as a mouse click during and just after contact.
-            if ((!anyMouseHeld && moved) || (anyMouseDown && now - lastTouchAt > TouchReleaseGraceSeconds) || Math.Abs(scrollY) > 0.01f)
-                TouchMode = false;
-        }
-        return TouchMode;
     }
 }

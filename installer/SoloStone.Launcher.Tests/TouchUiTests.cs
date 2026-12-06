@@ -27,7 +27,10 @@ static partial class Program
         Check(TouchUiMode.Label("phone", "PHONE") == "UI Mode: Phone", "label compares normalized layouts");
         Check(TouchUiMode.Id == "options.ui-mode" && TouchUiMode.ObjectName == "SoloStoneUiModeOption", "UI Mode option identifiers");
 
-        TouchInputSwitchTests();
+        Check(TouchUiMode.TouchId == "options.touch-controls" && TouchUiMode.TouchObjectName == "SoloStoneTouchControlsCheckbox",
+            "Touch Controls option identifiers");
+        Check(TouchUiMode.TouchLabel == "Touch Controls" && TouchUiMode.TouchConfigKey == "TouchControls",
+            "Touch Controls label and config key");
 
         FpsRect desktopBrand = FpsCounterLayout.PlaceBrand(1280, 800, 180, 20, phoneUi: false);
         FpsRect phoneBrand = FpsCounterLayout.PlaceBrand(1280, 800, 180, 20, phoneUi: true);
@@ -40,29 +43,5 @@ static partial class Program
             "Phone UI drops the brand label below the top-right bar while keeping the same right edge");
         Check(FpsCounterLayout.DirectlyBelow(phoneBrand, phoneFps, 800),
             "FPS label stacks directly beneath the offset Phone UI brand label");
-    }
-
-    static void TouchInputSwitchTests()
-    {
-        var input = new TouchInputSwitch();
-        bool Frame(float now, int touches = 0, bool down = false, bool held = false, float x = 10, float y = 20, float scroll = 0)
-            => input.Update(touches, down, held, x, y, scroll, now);
-
-        Check(!input.TouchMode && !Frame(0), "idle starts in mouse mode");
-        Check(Frame(0, touches: 1), "first touch immediately selects touch mode");
-        Check(Frame(0, touches: 2, down: true, held: true, scroll: 1), "active touch wins over simulated mouse input");
-        Check(Frame(0.1f, down: true, held: true), "release grace ignores simulated mouse down");
-        Check(Frame(0.15f, down: true, held: true), "click at 150 ms stays in touch mode");
-        Check(Frame(1), "idle after grace keeps touch mode");
-        Check(!Frame(1.01f, down: true, held: true), "first R2 or mouse click after grace selects mouse mode");
-
-        Check(Frame(2, touches: 1) && Frame(3, touches: 1, x: 30, y: 40), "next touch and drag restore touch mode");
-        Check(Frame(3.05f, down: true, held: true, x: 35, y: 40), "last contact refreshes grace and held movement stays touch");
-        Check(Frame(3.06f, x: 30, y: 44), "four pixels from last contact stays touch");
-        Check(!Frame(3.07f, x: 33, y: 43), "unheld diagonal movement over four pixels selects mouse inside grace");
-
-        Check(Frame(4, touches: 1) && Frame(4.01f, scroll: 0.01f), "scroll noise stays touch");
-        Check(!Frame(4.02f, scroll: -0.02f), "scroll selects mouse inside grace");
-        Check(Frame(5, touches: 1), "tap after scroll selects touch again");
     }
 }

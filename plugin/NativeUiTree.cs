@@ -122,6 +122,7 @@ internal static class NativeUiTree
         Name(NativeOpponentPetsOption.Checkbox, NativeOpponentPetsOption.Id);
         Name(NativeLanguageOption.OptionsButton, GameLanguage.Id);
         Name(NativeTouchUiOption.OptionsButton, TouchUiMode.Id);
+        Name(NativeTouchUiOption.TouchCheckbox, TouchUiMode.TouchId);
         Name(NativeTurnTimerOption.Dismiss, "options.dismiss");
         Name(NativePackFlip.Button, PackFlipText.ButtonId);
         // The hub gear (allowed only by native identity, UiRules.GameMenuControlAllowed) and the Game Menu's Options row.
