@@ -318,14 +318,6 @@ internal static class NativeHomeTests
             "the parked Journal widget sits in its slot at the Store icon offset and Feats icon scale");
         NativeHomeUI.RefreshDrawer(feats, 0);
         Check(fStore.position.x == -12 && fJournal.position.x == -8, "four-slot centring is idempotent");
-        feats.StatsSlot = new UnityEngine.Transform();
-        NativeHomeUI.RefreshDrawer(feats, 0);
-        Check(fStore.position.x == -14 && fJournal.position.x == -10 && fPacks.position.x == -6
-            && fCollection.position.x == -2 && feats.StatsSlot.position.x == 2, "Stats follows Collection in the centred five-slot drawer");
-        NativeAchievements.HomeJournalReady = false;
-        NativeHomeUI.RefreshDrawer(feats, 0);
-        Check(fStore.position.x == -12 && fPacks.position.x == -8 && fCollection.position.x == -4
-            && feats.StatsSlot.position.x == 0, "Stats stays centred with Store, Packs and Collection when Feats is hidden");
         Console.WriteLine("PASS native home disabled modes, tooltip, decorative plate, drawer labels, spacing and pack badge adapter");
     }
     private static void Check(bool passed, string message) { if (!passed) throw new Exception(message); }
@@ -338,11 +330,6 @@ internal sealed class BoxDrawer : UnityEngine.Component
 }
 internal enum UIEventType { PRESS, RELEASE, ROLLOVER, ROLLOUT }
 // Feats needs the Unity client; this double carries the drawer flag and label NativeHomeUI reads.
-internal static class NativeStatsScreen
-{
-    internal static UnityEngine.Transform Slot(Box box, UnityEngine.Transform collection, Action<string> report) => box.StatsSlot;
-}
-
 internal static class NativeAchievements
 {
     public static bool HomeJournalReady;
@@ -382,7 +369,6 @@ internal sealed class TooltipZone
 }
 internal sealed class Box : UnityEngine.Component
 {
-    internal UnityEngine.Transform StatsSlot;
     public BoxMenuButton m_PlayButton = new(), m_ArenaButton = new(), m_BattleGroundsButton = new(), m_GameModesButton = new(),
         m_CollectionButton = new();
     public StoreButton m_StoreButton = new();

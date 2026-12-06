@@ -82,6 +82,7 @@ internal static class NativeUiTree
             Name(box.m_PlayButton, "home.play"); Name(box.m_OpenPacksButton, "home.packs"); Name(box.m_CollectionButton, "home.collection");
             if (NativeShop.HomeStoreReady) Name(box.m_StoreButton, "home.store");
             Name(NativeHelpUI.HomeButton, NativeHelpText.HomeId);
+            Name(NativeHelpUI.StatsButton, NativeStatsScreen.HomeId);
             Name(NativeAchievements.HomeButton, NativeAchievements.HomeId);
             // Hidden controls have no test-control identity, including diagnostic rows.
             pressDisabled = PressDisabledButtons?.GetValue(box) as HashSet<PegUIElement>;

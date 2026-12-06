@@ -242,7 +242,7 @@ times it was offered, and your win rate with it in your opening hand.
 
 ### Stats screen
 
-The **Stats** button sits after **Collection** in the main screen's bottom drawer. It lists decks you still own with at least one Ranked or Casual
+The **Stats** button sits above **Help** in the bottom-right corner of the main screen. It lists decks you still own with at least one Ranked or Casual
 win or loss, most played first. Pick one to see:
 
 - its record, split into Ranked and Casual;
