@@ -82,6 +82,7 @@ internal static partial class Program
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
+        if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
