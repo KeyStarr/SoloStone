@@ -7024,6 +7024,7 @@ public sealed class NativeMatch
             new NativeTag { Name = (int)GameTag.TRANSFORMED_FROM_CARD, Value = upgrade.PreviousDbfId }
         });
         packet.List.Add(actor);
+        TrackClientState(actor); // Rewind must retire previews below the pet's reset ID.
         packet.List.Add(new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
             Type = (HistoryMeta.Type)SabberStoneCore.Enums.MetaDataType.SHOW_BIG_CARD, Data = 0,
             Info = new List<int> { display }

@@ -3,6 +3,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Snapshots;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -93,6 +94,38 @@ internal static class TaughtSpellTargetProof
             else
                 Check((enemy.Damage == 1 || enemy.Damage == 3) && randomEvents == 1,
                     id + " chooses a Wrath mode and keeps the chosen target");
+        }
+        foreach (var (id, hash) in new[] {
+            ("MEND_046t", "2e26ecdb55e34cd6ae7ace79a3a9670cc36bc5b2b761a62f7d87c447a5877c92"),
+            ("TIME_704t", "68c362bd2227b99ceae88c77d1fdbaa205640db74f16a1d387f5be0e22bb826d") })
+        {
+            using var fixture = File.OpenRead($"tests/engine-proof/definition-fixtures/taught-spell-{id}.xml");
+            string bytes = HistoricalDefinitionFixture.Read(fixture, id, hash);
+            var card = SnapshotCodec.DecodeDefinition(bytes);
+            Check(card.Id == id && SnapshotCodec.EncodeDefinition(card) == bytes, id + " retains historical definition bytes");
+            var game = ImbueProof.Make(CardClass.DRUID);
+            var p = game.CurrentPlayer;
+            var target = Summon(p.Opponent, "CS2_182");
+            var token = Entity.FromCard(p, card, zone: p.HandZone);
+            Teach(token, "EX1_154");
+            PlayEntity(game, p, token, target);
+            Check(p.Choice == null && (target.Damage == 1 || target.Damage == 3)
+                && p.GraveyardZone.Single(c => c.Card.Id == "EX1_154").CardTarget == target.Id,
+                id + " legacy cast chooses a mode immediately and keeps its target");
+        }
+        foreach (string id in new[] { "MEND_046t", "TIME_704t" })
+        {
+            var game = ImbueProof.Make(CardClass.DRUID);
+            var p = game.CurrentPlayer;
+            Summon(p, "CORE_OG_044");
+            var token = Add(p, id);
+            Teach(token, "CORE_AT_037");
+            int health = p.Opponent.Hero.Health;
+            Check(p.ChooseBoth && !token.IsValidPlayTarget(null) && token.IsValidPlayTarget(p.Opponent.Hero),
+                id + " combined Living Roots keeps the damage arrow");
+            PlayEntity(game, p, token, p.Opponent.Hero);
+            Check(p.Choice == null && p.Opponent.Hero.Health == health - 2 && p.BoardZone.Count(m => m.Card.Id == "AT_037t") == 2,
+                id + " combined Living Roots resolves both effects");
         }
         var carved = ImbueProof.Make(CardClass.DRUID);
         var treant = Add(carved.Player1, "MEND_046t");
