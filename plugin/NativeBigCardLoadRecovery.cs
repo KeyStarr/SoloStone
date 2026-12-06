@@ -11,8 +11,9 @@ using UnityEngine;
 internal static class NativeBigCardLoadRecovery
 {
     private static readonly NativeBigCardLoad load = new NativeBigCardLoad();
-    // A fast metadata preview can replace the admission while the processor's accepted prefab is still loading.
+    // Overlapping fast and blocking previews can keep an accepted prefab in flight after a newer admission.
     private static readonly NativeBigCardLoad acceptedBlocking = new NativeBigCardLoad();
+    private static readonly NativeBigCardLoad acceptedFast = new NativeBigCardLoad();
     private static readonly NativeBigCardLoad failedSecret = new NativeBigCardLoad();
     private static readonly WeakReference<PowerTaskList> secretTask = new WeakReference<PowerTaskList>(null);
     private static FieldInfo pendingEntry, finishedCallback, waitForSecret, showing;
@@ -70,6 +71,8 @@ internal static class NativeBigCardLoadRecovery
                 acceptedBlocking.Start(null, null, null);
                 secretTask.SetTarget((bool)waitForSecret.GetValue(__0) ? processor.GetCurrentTaskList() : null);
             }
+            else if (IsFastPreview(FinishCallback(__0)))
+                acceptedFast.Start(null, null, null);
             load.Start(__instance, __0, ClientBridge.DiagnosticMatchId);
         }
         catch (Exception error) { log?.LogWarning("LOCAL_BIG_CARD_LOAD_TRACK_FAILED " + error.Message); }
@@ -80,8 +83,12 @@ internal static class NativeBigCardLoadRecovery
     {
         if (!ClientBridge.OwnsLiveMatch || __1?.Method != loaded || !(__1.Target is HistoryManager history)) return;
         if (!__result) OnLoaded(history, null, __2, null);
-        else if (load.Matches(history, __2, ClientBridge.DiagnosticMatchId) && BlockingOwner(FinishCallback(__2)) != null)
-            acceptedBlocking.Start(history, __2, ClientBridge.DiagnosticMatchId);
+        else if (load.Matches(history, __2, ClientBridge.DiagnosticMatchId))
+        {
+            var finished = FinishCallback(__2);
+            if (BlockingOwner(finished) != null) acceptedBlocking.Start(history, __2, ClientBridge.DiagnosticMatchId);
+            else if (IsFastPreview(finished)) acceptedFast.Start(history, __2, ClientBridge.DiagnosticMatchId);
+        }
     }
 
     private static HistoryManager.BigCardFinishedCallback FinishCallback(object entry) =>
@@ -89,6 +96,10 @@ internal static class NativeBigCardLoadRecovery
 
     private static PowerProcessor BlockingOwner(HistoryManager.BigCardFinishedCallback finished) =>
         finished?.Method.Name == "OnBigCardFinished" ? finished.Target as PowerProcessor : null;
+
+    private static bool IsFastPreview(HistoryManager.BigCardFinishedCallback finished) =>
+        finished?.Method.DeclaringType?.DeclaringType == typeof(HistoryManager)
+        && finished.Method.Name.StartsWith("<CreateFastBigCardFromMetaData>b__", StringComparison.Ordinal);
 
     private static Exception OnLoaded(HistoryManager __instance, GameObject __1, object __2, Exception __exception)
     {
@@ -98,7 +109,8 @@ internal static class NativeBigCardLoadRecovery
             if (!ReferenceEquals(HistoryManager.Get(), __instance)) return __exception;
             bool latest = load.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
             bool blocking = acceptedBlocking.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
-            if (!latest && !blocking) return __exception;
+            bool fast = acceptedFast.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
+            if (!latest && !blocking && !fast) return __exception;
             var processor = GameState.Get()?.GetPowerProcessor();
             if (processor == null || !CompleteFailedLoad(__instance, __2, __1, processor)) return __exception;
             if (__1 != null) UnityEngine.Object.Destroy(__1);
@@ -122,8 +134,7 @@ internal static class NativeBigCardLoadRecovery
             finished();
         }
         else if ((processor.IsHistoryBlocking() && !acceptedBlocking.HasOutstanding(history, ClientBridge.DiagnosticMatchId))
-            || finished.Method.DeclaringType?.DeclaringType != typeof(HistoryManager)
-            || !finished.Method.Name.StartsWith("<CreateFastBigCardFromMetaData>b__", StringComparison.Ordinal)) return false;
+            || !IsFastPreview(finished)) return false;
         // The fast metadata preview uses a no-op finish callback, but its showing flag still owns the queue.
         if (!HasOutstanding(history) && history.GetCurrentBigCard() == null && !NativeBigCardWatchdog.HasCounterDisplay(history))
             showing.SetValue(history, false);
@@ -131,7 +142,8 @@ internal static class NativeBigCardLoadRecovery
     }
 
     private static bool HasOutstanding(HistoryManager history) => load.HasOutstanding(history, ClientBridge.DiagnosticMatchId)
-        || acceptedBlocking.HasOutstanding(history, ClientBridge.DiagnosticMatchId);
+        || acceptedBlocking.HasOutstanding(history, ClientBridge.DiagnosticMatchId)
+        || acceptedFast.HasOutstanding(history, ClientBridge.DiagnosticMatchId);
 
     internal static bool ReleaseOrphanedHistory(HistoryManager history, PowerProcessor processor) =>
         NativeLocalReconnect.ReleaseOrphanedHistory(processor, HasOutstanding(history)

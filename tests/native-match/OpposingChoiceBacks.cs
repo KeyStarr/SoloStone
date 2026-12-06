@@ -912,6 +912,12 @@ internal static partial class ClientBridge
         public static void Update(bool owns, bool choice, string id, TimeoutLog logger, bool nativeTimeout, bool opposingChoicePending)
             => throw new InvalidOperationException("orphan history routed to big card watchdog");
     }
+    private static class NativeBigCardLoadRecovery
+    {
+        internal static bool ReleaseOrphanedHistory(HistoryManager history, PowerProcessor processor) =>
+            NativeLocalReconnect.ReleaseOrphanedHistory(processor,
+                history.GetCurrentBigCard() != null || history.GetPendingBigCardEntity() != null);
+    }
     private sealed class GameState
     {
         private readonly List<object> m_serverBlockingSpells = new(), m_serverBlockingSpellControllers = new();

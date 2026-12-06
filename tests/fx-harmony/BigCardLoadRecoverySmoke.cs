@@ -195,6 +195,25 @@ internal static class BigCardLoadRecoverySmoke
             Check(!history.IsShowingBigCard() && !processor.HistoryBlocking && processor.HistoryFinishes == 1,
                 "both failures retire their own request in either callback order");
         }
+
+        // Reverse admission order: accepted fast preview stays live while a descendant blocking preview is rejected.
+        foreach (bool fastInstalls in new[] { true, false })
+        {
+            var (processor, history) = New();
+            var accepted = new AssetLoader { Accept = true };
+            var rejected = new AssetLoader { Accept = false };
+            var fast = history.CreateFastBigCardFromMetaData();
+            history.Request(accepted, fast);
+            var blocking = history.BlockingPreview(processor);
+            history.Request(rejected, blocking);
+            Check(!processor.HistoryBlocking && processor.HistoryFinishes == 1 && history.IsShowingBigCard(),
+                "rejected descendant blocking preview releases history while keeping IsShowingBigCard for the in-flight fast preview");
+            Check(!NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor),
+                "in-flight fast preview prevents reconnect orphan release");
+            history.Callback(fast, fastInstalls ? new GameObject { InstallsCard = true } : null);
+            Check(history.IsShowingBigCard() == fastInstalls && (history.GetCurrentBigCard() != null) == fastInstalls,
+                "late fast callback preserves showing when installed and clears showing when null");
+        }
     }
 
     private static void SecretPreview()
