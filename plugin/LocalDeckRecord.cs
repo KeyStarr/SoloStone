@@ -62,7 +62,9 @@ public sealed partial class LocalProfile
 
     // The selected deck's stats (DeckStats) over its settled matches, from the in-memory ledger.
     internal DeckStats DeckStatsFor(string deckKey) => string.IsNullOrEmpty(deckKey) ? DeckStats.Empty
-        : DeckStats.Of(data.Matches.Where(match => match != null && LocalDeckRecord.SameDeck(match.Deck, deckKey)).Select(StatsGame));
+        : DeckStats.Of(data.Matches.Where(match => IsDeckStatsMatch(match) && LocalDeckRecord.SameDeck(match.Deck, deckKey)).Select(StatsGame));
+
+    private static bool IsDeckStatsMatch(LocalMatchRecord match) => !string.IsNullOrEmpty(match?.Result) && !ArenaRules.IsArena(match.Mode);
 
     private static DeckStats.Game StatsGame(LocalMatchRecord match)
     {
@@ -79,7 +81,7 @@ public sealed partial class LocalProfile
     internal IReadOnlyList<DeckStatsEntry> DeckStatsBook()
     {
         var entries = new List<DeckStatsEntry>();
-        var keys = data.Matches.Where(match => match?.Deck != null && match.SettledUtc != null).Select(match => match.Deck)
+        var keys = data.Matches.Where(match => match?.Deck != null && IsDeckStatsMatch(match)).Select(match => match.Deck)
             .Distinct(StringComparer.Ordinal).ToList();
         var customs = CustomDecks;
         foreach (string matchKey in keys)

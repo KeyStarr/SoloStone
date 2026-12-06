@@ -68,6 +68,11 @@ static partial class Program
         secrets.Keep(new int[0]);
         Check(HistoryQuery.For("Battlecry: Cast a random spell for each spell you've cast this game (targets chosen randomly).").Kind==HistoryKind.Spells,"history: spells cast this game");
         Check(HistoryQuery.For("Battlecry: Repeat all other Battlecries you've played this game.").Kind==HistoryKind.Battlecries,"history: Battlecries played");
+        var shudder = HistoryQuery.For("Battlecry: Repeat all other Battlecries from cards you played this game (targets chosen randomly).");
+        Check(shudder != null && shudder.Kind == HistoryKind.Battlecries && shudder.Other && !shudder.MinionsOnly, "history: Shudderwock repeats other cards, not just minions");
+        Check(HistoryQuery.For("Costs (1) less for each Fel spell you've cast this game.") == null
+            && HistoryQuery.For("Resurrect a 1, 2, and 3-Cost minion. Give them Reborn.") == null
+            && HistoryQuery.For("Summon the highest Cost friendly Undead that died this game.") == null, "history: unsupported restrictions have no preview");
         var zoth=HistoryQuery.For("Battlecry: Summon your Deathrattle minions that died this game.");
         Check(zoth.Kind==HistoryKind.Died && zoth.Deathrattle && !zoth.Enemy && zoth.Race==null,"history: Deathrattle minions that died");
         var beasts=HistoryQuery.For("Deal 3 damage to an enemy minion. Summon a friendly Beast that died this game.");

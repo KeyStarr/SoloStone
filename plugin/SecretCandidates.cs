@@ -3,9 +3,8 @@ using System.Linq;
 
 // The secret helper's bookkeeping (NativeSecretHelper finds the facts and draws the list). Pure: no Unity or engine types, so the
 // launcher tests run it.
-// When the opponent puts a hidden Secret into play, every Secret their class could have is a candidate for it. A candidate is ruled
-// out for that Secret when the player did something that would have set it off and the Secret stayed hidden. The list shows the
-// candidates of all their hidden Secrets: a card stays possible while it is possible for any of them.
+// A reveal rules out the same card in slots that were already occupied. A card stays
+// possible in the combined list while it is possible for any remaining slot.
 internal sealed class SecretOption
 {
     internal string Id;

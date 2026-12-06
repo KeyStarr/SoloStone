@@ -57,7 +57,7 @@ internal static class NativeCardHistory
             if (id == 0) return;
 #if ENGINE_SOURCE
             var game = ClientBridge.CurrentMatch?.Game;
-            if (game == null) return;
+            if (game == null || !ClientBridge.BoardSettled()) return;
             int history = game.PowerHistory?.Full?.Count ?? 0;
             if (id != cachedEntity || history != cachedHistory)
             {
@@ -89,8 +89,8 @@ internal static class NativeCardHistory
         if (!game.IdEntityDic.TryGetValue(id, out var entity) || !(entity is SabberStoneCore.Model.Entities.IPlayable playable)) return;
         var zone = playable.Zone?.Type ?? SabberStoneCore.Enums.Zone.INVALID;
         // The opponent's hand and both decks are hidden from the player.
-        if (zone == SabberStoneCore.Enums.Zone.DECK || zone == SabberStoneCore.Enums.Zone.INVALID
-            || zone == SabberStoneCore.Enums.Zone.HAND && playable.Controller != game.Player1) return;
+        if (zone != SabberStoneCore.Enums.Zone.PLAY
+            && !(zone == SabberStoneCore.Enums.Zone.HAND && playable.Controller == game.Player1)) return;
         var query = HistoryQuery.For(LocalCollectionUI.RulesText(playable.Card));
         if (query == null) return;
         var owner = playable.Controller;
@@ -102,8 +102,12 @@ internal static class NativeCardHistory
                 .Select(e => Describe(e.Card));
         else
             cards = whose.PlayHistory
-                .Where(p => p.SourceCard != null && (query.Kind == HistoryKind.Spells ? p.SourceCard.Type == SabberStoneCore.Enums.CardType.SPELL
-                    : p.SourceCard.Type == SabberStoneCore.Enums.CardType.MINION && p.SourceCard[SabberStoneCore.Enums.GameTag.BATTLECRY] == 1))
+                .Where(p => p.SourceCard != null && (whose == game.Player1 || !p.SourceCard.IsSecret
+                    || game.IdEntityDic.TryGetValue(p.SourceId, out var source) && source[SabberStoneCore.Enums.GameTag.REVEALED] == 1
+                        && source.Card.Id == p.SourceCard.Id)
+                    && (query.Kind == HistoryKind.Spells ? p.SourceCard.Type == SabberStoneCore.Enums.CardType.SPELL
+                    : (!query.MinionsOnly || p.SourceCard.Type == SabberStoneCore.Enums.CardType.MINION)
+                        && (!query.Other || p.SourceCard.Id != playable.Card.Id) && p.SourceCard[SabberStoneCore.Enums.GameTag.BATTLECRY] == 1))
                 .Select(p => Describe(p.SourceCard));
         var all = cards.ToList();
         cachedLines = query.Entries(all);
@@ -189,7 +193,7 @@ internal static class NativeCardHistory
         if (loader == null) return null;
         instantiate = instantiate ?? loader.GetType().GetMethods().First(m => m.Name == "InstantiatePrefab" && m.ReturnType == typeof(GameObject)
             && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType.Name == "AssetReference" && m.GetParameters()[1].ParameterType.IsEnum);
-        using (var full = DefLoader.Get()?.GetFullDef(cardId))
+        using (var full = DefLoader.Get()?.GetFullDef(NativeMatch.TransportCardId(cardId)))
         {
             if (full?.EntityDef == null) return null;
             string path = ActorNames.GetHandActor(full.EntityDef, TAG_PREMIUM.NORMAL);
@@ -197,15 +201,23 @@ internal static class NativeCardHistory
             var reference = parameters[0].ParameterType.GetMethod("op_Implicit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public,
                 null, new[] { typeof(string) }, null).Invoke(null, new object[] { path });
             var model = instantiate.Invoke(loader, new[] { reference, Enum.ToObject(parameters[1].ParameterType, 2) }) as GameObject;
-            var actor = model?.GetComponent<Actor>();
-            if (actor == null) { if (model != null) UnityEngine.Object.Destroy(model); return null; }
-            actor.SetPremium(TAG_PREMIUM.NORMAL);
-            actor.SetFullDef(full);
-            actor.UpdateAllComponents();
-            foreach (var part in model.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = layer;
-            foreach (var collider in model.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-            model.transform.position = new Vector3(1000f, -1000f, -1000f);
-            return model;
+            try
+            {
+                var actor = model?.GetComponent<Actor>();
+                if (actor == null) { if (model != null) UnityEngine.Object.Destroy(model); return null; }
+                actor.SetPremium(TAG_PREMIUM.NORMAL);
+                actor.SetFullDef(full);
+                actor.UpdateAllComponents();
+                foreach (var part in model.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = layer;
+                foreach (var collider in model.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+                model.transform.position = new Vector3(1000f, -1000f, -1000f);
+                return model;
+            }
+            catch
+            {
+                if (model != null) UnityEngine.Object.Destroy(model);
+                throw;
+            }
         }
     }
 

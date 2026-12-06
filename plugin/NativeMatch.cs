@@ -1720,7 +1720,7 @@ public sealed class NativeMatch
     }
 
     // Read-only, for the deck tracker's header (NativeMatchTracker): the name of the deck the player chose.
-    internal string PlayerDeckName => playerDeck?.Name;
+    internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true ? "Dungeon Run" : playerDeck?.Name;
 
     // Read-only, for the turn countdown (NativeTurnClock): the time left on the deadline TickTurnTimer enforces for the current
     // turn, the player's or the NPC's, held still while the NPC clock is paused for a player choice. False between turns,
@@ -2077,10 +2077,6 @@ public sealed class NativeMatch
 #else
         int publicTarget = task.Target?.Id ?? 0;
 #endif
-#if ENGINE_SOURCE
-        // The secret helper tests the opponent's hidden Secrets against this action on copies of the game, before it happens.
-        var secretTests = NativeSecretHelper.Before(Game, task);
-#endif
         copyCompletions.Clear();
         CopyTransportBridge.Enter(this, Game);
         try
@@ -2097,7 +2093,6 @@ public sealed class NativeMatch
         if (rewindAttempt && task.Controller == Game.Player1 && Game.PowerHistory.Last.OfType<PowerHistoryBlockStart>()
             .Any(block => block.Source == publicSource && NativePetReactions.IsCardPlay(block)))
             (rewardRewindTurns ??= new HashSet<int>()).Add(publicTurn);
-        NativeSecretHelper.After(Game, secretTests);
 #endif
         if (task is ConcedeTask)
         {
@@ -2189,11 +2184,12 @@ public sealed class NativeMatch
             {
                 if (fact is HandEnteredFact hand && fact.Sequence > statsMulliganFacts && fact.ControllerId == me && statsStartingCards.ContainsKey(hand.EntityId))
                     drawn.Add(hand.EntityId);
-                else if (fact is CardPlayedFact play && fact.ControllerId == me && statsStartingCards.ContainsKey(play.EntityId)) played.Add(play.EntityId);
+                else if (fact is CardPlayedFact play && fact.ControllerId == me && statsStartingCards.TryGetValue(play.EntityId, out var original)
+                    && SabberStoneCore.Model.Cards.FromAssetId(play.DbfId)?.Id == original) played.Add(play.EntityId);
             }
             List<string> Cards(IEnumerable<int> entities) => entities.Select(entity => statsStartingCards[entity]).OrderBy(card => card, StringComparer.Ordinal).ToList();
             return new LocalMatchCardStats {
-                OpponentClass = Game.Player2?.Hero?.Card?.Class.ToString(),
+                OpponentClass = Game.Player2?.BaseClass.ToString(),
                 Offered = statsOffered.OrderBy(card => card, StringComparer.Ordinal).ToList(),
                 Kept = statsKept.OrderBy(card => card, StringComparer.Ordinal).ToList(),
                 Opening = Cards(statsOpening), Drawn = Cards(drawn), Played = Cards(played)

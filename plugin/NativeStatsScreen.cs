@@ -48,11 +48,13 @@ internal static class NativeStatsScreen
     {
         if (slotFailed || collection == null) return null;
         if (slot != null && slot.parent == collection.parent) return slot;
+        GameObject clone = null;
         try
         {
             Transform existing = collection.parent.Find(SlotName);
             if (existing != null) return slot = existing;
-            GameObject clone = UnityEngine.Object.Instantiate(collection.gameObject, collection.parent, false);
+            clone = UnityEngine.Object.Instantiate(collection.gameObject, collection.parent, false);
+            clone.SetActive(false);
             clone.name = SlotName;
             var button = clone.GetComponentInChildren<BoxMenuButton>(true) ?? throw new InvalidOperationException("no BoxMenuButton in the Collection slot");
             button.ClearEventListeners();
@@ -61,13 +63,14 @@ internal static class NativeStatsScreen
             string icon = ReplaceIcon(clone.transform, button);
             slot = clone.transform;
             report?.Invoke("STATS_SCREEN button made from " + collection.name + " icon=" + icon + " children=" + string.Join(",", Children(clone.transform)));
+            clone.SetActive(collection.gameObject.activeSelf);
             return slot;
         }
         catch (Exception error)
         {
             slotFailed = true;
             log?.LogWarning("STATS_SCREEN no drawer button: " + error.Message);
-            if (slot != null) UnityEngine.Object.Destroy(slot.gameObject);
+            if (clone != null) { clone.SetActive(false); UnityEngine.Object.Destroy(clone); }
             slot = null;
             return null;
         }
@@ -170,8 +173,9 @@ internal static class NativeStatsScreen
             if (view != null && blocker == null)
             {
                 blocker = CameraUtils.CreateInputBlocker(view, "SoloStoneStatsInputBlocker", box, box, 10f);
-                blocker.layer = box.gameObject.layer;
+                if (blocker != null) blocker.layer = box.gameObject.layer;
             }
+            if (blocker == null) throw new InvalidOperationException("no input blocker");
             open = true;
             log?.LogInfo("STATS_SCREEN open decks=" + book.Count + " blocker=" + (blocker != null));
         }

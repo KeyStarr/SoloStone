@@ -63,7 +63,7 @@ internal static class CardArt
     private static void Load(string id, Entry entry)
     {
         var loader = DefLoader.Get() ?? throw new InvalidOperationException("no DefLoader");
-        entry.Def = loader.GetCardDef(id);
+        entry.Def = loader.GetCardDef(NativeMatch.TransportCardId(id));
         CardDef def = entry.Def?.CardDef;
         if (def == null) { entry.Failed = true; return; }
         barPortrait = barPortrait ?? typeof(CardDef).GetMethod("GetDeckCardBarPortrait", new[] { typeof(TAG_PREMIUM) })

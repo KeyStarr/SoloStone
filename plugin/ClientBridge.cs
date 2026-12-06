@@ -746,7 +746,7 @@ internal static partial class ClientBridge
 
     private static bool NpcClientIdle() => NpcClientBusyReason() == null;
     // The native board has shown everything sent to it (the match tracker refreshes only then).
-    internal static bool BoardSettled() => NpcClientBusyReason() == null;
+    internal static bool BoardSettled() => ClientBusyReason(allowNpcPreview: false) == null;
 
     private static bool NpcTimerSynchronized(int turn)
     {
@@ -798,7 +798,9 @@ internal static partial class ClientBridge
     // preview is a fixed-time display (HistoryManager.WaitThenDestroyBigCard: 3 s minion, 4 s spell/hero power) that holds
     // the power queue, and a retail opponent's next play arrives meanwhile and queues behind it. Only that hold is
     // exempt: a running task list (the play's own effects) and the human's big cards still count as busy.
-    private static string NpcClientBusyReason()
+    private static string NpcClientBusyReason() => ClientBusyReason(allowNpcPreview: true);
+
+    private static string ClientBusyReason(bool allowNpcPreview)
     {
         var front = GameState.Get();
         var processor = front?.GetPowerProcessor();
@@ -813,8 +815,8 @@ internal static partial class ClientBridge
         var history = HistoryManager.Get();
         bool bigCard = history?.IsShowingBigCard() == true;
         if (processor.GetPowerQueue()?.Count != 0 || processor.HasTaskLists())
-            return !bigCard ? "power-queue" : NpcOwnBigCard(history) ? null : "big-card";
-        if (processor.IsHistoryBlocking()) return bigCard && NpcOwnBigCard(history) ? null : "history-block";
+            return !bigCard ? "power-queue" : allowNpcPreview && NpcOwnBigCard(history) ? null : "big-card";
+        if (processor.IsHistoryBlocking()) return allowNpcPreview && bigCard && NpcOwnBigCard(history) ? null : "history-block";
         var zones = ZoneMgr.Get();
         if (zones == null || zones.HasPendingLocalChange() || zones.HasActiveLocalChange()) return "zone-change";
         return NpcDelayedTasks?.GetValue(processor) is System.Collections.ICollection tasks && tasks.Count == 0 ? null : "delayed-tasks";

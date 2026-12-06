@@ -206,12 +206,10 @@ These overlays show during a match:
   saw that card. On by default.
 - **Counter Chips** puts a chip on a hero power that was Imbued, with how many times, and beside a quest or sidequest
   with its progress. On by default.
-- **Secret Helper** lists the Secrets the opponent's class could have as card tiles, left of their hero, while they have
-  one hidden. The tiles go in columns of five, and each new column goes further left. Before each of your actions the game
-  tries that action against every candidate. When a candidate would have gone off and their Secret stayed hidden, its tile
-  is greyed out. A player can't have two copies of the same Secret in play, so when one of their Secrets goes off, that
-  card is greyed out for the Secrets that were in play beside it. Hover a tile to see the full card. If every tile is
-  greyed out, the Secret came from another class. On by default.
+- **Secret Helper** lists possible Secrets beside the opponent's hero. The list uses their class and the match format.
+  Trapped Room uses Hunter, Mage and Paladin Secrets. When a Secret goes off, the helper rules it out for the Secrets
+  that were already in play beside it. It doesn't rule anything out when a Secret stays hidden. Hover a tile to see the
+  full card. On by default.
 - **Card History** applies to cards that resurrect minions that died, recast the spells you cast, or repeat the
   Battlecries you played. Hovering one shows the cards it would draw on so far, at 40% size, beside it. It reads
   the card's text, so an unusual wording may show nothing. On by default.
@@ -244,14 +242,14 @@ times it was offered, and your win rate with it in your opening hand.
 
 ### Stats screen
 
-The **Stats** button sits after **Collection** in the main screen's bottom drawer. It lists every deck you've finished
-a match with, most played first. Pick one to see:
+The **Stats** button sits after **Collection** in the main screen's bottom drawer. It lists decks you still own with at least one Ranked or Casual
+win or loss, most played first. Pick one to see:
 
 - its record, split into Ranked and Casual;
 - its record against each opponent class;
 - each card's Mulligan, Drawn and Played win rates, which match the tracker's S columns, plus how often you kept it
   when it was offered and how many games you played it in;
-- its last 10 games, with the opponent, the length in turns, the mode and the date.
+- its last 10 wins or losses (ties are excluded), with the opponent, the length in turns, the mode and the date.
 
 The screen reads the same match history as the tracker, so it shows data even with **Deck Stats** turned off. Press
 Close or Escape to leave.

@@ -2,10 +2,44 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using PegasusGame;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.PlayerTasks;
+using Minion = SabberStoneCore.Model.Entities.Minion;
 using SabberStoneCore.Enums;
 
 internal static partial class Program
 {
+    private static void TrackerFacts()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, Cards.FromId("HERO_08"), Enumerable.Repeat(Cards.FromId("CS2_182"), 30), 97) { StartingPlayer = 1 };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var game = match.Game; var me = game.Player1; var them = game.Player2;
+        var original = me.HandZone.First(card => card.Card.Id == "CS2_182");
+        var wisp = HandProgressRules.TransformHeld(original, Cards.FromId("CS2_231"));
+        Check(wisp.Id == original.Id && game.Process(PlayCardTask.Any(me, wisp)), "play transformed starting card without changing entity id");
+        them.Hero.Card = Cards.FromId(them.BaseClass == CardClass.MAGE ? "HERO_01" : "HERO_08");
+        Check(match.CardStats.OpponentClass == them.BaseClass.ToString() && match.CardStats.Played.Count == 0,
+            "matchup uses the starting hero class and does not credit the original hand card for the transformed play");
+
+        var ogre = (Minion)SabberStoneCore.Model.Entities.Entity.FromCard(them, Cards.FromId("CS2_200"));
+        Generic.SummonBlock(game, ogre, -1, null);
+        Check(Generic.TransformBlock(them, Cards.FromId("CS2_tk1"), ogre), "Polymorph fixture");
+        var sheep = them.BoardZone.Interactable.Single(m => m.Card.Id == "CS2_tk1");
+        Check(Generic.ReturnToHandBlock(them, sheep), "return public Sheep");
+        sheep[TemporaryRules.Temporary] = 1;
+        // Private returns can rotate the client actor independently of the engine entity.
+        var alias = (int)typeof(NativeMatch).GetMethod("NewPrivateReturnId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(match, new object[] { sheep.Id, them.PlayerId });
+        var chips = new Dictionary<int, Chip>();
+        OpponentHandChips.Collect(game, match, chips);
+        Check(!chips.ContainsKey(sheep.Id) && chips.TryGetValue(alias, out var chip) && chip.Tags.Contains(ChipTag.Temporary)
+            && chip.Detail.Contains("It is Sheep."), "wire actor retains modern Temporary and the last public form");
+        Console.WriteLine("PASS tracker facts: transformed play, base class and bounced Temporary Sheep on a new wire actor");
+    }
+
     private static void RunTreasureAdmission(string onlyCard = null)
     {
         foreach (string id in new[] { "LOOTA_834", "LOOTA_836", "LOOTA_805", "LOOTA_813", "LOOTA_843", "LOOTA_820", "LOOTA_839", "EX1_279" })
@@ -23,6 +57,7 @@ internal static partial class Program
                 Encounter = encounter, DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first"), BotTrace = _ => { },
             };
             match.Start();
+            Check(match.PlayerDeckName == "Dungeon Run", "run tracker must not display the placeholder Warrior deck");
             match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
 
             var game = match.Game;

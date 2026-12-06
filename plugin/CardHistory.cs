@@ -26,6 +26,7 @@ internal sealed class HistoryQuery
     internal HistoryKind Kind;
     // Their minions, not the owner's: "enemy minions that died".
     internal bool Enemy;
+    internal bool MinionsOnly, Other;
     // Only Deathrattle minions: "your Deathrattle minions that died".
     internal bool Deathrattle;
     // Only this minion type (the engine's name for it, such as BEAST or MECHANICAL); null for any.
@@ -42,15 +43,20 @@ internal sealed class HistoryQuery
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         string t = Regex.Replace(text.ToLowerInvariant(), @"\s+", " ");
-        if (Regex.IsMatch(t, @"spells? you'?ve (cast|played) this game|spells? you (cast|played) this game"))
+        if (Regex.IsMatch(t, @"\b(?:each|all|repeat|recast|random|a) (?:the )?spells? you(?:'ve)? (?:cast|played) this game(?: \(targets chosen randomly\))?(?:[.!]|$)"))
             return new HistoryQuery { Kind = HistoryKind.Spells };
-        if (Regex.IsMatch(t, @"battlecr(y|ies) you'?ve played|battlecry minions? you'?ve played"))
-            return new HistoryQuery { Kind = HistoryKind.Battlecries };
-        // The words that say whose and which minions: before "that died", or after "Resurrect".
-        var died = Regex.Match(t, @"([a-z' ]{0,40})\bthat died this (game|match)");
-        var raise = Regex.Match(t, @"\bresurrect([a-z0-9' ]{0,40})");
-        if (!died.Success && !raise.Success) return null;
-        string before = died.Success ? died.Groups[1].Value : raise.Groups[1].Value;
+        var battlecry = Regex.Match(t, @"\brepeat all (other )?(battlecries|battlecry minions) (from cards you played|you've played) this game");
+        if (battlecry.Success)
+            return new HistoryQuery { Kind = HistoryKind.Battlecries, Other = battlecry.Groups[1].Success,
+                MinionsOnly = battlecry.Groups[2].Value == "battlecry minions" };
+        // Accept complete, understood clauses. A substring like "friendly minion" is not
+        // enough: school, cost, order, and other restrictions change the eligible cards.
+        string subject = @"(?:a |an |all |\d+ |random |different |your |friendly |enemy |deathrattle )*(?:minions?|(?:"
+            + string.Join("|", Races.Keys) + @")s?(?: minions?)?)";
+        var effect = Regex.Match(t, @"\b(?:summon (?:a copy of )?(?<subject>" + subject + @") that died this (?:game|match)|resurrect (?<subject>"
+            + subject + @")(?: that died this (?:game|match))?)(?:[.!]|$)");
+        if (!effect.Success) return null;
+        string before = effect.Groups["subject"].Value;
         var query = new HistoryQuery {
             Kind = HistoryKind.Died,
             Enemy = Regex.IsMatch(before, @"\b(enemy|opponent'?s?)\b"),

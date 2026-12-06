@@ -68,9 +68,14 @@ internal static class NativeMatchTracker
                 deckName = string.IsNullOrWhiteSpace(match.PlayerDeckName) ? "Deck" : match.PlayerDeckName.Trim();
                 view = DeckTrackerRows.Decklist(game.Player1.DeckCards.Select(c => c.Id).ToList(), Describe);
                 friendlyHand = game.Player1.HandZone?.Count ?? 0;
-                LoadStats(game.Player2?.Hero?.Card?.Class.ToString());
+#if ENGINE_SOURCE
+                string startingClass = game.Player2?.BaseClass.ToString();
+#else
+                string startingClass = game.Player2?.Hero?.Card?.Class.ToString();
+#endif
+                LoadStats(startingClass);
                 opponentName = string.IsNullOrWhiteSpace(match.OpponentName) ? "Opponent" : match.OpponentName.Trim();
-                opponentClass = DeckStatsText.ClassName(game.Player2?.Hero?.Card?.Class.ToString());
+                opponentClass = DeckStatsText.ClassName(startingClass);
                 opponent = OpponentTrackerRows.Build(null, null, game.Player2?.HandZone?.Count ?? 0, game.Player2?.DeckZone?.Count ?? 0, Describe);
             }
 #if ENGINE_SOURCE
@@ -125,6 +130,9 @@ internal static class NativeMatchTracker
                 var card = SabberStoneCore.Model.Cards.FromAssetId(fact.DbfId);
                 if (card == null || card.Id == "GAME_005" || card.Type == SabberStoneCore.Enums.CardType.HERO_POWER
                     || card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT) continue;
+                // Flare sends face-down Secrets to the graveyard without showing their identity.
+                if (card.IsSecret && !card.IsQuest && (!game.IdEntityDic.TryGetValue(source.EntityId, out var entity)
+                    || entity[SabberStoneCore.Enums.GameTag.REVEALED] == 0)) continue;
                 if (match.OpponentStartedWith(source.EntityId)) { if (!revealed.ContainsKey(source.EntityId)) revealed[source.EntityId] = card.Id; }
                 else if (fact is SabberStoneCore.Model.CardPlayedFact && fact.ControllerId == them.Id && !created.ContainsKey(source.EntityId)) created[source.EntityId] = card.Id;
             }
@@ -159,7 +167,8 @@ internal static class NativeMatchTracker
 
     private static void Forget()
     {
-        if (tracked != null) CardArt.Clear();
+        if (tracked == null) return;
+        CardArt.Clear();
         tracked = null; view = null; observedHistory = -1; lastSummary = null; measuredView = null; drawnWidth = 0f; deckName = title = "Deck";
         stats = null; recordLine = null;
         opponent = null; opponentName = opponentTitle = "Opponent"; opponentClass = ""; measuredOpponent = null; opponentWidth = 0f;
@@ -205,7 +214,18 @@ internal static class NativeMatchTracker
     }
 
     // Drawing. Sizes are shares of the screen height, like the brand label; rows shrink to fit a long list.
-    private static GUIStyle name, number, header, note, small;
+    private sealed class StyleSet
+    {
+        internal GUIStyle Name, Number, Header, Note, Small;
+        internal readonly Dictionary<string, float> TileNameWidths = new Dictionary<string, float>();
+    }
+    private static readonly Dictionary<int, StyleSet> stylesByRow = new Dictionary<int, StyleSet>();
+    private static StyleSet activeStyles;
+    private static GUIStyle name => activeStyles.Name;
+    private static GUIStyle number => activeStyles.Number;
+    private static GUIStyle header => activeStyles.Header;
+    private static GUIStyle note => activeStyles.Note;
+    private static GUIStyle small => activeStyles.Small;
     private static int styleRow;
     private static Texture2D panel, badge, zeroBadge, fade, tile, countBox;
     internal static readonly Color PanelColor = new Color(.05f, .06f, .09f, .78f);
@@ -456,7 +476,12 @@ internal static class NativeMatchTracker
         if (settings == null) return 0f;
         Styles(Mathf.Max(8, Mathf.RoundToInt(row * TextShare / RowShare)));
         float widest = 0f;
-        foreach (string text in names) widest = Mathf.Max(widest, Measure(text, name).x);
+        foreach (string text in names)
+        {
+            if (!activeStyles.TileNameWidths.TryGetValue(text, out float width))
+                activeStyles.TileNameWidths[text] = width = Measure(text, name).x;
+            widest = Mathf.Max(widest, width);
+        }
         return widest + row * 1.4f;
     }
 
@@ -503,7 +528,9 @@ internal static class NativeMatchTracker
 
     private static void Styles(int row)
     {
-        if (name != null && styleRow == row) return;
+        if (activeStyles != null && styleRow == row) return;
+        styleRow = row;
+        if (stylesByRow.TryGetValue(row, out activeStyles)) return;
         panel = panel ?? Solid(PanelColor);
         badge = badge ?? Solid(new Color(.16f, .36f, .72f, .95f));
         zeroBadge = zeroBadge ?? Solid(new Color(.3f, .3f, .34f, .95f));
@@ -511,12 +538,11 @@ internal static class NativeMatchTracker
         tile = tile ?? Solid(TileColor);
         countBox = countBox ?? Solid(new Color(.03f, .035f, .05f, 1f));
         GUIStyle Make(float share, Color color) => MatchOverlay.Label(Mathf.RoundToInt(row * share), color);
-        name = Make(.6f, Color.white);
-        number = Make(.6f, Color.white);
-        header = Make(.72f, new Color(1f, 1f, 1f, .95f));
-        note = Make(.52f, new Color(1f, .8f, .45f));
-        small = Make(.5f, new Color(.82f, .85f, .9f));
-        styleRow = row;
+        stylesByRow[row] = activeStyles = new StyleSet {
+            Name = Make(.6f, Color.white), Number = Make(.6f, Color.white),
+            Header = Make(.72f, new Color(1f, 1f, 1f, .95f)), Note = Make(.52f, new Color(1f, .8f, .45f)),
+            Small = Make(.5f, new Color(.82f, .85f, .9f))
+        };
     }
 
     // A left-to-right fade from the panel's colour to clear, laid over the left part of the card art.

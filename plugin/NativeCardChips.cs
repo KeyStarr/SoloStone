@@ -8,7 +8,7 @@ using static MatchOverlay;
 // hero. NativeMatchTracker refreshes them when the native board has settled and draws them each frame. The facts come from the engine
 // as the player's fair view of the history shows them (HistoryFacts.ProjectForFairView): a creator or a returned card is named only
 // when the player saw it, an opponent's Secret shows nothing, and a hidden card's identity never does. Entity ids are public in the
-// client too, and the client's cards carry the engine's ids. It fails closed on its own: an error turns only the chips off for the
+// client too, using the client's current entity ids. It fails closed on its own: an error turns only the chips off for the
 // session.
 internal static class NativeCardChips
 {
@@ -39,7 +39,7 @@ internal static class NativeCardChips
         try
         {
             var found = new Dictionary<int, Chip>();
-            if (hand) HandChips(game, match, found);
+            if (hand) OpponentHandChips.Collect(game, match, found);
             if (counters) foreach (var player in new[] { game.Player1, game.Player2 })
             {
                 var power = player.Hero?.HeroPower;
@@ -65,70 +65,6 @@ internal static class NativeCardChips
         }
     }
 
-    // The opponent's hand. The full history says when and how each card came (its entry, matched by sequence); the fair view says
-    // which source the player saw. Nothing shows before the mulligan is over: until then no card is settled as kept or replaced.
-    private static void HandChips(SabberStoneCore.Model.Game game, NativeMatch match, Dictionary<int, Chip> found)
-    {
-        var facts = game.HistoryFacts;
-        var firstTurn = facts.Query.Events<SabberStoneCore.Model.TurnStartedFact>().FirstOrDefault();
-        if (firstTurn == null) return;
-        var them = game.Player2;
-        var fair = facts.ProjectForFairView(game, game.Player1.PlayerId);
-        var fairEntries = new Dictionary<long, SabberStoneCore.Model.HandEnteredFact>();
-        foreach (var entry in fair.Query.HandEntries()) fairEntries[entry.Sequence] = entry;
-        var entries = new Dictionary<int, SabberStoneCore.Model.HandEnteredFact>();
-        foreach (var entry in facts.Query.HandEntries()) if (entry.ControllerId == them.Id) entries[entry.EntityId] = entry;
-        // What the player saw each card as, by entity and sequence: the identity a returned card had before it went back to hand.
-        var full = new Dictionary<long, SabberStoneCore.Model.HistoryCardFact>();
-        foreach (var fact in facts.Query.Events<SabberStoneCore.Model.HistoryCardFact>()) full[fact.Sequence] = fact;
-        var seen = new List<KeyValuePair<long, KeyValuePair<int, string>>>();
-        foreach (var fact in fair.Query.Events<SabberStoneCore.Model.HistoryCardFact>())
-            if (fact.DefinitionKnown && full.TryGetValue(fact.Sequence, out var source))
-                seen.Add(new KeyValuePair<long, KeyValuePair<int, string>>(fact.Sequence, new KeyValuePair<int, string>(source.EntityId, SabberStoneCore.Model.Cards.FromAssetId(fact.DbfId)?.Name)));
-
-        foreach (var card in them.HandZone)
-        {
-            entries.TryGetValue(card.Id, out var entry);
-            var hand = new HandFacts { Temporary = card[SabberStoneCore.Enums.GameTag.GHOSTLY] == 1 };
-            if (entry == null || entry.Sequence < firstTurn.Sequence)
-            {
-                hand.Turn = 0;
-                if (card.Card.Id == "GAME_005") hand.Origin = HandOrigin.Coin;
-                else if (entry != null && entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.Generated) hand.Origin = HandOrigin.Created;
-                else hand.Origin = match.OpponentDealt(card.Id) ? HandOrigin.Kept : HandOrigin.Mulligan;
-            }
-            else
-            {
-                hand.Turn = entry.Turn;
-                fairEntries.TryGetValue(entry.Sequence, out var fairEntry);
-                hand.Source = Name(game, fairEntry?.SourceId ?? 0, card.Id);
-                var from = entry.FromZone;
-                if (from == SabberStoneCore.Enums.Zone.PLAY || from == SabberStoneCore.Enums.Zone.GRAVEYARD)
-                {
-                    hand.Origin = HandOrigin.Returned;
-                    hand.Known = seen.LastOrDefault(s => s.Key < entry.Sequence && s.Value.Key == card.Id).Value.Value;
-                }
-                else if (from == SabberStoneCore.Enums.Zone.DECK || entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.Draw
-                    || entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.TurnStartDraw)
-                {
-                    hand.Origin = HandOrigin.Drawn;
-                    // The draw at the start of a turn has no card behind it.
-                    if (entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.TurnStartDraw) hand.Source = null;
-                }
-                else if (entry.EntryKind == SabberStoneCore.Model.HistoryHandEntryKind.Generated) hand.Origin = HandOrigin.Created;
-                else hand.Origin = HandOrigin.Other;
-            }
-            var chip = CardChips.Hand(hand);
-            if (chip != null) found[card.Id] = chip;
-        }
-    }
-
-    // A source's name when the fair view kept it (it is not hidden) and it is a card: not a player or the game, not the card itself.
-    private static string Name(SabberStoneCore.Model.Game game, int id, int self)
-    {
-        if (id == 0 || id == self || !game.IdEntityDic.TryGetValue(id, out var entity)) return null;
-        return entity is SabberStoneCore.Model.Entities.IPlayable playable ? playable.Card?.Name : null;
-    }
 #endif
 
     // Anchor each hand chip to its own card throughout the animation.
