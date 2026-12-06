@@ -100,19 +100,24 @@ jobs:
       - name: Check out base verifier worktree
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
-          git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || true
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true
           git worktree add --detach "$RUNNER_TEMP/base-verifier" "$BASE_SHA"
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
         with:
           global-json-file: ${{ runner.temp }}/base-verifier/global.json
       - name: Validate release-manifest.json and its minisign signature using base verifier and key
         working-directory: ${{ runner.temp }}/base-verifier
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
-          manifest="$GITHUB_WORKSPACE/release-manifest.json"
-          sig="$GITHUB_WORKSPACE/release-manifest.json.minisig"
+          manifest="$RUNNER_TEMP/release-manifest.json"
+          sig="$RUNNER_TEMP/release-manifest.json.minisig"
+          git -C "$GITHUB_WORKSPACE" cat-file blob "$HEAD_SHA:release-manifest.json" > "$manifest"
+          git -C "$GITHUB_WORKSPACE" cat-file blob "$HEAD_SHA:release-manifest.json.minisig" > "$sig"
           key="$(grep -Eo 'RW[A-Za-z0-9+/=]{54}' docs/INSTALL.md | head -n 1)"
           test -n "$key" || { echo "::error::No signing key found in base docs/INSTALL.md"; exit 1; }
           dotnet build installer/SoloStone.Launcher.Tests -c Release -p:NuGetAudit=false --artifacts-path "$RUNNER_TEMP/tool" -nologo -v q
