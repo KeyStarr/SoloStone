@@ -11,6 +11,8 @@ using UnityEngine;
 // Set the layout before the client selects its assets. Input can change while the game is running.
 internal static class NativeTouchUiOption
 {
+    private const int CardRaycastLayerMask = 1 << 8;
+    private delegate bool HitInfoMask(UniversalInputManager input, Camera camera, LayerMask mask, out RaycastHit hit, bool ignorePriority, bool filteredOnly);
     private static readonly FieldInfo ResolvedField = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
     private static readonly MethodInfo UpdateTouchModeMethod = AccessTools.Method(typeof(UniversalInputManager), "UpdateIsTouchMode", Type.EmptyTypes);
     private static TouchUiSettings settings;
@@ -19,6 +21,8 @@ internal static class NativeTouchUiOption
     private static UIBButton button;
     private static CheckBox touchCheckbox;
     private static GameObject miniHandPress;
+    private static HitInfoMask getInputHitMask;
+    private static bool rightClickCloseHand;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
     internal static CheckBox TouchCheckbox => NativeOptionsPanels.OnScreen(touchCheckbox) ? touchCheckbox : null;
@@ -70,6 +74,19 @@ internal static class NativeTouchUiOption
                             postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterMiniHandPress)));
                     }
                     catch (Exception error) { log?.LogWarning("UI_MODE mini-hand unavailable: " + error.Message); }
+                    try
+                    {
+                        MethodInfo hitMethod = AccessTools.Method(typeof(UniversalInputManager), "GetInputHitInfo",
+                            new[] { typeof(Camera), typeof(LayerMask), typeof(RaycastHit).MakeByRefType(), typeof(bool), typeof(bool) })
+                            ?? throw new MissingMethodException("UniversalInputManager", "GetInputHitInfo");
+                        getInputHitMask = (HitInfoMask)Delegate.CreateDelegate(typeof(HitInfoMask), hitMethod);
+                        harmony.Patch(AccessTools.Method(typeof(ZoneHand), "GetMousedOverCard", Type.EmptyTypes),
+                            postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterHandMouseOver)));
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleRightMouseUp", Type.EmptyTypes),
+                            prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeRightClickClose)),
+                            postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRightClickClose)));
+                    }
+                    catch (Exception error) { log?.LogWarning("UI_MODE phone hand mouse controls unavailable: " + error.Message); }
                 }
             }
             log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
@@ -203,6 +220,54 @@ internal static class NativeTouchUiOption
             new CodeInstruction(OpCodes.Br, code[pack + 1].operand)
         });
         return code;
+    }
+
+    private static bool EmotesOpen() =>
+        EmoteHandler.Get()?.AreEmotesActive() == true || EnemyEmoteHandler.Get()?.AreEmotesActive() == true;
+
+    private static void AfterHandMouseOver(ZoneHand __instance, ref Card __result)
+    {
+        if (__result != null || __instance == null || !UniversalInputManager.UsePhoneUI) return;
+        var universal = UniversalInputManager.Get();
+        if (universal == null || universal.IsTouchMode()) return;
+        var input = InputManager.Get();
+        if (input == null || input.GetFriendlyHand() != __instance || !__instance.HandEnlarged()) return;
+        if (input.GetHeldCard() != null || input.GetBattlecrySourceCard() != null) return;
+        var game = GameState.Get();
+        if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()) return;
+        var camera = Camera.main;
+        if (camera == null || getInputHitMask == null
+            || !getInputHitMask(universal, camera, (LayerMask)CardRaycastLayerMask, out RaycastHit hit, false, false)) return;
+        var standIn = hit.transform == null ? null : hit.transform.GetComponentInParent<CardStandIn>();
+        if (standIn != null && standIn.linkedCard != null && standIn.linkedCard.GetZone() == __instance)
+            __result = standIn.linkedCard;
+    }
+
+    private static void BeforeRightClickClose(InputManager __instance)
+    {
+        rightClickCloseHand = false;
+        if (__instance == null || !UniversalInputManager.UsePhoneUI) return;
+        var universal = UniversalInputManager.Get();
+        if (universal == null || universal.IsTouchMode()) return;
+        var hand = __instance.GetFriendlyHand();
+        if (hand == null || !hand.HandEnlarged()) return;
+        if (__instance.GetHeldCard() != null || __instance.GetBattlecrySourceCard() != null) return;
+        var game = GameState.Get();
+        if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()
+            || game.IsInTargetMode() || game.IsInSubOptionMode()) return;
+        var choices = ChoiceCardMgr.Get();
+        if (choices != null && (choices.IsFriendlyShown() || choices.GetSubOptionParentCard() != null)) return;
+        if (EmotesOpen()) return;
+        rightClickCloseHand = true;
+    }
+
+    private static void AfterRightClickClose(InputManager __instance)
+    {
+        bool close = rightClickCloseHand;
+        rightClickCloseHand = false;
+        if (!close || __instance == null || EmotesOpen()) return;
+        var hand = __instance.GetFriendlyHand();
+        if (hand != null && hand.HandEnlarged()) __instance.HidePhoneHand();
     }
 
     private static void EnableDragScroll(UIBScrollable __instance)

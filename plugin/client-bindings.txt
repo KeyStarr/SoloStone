@@ -1454,6 +1454,7 @@ M	Assembly-CSharp	DraftManager	SetUndergroundState	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	System.Void(System.Boolean)
 M	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*
 M	Assembly-CSharp	DraftScene	OnUIScreenLoaded	*
+M	Assembly-CSharp	EmoteHandler	AreEmotesActive	System.Boolean()
 M	Assembly-CSharp	EmoteHandler	DetermineAvailableEmotes	*
 M	Assembly-CSharp	EmoteHandler	Get	EmoteHandler()
 M	Assembly-CSharp	EmoteHandler	IsValidEmoteTypeForOpponent	System.Boolean(EmoteType)
@@ -1480,6 +1481,7 @@ M	Assembly-CSharp	EndGameScreen	UpdateRewards	*
 M	Assembly-CSharp	EndGameScreen+OnTwoScoopsShownHandler	Invoke	System.Void(System.Boolean,EndGameTwoScoop)
 M	Assembly-CSharp	EndGameTwoScoop	OnAllHidden	*
 M	Assembly-CSharp	EndGameTwoScoop	Show	*
+M	Assembly-CSharp	EnemyEmoteHandler	AreEmotesActive	System.Boolean()
 M	Assembly-CSharp	EnemyEmoteHandler	DoSquelchClick	*
 M	Assembly-CSharp	EnemyEmoteHandler	Get	EnemyEmoteHandler()
 M	Assembly-CSharp	EnemyEmoteHandler	IsSquelched	System.Boolean(System.Int32)
@@ -1630,6 +1632,7 @@ M	Assembly-CSharp	GameState	IsGameOverNowOrPending	System.Boolean()
 M	Assembly-CSharp	GameState	IsGameReseting	System.Boolean()
 M	Assembly-CSharp	GameState	IsInChoiceMode	System.Boolean()
 M	Assembly-CSharp	GameState	IsInSubOptionMode	System.Boolean()
+M	Assembly-CSharp	GameState	IsInTargetMode	System.Boolean()
 M	Assembly-CSharp	GameState	IsLocalSidePlayerTurn	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganBusy	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganManagerActive	System.Boolean()
@@ -2035,6 +2038,8 @@ M	Assembly-CSharp	InputManager	GetFriendlyHand	ZoneHand()
 M	Assembly-CSharp	InputManager	GetHeldCard	Card()
 M	Assembly-CSharp	InputManager	HandleLeftMouseDown	()
 M	Assembly-CSharp	InputManager	HandleLeftMouseUp	()
+M	Assembly-CSharp	InputManager	HandleRightMouseUp	()
+M	Assembly-CSharp	InputManager	HidePhoneHand	System.Void()
 M	Assembly-CSharp	InputManager	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	InputManager	PermitDecisionMakingInput	System.Boolean()
 M	Assembly-CSharp	InputManager	ShowPhoneHand	()
@@ -2849,6 +2854,7 @@ M	Assembly-CSharp	UIStatus	Get	UIStatus()
 M	Assembly-CSharp	UnityTouchScreenService	GetBatteryMode	*
 M	Assembly-CSharp	UniversalInputManager	CancelTextInput	System.Void(UnityEngine.GameObject,System.Boolean)
 M	Assembly-CSharp	UniversalInputManager	Get	UniversalInputManager()
+M	Assembly-CSharp	UniversalInputManager	GetInputHitInfo	*
 M	Assembly-CSharp	UniversalInputManager	GetInputText	System.String()
 M	Assembly-CSharp	UniversalInputManager	IsDialogActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTextInputActive	System.Boolean()
@@ -2867,6 +2873,7 @@ M	Assembly-CSharp	Zone	UpdateLayout	System.Void()
 M	Assembly-CSharp	ZoneChange	GetEntity	Entity()
 M	Assembly-CSharp	ZoneChange	GetSourceZone	Zone()
 M	Assembly-CSharp	ZoneChangeList	GetChanges	System.Collections.Generic.List`1<ZoneChange>()
+M	Assembly-CSharp	ZoneHand	GetMousedOverCard	()
 M	Assembly-CSharp	ZoneHand	HandEnlarged	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	Get	ZoneMgr()
 M	Assembly-CSharp	ZoneMgr	HasActiveLocalChange	System.Boolean()
