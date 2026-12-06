@@ -24,6 +24,8 @@ internal static class NativeCrafting
     private static Action<object> publish;
     private static BatchCompletion batch;
     private static bool closing;
+    private static bool closingHadPending;
+    private static string closingPendingCardId;
     private static bool massCompleting, massListenersFailed;
     private static bool massRefreshErrorShown;
     private static Network.MassDisenchantResponse massResponse;
@@ -75,6 +77,12 @@ internal static class NativeCrafting
             Required(typeof(CreateButton), "OnRelease"), Required(typeof(DisenchantButton), "OnRelease"),
             Required(typeof(CraftingUI), "UpdateCraftingButtonsAndSoulboundText") })
             harmony.Patch(target, transpiler: new HarmonyMethod(typeof(NativeCrafting), nameof(CraftingLogin)));
+        foreach (var target in new[] {
+            Required(typeof(CraftingManager), "SetupActor"), Required(typeof(CraftingManager), "SwitchPremiumView"),
+            Required(typeof(CraftingManager), "IsPendingTransactionForCard") })
+            harmony.Patch(target, transpiler: new HarmonyMethod(typeof(NativeCrafting), nameof(ClassicTransaction)));
+        harmony.Patch(Required(typeof(CollectibleCard), "get_DisenchantCount"),
+            transpiler: new HarmonyMethod(typeof(NativeCrafting), nameof(ClassicDisenchantCount)));
         // FX uses temporary int/float currency text. Restore the long authoritative balance at unblock.
         harmony.Patch(Required(typeof(MassDisenchant), "BlockUI"),
             postfix: new HarmonyMethod(typeof(NativeCrafting), nameof(MassUnblocked)));
@@ -389,6 +397,42 @@ internal static class NativeCrafting
 
     private static bool LoggedInForCrafting() => Enabled || Network.IsLoggedIn();
 
+    // Native rewrites Classic (VAN_*) crafting transactions onto their Legacy counterpart ID (e.g. PRO_001).
+    // In SoloStone, Classic cards are distinct entries in the local ledger: keep every pending transaction on the
+    // shown VAN_* card ID across open, premium-view switch, and pending-card lookup.
+    private static IEnumerable<CodeInstruction> ClassicTransaction(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod) =>
+        ReplaceSingleCall(instructions, __originalMethod,
+            Required(typeof(GameUtils), "IsClassicCard", new[] { typeof(string) }),
+            Required(typeof(NativeCrafting), nameof(RedirectClassicTransaction)),
+            "Classic crafting transaction call sites changed");
+
+    // Native suppresses Classic extras in CollectibleCard.DisenchantCount (returns 0), hiding Classic duplicates from
+    // Mass Disenchant while the local ledger includes them.
+    private static IEnumerable<CodeInstruction> ClassicDisenchantCount(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod) =>
+        ReplaceSingleCall(instructions, __originalMethod,
+            Required(typeof(GameUtils), "IsClassicCard", new[] { typeof(EntityDef) }),
+            Required(typeof(NativeCrafting), nameof(IgnoreClassicDisenchantCount)),
+            "Classic disenchant count call sites changed");
+
+    private static IEnumerable<CodeInstruction> ReplaceSingleCall(IEnumerable<CodeInstruction> instructions,
+        MethodBase originalMethod, MethodInfo original, MethodInfo replacement, string errorPrefix)
+    {
+        var code = instructions.ToList();
+        int count = 0;
+        foreach (CodeInstruction instruction in code)
+        {
+            if (!instruction.Calls(original)) continue;
+            instruction.opcode = OpCodes.Call;
+            instruction.operand = replacement;
+            count++;
+        }
+        if (count != 1) throw new InvalidOperationException(errorPrefix + ": " + originalMethod + ": " + count);
+        return code;
+    }
+
+    internal static bool RedirectClassicTransaction(string cardId) => !Enabled && GameUtils.IsClassicCard(cardId);
+    internal static bool IgnoreClassicDisenchantCount(EntityDef card) => !Enabled && GameUtils.IsClassicCard(card);
+
     // Offline, EntityDef.GetCardSet() is INVALID for cards whose set comes only from server event timings (Core
     // reprints such as First Flame). GameDbf has no record for it, and the native soulbound text dereferenced that null
     // for every owned copy: the card view threw NullReferenceException before its buttons were drawn.
@@ -459,6 +503,8 @@ internal static class NativeCrafting
         // SwitchPremiumView only changes the view's quality, so make Premium the quality the batch really uses
         // (a Core card has no Normal price: a golden sale seen from the Normal view would otherwise be dropped).
         var pending = CraftingManager.Get()?.GetPendingClientTransaction();
+        closingHadPending = pending?.HasPendingTransactions() == true;
+        closingPendingCardId = closingHadPending ? pending.CardID : null;
         if (pending != null && TryReadBatch(pending, out _, out _, out TAG_PREMIUM premium)) pending.Premium = premium;
     }
 
@@ -544,13 +590,24 @@ internal static class NativeCrafting
     {
         if (!Enabled || !closing) return;
         BatchCompletion completion = batch;
+        bool hadPending = closingHadPending;
+        string pendingCardId = closingPendingCardId;
         batch = null;
         closing = false;
+        closingHadPending = false;
+        closingPendingCardId = null;
         bool refreshed = ClearPending(manager) & !closeFailed;
         if (completion == null)
         {
             RefreshDust(CraftingLedgerRegistry.Current);
-            if (closeFailed) SafeStep("close error popup", () => ShowError("Crafting could not finish. Reopen the collection and try again."));
+            if (hadPending && !closeFailed)
+            {
+                log.LogError("NATIVE_CRAFT pending transaction exited TellServerAboutWhatUserDid without committing: "
+                    + (pendingCardId ?? "<null>"));
+                RefreshPage();
+            }
+            if (closeFailed || hadPending)
+                SafeStep("close error popup", () => ShowError("Crafting could not finish. Reopen the collection and try again."));
             return;
         }
         bool committed = completion.Plan != null && completion.Plan.Ok;

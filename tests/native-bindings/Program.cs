@@ -1119,6 +1119,28 @@ foreach (var target in new[] { ("CreateButton", "OnRelease", 1), ("DisenchantBut
     int count = Calls(game, gameMetadata, method).Count(call => call == ("Network", "IsLoggedIn"));
     if (count != target.Item3) failures.Add(target.Item1 + "::" + target.Item2 + " crafting login call sites changed: " + count);
 }
+// ClassicTransaction keeps Classic (VAN_*) pending transactions on their shown card ID instead of Legacy counterparts,
+// and ClassicDisenchantCount stops Mass Disenchant from zeroing out Classic duplicates.
+MethodSignature(pluginMetadata, "NativeCrafting", "ClassicTransaction", new[] { "IEnumerable`1<CodeInstruction>", "MethodBase" },
+    "IEnumerable`1<CodeInstruction>", signatures);
+MethodSignature(pluginMetadata, "NativeCrafting", "RedirectClassicTransaction", new[] { "String" }, "Boolean", signatures);
+MethodSignature(pluginMetadata, "NativeCrafting", "ClassicDisenchantCount", new[] { "IEnumerable`1<CodeInstruction>", "MethodBase" },
+    "IEnumerable`1<CodeInstruction>", signatures);
+MethodSignature(pluginMetadata, "NativeCrafting", "IgnoreClassicDisenchantCount", new[] { "EntityDef" }, "Boolean", signatures);
+MethodSignature(gameMetadata, "GameUtils", "IsClassicCard", new[] { "String" }, "Boolean", signatures);
+MethodSignature(gameMetadata, "GameUtils", "IsClassicCard", new[] { "EntityDef" }, "Boolean", signatures);
+foreach (var target in new[] { ("CraftingManager", "SetupActor"), ("CraftingManager", "SwitchPremiumView"),
+    ("CraftingManager", "IsPendingTransactionForCard") })
+{
+    var method = Method(gameMetadata, target.Item1, target.Item2);
+    int count = Calls(game, gameMetadata, method).Count(call => call == ("GameUtils", "IsClassicCard"));
+    if (count != 1) failures.Add(target.Item1 + "::" + target.Item2 + " classic transaction call sites changed: " + count);
+}
+{
+    var method = MethodSignature(gameMetadata, "CollectibleCard", "get_DisenchantCount", Array.Empty<string>(), "Int32", signatures);
+    int count = Calls(game, gameMetadata, method).Count(call => call == ("GameUtils", "IsClassicCard"));
+    if (count != 1) failures.Add("CollectibleCard::get_DisenchantCount classic check call sites changed: " + count);
+}
 // MissingCardSet replaces exactly these native reads of a CardSet record that is null offline for timing-only sets.
 MethodSignature(pluginMetadata, "NativeCrafting", "MissingCardSet", new[] { "IEnumerable`1<CodeInstruction>" },
     "IEnumerable`1<CodeInstruction>", signatures);

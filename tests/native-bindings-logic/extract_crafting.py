@@ -24,8 +24,10 @@ names = ["TryReadBatch", "CanCraft", "Price", "CraftingEvent", "Permission", "Be
 ledger = (Path(__file__).parents[2] / "plugin/LocalCraftingLedger.cs").read_text()
 parts = [block(r"internal interface ICraftingLedger", ledger)]
 body = [block(r"    private sealed class BatchCompletion")]
-for name in ["batch", "closing", "massCompleting, massListenersFailed", "massResponse", "massRefreshErrorShown"]:
+for name in ["batch", "closing", "closingHadPending", "closingPendingCardId", "massCompleting, massListenersFailed", "massResponse", "massRefreshErrorShown"]:
     body.append(re.search(r"    private static [^\n]+ " + name + r";", source).group())
+for name in ["RedirectClassicTransaction", "IgnoreClassicDisenchantCount"]:
+    body.append(re.search(r"    internal static bool " + name + r"\([^;]+;", source).group())
 body.append(re.search(r"    private static bool Enabled => [^;]+;", source).group())
 body.append(re.search(r"    private static bool Eligible\([^;]+;", source).group())
 body.append(re.search(r"    private static bool Disenchantable\([^;]+;", source).group())

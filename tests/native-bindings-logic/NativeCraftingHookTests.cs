@@ -48,7 +48,8 @@ internal static partial class NativeCrafting
         var ledger = new FakeCraftingLedger();
         CraftingLedgerRegistry.Current = ledger;
         NativeUIProbe.Active = true;
-        batch = null; closing = false; massResponse = null; massCompleting = massListenersFailed = massRefreshErrorShown = false;
+        batch = null; closing = false; closingHadPending = false; closingPendingCardId = null;
+        massResponse = null; massCompleting = massListenersFailed = massRefreshErrorShown = false;
         Attempts.Clear(); Failures.Clear(); Popups.Clear(); log.Errors.Clear(); PublishedDust = -1;
         NativeUIProbe.RewardProfile = new LocalProfile();
         CraftingManager.Instance = new();
@@ -87,6 +88,7 @@ internal static partial class NativeCrafting
         }
         RunUpgradeHooks();
         RunTokenHooks();
+        RunClassicHooks();
         var bulkLedger = ResetHooks();
         bulkLedger.Counts["TEST_CARD"] = 5;
         Assert(HasMassExtras(), "mass extras use authoritative ownership");
@@ -647,6 +649,204 @@ internal static partial class NativeCrafting
         Assert(ui.m_craftValue.Text == "-0", "disabled hook leaves native text");
     }
 
+    // Native CraftingManager.SetupActor / SwitchPremiumView / IsPendingTransactionForCard redirect Classic (VAN_*)
+    // cards onto their Legacy counterpart ID (e.g. PRO_001), which is absent from LocalCrafting.CraftableIds.
+    private static CraftingPendingTransaction NativeSetupActor(string cardId, TAG_PREMIUM premium, Func<string, bool> isClassic) =>
+        new() { CardID = isClassic(cardId) ? GameUtils.GetLegacyCounterpartCardId(cardId, null) : cardId, Premium = premium };
+
+    private static void NativeSwitchPremiumView(CraftingPendingTransaction pending, string shownCardId, TAG_PREMIUM premium, Func<string, bool> isClassic)
+    {
+        pending.CardID = isClassic(shownCardId) ? GameUtils.GetLegacyCounterpartCardId(pending.CardID, null) : shownCardId;
+        pending.Premium = premium;
+    }
+
+    private static bool NativeIsPendingTransactionForCard(CraftingPendingTransaction pending, string cardId, Func<string, bool> isClassic)
+    {
+        if (pending == null) return false;
+        if (pending.CardID == cardId) return true;
+        return isClassic(cardId) && pending.CardID == GameUtils.GetLegacyCounterpartCardId(cardId, null);
+    }
+
+    private static int NativeDisenchantCount(CollectibleCard card, bool isCraftable, Func<EntityDef, bool> isClassic) =>
+        !isCraftable || isClassic(new EntityDef { Id = card.CardId }) ? 0 : card.IsCraftableDisenchantCount;
+
+    // Models TellServerAboutWhatUserDid: looks up GetCardValue(pending.CardID, pending.Premium) and returns early
+    // without calling Network.CraftingTransaction if null or if there are no pending transactions.
+    private static void RunNativeClose(CraftingManager manager)
+    {
+        BeforeClose();
+        var pending = manager.GetPendingClientTransaction();
+        if (pending != null)
+        {
+            var record = new CardValueDbfRecord();
+            NetCache.CardValue value = null;
+            Price(pending.CardID, pending.Premium, ref record, ref value);
+            if (value != null && pending.HasPendingTransactions())
+            {
+                var collection = CollectionManager.Get();
+                CommitBatch(pending,
+                    collection.GetNumCopiesInCollection(pending.CardID, TAG_PREMIUM.NORMAL),
+                    collection.GetNumCopiesInCollection(pending.CardID, TAG_PREMIUM.GOLDEN),
+                    collection.GetNumCopiesInCollection(pending.CardID, TAG_PREMIUM.SIGNATURE),
+                    collection.GetNumCopiesInCollection(pending.CardID, TAG_PREMIUM.DIAMOND));
+            }
+        }
+        AfterClose(manager);
+    }
+
+    private static void RunClassicHooks()
+    {
+        const string classicCard = "VAN_PRO_001";
+        const string legacyCounterpart = "PRO_001";
+
+        // 1. Reproduce the unpatched redirect bug: SetupActor rewrites VAN_PRO_001 -> PRO_001, GetCardValue("PRO_001")
+        // returns null, TellServerAboutWhatUserDid returns early, and FinishClose now surfaces an error instead of
+        // silently rolling back the pending transaction.
+        var ledger = ResetHooks(); var manager = CraftingManager.Get();
+        manager.Shown = new EntityDef { Id = classicCard };
+        var leaked = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, GameUtils.IsClassicCard);
+        Assert(leaked.CardID == legacyCounterpart, "unpatched native SetupActor rewrites Classic card ID to Legacy counterpart");
+        leaked.NormalCreateCount = 1;
+        manager.m_pendingClientTransaction = leaked;
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicCard) == 0 && ledger.DustBalance == 1000
+            && PublishedDust == 1000 && Attempts.GetValueOrDefault("page") == 1 && manager.Clean && !closing
+            && Popups.Count == 1 && Popups[0].Contains("could not finish", StringComparison.OrdinalIgnoreCase)
+            && log.Errors.Any(error => error.Contains(legacyCounterpart)),
+            "dropped non-empty pending transaction logs, refreshes page/dust and shows an error instead of silent rollback");
+
+        // 2. With RedirectClassicTransaction, Normal craft of VAN_PRO_001 keeps VAN_PRO_001 and commits on close.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        manager.Shown = new EntityDef { Id = classicCard };
+        var pending = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        Assert(pending.CardID == classicCard, "transpiled SetupActor keeps Classic VAN_* card ID");
+        manager.m_pendingClientTransaction = pending;
+        Assert(BeforeCreate(false), "Classic Normal craft allowed");
+        pending.NormalCreateCount = 1;
+        Assert(NativeIsPendingTransactionForCard(pending, classicCard, RedirectClassicTransaction)
+            && !NativeIsPendingTransactionForCard(pending, legacyCounterpart, RedirectClassicTransaction),
+            "pending Classic transaction matches VAN_* only");
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCard) == 1 && CollectionManager.Get().Counts[classicCard] == 1
+            && ledger.DustBalance == 960 && PublishedDust == 960 && manager.Notifications == 1
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "Classic Normal craft commits on VAN_* and synchronizes collection without rollback");
+
+        // 3. Classic Normal disenchant commits on VAN_PRO_001.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        ledger.Counts[classicCard] = 1; CollectionManager.Get().Counts[classicCard] = 1;
+        manager.Shown = new EntityDef { Id = classicCard };
+        pending = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        manager.m_pendingClientTransaction = pending;
+        Assert(BeforeDisenchant(), "Classic Normal disenchant allowed");
+        pending.NormalDisenchantCount = 1;
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCard) == 0 && CollectionManager.Get().Counts[classicCard] == 0
+            && ledger.DustBalance == 1020 && PublishedDust == 1020 && manager.Notifications == 1
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "Classic Normal disenchant commits on VAN_*");
+
+        // 4. Classic Undo (net pending = 0): closes cleanly with zero commits, zero popups, zero errors.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        manager.Shown = new EntityDef { Id = classicCard };
+        pending = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        manager.m_pendingClientTransaction = pending;
+        pending.NormalCreateCount = 1;
+        pending.NormalCreateCount = 0; // Undo in view
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 0 && ledger.DustBalance == 1000 && PublishedDust == 1000
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "undone Classic transaction closes silently without triggering dropped-pending error");
+
+        // 5. Classic Golden upgrade: SwitchPremiumView(GOLDEN) preserves VAN_*; AllowUpgrade counts pending upgrades.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        ledger.Counts[classicCard] = 2; CollectionManager.Get().Counts[classicCard] = 2;
+        manager.Shown = new EntityDef { Id = classicCard };
+        pending = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        manager.m_pendingClientTransaction = pending;
+        Assert(BeforeCreate(true) && BeforeUpgradeEvent("CODE_UPGRADE"), "first Classic Golden upgrade allowed");
+        NativeSwitchPremiumView(pending, classicCard, TAG_PREMIUM.GOLDEN, RedirectClassicTransaction);
+        pending.GoldenUpgradeFromNormalCount = 1;
+        Assert(pending.CardID == classicCard && pending.Premium == TAG_PREMIUM.GOLDEN,
+            "SwitchPremiumView preserves Classic VAN_* card ID during Golden upgrade");
+        Assert(BeforeCreate(true), "second Classic Golden upgrade allowed when 2 Normal copies are owned");
+        pending.GoldenUpgradeFromNormalCount = 2;
+        Assert(!BeforeCreate(true) && Popups.Count == 1,
+            "third Classic Golden upgrade refused because AllowUpgrade sees matching pending.CardID");
+        Popups.Clear();
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCard) == 0
+            && NativeUIProbe.RewardProfile.OwnedCount(classicCard, 1) == 2
+            && CollectionManager.Get().Counts[classicCard] == 0
+            && CollectionManager.Get().PremiumCounts[(classicCard, TAG_PREMIUM.GOLDEN)] == 2
+            && ledger.DustBalance == 280 && PublishedDust == 280 && manager.Notifications == 2
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "Classic Golden upgrade commits both copies on VAN_* and syncs Normal + Golden");
+
+        // 6. Classic Golden disenchant with progression protection + SwitchPremiumView(NORMAL) before close.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        NativeUIProbe.RewardProfile.Premium[(classicCard, 1)] = 2;
+        NativeUIProbe.RewardProfile.Progression[(classicCard, 1)] = 1;
+        CollectionManager.Get().PremiumCounts[(classicCard, TAG_PREMIUM.GOLDEN)] = 2;
+        manager.Shown = new EntityDef { Id = classicCard }; manager.ShownPremium = TAG_PREMIUM.GOLDEN;
+        pending = NativeSetupActor(classicCard, TAG_PREMIUM.GOLDEN, RedirectClassicTransaction);
+        manager.m_pendingClientTransaction = pending;
+        Assert(BeforeDisenchant(), "disenchantable extra Classic Golden copy allowed");
+        pending.GoldenDisenchantCount = 1;
+        var ui = new CraftingUI(); ui.m_buttonDisenchant.SetEnabled(true);
+        ProtectPremiumButton(ui);
+        Assert(!ui.m_buttonDisenchant.Enabled && !ui.DisenchantCostBar && !BeforeDisenchant() && Popups.Count == 1,
+            "PendingDisenchants matches VAN_* and protects remaining progression Golden copy");
+        Popups.Clear();
+        NativeSwitchPremiumView(pending, classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        Assert(pending.CardID == classicCard, "SwitchPremiumView(NORMAL) keeps VAN_* before close");
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 1 && NativeUIProbe.RewardProfile.OwnedCount(classicCard, 1) == 1
+            && CollectionManager.Get().PremiumCounts[(classicCard, TAG_PREMIUM.GOLDEN)] == 1
+            && ledger.DustBalance == 1200 && PublishedDust == 1200 && manager.Notifications == 1
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "Classic Golden disenchant commits after switching back to Normal view");
+
+        // 7. Classic token craft: ShowTokenCraft & AllowTokenCraft match VAN_* and enforce one copy per close.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        ledger.Tokens.Add(classicCard); ledger.DustBalance = 0;
+        manager.Shown = new EntityDef { Id = classicCard };
+        pending = NativeSetupActor(classicCard, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        manager.m_pendingClientTransaction = pending;
+        ui = new CraftingUI(); ui.m_buttonCreate.SetEnabled(true); ui.m_craftValue.Text = "-0";
+        ShowTokenCraft(ui);
+        Assert(ui.m_buttonCreate.Enabled && ui.m_craftValue.Text == TokenCraftLabel(), "Classic token craft shows free label");
+        Assert(BeforeCreate(false), "first Classic token craft allowed");
+        pending.NormalCreateCount = 1;
+        ShowTokenCraft(ui);
+        Assert(!ui.m_buttonCreate.Enabled && !ui.CreateCostBar && !BeforeCreate(false) && Popups.Single() == TokenOneCopy,
+            "Classic token craft disables Create and refuses second copy because pending.CardID matches VAN_*");
+        Popups.Clear();
+        RunNativeClose(manager);
+        Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCard) == 1 && ledger.Tokens.Count == 0
+            && ledger.DustBalance == 0 && PublishedDust == 0 && manager.Notifications == 1
+            && manager.Clean && !closing && Popups.Count == 0 && log.Errors.Count == 0,
+            "Classic token craft commits on VAN_* spending token and 0 dust");
+
+        // 8. IsPendingTransactionForCard does not bleed a Legacy pending transaction onto a Classic card,
+        // and IgnoreClassicDisenchantCount exposes Classic extras to Mass Disenchant only when Enabled.
+        ledger = ResetHooks();
+        var legacyPending = new CraftingPendingTransaction { CardID = legacyCounterpart, NormalCreateCount = 1 };
+        Assert(NativeIsPendingTransactionForCard(legacyPending, classicCard, GameUtils.IsClassicCard),
+            "unpatched IsPendingTransactionForCard conflates Legacy pending with Classic card");
+        Assert(!NativeIsPendingTransactionForCard(legacyPending, classicCard, RedirectClassicTransaction),
+            "transpiled IsPendingTransactionForCard separates Legacy and Classic cards");
+        var classicExtras = new CollectibleCard { CardId = classicCard, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 4 };
+        Assert(NativeDisenchantCount(classicExtras, true, GameUtils.IsClassicCard) == 0
+            && NativeDisenchantCount(classicExtras, true, IgnoreClassicDisenchantCount) == 2,
+            "transpiled DisenchantCount exposes Classic extras to Mass Disenchant");
+        NativeUIProbe.Active = false;
+        Assert(RedirectClassicTransaction(classicCard) && !RedirectClassicTransaction("TEST_CARD")
+            && IgnoreClassicDisenchantCount(new EntityDef { Id = classicCard })
+            && !IgnoreClassicDisenchantCount(new EntityDef { Id = "TEST_CARD" }),
+            "disabled Classic helpers preserve native GameUtils.IsClassicCard behavior");
+    }
+
     private static Exception InvokeCloseFailed(Exception original)
     {
         var method = typeof(NativeCrafting).GetMethod("CloseFailed", BindingFlags.NonPublic | BindingFlags.Static);
@@ -740,7 +940,7 @@ internal static partial class LocalCrafting
     private static CraftPlan Refuse(string error) => new() { Error = error };
     private static int Owned(IReadOnlyDictionary<string, int> counts, string id) => counts.GetValueOrDefault(id);
     private static bool ValidView(CraftLedgerView view) => view != null && view.Dust >= 0 && view.Counts != null && view.Acquired != null;
-    internal static bool TryGetUpgradePrice(string id, out int cost) { cost = id == "TEST_CARD" ? 360 : 0; return cost > 0; }
+    internal static bool TryGetUpgradePrice(string id, out int cost) { cost = id == "TEST_CARD" || id == "VAN_PRO_001" ? 360 : 0; return cost > 0; }
     internal static CraftPlan CommitUpgrade(LocalProfile profile, string id, int count, int expectedNormal, int expectedGolden)
     {
         var ledger = (FakeCraftingLedger)CraftingLedgerRegistry.Current;
@@ -752,7 +952,7 @@ internal static partial class LocalCrafting
         return new() { Ok = true, DustDelta = -360L * count, Cards = new() {
             new() { CardId = id, Premium = 0, CountDelta = -count }, new() { CardId = id, Premium = 1, CountDelta = count } } };
     }
-    internal static bool TryGetPrice(string id, out int buy, out int sell) { bool ok = id == "TEST_CARD" || id == "PROFILE_ONLY"; buy = ok ? 40 : 0; sell = ok ? 20 : 0; return ok; }
+    internal static bool TryGetPrice(string id, out int buy, out int sell) { bool ok = id == "TEST_CARD" || id == "PROFILE_ONLY" || id == "VAN_PRO_001"; buy = ok ? 40 : 0; sell = ok ? 20 : 0; return ok; }
     // CORE_ONLY has no Normal price (Core card) but golden and higher versions sell.
     internal static bool TryGetPrice(string id, int premium, out int buy, out int sell)
     { bool ok = TryGetPrice(id, out buy, out sell) || (id == "CORE_ONLY" && premium != 0); ok = ok && premium >= 0 && premium <= 3; if (premium != 0) { buy = 0; sell = ok ? 200 : 0; } return ok; }
@@ -775,7 +975,11 @@ internal sealed class CardSetDbfRecord { internal bool IsFeaturedCardSet { get; 
 internal static class GameUtils
 {
     internal static int TranslateCardIdToDbId(string id) => 1;
-    internal static IEnumerable<string> GetAllCollectibleCardIds() => new[] { "TEST_CARD" };
+    internal static IEnumerable<string> GetAllCollectibleCardIds() => new[] { "TEST_CARD", "VAN_PRO_001" };
+    internal static bool IsClassicCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal);
+    internal static bool IsClassicCard(EntityDef def) => IsClassicCard(def?.GetCardId());
+    internal static string GetLegacyCounterpartCardId(string id, string fallback) =>
+        IsClassicCard(id) ? id.Substring(4) : fallback ?? id;
 }
 internal sealed class TestLog
 {
