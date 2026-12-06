@@ -394,17 +394,18 @@ internal static class NativeHomeUI
     }
 
     internal const string JournalSlotName = "Box_Button_Journal";
-    // Live lane 2 at unit scale the quill read smaller than its Store/Packs/Collection neighbours.
-    internal const float FeatsIconScale = 1.25f;
+    // The Phone prefab draws the quill larger relative to its neighbouring drawer icons.
+    private const float FeatsIconScale = 1.25f, PhoneFeatsIconScale = 0.7f;
+    internal static float FeatsScaleFor(bool phoneUi) => phoneUi ? PhoneFeatsIconScale : FeatsIconScale;
 
-    // Put the Journal widget in its drawer slot at the Store icon's offset within its own slot, at unit scale.
+    // Put the Journal widget in its drawer slot at the Store icon's offset within its own slot.
     private static void PlaceJournalWidget(Box box, Transform journal, Transform store)
     {
         var widget = box.m_journalButtonWidget?.transform;
         var storeIcon = box.m_StoreButton?.transform;
         if (journal == null || widget == null || storeIcon == null) return;
         Vector3 target = journal.position + (storeIcon.position - store.position);
-        Vector3 scale = Vector3.one * FeatsIconScale;
+        Vector3 scale = Vector3.one * FeatsScaleFor(UniversalInputManager.UsePhoneUI);
         bool moved = widget.position != target || widget.localScale != scale;
         if (widget.position != target) widget.position = target;
         if (widget.localScale != scale) widget.localScale = scale;

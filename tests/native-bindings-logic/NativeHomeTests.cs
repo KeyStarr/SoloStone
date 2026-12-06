@@ -314,10 +314,18 @@ internal static class NativeHomeTests
             && fJournal.position.y == 2, "four drawer slots (Store, Feats, Packs, Collection) centre at native spacing");
         var iconOffset = feats.m_StoreButton.transform.position - fStore.position;
         Check(featsWidget.transform.position == fJournal.position + iconOffset
-            && featsWidget.transform.localScale == UnityEngine.Vector3.one * NativeHomeUI.FeatsIconScale,
-            "the parked Journal widget sits in its slot at the Store icon offset and Feats icon scale");
+            && featsWidget.transform.localScale == UnityEngine.Vector3.one * 1.25f,
+            "PC/Tablet places the Journal widget at the Store icon offset with scale 1.25");
         NativeHomeUI.RefreshDrawer(feats, 0);
         Check(fStore.position.x == -12 && fJournal.position.x == -8, "four-slot centring is idempotent");
+        UniversalInputManager.UsePhoneUI = true;
+        try
+        {
+            NativeHomeUI.RefreshDrawer(feats, 0);
+            Check(featsWidget.transform.localScale == UnityEngine.Vector3.one * 0.7f,
+                "Phone drawer refresh applies Feats icon scale 0.7");
+        }
+        finally { UniversalInputManager.UsePhoneUI = false; }
         NativeAchievements.HomeJournalReady = false;
         Console.WriteLine("PASS native home disabled modes, tooltip, decorative plate, drawer labels, spacing and pack badge adapter");
     }
@@ -330,6 +338,10 @@ internal sealed class BoxDrawer : UnityEngine.Component
     public UnityEngine.Renderer GetDrawerMesh() => Mesh;
 }
 internal enum UIEventType { PRESS, RELEASE, ROLLOVER, ROLLOUT }
+internal static class UniversalInputManager
+{
+    public static bool UsePhoneUI;
+}
 // Feats needs the Unity client; this double carries the drawer flag and label NativeHomeUI reads.
 internal static class NativeAchievements
 {
