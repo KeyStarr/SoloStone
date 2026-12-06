@@ -1674,8 +1674,11 @@ internal static class NativeShop
     }
     private static void PrepareColdStartOffers()
     {
-        if (!seeded && NativeShopPurchase.Products.Any(p => !NativeEntryValid(p)))
-            NativeShopPurchase.Seed(NativeEntryValid, Refuse);
+        if (seeded) return;
+        bool unusable;
+        try { unusable = NativeShopPurchase.Products.Any(p => !NativeEntryValid(p)); }
+        catch (Exception) { unusable = true; }
+        if (unusable) NativeShopPurchase.Seed(NativeEntryValid, Refuse);
     }
     private static string EvaluatePackPrerequisite()
     {

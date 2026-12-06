@@ -914,15 +914,15 @@ namespace SoloStone
                 ClearNote();
                 return none;
             }
+            string why=reason??"The game did not start with this version.";
             var scan=Saves.Scan(host.SaveRoot);
             if(scan.Unreadable!=null || journal.FromSaveSchema<scan.MaxVersion) {
                 string note=scan.Unreadable!=null
-                    ? "SoloStone "+journal.To+" failed its first start, and "+journal.From+" was not restored because a save could not be checked: "+scan.Unreadable
-                    : "SoloStone "+journal.To+" failed its first start, but "+journal.From+" cannot read your current saves, so "+journal.To+" was kept. Use Rollback in the launcher if you want to restore a pre-update backup.";
+                    ? "SoloStone "+journal.To+" failed its first start ("+why+"), and "+journal.From+" was not restored because a save could not be checked: "+scan.Unreadable
+                    : "SoloStone "+journal.To+" failed its first start ("+why+"), but "+journal.From+" cannot read your current saves, so "+journal.To+" was kept. Use Rollback in the launcher if you want to restore a pre-update backup.";
                 Note(journal.To,note); Say(note);
                 return new HealthResult { Restored=false, Message=note };
             }
-            string why=reason??"The game did not start with this version.";
             journal.HoldReason=why;
             // A slow or unlucky machine gets one more try a day later. Without the wait the restart would apply the same version straight away, for ever.
             journal.HoldRetryAfter=null;

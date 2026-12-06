@@ -45,14 +45,14 @@ namespace SabberStoneCore.Identity
 			var links = ComputeLinks(cards, byId);
 			Links.Clear();
 			foreach (KeyValuePair<int, int> link in links) Links[link.Key] = link.Value;
-			var roots = new Dictionary<int, int>();
-			foreach (int dbf in links.Keys) roots[dbf] = Resolve(links, dbf);
-			Roots = roots;
+			Roots = ResolveRoots(links);
 		}
 
-		internal static Dictionary<int, int> ComputeRoots(IEnumerable<Card> cards, Dictionary<string, Card> byId)
+		internal static Dictionary<int, int> ComputeRoots(IEnumerable<Card> cards, Dictionary<string, Card> byId) =>
+			ResolveRoots(ComputeLinks(cards, byId));
+
+		private static Dictionary<int, int> ResolveRoots(Dictionary<int, int> links)
 		{
-			var links = ComputeLinks(cards, byId);
 			var roots = new Dictionary<int, int>();
 			foreach (int dbf in links.Keys) roots[dbf] = Resolve(links, dbf);
 			return roots;

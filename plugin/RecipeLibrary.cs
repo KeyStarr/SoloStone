@@ -12,7 +12,7 @@ using EngineCard = SabberStoneCore.Model.Card;
 public sealed class DeckRecipe
 {
     public string Id, Name, Class, Hero, Archetype, Role, Difficulty, Preview;
-    public string Format; // Null = Standard, "classic" = Classic.
+    public string Format; // Null = Standard, LocalProfile.ClassicFormat ("Classic") = Classic.
     public bool IsClassic => string.Equals(Format, LocalProfile.ClassicFormat, StringComparison.Ordinal);
     // Shop label (owner 2026-10-29): Tag "meta" (researched core list) or "fan" (fan favourite) and the play style.
     // Research names the data/research/meta-decks archetype this list comes from (null for lists kept from earlier research).
@@ -376,9 +376,12 @@ public sealed class RecipeLibrary
         var row = Object(value);
         var guide = row.TryGetValue("guide", out object guideValue) && guideValue is JsonNode g ? g : new JsonNode();
         var source = row.TryGetValue("source", out object sourceValue) && sourceValue is JsonNode s ? s : new JsonNode();
+        string format = null;
+        if (row.TryGetValue("format", out object formatValue) && formatValue != null)
+            format = formatValue as string ?? throw new InvalidDataException("Recipe format must be a string.");
         return new DeckRecipe {
             Id = Text(row, "id"), Name = Text(row, "name"), Class = Text(row, "class"), Hero = Text(row, "hero"), Archetype = Text(row, "archetype"),
-            Format = Text(row, "format"),
+            Format = format,
             Role = Text(row, "role"), Difficulty = Text(row, "difficulty"), Preview = Text(row, "preview"),
             Tag = Text(row, "tag"), Style = Text(row, "style"), Research = Text(row, "research"), Pending = ParsePending(row),
             Guide = new RecipeGuide { Strategy = Text(guide, "strategy"), Mulligan = Text(guide, "mulligan"),

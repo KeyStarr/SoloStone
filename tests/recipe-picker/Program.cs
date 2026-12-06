@@ -185,13 +185,18 @@ try
     LocalProfileData data;
     using (var stream = File.OpenRead(path)) data = (LocalProfileData)serializer.Deserialize(stream)!;
     data.OwnedRecipes.Add(recipe.Id);
+    data.OwnedRecipes.Add(classicRecipe.Id);
+    long classicDraftId = data.NextCustomDeckId++;
+    data.CustomDecks.Add(new LocalCustomDeck { Id = classicDraftId, SortOrder = classicDraftId, Name = "Classic draft", Hero = classicRecipe.Hero, Format = LocalProfile.ClassicFormat });
     data.MilestoneCatchUp = new LocalMilestoneCatchUp { Id = "picker-fixture", TierRewards = new() {
-        new LocalTierReward { MilestoneId = "picker-fixture", Grants = new() { new LocalTierGrant { Kind = LocalTierGrantKind.Recipe, Ref = recipe.Id, Count = 1 } } } } };
+        new LocalTierReward { MilestoneId = "picker-fixture", Grants = new() {
+            new LocalTierGrant { Kind = LocalTierGrantKind.Recipe, Ref = recipe.Id, Count = 1 },
+            new LocalTierGrant { Kind = LocalTierGrantKind.Recipe, Ref = classicRecipe.Id, Count = 1 } } } } };
     using (var stream = File.Create(path)) serializer.Serialize(stream, data);
     long id;
     using (var profile = new LocalProfile(path))
     {
-        var original = profile.CustomDecks.Single(); id = original.Id;
+        var original = profile.CustomDecks.Single(d => d.Format != LocalProfile.ClassicFormat); id = original.Id;
         var pending = NativeRecipeTemplates.PrepareChoice(library, recipe, original, profile.OwnedRecipes, _ => 0);
         byte[] before = File.ReadAllBytes(path); long next = profile.NextCustomDeckId;
         foreach (string stage in new[] { "write", "flush", "replace" })
@@ -223,6 +228,14 @@ try
             "deck hand-built from the same cards has no guide (no card-list matching)");
         Reject(() => profile.SaveDeckFromRecipe(recipe.Id, pending, other.Id), "mismatched target rejected");
         Reject(() => profile.SaveDeckFromRecipe("not-owned", pending, id), "profile enforces entitlement");
+        // Persisted Classic recipe save (3-arg picker path): preserves Classic format, 30 cards and guide provenance.
+        var classicEmpty = profile.GetDraft(classicDraftId);
+        var classicPending = NativeRecipeTemplates.PrepareChoice(library, classicRecipe, classicEmpty, profile.OwnedRecipes, _ => 0);
+        var classicSaved = profile.SaveDeckFromRecipe(classicRecipe.Id, classicPending, classicDraftId);
+        Check(classicSaved.Id == classicDraftId && classicSaved.Format == LocalProfile.ClassicFormat
+            && classicSaved.SourceRecipeId == classicRecipe.Id && classicSaved.Cards.Count == 30
+            && NativeRecipeGuideText.ForSavedDeck(library.Recipes, classicSaved) == classicRecipe,
+            "Classic 3-arg SaveDeckFromRecipe persists Classic format, 30 cards and guide provenance");
         while (profile.CustomDecks.Count < LocalProfile.MaximumCustomDecks) profile.CreateDraft("Capacity", recipe.Hero);
         var last = profile.CustomDecks.Last(); long atCapacity = profile.NextCustomDeckId;
         var lastChoice = NativeRecipeTemplates.PrepareChoice(library, recipe, last, profile.OwnedRecipes, _ => 0);
@@ -233,6 +246,10 @@ try
     using var reopened = new LocalProfile(path);
     Check(reopened.GetDraft(id).SourceRecipeId == recipe.Id && reopened.GetDraft(id).Cards.Count == choice.Cards.Count - 1,
         "incomplete recipe edit and guide provenance survive restart");
+    Check(reopened.GetDraft(classicDraftId).Format == LocalProfile.ClassicFormat
+        && reopened.GetDraft(classicDraftId).SourceRecipeId == classicRecipe.Id
+        && reopened.GetDraft(classicDraftId).Cards.Count == 30,
+        "saved Classic recipe format, cards and provenance survive restart");
 }
 finally { Directory.Delete(root, true); }
 checks += DeckCodeChecks.Run();

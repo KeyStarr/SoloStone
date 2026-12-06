@@ -143,8 +143,12 @@ internal static class NativeShopDecks
         if (id != null && id.StartsWith("VAN_", StringComparison.Ordinal))
         {
             if (LocalDecks.ClassicLedger.Value.TryGetValue(id, out var classic) && !string.IsNullOrEmpty(classic.Name)) return classic.Name;
-            try { string name = SabberStoneCore.Model.Cards.FromId(id.Substring(4))?.Name; if (!string.IsNullOrEmpty(name)) return name; }
-            catch (KeyNotFoundException) { }
+            string baseId = id.Substring(4);
+            foreach (string candidate in new[] { baseId, "CORE_" + baseId, "LEGACY_" + baseId })
+            {
+                try { string name = SabberStoneCore.Model.Cards.FromId(candidate)?.Name; if (!string.IsNullOrEmpty(name)) return name; }
+                catch (KeyNotFoundException) { }
+            }
         }
         return id ?? "";
     }

@@ -266,8 +266,6 @@ internal static partial class NativeUIProbe
             finalizer: new HarmonyMethod(typeof(NativeUIProbe), nameof(FinishLocalReorder)));
         foreach (string name in new[] { "AddPendingDeckRename", "AddPendingDeckEdit" })
             Hook(harmony, typeof(CollectionManager), name, nameof(ReadOnly));
-        harmony.Patch(Required(typeof(CollectionManagerDisplay), "CanPasteShareableDeck", new[] { typeof(ShareableDeck), typeof(string).MakeByRefType() }),
-            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(AllowClassicClipboardPaste)));
         Hook(harmony, typeof(CollectionManagerDisplay), "CreateDeckFromClipboard", nameof(PlanDeckCodeImport));
         Hook(harmony, typeof(CollectionManagerDisplay), "OnDeckCreatedFromClipboard", nameof(ProjectImportedDeck));
         harmony.Patch(Required(typeof(CollectionManagerDisplay), "CreateDeckFromClipboard"),

@@ -315,6 +315,16 @@ internal static partial class Program
             var boughtMatch = new NativeMatch((_, __) => { }, boughtSnapshot, starters[0].Id, 19);
             boughtMatch.Start();
             Check(boughtMatch.Game.FormatType == FormatType.FT_CLASSIC, "purchased Classic shop deck plays a Classic match");
+            var zooRecipe = LocalShop.Default.Recipe("classic-zoo-warlock");
+            var zooBuilt = LocalShop.Default.Library.BuildDeck(zooRecipe, _ => 2).Deck;
+            var zooInput = new LocalCustomDeck { Name = zooBuilt.Name, Hero = zooBuilt.Hero, Cards = zooBuilt.CardIds.ToList() };
+            var zooDeduped = p.SaveDeckFromRecipe("classic-zoo-warlock", zooInput);
+            Check(zooDeduped.Id == boughtClassic.Id && zooDeduped.Format == LocalProfile.ClassicFormat,
+                "Classic 2-arg SaveDeckFromRecipe deduplicates against existing Classic recipe deck");
+            p.DeleteDraft(boughtClassic.Id);
+            var zooAllocated = p.SaveDeckFromRecipe("classic-zoo-warlock", zooInput);
+            Check(zooAllocated.Format == LocalProfile.ClassicFormat && zooAllocated.SourceRecipeId == "classic-zoo-warlock" && zooAllocated.Cards.Count == 30,
+                "Classic 2-arg SaveDeckFromRecipe allocates a new Classic-format deck");
         }
         using (var p = new LocalProfile(path, options)) {
             Check(p.IsClassicPreferred && !p.PrefersCasual && p.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
