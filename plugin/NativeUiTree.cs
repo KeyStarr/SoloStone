@@ -134,6 +134,7 @@ internal static class NativeUiTree
         Name(NativeMatchTrackerOptions.Box(8), OptionsPanelText.SecretHelperId);
         Name(NativeMatchTrackerOptions.Box(9), OptionsPanelText.CounterChipsId);
         Name(NativeMatchTrackerOptions.Box(10), OptionsPanelText.CardHistoryId);
+        Name(NativeMatchTrackerOptions.ToggleAllButton, OptionsPanelText.ToggleAllId);
         Name(NativeTouchUiOption.OptionsButton, TouchUiMode.Id);
         Name(NativeTouchUiOption.TouchCheckbox, TouchUiMode.TouchId);
         Name(NativeTurnTimerOption.Dismiss, "options.dismiss");

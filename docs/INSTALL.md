@@ -133,9 +133,9 @@ yours, the SoloStone version, update status, **Play**, **Roll back**, the update
 
 ## SoloStone settings in Options
 
-The game's **Options** has two extra buttons in its Other group: **SoloStone Options** and **Tracker Options**. Each
-opens a window like the one **Sound Options** opens. **Back** or Escape returns to Options, and **Done** or a click
-outside the window closes it.
+The game's **Options** has an extra button in its Other group: **SoloStone Options**. It opens a window like the one
+**Sound Options** opens (with **Tracker Options** inside it). **Back** or Escape returns to the previous window, and
+**Done** or a click outside closes it.
 
 **SoloStone Options** holds these. Turn Timer, NPC Deck Guess, Show Plain Cards, and Show Opponents' Pets take effect
 from the next match. Language and UI Mode apply on the next start. The other settings change at once.
@@ -152,9 +152,10 @@ from the next match. Language and UI Mode apply on the next start. The other set
 - **Pace: <tier>** opens the Pace page, and its **Back** returns to this window. The button is hidden during a match.
 - **Language: <name>** is covered under "Game language" below.
 - **UI Mode: <mode>** switches between **Desktop**, **Tablet**, and **Phone** layouts on the next start.
+- **Tracker Options** opens the match overlay switches; its **Back** returns to this window.
 - **Restore Starter Decks** appears only while you have a starter deck hidden.
 
-**Tracker Options** turns the match overlays on and off. One column has Countdown, Deck Tracker, Opponent Tracker,
+**Tracker Options** (inside **SoloStone Options**) turns the match overlays on and off. All overlays start **off by default**; use **Enable All / Disable All** to flip them all at once, or toggle each one individually. One column has Countdown, Deck Tracker, Opponent Tracker,
 Attack Counter, Secret Helper and Card History. The other has the deck tracker's Card Art, Deck Stats and Mulligan
 Guide, then Hand Chips and Counter Chips. A change applies at once.
 
@@ -186,42 +187,41 @@ in the new one. You can switch Battle.net back afterwards: the copy keeps the fi
 
 ## Match overlays
 
-These overlays show during a match:
+All match overlays are **off by default**. Turn them all on at once with **Enable All** (or toggle individual overlays) in **Options → SoloStone Options → Tracker Options**:
 
 - **Deck Tracker** lists the cards still in your deck down the right edge of the screen, under the deck's name. It
   counts only cards you have seen leave or enter your deck, so a card shuffled in face down shows as "Unknown card".
   Each row shows the card's art, cropped like the game's own deck list, unless **Card Art** is off. The last line says
-  how many cards are in your hand and in your deck, as in "4 cards in hand · 25 in deck". On by default.
+  how many cards are in your hand and in your deck, as in "4 cards in hand · 25 in deck".
 - **Opponent Tracker** lists the opponent's cards you have seen down the left edge: cards from their deck that they
   played, summoned or discarded, or that were revealed some other way, with how many copies. Cards they created during
   the match and played come in a separate "Created" list. The line under their name gives their class, and the last
   line how many cards are in their hand and in their deck. It shows only what the game showed you,
-  so a Secret appears once it triggers and nothing in their hand is listed. On by default.
+  so a Secret appears once it triggers and nothing in their hand is listed.
 - **Attack Counter** shows how much damage each side's characters can still attack for this turn, or could on its
-  next turn: left of your hero, under the opponent's portrait. Off by default.
+  next turn: left of your hero, under the opponent's portrait.
 - **Countdown** shows the time left in your turn above the End Turn button. It runs only while the Turn Timer option
-  is on. On by default.
+  is on.
 - **Hand Chips** puts a chip under each card in the opponent's hand: a letter for how it got there and the round it
   came in. T3 is their draw at the start of round 3, D3 a card drawn by another card, C3 a card they created, R3 a
   card returned to their hand. K and M mark their opening hand, kept or got in the mulligan, and Coin is the Coin.
   The chip turns red when the card is Temporary. Hover a chip to read which card drew, created or returned it, if you
-  saw that card. On by default.
+  saw that card.
 - **Counter Chips** puts a chip on a hero power that was Imbued, with how many times, and beside a quest or sidequest
-  with its progress. On by default.
+  with its progress.
 - **Secret Helper** lists possible Secrets beside the opponent's hero. The list uses their class and the match format.
   Trapped Room uses Hunter, Mage, Paladin and Rogue Secrets. When a Secret goes off, the helper rules it out for the Secrets
   that were already in play beside it. It doesn't rule anything out when a Secret stays hidden. Hover a tile to see the
-  full card. On by default.
+  full card.
 - **Card History** applies to cards that resurrect minions that died, recast the spells you cast, or repeat the
   Battlecries you played. Hovering one shows the cards it would draw on so far, at 40% size, beside it. It reads
-  the card's text, so an unusual wording may show nothing. On by default.
+  the card's text, so an unusual wording may show nothing.
 
 The chips, the attack counter and the countdown share one style: a dark pill with a gold edge.
 
 Hover a card in either tracker to see the whole card beside the panel, at half the size of the game's enlarged card.
 
-The T key hides and shows all of them during a match. To turn one off, use **Tracker Options** in Options.
-`DeckTrackerKey` under `[Display]` in `BepInEx\config\solostone.plugin.cfg` changes the key.
+The T key hides and shows enabled overlays during a match. `DeckTrackerKey` under `[Display]` in `BepInEx\config\solostone.plugin.cfg` changes the key.
 
 ### Deck stats
 

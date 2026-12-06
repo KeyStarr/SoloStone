@@ -18,7 +18,10 @@ internal static class NativeMatchTrackerOptions
     }
 
     private static Row[] rows;
+    private static UIBButton toggleAllButton;
     private static ManualLogSource log;
+
+    internal static UIBButton ToggleAllButton => NativeOptionsPanels.OnScreen(toggleAllButton) ? toggleAllButton : null;
 
     internal static void Initialize(ManualLogSource logger)
     {
@@ -50,14 +53,43 @@ internal static class NativeMatchTrackerOptions
             try { row.Set(box.IsChecked()); log.LogInfo("MATCH_TRACKER_OPTION " + row.Key + "=" + row.Get() + " applies=now"); }
             catch (Exception error) { log.LogWarning("MATCH_TRACKER_OPTION " + row.Key + " not saved: " + error.Message); }
             box.SetChecked(row.Get());
+            SyncToggleAll();
         });
         row.Box = box;
         box.SetChecked(row.Get());
     }
 
+    internal static void AttachToggleAll(UIBButton plank)
+    {
+        if (rows == null || MatchOverlay.Settings == null) throw new InvalidOperationException("match tracker settings unavailable");
+        NativeButtonKit.Fit(plank, 1f);
+        plank.AddEventListener(UIEventType.RELEASE, _ => {
+            bool enable = !MatchOverlay.Settings.AnyEnabled;
+            try
+            {
+                MatchOverlay.Settings.SetAll(enable);
+                log?.LogInfo("MATCH_TRACKER_OPTION SetAll=" + enable + " applies=now");
+            }
+            catch (Exception error) { log?.LogWarning("MATCH_TRACKER_OPTION SetAll not saved: " + error.Message); }
+            Sync();
+        });
+        toggleAllButton = plank;
+        SyncToggleAll();
+    }
+
+    private static void SyncToggleAll()
+    {
+        if (toggleAllButton == null || MatchOverlay.Settings == null) return;
+        toggleAllButton.SetText(MatchOverlay.Settings.AnyEnabled ? OptionsPanelText.DisableAllLabel : OptionsPanelText.EnableAllLabel);
+    }
+
     internal static void Sync()
     {
-        try { if (rows != null) foreach (var row in rows) if (row.Box != null) row.Box.SetChecked(row.Get()); }
+        try
+        {
+            if (rows != null) foreach (var row in rows) if (row.Box != null) row.Box.SetChecked(row.Get());
+            SyncToggleAll();
+        }
         catch (Exception error) { log?.LogWarning("MATCH_TRACKER_OPTION sync: " + error.Message); }
     }
 

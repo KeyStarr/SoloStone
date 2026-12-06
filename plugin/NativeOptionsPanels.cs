@@ -84,7 +84,7 @@ internal static class NativeOptionsPanels
     private static bool paceFromPanel;
 
     internal static UIBButton SoloStoneButton => soloButton != null && soloButton.gameObject.activeInHierarchy ? soloButton : null;
-    internal static UIBButton TrackerButton => trackerButton != null && trackerButton.gameObject.activeInHierarchy ? trackerButton : null;
+    internal static UIBButton TrackerButton => OnScreen(trackerButton) ? trackerButton : null;
     // The open panel's root, for Handheld UI's larger menu text (DeckLayout.TickMenus); null when none is on screen.
     internal static Transform ShownRoot => RootOf(solo) ?? RootOf(tracker);
     private static Transform RootOf(Panel panel) => panel != null && panel.Shown && panel.Root != null && panel.Root.activeInHierarchy ? panel.Root.transform : null;
@@ -100,21 +100,20 @@ internal static class NativeOptionsPanels
             prefix: new HarmonyMethod(typeof(NativeOptionsPanels), nameof(BeforeEscape)));
     }
 
-    // ---- The two planks in native Options (one pair per Options instance: Options is re-created after it closes).
+    // ---- The SoloStone Options plank in native Options (one per Options instance: Options is re-created after it closes).
 
     private static void AddButtons(OptionsMenu __instance)
     {
-        soloButton = trackerButton = null; buttonsPlaced = buttonsFailed = false; buttonsSlot = null;
+        soloButton = null; buttonsPlaced = buttonsFailed = false; buttonsSlot = null;
         try
         {
             UIBButton source = __instance.m_soundOptionsButton ?? __instance.m_miscellaneousButton;
             if (source == null) throw new InvalidOperationException("Options plank template missing");
             soloButton = Plank(__instance, source, OptionsPanelText.SoloStoneButtonObject, OptionsPanelText.SoloStoneButton, OptionsPanelText.SoloStoneKey);
-            trackerButton = Plank(__instance, source, OptionsPanelText.TrackerButtonObject, OptionsPanelText.TrackerButton, OptionsPanelText.TrackerKey);
         }
         catch (Exception error)
         {
-            HideButtons(); soloButton = trackerButton = null;
+            HideButtons(); soloButton = null;
             log?.LogWarning("OPTIONS_PANELS buttons unavailable: " + error.Message);
         }
     }
@@ -135,13 +134,12 @@ internal static class NativeOptionsPanels
     private static void HideButtons()
     {
         if (soloButton != null) soloButton.gameObject.SetActive(false);
-        if (trackerButton != null) trackerButton.gameObject.SetActive(false);
     }
 
     // Called from OfflineProbe.Update, once per frame.
     internal static void Tick()
     {
-        if (!buttonsPlaced && !buttonsFailed && soloButton != null && trackerButton != null) // Unity null: also true once Options is destroyed.
+        if (!buttonsPlaced && !buttonsFailed && soloButton != null) // Unity null: also true once Options is destroyed.
         {
             try { PlaceButtons(); }
             catch (Exception error) { buttonsFailed = true; HideButtons(); log?.LogWarning("OPTIONS_PANELS buttons placement: " + error.Message); }
@@ -174,7 +172,7 @@ internal static class NativeOptionsPanels
         PanelRect? slot = options.m_miscellaneousButton != null && Span(options.m_miscellaneousButton.gameObject, right, up, false, out PanelRect misc) ? misc : (PanelRect?)null;
 
         var tried = new List<string>();
-        KeyValuePair<string, PanelRect[]>? first = null;
+        KeyValuePair<string, PanelRect>? first = null;
         foreach (var candidate in OptionsPanelLayout.ButtonSlots(shakeRect, above, slot, plank.Width, plank.Height))
         {
             first = first ?? candidate;
@@ -188,23 +186,22 @@ internal static class NativeOptionsPanels
         Placed(options, view, first.Value.Key, string.Join("; ", tried));
     }
 
-    private static void Put(PanelRect[] slots, Vector3 right, Vector3 up)
+    private static void Put(PanelRect slot, Vector3 right, Vector3 up)
     {
-        ProfileFormKit.Center(soloButton.gameObject, right, up, slots[0].CenterX, slots[0].CenterY);
-        ProfileFormKit.Center(trackerButton.gameObject, right, up, slots[1].CenterX, slots[1].CenterY);
-        soloButton.gameObject.SetActive(true); trackerButton.gameObject.SetActive(true);
+        ProfileFormKit.Center(soloButton.gameObject, right, up, slot.CenterX, slot.CenterY);
+        soloButton.gameObject.SetActive(true);
     }
 
     private static void Placed(OptionsMenu options, Camera view, string slot, string overlaps)
     {
         buttonsPlaced = true; buttonsSlot = slot;
         string message = "OPTIONS_PANELS buttons slot=" + slot + " screen=" + Screen.width + "x" + Screen.height
-            + " soloStone=" + Pixels(DeckLayout.ScreenRect(soloButton.gameObject, view)) + " tracker=" + Pixels(DeckLayout.ScreenRect(trackerButton.gameObject, view))
+            + " soloStone=" + Pixels(DeckLayout.ScreenRect(soloButton.gameObject, view))
             + " screenShake=" + Pixels(DeckLayout.ScreenRect(options.m_screenShakeCheckbox.gameObject, view));
         if (options.m_middleBottomRightPane != null)
         {
             Rect group = DeckLayout.ScreenRect(options.m_middleBottomRightPane.gameObject, view);
-            bool inside = Inside(group, DeckLayout.ScreenRect(soloButton.gameObject, view)) && Inside(group, DeckLayout.ScreenRect(trackerButton.gameObject, view));
+            bool inside = Inside(group, DeckLayout.ScreenRect(soloButton.gameObject, view));
             message += " otherGroup=" + Pixels(group) + " inOtherGroup=" + inside;
         }
         message += " overlaps=" + overlaps;
@@ -213,29 +210,24 @@ internal static class NativeOptionsPanels
 
     private static bool Inside(Rect outer, Rect inner) => inner.xMin >= outer.xMin && inner.xMax <= outer.xMax && inner.yMin >= outer.yMin && inner.yMax <= outer.yMax;
 
-    // Every native row and the other plank either plank overlaps (a tenth of each height is slack, as NativeFpsCounter.Overlaps), and
-    // "outsideBody" when one leaves the dialog body.
+    // Every native row the plank overlaps (a tenth of each height is slack, as NativeFpsCounter.Overlaps), and "outsideBody" when it leaves the dialog body.
     private static List<string> ButtonClashes(OptionsMenu options, Camera view)
     {
         var names = new List<string>();
-        foreach (var button in new[] { soloButton, trackerButton })
-        {
-            string own = button == soloButton ? "soloStone" : "tracker";
-            var clashes = NativeFpsCounter.Overlaps(options, button, Obstacles(options), out bool measured, soloButton, trackerButton);
-            foreach (string clash in clashes) names.Add(own + ">" + clash);
-            if (!measured) names.Add(own + ">notMeasured");
-        }
+        var clashes = NativeFpsCounter.Overlaps(options, soloButton, Obstacles(options), out bool measured, soloButton);
+        foreach (string clash in clashes) names.Add("soloStone>" + clash);
+        if (!measured) names.Add("soloStone>notMeasured");
         return names;
     }
 
-    // What a plank in the Other group must clear, in release builds too: the native rows still shown, and the other plank. Placement and
-    // the test-control state both check this list, so a slot the log calls clear is clear in state.optionsPanels too.
+    // What the plank in the Other group must clear, in release builds too: the native rows still shown. Placement and the test-control
+    // state both check this list, so a slot the log calls clear is clear in state.optionsPanels too.
     internal static List<KeyValuePair<string, Component>> Obstacles(OptionsMenu options) => new List<KeyValuePair<string, Component>> {
         Pair("signature", options.m_signatureTextDisplayDropdown), Pair("frameRate", options.m_graphicsFps), Pair("fullscreen", options.m_fullScreenCheckbox),
         Pair("resolution", options.m_graphicsRes), Pair("quality", options.m_graphicsQuality), Pair("masterVolume", options.m_masterVolume),
         Pair("musicVolume", options.m_musicVolume), Pair("soundOptions", options.m_soundOptionsButton), Pair("screenShake", options.m_screenShakeCheckbox),
         Pair("versionLabel", VersionLabel?.GetValue(options) as Component),
-        Pair("soloStoneOptions", soloButton), Pair("trackerOptions", trackerButton)
+        Pair("soloStoneOptions", soloButton)
     };
     // UberText's assembly is not referenced here, so the field is read by name (as NativeOptionsPace).
     private static readonly FieldInfo VersionLabel = AccessTools.Field(typeof(OptionsMenu), "m_versionLabel");
@@ -247,6 +239,7 @@ internal static class NativeOptionsPanels
     {
         try
         {
+            if (key == OptionsPanelText.TrackerKey && solo != null && solo.Shown) Hide(solo);
             var options = OptionsMenu.Get();
             if (options != null && options.IsShown()) options.Hide(false); // No hide handler: that would destroy Options (as native Sound Options).
             Panel panel = Get(key);
@@ -270,12 +263,17 @@ internal static class NativeOptionsPanels
     private static Panel Get(string key) => key == OptionsPanelText.SoloStoneKey ? solo : tracker;
     private static void Keep(string key, Panel panel) { if (key == OptionsPanelText.SoloStoneKey) solo = panel; else tracker = panel; }
 
-    // The panel goes before Options comes back, so the two never show together.
+    // The panel goes before Options (or SoloStone Options) comes back, so two never show together.
     private static void Fail(string key, Exception error)
     {
         log?.LogWarning("OPTIONS_PANEL " + (key ?? "?") + " unavailable: " + error);
         try { Panel panel = key == null ? null : Get(key); if (panel != null) Hide(panel); }
         catch (Exception hide) { log?.LogWarning("OPTIONS_PANEL " + key + " could not hide: " + hide.Message); }
+        if (key == OptionsPanelText.TrackerKey && solo != null && solo.Root != null)
+        {
+            try { Show(solo); return; }
+            catch (Exception back) { log?.LogWarning("OPTIONS_PANEL solostone after Tracker failure: " + back.Message); }
+        }
         ShowOptions();
     }
 
@@ -313,7 +311,16 @@ internal static class NativeOptionsPanels
         panel.Root.SetActive(false);
     }
 
-    private static void GoBack(Panel panel) { Hide(panel); ShowOptions(); }
+    private static void GoBack(Panel panel)
+    {
+        Hide(panel);
+        if (panel.Key == OptionsPanelText.TrackerKey && solo != null && solo.Root != null)
+        {
+            try { Show(solo); return; }
+            catch (Exception error) { log?.LogWarning("OPTIONS_PANEL solostone after Tracker: " + error.Message); }
+        }
+        ShowOptions();
+    }
 
     // Done and a click outside: like native Sound Options, the panel goes and Options stays hidden (alive, for the next open).
     private static void Close(Panel panel) => Hide(panel);
@@ -413,6 +420,7 @@ internal static class NativeOptionsPanels
                     AddPlank(panel, reset, 1, "language", GameLanguage.Id, GameLanguage.ObjectName, NativeLanguageOption.Attach, NativeLanguageOption.Sync, null);
                 if (NativeTouchUiOption.Available)
                     AddPlank(panel, reset, 1, "uiMode", TouchUiMode.Id, TouchUiMode.ObjectName, NativeTouchUiOption.Attach, NativeTouchUiOption.Sync, null);
+                AddPlank(panel, reset, 1, "trackerOptions", OptionsPanelText.TrackerButtonId, OptionsPanelText.TrackerButtonObject, AttachTrackerButton, null, null);
                 AddPlank(panel, reset, 1, "restoreStarters", NativeStarterText.OptionsId, NativeStarterText.OptionsObject, NativeStarterDecks.Attach, null, NativeStarterDecks.Wanted);
             }
             else
@@ -439,6 +447,8 @@ internal static class NativeOptionsPanels
                     box => NativeMatchTrackerOptions.Attach(7, box), NativeMatchTrackerOptions.Sync);
                 AddCheck(panel, check, 1, "counterChips", OptionsPanelText.CounterChipsId, "SoloStoneCounterChipsCheckbox", OptionsPanelText.CounterChipsLabel,
                     box => NativeMatchTrackerOptions.Attach(9, box), NativeMatchTrackerOptions.Sync);
+                AddPlank(panel, reset, 1, "toggleAll", OptionsPanelText.ToggleAllId, OptionsPanelText.ToggleAllObject,
+                    NativeMatchTrackerOptions.AttachToggleAll, NativeMatchTrackerOptions.Sync, null);
             }
             if (panel.Rows.Count == 0) throw new InvalidOperationException("no rows");
 
@@ -460,6 +470,14 @@ internal static class NativeOptionsPanels
             UnityEngine.Object.Destroy(root);
             throw;
         }
+    }
+
+    private static void AttachTrackerButton(UIBButton plank)
+    {
+        NativeButtonKit.Fit(plank, 1f);
+        plank.SetText(OptionsPanelText.TrackerButton);
+        plank.AddEventListener(UIEventType.RELEASE, _ => Open(OptionsPanelText.TrackerKey));
+        trackerButton = plank;
     }
 
     private static Transform TopChild(Transform root, Transform node)
@@ -716,7 +734,7 @@ internal static class NativeOptionsPanels
     {
         var node = new JsonNode { { "slot", buttonsSlot }, { "placed", buttonsPlaced }, { "failed", buttonsFailed }, { "prefabLoaded", soundPrefab != null }, { "loading", loading } };
         var options = OptionsMenu.Get();
-        node["buttons"] = new JsonNode { { "soloStone", ButtonState(options, soloButton) }, { "tracker", ButtonState(options, trackerButton) } };
+        node["buttons"] = new JsonNode { { "soloStone", ButtonState(options, soloButton) }, { "tracker", RowState(trackerButton) } };
         node["panels"] = new JsonNode { { OptionsPanelText.SoloStoneKey, PanelState(solo) }, { OptionsPanelText.TrackerKey, PanelState(tracker) } };
         return node;
     }
@@ -730,7 +748,7 @@ internal static class NativeOptionsPanels
             Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
             if (view == null) return node;
             node["rect"] = Normalized(DeckLayout.ScreenRect(button.gameObject, view));
-            node["overlaps"] = TestControlProtocol.List(NativeFpsCounter.Overlaps(options, button, Obstacles(options), out bool measured, soloButton, trackerButton)
+            node["overlaps"] = TestControlProtocol.List(NativeFpsCounter.Overlaps(options, button, Obstacles(options), out bool measured, soloButton)
                 .Cast<object>());
             node["measured"] = measured;
         }
