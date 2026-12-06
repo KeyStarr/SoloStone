@@ -33,6 +33,7 @@ site ClientBridge.HumanChoicePresentation | Property | ChoiceCardMgr.m_friendlyC
 
 # ClientBridge.Initialize
 row M PrefabInstanceLoadTracker InstantiatePrefab # GetMethods().Single(name == InstantiatePrefab && 5 parameters): board load hook; a miss leaves a failed board load unretried
+row M InactivePlayerKicker CheckInactivity System.Void() # #185: the idle kicker is patched at its own source; the pinned client's method is the parameterless instance void one, and Type.EmptyTypes alone pins no return type
 row E PackOpeningDirector NewHighlightsReadyImpl # mass pack opening page iterator, transpiled by NativeUIProbe.MassPageMoveNext
 row M CollectionDeck CountCardsByStatus # NativeUIProbe.Hook with a Nullable<FormatType> parameter list, spelled differently by the scanner
 row M GameSaveDataManager Request # NativeUIProbe.Hook with a List<GameSaveKeyId> and delegate parameter list, spelled differently by the scanner
@@ -45,6 +46,9 @@ site ClientBridge.Initialize | Method | Network.SetFavoritePet (not on this type
 site ClientBridge.Initialize | Method | Network.SetFavoritePetVariant (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | MoveNext | (unknown iterator) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | Patch | (target not known from the IL) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
+
+# ClientBridge.InstallAssemblePicker
+row M AlternateChoiceDisplayController ShouldUseAssembleDisplayOption System.Boolean(ChoiceCardMgr+ChoiceState,Entity) # the prefix writes a bool result; the reflected lookup pins only the parameters
 
 # ClientBridge.PatchAuraRemoval
 site ClientBridge.PatchAuraRemoval | Method | (unknown type) # engine reflection on SabberStoneCore (hash-pinned, not the client): Aura.RemoveInternal
@@ -576,9 +580,11 @@ site NativeUIProbe.Hook | Method | (unknown type) # rows above cover the Hook ca
 row M EntityBase GetTag # GetMethods().Single(name == GetTag && 1 parameter of int or GAME_TAG): preview tag hooks
 row M NetCache OnNetCacheObjReceived # NativeUIProjection.ResolvePublisher: the one generic non-public publisher
 row E PackOpeningDirector NewHighlightsReadyImpl # mass pack opening page iterator
+row M CollectionManager FilterOutCardWithCoreOrWondersCounterparts System.Void(System.Collections.Generic.List`1<CollectibleCard>) # #184 Classic reprint merge: the scanner drops the type argument from the reflected List<CollectibleCard>
 site NativeUIProbe.Initialize | Enumerate | EntityBase.(members chosen at run time) # rows above: EntityBase GetTag Single(...), the NetCache publisher lookup and the mass-page iterator (MassPageMoveNext)
 site NativeUIProbe.Initialize | Enumerate | NetCache.(members chosen at run time) # rows above: EntityBase GetTag Single(...), the NetCache publisher lookup and the mass-page iterator (MassPageMoveNext)
 site NativeUIProbe.Initialize | Patch | (target not known from the IL) # rows above: EntityBase GetTag Single(...), the NetCache publisher lookup and the mass-page iterator (MassPageMoveNext)
+site NativeUIProbe.Initialize | Method | CollectionManager.FilterOutCardWithCoreOrWondersCounterparts (not on this type) # row above: the scanner cannot spell the closed generic the overload pin passes
 
 # NativeUIProbe.InitializeDeckLimits
 row M DeckTrayDeckListContent CreateTraySections # DeckLimitSites table: transpiler replaces the retail 27-deck literals

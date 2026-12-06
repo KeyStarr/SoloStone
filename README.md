@@ -18,7 +18,7 @@ SoloStone is an unofficial offline single-player mod for Hearthstone®. It requi
 **Play Hearthstone offline, on your own PC, against computer opponents.** You get the game's own screens, ranked and
 casual matches, deck building, packs and progress, and Dungeon Run, all kept on your machine.
 
-[Just want to play?](#just-want-to-play) · [How it works](#how-it-works) · [Contributing](#contributing) · [Build from source](docs/BUILDING.md) · [Run the tests](docs/TESTING.md) ([how testing works](docs/TESTING-GUIDE.md))
+[Just want to play?](#just-want-to-play) · [How it works](#how-it-works) · [Architecture decisions](docs/adr/README.md) · [Contributing](#contributing) · [Build from source](docs/BUILDING.md) · [Run the tests](docs/TESTING.md) ([how testing works](docs/TESTING-GUIDE.md))
 
 ## Just want to play?
 
@@ -110,7 +110,8 @@ app and your account are never touched.
 
 - **This is an alpha.** It has rough edges and has been tested on few machines.
 - **Windows only for now**, tested with Hearthstone client 37.0.0.254477. Steam Deck and Linux are not supported yet.
-- **Windows asks for permission once**, to add the firewall rules.
+- **Windows asks for permission** to add the firewall rules: once for a typical install. A copy with unusually
+  many programs needs one prompt per batch, each adding its share of the rules.
 - **Hearthstone updates:**
 
   | Your client changes by | SoloStone |
