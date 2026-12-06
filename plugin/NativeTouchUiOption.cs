@@ -265,12 +265,12 @@ internal static class NativeTouchUiOption
         var universal = UniversalInputManager.Get();
         if (universal == null || universal.IsTouchMode()) return;
         var input = InputManager.Get();
-        if (input == null || input.GetFriendlyHand() != __instance || !__instance.HandEnlarged()) return;
+        if (input == null || input.GetFriendlyHand() != __instance) return;
         if (input.GetHeldCard() != null) return;
         var game = GameState.Get();
         if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()) return;
         if (input.GetBattlecrySourceCard() != null && !game.CanTargetCardsInHand()) return;
-        if (!input.LeftMouseButtonDown)
+        if (!__instance.HandEnlarged() || !input.LeftMouseButtonDown)
         {
             __result = null;
             return;
