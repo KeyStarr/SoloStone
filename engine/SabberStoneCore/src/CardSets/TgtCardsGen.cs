@@ -1504,14 +1504,14 @@ namespace SabberStoneCore.CardSets
 			// GameTag:
 			// - TOPDECK = 1
 			// --------------------------------------------------------
+			var nerubianAmbush = ComplexTask.Create(
+				new ConditionTask(EntityType.SOURCE, SelfCondition.IsOpNotBoardFull),
+				new FlagTask(true, new SummonOpTask("AT_036t")),
+				new DrawTask());
 			cards.Add("AT_035t", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new SummonOpTask("AT_036t"),
-					new DrawTask()),
-				TopdeckTask = ComplexTask.Create(
-					new SummonOpTask("AT_036t"),
-					new DrawTask())
+				PowerTask = nerubianAmbush,
+				TopdeckTask = nerubianAmbush
 			}));
 
 			// ----------------------------------------- WEAPON - ROGUE
@@ -2202,16 +2202,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_070", new CardDef(new Power
 			{
-				Aura = new AdaptiveCostEffect(p =>
-				{
-					int count = 0;
-					ReadOnlySpan<Minion> board = p.Controller.BoardZone.GetSpan();
-					for (int i = 0; i < board.Length; i++)
-						if (board[i].IsRace(Race.PIRATE))
-							count++;
-
-					return count;
-				})
+				Aura = new AdaptiveCostEffect(p => p.Controller.BoardZone.CountInteractable(m => m.IsRace(Race.PIRATE)))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

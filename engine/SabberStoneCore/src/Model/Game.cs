@@ -126,6 +126,8 @@ namespace SabberStoneCore.Model
 		internal void RestoreOfflinePools(OfflinePoolManifest manifest) => OfflinePools = manifest;
 		internal bool LegacyPoolReplay => _gameConfig.LegacyPoolReplay;
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
+		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
+		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
 		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
@@ -1572,7 +1574,7 @@ namespace SabberStoneCore.Model
 					[GameTag.DISPLAYED_CREATOR] = source.Id,
 					[GameTag.REBORN] = 0,
 					[GameTag.HAS_BEEN_REBORN] = 1
-				});
+				}, rebornFrom: source.Id);
 				PayloadRules.CopyState(source, minion, resummon: true);
 				if (DarkGiftRebirths.TryGetValue(source.Id, out var gifts))
                     DarkGifts.RestoreRebirth(minion, gifts, source);
@@ -1611,6 +1613,8 @@ namespace SabberStoneCore.Model
             CardSets.Client.Sets.GennCursedKing.Refresh(Player2);
             Actions.BasicHeroPowerRules.RefreshPortals(Player1);
             Actions.BasicHeroPowerRules.RefreshPortals(Player2);
+            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player1);
+            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player2);
 			foreach (var card in Player1.HandZone)
 				{ Actions.CostRules.RefreshManaNumbers(card); card.Card.UpdateHistoryDisplays(card); }
 			foreach (var card in Player2.HandZone)
@@ -1622,7 +1626,9 @@ namespace SabberStoneCore.Model
 		/// <summary>
 		/// Process enqueued tasks.
 		/// </summary>
-		internal void ProcessTasks()
+		internal void ProcessTasks() => DrainTasks(false);
+
+		private void DrainTasks(bool drainDeathrattleTasks)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.TaskDrain);
 			TaskQueue queue = TaskQueue;
@@ -1630,7 +1636,7 @@ namespace SabberStoneCore.Model
             queue.ObserveOrder();
 			while (!queue.IsEmpty)
 			{
-				if (queue.Process() != TaskState.COMPLETE)
+				if (queue.Process(drainDeathrattleTasks) != TaskState.COMPLETE)
 				{
 					Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : "Something really bad happend during proccessing, please analyze!");
 				}
@@ -1638,7 +1644,7 @@ namespace SabberStoneCore.Model
 		}
 
 		/// <summary>
-		/// Checks for entities which are pending to be destroyed and updated 
+		/// Checks for entities which are pending to be destroyed and updated
 		/// active auras accordingly.
 		/// </summary>
 		public void DeathProcessingAndAuraUpdate()
@@ -1680,7 +1686,9 @@ namespace SabberStoneCore.Model
 				}
 
 				using (Resolution.Enter(ResolutionKind.DeathResolution))
-                    ProcessTasks(); // Death Resolution Phase
+                    // The shared death-resolution phase always finishes one Deathrattle's queued work before the next
+                    // sibling, whichever board clear created the deaths (Poison Seeds and Twisting Nether alike).
+                    DrainTasks(true); // Death Resolution Phase
 				ResolveReborns();
 				// The Death Phase ends: its Deathrattle and Reborn summons resolve before the next Death Creation Step.
 				if (SummonedMinions.Count != 0)
