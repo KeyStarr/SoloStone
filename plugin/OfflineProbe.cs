@@ -181,6 +181,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             prefix: new HarmonyMethod(typeof(OfflineProbe), nameof(Disconnected)));
         // The client can request LOCALE while its card database is loading.
         NativeLanguageOption.Initialize(Logger, Config);
+        NativeTouchUiOption.Initialize(harmony, Logger, Config);
         harmony.Patch(launchOptions,
             prefix: new HarmonyMethod(typeof(OfflineProbe), nameof(LaunchOption)));
         harmony.Patch(AccessTools.Method(GameTypes.ByName("Blizzard.T5.Core.Utils.GeneralUtils"), "ExitApplication", Type.EmptyTypes),
