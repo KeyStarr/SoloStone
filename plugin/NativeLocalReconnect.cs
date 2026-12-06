@@ -32,11 +32,18 @@ internal sealed class NativeBigCardLoad
         match = matchId;
     }
 
+    private bool OwnsHistory(object owner, string matchId) =>
+        match == matchId && history.TryGetTarget(out var startedOwner) && ReferenceEquals(startedOwner, owner);
+
+    internal bool HasOutstanding(object owner, string matchId) => OwnsHistory(owner, matchId) && entry.TryGetTarget(out _);
+
+    internal bool Matches(object owner, object callbackEntry, string matchId) =>
+        callbackEntry != null && OwnsHistory(owner, matchId)
+        && entry.TryGetTarget(out var startedEntry) && ReferenceEquals(startedEntry, callbackEntry);
+
     internal bool TryClaim(object owner, object callbackEntry, string matchId)
     {
-        if (callbackEntry == null || match != matchId || !entry.TryGetTarget(out var startedEntry) || !ReferenceEquals(startedEntry, callbackEntry)
-            || !history.TryGetTarget(out var startedOwner) || !ReferenceEquals(startedOwner, owner))
-            return false;
+        if (!Matches(owner, callbackEntry, matchId)) return false;
         Start(null, null, null);
         return true;
     }

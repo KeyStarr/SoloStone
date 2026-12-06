@@ -89,6 +89,7 @@ internal static class PinnedSubSpellHooks
         Check(prefix.Parameters.Any(p => p.Name == "___" + timer && p.ParameterType.FullName == "System.Single&")
             && prefix.Parameters.Any(p => p.Name == "__result" && p.ParameterType.FullName == "System.Boolean&")
             && Calls(prefix, "NativeLocalReconnect", "ShouldRunNativeReconnect")
+            && Calls(prefix, "NativeBigCardLoadRecovery", "ReleaseOrphanedHistory")
             && !Calls(prefix, "Network", "DisconnectFromGameServer") && !Calls(prefix, "NativeMatch", "StopNpc"),
             "compiled reconnect prefix uses local recovery without disconnecting the match");
         Console.WriteLine("PASS pinned native reconnect and compiled local timeout hook");
@@ -108,6 +109,16 @@ internal static class PinnedSubSpellHooks
         var history = native.Types.Single(t => t.Name == "HistoryManager");
         var callback = history.Methods.Single(m => m.Name == loaded);
         var start = history.Methods.Single(m => m.Name == waiting);
+        const string events = "ContinueWithSecretEvents";
+        foreach (string type in new[] { "SecretSpellController", "SigilSpellController", "SideQuestSpellController" })
+        {
+            var iterator = native.Types.Single(t => t.Name == type).Methods.Single(m => m.Name == events);
+            var calls = IteratorCalls(iterator).Select(m => m.Name).ToList();
+            int check = calls.IndexOf("HasBigCard");
+            if (check < 0 || !calls.Skip(check).Take(3).SequenceEqual(new[] { "HasBigCard", "Get", "NotifyOfSecretSpellFinished" })
+                || calls.IndexOf("FireTriggerSpell") <= check)
+                throw new Exception("pinned preview wait or trigger continuation changed for " + type);
+        }
         if (callback.ReturnType.FullName != "System.Void" || !callback.Parameters.Select(p => p.ParameterType.FullName)
             .SequenceEqual(new[] { "AssetReference", "UnityEngine.GameObject", "System.Object" })
             || start.ReturnType.FullName != "System.Collections.IEnumerator" || !start.Parameters.Select(p => p.ParameterType.FullName)
@@ -123,6 +134,7 @@ internal static class PinnedSubSpellHooks
             .Select(i => (MethodReference)i.Operand).Where(m => m.Name.StartsWith("<CreateFastBigCardFromMetaData>b__", StringComparison.Ordinal))
             .Count(m => m.Resolve().Body.Instructions.All(i => i.OpCode == OpCodes.Ret || i.OpCode == OpCodes.Nop)) == 2;
         if (!names.Contains(loaded) || !names.Contains(waiting) || !names.Contains("OnLoaded") || !names.Contains("OnWaiting")
+            || !names.Contains(events) || !names.Contains("SkipFailedSecretPreview")
             || !names.Contains("OnRequested") || !IteratorCalls(start).Any(m => m.Name == "InstantiatePrefab"
                 && m.DeclaringType.Name == "IAssetLoader" && m.ReturnType.FullName == "System.Boolean"
                 && m.Parameters.Count == 4 && m.Parameters[2].ParameterType.FullName == "System.Object")

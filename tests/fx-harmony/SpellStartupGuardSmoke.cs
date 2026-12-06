@@ -18,6 +18,8 @@ internal static class SpellStartupGuardSmoke
             Check(log.Messages.Count == 0, "production hooks install under HarmonyX");
             AttackDeathVisual();
             StartupFaults(log);
+            AttackAfterProposal();
+            BannerStartupFaults();
             StaleAndReleasedOwners();
         }
         finally { harmony.UnpatchSelf(); }
@@ -116,6 +118,43 @@ internal static class SpellStartupGuardSmoke
         }
     }
 
+    private static void AttackAfterProposal()
+    {
+        foreach (var type in new[] { AttackType.REGULAR, AttackType.CANCELED, AttackType.ONLY_ATTACKER })
+        {
+            var attacker = new Card();
+            var proposal = new AttackSpellController { Source = attacker };
+            proposal.Dispatch = () => { attacker.EnableAttacking(true); proposal.Complete(); };
+            var native = Start(proposal, out var processor, out var proposed);
+            proposed.Attack = AttackType.PROPOSED;
+            Check(native.MoveNext() && !native.MoveNext() && proposed.Applications == 1 && !attacker.TryClick(),
+                "proposal finishes with the surviving attacker locked");
+            var followup = new PowerTaskList { Attack = type };
+            processor.Current = followup;
+            var attack = new AttackSpellController { Source = attacker, Ready = () => throw new Exception("readiness") };
+            bool clickableAtRelease = false;
+            attack.Release = () => clickableAtRelease = attacker.TryClick();
+            native = attack.Begin(processor, followup);
+            bool terminal = type != AttackType.ONLY_ATTACKER;
+            Check(native.MoveNext() && !native.MoveNext() && followup.Applications == 1 && attack.Cleanups == 1
+                && clickableAtRelease == terminal && attacker.TryClick() == terminal,
+                "release inherited input lock only for a terminal attack: " + type);
+        }
+    }
+
+    private static void BannerStartupFaults()
+    {
+        foreach (var banner in new SpellController[] { new SecretSpellController(), new SigilSpellController(), new SideQuestSpellController() })
+        {
+            var fault = new Exception("banner not ready");
+            banner.Ready = () => throw fault;
+            var native = Start(banner, out var processor, out var task);
+            Check(native.MoveNext() && ReferenceEquals(Catch(() => native.MoveNext()), fault) && processor.Current == task
+                && banner.IsProcessingTaskList() && banner.GetPowerTaskList() == task && banner.Cleanups == 0 && task.Applications == 0,
+                "preserve pre-dispatch banner ownership: " + banner.GetType().Name);
+        }
+    }
+
     private static IEnumerator Start(SpellController controller, out PowerProcessor processor, out PowerTaskList task)
     {
         ClientBridge.OwnsLiveMatch = true;
@@ -144,6 +183,8 @@ internal sealed class Card
 {
     internal Actor Actor;
     internal bool Attacking;
+    public void EnableAttacking(bool value) => Attacking = value;
+    internal bool TryClick() => !Attacking;
     public Actor GetActor() => Actor;
 }
 
@@ -226,12 +267,15 @@ internal class AttackSpellController : SpellController
 }
 
 internal sealed class CutsceneAttackSpellController : AttackSpellController { }
+internal enum AttackType { REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
 
 internal sealed class PowerTaskList
 {
     internal int Applications;
     internal PegasusGame.HistoryBlock.Type Block;
     internal bool IsSubSpell;
+    internal AttackType Attack;
+    public AttackType GetAttackType() => Attack;
     public int GetId() => 524;
     public PegasusGame.HistoryBlock.Type GetBlockType() => Block;
     public bool IsSubSpellTaskList() => IsSubSpell;

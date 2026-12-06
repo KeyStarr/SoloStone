@@ -36,8 +36,7 @@ internal static partial class ClientBridge
                     NativeBigCardWatchdog.Update(true, match.HumanChoiceId >= 0, matchId, log,
                         nativeTimeout: true, opposingChoicePending: match.OpposingChoiceId >= 0);
                 else
-                    NativeLocalReconnect.ReleaseOrphanedHistory(processor,
-                        history.GetCurrentBigCard() != null || history.GetPendingBigCardEntity() != null);
+                    NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor);
             }
             detail["historyReleased"] = historyOnly && !processor.IsHistoryBlocking();
             log.LogWarning("LOCAL_PRESENTATION_TIMEOUT " + MiniJSON.Json.Serialize(detail));

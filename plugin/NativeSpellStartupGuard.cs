@@ -46,7 +46,9 @@ internal static class NativeSpellStartupGuard
 
     private static void AfterCreateTaskIterator(SpellController __instance, ref IEnumerator __result)
     {
-        if (!ClientBridge.OwnsLiveMatch || __result == null) return;
+        // Banner controllers already own spells whose destruction callbacks are installed at dispatch.
+        if (!ClientBridge.OwnsLiveMatch || __result == null || __instance is SecretSpellController
+            || __instance is SigilSpellController || __instance is SideQuestSpellController) return;
         var processor = GameState.Get()?.GetPowerProcessor();
         var task = __instance.GetPowerTaskList();
         if (task != null && ReferenceEquals(processor?.GetCurrentTaskList(), task))
@@ -111,6 +113,12 @@ internal static class NativeSpellStartupGuard
             context += " task=" + task.GetId() + " controller=" + controller.GetType().Name;
             // While processing, OnFinished requests cleanup after ForceKill's native task-list callback drains pending history.
             finishController.Invoke(controller, null);
+            // The proposal leaves the attacker locked until its regular or canceled attack completes.
+            if (controller is AttackSpellController && task.GetAttackType() is AttackType.REGULAR or AttackType.CANCELED)
+            {
+                var attacker = controller.GetSource();
+                if (attacker != null) attacker.EnableAttacking(false);
+            }
             controller.ForceKill();
             if (controller.IsProcessingTaskList() || ReferenceEquals(controller.GetPowerTaskList(), task)) return false;
             string status = ReferenceEquals(processor.GetCurrentTaskList(), task)
