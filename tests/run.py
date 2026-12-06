@@ -33,6 +33,7 @@ skipped, 2 the tool could not start (no SDK, unknown suite, bad --client folder,
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -466,10 +467,9 @@ SHARD_WEIGHTS = {
 
 
 def parse_shard(spec):
-    parts = spec.split('/')
-    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+    if not re.fullmatch(r'[0-9]+/[0-9]+', spec):
         raise Usage(f'invalid --shard {spec!r}: expected K/N (1-based, e.g. 1/4)')
-    index, total = int(parts[0]), int(parts[1])
+    index, total = (int(part) for part in spec.split('/'))
     if total < 1 or index < 1 or index > total:
         raise Usage(f'invalid --shard {spec!r}: K must be between 1 and N')
     return index, total
@@ -477,6 +477,8 @@ def parse_shard(spec):
 
 def select_shard(suites, index, total):
     """Deterministic greedy bin-packing so every suite lands in exactly one shard."""
+    if total > len(suites):
+        raise Usage(f'invalid --shard {index}/{total}: cannot split {len(suites)} suite(s) into {total} shards')
     loads = [0] * total
     buckets = [[] for _ in range(total)]
     ordered = sorted(enumerate(suites), key=lambda item: (-SHARD_WEIGHTS.get(item[1].name, 10), item[0]))
@@ -510,14 +512,14 @@ def main(argv=None, *, strict_transport=None):
             raise Usage('unknown suite: ' + ', '.join(unknown) + ' (see --list)')
         if args.ci and args.client:
             raise Usage('--ci runs only the suites that need no client, so it cannot be combined with --client')
-        if args.shard and args.suite:
+        if args.shard is not None and args.suite:
             raise Usage('--shard cannot be combined with --suite')
         chosen = [BY_NAME[name] for name in args.suite] if args.suite else SUITES
         if args.ci:
             if any(suite.tier == 'client' for suite in chosen) and args.suite:
                 raise Usage('--ci cannot run a client-tier suite: ' + ', '.join(suite.name for suite in chosen if suite.tier == 'client'))
             chosen = [suite for suite in chosen if suite.tier == 'ci']
-        if args.shard:
+        if args.shard is not None:
             index, total = parse_shard(args.shard)
             chosen = select_shard(chosen, index, total)
         if args.list:
