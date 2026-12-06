@@ -62,15 +62,15 @@ static partial class Program
         // Main Options: Screen Shake, the hidden spectator row over it, the hidden Miscellaneous plank under it.
         var shake=new PanelRect(10,0,40,8); var above=new PanelRect(10,12,40,8); var misc=new PanelRect(12,-14,36,10);
         var slots=OptionsPanelLayout.ButtonSlots(shake,above,misc,30,10);
-        Check(slots.Select(slot=>slot.Key).SequenceEqual(new[]{"below","above"}),"under Screen Shake first, then over it");
-        var below=slots[0].Value;
+        Check(slots.Select(slot=>slot.Key).SequenceEqual(new[]{"above","below"}),"over Screen Shake first (fills the hidden spectator slot), then under it");
+        var over=slots[0].Value;
+        Check(over.Y>=shake.Top && Math.Abs(over.CenterX-misc.CenterX)<.01f,"above sits in the spectator slot aligned with the column");
+        var below=slots[1].Value;
         Check(Math.Abs(below.CenterY-misc.CenterY)<.01f && Math.Abs(below.CenterX-misc.CenterX)<.01f,"below takes Miscellaneous's slot");
         Check(below.Top<=shake.Y,"below stays clear of Screen Shake");
-        var over=slots[1].Value;
-        Check(over.Y>=shake.Top,"above stays clear of Screen Shake");
-        var close=OptionsPanelLayout.ButtonSlots(shake,above,new PanelRect(12,-4,36,10),30,10)[0].Value;
+        var close=OptionsPanelLayout.ButtonSlots(shake,above,new PanelRect(12,-4,36,10),30,10)[1].Value;
         Check(close.Top<=shake.Y,"a Miscellaneous slot touching Screen Shake: the plank moves down to clear it");
-        var none=OptionsPanelLayout.ButtonSlots(shake,above,null,30,10)[0].Value;
+        var none=OptionsPanelLayout.ButtonSlots(shake,above,null,30,10)[1].Value;
         Check(none.Top<=shake.Y && Math.Abs(none.CenterX-shake.CenterX)<.01f,"no Miscellaneous plank: under Screen Shake, centred on it");
 
         Check(OptionsPanelText.BackId(OptionsPanelText.SoloStoneKey)=="options.solostone.back" && OptionsPanelText.DismissId(OptionsPanelText.TrackerKey)=="options.tracker.dismiss"

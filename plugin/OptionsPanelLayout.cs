@@ -112,8 +112,9 @@ internal static class OptionsPanelLayout
 
     // Options' Other group: where the SoloStone Options plank may go, best first. `shake` is Disable Screen Shake, `above` the
     // hidden spectator row over it (its native slot), `slot` the hidden Miscellaneous plank under it (null when the client has
-    // none), `plank` the plank's size. "below": in Miscellaneous's slot under Screen Shake. "above": in the spectator slot over
-    // Screen Shake. The plank never comes closer to Screen Shake than a tenth of its height.
+    // none), `plank` the plank's size. "above": in the spectator slot right under the Other header (fills the empty gap above
+    // Screen Shake). "below": in Miscellaneous's slot under Screen Shake. The plank never comes closer to Screen Shake than a
+    // tenth of its height.
     internal const float ShakeGap = .1f;
     internal static List<KeyValuePair<string, PanelRect>> ButtonSlots(PanelRect shake, PanelRect above, PanelRect? slot, float plankWidth, float plankHeight)
     {
@@ -122,8 +123,8 @@ internal static class OptionsPanelLayout
         float over = Math.Max(above.CenterY, shake.Top + plankHeight * ShakeGap + plankHeight / 2);
         PanelRect At(float middle) => new PanelRect(x, middle - plankHeight / 2, plankWidth, plankHeight);
         return new List<KeyValuePair<string, PanelRect>> {
-            new KeyValuePair<string, PanelRect>("below", At(under)),
-            new KeyValuePair<string, PanelRect>("above", At(over))
+            new KeyValuePair<string, PanelRect>("above", At(over)),
+            new KeyValuePair<string, PanelRect>("below", At(under))
         };
     }
 }
