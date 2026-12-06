@@ -12,8 +12,12 @@ internal static partial class NativeCrafting
         Boundary("dust");
         PublishedDust = ((NetCache.NetCacheArcaneDustBalance)value).Balance;
     };
-    private static MethodInfo Required(Type type, string name) => type.GetMethod(name,
-        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+    private static MethodInfo Required(Type type, string name, Type[] args = null)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        return (args == null ? type.GetMethod(name, flags) : type.GetMethod(name, flags, null, args, null))
+            ?? throw new MissingMethodException(type.FullName, name);
+    }
     internal static void Boundary(string step)
     {
         Attempts[step] = Attempts.GetValueOrDefault(step) + 1;
@@ -722,6 +726,40 @@ internal static partial class NativeCrafting
             && log.Errors.Any(error => error.Contains(legacyLegendary)),
             "dropped non-empty pending transaction logs, refreshes page/dust and shows an error instead of silent rollback");
 
+        // 1b. Close exception before CommitBatch with a non-empty pending stack clears state, refreshes dust AND page, and shows error.
+        ledger = ResetHooks(); manager = CraftingManager.Get();
+        manager.Shown = new EntityDef { Id = classicLegendary };
+        var failedClose = NativeSetupActor(classicLegendary, TAG_PREMIUM.NORMAL, RedirectClassicTransaction);
+        failedClose.Add(CraftingPendingTransaction.Operation.NormalCreate);
+        manager.m_pendingClientTransaction = failedClose;
+        BeforeClose();
+        Assert(InvokeCloseFailed(new Exception("native close before transport")) == null,
+            "close exception before CommitBatch is handled by finalizer");
+        Assert(ledger.Commits == 0 && PublishedDust == 1000 && Attempts.GetValueOrDefault("page") == 1
+            && Attempts.GetValueOrDefault("locks") == 1 && manager.Clean && !closing && Popups.Count == 1
+            && log.Errors.Any(error => error.Contains("close failed")),
+            "close exception before CommitBatch refreshes both dust and page/locks with one error popup");
+
+        // 1c. Production ClassicTransaction transpiler rewrites only GameUtils.IsClassicCard(string) -> RedirectClassicTransaction.
+        {
+            var byId = typeof(GameUtils).GetMethod("IsClassicCard", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(string) }, null);
+            var byDef = typeof(GameUtils).GetMethod("IsClassicCard", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(EntityDef) }, null);
+            var redirect = typeof(NativeCrafting).GetMethod(nameof(RedirectClassicTransaction), BindingFlags.Static | BindingFlags.NonPublic);
+            var stream = new[] {
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Call, byDef),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Call, byId)
+            };
+            var rewritten = ClassicTransaction(stream, byId).ToList();
+            Assert(ReferenceEquals(rewritten[0].operand, byDef) && ReferenceEquals(rewritten[1].operand, redirect)
+                && rewritten[1].opcode == System.Reflection.Emit.OpCodes.Call,
+                "ClassicTransaction transpiler rewrites exact IsClassicCard(string) call and leaves EntityDef overload intact");
+            Assert(Throws<InvalidOperationException>(() => ClassicTransaction(new[] { new CodeInstruction(System.Reflection.Emit.OpCodes.Call, byDef) }, byId).ToList()),
+                "ClassicTransaction throws when no IsClassicCard(string) call is present");
+            Assert(Throws<InvalidOperationException>(() => ClassicTransaction(new[] {
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Call, byId),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Call, byId)
+            }, byId).ToList()), "ClassicTransaction throws when multiple IsClassicCard(string) calls are present");
+        }
         // 2. With RedirectClassicTransaction, Normal craft of Legendary VAN_PRO_001 keeps VAN_PRO_001 and commits on close.
         ledger = ResetHooks(); manager = CraftingManager.Get();
         ledger.DustBalance = 7856;
@@ -917,6 +955,52 @@ internal static partial class NativeCrafting
             && ledger.DustBalance == 3400 && PublishedDust == 3400 && Popups.Count == 0,
             "CommitMass sells 3 Normal Legendary Classic extras (+2400 dust) and preserves Golden copies");
 
+        // Pending pack reveal suppresses ClassicDisenchantCount and PreviewMass so the dust bottle never lights up.
+        ledger = ResetHooks();
+        ledger.PackRevealPending = true;
+        ledger.Counts[classicLegendary] = 4;
+        Assert(NativeDisenchantCount(classicLegNormal, true) == 0 && !HasMassExtras(),
+            "pending pack reveal keeps ClassicDisenchantCount at 0 and disables mass extras");
+        previewList = new List<CollectibleCard> { classicLegNormal };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        Assert(previewList.Count == 0 && !MassDisenchant.Get().m_disenchantButton.Enabled,
+            "pending pack reveal clears PreviewMass and disables Mass Disenchant button");
+
+        // Stale native projection: ledger has 4 VAN_PRO_001 + 3 VAN_EX1_029, but native omitted VAN_PRO_001 from __0.
+        // PreviewMass fetches VAN_PRO_001 from CollectionManager so the preview total (2420) matches CommitMass (2420).
+        ledger = ResetHooks();
+        ledger.Counts[classicLegendary] = 4;
+        ledger.Counts[classicCommon] = 3;
+        CollectionManager.Get().Counts[classicLegendary] = 1; // stale native count
+        CollectionManager.Get().Counts[classicCommon] = 3;
+        CollectionManager.Get().Cards[(classicLegendary, TAG_PREMIUM.NORMAL)] = new CollectibleCard {
+            CardId = classicLegendary, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 1, DefaultMaxCopiesPerDeck = 1
+        };
+        previewList = new List<CollectibleCard> {
+            new() { CardId = classicCommon, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 3, DefaultMaxCopiesPerDeck = 2 }
+        };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        long previewDust = previewList.Sum(card => { LocalCrafting.TryGetPrice(card.CardId, out _, out int sell); return (long)card.IsCraftableDisenchantCount * sell; });
+        Assert(previewList.Count == 2 && previewDust == 2420 && MassDisenchant.Get().m_disenchantButton.Enabled,
+            "stale native projection still previews all ledger extras (2420 dust) matching CommitMass");
+        CommitMass();
+        Assert(ledger.Commits == 1 && ledger.DustBalance == 3420 && ledger.OwnedCount(classicLegendary) == 1 && ledger.OwnedCount(classicCommon) == 2,
+            "CommitMass dust delta (2420) matches PreviewMass exactly");
+
+        // Missing CollectibleCard in CollectionManager fails closed (clears preview + disables button instead of partial preview).
+        ledger = ResetHooks();
+        ledger.Counts[classicLegendary] = 4;
+        ledger.Counts[classicCommon] = 3;
+        previewList = new List<CollectibleCard> {
+            new() { CardId = classicCommon, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 3, DefaultMaxCopiesPerDeck = 2 }
+        };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        Assert(previewList.Count == 0 && !MassDisenchant.Get().m_disenchantButton.Enabled,
+            "PreviewMass fails closed when a ledger extra has no CollectibleCard in CollectionManager");
+
         // Golden-only Classic duplicates: neither mass selection nor PreviewMass nor HasMassExtras lights up.
         ledger = ResetHooks();
         NativeUIProbe.RewardProfile.Premium[(classicLegendary, 1)] = 2;
@@ -949,6 +1033,8 @@ internal sealed class FakeCraftingLedger : ICraftingLedger
     public long DustBalance { get; internal set; } = 1000;
     public bool PackRevealPending { get; set; }
     internal readonly Dictionary<string, int> Counts = new();
+    internal readonly Dictionary<(string, TAG_PREMIUM), CollectibleCard> Cards = new();
+    internal CollectibleCard GetCard(string id, TAG_PREMIUM premium) => Cards.GetValueOrDefault((id, premium));
     internal int Commits;
     internal bool Refuse;
     internal int SnapshotReads, SingleReads;
@@ -1146,6 +1232,8 @@ internal sealed class CollectionManager
     internal static CollectionManager Instance = new();
     internal static CollectionManager Get() => Instance;
     internal readonly Dictionary<string, int> Counts = new();
+    internal readonly Dictionary<(string, TAG_PREMIUM), CollectibleCard> Cards = new();
+    internal CollectibleCard GetCard(string id, TAG_PREMIUM premium) => Cards.GetValueOrDefault((id, premium));
     internal List<OnMassDisenchant> m_massDisenchantListeners = new();
     private void OnMassDisenchantResponse() => NativeCrafting.NotifyMassListeners(this);
 }
@@ -1246,6 +1334,15 @@ internal static class NetCache
     }
 }
 
+internal sealed class CodeInstruction
+{
+    internal System.Reflection.Emit.OpCode opcode;
+    internal object operand;
+    internal CodeInstruction(System.Reflection.Emit.OpCode op, object value) { opcode = op; operand = value; }
+    internal bool Calls(MethodInfo method) => (opcode == System.Reflection.Emit.OpCodes.Call || opcode == System.Reflection.Emit.OpCodes.Callvirt)
+        && Equals(operand, method);
+}
+
 // Native API shim is exercised with retail metadata in native-bindings.
 internal static class NativeClientApi
 {
@@ -1253,4 +1350,6 @@ internal static class NativeClientApi
         manager.GetShownCardInfo(out entity, out premium, out _);
     internal static int CollectionCopies(this CollectionManager manager, string id, TAG_PREMIUM premium) =>
         manager.GetNumCopiesInCollection(id, premium, 0);
+    internal static CollectibleCard CollectionCard(this CollectionManager manager, string id, TAG_PREMIUM premium) =>
+        manager.GetCard(id, premium);
 }

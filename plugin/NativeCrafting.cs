@@ -421,11 +421,11 @@ internal static class NativeCrafting
 
     // Native zeroes CollectibleCard.DisenchantCount for Classic (VAN_*) cards, hiding Classic Normal duplicates from
     // Mass Disenchant. Expose Normal Classic extras to match PreviewMass and LocalCrafting.PlanMassDisenchant; keep
-    // premium and non-craftable Classic rows at 0 so the dust bottle never lights up when there is nothing to sell.
+    // premium, non-craftable, and pack-reveal-pending Classic rows at 0 so the dust bottle never lights up when there is nothing to sell.
     private static void ClassicDisenchantCount(CollectibleCard __instance, ref int __result)
     {
         if (!Enabled || __result > 0 || __instance == null || __instance.PremiumType != TAG_PREMIUM.NORMAL) return;
-        if (!GameUtils.IsClassicCard(__instance.CardId) || !LocalCrafting.TryGetPrice(__instance.CardId, out _, out _)) return;
+        if (!GameUtils.IsClassicCard(__instance.CardId) || !Eligible(__instance.CardId, TAG_PREMIUM.NORMAL)) return;
         __result = __instance.IsCraftableDisenchantCount;
     }
 
@@ -596,10 +596,11 @@ internal static class NativeCrafting
         if (completion == null)
         {
             RefreshDust(CraftingLedgerRegistry.Current);
-            if (hadPending && !closeFailed)
+            if (hadPending)
             {
-                log.LogError("NATIVE_CRAFT pending transaction exited TellServerAboutWhatUserDid without committing: "
-                    + (pendingCardId ?? "<null>"));
+                if (!closeFailed)
+                    log.LogError("NATIVE_CRAFT pending transaction exited TellServerAboutWhatUserDid without committing: "
+                        + (pendingCardId ?? "<null>"));
                 RefreshPage();
             }
             if (closeFailed || hadPending)
@@ -726,20 +727,42 @@ internal static class NativeCrafting
     private static void PreviewMass(MassDisenchant __instance, ref List<CollectibleCard> __0)
     {
         if (!Enabled) return;
-        var cards = (__0 ?? new List<CollectibleCard>()).Where(card => card.PremiumType == TAG_PREMIUM.NORMAL
-            && LocalCrafting.TryGetPrice(card.CardId, out _, out _)).ToList();
-        // Native counts every version; the ledger disenchants Normal extras only, so preview from the ledger:
-        // native gets copies reporting exactly those extras (nothing to sell means not listed).
-        var owned = CraftingLedgerRegistry.Current.OwnedCounts();
-        var preview = cards.Select(card => LedgerPreviewCard(card, LocalCrafting.MassExtras(owned, card.CardId)))
-            .Where(card => card.IsCraftableDisenchantCount > 0).ToList();
-        bool valid = TryMassTotals(preview.Select(card => {
+        var ledger = CraftingLedgerRegistry.Current;
+        if (ledger.PackRevealPending)
+        {
+            __0 = new List<CollectibleCard>();
+            SafeStep("mass preview button", () => __instance.m_disenchantButton.SetEnabled(false));
+            return;
+        }
+        var byId = (__0 ?? new List<CollectibleCard>())
+            .Where(card => card.PremiumType == TAG_PREMIUM.NORMAL)
+            .GroupBy(card => card.CardId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        // Native counts every version and can omit cards whose native count lags the ledger; build the preview directly
+        // from the ledger's Normal extras so the displayed total matches CommitMassDisenchant.
+        var owned = ledger.OwnedCounts();
+        var manager = CollectionManager.Get();
+        var preview = new List<CollectibleCard>();
+        bool incomplete = false;
+        foreach (var pair in owned)
+        {
+            if (!LocalCrafting.TryGetPrice(pair.Key, out _, out _)) continue;
+            int extras = LocalCrafting.MassExtras(owned, pair.Key);
+            if (extras < 1) continue;
+            if (!byId.TryGetValue(pair.Key, out var card))
+                card = manager?.CollectionCard(pair.Key, TAG_PREMIUM.NORMAL);
+            if (card == null) { incomplete = true; break; }
+            preview.Add(LedgerPreviewCard(card, extras));
+        }
+        long amount = 0;
+        bool valid = !incomplete && TryMassTotals(preview.Select(card => {
             LocalCrafting.TryGetPrice(card.CardId, out _, out int sell);
             return new KeyValuePair<int, int>(card.IsCraftableDisenchantCount, sell);
-        }), CraftingLedgerRegistry.Current.DustBalance, out long amount);
+        }), ledger.DustBalance, out amount);
         // Empty input resets the native bars and total without running its unchecked int arithmetic.
         __0 = valid ? preview : new List<CollectibleCard>();
-        if (!valid) log.LogWarning("NATIVE_CRAFT mass preview exceeds the native display limit.");
+        if (incomplete) log.LogWarning("NATIVE_CRAFT mass preview missing native CollectibleCard for ledger extra.");
+        else if (!valid) log.LogWarning("NATIVE_CRAFT mass preview exceeds the native display limit.");
         if (!valid || amount == 0) SafeStep("mass preview button", () => __instance.m_disenchantButton.SetEnabled(false));
     }
 
