@@ -18,6 +18,12 @@ namespace SoloStone
         internal WinePrefix(string path,string wine) { Path=Unix(path); Wine=wine; }
         internal string DriveC => System.IO.Path.Combine(Path,"drive_c");
         internal bool Exists => File.Exists(System.IO.Path.Combine(Path,"system.reg"));
+        // True only when the prefix exists, has a usable user folder and holds an install record.
+        internal bool HasInstall() {
+            if(!Exists) return false;
+            try { return File.Exists(System.IO.Path.Combine(Root,"install.json")); }
+            catch(InvalidOperationException) { return false; }
+        }
         // The prefix's Windows user, e.g. drive_c/users/<name>. Wine names it after the Unix account, Proton "steamuser".
         internal string User {
             get {

@@ -32,6 +32,8 @@ sys.dont_write_bytecode = True
 
 INSTALLER = Path(__file__).resolve().parent
 PRODUCT = INSTALLER.parent
+sys.path.insert(0, str(INSTALLER))
+import stage  # noqa: E402
 LEGAL = ['NOTICE', 'LICENSE', 'LICENSE-ADDITIONAL-PERMISSION.md', 'SOURCE.txt', 'LICENSES']
 # The same text build.ps1 writes. Doorstop loads BepInEx's preloader, with the full Mono class libraries first on the search path.
 DOORSTOP_CONFIG = ('[General]\r\nenabled=true\r\ntarget_assembly=BepInEx\\core\\BepInEx.Preloader.dll\r\nredirect_output_log=false\r\n'
@@ -59,15 +61,27 @@ def regular(path):
     return path
 
 
+def launcher_command(dotnet, app):
+    """Self-contained single-file publish args, stripped of build-machine paths (matching stage.py)."""
+    return [dotnet, 'publish', str(INSTALLER / 'SoloStone.Linux' / 'SoloStone.Linux.csproj'), '-c', 'Release', '-r', 'linux-x64',
+            '--self-contained', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
+            *stage.no_machine_paths(), '-p:NuGetAudit=false', '-o', str(app), '-nologo', '-v', 'q']
+
+
 def build_launcher(dotnet, app):
     """Self-contained, one file: a player needs no .NET installed."""
-    command = [dotnet, 'publish', str(INSTALLER / 'SoloStone.Linux' / 'SoloStone.Linux.csproj'), '-c', 'Release', '-r', 'linux-x64',
-               '--self-contained', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none',
-               '-p:NuGetAudit=false', '-o', str(app), '-nologo', '-v', 'q']
-    result = subprocess.run(command, cwd=PRODUCT, capture_output=True, text=True)
+    result = subprocess.run(launcher_command(dotnet, app), cwd=PRODUCT, capture_output=True, text=True)
     if result.returncode != 0:
         fail('the Linux launcher did not build:\n' + result.stdout + result.stderr)
     regular(app / 'solostone')
+
+
+def check_staged_plugin(staged):
+    """Refuse a hook/lab-flavoured plugin (stage.py --hooks): a Linux download is always a release build."""
+    plugin = regular(staged / 'plugin' / 'SoloStone.Plugin.dll')
+    traces = stage.has_hook_traces(plugin, stage.PLUGIN_MARKERS)
+    if traces:
+        fail('the staged plugin carries test hooks or lab paths (do not package a --hooks stage): %s' % traces)
 
 
 def payload(staged, app, revision):
@@ -281,6 +295,7 @@ def main():
         fail('release.json does not match --version')
     if out == PRODUCT or PRODUCT in out.parents:
         fail('choose an output folder outside the checkout')
+    check_staged_plugin(staged)
     app = output_folder(out, args.version)
     build_launcher(args.dotnet, app)
     payload(staged, app, release['sourceRevision'])

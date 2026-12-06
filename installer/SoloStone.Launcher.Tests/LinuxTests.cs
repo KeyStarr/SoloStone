@@ -88,7 +88,24 @@ static partial class Program
         Check(LinuxMessages.Adapt("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall --root \"/r\"; saves stay. Then rerun the installer.")
             =="Committed client integrity failed. No files were changed. Run solostone uninstall; saves stay. Then run solostone setup again.","uninstall advice names solostone uninstall");
         Check(LinuxMessages.Adapt("Recovery complete. Run SoloStone.exe firewall --apply --root \"/r\", then launch; or run uninstall with the same --root.").EndsWith("solostone play"),"no firewall step on Linux");
+        Check(LinuxMessages.Adapt(InstallRecord.StartOver)=="Run solostone uninstall (your saves stay), then run solostone setup again.","StartOver names solostone uninstall instead of Windows Settings");
         Check(!LinuxMessages.Adapt(Messages.Friendly(new UnauthorizedAccessException())).Contains("Windows") && LinuxMessages.Adapt("Copying files…")=="Copying files…","other messages pass through");
+
+        // Missing or user-less prefixes never throw from HasInstall, so setup can recover after a manual prefix delete.
+        Check(!new WinePrefix(Path.Combine(temp,"missing-prefix"),"/usr/bin/wine").HasInstall(),"missing prefix has no install");
+        string emptyPrefix=Path.Combine(temp,"empty-prefix"); Directory.CreateDirectory(emptyPrefix); File.WriteAllText(Path.Combine(emptyPrefix,"system.reg"),"");
+        Check(!new WinePrefix(emptyPrefix,"/usr/bin/wine").HasInstall(),"prefix without user folder has no install");
+        string fullPrefix=Path.Combine(temp,"full-prefix"); string fullRoot=Path.Combine(fullPrefix,"drive_c","users","player","AppData","Local","SoloStone");
+        Directory.CreateDirectory(fullRoot); File.WriteAllText(Path.Combine(fullPrefix,"system.reg"),"");
+        Check(!new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"prefix without install.json has no install");
+        File.WriteAllText(Path.Combine(fullRoot,"install.json"),"{}");
+        Check(new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"prefix with install.json reports installed");
+
+        // IdleFailures blocks retail Hearthstone as well as Battle.net, Agent and our own wineserver.
+        Check(LinuxHost.IdleFailures(new HashSet<string>(StringComparer.Ordinal),false,"srv").Length==0,"no running programs: idle");
+        Check(LinuxHost.IdleFailures(new HashSet<string>(StringComparer.Ordinal){"hearthstone.exe"},false,"srv").SequenceEqual(new[]{ClientPolicy.GameRunning}),"running retail Hearthstone is refused");
+        Check(LinuxHost.IdleFailures(new HashSet<string>(StringComparer.Ordinal){"hearthstone.exe"},true,"srv").SequenceEqual(new[]{"srv"}),"our own prefix wineserver takes precedence over generic game-running");
+        Check(LinuxHost.IdleFailures(new HashSet<string>(StringComparer.Ordinal){"battle.net.exe","agent.exe"},false,"srv").SequenceEqual(new[]{ClientPolicy.BattleRunning}),"Battle.net takes precedence over Agent");
 
         // The game's console output goes to a log, not the launcher's terminal; arguments, environment and exit code pass through.
         if(File.Exists("/bin/sh")) {

@@ -72,13 +72,19 @@ Options:
             string bundle=AppContext.BaseDirectory.TrimEnd('/');
             var config=LinuxConfig.Load();
             if(command=="setup") {
-                if(config!=null && File.Exists(Path.Combine(new WinePrefix(config.Prefix,config.Wine).Root,"install.json")))
+                var existing=config==null?null:new WinePrefix(config.Prefix,config.Wine);
+                if(existing!=null && existing.HasInstall())
                     throw new InvalidOperationException("SoloStone is already set up in "+config.Prefix+". Uninstall it first to set it up again.");
                 config=new LinuxConfig { Prefix=Path.GetFullPath(prefixPath??config?.Prefix??LinuxConfig.DefaultPrefix), Wine=LinuxConfig.FindWine(wine??config?.Wine??"wine") };
             }
             else if(config==null) throw new InvalidOperationException("SoloStone is not set up yet. Run: solostone setup --source <your Hearthstone folder>");
             var prefix=new WinePrefix(config.Prefix,config.Wine);
             if(command=="setup" && !prefix.Exists) { _=Sandbox.Command; prefix.Create(progress); }
+            if(command=="uninstall" && !prefix.Exists) {
+                DesktopEntry.Remove();
+                progress("SoloStone's Wine prefix is already missing ("+prefix.Path+"). Applications menu entry removed.");
+                return 0;
+            }
             if(!prefix.Exists) throw new InvalidOperationException("SoloStone's Wine prefix is missing: "+prefix.Path+". Uninstall, then set SoloStone up again.");
             prefix.CheckDrives();
             // install.json keeps the game's spelling of its paths (C:\users\...), which the plugin reads inside the game.

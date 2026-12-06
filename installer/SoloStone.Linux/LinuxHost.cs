@@ -73,13 +73,14 @@ namespace SoloStone
             foreach(string parent in new[]{Path.Combine(home,"Games"),Path.Combine(home,"games")}) candidates.Add(Path.Combine(parent,"Hearthstone"));
             return Discovery.Find(candidates);
         }
-        // Battle.net in any prefix can change the source while it is copied, as on Windows. And the prefix's wineserver must not be running yet.
-        internal static string[] IdleFailures(WinePrefix prefix) {
+        // Battle.net or retail Hearthstone in any prefix can change the source while it is copied, as on Windows. And the prefix's wineserver must not be running yet.
+        internal static string[] IdleFailures(WinePrefix prefix) => IdleFailures(WineImages(),prefix.ServerRunning(),prefix.ServerRunningMessage);
+        internal static string[] IdleFailures(HashSet<string> images,bool serverRunning,string serverRunningMessage) {
             var failures=new List<string>();
-            var images=WineImages();
             if(images.Contains("battle.net.exe")) failures.Add(ClientPolicy.BattleRunning);
             else if(images.Contains("agent.exe")) failures.Add(ClientPolicy.AgentRunning);
-            if(prefix.ServerRunning()) failures.Add(prefix.ServerRunningMessage);
+            if(serverRunning) failures.Add(serverRunningMessage);
+            else if(images.Contains("hearthstone.exe")) failures.Add(ClientPolicy.GameRunning);
             return failures.ToArray();
         }
         internal static void RequireIdle(WinePrefix prefix) { foreach(string failure in IdleFailures(prefix)) throw new InvalidOperationException(failure); }
@@ -129,6 +130,7 @@ namespace SoloStone
                 foreach(string name in new[]{"plugin-loaded.txt","save-bound.txt","save-bound.txt.tmp"}) {
                     string path=Path.Combine(reports,name); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path);
                 }
+                MarkerTemps.RemoveStale(reports);
                 LaunchGrant.Write(reports,run,grant,facts.Version);
                 var arguments=new List<string>{prefix.ToWine(Path.Combine(record.Client,"Hearthstone.exe")),"-launch","-force-d3d11","-uid",ClientIdentity.GameUid,
                     "-hs-native-ui-run",run,"-hs-installer-root",prefix.ToWine(record.Root)};
@@ -137,18 +139,23 @@ namespace SoloStone
                 prefix.InstallImguiFont(bundle);
                 // DXVK writes its log where the game starts unless told otherwise: the reports folder, not the verified copy.
                 var start=WinePrefix.OutputTo(prefix.Start(record.Client,true,prefix.InstallDxvk(bundle)?prefix.ToWine(reports):null,arguments.ToArray()),output);
+                var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));
                 DateTime started=DateTime.UtcNow; progress("Starting SoloStone…");
                 using(var client=Process.Start(start)) {
                     try {
                         bool timedOut;
                         // Wine reports the prefix's own user here, not this account, so the run id alone identifies the launch.
-                        if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run))) {
+                        if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run),bootLog)) {
+                            // Read the exit code before killing the client; a killed process reports a signal exit code (e.g. 137) that would mislabel timeouts.
+                            int? exitCode=client.HasExited?(int?)client.ExitCode:null;
                             Stop(client,prefix);
                             LaunchGrant.Remove(reports);
-                            var outcome=Health.Classify(false,timedOut,timedOut?(int?)null:client.ExitCode);
-                            var health=engine.ReportHealth(outcome,timedOut?"The game did not confirm the mod in time.":ExitMessage(client.ExitCode,reports,run));
+                            var outcome=Health.Classify(false,timedOut,timedOut?null:exitCode);
+                            string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run));
+                            var health=engine.ReportHealth(outcome,stop);
                             if(health.Restored) throw new UpdateRestoredException(health.Message);
-                            throw new InvalidOperationException(client.ExitCode!=0 ? ExitMessage(client.ExitCode,reports,run) : "The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.");
+                            if(!string.IsNullOrEmpty(health.Message)) throw new InvalidOperationException(health.Message);
+                            throw new InvalidOperationException(stop);
                         }
                         LaunchGrant.Remove(reports);
                         engine.ReportHealth(HealthOutcome.Confirmed,null);
@@ -179,20 +186,20 @@ namespace SoloStone
             if(!client.HasExited) { client.Kill(); client.WaitForExit(); }
             prefix.KillServer();
         }
-        static bool WaitMarker(Process client,string path,Func<string[],bool> validate,int seconds,out bool timedOut,Func<bool> holding=null) {
-            DateTime deadline=DateTime.UtcNow.AddSeconds(seconds), limit=DateTime.UtcNow.AddSeconds(Math.Max(seconds,Health.ChecksWaitSeconds));
-            timedOut=false;
-            while(DateTime.UtcNow<deadline || (holding!=null && DateTime.UtcNow<limit && holding())) {
-                if(client.HasExited) return false;
+        static bool WaitMarker(Process client,string path,Func<string[],bool> validate,int seconds,out bool timedOut,Func<bool> holding=null,ClientLogProgress log=null) {
+            Func<LaunchWait.Poll> poll=()=>{
+                if(client.HasExited) return LaunchWait.Poll.Exited;
                 Safety.NoLinks(path);
                 if(File.Exists(path)) {
-                    if(new FileInfo(path).Length>8192) return false;
-                    try { if(validate(File.ReadAllLines(path))) return true; } catch(IOException) {}
+                    if(new FileInfo(path).Length>8192) return LaunchWait.Poll.Bad;
+                    try { if(validate(File.ReadAllLines(path))) return LaunchWait.Poll.Ready; } catch(IOException) {}
                 }
-                Thread.Sleep(200);
-            }
-            timedOut=true;
-            return false;
+                return LaunchWait.Poll.Waiting;
+            };
+            var clock=Stopwatch.StartNew();
+            Func<bool> progressing=log==null?null:new Func<bool>(log.Advanced);
+            return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,Health.SlowQuietSeconds,
+                ()=>clock.ElapsedMilliseconds,ms=>Thread.Sleep(ms),out timedOut);
         }
         static string ExitMessage(int code,string reports,string run) {
             switch(code) {

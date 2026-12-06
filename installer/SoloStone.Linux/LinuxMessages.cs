@@ -15,6 +15,7 @@ namespace SoloStone
             text=Command.Replace(text,"solostone $1");
             return text.Replace("rerun the installer at the original root (see INSTALL-prototype.md)","run solostone setup again")
                 .Replace("Then rerun the installer.","Then run solostone setup again.")
+                .Replace(InstallRecord.StartOver,"Run solostone uninstall (your saves stay), then run solostone setup again.")
                 .Replace("Windows denied access to a folder. Choose a folder your account owns.","Access to a folder was denied. Choose a folder your account owns.");
         }
     }

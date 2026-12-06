@@ -150,6 +150,20 @@ class OutputFolder(unittest.TestCase):
         with tarfile.open(first) as tar:
             self.assertEqual(tar.getnames(), ['SoloStone-linux-1.0.0', 'SoloStone-linux-1.0.0/solostone'])
 
+    def test_release_hygiene_flags_and_hook_plugin_rejection(self):
+        cmd = pl.launcher_command('dotnet', self.out / 'app')
+        self.assertIn('-p:DebugType=none', cmd)
+        self.assertIn('-p:DebugSymbols=false', cmd)
+        self.assertIn('-p:Deterministic=true', cmd)
+        self.assertTrue(any(arg.startswith('-p:PathMap=') and arg.endswith('=/_/') for arg in cmd), cmd)
+        staged = self.out / 'staged'
+        (staged / 'plugin').mkdir(parents=True)
+        (staged / 'plugin' / 'SoloStone.Plugin.dll').write_bytes(b'clean release plugin')
+        pl.check_staged_plugin(staged)
+        (staged / 'plugin' / 'SoloStone.Plugin.dll').write_bytes(b'prefix enable-test-control suffix')
+        with self.assertRaises(SystemExit):
+            pl.check_staged_plugin(staged)
+
 
 if __name__ == '__main__':
     unittest.main()
