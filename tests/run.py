@@ -467,7 +467,7 @@ SHARD_WEIGHTS = {
 
 
 def parse_shard(spec):
-    if not re.fullmatch(r'[0-9]+/[0-9]+', spec):
+    if not re.fullmatch(r'[0-9]{1,9}/[0-9]{1,9}', spec):
         raise Usage(f'invalid --shard {spec!r}: expected K/N (1-based, e.g. 1/4)')
     index, total = (int(part) for part in spec.split('/'))
     if total < 1 or index < 1 or index > total:

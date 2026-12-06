@@ -100,15 +100,18 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
         with:
           global-json-file: global.json
-      - name: Validate release-manifest.json and its minisign signature against base signing key
+      - name: Validate release-manifest.json and its minisign signature using base verifier and key
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -eu
           git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || true
-          key="$(git show "$BASE_SHA:docs/INSTALL.md" | grep -Eo 'RW[A-Za-z0-9+/=]{54}' | head -n 1)"
+          base_dir="$RUNNER_TEMP/base-verifier"
+          git worktree add --detach "$base_dir" "$BASE_SHA"
+          trap 'git worktree remove --force "$base_dir" 2>/dev/null || true' EXIT
+          key="$(grep -Eo 'RW[A-Za-z0-9+/=]{54}' "$base_dir/docs/INSTALL.md" | head -n 1)"
           test -n "$key" || { echo "::error::No signing key found in base docs/INSTALL.md"; exit 1; }
-          dotnet build installer/SoloStone.Launcher.Tests -c Release -p:NuGetAudit=false --artifacts-path "$RUNNER_TEMP/tool" -nologo -v q
+          dotnet build "$base_dir/installer/SoloStone.Launcher.Tests" -c Release -p:NuGetAudit=false --artifacts-path "$RUNNER_TEMP/tool" -nologo -v q
           tool="$RUNNER_TEMP/tool/bin/SoloStone.Launcher.Tests/release/SoloStone.Launcher.Tests.dll"
           dotnet "$tool" tool check-manifest release-manifest.json
           comment="$(dotnet "$tool" tool verify release-manifest.json release-manifest.json.minisig "$key" | tr -d '\r\n')"

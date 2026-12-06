@@ -30,7 +30,7 @@ class ShardingTests(unittest.TestCase):
         self.assertEqual(shard1, ['engine-proof'])
 
     def test_invalid_shard_specs_refused(self):
-        for bad in ('', '0/4', '5/4', '1/0', '1', 'a/b', '1/2/3', '-1/4', '²/4', '1/⁴'):
+        for bad in ('', '0/4', '5/4', '1/0', '1', 'a/b', '1/2/3', '-1/4', '²/4', '1/⁴', '1/' + '9' * 5000):
             with self.assertRaises(suite_runner.Usage, msg=bad):
                 suite_runner.parse_shard(bad)
 
@@ -39,8 +39,9 @@ class ShardingTests(unittest.TestCase):
         with self.assertRaises(suite_runner.Usage):
             suite_runner.select_shard(ci_suites, 1, len(ci_suites) + 1)
 
-    def test_empty_shard_flag_returns_usage_exit_code(self):
+    def test_empty_and_huge_shard_flags_return_usage_exit_code(self):
         self.assertEqual(suite_runner.main(['--list', '--ci', '--shard=']), 2)
+        self.assertEqual(suite_runner.main(['--list', '--ci', '--shard', '1/' + '9' * 5000]), 2)
 
 
 if __name__ == '__main__':
