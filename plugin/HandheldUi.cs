@@ -17,7 +17,7 @@ internal static class HandheldUi
     private static CheckBox checkbox;
     private static bool failed;
     internal static bool Enabled => !failed && enabled != null && enabled.Value;
-    internal const string Label = "Handheld UI";
+    internal const string Label = "Legacy Handheld UI";
     // The panel's checkbox; null when unavailable.
     internal static CheckBox Checkbox => checkbox;
 
