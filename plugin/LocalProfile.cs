@@ -386,6 +386,10 @@ public sealed class LocalProfileData
     public bool ShouldSerializeSeenMassPackTooltip() => SeenMassPackTooltip;
     public int SeenDeathKnightTips;
     public bool ShouldSerializeSeenDeathKnightTips() => SeenDeathKnightTips != 0;
+    // #272: the deck editor's "Drag a card away" tip (client option HAS_REMOVED_CARD_FROM_DECK, a server-side flag the
+    // offline client never loads or saves). Optional, no version bump: absent (every older save) reads as not yet seen.
+    public bool SeenRemoveCardTip;
+    public bool ShouldSerializeSeenRemoveCardTip() => SeenRemoveCardTip;
     // Run modes (Dungeon Run first). Optional, no version bump: absent on every save that never played a run.
     public List<LocalRunSlot> Runs = new List<LocalRunSlot>();
     public bool ShouldSerializeRuns() => Runs != null && Runs.Count != 0;
@@ -661,6 +665,15 @@ public sealed partial class LocalProfile : IDisposable
         var next = Snapshot(); next.SeenMassPackTooltip = true; Commit(next);
         return true;
     }
+    // #272: the client writes HAS_REMOVED_CARD_FROM_DECK (ServerOptionFlag 68, a NetCache flag container offline never
+    // persists) when the player drags a card out of a deck; keep that seen state durably per save.
+    public bool SeenRemoveCardTip => data.SeenRemoveCardTip;
+    public bool MarkRemoveCardTipSeen()
+    {
+        if (data.SeenRemoveCardTip) return false;
+        var next = Snapshot(); next.SeenRemoveCardTip = true; Commit(next);
+        return true;
+    }
     // Personal deck ids live in the 91000xxxx block, apart from the 90000xxxx block NativeUIProjection reserves for test and
     // proof decks, so the two cannot collide in the client's deck list. LegacyCustomDeckId is the single deck of the
     // pre-multi-deck save; decks created in the library allocate upward from FirstAllocatedCustomDeckId.
@@ -872,6 +885,18 @@ public sealed partial class LocalProfile : IDisposable
     private string armedNpcDifficulty;
     internal void ArmNpcDifficulty(string id) { armedNpcDifficulty = id; }
     internal void DisarmDebugScenario() { armedDebugScenario = false; armedFirstPlayer = null; }
+
+#if !SOLOSTONE_RELEASE
+    internal void MarkSandboxStage(string id)
+    {
+        if (data.Pending?.Id != id) throw new InvalidOperationException("No pending native match");
+        if (data.Pending.DebugScenario) return;
+        var next = Snapshot();
+        next.Pending.DebugScenario = true;
+        next.Pending.PlacementOpponent = null;
+        Commit(next);
+    }
+#endif
 
     private LocalMatchRecord Begin(string deck, string opponent, int seed, string npcId, string npcDeckId, double? npcRating,
         bool unstarted, LocalAchievementPendingContext achievementContext, string mode, LocalPlacementOpponent placementOpponent = null)
@@ -1348,18 +1373,20 @@ public sealed partial class LocalProfile : IDisposable
     public LocalCustomDeck SaveDeckFromRecipe(string recipeId, LocalCustomDeck deck)
     {
         if (!data.OwnedRecipes.Contains(recipeId)) throw new InvalidOperationException("Recipe is not owned.");
-        LocalShop.Default.Recipe(recipeId);
+        var recipe = LocalShop.Default.Recipe(recipeId);
         if (deck == null) throw new ArgumentNullException(nameof(deck));
-        LocalDeck draft = LedgerDeck(deck.Name, deck.Hero, deck.Cards, deck.Sideboards, false);
-        if (!LocalCardCatalog.WithinCopyLimits(draft.CardIds)) throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
-        var matching = MatchingRecipeDeck(data, recipeId, draft.Hero, draft.CardIds, deck.Sideboards);
+        string format = recipe.IsClassic ? ClassicFormat : StandardFormat;
+        LocalDeck draft = LedgerDeck(deck.Name, deck.Hero, deck.Cards, deck.Sideboards, false, format);
+        if (!recipe.IsClassic && !LocalCardCatalog.WithinCopyLimits(draft.CardIds))
+            throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
+        var matching = MatchingRecipeDeck(data, recipeId, draft.Hero, draft.CardIds, deck.Sideboards, format);
         if (matching != null) return Copy(matching);
         if (data.CustomDecks.Count >= MaximumCustomDecks) throw new InvalidOperationException(PersonalDeckLimitMessage);
         EnsureAllocatorAvailable(data.NextCustomDeckId);
         var next = Snapshot();
         long id = next.NextCustomDeckId++;
-        var created = new LocalCustomDeck { Id = id, SortOrder = id, Name = draft.Name, Hero = draft.Hero,
-            CardEntries = draft.CardIds.Select(id => new LocalDeckCard { Id = id }).ToList(), Sideboards = deck.Sideboards.Select(Copy).ToList(), SourceRecipeId = recipeId };
+        var created = new LocalCustomDeck { Id = id, SortOrder = id, Name = draft.Name, Hero = draft.Hero, Format = format,
+            CardEntries = draft.CardIds.Select(cardId => new LocalDeckCard { Id = cardId }).ToList(), Sideboards = deck.Sideboards.Select(Copy).ToList(), SourceRecipeId = recipeId };
         LocalCrafting.AssignOwnedPremiums(created, DeckOwnedCount(next, profileOptions.AllCosmetics), true); // fresh deck: best owned versions
         next.CustomDecks.Add(created);
         Commit(next);
@@ -2109,6 +2136,7 @@ public sealed partial class LocalProfile : IDisposable
         HiddenLoaners = (data.HiddenLoaners ?? new List<string>()).ToList(),
         SeenMassPackTooltip = data.SeenMassPackTooltip,
         SeenDeathKnightTips = data.SeenDeathKnightTips,
+        SeenRemoveCardTip = data.SeenRemoveCardTip,
         Runs = (data.Runs ?? new List<LocalRunSlot>()).Select(Copy).ToList(),
         PurchaseSequence = data.PurchaseSequence, Purchases = data.Purchases.Select(Copy).ToList(),
         OwnedCoins = data.OwnedCoins.ToList(), FavoriteCoins = data.FavoriteCoins.ToList(),

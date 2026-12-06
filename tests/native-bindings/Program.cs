@@ -9,10 +9,19 @@ using System.Text.RegularExpressions;
 // Inspect metadata without loading Unity or invoking the client.
 string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 if (!Directory.Exists(Path.Combine(root, "references/game"))) root = Directory.GetCurrentDirectory();
-bool runtimeGuardOnly = args.Contains("--runtime-guard-only");
-foreach (string arg in args)
-    if (arg.StartsWith("--", StringComparison.Ordinal) && arg != "--runtime-guard-only") throw new ArgumentException("unknown argument: " + arg);
-string candidatePlugin = args.Where(arg => arg != "--runtime-guard-only").SingleOrDefault();
+var argumentsList = args.ToList();
+bool runtimeGuardOnly = argumentsList.Remove("--runtime-guard-only");
+string gameReferences = Path.Combine(root, "references/game");
+int referencesArg = argumentsList.IndexOf("--game-references");
+if (referencesArg >= 0)
+{
+    if (referencesArg + 1 == argumentsList.Count) throw new ArgumentException("--game-references needs a directory");
+    gameReferences = Path.GetFullPath(argumentsList[referencesArg + 1]);
+    argumentsList.RemoveRange(referencesArg, 2);
+}
+foreach (string arg in argumentsList)
+    if (arg.StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException("unknown argument: " + arg);
+string candidatePlugin = argumentsList.SingleOrDefault();
 #if DEBUG
 const string configuration = "Debug";
 #else
@@ -24,14 +33,75 @@ using var plugin = new PEReader(File.OpenRead(pluginPath));
 var pluginMetadata = plugin.GetMetadataReader();
 UnityRuntimeGuard.Check(root, pluginMetadata);
 if (runtimeGuardOnly) return;
-using var game = new PEReader(File.OpenRead(Path.Combine(root, "references/game/Assembly-CSharp.dll")));
+using var game = new PEReader(File.OpenRead(Path.Combine(gameReferences, "Assembly-CSharp.dll")));
 using var engine = new PEReader(File.OpenRead(Path.Combine(Path.GetDirectoryName(pluginPath), "SabberStoneCore.dll")));
 var gameMetadata = game.GetMetadataReader();
 var engineMetadata = engine.GetMetadataReader();
 var signatures = new TypeNames();
+var versionConstant = gameMetadata.GetConstant(Field(gameMetadata, "Network", "CosmeticVersion").GetDefaultValue());
+var versionBlob = gameMetadata.GetBlobReader(versionConstant.Value);
+string clientLine = versionBlob.ReadUTF16(versionBlob.Length);
+bool hasVariant = clientLine switch { "37.0" => false, "37.2" => true, _ => throw new Exception("Unpinned client line " + clientLine) };
+string[] Variant(int position, params string[] old) => hasVariant
+    ? old.Take(position).Concat(new[] { "Int32" }).Concat(old.Skip(position)).ToArray()
+    : old;
+var pairSignatures = new TypeNames(qualified: true);
+var nativeAlternatives = File.ReadLines(Path.Combine(root, "plugin/client-bindings.txt"))
+    .Where(row => row.Contains(" | ", StringComparison.Ordinal)).ToArray();
+if (nativeAlternatives.Length == 0) throw new Exception("The binding manifest has no dual-client contracts");
+foreach (string pair in nativeAlternatives)
+{
+    var columns = pair.Split(" | ")[hasVariant ? 1 : 0].Split('\t');
+    bool resolved = gameMetadata.TypeDefinitions
+        .Where(handle => pairSignatures.GetTypeFromDefinition(gameMetadata, handle, 0) == columns[2])
+        .SelectMany(handle => gameMetadata.GetTypeDefinition(handle).GetMethods())
+        .Select(gameMetadata.GetMethodDefinition)
+        .Where(method => gameMetadata.GetString(method.Name) == columns[3] && method.RelativeVirtualAddress != 0)
+        .Select(method => method.DecodeSignature(pairSignatures, (object)null))
+        .Any(signature => signature.ReturnType + "(" + string.Join(",", signature.ParameterTypes) + ")" == columns[4]);
+    if (!resolved) throw new Exception("Client " + clientLine + " cannot resolve " + string.Join(" ", columns));
+}
+Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
+
 if (!Field(gameMetadata, "GameState", "m_queuedChoices").DecodeSignature(signatures, (object)null).StartsWith("Queue"))
     throw new Exception("Choice diagnostics queue contract changed");
 MethodSignature(gameMetadata, "MulliganManager", "IsCoinCard", new[] { "Card" }, "Boolean", signatures);
+foreach (var contract in new[] {
+    ("EmoteHandler", "DetermineAvailableEmotes", Array.Empty<string>(), "Void"),
+    ("EmoteHandler", "ShowEmotes", Array.Empty<string>(), "Void"),
+    ("EmoteOption", "UpdateEmoteType", Array.Empty<string>(), "Void"),
+    ("Card", "GetEmoteEntry", new[] { "EmoteType", "Boolean" }, "EmoteEntry"),
+    ("Card", "TransitionToZone", new[] { "Zone", "ZoneChange" }, "Void"),
+    ("Card", "OverrideCustomDeathSpell", new[] { "Spell" }, "Void"),
+    ("OverrideCustomDeathSpell", "OnAction", new[] { "SpellStateType" }, "Void"),
+    ("ZoneChange", "GetSourceZone", Array.Empty<string>(), "Zone"),
+    ("GameEntity", "NotifyOfKeywordHelpPanelDisplay", new[] { "Entity" }, "String[]"),
+    ("Card", "ReleaseCardSpell", new[] { "ISpell&" }, "Void"),
+    ("Card", "SuppressKeywordDeaths", new[] { "Boolean" }, "Void"),
+    ("Card", "SetKeywordDeathDelaySec", new[] { "Single" }, "Void"),
+    ("Entity", "OnRealTimeFullEntity", new[] { "HistFullEntity" }, "Void"),
+    ("Entity", "SetRealTimeIsDormant", new[] { "Int32" }, "Void")
+}) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
+if (Field(gameMetadata, "EmoteHandler", "m_SorryEmoteOverride").DecodeSignature(signatures, (object)null) != "EmoteOption"
+    || Field(gameMetadata, "Card", "m_customDeathSpellOverride").DecodeSignature(signatures, (object)null) != "ISpell")
+    throw new Exception("Sorry slot or recycled minion death override field changed");
+foreach (var (type, field, expected) in new[] {
+    ("Card", "m_suppressKeywordDeaths", "Boolean"), ("Card", "m_keywordDeathDelaySec", "Single"),
+    ("OverrideCustomDeathSpell", "m_SuppressKeywordDeaths", "Boolean"),
+    ("OverrideCustomDeathSpell", "m_KeywordDeathDelay", "Single"), ("Spell", "m_taskList", "PowerTaskList")
+})
+    if (Field(gameMetadata, type, field).DecodeSignature(signatures, (object)null) != expected)
+        throw new Exception("Typhoon custom death settings contract changed: " + type + "." + field);
+if (Calls(game, gameMetadata, Method(gameMetadata, "OverrideCustomDeathSpell", "OnAction"))
+        .Count(call => call == ("Card", "OverrideCustomDeathSpell")) != 1
+    || !IlCalls.Calls(plugin.GetMethodBody(Method(pluginMetadata, "ClientBridge", "InstallTrackedDeathOverride").RelativeVirtualAddress)
+        .GetILBytes(), pluginMetadata).Contains("Card.OverrideCustomDeathSpell"))
+    throw new Exception("Typhoon tracking must wrap the pinned client's actual death override install");
+if (!Calls(game, gameMetadata, MethodSignature(gameMetadata, "TooltipPanelManager", "UpdateKeywordHelp",
+        new[] { "Entity", "Actor", "TooltipBoneSource", "Nullable`1<Single>", "Nullable`1<Vector3>" }, "Void", signatures))
+        .Contains(("GameEntity", "NotifyOfKeywordHelpPanelDisplay")))
+    throw new Exception("Follow must reach the native hover tooltip");
+Console.WriteLine("PASS Typhoon override install, Follow hover tooltip and Dormant FULL hook contracts");
 foreach (var contract in new[] {
     ("CollectionCardVisual", "OnDrag", Array.Empty<string>(), "Void"),
     ("DeckTrayCosmeticCoinContent", "WidgetEventListener", new[] { "String" }, "Void"),
@@ -64,6 +134,7 @@ foreach (var contract in new[] {
     ("ShareableDeck", "get_DeckName", Array.Empty<string>(), "String"),
     ("ShareableDeck", "get_FormatType", Array.Empty<string>(), "FormatType"),
     ("GameUtils", "TranslateDbIdToCardId", new[] { "Int32", "Boolean" }, "String"),
+    ("CollectionManagerDisplay", "CanPasteShareableDeck", new[] { "ShareableDeck", "String&" }, "Boolean"),
     ("CollectionManagerDisplay", "OnDeckCreatedFromClipboard", new[] { "Int64", "String" }, "Void"),
     ("CollectionManagerDisplay", "CreateDeckFromClipboard", new[] { "ShareableDeck" }, "Void"),
     ("CollectionInputMgr", "PasteDeckInEditModeFromShareableDeck", new[] { "ShareableDeck" }, "Void"),
@@ -83,7 +154,7 @@ if (copyObserverSignature.ReturnType != "Void" || copyObserverParameters.Length 
     || pluginMetadata.GetString(copyObserverParameters[0].Name) != "__exception" || copyObserverSignature.ParameterTypes[0] != "Exception")
     throw new Exception("ObserveDeckCopy: invalid Harmony finalizer signature (void, Exception __exception: observes and rethrows)");
 // DeckCodeText accepts formats 1..4 (FT_WILD..FT_TWIST), as the client's reader checks them against PegasusShared.FormatType.
-using (var pegasusFile = new PEReader(File.OpenRead(Path.Combine(root, "references/game/blizzard.bgsclient.dll"))))
+using (var pegasusFile = new PEReader(File.OpenRead(Path.Combine(gameReferences, "blizzard.bgsclient.dll"))))
 {
     var pegasus = pegasusFile.GetMetadataReader();
     var formats = pegasus.TypeDefinitions.Select(pegasus.GetTypeDefinition)
@@ -196,6 +267,8 @@ var hooks = new[] {
     ("BnetBar", "HandleEscapeKey", "NativeReportUI", "BeforeEscape"),
     ("BnetBar", "HandleEscapeKey", "NativeProfileSelector", "BeforeEscape"),
     ("MulliganManager", "IsCoinCard", "ClientBridge", "RecognizeStartingCoin"),
+    // #185: the menu idle kick is stopped at its own source; the pinned client must keep this exact private method.
+    ("InactivePlayerKicker", "CheckInactivity", "ClientBridge", "SuppressIdleKick"),
     ("CosmeticCoinManager", "RequestSetFavoriteCosmeticCoin", "NativeUIProbe", "SelectLocalCoin"),
     ("TransitionPopup", "EnableCancelButtonIfPossible", "NativeMatchmaking", "AllowCancel"),
     ("MatchingPopupDisplay", "OnNavigateBack", "NativeMatchmaking", "BlockBack"),
@@ -219,8 +292,11 @@ var hooks = new[] {
     ("DeckRule_CountCopiesOfEachCard", "GetCopiesInDeck", "NativeUIProbe", "LocalDeckCopyCount"),
     ("BnetBarMenuButton", "UpdateHighlight", "NativeUIProbe", "HiddenMenuHighlight"),
     ("Options", "GetBoolImpl", "NativeUIProbe", "OnboardingOption"),
+    ("Options", "SetBool", "NativeUIProbe", "MarkRemoveCardTipSeen"),
     ("TutorialDeathKnightDeckBuilding", "HasSeenTutorial", "NativeUIProbe", "DeathKnightTipSeen"),
     ("TutorialDeathKnightDeckBuilding", "SetTutorialSeen", "NativeUIProbe", "MarkDeathKnightTipSeen"),
+    // #184: the collection's counterpart merge is the one place classic printings fold into owned Core reprints.
+    ("CollectionManager", "FilterOutCardWithCoreOrWondersCounterparts", "NativeUIProbe", "MergeClassicReprints"),
     ("Options", "GetBoolImpl", "LaneMute", "MuteBool"),
     ("Options", "GetFloatImpl", "LaneMute", "MuteFloat"),
     ("BoxDressingManager", "GetCurrentBoxDressing", "HubTheme", "CurrentDressing"),
@@ -264,14 +340,14 @@ var hooks = new[] {
     ("Network", "GetMassDisenchantResponse", "NativeCrafting", "MassResponse"),
     ("CollectionManager", "OnMassDisenchantResponse", "NativeCrafting", "MassCompleted"),
     ("MassDisenchant", "UpdateContents", "NativeCrafting", "PreviewMass"),
-    ("CraftingManager", "GetCardValue", "NativeCrafting", "Price"),
+    ("CraftingManager", "GetCardValue", "NativeCrafting", hasVariant ? "PriceWithVariant" : "Price"),
     ("CraftingManager", "CanCraftCardRightNow", "NativeCrafting", "CanCraft"),
     ("CraftingUI", "DoCreate", "NativeCrafting", "BeforeCreate"),
     ("CraftingUI", "DoDisenchant", "NativeCrafting", "BeforeDisenchant"),
     ("UpgradeToGoldenPopup", "HandleEvent", "NativeCrafting", "BeforeUpgradeEvent"),
     ("CraftingUI", "UpdateCraftingButtonsAndSoulboundText", "NativeCrafting", "ProtectPremiumButton"),
     ("FixedRewardsMgr", "CanCraftCard", "NativeCrafting", "Permission"),
-    ("CraftingUI", "IsCraftingEventForCardActive", "NativeCrafting", "CraftingEvent"),
+    ("CraftingUI", "IsCraftingEventForCardActive", "NativeCrafting", hasVariant ? "CraftingEventWithVariant" : "CraftingEvent"),
     ("CollectionManager", "RequestDeckContentsForDecksWithoutContentsLoaded", "NativeCrafting", "DeckContentsReady"),
     ("CollectionDeck", "SendChanges", "NativeCrafting", "PreserveRecipe"),
     ("Network", "ValidateAchieve", "NativeCrafting", "LocalOnly"),
@@ -371,9 +447,9 @@ var failures = new List<string>();
     // change here is a failure of this check, not of a launch.
     try { if (Field(gameMetadata, "Actor", "m_usingInitialPortraitMaterial").DecodeSignature(signatures, (object)null) != "Boolean") failures.Add("Actor.m_usingInitialPortraitMaterial is no longer Boolean: re-check the golden Creation material hook"); }
     catch (Exception error) { failures.Add("Actor.m_usingInitialPortraitMaterial is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
-    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", new[] { "TAG_PREMIUM" }, "AssetHandle`1<Material>", signatures); }
-    catch (Exception error) { failures.Add("CardDef.GetPortraitMaterial(TAG_PREMIUM) returning AssetHandle<Material> is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
-    foreach (string required in new[] { "\"m_usingInitialPortraitMaterial\"", "\"GetPortraitMaterial\"", "SetPortraitMaterial(material, -1)", "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN", "material.mainTexture == null" })
+    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", Variant(1, "TAG_PREMIUM"), "AssetHandle`1<Material>", signatures); }
+    catch (Exception error) { failures.Add("CardDef.GetPortraitMaterial returning AssetHandle<Material> is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
+    foreach (string required in new[] { "\"m_usingInitialPortraitMaterial\"", "PortraitMaterial(premium)", "SetPortraitMaterial(material, -1)", "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN", "material.mainTexture == null" })
         if (!creation.Contains(required)) failures.Add("NativeCreationPortrait golden material hook lost: " + required);
 }
 if (pluginMetadata.TypeDefinitions.Select(pluginMetadata.GetTypeDefinition).SelectMany(type => type.GetMethods())
@@ -419,12 +495,26 @@ else
             .SequenceEqual(new[] { "__0", "__result" }))
         failures.Add("ProofCardPlayable: invalid exact string-overload Harmony prefix signature");
 }
+var qualifiedSignatures = new TypeNames(qualified: true);
 foreach (var (typeName, methodName, patchType, patchName) in hooks)
 {
     var original = (typeName, methodName) switch
     {
+        ("CollectionManager", "FilterOutCardWithCoreOrWondersCounterparts") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "System.Collections.Generic.List`1<CollectibleCard>" }, "System.Void", qualifiedSignatures),
+        ("Options", "SetBool") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Option", "System.Boolean" }, "System.Void", qualifiedSignatures),
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
-            new[] { "String", "TAG_PREMIUM", "CardValueDbfRecord&" }, "CardValue", signatures),
+            Variant(2, "String", "TAG_PREMIUM", "CardValueDbfRecord&"), "CardValue", signatures),
+        ("CraftingManager", "CanCraftCardRightNow") => MethodSignature(gameMetadata, typeName, methodName,
+            Variant(2, "EntityDef", "TAG_PREMIUM"), "CanCraftCardResult", signatures),
+        ("CraftingUI", "IsCraftingEventForCardActive") => MethodSignature(gameMetadata, typeName, methodName,
+            Variant(2, "String", "TAG_PREMIUM", "Boolean&"), "Boolean", signatures),
+        // #185: the idle-kick patch selects the parameterless overload with Type.EmptyTypes, so the pinned client
+        // must keep exactly instance void CheckInactivity() — a new overload or a signature change is a drift this
+        // check names, not a silent patch onto whatever still matches the bare name.
+        ("InactivePlayerKicker", "CheckInactivity") => MethodSignature(gameMetadata, typeName, methodName,
+            Array.Empty<string>(), "Void", signatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String&" }, "Boolean", signatures),
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,
@@ -434,6 +524,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
     var arguments = Parameters(gameMetadata, original);
+    if (typeName == "InactivePlayerKicker" && methodName == "CheckInactivity" && (original.Attributes & MethodAttributes.Static) != 0)
+        failures.Add("InactivePlayerKicker::CheckInactivity must stay an instance method: the idle-kick patch pins instance System.Void()");
     if (typeName == "UnopenedPack"
         && ((original.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public
             || (arguments.Single().Attributes & ParameterAttributes.Out) == 0))
@@ -492,7 +584,7 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         failures.Add(patchName + ": invalid patch return type " + patchSignature.ReturnType);
 }
 // LaneWindow keeps background lanes rendering: Application.runInBackground must stay settable on the pinned Unity.
-using (var unityCore = new PEReader(File.OpenRead(Path.Combine(root, "references/game/UnityEngine.CoreModule.dll"))))
+using (var unityCore = new PEReader(File.OpenRead(Path.Combine(gameReferences, "UnityEngine.CoreModule.dll"))))
 {
     var unity = unityCore.GetMetadataReader();
     foreach (var contract in new[] {
@@ -505,7 +597,7 @@ using (var unityCore = new PEReader(File.OpenRead(Path.Combine(root, "references
             .Any(m => unity.GetString(m.Name) == "set_runInBackground"))
         failures.Add("UnityEngine.Application::set_runInBackground missing (lane background rendering)");
 }
-using (var imguiFile = new PEReader(File.OpenRead(Path.Combine(root, "references/game/UnityEngine.IMGUIModule.dll"))))
+using (var imguiFile = new PEReader(File.OpenRead(Path.Combine(gameReferences, "UnityEngine.IMGUIModule.dll"))))
 {
     MethodSignature(imguiFile.GetMetadataReader(), "GUIUtility", "set_systemCopyBuffer", new[] { "String" }, "Void", signatures);
     MethodSignature(imguiFile.GetMetadataReader(), "GUIUtility", "get_systemCopyBuffer", Array.Empty<string>(), "String", signatures);
@@ -532,10 +624,15 @@ if (!gameMetadata.TypeDefinitions.Select(gameMetadata.GetTypeDefinition).Single(
     failures.Add("Player.m_name missing (native opponent name)");
 Method(gameMetadata, "EnemyEmoteHandler", "IsSquelched");
 Method(gameMetadata, "EmoteHandler", "IsValidEmoteTypeForOpponent");
-foreach (string option in new[] { "HAS_SEEN_MULLIGAN", "HAS_SEEN_THE_COIN", "HAS_SEEN_STEALTH_TAUNTER" })
+foreach (string option in new[] { "HAS_SEEN_MULLIGAN", "HAS_SEEN_THE_COIN", "HAS_SEEN_STEALTH_TAUNTER", "HAS_REMOVED_CARD_FROM_DECK" })
     foreach (string owner in new[] { "Option", "ServerOptionFlag" })
         if (TryEnumValue(gameMetadata, owner, option) == null)
             failures.Add(owner + "::" + option + " match onboarding flag missing");
+// #184: the offline counterpart merge hooks the client's own collection filter, and the tip's seen flag is a
+// ServerOptionFlag (68) the offline NetCache never persists, which is why the save carries it instead.
+if (TryEnumValue(gameMetadata, "ServerOptionFlag", "HAS_REMOVED_CARD_FROM_DECK") is not null
+    && TryEnumValue(gameMetadata, "ServerOptionFlag", "HAS_REMOVED_CARD_FROM_DECK") != 68)
+    failures.Add("ServerOptionFlag::HAS_REMOVED_CARD_FROM_DECK is no longer flag 68: re-check the remove-card tip persistence");
 foreach (string option in new[] { "HAS_SEEN_FORGE", "HAS_SEEN_FORGE_REVAMP", "HAS_SEEN_FORGE_REVAMP_UNDERGROUND" })
     if (TryEnumValue(gameMetadata, "Option", option) == null)
         failures.Add("Option::" + option + " missing (Arena first-visit slides are suppressed through it)");
@@ -959,13 +1056,13 @@ foreach (var contract in new[] {
     ("CollectionManager", "OnMassDisenchantResponse", Array.Empty<string>(), "Void"),
     ("MassDisenchant", "BlockUI", new[] { "Boolean" }, "Void"),
     ("CollectionDeck", "MarkNetworkContentsLoaded", Array.Empty<string>(), "Void"),
-    ("CollectionDeck", "InsertSlotWithCard", new[] { "String", "TAG_PREMIUM", "Boolean", "Int32" }, "CollectionDeckSlot"),
+    ("CollectionDeck", "InsertSlotWithCard", Variant(2, "String", "TAG_PREMIUM", "Boolean", "Int32"), "CollectionDeckSlot"),
     ("CollectionDeck", "GetAllSideboards", Array.Empty<string>(), "Dictionary`2<String,SideboardDeck>"),
     ("CollectionDeckTray", "GetDecksContent", Array.Empty<string>(), "DeckTrayDeckListContent"),
     ("DeckTrayDeckListContent", "RefreshMissingCardIndicators", Array.Empty<string>(), "Void"),
     ("CraftingManager", "ResetUnCommitedArcaneDustChanges", Array.Empty<string>(), "Void"),
     // Collection seen state and dust frame (NativeCollectionStatus): native marks seen, then acknowledges once.
-    ("CollectionManager", "MarkAllInstancesAsSeen", new[] { "String", "TAG_PREMIUM" }, "Void"),
+    ("CollectionManager", "MarkAllInstancesAsSeen", Variant(2, "String", "TAG_PREMIUM"), "Void"),
     ("Network", "AckCardSeenBefore", new[] { "Int32", "TAG_PREMIUM" }, "Void"),
     ("GameUtils", "TranslateDbIdToCardId", new[] { "Int32", "Boolean" }, "String"),
     ("BnetBar", "ToggleActive", new[] { "Boolean" }, "Void"),
@@ -1033,7 +1130,7 @@ MethodSignature(pluginMetadata, "NativeCrafting", "CoreCardSet", new[] { "CardSe
     foreach (var call in new[] { ("GameDbfIndex", "GetCardSet"), ("CardSetDbfRecord", "get_IsFeaturedCardSet"), ("CardSetDbfRecord", "get_IsCoreCardSet") })
         if (soulbound.Count(found => found == call) != 1)
             failures.Add("CraftingUI soulbound card-set call sites changed: " + call.Item1 + "::" + call.Item2);
-    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", new[] { "EntityDef&", "TAG_PREMIUM&" }, "Boolean", signatures);
+    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", hasVariant ? new[] { "EntityDef&", "TAG_PREMIUM&", "Int32&" } : new[] { "EntityDef&", "TAG_PREMIUM&" }, "Boolean", signatures);
 }
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft"))
     .Contains(("NativeUIProbe", "IsUnrestoredCraftingRecipe")))
@@ -1712,7 +1809,7 @@ try
         failures.Add("Dungeon Run: a run write the save refuses is answered as a failed save (TryWrite); it must not block the native UI");
 }
 catch (Exception error) { failures.Add("Dungeon Run: the plugin's run mode glue changed: " + error.Message); }
-PackHookIlChecks.Run(root, (ok, message) => { if (!ok) failures.Add(message); });
+PackHookIlChecks.Run(gameReferences, (ok, message) => { if (!ok) failures.Add(message); });
 if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
 Console.WriteLine("PASS native pack, deck, reward, crafting and onboarding hooks, scoped login sites, card audit APIs and reconcile contract against pinned metadata");
 
@@ -1810,10 +1907,13 @@ static MethodDefinition Method(MetadataReader reader, string typeName, string me
 }
 static MethodDefinition MethodSignature(MetadataReader reader, string typeName, string methodName, string[] parameterTypes, string returnType, TypeNames signatures)
 {
-    return reader.TypeDefinitions.Select(reader.GetTypeDefinition).Where(t => reader.GetString(t.Name) == typeName)
-        .SelectMany(type => type.GetMethods()).Select(reader.GetMethodDefinition).Single(method => reader.GetString(method.Name) == methodName
+    var matches = reader.TypeDefinitions.Where(handle => signatures.GetTypeFromDefinition(reader, handle, 0) == typeName)
+        .SelectMany(handle => reader.GetTypeDefinition(handle).GetMethods()).Select(reader.GetMethodDefinition).Where(method => reader.GetString(method.Name) == methodName
         && method.DecodeSignature(signatures, (object)null).ParameterTypes.SequenceEqual(parameterTypes)
-        && method.DecodeSignature(signatures, (object)null).ReturnType == returnType);
+        && method.DecodeSignature(signatures, (object)null).ReturnType == returnType).ToArray();
+    if (matches.Length != 1)
+        throw new InvalidOperationException(typeName + "." + methodName + " " + returnType + "(" + string.Join(", ", parameterTypes) + ") has " + matches.Length + " matches");
+    return matches[0];
 }
 static MemberReference MemberReferenceSignature(MetadataReader reader, string typeName, string methodName,
     string[] parameterTypes, string returnType, TypeNames signatures)
@@ -1854,11 +1954,26 @@ static HashSet<string> UserStrings(MetadataReader reader)
 static Parameter[] Parameters(MetadataReader reader, MethodDefinition method) => method.GetParameters()
     .Select(reader.GetParameter).Where(p => p.SequenceNumber != 0).OrderBy(p => p.SequenceNumber).ToArray();
 
-sealed class TypeNames : ISignatureTypeProvider<string, object>
+sealed class TypeNames(bool qualified = false) : ISignatureTypeProvider<string, object>
 {
-    public string GetPrimitiveType(PrimitiveTypeCode code) => code.ToString();
-    public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte kind) => reader.GetString(reader.GetTypeDefinition(handle).Name);
-    public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte kind) => reader.GetString(reader.GetTypeReference(handle).Name);
+    public string GetPrimitiveType(PrimitiveTypeCode code) => (qualified ? "System." : "") + code;
+    public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte kind)
+    {
+        var type = reader.GetTypeDefinition(handle);
+        var parent = type.GetDeclaringType();
+        return qualified && !parent.IsNil
+            ? GetTypeFromDefinition(reader, parent, kind) + "+" + reader.GetString(type.Name)
+            : Name(reader, type.Namespace, type.Name);
+    }
+    public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte kind)
+    {
+        var type = reader.GetTypeReference(handle);
+        return qualified && type.ResolutionScope.Kind == HandleKind.TypeReference
+            ? GetTypeFromReference(reader, (TypeReferenceHandle)type.ResolutionScope, kind) + "+" + reader.GetString(type.Name)
+            : Name(reader, type.Namespace, type.Name);
+    }
+    private string Name(MetadataReader reader, StringHandle space, StringHandle name) =>
+        (qualified && !space.IsNil ? reader.GetString(space) + "." : "") + reader.GetString(name);
     public string GetTypeFromSpecification(MetadataReader reader, object context, TypeSpecificationHandle handle, byte kind) => reader.GetTypeSpecification(handle).DecodeSignature(this, context);
     public string GetGenericInstantiation(string genericType, ImmutableArray<string> arguments) => genericType + "<" + string.Join(",", arguments) + ">";
     public string GetSZArrayType(string type) => type + "[]";

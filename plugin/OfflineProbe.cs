@@ -10,7 +10,7 @@ using HarmonyLib;
 using UnityEngine;
 
 #if SOLOSTONE_RELEASE
-[BepInPlugin("solostone.plugin", "SoloStone", "0.5.0")]
+[BepInPlugin("solostone.plugin", "SoloStone", "0.6.0")]
 #else
 [BepInPlugin("local.hs.native.ui.probe", "Hearthstone Native UI Probe", "0.0.1")]
 #endif
@@ -196,13 +196,15 @@ public sealed class OfflineProbe : BaseUnityPlugin
             using (var socket = new TcpClient())
             {
                 var attempt = socket.BeginConnect(address, 443, null, null);
+                SocketError result = SocketError.TimedOut;
                 if (attempt.AsyncWaitHandle.WaitOne(1500))
                 {
-                    try { socket.EndConnect(attempt); } catch (SocketException) { }
+                    try { socket.EndConnect(attempt); result = SocketError.Success; } catch (SocketException e) { result = e.SocketErrorCode; }
                 }
-                if (socket.Connected)
+                // Under Wine (Linux) there is no firewall to block the copy: the launcher's network namespace has no route at all, and only that passes.
+                if (socket.Connected || (wine && result != SocketError.NetworkUnreachable))
                 {
-                    Logger.LogFatal("NETWORK CANARY CONNECTED " + address);
+                    Logger.LogFatal("NETWORK CANARY " + (socket.Connected ? "CONNECTED " : "NOT UNREACHABLE (" + result + ") ") + address);
                     Application.Quit(41);
                     return;
                 }
@@ -328,7 +330,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         File.Move(marker + ".tmp", marker);
 #else
 #if !SOLOSTONE_INSTALLER
-        File.WriteAllText(Path.Combine(Reports, "plugin-loaded.txt"), runId + "\n" + identity + "\n" + DateTime.UtcNow.ToString("o"));
+        ProfileStartupStatus.WriteLaunchMarker(Path.Combine(Reports, "plugin-loaded.txt"), runId + "\n" + identity + "\n" + DateTime.UtcNow.ToString("o"));
 #endif
 #endif
     }
@@ -376,7 +378,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
 #if SOLOSTONE_INSTALLER
             // The launcher's health check: this release runs on this client, checks included. It waits for this file.
             string marker = launch.RunId + "\n" + WindowsIdentity.GetCurrent().Name + "\n" + DateTime.UtcNow.ToString("o");
-            InstallerRuntime.Prepare(() => File.WriteAllText(Path.Combine(Reports, "plugin-loaded.txt"), marker));
+            InstallerRuntime.Prepare(() => ProfileStartupStatus.WriteLaunchMarker(Path.Combine(Reports, "plugin-loaded.txt"), marker));
 #endif
         }
         catch (Exception error) { Fatal(error); }

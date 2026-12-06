@@ -38,15 +38,14 @@ namespace SabberStoneCore.Actions
 				if (EitherSideRules.Supports(source.Card) && !EitherSideRules.Valid(c, source, target, zonePosition, chooseOne)) return false;
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
-                if (source.Card.IsSecret && c.SecretZone.ModernQuests.Count != 0 && c.SecretZone.IsFull) return false;
-                if (source.Card.IsQuest && (QuestDefinition.TryGet(source.Card.AssetId, out _) || c.SecretZone.ModernQuests.Count != 0)
-                    && !QuestRules.CanInstall(c, source.Card)) return false;
+                if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
                 if (PrepareRules.BlocksPlay(source)) return false;
                 if (PlayLockRules.BlocksPlay(source)) return false;
                 if (target != null && !(target is ICharacter) &&
                     !LocationRules.TargetsLocations(source.Card)) return false;
                 if (LocationRules.TargetsLocations(source.Card) &&
                     !LocationRules.ValidPlayTarget(c, source.Card, target)) return false;
+				if (GetPlayBranch(source, chooseOne) == null) return false;
 				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.PlayCard, c.Game, source);
 				// Preplay Phase : check the given source is playable
 				if (!skipPrePhase)
@@ -215,8 +214,8 @@ namespace SabberStoneCore.Actions
 					return false;
 				}
 
-				// set choose one option
-				IPlayable subSource = chooseOne > 0 && source[GameTag.CHOOSE_BOTH] == 0 && !EitherSideRules.Supports(source.Card) ? source.ChooseOnePlayables[chooseOne - 1] : source;
+				IPlayable subSource = GetPlayBranch(source, chooseOne);
+				if (subSource == null) return false;
 
 				// check if we can play this card and the target is valid
 				if (!source.IsPlayableByPlayer || !subSource.IsPlayableByCardReq || !(LocationRules.TargetsLocations(subSource.Card)
@@ -228,6 +227,13 @@ namespace SabberStoneCore.Actions
 
 				return true;
 			};
+
+		private static IPlayable GetPlayBranch(IPlayable source, int chooseOne)
+		{
+			if (!source.ChooseOne || UsesChooseBoth(source) || EitherSideRules.Supports(source.Card)) return source;
+			var branches = source.ChooseOnePlayables;
+			return branches != null && chooseOne >= 1 && chooseOne <= branches.Length ? branches[chooseOne - 1] : null;
+		}
 
         public static Func<Controller, IPlayable, bool> PayPhase
             => (c, source) => CostRules.CommitPayment(c, source, CostRules.Quote(c, source));
@@ -272,13 +278,13 @@ namespace SabberStoneCore.Actions
 				c.SetasideZone.Add(oldHero);
 				//oldHero[GameTag.REVEALED] = 1;
 				//c[GameTag.HERO_ENTITY] = hero.Id;
-				hero.Weapon = oldHero.Weapon;
 				c.SetasideZone.Add(oldHero.HeroPower);
 				hero.HeroPower = (HeroPower) Entity.FromCard(c, Cards.GetHeroPower(hero.Card[GameTag.HERO_POWER]),
                     new EntityData { [GameTag.CREATOR] = hero.Id });
 				HeroSwapRules.ActivateHeroPowerTrigger(hero);
 
 				c.Hero = hero;
+                hero.InheritWeapon(oldHero);
                 c.HeroId = hero.Id;
                 PlayerboundHeroTags.Give(hero, playerbound);
                 CorpseRules.CarryPlayerDeathrattle(oldHero, hero);
