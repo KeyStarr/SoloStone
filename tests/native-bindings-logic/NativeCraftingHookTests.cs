@@ -54,6 +54,7 @@ internal static partial class NativeCrafting
         NativeUIProbe.Active = true;
         batch = null; closing = false; closingHadPending = false; closingPendingCardId = null;
         massResponse = null; massCompleting = massListenersFailed = massRefreshErrorShown = false;
+        massPreviewIncomplete = false; massPreviewed = null;
         Attempts.Clear(); Failures.Clear(); Popups.Clear(); log.Errors.Clear(); PublishedDust = -1;
         NativeUIProbe.RewardProfile = new LocalProfile();
         CraftingManager.Instance = new();
@@ -989,7 +990,7 @@ internal static partial class NativeCrafting
         Assert(ledger.Commits == 1 && ledger.DustBalance == 3420 && ledger.OwnedCount(classicLegendary) == 1 && ledger.OwnedCount(classicCommon) == 2,
             "CommitMass dust delta (2420) matches PreviewMass exactly");
 
-        // Missing CollectibleCard in CollectionManager fails closed (clears preview + disables button instead of partial preview).
+        // Missing CollectibleCard in CollectionManager fails closed (clears preview, stays disabled after MassUnblocked, and refuses CommitMass).
         ledger = ResetHooks();
         ledger.Counts[classicLegendary] = 4;
         ledger.Counts[classicCommon] = 3;
@@ -1000,6 +1001,26 @@ internal static partial class NativeCrafting
         PreviewMass(MassDisenchant.Get(), ref previewList);
         Assert(previewList.Count == 0 && !MassDisenchant.Get().m_disenchantButton.Enabled,
             "PreviewMass fails closed when a ledger extra has no CollectibleCard in CollectionManager");
+        MassUnblocked(false);
+        Assert(!MassDisenchant.Get().m_disenchantButton.Enabled,
+            "MassUnblocked keeps button disabled after an incomplete preview");
+        CommitMass();
+        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicLegendary) == 4 && ledger.OwnedCount(classicCommon) == 3 && Popups.Count == 1,
+            "CommitMass refuses to sell behind an incomplete preview");
+
+        // Stale preview mismatch: ledger changes between PreviewMass and CommitMass -> CommitMass refuses instead of selling unpreviewed cards.
+        ledger = ResetHooks();
+        ledger.Counts[classicCommon] = 3;
+        previewList = new List<CollectibleCard> {
+            new() { CardId = classicCommon, PremiumType = TAG_PREMIUM.NORMAL, OwnedCount = 3, DefaultMaxCopiesPerDeck = 2 }
+        };
+        MassDisenchant.Get().m_disenchantButton.SetEnabled(true);
+        PreviewMass(MassDisenchant.Get(), ref previewList);
+        Assert(previewList.Count == 1 && MassDisenchant.Get().m_disenchantButton.Enabled, "initial preview valid");
+        ledger.Counts[classicLegendary] = 4; // unpreviewed extra added before commit
+        CommitMass();
+        Assert(ledger.Commits == 0 && ledger.OwnedCount(classicLegendary) == 4 && ledger.OwnedCount(classicCommon) == 3 && Popups.Count == 1,
+            "CommitMass refuses when ledger extras no longer match the displayed preview");
 
         // Golden-only Classic duplicates: neither mass selection nor PreviewMass nor HasMassExtras lights up.
         ledger = ResetHooks();

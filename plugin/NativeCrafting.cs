@@ -28,6 +28,8 @@ internal static class NativeCrafting
     private static string closingPendingCardId;
     private static bool massCompleting, massListenersFailed;
     private static bool massRefreshErrorShown;
+    private static bool massPreviewIncomplete;
+    private static Dictionary<string, int> massPreviewed;
     private static Network.MassDisenchantResponse massResponse;
     private static bool Enabled => NativeUIProbe.Active && CraftingLedgerRegistry.Current != null;
     internal static bool PresentationBusy
@@ -730,6 +732,8 @@ internal static class NativeCrafting
         var ledger = CraftingLedgerRegistry.Current;
         if (ledger.PackRevealPending)
         {
+            massPreviewIncomplete = false;
+            massPreviewed = new Dictionary<string, int>(StringComparer.Ordinal);
             __0 = new List<CollectibleCard>();
             SafeStep("mass preview button", () => __instance.m_disenchantButton.SetEnabled(false));
             return;
@@ -759,6 +763,10 @@ internal static class NativeCrafting
             LocalCrafting.TryGetPrice(card.CardId, out _, out int sell);
             return new KeyValuePair<int, int>(card.IsCraftableDisenchantCount, sell);
         }), ledger.DustBalance, out amount);
+        massPreviewIncomplete = incomplete;
+        massPreviewed = valid && amount > 0
+            ? preview.ToDictionary(card => card.CardId, card => card.IsCraftableDisenchantCount, StringComparer.Ordinal)
+            : new Dictionary<string, int>(StringComparer.Ordinal);
         // Empty input resets the native bars and total without running its unchecked int arithmetic.
         __0 = valid ? preview : new List<CollectibleCard>();
         if (incomplete) log.LogWarning("NATIVE_CRAFT mass preview missing native CollectibleCard for ledger extra.");
@@ -777,7 +785,7 @@ internal static class NativeCrafting
     private static bool HasMassExtras()
     {
         var ledger = CraftingLedgerRegistry.Current;
-        if (ledger.PackRevealPending) return false;
+        if (ledger.PackRevealPending || massPreviewIncomplete) return false;
         var owned = ledger.OwnedCounts();
         return TryMassTotals(GameUtils.GetAllCollectibleCardIds()
             .Where(id => LocalCrafting.TryGetPrice(id, out _, out _)).Select(id => {
@@ -802,8 +810,12 @@ internal static class NativeCrafting
         {
             if (closing || CraftingManager.Get()?.GetPendingClientTransaction()?.HasPendingTransactions() == true
                 || ledger.PackRevealPending) throw new InvalidOperationException("Finish the pending card view or pack reveal first.");
+            if (massPreviewIncomplete) throw new InvalidOperationException("Mass disenchant preview is incomplete. Reopen the collection and try again.");
             var preview = ledger.PlanMassDisenchant();
             if (preview == null || !preview.Ok) throw new InvalidOperationException(preview?.Error ?? "Mass disenchant refused.");
+            if (massPreviewed != null && (preview.Cards.Count != massPreviewed.Count
+                || preview.Cards.Any(card => !massPreviewed.TryGetValue(card.CardId, out int shown) || shown != checked(-card.CountDelta))))
+                throw new InvalidOperationException("Mass disenchant preview is out of date. Reopen the collection and try again.");
             ids = preview.Cards.Select(card => card.CardId).ToArray();
             if (!TryMassTotals(preview.Cards.Select(card => {
                 LocalCrafting.TryGetPrice(card.CardId, out _, out int sell);
@@ -847,7 +859,7 @@ internal static class NativeCrafting
                 else SafeStep("mass error popup", () => ShowError(errorMessage));
             }
         }
-        finally { massResponse = null; massCompleting = false; }
+        finally { massResponse = null; massCompleting = false; if (committed) { massPreviewed = null; massPreviewIncomplete = false; } }
         return false;
     }
 
