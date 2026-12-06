@@ -205,12 +205,16 @@ internal static class NativeTouchUiOption
         var touched = AccessTools.Field(typeof(InputManager), "m_touchedDownOnSmallHand");
         var show = AccessTools.Method(typeof(InputManager), "ShowPhoneHand", Type.EmptyTypes);
         var packClick = AccessTools.Method(typeof(GameOpenPack), "HandleClick", Type.EmptyTypes);
+        var cancel = AccessTools.Method(typeof(InputManager), "CancelOption", new[] { typeof(bool) });
         int save = code.FindIndex(op => op.LoadsField(pressed));
         int pack = code.FindIndex(op => op.Calls(packClick));
         int hit = pack + 2;
+        int cleanup = pack >= 0 && pack + 1 < code.Count && code[pack + 1].operand is Label target
+            ? code.FindIndex(op => op.labels.Contains(target)) : -1;
         if (save < 0 || save + 1 >= code.Count || code[save + 1].opcode != OpCodes.Stloc_0
             || pack <= save || pack != code.FindLastIndex(op => op.Calls(packClick)) || hit + 1 >= code.Count
             || (code[pack + 1].opcode != OpCodes.Br && code[pack + 1].opcode != OpCodes.Br_S)
+            || cleanup <= pack || cleanup + 4 >= code.Count || cancel == null || !code[cleanup + 4].Calls(cancel)
             || (code[hit].opcode != OpCodes.Ldloca_S && code[hit].opcode != OpCodes.Ldloca)
             || !code[hit + 1].Calls(AccessTools.PropertyGetter(typeof(RaycastHit), nameof(RaycastHit.transform)))
             || drag?.FieldType != typeof(bool) || touched?.FieldType != typeof(bool) || show?.ReturnType != typeof(void))

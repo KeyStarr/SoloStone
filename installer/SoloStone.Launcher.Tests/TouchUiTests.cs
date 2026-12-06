@@ -42,7 +42,8 @@ static partial class Program
         Check(Math.Abs(phoneBrand.X - margin) < .01f && Math.Abs(phoneBrand.Y - desktopBrand.Y) < .01f
             && phoneBrand.X < desktopBrand.X,
             "Phone UI moves the brand label to the top-left corner");
-        Check(Math.Abs(phoneFps.X - phoneBrand.X) < .01f && FpsCounterLayout.DirectlyBelow(phoneBrand, phoneFps, 800),
-            "FPS label stacks directly beneath the top-left Phone UI brand label");
+        Check(Math.Abs(phoneFps.X - phoneBrand.X) < .01f && FpsCounterLayout.DirectlyBelow(phoneBrand, phoneFps, 800, leftAligned: true)
+            && !FpsCounterLayout.DirectlyBelow(phoneBrand, phoneFps, 800),
+            "FPS label stacks directly beneath the top-left Phone UI brand label and aligns on the left edge");
     }
 }

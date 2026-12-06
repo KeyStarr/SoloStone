@@ -569,6 +569,7 @@ F	Assembly-CSharp	HistoryManager+BigCardEntry	m_waitForSecretSpell	*
 F	Assembly-CSharp	InputManager	m_dragging	System.Boolean
 F	Assembly-CSharp	InputManager	m_lastInputDrag	*
 F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	*
+F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_lastObjectTwoFingerDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_touchedDownOnSmallHand	*
 F	Assembly-CSharp	LocalOptions	m_path	*
@@ -2036,6 +2037,7 @@ M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	*
 M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	System.Void()
 M	Assembly-CSharp	InputCollection	GetMouseButton	System.Boolean(System.Int32)
 M	Assembly-CSharp	InputCollection	GetMousePosition	UnityEngine.Vector3()
+M	Assembly-CSharp	InputManager	CancelOption	(System.Boolean)
 M	Assembly-CSharp	InputManager	DropHeldSpellLikeCard	*
 M	Assembly-CSharp	InputManager	Get	InputManager()
 M	Assembly-CSharp	InputManager	GetBattlecrySourceCard	Card()

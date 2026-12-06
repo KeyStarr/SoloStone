@@ -70,10 +70,10 @@ internal static class FpsCounterLayout
     }
     internal static bool Overlap(FpsRect a, FpsRect b) =>
         a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
-    // `lower` is directly under `upper`: no overlap, a gap of at most a few pixels, aligned on the left or right edge.
-    internal static bool DirectlyBelow(FpsRect upper, FpsRect lower, int screenHeight) =>
+    // `lower` is directly under `upper`: no overlap, a gap of at most a few pixels, aligned on the expected edge.
+    internal static bool DirectlyBelow(FpsRect upper, FpsRect lower, int screenHeight, bool leftAligned = false) =>
         !Overlap(upper, lower) && lower.Y >= upper.Y + upper.Height - .01f && lower.Y - (upper.Y + upper.Height) <= Math.Max(2f, screenHeight * .01f)
-        && (Math.Abs(upper.X - lower.X) < .5f || Math.Abs((upper.X + upper.Width) - (lower.X + lower.Width)) < .5f);
+        && (leftAligned ? Math.Abs(upper.X - lower.X) < .5f : Math.Abs((upper.X + upper.Width) - (lower.X + lower.Width)) < .5f);
     // The test-control rect convention: normalized 1280x720, top-left origin (UiElement.X/Y/W/H).
     internal static float[] Normalized(FpsRect rect, int screenWidth, int screenHeight) => new[] {
         rect.X * 1280f / screenWidth, rect.Y * 720f / screenHeight, rect.Width * 1280f / screenWidth, rect.Height * 720f / screenHeight };

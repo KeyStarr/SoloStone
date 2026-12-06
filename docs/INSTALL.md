@@ -141,7 +141,7 @@ from the next match. Language and UI Mode apply on the next start. The other set
 
 - **Turn Timer** puts the burning rope on your turns.
 - **Legacy Handheld UI** makes mulligan cards and menu text larger on Desktop layout, for small screens.
-- **FPS Counter** shows the frame rate in the top-right corner.
+- **FPS Counter** shows the frame rate in the top-right corner (top-left on Phone layout).
 - **NPC Deck Guess (Experimental)** lets NPCs guess your deck from the cards you have played.
 - **Show Plain Cards** shows golden, diamond and signature cards in their normal version in matches, yours and the
   NPC's, and a golden hero portrait in its normal version too. Your collection, decks and packs keep them as they are.

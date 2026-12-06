@@ -13,6 +13,7 @@ site BlockingDiagnostics.Read | Property | (unknown type) # diagnostic: only log
 # Phone hand hit testing and Harmony-injected input fields
 row M UniversalInputManager GetInputHitInfo System.Boolean(UnityEngine.Camera,UnityEngine.LayerMask,UnityEngine.RaycastHit&,System.Boolean,System.Boolean) # NativeTouchUiOption.HitInfoMask delegate
 row F InputManager m_dragging System.Boolean # AfterMiniHandPress
+row F InputManager m_lastObjectMousedDown UnityEngine.GameObject # AfterMiniHandPress
 row F InputManager m_lastObjectTwoFingerDown UnityEngine.GameObject # AfterMiniHandPress
 row F UniversalInputManager m_isTouchMode System.Boolean # AfterUpdateIsTouchMode writes the saved Touch Controls preference
 
