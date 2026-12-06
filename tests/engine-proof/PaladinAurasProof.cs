@@ -112,8 +112,25 @@ internal static class PaladinAurasProof
         Generic.AddEnchantmentBlock(g, Cards.FromId("BE_143t2e"), auctioneer, aura);
         var avenge = (Spell)Play(g, p, "FP1_020");
         Core2026Proof.Check(p.UsedMana == avenge.Card.Cost && aura.Zone == p.SecretZone && p.SecretZone.IsFull
-            && avenge.Zone == p.GraveyardZone && avenge.ActivatedTrigger == null,
+            && avenge.Zone == p.GraveyardZone && avenge.ActivatedTrigger == null
+            && p.GraveyardZone.Count(entity => entity.Id == avenge.Id) == 1,
             "Auctioneer draws the fifth Aura before paid Avenge resolves and retires without a listener");
+
+        var rg = HeroDivineShieldProof.NewGame(true); var rp = rg.Player1;
+        for (int i = 0; i < 4; i++) Install(rp, "TIME_700");
+        var repeatAuctioneer = Play(rg, rp, "EX1_095");
+        Play(rg, rp, "TLC_836"); // Niri of the Crater repeats 1-Cost spells
+        var repeatAura = Entity.FromCard(rp, Cards.FromId("TIME_009t1"));
+        rp.DeckZone.PutOnTop(repeatAura);
+        Generic.AddEnchantmentBlock(rg, Cards.FromId("BE_143t2e"), repeatAuctioneer, repeatAura);
+        var repeatedAvenge = (Spell)Play(rg, rp, "FP1_020");
+        Core2026Proof.Check(repeatAura.Zone == rp.SecretZone && rp.SecretZone.IsFull
+            && repeatedAvenge.Zone == rp.GraveyardZone && repeatedAvenge.ActivatedTrigger == null
+            && rp.GraveyardZone.Count(entity => entity.Id == repeatedAvenge.Id) == 1,
+            "repeated fizzled Secret retires into the graveyard once");
+        var cloned = rg.CloneExact();
+        Core2026Proof.Check(cloned.Player1.GraveyardZone.Count(entity => entity.Id == repeatedAvenge.Id) == 1,
+            "cloned repeated fizzled Secret keeps a single graveyard entry");
     }
 
     private static void FullBoardExpiry()

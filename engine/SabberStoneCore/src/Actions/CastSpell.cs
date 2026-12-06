@@ -107,7 +107,7 @@ namespace SabberStoneCore.Actions
                 if (owner.HandZone.IsFull) { spell[RetainedWaiting] = 1; owner.SetasideZone.Add(spell); }
                 else owner.HandZone.Add(spell);
             }
-            else owner.GraveyardZone.Add(spell);
+            else if (spell.Zone != owner.GraveyardZone) owner.GraveyardZone.Add(spell);
         }
 
         internal static IPlayable SpellTargetingProfile(Spell spell, int chooseOne) =>
@@ -183,8 +183,9 @@ namespace SabberStoneCore.Actions
                         reveal.Entity.Tags[GameTag.ZONE] = (int)Zone.GRAVEYARD;
                         game.PowerHistory.Add(reveal);
                     }
+                    bool newlyRetired = spell.Zone != c.SecretZone && spell.Zone != c.GraveyardZone;
                     if (spell.Zone != c.SecretZone) RetireResolvedSpell(c, spell);
-                    if (failedSecret && spell.Zone != c.SecretZone && game.History) game.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(spell));
+                    if (failedSecret && newlyRetired && game.History) game.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(spell));
                     historyCast?.Complete();
                     return;
                 }
