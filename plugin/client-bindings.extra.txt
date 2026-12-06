@@ -12,6 +12,7 @@ site BlockingDiagnostics.Read | Property | (unknown type) # diagnostic: only log
 
 # Native Classic picker and switcher
 row M DeckPickerTrayDisplay OnFormatTypePickerPopupEvent (System.String) # the Classic release uses the native popup event handler
+row M CollectionManagerDisplay CanPasteShareableDeck (ShareableDeck,System.String&) # Classic clipboard gate postfix
 row M AssetLoader LoadMaterial # Classic icon and badge loaded from the installed client
 row F CollectibleDisplay m_setFilterTray SetFilterTray # injected into the Classic set-filter patch
 row F DeckPickerTrayDisplay m_formatConfig System.Collections.Generic.Dictionary`2<VisualsFormatType,DeckPickerTrayDisplay+VisualFormatTypeConfig> # injected into the Classic tray setup patch

@@ -35,6 +35,7 @@ mode	M	Assembly-CSharp	CardTagDbfRecord	get_TagValue	System.Int32()
 mode	M	Assembly-CSharp	CollectiblePageManager	FilterByCardSets	System.Void(System.Collections.Generic.List`1<TAG_CARD_SET>,System.Boolean)
 mode	M	Assembly-CSharp	CollectionManager	GetThemeShowing	(CollectionDeck)
 mode	M	Assembly-CSharp	CollectionManagerDisplay	AddStandardSetFilters	*
+mode	M	Assembly-CSharp	CollectionManagerDisplay	CanPasteShareableDeck	(ShareableDeck,System.String&)
 mode	M	Assembly-CSharp	CollectionManagerDisplay	CanPasteShareableDeck	*
 mode	M	Assembly-CSharp	CollectionManagerDisplay	SetFilterCallback	*
 mode	M	Assembly-CSharp	CollectionPageManager	UpdateFiltersForDeck	*
@@ -51,7 +52,9 @@ mode	M	Assembly-CSharp	DeckPickerTrayDisplay	OnFormatTypePickerPopupEvent	(Syste
 recipes	M	Assembly-CSharp	DeckTemplateDbfRecord	get_DeckId	System.Int32()
 recipes	M	Assembly-CSharp	DeckTemplateDbfRecord	get_FormatType	Assets.DeckTemplate+FormatType()
 recipes	M	Assembly-CSharp	DeckTemplateDbfRecord	get_SortOrder	System.Int32()
+mode	M	Assembly-CSharp	EntityBase	GetClasses	System.Void(System.Collections.Generic.IList`1<TAG_CLASS>)
 mode	M	Assembly-CSharp	GameDbfIndex	GetCardSet	CardSetDbfRecord(TAG_CARD_SET)
+mode	M	Assembly-CSharp	GameUtils	HasUnlockedClass	System.Boolean(TAG_CLASS)
 mode	M	Assembly-CSharp	GameUtils	IsFormatPlayable	(VisualsFormatType)
 decoration	M	Assembly-CSharp	Hearthstone.DataModels.RankedPlayDataModel	get_FormatType	PegasusShared.FormatType()
 mode	M	Assembly-CSharp	Hearthstone.UI.PopupRoot	ApplyPopupRendering	*

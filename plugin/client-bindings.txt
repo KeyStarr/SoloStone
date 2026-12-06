@@ -1185,6 +1185,7 @@ M	Assembly-CSharp	CollectionManager	UpdateFavoriteHero	System.Void(TAG_CLASS,Sys
 M	Assembly-CSharp	CollectionManager+DelOnAllDeckContents	Invoke	System.Void()
 M	Assembly-CSharp	CollectionManager+OnMassDisenchant	Invoke	System.Void(System.Int32)
 M	Assembly-CSharp	CollectionManagerDisplay	AddStandardSetFilters	*
+M	Assembly-CSharp	CollectionManagerDisplay	CanPasteShareableDeck	(ShareableDeck,System.String&)
 M	Assembly-CSharp	CollectionManagerDisplay	CanPasteShareableDeck	*
 M	Assembly-CSharp	CollectionManagerDisplay	CreateDeckFromClipboard	*
 M	Assembly-CSharp	CollectionManagerDisplay	Exit	*

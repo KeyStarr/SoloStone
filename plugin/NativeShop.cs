@@ -1675,10 +1675,10 @@ internal static class NativeShop
     private static void PrepareColdStartOffers()
     {
         if (seeded) return;
-        bool unusable;
-        try { unusable = NativeShopPurchase.Products.Any(p => !NativeEntryValid(p)); }
-        catch (Exception) { unusable = true; }
-        if (unusable) NativeShopPurchase.Seed(NativeEntryValid, Refuse);
+        bool needSeed;
+        try { needSeed = !NativeShopPurchase.Products.Any(p => p.Kind == "Pack") || NativeShopPurchase.Products.Any(p => !NativeEntryValid(p)); }
+        catch (Exception) { needSeed = true; }
+        if (needSeed) NativeShopPurchase.Seed(NativeEntryValid, Refuse);
     }
     private static string EvaluatePackPrerequisite()
     {

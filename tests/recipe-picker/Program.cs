@@ -208,12 +208,13 @@ try
                 && profile.NextCustomDeckId == next, stage + " failure preserves draft bytes and allocator");
         }
         profile.CommitFailure = null;
+        int initialVisible = profile.CustomDecks.Count;
         var saved = profile.SaveDeckFromRecipe(recipe.Id, pending, id);
         Check(saved.Id == id && saved.SourceRecipeId == recipe.Id && saved.Cards.SequenceEqual(pending.Cards)
-            && profile.CustomDecks.Count == 1 && profile.NextCustomDeckId == next, "recipe replaces draft atomically without extra slot or ID");
+            && profile.CustomDecks.Count == initialVisible && profile.NextCustomDeckId == next, "recipe replaces draft atomically without extra slot or ID");
         Check(!profile.IsDeckComplete(id), "missing recipe cards remain saved and block play");
         profile.SaveDeckFromRecipe(recipe.Id, pending, id);
-        Check(profile.CustomDecks.Count == 1 && profile.NextCustomDeckId == next, "retry cannot duplicate deck");
+        Check(profile.CustomDecks.Count == initialVisible && profile.NextCustomDeckId == next, "retry cannot duplicate deck");
         profile.SaveDraft(id, saved.Name, saved.Hero, saved.Cards.Skip(1), saved.SortOrder, saved.Sideboards);
         Check(profile.GetDraft(id).SourceRecipeId == recipe.Id, "ordinary editor save retains recipe provenance");
         Reject(() => profile.SaveDeckFromRecipe(recipe.Id, pending, id), "choosing again cannot overwrite an edited deck");

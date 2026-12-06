@@ -536,6 +536,33 @@ static partial class Program
             && unreadableAuto.Code==unreadableCode && unreadableAuto.Engine().JournalActive,
             "unreadable save blocks auto-rollback instead of downgrading blindly");
 
+        // A locked save during a failed first start also blocks auto-rollback because its schema cannot be read.
+        var lockedAuto=NewFixture(temp,profile:ProfileXml(18),saveSchema:18);
+        Check(Update(lockedAuto,"2.0.0",19).Outcome==UpdateOutcome.Swapped,"swap before locked save test");
+        string lockedCode=lockedAuto.Code;
+        using(new FileStream(Path.Combine(lockedAuto.Saves,"profile.xml.lock"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) {
+            var lockedHealth=lockedAuto.Engine().ReportHealth(HealthOutcome.RetryLater,"timed out");
+            Check(!lockedHealth.Restored && lockedHealth.Message!=null && lockedHealth.Message.Contains("could not be checked")
+                && lockedAuto.Code==lockedCode && lockedAuto.Engine().JournalActive,
+                "locked save blocks auto-rollback when schema cannot be read");
+        }
+
+        // A subsequent failed replacement update after a refused V18->V19 rollback keeps V19 instead of undoing to V18.
+        var replaceFail=NewFixture(temp,profile:ProfileXml(18),saveSchema:18);
+        Check(Update(replaceFail,"2.0.0",19).Outcome==UpdateOutcome.Swapped,"swap to V19 before replacement update test");
+        string replaceV19Code=replaceFail.Code;
+        string replaceSavePath=Path.Combine(replaceFail.Saves,"profile.xml");
+        File.WriteAllText(replaceSavePath,ProfileXml(19).Replace("</LocalProfileData>","<PlayMode>classic</PlayMode></LocalProfileData>"));
+        Check(!replaceFail.Engine().ReportHealth(HealthOutcome.RetryLater,"timed out").Restored && replaceFail.Engine().JournalActive,
+            "V19 kept after first-start timeout");
+        var rel201=BuildRelease(replaceFail,"2.0.1",19);
+        replaceFail.Engine().Stage(ZipOf(replaceFail,"2.0.1"),rel201);
+        Directory.Delete(Path.Combine(replaceFail.Engine().StagedApp("2.0.1"),"payload"),true);
+        var failedReplace=replaceFail.Engine().FinishSwap("2.0.1");
+        Check(failedReplace.Outcome==UpdateOutcome.Failed && replaceFail.Code==replaceV19Code
+            && !replaceFail.Engine().JournalActive && File.ReadAllText(replaceSavePath).Contains("<Version>19</Version>"),
+            "failed replacement update keeps compatible V19 installation instead of reverting binaries to V18");
+
         // Newest backup too new for the previous version: the older one is offered, and with none left nothing is.
         var k=NewFixture(temp); Check(Update(k,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); k.Engine().ReportHealth(HealthOutcome.Confirmed,null);
         string oldest=new Backups(k.Root).List().Single().Id;

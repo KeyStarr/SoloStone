@@ -9,15 +9,22 @@ internal static partial class NativeUIProbe
         PublishBoosters();
         if (receipt.Granted.Cards.Count != 0)
         {
-            var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable during shop commit");
-            AddNativeGrants(NativeUIProjection.ShopGrantCounts(Profile.Collection, receipt.Granted.Cards.Select(card => card.CardId),
-                id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL)));
+            var visibleGrants = receipt.Granted.Cards.Select(card => card.CardId)
+                .Where(id => Profile.Collection.ContainsKey(id)).ToArray();
+            if (visibleGrants.Length != 0)
+            {
+                var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable during shop commit");
+                AddNativeGrants(NativeUIProjection.ShopGrantCounts(Profile.Collection, visibleGrants,
+                    id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL)));
+            }
         }
         if (receipt.Granted.DeckId.HasValue)
         {
             var saved = Profile.GetDraft(receipt.Granted.DeckId.Value);
             if (saved == null)
                 log?.LogWarning("NATIVE_SHOP purchase replay skipped projection for deleted deck " + receipt.Granted.DeckId.Value);
+            else if (saved.Format == LocalProfile.ClassicFormat && !FairPackRules.IsKnown(FairPackRules.Classic))
+                log?.LogWarning("NATIVE_SHOP purchase replay skipped projection for dormant Classic deck " + saved.Id);
             else
             {
                 if (!decks.ContainsKey(saved.Id))

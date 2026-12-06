@@ -408,12 +408,16 @@ partial class NativeBundleHarness
                 && NativeShopPurchase.Products.Any(p => p.Id == standardPack.Id)
                 && refusals.Count > refusalsBefore,
                 "cold-start shop excludes Classic pack with missing StorePrefab instead of timing out the whole shop");
-            GameDbf.Booster.MissingStorePrefab.Add(FairPackRules.NativeBoosterId(standardPack.PackType));
+            foreach (var p in LocalShop.Default.Products.Where(p => p.Kind == "Pack"))
+                GameDbf.Booster.MissingStorePrefab.Add(FairPackRules.NativeBoosterId(p.PackType));
             NativeShopPurchase.Seed(null, null);
             PrepareColdStartOffers();
             check(EvaluatePackPrerequisite() != null,
                 "cold-start shop still fails closed when no usable pack offers remain");
             GameDbf.Booster.MissingStorePrefab.Clear();
+            PrepareColdStartOffers();
+            check(EvaluatePackPrerequisite() == null && NativeShopPurchase.Products.Any(p => p.Id == standardPack.Id),
+                "cold-start shop recovers pack offers from full catalogue once boosters become usable");
             seeded = prevSeeded;
             NativeShopPurchase.Seed(NativeEntryValid, null);
         }

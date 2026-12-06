@@ -33,15 +33,14 @@ internal static partial class NativeUIProbe
         if (!active || __result || __0 == null || __0.FormatType != FormatType.FT_CLASSIC) return;
         try
         {
+            if (CollectionManager.Get()?.IsInEditMode() == true) return;
             bool classicSupported = ClassicCompatibility.Enabled && LocalDecks.ClassicStarters.Count != 0;
             bool isCollection = SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.COLLECTIONMANAGER;
             var heroClasses = new List<TAG_CLASS>();
             DefLoader.Get()?.GetEntityDef(__0.HeroCardDbId, true)?.GetClasses(heroClasses);
             bool heroUnlocked = heroClasses.Count > 0 && heroClasses.All(GameUtils.HasUnlockedClass);
-            bool duplicateEditedDeck = CollectionManager.Get()?.IsInEditMode() == true
-                && CollectionManager.Get().GetEditedDeck()?.GetShareableDeck()?.Equals(__0) == true;
             if (!NativeDeckCodeImport.AllowClassicClipboardGate(classicSupported, isCollection, __0.FormatType == FormatType.FT_CLASSIC, __1,
-                GameStrings.Get("GLUE_COLLECTION_DECK_CLASSIC_INVALID"), heroUnlocked, duplicateEditedDeck)) return;
+                GameStrings.Get("GLUE_COLLECTION_DECK_CLASSIC_INVALID"), heroUnlocked, false)) return;
             __1 = string.Empty;
             __result = true;
         }
