@@ -3,9 +3,9 @@ using SabberStoneCore.Model;
 
 internal static class CoreCouplingSourceCheck
 {
-    // At 8dc205f4 there were 1343 literal occurrences; Godfrey's discount removes one.
-    private const int CardIdLimit = 1342;
-    private const int ClientSetReferenceLimit = 36;
+    // Re-baselined on main after Classic mode, #396, and #391 landed (Godfrey's discount still removes one).
+    private const int CardIdLimit = 1388;
+    private const int ClientSetReferenceLimit = 38;
     private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 
     [GroupProof("core-coupling")]
