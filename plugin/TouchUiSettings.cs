@@ -1,3 +1,4 @@
+using System;
 using BepInEx.Configuration;
 
 internal sealed class TouchUiSettings
@@ -18,17 +19,22 @@ internal sealed class TouchUiSettings
     }
 
     internal void Set(string value) => Save(mode, TouchUiMode.Parse(value));
-    internal void SetTouchControls(bool value) => Save(touchControls, value);
+    internal void SetTouchControls(bool value, Action<bool> apply) => Save(touchControls, value, apply);
 
-    private void Save<T>(ConfigEntry<T> entry, T value)
+    private void Save<T>(ConfigEntry<T> entry, T value, Action<T> apply = null)
     {
         T previous = entry.Value;
         bool automatic = file.SaveOnConfigSet;
         try
         {
             file.SaveOnConfigSet = false;
-            entry.Value = value;
-            try { file.Save(); }
+            try
+            {
+                // The native touch-mode postfix reads this setting during apply. Persist it only after apply succeeds.
+                entry.Value = value;
+                apply?.Invoke(value);
+                file.Save();
+            }
             catch { entry.Value = previous; throw; }
         }
         finally { file.SaveOnConfigSet = automatic; }

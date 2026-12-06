@@ -566,8 +566,10 @@ F	Assembly-CSharp	HistoryManager	m_pendingBigCardEntry	*
 F	Assembly-CSharp	HistoryManager	m_showingBigCard	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_finishedCallback	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_waitForSecretSpell	*
+F	Assembly-CSharp	InputManager	m_dragging	System.Boolean
 F	Assembly-CSharp	InputManager	m_lastInputDrag	*
 F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	*
+F	Assembly-CSharp	InputManager	m_lastObjectTwoFingerDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_touchedDownOnSmallHand	*
 F	Assembly-CSharp	LocalOptions	m_path	*
 F	Assembly-CSharp	MassDisenchant	m_disenchantButton	NormalButton
@@ -746,6 +748,7 @@ F	Assembly-CSharp	SubSpellController+SubSpellInstance	SpellInstance	*
 F	Assembly-CSharp	SubSpellController+SubSpellInstance	SubSpellStartTask	*
 F	Assembly-CSharp	SwitchFormatButton	m_buttonRenderer	UnityEngine.MeshRenderer
 F	Assembly-CSharp	SwitchFormatButton	m_visualsFormatType	VisualsFormatType
+F	Assembly-CSharp	TargetReticleManager	SHOW_DAMAGE_INDICATOR_ON_ENTITY	*
 F	Assembly-CSharp	TavernTicketDisplay	m_widget	Hearthstone.UI.Widget
 F	Assembly-CSharp	TooltipPanel	BOX_SCALE	PlatformDependentValue`1<System.Single>
 F	Assembly-CSharp	TooltipZone	m_tooltipDirection	TooltipZone+TooltipLayoutDirection
@@ -768,6 +771,7 @@ F	Assembly-CSharp	UniversalInputManager	IsTouchDevice	PlatformDependentValue`1<S
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	*
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	PlatformDependentValue`1<System.Boolean>
 F	Assembly-CSharp	UniversalInputManager	m_gameDialogActiveCount	*
+F	Assembly-CSharp	UniversalInputManager	m_isTouchMode	System.Boolean
 F	Assembly-CSharp	UniversalInputManager	m_mousePosition	*
 F	Assembly-CSharp	UniversalInputManager+TextInputParams	m_alignment	*
 F	Assembly-CSharp	UniversalInputManager+TextInputParams	m_canceledCallback	UniversalInputManager+TextInputCanceledCallback
@@ -1631,6 +1635,7 @@ M	Assembly-CSharp	GameState	IsGameOver	System.Boolean()
 M	Assembly-CSharp	GameState	IsGameOverNowOrPending	System.Boolean()
 M	Assembly-CSharp	GameState	IsGameReseting	System.Boolean()
 M	Assembly-CSharp	GameState	IsInChoiceMode	System.Boolean()
+M	Assembly-CSharp	GameState	IsInReverseTargetMode	System.Boolean()
 M	Assembly-CSharp	GameState	IsInSubOptionMode	System.Boolean()
 M	Assembly-CSharp	GameState	IsInTargetMode	System.Boolean()
 M	Assembly-CSharp	GameState	IsLocalSidePlayerTurn	System.Boolean()
@@ -2645,6 +2650,7 @@ M	Assembly-CSharp	RewardUtils	GetNextHeroLevelRewardText	*
 M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.String&) | M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&)
 M	Assembly-CSharp	RewardUtils	RewardItemTypeToCurrencyType	CurrencyType(RewardItemType)
 M	Assembly-CSharp	RewardUtils	ShowReward	(UserAttentionBlocker,Reward,System.Boolean,UnityEngine.Vector3,UnityEngine.Vector3,AnimationUtil+DelOnShownWithPunch,System.Object)
+M	Assembly-CSharp	RewindUIManager	get_IsShowingRewindUI	System.Boolean()
 M	Assembly-CSharp	SPJEntryButton	Awake	*
 M	Assembly-CSharp	SPJEntryButton	ShowButton	*
 M	Assembly-CSharp	SPJEntryButton	ShowSpj	*
@@ -2855,6 +2861,7 @@ M	Assembly-CSharp	UnityTouchScreenService	GetBatteryMode	*
 M	Assembly-CSharp	UniversalInputManager	CancelTextInput	System.Void(UnityEngine.GameObject,System.Boolean)
 M	Assembly-CSharp	UniversalInputManager	Get	UniversalInputManager()
 M	Assembly-CSharp	UniversalInputManager	GetInputHitInfo	*
+M	Assembly-CSharp	UniversalInputManager	GetInputHitInfo	System.Boolean(UnityEngine.Camera,UnityEngine.LayerMask,UnityEngine.RaycastHit&,System.Boolean,System.Boolean)
 M	Assembly-CSharp	UniversalInputManager	GetInputText	System.String()
 M	Assembly-CSharp	UniversalInputManager	IsDialogActive	System.Boolean()
 M	Assembly-CSharp	UniversalInputManager	IsTextInputActive	System.Boolean()
@@ -3939,6 +3946,7 @@ T	Assembly-CSharp	RewardItemType
 T	Assembly-CSharp	RewardPackage		
 T	Assembly-CSharp	RewardPopups		
 T	Assembly-CSharp	RewardUtils		
+T	Assembly-CSharp	RewindUIManager		
 T	Assembly-CSharp	RuleInvalidReason		
 T	Assembly-CSharp	SceneMgr		
 T	Assembly-CSharp	SceneMgr+Mode		
@@ -4006,6 +4014,7 @@ T	Assembly-CSharp	TAG_CLASS
 T	Assembly-CSharp	TAG_PREMIUM		
 T	Assembly-CSharp	TAG_RARITY		
 T	Assembly-CSharp	TAG_ZONE		
+T	Assembly-CSharp	TargetReticleManager		
 T	Assembly-CSharp	TavernTicketDisplay		
 T	Assembly-CSharp	TextUtils		
 T	Assembly-CSharp	TextUtils+TransformCardTextParams		

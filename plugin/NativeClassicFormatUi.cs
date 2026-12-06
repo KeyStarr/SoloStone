@@ -207,6 +207,7 @@ internal static class NativeClassicFormatUi
         private SwitchFormatButton button;
         private MeshRenderer owner;
         private Material classic, previousBadge;
+        private bool replacedBadge, replacedMesh;
         private Renderer yearOverlay;
         private bool yearWasEnabled;
         private MeshFilter badgeMesh;
@@ -225,9 +226,10 @@ internal static class NativeClassicFormatUi
         {
             enabled = false;
             if (owner == null || owner != renderer) return;
-            if (owner.sharedMaterial == classic) owner.sharedMaterial = previousBadge;
+            if (replacedBadge && owner.sharedMaterial == classic) owner.sharedMaterial = previousBadge;
             if (yearOverlay != null) yearOverlay.enabled = yearWasEnabled;
-            if (badgeMesh != null && previousMesh != null) badgeMesh.sharedMesh = previousMesh;
+            if (replacedMesh && badgeMesh != null) badgeMesh.sharedMesh = previousMesh;
+            replacedBadge = replacedMesh = false;
             button = null;
             owner = null;
             classic = null;
@@ -255,6 +257,7 @@ internal static class NativeClassicFormatUi
             {
                 previousBadge = owner.sharedMaterial;
                 owner.sharedMaterial = classic;
+                replacedBadge = true;
             }
             if (yearOverlay == null || classicSourceMesh == null)
             {
@@ -277,6 +280,7 @@ internal static class NativeClassicFormatUi
             {
                 previousMesh = badgeMesh.sharedMesh;
                 badgeMesh.sharedMesh = classicSourceMesh;
+                replacedMesh = true;
             }
         }
     }

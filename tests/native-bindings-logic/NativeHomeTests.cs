@@ -1,3 +1,5 @@
+global using SceneMgr = NativeMatchmakingBoundary.SceneMgr;
+
 // Test only the adapter's effects; pinned native signatures are checked in Program.cs.
 internal static class NativeHomeTests
 {
@@ -290,6 +292,14 @@ internal static class NativeHomeTests
         drawerParent.Children.Add(journalSlot);
         foreach (var slot in new[] { feats.m_StoreButton.transform.parent, feats.m_OpenPacksButton.transform.parent, feats.m_CollectionButton.transform.parent })
             slot.parent = drawerParent;
+        SceneMgr.Get().FirePreLoad(SceneMgr.Mode.TOURNAMENT);
+        try
+        {
+            NativeHomeUI.HideJournalLabels(feats, null);
+            Check(featsTemplate.IsDesiredHidden && !featsWidget.Events.Contains("ENABLE_INTERACTION"),
+                "refreshing the Journal label off Hub leaves its widget hidden");
+        }
+        finally { SceneMgr.Get().FirePreLoad(SceneMgr.Mode.HUB); }
         NativeHomeUI.HideJournalLabels(feats, null);
         Check(featsLabel.gameObject.activeSelf && featsLabel.Text == "Feats" && featsStore.Text == "Store" && !featsWidget.Hidden,
             "healthy Feats keeps the Journal slot visible and labels it Feats");

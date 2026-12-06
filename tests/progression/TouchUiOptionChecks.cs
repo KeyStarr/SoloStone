@@ -28,7 +28,10 @@ internal static class TouchUiOptionChecks
             file.SaveOnConfigSet = false;
             foreach (bool enabled in new[] { true, false })
             {
-                option.SetTouchControls(enabled);
+                option.SetTouchControls(enabled, value => {
+                    if (value != enabled || option.TouchControls != enabled)
+                        throw new Exception("Native apply must see the selected Touch Controls setting");
+                });
                 var saved = new ConfigFile(path, false);
                 if (saved.Bind("Display", "TouchControls", !enabled, "").Value != enabled
                     || option.TouchControls != enabled || file.SaveOnConfigSet)
@@ -38,6 +41,14 @@ internal static class TouchUiOptionChecks
                     throw new Exception("Reload did not preserve Touch Controls and the selected layout");
             }
             file.SaveOnConfigSet = true;
+            try
+            {
+                option.SetTouchControls(true, _ => throw new InvalidOperationException("apply failed"));
+                throw new Exception("Expected native apply failure");
+            }
+            catch (InvalidOperationException error) when (error.Message == "apply failed") { }
+            if (option.TouchControls || new TouchUiSettings(new ConfigFile(path, false)).TouchControls || !file.SaveOnConfigSet)
+                throw new Exception("Failed apply changed saved Touch Controls or config policy");
             // A directory at the config path forces Save to fail.
             File.Delete(path); Directory.CreateDirectory(path);
             try { option.Set(TouchUiMode.Phone); throw new Exception("Expected config write failure"); }
@@ -47,7 +58,7 @@ internal static class TouchUiOptionChecks
             foreach (bool automatic in new[] { true, false })
             {
                 file.SaveOnConfigSet = automatic;
-                try { option.SetTouchControls(true); throw new Exception("Expected config write failure"); }
+                try { option.SetTouchControls(true, _ => { }); throw new Exception("Expected config write failure"); }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
                 if (option.TouchControls || file.SaveOnConfigSet != automatic)
                     throw new Exception("Failed save changed Touch Controls or config policy");

@@ -488,7 +488,7 @@ internal static class NativeAchievements
                     Open();
                     return false;
                 case "SHOW_TOOLTIP":
-                    if (UniversalInputManager.Get()?.IsTouchMode() == true || UniversalInputManager.UsePhoneUI || !DrawerFeatsVisible(Box.Get()))
+                    if (UniversalInputManager.Get()?.IsTouchMode() == true || UniversalInputManager.UsePhoneUI || !NativeHomeUI.DrawerFeatsVisible(Box.Get()))
                     {
                         __instance.GetComponent<TooltipZone>()?.HideTooltip();
                         return false;
@@ -550,10 +550,8 @@ internal static class NativeAchievements
     }
 
     private static float nextDrawerCheck;
-
-    private static bool DrawerFeatsVisible(Box box) =>
-        box != null && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.IsInStateWithButtons()
-        && box.m_StoreButton != null && box.m_StoreButton.gameObject.activeInHierarchy;
+    private static Widget lastDrawerWidget;
+    private static bool lastDrawerVisible;
 
     private static void HideDrawerTooltip(Widget widget)
     {
@@ -570,11 +568,19 @@ internal static class NativeAchievements
         {
             Box box = Box.Get();
             var widget = box?.m_journalButtonWidget;
+            bool visible = widget != null && NativeHomeUI.DrawerFeatsVisible(box);
+            bool changed = widget != lastDrawerWidget || visible != lastDrawerVisible;
+            lastDrawerWidget = widget;
+            lastDrawerVisible = visible;
             if (widget == null) return;
-            if (!DrawerFeatsVisible(box))
+            if (!visible)
             {
-                HideDrawerTooltip(widget);
-                if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden) widget.Hide();
+                var template = (widget as WidgetInstance)?.Widget as WidgetTemplate;
+                if (changed || (template != null && !template.IsDesiredHidden))
+                {
+                    HideDrawerTooltip(widget);
+                    if (template != null) widget.Hide();
+                }
                 return;
             }
             if (Time.realtimeSinceStartup < nextDrawerCheck) return;

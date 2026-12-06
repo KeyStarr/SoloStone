@@ -82,8 +82,7 @@ internal static class NativeHomeUI
         // Offline the retail drawer logic hides the Journal widget (no journal data); show it whenever the drawer is up.
         var widget = box.m_journalButtonWidget;
         var template = (widget as WidgetInstance)?.Widget as WidgetTemplate;
-        if (widget != null && template != null && template.IsDesiredHidden && box.m_StoreButton != null
-            && box.m_StoreButton.gameObject.activeInHierarchy)
+        if (widget != null && template != null && template.IsDesiredHidden && DrawerFeatsVisible(box))
         {
             widget.Show();
             widget.TriggerEvent("ENABLE_INTERACTION");
@@ -397,6 +396,10 @@ internal static class NativeHomeUI
     // The Phone prefab draws the quill larger relative to its neighbouring drawer icons.
     private const float FeatsIconScale = 1.25f, PhoneFeatsIconScale = 0.7f;
     internal static float FeatsScaleFor(bool phoneUi) => phoneUi ? PhoneFeatsIconScale : FeatsIconScale;
+
+    internal static bool DrawerFeatsVisible(Box box) =>
+        box != null && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.IsInStateWithButtons()
+        && box.m_StoreButton != null && box.m_StoreButton.gameObject.activeInHierarchy;
 
     // Put the Journal widget in its drawer slot at the Store icon's offset within its own slot.
     private static void PlaceJournalWidget(Box box, Transform journal, Transform store)

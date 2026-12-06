@@ -14,6 +14,7 @@ internal static class NativeTouchUiOption
     private const int CardRaycastLayerMask = 1 << 8;
     private delegate bool HitInfoMask(UniversalInputManager input, Camera camera, LayerMask mask, out RaycastHit hit, bool ignorePriority, bool filteredOnly);
     private static readonly FieldInfo ResolvedField = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
+    private static readonly FieldInfo DamageIndicator = AccessTools.Field(typeof(TargetReticleManager), "SHOW_DAMAGE_INDICATOR_ON_ENTITY");
     private static readonly MethodInfo UpdateTouchModeMethod = AccessTools.Method(typeof(UniversalInputManager), "UpdateIsTouchMode", Type.EmptyTypes);
     private static TouchUiSettings settings;
     private static ManualLogSource log;
@@ -40,12 +41,15 @@ internal static class NativeTouchUiOption
             settings = new TouchUiSettings(file);
             running = settings.Mode;
             if (ResolvedField == null) throw new MissingFieldException("PlatformDependentValue<bool>", "resolved");
+            if (DamageIndicator?.FieldType != typeof(PlatformDependentValue<bool>))
+                throw new MissingFieldException("TargetReticleManager", "SHOW_DAMAGE_INDICATOR_ON_ENTITY");
             if (UpdateTouchModeMethod == null) throw new MissingMethodException("UniversalInputManager", "UpdateIsTouchMode");
             MethodInfo recompute = AccessTools.Method(typeof(PlatformSettings), "RecomputeDeviceSettings", Type.EmptyTypes)
                 ?? throw new MissingMethodException("PlatformSettings", "RecomputeDeviceSettings");
             previousScreen = PlatformSettings.s_screen;
             previousInput = PlatformSettings.s_input;
             harmony.Patch(recompute, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterRecompute)));
+            harmony.Patch(UpdateTouchModeMethod, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterUpdateIsTouchMode)));
             applying = true;
             if (TouchUiMode.IsActive(running)) ApplyScreen(running);
             ApplyTouchControls(settings.TouchControls);
@@ -94,6 +98,7 @@ internal static class NativeTouchUiOption
         }
         catch (Exception error)
         {
+            settings = null; // Let the native touch-mode calculation run during rollback.
             if (applying)
             {
                 try
@@ -105,7 +110,6 @@ internal static class NativeTouchUiOption
                 }
                 catch (Exception) { }
             }
-            settings = null;
             running = TouchUiMode.Desktop;
             log?.LogWarning("UI_MODE unavailable, keeping default PC UI: " + error.Message);
         }
@@ -143,8 +147,14 @@ internal static class NativeTouchUiOption
     private static void RefreshTouchMode()
     {
         ResetCachedValue(UniversalInputManager.IsTouchDevice);
+        ResetCachedValue((PlatformDependentValue<bool>)DamageIndicator.GetValue(null));
         var input = UniversalInputManager.Get();
         if (input != null) UpdateTouchModeMethod.Invoke(input, null);
+    }
+
+    private static void AfterUpdateIsTouchMode(ref bool ___m_isTouchMode)
+    {
+        if (settings != null) ___m_isTouchMode = settings.TouchControls;
     }
 
     private static ZoneHand CollapsedHandForClick(InputManager input)
@@ -254,7 +264,10 @@ internal static class NativeTouchUiOption
         if (__instance.GetHeldCard() != null || __instance.GetBattlecrySourceCard() != null) return;
         var game = GameState.Get();
         if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()
-            || game.IsInTargetMode() || game.IsInSubOptionMode()) return;
+            || game.IsInTargetMode() || game.IsInReverseTargetMode() || game.IsInSubOptionMode()) return;
+        var mode = game.GetResponseMode();
+        if (mode != GameState.ResponseMode.OPTION && mode != GameState.ResponseMode.NONE) return;
+        if (universal.IsDialogActive() || DialogManager.Get()?.ShowingDialog() == true || RewindUIManager.IsShowingRewindUI) return;
         var choices = ChoiceCardMgr.Get();
         if (choices != null && (choices.IsFriendlyShown() || choices.GetSubOptionParentCard() != null)) return;
         if (EmotesOpen()) return;
@@ -361,15 +374,21 @@ internal static class NativeTouchUiOption
     {
         if (settings == null) throw new InvalidOperationException("Touch Controls settings unavailable");
         box.AddEventListener(UIEventType.RELEASE, _ => {
-            try { settings.SetTouchControls(box.IsChecked()); }
-            catch (Exception error) { log?.LogWarning("UI_MODE touch controls not saved: " + error.Message); }
+            bool previous = settings.TouchControls;
+            bool next = box.IsChecked();
             try
             {
-                ApplyTouchControls(settings.TouchControls);
-                log?.LogInfo("UI_MODE touchControls=" + settings.TouchControls + " applies=now");
+                settings.SetTouchControls(next, ApplyTouchControls);
             }
-            catch (Exception error) { log?.LogWarning("UI_MODE touch controls apply failed: " + error.Message); }
-            SyncTouch();
+            catch (Exception error)
+            {
+                log?.LogWarning("UI_MODE touch controls change failed: " + error.Message);
+                try { ApplyTouchControls(previous); }
+                catch (Exception rollback) { log?.LogWarning("UI_MODE touch controls rollback failed: " + rollback.Message); }
+                return;
+            }
+            finally { SyncTouch(); }
+            log?.LogInfo("UI_MODE touchControls=" + next + " applies=now");
         });
         touchCheckbox = box;
         SyncTouch();
