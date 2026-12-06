@@ -106,7 +106,7 @@ internal static class PluginSourcePins
         string creationPath = Path.Combine(root, "plugin/NativeCreationPortrait.cs");
         string creation = File.Exists(creationPath) ? File.ReadAllText(creationPath) : "";
         foreach (string required in new[] { "\"CATA_470t1\"", "FirstPartTag = 471", "\"UpdatePortraitTexture\"", "SetPortraitTexture(texture)", "\"HistoryCard\"", "\"LoadTile\"", "\"m_portraitTexture\"",
-            "\"m_usingInitialPortraitMaterial\"", "\"GetPortraitMaterial\"", "SetPortraitMaterial(material, -1)",
+            "\"m_usingInitialPortraitMaterial\"", "PortraitMaterial(premium)", "SetPortraitMaterial(material, -1)",
             "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN",
             "UseFirstDragonPremiumMaterial(__instance, entity, texture)", "material.mainTexture == null", "material.mainTexture = partTexture" })
             if (!creation.Contains(required)) failures.Add("Creation portrait hook lost: " + required);
@@ -302,6 +302,10 @@ internal static class PluginSourcePins
                 failures.Add("deck-code import must never touch the server, the format or grants: " + forbidden);
         if (System.Text.RegularExpressions.Regex.Matches(profile, @"\bCommit\(").Count != 1 || profile.Contains("CreateDraft(", StringComparison.Ordinal))
             failures.Add("CreateDraftFromCode must write through exactly one commit, with no empty draft first");
+        string classicUi = File.ReadAllText(Path.Combine(root, "plugin/NativeClassicFormatUi.cs"));
+        if (!classicUi.Contains("nameof(NativeUIProbe.AllowClassicClipboardPaste)", StringComparison.Ordinal)
+            || !hooks.Contains("AllowClassicClipboardGate(", StringComparison.Ordinal))
+            failures.Add("Classic clipboard gate postfix (AllowClassicClipboardPaste -> AllowClassicClipboardGate) missing");
         if (!probe.Contains("nameof(TidyRefusedImport)", StringComparison.Ordinal) || !probe.Contains("nameof(LeaveCollectionImportState)", StringComparison.Ordinal)
             || !editor.Contains("importCreated = true;", StringComparison.Ordinal))
             failures.Add("a refused or failed import must restore the client's callbacks (postfix), and leaving the Collection must drop the fill skip");

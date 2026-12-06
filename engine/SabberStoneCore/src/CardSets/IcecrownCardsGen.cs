@@ -1264,10 +1264,8 @@ namespace SabberStoneCore.CardSets
 				{
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.EVENT_SOURCE, new SelfCondition(p => p.Zone?.Type == Zone.PLAY)),
-						new FlagTask(true, ComplexTask.Create(
-							new ConditionTask(EntityType.SOURCE, SelfCondition.IsHandFull),
-							new FlagTask(false, ComplexTask.Secret(
-								new CopyTask(EntityType.EVENT_SOURCE, Zone.HAND, 2))))))
+						new FlagTask(true, ComplexTask.SecretWithHandSpace(
+							new CopyTask(EntityType.EVENT_SOURCE, Zone.HAND, 2))))
 				}
 			}));
 
@@ -2376,7 +2374,7 @@ namespace SabberStoneCore.CardSets
 					{
 						// 14 total waves (C: wiki.gg/wiki/Defile; independent E tests: HearthPwn 199710).
 						int waves = p[defileWaves] + 1;
-						if (waves < 14 && p.Game.DeadMinions.Count > 0)
+						if (waves < ComplexTask.DeathTriggeredDamageWaveLimit && p.Game.DeadMinions.Count > 0)
 						{
 							p.NativeTags[defileWaves] = waves;
 							// The native POWER blocks can finish before their hits have read visibly.

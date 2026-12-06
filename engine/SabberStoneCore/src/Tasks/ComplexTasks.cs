@@ -27,6 +27,9 @@ namespace SabberStoneCore.Tasks
 {
 	internal static class ComplexTask
 	{
+		// Maximum total waves, including the first, for Defile-style damage that repeats on a kill.
+		internal const int DeathTriggeredDamageWaveLimit = 14;
+
 		public static ISimpleTask Repeat(ISimpleTask task, int times)
 		{
 			ISimpleTask[] list = new ISimpleTask[times];
@@ -368,6 +371,7 @@ namespace SabberStoneCore.Tasks
 		internal static void PlaceSecretFromDeck(Spell secret)
 		{
 			Controller owner = secret.Controller;
+			if (owner.SecretZone.IsFull) return;
 			owner.DeckZone.Remove(secret);
 			secret.Power.Trigger?.Activate(secret);
 			owner.SecretZone.Add(secret);
@@ -414,6 +418,10 @@ namespace SabberStoneCore.Tasks
 				}),
 				new SummonTask(side));
 		}
+
+		public static ISimpleTask SecretWithHandSpace(params ISimpleTask[] tasks) =>
+			Create(new ConditionTask(EntityType.SOURCE, SelfCondition.IsHandFull),
+				new FlagTask(false, Secret(tasks)));
 
 		public static ISimpleTask Secret(params ISimpleTask[] list)
 		{

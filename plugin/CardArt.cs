@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using BepInEx.Logging;
 using UnityEngine;
 
@@ -26,7 +25,6 @@ internal static class CardArt
     private static readonly Queue<string> wanted = new Queue<string>();
     private static ManualLogSource log;
     private static bool broken;
-    private static MethodInfo barPortrait, portraitTexture;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
 
@@ -66,16 +64,12 @@ internal static class CardArt
         entry.Def = loader.GetCardDef(NativeMatch.TransportCardId(id));
         CardDef def = entry.Def?.CardDef;
         if (def == null) { entry.Failed = true; return; }
-        barPortrait = barPortrait ?? typeof(CardDef).GetMethod("GetDeckCardBarPortrait", new[] { typeof(TAG_PREMIUM) })
-            ?? throw new MissingMethodException("CardDef", "GetDeckCardBarPortrait");
-        portraitTexture = portraitTexture ?? typeof(CardDef).GetMethod("GetPortraitTexture", new[] { typeof(TAG_PREMIUM), typeof(bool), typeof(bool) })
-            ?? throw new MissingMethodException("CardDef", "GetPortraitTexture");
         // The card's full art is the picture; the deck bar material says which part of it is painted. A minion's art is often
         // unpainted (white) outside its oval frame, and the bar's zoom (offset and scale, the same on both axes) frames the painted
         // part: its left and right edges, cut to the picture, are the strip's. Vertically the bar's own mesh decides, so the strip
         // keeps a fixed band a little above the middle (DefaultStrip), which suits every card seen so far.
-        Texture portrait = Asset(portraitTexture.Invoke(def, new object[] { TAG_PREMIUM.NORMAL, true, false }), entry) as Texture;
-        Material material = Asset(barPortrait.Invoke(def, new object[] { TAG_PREMIUM.NORMAL }), entry) as Material;
+        Texture portrait = Asset(def.PortraitTexture(TAG_PREMIUM.NORMAL), entry) as Texture;
+        Material material = Asset(def.DeckCardBarPortrait(TAG_PREMIUM.NORMAL), entry) as Material;
         Texture barTexture = material != null ? material.mainTexture : null;
         Rect barUv = material != null ? new Rect(material.mainTextureOffset, material.mainTextureScale) : Rect.zero;
         Texture texture = portrait ?? barTexture;

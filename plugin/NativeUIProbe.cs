@@ -447,7 +447,7 @@ internal static partial class NativeUIProbe
                     State(receipt == null ? "PackArmed:ready for transaction" : "PackArmed:pending receipt ready");
                 }
             }
-            if (replayRunning && Time.realtimeSinceStartup - replayBegan > 30)
+            if (replayRunning && !doneAcknowledged && Time.realtimeSinceStartup - replayBegan > 30)
             {
                 var director = Field(armedPack, "m_director") as PackOpeningDirector;
                 // Mass highlights show five cards at a time; prove the batch was fed as well as the director surviving.
@@ -1485,6 +1485,13 @@ internal static partial class NativeUIProbe
                 });
                 return;
             }
+            if (local.IsClassic && !NativeFormatLock.ClassicPlayAvailable) {
+                DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
+                    m_headerText = NativeStandardText.FormatDeckHeader, m_text = "Classic play is not available on this client.",
+                    m_responseDisplay = AlertPopup.ResponseDisplay.OK
+                });
+                return;
+            }
             if (!NativeUIProjection.CasualPlayMode && local.IsClassic != (Options.GetFormatType() == FormatType.FT_CLASSIC)) {
                 DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
                     m_headerText = NativeStandardText.FormatDeckHeader, m_text = "Choose a deck for the selected ranked format.",
@@ -1782,7 +1789,7 @@ internal static partial class NativeUIProbe
         var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable during pack commit");
         var rewards = NativeUIProjection.PackGrantDeltas(Profile, grants,
             (id, premium) => manager.GetOwnedCount(id, (TAG_PREMIUM)premium))
-            .Select(card => new CardRewardData(card.Id, (TAG_PREMIUM)card.Premium, card.Count)).ToList();
+            .Select(card => NativeClientApi.CardReward(card.Id, (TAG_PREMIUM)card.Premium, card.Count)).ToList();
         if (rewards.Count != 0) manager.AddCardRewards(rewards, true);
         var verified = new List<string>();
         foreach (var pair in grants.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -1803,7 +1810,7 @@ internal static partial class NativeUIProbe
         var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable for premium grants.");
         var deltas = NativeUIProjection.PremiumGrantDeltas(Profile.OwnedCards,
             (id, premium) => manager.GetOwnedCount(id, (TAG_PREMIUM)premium), Heroes.Contains);
-        if (deltas.Count > 0) manager.AddCardRewards(deltas.Select(delta => new CardRewardData(delta.Id, (TAG_PREMIUM)delta.Premium, delta.Count)).ToList(), true);
+        if (deltas.Count > 0) manager.AddCardRewards(deltas.Select(delta => NativeClientApi.CardReward(delta.Id, (TAG_PREMIUM)delta.Premium, delta.Count)).ToList(), true);
         foreach (var delta in deltas)
             if (manager.GetOwnedCount(delta.Id, (TAG_PREMIUM)delta.Premium) < Profile.OwnedCount(delta.Id, delta.Premium))
                 throw new InvalidOperationException("Native premium refresh mismatch: " + delta.Id + "/" + delta.Premium);
@@ -2099,8 +2106,10 @@ internal static partial class NativeUIProbe
     {
         if (!__state) return;
         massPageReceipt = null; massPageReady = false; massRevealAllStarted = false;
-        replayRunning = false; massBoosterFed = false; replayArmed = true; armedPack = null; revealDirector = null;
+        massHighlightsFinished = false; massSummaryDismissed = false; doneAcknowledged = false;
+        replayRunning = false; massBoosterFed = false; replayArmed = true; revealDirector = null;
         PublishBoosters();
+        armedPack = null;
         State("RevealComplete:ready for next pack");
     }
     private static int onboardingReads, onboardingUnseen, dkReads;
