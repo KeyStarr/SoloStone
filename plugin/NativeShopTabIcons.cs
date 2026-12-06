@@ -13,9 +13,7 @@ internal static class NativeShopTabIcons
     // "list" logs the loaded sprite and texture names once per shop open, to pick one.
     // Live 2026-10-29 (Deck): loaded non-atlas assets (Shop_Multipack_Icon, CollectionDeck_Silhouette) lose the round
     // tab frame and read as placeholders, so every category uses its framed atlas glyph (NativeShopTabs.Icon).
-    internal static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal) {
-        [NativeShopTabs.Classic] = "classic-badge"
-    };
+    internal static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal);
     private static readonly string[] IconRenderers = { "BaseIcon", "HighlightedIcon", "SelectedIcon" };
     private static Dictionary<string, string> wanted;
     private static readonly Dictionary<string, Sprite> resolved = new Dictionary<string, Sprite>(StringComparer.Ordinal);
@@ -114,19 +112,7 @@ internal static class NativeShopTabIcons
         if (resolved.TryGetValue(key, out var cached) && cached != null) return cached;
         if (missing.Contains(key)) return null;
         Sprite sprite = null;
-        if (asset == "classic-badge")
-        {
-            var material = NativeClassicFormatUi.LoadClassicBadgeMaterial();
-            var texture = material?.mainTexture as Texture2D;
-            if (texture != null && native.bounds.size.x > 0)
-            {
-                var offset = material.mainTextureOffset;
-                var scale = material.mainTextureScale;
-                var round = RoundCopy(texture, new[] { offset.x, offset.y, scale.x == 0f ? 1f : scale.x, scale.y == 0f ? 1f : scale.y });
-                sprite = Sprite.Create(round, new Rect(0, 0, round.width, round.height), new Vector2(0.5f, 0.5f), round.width / native.bounds.size.x);
-            }
-        }
-        else if (asset.StartsWith("sprite:", StringComparison.Ordinal))
+        if (asset.StartsWith("sprite:", StringComparison.Ordinal))
         {
             var source = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(s => s.name == asset.Substring(7));
             if (source != null && native.bounds.size.x > 0)

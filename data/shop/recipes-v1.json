@@ -8647,7 +8647,7 @@
       "research": null,
       "preview": "Stack Armor with Armorsmith and Shield Block, clear threats with Shield Slam and Execute, then close out with Grommash, Alexstrasza, and Ragnaros.",
       "guide": {
-        "strategy": "Build Armor early to fuel Shield Slam and survive aggression. Clear wide boards with Brawl and Baron Geddon, then finish with Alexstrasza into Grommash plus Cruel Taskmaster.",
+        "strategy": "Stack Armor with Armorsmith for Shield Slam. Clear wide boards with Brawl and Baron Geddon, then finish with Alexstrasza into Grommash Hellscream plus Cruel Taskmaster.",
         "strategyCards": [
           "VAN_EX1_410",
           "VAN_EX1_402",
@@ -8761,7 +8761,7 @@
       "research": null,
       "preview": "Control the board with cheap removal, Feral Spirit, and Fire Elemental, then burst opponents down with Rockbiter Weapon on Doomhammer or Al'Akir.",
       "guide": {
-        "strategy": "Trade up using Flametongue Totem, Defender of Argus, and efficient Overload spells. Swing tempo with Fire Elemental and Hex, then finish with Doomhammer or Al'Akir plus Rockbiter Weapon.",
+        "strategy": "Trade up using Flametongue Totem and Defender of Argus. Swing tempo with Fire Elemental and Hex, then finish with Doomhammer or Al'Akir the Windlord plus Rockbiter Weapon.",
         "strategyCards": [
           "VAN_EX1_565",
           "VAN_CS2_042",
@@ -8875,9 +8875,9 @@
         "strategyCards": [
           "VAN_EX1_095",
           "VAN_EX1_145",
-          "VAN_EX1_128",
           "VAN_EX1_116",
-          "VAN_EX1_144"
+          "VAN_EX1_144",
+          "VAN_CS2_073"
         ],
         "mulligan": "Keep Backstab, Deadly Poison, SI:7 Agent, and Eviscerate. Keep Gadgetzan Auctioneer against slow decks. Return Shadowstep and Leeroy Jenkins.",
         "keepCards": [
@@ -8981,7 +8981,7 @@
       "research": null,
       "preview": "Reset any board with Equality plus Wild Pyromancer or Consecration, heal out of burst range, and outlast foes with Tirion Fordring and Ragnaros.",
       "guide": {
-        "strategy": "Neutralize big threats with Aldor Peacekeeper and sweep boards using Equality with Wild Pyromancer or Consecration. Stabilize with Truesilver Champion and Lay on Hands, then win with Tirion.",
+        "strategy": "Neutralize big threats with Aldor Peacekeeper and sweep boards using Equality with Wild Pyromancer or Consecration. Stabilize with Truesilver Champion and Lay on Hands, then win with Tirion Fordring.",
         "strategyCards": [
           "VAN_EX1_619",
           "VAN_NEW1_020",
@@ -9201,7 +9201,7 @@
       "research": null,
       "preview": "Ramp ahead with Innervate and Wild Growth, fight for board with Yeti and Druid of the Claw, then finish with Force of Nature plus Savage Roar.",
       "guide": {
-        "strategy": "Accelerate mana with Innervate and Wild Growth to play sticky midrange threats early. Chip damage down until Force of Nature plus Savage Roar delivers fourteen or more burst.",
+        "strategy": "Ramp with Innervate and Wild Growth, refill with Ancient of Lore, and chip down health until Force of Nature plus Savage Roar deals fourteen or more burst.",
         "strategyCards": [
           "VAN_EX1_169",
           "VAN_CS2_013",
@@ -9311,7 +9311,7 @@
       "research": null,
       "preview": "Flood the board with efficient low-cost minions, trade up with Dire Wolf Alpha and Defender of Argus, and close fast with Doomguard and Soulfire.",
       "guide": {
-        "strategy": "Claim board control from turn one with Flame Imp, Voidwalker, and Argent Squire. Trade up using Abusive Sergeant, Dire Wolf Alpha, and Defender of Argus, then finish with Doomguard.",
+        "strategy": "Claim the board early with Flame Imp and Voidwalker. Trade up using Abusive Sergeant, Dire Wolf Alpha, and Defender of Argus, then finish with Doomguard and Soulfire.",
         "strategyCards": [
           "VAN_EX1_319",
           "VAN_EX1_162",
@@ -9413,7 +9413,7 @@
       "research": null,
       "preview": "Stall enemy boards with Frost Nova, Doomsayer, and Ice Block while drawing burn, then drop Alexstrasza and finish with Fireball, Frostbolt, and Ice Lance.",
       "guide": {
-        "strategy": "Cycle aggressively and lock enemy boards with Frost Nova plus Doomsayer, Blizzard, and Ice Block. Set the opponent to fifteen health with Alexstrasza, then burn them out.",
+        "strategy": "Cycle aggressively and lock enemy boards with Frost Nova plus Doomsayer, Blizzard, and Ice Block. Set the opponent to fifteen health with Alexstrasza, then burn them with Fireball.",
         "strategyCards": [
           "VAN_NEW1_021",
           "VAN_CS2_026",
@@ -9523,7 +9523,7 @@
       "research": null,
       "preview": "Pair Circle of Healing with Injured Blademaster or Auchenai Soulpriest, steal value with Cabal Shadow Priest and Thoughtsteal, and win late.",
       "guide": {
-        "strategy": "Turn Circle of Healing into a massive Injured Blademaster or an Auchenai board clear. Grind out value with Northshire Cleric, Thoughtsteal, Cabal Shadow Priest, and Sylvanas.",
+        "strategy": "Pair Circle of Healing with Injured Blademaster or Auchenai Soulpriest to swing the board. Grind value with Northshire Cleric, Thoughtsteal, Cabal Shadow Priest, and Sylvanas Windrunner.",
         "strategyCards": [
           "VAN_EX1_621",
           "VAN_EX1_591",
@@ -9633,7 +9633,7 @@
       "research": null,
       "preview": "Life Tap into turn-four Twilight Drake and Mountain Giant, taunt them up with Sunfury Protector and Argus, and punish low health with Molten Giants.",
       "guide": {
-        "strategy": "Tap early to deploy huge Twilight Drakes and Mountain Giants on turn four. Taunt Ancient Watchers and Molten Giants, clear with Shadowflame, or finish with Jaraxxus and Leeroy.",
+        "strategy": "Tap early for turn four Twilight Drake and Mountain Giant. Taunt Ancient Watcher and Molten Giant, clear with Shadowflame, or close with Lord Jaraxxus and Leeroy Jenkins.",
         "strategyCards": [
           "VAN_EX1_105",
           "VAN_EX1_620",
@@ -9743,7 +9743,7 @@
       "research": null,
       "preview": "Power out towering Taunts ahead of curve with Wild Growth, Innervate, and Nourish, burying opponents behind Druid of the Claw, Ancient of War, and Cenarius.",
       "guide": {
-        "strategy": "Ramp mana early with Wild Growth, Innervate, and Nourish. Lock out attackers behind walls of Sen'jin, Druid of the Claw, Sunwalker, and Ancient of War until Ragnaros and Cenarius close.",
+        "strategy": "Ramp early with Wild Growth, Innervate, and Nourish. Refill with Ancient of Lore and wall out attackers behind Druid of the Claw and Ancient of War until Cenarius closes.",
         "strategyCards": [
           "VAN_CS2_013",
           "VAN_EX1_164",

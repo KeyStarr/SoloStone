@@ -420,7 +420,7 @@ partial class NativeBundleHarness
         var sections = BuildSections();
         check(sections.Any(section => section.InternalName == "coin_list")
             && sections.Any(section => section.InternalName == "local-coins" && section.ProductOrder.Any(row => row.Item1 == pmt)), "coin subtab and section beside backs");
-        check(NativeShopPurchase.Owned(profile, coin, 300) && NativeShopTabs.OpenTab(new[] { "Coin" }) == NativeShopTabs.Skins, "coin native ownership and skin category");
+        check(NativeShopPurchase.Owned(profile, coin, 300) && NativeShopTabs.OpenTab(new[] { "Coin" }) == NativeShopTabs.Cosmetics, "coin native ownership and cosmetics category");
         Profile = null;
     }
     internal static void CheckGrantOnly(Action<bool, string> check, LocalProfile profile, LocalShopProduct product)
@@ -476,10 +476,10 @@ partial class NativeBundleHarness
             new() { ParentTabData = new Tab { Id = "cards" } },
             new() { ParentTabData = new Tab { Id = "decks_1" } }, new() { ParentTabData = new Tab { Id = "decks_2" } },
             new() { ParentTabData = new Tab { Id = "classic" } },
-            new() { ParentTabData = new Tab { Id = "featured" } }, new() { ParentTabData = new Tab { Id = "skins" } },
-            new() { ParentTabData = new Tab { Id = "themes" } }, new() { ParentTabData = new Tab { Id = "solostone" } } };
-        Isolated = false; LocalTabs(ref tabs); check(tabs.Count == 9, "retail tabs untouched outside isolation");
-        Isolated = true; LocalTabs(ref tabs); check(tabs.Select(t => t.ParentTabData.Id).SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "skins", "themes" }), "six local categories survive filtering; foreign tabs hidden");
+            new() { ParentTabData = new Tab { Id = "featured" } }, new() { ParentTabData = new Tab { Id = "cosmetics" } },
+            new() { ParentTabData = new Tab { Id = "solostone" } } };
+        Isolated = false; LocalTabs(ref tabs); check(tabs.Count == 8, "retail tabs untouched outside isolation");
+        Isolated = true; LocalTabs(ref tabs); check(tabs.Select(t => t.ParentTabData.Id).SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "cosmetics" }), "five local categories survive filtering; foreign tabs hidden");
         foreach (string kind in new[] { "CardBack", "HeroSkin" }) {
             var cosmetic = NativeShopPurchase.Products.First(p => p.Kind == kind);
             var model = products.GetProductDataModel(NativeShopPurchase.PmtId(cosmetic));

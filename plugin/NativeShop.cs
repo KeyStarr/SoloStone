@@ -502,13 +502,14 @@ internal static class NativeShopLayout
     }
 }
 
-// Owner 2026-10-29: Cards (packs), Decks I/II (six/five class sub-tabs), Skins and Themes.
+// Cards (packs), Decks I/II (six/five class sub-tabs), Classic (2014 ready-made decks), and Cosmetics (skins + boards/themes, six sub-tabs).
+// Fits the native five main-tab slots on ShopTabController.
 // Ids are stable test-control names (shop.tab.<id>). Icons are keys of the pinned ShopMainTabs switcher
 // (FEATURED, HS, BG, OTHER, RS); NativeShopTabIcons may swap in a loaded sprite or texture over them.
 internal static class NativeShopTabs
 {
-    internal const string Cards = "cards", Decks1 = "decks_1", Decks2 = "decks_2", Classic = "classic", Skins = "skins", Themes = "themes";
-    internal static readonly string[] Ids = { Cards, Decks1, Decks2, Classic, Skins, Themes };
+    internal const string Cards = "cards", Decks1 = "decks_1", Decks2 = "decks_2", Classic = "classic", Cosmetics = "cosmetics";
+    internal static readonly string[] Ids = { Cards, Decks1, Decks2, Classic, Cosmetics };
     internal static readonly (string Tab, string Id, string Hero, string Label)[] DeckClasses = {
         (Decks1, "deck_deathknight", "HERO_11", "Death Knight"),
         (Decks1, "deck_demonhunter", "HERO_10", "Demon Hunter"),
@@ -526,9 +527,8 @@ internal static class NativeShopTabs
         .Concat(new[] { "classic_decks", "hero_skins", "card_backs", "coin_list", "pet_list", "board_list", "theme_list" }).ToArray();
     internal static readonly HashSet<string> KitBadgeTabs = new HashSet<string> { Decks1, Decks2, Classic }; // #57: category badges only
     // Five distinct framed atlas glyphs (live 2026-10-29: loaded non-atlas icons lose the frame). Cards: Hearthstone
-    // swirl. Decks I: Battlegrounds glyph. Decks II: Runestones glyph. Skins: star (Featured). Themes: crossed weapons (Modes).
-    // Classic uses "other" as its atlas fallback; NativeShopTabIcons swaps in the installed Classic format badge.
-    internal static string Icon(string tab) => tab == Cards ? "hs" : tab == Decks1 ? "bg" : tab == Decks2 ? "rs" : tab == Skins ? "featured" : "other";
+    // swirl. Decks I: Battlegrounds glyph. Decks II: Runestones glyph. Classic: crossed weapons (Modes). Cosmetics: star (Featured).
+    internal static string Icon(string tab) => tab == Cards ? "hs" : tab == Decks1 ? "bg" : tab == Decks2 ? "rs" : tab == Classic ? "other" : "featured";
     // The category the shop opens on: the first one with products (BuildSections omits empty ones). deckHeroes: heroes of
     // the offered Standard decks and recipes; without them a deck offer is assumed to fill Decks I.
     internal static string OpenTab(IEnumerable<string> kinds, IEnumerable<string> deckHeroes = null, bool hasClassicDeck = false)
@@ -544,8 +544,7 @@ internal static class NativeShopTabs
             if (hasClassicDeck) return Classic;
             return Decks2;
         }
-        if (present.Overlaps(new[] { "HeroSkin", "CardBack", "Coin", "Pet" })) return Skins;
-        return present.Overlaps(new[] { "Board", "HubTheme" }) ? Themes : Cards;
+        return present.Overlaps(new[] { "HeroSkin", "CardBack", "Coin", "Pet", "Board", "HubTheme" }) ? Cosmetics : Cards;
     }
 }
 
@@ -1936,8 +1935,8 @@ internal static class NativeShop
                 NativeShopDecks.ShopOrder(shopRecipes.Where(r => r.IsClassic && r.Tag == group.Item1))
                     .SelectMany(r => offered.Where(p => p.RecipeId == r.Id && (p.Kind == "Deck" || p.Kind == "Recipe")
                         && !NativeShopDecks.PageVariant(p))));
-        // Skins: hero skins, card backs, pets.
-        category(NativeShopTabs.Skins, "Skins", NativeShopTabs.Icon(NativeShopTabs.Skins));
+        // Cosmetics: hero skins, card backs, coins, pets, game boards, main-menu themes (exact 6 sub-tabs).
+        category(NativeShopTabs.Cosmetics, "Cosmetics", NativeShopTabs.Icon(NativeShopTabs.Cosmetics));
         begin("hero_skins", "Hero Skins");
         foreach (var hero in NativeShopTabs.DeckClasses)
             section("local-skins-" + hero.Hero.ToLowerInvariant(), NativeStrings.ClassName(hero.Label), "standardsingle", offered.Where(p => p.Kind == "HeroSkin" && p.Class == hero.Hero));
@@ -1949,8 +1948,6 @@ internal static class NativeShop
         begin("pet_list", NativeStrings.Get("GLUE_COLLECTION_MANAGER_PET_TITLE", "Pets"));
         section("local-pets-owned", "No pet", "standardsingle", pets.Where(p => p.Price == 0));
         section("local-pets-sale", "Pets — 5,000 gold each", "standardsingle", pets.Where(p => p.Price != 0));
-        // Themes: game boards, main-menu themes. "Random owned" leads each; free looks follow, then the ones for sale.
-        category(NativeShopTabs.Themes, "Themes", NativeShopTabs.Icon(NativeShopTabs.Themes));
         var boards = offered.Where(p => p.Kind == "Board").ToArray();
         begin("board_list", "Boards");
         section("local-boards-owned", "Random and classic boards", "standardsingle", boards.Where(p => p.Price == 0).OrderBy(p => p.Board.Value));

@@ -143,9 +143,10 @@ partial class NativeBundleHarness
             "page variants are exactly the offered Recipes whose Deck is offered, for every class");
         var tabs = sections.Where(s => s.Attributes.ContainsKey("tab_id")).ToArray();
         bool hasClassicDecks = offered.Any(p => (p.Kind == "Deck" || p.Kind == "Recipe") && library.Any(r => r.Id == p.RecipeId && r.IsClassic));
-        var expectedTabIds = hasClassicDecks ? new[] { "cards", "decks_1", "decks_2", "classic", "skins", "themes" } : new[] { "cards", "decks_1", "decks_2", "skins", "themes" };
-        var expectedTabLabels = hasClassicDecks ? new[] { "Cards", "Decks I", "Decks II", "Classic", "Skins", "Themes" } : new[] { "Cards", "Decks I", "Decks II", "Skins", "Themes" };
-        var expectedTabIcons = hasClassicDecks ? new[] { "hs", "bg", "rs", "other", "featured", "other" } : new[] { "hs", "bg", "rs", "featured", "other" };
+        var expectedTabIds = hasClassicDecks ? new[] { "cards", "decks_1", "decks_2", "classic", "cosmetics" } : new[] { "cards", "decks_1", "decks_2", "cosmetics" };
+        var expectedTabLabels = hasClassicDecks ? new[] { "Cards", "Decks I", "Decks II", "Classic", "Cosmetics" } : new[] { "Cards", "Decks I", "Decks II", "Cosmetics" };
+        var expectedTabIcons = hasClassicDecks ? new[] { "hs", "bg", "rs", "other", "featured" } : new[] { "hs", "bg", "rs", "featured" };
+        check(tabs.Length <= 5, "fits the native five main-tab slots");
         check(tabs.Select(s => s.InternalName).SequenceEqual(expectedTabIds)
             && tabs.Select(s => s.Label).SequenceEqual(expectedTabLabels),
             "owner categories in order");
@@ -154,8 +155,7 @@ partial class NativeBundleHarness
         var layout = new Dictionary<string, (string Id, string Label, string Kind, string Hero)[]> {
             ["cards"] = new[] { ("packs", "Packs", "Pack", "") },
             ["classic"] = new[] { ("classic_decks", "Classic Decks", "Deck", "CLASSIC") },
-            ["skins"] = new[] { ("hero_skins", "Hero Skins", "HeroSkin", ""), ("card_backs", "Card Backs", "CardBack", ""), ("coin_list", "Coins", "Coin", ""), ("pet_list", "Pets", "Pet", "") },
-            ["themes"] = new[] { ("board_list", "Boards", "Board", ""), ("theme_list", "Game Themes", "HubTheme", "") } };
+            ["cosmetics"] = new[] { ("hero_skins", "Hero Skins", "HeroSkin", ""), ("card_backs", "Card Backs", "CardBack", ""), ("coin_list", "Coins", "Coin", ""), ("pet_list", "Pets", "Pet", ""), ("board_list", "Boards", "Board", ""), ("theme_list", "Game Themes", "HubTheme", "") } };
         foreach (string category in new[] { NativeShopTabs.Decks1, NativeShopTabs.Decks2 })
             layout[category] = NativeShopTabs.DeckClasses.Where(c => c.Tab == category).Select(c => (c.Id, c.Label, "Deck", c.Hero)).ToArray();
         foreach (var top in tabs) {

@@ -144,7 +144,7 @@ static class NativeShopArtTests
         check(!NativeShopArtQueue.Quiet(10f, 7f) && NativeShopArtQueue.Quiet(11f, 7f), "pre-warm waits for 4 s without input");
 
         // Open category: the first one with products.
-        check(NativeShopTabs.Ids.SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "skins", "themes" }), "stable category ids in drawer order");
+        check(NativeShopTabs.Ids.SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "cosmetics" }), "stable category ids in drawer order");
         check(NativeShopTabs.KitBadgeTabs.SetEquals(new[] { "decks_1", "decks_2", "classic" }), "kit badges only on Decks I, Decks II and Classic categories");
         check(NativeShopTabs.DeckClasses.Select(c => c.Hero).SequenceEqual(new[] {
             "HERO_11", "HERO_10", "HERO_06", "HERO_05", "HERO_08", "HERO_04", "HERO_09", "HERO_03", "HERO_02", "HERO_07", "HERO_01"
@@ -159,8 +159,8 @@ static class NativeShopArtTests
         check(NativeShopTabs.OpenTab(new[] { "Deck", "Recipe" }, Array.Empty<string>(), hasClassicDeck: true) == NativeShopTabs.Classic, "only Classic decks open Classic");
         check(NativeShopTabs.OpenTab(new[] { "Recipe" }, new[] { "HERO_09", "HERO_11" }) == "decks_1", "any Decks I class opens Decks I");
         check(NativeShopTabs.OpenTab(new[] { "HeroSkin", "Recipe" }) == "decks_1", "recipes open Decks I");
-        check(NativeShopTabs.OpenTab(new[] { "HubTheme", "CardBack" }) == NativeShopTabs.Skins, "no cards: skins");
-        check(NativeShopTabs.OpenTab(new[] { "Board" }) == NativeShopTabs.Themes, "only themes");
+        check(NativeShopTabs.OpenTab(new[] { "HubTheme", "CardBack" }) == NativeShopTabs.Cosmetics, "no cards or decks: cosmetics");
+        check(NativeShopTabs.OpenTab(new[] { "Board" }) == NativeShopTabs.Cosmetics, "only boards: cosmetics");
         check(NativeShopTabs.OpenTab(Array.Empty<string>()) == NativeShopTabs.Cards && NativeShopTabs.OpenTab(null) == NativeShopTabs.Cards, "empty catalogue: cards");
         var messages = new List<string>();
         try {
