@@ -82,7 +82,7 @@ internal static class NativeCrafting
             Required(typeof(CraftingManager), "IsPendingTransactionForCard") })
             harmony.Patch(target, transpiler: new HarmonyMethod(typeof(NativeCrafting), nameof(ClassicTransaction)));
         harmony.Patch(Required(typeof(CollectibleCard), "get_DisenchantCount"),
-            transpiler: new HarmonyMethod(typeof(NativeCrafting), nameof(ClassicDisenchantCount)));
+            postfix: new HarmonyMethod(typeof(NativeCrafting), nameof(ClassicDisenchantCount)));
         // FX uses temporary int/float currency text. Restore the long authoritative balance at unblock.
         harmony.Patch(Required(typeof(MassDisenchant), "BlockUI"),
             postfix: new HarmonyMethod(typeof(NativeCrafting), nameof(MassUnblocked)));
@@ -400,24 +400,11 @@ internal static class NativeCrafting
     // Native rewrites Classic (VAN_*) crafting transactions onto their Legacy counterpart ID (e.g. PRO_001).
     // In SoloStone, Classic cards are distinct entries in the local ledger: keep every pending transaction on the
     // shown VAN_* card ID across open, premium-view switch, and pending-card lookup.
-    private static IEnumerable<CodeInstruction> ClassicTransaction(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod) =>
-        ReplaceSingleCall(instructions, __originalMethod,
-            Required(typeof(GameUtils), "IsClassicCard", new[] { typeof(string) }),
-            Required(typeof(NativeCrafting), nameof(RedirectClassicTransaction)),
-            "Classic crafting transaction call sites changed");
-
-    // Native suppresses Classic extras in CollectibleCard.DisenchantCount (returns 0), hiding Classic duplicates from
-    // Mass Disenchant while the local ledger includes them.
-    private static IEnumerable<CodeInstruction> ClassicDisenchantCount(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod) =>
-        ReplaceSingleCall(instructions, __originalMethod,
-            Required(typeof(GameUtils), "IsClassicCard", new[] { typeof(EntityDef) }),
-            Required(typeof(NativeCrafting), nameof(IgnoreClassicDisenchantCount)),
-            "Classic disenchant count call sites changed");
-
-    private static IEnumerable<CodeInstruction> ReplaceSingleCall(IEnumerable<CodeInstruction> instructions,
-        MethodBase originalMethod, MethodInfo original, MethodInfo replacement, string errorPrefix)
+    private static IEnumerable<CodeInstruction> ClassicTransaction(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
     {
         var code = instructions.ToList();
+        MethodInfo original = Required(typeof(GameUtils), "IsClassicCard", new[] { typeof(string) });
+        MethodInfo replacement = Required(typeof(NativeCrafting), nameof(RedirectClassicTransaction));
         int count = 0;
         foreach (CodeInstruction instruction in code)
         {
@@ -426,12 +413,21 @@ internal static class NativeCrafting
             instruction.operand = replacement;
             count++;
         }
-        if (count != 1) throw new InvalidOperationException(errorPrefix + ": " + originalMethod + ": " + count);
+        if (count != 1) throw new InvalidOperationException("Classic crafting transaction call sites changed: " + __originalMethod + ": " + count);
         return code;
     }
 
     internal static bool RedirectClassicTransaction(string cardId) => !Enabled && GameUtils.IsClassicCard(cardId);
-    internal static bool IgnoreClassicDisenchantCount(EntityDef card) => !Enabled && GameUtils.IsClassicCard(card);
+
+    // Native zeroes CollectibleCard.DisenchantCount for Classic (VAN_*) cards, hiding Classic Normal duplicates from
+    // Mass Disenchant. Expose Normal Classic extras to match PreviewMass and LocalCrafting.PlanMassDisenchant; keep
+    // premium and non-craftable Classic rows at 0 so the dust bottle never lights up when there is nothing to sell.
+    private static void ClassicDisenchantCount(CollectibleCard __instance, ref int __result)
+    {
+        if (!Enabled || __result > 0 || __instance == null || __instance.PremiumType != TAG_PREMIUM.NORMAL) return;
+        if (!GameUtils.IsClassicCard(__instance.CardId) || !LocalCrafting.TryGetPrice(__instance.CardId, out _, out _)) return;
+        __result = __instance.IsCraftableDisenchantCount;
+    }
 
     // Offline, EntityDef.GetCardSet() is INVALID for cards whose set comes only from server event timings (Core
     // reprints such as First Flame). GameDbf has no record for it, and the native soulbound text dereferenced that null

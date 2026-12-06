@@ -20,13 +20,14 @@ names = ["TryReadBatch", "CanCraft", "Price", "CraftingEvent", "Permission", "Be
          "CloseFailed", "CommitMass", "MassResponse", "MassUnblocked", "SafeStep", "TryMassTotals",
          "PreviewMass", "MassCompleted", "Synchronize", "RefreshDust", "RefreshPage", "ShowError",
          "FinishClose", "HasMassExtras", "LedgerPreviewCard", "WarnMassRefresh", "ShowRefreshError", "SettlementDust", "RefreshProfileDust",
-         "FeaturedCardSet", "CoreCardSet", "ShownCardIsCore", "AllowTokenCraft", "ShowTokenCraft", "TokenCraftLabel", "UiLabel", "UiText", "SetUiText"]
+         "FeaturedCardSet", "CoreCardSet", "ShownCardIsCore", "AllowTokenCraft", "ShowTokenCraft", "TokenCraftLabel", "UiLabel", "UiText", "SetUiText",
+         "ClassicDisenchantCount"]
 ledger = (Path(__file__).parents[2] / "plugin/LocalCraftingLedger.cs").read_text()
 parts = [block(r"internal interface ICraftingLedger", ledger)]
 body = [block(r"    private sealed class BatchCompletion")]
 for name in ["batch", "closing", "closingHadPending", "closingPendingCardId", "massCompleting, massListenersFailed", "massResponse", "massRefreshErrorShown"]:
     body.append(re.search(r"    private static [^\n]+ " + name + r";", source).group())
-for name in ["RedirectClassicTransaction", "IgnoreClassicDisenchantCount"]:
+for name in ["RedirectClassicTransaction"]:
     body.append(re.search(r"    internal static bool " + name + r"\([^;]+;", source).group())
 body.append(re.search(r"    private static bool Enabled => [^;]+;", source).group())
 body.append(re.search(r"    private static bool Eligible\([^;]+;", source).group())

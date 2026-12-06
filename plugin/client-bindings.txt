@@ -1655,10 +1655,8 @@ M	Assembly-CSharp	GameUtils	IsCardRotated	(EntityDef,System.DateTime)
 M	Assembly-CSharp	GameUtils	IsCardRotated	*
 M	Assembly-CSharp	GameUtils	IsCardValidForFormat	(PegasusShared.FormatType,EntityDef)
 M	Assembly-CSharp	GameUtils	IsCardValidForFormat	*
-M	Assembly-CSharp	GameUtils	IsClassicCard	(EntityDef)
 M	Assembly-CSharp	GameUtils	IsClassicCard	(System.String)
 M	Assembly-CSharp	GameUtils	IsClassicCard	*
-M	Assembly-CSharp	GameUtils	IsClassicCard	System.Boolean(EntityDef)
 M	Assembly-CSharp	GameUtils	IsClassicCard	System.Boolean(System.String)
 M	Assembly-CSharp	GameUtils	IsFakePackOpeningEnabled	*
 M	Assembly-CSharp	GameUtils	IsFormatPlayable	(VisualsFormatType)
