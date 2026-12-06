@@ -381,6 +381,7 @@ var hooks = new[] {
     ("PlatformSettings", "RecomputeDeviceSettings", "NativeTouchUiOption", "AfterRecompute"),
     ("UniversalInputManager", "UpdateInput", "NativeTouchUiOption", "BeforeUpdateInput"),
     ("PegUI", "MouseInputUpdate", "NativeTouchUiOption", "BeforeMouseInputUpdate"),
+    ("UIBScrollable", "Awake", "NativeTouchUiOption", "EnableDragScroll"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),

@@ -54,6 +54,13 @@ internal static class NativeTouchUiOption
                         transpiler: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(PatchGraphicsSetup)));
                 }
                 catch (Exception error) { log?.LogWarning("UI_MODE graphics options unavailable: " + error.Message); }
+                try
+                {
+                    MethodInfo scrollAwake = AccessTools.Method(typeof(UIBScrollable), "Awake", Type.EmptyTypes)
+                        ?? throw new MissingMethodException("UIBScrollable", "Awake");
+                    harmony.Patch(scrollAwake, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(EnableDragScroll)));
+                }
+                catch (Exception error) { log?.LogWarning("UI_MODE drag scroll unavailable: " + error.Message); }
             }
             log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
                 + " input=" + PlatformSettings.s_input + " os=" + PlatformSettings.s_os);
@@ -98,6 +105,15 @@ internal static class NativeTouchUiOption
 
     private static void BeforeUpdateInput() => SyncInputMode();
     private static void BeforeMouseInputUpdate() => SyncInputMode();
+
+    private static void EnableDragScroll(UIBScrollable __instance)
+    {
+        try
+        {
+            if (__instance != null && TouchUiMode.IsActive(running)) __instance.m_ScrollOnMouseDrag = true;
+        }
+        catch (Exception) { }
+    }
 
     private static bool PcTouchGraphics => PlatformSettings.s_os == OSCategory.PC && TouchUiMode.IsActive(running);
 

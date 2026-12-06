@@ -757,6 +757,7 @@ F	Assembly-CSharp	TranslatedMedalInfo	starLevel	System.Int32
 F	Assembly-CSharp	TraySection	m_deckBox	CollectionDeckBoxVisual
 F	Assembly-CSharp	UIBButton	m_ButtonText	*
 F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
+F	Assembly-CSharp	UIBScrollable	m_ScrollOnMouseDrag	System.Boolean
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*
 F	Assembly-CSharp	UniversalInputManager	UsePhoneUI	*
@@ -2821,6 +2822,7 @@ M	Assembly-CSharp	UIBButton	Flip	System.Void(System.Boolean,System.Boolean)
 M	Assembly-CSharp	UIBButton	SetText	System.Void(System.String)
 M	Assembly-CSharp	UIBButton	get_BubbleUpEvent	System.String()
 M	Assembly-CSharp	UIBButton	set_BubbleUpEvent	System.Void(System.String)
+M	Assembly-CSharp	UIBScrollable	Awake	()
 M	Assembly-CSharp	UIBScrollable	GetScrollableItemsHeight	()
 M	Assembly-CSharp	UIBScrollable	Pause	System.Void(System.Boolean)
 M	Assembly-CSharp	UIBScrollable	PauseUpdateScrollHeight	System.Void(System.Boolean)
