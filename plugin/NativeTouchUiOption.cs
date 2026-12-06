@@ -259,6 +259,9 @@ internal static class NativeTouchUiOption
     private static bool EmotesOpen() =>
         EmoteHandler.Get()?.AreEmotesActive() == true || EnemyEmoteHandler.Get()?.AreEmotesActive() == true;
 
+    private static bool HandTargetingActive(GameState game) =>
+        game != null && (game.IsInTargetMode() || game.IsInChoiceMode()) && game.CanTargetCardsInHand();
+
     private static void AfterHandMouseOver(ZoneHand __instance, ref Card __result)
     {
         if (__instance == null || !UniversalInputManager.UsePhoneUI) return;
@@ -269,7 +272,7 @@ internal static class NativeTouchUiOption
         if (input.GetHeldCard() != null) return;
         var game = GameState.Get();
         if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()) return;
-        if (input.GetBattlecrySourceCard() != null && !game.CanTargetCardsInHand()) return;
+        if (input.GetBattlecrySourceCard() != null && !HandTargetingActive(game)) return;
         if (!__instance.HandEnlarged() || !input.LeftMouseButtonDown)
         {
             __result = null;
@@ -289,7 +292,7 @@ internal static class NativeTouchUiOption
         && !dragging && input.GetHeldCard() == null && input.GetFriendlyHand() is ZoneHand hand && hand.HandEnlarged()
         && lastDown != null && lastDown.GetComponent<CardStandIn>() is CardStandIn standIn
         && standIn.linkedCard != null && standIn.linkedCard.GetZone() == hand
-        && GameState.Get() is GameState game && (input.GetBattlecrySourceCard() == null || game.CanTargetCardsInHand())
+        && GameState.Get() is GameState game && (input.GetBattlecrySourceCard() == null || HandTargetingActive(game))
         && !game.IsMulliganManagerActive() && !game.IsGameOver() && !game.IsInChoiceMode()
         && ChoiceCardMgr.Get()?.IsFriendlyShown() != true;
 
@@ -300,7 +303,7 @@ internal static class NativeTouchUiOption
         var hand = __instance.GetFriendlyHand();
         hand.HandleInput();
         var currentStandIn = hand.CurrentStandIn;
-        float y = Input.mousePosition.y;
+        float y = InputCollection.GetMousePosition().y;
         if (currentStandIn != null && currentStandIn.linkedCard?.GetZone() == hand && currentStandIn.gameObject != ___m_lastObjectMousedDown)
         {
             ___m_lastObjectMousedDown = currentStandIn.gameObject;
@@ -311,7 +314,7 @@ internal static class NativeTouchUiOption
 
     private static bool BeforeExpandedHandRelease(InputManager __instance, CardStandIn __1) =>
         !(UniversalInputManager.UsePhoneUI && UniversalInputManager.Get()?.IsTouchMode() == false
-        && __instance.GetHeldCard() == null && GameState.Get()?.CanTargetCardsInHand() != true
+        && __instance.GetHeldCard() == null && !HandTargetingActive(GameState.Get())
         && __instance.GetFriendlyHand() is ZoneHand hand && hand.HandEnlarged()
         && __1 != null && __1.linkedCard != null && __1.linkedCard.GetZone() == hand);
 
