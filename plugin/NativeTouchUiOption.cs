@@ -23,6 +23,7 @@ internal static class NativeTouchUiOption
     private static CheckBox touchCheckbox;
     private static GameObject miniHandPress;
     private static HitInfoMask getInputHitMask;
+    private static Action<InputManager> handleMouseOffCard;
     private static bool rightClickCloseHand;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
@@ -84,8 +85,13 @@ internal static class NativeTouchUiOption
                             new[] { typeof(Camera), typeof(LayerMask), typeof(RaycastHit).MakeByRefType(), typeof(bool), typeof(bool) })
                             ?? throw new MissingMethodException("UniversalInputManager", "GetInputHitInfo");
                         getInputHitMask = (HitInfoMask)Delegate.CreateDelegate(typeof(HitInfoMask), hitMethod);
+                        MethodInfo mouseOffMethod = AccessTools.Method(typeof(InputManager), "HandleMouseOffCard", Type.EmptyTypes)
+                            ?? throw new MissingMethodException("InputManager", "HandleMouseOffCard");
+                        handleMouseOffCard = (Action<InputManager>)Delegate.CreateDelegate(typeof(Action<InputManager>), mouseOffMethod);
                         harmony.Patch(AccessTools.Method(typeof(ZoneHand), "GetMousedOverCard", Type.EmptyTypes),
                             postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterHandMouseOver)));
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleUpdateWhileNotHoldingCard", Type.EmptyTypes),
+                            postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterHoverBoardToHand)));
                         harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleUpdateWhileLeftMouseButtonIsDown", Type.EmptyTypes),
                             prefix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(BeforeExpandedHandHold)));
                         harmony.Patch(AccessTools.Method(typeof(InputManager), "TryHandleClickOnCard", new[] { typeof(GameObject), typeof(CardStandIn) }),
@@ -317,6 +323,24 @@ internal static class NativeTouchUiOption
         && __instance.GetHeldCard() == null && !HandTargetingActive(GameState.Get())
         && __instance.GetFriendlyHand() is ZoneHand hand && hand.HandEnlarged()
         && __1 != null && __1.linkedCard != null && __1.linkedCard.GetZone() == hand);
+
+    private static void AfterHoverBoardToHand(InputManager __instance)
+    {
+        if (__instance == null || handleMouseOffCard == null || !UniversalInputManager.UsePhoneUI) return;
+        var universal = UniversalInputManager.Get();
+        if (universal == null || universal.IsTouchMode()) return;
+        var over = __instance.GetMousedOverCard();
+        var hand = __instance.GetFriendlyHand();
+        if (over == null || hand == null || over.GetZone() == hand) return;
+        var game = GameState.Get();
+        if (game == null || game.IsMulliganManagerActive() || game.IsGameOver()) return;
+        var camera = Camera.main;
+        if (camera == null || getInputHitMask == null
+            || !getInputHitMask(universal, camera, (LayerMask)CardRaycastLayerMask, out RaycastHit hit, false, false)) return;
+        var standIn = hit.transform == null ? null : hit.transform.GetComponentInParent<CardStandIn>();
+        if (standIn != null && standIn.linkedCard != null && standIn.linkedCard.GetZone() == hand)
+            handleMouseOffCard(__instance);
+    }
 
     private static bool SkipPhoneHoverTooltip() => !UniversalInputManager.UsePhoneUI;
 
