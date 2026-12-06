@@ -364,17 +364,6 @@ internal static class NativeRunModes
         return failedStart == null;
     }
 
-    // Every deckable Wild collectible card of a class, one id per name (a reprint shares its original's name), for class-pool
-    // buckets. Excludes base hero portraits (HERO_01..HERO_11), hero skins, and Classic VAN_ cards while keeping playable Hero cards.
-    private static IEnumerable<string> ClassCards(string cardClass) =>
-        SabberStoneCore.Model.Cards.All.Where(c =>
-            SabberStoneCore.Model.Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_WILD)
-            && c.Set != SabberStoneCore.Enums.CardSet.HERO_SKINS
-            && !c.Id.StartsWith("VAN_", StringComparison.Ordinal)
-            && c.Class.ToString() == cardClass)
-            .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
-            .OrderBy(id => id, StringComparer.Ordinal).ToList();
-
     // Content is admitted against the engine and the client together: a card plays only if both know it.
     private static RunEngine EngineFor(RunDefinition definition)
     {
@@ -389,7 +378,7 @@ internal static class NativeRunModes
 #else
         const bool developer = true;
 #endif
-        return new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled, ClassCards), allowIncomplete: developer, report: message => log?.LogWarning(message));
+        return new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled, RunClassCards.ClassCards), allowIncomplete: developer, report: message => log?.LogWarning(message));
     }
 
     // The client's Dungeon Run play button (and every later adventure's) asks the server for a game with the chosen hero on
