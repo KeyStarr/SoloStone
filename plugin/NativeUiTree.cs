@@ -134,6 +134,8 @@ internal static class NativeUiTree
         Name(NativeMatchTrackerOptions.Box(8), OptionsPanelText.SecretHelperId);
         Name(NativeMatchTrackerOptions.Box(9), OptionsPanelText.CounterChipsId);
         Name(NativeMatchTrackerOptions.Box(10), OptionsPanelText.CardHistoryId);
+        Name(NativeTouchUiOption.OptionsButton, TouchUiMode.Id);
+        Name(NativeTouchUiOption.TouchCheckbox, TouchUiMode.TouchId);
         Name(NativeTurnTimerOption.Dismiss, "options.dismiss");
         Name(NativePackFlip.Button, PackFlipText.ButtonId);
         // The hub gear (allowed only by native identity, UiRules.GameMenuControlAllowed) and the Game Menu's Options row.
