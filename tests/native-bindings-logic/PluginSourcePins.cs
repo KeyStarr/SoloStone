@@ -35,7 +35,9 @@ internal static class PluginSourcePins
         var releaseText = string.Join("\n", Directory.GetFiles(Path.Combine(root, "plugin"), "*.cs", SearchOption.AllDirectories)
             .Select(file => ReleaseSource(File.ReadAllText(file))));
         foreach (string labOnly in new[] { "GrantGoldForTest", "MaximumTestGoldGrant", "TypeQuantityForTest", "HandleCraftingTest",
-            "\"OnInputComplete\"", "HoldUntil", "AmountDiagnostics", "GrantCardTokensForTest", "DoublePress", "DoubleRelease", "\"board-props\"" })
+            "\"OnInputComplete\"", "HoldUntil", "AmountDiagnostics", "GrantCardTokensForTest", "DoublePress", "DoubleRelease", "\"board-props\"",
+            "\"sandbox-stage\"", "SandboxStage", "sandboxStartConfig", "sandboxNpcDifficulty", "\"npcHandMods\"", "NpcHandMods",
+            "RecordAcceptedOption", "lastAcceptedOption" })
             if (releaseText.Contains(labOnly)) failures.Add("lab-only test-control code reaches the release build: " + labOnly);
         if (!ReleaseSource("#if !SOLOSTONE_RELEASE\nA\n#else\nB\n#endif\n#if SOLOSTONE_RELEASE\nC\n#endif\n#if X\nD\n#endif").Equals("B\nC\nD")
             || !ReleaseSource("#if !SOLOSTONE_RELEASE\nA\n#elif X\nE\n#endif").Equals("E"))
@@ -108,13 +110,60 @@ internal static class PluginSourcePins
             "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN",
             "UseFirstDragonPremiumMaterial(__instance, entity, texture)", "material.mainTexture == null", "material.mainTexture = partTexture" })
             if (!creation.Contains(required)) failures.Add("Creation portrait hook lost: " + required);
-        if (!File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs")).Contains("NativeCreationPortrait.Install(harmony, log)"))
+        var bridge = ReleaseSource(File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs")));
+        if (!bridge.Contains("NativeCreationPortrait.Install(harmony, log)"))
             failures.Add("Creation portrait hook is not installed by ClientBridge");
+        var presence = ReleaseSource(File.ReadAllText(Path.Combine(root, "plugin/NativeNpcPresence.cs")));
+        if (!bridge.Contains("match.NativeHumanSorrySupported = NativeNpcPresence.HumanSorrySupported")
+            || !presence.Contains("\"DetermineAvailableEmotes\"), nameof(SelectSorryEmote)")
+            || !presence.Contains("nameof(EmoteHandler.ShowEmotes)), nameof(RefreshSorryEmote)")
+            || !presence.Contains("nameof(BeforeDetermineEmotes), postfix: false")
+            || !bridge.Contains("NativeNpcPresence.RestoreSorryEmote();"))
+            failures.Add("Release must refresh and install the native Wow-to-Sorry menu slot");
+        // #185 (review follow-up): the menu idle kick is suppressed at its own source, InactivePlayerKicker.CheckInactivity,
+        // and the game-server connection hooks stay installed. DisconnectFromGameServer keeps its retail meaning outside a
+        // staged match: the client's own cleanup for Unload and GameCanceled must still run.
+        string bridgeRaw = File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs"));
+        if (!bridgeRaw.Contains("\"IsConnectedToGameServer\", nameof(Connected)") || !bridgeRaw.Contains("\"DisconnectFromGameServer\", nameof(Disconnect)"))
+            failures.Add("the game-server connection hooks must stay installed (QueueDispatcher.IsConnectedToGameServer, Network.DisconnectFromGameServer)");
+        if (!bridgeRaw.Contains("\"CheckInactivity\", nameof(SuppressIdleKick)"))
+            failures.Add("the client's idle kicker must be patched at its own source (InactivePlayerKicker.CheckInactivity, #185)");
+        int disconnectAt = bridgeRaw.IndexOf("private static bool Disconnect(Network.DisconnectReason __0)", StringComparison.Ordinal);
+        int disconnectEnd = bridgeRaw.IndexOf("private static bool DropSend(", disconnectAt, StringComparison.Ordinal);
+        string disconnectBody = disconnectAt < 0 || disconnectEnd < 0 ? "" : bridgeRaw.Substring(disconnectAt, disconnectEnd - disconnectAt);
+        if (!disconnectBody.Contains("if (!staged) return true;"))
+            failures.Add("DisconnectFromGameServer stays scoped to staged matches: outside one the client's own cleanup (Unload, GameCanceled) must run (#185 review)");
+        if (!disconnectBody.Contains("private static bool SuppressIdleKick() => false;"))
+            failures.Add("the idle-kick guard must stay trivial and off (InactivePlayerKicker.Update calls it every frame, #185 review)");
         DeckImportPins(root, failures);
         RunModePins(root, failures);
+        CollectionUiPins(root, failures);
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
-        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run)");
+        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints)");
     }
+    // #184 / #272: the collection-side fixes live in client glue the suites here only compile partially, so pin their wiring.
+    // The merge itself is pure projection (tests/projection/ReprintMergeChecks.cs); these keep the hooks installed and the
+    // persisted flag routed through the one onboarding read/write pair that owns client options.
+    private static void CollectionUiPins(string root, List<string> failures)
+    {
+        string probe = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProbe.cs"));
+        foreach (string required in new[] {
+            "Hook(harmony, typeof(Options), \"SetBool\", nameof(MarkRemoveCardTipSeen), new[] { typeof(Option), typeof(bool) })",
+            "Required(typeof(CollectionManager), \"FilterOutCardWithCoreOrWondersCounterparts\", new[] { typeof(List<CollectibleCard>) })",
+            "nameof(MergeClassicReprints)",
+            "(id, premium) => listed.TryGetValue((id, premium), out int owned) ? owned : -1",
+            "Profile?.SeenRemoveCardTip ?? false" })
+            if (!probe.Contains(required)) failures.Add("Collection UI fix lost its wiring: " + required);
+        string profile = File.ReadAllText(Path.Combine(root, "plugin/LocalProfile.cs"));
+        foreach (string required in new[] { "public bool SeenRemoveCardTip", "public bool MarkRemoveCardTipSeen()",
+            "SeenRemoveCardTip = data.SeenRemoveCardTip" })
+            if (!profile.Contains(required)) failures.Add("remove-card tip flag lost its save plumbing: " + required);
+        string projection = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProjection.cs"));
+        foreach (string required in new[] { "case \"HAS_REMOVED_CARD_FROM_DECK\":", "internal static bool MergesIntoCoreReprint(",
+            "if (coreOwned < 0) return false;" })
+            if (!projection.Contains(required)) failures.Add("projection lost the collection fix: " + required);
+    }
+
     // Dungeon Run review fixes. plugin/NativeRunModes.cs is client glue no suite here compiles: tests/native-bindings checks its built code
     // against the client, and these pins keep the same fixes in front of CI.
     private static void RunModePins(string root, List<string> failures)
@@ -253,6 +302,10 @@ internal static class PluginSourcePins
                 failures.Add("deck-code import must never touch the server, the format or grants: " + forbidden);
         if (System.Text.RegularExpressions.Regex.Matches(profile, @"\bCommit\(").Count != 1 || profile.Contains("CreateDraft(", StringComparison.Ordinal))
             failures.Add("CreateDraftFromCode must write through exactly one commit, with no empty draft first");
+        string classicUi = File.ReadAllText(Path.Combine(root, "plugin/NativeClassicFormatUi.cs"));
+        if (!classicUi.Contains("nameof(NativeUIProbe.AllowClassicClipboardPaste)", StringComparison.Ordinal)
+            || !hooks.Contains("AllowClassicClipboardGate(", StringComparison.Ordinal))
+            failures.Add("Classic clipboard gate postfix (AllowClassicClipboardPaste -> AllowClassicClipboardGate) missing");
         if (!probe.Contains("nameof(TidyRefusedImport)", StringComparison.Ordinal) || !probe.Contains("nameof(LeaveCollectionImportState)", StringComparison.Ordinal)
             || !editor.Contains("importCreated = true;", StringComparison.Ordinal))
             failures.Add("a refused or failed import must restore the client's callbacks (postfix), and leaving the Collection must drop the fill skip");

@@ -13,6 +13,9 @@ public static class RunClassCards
         SabberStoneCore.Model.Cards.All.Where(c =>
             SabberStoneCore.Model.Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_WILD)
             && c.Class.ToString() == cardClass)
+#if ENGINE_SOURCE
+            .Where(SabberStoneCore.Model.OfflinePoolPolicy.Load().AllowsCard)
+#endif
             .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
 }
