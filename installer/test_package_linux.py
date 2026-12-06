@@ -151,7 +151,9 @@ class OutputFolder(unittest.TestCase):
             self.assertEqual(tar.getnames(), ['SoloStone-linux-1.0.0', 'SoloStone-linux-1.0.0/solostone'])
 
     def test_release_hygiene_flags_and_hook_plugin_rejection(self):
-        cmd = pl.launcher_command('dotnet', self.out / 'app')
+        cmd = pl.launcher_command('dotnet', self.out / 'app', self.out / 'art')
+        self.assertIn('--artifacts-path', cmd)
+        self.assertIn(str(self.out / 'art'), cmd)
         self.assertIn('-p:DebugType=none', cmd)
         self.assertIn('-p:DebugSymbols=false', cmd)
         self.assertIn('-p:Deterministic=true', cmd)

@@ -133,6 +133,9 @@ Options:
                         // The prefix's registry holds the copy's settings; deleting the prefix removes them. LocalLow is a folder like any other.
                         Installer.Uninstall(root,LinuxHost.Registered,prefix.LocalData,null,prefix.LocalLow);
                     }
+                    else if(File.Exists(Path.Combine(root,"install.pending.json"))) {
+                        Installer.RemovePartial(root,LinuxHost.Registered);
+                    }
                     if(deleteSaves) Installer.DeleteSaves(root,prefix.SaveRoot);
                     DesktopEntry.Remove();
                     progress("Copied client removed. "+(deleteSaves?"Saves removed.":"Saves kept in "+prefix.SaveRoot+".")+" The Wine prefix stays in "+prefix.Path+".");

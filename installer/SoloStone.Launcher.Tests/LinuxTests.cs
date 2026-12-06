@@ -24,38 +24,40 @@ static partial class Program
 
         // install.json keeps the game's spelling; the Linux launcher maps it to the prefix's folders and back.
         var prefix=new WinePrefix("/x/prefix","/usr/bin/wine");
-        Check(prefix.ToWine("/x/prefix/drive_c/profiles/a/AppData/Local/SoloStone")==@"C:\profiles\a\AppData\Local\SoloStone","prefix path is the C: drive");
-        Check(prefix.ToWine("/x/prefix/drive_c")==@"C:\","drive_c itself is C:\\");
-        Check(prefix.ToWine("/mnt/a/games/Hearthstone")==@"Z:\mnt\a\games\Hearthstone","any other path is Z:");
-        Check(prefix.ToWine("/x/prefix/drive_cx/y")==@"Z:\x\prefix\drive_cx\y","a sibling of drive_c is not C:");
-        Check(prefix.FromWine(@"C:\profiles\a\AppData\Local\SoloStone")=="/x/prefix/drive_c/profiles/a/AppData/Local/SoloStone","C: maps back into the prefix");
-        Check(prefix.FromWine(@"c:\users")=="/x/prefix/drive_c/users","drive letters in any case");
-        Check(prefix.FromWine(@"Z:\mnt\a\games\Hearthstone")=="/mnt/a/games/Hearthstone","Z: maps back to /");
-        foreach(string bad in new[]{null,"",@"D:\games",@"C:\users\..\..\..\etc",@"C:\.\x","relative",@"\\server\share",@"C:/profiles/a",@"C:"})
-            Refuses(()=>prefix.FromWine(bad),"record path the Linux launcher can't map: "+(bad??"null"));
+        if(Path.DirectorySeparatorChar=='/') {
+            Check(prefix.ToWine("/x/prefix/drive_c/profiles/a/AppData/Local/SoloStone")==@"C:\profiles\a\AppData\Local\SoloStone","prefix path is the C: drive");
+            Check(prefix.ToWine("/x/prefix/drive_c")==@"C:\","drive_c itself is C:\\");
+            Check(prefix.ToWine("/mnt/a/games/Hearthstone")==@"Z:\mnt\a\games\Hearthstone","any other path is Z:");
+            Check(prefix.ToWine("/x/prefix/drive_cx/y")==@"Z:\x\prefix\drive_cx\y","a sibling of drive_c is not C:");
+            Check(prefix.FromWine(@"C:\profiles\a\AppData\Local\SoloStone")=="/x/prefix/drive_c/profiles/a/AppData/Local/SoloStone","C: maps back into the prefix");
+            Check(prefix.FromWine(@"c:\users")=="/x/prefix/drive_c/users","drive letters in any case");
+            Check(prefix.FromWine(@"Z:\mnt\a\games\Hearthstone")=="/mnt/a/games/Hearthstone","Z: maps back to /");
+            foreach(string bad in new[]{null,"",@"D:\games",@"C:\users\..\..\..\etc",@"C:\.\x","relative",@"\\server\share",@"C:/profiles/a",@"C:"})
+                Refuses(()=>prefix.FromWine(bad),"record path the Linux launcher can't map: "+(bad??"null"));
 
-        string root=Path.Combine(temp,"linux-record","drive_c","profiles","a","AppData","Local","SoloStone");
-        var mapped=new WinePrefix(Path.Combine(temp,"linux-record"),"/usr/bin/wine");
-        Directory.CreateDirectory(root);
-        var record=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=root, Source="/mnt/a/games/Hearthstone",
-            ClientPath=Path.Combine(root,"client"), ClientVersion="37.0.0", Files=new Dictionary<string,string>{{"Hearthstone.exe",new string('A',64)}} };
-        try {
-            RecordPaths.ToDisk=mapped.ToWine; RecordPaths.FromDisk=mapped.FromWine;
-            string file=Path.Combine(root,"install.json");
-            RecordPaths.ToDisk=path=>path==record.Source ? throw new IOException("injected path conversion failure") : mapped.ToWine(path);
-            bool failed=false;
-            try { Json.Save(file,record); } catch(Exception ex) when(ex.GetBaseException() is IOException) { failed=true; }
-            Check(failed && record.Root==root && record.Source=="/mnt/a/games/Hearthstone" && record.ClientPath==Path.Combine(root,"client"),"failed serialization preserves host paths for retry");
-            RecordPaths.ToDisk=mapped.ToWine;
-            Json.Save(file,record);
-            string text=Encoding.UTF8.GetString(File.ReadAllBytes(file));
-            Check(text.Contains(@"C:\\profiles\\a\\AppData\\Local\\SoloStone\\client") && text.Contains(@"Z:\\mnt\\a\\games\\Hearthstone") && !text.Contains(temp),"install.json holds the game's spelling");
-            Check(record.Root==root && record.Source=="/mnt/a/games/Hearthstone","saving leaves the launcher's own record in host paths");
-            var read=InstallRecord.FromBytes(File.ReadAllBytes(file));
-            Check(read.Root==root && read.ClientPath==Path.Combine(root,"client") && read.Source=="/mnt/a/games/Hearthstone","the plain reader maps back");
-            var parsed=Json.Read<InstallRecord>(file);
-            Check(parsed.Root==root && parsed.ClientPath==Path.Combine(root,"client"),"the data contract reader maps back (update journal)");
-        } finally { RecordPaths.ToDisk=path=>path; RecordPaths.FromDisk=path=>path; }
+            string root=Path.Combine(temp,"linux-record","drive_c","profiles","a","AppData","Local","SoloStone");
+            var mapped=new WinePrefix(Path.Combine(temp,"linux-record"),"/usr/bin/wine");
+            Directory.CreateDirectory(root);
+            var record=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=root, Source="/mnt/a/games/Hearthstone",
+                ClientPath=Path.Combine(root,"client"), ClientVersion="37.0.0", Files=new Dictionary<string,string>{{"Hearthstone.exe",new string('A',64)}} };
+            try {
+                RecordPaths.ToDisk=mapped.ToWine; RecordPaths.FromDisk=mapped.FromWine;
+                string file=Path.Combine(root,"install.json");
+                RecordPaths.ToDisk=path=>path==record.Source ? throw new IOException("injected path conversion failure") : mapped.ToWine(path);
+                bool failed=false;
+                try { Json.Save(file,record); } catch(Exception ex) when(ex.GetBaseException() is IOException) { failed=true; }
+                Check(failed && record.Root==root && record.Source=="/mnt/a/games/Hearthstone" && record.ClientPath==Path.Combine(root,"client"),"failed serialization preserves host paths for retry");
+                RecordPaths.ToDisk=mapped.ToWine;
+                Json.Save(file,record);
+                string text=Encoding.UTF8.GetString(File.ReadAllBytes(file));
+                Check(text.Contains(@"C:\\profiles\\a\\AppData\\Local\\SoloStone\\client") && text.Contains(@"Z:\\mnt\\a\\games\\Hearthstone") && !text.Contains(temp),"install.json holds the game's spelling");
+                Check(record.Root==root && record.Source=="/mnt/a/games/Hearthstone","saving leaves the launcher's own record in host paths");
+                var read=InstallRecord.FromBytes(File.ReadAllBytes(file));
+                Check(read.Root==root && read.ClientPath==Path.Combine(root,"client") && read.Source=="/mnt/a/games/Hearthstone","the plain reader maps back");
+                var parsed=Json.Read<InstallRecord>(file);
+                Check(parsed.Root==root && parsed.ClientPath==Path.Combine(root,"client"),"the data contract reader maps back (update journal)");
+            } finally { RecordPaths.ToDisk=path=>path; RecordPaths.FromDisk=path=>path; }
+        }
         // DXVK goes into the prefix only, and is switched on by the DLL overrides of the game's launch.
         Check(prefix.Variables(true,true)["WINEDLLOVERRIDES"].EndsWith(";winhttp=n,b;d3d11,dxgi=n,b") && !prefix.Variables(true)["WINEDLLOVERRIDES"].Contains("d3d11"),"DXVK overrides only when DXVK is on");
         Check(!prefix.Variables(false)["WINEDLLOVERRIDES"].Contains("winhttp") && prefix.Variables(false)["WINEDLLOVERRIDES"].Contains("winemenubuilder.exe=d"),"no loader outside the game; no menu entries from Wine");
@@ -140,20 +142,22 @@ static partial class Program
         Check(kde[0][0]=="kdialog" && kde[1][0]=="zenity" && gnome[0][0]=="zenity" && gnome[1][0]=="kdialog","the desktop's own dialog program first, the other as fallback");
         Check(kde[0].SequenceEqual(new[]{"kdialog","--title","SoloStone","--error",tricky}) && gnome[1].Contains("--warningcontinuecancel"),"kdialog error and continue/cancel dialogs");
         Check(kde[1].Contains("--no-markup") && kde[1].Contains("--text="+tricky) && gnome[0].Contains("--question") && gnome[0].Contains("--no-markup"),"zenity shows < and & as text, not markup");
-        string oldState=Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-        try {
-            Environment.SetEnvironmentVariable("XDG_STATE_HOME",Path.Combine(temp,"state"));
-            Check(Desktop.LogPath==Path.Combine(temp,"state","solostone","launcher.log"),"the launcher log follows XDG_STATE_HOME");
-            Directory.CreateDirectory(Path.GetDirectoryName(Desktop.LogPath)); File.WriteAllText(Desktop.LogPath,"last start\n");
-            var log=Desktop.OpenLog(); log("Starting SoloStone…");
-            string logged=File.ReadAllText(Desktop.LogPath);
-            Check(logged.StartsWith("last start\n") && logged.EndsWith(" Starting SoloStone…\n"),"a second start appends, so it can't wipe the running game's log; lines are time-stamped");
-            File.WriteAllText(Desktop.LogPath,new string('x',(int)Desktop.LogLimit+1));
-            Desktop.OpenLog()("fresh");
-            Check(new FileInfo(Desktop.LogPath+".old").Length==Desktop.LogLimit+1 && File.ReadAllText(Desktop.LogPath).EndsWith(" fresh\n") && new FileInfo(Desktop.LogPath).Length<100,"past the limit the log moves to launcher.log.old");
-            Environment.SetEnvironmentVariable("XDG_STATE_HOME","relative/state");
-            Check(Desktop.LogPath.EndsWith("/.local/state/solostone/launcher.log"),"a relative XDG_STATE_HOME is ignored, as the spec says");
-        } finally { Environment.SetEnvironmentVariable("XDG_STATE_HOME",oldState); }
+        if(Path.DirectorySeparatorChar=='/') {
+            string oldState=Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+            try {
+                Environment.SetEnvironmentVariable("XDG_STATE_HOME",Path.Combine(temp,"state"));
+                Check(Desktop.LogPath==Path.Combine(temp,"state","solostone","launcher.log"),"the launcher log follows XDG_STATE_HOME");
+                Directory.CreateDirectory(Path.GetDirectoryName(Desktop.LogPath)); File.WriteAllText(Desktop.LogPath,"last start\n");
+                var log=Desktop.OpenLog(); log("Starting SoloStone…");
+                string logged=File.ReadAllText(Desktop.LogPath);
+                Check(logged.StartsWith("last start\n") && logged.EndsWith(" Starting SoloStone…\n"),"a second start appends, so it can't wipe the running game's log; lines are time-stamped");
+                File.WriteAllText(Desktop.LogPath,new string('x',(int)Desktop.LogLimit+1));
+                Desktop.OpenLog()("fresh");
+                Check(new FileInfo(Desktop.LogPath+".old").Length==Desktop.LogLimit+1 && File.ReadAllText(Desktop.LogPath).EndsWith(" fresh\n") && new FileInfo(Desktop.LogPath).Length<100,"past the limit the log moves to launcher.log.old");
+                Environment.SetEnvironmentVariable("XDG_STATE_HOME","relative/state");
+                Check(Desktop.LogPath.EndsWith("/.local/state/solostone/launcher.log"),"a relative XDG_STATE_HOME is ignored, as the spec says");
+            } finally { Environment.SetEnvironmentVariable("XDG_STATE_HOME",oldState); }
+        }
         Check(!DesktopEntry.Text("/x/solostone",null).Contains("Icon="),"no icon line without an icon");
         Check(InstallRecord.FromBytes(Encoding.UTF8.GetBytes("{\"schema\":2,\"root\":\"/r\",\"clientPath\":\"/r/client\"}")).Root=="/r","unmapped by default");
     }

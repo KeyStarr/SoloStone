@@ -25,6 +25,7 @@ import io
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -61,16 +62,17 @@ def regular(path):
     return path
 
 
-def launcher_command(dotnet, app):
-    """Self-contained single-file publish args, stripped of build-machine paths (matching stage.py)."""
+def launcher_command(dotnet, app, artifacts):
+    """Self-contained single-file publish args, stripped of build-machine paths (matching stage.py) with artifacts outside the checkout."""
     return [dotnet, 'publish', str(INSTALLER / 'SoloStone.Linux' / 'SoloStone.Linux.csproj'), '-c', 'Release', '-r', 'linux-x64',
-            '--self-contained', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
+            '--self-contained', '--artifacts-path', str(artifacts), '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
             *stage.no_machine_paths(), '-p:NuGetAudit=false', '-o', str(app), '-nologo', '-v', 'q']
 
 
 def build_launcher(dotnet, app):
     """Self-contained, one file: a player needs no .NET installed."""
-    result = subprocess.run(launcher_command(dotnet, app), cwd=PRODUCT, capture_output=True, text=True)
+    with tempfile.TemporaryDirectory(prefix='solostone-linux-build-') as artifacts:
+        result = subprocess.run(launcher_command(dotnet, app, artifacts), cwd=PRODUCT, capture_output=True, text=True)
     if result.returncode != 0:
         fail('the Linux launcher did not build:\n' + result.stdout + result.stderr)
     regular(app / 'solostone')
