@@ -120,6 +120,7 @@ internal static class PaladinAurasProof
         for (int i = 0; i < 4; i++) Install(rp, "TIME_700");
         var repeatAuctioneer = Play(rg, rp, "EX1_095");
         Play(rg, rp, "TLC_836"); // Niri of the Crater repeats 1-Cost spells
+        Entity.FromCard(rp, Cards.FromId("FIR_918"), zone: rp.HandZone); // Frostshatter triggers the repeat path
         var repeatAura = Entity.FromCard(rp, Cards.FromId("TIME_009t1"));
         rp.DeckZone.PutOnTop(repeatAura);
         Generic.AddEnchantmentBlock(rg, Cards.FromId("BE_143t2e"), repeatAuctioneer, repeatAura);
