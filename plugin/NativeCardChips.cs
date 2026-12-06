@@ -131,8 +131,7 @@ internal static class NativeCardChips
     }
 #endif
 
-    // Each frame: the chips over the client's cards, where they are now. Each chip is a pill with its label. The hand's chips sit on
-    // one line under the fan, one per card, and shrink their text to fit between two cards.
+    // Anchor each hand chip to its own card throughout the animation.
     internal static void Draw()
     {
         if (failed || chips.Count == 0) return;
@@ -147,29 +146,13 @@ internal static class NativeCardChips
             var hand = opposing?.GetHandZone()?.GetCards();
             if (hand != null)
             {
-                var placed = new List<KeyValuePair<Rect, Chip>>();
                 foreach (Card card in hand)
                 {
+                    if (!chips.TryGetValue(card.GetEntity()?.GetEntityId() ?? 0, out var chip)) continue;
                     var rect = CardRect(card);
-                    if (rect.width <= 0 || !chips.TryGetValue(card.GetEntity()?.GetEntityId() ?? 0, out var chip)) continue;
-                    placed.Add(new KeyValuePair<Rect, Chip>(rect, chip));
-                }
-                if (placed.Count > 0)
-                {
-                    // A card being played is drawn larger than the rest of the hand and leaves it: no chip over it.
-                    var heights = placed.Select(p => p.Key.height).OrderBy(h => h).ToList();
-                    float usual = heights[heights.Count / 2];
-                    placed.RemoveAll(p => p.Key.height > usual * 1.2f);
-                    float step = float.MaxValue, bottom = 0f;
-                    var centres = placed.Select(p => p.Key.center.x).OrderBy(x => x).ToList();
-                    for (int i = 1; i < centres.Count; i++) step = Mathf.Min(step, centres[i] - centres[i - 1]);
-                    foreach (var pair in placed) bottom = Mathf.Max(bottom, pair.Key.yMax);
-                    float room = Mathf.Min(step - Mathf.Max(3f, size * .35f), size * 6f);
-                    foreach (var pair in placed)
-                    {
-                        var area = Pill(pair.Value, pair.Key.center.x, bottom - pillHeight * .45f, room);
-                        if (area.Contains(Event.current.mousePosition)) { hovered = pair.Value; hoveredArea = area; }
-                    }
+                    if (rect.width <= 0) continue;
+                    var area = Pill(chip, rect.center.x, rect.yMax - pillHeight * .45f, size * 6f);
+                    if (area.Contains(Event.current.mousePosition)) { hovered = chip; hoveredArea = area; }
                 }
             }
             foreach (var player in new[] { state.GetFriendlySidePlayer(), opposing })
