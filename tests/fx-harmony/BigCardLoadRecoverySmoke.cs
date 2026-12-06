@@ -196,23 +196,39 @@ internal static class BigCardLoadRecoverySmoke
                 "both failures retire their own request in either callback order");
         }
 
-        // Reverse admission order: accepted fast preview stays live while a descendant blocking preview is rejected.
+        // Reverse admission order: multiple accepted fast previews stay live across a rejected blocking descendant.
         foreach (bool fastInstalls in new[] { true, false })
         {
             var (processor, history) = New();
             var accepted = new AssetLoader { Accept = true };
             var rejected = new AssetLoader { Accept = false };
-            var fast = history.CreateFastBigCardFromMetaData();
-            history.Request(accepted, fast);
+            var fast1 = history.CreateFastBigCardFromMetaData();
+            history.Request(accepted, fast1);
+            var fast2 = history.CreateFastBigCardFromMetaData();
+            history.Request(accepted, fast2);
             var blocking = history.BlockingPreview(processor);
             history.Request(rejected, blocking);
             Check(!processor.HistoryBlocking && processor.HistoryFinishes == 1 && history.IsShowingBigCard(),
-                "rejected descendant blocking preview releases history while keeping IsShowingBigCard for the in-flight fast preview");
-            Check(!NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor),
-                "in-flight fast preview prevents reconnect orphan release");
-            history.Callback(fast, fastInstalls ? new GameObject { InstallsCard = true } : null);
+                "rejected descendant blocking preview releases history while keeping IsShowingBigCard for in-flight fast previews");
+            processor.HistoryBlocking = true;
+            Check(!NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && processor.HistoryBlocking,
+                "in-flight fast previews prevent reconnect orphan release while history is blocked");
+            processor.HistoryBlocking = false;
+            history.Callback(fast2, null);
+            processor.HistoryBlocking = true;
+            Check(history.IsShowingBigCard()
+                && !NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && processor.HistoryBlocking,
+                "failed second fast preview preserves IsShowingBigCard and reconnect protection while first fast preview is still loading");
+            processor.HistoryBlocking = false;
+            history.Callback(fast1, fastInstalls ? new GameObject { InstallsCard = true } : null);
             Check(history.IsShowingBigCard() == fastInstalls && (history.GetCurrentBigCard() != null) == fastInstalls,
-                "late fast callback preserves showing when installed and clears showing when null");
+                "late first fast callback preserves showing when installed and clears showing when null");
+            if (!fastInstalls)
+            {
+                processor.HistoryBlocking = true;
+                Check(NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && !processor.HistoryBlocking,
+                    "once all fast previews settle without a card, reconnect can release an orphaned history block");
+            }
         }
     }
 

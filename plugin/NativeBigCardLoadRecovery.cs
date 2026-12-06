@@ -11,9 +11,9 @@ using UnityEngine;
 internal static class NativeBigCardLoadRecovery
 {
     private static readonly NativeBigCardLoad load = new NativeBigCardLoad();
-    // Overlapping fast and blocking previews can keep an accepted prefab in flight after a newer admission.
+    // Overlapping fast and blocking previews can keep accepted prefabs in flight across newer admissions.
     private static readonly NativeBigCardLoad acceptedBlocking = new NativeBigCardLoad();
-    private static readonly NativeBigCardLoad acceptedFast = new NativeBigCardLoad();
+    private static readonly List<NativeBigCardLoad> acceptedFast = new List<NativeBigCardLoad>();
     private static readonly NativeBigCardLoad failedSecret = new NativeBigCardLoad();
     private static readonly WeakReference<PowerTaskList> secretTask = new WeakReference<PowerTaskList>(null);
     private static FieldInfo pendingEntry, finishedCallback, waitForSecret, showing;
@@ -71,8 +71,6 @@ internal static class NativeBigCardLoadRecovery
                 acceptedBlocking.Start(null, null, null);
                 secretTask.SetTarget((bool)waitForSecret.GetValue(__0) ? processor.GetCurrentTaskList() : null);
             }
-            else if (IsFastPreview(FinishCallback(__0)))
-                acceptedFast.Start(null, null, null);
             load.Start(__instance, __0, ClientBridge.DiagnosticMatchId);
         }
         catch (Exception error) { log?.LogWarning("LOCAL_BIG_CARD_LOAD_TRACK_FAILED " + error.Message); }
@@ -87,7 +85,7 @@ internal static class NativeBigCardLoadRecovery
         {
             var finished = FinishCallback(__2);
             if (BlockingOwner(finished) != null) acceptedBlocking.Start(history, __2, ClientBridge.DiagnosticMatchId);
-            else if (IsFastPreview(finished)) acceptedFast.Start(history, __2, ClientBridge.DiagnosticMatchId);
+            else if (IsFastPreview(finished)) TrackAcceptedFast(history, __2);
         }
     }
 
@@ -109,7 +107,7 @@ internal static class NativeBigCardLoadRecovery
             if (!ReferenceEquals(HistoryManager.Get(), __instance)) return __exception;
             bool latest = load.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
             bool blocking = acceptedBlocking.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
-            bool fast = acceptedFast.TryClaim(__instance, __2, ClientBridge.DiagnosticMatchId);
+            bool fast = TryClaimAcceptedFast(__instance, __2);
             if (!latest && !blocking && !fast) return __exception;
             var processor = GameState.Get()?.GetPowerProcessor();
             if (processor == null || !CompleteFailedLoad(__instance, __2, __1, processor)) return __exception;
@@ -141,9 +139,48 @@ internal static class NativeBigCardLoadRecovery
         return true;
     }
 
-    private static bool HasOutstanding(HistoryManager history) => load.HasOutstanding(history, ClientBridge.DiagnosticMatchId)
-        || acceptedBlocking.HasOutstanding(history, ClientBridge.DiagnosticMatchId)
-        || acceptedFast.HasOutstanding(history, ClientBridge.DiagnosticMatchId);
+    private static void TrackAcceptedFast(HistoryManager history, object entry)
+    {
+        string matchId = ClientBridge.DiagnosticMatchId;
+        PruneAcceptedFast(history, matchId);
+        if (acceptedFast.Any(tracked => tracked.Matches(history, entry, matchId))) return;
+        var trackedLoad = new NativeBigCardLoad();
+        trackedLoad.Start(history, entry, matchId);
+        acceptedFast.Add(trackedLoad);
+    }
+
+    private static bool TryClaimAcceptedFast(HistoryManager history, object entry)
+    {
+        string matchId = ClientBridge.DiagnosticMatchId;
+        bool claimed = false;
+        for (int i = acceptedFast.Count - 1; i >= 0; i--)
+        {
+            if (acceptedFast[i].TryClaim(history, entry, matchId))
+            {
+                acceptedFast.RemoveAt(i);
+                claimed = true;
+            }
+            else if (!acceptedFast[i].HasOutstanding(history, matchId))
+                acceptedFast.RemoveAt(i);
+        }
+        return claimed;
+    }
+
+    private static void PruneAcceptedFast(HistoryManager history, string matchId)
+    {
+        for (int i = acceptedFast.Count - 1; i >= 0; i--)
+            if (!acceptedFast[i].HasOutstanding(history, matchId))
+                acceptedFast.RemoveAt(i);
+    }
+
+    private static bool HasOutstanding(HistoryManager history)
+    {
+        string matchId = ClientBridge.DiagnosticMatchId;
+        PruneAcceptedFast(history, matchId);
+        return load.HasOutstanding(history, matchId)
+            || acceptedBlocking.HasOutstanding(history, matchId)
+            || acceptedFast.Count > 0;
+    }
 
     internal static bool ReleaseOrphanedHistory(HistoryManager history, PowerProcessor processor) =>
         NativeLocalReconnect.ReleaseOrphanedHistory(processor, HasOutstanding(history)
