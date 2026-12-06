@@ -74,9 +74,14 @@ static partial class Program
         var planTight = ClientUpgrade.Plan(root, src372, tested372, null, new NoBindingManifest(), new string[0], saves, new string[0], freeBytesOverride: 100 * 1024 * 1024);
         Check(planTight.Space == UpgradeSpaceKind.NoRollbackOnly || planTight.Space == UpgradeSpaceKind.Insufficient, "upgrade plan: low free space is not WithRollback");
 
+        Refuses(() => ClientUpgrade.Upgrade(new ClientUpgradeOptions {
+            Root = root, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Check = Policy(tested372), FreeBytesOverride = 40 * gb
+        }), "a standalone client upgrade must use the installed SoloStone release");
+
         // Execute 37.0 -> 37.2 upgrade with rollback backup
         var up = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
-            Root = root, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Root = root, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         });
         Check(up.Record.ClientVersion == "37.2.0" && up.PreviousVersion == "37.0.0" && up.BackupCreated, "upgrade: 37.0 -> 37.2 succeeded with backup");
@@ -97,7 +102,7 @@ static partial class Program
 
         // Upgrade again to 37.2.0 with backup, then DeleteBackup
         var up2 = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
-            Root = root, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Root = root, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         });
         Check(up2.BackupCreated && ClientUpgrade.BackupInfo(root) != null, "upgrade 2: backup recreated");
@@ -112,13 +117,13 @@ static partial class Program
         // Pick a freeBytes value that is < reqBytes, yet freeBytes + curBytes >= reqBytes
         long tightFree = reqBytes - Math.Max(1, curBytes / 2);
         Refuses(() => ClientUpgrade.Upgrade(new ClientUpgradeOptions {
-            Root = rootLow, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Root = rootLow, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), AllowNoRollback = false, FreeBytesOverride = tightFree
         }), "low-disk upgrade: refused when AllowNoRollback=false");
         Check(ClientVersion.Read(initialLow.Client) == "37.0.0", "low-disk refusal left 37.0.0 untouched");
 
         var upLow = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
-            Root = rootLow, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Root = rootLow, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), AllowNoRollback = true, FreeBytesOverride = tightFree
         });
         Check(upLow.Record.ClientVersion == "37.2.0" && !upLow.BackupCreated && ClientUpgrade.BackupInfo(rootLow) == null, "low-disk upgrade: succeeded without backup");
@@ -129,7 +134,7 @@ static partial class Program
         string rootUn = Path.Combine(dir, "solostone-un");
         Installer.Setup(SetupOf(src370, rootUn, bundle370, tested370, saves));
         var upUn = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
-            Root = rootUn, Source = src372, Bundle = bundle372, SaveRoot = saves,
+            Root = rootUn, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         });
         Check(Directory.Exists(upUn.Record.Backup), "uninstall cleanup: backup exists before uninstall");
@@ -140,6 +145,7 @@ static partial class Program
         var ops = new FakeLauncherOps();
         ops.Report.ClientBackupVersion = "37.0.0";
         ops.Report.ClientBackupBytes = 14L * gb;
+        ops.Report.ClientBackupRestorable = true;
         var model = new LauncherModel();
         var runner = new LauncherRunner(model, ops, a => a());
         runner.Start(CancellationToken.None);

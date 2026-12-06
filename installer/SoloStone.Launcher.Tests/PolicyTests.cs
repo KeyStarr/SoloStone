@@ -9,7 +9,8 @@ static partial class Program
     static ClientFacts FactsOf(string version,Dictionary<string,string> files) => new ClientFacts { Folder="/x", Version=version, Files=new Dictionary<string,string>(files) };
     static Dictionary<string,string> Hashed(char c) => ClientFacts.PinnedFiles.ToDictionary(p=>p,_=>new string(c,64));
     static string FindReferenceDll() {
-        for(var dir=new DirectoryInfo(AppContext.BaseDirectory);dir!=null;dir=dir.Parent) {
+        string root=Environment.GetEnvironmentVariable("SOLOSTONE_ROOT");
+        for(var dir=new DirectoryInfo(root??AppContext.BaseDirectory);dir!=null;dir=dir.Parent) {
             string candidate=Path.Combine(dir.FullName,"references","game","Assembly-CSharp.dll");
             if(File.Exists(candidate)) return candidate;
         }
@@ -44,8 +45,10 @@ static partial class Program
         else {
             string managed=Path.GetDirectoryName(real), client=Path.Combine(temp,"cv-real","Hearthstone_Data","Managed");
             Directory.CreateDirectory(client); File.Copy(real,Path.Combine(client,"Assembly-CSharp.dll"));
-            Check(ClientVersion.Read(Path.Combine(temp,"cv-real"))=="37.2.0","real client DLL reads 37.2.0");
-            Check(Hashes.FileHash(Path.Combine(client,"Assembly-CSharp.dll"))==TestedClient.Compiled().Files[ClientVersion.AssemblyPath],"reference DLL is the tested client's");
+            var spec=TestedClient.Compiled();
+            string version=ClientVersion.Read(Path.Combine(temp,"cv-real"));
+            string hash=Hashes.FileHash(Path.Combine(client,"Assembly-CSharp.dll"));
+            Check(new[]{spec}.Concat(spec.AlsoTested).Any(pin=>pin.Version==version && pin.Files[ClientVersion.AssemblyPath]==hash),"reference DLL matches a qualified version and hash");
             File.Delete(Path.Combine(client,"Assembly-CSharp.dll"));
         }
     }
@@ -53,6 +56,25 @@ static partial class Program
         ClientVersionTests(temp);
         var tested=TestedClient.Compiled();
         Check(tested.Version=="37.2.0" && tested.Build=="258741" && tested.Files.Count==4 && tested.Files.Keys.All(ClientFacts.PinnedFiles.Contains),"embedded tested client");
+        var previous=tested.AlsoTested.Single();
+        var staged=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Passed,null);
+        Check(previous.Version=="37.0.0" && Verdict.FromJson(staged.ToJson()).Kind==VerdictKind.Allow && staged.Exact,"staged 0.6.0 allows the exact older copy offline");
+        var badBinding=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Failed("missing signature"),null);
+        Check(badBinding.Kind==VerdictKind.Block && Verdict.FromJson(badBinding.ToJson()).ClientMismatch,"a broken binding blocks even the older pinned copy");
+        var busy=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Failed("missing signature"),new[]{ClientPolicy.CopyRunning});
+        Check(busy.Kind==VerdictKind.Block && !busy.ClientMismatch && busy.RetryRunning,"running game takes precedence over binding mismatch");
+        string incomplete=Path.Combine(temp,"metadata-only-client");
+        var incompleteSpec=FakeClient(incomplete,previous.Version);
+        StripClient(Path.Combine(incomplete,"Hearthstone_Data","Managed","blizzard.bgsclient.dll"));
+        incompleteSpec.Files=ClientFacts.Read(incomplete).Files;
+        var missingMembers=new ReleaseBindingCheck().Check(incomplete);
+        Check(missingMembers.State==BindingState.Failed
+            && ClientPolicy.Decide(ClientFacts.Read(incomplete),incompleteSpec,null,null,missingMembers,null).Kind==VerdictKind.Block,
+            "release check refuses an exact version and hashes when required members are absent");
+        var unreadable=new ReleaseBindingCheck().Check(Path.Combine(temp,"absent-managed"));
+        var invalid= ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,unreadable,null);
+        Check(unreadable.State==BindingState.Unreadable && invalid.Kind==VerdictKind.Block && !invalid.ClientMismatch,
+            "an unreadable binding contract cannot offer a paired upgrade");
         var pins=tested.Files; var other=Hashed('B');
         Func<ClientFacts,IEnumerable<TestedClient>,IEnumerable<KnownBadClient>,BindingResult,string[],Verdict> decide=(f,t,k,b,s)=>ClientPolicy.Decide(f,tested,t,k,b,s);
         var none=BindingResult.Passed;

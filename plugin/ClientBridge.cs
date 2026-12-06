@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using Blizzard.T5.Jobs;
 using Blizzard.T5.Core.Utils;
@@ -13,7 +16,7 @@ using UnityEngine;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Auras;
 
-internal static class ClientBridge
+internal static partial class ClientBridge
 {
     private static readonly string[] RequiredPaladinDefinitions = {
         "HERO_04", "HERO_04bp", "CS2_101t",
@@ -57,6 +60,7 @@ internal static class ClientBridge
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
     internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId : NativeRunModes.OwnsMatch ? matchId ?? "" : "";
+    internal static bool OwnsClassicMatch => staged && match?.IsClassic == true;
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
     private static bool ready, npcGameplaySeen, npcFailed;
@@ -85,6 +89,7 @@ internal static class ClientBridge
         runId = launch.RunId;
         harmony.Patch(AccessTools.Method(typeof(GameState), nameof(GameState.CanTargetCardsInHand)),
             postfix: new HarmonyMethod(typeof(ClientBridge), nameof(RefreshHandChoiceTargeting)));
+        InstallAssemblePicker(harmony);
         NativeBigCardWatchdog.Initialize(harmony);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSigilGuard.Initialize(harmony, logger);
@@ -98,16 +103,8 @@ internal static class ClientBridge
         StartupTiming.Mark("bridge-gameplay-rank");
         NativeProfileSelector.Initialize(harmony, logger, launch);
         StartupTiming.Mark("bridge-profile-selector");
-        // Install before a save is chosen so Start Legend #1 can freeze the current field's top rating at creation.
-        // A failed world still falls back to the deterministic legacy cap and never blocks a save from opening.
-        try { NpcWorldBoot.TryInstall(message => log.LogInfo(message)); }
-        catch (Exception error)
-        {
-            log.LogError("npc-world boot crashed; using legacy opponents: " + error);
-            try { NpcWorldRuntime.Uninstall(); } catch (Exception) { }
-        }
-        StartupTiming.Mark("bridge-npc-world");
 #if STANDARD_PROOF
+        InstallNpcWorld();
         OpenSaves();
         StartupTiming.Mark("bridge-save-bind");
 #endif
@@ -131,8 +128,12 @@ internal static class ClientBridge
         Patch(harmony, typeof(Network), "Concede", nameof(SendConcede));
         Patch(harmony, typeof(GameMenu), "ConcedeButtonPressed", nameof(MenuConcede));
         Patch(harmony, typeof(Network), "DisconnectFromGameServer", nameof(Disconnect));
+        // #185: the client's idle kicker is stopped at its own source (see SuppressIdleKick), not by muting the disconnect.
+        // The pinned client's method is the parameterless instance one; selecting by name alone would drift onto any overload
+        // a later client adds, so the empty parameter list is part of the pin (and of the binding manifest row).
+        Patch(harmony, typeof(InactivePlayerKicker), "CheckInactivity", nameof(SuppressIdleKick), Type.EmptyTypes);
         Patch(harmony, typeof(CardTextBuilder), "GetDefaultCardName", nameof(LocalCardName));
-        Patch(harmony, typeof(CardTextBuilder), "GetRawCardTextInHand", nameof(LocalRawCardText), new[] { typeof(string) });
+        Patch(harmony, typeof(CardTextBuilder), "GetRawCardTextInHand", nameof(LocalRawCardText), new[] { typeof(string) }, nameof(ClassicRawCardText));
         // Pinned builder names the Soldier from the CONTROLLER's tag 4534 only; a cross-class card in hand needs its own (NativeHeraldText).
         Patch(harmony, typeof(HeraldCardTextBuilder), "GetHeraldColossalName", nameof(HeraldColossalName), new[] { typeof(Entity) });
         // The Herald keyword tooltip reads the CONTROLLER's tag 4534 inside SetupKeywordPanelIfNecessary (a second reader, found with Cecil);
@@ -160,6 +161,19 @@ internal static class ClientBridge
             catch (Exception) { return null; }
         };
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
+        InstallTyphoonCleanup(harmony);
+#if ENGINE_SOURCE
+        harmony.Patch(AccessTools.Method(typeof(GameEntity), nameof(GameEntity.NotifyOfKeywordHelpPanelDisplay), new[] { typeof(Entity) }),
+            postfix: new HarmonyMethod(typeof(ClientBridge), nameof(ShowFollowTooltip)));
+#endif
+        dormantFullInitialization = false;
+        try
+        {
+            harmony.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.OnRealTimeFullEntity)),
+                postfix: new HarmonyMethod(typeof(ClientBridge), nameof(InitializeDormantActor)));
+            dormantFullInitialization = true;
+        }
+        catch (Exception error) { log.LogWarning("Dormant actor initialization hook unavailable: " + error.Message); }
         NativeCreationPortrait.Install(harmony, log);
         NativeNpcPresence.Install(harmony, log, () => staged ? match : null);
         StartupTiming.Mark("bridge-npc-presence");
@@ -170,6 +184,117 @@ internal static class ClientBridge
             harmony.Patch(instantiate, postfix: new HarmonyMethod(typeof(ClientBridge), nameof(BoardLoadRejected)));
         }
         catch (Exception error) { log.LogWarning("boards: synchronous rejection hook unavailable " + error); }
+    }
+
+    private static readonly FieldInfo DeathOverride = AccessTools.Field(typeof(Card), "m_customDeathSpellOverride");
+    private static readonly MethodInfo ReleaseCardSpell = AccessTools.Method(typeof(Card), "ReleaseCardSpell");
+    private static readonly FieldInfo KeywordDeathsSuppressed = AccessTools.Field(typeof(Card), "m_suppressKeywordDeaths");
+    private static readonly FieldInfo KeywordDeathDelay = AccessTools.Field(typeof(Card), "m_keywordDeathDelaySec");
+    private static readonly FieldInfo OverrideSuppressesKeywords = AccessTools.Field(typeof(OverrideCustomDeathSpell), "m_SuppressKeywordDeaths");
+    private static readonly FieldInfo OverrideKeywordDelay = AccessTools.Field(typeof(OverrideCustomDeathSpell), "m_KeywordDeathDelay");
+    private static readonly FieldInfo SpellTaskList = AccessTools.Field(typeof(Spell), "m_taskList");
+    private static readonly MethodInfo SpellSourceCard = AccessTools.Method(typeof(Spell), "GetSourceCard");
+    private static readonly ConditionalWeakTable<Card, TyphoonDeathOverride> TyphoonOverrides = new ConditionalWeakTable<Card, TyphoonDeathOverride>();
+    private static bool dormantFullInitialization;
+
+    private static void InstallTyphoonCleanup(Harmony harmony)
+    {
+        try
+        {
+            if (DeathOverride == null || ReleaseCardSpell == null || KeywordDeathsSuppressed == null || KeywordDeathDelay == null
+                || OverrideSuppressesKeywords == null || OverrideKeywordDelay == null || SpellTaskList == null || SpellSourceCard == null)
+                throw new MissingMemberException("custom death spell fields");
+            Patch(harmony, typeof(Card), nameof(Card.TransitionToZone), nameof(ResetDeckFlightDeathOverride), new[] { typeof(Zone), typeof(ZoneChange) });
+            harmony.Patch(AccessTools.Method(typeof(OverrideCustomDeathSpell), "OnAction"),
+                transpiler: new HarmonyMethod(typeof(ClientBridge), nameof(TrackTyphoonOverride)));
+        }
+        catch (Exception error) { log.LogWarning("Typhoon death override cleanup unavailable: " + error.Message); }
+    }
+
+    private static IEnumerable<CodeInstruction> TrackTyphoonOverride(IEnumerable<CodeInstruction> instructions)
+    {
+        var rows = instructions.ToList();
+        var install = AccessTools.Method(typeof(Card), nameof(Card.OverrideCustomDeathSpell), new[] { typeof(Spell) });
+        var call = rows.Single(row => row.Calls(install));
+        int index = rows.IndexOf(call);
+        var source = new CodeInstruction(OpCodes.Ldarg_0);
+        source.labels.AddRange(call.labels);
+        source.blocks.AddRange(call.blocks);
+        rows[index] = source;
+        rows.Insert(index + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ClientBridge), nameof(InstallTrackedDeathOverride))));
+        return rows;
+    }
+
+    private static void InstallTrackedDeathOverride(Card card, Spell death, OverrideCustomDeathSpell effect)
+    {
+        bool typhoon = staged && match != null
+            && ((SpellTaskList.GetValue(effect) as PowerTaskList)?.GetSourceEntity(false)?.GetCardId() == "EDR_232"
+                || (SpellSourceCard.Invoke(effect, null) as Card)?.GetEntity()?.GetCardId() == "EDR_232");
+        if (!typhoon)
+        {
+            card.OverrideCustomDeathSpell(death);
+            TyphoonOverrides.Remove(card);
+            return;
+        }
+
+        var previous = DeathOverride.GetValue(card);
+        bool suppressed = (bool)KeywordDeathsSuppressed.GetValue(card);
+        float delay = (float)KeywordDeathDelay.GetValue(card);
+        card.OverrideCustomDeathSpell(death);
+        var installed = DeathOverride.GetValue(card);
+        if (installed == null || ReferenceEquals(previous, installed)) return;
+        TyphoonOverrides.Remove(card);
+        TyphoonOverrides.Add(card, new TyphoonDeathOverride(card.GetEntity(), installed, card.GetZone() is ZoneDeck,
+            suppressed, delay, (bool)OverrideSuppressesKeywords.GetValue(effect), (float)OverrideKeywordDelay.GetValue(effect)));
+    }
+
+    private static void ResetDeckFlightDeathOverride(Card __instance, Zone __0, ZoneChange __1)
+    {
+        if (!TyphoonOverrides.TryGetValue(__instance, out var tracked)) return;
+        var from = __1?.GetSourceZone() ?? __instance.GetZone();
+        if (from is ZonePlay && __0 is ZoneDeck) tracked.EnteredDeck = true;
+        if (!(__0 is ZoneHand || __0 is ZonePlay) || __0 == __instance.GetZone()) return;
+        TyphoonOverrides.Remove(__instance);
+        if (!tracked.ShouldRelease(__instance.GetEntity(), DeathOverride.GetValue(__instance))) return;
+
+        var spell = new[] { tracked.Spell };
+        ReleaseCardSpell.Invoke(__instance, spell);
+        DeathOverride.SetValue(__instance, null);
+        if ((bool)KeywordDeathsSuppressed.GetValue(__instance) == tracked.InstalledSuppression)
+            __instance.SuppressKeywordDeaths(tracked.PreviousSuppression);
+        if ((float)KeywordDeathDelay.GetValue(__instance) == tracked.InstalledDelay)
+            __instance.SetKeywordDeathDelaySec(tracked.PreviousDelay);
+    }
+
+#if ENGINE_SOURCE
+    private static void ShowFollowTooltip(Entity __0, ref string[] __result)
+    {
+        if (__result != null || !OwnsLiveMatch || __0.GetZone() != TAG_ZONE.HAND
+            || __0.GetController()?.IsFriendlySide() != true) return;
+        var grant = __0.GetEnchantments()?.Find(enchantment => enchantment.GetTag(GAME_TAG.ATTACHED) == __0.GetEntityId()
+            && SabberStoneCore.Actions.FollowRules.IsGrantCard(enchantment.GetCardId()));
+        if (grant != null)
+            __result = new[] { grant.GetName(), CardTextBuilder.GetRawCardTextInHand(grant.GetCardId()) };
+    }
+#endif
+
+    private static void InitializeDormantActor(Entity __instance)
+    {
+        // The native FULL initializer omits the real-time Dormant field set by TAG_CHANGE.
+        if (staged && match != null) __instance.SetRealTimeIsDormant(__instance.IsDormant() ? 1 : 0);
+    }
+
+    internal static void InstallNpcWorld()
+    {
+        // Install before a save is chosen so Start Legend #1 can freeze the current field's top rating at creation.
+        // A failed world still falls back to the deterministic legacy cap and never blocks a save from opening.
+        try { NpcWorldBoot.TryInstall(message => log.LogInfo(message)); }
+        catch (Exception error)
+        {
+            log.LogError("npc-world boot crashed; using legacy opponents: " + error);
+            try { NpcWorldRuntime.Uninstall(); } catch (Exception) { }
+        }
+        StartupTiming.Mark("bridge-npc-world");
     }
 
     // Save hold released (V1 and V2 passed), or a candidate build's fixed snapshot. The native bootstrap that waits for a bound save starts from here; an
@@ -336,11 +461,12 @@ internal static class ClientBridge
         catch (Exception error) { log.LogWarning("STARTUP_MARKER confirm failed (the next launch shows the picker): " + error.Message); }
     }
 
-    private static void Patch(Harmony harmony, Type type, string method, string prefix, Type[] args = null)
+    private static void Patch(Harmony harmony, Type type, string method, string prefix, Type[] args = null, string postfix = null)
     {
         var original = args == null ? AccessTools.Method(type, method) : AccessTools.Method(type, method, args);
         if (original == null) throw new MissingMethodException(type.FullName, method);
-        harmony.Patch(original, prefix: new HarmonyMethod(typeof(ClientBridge), prefix));
+        harmony.Patch(original, prefix: new HarmonyMethod(typeof(ClientBridge), prefix),
+            postfix: postfix == null ? null : new HarmonyMethod(typeof(ClientBridge), postfix));
     }
 
     private static void PatchCopyTask(Harmony harmony, Type taskType, string prefix, string postfix)
@@ -381,6 +507,8 @@ internal static class ClientBridge
                 NativeTestControl.SendFailed(error);
             }
         }
+        if (!gameplay || !localConnected || match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE)
+            NativeNpcPresence.RestoreSorryEmote();
         NativeSpellWatchdog.Update(OwnsLiveMatch, matchId, log);
 #if ENGINE_SOURCE
         if (OwnsLiveMatch) match?.TickChoiceWatchdog();
@@ -471,6 +599,8 @@ internal static class ClientBridge
             || record.Seed != prepared.Seed)
             throw new InvalidOperationException("Prepared match differs from its pending record.");
         EnsureCanStart();
+        if (prepared.Match.IsClassic != (record.Mode == CasualRules.ClassicMode || record.Mode == CasualRules.ClassicRanked))
+            throw new InvalidOperationException("The selected deck and pending match formats differ.");
         LocalDeck player = prepared.Player;
         match?.StopNpc();
         playtestRecord?.Dispose();
@@ -563,8 +693,6 @@ internal static class ClientBridge
             }
             catch (Exception error) { try { log.LogWarning("match-journal unavailable: " + error.Message); } catch { } }
             ArmStagedMatch();
-            // Last refusal point before the stage jobs queue: the file is retired here so it can never apply to a second match.
-            scenario?.Consume(message => log.LogInfo(message));
             QueueStagedMatch(nativeMatchmaking);
         }
         catch (Exception error)
@@ -583,6 +711,7 @@ internal static class ClientBridge
         match.NativeNpcTurnSynchronized = NpcTimerSynchronized;
         match.NativeNpcBusyReason = NpcClientBusyReason;
 #if ENGINE_SOURCE
+        match.NativeDormantFullInitialization = dormantFullInitialization;
         match.NativeOpposingChoiceRevealed = OpposingChoiceRevealed;
         match.NativeNpcPowerIdle = NpcPowerIdle;
         match.NativeOpposingSourceSpellActive = OpposingSourceSpellActive;
@@ -590,6 +719,8 @@ internal static class ClientBridge
         match.NativeHumanChoicePresentation = HumanChoicePresentation;
 #endif
         match.NativeNpcSquelched = NativeNpcPresence.NpcSquelched;
+        match.NativeHumanSorrySupported = NativeNpcPresence.HumanSorrySupported;
+        match.NativeNpcSorrySupported = NativeNpcPresence.NpcSorrySupported;
         match.NativeNpcUserUI = SendNpcUserUI;
         // START taunt playback is not reliably exposed by client state; qualification may override the default.
         match.NativeNpcStartingTaunt = () => match.PresentationSettings.NativeStartingTaunt;
@@ -639,10 +770,10 @@ internal static class ClientBridge
         var manager = GameMgr.Get();
         Set(manager, "m_gameType", GameType.GT_VS_AI);
         Set(manager, "m_nextGameType", GameType.GT_VS_AI);
-        Set(manager, "m_nextFormatType", NativeUIProbe.LocalDeckFormat);
+        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC : PegasusShared.FormatType.FT_STANDARD);
         // An encounter may name a mission (e.g. 2663, Dungeon Run): the client then builds that mission's game entity.
         Set(manager, "m_nextMissionId", match.ActiveEncounter?.MissionId ?? 0);
-        if (nativeMatchmaking) NativeMatchmaking.Begin();
+        if (nativeMatchmaking) NativeMatchmaking.Begin(match.IsClassic);
         var transition = new JobDefinition("Offline.StageGame", StageGame(), Array.Empty<IJobDependency>());
         if (SplashScreen.Get() != null)
             Processor.QueueJob("Offline.HideSplash", SplashScreen.Get().Hide(transition), Array.Empty<IJobDependency>());
@@ -709,7 +840,6 @@ internal static class ClientBridge
 #endif
             WireNativeMatch();
             ArmStagedMatch();
-            scenario?.Consume(message => log.LogInfo(message));
             QueueStagedMatch(false);
         }
         catch (Exception error) { DropStagedMatch(error); }
@@ -874,6 +1004,20 @@ internal static class ClientBridge
 // Test control only (compiled out of a public build): reads, recovery and option validation for the endpoint.
     internal static NativeTestControl.View ReadTestControlView() => NativeTestControl.ReadView(match, matchId);
     internal static MiniJSON.JsonNode OpponentPetsTestState() => NativeOpponentPetsOption.State(match);
+    // The in-match card sandbox (`sandbox-stage`): rebuild the live match in place (NativeMatch.SandboxStage). The pending
+    // record is marked DebugScenario after preparation and before the swap, so the staged game cannot affect progression.
+    internal static void SandboxStageForTest(string requestedMatch, string scenario, Action<string> committed)
+    {
+#if ENGINE_SOURCE
+        NativeTestControl.AssertMainThread();
+        if (!OwnsLiveMatch || requestedMatch != matchId)
+            throw new InvalidOperationException("No active isolated native match");
+        var parsed = DebugScenario.ParseSandboxStage(scenario, match.FirstPlayer, ClientKnowsCard);
+        match.SandboxStage(parsed, () => LocalLadder.MarkSandboxStage(requestedMatch), committed);
+#else
+        throw new NotSupportedException("Sandbox staging requires EngineSource.");
+#endif
+    }
     internal static Dictionary<string, object> TestControlEntities(string requestedMatch, int[] ids)
     {
         NativeTestControl.AssertMainThread();
@@ -992,8 +1136,16 @@ internal static class ClientBridge
         catch (Exception) { return true; }
     }
 
+    private static void ClassicRawCardText(string __0, ref string __result)
+    {
+        if (__0 == "VAN_EX1_320" && (staged || NativeUIProbe.Active) && __result != null)
+            __result = __result.Replace("$3", "$2");
+    }
+
     private static bool LocalRawCardText(string __0, ref string __result)
     {
+        // The installed Classic printing provides the native text in the active client locale.
+        if (__0 != null && __0.StartsWith("VAN_", StringComparison.Ordinal)) return true;
         if (!LocalNativeText.TryGetOverride(staged || NativeUIProbe.Active, __0, TextUtils.GetDefaultTextVariant, out string text))
             return true;
         __result = text;
@@ -1129,7 +1281,7 @@ internal static class ClientBridge
             // The board is the player's cosmetic (owner 2026-10-25), NPC matches too.
             var profile = LocalLadder.Profile;
             selected = profile?.SelectedBoard ?? 0;
-            board = BoardChoice.ForPlayer(match.Seed, present, forced, selected, profile?.OwnedBoards ?? new int[0]);
+            board = BoardChoice.ForPlayer(match.Seed, present, forced, selected, profile?.OwnedBoards ?? new int[0], match.IsClassic);
             // A mission plays on its own board: the encounter's, else its run definition's (the scenario table names none).
             EncounterSpec encounter = match.ActiveEncounter;
             int mission = encounter?.MissionId ?? 0;
@@ -1239,6 +1391,10 @@ internal static class ClientBridge
         return false;
     }
 
+    // #185: a staged local match owns the link, so the client's own disconnect never runs its original while
+    // one is up. Everywhere else the original keeps its retail meaning: the client's own cleanup for reasons such
+    // as Unload and GameCanceled must still run, exactly as before. The menu idle kick that used to strand the
+    // reconnect UI is stopped at its own source, InactivePlayerKicker.CheckInactivity (SuppressIdleKick below).
     private static bool Disconnect(Network.DisconnectReason __0)
     {
         if (!staged) return true;
@@ -1247,6 +1403,12 @@ internal static class ClientBridge
         log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
     }
+
+    // #185: InactivePlayerKicker.CheckInactivity is what actually kicks an idle player after the client's idle
+    // timeout (~30 minutes at the main menu): it raises the client's fatal-error path and opens the reconnect
+    // helper dialog for a game server that does not exist offline. It never runs its original here. The kicker's
+    // Update calls it every frame, so the guard stays trivial, silent and allocation-free.
+    private static bool SuppressIdleKick() => false;
 
     private static bool DropSend(int __0, IProtoBuf __1, Action __2)
     {
@@ -1327,8 +1489,14 @@ internal static class ClientBridge
         try
         {
             NativeTestControl.ObserveSend("option", __0, __1, __2, __3, __4);
+#if !SOLOSTONE_RELEASE
+            string optionMatch = matchId;
+#endif
             Option?.Invoke(__0, __1, __2, __3, __4);
             NativeTestControl.EngineAccepted();
+#if !SOLOSTONE_RELEASE
+            NativeTestControl.RecordAcceptedOption(optionMatch, __0, __1, __2, __3);
+#endif
         }
         catch (TurnExpiredException error) { NativeTestControl.SendRejected(error); }
         catch (Exception error) { NativeTestControl.SendFailed(error); throw; }

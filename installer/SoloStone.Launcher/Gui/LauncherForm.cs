@@ -112,15 +112,23 @@ namespace SoloStone
             play.Click += (s, e) => Play();
             rollback.Click += (s, e) => { if (model.CanRollback) { model.Busy("Rolling back…"); Render(); Background(() => runner.RollBack()); } };
             restore.Click += (s, e) => { if (model.CanRestoreBackup) { string id = model.BackupId; model.Busy("Restoring your saves…"); Render(); Background(() => { runner.RestoreBackup(id); }); } };
-            upgradeClient.Click += (s, e) => { if (model.CanUpgradeClient) { confirmingUninstall = false; model.OpenUpgrade(); upgradeRow.Box.Text = model.UpgradeSource; Render(); Background(() => runner.CheckClientUpgrade(upgradeRow.Box.Text)); } };
+            upgradeClient.Click += (s, e) => {
+                if (!model.CanUpgradeClient) return;
+                confirmingUninstall = false;
+                model.OpenUpgrade();
+                upgradeRow.Box.Text = model.UpgradeSource;
+                Render();
+                CheckUpgradeFolder();
+            };
+            upgradeRow.Box.TextChanged += (s, e) => { if (!updating && model.UpgradeOpen) { model.EditUpgradeSource(upgradeRow.Box.Text); Render(); } };
             upgradeRow.Action.Click += (s, e) => {
                 using (var picker = new FolderBrowserDialog { Description = Texts.FolderHelp, ShowNewFolderButton = false, SelectedPath = System.IO.Directory.Exists(upgradeRow.Box.Text) ? upgradeRow.Box.Text : "" }) {
                     if (picker.ShowDialog(this) != DialogResult.OK) return;
-                    updating = true; try { upgradeRow.Box.Text = picker.SelectedPath; } finally { updating = false; }
-                    Background(() => runner.CheckClientUpgrade(picker.SelectedPath));
+                    upgradeRow.Box.Text = picker.SelectedPath;
+                    CheckUpgradeFolder();
                 }
             };
-            upgradeRecheck.Click += (s, e) => { if (model.UpgradeOpen && !model.UpgradeChecking) Background(() => runner.CheckClientUpgrade(upgradeRow.Box.Text)); };
+            upgradeRecheck.Click += (s, e) => { if (model.UpgradeOpen && !model.UpgradeChecking) CheckUpgradeFolder(); };
             upgradeAccept.CheckedChanged += (s, e) => { if (!updating) { model.ConfirmUpgradeWarning(upgradeAccept.Checked); Render(); } };
             upgradeCancel.Click += (s, e) => { if (model.UpgradeOpen) { model.CloseUpgrade(); Render(); } };
             upgradeGo.Click += (s, e) => {
@@ -129,7 +137,7 @@ namespace SoloStone
                 bool acceptWarn = model.UpgradeWarningConfirmed, noRollback = model.UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly;
                 upgrading?.Dispose(); upgrading = new CancellationTokenSource();
                 var token = upgrading.Token;
-                model.Busy("Updating your client copy…"); Render();
+                model.Busy(model.CoupledRelease == null ? "Updating your client copy…" : "Preparing the SoloStone and client update…"); Render();
                 Background(() => runner.UpgradeClient(source, acceptWarn, noRollback, token));
             };
             deleteClientBackup.Click += (s, e) => { if (model.CanDeleteClientBackup) { model.Busy("Deleting previous client backup copy…"); Render(); Background(() => runner.DeleteClientBackup()); } };
@@ -138,6 +146,10 @@ namespace SoloStone
             uninstall.Click += (s, e) => { if (model.CanUninstall) { confirmingUninstall = true; Render(); } };
             uninstallKeep.Click += (s, e) => { confirmingUninstall = false; deleteSaves.Checked = false; Render(); };
             uninstallGo.Click += (s, e) => Uninstall();
+        }
+        void CheckUpgradeFolder() {
+            string source = upgradeRow.Box.Text;
+            Background(() => runner.CheckClientUpgrade(source));
         }
         void BeginStart() {
             Background(() => { runner.Start(skipUpdate.Token); });
@@ -216,13 +228,14 @@ namespace SoloStone
                     upgradeStatus.ForeColor = model.UpgradePlan?.Problem != null ? Color.Firebrick : SystemColors.ControlText;
                     upgradeGo.Text = model.UpgradeGoText;
                 }
+                upgradeRow.Box.Enabled = upgradeRow.Action.Enabled = showUpgrade && model.Idle && !model.UpgradeChecking;
                 upgradeGo.Enabled = model.CanRunClientUpgrade; upgradeRecheck.Enabled = showUpgrade && model.Idle && !model.UpgradeChecking; upgradeCancel.Enabled = showUpgrade && model.Idle;
                 switchBox.Visible = installed && !showUpgrade && model.Report.UpdatesConfigured; switchBox.Enabled = model.CanSwitch; switchBox.Checked = model.UpdatesOn;
                 uninstallText.Visible = confirmingUninstall; uninstallText.SetText(Texts.UninstallAskFor(model.Report?.ClientPath));
                 deleteSaves.Visible = confirmingUninstall; uninstallButtons.Visible = confirmingUninstall;
                 bool free = !confirmingUninstall && !showUpgrade;
-                play.Enabled = model.CanPlay && free; rollback.Visible = model.CanRollback || (installed && (!string.IsNullOrEmpty(model.Report.PreviousVersion) || model.HasClientBackup)); rollback.Enabled = model.CanRollback && free;
-                upgradeClient.Visible = installed && (model.Kind != VerdictKind.Allow || model.UpgradeOpen); upgradeClient.Enabled = model.CanUpgradeClient && free;
+                play.Enabled = model.CanPlay && free; rollback.Visible = model.CanRollback || (installed && (!string.IsNullOrEmpty(model.Report.PreviousVersion) || model.Report.ClientBackupRestorable)); rollback.Enabled = model.CanRollback && free;
+                upgradeClient.Visible = installed && free; upgradeClient.Enabled = model.CanUpgradeClient && free;
                 deleteClientBackup.Visible = model.HasClientBackup; deleteClientBackup.Text = Texts.DeleteClientBackupText(model.ClientBackupBytes); deleteClientBackup.Enabled = model.CanDeleteClientBackup && free;
                 restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
                 firewall.Visible = model.FirewallProblem; firewall.Enabled = model.CanFixFirewall && free;

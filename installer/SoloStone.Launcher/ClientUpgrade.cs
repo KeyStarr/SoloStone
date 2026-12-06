@@ -29,6 +29,7 @@ namespace SoloStone
     {
         public string ClientVersion, ReleaseVersion, BackupPath, Utc;
         public long Bytes;
+        public bool CanRestore;
     }
 
     public sealed class ClientUpgradePlan
@@ -107,6 +108,17 @@ namespace SoloStone
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return null; }
         }
 
+        static bool BackupMatchesApp(ClientBackupRecord backup, InstallRecord current)
+            => backup.ReleaseVersion == current.ReleaseVersion && Hashes.SameSet(backup.Payload?.Files, current.Payload?.Files);
+
+        const string PendingReleaseUpdate = "Play the newly installed SoloStone version once to finish its update before replacing or restoring the client copy.";
+        static bool HasPendingReleaseUpdate(string root)
+        {
+            string journal = Path.Combine(Safety.Canonical(root), "updates", "journal.json");
+            Safety.NoLinks(journal);
+            return File.Exists(journal);
+        }
+
         public static ClientBackupInfo BackupInfo(string root)
         {
             try
@@ -117,7 +129,8 @@ namespace SoloStone
                 if (!Directory.Exists(backup.BackupPath) || !InstallRecord.OwnsCopy(backup.BackupPath, record.InstallId)) return null;
                 return new ClientBackupInfo {
                     ClientVersion = backup.ClientVersion, ReleaseVersion = backup.ReleaseVersion,
-                    BackupPath = backup.BackupPath, Bytes = backup.Bytes, Utc = backup.Utc
+                    BackupPath = backup.BackupPath, Bytes = backup.Bytes, Utc = backup.Utc,
+                    CanRestore = BackupMatchesApp(backup, record) && !HasPendingReleaseUpdate(root)
                 };
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return null; }
@@ -133,6 +146,13 @@ namespace SoloStone
         public static ClientUpgradePlan Plan(string root, string source, TestedClient compiled, ReleaseManifest manifest,
             IBindingCheck binding, IEnumerable<string> registered, string saveRoot, IEnumerable<string> safetyFailures, long? freeBytesOverride = null)
         {
+            return Plan(root, source, folder => ClientGate.Evaluate(ClientFacts.Read(folder), compiled, manifest, binding, safetyFailures),
+                registered, saveRoot, safetyFailures, false, freeBytesOverride);
+        }
+
+        internal static ClientUpgradePlan Plan(string root, string source, Func<string, Verdict> check,
+            IEnumerable<string> registered, string saveRoot, IEnumerable<string> safetyFailures, bool coupled, long? freeBytesOverride = null)
+        {
             var plan = new ClientUpgradePlan { Source = source ?? "" };
             var safety = (safetyFailures ?? new string[0]).Where(s => !string.IsNullOrEmpty(s)).ToArray();
             if (safety.Length != 0)
@@ -142,7 +162,10 @@ namespace SoloStone
                 return plan;
             }
             InstallRecord record;
-            try { record = InstallRecord.Load(root); Safety.Destinations(record, registered); }
+            try {
+                if (!coupled && HasPendingReleaseUpdate(root)) { plan.Problem = PendingReleaseUpdate; return plan; }
+                record = InstallRecord.Load(root); Safety.Destinations(record, registered);
+            }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             { plan.Problem = Messages.Friendly(e); return plan; }
             plan.Target = record.Client;
@@ -160,28 +183,40 @@ namespace SoloStone
                     string.IsNullOrEmpty(saveRoot) ? null : PhysicalPaths.Resolve(Safety.Canonical(saveRoot))) != null)
                 { plan.Problem = "The source Hearthstone folder and SoloStone's copy overlap. Choose your retail Hearthstone folder."; return plan; }
                 Safety.Tree(canonicalSource).Count();
+                if (coupled) CheckCoupledPaths(record, canonicalSource, registered, saveRoot);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             { plan.Problem = Messages.Friendly(e); return plan; }
 
-            var facts = ClientFacts.Read(canonicalSource);
-            var verdict = ClientGate.Evaluate(facts, compiled, manifest, binding, safety);
+            var verdict = check(canonicalSource);
             if (verdict.Kind != VerdictKind.Block)
             {
                 string identity = ClientIdentity.SourceProblem(canonicalSource);
-                if (identity != null) verdict = ClientPolicy.BlockedWith(identity, compiled.Version, facts.Version);
+                if (identity != null) verdict = ClientPolicy.BlockedWith(identity, verdict.TestedVersion, verdict.FoundVersion);
             }
             plan.SourceVerdict = verdict;
             if (verdict.Kind == VerdictKind.Block) { plan.Problem = verdict.Message; return plan; }
+            if (coupled && verdict.Provisional)
+            {
+                plan.Problem = "The staged release could not verify bindings for that Hearthstone folder.";
+                return plan;
+            }
 
             var files = Installer.SourceFiles(canonicalSource);
+            if (coupled && !SameExecutables(record, canonicalSource, files))
+            {
+                plan.Problem = "The updated client has a different executable list. The existing firewall rules do not cover a safe combined update.";
+                return plan;
+            }
             plan.RequiredBytes = files.Sum(p => new FileInfo(p).Length) + TargetCheck.Headroom;
             int longest = files.Select(p => p.Length - canonicalSource.Length - 1).DefaultIfEmpty(0).Max();
             if (longest > 0 && record.Client.Length + ".solostone-staging".Length + 1 + longest > TargetCheck.MaxPath)
             { plan.Problem = "Your copy folder path is too long for the new client's deepest file."; return plan; }
 
+            long reclaimableStageBytes = 0;
             try
             {
+                if (coupled) reclaimableStageBytes = FolderSize(record.Stage);
                 plan.CurrentClientBytes = FolderSize(record.Client);
                 var existingBackup = BackupInfo(root);
                 plan.ExistingBackupBytes = existingBackup != null ? FolderSize(existingBackup.BackupPath) : 0;
@@ -190,13 +225,69 @@ namespace SoloStone
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException || e is ArgumentException)
             { plan.Problem = Messages.Friendly(e); return plan; }
 
-            var space = EvaluateSpace(plan.RequiredBytes, plan.FreeBytes, plan.CurrentClientBytes, plan.ExistingBackupBytes);
+            var space = coupled
+                ? EvaluateSpace(plan.RequiredBytes, plan.FreeBytes, 0, reclaimableStageBytes)
+                : EvaluateSpace(plan.RequiredBytes, plan.FreeBytes, plan.CurrentClientBytes, plan.ExistingBackupBytes);
             plan.Space = space.Kind;
             plan.ExtraBytesForRollback = space.ExtraForRollback;
             plan.ShortfallBytes = space.Shortfall;
             if (plan.Space == UpgradeSpaceKind.Insufficient)
-                plan.Problem = "Not enough available space even after replacing your old copy: free up at least " + Gb(plan.ShortfallBytes) + " and try again.";
+                plan.Problem = coupled
+                    ? "Free up at least " + Gb(plan.ShortfallBytes) + " to update SoloStone and keep the previous client copy for rollback."
+                    : "Not enough available space even after replacing your old copy: free up at least " + Gb(plan.ShortfallBytes) + " and try again.";
             return plan;
+        }
+
+        internal static string PriorBackup(InstallRecord record) => record.Backup + ".solostone-previous";
+
+        internal static void CheckCoupledPaths(InstallRecord record, string source, IEnumerable<string> registered, string saveRoot,
+            string finishingDelete = null)
+        {
+            foreach (string folder in new[] { record.Client, record.Stage, record.Backup, PriorBackup(record) })
+            {
+                Safety.Destination(folder, registered);
+                string problem = Safety.ClientPathProblem(folder, record.Root, source, saveRoot)
+                    ?? Safety.OverlapProblem(PhysicalPaths.Resolve(folder), PhysicalPaths.Resolve(record.Root),
+                        string.IsNullOrEmpty(source) ? null : PhysicalPaths.Resolve(source),
+                        string.IsNullOrEmpty(saveRoot) ? null : PhysicalPaths.Resolve(saveRoot));
+                if (problem != null) throw new InvalidOperationException(problem);
+                bool emptyAfterRemovingMarker = finishingDelete == folder && Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any();
+                if (File.Exists(folder) || (Directory.Exists(folder) && !InstallRecord.OwnsCopy(folder, record.InstallId) && !emptyAfterRemovingMarker))
+                    throw new InvalidOperationException("SoloStone does not own " + folder + ". No files were removed.");
+            }
+        }
+
+        static bool SameExecutables(InstallRecord record, string source, IEnumerable<string> files)
+        {
+            var executables = files.Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                .Select(p => Safety.Child(record.Client, p.Substring(source.Length + 1).Replace(Path.DirectorySeparatorChar, '/')));
+            return new HashSet<string>(FirewallPlan.Programs(record), StringComparer.OrdinalIgnoreCase).SetEquals(executables);
+        }
+
+        // Prepare the full new client without publishing either the install record or a backup.
+        internal static InstallRecord PrepareCoupled(InstallRecord record, string source, string bundle, string release,
+            ClientFacts facts, Action<string> progress)
+        {
+            var next = new InstallRecord {
+                Schema = InstallRecord.CurrentSchema, InstallId = record.InstallId, Root = record.Root, Source = source,
+                ClientPath = record.Client, ClientVersion = facts.Version, ReleaseVersion = release,
+                Files = new Dictionary<string, string>(facts.Files), Payload = Installer.ReadBundlePayload(bundle)
+            };
+            var files = Installer.SourceFiles(source);
+            if (!SameExecutables(record, source, files))
+                throw new InvalidOperationException("The updated client executable list changed after it was checked. Quit Battle.net and try again.");
+            DeleteOwnedCopy(record.Stage, record.InstallId);
+            CopyPatchAndVerify(source, files, record.Stage, next, bundle, progress, CancellationToken.None);
+            return next;
+        }
+
+        internal static void VerifyCopy(string path, InstallRecord record)
+        {
+            if (!InstallRecord.OwnsCopy(path, record.InstallId))
+                throw new InvalidOperationException("The client copy ownership marker is missing.");
+            Hashes.Verify(path, record.Files);
+            ClientIdentity.Verify(path, record.IdentityFiles);
+            record.Payload.Verify(path);
         }
 
         public static ClientUpgradeResult Upgrade(ClientUpgradeOptions o)
@@ -205,6 +296,7 @@ namespace SoloStone
             var registered = o.Registered.ToArray();
             if (File.Exists(Path.Combine(root, "install.pending.json")))
                 throw new InvalidOperationException("A previous setup or upgrade is incomplete. " + Installer.RecoveryStep(root));
+            if (HasPendingReleaseUpdate(root)) throw new InvalidOperationException(PendingReleaseUpdate);
             var record = InstallRecord.Load(root);
             Safety.Destinations(record, registered);
             string source = Safety.Canonical(string.IsNullOrWhiteSpace(o.Source) ? record.Source : o.Source);
@@ -217,6 +309,8 @@ namespace SoloStone
             string identity = ClientIdentity.SourceProblem(source);
             if (identity != null) throw new InvalidOperationException(identity + " No files were changed.");
             var payload = Installer.ReadBundlePayload(o.Bundle);
+            if (ReleaseInfo.TryRead(o.Bundle)?.Version != record.ReleaseVersion || !Hashes.SameSet(payload.Files, record.Payload?.Files))
+                throw new InvalidOperationException("Open the installed SoloStone launcher to update its client copy.");
 
             var files = Installer.SourceFiles(source);
             long requiredBytes = files.Sum(p => new FileInfo(p).Length) + TargetCheck.Headroom;
@@ -252,7 +346,7 @@ namespace SoloStone
 
             var next = new InstallRecord {
                 Schema = InstallRecord.CurrentSchema, InstallId = record.InstallId, Root = root, Source = source, ClientPath = record.Client,
-                ClientVersion = facts.Version, ReleaseVersion = ReleaseInfo.TryRead(o.Bundle)?.Version ?? record.ReleaseVersion,
+                ClientVersion = facts.Version, ReleaseVersion = record.ReleaseVersion,
                 Files = new Dictionary<string, string>(facts.Files), Payload = payload
             };
 
@@ -372,11 +466,14 @@ namespace SoloStone
         public static ClientRollbackResult RestoreBackup(string root, IEnumerable<string> registered, Action<string> progress = null)
         {
             root = Safety.Canonical(root);
+            if (HasPendingReleaseUpdate(root)) throw new InvalidOperationException(PendingReleaseUpdate);
             var record = InstallRecord.Load(root);
             Safety.Destinations(record, registered);
             var backup = LoadBackup(root);
             if (backup == null || backup.InstallId != record.InstallId || !Safety.Same(backup.BackupPath, record.Backup))
                 throw new InvalidOperationException("No backed-up client copy is available to roll back to.");
+            if (!BackupMatchesApp(backup, record))
+                throw new InvalidOperationException("The backed-up client copy belongs to a different SoloStone release.");
             Safety.NoLinks(backup.BackupPath);
             if (!Directory.Exists(backup.BackupPath) || !InstallRecord.OwnsCopy(backup.BackupPath, record.InstallId))
                 throw new InvalidOperationException("The backed-up client copy is missing or no longer carries SoloStone's marker.");
@@ -388,7 +485,7 @@ namespace SoloStone
             string[] currentPrograms = FirewallPlan.Programs(record);
             var restored = new InstallRecord {
                 Schema = InstallRecord.CurrentSchema, InstallId = record.InstallId, Root = root, Source = record.Source, ClientPath = record.Client,
-                ClientVersion = backup.ClientVersion, ReleaseVersion = backup.ReleaseVersion ?? record.ReleaseVersion,
+                ClientVersion = backup.ClientVersion, ReleaseVersion = record.ReleaseVersion,
                 Files = new Dictionary<string, string>(backup.Files), IdentityFiles = backup.IdentityFiles, Payload = backup.Payload
             };
             string[] restoredPrograms = FirewallPlan.Programs(restored);
@@ -463,7 +560,7 @@ namespace SoloStone
         }
 
         // Removes the marker last so an interrupted delete stays recognizable as owned by SoloStone.
-        static void DeleteOwnedCopy(string folder, string installId)
+        internal static void DeleteOwnedCopy(string folder, string installId)
         {
             if (!Directory.Exists(folder)) return;
             if (!InstallRecord.OwnsCopy(folder, installId))

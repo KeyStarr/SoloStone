@@ -14,6 +14,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Tasks;
+using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 using EngineGame = SabberStoneCore.Model.Game;
 using EngineZone = SabberStoneCore.Enums.Zone;
 using NativeOption = PegasusGame.Option;
@@ -34,9 +35,9 @@ internal static partial class Program
             WirePackets.Add((id, stream.ToArray()));
             Packets.Add((id, message));
         }
-        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0)
+        public IEnumerable<PowerHistory> HistorySnapshots(int cursor = 0, int end = int.MaxValue)
         {
-            foreach (var packet in WirePackets.Skip(cursor).Where(p => p.Id == 19))
+            foreach (var packet in WirePackets.Skip(cursor).Take(end - cursor).Where(p => p.Id == 19))
             {
                 using var stream = new MemoryStream(packet.Bytes);
                 var history = new PowerHistory();
@@ -81,6 +82,25 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
+        if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
+        if (args.Contains("--visuals-fx-only"))
+        {
+            NativeMatch.ClockFreeBot = true;
+            DormantEntryHistory();
+            DormantCopyHistory();
+            EffectSummonSlotHistory();
+            StartingCoinPremium();
+            RebornPremiumHistory();
+            FollowHistory();
+            LeaveBoardHistory();
+            Unpinned_IllusionPrivacyAndEmotes();
+            DefileWavePacing();
+            return;
+        }
+        if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
+        if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
+        if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
         if (args.Contains("--softlock-only")) { NativeMatch.ClockFreeBot = true; ForefatherGuessNative(); AnnouncerRewindDeathKnightNative(); ForefatherFromDiscoverNative(); ForefatherNpcGuessNative(); NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative(); GlimmerrootGuessNative(); TimedChoiceCompletionNative(); return; }
         if (args.Contains("--ledgerline-only")) { NativeMatch.ClockFreeBot = true; NpcWorldIntegrationTests.LedgerlineForefatherGuess(); return; }
@@ -135,6 +155,8 @@ internal static partial class Program
         if (args.Contains("--powered-up-inventory-only")) { PoweredUpInventory.ValidateClassifications(); return; }
         if (args.Contains("--run-staging-only")) { NativeMatch.ClockFreeBot = true; RunEncounterMatch(); RejectedScenarioDropsItsEncounter(); return; }
         if (args.Contains("--run-admission-only")) { NativeMatch.ClockFreeBot = true; RunTreasureAdmission(); FinishAdmissionSweep(); return; }
+        if (args.Contains("--freeze-regressions-only")) { NativeMatch.ClockFreeBot = true; FreezeRegressions(); return; }
+        if (args.Contains("--choice-admission-only")) { NativeMatch.ClockFreeBot = true; ChoiceAdmission(); return; }
         if (args.Contains("--admission-only")) { NativeMatch.ClockFreeBot = true; NativeAdmissionSweep(); return; }
         if (args.Contains("--empty-triggers-only")) { EmptyTriggerPresentation(); return; }
         if (args.Contains("--conditional-deathrattle-only")) { ConditionalDeathrattlePresentation(); return; }
@@ -152,6 +174,7 @@ internal static partial class Program
             ConcedeFinishesThroughEngine(); NpcConcedeForTestWinsThroughEngine(); LoseForTestIsAPlainLoss();
             Console.WriteLine("PASS engine-ending tests: human concede, NPC concede and fault handling, plain loss"); return;
         }
+        if (args.Contains("--sandbox-stage-only")) { NativeMatch.ClockFreeBot = true; SandboxStageNative(); return; }
         if (args.Contains("--debug-scenario-only")) { NativeMatch.ClockFreeBot = true; DebugScenarioTests(); return; }
         if (args.Contains("--turn-timer-only")) { PlayerTurnTimerTests(); return; }
         if (args.Contains("--npc-rope-only")) { NpcRopeClock(); return; }
@@ -171,6 +194,7 @@ internal static partial class Program
         RewindPresentationTags();
         CoinFlipTests();
         DebugScenarioTests();
+        SandboxStageNative();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");
         HeroSkinPresentationTests();
@@ -183,7 +207,7 @@ internal static partial class Program
         PetLikesAndTreats();
         DeckCosmeticsSaveTests.Run();
         if (args.Contains("--cosmetics-only")) return;
-        if (args.Contains("--premium-only")) { PremiumDeckAndGoldenHeroHistory(); NpcPremiumTests(); return; }
+        if (args.Contains("--premium-only")) { PremiumDeckAndGoldenHeroHistory(); StartingCoinPremium(); RebornPremiumHistory(); NpcPremiumTests(); return; }
         if (args.Contains("--npc-premium-only")) { NpcPremiumTests(); return; }
         if (args.Contains("--start-universe-only")) { StartUniverseAndTrap(); return; }
         if (args.Contains("--deck-discover-hand-only")) { DeckDiscoverHandActor(); return; }
@@ -216,7 +240,7 @@ internal static partial class Program
         if (args.Contains("--quest-complete-only")) { NativeMatch.ClockFreeBot = true; QuestCompleteHistory(); return; }
         if (args.Contains("--subspell-only")) { ModernSubSpellHistory(); return; }
         if (args.Contains("--spell-vfx-only")) { SpellVfxHistory(); return; }
-        if (args.Contains("--defile-only")) { DefilePrivateTagsNeverReachWire(); return; }
+        if (args.Contains("--defile-only")) { DefilePrivateTagsNeverReachWire(); DefileWavePacing(); return; }
         if (args.Contains("--powered-up-only")) { PoweredUpGlowTests.Run(); return; }
         if (args.Contains("--showcase-only")) { FairViewHiddenOfferProof.Run(); return; }
         if (args.Contains("--keywords-only"))
@@ -235,6 +259,8 @@ internal static partial class Program
         if (GroupProofs.TryRun(args.Except(new[] { "--hand-buff-only", "--printed-tags-only", "--history-fields-only",
                 "--spell-power-only", "--reveal-animation-only" }).ToArray())) return;
         PremiumDeckAndGoldenHeroHistory();
+        StartingCoinPremium();
+        RebornPremiumHistory();
         NpcPremiumTests();
         StartUniverseAndTrap();
         Unpinned_BonusEffectsHistory();
@@ -262,6 +288,8 @@ internal static partial class Program
         GeneratedShuffleHistory();
         ShuffleBatchHistory();
         ModernSubSpellHistory();
+        FreezeRegressions();
+        ChoiceAdmission();
         ChooseOneSubOptionHistory();
         TerminalDiscoverSpellLifecycle();
         TemporaryVisualHistory();
@@ -276,6 +304,7 @@ internal static partial class Program
         KingLlanePlayHistory();
         PlayEffectOnceHistory();
         EffectSummonSlotHistory();
+        DormantEntryHistory();
         AnnouncerRewindHistory();
         RewindAfterOpposingBurn();
         RewindAfterAttemptBurn();
@@ -293,6 +322,7 @@ internal static partial class Program
         OverloadManaParity();
         PrintedCardTags();
         JadeGolemProjection();
+        DeathwingTierTextHistory();
         if (args.Contains("--printed-tags-only")) return;
         if (args.Contains("--history-fields-only"))
         {
@@ -301,6 +331,7 @@ internal static partial class Program
         }
         HistoryFieldsAndPrivacy();
         DefilePrivateTagsNeverReachWire();
+        DefileWavePacing();
         if (args.Contains("--spell-power-only"))
         {
             SpellPowerSummaryTracksAcceptedActions();
@@ -606,7 +637,7 @@ internal static partial class Program
     }
 
     private static readonly Lazy<HashSet<string>> PinnedClientIds = new Lazy<HashSet<string>>(() => {
-        using var file = File.OpenRead("data/carddb/37.0.0.254477/cards.json.gz");
+        using var file = File.OpenRead(ClientTestInputs.CardDatabase);
         using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
         using var export = System.Text.Json.JsonDocument.Parse(gzip);
         return export.RootElement.GetProperty("cards").EnumerateArray()
@@ -1579,7 +1610,7 @@ internal static partial class Program
 
     private static void StandardBatchLoanerTransport(bool admissionOnly = false, string admissionCard = null)
     {
-        using var input = File.OpenRead("data/carddb/37.0.0.254477/cards.json.gz");
+        using var input = File.OpenRead(ClientTestInputs.CardDatabase);
         using var gzip = new GZipStream(input, CompressionMode.Decompress);
         using var export = JsonDocument.Parse(gzip);
         var definitions = export.RootElement.GetProperty("cards").EnumerateArray()
@@ -1606,7 +1637,7 @@ internal static partial class Program
             }
         }
         Check(NativeMatch.TransportCardId("DS1h_292") == "HERO_05bp", "Hunter hero power uses the native identity");
-        var standardLoaners = LocalDecks.TestLoaners.ToArray();
+        var standardLoaners = LocalDecks.TestLoaners.Where(deck => !deck.IsClassic).ToArray();
         Check(standardLoaners.Length == 105, "all 105 test loaners reach native transport");
         var transportIds = standardLoaners.SelectMany(deck => deck.CardIds).Distinct(StringComparer.Ordinal).ToArray();
         // Preserve the three pre-existing historical compatibility seats; new Past modules stay generated-only.
@@ -1743,6 +1774,7 @@ internal static partial class Program
                 for (int decisions = 0; owner.Choice != null && decisions < 10; decisions++)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     owner = game.ControllerById(owner.Id);
                 }
@@ -1778,6 +1810,7 @@ internal static partial class Program
                 if (match.Game.Player1.Choice != null)
                 {
                     var choice = capture.Last<EntityChoices>(17);
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                 }
                 else PlayBestPacketAction(match, capture.Last<AllOptions>(14));
@@ -1856,6 +1889,7 @@ internal static partial class Program
                 {
                     var choice = capture.Last<EntityChoices>(17);
                     if (choice.ChoiceType == (int)ChoiceType.GENERAL) discovers++;
+                    AdmitGeneralChoice(match, capture, choice);
                     match.SendChoices(choice.Id, choice.Entities.Take(Math.Max(1, choice.CountMin)).ToList());
                     continue;
                 }
@@ -2318,6 +2352,48 @@ internal static partial class Program
             "Defile must run multiple waves and clear its private budget");
         capture.SerializeAll();
         Console.WriteLine("PASS Defile active-wave private tags excluded from snapshots and tag changes");
+    }
+
+    private static void DefileWavePacing()
+    {
+        foreach (bool bot in new[] { false, true })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var owner = match.Game.CurrentPlayer;
+            var source = EngineEntity.FromCard(owner, Cards.FromId("ICC_041"), zone: owner.HandZone);
+            for (int health = 1; health <= 4; health++)
+            {
+                var minion = (Minion)EngineEntity.FromCard(owner.Opponent, Cards.FromId("CS2_182"), zone: owner.Opponent.BoardZone);
+                minion.BaseHealth = health == 4 ? 8 : health;
+            }
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            if (bot)
+            {
+                InvokeProcess(match, PlayCardTask.Any(owner, source));
+                FlushFieldHistory(match);
+            }
+            else SendCardOption(match, capture, source.Id);
+            var rows = History(capture, cursor);
+            var waves = rows.Select((row, index) => (row, index)).Where(e => e.row.HasPowerStart
+                && e.row.PowerStart.Source == source.Id && (int)e.row.PowerStart.Type == (int)BlockType.POWER)
+                .Select(e => e.index).ToArray();
+            Check(waves.Length == 4, "Defile has four authored POWER waves");
+            for (int i = 0; i < waves.Length; i++)
+            {
+                var wave = rows.Skip(waves[i]).Take(i + 1 < waves.Length ? waves[i + 1] - waves[i] : rows.Count).ToList();
+                int hit = wave.FindLastIndex(row => row.HasMetaData && row.MetaData.Type == HistoryMeta.Type.DAMAGE);
+                int pause = wave.FindIndex(row => row.HasMetaData && row.MetaData.Type == HistoryMeta.Type.ARTIFICIAL_PAUSE
+                    && row.MetaData.Data == 350);
+                Check(hit >= 0 && (i == waves.Length - 1 ? pause == -1 : pause > hit),
+                    $"Defile wave {i + 1}: damage row {hit}, pause row {pause}. Only continuing waves pause after damage.");
+                int deaths = wave.FindIndex(row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.DEATHS);
+                if (i > 0) Check(deaths >= 0 && deaths < hit, "previous wave's deaths resolve before the next wave hits");
+            }
+            CheckPlayAdmission(capture, "Defile");
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS Defile pacing: four POWER waves, three client pauses, both seats");
     }
 
     private static void WeaponKeywordLossClearsHeroAndWeapon()

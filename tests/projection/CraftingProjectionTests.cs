@@ -546,3 +546,17 @@ internal sealed class CollectionDeckTray
     internal void RefreshMissingCardIndicators() => IndicatorRefreshes++;
     internal void UpdateCardList() => Refreshes++;
 }
+
+// This suite isolates projection from native method binding.
+internal static class NativeClientApi
+{
+    internal static CardRewardData CardReward(string id, TAG_PREMIUM premium, int quantity) => new(id, premium, quantity);
+    internal static int SlotCount(this CollectionDeckSlot slot, TAG_PREMIUM premium) => slot.GetCount(premium, 0);
+    internal static void SetSlotCount(this CollectionDeckSlot slot, int value, TAG_PREMIUM premium) => slot.SetCount(value, premium, 0);
+    internal static int TrialCopies(this CollectionManager manager, string id, TAG_PREMIUM premium) => manager.GetTrialCardCount(id, premium, 0);
+    internal static int CollectionCopies(this CollectionManager manager, string id, TAG_PREMIUM premium) => manager.GetNumCopiesInCollection(id, premium, 0);
+    internal static CollectionDeckSlot InsertDeckSlot(this CollectionDeck deck, string id, TAG_PREMIUM premium, bool owned, int count) =>
+        deck.InsertSlotWithCard(id, premium, 0, owned, count);
+    internal static bool AddDeckCard(this CollectionDeck deck, string id, TAG_PREMIUM premium, bool allowInvalid) =>
+        deck.AddCard(id, premium, 0, allowInvalid);
+}

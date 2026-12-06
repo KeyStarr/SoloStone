@@ -950,3 +950,12 @@ internal static class NetCache
         internal EventTimingType OverrideEvent;
     }
 }
+
+// Native API shim is exercised with retail metadata in native-bindings.
+internal static class NativeClientApi
+{
+    internal static bool ShownCard(this CraftingManager manager, out EntityDef entity, out TAG_PREMIUM premium) =>
+        manager.GetShownCardInfo(out entity, out premium, out _);
+    internal static int CollectionCopies(this CollectionManager manager, string id, TAG_PREMIUM premium) =>
+        manager.GetNumCopiesInCollection(id, premium, 0);
+}
