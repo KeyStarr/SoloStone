@@ -57,7 +57,7 @@ internal static class NativeShopDecks
         add("DeckTemplate", id, new Dictionary<string, object> {
             ["CLASS_ID"] = heroClass, ["HERO_CARD_ID"] = hero, ["DECK_ID"] = id,
             ["SORT_ORDER"] = product.NativeId, ["DISPLAY_CARD_ID"] = hero, ["DISPLAY_TEXTURE"] = "",
-            ["FORMAT_TYPE"] = 2, ["SOURCE_TYPE"] = 0, ["IS_FREE_REWARD"] = false, ["IS_STARTER_DECK"] = false });
+            ["FORMAT_TYPE"] = recipe.IsClassic ? 3 : 2, ["SOURCE_TYPE"] = 0, ["IS_FREE_REWARD"] = false, ["IS_STARTER_DECK"] = false });
         add("SellableDeck", id, new Dictionary<string, object> { ["DECK_TEMPLATE_ID"] = id, ["GOLDEN_NAME"] = DisplayName(product, recipe) });
         return rows;
     }

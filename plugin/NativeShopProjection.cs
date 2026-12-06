@@ -16,6 +16,7 @@ internal static partial class NativeUIProbe
         if (receipt.Granted.DeckId.HasValue)
         {
             var saved = Profile.GetDraft(receipt.Granted.DeckId.Value);
+            if (saved == null) return;
             if (!decks.ContainsKey(saved.Id))
                 decks.Add(saved.Id, LocalProfile.LedgerDeck(saved.Name, saved.Hero, saved.Cards, saved.Sideboards, false, saved.Format));
             var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable during shop commit");

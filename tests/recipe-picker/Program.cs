@@ -117,6 +117,33 @@ Check(bothChoice.CardEntries.All(card => card.Premium == 1)
 
 Reject(() => NativeRecipeTemplates.PrepareChoice(library, recipe, draft, Array.Empty<string>(), _ => 0), "unowned choose rejected");
 Reject(() => NativeRecipeTemplates.PrepareChoice(library, recipe, new LocalCustomDeck { Id = draft.Id, Hero = "HERO_01" }, owned, _ => 0), "wrong class draft rejected");
+
+// Classic shop recipes appear only in FT_CLASSIC, stay excluded from Standard/Wild, merge ahead of vanilla DBF
+// Classic templates within the 3-slot picker cap, and enforce format match in PrepareChoice.
+var classicRecipe = library.Recipes.First(row => row.IsClassic && row.Class == "ROGUE");
+var classicOwned = new[] { classicRecipe.Id };
+Check(templates.ForClass(classicOwned, FormatType.FT_STANDARD, TAG_CLASS.ROGUE).Count == 0
+    && templates.ForClass(classicOwned, FormatType.FT_WILD, TAG_CLASS.ROGUE).Count == 0,
+    "Classic shop recipe excluded from Standard and Wild pickers");
+var classicTemplate = templates.ForClass(classicOwned, FormatType.FT_CLASSIC, TAG_CLASS.ROGUE).Single();
+Check(classicTemplate.m_formatType == FormatType.FT_CLASSIC && templates.Recipe(classicTemplate) == classicRecipe
+    && templates.ForClass(owned, FormatType.FT_CLASSIC, deckClass).Count == 0,
+    "Classic shop recipe maps FT_CLASSIC and Standard recipe excluded from Classic picker");
+var vanillaClassic = Enumerable.Range(1, 3).Select(i => new CollectionManager.TemplateDeck { m_id = i, m_deckTemplateId = i, m_formatType = FormatType.FT_CLASSIC }).ToList();
+Check(NativeRecipeTemplates.MergeClassicTemplates(Array.Empty<CollectionManager.TemplateDeck>(), vanillaClassic).SequenceEqual(vanillaClassic),
+    "unowned Classic picker keeps all three vanilla DBF templates");
+var mergedClassic = NativeRecipeTemplates.MergeClassicTemplates(new[] { classicTemplate }, vanillaClassic);
+Check(mergedClassic.Count == 3 && ReferenceEquals(mergedClassic[0], classicTemplate)
+    && ReferenceEquals(mergedClassic[1], vanillaClassic[0]) && ReferenceEquals(mergedClassic[2], vanillaClassic[1]),
+    "owned Classic shop recipe leads the 3-slot Classic picker ahead of vanilla templates");
+var classicDraft = new LocalCustomDeck { Id = 910000011, SortOrder = 8, Hero = classicRecipe.Hero, Name = "New Classic", Format = LocalProfile.ClassicFormat };
+var classicChoice = NativeRecipeTemplates.PrepareChoice(library, classicRecipe, classicDraft, classicOwned, _ => 0);
+Check(classicChoice.Format == LocalProfile.ClassicFormat && classicChoice.SourceRecipeId == classicRecipe.Id && classicChoice.Cards.Count == 30,
+    "Classic shop recipe prepares a 30-card Classic draft");
+Reject(() => NativeRecipeTemplates.PrepareChoice(library, classicRecipe, new LocalCustomDeck { Id = 910000012, Hero = classicRecipe.Hero, Format = LocalProfile.StandardFormat }, classicOwned, _ => 0),
+    "Classic shop recipe rejected for Standard draft");
+Reject(() => NativeRecipeTemplates.PrepareChoice(library, recipe, new LocalCustomDeck { Id = 910000013, Hero = recipe.Hero, Format = LocalProfile.ClassicFormat }, owned, _ => 0),
+    "Standard shop recipe rejected for Classic draft");
 var text = string.Join("\n", NativeRecipeGuideText.Sections(recipe));
 Check(new[] { recipe.Guide.Strategy, recipe.Guide.Mulligan }.All(text.Contains) && NativeRecipeGuideText.Sections(recipe).Length == 2,
     "guide is exactly the strategy and mulligan pages");
