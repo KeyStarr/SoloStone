@@ -382,6 +382,8 @@ var hooks = new[] {
     ("UniversalInputManager", "UpdateInput", "NativeTouchUiOption", "BeforeUpdateInput"),
     ("PegUI", "MouseInputUpdate", "NativeTouchUiOption", "BeforeMouseInputUpdate"),
     ("UIBScrollable", "Awake", "NativeTouchUiOption", "EnableDragScroll"),
+    ("InputManager", "HandleLeftMouseDown", "NativeTouchUiOption", "AfterMiniHandPress"),
+    ("InputManager", "HandleLeftMouseUp", "NativeTouchUiOption", "PatchMiniHandRelease"),
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),
@@ -528,10 +530,11 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         _ => Method(gameMetadata, typeName, methodName)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
-    if (patchName == "PatchGraphicsSetup")
+    if (patchName == "PatchGraphicsSetup" || patchName == "PatchMiniHandRelease")
     {
         const string instructions = "IEnumerable`1<CodeInstruction>";
-        MethodSignature(pluginMetadata, patchType, patchName, new[] { instructions }, instructions, signatures);
+        var parameters = patchName == "PatchMiniHandRelease" ? new[] { instructions, "ILGenerator" } : new[] { instructions };
+        MethodSignature(pluginMetadata, patchType, patchName, parameters, instructions, signatures);
         continue;
     }
     var arguments = Parameters(gameMetadata, original);
@@ -570,9 +573,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         else if (name.StartsWith("___", StringComparison.Ordinal))
         {
             var field = Field(gameMetadata, typeName, name.Substring(3));
-            // These picker patches read native fields by value. The other pinned patches require field references.
-            bool readOnlyPickerField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge";
-            expected = field.DecodeSignature(signatures, (object)null) + (readOnlyPickerField ? "" : "&");
+            bool readOnlyField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge" || patchName == "AfterMiniHandPress";
+            expected = field.DecodeSignature(signatures, (object)null) + (readOnlyField ? "" : "&");
         }
         else
         {

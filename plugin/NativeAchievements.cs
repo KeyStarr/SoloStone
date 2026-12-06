@@ -358,7 +358,7 @@ internal static class NativeAchievements
 
     internal static void Update()
     {
-        EnableDrawerButton();
+        SyncDrawerButton();
         if (!active) return;
         try
         {
@@ -483,8 +483,18 @@ internal static class NativeAchievements
         {
             switch (eventName)
             {
-                case "BUTTON_CLICKED": Open(); return false;
-                case "SHOW_TOOLTIP": ShowTooltip(__instance); return false;
+                case "BUTTON_CLICKED":
+                    __instance.GetComponent<TooltipZone>()?.HideTooltip();
+                    Open();
+                    return false;
+                case "SHOW_TOOLTIP":
+                    if (UniversalInputManager.Get()?.IsTouchMode() == true || UniversalInputManager.UsePhoneUI || !DrawerFeatsVisible(Box.Get()))
+                    {
+                        __instance.GetComponent<TooltipZone>()?.HideTooltip();
+                        return false;
+                    }
+                    ShowTooltip(__instance);
+                    return false;
                 default: return true;
             }
         }
@@ -541,17 +551,34 @@ internal static class NativeAchievements
 
     private static float nextDrawerCheck;
 
-    // Offline the retail Journal widget never receives its data, and its interaction state stays disabled
-    // (Clickable.Active=false). While the drawer shows Feats, keep its own Clickable active.
-    private static void EnableDrawerButton()
+    private static bool DrawerFeatsVisible(Box box) =>
+        box != null && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.IsInStateWithButtons()
+        && box.m_StoreButton != null && box.m_StoreButton.gameObject.activeInHierarchy;
+
+    private static void HideDrawerTooltip(Widget widget)
     {
-        if (disabled || Time.realtimeSinceStartup < nextDrawerCheck) return;
-        nextDrawerCheck = Time.realtimeSinceStartup + 0.5f;
+        if (widget == null) return;
+        foreach (TooltipZone zone in widget.GetComponentsInChildren<TooltipZone>(true)) zone.HideTooltip();
+    }
+
+    // Keep the standalone Journal widget aligned with the Hub drawer: hide it (and any tooltip) when leaving Hub
+    // (e.g. opening Modes), and keep its Clickable active while the drawer is up.
+    private static void SyncDrawerButton()
+    {
+        if (disabled) return;
         try
         {
             Box box = Box.Get();
             var widget = box?.m_journalButtonWidget;
-            if (widget == null || box.m_StoreButton == null || !box.m_StoreButton.gameObject.activeInHierarchy) return;
+            if (widget == null) return;
+            if (!DrawerFeatsVisible(box))
+            {
+                HideDrawerTooltip(widget);
+                if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden) widget.Hide();
+                return;
+            }
+            if (Time.realtimeSinceStartup < nextDrawerCheck) return;
+            nextDrawerCheck = Time.realtimeSinceStartup + 0.5f;
             foreach (Clickable clickable in widget.GetComponentsInChildren<Clickable>(false))
                 if (!clickable.Active)
                 {

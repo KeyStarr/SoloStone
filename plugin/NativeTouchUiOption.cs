@@ -20,6 +20,7 @@ internal static class NativeTouchUiOption
     private static ManualLogSource log;
     private static string running = TouchUiMode.Desktop;
     private static UIBButton button;
+    private static GameObject miniHandPress;
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
     internal static bool Available => settings != null;
@@ -61,6 +62,17 @@ internal static class NativeTouchUiOption
                     harmony.Patch(scrollAwake, postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(EnableDragScroll)));
                 }
                 catch (Exception error) { log?.LogWarning("UI_MODE drag scroll unavailable: " + error.Message); }
+                if (TouchUiMode.UsesPhoneScreen(running))
+                {
+                    try
+                    {
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleLeftMouseUp", Type.EmptyTypes),
+                            transpiler: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(PatchMiniHandRelease)));
+                        harmony.Patch(AccessTools.Method(typeof(InputManager), "HandleLeftMouseDown", Type.EmptyTypes),
+                            postfix: new HarmonyMethod(typeof(NativeTouchUiOption), nameof(AfterMiniHandPress)));
+                    }
+                    catch (Exception error) { log?.LogWarning("UI_MODE mini-hand unavailable: " + error.Message); }
+                }
             }
             log?.LogInfo("UI_MODE mode=" + running + " screen=" + PlatformSettings.s_screen
                 + " input=" + PlatformSettings.s_input + " os=" + PlatformSettings.s_os);
@@ -105,6 +117,80 @@ internal static class NativeTouchUiOption
 
     private static void BeforeUpdateInput() => SyncInputMode();
     private static void BeforeMouseInputUpdate() => SyncInputMode();
+
+    private static ZoneHand CollapsedHandForClick(InputManager input)
+    {
+        if (!UniversalInputManager.UsePhoneUI || !input.UseHandEnlarge() || input.GetHeldCard() != null
+            || input.GetBattlecrySourceCard() != null) return null;
+        var hand = input.GetFriendlyHand();
+        if (hand == null || hand.HandEnlarged()) return null;
+        var game = GameState.Get();
+        if (game == null || game.IsMulliganManagerActive() || game.IsMulliganPhaseNowOrPending() || game.IsGameOver()) return null;
+        var mode = game.GetResponseMode();
+        if (mode != GameState.ResponseMode.OPTION && mode != GameState.ResponseMode.NONE) return null;
+        var choices = ChoiceCardMgr.Get();
+        return choices != null && !choices.IsFriendlyShown() && choices.GetSubOptionParentCard() == null ? hand : null;
+    }
+
+    private static void AfterMiniHandPress(InputManager __instance, bool ___m_dragging, GameObject ___m_lastObjectTwoFingerDown,
+        GameObject ___m_lastObjectMousedDown)
+    {
+        miniHandPress = null;
+        if (!__instance.LeftMouseButtonDown || ___m_dragging || ___m_lastObjectTwoFingerDown != null || ___m_lastObjectMousedDown == null) return;
+        var hand = CollapsedHandForClick(__instance);
+        if (hand == null) return;
+        var standIn = ___m_lastObjectMousedDown.GetComponent<CardStandIn>();
+        var card = standIn != null ? standIn.linkedCard : ___m_lastObjectMousedDown.GetComponent<Card>();
+        if (card != null && card.GetZone() == hand) miniHandPress = ___m_lastObjectMousedDown;
+    }
+
+    private static bool IsMiniHandClick(InputManager input, GameObject pressed, ref RaycastHit hit, bool wasDrag)
+    {
+        bool matchesPress = pressed != null && pressed == miniHandPress;
+        miniHandPress = null;
+        if (wasDrag || !matchesPress) return false;
+        var hand = CollapsedHandForClick(input);
+        if (hand == null) return false;
+        var upStandIn = hit.transform.GetComponentInParent<CardStandIn>();
+        var upCard = upStandIn != null ? upStandIn.linkedCard : hit.transform.GetComponentInParent<Actor>()?.GetCard();
+        return upCard != null && upCard.GetZone() == hand;
+    }
+
+    // Branch around card dispatch only. The client owns release cleanup, cancellation, other controls and drag/drop.
+    private static IEnumerable<CodeInstruction> PatchMiniHandRelease(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+    {
+        var code = instructions.ToList();
+        var pressed = AccessTools.Field(typeof(InputManager), "m_lastObjectMousedDown");
+        var drag = AccessTools.Field(typeof(InputManager), "m_lastInputDrag");
+        var touched = AccessTools.Field(typeof(InputManager), "m_touchedDownOnSmallHand");
+        var show = AccessTools.Method(typeof(InputManager), "ShowPhoneHand", Type.EmptyTypes);
+        var packClick = AccessTools.Method(typeof(GameOpenPack), "HandleClick", Type.EmptyTypes);
+        int save = code.FindIndex(op => op.LoadsField(pressed));
+        int pack = code.FindIndex(op => op.Calls(packClick));
+        int hit = pack + 2;
+        if (save < 0 || save + 1 >= code.Count || code[save + 1].opcode != OpCodes.Stloc_0
+            || pack <= save || pack != code.FindLastIndex(op => op.Calls(packClick)) || hit + 1 >= code.Count
+            || (code[pack + 1].opcode != OpCodes.Br && code[pack + 1].opcode != OpCodes.Br_S)
+            || (code[hit].opcode != OpCodes.Ldloca_S && code[hit].opcode != OpCodes.Ldloca)
+            || !code[hit + 1].Calls(AccessTools.PropertyGetter(typeof(RaycastHit), nameof(RaycastHit.transform)))
+            || drag?.FieldType != typeof(bool) || touched?.FieldType != typeof(bool) || show?.ReturnType != typeof(void))
+            throw new InvalidOperationException("Unsupported mini-hand release dispatch");
+
+        var originalHit = code[hit];
+        var first = new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(originalHit);
+        var nativeDispatch = generator.DefineLabel();
+        originalHit.labels.Add(nativeDispatch);
+        code.InsertRange(hit, new[] {
+            first, new CodeInstruction(OpCodes.Ldloc_0), new CodeInstruction(originalHit.opcode, originalHit.operand),
+            new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldfld, drag),
+            new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(NativeTouchUiOption), nameof(IsMiniHandClick))),
+            new CodeInstruction(OpCodes.Brfalse, nativeDispatch),
+            new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldc_I4_0), new CodeInstruction(OpCodes.Stfld, touched),
+            new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Call, show),
+            new CodeInstruction(OpCodes.Br, code[pack + 1].operand)
+        });
+        return code;
+    }
 
     private static void EnableDragScroll(UIBScrollable __instance)
     {

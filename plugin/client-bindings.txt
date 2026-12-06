@@ -329,6 +329,7 @@ F	Assembly-CSharp	CardListPopup+Info	m_cards	System.Collections.Generic.List`1<S
 F	Assembly-CSharp	CardListPopup+Info	m_changes	System.Collections.Generic.Dictionary`2<System.Int32,System.Collections.Generic.List`1<CardChangeDbfRecord>>
 F	Assembly-CSharp	CardListPopup+Info	m_description	System.String
 F	Assembly-CSharp	CardListPopup+Info	m_useMultiLineDescription	System.Boolean
+F	Assembly-CSharp	CardStandIn	linkedCard	Card
 F	Assembly-CSharp	CatalogNetworkPages	m_pages	*
 F	Assembly-CSharp	CatalogNetworkPages	m_placements	*
 F	Assembly-CSharp	CheckBox	m_check	UnityEngine.GameObject
@@ -565,6 +566,9 @@ F	Assembly-CSharp	HistoryManager	m_pendingBigCardEntry	*
 F	Assembly-CSharp	HistoryManager	m_showingBigCard	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_finishedCallback	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_waitForSecretSpell	*
+F	Assembly-CSharp	InputManager	m_lastInputDrag	*
+F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	*
+F	Assembly-CSharp	InputManager	m_touchedDownOnSmallHand	*
 F	Assembly-CSharp	LocalOptions	m_path	*
 F	Assembly-CSharp	MassDisenchant	m_disenchantButton	NormalButton
 F	Assembly-CSharp	MassPackOpeningSummary	m_cards	*
@@ -837,6 +841,7 @@ M	Assembly-CSharp	AchievementCategoryDbfRecord	get_Subcategories	System.Collecti
 M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_Icon	System.String()
 M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_SortOrder	System.Int32()
 M	Assembly-CSharp	Actor	Destroy	System.Void()
+M	Assembly-CSharp	Actor	GetCard	Card()
 M	Assembly-CSharp	Actor	GetEntity	Entity()
 M	Assembly-CSharp	Actor	GetEntityDef	EntityDef()
 M	Assembly-CSharp	Actor	GetMeshRenderer	UnityEngine.MeshRenderer(System.Boolean)
@@ -1098,6 +1103,7 @@ M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyPreChoiceTaskList	PowerTaskList()
 M	Assembly-CSharp	ChoiceCardMgr	GetSubOptionParentCard	Card()
 M	Assembly-CSharp	ChoiceCardMgr	GetToggleButton	NormalButton()
 M	Assembly-CSharp	ChoiceCardMgr	HasChoices	System.Boolean()
+M	Assembly-CSharp	ChoiceCardMgr	IsFriendlyShown	System.Boolean()
 M	Assembly-CSharp	ChoiceCardMgr	IsFriendlyWaitingToStartChoices	System.Boolean()
 M	Assembly-CSharp	CollectibleCard	get_CardId	System.String()
 M	Assembly-CSharp	CollectibleCard	get_DefaultMaxCopiesPerDeck	System.Int32()
@@ -1582,6 +1588,7 @@ M	Assembly-CSharp	GameModeDisplay	GoToHub	*
 M	Assembly-CSharp	GameModeDisplay	InitializeGameModeSceneData	*
 M	Assembly-CSharp	GameModeDisplay	InitializeSlidingTray	*
 M	Assembly-CSharp	GameModeDisplay	NavigateToSelectedMode	*
+M	Assembly-CSharp	GameOpenPack	HandleClick	()
 M	Assembly-CSharp	GameSaveDataManager	ApplyGameSaveDataUpdate	System.Void(PegasusShared.GameSaveDataUpdate)
 M	Assembly-CSharp	GameSaveDataManager	Get	*
 M	Assembly-CSharp	GameSaveDataManager	Get	GameSaveDataManager()
@@ -1627,6 +1634,7 @@ M	Assembly-CSharp	GameState	IsLocalSidePlayerTurn	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganBusy	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganManagerActive	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganPhase	System.Boolean()
+M	Assembly-CSharp	GameState	IsMulliganPhaseNowOrPending	System.Boolean()
 M	Assembly-CSharp	GameState	IsResponsePacketBlocked	System.Boolean()
 M	Assembly-CSharp	GameState	MustWaitForChoices	System.Boolean()
 M	Assembly-CSharp	GameState	ReconnectIfStuck	()
@@ -2023,9 +2031,15 @@ M	Assembly-CSharp	InputCollection	GetMousePosition	UnityEngine.Vector3()
 M	Assembly-CSharp	InputManager	DropHeldSpellLikeCard	*
 M	Assembly-CSharp	InputManager	Get	InputManager()
 M	Assembly-CSharp	InputManager	GetBattlecrySourceCard	Card()
+M	Assembly-CSharp	InputManager	GetFriendlyHand	ZoneHand()
 M	Assembly-CSharp	InputManager	GetHeldCard	Card()
+M	Assembly-CSharp	InputManager	HandleLeftMouseDown	()
+M	Assembly-CSharp	InputManager	HandleLeftMouseUp	()
 M	Assembly-CSharp	InputManager	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	InputManager	PermitDecisionMakingInput	System.Boolean()
+M	Assembly-CSharp	InputManager	ShowPhoneHand	()
+M	Assembly-CSharp	InputManager	UseHandEnlarge	System.Boolean()
+M	Assembly-CSharp	InputManager	get_LeftMouseButtonDown	System.Boolean()
 M	Assembly-CSharp	LeagueDbfRecord	get_LeagueLevel	System.Int32()
 M	Assembly-CSharp	LeagueDbfRecord	get_LeagueVersion	System.Int32()
 M	Assembly-CSharp	LeagueDbfRecord	get_Ranks	System.Collections.Generic.List`1<LeagueRankDbfRecord>()
@@ -2854,6 +2868,7 @@ M	Assembly-CSharp	Zone	UpdateLayout	System.Void()
 M	Assembly-CSharp	ZoneChange	GetEntity	Entity()
 M	Assembly-CSharp	ZoneChange	GetSourceZone	Zone()
 M	Assembly-CSharp	ZoneChangeList	GetChanges	System.Collections.Generic.List`1<ZoneChange>()
+M	Assembly-CSharp	ZoneHand	HandEnlarged	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	Get	ZoneMgr()
 M	Assembly-CSharp	ZoneMgr	HasActiveLocalChange	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	HasPendingLocalChange	System.Boolean()
@@ -3171,6 +3186,7 @@ M	UnityEngine.PhysicsModule	UnityEngine.BoxCollider	set_size	System.Void(UnityEn
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	get_bounds	UnityEngine.Bounds()
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	get_enabled	System.Boolean()
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	set_enabled	System.Void(System.Boolean)
+M	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	get_transform	UnityEngine.Transform()
 M	UnityEngine.ScreenCaptureModule	UnityEngine.ScreenCapture	CaptureScreenshot	System.Void(System.String)
 M	blizzard.bgsclient	Blizzard.GameService.SDK.Client.Integration.BattleNet	GenerateAppWebCredentials	*
 M	blizzard.bgsclient	Blizzard.GameService.SDK.Client.Integration.BattleNet	GetLaunchOption	(System.String,System.Boolean)
@@ -3431,6 +3447,7 @@ P	Assembly-CSharp	StoreManager	BattlePayAvailable	*
 P	Assembly-CSharp	StoreManager	FeaturesReady	*
 P	Assembly-CSharp	StoreManager	Status	*
 P	Assembly-CSharp	TooltipZone	LayerOverride	*
+P	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	transform	*
 T	*	UberText		
 T	*	UnityEngine.AudioClip		
 T	*	UnityEngine.AudioSource		
@@ -3531,6 +3548,7 @@ T	Assembly-CSharp	CardListPopup
 T	Assembly-CSharp	CardListPopup+Info		
 T	Assembly-CSharp	CardRewardData		
 T	Assembly-CSharp	CardSetDbfRecord		
+T	Assembly-CSharp	CardStandIn		
 T	Assembly-CSharp	CardTagDbfRecord		
 T	Assembly-CSharp	CardTextBuilder		
 T	Assembly-CSharp	CardValueDbfRecord		
@@ -3648,6 +3666,7 @@ T	Assembly-CSharp	GameMgr
 T	Assembly-CSharp	GameModeDbfRecord		
 T	Assembly-CSharp	GameModeDisplay		
 T	Assembly-CSharp	GameModeDisplay+ModeLockedStatus		
+T	Assembly-CSharp	GameOpenPack		
 T	Assembly-CSharp	GameSaveDataManager		
 T	Assembly-CSharp	GameSaveDataManager+OnRequestDataResponseDelegate		
 T	Assembly-CSharp	GameSaveDataManager+OnSaveDataResponseDelegate		
@@ -4109,6 +4128,7 @@ T	UnityEngine.IMGUIModule	UnityEngine.TextClipping
 T	UnityEngine.InputLegacyModule	UnityEngine.Input		
 T	UnityEngine.PhysicsModule	UnityEngine.BoxCollider		
 T	UnityEngine.PhysicsModule	UnityEngine.Collider		
+T	UnityEngine.PhysicsModule	UnityEngine.RaycastHit		
 T	UnityEngine.PhysicsModule	UnityEngine.Rigidbody		
 T	UnityEngine.ScreenCaptureModule	UnityEngine.ScreenCapture		
 T	blizzard.bgsclient	Blizzard.GameService.SDK.Client.Integration.BattleNet		
