@@ -131,10 +131,10 @@ internal static class NativeBigCardLoadRecovery
             if (secretTask.TryGetTarget(out var task)) failedSecret.Start(history, task, ClientBridge.DiagnosticMatchId);
             finished();
         }
-        else if ((processor.IsHistoryBlocking() && !acceptedBlocking.HasOutstanding(history, ClientBridge.DiagnosticMatchId))
-            || !IsFastPreview(finished)) return false;
+        else if (!IsFastPreview(finished)) return false;
         // The fast metadata preview uses a no-op finish callback, but its showing flag still owns the queue.
-        if (!HasOutstanding(history) && history.GetCurrentBigCard() == null && !NativeBigCardWatchdog.HasCounterDisplay(history))
+        if (!HasOutstanding(history) && history.GetCurrentBigCard() == null
+            && history.GetPendingBigCardEntity() == null && !NativeBigCardWatchdog.HasCounterDisplay(history))
             showing.SetValue(history, false);
         return true;
     }

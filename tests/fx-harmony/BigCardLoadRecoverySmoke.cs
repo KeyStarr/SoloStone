@@ -70,8 +70,8 @@ internal static class BigCardLoadRecoverySmoke
             var newer = history.CreateFastBigCardFromMetaData();
             history.Callback(blocking, null);
             history.Callback(newer, null);
-            Check(history.IsShowingBigCard() && processor.HistoryBlocking && processor.HistoryFinishes == 0,
-                "stale load and fast load cannot release a blocking owner");
+            Check(!history.IsShowingBigCard() && processor.HistoryBlocking && processor.HistoryFinishes == 0,
+                "stale load and fast load cannot release a blocking owner directly, but clear showing once no preview remains");
 
             (processor, history) = New();
             history.CounterActive = true;
@@ -213,22 +213,17 @@ internal static class BigCardLoadRecoverySmoke
             processor.HistoryBlocking = true;
             Check(!NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && processor.HistoryBlocking,
                 "in-flight fast previews prevent reconnect orphan release while history is blocked");
-            processor.HistoryBlocking = false;
             history.Callback(fast2, null);
-            processor.HistoryBlocking = true;
             Check(history.IsShowingBigCard()
                 && !NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && processor.HistoryBlocking,
                 "failed second fast preview preserves IsShowingBigCard and reconnect protection while first fast preview is still loading");
-            processor.HistoryBlocking = false;
             history.Callback(fast1, fastInstalls ? new GameObject { InstallsCard = true } : null);
-            Check(history.IsShowingBigCard() == fastInstalls && (history.GetCurrentBigCard() != null) == fastInstalls,
-                "late first fast callback preserves showing when installed and clears showing when null");
+            Check(history.IsShowingBigCard() == fastInstalls && (history.GetCurrentBigCard() != null) == fastInstalls
+                && processor.HistoryBlocking,
+                "late first fast callback preserves showing when installed, clears showing when null, and preserves processor block for reconnect");
             if (!fastInstalls)
-            {
-                processor.HistoryBlocking = true;
                 Check(NativeBigCardLoadRecovery.ReleaseOrphanedHistory(history, processor) && !processor.HistoryBlocking,
-                    "once all fast previews settle without a card, reconnect can release an orphaned history block");
-            }
+                    "once all fast previews settle without a card, reconnect releases the orphaned history block");
         }
     }
 
