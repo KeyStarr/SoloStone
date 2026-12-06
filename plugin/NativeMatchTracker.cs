@@ -240,7 +240,8 @@ internal static class NativeMatchTracker
     // Called from OfflineProbe.OnGUI. Repaint only: it takes no input.
     internal static void Draw()
     {
-        if (failed || MatchOverlay.Hidden || Event.current.type != EventType.Repaint) return;
+        // Unity can repaint while the startup client check is still waiting to initialize gameplay.
+        if (settings == null || failed || MatchOverlay.Hidden || Event.current.type != EventType.Repaint) return;
         try
         {
             if (settings.AttackCounter) { Counter(friendlyHero, friendlyAttack, false); Counter(opposingHero, opposingAttack, true); }
