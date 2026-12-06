@@ -51,7 +51,8 @@ namespace SabberStoneCore.Model.Entities
 	public partial class Weapon
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
-		private bool UsesArmorForAttack => Card.Id is "LOOT_044" or "CORE_LOOT_044";
+		internal static Card ArmorAttackWeapon { private get; set; }
+		private bool UsesArmorForAttack => Card.IsSameCardAs(ArmorAttackWeapon);
 		internal bool ArmorSetsAttack => UsesArmorForAttack && ReferenceEquals(Controller.Hero?.Weapon, this);
 
 		public override int this[GameTag tag]

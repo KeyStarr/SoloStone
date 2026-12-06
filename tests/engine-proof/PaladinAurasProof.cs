@@ -67,6 +67,7 @@ internal static class PaladinAurasProof
             Core2026Proof.Check(taxed.Cost == 4, "leave-play removes continuous cost effect");
         }
         SharedCapacity();
+        PaidSecretLosesSlot();
         FullBoardExpiry();
         Unpinned_InstanceExtension();
         RecastAndRewind();
@@ -99,6 +100,20 @@ internal static class PaladinAurasProof
         for (int i = 0; i < 6; i++) End(g);
         Core2026Proof.Check(active.Zone == p.GraveyardZone && !p.SecretZone.IsFull
             && p.Options().Any(task => task.Source?.Id == held.Id), "expiry reopens a shared slot");
+    }
+
+    private static void PaidSecretLosesSlot()
+    {
+        var g = HeroDivineShieldProof.NewGame(true); var p = g.Player1;
+        for (int i = 0; i < 4; i++) Install(p, "TIME_700");
+        var auctioneer = Play(g, p, "EX1_095");
+        var aura = Entity.FromCard(p, Cards.FromId("TIME_009t1"));
+        p.DeckZone.PutOnTop(aura);
+        Generic.AddEnchantmentBlock(g, Cards.FromId("BE_143t2e"), auctioneer, aura);
+        var avenge = (Spell)Play(g, p, "FP1_020");
+        Core2026Proof.Check(p.UsedMana == avenge.Card.Cost && aura.Zone == p.SecretZone && p.SecretZone.IsFull
+            && avenge.Zone == p.GraveyardZone && avenge.ActivatedTrigger == null,
+            "Auctioneer draws the fifth Aura before paid Avenge resolves and retires without a listener");
     }
 
     private static void FullBoardExpiry()

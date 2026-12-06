@@ -1668,8 +1668,8 @@ namespace SabberStoneCore.CardSets
 					TriggerSource = TriggerSource.MINIONS,
 					OrderDeathByPlay = true,
 					SingleTask = ComplexTask.SecretWithHandSpace(
-						new CopyTask(EntityType.TARGET, Zone.HAND, addToStack: true),
-						new AddEnchantmentTask("LOOT_204e", EntityType.STACK))
+						new ReturnHandTask(EntityType.TARGET),
+						new AddEnchantmentTask("LOOT_204e", EntityType.TARGET))
 				}
 			}));
 
@@ -2651,7 +2651,7 @@ namespace SabberStoneCore.CardSets
 			// GameTag:
 			// - DURABILITY = 2
 			// --------------------------------------------------------
-			cards.Add("LOOT_044", new CardDef(Client.Sets.BladedGauntlet.CreatePower()));
+			cards.Add("LOOT_044", new CardDef { Configure = Client.Sets.BladedGauntlet.Configure });
 
 			// --------------------------------------- WEAPON - WARRIOR
 			// [LOOT_380] Woecleaver - COST:8 [ATK:3/HP:0]

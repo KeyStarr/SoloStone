@@ -27,7 +27,6 @@ namespace SabberStoneCore.Actions
 				}
 			}
 			foreach (var aura in c.Game.Auras.ToArray()) Rebind(aura);
-			hero.Weapon?.PublishArmorAttackChange(System.Math.Max(0, oldHero.Armor));
 			hero.Power?.Trigger?.Activate(hero);
 		}
 	}

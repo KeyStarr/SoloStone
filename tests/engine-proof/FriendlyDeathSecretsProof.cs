@@ -114,6 +114,9 @@ internal static class FriendlyDeathSecretsProof
         var batch = Darkness();
         var first = (Minion)Play(batch, batch.Player1, "CS2_172");
         var latest = (Minion)Play(batch, batch.Player1, "CS2_182");
+        Play(batch, batch.Player1, "CS2_092", first);
+        Check(first.AttackDamage == first.Card.ATK + 4 && first.Health == first.Card.Health + 4,
+            "Blessing of Kings buffs the Duplicate victim before it dies");
         var response = Play(batch, batch.Player1, Duplicate);
         End(batch);
         Play(batch, batch.Player2, "EX1_312");
@@ -150,15 +153,23 @@ internal static class FriendlyDeathSecretsProof
             Copies(owner, duplicate, hoarder, secretFirst ? 1 : 0);
         }
 
-        var returned = Darkness();
+        var returned = DungeonRunRound1Proof.Fight("LOOTA_BOSS_18h");
         var cheatDeath = Play(returned, returned.Player1, CheatDeath);
         var duplicateAfter = Play(returned, returned.Player1, Duplicate);
-        var minion = (Minion)Play(returned, returned.Player1, "CS2_172");
+        var ownerWithSecrets = returned.Player1;
+        var minion = (Minion)ownerWithSecrets.DeckZone.First();
+        SabberStoneCore.Actions.Generic.Draw(ownerWithSecrets, minion);
+        PlayEntity(returned, ownerWithSecrets, minion);
         End(returned);
-        Play(returned, returned.Player2, "CS2_234", minion);
-        Check(cheatDeath.Zone == returned.Player1.GraveyardZone && returned.Player1.HandZone.Single(c => c[GameTag.DISPLAYED_CREATOR] == cheatDeath.Id).Cost == 0,
-            "only the Cheat Death copy receives the discount before Duplicate");
-        Copies(returned.Player1, duplicateAfter, minion, 2);
+        Play(returned, returned.Player2, "CS2_076", minion);
+        Check(cheatDeath.Zone == ownerWithSecrets.GraveyardZone && ownerWithSecrets.HandZone.Contains(minion)
+            && minion.Cost == minion.Card.Cost - 2, "Cheat Death discounts the original starting-deck minion");
+        Copies(ownerWithSecrets, duplicateAfter, minion, 2);
+        End(returned);
+        Play(returned, ownerWithSecrets, "TLC_364");
+        Check(minion.Cost == minion.Card.Cost - 2 && ownerWithSecrets.HandZone
+            .Where(c => c[GameTag.DISPLAYED_CREATOR] == duplicateAfter.Id).All(c => c.Cost == minion.Card.Cost - 1),
+            "Story of the Waygate discounts only Duplicate's generated copies");
     }
 
     [GroupProof("cheat-death-pyros")]
@@ -184,9 +195,9 @@ internal static class FriendlyDeathSecretsProof
                 message + ": each return occupies one available slot");
             var discounted = owner.HandZone.SingleOrDefault(card => card.Card.Id == forms.Original);
             Check((discounted != null) == originalReturns && (!originalReturns ||
-                discounted.Id != baseForm.Id && discounted.Cost == forms.OriginalSize - 2
+                discounted == baseForm && discounted.Cost == forms.OriginalSize - 2
                 && discounted[GameTag.ATK] == forms.OriginalSize && discounted[GameTag.HEALTH] == forms.OriginalSize),
-                message + ": Cheat Death adds the discounted copy if a slot remains");
+                message + ": Cheat Death returns the discounted original if a slot remains");
             var nextForm = owner.HandZone.SingleOrDefault(card => card.Card.Id == forms.Next);
             Check((nextForm != null) == nextFormReturns && (!nextFormReturns ||
                 nextForm.Id != baseForm.Id && nextForm.Cost == forms.NextSize && nextForm[GameTag.ATK] == forms.NextSize &&

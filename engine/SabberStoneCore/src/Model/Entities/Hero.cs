@@ -41,6 +41,12 @@ namespace SabberStoneCore.Model.Entities
 		/// <value><see cref="Entities.Weapon"/></value>
 		public Weapon Weapon { get; set; }
 
+        internal void InheritWeapon(Hero previousHero)
+        {
+            Weapon = previousHero?.Weapon;
+            Weapon?.PublishArmorAttackChange(System.Math.Max(0, previousHero.Armor));
+        }
+
         internal void ResolveFullHealthGrants()
         {
             if (!ReferenceEquals(Controller.Hero, this) || Health <= 0 || ToBeDestroyed || Damage != 0) return;

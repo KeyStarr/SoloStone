@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets
 	{
 		private static ISimpleTask ReturnPyros(string nextForm) => ComplexTask.Create(
 			// Cheat Death may already have returned the original with its own discount.
-			new ConditionTask(EntityType.SOURCE, SelfCondition.IsInZone(Zone.GRAVEYARD)),
+			new ConditionTask(EntityType.SOURCE, new SelfCondition(p => p.Zone?.Type is Zone.GRAVEYARD or Zone.PLAY)),
 			new FlagTask(true, new MoveToSetaside(EntityType.SOURCE)),
 			new AddCardTo(nextForm, EntityType.HAND));
 

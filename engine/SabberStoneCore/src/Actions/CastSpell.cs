@@ -170,8 +170,8 @@ namespace SabberStoneCore.Actions
                 bool failedSecret = spell.IsSecret && (c.SecretZone.IsFull || c.SecretZone.HasSameCard(spell.Card));
                 bool failedQuest = spell.IsQuest && !QuestRules.CanInstall(c, spell.Card);
                 var targeting = automatic || lockedTarget ? SpellTargetingProfile(spell, chooseOne) : spell;
-                if ((automatic || repeat) && (failedSecret || failedQuest
-                    || automatic && !lockedTarget && targeting.Card.MustHaveTargetToPlay && !targeting.HasAnyValidPlayTargets))
+                if (failedSecret || failedQuest
+                    || automatic && !lockedTarget && targeting.Card.MustHaveTargetToPlay && !targeting.HasAnyValidPlayTargets)
                 {
                     OverloadBlock(c, spell, game.History);
                     // DECK/HAND exits already freeze a SHOW snapshot in that zone (Entity ZONE setter), the
@@ -206,13 +206,18 @@ namespace SabberStoneCore.Actions
 				    if (c == game.CurrentPlayer) spell.IsExhausted = true;
                     if (revealFromHiddenZone && game.History) game.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(spell));
 			    }
+                else if (c.SecretZone.IsFull && SigilRules.IsSigil(spell))
+                {
+                    // Its spell body arms the delayed trigger. The paid play owns its eventual graveyard move.
+                    if (!IsTrackedSpellBody(game, spell) && spell.Zone != c.SecretZone) RetireResolvedSpell(c, spell);
+                }
 			    else
 			    {
-                    // A timed Aura activates its listeners only when Install secures its slot.
-                    if (!spell.IsAura)
+                    // Auras and Objectives activate their listeners once installation secures a slot.
+                    if (!spell.IsAura && !ObjectiveRules.IsObjective(spell))
                     {
                         if (spell.ActivatedTrigger == null) spell.Power?.Trigger?.Activate(spell);
-                        if (!ObjectiveRules.IsActive(spell)) spell.Power?.Aura?.Activate(spell);
+                        spell.Power?.Aura?.Activate(spell);
                     }
 
 				    if (spell.Power?.PowerTask is DecisionSpellTask decision && !IsTrackedSpellBody(game, spell))
