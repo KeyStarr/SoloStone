@@ -49,14 +49,17 @@ internal static class FpsCounterLayout
     internal const int MinFont = 14;
     // The brand text is longer than "NN FPS", so its font is a little smaller than the FPS one.
     internal const float BrandFontShare = 1f / 44f, GapShare = .002f;
+    // Phone UI puts the gold, battery and gear icons along the top-right bar; drop the brand label just below it.
+    internal const float PhoneTopOffsetShare = .085f;
     internal const int MinBrandFont = 12;
     internal static int FontSize(int screenHeight) => Math.Max(MinFont, (int)Math.Round(screenHeight * FontShare));
     internal static int BrandFontSize(int screenHeight) => Math.Max(MinBrandFont, (int)Math.Round(screenHeight * BrandFontShare));
     // The brand label: the top-right corner, where the FPS label alone used to sit.
-    internal static FpsRect PlaceBrand(int screenWidth, int screenHeight, float textWidth, float textHeight)
+    internal static FpsRect PlaceBrand(int screenWidth, int screenHeight, float textWidth, float textHeight, bool phoneUi = false)
     {
         float margin = screenHeight * MarginShare;
-        return new FpsRect { X = screenWidth - margin - textWidth, Y = margin, Width = textWidth, Height = textHeight };
+        float top = phoneUi ? Math.Max(margin, screenHeight * PhoneTopOffsetShare) : margin;
+        return new FpsRect { X = screenWidth - margin - textWidth, Y = top, Width = textWidth, Height = textHeight };
     }
     // The FPS label: right edge on the brand label's, top just under its bottom (a hair of gap). `brand` empty (not drawn this
     // frame): the corner itself, so a failed brand label never leaves FPS off screen.

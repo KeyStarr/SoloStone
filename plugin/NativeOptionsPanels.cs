@@ -392,6 +392,8 @@ internal static class NativeOptionsPanels
                 AddPlank(panel, reset, 1, "difficulty", NativeOptionsDifficulty.Id, NativeOptionsDifficulty.ObjectName, NativeOptionsDifficulty.Attach, NativeOptionsDifficulty.Sync, NativeOptionsDifficulty.Wanted);
             if (NativeLanguageOption.Available)
                 AddPlank(panel, reset, 1, "language", GameLanguage.Id, GameLanguage.ObjectName, NativeLanguageOption.Attach, NativeLanguageOption.Sync, null);
+            if (NativeTouchUiOption.Available)
+                AddPlank(panel, reset, 1, "touchUi", TouchUiMode.Id, TouchUiMode.ObjectName, NativeTouchUiOption.Attach, NativeTouchUiOption.Sync, null);
             AddPlank(panel, reset, 1, "restoreStarters", NativeStarterText.OptionsId, NativeStarterText.OptionsObject, NativeStarterDecks.Attach, null, NativeStarterDecks.Wanted);
             if (panel.Rows.Count == 0) throw new InvalidOperationException("no rows");
 
