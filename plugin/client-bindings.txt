@@ -2133,6 +2133,7 @@ M	Assembly-CSharp	MultiSliceElement	ClearSlices	System.Void()
 M	Assembly-CSharp	MultiSliceElement	UpdateSlices	System.Void()
 M	Assembly-CSharp	MusicManager	Get	MusicManager()
 M	Assembly-CSharp	MusicManager	GetCurrentPlaylist	MusicPlaylistType()
+M	Assembly-CSharp	MusicManager	get_Config	MusicConfig()
 M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
@@ -3883,6 +3884,7 @@ T	Assembly-CSharp	MulliganButton
 T	Assembly-CSharp	MulliganManager		
 T	Assembly-CSharp	MultiSliceElement		
 T	Assembly-CSharp	MultiSliceElement+Slice		
+T	Assembly-CSharp	MusicConfig		
 T	Assembly-CSharp	MusicManager		
 T	Assembly-CSharp	MusicPlaylistType		
 T	Assembly-CSharp	NarrativeManager		
