@@ -3,8 +3,8 @@ using SabberStoneCore.Model;
 
 internal static class CoreCouplingSourceCheck
 {
-    // Re-baselined on main after Classic mode, #396, #391, and #395's legacy death snapshot aliases in ContinuationRegistry (+3).
-    private const int CardIdLimit = 1391;
+    // Upstream 0.6.0 has 1391 literals. The rebased Monster Hunt branch brings 48 existing run and Wild-card literals.
+    private const int CardIdLimit = 1439;
     private const int ClientSetReferenceLimit = 38;
     private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 
