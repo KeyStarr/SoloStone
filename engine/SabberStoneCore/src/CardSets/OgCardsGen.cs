@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
@@ -1709,7 +1710,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new ConditionTask(EntityType.SOURCE,
-						new SelfCondition(p => p.Controller.BoardZone.Any(m => m != p && !m.Untouchable && m.Card.IsRace(Race.PIRATE)))),
+						new SelfCondition(p => p.Controller.BoardZone.Interactable.Any(m => m != p && m.Card.IsRace(Race.PIRATE)))),
 					new FlagTask(true, new AddEnchantmentTask("OG_315e", EntityType.WEAPON)))
 			}));
 

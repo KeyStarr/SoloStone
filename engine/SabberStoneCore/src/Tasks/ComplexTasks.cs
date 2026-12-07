@@ -420,17 +420,13 @@ namespace SabberStoneCore.Tasks
 						return null;
 					}))));
 
-		internal static void PlaceSecretFromDeck(Spell secret)
-		{
-			secret.Controller.DeckZone.Remove(secret);
-			PlaceSecret(secret);
-		}
+		internal static void PlaceSecretFromDeck(Spell secret) => PlaceSecret(secret);
 
 		internal static void PlaceSecret(Spell secret)
 		{
 			Controller owner = secret.Controller;
 			if (owner.SecretZone.IsFull) return;
-			owner.DeckZone.Remove(secret);
+			if (secret.Zone == owner.DeckZone) owner.DeckZone.Remove(secret);
 			secret.Power.Trigger?.Activate(secret);
 			owner.SecretZone.Add(secret);
 			if (owner == owner.Game.CurrentPlayer)

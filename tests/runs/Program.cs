@@ -234,7 +234,7 @@ internal static class Program
             && !gil.IsBonusUnlocked(cls => cls == "WARRIOR" ? 0 : 1) && gil.IsBonusUnlocked(cls => 1)
             && !gil.EarnedCardBacks(cls => 1).Any() && gil.EarnedBonusCardBacks(true).SequenceEqual(new[] { 131 }),
             "gil: card back 131 is granted by winning the Hagatha bonus challenge");
-        RunAdmission gilAdmission = RunAdmission.Evaluate(gil, Playable, Labelled, ClassCards);
+        RunAdmission gilAdmission = RunAdmission.Evaluate(gil, Playable, Labelled, RunClassCards.ClassCards);
         Check(gil.RequiresFullAdmission && gilAdmission.IsReady && gilAdmission.Blocked.Count == 0,
             "gil: the shipped cards and labels satisfy full admission");
         foreach (string missing in new[] { gil.Bosses[0].Hero, gil.Buckets[0].Title, gil.PassiveTreasures[0], gil.ActiveTreasures[0] })
@@ -945,7 +945,7 @@ internal static class Program
 }";
         RunDefinition def = RunDefinition.Parse(json);
         Check(def.Client.AllWings().SequenceEqual(new[] { 9910, 9911, 9912 }), "mh fixture: ExtraWings included in AllWings()");
-        RunAdmission admission = RunAdmission.Evaluate(def, Playable, Labelled, ClassCards);
+        RunAdmission admission = RunAdmission.Evaluate(def, Playable, Labelled, RunClassCards.ClassCards);
         Check(admission.IsReady && admission.BonusChallengeAdmitted, "mh fixture: ready with bonus challenge");
         var engine = new RunEngine(admission);
 

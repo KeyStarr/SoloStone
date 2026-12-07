@@ -93,6 +93,11 @@ namespace SabberStoneCore.CardSets
 			cards.Add("GVG_035", new CardDef(new Power
 			{
 				DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
+					if (g.HistoricalCardReplay)
+					{
+						new MoveToDeck(EntityType.SOURCE).Process(g, c, s, t, stack);
+						return;
+					}
 					if (c.BoardZone.IsFull) return;
 					var dormant = (Minion)Entity.FromCard(c, Cards.FromId("GVG_035"));
 					DormantRules.PrepareConditionalEntry(dormant);
