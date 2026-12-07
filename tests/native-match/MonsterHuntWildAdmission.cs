@@ -10,6 +10,7 @@ internal static partial class Program
     private static void MonsterHuntWildAdmission(string onlyCard)
     {
         if (onlyCard == null || onlyCard == "EX1_617") MonsterHuntDeadlyShotAdmission();
+        if (onlyCard == null || onlyCard == "TIME_600") MonsterHuntPreciseShotAdmission();
         if (onlyCard == null || onlyCard == "NEW1_004") MonsterHuntVanishAdmission();
         if (onlyCard == null || onlyCard == "AT_035") MonsterHuntAmbushAdmission();
         if (onlyCard == null || onlyCard == "GVG_035") MonsterHuntMalorneAdmission();
@@ -960,6 +961,36 @@ internal static partial class Program
         AdmitFixture("monster-hunt-wild", "filtered-draws", human.PlayerId, capture.HistorySnapshots(), match.Game);
 
         void Play(string id) => SendCardOption(match, capture, human.HandZone.Single(c => c.Card.Id == id).Id);
+    }
+
+    private static void MonsterHuntPreciseShotAdmission()
+    {
+        const string preciseShot = "TIME_600";
+        var encounter = new EncounterSpec {
+            PlayerHero = "GILA_400h", PlayerStartingHealth = 30, PlayerDeck = MageRunDeck.Split(','),
+            PlayerHand = new[] { preciseShot }, NpcHero = "GILA_BOSS_47h",
+            NpcDeck = Enumerable.Repeat("CS2_182", 15).ToArray(), NpcBoard = new[] { "ICC_466" },
+            FirstPlayer = 1, MissionId = 2706, BoardId = 64
+        };
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
+            Encounter = encounter, DebugScenario = DebugScenario.Parse("humanMana=10"), BotTrace = _ => { }
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var human = match.Game.Player1;
+        var boss = match.Game.Player2;
+        var spell = human.HandZone.Single(c => c.Card.Id == preciseShot);
+        var victim = boss.BoardZone.Single();
+        int cursor = capture.Packets.Count;
+        SendCardOption(match, capture, spell.Id, victim.Id);
+        Check(boss.GraveyardZone.Contains(victim), "Precise Shot still kills its selected minion");
+        var history = NativeHistory(capture, cursor).ToArray();
+        Check(history.Any(row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.POWER &&
+            row.PowerStart.Source == spell.Id && row.PowerStart.Target == victim.Id)
+            && history.All(row => !row.HasSubSpellStart && !row.HasSubSpellEnd),
+            "Monster Hunt preserves Precise Shot's POWER block without its substitute missile");
+        AdmitFixture("monster-hunt-wild", preciseShot, human.PlayerId, capture.HistorySnapshots(), match.Game);
     }
 
     private static void MonsterHuntDeadlyShotAdmission()

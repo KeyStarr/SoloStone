@@ -6488,6 +6488,12 @@ public sealed class NativeMatch
             if (subSpell.Targets.Count == 0 && subSpell.SpellPrefabGuid != SabberStoneCore.Kettle.PowerHistory.GeneratedShufflePrefab)
                 visible &= publicOrigin;
             if (presentingStartOfGame != 0 && subSpell.Source == presentingStartOfGame && subSpell.Targets.Count == 0) visible = true;
+            // Precise Shot's substitute missile can stall on the Monster Hunt board. Its damage and
+            // death tasks remain in the enclosing POWER block when the visual boundaries are omitted.
+            if (visible && ActiveEncounter?.MissionId == 2706 && publicOrigin
+                && Game.IdEntityDic.TryGetValue(visualBlockSources.Peek(), out var origin) && origin.Card.Id == "TIME_600"
+                && subSpell.SpellPrefabGuid == "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9")
+                visible = false;
             // SpawnToDeckSpell accepts anonymous DECK FULLs: INVALID definitions select Card_Hidden.
             // Keep the scope for both viewers; snapshot projection still owns identity privacy.
             visibleSubSpells.Push(visible);
