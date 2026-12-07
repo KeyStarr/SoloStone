@@ -2129,6 +2129,22 @@ internal sealed partial class NativeTestControl
         view.MulliganReady = gameplay && MulliganInputReady(front, manager) && view.ChoiceId >= 0 && view.ClientChoiceId == view.ChoiceId
             && MulliganCardsReady(front, manager);
         view.State["mulliganInputReady"] = view.MulliganReady;
+        if (gameplay && choicePacket?.ChoiceType == CHOICE_TYPE.MULLIGAN && !view.MulliganReady)
+        {
+            var button = manager?.GetMulliganButton();
+            view.State["mulliganPresentation"] = new JsonNode {
+                { "decisionInput", input?.PermitDecisionMakingInput() == true },
+                { "choiceMode", front.IsInChoiceMode() }, { "gameBusy", front.IsBusy() },
+                { "mulliganBusy", front.IsMulliganBusy() }, { "managerActive", front.IsMulliganManagerActive() },
+                { "introActive", manager?.IsMulliganIntroActive() == true },
+                { "introRunning", manager?.IsMulliganIntroRunning() == true },
+                { "customIntroActive", manager?.IsCustomIntroActive() == true },
+                { "waitingForInput", manager != null && MulliganWaiting?.GetValue(manager) is true },
+                { "buttonActive", button != null && button.activeInHierarchy },
+                { "dialogActive", UniversalInputManager.Get()?.IsDialogActive() == true },
+                { "startingCardCount", manager?.GetStartingCards()?.Count ?? 0 }
+            };
+        }
         if (gameplay) view.EndTurnBlocker = EndTurnBlocker(front, EndTurnButton.Get());
         view.ActionBlockers.AddRange(view.Blockers);
         if (!gameplay || front == null || input == null || !input.IsInputEnabled() || !input.PermitDecisionMakingInput()) view.ActionBlockers.Add("decisionInputBlocked");
