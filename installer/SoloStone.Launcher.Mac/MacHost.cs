@@ -97,6 +97,53 @@ namespace SoloStone
             return failures.ToArray();
         }
 
+        public const int MinMacDataBundles = 4500;
+
+        static readonly string[] RequiredMacClientFiles =
+        {
+            "Data/OSX/dbf.unity3d",
+            "Data/OSX/asset_manifest.unity3d",
+            "Strings/enUS/GLOBAL.txt",
+            "Strings/enUS/GLUE.txt",
+            "Strings/enUS/GAMEPLAY.txt",
+        };
+
+        // Catches in-progress or interrupted client downloads (e.g. HS-CDN-Recover or Battle.net) where
+        // the 4 pinned binaries inside Hearthstone.app already exist but Data/OSX asset bundles are missing.
+        public static string SourceCompletenessProblem(string source)
+        {
+            if (File.Exists(Path.Combine(source, ".solostone-download.in-progress")))
+                return "This Hearthstone download is not finished yet. Wait for the downloader to finish verifying all files, then click Check again.";
+
+            foreach (string rel in RequiredMacClientFiles)
+            {
+                string full = Safety.Child(source, rel);
+                if (!File.Exists(full))
+                    return "This Hearthstone folder is incomplete (missing " + rel + "). Wait for the download to finish or repair the client, then click Check again.";
+            }
+
+            string dataOsx = Path.Combine(source, "Data", "OSX");
+            if (!Directory.Exists(dataOsx))
+                return "This Hearthstone folder is incomplete (missing Data/OSX). Wait for the download to finish or repair the client, then click Check again.";
+
+            int bundleCount = 0;
+            foreach (string file in Directory.EnumerateFiles(dataOsx))
+            {
+                if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+                    || file.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+                    return "This Hearthstone folder is still being downloaded or updated. Wait for the download to finish, then click Check again.";
+                if (file.EndsWith(".unity3d", StringComparison.OrdinalIgnoreCase))
+                    bundleCount++;
+            }
+
+            if (bundleCount < MinMacDataBundles)
+                return "This Hearthstone folder looks incomplete (found " + bundleCount.ToString("N0")
+                    + " asset bundles in Data/OSX; expected at least " + MinMacDataBundles.ToString("N0")
+                    + "). Wait for the download to finish or repair the client, then click Check again.";
+
+            return null;
+        }
+
         static bool IsProcessRunning(string name)
         {
             try

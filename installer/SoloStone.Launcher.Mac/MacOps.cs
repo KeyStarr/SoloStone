@@ -34,6 +34,8 @@ namespace SoloStone
             var verdict = ClientGate.Evaluate(facts, TestedClient.Compiled(), null, new NoBindingManifest(), idle);
             if (verdict.Kind != VerdictKind.Block)
             {
+                string completeProblem = MacHost.SourceCompletenessProblem(normalized);
+                if (completeProblem != null) return ClientPolicy.Blocked(completeProblem);
                 string idProblem = ClientIdentity.SourceProblem(normalized);
                 if (idProblem != null) return ClientPolicy.Blocked(idProblem);
             }

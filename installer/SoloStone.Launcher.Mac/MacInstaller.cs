@@ -99,6 +99,10 @@ namespace SoloStone
             if (verdict.Kind == VerdictKind.Warning && !acceptedWarning)
                 throw new InvalidOperationException(verdict.Message);
 
+            string completeProblem = MacHost.SourceCompletenessProblem(source);
+            if (completeProblem != null)
+                throw new InvalidOperationException(completeProblem);
+
             string idProblem = ClientIdentity.SourceProblem(source);
             if (idProblem != null)
                 throw new InvalidOperationException(idProblem);
