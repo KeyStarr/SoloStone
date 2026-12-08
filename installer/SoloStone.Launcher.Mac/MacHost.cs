@@ -269,6 +269,19 @@ namespace SoloStone
             catch { }
         }
 
+        public static void OpenUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+            try
+            {
+                var psi = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+                psi.ArgumentList.Add(uri.AbsoluteUri);
+                Process.Start(psi)?.Dispose();
+            }
+            catch { }
+        }
+
         public static (int ExitCode, string StdOut, string StdErr) RunTool(string fileName, string[] args)
         {
             var psi = new ProcessStartInfo(fileName)
