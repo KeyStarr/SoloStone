@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SoloStone.LauncherWindow"
         Title="SoloStone"
+        Icon="avares://SoloStone/Assets/launcher.ico"
         Width="480" Height="340"
         CanResize="False"
         WindowStartupLocation="CenterScreen">

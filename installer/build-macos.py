@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -54,6 +55,35 @@ def git_revision() -> str:
         return "unknown"
 
 
+def build_icns_from_ico(ico_path: Path, icns_path: Path):
+    """Build a multi-resolution macOS .icns from PNG frames inside installer/assets/launcher.ico."""
+    data = ico_path.read_bytes()
+    _, ico_type, count = struct.unpack_from("<HHH", data, 0)
+    if ico_type != 1 or count == 0:
+        raise RuntimeError(f"Invalid ICO file: {ico_path}")
+
+    # macOS .icns chunk tags for raw PNG payloads (16, 32, 64, 128, 256 px).
+    tag_for_size = {16: b"icp4", 32: b"icp5", 64: b"icp6", 128: b"ic07", 256: b"ic08"}
+    chunks = []
+    for i in range(count):
+        w, h, _, _, _, _, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + i * 16)
+        dim = 256 if w == 0 else w
+        tag = tag_for_size.get(dim)
+        if tag is None:
+            continue
+        frame = data[offset:offset + size]
+        if not frame.startswith(b"\x89PNG\r\n\x1a\n"):
+            continue
+        chunks.append(tag + struct.pack(">I", 8 + len(frame)) + frame)
+
+    if not chunks:
+        raise RuntimeError(f"No PNG frames found in {ico_path}")
+
+    body = b"".join(chunks)
+    icns_path.parent.mkdir(parents=True, exist_ok=True)
+    icns_path.write_bytes(b"icns" + struct.pack(">I", 8 + len(body)) + body)
+
+
 def write_info_plist(app_dir: Path, version: str):
     plist = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -65,6 +95,10 @@ def write_info_plist(app_dir: Path, version: str):
     <string>SoloStone</string>
     <key>CFBundleExecutable</key>
     <string>SoloStone</string>
+    <key>CFBundleGetInfoString</key>
+    <string>SoloStone {version}</string>
+    <key>CFBundleIconFile</key>
+    <string>SoloStone.icns</string>
     <key>CFBundleIdentifier</key>
     <string>org.solostone.launcher</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -77,6 +111,8 @@ def write_info_plist(app_dir: Path, version: str):
     <string>{version}</string>
     <key>CFBundleVersion</key>
     <string>{version}</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.games</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>NSHighResolutionCapable</key>
@@ -297,8 +333,11 @@ def main():
             else:
                 shutil.copy2(item, dst)
 
-        # 5. Bundle Info.plist, SOURCE.txt, and legal files
+        # 5. Bundle Info.plist, SoloStone.icns, SOURCE.txt, and legal files
         write_info_plist(app_dir, args.version)
+        ico_src = INSTALLER / "assets" / "launcher.ico"
+        if ico_src.is_file():
+            build_icns_from_ico(ico_src, resources_dir / "SoloStone.icns")
         legal_dir = resources_dir / "LEGAL"
         legal_dir.mkdir(parents=True, exist_ok=True)
         for name in ("LICENSE", "LICENSE-ADDITIONAL-PERMISSION.md", "NOTICE"):

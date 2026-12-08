@@ -30,6 +30,8 @@ namespace SoloStone
             "Verify macOS offline sandbox"
         };
 
+        public WizardWindow() : this(new MacLauncherBackend()) { }
+
         public WizardWindow(MacLauncherBackend backend)
         {
             this.backend = backend;

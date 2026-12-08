@@ -15,6 +15,8 @@ namespace SoloStone
         Verdict verdict;
         bool busy;
 
+        public LauncherWindow() : this(new MacLauncherBackend()) { }
+
         public LauncherWindow(MacLauncherBackend backend)
         {
             this.backend = backend;
