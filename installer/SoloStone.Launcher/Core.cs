@@ -412,9 +412,9 @@ namespace SoloStone
         internal static Payload FromMap(Dictionary<string,object> map) => new Payload { Schema=PlainJson.Int(map,"schema"), BepInExVersion=PlainJson.Str(map,"bepInExVersion"),
             DoorstopVersion=PlainJson.Str(map,"doorstopVersion"), SourceRevision=PlainJson.Str(map,"sourceRevision"), EngineSha256=PlainJson.Str(map,"engineSha256"),
             PluginSha256=PlainJson.Str(map,"pluginSha256"), Files=PlainJson.Strings(map,"files") };
+        internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
         public void Verify(string folder) {
-            bool unix = Path.DirectorySeparatorChar == '/';
-            bool loaderOk = unix ? Files != null && Files.ContainsKey("libdoorstop.dylib")
+            bool loaderOk = IsMacOS ? Files != null && Files.ContainsKey("libdoorstop.dylib")
                 : Files != null && Files.ContainsKey("winhttp.dll") && Files.ContainsKey("doorstop_config.ini");
             if (Schema!=1 || string.IsNullOrEmpty(DoorstopVersion) || string.IsNullOrEmpty(SourceRevision)
                 || !loaderOk

@@ -16,7 +16,7 @@ namespace SoloStone
     {
         public const string AssemblyPath="Hearthstone_Data/Managed/Assembly-CSharp.dll";
         public const string MacAssemblyPath="Hearthstone.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll";
-        public static string CurrentAssemblyPath => Path.DirectorySeparatorChar=='/'?MacAssemblyPath:AssemblyPath;
+        public static string CurrentAssemblyPath => Payload.IsMacOS?MacAssemblyPath:AssemblyPath;
         static readonly Regex Two=new Regex(@"^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$",RegexOptions.CultureInvariant);
         static readonly Regex Three=new Regex(@"^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,5})$",RegexOptions.CultureInvariant);
         public static bool IsVersion(string value) => value!=null && Three.IsMatch(value);
@@ -105,7 +105,7 @@ namespace SoloStone
     {
         public static readonly string[] WindowsPinnedFiles={"Hearthstone.exe","UnityPlayer.dll",ClientVersion.AssemblyPath,"Hearthstone_Data/Managed/blizzard.bgsclient.dll"};
         public static readonly string[] MacPinnedFiles={"Hearthstone.app/Contents/MacOS/Hearthstone","Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib",ClientVersion.MacAssemblyPath,"Hearthstone.app/Contents/Resources/Data/Managed/blizzard.bgsclient.dll"};
-        public static string[] PinnedFiles => Path.DirectorySeparatorChar=='/'?MacPinnedFiles:WindowsPinnedFiles;
+        public static string[] PinnedFiles => Payload.IsMacOS?MacPinnedFiles:WindowsPinnedFiles;
         public string Folder, Version, Build;
         public Dictionary<string,string> Files=new Dictionary<string,string>();
         public List<string> Missing=new List<string>();

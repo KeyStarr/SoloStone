@@ -30,9 +30,11 @@ public sealed class OfflineLaunchContext
 #else
     public string Root => InstalledRoot ?? OfflineGuard.LaneRoot(LaneId);
 #endif
-    public string Reports => Path.Combine(Root, "reports");
+    public string Reports => MacHost.IsMacOS ? Path.Combine(Root, "reports") : Root + @"\reports";
 #if !SOLOSTONE_RELEASE
-    public string ClientPath => Path.Combine(Root, "client", MacHost.IsMacOS ? "Hearthstone.app/Contents/MacOS/Hearthstone" : "Hearthstone.exe");
+    public string ClientPath => MacHost.IsMacOS
+        ? Path.Combine(Root, "client", "Hearthstone.app", "Contents", "MacOS", "Hearthstone")
+        : Root + @"\client\Hearthstone.exe";
     public int ControlPort => 18765 + LaneId;
 #endif
 #if !SOLOSTONE_INSTALLER
@@ -308,17 +310,21 @@ public static class OfflineGuard
         if (candidate ? snapshot != StandardSnapshot : snapshot != null)
             throw new InvalidOperationException("Candidate selector rejected");
 #if SOLOSTONE_RELEASE
-        string saves = PublicNames.SaveRoot(localData) + Path.DirectorySeparatorChar;
+        string saves = MacHost.IsMacOS ? PublicNames.SaveRoot(localData) + "/" : PublicNames.SaveRoot(localData) + @"\";
 #else
         // Lab saves keep the lab's name; only an installed copy uses the public one (I2b).
-        string saves = Path.Combine(deck || mac || installedRoot != null ? localData : LocalData, "HearthstoneOffline") + Path.DirectorySeparatorChar;
+        string saves = MacHost.IsMacOS
+            ? Path.Combine(deck || mac || installedRoot != null ? localData : LocalData, "HearthstoneOffline") + "/"
+            : (deck || installedRoot != null ? localData : LocalData) + @"\HearthstoneOffline\";
 #if SOLOSTONE_INSTALLER
-        if (installedRoot != null && !mac) saves = PublicNames.SaveRoot(localData) + Path.DirectorySeparatorChar;
+        if (installedRoot != null && !mac) saves = MacHost.IsMacOS ? PublicNames.SaveRoot(localData) + "/" : PublicNames.SaveRoot(localData) + @"\";
 #endif
 #endif
-        string profile = candidate ? Path.Combine(saves, "tests", StandardSnapshot, "profile.xml")
-            : lane == 0 ? Path.Combine(saves, "profile.xml")
-            : Path.Combine(saves, "lanes", lane.ToString(), "profile.xml");
+        string profile = MacHost.IsMacOS
+            ? (candidate ? Path.Combine(saves, "tests", StandardSnapshot, "profile.xml")
+                : lane == 0 ? Path.Combine(saves, "profile.xml")
+                : Path.Combine(saves, "lanes", lane.ToString(), "profile.xml"))
+            : saves + (candidate ? @"tests\" + StandardSnapshot + @"\" : lane == 0 ? "" : @"lanes\" + lane + @"\") + "profile.xml";
         // Windows path semantics are checked on Windows; selector tests also run on macOS.
         if (Path.DirectorySeparatorChar == '\\')
         {

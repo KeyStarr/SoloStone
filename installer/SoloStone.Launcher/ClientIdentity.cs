@@ -22,7 +22,7 @@ namespace SoloStone
         public const string GameUid="SoloStone"; // The game's -uid, so its options folder (%LOCALAPPDATA%\Blizzard\Hearthstone\SoloStone) is its own.
         public static readonly string[] WindowsPaths={"Hearthstone_Data/globalgamemanagers","Hearthstone_Data/app.info"};
         public static readonly string[] MacPaths={"Hearthstone.app/Contents/Resources/Data/globalgamemanagers","Hearthstone.app/Contents/Resources/Data/app.info","Hearthstone.app/Contents/Info.plist"};
-        public static string[] Paths => Path.DirectorySeparatorChar == '/' ? MacPaths : WindowsPaths;
+        public static string[] Paths => Payload.IsMacOS ? MacPaths : WindowsPaths;
         static byte[] Bytes(string name) => Encoding.ASCII.GetBytes(name);
         public static List<int> Matches(byte[] data,string name) {
             byte[] token=Bytes(name); var found=new List<int>();
