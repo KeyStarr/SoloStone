@@ -103,9 +103,13 @@ namespace SoloStone
         {
             "Data/OSX/dbf.unity3d",
             "Data/OSX/asset_manifest.unity3d",
-            "Strings/enUS/GLOBAL.txt",
-            "Strings/enUS/GLUE.txt",
-            "Strings/enUS/GAMEPLAY.txt",
+        };
+
+        static readonly string[] RequiredLocaleStringFiles =
+        {
+            "GLOBAL.txt",
+            "GLUE.txt",
+            "GAMEPLAY.txt",
         };
 
         // Catches in-progress or interrupted client downloads (e.g. HS-CDN-Recover or Battle.net) where
@@ -121,6 +125,13 @@ namespace SoloStone
                 if (!File.Exists(full))
                     return "This Hearthstone folder is incomplete (missing " + rel + "). Wait for the download to finish or repair the client, then click Check again.";
             }
+
+            string stringsDir = Path.Combine(source, "Strings");
+            bool hasCompleteLocale = Directory.Exists(stringsDir)
+                && Directory.EnumerateDirectories(stringsDir).Any(localeDir =>
+                    RequiredLocaleStringFiles.All(file => File.Exists(Path.Combine(localeDir, file))));
+            if (!hasCompleteLocale)
+                return "This Hearthstone folder is incomplete (missing Strings language files). Wait for the download to finish or repair the client, then click Check again.";
 
             string dataOsx = Path.Combine(source, "Data", "OSX");
             if (!Directory.Exists(dataOsx))
