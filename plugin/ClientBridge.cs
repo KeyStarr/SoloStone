@@ -109,6 +109,7 @@ internal static partial class ClientBridge
         InstallAssemblePicker(harmony);
         NativeBigCardWatchdog.Initialize(harmony);
         NativeBigCardLoadRecovery.Initialize(harmony, logger);
+        NativeVersusIntro.Initialize(logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
         var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",

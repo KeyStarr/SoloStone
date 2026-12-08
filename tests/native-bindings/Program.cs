@@ -1808,7 +1808,13 @@ try
         "MoveNext", Array.Empty<string>(), "Boolean", signatures));
     if (heroIntroCalls.Count(call => call == "LoadingScreen.IsTransitioning") != 1
         || heroIntroCalls.Count(call => call == "SoundManager.IsActive") != 3)
-        failures.Add("Classic versus intro expects one reveal and three announcer playback waits");
+        failures.Add("Local versus intro expects one reveal and three announcer playback waits");
+    var matchStartupCalls = Body(Method(pluginMetadata, "ClientBridge", "Initialize"));
+    var versusTimeoutCalls = Body(Method(pluginMetadata, "NativeVersusIntro", "StillWaiting"));
+    if (!matchStartupCalls.Contains("NativeVersusIntro.Initialize")
+        || !versusTimeoutCalls.Contains("NativeRunModes.get_OwnsMonsterHuntFight")
+        || !versusTimeoutCalls.Contains("ClientBridge.get_OwnsClassicMatch"))
+        failures.Add("Local versus intro recovery must install for both Monster Hunt and Classic matches");
     var cardInfoPaneCalls = ClientCalls(MethodSignature(gameMetadata, "CardInfoPane", "UpdateContent", Array.Empty<string>(), "Void", signatures));
     if (!cardInfoPaneCalls.Contains("CollectionManager.GetThemeShowing"))
         failures.Add("Classic crafting card info pane expects CardInfoPane.UpdateContent to query CollectionManager.GetThemeShowing");

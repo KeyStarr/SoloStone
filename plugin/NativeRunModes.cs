@@ -478,6 +478,7 @@ internal static class NativeRunModes
 
     // A run fight owns the current match from staging until the player has left its game scene.
     internal static bool OwnsMatch => phase != FightPhase.None;
+    internal static bool OwnsMonsterHuntFight => phase == FightPhase.Staged && fightEngine?.Definition.Id == MonsterHuntAchievements.Mode;
 
     // Rolls back the marker of a fight that did not settle, as soon as the save takes it. On the save, that marker refuses
     // every ladder, Arena and run start, as a fight still under way would, until a relaunch clears it: so every match start

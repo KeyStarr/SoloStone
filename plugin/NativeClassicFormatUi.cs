@@ -38,7 +38,6 @@ internal static class NativeClassicFormatUi
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        ClassicVersusIntro.Initialize(harmony, logger);
         setFilterTray = AccessTools.Field(typeof(CollectibleDisplay), "m_setFilterTray")
             ?? throw new MissingFieldException(nameof(CollectibleDisplay), "m_setFilterTray");
         formatConfig = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_formatConfig")
