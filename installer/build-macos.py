@@ -219,6 +219,8 @@ def main():
     parser.add_argument("--published-launcher", default=None, help="Path to pre-published launcher directory")
     parser.add_argument("--staged-app", default=None, help="Existing SoloStone.app to verify/sign/package as .dmg on macOS")
     parser.add_argument("--dmg", action="store_true", help="Package SoloStone.app into a compressed .dmg (macOS only)")
+    parser.add_argument("--sign-identity", default="-", help="macOS codesign identity (default '-' for ad-hoc)")
+    parser.add_argument("--keychain", default=None, help="Optional macOS keychain path containing --sign-identity")
     args = parser.parse_args()
 
     out_dir = Path(args.out).resolve()
@@ -357,7 +359,11 @@ def main():
         exe.chmod(exe.stat().st_mode | 0o755)
     if sys.platform == "darwin":
         run(["/usr/bin/xattr", "-cr", app_dir])
-        run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", app_dir])
+        sign_cmd = ["/usr/bin/codesign", "--force", "--deep", "--sign", args.sign_identity]
+        if args.keychain:
+            sign_cmd += ["--keychain", args.keychain]
+        sign_cmd.append(app_dir)
+        run(sign_cmd)
 
     if args.dmg:
         package_dmg(app_dir, out_dir, args.version, args.rid)
