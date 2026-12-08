@@ -85,9 +85,12 @@ internal static partial class ClientBridge
     {
         if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER)
             return true;
-        // Extra Powder's impact throws. The legacy missiles for On the Hunt and Deadly Shot can hang
-        // after removing a minion. Keep their history on the native task path.
-        if (__1.GetSourceEntity(false)?.GetCardId() is not ("GILA_604" or "OG_061" or "EX1_617" or "CORE_EX1_617"))
+        var source = __1.GetSourceEntity(false)?.GetCardId();
+        // The missile callback can hold the power queue after Dog Whistle summons a Bloodhound
+        // with Companionship. Keep the summon and its enchantment on the native task path.
+        bool buffedBloodhound = source == "GILA_400p" && match.ActiveEncounter?.PlayerLoadout?.Contains("GILA_414") == true;
+        // Extra Powder's impact throws. The legacy missiles for On the Hunt and Deadly Shot can hang after removing a minion.
+        if (!buffedBloodhound && source is not ("GILA_604" or "OG_061" or "EX1_617" or "CORE_EX1_617"))
             return true;
         __result = false;
         return false;
