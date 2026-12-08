@@ -9,6 +9,7 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
     <TestedClientFile>$(MSBuildThisFileDirectory)../tested-client.macos.json</TestedClientFile>
   </PropertyGroup>
   <Import Project="../BuildInputs.targets" />
@@ -23,11 +24,19 @@
   <ItemGroup>
     <Compile Include="../SoloStone.Launcher/Core.cs" Link="Shared/Core.cs" />
     <Compile Include="../SoloStone.Launcher/CoreLauncher.cs" Link="Shared/CoreLauncher.cs" />
+    <Compile Include="../SoloStone.Launcher/WindowsFirewall.cs" Link="Shared/WindowsFirewall.cs" />
+    <Compile Include="../SoloStone.Launcher/RuntimeProtection.cs" Link="Shared/RuntimeProtection.cs" />
     <Compile Include="../SoloStone.Launcher/ClientIdentity.cs" Link="Shared/ClientIdentity.cs" />
     <Compile Include="../SoloStone.Launcher/ClientPolicy.cs" Link="Shared/ClientPolicy.cs" />
+    <Compile Include="../SoloStone.Launcher/ClientUpgrade.cs" Link="Shared/ClientUpgrade.cs" />
+    <Compile Include="../SoloStone.Launcher/Install.cs" Link="Shared/Install.cs" />
     <Compile Include="../SoloStone.Launcher/Fs.cs" Link="Shared/Fs.cs" />
     <Compile Include="../SoloStone.Launcher/ReleaseManifest.cs" Link="Shared/ReleaseManifest.cs" />
     <Compile Include="../SoloStone.Launcher/Minisign.cs" Link="Shared/Minisign.cs" />
+    <Compile Include="../SoloStone.Launcher/UpdateClient.cs" Link="Shared/UpdateClient.cs" />
+    <Compile Include="../SoloStone.Launcher/UpdateEngine.cs" Link="Shared/UpdateEngine.cs" />
+    <Compile Include="../SoloStone.Launcher/LaunchGate.cs" Link="Shared/LaunchGate.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Texts.cs" Link="Shared/Texts.cs" />
+    <Compile Include="../SoloStone.Launcher/Gui/Messages.cs" Link="Shared/Messages.cs" />
   </ItemGroup>
 </Project>

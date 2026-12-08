@@ -56,7 +56,7 @@ namespace SoloStone
             {
                 "/Applications/Hearthstone",
                 Path.Combine(Home, "Applications", "Hearthstone"),
-                Path.Combine(Home, "HearthstoneClients", "macos", "37.0.0.254477"),
+                Path.Combine(Home, "HearthstoneClients", "macos", "37.2.0.258741"),
             };
 
             string clientsDir = Path.Combine(Home, "HearthstoneClients", "macos");

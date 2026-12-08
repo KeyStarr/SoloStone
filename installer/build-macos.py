@@ -171,7 +171,7 @@ def package_dmg(app_dir: Path, out_dir: Path, version: str, rid: str) -> Path:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="Output folder where SoloStone.app (and .dmg) will be created")
-    parser.add_argument("--version", default="0.5.0", help="SoloStone release version")
+    parser.add_argument("--version", default="0.6.0", help="SoloStone release version")
     parser.add_argument("--rid", default="osx-arm64", choices=("osx-arm64", "osx-x64"))
     parser.add_argument("--repo", default="", help="GitHub owner/name written into SOURCE.txt")
     parser.add_argument("--dotnet", default="dotnet")
