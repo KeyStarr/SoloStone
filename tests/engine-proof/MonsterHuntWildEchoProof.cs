@@ -118,5 +118,17 @@ internal static partial class MonsterHuntHeroesProof
                 unused.Zone == owner.SetasideZone, "the next Echo is blocked by a full board and expires on end turn");
             Console.WriteLine($"PASS M7 mechanic {id}: play and Echo actor, keyword, board capacity, and end-turn expiry");
         }
+
+        // Finding #006 regression: Echo must not create/burn a ghostly copy when the played card fills the hand.
+        var fullHand = HeroFight("GILA_500h3", p1Hand: new[] { "GIL_696" }, wildPool: true);
+        var rogue = fullHand.Player1;
+        while (rogue.HandZone.Count < 10) PlayToHand(rogue, "CS2_231");
+        var pocket = rogue.HandZone.Single(c => c.Card.Id == "GIL_696");
+        PlayCard(fullHand, rogue, pocket);
+        Check(rogue.HandZone.IsFull && rogue.HandZone.All(c => c[GameTag.GHOSTLY] == 0)
+            && fullHand.GhostlyCards.Count == 0
+            && rogue.GraveyardZone.Count(c => c.Card.Id == "GIL_696") == 1,
+            "Echo into a full hand creates no ghostly copy and burns nothing into the graveyard");
+        Console.WriteLine("PASS M7 mechanic GIL_696: full-hand Echo creates no ghostly copy and does not burn");
     }
 }

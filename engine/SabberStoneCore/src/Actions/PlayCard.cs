@@ -172,7 +172,7 @@ namespace SabberStoneCore.Actions
             var game = c.Game;
             bool history = game.History;
             game.Facts.PlayCompleted(source);
-				if (echo && game.State != State.COMPLETE && !(source is Spell s && s.IsCountered))
+				if (echo && game.State != State.COMPLETE && !(source is Spell s && s.IsCountered) && !c.HandZone.IsFull)
 				{
 					var echoTags = new EntityData
 					{
