@@ -63,9 +63,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			IPlayable proxyCthun;
 			if (!controller.SeenCthun)
 			{
-				proxyCthun = Entity.FromCard(in controller, Cards.FromId("OG_279"));
+				// The zone argument makes FromCard emit a FullEntity for the proxy. The client's ritual display
+				// resolves the controller's PROXY_CTHUN tag to an entity id and fetches it from game state; without
+				// that presentation the fetch returns null and the empowerment animation is skipped. Adding to the
+				// zone here also publishes the SETASIDE ZONE tag, so the separate Add is no longer needed.
+				proxyCthun = Entity.FromCard(in controller, Cards.FromId("OG_279"), zone: controller.SetasideZone);
 				proxyCthun[GameTag.REVEALED] = 1;
-				controller.SetasideZone.Add(proxyCthun);
 				controller.ProxyCthun = proxyCthun.Id;
 				controller.SeenCthun = true;
 			}
