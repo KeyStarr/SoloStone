@@ -110,10 +110,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					break;
 
 				case RitualType.Taunt:
-					if (proxyCthun[GameTag.TAUNT] == 1) return TaskState.COMPLETE;
-					foreach (IPlayable p in entities)
-						Generic.AddEnchantmentBlock(game, TauntEnchantmentCard, (IPlayable) source, p, 0,
-							0, 0);
+					// A redundant Taunt grant skips the enchantment, but the card was still played and the
+					// empowerment display still plays, so only the enchantment is guarded here.
+					if (proxyCthun[GameTag.TAUNT] != 1)
+						foreach (IPlayable p in entities)
+							Generic.AddEnchantmentBlock(game, TauntEnchantmentCard, (IPlayable) source, p, 0,
+								0, 0);
 
 					break;
 

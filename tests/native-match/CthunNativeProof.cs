@@ -56,7 +56,9 @@ internal static partial class Program
             {
                 var (match, capture) = AnimationMatch(botTurn: bot);
                 var owner = match.Game.CurrentPlayer;
-                foreach (var (card, bonus, taunt) in new[] { ("OG_281", 2, 0), ("OG_283", 4, 0), ("OG_284", 4, 1) })
+                // The trailing OG_284 is a redundant Taunt grant: the enchantment is a no-op but the
+                // played card still opens the empowerment display.
+                foreach (var (card, bonus, taunt) in new[] { ("OG_281", 2, 0), ("OG_283", 4, 0), ("OG_284", 4, 1), ("OG_284", 4, 1) })
                 {
                     owner.BaseMana = 10;
                     owner.UsedMana = 0;
@@ -71,8 +73,8 @@ internal static partial class Program
                     bool Input(int id, int tag, int value) => history.Take(start).Any(row => row.HasTagChange
                         && row.TagChange.Entity == id && row.TagChange.Tag == tag && row.TagChange.Value == value);
                     Check(Input(source.Id, (int)GameTag.FX_DATANUM_1, owner.Id)
-                        && Input(source.Id, 3109, Cards.FromId("OG_280").AssetId)
-                        && Input(owner.Id, 3054, bonus) && Input(owner.Id, 3053, bonus) && Input(owner.Id, 3034, taunt),
+                        && Input(source.Id, (int)GameTag.FX_DATANUM_3, Cards.FromId("OG_280").AssetId)
+                        && Input(owner.Id, (int)GameTag.CTHUN_ATTACK_BUFF, bonus) && Input(owner.Id, (int)GameTag.CTHUN_HEALTH_BUFF, bonus) && Input(owner.Id, (int)GameTag.CTHUN_TAUNT_BUFF, taunt),
                         card + " publishes the cumulative ritual inputs before the native sub-spell");
                 }
                 Check(!NativeAdmission.Validate(History(capture, 0)).Any(fault => fault.Rule == "R7"),
