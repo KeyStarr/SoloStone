@@ -4833,8 +4833,16 @@ public sealed class NativeMatch
         if (owner == BotPlayerId && DefinitionTag(played.Name, GameTag.SECRET, TagValue(played.Tags, GameTag.SECRET)) == 1)
         {
             // Opponent PLAY always opens a big card; CanDuplicateEntity needs SECRET even for a nameless actor.
-            foreach (var tag in new[] { new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
-                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) })
+            // The face-down back (ActorNames.GetHistorySecretActor) picks its prefab from the entity's CLASS tag,
+            // and a Secret's GetClass has no card-definition fallback: without CLASS every class renders the
+            // mage default (#455), so the Secret's own class travels with the play.
+            var tags = new List<KeyValuePair<GameTag, int>> {
+                new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
+                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) };
+            int secretClass = DefinitionTag(played.Name, GameTag.CLASS, TagValue(played.Tags, GameTag.CLASS));
+            if (secretClass != (int)CardClass.INVALID)
+                tags.Add(new KeyValuePair<GameTag, int>(GameTag.CLASS, secretClass));
+            foreach (var tag in tags)
             {
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = sourceId, Tag = (int)tag.Key, Value = tag.Value } };
@@ -7535,7 +7543,11 @@ public sealed class NativeMatch
             outboundTags = entity.Tags.Select(pair => pair.Key == GameTag.ENTITY_ID
                 ? new KeyValuePair<GameTag, int>(pair.Key, entity.Id) : pair);
         var tags = ToNativeTags(hidden && outboundTags != null
-            ? outboundTags.Where(pair => IsPublicHiddenTag(pair.Key)) : outboundTags);
+            ? outboundTags.Where(pair => IsPublicHiddenTag(pair.Key)
+                // A hidden Secret's class is public: the face-down back draws its prefab from it (#455).
+                || pair.Key == GameTag.CLASS && TagValue(privacyTags, GameTag.SECRET) == 1
+                    && TagValue(privacyTags, GameTag.ZONE) == (int)EngineZone.SECRET)
+            : outboundTags);
 #if ENGINE_SOURCE
         if (retiredChooseOneActors.Contains(entity.Id))
             foreach (var tag in tags.Where(tag => tag.Name == (int)GameTag.PARENT_CARD)) tag.Value = 0;
