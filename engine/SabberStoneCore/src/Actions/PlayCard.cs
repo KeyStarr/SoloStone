@@ -261,10 +261,7 @@ namespace SabberStoneCore.Actions
 				game.Log(LogLevel.INFO, BlockType.ACTION, "PlayHero", !game.Logging? "":$"{c.Name} plays Hero {hero} {(target != null ? "with target " + target : "to board")}.");
 
 
-                bool hunterChoice = battlecry && !automatic
-                    && CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.IsHunterSwap(hero.Card);
-                if (hunterChoice) c.SetasideZone.Add(hero);
-                else InstallPlayedHero(c, hero);
+                InstallPlayedHero(c, hero);
 
 				// - OnPlay Phase --> OnPlay Trigger (Illidan)
 				//   (death processing, aura updates)

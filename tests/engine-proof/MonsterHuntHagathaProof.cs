@@ -92,8 +92,9 @@ internal static class MonsterHuntHagathaProof
         var hero = player.HandZone.Single(c => c.Card.Id == heroId);
         Check(game.Process(player.Options().Single(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source.Id == hero.Id)),
             heroId + " enters its passive choice");
-        Check(Offers(game).SequenceEqual(passives) && player.Hero == previous && player.DeckZone.Count == deck,
-            heroId + " pauses before changing the board and hero");
+        Check(Offers(game).SequenceEqual(passives) && player.Hero.Card.Id == heroId && player.Hero.HeroPower.Card.Id == powerId
+            && player.Hero.Armor == oldArmor + 5 && player.DeckZone.Count == deck,
+            heroId + " installs its hero in PLAY before pausing on the passive Battlecry choice");
         if (heroId == "GILA_900h2")
         {
             var restored = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);

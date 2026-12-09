@@ -61,10 +61,11 @@ internal static partial class Program
                 var index = options.Options.FindIndex(option => option.MainOption?.Id == source.Id);
                 Check(index >= 0, "native hero option for " + id);
                 match.SendOption(options.Id, index, 0, -1, 0);
-                Check(human.Hero == before, "the native passive prompt precedes the hunter swap");
+                Check(human.Hero.Id == source.Id && human.Hero.Armor == (i + 1) * 5,
+                    "the native hero swap installs in PLAY before the passive prompt");
                 Pick(i == 2 ? 2 : 1);
                 Check(human.Hero.Id == source.Id && human.Hero.Armor == (i + 1) * 5,
-                    "the native passive choice publishes the correct new hero");
+                    "the native passive choice keeps the installed hero and resolves its package");
             }
             Check(human.BoardZone.Any(m => m.Card.Id == "GILA_601"), "native Darius swap keeps his Cannon in play");
             AdmitFixture("monster-hunt-finals", onlyCard ?? "GILA_500h4", human.PlayerId, capture.HistorySnapshots(), match.Game);

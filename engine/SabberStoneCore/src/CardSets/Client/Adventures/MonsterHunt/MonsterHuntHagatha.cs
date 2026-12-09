@@ -87,11 +87,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                     g.AuraUpdate();
                     new DamageTask(damage, EntityType.ALLMINIONS).Process(g, c, s, null);
                     g.DeathProcessingAndAuraUpdate();
-                    if (Generic.HasDecisionPlay(c) && s is Hero hero && hero.Zone == c.SetasideZone)
-                    {
-                        c.SetasideZone.Remove(hero);
-                        Generic.InstallPlayedHero(c, hero);
-                    }
                     foreach (string id in deck)
                     {
                         if (c.DeckZone.IsFull) break;
