@@ -124,6 +124,17 @@ internal static partial class MonsterHuntHeroesProof
         PlayCard(artificer, owner.Opponent, PlayToHand(owner.Opponent, "CS2_029"), owner.Hero);
         Check(owner.Hero.Armor == 0 && owner.Hero.Damage == 4, "an opposing spell consumes Armor without granting any");
         Console.WriteLine("PASS M7 mechanic LOOT_231: scaled armor from paid spell cost and opposing spell control");
+
+        // Finding #010 regression: AuraEffects minion-only slots must not index out of range on spells, weapons, or heroes.
+        foreach (var type in new[] { CardType.SPELL, CardType.WEAPON, CardType.HERO, CardType.LOCATION })
+        {
+            var aura = new SabberStoneCore.Enchants.AuraEffects(type);
+            if (type == CardType.HERO) aura[GameTag.IMMUNE_WHILE_ATTACKING] = 1;
+            Check(!aura.Rush && !aura.Lifesteal && !aura.CantAttack
+                && aura[GameTag.RUSH] == 0 && aura[GameTag.LIFESTEAL] == 0,
+                $"non-minion AuraEffects({type}) returns 0/false for minion-only tags without throwing or aliasing");
+        }
+        Console.WriteLine("PASS AuraEffects non-minion tag bounds (SPELL, WEAPON, HERO, LOCATION)");
     }
 
     [GroupProof("monster-hunt-wild-generation")]
