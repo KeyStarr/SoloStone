@@ -10,6 +10,7 @@ internal static partial class Program
 {
     private static void CthunNativeProof()
     {
+        LegacyCthunRitualHistory();
         foreach(bool bot in new[] { false,true })
         {
         var (match,capture) = AnimationMatch(botTurn:bot);
@@ -42,5 +43,43 @@ internal static partial class Program
         capture.SerializeAll();
         }
         Console.WriteLine("PASS native C'Thun: sequential choices, base effects, source actors/damage packets, private tags");
+    }
+
+    private static void LegacyCthunRitualHistory()
+    {
+        const string ritual = "test-cthun-ritual";
+        var savedPrefab = NativeMatch.CthunRitualPrefab;
+        NativeMatch.CthunRitualPrefab = () => ritual;
+        try
+        {
+            foreach (bool bot in new[] { false, true })
+            {
+                var (match, capture) = AnimationMatch(botTurn: bot);
+                var owner = match.Game.CurrentPlayer;
+                foreach (var (card, bonus, taunt) in new[] { ("OG_281", 2, 0), ("OG_283", 4, 0), ("OG_284", 4, 1) })
+                {
+                    owner.BaseMana = 10;
+                    owner.UsedMana = 0;
+                    var source = EngineEntity.FromCard(owner, Cards.FromId(card), zone: owner.HandZone);
+                    FlushFieldHistory(match);
+                    int cursor = capture.Packets.Count;
+                    InvokeProcess(match, PlayCardTask.Minion(owner, source, owner.BoardZone.Count));
+                    FlushFieldHistory(match);
+                    var history = History(capture, cursor);
+                    int start = history.FindIndex(row => row.HasSubSpellStart && row.SubSpellStart.SpellPrefabGuid == ritual);
+                    Check(start >= 0 && history.Skip(start + 1).Any(row => row.HasSubSpellEnd), card + " opens and closes its ritual sub-spell");
+                    bool Input(int id, int tag, int value) => history.Take(start).Any(row => row.HasTagChange
+                        && row.TagChange.Entity == id && row.TagChange.Tag == tag && row.TagChange.Value == value);
+                    Check(Input(source.Id, (int)GameTag.FX_DATANUM_1, owner.Id)
+                        && Input(source.Id, 3109, Cards.FromId("OG_280").AssetId)
+                        && Input(owner.Id, 3054, bonus) && Input(owner.Id, 3053, bonus) && Input(owner.Id, 3034, taunt),
+                        card + " publishes the cumulative ritual inputs before the native sub-spell");
+                }
+                Check(!NativeAdmission.Validate(History(capture, 0)).Any(fault => fault.Rule == "R7"),
+                    "C'Thun ritual history preserves native drop prediction");
+            }
+        }
+        finally { NativeMatch.CthunRitualPrefab = savedPrefab; }
+        Console.WriteLine("PASS legacy C'Thun ritual: cumulative stats, Taunt and native drop admission for both seats");
     }
 }

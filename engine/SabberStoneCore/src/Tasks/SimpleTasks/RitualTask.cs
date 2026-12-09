@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -63,10 +64,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			IPlayable proxyCthun;
 			if (!controller.SeenCthun)
 			{
-				// The zone argument makes FromCard emit a FullEntity for the proxy. The client's ritual display
-				// resolves the controller's PROXY_CTHUN tag to an entity id and fetches it from game state; without
-				// that presentation the fetch returns null and the empowerment animation is skipped. Adding to the
-				// zone here also publishes the SETASIDE ZONE tag, so the separate Add is no longer needed.
+				// Give the ritual proxy its SETASIDE zone in the creation snapshot before publishing PROXY_CTHUN.
 				proxyCthun = Entity.FromCard(in controller, Cards.FromId("OG_279"), zone: controller.SetasideZone);
 				proxyCthun[GameTag.REVEALED] = 1;
 				controller.ProxyCthun = proxyCthun.Id;
@@ -112,7 +110,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					break;
 
 				case RitualType.Taunt:
-					if (proxyCthun[GameTag.TAUNT] == 1) break;
+					if (proxyCthun[GameTag.TAUNT] == 1) return TaskState.COMPLETE;
 					foreach (IPlayable p in entities)
 						Generic.AddEnchantmentBlock(game, TauntEnchantmentCard, (IPlayable) source, p, 0,
 							0, 0);
@@ -126,6 +124,15 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 							stack.Number1, 0);
 
 					break;
+			}
+
+			if (_type != RitualType.Check)
+			{
+				// Settle the proxy's accumulated stats before the ritual display reads them.
+				// The proxy is off-board, so this cannot fire a stat-gain trigger.
+				(proxyCthun.OngoingEffect as OngoingEnchant)?.Update();
+				if (game.History)
+					PowerHistoryCthunRitual.Publish(source, controller, proxyCthun);
 			}
 
 			return TaskState.COMPLETE;

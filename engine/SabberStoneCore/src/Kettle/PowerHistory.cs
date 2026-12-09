@@ -1594,6 +1594,26 @@ namespace SabberStoneCore.Kettle
         public string Print() => $"{PowerType} SpellPrefabGUID={SpellPrefabGuid} Source={Source} TargetCount={Targets.Count} Targets={string.Join(",", Targets)}";
     }
 
+    // The native client resolves the ritual prefab from its own card definition.
+    public sealed class PowerHistoryCthunRitual : PowerHistorySubSpellStart
+    {
+        internal static void Publish(IEntity source, Controller owner, IPlayable proxy)
+        {
+            const GameTag fxPremium = (GameTag)3077, fxCard = (GameTag)3109;
+            const GameTag cthunAttack = (GameTag)3054, cthunHealth = (GameTag)3053, cthunTaunt = (GameTag)3034;
+            var history = owner.Game.PowerHistory;
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_1, owner.Id));
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, fxPremium, proxy[GameTag.PREMIUM]));
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, fxCard, Cards.FromId("OG_280").AssetId));
+            // The prefab adds these bonuses to the printed stats of its own display actor.
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, cthunAttack, proxy[GameTag.ATK] - proxy.Card.ATK));
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, cthunHealth, proxy[GameTag.HEALTH] - proxy.Card.Health));
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, cthunTaunt, proxy[GameTag.TAUNT]));
+            history.Add(new PowerHistoryCthunRitual());
+            history.Add(new PowerHistorySubSpellEnd());
+        }
+    }
+
     public class PowerHistorySubSpellEnd : IPowerHistoryEntry
     {
         public PowerType PowerType => PowerType.SUB_SPELL_END;
