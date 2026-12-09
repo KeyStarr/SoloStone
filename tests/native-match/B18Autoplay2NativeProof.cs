@@ -95,9 +95,12 @@ internal static partial class Program
                 {
                     Check(entity.Tags.All(t => !AutoPlayRules.IsInternalTag((GameTag)t.Name)), "internal autoplay tags filtered");
                     if (hidden.Contains(entity.Entity)) Check(string.IsNullOrEmpty(entity.Name)
-                        // An installed Secret's back carries its class: the face-down prefab draws from CLASS (#455).
+                        // Only an installed Secret may carry the face-down presentation in its snapshot.
                         && (HasOnlyHiddenTags(entity.Tags) || TagValue(entity.Tags, GameTag.ZONE) == (int)EngineZone.SECRET
-                            && entity.Tags.All(t => t.Name == (int)GameTag.CLASS || IsPublicHiddenTag(t.Name))),
+                            && TagValue(entity.Tags, GameTag.SECRET) == 1
+                            && TagValue(entity.Tags, GameTag.CARDTYPE) == (int)CardType.SPELL
+                            && entity.Tags.All(t => IsPublicHiddenTag(t.Name)
+                                || (GameTag)t.Name is GameTag.CLASS or GameTag.SECRET or GameTag.CARDTYPE)),
                         "negative privacy: hidden originals/copies/offers");
                 }
                 if (row.HasTagChange)

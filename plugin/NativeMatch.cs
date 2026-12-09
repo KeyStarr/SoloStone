@@ -4832,17 +4832,8 @@ public sealed class NativeMatch
         // A bot Secret is never shown; judged by the card played, not a later transform of the entity.
         if (owner == BotPlayerId && DefinitionTag(played.Name, GameTag.SECRET, TagValue(played.Tags, GameTag.SECRET)) == 1)
         {
-            // Opponent PLAY always opens a big card; CanDuplicateEntity needs SECRET even for a nameless actor.
-            // The face-down back (ActorNames.GetHistorySecretActor) picks its prefab from the entity's CLASS tag,
-            // and a Secret's GetClass has no card-definition fallback: without CLASS every class renders the
-            // mage default (#455), so the Secret's own class travels with the play.
-            var tags = new List<KeyValuePair<GameTag, int>> {
-                new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
-                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) };
-            int secretClass = DefinitionTag(played.Name, GameTag.CLASS, TagValue(played.Tags, GameTag.CLASS));
-            if (secretClass != (int)CardClass.INVALID)
-                tags.Add(new KeyValuePair<GameTag, int>(GameTag.CLASS, secretClass));
-            foreach (var tag in tags)
+            // Opponent PLAY always opens a big card; publish the face-down presentation before it binds.
+            foreach (var tag in HiddenSecretPresentationTags(played))
             {
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = sourceId, Tag = (int)tag.Key, Value = tag.Value } };
@@ -7542,12 +7533,14 @@ public sealed class NativeMatch
         if (entity.Tags != null && entity.Tags.ContainsKey(GameTag.ENTITY_ID))
             outboundTags = entity.Tags.Select(pair => pair.Key == GameTag.ENTITY_ID
                 ? new KeyValuePair<GameTag, int>(pair.Key, entity.Id) : pair);
-        var tags = ToNativeTags(hidden && outboundTags != null
-            ? outboundTags.Where(pair => IsPublicHiddenTag(pair.Key)
-                // A hidden Secret's class is public: the face-down back draws its prefab from it (#455).
-                || pair.Key == GameTag.CLASS && TagValue(privacyTags, GameTag.SECRET) == 1
-                    && TagValue(privacyTags, GameTag.ZONE) == (int)EngineZone.SECRET)
-            : outboundTags);
+        if (hidden && outboundTags != null)
+        {
+            outboundTags = outboundTags.Where(pair => IsPublicHiddenTag(pair.Key));
+            // Reset snapshots omit printed tags. Restore the face-down presentation from the checkpoint card.
+            if (TagValue(privacyTags, GameTag.SECRET) == 1 && TagValue(privacyTags, GameTag.ZONE) == (int)EngineZone.SECRET)
+                outboundTags = outboundTags.Concat(HiddenSecretPresentationTags(entity));
+        }
+        var tags = ToNativeTags(outboundTags);
 #if ENGINE_SOURCE
         if (retiredChooseOneActors.Contains(entity.Id))
             foreach (var tag in tags.Where(tag => tag.Name == (int)GameTag.PARENT_CARD)) tag.Value = 0;
@@ -8122,6 +8115,17 @@ public sealed class NativeMatch
     {
         return tag == GameTag.ENTITY_ID || tag == GameTag.CONTROLLER ||
                tag == GameTag.ZONE || tag == GameTag.ZONE_POSITION;
+    }
+
+    private static IEnumerable<KeyValuePair<GameTag, int>> HiddenSecretPresentationTags(EngineHistoryEntity secret)
+    {
+        yield return new KeyValuePair<GameTag, int>(GameTag.SECRET, 1);
+        yield return new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL);
+        // The client picks the face-down artwork from CLASS while the card ID is concealed.
+        int secretClass = secret.Tags != null && secret.Tags.TryGetValue(GameTag.CLASS, out int capturedClass)
+            ? capturedClass : DefinitionTag(secret.Name, GameTag.CLASS, (int)CardClass.INVALID);
+        if (secretClass != (int)CardClass.INVALID)
+            yield return new KeyValuePair<GameTag, int>(GameTag.CLASS, secretClass);
     }
 
     private static int DefinitionTag(string cardId, GameTag tag, int fallback)
