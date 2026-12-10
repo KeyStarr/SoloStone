@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-aoTVoHtls8b9SG6pUvjg7I4ucHBcu/AA7xQY31DUBog='; script-src 'sha256-lOpDwsy0xWedPDMsO1hC7r3az2AfnXG1unzQ3CwmrlA='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-aoTVoHtls8b9SG6pUvjg7I4ucHBcu/AA7xQY31DUBog='; script-src 'sha256-5UxEa6bhP8l4CN2EVu6qiKzZMdmGUOI83JXT3h5MJDw='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <title>SoloStone · Replay Scrubber</title>
   <style>
     :root {
@@ -1871,7 +1871,7 @@
           const r = valid[0].result;
           triggerDownload(new Blob([r.outputBytes], { type: "application/xml;charset=utf-8" }), r.outputFilename);
         } else {
-          downloadItemsAsZip(valid, `solostone-replays-${valid.length}.zip`);
+          downloadItemsAsZip(valid, `retail-replays-${valid.length}.zip`);
         }
       });
 
@@ -1879,7 +1879,7 @@
 
       historyZipBtn.addEventListener("click", () => {
         if (history.length > 0) {
-          downloadItemsAsZip(history, `solostone-replays-all-${history.length}.zip`);
+          downloadItemsAsZip(history, `retail-replays-all-${history.length}.zip`);
         }
       });
 
