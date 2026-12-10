@@ -213,6 +213,12 @@ internal static class PluginSourcePins
             || !sceneRewards.Contains("chooser: config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER", StringComparison.Ordinal)
             || !Body(runs, "private static void RunPresented(").Contains("QueueSceneRewards(config);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must check the visible modes for rewards when the chooser opens and after dismissal");
+        string guestPickerDestroyed = Body(runs, "private static void ForgetGuestPickerNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(GuestHeroPickerTrayDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetGuestPickerNavigation))", StringComparison.Ordinal)
+            || !guestPickerDestroyed.Contains("GuestHeroPickerTrayDisplay.Get() == null", StringComparison.Ordinal)
+            || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the guest picker's Back handler after its last instance is destroyed");
         string present = Body(runs, "private static void PresentWaitingRunRewards(");
         string write = Body(runs, "internal static void Write(");
         if (!present.Contains("!NativeUIProbe.SceneSettled", StringComparison.Ordinal)

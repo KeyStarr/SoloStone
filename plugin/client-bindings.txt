@@ -1739,6 +1739,9 @@ M	Assembly-CSharp	GraphicsManager	UpdateFramerateSettings	*
 M	Assembly-CSharp	GraphicsResolution	get_list	System.Collections.Generic.List`1<GraphicsResolution>()
 M	Assembly-CSharp	GraphicsResolution	get_x	System.Int32()
 M	Assembly-CSharp	GraphicsResolution	get_y	System.Int32()
+M	Assembly-CSharp	GuestHeroPickerTrayDisplay	Get	GuestHeroPickerTrayDisplay()
+M	Assembly-CSharp	GuestHeroPickerTrayDisplay	OnDestroy	*
+M	Assembly-CSharp	GuestHeroPickerTrayDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	Hearthstone.Attribution.BlizzardAttributionManager	SendEvent_FirstShopVisit	*
 M	Assembly-CSharp	Hearthstone.Attribution.BlizzardAttributionManager	SendEvent_Purchase	*
 M	Assembly-CSharp	Hearthstone.Attribution.BlizzardAttributionManager	SendEvent_VirtualCurrencyTransaction	*
@@ -3782,6 +3785,7 @@ T	Assembly-CSharp	Gameplay
 T	Assembly-CSharp	GoldRewardData		
 T	Assembly-CSharp	GraphicsManager		
 T	Assembly-CSharp	GraphicsResolution		
+T	Assembly-CSharp	GuestHeroPickerTrayDisplay		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel		

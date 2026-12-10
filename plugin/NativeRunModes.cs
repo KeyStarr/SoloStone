@@ -89,6 +89,8 @@ internal static class NativeRunModes
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "GetAdventurePlayerShouldSee", Type.EmptyTypes),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(AdventurePlayerShouldSee)));
         harmony.Patch(AccessTools.Method(typeof(AdventureChooserTray), "BackToGameModes"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ChooserBackToModes)));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(GuestHeroPickerTrayDisplay), "OnDestroy"),
+            postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetGuestPickerNavigation)));
         harmony.Patch(AccessTools.Method(typeof(AdventureProgressMgr), "OwnsWing"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(OwnsWing)));
         harmony.Patch(AccessTools.Method(typeof(AdventureProgressMgr), "OwnsOneOrMoreAdventureWings"),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(OwnsOneOrMoreWings)));
@@ -143,6 +145,14 @@ internal static class NativeRunModes
         Trace("chooser back: modes");
         NativeModesMenu.Open();
         return false;
+    }
+
+    private static void ForgetGuestPickerNavigation()
+    {
+        // Starting a fight can destroy the picker without going through its normal Back path.
+        // The orphaned handler returns false and blocks the chooser's handler underneath it.
+        if (Enabled && GuestHeroPickerTrayDisplay.Get() == null)
+            Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);
     }
 
     private static bool OwnsWing(int wing, ref bool __result)
