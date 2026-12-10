@@ -45,7 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             register(48941, "GILA_BOSS_56p", card => Targeted(card, new CustomTask((g, c, s, t, stack) => {
                 int cost = t.Cost + 2;
                 var replacement = MonsterHuntActiveTreasures.Pick(g,
-                    MonsterHuntActiveTreasures.Pool(candidate => candidate.Type == CardType.MINION && candidate.Cost == cost));
+                    MonsterHuntActiveTreasures.Pool(g, s, PoolDestination.Transform, candidate => candidate.Type == CardType.MINION && candidate.Cost == cost));
                 if (replacement == null) return;
                 var changed = Generic.ChangeEntityBlock(t.Controller, t, replacement, true);
                 if (changed is Minion minion) minion.ClearNativeKeywords();

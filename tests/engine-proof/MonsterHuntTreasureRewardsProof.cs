@@ -2,6 +2,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class MonsterHuntHeroesProof
@@ -22,13 +23,16 @@ internal static partial class MonsterHuntHeroesProof
     private static void CoinPouch()
     {
         var game = HeroFight("GILA_500h3", p1Hand: new[] { "GILA_816a" },
-            startingBoard: Enumerable.Repeat("GILA_601", 4).ToArray());
+            startingBoard: Enumerable.Repeat("GILA_601", 4).ToArray(), wildPool: true, seed: 1);
         var owner = game.Player1;
         var pouch = owner.HandZone.Single(c => c.Card.Id == "GILA_816a");
         int deck = owner.DeckZone.Count;
         PlayCard(game, owner, pouch);
         Check(owner.BoardZone.Interactable.Single().Card.Cost == 3 && owner.DeckZone.Count == deck + 1,
             "Coin Pouch summons a 3-Cost minion and shuffles Sack of Coins");
+        var eligible = MatchRandomPool.For(game, PoolDestination.Summon, pouch).All;
+        Check(eligible.Contains(owner.BoardZone.Interactable.Single().Card),
+            "Coin Pouch selects from this match's pinned summon pool");
         var sack = owner.DeckZone.Single(c => c.Card.Id == "GILA_816b");
         Generic.Draw(owner, sack);
         PlayCard(game, owner, sack);
@@ -40,6 +44,8 @@ internal static partial class MonsterHuntHeroesProof
         Check(owner.BoardZone.IsFull && owner.BoardZone.Interactable.Select(m => m.Card.Cost).SequenceEqual(new[] { 3, 6, 3 }) &&
             owner.DeckZone.Count == deck, "Hefty Sack uses the only remaining slot for its first summon and does not upgrade");
 
+        Check(owner.BoardZone.Interactable.All(m => eligible.Contains(m.Card)),
+            "both Coin Pouch upgrades use the pinned summon pool");
         game = HeroFight("GILA_500h3", p1Hand: new[] { "GILA_816c" });
         owner = game.Player1;
         PlayCard(game, owner, owner.HandZone.Single(c => c.Card.Id == "GILA_816c"));

@@ -58,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             register(48580, "GILA_BOSS_38h", Empty);
             register(48579, "GILA_BOSS_38p", card => Effect(card, new CustomTask((game, owner, source, target, stack) => {
                 var minion = MonsterHuntActiveTreasures.Pick(game,
-                    MonsterHuntActiveTreasures.Pool(candidate => candidate.Type == CardType.MINION && candidate.Cost == 1));
+                    MonsterHuntActiveTreasures.Pool(game, source, PoolDestination.Hand, candidate => candidate.Type == CardType.MINION && candidate.Cost == 1));
                 if (minion != null) Generic.DrawCard(owner, minion);
             })));
 

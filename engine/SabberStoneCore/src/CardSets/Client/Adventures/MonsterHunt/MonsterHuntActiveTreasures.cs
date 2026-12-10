@@ -8,6 +8,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
@@ -119,7 +120,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                 new AddEnchantmentTask("GILA_507e", EntityType.SOURCE)));
             register(49079, "GILA_507e", card => Enchant(card, new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 2)));
             register(48512, "GILA_509", card => Effect(card, new CustomTask((g, c, s, t, stack) => {
-                var secrets = Pool(x => x.IsSecret && x.Class == CardClass.HUNTER && c.SecretZone.All(p => !p.Card.IsSameCardAs(x)));
+                var secrets = Pool(g, s, PoolDestination.Other, x => x.IsSecret && x.Class == CardClass.HUNTER && c.SecretZone.All(p => !p.Card.IsSameCardAs(x)));
                 foreach (var secret in Take(g, secrets, 5))
                 {
                     if (c.SecretZone.IsFull) break;
@@ -136,7 +137,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                         AutoPlayRules.Play(spell, s);
             })));
             register(48615, "GILA_903", card => Effect(card, new CustomTask((g, c, s, t, stack) => {
-                foreach (var spells in Pool(x => x.Type == CardType.SPELL && MonsterHuntClass(x.Class)).GroupBy(x => x.Class))
+                foreach (var spells in Pool(g, s, PoolDestination.Hand, x => x.Type == CardType.SPELL && MonsterHuntClass(x.Class)).GroupBy(x => x.Class))
                 {
                     if (c.HandZone.IsFull) break;
                     Generic.AddHandPhase(c, Entity.FromCard(c, Pick(g, spells)));
@@ -151,7 +152,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             });
             register(49318, "GILA_910", card => Effect(card, new CustomTask((g, c, s, t, stack) => {
                 var minions = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable).ToArray();
-                var pool = Pool(x => x.Type == CardType.MINION);
+                var pool = Pool(g, s, PoolDestination.Transform, x => x.Type == CardType.MINION);
                 foreach (var minion in minions)
                 {
                     var form = Pick(g, pool.Where(x => x.Cost == minion.Card.Cost + 3));
@@ -208,9 +209,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             }
         }
 
-        internal static Card[] Pool(Func<Card, bool> condition) => Cards.All.Where(card =>
-            card.Collectible && card.Implemented && !card.ExcludeFromLegacyRandomPools && condition(card))
-            .OrderBy(card => card.Id, StringComparer.Ordinal).Distinct(CardIdentity.Comparer).ToArray();
+        internal static Card[] Pool(Game game, IEntity source, PoolDestination destination, Func<Card, bool> condition) =>
+            MatchRandomPool.For(game, destination, source).All
+                .Where(card => card.Collectible && card.Implemented && condition(card))
+                .OrderBy(card => card.Id, StringComparer.Ordinal).Distinct(CardIdentity.Comparer).ToArray();
 
         private static bool MonsterHuntClass(CardClass cls) => cls == CardClass.DRUID || cls == CardClass.HUNTER ||
             cls == CardClass.MAGE || cls == CardClass.PALADIN || cls == CardClass.PRIEST || cls == CardClass.ROGUE ||

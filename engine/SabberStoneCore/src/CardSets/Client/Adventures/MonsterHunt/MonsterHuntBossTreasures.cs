@@ -90,7 +90,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                 Empty(card);
                 card.Power.DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                     if (c.BoardZone.IsFull) return;
-                    var murloc = Pick(g, Pool(x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC)));
+                    var murloc = Pick(g, Pool(g, s, PoolDestination.Summon, x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC)));
                     if (murloc != null) Summon(c, s, murloc.Id);
                 });
             });

@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                 new CustomTask((g, c, s, t, stack) => {
                     if (c.HandZone.IsFull) return;
                     var spell = MonsterHuntActiveTreasures.Pick(g,
-                        MonsterHuntActiveTreasures.Pool(candidate => candidate.Type == CardType.SPELL
+                        MonsterHuntActiveTreasures.Pool(g, s, PoolDestination.Hand, candidate => candidate.Type == CardType.SPELL
                             && candidate.Class == CardClass.SHAMAN));
                     if (spell != null) Generic.AddHandPhase(c, Entity.FromCard(c, spell,
                         new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }));

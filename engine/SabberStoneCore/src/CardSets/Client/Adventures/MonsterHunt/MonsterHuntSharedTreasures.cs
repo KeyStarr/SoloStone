@@ -167,7 +167,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             new CustomTask((g, c, s, t, stack) => Generic.ShuffleIntoDeck(c, s, Entity.FromCard(c, Cards.FromId(upgrade)), revealGenerated: true)));
 
         private static ISimpleTask SummonCosts(params int[] costs) => new CustomTask((g, c, s, t, stack) => {
-            var pool = Pool(x => x.Type == CardType.MINION);
+            var pool = Pool(g, s, PoolDestination.Summon, x => x.Type == CardType.MINION);
             foreach (int cost in costs)
             {
                 if (c.BoardZone.IsFull) break;
