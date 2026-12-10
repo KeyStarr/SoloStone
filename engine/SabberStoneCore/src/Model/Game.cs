@@ -988,9 +988,12 @@ namespace SabberStoneCore.Model
 				// quest draw if there is
 				// Tag 1192 marks a Sidequest; Sidequests are not part of this guaranteed Quest draw.
 				IPlayable quest = p.DeckZone.FirstOrDefault(q => q is Spell spell && spell.IsQuest && spell.Card[(GameTag)1192] == 0);
-				if (quest != null && !BossRules.DrawsNothing(p)) Generic.Draw(p, quest); else Deal(p);
-				Deal(p);
-				Deal(p);
+				// The playtest card is offered in the opening hand of its loaner deck.
+				IPlayable prince = p.DeckZone.FirstOrDefault(RepentantPrinceRules.IsPrince);
+				int openingCards = 3;
+				if (quest != null && !BossRules.DrawsNothing(p)) { Generic.Draw(p, quest); openingCards--; }
+				if (prince != null && !BossRules.DrawsNothing(p)) { Generic.Draw(p, prince); openingCards--; }
+				while (openingCards-- > 0) Deal(p);
 
 				if (p != FirstPlayer)
 				{
