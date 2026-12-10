@@ -82,6 +82,7 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
         if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
         if (args.Contains("--visuals-fx-only"))

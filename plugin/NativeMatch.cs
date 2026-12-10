@@ -7751,6 +7751,13 @@ public sealed class NativeMatch
         if (PlainCards)
             for (int at = 0; at < tags.Count; at++)
                 if (IsPremiumTag(tags[at].Name) && tags[at].Value != 0) tags[at] = new NativeTag { Name = tags[at].Name, Value = 0 };
+#if ENGINE_SOURCE
+        bool handGuessOffer = !hidden && completeSnapshot && raceDefinition != null && name.Length > 0
+            && TagValue(entity.Tags, GameTag.ZONE) == (int)EngineZone.SETASIDE
+            && TagValue(entity.Tags, SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag) != 0
+            && Game.IdEntityDic.TryGetValue(TagValue(entity.Tags, GameTag.CREATOR), out var choiceSource)
+            && choiceSource.Card.Id == "TIME_041";
+#endif
         return new PegasusGame.PowerHistoryEntity
         {
             Entity = entity.Id,
@@ -7764,6 +7771,10 @@ public sealed class NativeMatch
                 ? new[] { GameTag.ATK, GameTag.HEALTH, GameTag.COST }.Select(tag => new NativeTag { Name = (int)tag,
                     Value = tags.FirstOrDefault(shown => shown.Name == (int)tag)?.Value ?? 0 }).ToList()
 #if ENGINE_SOURCE
+                // A guess shows the printed cost of each printing. The client may have a different
+                // baseline for legacy cards, which would otherwise color an unmodified offer red or green.
+                : handGuessOffer
+                ? new List<NativeTag> { new NativeTag { Name = (int)GameTag.COST, Value = raceDefinition.Cost } }
                 // #381: Pyros keeps SoloStone's 6/10 forms while the client database uses 4/8.
                 // Send the printed baseline independently of the entity's effective cost.
                 : !hidden && name is "UNG_027t2" or "UNG_027t4" && raceDefinition != null

@@ -4,6 +4,7 @@ using System.Linq;
 using PegasusGame;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class Program
 {
@@ -40,6 +41,42 @@ internal static partial class Program
         if (onlyCard == null || onlyCard == "KAR_095") MonsterHuntZoobotAdmission();
         foreach (string card in new[] { "BRM_030", "EX1_103" })
             if (onlyCard == null || onlyCard == card) MonsterHuntBattlecryAdmission(card);
+    }
+
+    [GroupProof("monster-hunt-dog-whistle", ProofKind.Native)]
+    private static void DogWhistleReadiesNextTurn()
+    {
+        var encounter = new EncounterSpec {
+            PlayerHero = "GILA_400h", PlayerStartingHealth = 15,
+            PlayerDeck = Enumerable.Repeat("CS2_182", 15).ToArray(),
+            PlayerBoard = new[] { "OG_313" },
+            NpcHero = "GILA_BOSS_36h", NpcDeck = Enumerable.Repeat("CS2_120", 15).ToArray(),
+            FirstPlayer = 1, MissionId = 2706, BoardId = 64
+        };
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "warrior", "warrior", 4616535) {
+            Encounter = encounter, DebugScenario = DebugScenario.Parse("humanMana=5")
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var player = match.Game.Player1;
+        int power = player.Hero.HeroPower.Id;
+        SendCardOption(match, capture, power);
+        Check(player.BoardZone.Single(card => card.Card.Id == "GILA_400t").AttackDamage == 2,
+            "Addled Grizzly buffs the Bloodhound from Dog Whistle");
+        var after = capture.Last<AllOptions>(14);
+        Check(!after.Options.Any(option => option.MainOption?.Id == power), "Dog Whistle is spent for this turn");
+
+        Check(match.Game.Process(EndTurnTask.Any(player)) && match.Game.Process(EndTurnTask.Any(player.Opponent)),
+            "both turns pass");
+        FlushFieldHistory(match);
+        Invoke0(match, "SendHumanOptions");
+        Check(capture.Last<AllOptions>(14).Options.Any(option => option.MainOption?.Id == power),
+            "Dog Whistle is offered again on Shaw's next turn");
+        SendCardOption(match, capture, power);
+        Check(player.BoardZone.Count(card => card.Card.Id == "GILA_400t") == 2,
+            "a second native activation summons another Bloodhound");
+        Console.WriteLine("PASS Dog Whistle refreshes across turns against Griselda");
     }
 
     private static void MonsterHuntZoobotAdmission()
