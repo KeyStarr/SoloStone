@@ -269,6 +269,21 @@ public sealed partial class LocalProfile
         (data.Runs?.FirstOrDefault(s => s.Definition == definition.Id)?.RunRewards ?? new List<LocalRunRewardReceipt>())
             .Where(receipt => receipt != null && !receipt.Shown).Select(Copy).ToList();
 
+    // A chooser selection is only a highlighted adventure. Any visible mode can still owe a popup on that screen.
+    internal RunDefinition NextRunReward(IEnumerable<RunDefinition> visible, RunDefinition selected, bool chooser,
+        bool bonusChallenge, Func<int, bool> canDisplayCardBack)
+    {
+        foreach (var definition in visible)
+        {
+            if (!chooser && definition != selected) continue;
+            if (UnshownRunRewards(definition).Count == 0 && !UnshownRunCardBacks(definition).Any(canDisplayCardBack)) continue;
+            var run = RunOf(definition);
+            if (bonusChallenge || run == null || run.Status == RunStatus.Active || run.Status == RunStatus.Retired || run.RunEndSeen)
+                return definition;
+        }
+        return null;
+    }
+
     // Presentation bookkeeping only: flipping Shown never grants or credits anything again. Exactly the receipts this
     // batch presented flip (a receipt added while a popup was up stays unshown for its own), and the history cap trims
     // shown receipts, oldest first — never one still waiting for its popup.

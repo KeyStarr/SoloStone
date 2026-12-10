@@ -851,28 +851,16 @@ internal static class NativeRunModes
                 config.SetSelectedAdventureMode((AdventureDbId)single.Client.Adventure, (AdventureModeDbId)single.Client.Mode);
             if (config.CurrentSubScene != Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL) config.ChangeSubSceneToSelectedAdventure();
         }
-        LocalProfile profile = LocalLadder.Profile;
-        if (profile == null) return;
-        if (Shown is { } shown && IsVisible(shown))
-        {
-            if (config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.BONUS_CHALLENGE)
-                QueueRunRewards(shown);
-            else
-            {
-                RunState run = profile.RunOf(shown);
-                if (run == null || run.Status == RunStatus.Active || run.Status == RunStatus.Retired || run.RunEndSeen) QueueRunRewards(shown);
-            }
-            return;
-        }
-        if (config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER)
-        {
-            foreach (RunDefinition def in VisibleDefinitions())
-            {
-                if (profile.UnshownRunRewards(def).Count == 0 && profile.UnshownRunCardBacks(def).Count == 0) continue;
-                RunState run = profile.RunOf(def);
-                if (run == null || run.Status == RunStatus.Active || run.Status == RunStatus.Retired || run.RunEndSeen) { QueueRunRewards(def); break; }
-            }
-        }
+        QueueSceneRewards(config);
+    }
+
+    private static void QueueSceneRewards(AdventureConfig config)
+    {
+        var next = LocalLadder.Profile?.NextRunReward(VisibleDefinitions(), Shown,
+            chooser: config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER,
+            bonusChallenge: config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.BONUS_CHALLENGE,
+            canDisplayCardBack: id => GameDbf.CardBack?.GetRecord(id) != null);
+        QueueRunRewards(next);
     }
 
     // ---- Rewards ----
@@ -1069,6 +1057,11 @@ internal static class NativeRunModes
         {
             if (receiptIds != null && receiptIds.Count > 0) profile.MarkRunRewardsShown(definition, receiptIds);
             if (backs != null && backs.Count > 0) profile.MarkRunCardBacksShown(definition, backs);
+            if (rewardsWaiting == null && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.ADVENTURE)
+            {
+                var config = AdventureConfig.Get();
+                if (config?.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER) QueueSceneRewards(config);
+            }
         }
         catch (Exception error) { log?.LogError("RUNMODE run rewards not marked shown: " + error.Message); }
     }

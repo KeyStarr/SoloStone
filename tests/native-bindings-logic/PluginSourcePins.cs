@@ -207,6 +207,12 @@ internal static class PluginSourcePins
             || !runs.Contains("AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), \"HandleRetireSuccessOrFail\")", StringComparison.Ordinal)
             || !runs.Contains("\"OnRetirePopupResponse\"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(RetireAnswered))", StringComparison.Ordinal))
             failures.Add("Dungeon Run: Retire must save before the screen is left, with the client's own failure handling for a refused save");
+        string sceneRewards = Body(runs, "private static void QueueSceneRewards(");
+        if (!Body(runs, "internal static void SceneLoaded(").Contains("QueueSceneRewards(config);", StringComparison.Ordinal)
+            || !sceneRewards.Contains("NextRunReward(VisibleDefinitions(), Shown,", StringComparison.Ordinal)
+            || !sceneRewards.Contains("chooser: config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER", StringComparison.Ordinal)
+            || !Body(runs, "private static void RunPresented(").Contains("QueueSceneRewards(config);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must check the visible modes for rewards when the chooser opens and after dismissal");
         string present = Body(runs, "private static void PresentWaitingRunRewards(");
         string write = Body(runs, "internal static void Write(");
         if (!present.Contains("!NativeUIProbe.SceneSettled", StringComparison.Ordinal)

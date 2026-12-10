@@ -25,6 +25,44 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
+    private static void ChooserRewards(string dir)
+    {
+        const string catalog = "data/runs";
+        string root = RepoRoot.Find(catalog + "/gil-v1.json");
+        RunDefinition Load(string id) => RunDefinition.Parse(File.ReadAllText(Path.Combine(root, catalog, id + "-v1.json")));
+        var hunt = Load("gil");
+        var dungeon = Load("loot");
+        var visible = new[] { hunt, dungeon };
+        string path = Path.Combine(dir, "chooser-rewards.xml");
+        void EarnReward(LocalProfile profile, RunDefinition definition, bool retire)
+        {
+            var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
+            profile.StartRun(engine, "MAGE", "HERO_08", 171);
+            var run = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            while (run.Offer != null) run = profile.ChooseRunReward(engine, 0);
+            if (retire) profile.RetireRun(engine);
+            else profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost);
+        }
+
+        using (var profile = new LocalProfile(path))
+        {
+            EarnReward(profile, dungeon, retire: true);
+            EarnReward(profile, hunt, retire: false);
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            RunDefinition Next(bool chooser) => profile.NextRunReward(visible, hunt, chooser, false, _ => true);
+            Check(Next(false) == null && Next(true) == dungeon,
+                "the chooser restores Dungeon Run's pending reward with Monster Hunt selected and its end banner unseen");
+            profile.MarkRunEndSeen(new RunEngine(RunAdmission.Evaluate(hunt, _ => true, _ => true)));
+            Check(Next(true) == hunt, "the chooser can present the selected adventure once its run end was seen");
+            profile.MarkRunRewardsShown(hunt, profile.UnshownRunRewards(hunt).Select(receipt => receipt.Id));
+            Check(Next(false) == null && Next(true) == dungeon, "dismissing the first chooser batch leaves the other adventure eligible");
+            profile.MarkRunRewardsShown(dungeon, profile.UnshownRunRewards(dungeon).Select(receipt => receipt.Id));
+            Check(Next(true) == null, "acknowledged chooser rewards stay dismissed");
+        }
+    }
+
     internal static void Run(string root)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
@@ -45,6 +83,7 @@ internal static class RunProfileChecks
         FightXpChecks(dir, engine);
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
+        ChooserRewards(dir);
         DungeonRunFeatChecks.Run(dir);
         MonsterHuntFeatChecks.Run(dir);
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);
