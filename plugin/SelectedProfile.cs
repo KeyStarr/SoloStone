@@ -20,7 +20,9 @@ internal static class SelectedProfile
         LocalProfile profile = LocalProfile.OpenSnapshot(profilePath);
 #else
         if (launch.SnapshotId != null) throw new InvalidOperationException("Normal build rejects snapshot profile");
-        ProfileOptions options = ProfileCatalog.OptionsForProfile(launch.RootProfilePath, profilePath);
+        ProfileOptions options = launch.LaneId > 0
+            ? ProfileCatalog.OptionsBeside(profilePath)
+            : ProfileCatalog.OptionsForProfile(launch.RootProfilePath, profilePath);
 #if !SOLOSTONE_INSTALLER || SOLOSTONE_TEST_HOOKS
         LocalProfileBackups.ProcessRestoreRequest(profilePath, options);
 #endif
