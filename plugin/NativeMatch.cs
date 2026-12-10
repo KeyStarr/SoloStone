@@ -24,6 +24,7 @@ using EngineHistoryEntity = SabberStoneCore.Kettle.PowerHistoryEntity;
 using NativePowerHistory = PegasusGame.PowerHistory;
 using EngineCard = SabberStoneCore.Model.Card;
 using EngineCards = SabberStoneCore.Model.Cards;
+using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 using EngineZone = SabberStoneCore.Enums.Zone;
 using NativeOption = PegasusGame.Option;
 
@@ -4136,12 +4137,14 @@ public sealed class NativeMatch
         GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2, (GameTag)955, (GameTag)1115, (GameTag)1116
     };
 
-    private static int AlternateCardText(string cardId, EngineZone zone, int number, int turnsLeft, int current)
+    private static int AlternateCardText(string cardId, EngineZone zone, int number, int turnsLeft, int current, EngineEntity entity = null)
     {
         switch (cardId)
         {
             case "FIR_911": case "FIR_914": case "FIR_916": return turnsLeft == 1 ? 1 : 0;
             case "CATA_132": return zone == EngineZone.PLAY ? 2 : number == 0 ? 1 : 0;
+            case SabberStoneCore.Actions.RepentantPrinceRules.CardId:
+                return SabberStoneCore.Actions.RepentantPrinceRules.ActivePlayCount(entity);
             default: return current;
         }
     }
@@ -4519,7 +4522,7 @@ public sealed class NativeMatch
         // shuffle, side change or Herald is picked up by the endpoint refresh.
         yield return new KeyValuePair<GameTag, int>((GameTag)955, SabberStoneCore.Actions.HeraldRules.IsTiered(entity.Card)
             ? SabberStoneCore.Actions.HeraldRules.Variant(entity.Controller)
-            : AlternateCardText(entity.Card.Id, entity.Zone?.Type ?? (EngineZone)entity[GameTag.ZONE], number, number2, entity[(GameTag)955]));
+            : AlternateCardText(entity.Card.Id, entity.Zone?.Type ?? (EngineZone)entity[GameTag.ZONE], number, number2, entity[(GameTag)955], entity as EngineEntity));
 #endif
         if (entity is Minion minion)
         {
@@ -4590,13 +4593,19 @@ public sealed class NativeMatch
             // A final move can leave a historical actor visible while its engine object has reset.
             if (!visibleTransportTags[id].TryGetValue((int)GameTag.ZONE, out int sentZone)
                 || sentZone != (int)zone) continue;
-            foreach (var stat in active ? PresentedStats(entity)
-                : PrintedDefinitionTags.Select(tag => new KeyValuePair<GameTag, int>(NativeStatTag(entity, tag), PresentedTagValue(entity, tag))))
-            {
+            var stats = active ? PresentedStats(entity)
+                : PrintedDefinitionTags.Select(tag => new KeyValuePair<GameTag, int>(NativeStatTag(entity, tag), PresentedTagValue(entity, tag)));
 #if ENGINE_SOURCE
-                // Inactive text counters retain their captured snapshot values.
-                if (!active && CardTextTags.Contains(stat.Key)) continue;
+            if (!active)
+            {
+                // Inactive text counters retain snapshot values. The Prince's counter expires when he leaves play.
+                stats = stats.Where(stat => !CardTextTags.Contains(stat.Key));
+                if (entity.Card.Id == SabberStoneCore.Actions.RepentantPrinceRules.CardId)
+                    stats = stats.Append(new KeyValuePair<GameTag, int>((GameTag)955, 0));
+            }
 #endif
+            foreach (var stat in stats)
+            {
                 visibleTransportTags[id].TryGetValue((int)stat.Key, out int previous);
                 if (previous == stat.Value) continue;
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
@@ -7605,9 +7614,14 @@ public sealed class NativeMatch
                     ? referenced
                     : SabberStoneCore.Actions.PayloadRules.UsesReferenceTag(raceDefinition) ? 0 : TextValue(GameTag.TAG_SCRIPT_DATA_NUM_1);
             int number2 = raceDefinition.Id == "BE_850t" ? TextValue(GameTag.ATK) : TextValue(GameTag.TAG_SCRIPT_DATA_NUM_2);
+            var textZone = (EngineZone)TextValue(GameTag.ZONE);
             int alternateText = SabberStoneCore.Actions.HeraldRules.IsTiered(raceDefinition)
                 ? HeraldVariant(TextValue(GameTag.CONTROLLER))
-                : AlternateCardText(raceDefinition.Id, (EngineZone)TextValue(GameTag.ZONE), number, number2, TextValue((GameTag)955));
+                : AlternateCardText(raceDefinition.Id, textZone, number, number2, TextValue((GameTag)955));
+            if (raceDefinition.Id == SabberStoneCore.Actions.RepentantPrinceRules.CardId
+                && textZone == EngineZone.PLAY && TextValue(GameTag.SILENCED) == 0
+                && TextValue(GameTag.DORMANT) == 0 && TextValue(GameTag.TO_BE_DESTROYED) == 0)
+                alternateText = number;
             bool formattedText = raceDefinition.Text?.Contains("@") == true
                 || System.Text.RegularExpressions.Regex.IsMatch(raceDefinition.Text ?? "", @"\{[0-9]+\}");
             // Entity-reference text (Reference*Entity builders): a stored entity this viewer cannot name is sent as 0.
@@ -7719,7 +7733,7 @@ public sealed class NativeMatch
         if (PlainCards)
             for (int at = 0; at < tags.Count; at++)
                 if (IsPremiumTag(tags[at].Name) && tags[at].Value != 0) tags[at] = new NativeTag { Name = tags[at].Name, Value = 0 };
-        return new PegasusGame.PowerHistoryEntity
+        var snapshot = new PegasusGame.PowerHistoryEntity
         {
             Entity = entity.Id,
             Name = name,
@@ -7746,6 +7760,12 @@ public sealed class NativeMatch
                 : CreationBuilderDefTags(name, hidden, tags),
             Tags = tags.OrderBy(tag => tag.Name).ToList()
         };
+#if ENGINE_SOURCE
+        // The Prince uses the alternate-text builder even though he borrows another card's native definition.
+        if (name.Length > 0 && raceDefinition?.Id == SabberStoneCore.Actions.RepentantPrinceRules.CardId)
+            snapshot.DefTags.Add(new NativeTag { Name = (int)GameTag.OVERRIDECARDTEXTBUILDER, Value = 6 });
+#endif
+        return snapshot;
     }
 
     // Nefarian's Creation's text (#119): the client picks a card's text builder from its EntityDef (EntityDef.GetCardTextBuilder reads the

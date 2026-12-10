@@ -16,6 +16,11 @@ namespace SabberStoneCore.Actions
         private static bool Active(Minion minion) =>
             IsPrince(minion) && !minion.IsSilenced && !minion.ToBeDestroyed;
 
+        public static int ActivePlayCount(Entity entity) =>
+            entity is Minion minion && minion.Controller != null && Active(minion)
+            && minion.Controller.BoardZone.AnyInteractable(m => m == minion)
+                ? minion[PlayCount] : 0;
+
         internal static bool ChangesPayment(Controller owner) => owner.Game.EnableCorpses
             && owner.BoardZone.AnyInteractable(minion => Active(minion) && minion[PlayCount] == 2);
 
