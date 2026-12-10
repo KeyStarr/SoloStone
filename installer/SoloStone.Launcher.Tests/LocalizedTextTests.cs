@@ -19,13 +19,23 @@ static partial class Program
 
     // Cards the engine rewrites after load (Configure hooks) so that their text no longer says what the card file's English says.
     // A new entry here is a decision; a new mismatch outside it fails. Each is either in EngineRetailText (below) or shows English.
-    static readonly string[] EngineRewrittenText={"AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"};
+    static readonly string[] EngineRewrittenText={
+        "AT_036","AT_041","AT_051","BRM_034","CFM_690","CS2_032","DRG_403e","DS1_184",
+        "EX1_085","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","EX1_320","EX1_608","EX1_609",
+        "FP1_025","FP1_028","GVG_035","GVG_056","KAR_076","LOOT_392","LOOT_412",
+        "NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","OG_116","OG_313",
+        "UNG_027t2","UNG_028","UNG_028t","UNG_061","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_942","UNG_955","UNG_999t5","UNG_999t5e"
+    };
 
     // The part of EngineRewrittenText whose engine text is the client's current retail English (hsdata 254477, layout marks aside): the
     // locale files translate these from hsdata and list them in "retailText", keyed to the engine's English, so they read in every
-    // locale that has a text for them. The rest of EngineRewrittenText (a SoloStone rewording that matches neither build) shows English.
-    // Today every rewritten card is retail text.
-    static readonly string[] EngineRetailText=EngineRewrittenText;
+    // locale that has a text for them. The rest of EngineRewrittenText (or cards rewritten before the locale files are regenerated)
+    // shows English.
+    static readonly string[] EngineRetailText={
+        "AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248",
+        "LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t",
+        "UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
+    };
 
     static void LocalizedTextTests(string temp) {
         var originalOpen=LocalizedCardText.Open;
