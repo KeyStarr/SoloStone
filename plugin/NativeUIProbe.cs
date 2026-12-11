@@ -201,6 +201,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(CollectionManager), "AddTrialCardCounts", nameof(SkipActive));
         Hook(harmony, typeof(CollectionManager), "AreAllDeckContentsReady", nameof(DecksReady));
         Hook(harmony, typeof(CollectionDeck), "CountCardsByStatus", nameof(LoanerOwnership), new[] { typeof(FormatType?), typeof(bool) });
+        Hook(harmony, typeof(CollectionDeck), "IsValidSlot", nameof(LoanerOwnership), new[] { typeof(CollectionDeckSlot), typeof(bool), typeof(bool), typeof(bool), typeof(FormatType?) });
         Hook(harmony, typeof(CollectionDeck), "get_IsValidForRuleset", nameof(LoanerRuleset));
         Hook(harmony, typeof(NetCache), "NetCacheMakeBatchRequest", nameof(Batch));
         Hook(harmony, typeof(NetCache), "RequestNetCacheObject", nameof(RequestCache));
@@ -541,7 +542,7 @@ internal static partial class NativeUIProbe
             MaxPetTreatsAllowedPerGame = NativeMatch.MaxPetTreatsPerGame
         };
         // The client packet has switches for Standard, Wild and Casual. NativeClassicFormatUi supplies Classic availability.
-        features.Games.Forge = true; features.Games.Tournament = true; features.Games.Casual = true; features.Games.RankedStandard = true; features.Games.RankedWild = false;
+        features.Games.Forge = true; features.Games.Tournament = true; features.Games.Casual = true; features.Games.RankedStandard = true; features.Games.RankedWild = LocalDecks.WildEnabled;
         features.Collection.Manager = true; features.Collection.Crafting = CraftingLedgerRegistry.Current != null;
         // Upgrades consume Normal copies through the same atomic crafting ledger.
         features.EnableUpgradeToGolden = CraftingLedgerRegistry.Current != null;

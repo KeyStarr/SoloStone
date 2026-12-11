@@ -1159,6 +1159,7 @@ M	Assembly-CSharp	CollectionDeck	GetSlotsIncludingSideboards	System.Collections.
 M	Assembly-CSharp	CollectionDeck	HasClass	System.Boolean(TAG_CLASS)
 M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32) | M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 M	Assembly-CSharp	CollectionDeck	IsBeingEdited	System.Boolean()
+M	Assembly-CSharp	CollectionDeck	IsValidSlot	*
 M	Assembly-CSharp	CollectionDeck	MarkNetworkContentsLoaded	System.Void()
 M	Assembly-CSharp	CollectionDeck	NetworkContentsLoaded	System.Boolean()
 M	Assembly-CSharp	CollectionDeck	OnContentChangesComplete	System.Void()
