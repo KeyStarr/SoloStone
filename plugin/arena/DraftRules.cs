@@ -59,25 +59,38 @@ public sealed class DraftRules
     public int MaxLosses { get; }
     public int ClassWeight { get; }
     public int LegendaryPackageSize { get; }
+    // The synergy nudge (#504): the chance one offer card is drawn from the cards that fit the deck's build, decaying
+    // from the early to the late slots. Legacy v1 rules expose no chance, so they can never nudge.
+    public int SynergyEarlyChance => nudgeOn ? synergyEarly : 0;
+    public int SynergyLateChance => nudgeOn ? synergyLate : 0;
+    public int SynergyEmergentThreshold { get; }
+    public int SynergyCopyDecayPercent { get; }
     public int MaxSlot => DeckSize - LegendaryPackageSize;
     private readonly string[] heroes;
     private readonly KeyValuePair<Rarity, int>[] rarities;
     private readonly HashSet<string> denyIds;
     private readonly int[][] rewards;
+    private readonly int synergyEarly, synergyLate;
+    private readonly bool nudgeOn;
     // Built on the first offer only: reading the rules (View with no run, validation) never touches the card pool.
     private readonly Lazy<EngineCard[]> pool;
     private readonly Lazy<IReadOnlyDictionary<string, LegendaryGroup>> staticGroups;
     private readonly Lazy<IReadOnlyDictionary<string, LegendaryGroup>> legendaryGroups;
 
-    // Tests only: the same rules over a fixed card list (a tiny pool exercises the offer fallback).
-    internal static DraftRules WithPool(IEnumerable<EngineCard> cards, int version = 1) => new DraftRules(version, cards.ToArray());
+    // Tests only: the same rules over a fixed card list (a tiny pool exercises the offer fallback). synergyNudge: false
+    // gives the same rules with the nudge switched off, the controlled baseline the statistical tests compare against.
+    internal static DraftRules WithPool(IEnumerable<EngineCard> cards, int version = 1, bool synergyNudge = true) =>
+        new DraftRules(version, cards.ToArray(), synergyNudge);
     // Called once with a message when an offer had to fall back (the plugin logs it); never throws.
     internal static Action<string> FallbackLog;
     internal static bool fallbackLogged;
+    // Tests only: called with the offer position a fired synergy nudge placed its card at.
+    internal static Action<int> NudgeTrace = null;
 
-    private DraftRules(int version, EngineCard[] poolOverride = null)
+    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true)
     {
         Version = version;
+        nudgeOn = version == CurrentVersion && synergyNudge;
         using (var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.arena-rules-v1.json"))
         {
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
@@ -87,6 +100,12 @@ public sealed class DraftRules
             MaxWins = Required(root, "maxWins"); MaxLosses = Required(root, "maxLosses");
             ClassWeight = Required(root, "classWeight");
             LegendaryPackageSize = version == 1 ? 0 : Required(root, "legendaryPackageSize");
+            var nudge = root.TryGetValue("synergyNudge", out object nudgeValue) && nudgeValue is JsonNode nudgeRow ? nudgeRow : null;
+            if (nudge == null) throw new InvalidOperationException("Missing Arena rule: synergyNudge.");
+            synergyEarly = Required(nudge, "earlyChance");
+            synergyLate = Required(nudge, "lateChance");
+            SynergyEmergentThreshold = Required(nudge, "emergentThreshold");
+            SynergyCopyDecayPercent = Required(nudge, "copyDecayPercent");
             heroes = EmbeddedJson.Array(root["heroes"]).Cast<string>().ToArray();
             denyIds = new HashSet<string>(EmbeddedJson.Array(root["denyIds"]).Cast<string>(), StringComparer.Ordinal);
             rarities = EmbeddedJson.Array(root["rarities"]).Select(value => {
@@ -103,7 +122,9 @@ public sealed class DraftRules
             || LegendaryPackageSize >= DeckSize || version == CurrentVersion && LegendaryPackageSize != 3
             || ClassWeight <= 0 || heroes.Distinct().Count() != heroes.Length || heroes.Length < OfferSize
             || rarities.Length == 0 || rarities.Any(row => row.Value <= 0 || row.Key == Rarity.LEGENDARY)
-            || rewards.Length != MaxWins + 1 || rewards.Any(row => row.Any(value => value < 0)))
+            || rewards.Length != MaxWins + 1 || rewards.Any(row => row.Any(value => value < 0))
+            || synergyEarly < 0 || synergyEarly > 100 || synergyLate < 0 || synergyLate > synergyEarly
+            || SynergyEmergentThreshold < 1 || SynergyCopyDecayPercent < 1 || SynergyCopyDecayPercent > 100)
             throw new InvalidOperationException("Invalid Arena rules.");
         pool = new Lazy<EngineCard[]>(() => poolOverride ?? LocalCardCatalog.ActivePoolIds().Select(Cards.FromId).Where(LocalCardCatalog.IsStandard).Where(Eligible)
             .OrderBy(card => card.Id, StringComparer.Ordinal).ToArray());
@@ -196,6 +217,30 @@ public sealed class DraftRules
         return card.Cost <= 10 || !string.IsNullOrWhiteSpace(text);
     }
 
+    // Build-around keywords the emergent counter can fire on. Generic lines (Battlecry, Taunt, Rush, Quest) never
+    // trigger it on their own; a Pick-1 group that names them still steers toward them through its own synergy.
+    private static readonly string[] EmergentKeywords =
+    {
+        "Deathrattle", "Discover", "Divine Shield", "Lifesteal", "Reborn", "Freeze", "Spell Damage", "Choose",
+        "Combo", "Outcast", "Imbue", "Kindred", "Poisonous", "Stealth", "Windfury", "Elusive", "Dormant",
+        "Rewind", "Prepare", "Charge"
+    };
+
+    // The specific tribes a card carries (single or dual race). INVALID (no tribe) and ALL (counts as every tribe)
+    // name no build of their own, so neither is counted or nudged toward.
+    internal static IEnumerable<Race> CardRaces(EngineCard card) =>
+        card.Races.Where(race => race != Race.INVALID && race != Race.ALL);
+
+    // Shared keyword check for the offer nudge and the draft bot's scoring. The curated file splits "Choose One" into
+    // two tokens; engine tags cover the mechanics that have one, printed wording covers the rest.
+    internal static bool HasKeyword(EngineCard card, string cardText, string keyword)
+    {
+        if (keyword == "One") return false;
+        if (keyword == "Choose") keyword = "Choose One";
+        if (Enum.TryParse(keyword.Replace(' ', '_'), true, out GameTag tag) && card[tag] > 0) return true;
+        return Regex.IsMatch(cardText, @"\b" + Regex.Escape(keyword) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
     internal IReadOnlyList<EngineCard> Pool => pool.Value;
     public IReadOnlyList<string> Heroes => heroes;
     public IReadOnlyList<string> HeroOffers(long seed) => Draw(heroes.ToList(), seed, 0);
@@ -224,14 +269,85 @@ public sealed class DraftRules
         var candidates = allowed.Where(card => card.Rarity == rarity || rarity == Rarity.COMMON && card.Rarity == Rarity.FREE).ToList();
         if (candidates.Count < OfferSize) candidates = Fallback(allowed, rarity, slot);
         var result = new List<string>();
-        for (int i = 0; i < OfferSize; i++)
+        var nudged = SynergyPick(decision, slot, ids, candidates, out int nudgePosition);
+        for (int i = 0; i < OfferSize - (nudged == null ? 0 : 1); i++)
         {
             int roll = StableSeed.Index(StableSeed.Derive(decision, i), candidates.Sum(WeightFor));
             var chosen = candidates[0];
             foreach (var card in candidates) { roll -= WeightFor(card); if (roll < 0) { chosen = card; break; } }
             result.Add(chosen.Id); candidates.Remove(chosen);
         }
+        if (nudged != null)
+        {
+            result.Insert(nudgePosition, nudged.Id);
+            NudgeTrace?.Invoke(nudgePosition);
+        }
         return result.AsReadOnly();
+    }
+
+    // The synergy nudge (#504): on slots 2..MaxSlot one offer card can be drawn from the cards that fit the deck's
+    // build instead of the plain rarity roll. The build is the Pick-1 legendary group's synergy plus the races and
+    // build-around keywords the post-package picks have already stacked. It fires with a chance decaying from
+    // SynergyEarlyChance at slot 2 to SynergyLateChance at MaxSlot; on a fire it removes its pick from candidates and
+    // reports the offer position to insert it at, otherwise it returns null and the offer draws as before.
+    private EngineCard SynergyPick(int decision, int slot, string[] ids, List<EngineCard> candidates, out int position)
+    {
+        position = -1;
+        if (slot < 2 || LegendaryPackageSize <= 0 || SynergyEarlyChance <= 0) return null;
+        var activeRaces = new List<Race>();
+        var activeKeywords = new List<string>();
+        CardType? activeCardType = null;
+        // Pick-1 anchor: what the curated group of the deck's legendary builds around. Minions never pass as the card
+        // type — a minion bias would drag every offer against the draft curve.
+        if (ids.Length > 0 && staticGroups.Value.TryGetValue(ids[0], out var group))
+        {
+            activeRaces.AddRange(group.Synergy.Races.Where(race => race != Race.INVALID && race != Race.ALL));
+            activeKeywords.AddRange(group.Synergy.Keywords.Where(keyword => keyword != "One"));
+            activeCardType = group.Synergy.CardType == CardType.SPELL || group.Synergy.CardType == CardType.WEAPON ? group.Synergy.CardType : null;
+        }
+        // Emergent synergies: a race or build-around keyword the drafted cards already carry SynergyEmergentThreshold
+        // times joins the profile too.
+        var raceCounts = new Dictionary<Race, int>();
+        var keywordCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var card in ids.Skip(1 + LegendaryPackageSize).Select(KnownCard).Where(card => card != null))
+        {
+            foreach (var race in CardRaces(card)) raceCounts[race] = raceCounts.TryGetValue(race, out int races) ? races + 1 : 1;
+            string cardText = card.Text ?? "";
+            foreach (var keyword in EmergentKeywords)
+                if (HasKeyword(card, cardText, keyword)) keywordCounts[keyword] = keywordCounts.TryGetValue(keyword, out int seen) ? seen + 1 : 1;
+        }
+        foreach (var pair in raceCounts)
+            if (pair.Value >= SynergyEmergentThreshold && !activeRaces.Contains(pair.Key)) activeRaces.Add(pair.Key);
+        foreach (var pair in keywordCounts)
+            if (pair.Value >= SynergyEmergentThreshold && !activeKeywords.Contains(pair.Key)) activeKeywords.Add(pair.Key);
+        if (activeRaces.Count == 0 && activeKeywords.Count == 0 && !activeCardType.HasValue) return null;
+        int span = Math.Max(1, MaxSlot - 2);
+        int chance = SynergyEarlyChance - (SynergyEarlyChance - SynergyLateChance) * (slot - 2) / span;
+        int nudgeSeed = StableSeed.Derive(decision, 0x53594E /* SYN */);
+        if (StableSeed.Index(nudgeSeed, 100) >= chance) return null;
+        var synergyCandidates = candidates.Where(card =>
+            activeRaces.Any(card.IsRace)
+            || activeKeywords.Any(keyword => HasKeyword(card, card.Text ?? "", keyword))
+            || activeCardType.HasValue && card.Type == activeCardType.Value).ToList();
+        if (synergyCandidates.Count == 0) return null;
+        // Copies already drafted soften the pull toward another one: decay per existing copy, never a hard cap.
+        var copyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string id in ids) copyCounts[id] = copyCounts.TryGetValue(id, out int copies) ? copies + 1 : 1;
+        int total = 0;
+        var weights = new int[synergyCandidates.Count];
+        for (int i = 0; i < synergyCandidates.Count; i++)
+        {
+            int weight = WeightFor(synergyCandidates[i]) * 100;
+            copyCounts.TryGetValue(synergyCandidates[i].Id, out int count);
+            for (int k = 0; k < count; k++) weight = Math.Max(1, weight * SynergyCopyDecayPercent / 100);
+            weights[i] = weight; total += weight;
+        }
+        int roll = StableSeed.Index(StableSeed.Derive(nudgeSeed, 1), total);
+        var chosenCard = synergyCandidates[0];
+        for (int i = 0; i < synergyCandidates.Count; i++) { roll -= weights[i]; if (roll < 0) { chosenCard = synergyCandidates[i]; break; } }
+        candidates.Remove(chosenCard);
+        position = StableSeed.Index(StableSeed.Derive(nudgeSeed, 2), OfferSize);
+        return chosenCard;
     }
 
     private IReadOnlyList<string> GroupOffers(string hero, int decision)
@@ -375,17 +491,8 @@ public static class DraftBot
         if (synergy.Races.Any(card.IsRace)) value += 1.2;
         string cardText = card.Text ?? "";
         // Some keywords have engine tags. The printed wording covers mechanics without a shared tag.
-        if (synergy.Keywords.Any(keyword => HasKeyword(card, cardText, keyword))) value += 0.85;
+        if (synergy.Keywords.Any(keyword => DraftRules.HasKeyword(card, cardText, keyword))) value += 0.85;
         return value;
-    }
-
-    private static bool HasKeyword(EngineCard card, string cardText, string keyword)
-    {
-        // The curated file splits "Choose One" into two tokens.
-        if (keyword == "One") return false;
-        if (keyword == "Choose") keyword = "Choose One";
-        if (Enum.TryParse(keyword.Replace(' ', '_'), true, out GameTag tag) && card[tag] > 0) return true;
-        return Regex.IsMatch(cardText, @"\b" + Regex.Escape(keyword) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     private static int ManaBucket(EngineCard card) => Math.Max(0, Math.Min(7, card.Cost));

@@ -38,7 +38,7 @@ internal static class ArenaChecks
 
     internal static void Run(string root)
     {
-        Offers(); Rewards();
+        Offers(); SynergyNudge(); Rewards();
         using (var poor = new LocalProfile(Path.Combine(root, "arena-poor.xml"))) {
             Fund(poor, 40);
             Check(new ArenaService(poor, () => true).Begin("poor-1").Error == "Arena costs 150 gold. You have 40 gold.", "refusal names the cost and the gold");
@@ -614,5 +614,174 @@ internal static class ArenaChecks
         }
         Check(high > low && highSynergy > lowSynergy, "skill 1 has higher mean quality and synergy");
         Console.WriteLine($"PASS Arena NPC drafts (100 paired seeds): skill 1 quality {high/100:F4}, synergy {highSynergy/100:F4}; skill 0 quality {low/100:F4}, synergy {lowSynergy/100:F4}");
+    }
+
+    private static void SynergyNudge()
+    {
+        var rules = DraftRules.Arena();
+        var legacy = DraftRules.Arena(1);
+        var baseline = DraftRules.WithPool(rules.Pool, DraftRules.CurrentVersion, synergyNudge: false);
+        Check(rules.SynergyEarlyChance == 35 && rules.SynergyLateChance == 15
+            && rules.SynergyEmergentThreshold == 2 && rules.SynergyCopyDecayPercent == 50, "synergy nudge rules load from table");
+        Check(legacy.SynergyEarlyChance == 0 && legacy.SynergyLateChance == 0, "legacy v1 disables synergy nudge");
+        Check(baseline.SynergyEarlyChance == 0 && baseline.SynergyLateChance == 0, "baseline test helper disables synergy nudge");
+
+        // Legacy v1 never fires the nudge trace.
+        int legacyFires = 0;
+        DraftRules.NudgeTrace = _ => legacyFires++;
+        try {
+            var v1Deck = new[] { legacy.Offers(11, 1, "HERO_08", Array.Empty<string>())[0] };
+            for (int seed = 0; seed < 50; seed++) legacy.Offers(seed, 2, "HERO_08", v1Deck);
+        } finally { DraftRules.NudgeTrace = null; }
+        Check(legacyFires == 0, "legacy v1 never triggers synergy nudge");
+
+        // Helper: neutral filler card with no specific tribe and no emergent keywords so dummy late decks stay neutral.
+        var vanillaFiller = rules.Pool.First(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
+            && c.Type == CardType.MINION && !DraftRules.CardRaces(c).Any() && string.IsNullOrWhiteSpace(c.Text));
+
+        bool MatchesGroup(Card card, LegendaryGroup group) =>
+            group.Synergy.Races.Any(card.IsRace)
+            || group.Synergy.Keywords.Any(k => DraftRules.HasKeyword(card, card.Text ?? "", k))
+            || (group.Synergy.CardType == CardType.SPELL || group.Synergy.CardType == CardType.WEAPON) && card.Type == group.Synergy.CardType;
+
+        // Pick-1 synergy lift, early->late taper, position symmetry, non-railroading, and determinism.
+        var narrowTribeGroup = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal)
+            .First(g => g.Hero != null && g.Synergy.Races.Any(r => r == Race.MURLOC || r == Race.PIRATE || r == Race.ELEMENTAL || r == Race.MECHANICAL || r == Race.DRAGON));
+        var keywordGroup = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal)
+            .First(g => g.Hero != null && g.Synergy.Races.Count == 0 && g.Synergy.Keywords.Count > 0);
+
+        var tribeEarlyDeck = new[] { narrowTribeGroup.Legendary }.Concat(narrowTribeGroup.Cards).ToArray();
+        var tribeLateDeck = tribeEarlyDeck.Concat(Enumerable.Repeat(vanillaFiller.Id, 24)).ToArray();
+        var kwEarlyDeck = new[] { keywordGroup.Legendary }.Concat(keywordGroup.Cards).ToArray();
+
+        // Determinism on v2 nudged offers.
+        for (int seed = 0; seed < 30; seed++) {
+            var first = rules.Offers(seed, 2, narrowTribeGroup.Hero, tribeEarlyDeck);
+            var second = rules.Offers(seed, 2, narrowTribeGroup.Hero, tribeEarlyDeck);
+            Check(first.SequenceEqual(second), "nudged offers are deterministic");
+        }
+
+        int earlyFires = 0, lateFires = 0;
+        var posCounts = new int[rules.OfferSize];
+        int tribeNudgeHits = 0, tribeBaseHits = 0, kwNudgeHits = 0, kwBaseHits = 0;
+        const int Samples = 300;
+        for (int seed = 0; seed < Samples; seed++) {
+            DraftRules.NudgeTrace = pos => { earlyFires++; posCounts[pos]++; };
+            IReadOnlyList<string> offered;
+            try { offered = rules.Offers(seed + 1000, 2, narrowTribeGroup.Hero, tribeEarlyDeck); }
+            finally { DraftRules.NudgeTrace = null; }
+            tribeNudgeHits += offered.Count(id => MatchesGroup(Cards.FromId(id), narrowTribeGroup));
+            tribeBaseHits += baseline.Offers(seed + 1000, 2, narrowTribeGroup.Hero, tribeEarlyDeck)
+                .Count(id => MatchesGroup(Cards.FromId(id), narrowTribeGroup));
+
+            DraftRules.NudgeTrace = pos => { lateFires++; posCounts[pos]++; };
+            try { rules.Offers(seed + 2000, 26, narrowTribeGroup.Hero, tribeLateDeck); }
+            finally { DraftRules.NudgeTrace = null; }
+
+            DraftRules.NudgeTrace = pos => posCounts[pos]++;
+            try { offered = rules.Offers(seed + 3000, 2, keywordGroup.Hero, kwEarlyDeck); }
+            finally { DraftRules.NudgeTrace = null; }
+            kwNudgeHits += offered.Count(id => MatchesGroup(Cards.FromId(id), keywordGroup));
+            kwBaseHits += baseline.Offers(seed + 3000, 2, keywordGroup.Hero, kwEarlyDeck)
+                .Count(id => MatchesGroup(Cards.FromId(id), keywordGroup));
+        }
+        int totalOfferCards = Samples * rules.OfferSize;
+        Check(tribeNudgeHits > tribeBaseHits + 30, $"narrow tribe synergy lift ({tribeNudgeHits} vs {tribeBaseHits})");
+        Check(kwNudgeHits > kwBaseHits + 20, $"keyword synergy lift ({kwNudgeHits} vs {kwBaseHits})");
+        Check(tribeNudgeHits * 2 < totalOfferCards && kwNudgeHits * 2 < totalOfferCards, "synergy nudge leaves majority non-synergy cards");
+        Check(earlyFires > lateFires + 25, $"early taper fires more than late ({earlyFires} vs {lateFires})");
+        int totalPos = posCounts.Sum();
+        Check(totalPos > 150 && posCounts.All(c => c * 5 > totalPos), $"nudged slot position symmetric ({string.Join("/", posCounts)})");
+
+        // Broad CardType.MINION alone does NOT nudge.
+        var minionOnlyGroup = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal)
+            .First(g => g.Hero != null && g.Synergy.Races.Count == 0 && g.Synergy.Keywords.Count == 0 && g.Synergy.CardType == CardType.MINION);
+        var minionEarlyDeck = new[] { minionOnlyGroup.Legendary }.Concat(minionOnlyGroup.Cards).ToArray();
+        int minionOnlyFires = 0;
+        DraftRules.NudgeTrace = _ => minionOnlyFires++;
+        try {
+            for (int seed = 0; seed < 100; seed++) rules.Offers(seed + 4000, 2, minionOnlyGroup.Hero, minionEarlyDeck);
+        } finally { DraftRules.NudgeTrace = null; }
+        Check(minionOnlyFires == 0, "broad CardType.MINION alone never triggers synergy nudge");
+
+        // Emergent deck threshold: 1 stray tribe card does not fire; 2 cards of that tribe DO fire and lift that tribe.
+        var heroClass = LocalDecks.HeroClass(minionOnlyGroup.Hero);
+        var emergentSeedCard = rules.Pool.First(c => LocalDecks.IsAllowedInDeck(c, heroClass) && c.Rarity == Rarity.COMMON
+            && DraftRules.CardRaces(c).Count() == 1
+            && rules.Pool.Count(other => LocalDecks.IsAllowedInDeck(other, heroClass) && other.Rarity == Rarity.COMMON && other.IsRace(DraftRules.CardRaces(c).First())) >= 5);
+        var emergentRace = DraftRules.CardRaces(emergentSeedCard).First();
+        var oneTribeDeck = minionEarlyDeck.Concat(new[] { emergentSeedCard.Id }).ToArray();
+        var twoTribeDeck = minionEarlyDeck.Concat(new[] { emergentSeedCard.Id, emergentSeedCard.Id }).ToArray();
+        int oneFires = 0, twoFires = 0, twoNudgeHits = 0, twoBaseHits = 0;
+        for (int seed = 0; seed < 200; seed++) {
+            DraftRules.NudgeTrace = _ => oneFires++;
+            try { rules.Offers(seed + 5000, 3, minionOnlyGroup.Hero, oneTribeDeck); }
+            finally { DraftRules.NudgeTrace = null; }
+            DraftRules.NudgeTrace = _ => twoFires++;
+            IReadOnlyList<string> offered;
+            try { offered = rules.Offers(seed + 6000, 4, minionOnlyGroup.Hero, twoTribeDeck); }
+            finally { DraftRules.NudgeTrace = null; }
+            twoNudgeHits += offered.Count(id => Cards.FromId(id).IsRace(emergentRace));
+            twoBaseHits += baseline.Offers(seed + 6000, 4, minionOnlyGroup.Hero, twoTribeDeck).Count(id => Cards.FromId(id).IsRace(emergentRace));
+        }
+        Check(oneFires == 0, "1 stray tribe card stays below emergent threshold");
+        Check(twoFires >= 35 && twoNudgeHits > twoBaseHits + 15, $"2 tribe cards activate emergent nudge (fires={twoFires}, hits={twoNudgeHits} vs {twoBaseHits})");
+
+        // Soft copy-count decay (no hard 2-copy cap): 2 existing copies reduce synergy selection share yet 3+ copies stay possible.
+        var decayGroup = narrowTribeGroup;
+        var decayHeroClass = LocalDecks.HeroClass(decayGroup.Hero);
+        var decayRace = decayGroup.Synergy.Races[0];
+        var matchingCommons = rules.Pool.Where(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
+            && c.IsRace(decayRace) && !decayGroup.Cards.Contains(c.Id)).Take(2).ToArray();
+        if (matchingCommons.Length < 2)
+            matchingCommons = rules.Pool.Where(c => LocalDecks.IsAllowedInDeck(c, decayHeroClass) && c.Class != CardClass.NEUTRAL
+                && c.Rarity == Rarity.COMMON && c.IsRace(decayRace) && !decayGroup.Cards.Contains(c.Id)).Take(2).ToArray();
+        var nonMatchingCommons = rules.Pool.Where(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
+            && !MatchesGroup(c, decayGroup) && !DraftRules.CardRaces(c).Any() && !decayGroup.Cards.Contains(c.Id)).Take(4).ToArray();
+        Check(matchingCommons.Length == 2 && nonMatchingCommons.Length == 4, "controlled decay pool built");
+        var miniPool = new[] { Cards.FromId(decayGroup.Legendary) }.Concat(decayGroup.Cards.Select(Cards.FromId))
+            .Concat(matchingCommons).Concat(nonMatchingCommons).Distinct().ToArray();
+        var miniRules = DraftRules.WithPool(miniPool, DraftRules.CurrentVersion, synergyNudge: true);
+        string cardA = matchingCommons[0].Id, cardB = matchingCommons[1].Id, filler = nonMatchingCommons[0].Id;
+        var basePkg = new[] { decayGroup.Legendary }.Concat(decayGroup.Cards).ToArray();
+        var deckZero = basePkg.Concat(new[] { filler, filler }).ToArray();
+        var deckTwo = basePkg.Concat(new[] { cardA, cardA }).ToArray();
+        int hitsAZero = 0, hitsATwo = 0, hitsBTwo = 0;
+        for (int seed = 0; seed < 500; seed++) {
+            int pos = -1;
+            DraftRules.NudgeTrace = p => pos = p;
+            IReadOnlyList<string> offered;
+            try { offered = miniRules.Offers(seed + 7000, 4, decayGroup.Hero, deckZero); }
+            finally { DraftRules.NudgeTrace = null; }
+            if (pos >= 0 && offered[pos] == cardA) hitsAZero++;
+
+            pos = -1;
+            DraftRules.NudgeTrace = p => pos = p;
+            try { offered = miniRules.Offers(seed + 7000, 4, decayGroup.Hero, deckTwo); }
+            finally { DraftRules.NudgeTrace = null; }
+            if (pos >= 0) {
+                if (offered[pos] == cardA) hitsATwo++;
+                else if (offered[pos] == cardB) hitsBTwo++;
+            }
+        }
+        Check(hitsATwo < hitsAZero && hitsATwo < hitsBTwo, $"copy decay reduces repeat share (0-copy={hitsAZero}, 2-copy A={hitsATwo}, B={hitsBTwo})");
+        Check(hitsATwo >= 5, $"soft decay still allows 3+ copies (2-copy A={hitsATwo})");
+
+        // Rarity invariance: every 3-card offer stays within one rarity bucket (FREE counts as COMMON).
+        Rarity Bucket(Rarity r) => r == Rarity.FREE ? Rarity.COMMON : r;
+        for (int seed = 0; seed < 5; seed++) {
+            string hero = rules.HeroOffers(seed + 9000)[0];
+            string leg = rules.Offers(seed + 9000, 1, hero, Array.Empty<string>())[0];
+            var deck = new List<string> { leg };
+            deck.AddRange(rules.PackageFor(leg));
+            for (int slot = 2; slot <= rules.MaxSlot; slot++) {
+                var offer = rules.Offers(seed + 9000, slot, hero, deck);
+                var rarities = offer.Select(id => Bucket(Cards.FromId(id).Rarity)).Distinct().ToArray();
+                Check(rarities.Length == 1 && rarities[0] != Rarity.LEGENDARY, $"slot {slot} keeps uniform non-legendary rarity");
+                deck.Add(offer[0]);
+            }
+        }
+
+        Console.WriteLine($"PASS Arena synergy nudge: tribe {tribeBaseHits}->{tribeNudgeHits}/{totalOfferCards}, keyword {kwBaseHits}->{kwNudgeHits}/{totalOfferCards}, taper {earlyFires}->{lateFires}/{Samples}, pos {string.Join("/", posCounts)}, emergent {oneFires}->{twoFires}, decay A(0)={hitsAZero} A(2)={hitsATwo} B(2)={hitsBTwo}");
     }
 }
