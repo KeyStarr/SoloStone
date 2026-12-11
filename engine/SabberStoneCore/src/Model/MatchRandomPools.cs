@@ -25,10 +25,10 @@ namespace SabberStoneCore.Model.RandomPools
         // Diagnostics only: (source card id or null, legacy?) for every accessor call. Tests and fuzz census set it.
         public static Action<string, bool> Census { get; set; }
 
-        // Hook for the Wild pool: cards that Wild adds on top of Standard. Empty until Wild pools exist.
+        // Hook for the Wild pool: admitted Wild cards that Wild adds on top of Standard.
         // Never Cards.AllWild or the frozen legacy lists: those hold stub cards from unimplemented sets.
         internal static IReadOnlyList<OfflinePoolPolicy.Member> WildExtra(OfflinePoolManifest manifest) =>
-            Array.Empty<OfflinePoolPolicy.Member>();
+            Loader.WildCatalog.PoolMembers(manifest);
 
         private sealed class Slot { public readonly ConcurrentDictionary<(GenerationFormat, PoolDestination), MatchRandomPool> Pools =
             new ConcurrentDictionary<(GenerationFormat, PoolDestination), MatchRandomPool>(); }

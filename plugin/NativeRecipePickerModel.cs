@@ -21,8 +21,9 @@ internal sealed class NativeRecipeTemplates
         if (format != FormatType.FT_WILD && format != FormatType.FT_STANDARD && format != FormatType.FT_CLASSIC)
             return new List<CollectionManager.TemplateDeck>();
         bool wantClassic = format == FormatType.FT_CLASSIC;
+        bool wantWild = format == FormatType.FT_WILD;
         var entitlements = new HashSet<string>(owned, StringComparer.Ordinal);
-        return recipes.Where(recipe => recipe.IsClassic == wantClassic && entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString())
+        return recipes.Where(recipe => recipe.IsClassic == wantClassic && (wantWild || !recipe.IsWild) && entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString())
             .Select(recipe => templates[recipe.Id]).ToList();
     }
 
@@ -55,7 +56,7 @@ internal sealed class NativeRecipeTemplates
         var result = new CollectionManager.TemplateDeck {
             m_id = id, m_deckTemplateId = id, m_class = (TAG_CLASS)Enum.Parse(typeof(TAG_CLASS), recipe.Class),
             m_title = recipe.Name, m_description = recipe.Preview,
-            m_formatType = recipe.IsClassic ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD,
+            m_formatType = recipe.IsClassic ? FormatType.FT_CLASSIC : recipe.IsWild ? FormatType.FT_WILD : FormatType.FT_STANDARD,
             m_isStarterDeck = false, m_rune1 = runes[0], m_rune2 = runes[1], m_rune3 = runes[2]
         };
         foreach (var row in recipe.Cards) result.m_cardIds.Add(row.Id, row.Count);
@@ -69,7 +70,8 @@ internal sealed class NativeRecipeTemplates
     {
         if (recipe == null || !library.Recipes.Contains(recipe) || !owned.Contains(recipe.Id, StringComparer.Ordinal))
             throw new InvalidOperationException("Recipe is not owned or no longer available.");
-        if (draft == null || draft.Hero != recipe.Hero || (draft.Format == LocalProfile.ClassicFormat) != recipe.IsClassic)
+        string expectedFormat = recipe.IsClassic ? LocalProfile.ClassicFormat : recipe.IsWild ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+        if (draft == null || draft.Hero != recipe.Hero || (draft.Format ?? LocalProfile.StandardFormat) != expectedFormat)
             throw new InvalidOperationException("Recipe does not match the current draft.");
         var built = library.BuildDeck(recipe, ownedCount).Deck;
         var result = new LocalCustomDeck {

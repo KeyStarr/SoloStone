@@ -34,6 +34,11 @@ internal static class ShopJsonTests
             foreach (var row in products.Where(row => (string?)row!["Id"] == "pack-classic" || (string?)row!["Format"] == LocalProfile.ClassicFormat).ToArray())
                 products.Remove(row);
         }
+        if (!FairPackRules.IsKnown(FairPackRules.Wild)) {
+            var products = expectedCatalog["Products"]!.AsArray();
+            foreach (var row in products.Where(row => (string?)row!["Id"] == "pack-wild" || (string?)row!["Format"] == LocalProfile.WildFormat).ToArray())
+                products.Remove(row);
+        }
         var backs = shop.Products.Where(p => p.Kind == "CardBack").ToArray();
         check(backs.Length == 47 && backs.All(p => p.Id == "cardback-" + p.CardBack), "DBF card backs listed (verify flag set by native admission)");
         check(!backs.Any(p => p.CardBack == 0 || p.CardBack == 158

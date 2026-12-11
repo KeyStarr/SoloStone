@@ -21,6 +21,8 @@ public static class NpcWorldRuntime
     private static readonly Dictionary<string, DeckPlan> plans = new Dictionary<string, DeckPlan>(StringComparer.Ordinal);
     public static LadderMatchmaker ClassicRanked { get; private set; }
     public static CasualMatchmaker ClassicCasual { get; private set; }
+    public static LadderMatchmaker WildRanked { get; private set; }
+    public static CasualMatchmaker WildCasual { get; private set; }
     private static Func<string, LocalDeck> classicResolver;
     private static Func<IReadOnlyList<PopulationDeck>> classicPopulation;
     private static Func<string, LocalDeck> deckResolver;
@@ -31,6 +33,7 @@ public static class NpcWorldRuntime
     public static Func<string, string> PendingNpcForDeck { get; private set; }
 
     internal static bool HasClassicOpponents => ClassicRanked != null && ClassicCasual != null;
+    internal static bool HasWildOpponents => WildRanked != null && WildCasual != null;
 
     public static bool Installed { get { return World != null; } }
 
@@ -115,6 +118,7 @@ public static class NpcWorldRuntime
     private static void ClearClassic()
     {
         ClassicRanked = null; ClassicCasual = null; classicResolver = null; classicPopulation = null;
+        WildRanked = null; WildCasual = null;
         NpcWorldHooks.ClassicPopulation = null;
     }
 

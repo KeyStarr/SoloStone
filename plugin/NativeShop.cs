@@ -90,6 +90,11 @@ internal sealed class NativeShopPurchase
                 offeredProducts = offeredProducts.Where(p => !p.IsClassicOffer).ToArray();
                 CatalogueVersion++;
             }
+            if (!FairPackRules.IsKnown(FairPackRules.Wild) && offeredProducts.Any(p => p.IsWildOffer)) {
+                foreach (var wild in offeredProducts.Where(p => p.IsWildOffer)) productMap.Remove(PmtId(wild));
+                offeredProducts = offeredProducts.Where(p => !p.IsWildOffer).ToArray();
+                CatalogueVersion++;
+            }
             return offeredProducts;
         }
     }

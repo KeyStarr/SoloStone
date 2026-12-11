@@ -75,10 +75,11 @@ try {
     Check(!FairPackRules.IsKnown("BE") && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "pre-BE release meta");
     var expectedTypes = new[] { "STANDARD" }.Concat(LocalCardCatalog.PackEligibleSets);
     if (FairPackRules.IsKnown(FairPackRules.Classic)) expectedTypes = expectedTypes.Append(FairPackRules.Classic);
+    if (FairPackRules.IsKnown(FairPackRules.Wild)) expectedTypes = expectedTypes.Append(FairPackRules.Wild);
     Check(FairPackRules.PackTypes.SequenceEqual(expectedTypes), "pack types come from active pool");
-    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
+    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic && type != FairPackRules.Wild) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
         "STANDARD plus five pre-BE sets and newest set agree with pool policy");
-    foreach (var booster in new[] { ("STANDARD", 713), ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982),
+    foreach (var booster in new[] { ("STANDARD", 713), ("WILD", 714), ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982),
         ("TIME_TRAVEL", 989), ("CATACLYSM", 1030), ("ESCAPEFROM_VIOLET_HOLD", 1047) })
         Check(FairPackRules.NativeBoosterId(booster.Item1) == booster.Item2, "pinned booster ID " + booster.Item1);
     foreach (string type in FairPackRules.PackTypes)

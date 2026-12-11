@@ -20,6 +20,15 @@
       "Description": "Five Classic cards with at least one Rare or better."
     },
     {
+      "Id": "pack-wild",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "WILD",
+      "Description": "Five Wild cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-emerald-dream",
       "Kind": "Pack",
       "Price": 100,

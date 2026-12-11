@@ -11,7 +11,7 @@ internal static class CraftingChecks
     internal static void Run()
     {
         foreach (var price in new[] { ("CATA_452", 40, 20), ("EDR_001", 100, 50),
-            ("CATA_493", 400, 200), ("CATA_458", 1600, 800) })
+            ("CATA_493", 400, 200), ("CATA_458", 1600, 800), ("GVG_001", 40, 20), ("GVG_110", 1600, 800) })
             Check(LocalCrafting.TryGetPrice(price.Item1, out int buy, out int sell)
                 && buy == price.Item2 && sell == price.Item3, "normal rarity prices: " + price.Item1 + " (" + LocalCrafting.GetIneligibility(price.Item1) + ")");
         // Owner 2026-10-30: Fabled primaries and sideboard owners are ordinary craftable legendaries; companions are not.
@@ -25,7 +25,7 @@ internal static class CraftingChecks
             ("CS3_038", CraftIneligibility.CoreCard),
             ("CS2_029", CraftIneligibility.FreeCard),
             ("EX1_007", CraftIneligibility.FreeCard),
-            ("GVG_001", CraftIneligibility.NotInCraftableSets),
+            ("GVG_054", CraftIneligibility.NotInCraftableSets),
             ("EX1_008", CraftIneligibility.NotInCraftableSets),
             ("HERO_08", CraftIneligibility.HeroOrNonCard),
             ("CS2_034", CraftIneligibility.HeroOrNonCard),
@@ -103,7 +103,7 @@ internal static class CraftingChecks
 
         view = new CraftLedgerView { Dust = 17,
             Counts = new Dictionary<string, int> { ["CATA_452"] = 5, ["CATA_458"] = 3, ["EDR_001"] = 2,
-                ["CS2_029"] = 8, ["CORE_EX1_012"] = 9, ["GVG_001"] = 7, ["NO_SUCH_CARD"] = 5, ["CATA_EVENT_000"] = 5, ["BE_036"] = 5 },
+                ["CS2_029"] = 8, ["CORE_EX1_012"] = 9, ["GVG_054"] = 7, ["NO_SUCH_CARD"] = 5, ["CATA_EVENT_000"] = 5, ["BE_036"] = 5 },
             Acquired = new Dictionary<string, int> { ["CATA_452"] = 2, ["CATA_458"] = 1 } };
         plan = LocalCrafting.PlanMassDisenchant(view);
         Check(plan.Ok && plan.DustDelta == 1660 && plan.Cards.Count == 2, "mass credits eligible extras once");

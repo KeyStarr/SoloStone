@@ -1,0 +1,197 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+
+internal static partial class Program
+{
+    private static void WildProfileProof()
+    {
+        var temp = Directory.CreateTempSubdirectory("wild-profile-");
+        try { VerifyWildProfile(Path.Combine(temp.FullName, "save.xml")); }
+        finally { temp.Delete(true); }
+    }
+
+    private static void VerifyWildProfile(string path)
+    {
+        // 1. Admitted Wild catalog and pack rules.
+        Check(LocalDecks.WildEnabled && FairPackRules.IsKnown(FairPackRules.Wild), "Wild format and pack are active");
+        Check(FairPackRules.NativeBoosterId(FairPackRules.Wild) == 714, "Wild pack uses BoosterDbId.WILD_PACK (714)");
+        Check(FairPackRules.CurrentWildPoolVersion >= 1, "Wild pack has a valid pool version");
+        var pool = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion, 1);
+        Check(pool.Count == 52 && pool.All(c => LocalDecks.IsAdmittedWildCard(c.Id) && LocalDecks.IsLegalWildCard(c.Id)),
+            "Wave-1 Wild pack pool matches 52 launch candidates");
+        Check(!LocalDecks.IsLegalWildCard("GVG_054") && !LocalDecks.IsLegalWildCard("VAN_CS2_029"),
+            "Unadmitted Wild cards and Classic VAN_ cards are excluded from Wild legality");
+        Check(LocalDecks.IsLegalWildCard("CORE_CS2_029") && LocalDecks.IsLegalWildCard("GVG_001"),
+            "Standard Core and admitted Wild cards are legal in Wild");
+
+        // Mech Mage launch deck: 24 Wild (12 pairs) + 6 Core (3 pairs) = 30 cards.
+        string[] mechMagePairs = {
+            "GVG_001", "GVG_002", "GVG_006", "GVG_013", "GVG_078", "GVG_084",
+            "GVG_091", "GVG_093", "GVG_094", "GVG_102", "GVG_106", "AT_096",
+            "CORE_GVG_085", "CORE_CS2_023", "CORE_CS2_029"
+        };
+        string[] mechMageCards = mechMagePairs.SelectMany(id => new[] { id, id }).ToArray();
+        Check(mechMageCards.Length == 30, "Mech Mage deck has 30 cards");
+
+        var options = new ProfileOptions { InfiniteDust = true };
+        long wildDeckId;
+        long convertedDeckId;
+        int wildStars;
+        int standardStars;
+
+        using (var p = new LocalProfile(path, options))
+        {
+            p.CommitChange(next => { next.GoldBalance = 2000; return true; });
+            Check(p.PackCounters.All(row => row.PackType != FairPackRules.Wild),
+                "fresh V20 save lazily creates Wild pack counters only on first opening");
+
+            // 2. Wild Pack purchase, pending reveal with PoolVersion, reload, and completion.
+            var req = Guid.NewGuid().ToString();
+            p.Purchase("pack-wild", 1, 100, req);
+            p.Purchase("pack-wild", 1, 100, req);
+            Check(p.Gold == 1900 && p.PackInventory.Single(row => row.PackType == FairPackRules.Wild).Count == 1,
+                "idempotent Wild pack purchase grants one WILD pack");
+            var stacks = NativeUIProjection.ProjectedPackStacks(
+                p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
+            Check(stacks.Single(s => s.boosterId == 714).count == 1 && NativeUIProjection.PackTypeForBooster(714) == FairPackRules.Wild,
+                "Wild pack projects on BoosterDbId 714");
+            var opened = p.BeginNativePack(FairPackRules.Wild);
+            Check(opened.PackType == FairPackRules.Wild && opened.PoolVersion == FairPackRules.CurrentWildPoolVersion
+                && opened.Cards.Count == 5 && opened.Cards.All(c => LocalDecks.IsAdmittedWildCard(c.Id)),
+                "Wild pack stamps current PoolVersion and draws 5 admitted Wild cards");
+        }
+
+        // Reload while Wild pack reveal is pending to prove deterministic PoolVersion validation across restart.
+        using (var p = new LocalProfile(path, options))
+        {
+            Check(p.PackRevealPending && p.LastPack.PackType == FairPackRules.Wild
+                && p.LastPack.PoolVersion == FairPackRules.CurrentWildPoolVersion,
+                "pending Wild pack reveal survives restart and passes deterministic validation");
+            p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
+            Check(!p.PackRevealPending, "Wild pack reveal completes cleanly");
+
+            // 3. Wild crafting + Golden upgrade + refusal of unadmitted Wild card.
+            var ledger = new LocalCraftingLedger(p);
+            Check(ledger.CommitBatch("GVG_110", CraftDirection.Craft, 1, p.OwnedCount("GVG_110")).Ok
+                && p.OwnedCount("GVG_110") >= 1, "admitted Wild Legendary (Dr. Boom) crafts");
+            Check(!ledger.CommitBatch("GVG_054", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
+            foreach (string id in mechMagePairs.Where(id => !LocalCardCatalog.IsCore(id)))
+            {
+                int need = Math.Max(0, 2 - p.OwnedCount(id));
+                if (need > 0) Check(ledger.CommitBatch(id, CraftDirection.Craft, need, p.OwnedCount(id)).Ok, "craft Mech Mage card: " + id);
+            }
+            Check(LocalCrafting.CommitUpgrade(p, "GVG_001", 1, p.OwnedCount("GVG_001"), p.OwnedCount("GVG_001", 1)).Ok
+                && p.OwnedCount("GVG_001", 1) >= 1, "admitted Wild Golden upgrade succeeds");
+
+            // 4. Create Wild deck, convert Standard <-> Wild preserving Golden premium, and Wild deck code import.
+            var created = p.CreateDraft("Mech Mage", "HERO_08", LocalProfile.WildFormat);
+            wildDeckId = created.Id;
+            p.SaveDraft(wildDeckId, "Mech Mage", "HERO_08", mechMageCards, created.SortOrder, format: LocalProfile.WildFormat);
+            Check(p.GetDraft(wildDeckId).Format == LocalProfile.WildFormat && p.IsDeckComplete(wildDeckId)
+                && p.WildCards(wildDeckId).Count == 0, "Wild Mech Mage deck is saved and complete");
+
+            var stdDraft = p.CreateDraft("Convert Test", "HERO_08", LocalProfile.StandardFormat);
+            convertedDeckId = stdDraft.Id;
+            var premiumCards = new[] { new LocalDeckCard { Id = "GVG_001", Premium = 1 } };
+            p.SavePremiumDraft(convertedDeckId, "Convert Test", "HERO_08", premiumCards, stdDraft.SortOrder, format: LocalProfile.WildFormat);
+            Check(p.GetDraft(convertedDeckId).Format == LocalProfile.WildFormat
+                && p.GetDraft(convertedDeckId).CardEntries.Single().Premium == 1,
+                "converting draft to Wild preserves Golden premium");
+            p.SaveDraftCosmetics(convertedDeckId, "Convert Test Renamed", null, LocalProfile.WildFormat);
+            Check(p.GetDraft(convertedDeckId).Format == LocalProfile.WildFormat
+                && p.GetDraft(convertedDeckId).CardEntries.Single().Premium == 1,
+                "SaveDraftCosmetics preserves Wild format and Golden premium");
+
+            var wildCode = NativeDeckCodeImport.Plan("HERO_08", "Imported Mech Mage", null,
+                mechMagePairs.Select(id => (id, 2)), null, classic: false, wild: true);
+            Check(wildCode.IsWild && wildCode.Dropped == 0 && wildCode.Cards.Count == 30,
+                "Wild deck code imports all 30 Mech Mage cards cleanly");
+            var imported = p.CreateDraftFromCode(wildCode.Name, wildCode.Hero, wildCode.Cards, wildCode.Sideboards, LocalProfile.WildFormat);
+            Check(imported.Format == LocalProfile.WildFormat && p.IsDeckComplete(imported.Id),
+                "imported Wild deck code creates a complete Wild draft");
+
+            // 5. Wild Ranked & Casual match isolation + Wild milestones + Wild generation pool.
+            standardStars = p.Ladder.StarIndex;
+            p.SetPreferredPlayMode(false, LocalProfile.WildFormat);
+            Check(p.IsWildPreferred && !p.PrefersCasual && !p.IsClassicPreferred, "Wild Ranked preference saved");
+
+            var wildDeck = LocalProfile.PlayableDeck("Mech Mage", "HERO_08", mechMageCards, null, LocalProfile.WildFormat);
+            var wildMatch = new NativeMatch((_, __) => { }, wildDeck, "priest", 42) { IsWild = true };
+            wildMatch.Start();
+            Check(wildMatch.Game.PoolFormat == GenerationFormat.Wild, "Wild match runs with GenerationFormat.Wild pool");
+            var matchPool = Cards.RandomPool(wildMatch.Game, PoolDestination.Hand);
+            Check(matchPool.All.Any(c => c.Id == "GVG_001") && !matchPool.All.Any(c => c.Id == "GVG_054"),
+                "Wild match random pool contains admitted Wild cards and excludes unadmitted ones");
+
+            var ranked = p.Begin("custom:" + wildDeckId, "priest", 42, null, null, null, CasualRules.WildRanked);
+            p.Settle(ranked.Id, "Won", 8, false);
+            p.AcknowledgeRewardPresentation(ranked.Id);
+            wildStars = p.WildLadder.StarIndex;
+            Check(wildStars > 0 && p.Ladder.StarIndex == standardStars && p.ClassicLadder.StarIndex == 0
+                && p.WildRankedHistory.Count == 1 && p.RankedHistory.Count == 0,
+                "Wild Ranked advances WildLadder without touching Standard or Classic ladders");
+
+            var casual = p.Begin("custom:" + wildDeckId, "priest", 43, null, null, null, CasualRules.WildMode);
+            p.Settle(casual.Id, "Won", 8, false);
+            p.AcknowledgeRewardPresentation(casual.Id);
+            Check(p.WildLadder.StarIndex == wildStars && p.WildCasualHistory.Count == 1 && p.CasualHistory.Count == 0,
+                "Wild Casual updates WildCasualHistory without moving WildLadder or Standard Casual");
+        }
+
+        // 6. Reload persistence & V19 -> V20 migration with backup.
+        using (var p = new LocalProfile(path, options))
+        {
+            Check(p.IsWildPreferred && !p.PrefersCasual && p.WildLadder.StarIndex == wildStars
+                && p.Ladder.StarIndex == standardStars && p.GetDraft(wildDeckId).Format == LocalProfile.WildFormat
+                && p.IsDeckComplete(wildDeckId) && p.WildCasualHistory.Count == 1,
+                "Wild profile state persists cleanly across reload");
+        }
+
+        string v19Path = Path.Combine(Path.GetDirectoryName(path), "v19.xml");
+        using (var fresh = new LocalProfile(v19Path, options))
+        {
+            fresh.CommitChange(next => { next.GoldBalance = 500; return true; });
+            fresh.Purchase("pack-standard", 1, 100, "v19-std-pack");
+            fresh.BeginNativePack(FairPackRules.Standard);
+        }
+        var v19Doc = XDocument.Load(v19Path);
+        v19Doc.Root.Element("Version").Value = "19";
+        v19Doc.Save(v19Path);
+        byte[] v19Bytes = File.ReadAllBytes(v19Path);
+        using (var upgraded = new LocalProfile(v19Path, options))
+        {
+            Check(upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
+                && XDocument.Load(v19Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
+                "V19 save with pending Standard pack reveal upgrades cleanly to V20");
+        }
+        Check(File.ReadAllBytes(v19Path + ".v19.bak").SequenceEqual(v19Bytes), "V19 upgrade writes byte-exact backup");
+
+        // 7. Tamper rejection: corrupt WildLadderState & invalid Wild PoolVersion.
+        string corruptLadder = Path.Combine(Path.GetDirectoryName(path), "corrupt-wild-ladder.xml");
+        File.Copy(path, corruptLadder);
+        var badLadder = XDocument.Load(corruptLadder);
+        badLadder.Descendants("WildLadderState").Single().Element("StarIndex").Value = "99";
+        badLadder.Save(corruptLadder);
+        bool rejectedLadder = false;
+        try { using var ignored = new LocalProfile(corruptLadder, options); }
+        catch (InvalidOperationException) { rejectedLadder = true; }
+        Check(rejectedLadder, "corrupt WildLadderState is rejected on load");
+
+        string corruptPool = Path.Combine(Path.GetDirectoryName(path), "corrupt-wild-pool.xml");
+        File.Copy(path, corruptPool);
+        var badPool = XDocument.Load(corruptPool);
+        badPool.Descendants("LastPack").Single().Element("PoolVersion").Value = "99";
+        badPool.Save(corruptPool);
+        bool rejectedPool = false;
+        try { using var ignored = new LocalProfile(corruptPool, options); }
+        catch (InvalidOperationException) { rejectedPool = true; }
+        Check(rejectedPool, "unknown Wild PoolVersion in LastPack is rejected on load");
+
+        Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19->V20 upgrade, tamper rejection");
+    }
+}

@@ -49,7 +49,12 @@ internal static partial class NativeUIProbe
             return false;
         }
         if (__0 == FormatType.FT_STANDARD) return AnswerWild(__1, wild => !wild, ref __result);
-        if (__0 == FormatType.FT_WILD) return AnswerWild(__1, wild => true, ref __result);
+        if (__0 == FormatType.FT_WILD)
+        {
+            if (!active || __1 == null) return true;
+            __result = LocalDecks.IsLegalWildCard(__1.GetCardId());
+            return false;
+        }
         return true;
     }
 

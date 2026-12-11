@@ -39,24 +39,26 @@ public sealed class LocalDeck
         var rows = (selections ?? Enumerable.Empty<LocalSideboard>()).ToArray();
         LocalDecks.ValidateNativeSave(cards, rows, complete);
         var next = rows.ToDictionary(row => row.Source, row => row.Cards.ToArray());
-        if (Id == "custom" && !allowInactive && next.SelectMany(row => row.Value).Any(id => !LocalCardCatalog.InActiveMeta(Cards.FromId(id))))
+        if (Id == "custom" && !allowInactive && !IsWild && next.SelectMany(row => row.Value).Any(id => !LocalCardCatalog.InActiveMeta(Cards.FromId(id))))
             throw new InvalidOperationException("Sideboard card is outside the active meta.");
         sideboards = next;
         return this;
     }
     public List<string> CardIds => cards.ToList();
     internal bool IsClassic { get; }
+    internal bool IsWild { get; }
     internal LocalDeck(string id, string name, string hero, string opponent, string strategy, DeckStyle style,
-        string[] pairs, string[] singles = null, string source = null, bool classic = false)
+        string[] pairs, string[] singles = null, string source = null, bool classic = false, bool wild = false)
     {
         Id = id; Name = name; Hero = hero; Opponent = opponent; Strategy = strategy; Style = style; Source = source;
         IsClassic = classic;
+        IsWild = wild;
         cards = pairs.SelectMany(card => new[] { card, card }).Concat(singles ?? new string[0]).ToArray();
         LocalDecks.ValidateFabled(cards);
     }
-    internal LocalDeck(string name, string hero, string[] cardIds, bool classic = false)
+    internal LocalDeck(string name, string hero, string[] cardIds, bool classic = false, bool wild = false)
     {
-        IsClassic = classic; Id = "custom"; Name = name; Hero = hero; Opponent = "Custom deck"; Strategy = "Custom deck";
+        IsClassic = classic; IsWild = wild; Id = "custom"; Name = name; Hero = hero; Opponent = "Custom deck"; Strategy = "Custom deck";
         Style = DeckStyle.Value; Source = null; cards = cardIds.ToArray();
         LocalDecks.ValidateFabled(cards);
     }
@@ -178,6 +180,34 @@ public static class LocalDecks
     internal static EngineCard StoredCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal)
         && ClassicLedger.Value.TryGetValue(id, out var card) ? card : Cards.FromId(id);
     public static bool IsLegalClassicCard(string id) => ClassicCompatibility.Enabled && id != null && classicIds.Value.Contains(id);
+    private static readonly Lazy<EngineCard[]> wildCards = new Lazy<EngineCard[]>(() =>
+#if ENGINE_SOURCE
+        SabberStoneCore.Loader.WildCatalog.AdmittedIds.Select(Cards.FromId).Where(c => c != null).ToArray()
+#else
+        Array.Empty<EngineCard>()
+#endif
+    );
+    private static readonly Lazy<HashSet<string>> wildIds = new Lazy<HashSet<string>>(() =>
+        new HashSet<string>(WildCards.Value.Select(c => c.Id), StringComparer.Ordinal));
+    internal static Lazy<EngineCard[]> WildCards => wildCards;
+    public static bool IsAdmittedWildCard(string id) => id != null && wildIds.Value.Contains(id);
+    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id) && (LocalCardCatalog.IsStandardId(id) || IsAdmittedWildCard(id));
+    internal static bool WildEnabled => WildCards.Value.Length != 0;
+    internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete)
+    {
+        if (ids == null) throw new ArgumentNullException(nameof(ids));
+        var rows = (boards ?? Enumerable.Empty<LocalSideboard>()).ToArray();
+        if (ids.Any(StoredClassicCard) || rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>()).Any(StoredClassicCard))
+            throw new InvalidOperationException("Classic cards require a Classic deck.");
+        var allIds = ids.Concat(rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>())).ToArray();
+        if (allIds.Any(id => !IsLegalWildCard(id)))
+            throw new InvalidOperationException("Card is not admitted for Wild play.");
+        var allowed = allIds.Distinct(StringComparer.Ordinal).ToArray();
+        var deck = CreateCustom(name, hero, ids, PlayerHeroes, allowed, complete, classic: false, wild: true);
+        if (!LocalCardCatalog.WithinCopyLimits(allIds))
+            throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
+        return deck.WithSideboards(rows, complete, allowInactive: true);
+    }
     public static IReadOnlyList<LocalDeck> ClassicStarters => ClassicCompatibility.Enabled ? classicStarters.Value : Array.Empty<LocalDeck>();
     private static readonly Lazy<LocalDeck[]> classicStarters = new Lazy<LocalDeck[]>(() =>
         ClassicCards.Value.Length == 0 ? Array.Empty<LocalDeck>() : ClassicHeroes.Select(hero => {
@@ -1324,7 +1354,7 @@ public static class LocalDecks
         CreateCustom(name, hero, ids, heroes, knownCards.Select(card => card.Id), requireComplete);
 
     private static LocalDeck CreateCustom(string name, string hero, IEnumerable<string> ids,
-        IEnumerable<string> heroes, IEnumerable<string> knownIds, bool requireComplete, bool allowStoredCopyOverflow = false, bool classic = false)
+        IEnumerable<string> heroes, IEnumerable<string> knownIds, bool requireComplete, bool allowStoredCopyOverflow = false, bool classic = false, bool wild = false)
     {
         if (!ValidDeckName(name))
             throw new ArgumentException("Deck name must contain 1 to 32 visible characters.");
@@ -1346,7 +1376,7 @@ public static class LocalDecks
             throw new InvalidOperationException("Deck exceeds the playable copy limit.");
         if (!classic && !allowStoredCopyOverflow && !LocalCardCatalog.WithinCopyLimits(cardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
-        return new LocalDeck(name, hero, cardIds, classic);
+        return new LocalDeck(name, hero, cardIds, classic, wild);
     }
 
     // The vendor enum lacks Demon Hunter; stored heroes need no loaded definition.

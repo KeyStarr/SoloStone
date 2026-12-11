@@ -606,6 +606,7 @@ internal static partial class ClientBridge
         EnsureCanStart();
         if (prepared.Match.IsClassic != (record.Mode == CasualRules.ClassicMode || record.Mode == CasualRules.ClassicRanked))
             throw new InvalidOperationException("The selected deck and pending match formats differ.");
+        if (CasualRules.IsWild(record.Mode)) prepared.Match.IsWild = true;
         LocalDeck player = prepared.Player;
         match?.StopNpc();
         playtestRecord?.Dispose();
@@ -626,6 +627,10 @@ internal static partial class ClientBridge
                 match.DebugScenarioLog = line => log.LogInfo(line);
             }
 #endif
+            var formatLadder = CasualRules.IsClassic(record.Mode) ? LocalLadder.Profile?.ClassicLadder
+                : CasualRules.IsWild(record.Mode) ? LocalLadder.Profile?.WildLadder : LocalLadder.Profile?.Ladder;
+            int formatStarIndex = formatLadder?.StarIndex ?? 0;
+            double formatRating = formatLadder?.Rating ?? 0;
             // The NPC's own cosmetic pet (PROPOSED, docs/design/npc-pets.md): wire-only, never recorded or settled. Options > Show
             // Opponents' Pets off starts the match without it (NativeOpponentPetsOption.Gate).
             try
@@ -634,8 +639,7 @@ internal static partial class ClientBridge
 #if ENGINE_SOURCE
                 ownedPet = scenario?.NpcPet; // debug scenario npcPet: the NPC owns this pet this match
 #endif
-                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                    LocalLadder.Profile?.Ladder.Rating ?? 0)?.CardId;
+                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, formatStarIndex, formatRating)?.CardId;
                 match.OpponentPetCard = NativeOpponentPetsOption.Gate(ownedPet);
             }
             catch (Exception error) { match.OpponentPetCard = NativeOpponentPetsOption.Gate(null); log.LogWarning("NPC pet unavailable: " + error.Message); }
@@ -643,8 +647,7 @@ internal static partial class ClientBridge
             // Casual has no medal, so the player's ladder rank (NpcPremiums.SeatStarIndex).
             if (!string.IsNullOrEmpty(record.NpcId) && record.NpcRating is double npcRating)
                 match.OpponentPremiumSeat = new NpcPremiumSeat(record.NpcId, record.NpcDeckId ?? record.Opponent,
-                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                        LocalLadder.Profile?.Ladder.Rating ?? 0), LocalLadder.Profile?.Ladder.StarIndex ?? 0),
+                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, formatStarIndex, formatRating), formatStarIndex),
                     NpcWorldRuntime.World?.Find(record.NpcId)?.PersonalityId);
             if (playtest != null)
             {
@@ -775,7 +778,8 @@ internal static partial class ClientBridge
         var manager = GameMgr.Get();
         Set(manager, "m_gameType", GameType.GT_VS_AI);
         Set(manager, "m_nextGameType", GameType.GT_VS_AI);
-        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC : PegasusShared.FormatType.FT_STANDARD);
+        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC
+            : match.IsWild ? PegasusShared.FormatType.FT_WILD : PegasusShared.FormatType.FT_STANDARD);
         // An encounter may name a mission (e.g. 2663, Dungeon Run): the client then builds that mission's game entity.
         Set(manager, "m_nextMissionId", match.ActiveEncounter?.MissionId ?? 0);
         if (nativeMatchmaking) NativeMatchmaking.Begin(match.IsClassic);

@@ -14,6 +14,7 @@ public sealed class DeckRecipe
     public string Id, Name, Class, Hero, Archetype, Role, Difficulty, Preview;
     public string Format; // Null = Standard, LocalProfile.ClassicFormat ("Classic") = Classic.
     public bool IsClassic => string.Equals(Format, LocalProfile.ClassicFormat, StringComparison.Ordinal);
+    public bool IsWild => string.Equals(Format, LocalProfile.WildFormat, StringComparison.Ordinal);
     // Shop label (owner 2026-10-29): Tag "meta" (researched core list) or "fan" (fan favourite) and the play style.
     // Research names the data/research/meta-decks archetype this list comes from (null for lists kept from earlier research).
     public string Tag, Style, Research;

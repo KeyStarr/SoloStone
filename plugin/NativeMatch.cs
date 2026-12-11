@@ -556,7 +556,7 @@ public sealed class NativeMatch
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         playerDeck = LocalProfile.PlayableDeck(player.Name, player.Hero, player.CardIds,
-            player.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), player.IsClassic ? LocalProfile.ClassicFormat : null);
+            player.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), player.IsClassic ? LocalProfile.ClassicFormat : player.IsWild ? LocalProfile.WildFormat : null);
         opponentDeck = LocalDecks.Get(opponent);
         playerHero = ResolveHero(playerDeck.Hero);
         playerCards = playerDeck.Build();
@@ -724,6 +724,8 @@ public sealed class NativeMatch
     public string EngineStartOpponentHero { get; private set; }
     public string EngineStartCards { get; private set; }
     internal bool IsClassic => playerDeck?.IsClassic == true;
+    internal bool IsWild { get; set; }
+    private bool WildMatch => !IsClassic && (IsWild || playerDeck?.IsWild == true);
     public int EngineStartCount { get; private set; }
     public int Seed => seed;
     // The pending record supplies this on launch/replay; null rolls only for a new standalone match.
@@ -974,9 +976,9 @@ public sealed class NativeMatch
                 SkipMulligan = false,
 #if ENGINE_SOURCE
                 EnableCorpses = !classic,
-                // The live match is FT_WILD (the client shows the format), but random effects play the Standard pool; an
-                // encounter (a run's boss fight, a debug scenario's boss keys) plays the Wild pool its legacy cards come from.
-                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : setup != null ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
+                // The live match is FT_WILD (the client shows the format), but Standard matches play the Standard pool;
+                // Wild matches and encounters (a run's boss fight, a debug scenario's boss keys) play the Wild pool.
+                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : (setup != null || WildMatch) ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
                 Player1Sideboards = setup != null && setup.ReplacesPlayerDeck ? null : playerDeck?.Sideboards,
                 Player2Sideboards = setup != null && setup.ReplacesNpcDeck ? null : opponentDeck?.Sideboards,
                 Player1StartingHealth = setup?.PlayerStartingHealth ?? 0,
