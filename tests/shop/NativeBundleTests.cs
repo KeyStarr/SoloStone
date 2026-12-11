@@ -90,7 +90,7 @@ partial class NativeBundleHarness
             foreach (string style in new[] { "standard", "standardsingle" }) {
                 NativeShopLayout.DeckRowStyle = style;
                 // Mix a Deck-only offer and a lone Recipe among Rogue's remaining Deck/Recipe offerings.
-                var meta = NativeShopDecks.ShopOrder(library.Where(r => r.Hero == "HERO_03" && r.Tag == "meta")).ToArray();
+                var meta = RecipeLibrary.ShopOrder(library.Where(r => r.Hero == "HERO_03" && r.Tag == "meta")).ToArray();
                 string missing = meta[0].Id, loneRecipe = meta[1].Id;
                 NativeShopPurchase.Seed(p => original.Contains(p.Id) && (p.Kind == "Deck" || p.Kind == "Recipe")
                     && library.Single(r => r.Id == p.RecipeId).Hero == "HERO_03" && !(p.Kind == "Recipe" && p.RecipeId == missing)
@@ -199,7 +199,7 @@ partial class NativeBundleHarness
                     // Every deck section carries the native divider style, including the first (handled by the iterator patch).
                     check(chunks.All(s => s.Attributes.TryGetValue("divider_options", out var d) && d == NativeShopLayout.DeckHeaders),
                         "deck group header divider on every deck section");
-                    var expected = NativeShopDecks.ShopOrder(library.Where(r => (classicSub ? r.IsClassic : !r.IsClassic && r.Hero == hero) && r.Tag == group.Item1))
+                    var expected = RecipeLibrary.ShopOrder(library.Where(r => (classicSub ? r.IsClassic : !r.IsClassic && r.Hero == hero) && r.Tag == group.Item1))
                         .SelectMany(r => Tiles(r.Id)).ToArray();
                     check(chunks.SelectMany(s => s.ProductOrder).Select(p => NativeShopPurchase.Product(p.Item1).Id).SequenceEqual(expected.Select(p => p.Id)),
                         subs[i].InternalName + ": " + group.Item2 + " ordered Deck tiles or lone Recipes");

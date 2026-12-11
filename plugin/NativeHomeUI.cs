@@ -79,15 +79,7 @@ internal static class NativeHomeUI
     // Native Journal labels read "Journal"/"Quest Log"; the slot opens Feats, so it says so.
     private static void LabelFeats(Box box, Action<string> report)
     {
-        // Offline the retail drawer logic hides the Journal widget (no journal data); show it whenever the drawer is up.
-        var widget = box.m_journalButtonWidget;
-        var template = (widget as WidgetInstance)?.Widget as WidgetTemplate;
-        if (widget != null && template != null && template.IsDesiredHidden && DrawerFeatsVisible(box))
-        {
-            widget.Show();
-            widget.TriggerEvent("ENABLE_INTERACTION");
-            report?.Invoke("NATIVE_MENU journal widget shown as Feats");
-        }
+        ShowJournalWidget(box, report);
         var journalValues = JournalValues();
         foreach (Component label in DrawerText(box))
         {
@@ -402,6 +394,28 @@ internal static class NativeHomeUI
 
     internal static bool DrawerFeatsVisible(Box box) =>
         DrawerFeatsPresent(box) && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB && box.GetState() == Box.State.HUB_WITH_DRAWER;
+
+    // True while the drawer sits on the HUB screen with its button hierarchy up: the settled HUB_WITH_DRAWER
+    // state and the opening/closing transitions around it, where the drawer buttons stay visible. The Feats
+    // icon follows the drawer through those transitions (#489); off the HUB the retail hide stands (#425: the
+    // standalone widget must not float over other screens).
+    internal static bool DrawerOnHub(Box box) =>
+        DrawerFeatsPresent(box) && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB;
+
+    // Offline the retail drawer logic keeps hiding the Journal widget (no journal data). Counter it whenever the
+    // drawer is on the HUB — also mid-transition, or a mode click hides the icon instantly while the drawer is
+    // still on screen — and re-place it at its slot, so it never reappears at the parked transform. Input is
+    // re-enabled only on the settled drawer state.
+    internal static void ShowJournalWidget(Box box, Action<string> report)
+    {
+        var widget = box?.m_journalButtonWidget;
+        var template = (widget as WidgetInstance)?.Widget as WidgetTemplate;
+        if (widget == null || template == null || !template.IsDesiredHidden || !DrawerOnHub(box)) return;
+        widget.Show();
+        SyncJournalPosition(box);
+        if (DrawerFeatsVisible(box)) widget.TriggerEvent("ENABLE_INTERACTION");
+        report?.Invoke("NATIVE_MENU journal widget shown as Feats");
+    }
 
     internal static void SyncJournalPosition(Box box)
     {
