@@ -82,6 +82,12 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--dungeon-run-presentation-only"))
+        {
+            NativeMatch.ClockFreeBot = true;
+            BarnesDoubledSummon(); DungeonRunPresentationHistory(); PoweredUpGlowTests.DungeonRunGlows();
+            return;
+        }
         if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }

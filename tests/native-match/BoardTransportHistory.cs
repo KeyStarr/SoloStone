@@ -17,6 +17,57 @@ using TransportFixtures::TransportInvariants;
 
 internal static partial class Program
 {
+    [GroupProof("barnes-doubled-summon", ProofKind.Native)]
+    private static void BarnesDoubledSummon()
+    {
+        var (capture, match) = ChoiceRetirementMatch(CardClass.ROGUE);
+        var player = match.Game.Player1;
+        var boss = player.Opponent;
+        Cards.FromId("LOOTA_BOSS_17p").Power.Aura.Activate(boss.Hero.HeroPower);
+        foreach (var card in player.DeckZone.ToArray()) player.SetasideZone.Add(player.DeckZone.Remove(card));
+        var original = EngineEntity.FromCard(player, Cards.FromId("EX1_162"), zone: player.DeckZone);
+        var barnes = (Minion)EngineEntity.FromCard(player, Cards.FromId("KAR_114"), zone: player.HandZone);
+        LeaveBoardSummon(match, player, "CS2_182");
+        FlushFieldHistory(match);
+        int cursor = capture.Packets.Count;
+        SendBoardTransportOption(match, capture, barnes, 1);
+        var wolves = player.BoardZone.Where(minion => minion.Card.Id == original.Card.Id).ToArray();
+        Check(wolves.Length == 2 && original.Zone == player.DeckZone, "Jin'zo doubles Barnes without recruiting the original");
+        var history = History(capture, cursor);
+        var battlecries = history.Where(row => row.HasPowerStart && row.PowerStart.Source == barnes.Id
+            && row.PowerStart.Type == HistoryBlock.Type.POWER).Select(row => row.PowerStart).ToArray();
+        Check(battlecries.Select(start => start.EffectIndex).SequenceEqual(new[] { 0, 1 }),
+            "first copy uses Barnes FX and second uses the standard spawn");
+        foreach (var wolf in wolves)
+        {
+            var full = history.Single(row => row.HasFullEntity && SnapshotEntity(row) == wolf.Id);
+            Check(SnapshotName(full) == "EX1_162" && SnapshotTag(full, GameTag.ZONE) == (int)EngineZone.PLAY
+                && SnapshotTag(full, GameTag.ZONE_POSITION) == wolf.ZonePosition + 1
+                && SnapshotTag(full, GameTag.HEALTH) == 1, "each wolf has its own named 1-health board creation and slot");
+        }
+        CheckDroppedBoardActor(capture, cursor, barnes, 1);
+        CheckPlayAdmission(capture, "doubled Barnes");
+        InvokeProcess(match, EndTurnTask.Any(player));
+        FlushFieldHistory(match);
+        boss.BaseMana = 10;
+        boss.UsedMana = 0;
+        var tech = (Minion)EngineEntity.FromCard(boss, Cards.FromId("EX1_085"), zone: boss.HandZone);
+        FlushFieldHistory(match);
+        InvokeProcess(match, PlayCardTask.MinionTarget(boss, tech, wolves[1]));
+        FlushFieldHistory(match);
+        Check(wolves[1].Zone == boss.BoardZone && wolves[0].Zone == player.BoardZone,
+            "Mind Control Tech steals the second copy only");
+        var client = BoardActorInvariant.ClientCards(capture.HistorySnapshots());
+        Check(client.Contains((wolves[1].Id, "EX1_162", (int)EngineZone.PLAY, boss.PlayerId))
+            && client.Contains((wolves[0].Id, "EX1_162", (int)EngineZone.PLAY, player.PlayerId)), "client moves the existing second wolf");
+        InvokeProcess(match, EndTurnTask.Any(boss));
+        FlushFieldHistory(match);
+        Check(match.Game.CurrentPlayer == player, "turn returns to the player after the transfer");
+        CheckPlayAdmission(capture, "Mind Control Tech after doubled Barnes");
+        capture.SerializeAll();
+        Console.WriteLine("PASS doubled Barnes and Mind Control Tech transfer");
+    }
+
     [GroupProof("after-play-board-actors", ProofKind.Native)]
     private static void AfterPlayBoardActors()
     {

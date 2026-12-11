@@ -366,7 +366,8 @@ internal static partial class Program
             var shown = capture.Packets.Where(p => p.Id == 17).Select(p => (EntityChoices)p.Message).Last(c => c.PlayerId == bot.PlayerId);
             Check(shown.Id == match.OpposingChoiceId && shown.Source == source.Id && shown.Entities.Count == 3, name + ": three offers from the source");
             Check(!GuessTargets(capture, 0).Any(), name + ": no guess result before the pick");
-            int engineOffer = match.EngineReturnId(shown.Entities[pick]);
+            var offers = bot.Choice.Choices.ToArray();
+            int engineOffer = offers[pick];
             int cursor = capture.Packets.Count;
             InvokeProcess(match, ChooseTask.Pick(bot, engineOffer));
             FlushFieldHistory(match);
@@ -388,8 +389,7 @@ internal static partial class Program
             int rowPacket = capture.Packets.FindIndex(cursor, p => p.Id == 19 && ((PowerHistory)p.Message).List.Any(r => r.HasMetaData && r.MetaData.Type == HistoryMeta.Type.TARGET
                 && r.MetaData.Info.Count == 1 && shown.Entities.Contains(r.MetaData.Info[0])));
             Check(rowPacket > chosenAt, name + ": the row follows EntitiesChosen (row packet " + rowPacket + ", EntitiesChosen " + chosenAt + ")");
-            int named = match.EngineReturnId(targets[0].MetaData.Info[0]);
-            var offers = shown.Entities.Select(match.EngineReturnId).ToList();
+            int named = offers[shown.Entities.IndexOf(targets[0].MetaData.Info[0])];
             if (card == "TIME_041")
             {
                 int correct = offers.FirstOrDefault(id => game.IdEntityDic[id][DiscoverRealRules.CorrectAnswer] == 1);
@@ -439,7 +439,7 @@ internal static partial class Program
             var shown = capture.Packets.Where(p => p.Id == 17).Select(p => (EntityChoices)p.Message).Last(c => c.PlayerId == bot.PlayerId && c.Source == source.Id);
             // The second choice is already received: only the first one, still unreceived, can hold it.
             if (shownChoices.Count == 1) received.Add(shown.Id);
-            InvokeProcess(match, ChooseTask.Pick(bot, match.EngineReturnId(shown.Entities[0])));
+            InvokeProcess(match, ChooseTask.Pick(bot, bot.Choice.Choices[0]));
             FlushFieldHistory(match);
             shownChoices.Add(shown); sources.Add(source.Id);
         }
@@ -477,7 +477,7 @@ internal static partial class Program
         InvokeProcess(match, bot.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == npcSource.Id));
         FlushFieldHistory(match);
         var npcShown = capture.Packets.Where(p => p.Id == 17).Select(p => (EntityChoices)p.Message).Last(c => c.PlayerId == bot.PlayerId && c.Source == npcSource.Id);
-        InvokeProcess(match, ChooseTask.Pick(bot, match.EngineReturnId(npcShown.Entities[0])));
+        InvokeProcess(match, ChooseTask.Pick(bot, bot.Choice.Choices[0]));
         FlushFieldHistory(match);
         Check(match.DeferredOpposingChosen == 1, "held NPC guess, then human guess: the NPC's EntitiesChosen waits");
         InvokeProcess(match, EndTurnTask.Any(bot));
