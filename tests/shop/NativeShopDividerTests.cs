@@ -41,15 +41,16 @@ partial class NativeBundleHarness
         }
 
         var sections = BuildSections();
-        foreach (var hero in NativeShopTabs.DeckClasses) {
-            var rows = sections.SkipWhile(s => s.InternalName != hero.Id).Skip(1)
+        foreach (var style in NativeShopTabs.DeckStyles) {
+            string subId = "standard_" + style.Style;
+            var rows = sections.SkipWhile(s => s.InternalName != subId).Skip(1)
                 .TakeWhile(s => !s.Attributes.ContainsKey("subtab_id") && !s.Attributes.ContainsKey("tab_id")).ToArray();
             var models = rows.Select(s => new ProductSectionDataModel {
                 SectionId = s.InternalName, DisplayDivder = s.Attributes.ContainsKey("divider_options") }).ToArray();
             check(rows.Length > 0 && rows[0].Label == "Meta" && rows.Count(s => s.Label == "Meta") == 1
-                && rows.Count(s => s.Label == "Fan favourite") == 1, hero.Id + ": exactly one plain Meta and Fan favourite header");
+                && rows.Count(s => s.Label == "Fan favourite") == 1, subId + ": exactly one plain Meta and Fan favourite header");
             check(models.Select((m, i) => ShouldFetchDivider(i == 0 ? null : models[i - 1], m)).All(v => v),
-                hero.Id + ": first Meta and subsequent native headers fetched once each");
+                subId + ": first Meta and subsequent native headers fetched once each");
         }
         foreach (var id in new[] { "local-packs", "local-skins-hero_01", "local-themes-owned", "local-boards-sale", "retail", null }) {
             check(!ShouldFetchDivider(null, new ProductSectionDataModel { SectionId = id, DisplayDivder = true }),

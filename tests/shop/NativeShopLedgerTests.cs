@@ -59,11 +59,11 @@ internal static class NativeShopLedgerTests
         NativeShopPurchase.Seed(null, excluded.Add);
         NativeShopPurchase.Seed(p => p.Kind != "Pack", excluded.Add);
         var noPacks = NativeBundleHarness.BuildSections();
-        check(noPacks[0].InternalName == "decks_1" && !noPacks.Any(s => s.InternalName == "cards" || s.InternalName == "packs"), "omitted packs omit Cards category");
-        foreach (string category in new[] { "decks_1", "decks_2" }) {
+        check(noPacks[0].InternalName == "standard" && !noPacks.Any(s => s.InternalName.EndsWith("_packs", StringComparison.Ordinal)), "omitted packs omit pack subtabs");
+        foreach (string category in new[] { "standard", "wild", "classic" }) {
             var subs = noPacks.SkipWhile(s => s.InternalName != category).Skip(1).TakeWhile(s => !s.Attributes.ContainsKey("tab_id"))
                 .Where(s => s.Attributes.ContainsKey("subtab_id")).ToArray();
-            check(subs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, subs.Length)), "omitted packs leave contiguous class subtab order");
+            check(subs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, subs.Length)), "omitted packs leave contiguous format subtab order");
         }
         NativeShopPurchase.Seed(null, excluded.Add);
         var skins = NativeShopPurchase.Products.Where(p => p.Kind == "HeroSkin").ToArray();

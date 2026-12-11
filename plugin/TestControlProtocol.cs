@@ -840,9 +840,10 @@ internal static class UiRules
         "home.store", "shop.buy", "shop.ack", "shop.back", "shop.page.close", "shop.quantity.cancel", "dialog.confirm", "dialog.cancel",
         "shop.kit.use", "shop.kit.full", // #57 deck kit question (NativeShopKitText)
         "shop.amount.more", "shop.amount.less", "shop.amount.type", // Pack quantity stepper and its count (NativeShopAmountText)
-        "shop.tab.cards", "shop.tab.decks_1", "shop.tab.decks_2", "shop.tab.classic", "shop.tab.cosmetics", // Categories (NativeShopTabs.Ids), then their sub-tabs.
-        "shop.tab.packs", "shop.tab.deck_deathknight", "shop.tab.deck_demonhunter", "shop.tab.deck_druid", "shop.tab.deck_hunter", "shop.tab.deck_mage", "shop.tab.deck_paladin",
-        "shop.tab.deck_priest", "shop.tab.deck_rogue", "shop.tab.deck_shaman", "shop.tab.deck_warlock", "shop.tab.deck_warrior", "shop.tab.classic_decks", "shop.tab.hero_skins", "shop.tab.card_backs",
+        "shop.tab.standard", "shop.tab.wild", "shop.tab.classic", "shop.tab.cosmetics", // Categories (NativeShopTabs.Ids), then their sub-tabs.
+        "shop.tab.standard_packs", "shop.tab.standard_aggro", "shop.tab.standard_tempo", "shop.tab.standard_midrange", "shop.tab.standard_control", "shop.tab.standard_combo",
+        "shop.tab.wild_packs", "shop.tab.wild_aggro", "shop.tab.wild_tempo", "shop.tab.wild_midrange", "shop.tab.wild_control", "shop.tab.wild_combo",
+        "shop.tab.classic_packs", "shop.tab.classic_decks", "shop.tab.hero_skins", "shop.tab.card_backs",
         "shop.tab.coin_list", "shop.tab.pet_list", "shop.tab.board_list", "shop.tab.theme_list"
     };
     // Products: exactly the reserved local PMT ranges (packs, card backs, hero skins, recipes, decks) in canonical form.

@@ -548,7 +548,7 @@ internal static class NativeShopTileArt
         if (shop == null) return null;
         var tabs = shop.GetComponentsInChildren<ShopTab>(true);
         Sprite icon = null;
-        foreach (var tab in tabs.OrderBy(t => t.CurrentData?.Id == NativeShopTabs.Cards ? 0 : NativeShopTabs.Ids.Contains(t.CurrentData?.Id) ? 1 : 2))
+        foreach (var tab in tabs.OrderBy(t => t.CurrentData?.Id == NativeShopTabs.Standard ? 0 : NativeShopTabs.Ids.Contains(t.CurrentData?.Id) ? 1 : 2))
         {
             icon = tab.GetComponentsInChildren<SpriteRenderer>(true).FirstOrDefault(r => r.gameObject.name == "BaseIcon" && r.sprite != null)?.sprite;
             if (icon != null) break;
