@@ -76,6 +76,7 @@ namespace SoloStone
             else RequireAbsent(tx.Incoming);
             if (tx.Previous != null) RequireAbsent(tx.Previous);
             Atomic.Save(Path.Combine(root, Pending), record);
+            At("pending");
             Atomic.Save(Journal(root), tx);
             At("journal");
             if (kind != "rollback") {

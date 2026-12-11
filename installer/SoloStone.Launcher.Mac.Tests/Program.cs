@@ -67,6 +67,23 @@ static class Program
             Check(MacInstaller.Recover(root) == null, "recovery idempotent");
         }
     }
+    static void EarlyCrashes(string temp) {
+        foreach (string kind in new[] { "setup", "upgrade", "rollback" })
+        foreach (string step in new[] { "pending", "journal" }) {
+            var r = Fixture(Path.Combine(temp, "early-" + kind + "-" + step));
+            var backup = Backup(r);
+            if (kind == "setup") { Directory.Delete(r.Client, true); File.Delete(Path.Combine(r.Root, "install.json")); }
+            if (kind == "rollback") Fill(r, r.Backup, "backup");
+            MacTransaction.Checkpoint = at => { if (at == step) throw new Crash(); };
+            try { MacTransaction.Begin(r, kind, kind == "setup" ? null : backup); throw new Exception("Expected early crash"); }
+            catch (Crash) { }
+            finally { MacTransaction.Checkpoint = null; }
+            MacInstaller.Recover(r.Root);
+            Check(!File.Exists(MacTransaction.Journal(r.Root)) && !File.Exists(Path.Combine(r.Root, MacTransaction.Pending)), "early metadata recovered");
+            Check(Directory.Exists(r.Client) == (kind != "setup"), "early failure preserves original copy");
+            if (kind == "rollback") Check(Directory.Exists(r.Backup), "unstarted rollback preserves backup");
+        }
+    }
     static void OwnershipAndLease(string temp) {
         var r = Fixture(Path.Combine(temp, "ownership"));
         Put(r.Stage, "unrelated", "keep");
@@ -152,7 +169,7 @@ static class Program
     static int Main() {
         string temp = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "solostone-mac-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        try { LayoutAndRetry(temp); CrashMatrix(temp); OwnershipAndLease(temp); LegacyRecovery(temp); NativeCopy(temp); Console.WriteLine("PASS " + checks + " macOS launcher checks"); return 0; }
+        try { LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp); NativeCopy(temp); Console.WriteLine("PASS " + checks + " macOS launcher checks"); return 0; }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { MacTransaction.Checkpoint = null; Directory.Delete(temp, true); }
     }

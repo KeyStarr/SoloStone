@@ -94,7 +94,10 @@ namespace SoloStone
         public InstallRecord Setup(string source, string target, bool acceptedWarning, Action<int, string, long, long> progress, CancellationToken cancel)
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                MacInstaller.Recover(Root);
                 return MacInstaller.Setup(Root, source, target, acceptedWarning, BundleDir, progress, cancel);
+            }
         }
 
         public MacStatus LoadStatus(bool syncPayload = true)
@@ -165,19 +168,28 @@ namespace SoloStone
         public ClientUpgradeResult UpgradeClient(string source, bool acceptWarning, bool allowNoRollback, Action<string> progress, CancellationToken cancel)
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                MacInstaller.Recover(Root);
                 return MacInstaller.UpgradeClient(Root, source, acceptWarning, allowNoRollback, BundleDir, progress, cancel, Bindings);
+            }
         }
 
         public ClientRollbackResult RollbackClient()
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                MacInstaller.Recover(Root);
                 return MacInstaller.RollbackClient(Root, BundleDir);
+            }
         }
 
         public long DeleteClientBackup()
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                MacInstaller.Recover(Root);
                 return MacInstaller.DeleteClientBackup(Root);
+            }
         }
 
         public int Launch(bool acceptWarning, Action<string> progress)
@@ -193,7 +205,10 @@ namespace SoloStone
         public void Uninstall(bool deleteSaves)
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                MacInstaller.Recover(Root);
                 MacInstaller.Uninstall(Root, deleteSaves);
+            }
         }
     }
 }
