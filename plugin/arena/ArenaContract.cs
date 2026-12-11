@@ -8,7 +8,7 @@ public enum ArenaPhase
 {
     None,          // no run: Begin may start one
     ChoosingHero,  // entry paid, 3 hero offers shown (slot 0)
-    Drafting,      // hero chosen, picks 1..30 in progress (first pick: legendaries)
+    Drafting,      // hero chosen, card picks in progress (first pick: legendaries)
     Ready,         // 30 cards drafted, between matches
     RewardPending, // run ended (12 wins, 3 losses or retire): reward already paid into the save, presentation not yet acknowledged
 }
@@ -28,11 +28,12 @@ public sealed class ArenaView
     public string RunId;             // null when Phase == None
     public int Wins, Losses;
     public int MaxWins = 12, MaxLosses = 3;
-    public int Slot;                 // slot of the pending choice: 0 = hero choice, 1..30 = the card pick being offered; 30 when Ready
+    public int Slot;                 // 0 = hero choice; pending card pick while Drafting; MaxSlot when Ready
     public int MaxSlot = 30;
     public string HeroCardId;        // chosen hero (e.g. "HERO_08"), null before the hero pick
     public List<string> HeroOffers = new List<string>();  // 3 hero card ids while ChoosingHero
     public List<string> Offers = new List<string>();      // 3 card ids for the current pick while Drafting
+    public List<List<string>> OfferPackages = new List<List<string>>(); // companion ids in offer order, when picks include packages
     public List<string> Deck = new List<string>();        // drafted card ids in pick order
     public ArenaReward Reward;       // set while RewardPending
     public List<ArenaReward> RewardTable = new List<ArenaReward>(); // reward per win count 0..MaxWins at the current pace (preview)

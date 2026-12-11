@@ -174,7 +174,7 @@ row M ArenaLandingPageManager StartMatchmaking # Arena prefix target selected th
 row M DraftManager FindGame # Arena prefix target selected through the shared Patch helper
 row M DraftDisplay PlayButtonPress # Arena prefix target selected through the shared Patch helper
 row M DraftManager SetUndergroundState # Arena prefix target selected through the shared Patch helper
-row M DraftManager GetDraftPremium # Arena prefix target selected through the shared Patch helper
+row M DraftManager GetDraftPremium (System.String,System.Int32,System.Int32) # Arena prefix target selected through the shared Patch helper
 row M DraftManager HasAlreadySeenPhaseMessage # Arena prefix target selected through the shared Patch helper
 row M CollectionManager GetHeroPremium (TAG_CLASS) # Arena prefix target selected through the shared Patch helper
 row M DraftManager GetNumTicketsOwned # Arena prefix target selected through the shared Patch helper

@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SabberStoneCore.Enums;
-using SabberStoneCore.Model;
 
 public sealed class ArenaPick
 {
     public List<string> Offers = new List<string>();
     public int Index;
-    internal ArenaPick Copy() => new ArenaPick { Offers = Offers.ToList(), Index = Index };
+    public List<string> PackageCards = new List<string>();
+    public bool ShouldSerializePackageCards() => PackageCards != null && PackageCards.Count != 0;
+    internal ArenaPick Copy() => new ArenaPick { Offers = Offers.ToList(), Index = Index, PackageCards = PackageCards.ToList() };
 }
 
 public sealed class ArenaRun
@@ -26,6 +26,8 @@ public sealed class ArenaRun
     // The offer of the pick in progress, stored when it is generated: a later card-pool or rules change never rerolls it.
     public List<string> PendingOffers = new List<string>();
     public bool ShouldSerializePendingOffers() => PendingOffers != null && PendingOffers.Count != 0;
+    public List<List<string>> PendingPackages = new List<List<string>>();
+    public bool ShouldSerializePendingPackages() => PendingPackages != null && PendingPackages.Count != 0;
     public int Wins, Losses;
     public int EntryGold;
     public string EntryRequestId;
@@ -36,6 +38,7 @@ public sealed class ArenaRun
         RunId = RunId, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
         HeroOffers = HeroOffers.ToList(), Hero = Hero, HeroIndex = HeroIndex,
         Picks = Picks.Select(pick => pick.Copy()).ToList(), Deck = Deck.ToList(), PendingOffers = PendingOffers?.ToList() ?? new List<string>(), Wins = Wins, Losses = Losses,
+        PendingPackages = PendingPackages.Select(package => package.ToList()).ToList(),
         EntryGold = EntryGold, EntryRequestId = EntryRequestId, Reward = CopyReward(Reward), Retired = Retired
     };
 
@@ -60,18 +63,17 @@ public sealed class ArenaRun
 
     internal void End(bool retired, string packType)
     {
-        Retired = retired; Phase = ArenaPhase.RewardPending; PendingOffers = new List<string>();
+        Retired = retired; Phase = ArenaPhase.RewardPending; PendingOffers.Clear(); PendingPackages.Clear();
         Reward = DraftRules.Arena(RulesVersion).Reward(RunId, Wins, GrindTier, packType);
     }
 
-    // Structure only (the legendary-first-pick rule lives in the generator, never in Validate: a card-data rarity fix must not lock a save). Stored offers and rewards are history: they are never recomputed from today's card pool, rules or paces, so an
-    // update that changes any of them can never make a saved run or receipt unloadable. Rules are read for constants only.
+    // Validate the stored draft history without rechecking today's card pool or reward table.
     internal void Validate()
     {
         var rules = DraftRules.Arena(RulesVersion);
         if (!Guid.TryParseExact(RunId, "D", out _) || !ValidRequest(EntryRequestId) || !GrindTiers.IsKnown(GrindTier)
-            || EntryGold <= 0 || HeroOffers == null || Picks == null || Deck == null || PendingOffers == null
-            || !ValidOffer(HeroOffers, rules.OfferSize) || Picks.Count > rules.DeckSize
+            || EntryGold <= 0 || HeroOffers == null || Picks == null || Deck == null || PendingOffers == null || PendingPackages == null
+            || !ValidOffer(HeroOffers, rules.OfferSize) || Picks.Count > rules.MaxSlot || Deck.Count > rules.DeckSize
             || Wins < 0 || Wins > rules.MaxWins || Losses < 0 || Losses > rules.MaxLosses
             || Wins == rules.MaxWins && Losses == rules.MaxLosses
             || Retired && (Wins == rules.MaxWins || Losses == rules.MaxLosses)
@@ -81,18 +83,28 @@ public sealed class ArenaRun
                 || Phase != ArenaPhase.ChoosingHero && Phase != ArenaPhase.RewardPending) Invalid();
         } else if (HeroIndex < 0 || HeroIndex >= rules.OfferSize || Hero != HeroOffers[HeroIndex]
             || Phase == ArenaPhase.ChoosingHero) Invalid();
-        if (Deck.Count != Picks.Count) Invalid();
+        var drafted = new List<string>();
         for (int i = 0; i < Picks.Count; i++) {
             var pick = Picks[i];
-            if (pick == null || pick.Index < 0 || pick.Index >= rules.OfferSize || !ValidOffer(pick.Offers, rules.OfferSize)
-                || Deck[i] != pick.Offers[pick.Index]) Invalid();
+            if (pick == null || pick.Index < 0 || pick.Index >= rules.OfferSize || !ValidOffer(pick.Offers, rules.OfferSize)) Invalid();
+            string chosen = pick.Offers[pick.Index];
+            bool packaged = i == 0 && rules.LegendaryPackageSize > 0;
+            if (packaged ? !rules.MatchesStaticPackage(chosen, Hero, pick.PackageCards) : pick.PackageCards?.Count != 0) Invalid();
+            drafted.Add(chosen);
+            drafted.AddRange(pick.PackageCards);
         }
+        if (!Deck.SequenceEqual(drafted)) Invalid();
+        bool complete = Deck.Count == rules.DeckSize;
         if (Phase == ArenaPhase.Drafting) {
-            if (Hero == null || Picks.Count >= rules.DeckSize || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
-        } else if (PendingOffers.Count != 0) Invalid();
-        if (Phase == ArenaPhase.Ready && Picks.Count != rules.DeckSize
+            if (Hero == null || complete || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
+            int packageSize = Picks.Count == 0 ? rules.LegendaryPackageSize : 0;
+            if (PendingPackages.Count != (packageSize == 0 ? 0 : rules.OfferSize)) Invalid();
+            for (int i = 0; i < PendingPackages.Count; i++)
+                if (!rules.MatchesStaticPackage(PendingOffers[i], Hero, PendingPackages[i])) Invalid();
+        } else if (PendingOffers.Count != 0 || PendingPackages.Count != 0) Invalid();
+        if ((Phase == ArenaPhase.Ready || Phase == ArenaPhase.RewardPending && !Retired) && !complete
             || Phase != ArenaPhase.RewardPending && (Reward != null || Retired || Wins == rules.MaxWins || Losses == rules.MaxLosses)
-            || Picks.Count < rules.DeckSize && (Wins != 0 || Losses != 0)) Invalid();
+            || !complete && (Wins != 0 || Losses != 0)) Invalid();
         if (Phase == ArenaPhase.RewardPending) {
             if (!Retired && Wins != rules.MaxWins && Losses != rules.MaxLosses) Invalid();
             ValidateReward(Reward, RunId, Wins, GrindTier, RulesVersion);

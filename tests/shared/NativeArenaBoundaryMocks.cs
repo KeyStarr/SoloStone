@@ -8,13 +8,32 @@ using PegasusUtil;
 internal static partial class NativeArena
 {
     private static void UpdatePresentation() { }
-    // Production derives this from the pending/last settled match record (plugin/arena/NativeArenaMatch.cs).
+#if !ENGINE_SOURCE
+    // The stub-service suite supplies presentation inputs. Progression compiles the profile-backed partial instead.
+    private static readonly string[] BaseHeroes = { "HERO_01", "HERO_06", "HERO_08" };
     internal static bool ArenaMatchOwned;
     private static bool OwnsArenaMatch() => ArenaMatchOwned;
     internal static Func<string, string> ResolveDisplayHero;
     private static string DisplayHero(string hero) => string.IsNullOrEmpty(hero) ? string.Empty : ResolveDisplayHero?.Invoke(hero) ?? hero;
+    internal static Func<string, string, TAG_PREMIUM> ResolveDisplayHeroPremium;
+    private static TAG_PREMIUM DisplayHeroPremium(string baseHero, string displayHero) =>
+        ResolveDisplayHeroPremium?.Invoke(baseHero, displayHero) ?? TAG_PREMIUM.NORMAL;
+    internal static Func<TAG_CLASS, TAG_PREMIUM> ResolveClassHeroPremium;
+    private static TAG_PREMIUM ClassHeroPremium(TAG_CLASS heroClass) =>
+        ResolveClassHeroPremium?.Invoke(heroClass) ?? TAG_PREMIUM.NORMAL;
+#endif
     private static void Check(bool ok, string message) { if (!ok) throw new Exception("Arena: " + message); }
 }
+
+#if ENGINE_SOURCE
+internal static class LocalLadder { internal static LocalProfile Profile; }
+internal sealed class DefLoader
+{
+    internal static string MissingDefinition;
+    internal static DefLoader Get() => new DefLoader();
+    internal object GetEntityDef(string id) => id == MissingDefinition ? null : id;
+}
+#endif
 
 internal sealed class ManualLogSource { internal void LogInfo(string value) { } internal void LogWarning(string value) { } internal void LogError(string value) { } }
 internal static class Time { internal static int frameCount; internal static float realtimeSinceStartup { get; set; } }
@@ -22,9 +41,10 @@ internal static class NativeUIProbe { internal static bool Active; internal stat
 internal sealed class SceneMgr
 {
     internal enum Mode { HUB, TOURNAMENT, DRAFT, GAMEPLAY }
+    internal static Mode CurrentMode = Mode.DRAFT;
     internal static SceneMgr Get() => new SceneMgr();
     internal static bool IsInitialized() => true;
-    internal Mode GetMode() => Mode.DRAFT;
+    internal Mode GetMode() => CurrentMode;
 }
 internal sealed class DraftDisplay
 {
@@ -56,6 +76,7 @@ internal static class GameUtils
 internal enum DeckType { NORMAL_DECK, DRAFT_DECK }
 internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; }
 internal enum TAG_PREMIUM { NORMAL, GOLDEN }
+internal enum TAG_CLASS { MAGE = 4, WARRIOR = 10, NEUTRAL = 12 }
 internal abstract class RewardData { }
 internal sealed class GoldRewardData(int amount) : RewardData { internal int Amount = amount; }
 internal sealed class ArcaneDustRewardData(int amount) : RewardData { internal int Amount = amount; }
@@ -66,7 +87,11 @@ internal sealed class Network
     internal static Action<int> Receive;
     internal static Network Get() => new Network();
     internal bool FakeHandleType(int id) { Receive(id); return true; }
-    internal sealed class CardChoice { internal NetCache.CardDefinition CardDef; }
+    internal sealed class CardChoice
+    {
+        internal NetCache.CardDefinition CardDef;
+        internal List<NetCache.CardDefinition> PackageCardDefs = new();
+    }
     internal sealed class CardUserData { internal int DbId, Count; internal TAG_PREMIUM Premium; }
     internal sealed class DeckContents { internal long Deck; internal List<CardUserData> Cards = new(); }
     internal sealed class BeginDraft

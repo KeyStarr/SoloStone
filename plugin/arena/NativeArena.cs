@@ -20,8 +20,9 @@ internal static partial class NativeArena
         using (var hash = SHA256.Create())
             return Math.Max(1, BitConverter.ToInt64(hash.ComputeHash(Encoding.UTF8.GetBytes(view.RunId)), 0) & long.MaxValue);
     }
-    // Native slots count the hero as choice zero; the service's own slot remains opaque to the transport.
-    private static int NativeSlot(ArenaView view) => view.Phase == ArenaPhase.None || view.Phase == ArenaPhase.ChoosingHero ? 0 : view.Deck.Count + 1;
+    // The client uses MaxSlot + 1 for a completed draft, and zero for the hero choice.
+    private static int NativeSlot(ArenaView view) => view.HeroCardId == null ? 0
+        : view.Phase == ArenaPhase.Drafting ? view.Slot : view.Slot + 1;
     private sealed class Reply
     {
         internal int Id, Frame;
@@ -108,7 +109,11 @@ internal static partial class NativeArena
         Patch(harmony, typeof(DraftManager), "FindGame", nameof(FindGame));
         Patch(harmony, typeof(DraftDisplay), "PlayButtonPress", nameof(FindGame));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
-        Patch(harmony, typeof(DraftManager), "GetDraftPremium", nameof(NormalPremium));
+        if (AccessTools.Field(typeof(DraftManager), "m_currentSlot")?.FieldType != typeof(int))
+            throw new MissingFieldException(typeof(DraftManager).FullName, "m_currentSlot");
+        harmony.Patch(Required(typeof(DraftManager), "AddCardAndPackageCardsToDeck", new[] { typeof(CollectionDeck), typeof(Network.CardChoice) }),
+            postfix: new HarmonyMethod(typeof(NativeArena), nameof(CountPackageAsOnePick)));
+        Patch(harmony, typeof(DraftManager), "GetDraftPremium", nameof(DraftPremium), typeof(string), typeof(int), typeof(int));
         Patch(harmony, typeof(DraftManager), "HasAlreadySeenPhaseMessage", nameof(PhaseSeen));
         Patch(harmony, typeof(CollectionManager), "GetHeroPremium", nameof(DraftHeroPremium), typeof(TAG_CLASS));
         Patch(harmony, typeof(DraftManager), "GetNumTicketsOwned", nameof(Tickets));
@@ -340,13 +345,20 @@ internal static partial class NativeArena
         var offers = before.Phase == ArenaPhase.ChoosingHero ? before.HeroOffers : before.Offers;
         if (__0 != DeckId || __4 || __5 || __1 != NativeSlot(before) || __2 < 1 || __2 > offers.Count)
         { Refuse("Arena choice is stale. Try the current offers."); return false; }
-        string chosen = offers[__2 - 1];
+        var chosen = Choice(before, offers[__2 - 1], __2 - 1);
         ArenaView view = Mutate(service => service.Choose(before.Slot, __2 - 1));
         if (view != null)
             Queue(ChosenId, "GetDraftChosen", new Network.DraftChosen {
-                ChosenCard = new Network.CardChoice { CardDef = before.Phase == ArenaPhase.ChoosingHero ? HeroCard(chosen) : Card(chosen) },
+                ChosenCard = chosen,
                 SlotType = SlotType(view), NextChoices = Choices(view) });
         return false;
+    }
+    // After adding the cards, retail OnChosen advances by the entire package size.
+    // Offset its counter before that advance so our package occupies one pick.
+    private static void CountPackageAsOnePick(Network.CardChoice __1, ref int ___m_currentSlot)
+    {
+        if (Live && delivering?.Payload is Network.DraftChosen chosen && ReferenceEquals(chosen.ChosenCard, __1))
+            ___m_currentSlot -= __1.PackageCardDefs.Count;
     }
     private static bool RetireRequest(long __0, int __1, int __2, bool __3)
     {
@@ -437,8 +449,20 @@ internal static partial class NativeArena
     private static void NormalMode(ref bool __0) { if (Offline) __0 = false; }
     // The phase header still shows; only the one-time phase popup (first visit) is treated as already seen, like the tutorial slides.
     private static bool PhaseSeen(ref bool __result) { if (!Offline) return true; __result = true; return false; }
-    private static bool NormalPremium(ref TAG_PREMIUM __result) { if (!Offline) return true; __result = TAG_PREMIUM.NORMAL; return false; }
-    private static bool DraftHeroPremium(ref TAG_PREMIUM __result) { if (!InDraft) return true; __result = TAG_PREMIUM.NORMAL; return false; }
+    private static bool DraftPremium(string __0, ref TAG_PREMIUM __result)
+    {
+        if (!Offline) return true;
+        // Only base heroes have a Golden version. Favorite skins and draft cards render Normal.
+        __result = BaseHeroes.Contains(__0) ? DisplayHeroPremium(__0, DisplayHero(__0)) : TAG_PREMIUM.NORMAL;
+        return false;
+    }
+    // The draft display and landing page also query hero premium by class.
+    private static bool DraftHeroPremium(TAG_CLASS __0, ref TAG_PREMIUM __result)
+    {
+        if (!InDraft) return true;
+        __result = ClassHeroPremium(__0);
+        return false;
+    }
     private static bool Tickets(ref int __result) { if (!InDraft) return true; __result = 1; return false; }
     private static bool MaxWins(ref int __result) { if (!Offline) return true; __result = Read().MaxWins; return false; }
     private static bool MaxLosses(ref int __result) { if (!Offline) return true; __result = Read().MaxLosses; return false; }
@@ -492,10 +516,20 @@ internal static partial class NativeArena
     private static DraftSlotType SlotType(ArenaView view) => view.Phase == ArenaPhase.ChoosingHero ? DraftSlotType.DRAFT_SLOT_HERO : DraftSlotType.DRAFT_SLOT_CARD;
     private static List<DraftSlotType> SlotTypes() => new List<DraftSlotType> { DraftSlotType.DRAFT_SLOT_HERO, DraftSlotType.DRAFT_SLOT_CARD };
     private static NetCache.CardDefinition Card(string id) => new NetCache.CardDefinition { Name = id ?? string.Empty, Premium = TAG_PREMIUM.NORMAL };
-    private static NetCache.CardDefinition HeroCard(string id) => Card(DisplayHero(id));
-    private static List<Network.CardChoice> Choices(ArenaView view) => view.Phase == ArenaPhase.ChoosingHero
-        ? view.HeroOffers.Select(id => new Network.CardChoice { CardDef = HeroCard(id) }).ToList()
-        : view.Offers.Select(id => new Network.CardChoice { CardDef = Card(id) }).ToList();
+    private static NetCache.CardDefinition HeroCard(string id)
+    {
+        string displayHero = DisplayHero(id);
+        return new NetCache.CardDefinition { Name = displayHero, Premium = DisplayHeroPremium(id, displayHero) };
+    }
+    private static Network.CardChoice Choice(ArenaView view, string id, int index)
+    {
+        var choice = new Network.CardChoice { CardDef = view.Phase == ArenaPhase.ChoosingHero ? HeroCard(id) : Card(id) };
+        if (view.Phase == ArenaPhase.Drafting && index < view.OfferPackages.Count)
+            choice.PackageCardDefs.AddRange(view.OfferPackages[index].Select(Card));
+        return choice;
+    }
+    private static List<Network.CardChoice> Choices(ArenaView view) =>
+        (view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Select((id, i) => Choice(view, id, i)).ToList();
     internal static Network.DraftChoicesAndContents BuildContents(ArenaView view)
     {
         var contents = new Network.DraftChoicesAndContents { Slot = NativeSlot(view), RedraftSlot = -1, MaxSlot = view.MaxSlot,
@@ -504,10 +538,12 @@ internal static partial class NativeArena
         contents.DeckInfo.Deck = DeckIdFor(view);
         string displayHero = DisplayHero(view.HeroCardId);
         contents.Hero.Name = displayHero;
+        contents.Hero.Premium = DisplayHeroPremium(view.HeroCardId, displayHero);
         string heroPower = string.IsNullOrEmpty(displayHero) ? string.Empty : GameUtils.GetHeroPowerCardIdFromHero(displayHero);
         if (string.IsNullOrEmpty(heroPower) && !string.IsNullOrEmpty(view.HeroCardId) && displayHero != view.HeroCardId)
             heroPower = GameUtils.GetHeroPowerCardIdFromHero(view.HeroCardId);
         contents.HeroPower.Name = heroPower ?? string.Empty;
+        contents.HeroPower.Premium = string.IsNullOrEmpty(heroPower) ? TAG_PREMIUM.NORMAL : contents.Hero.Premium;
         contents.Choices.AddRange(Choices(view));
         contents.UniqueSlotTypesForDraft.AddRange(SlotTypes());
         foreach (var group in view.Deck.GroupBy(id => id)) contents.DeckInfo.Cards.Add(new Network.CardUserData {

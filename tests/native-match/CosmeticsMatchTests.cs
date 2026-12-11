@@ -7,9 +7,10 @@ using PegasusGame;
 
 internal static class CosmeticsMatchTests
 {
+    private static void Check(bool ok, string label) { if (!ok) throw new Exception(label); }
+
     internal static void Run()
     {
-        void Check(bool ok, string label) { if (!ok) throw new Exception(label); }
         using var fixture = new CosmeticsFixture();
         string path = Path.Combine(Path.GetTempPath(), "cosmetics-match-" + Guid.NewGuid() + ".xml");
         try {
@@ -43,5 +44,112 @@ internal static class CosmeticsMatchTests
             NativeMatch.CosmeticsProfile = null;
             foreach (string file in Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + "*")) File.Delete(file);
         }
+    }
+
+    internal static void RunArena()
+    {
+        using var fixture = new CosmeticsFixture();
+        string directory = Directory.CreateTempSubdirectory("arena-cosmetics-").FullName;
+        var previousProfile = NativeMatch.CosmeticsProfile;
+        var previousDeck = LocalDecks.ArenaDeck;
+        try
+        {
+            using (var defaults = new LocalProfile(Path.Combine(directory, "defaults.xml")))
+            {
+                var run = DraftArenaDeck(defaults);
+                CheckArenaOpening(defaults, run, run.Hero, 0, "no favorites");
+            }
+
+            const int firstBack = 122, secondBack = 2;
+            string path = Path.Combine(directory, "favorites.xml");
+            ArenaRun originalRun;
+            string firstSkin, secondSkin;
+            using (var profile = new LocalProfile(path))
+            {
+                originalRun = DraftArenaDeck(profile);
+                var skins = LocalShop.Default.Products.Where(p => p.Class == originalRun.Hero && p.HeroSkin != null
+                    && p.HeroSkin != originalRun.Hero && HeroSkinData.All.TryGetValue(p.HeroSkin, out var skin) && skin.Power.Length > 0).Take(2).ToArray();
+                Check(skins.Length == 2, "Arena cosmetics fixture needs two skins for " + originalRun.Hero);
+                firstSkin = skins[0].HeroSkin;
+                secondSkin = skins[1].HeroSkin;
+                foreach (string product in new[] { skins[0].Id, skins[1].Id, "cardback-122", "cardback-2" })
+                    profile.Purchase(product, 1, profile.PurchasePrice(product), "arena-cosmetics-" + product);
+                profile.SetFavoriteHeroSkin(originalRun.Hero, firstSkin);
+                profile.SelectCardBack(firstBack);
+                CheckArenaOpening(profile, originalRun, firstSkin, firstBack, "new run", result: "Won");
+            }
+
+            using var reopened = new LocalProfile(path);
+            var resumed = reopened.ArenaRun;
+            Check(resumed.RunId == originalRun.RunId && resumed.Phase == ArenaPhase.Ready && resumed.Wins == 1
+                && resumed.Hero == originalRun.Hero && resumed.Deck.SequenceEqual(originalRun.Deck), "Arena match resumes the same draft from XML");
+            CheckArenaOpening(reopened, resumed, firstSkin, firstBack, "resumed run");
+
+            reopened.SetFavoriteHeroSkin(resumed.Hero, secondSkin);
+            reopened.SetCardBackFavorite(secondBack, true);
+            reopened.SetCardBackFavorite(firstBack, false);
+            CheckArenaOpening(reopened, reopened.ArenaRun, secondSkin, secondBack, "favorites changed mid-run");
+            Console.WriteLine("PASS native Arena cosmetics: new and XML-resumed runs, mid-run changes, default portrait and card back");
+        }
+        finally
+        {
+            NativeMatch.CosmeticsProfile = previousProfile;
+            LocalDecks.ArenaDeck = previousDeck;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static ArenaRun DraftArenaDeck(LocalProfile profile)
+    {
+        profile.CommitChange(next => { next.GoldBalance = 10000; return true; });
+        var service = new ArenaService(profile, () => true);
+        var view = service.Begin("arena-cosmetics");
+        Check(view.Error == null, "Arena cosmetics entry: " + view.Error);
+        view = service.Choose(0, 0);
+        Check(view.Error == null, "Arena cosmetics hero pick: " + view.Error);
+        for (int slot = 1; slot <= view.MaxSlot; slot++)
+        {
+            view = service.Choose(slot, 0);
+            Check(view.Error == null, "Arena cosmetics card pick: " + view.Error);
+        }
+        Check(view.Phase == ArenaPhase.Ready, "Arena cosmetics deck is ready");
+        return profile.ArenaRun;
+    }
+
+    private static void CheckArenaOpening(LocalProfile profile, ArenaRun run, string expectedHero, int expectedBack, string scenario,
+        string result = "Tied")
+    {
+        // Stage by Arena key, as StartArenaMatch and PrepareLocalMatch do on every launch.
+        const string opponent = "warrior";
+        const int seed = 1337;
+        string deckKey = ArenaRules.DeckKey(run.RunId);
+        LocalDecks.ArenaDeck = LocalDecks.ArenaDeckFor(deckKey, run.Hero, run.Deck);
+        NativeMatch.CosmeticsProfile = () => profile;
+        var packets = new List<PowerHistory>();
+        var match = new NativeMatch((_, packet) => { if (packet is PowerHistory history) packets.Add(history); }, deckKey, opponent, seed);
+        var record = profile.BeginLaunch(deckKey, opponent, seed, "npc.g.0001", opponent, 1300, null, ArenaRules.Mode, pending => {
+            match.MatchId = pending.Id;
+            match.StartingPlayer = pending.FirstPlayer;
+            match.Start();
+            profile.MarkStarted(pending.Id);
+        });
+        try
+        {
+            var history = packets.SelectMany(packet => packet.List).ToArray();
+            var create = history.Single(entry => entry.HasCreateGame).CreateGame;
+            var player = match.Game.Player1;
+            var hero = history.First(entry => entry.HasFullEntity && entry.FullEntity.Entity == player.Hero.Id).FullEntity;
+            var power = player.HeroPowers.Single();
+            var wirePower = history.First(entry => entry.HasFullEntity && entry.FullEntity.Entity == power.Id).FullEntity;
+            string expectedPower = HeroSkinData.All[expectedHero].Power;
+            Check(hero.Name == expectedHero && wirePower.Name == expectedPower,
+                $"{scenario}: expected Arena portrait/power {expectedHero}/{expectedPower}, got {hero.Name}/{wirePower.Name}");
+            Check(create.Players.Single(seat => seat.Id == player.PlayerId).CardBack == expectedBack, scenario + ": Arena opening uses the expected card back");
+            Check(player.Hero.Card.Id == run.Hero && record.DeckHero == run.Hero && record.ArenaRunId == run.RunId,
+                scenario + ": the engine and match record preserve the drafted class");
+        }
+        finally { match.StopNpc(); }
+        profile.Settle(record.Id, result, 0, false);
+        Check(profile.AcknowledgeRewardPresentation(record.Id), scenario + ": acknowledge Arena match result");
     }
 }
