@@ -203,11 +203,14 @@ internal static partial class Program
         try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "GVG_054" }, null, complete: false, stored: false); }
         catch (InvalidOperationException) { strictRejected = true; }
         Check(strictRejected, "strict WildDraft still rejects unadmitted card on save/play");
-        var sideboardRepeat = LocalDecks.WildDraft("Underbelly Wild", "HERO_08",
-            new[] { "JAIL_831", "CORE_CS2_024", "CORE_CS2_024" },
-            new[] { new LocalSideboard { Source = "JAIL_831", Cards = new() { "CORE_CS2_024" } } }, complete: false);
-        Check(sideboardRepeat.IsWild && sideboardRepeat.Sideboards["JAIL_831"].SequenceEqual(new[] { "CORE_CS2_024" }),
-            "WildDraft copy limit counts main deck only (sideboard repeat allowed)");
+        var beast = Cards.All.First(c => c.Collectible && LocalDecks.IsLegalWildCard(c.Id)
+            && c.Rarity != Rarity.LEGENDARY
+            && SabberStoneCore.Actions.DeckbuildingRules.Eligible(SabberStoneCore.Actions.DeckbuildingRules.Underbelly, c, FormatType.FT_WILD));
+        var sideboardWild = LocalDecks.WildDraft("Underbelly Wild", "HERO_05",
+            new[] { "JAIL_831", "CFM_315", "CFM_315" },
+            new[] { new LocalSideboard { Source = "JAIL_831", Cards = new() { beast.Id, beast.Id } } }, complete: false);
+        Check(sideboardWild.IsWild && sideboardWild.Sideboards["JAIL_831"].SequenceEqual(new[] { beast.Id, beast.Id }),
+            "WildDraft accepts Underbelly Wild sideboard cleanly");
 
         Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19->V20 upgrade, tamper rejection");
     }
