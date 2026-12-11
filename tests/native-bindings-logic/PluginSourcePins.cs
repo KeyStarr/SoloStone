@@ -219,6 +219,15 @@ internal static class PluginSourcePins
             || !guestPickerDestroyed.Contains("GuestHeroPickerTrayDisplay.Get() == null", StringComparison.Ordinal)
             || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must remove the guest picker's Back handler after its last instance is destroyed");
+        // #494: the run screen's Back can leave for the chooser without the client's navigation, which is the only thing
+        // that pops the display's Back handler off the navigation stack. A display destroyed that way strands a handler
+        // that answers false forever and blocks every Back under it, the chooser's Back button included.
+        string displayDestroyed = Body(runs, "private static void ForgetDisplayNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetDisplayNavigation))", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("AdventureDungeonCrawlDisplay.Get() == null", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("Navigation.RemoveHandler(AdventureDungeonCrawlDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the run screen's Back handler after its last display is destroyed (#494)");
         string present = Body(runs, "private static void PresentWaitingRunRewards(");
         string write = Body(runs, "internal static void Write(");
         if (!present.Contains("!NativeUIProbe.SceneSettled", StringComparison.Ordinal)
