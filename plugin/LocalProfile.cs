@@ -2553,7 +2553,7 @@ public sealed partial class LocalProfile : IDisposable
                 if (saved.Cards == null || saved.Cards.Count > LocalDecks.DraftLimit(saved.Cards))
                     throw new InvalidOperationException("Local draft exceeds its deck-size limit.");
                 if (saved.Format == ClassicFormat) LocalDecks.ClassicDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false, stored: true);
-                else if (saved.Format == WildFormat) LocalDecks.WildDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false);
+                else if (saved.Format == WildFormat) LocalDecks.WildDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false, stored: true);
                 else if (saved.Cards.Any(LocalDecks.StoredClassicCard)) throw new InvalidOperationException("Classic cards require a Classic deck.");
                 else if (profile.Version >= 10 && NeedsExpandedDeckCatalog(saved.Cards))
                     LocalShop.ValidateDeck(saved.Name, saved.Hero, saved.Cards.Where(id => !LocalCardCatalog.IsCore(id)), saved.Sideboards, false, true, standardOnly: false);

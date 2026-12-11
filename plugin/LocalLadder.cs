@@ -195,8 +195,13 @@ internal static class LocalLadder
             // relaunch: it is rolled back first, as soon as the save takes it.
             NativeRunModes.FlushFailedStart();
             // Every check that can refuse runs first: Begin commits Pending only for a match that is ready to stage.
-            bool classic = resolved?.IsClassic == true || selected == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == selected);
-            bool isWild = !classic && !arena && (wild || resolved?.IsWild == true);
+            string lastMode = rematch ? profile.History.LastOrDefault()?.Mode : null;
+            bool classic = rematch ? lastMode == CasualRules.ClassicRanked
+                : resolved?.IsClassic == true || selected == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == selected);
+            bool isWild = rematch ? lastMode == CasualRules.WildRanked
+                : !classic && !arena && (wild || resolved?.IsWild == true);
+            if (rematch && !classic && isWild != wild)
+                throw new InvalidOperationException("Rematch unavailable: a different format is selected.");
             if (selected == LocalDecks.ClassicProofId) casual = true;
             if (rematch && casual) throw new InvalidOperationException("Rematch unavailable: " + LocalRematch.CasualRefusal);
             if (arena && (rematch || casual || personal)) throw new InvalidOperationException("Arena has no rematch, Casual or saved-deck start.");
@@ -378,6 +383,7 @@ internal static class LocalLadder
     private static int rematchMatches = -1;
     private static bool rematchCasual;
     private static string rematchDifficulty;
+    private static PegasusShared.FormatType rematchFormat;
     private static NpcEncounter rematchOffer;
     internal static string RematchRefusal { get; private set; }
     internal static void ForgetRematchOffer() { rematchMatches = -1; rematchOffer = null; }
@@ -385,14 +391,24 @@ internal static class LocalLadder
     {
         if (profile == null || screen == "Starting" || screen == "Playing") return null;
         bool casual = NativeUIProjection.CasualPlayMode;   // the picker's Ranked/Casual switch: Rematch is Ranked-only (#37)
+        var format = NativeUIProbe.LocalDeckFormat;
         if (rematchMatches == profile.MatchCount && rematchSelected == selected && rematchPending == profile.PendingMatchId
-            && rematchCasual == casual && rematchDifficulty == profile.NpcDifficulty) return rematchOffer;
+            && rematchCasual == casual && rematchDifficulty == profile.NpcDifficulty && rematchFormat == format) return rematchOffer;
         rematchMatches = profile.MatchCount; rematchSelected = selected; rematchPending = profile.PendingMatchId; rematchOffer = null;
-        rematchCasual = casual; rematchDifficulty = profile.NpcDifficulty;   // Options can change the level while the picker is open
+        rematchCasual = casual; rematchDifficulty = profile.NpcDifficulty; rematchFormat = format;   // Options/format can change while the picker is open
         try
         {
             string refusal = LocalRematch.CasualRefusal;
-            if (!casual) rematchOffer = LocalRematch.Encounter(profile, LastRankedMatchmaker(), selected, out refusal);
+            if (!casual)
+            {
+                string lastMode = profile.History.LastOrDefault()?.Mode;
+                bool formatMismatch = (lastMode == CasualRules.WildRanked && format != PegasusShared.FormatType.FT_WILD)
+                    || (lastMode == null && format == PegasusShared.FormatType.FT_WILD)
+                    || (lastMode == CasualRules.ClassicRanked && format != PegasusShared.FormatType.FT_CLASSIC)
+                    || (lastMode != CasualRules.ClassicRanked && format == PegasusShared.FormatType.FT_CLASSIC);
+                if (formatMismatch) refusal = "a different format is selected";
+                else rematchOffer = LocalRematch.Encounter(profile, LastRankedMatchmaker(), selected, out refusal);
+            }
             RematchRefusal = refusal;
         }
         catch (Exception failure) { RematchRefusal = "failed: " + failure.Message; Debug.LogWarning("NPC world rematch check failed: " + failure.Message); }

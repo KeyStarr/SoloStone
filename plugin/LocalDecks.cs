@@ -193,18 +193,31 @@ public static class LocalDecks
     public static bool IsAdmittedWildCard(string id) => id != null && wildIds.Value.Contains(id);
     public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id) && (LocalCardCatalog.IsStandardId(id) || IsAdmittedWildCard(id));
     internal static bool WildEnabled => WildCards.Value.Length != 0;
-    internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete)
+    internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
     {
         if (ids == null) throw new ArgumentNullException(nameof(ids));
         var rows = (boards ?? Enumerable.Empty<LocalSideboard>()).ToArray();
         if (ids.Any(StoredClassicCard) || rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>()).Any(StoredClassicCard))
             throw new InvalidOperationException("Classic cards require a Classic deck.");
         var allIds = ids.Concat(rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>())).ToArray();
+        if (stored)
+        {
+            if (string.IsNullOrEmpty(hero) || !LocalCoreProgression.Heroes.Contains(hero)) throw new InvalidOperationException("Unsupported local hero.");
+            Draft(name, "HERO_08", Array.Empty<string>());
+            if (ids.Length > DraftLimit(ids)) throw new InvalidOperationException("Local draft exceeds its deck-size limit.");
+            foreach (string id in allIds)
+            {
+                if (string.IsNullOrEmpty(id)) throw new InvalidOperationException("Unknown local card.");
+                try { if (Cards.FromId(id) == null) throw new InvalidOperationException("Unknown local card."); }
+                catch (KeyNotFoundException) { throw new InvalidOperationException("Unknown local card."); }
+            }
+            return new LocalDeck(name, hero, ids, classic: false, wild: true).WithSideboards(rows, complete, allowInactive: true);
+        }
         if (allIds.Any(id => !IsLegalWildCard(id)))
             throw new InvalidOperationException("Card is not admitted for Wild play.");
         var allowed = allIds.Distinct(StringComparer.Ordinal).ToArray();
         var deck = CreateCustom(name, hero, ids, PlayerHeroes, allowed, complete, classic: false, wild: true);
-        if (!LocalCardCatalog.WithinCopyLimits(allIds))
+        if (!LocalCardCatalog.WithinCopyLimits(ids))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
         return deck.WithSideboards(rows, complete, allowInactive: true);
     }

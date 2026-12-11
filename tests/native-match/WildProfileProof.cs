@@ -192,6 +192,23 @@ internal static partial class Program
         catch (InvalidOperationException) { rejectedPool = true; }
         Check(rejectedPool, "unknown Wild PoolVersion in LastPack is rejected on load");
 
+        // 8. Review regression proofs: Wild milestone display names, stored Wild deck resilience, sideboard copy limit.
+        Check(LocalLadderMilestones.DisplayName("wild-legend") == "Wild Legend"
+            && LocalLadderMilestones.DisplayName("wild-45") == "Wild Silver 5",
+            "Wild milestone DisplayName formats floors and Legend");
+        var storedOutOfPool = LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "GVG_054" }, null, complete: false, stored: true);
+        Check(storedOutOfPool.IsWild && storedOutOfPool.CardIds.SequenceEqual(new[] { "GVG_054" }),
+            "stored Wild deck tolerates future rotated/unadmitted card on profile load");
+        bool strictRejected = false;
+        try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "GVG_054" }, null, complete: false, stored: false); }
+        catch (InvalidOperationException) { strictRejected = true; }
+        Check(strictRejected, "strict WildDraft still rejects unadmitted card on save/play");
+        var sideboardRepeat = LocalDecks.WildDraft("Underbelly Wild", "HERO_08",
+            new[] { "JAIL_831", "CORE_CS2_024", "CORE_CS2_024" },
+            new[] { new LocalSideboard { Source = "JAIL_831", Cards = new() { "CORE_CS2_024" } } }, complete: false);
+        Check(sideboardRepeat.IsWild && sideboardRepeat.Sideboards["JAIL_831"].SequenceEqual(new[] { "CORE_CS2_024" }),
+            "WildDraft copy limit counts main deck only (sideboard repeat allowed)");
+
         Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19->V20 upgrade, tamper rejection");
     }
 }
