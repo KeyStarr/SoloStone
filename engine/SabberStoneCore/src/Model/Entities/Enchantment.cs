@@ -180,6 +180,9 @@ namespace SabberStoneCore.Model.Entities
             var copy = GetInstance(controller, creator, target, original.Card, num1, num2, original[Actions.PayloadRules.ReferenceEntity]);
             if (original[Actions.BonusEffects.State] != 0)
                 copy[Actions.BonusEffects.State] = original[Actions.BonusEffects.State];
+            // A copied Herald capture (Ascendance, Slime 'em!) keeps the tier its resummon must restore (#192).
+            if (original[Actions.HeraldRules.CapturedFactor] != 0)
+                copy[Actions.HeraldRules.CapturedFactor] = original[Actions.HeraldRules.CapturedFactor];
             Actions.PlayLockRules.CopyState(original, copy);
             // Attached aura contributions are not part of copied native stats; their expiry belongs to the new actor.
             if (copy.Power.Aura is Aura { Type: AuraType.ATTACHED } &&
@@ -378,7 +381,8 @@ namespace SabberStoneCore.Model.Entities
             if (!redacted) return;
             _capturedCard = null;
             foreach (var tag in _tags.Keys.Where(t => Actions.RepeatRules.IsInternalTag(t) || Actions.DormantRules.IsPrivateTag(t) || Actions.TemporaryRules.IsPrivateTag(t)
-                || Actions.ShatterRules.IsInternalTag(t) || Actions.HandProgressRules.IsInternalTag(t) || Actions.PlayLockRules.IsPrivateTag(t)).ToArray()) _tags.Remove(tag);
+                || Actions.ShatterRules.IsInternalTag(t) || Actions.HandProgressRules.IsInternalTag(t) || Actions.PlayLockRules.IsPrivateTag(t)
+                || Actions.HeraldRules.IsInternalTag(t)).ToArray()) _tags.Remove(tag);
         }
 
 		public Enchantment Clone(in Controller controller)

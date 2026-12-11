@@ -14,6 +14,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -33,7 +34,7 @@ namespace SabberStoneCore.Kettle
 	//}
 	public class PowerAllOptions
 	{
-		private static int _index = 1;
+		private static int _index;
 		public int Index { get; set; }
 
 		public List<PowerOption> PowerOptionList { get; set; }
@@ -42,7 +43,7 @@ namespace SabberStoneCore.Kettle
 
 		public PowerAllOptions(Game game)
 		{
-			Index = _index++;
+			Index = Interlocked.Increment(ref _index);
 			game.AllOptionsMap.Add(Index, this);
 			PowerOptionList = new List<PowerOption>();
 		}

@@ -489,17 +489,19 @@ namespace SabberStoneCore.Tasks
 				new CustomTask((game, controller, source, target, stack) =>
 				{
 					var pool = game.HistoryFacts.Query.FriendlyDeaths(controller.Id)
-						.Select(death => death.Definition.ReadDefinition())
-						.Distinct(CardIdentity.Comparer) // A reprint is the same card (#225).
+						.Select(death => (death, card: death.Definition.ReadDefinition()))
+						.GroupBy(x => x.card, CardIdentity.Comparer) // A reprint is the same card (#225).
+						.Select(group => group.First())
 						.ToArray();
 					game.OnRandomHappened(true);
 					Util.DeepCloneableRandom rnd = game.Random;
-					var selected = pool.OrderBy(card => rnd.Next()).Take(i).ToArray();
+					var selected = pool.OrderBy(_ => rnd.Next()).Take(i).ToArray();
 					stack.Playables = Array.Empty<IPlayable>(); // Archived lists still run SummonStackTask after this callback.
-					foreach (var card in selected)
+					foreach (var (death, card) in selected)
 					{
 						if (controller.BoardZone.IsFull) break;
 						var minion = (Minion)Entity.FromCard(controller, card);
+						HeraldRules.PreserveTier(death, minion);
 						Generic.SummonBlock(game, minion, -1, source);
 					}
 				}));

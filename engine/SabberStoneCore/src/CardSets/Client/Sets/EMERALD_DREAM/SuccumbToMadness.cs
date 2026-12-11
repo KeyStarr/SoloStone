@@ -25,12 +25,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var ctx = new EffectContext(g, c.Id, s.Id);
-                var dragons = ctx.History.Deaths().Where(f => f.ControllerId == c.Id
-                    && (f.Races.Contains(Race.DRAGON) || f.Races.Contains(Race.ALL)))
-                    .GroupBy(f => CardIdentity.OfDbf(f.DbfId)).Select(group => group.First().Definition.Materialize()).ToArray();
-                if (ctx.Discover(ctx.SampleDistinct(dragons, 3), ChoiceAction.SUMMON))
-                    foreach (int offer in c.Choice.Choices)
-                        g.IdEntityDic[offer][Generic.PrivateDecisionOfferTag] = c.PlayerId;
+                var dead = ctx.History.Deaths().Where(f => f.ControllerId == c.Id
+                    && (f.Races.Contains(Race.DRAGON) || f.Races.Contains(Race.ALL))).ToArray();
+                var dragons = dead.GroupBy(f => CardIdentity.OfDbf(f.DbfId))
+                    .Select(group => (fact: group.First(), card: group.First().Definition.Materialize())).ToArray();
+                if (!ctx.Discover(ctx.SampleDistinct(dragons.Select(x => x.card).ToArray(), 3), ChoiceAction.SUMMON)) return;
+                var tail = c.Choice;
+                while (tail.NextChoice != null) tail = tail.NextChoice;
+                foreach (int offer in tail.Choices)
+                {
+                    var offered = g.IdEntityDic[offer];
+                    offered[Generic.PrivateDecisionOfferTag] = c.PlayerId;
+                    // #192: the picked offer is summoned as-is, so preserve the Soldier's tier on the offer.
+                    var picked = dragons.Single(x => x.card.IsSameCardAs(offered.Card));
+                    HeraldRules.PreserveTier(picked.fact, offered);
+                }
             }) };
         }
     }

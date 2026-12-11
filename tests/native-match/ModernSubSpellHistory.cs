@@ -251,6 +251,10 @@ internal static partial class Program
                 }
                 Check(open == 0, label + " missile scopes balanced");
             }
+            if (id == "JAIL_443t")
+                // Retail 37.2 pinned the delayed gas wave's prefab; one wave per damage event in its TOPDECK trigger block.
+                Check(shots.Length == damage.Length && shots.All(s => s.SpellPrefabGuid == "ReuseFX_Warlock_AE_GasWave_Green:f7c68a7005546c745b171b8e7eb5a06a"),
+                    $"{id} bot={bot} updated 37.2 gas wave prefab per hit");
             if (id == "END_024")
             {
                 var all = History(capture, 0);
@@ -744,7 +748,8 @@ internal static partial class Program
                 "CORE_SW_088" => "ReuseFX_Fel_Fire_Missile_Small_Super_Quick:c09acf66646f50c4f9396a863c1e8b90",
                 "TLC_630t" => "ReuseFX_Physical_DemonHunter_Missile_Glaive_Small_Super:636507efb4db26a4a9437ed0561e110e",
                 "CATA_308" => "ReuseFX_Arcane_AE_Shockwave_Small_BothSides_Super:8e1bfdd78bbd7b3499685e8d9fd21417",
-                "BE_284" or "CATA_464t" => "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5",
+                "BE_284" => "ReuseFX_Frost_DeathKnight_Missile_Medium_Super_WithIdle:6f83b437b11353d4d8660c204ecd355f",
+                "CATA_464t" => "ReuseFX_Frost_DeathKnight_Missile_Small_Super_WithIdle:c31bdfb48572b6d488f9de72d3a677c7",
                 "EDR_263a" => "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a",
                 "EDR_813b" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
                 "BE_559" or "WW_001t" or "CAP_006" or "TLC_620" => "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33",
@@ -1245,7 +1250,7 @@ internal static partial class Program
             Check(start >= 0 && end > start && entries.Count(e => e.HasSubSpellStart) == 1, "Drink Blood has one resolved damage cue");
             var shot = entries[start].SubSpellStart;
             Check(shot.SourceEntityId == owner.Hero.Id && shot.TargetEntityIds.SequenceEqual(new[] { victim.Id }) && shot.SpellPrefabGuid ==
-                "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0", "Drink Blood uses shadow cue and resolved target");
+                "ReuseFX_Blood_DeathKnight_Missile_Asphyxiate_Super_WithIdle:676fef5a5e50055409210c583d22859e", "Drink Blood uses retail Asphyxiate blood cue and resolved target");
             Check(entries.Skip(end + 1).Any(e => e.HasPowerStart && (int)e.PowerStart.TriggerKeyword == (int)GameTag.LIFESTEAL),
                 "Drink Blood lifesteal remains outside damage scope");
             Check(victim.Damage == 3 && owner.Hero.Damage == 5, "Drink Blood damage and lifesteal unchanged");

@@ -28,6 +28,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 {
                     if(c.BoardZone.IsFull) break;
                     var body=(Minion)Entity.FromCard(c,entry.Definition.Materialize());
+                    if (HeraldRules.IsSoldier(body.Card))
+                    {
+                        var death = g.HistoryFacts.Query.Deaths().LastOrDefault(f => f.EntityId == entry.EntityId
+                            && f.Sequence < entry.Sequence && (entry.SourceIncarnation == 0 || f.Incarnation == entry.SourceIncarnation));
+                        if (death != null) HeraldRules.PreserveTier(death, body);
+                        else if (g.IdEntityDic.TryGetValue(entry.EntityId, out var reborn)) HeraldRules.PreserveTier(reborn, body);
+                    }
                     Generic.SummonBlock(g,body,-1,s);raised.Add(body);
                 }
                 foreach(var body in raised)

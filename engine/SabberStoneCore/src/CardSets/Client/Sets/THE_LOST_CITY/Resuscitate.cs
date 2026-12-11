@@ -17,16 +17,24 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                // Burned/discarded minions have no death marker; each actual death is one pool entry.
-                var dead = c.GraveyardZone.OfType<Minion>().Where(m => m.ToBeDestroyed).Select(m => m.Card).ToArray();
+                // Soldier deaths carry their tier even if Cheat Death returned the original to hand.
+                var soldierDeaths = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Where(d => d.HeraldFactor > 0).ToArray();
+                var recordedSoldiers = soldierDeaths.Select(d => d.EntityId).ToHashSet();
+                var dead = c.GraveyardZone.OfType<Minion>().Where(m => m.ToBeDestroyed)
+                    .Where(m => !HeraldRules.IsSoldier(m.Card) || !recordedSoldiers.Contains(m.Id))
+                    .Select(m => (Minion: m, Death: (MinionDiedFact)null))
+                    .Concat(soldierDeaths.Select(d => (Minion: (Minion)null, Death: d)))
+                    .ToLookup(entry => entry.Death != null ? HeraldRules.TierCost(entry.Death) : HeraldRules.TierCost(entry.Minion));
                 var resurrected = new List<Minion>();
                 for (int cost = 1; cost <= 3 && !c.BoardZone.IsFull; cost++)
                 {
-                    var pool = dead.Where(card => card.Cost == cost).ToArray();
+                    var pool = dead[cost].ToArray();
                     if (pool.Length == 0) continue;
                     if (pool.Length > 1) g.OnRandomHappened(true);
-                    var cardToRaise = pool[pool.Length == 1 ? 0 : g.Random.Next(pool.Length)];
-                    var raised = (Minion)Entity.FromCard(c, cardToRaise);
+                    var chosen = pool[pool.Length == 1 ? 0 : g.Random.Next(pool.Length)];
+                    var raised = (Minion)Entity.FromCard(c, chosen.Death?.Definition.ReadDefinition() ?? chosen.Minion.Card);
+                    if (chosen.Death != null) HeraldRules.PreserveTier(chosen.Death, raised);
+                    else HeraldRules.PreserveTier(chosen.Minion, raised);
                     Generic.SummonBlock(g, raised, -1, s);
                     resurrected.Add(raised);
                 }

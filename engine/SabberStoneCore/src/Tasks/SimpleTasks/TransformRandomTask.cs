@@ -38,7 +38,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			var pool = Cards.RandomPool(game, PoolDestination.Transform, effectSource);
 			foreach (IPlayable p in IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables))
 			{
-				int cost = p.Card.Cost;
+				// TierCost: board transforms read the printed Cost (never live hand discounts), scaled 1/2/4 for a
+				// Herald Soldier so evolve bands follow its realized tier (#192).
+				int cost = p is Minion minion ? HeraldRules.TierCost(minion) : p.Card.Cost;
 				var minions = AtCost(cost + CostChange);
 				if (!pool.Legacy && CostChange > 0)
 				{

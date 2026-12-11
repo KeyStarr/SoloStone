@@ -13,6 +13,7 @@
 #endregion
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
@@ -37,7 +38,7 @@ namespace SabberStoneCore.Kettle
 	public class PowerEntityChoices
 	{
 
-		private static int _index = 1;
+		private static int _index;
 		public int Index { get; set; }
 
 		public ChoiceType ChoiceType { get; set; }
@@ -50,7 +51,7 @@ namespace SabberStoneCore.Kettle
 
 		public PowerEntityChoices(Game game)
 		{
-			Index = _index++;
+			Index = Interlocked.Increment(ref _index);
 			game.EntityChoicesMap.Add(Index, this);
 		}
 

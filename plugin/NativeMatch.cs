@@ -4659,12 +4659,18 @@ public sealed class NativeMatch
         Game.Player1.PlayerId == controller ? SabberStoneCore.Actions.HeraldRules.Variant(Game.Player1)
         : Game.Player2.PlayerId == controller ? SabberStoneCore.Actions.HeraldRules.Variant(Game.Player2) : 0;
 
-    private static List<NativeTag> HeraldDefinitionTags(EngineCard card, int factor) => new List<NativeTag> {
-        new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
-        new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor } };
+    private static List<NativeTag> HeraldDefinitionTags(EngineCard card, int factor) =>
+        SabberStoneCore.Actions.HeraldRules.IsSoldier(card)
+            ? new List<NativeTag> {
+                new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
+                new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor },
+                new NativeTag { Name = (int)GameTag.COST, Value = card.Cost * factor } }
+            : new List<NativeTag> {
+                new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
+                new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor } };
 
-    // Definition ATK/HEALTH the client holds for each shown tiered entity (the printed ones unless DefTags or ChangeDef said otherwise).
-    private readonly Dictionary<int, (int Atk, int Health)> heraldDefinitions = new Dictionary<int, (int Atk, int Health)>();
+    // Definition ATK/HEALTH/COST the client holds for each shown tiered entity (the printed ones unless DefTags or ChangeDef said otherwise).
+    private readonly Dictionary<int, (int Atk, int Health, int Cost)> heraldDefinitions = new Dictionary<int, (int Atk, int Health, int Cost)>();
 
     private void AppendHeraldDefinitions(NativePowerHistory packet)
     {
@@ -4681,21 +4687,24 @@ public sealed class NativeMatch
             var card = LookupCard(identity.Name);
             if (card == null || !SabberStoneCore.Actions.HeraldRules.IsTiered(card)) { heraldDefinitions.Remove(identity.Entity); continue; }
             heraldDefinitions[identity.Entity] = (identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.ATK)?.Value ?? card.ATK,
-                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.HEALTH)?.Value ?? card.Health);
+                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.HEALTH)?.Value ?? card.Health,
+                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.COST)?.Value ?? card.Cost);
         }
         foreach (int id in revealedEntities.OrderBy(value => value).ToArray())
         {
             if (!Game.IdEntityDic.TryGetValue(id, out var entity) || !SabberStoneCore.Actions.HeraldRules.IsTiered(entity.Card)
                 || !clientTransportCards.TryGetValue(id, out string shown) || shown != entity.Card.Id || IsHiddenFromHuman(id, null)) continue;
             int factor = HeraldDefinitionFactor(entity.Card, entity.NativeTags);
-            var wanted = (Atk: entity.Card.ATK * factor, Health: entity.Card.Health * factor);
-            var held = heraldDefinitions.TryGetValue(id, out var known) ? known : (Atk: entity.Card.ATK, Health: entity.Card.Health);
+            bool isSoldier = SabberStoneCore.Actions.HeraldRules.IsSoldier(entity.Card);
+            var wanted = (Atk: entity.Card.ATK * factor, Health: entity.Card.Health * factor, Cost: isSoldier ? entity.Card.Cost * factor : entity.Card.Cost);
+            var held = heraldDefinitions.TryGetValue(id, out var known) ? known : (Atk: entity.Card.ATK, Health: entity.Card.Health, Cost: entity.Card.Cost);
             if (held == wanted) continue;
             // After the stat changes that realized (or reset) the scaling, so the entity already holds the value the definition gets.
             int at = anchors.TryGetValue(id, out int anchor) ? anchor : 0, first = -1;
             for (int i = at; i < packet.List.Count && first < 0; i++)
                 if (packet.List[i].HasTagChange && packet.List[i].TagChange.Entity == id
-                    && (packet.List[i].TagChange.Tag == (int)GameTag.ATK || packet.List[i].TagChange.Tag == (int)GameTag.HEALTH)) first = i;
+                    && (packet.List[i].TagChange.Tag == (int)GameTag.ATK || packet.List[i].TagChange.Tag == (int)GameTag.HEALTH
+                        || packet.List[i].TagChange.Tag == (int)GameTag.COST)) first = i;
             if (first >= 0)
             {
                 at = first + 1;
@@ -4706,7 +4715,10 @@ public sealed class NativeMatch
                 at = packet.List.Count;
                 while (at > 0 && packet.List[at - 1].HasPowerEnd) at--;
             }
-            packet.List.InsertRange(at, new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health) }.Select(stat =>
+            var changes = isSoldier
+                ? new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health), (GameTag.COST, wanted.Cost) }
+                : new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health) };
+            packet.List.InsertRange(at, changes.Select(stat =>
                 new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = id, Tag = (int)stat.Item1, Value = stat.Item2, ChangeDef = true } }));
             heraldDefinitions[id] = wanted;
@@ -8240,7 +8252,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         return SabberStoneCore.Actions.CompanionRules.IsInternalTag(tag) || SabberStoneCore.Actions.NativeTailRules.IsInternalTag(tag) || SabberStoneCore.Actions.ObjectiveRules.IsInternalTag(tag) || SabberStoneCore.Actions.DeathContextRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag) || SabberStoneCore.Actions.CombatRules.IsInternalTag(tag) || SabberStoneCore.Actions.BasicHeroPowerRules.IsInternalTag(tag) || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) || SabberStoneCore.Actions.CostRules.IsInternalTag(tag) || SabberStoneCore.Actions.Generic.IsDecisionInternalTag(tag) || SabberStoneCore.Actions.LeylineRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.StatGainRules.IsInternalTag(tag) || SabberStoneCore.Actions.SwapRules.IsInternalTag(tag)
-            || tag == SabberStoneCore.Actions.ColossalRules.RealizedFactor
+            || tag == SabberStoneCore.Actions.ColossalRules.RealizedFactor || SabberStoneCore.Actions.HeraldRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.DormantRules.IsPrivateTag(tag) || SabberStoneCore.Actions.TemporaryRules.IsPrivateTag(tag)
             || SabberStoneCore.Actions.PlayLockRules.IsPrivateTag(tag) || SabberStoneCore.Actions.BossRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.PayloadRules.IsInternalTag(tag)

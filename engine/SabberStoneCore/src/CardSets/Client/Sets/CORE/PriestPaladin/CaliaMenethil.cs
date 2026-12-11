@@ -3,6 +3,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
@@ -19,8 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (deaths.Length == 0) return;
                 int cost = deaths.Max(f => f.CostAtDeath);
                 var tied = deaths.Where(f => f.CostAtDeath == cost).ToArray();
-                var definition = tied[g.Random.Next(tied.Length)].Definition.Materialize();
-                Generic.SummonBlock(g, (Minion)Entity.FromCard(c, definition), -1, s);
+                var death = tied[g.Random.Next(tied.Length)];
+                var definition = death.Definition.Materialize();
+                var minion = (Minion)Entity.FromCard(c, definition);
+                HeraldRules.PreserveTier(death, minion);
+                Generic.SummonBlock(g, minion, -1, s);
             }) };
         }
     }

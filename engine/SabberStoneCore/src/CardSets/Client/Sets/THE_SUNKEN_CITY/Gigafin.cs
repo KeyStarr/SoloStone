@@ -25,13 +25,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power {
                 PowerTask = new CustomTask((g,c,s,t,k) => {
                     var victims = c.Opponent.BoardZone.Interactable.Where(m => !m.IsDead && !m.Untouchable).ToArray();
-                    foreach (var victim in victims) PayloadRules.StoreCard(s, Food, victim.Card);
+                    // A swallowed Herald Soldier is released at the tier it was eaten at, not the controller's current one (#192).
+                    foreach (var victim in victims) HeraldRules.CaptureFrom(PayloadRules.StoreCard(s, Food, victim.Card), victim);
                     foreach (var victim in victims) victim.Destroy();
                 }),
                 DeathrattleTask = new CustomTask((g,c,s,t,k) => {
                     foreach (var food in PayloadRules.Entries(s, Food)) {
                         if (c.Opponent.BoardZone.IsFull) break;
                         var copy = (Minion)Entity.FromCard(c.Opponent, food.Card);
+                        HeraldRules.ApplyCapturedTier(food, copy);
                         Generic.SummonBlock(g, copy, -1, s);
                     }
                 }) };
