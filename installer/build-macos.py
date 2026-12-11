@@ -271,6 +271,7 @@ def main():
                 "-c", "Debug",
                 "-p:EngineSource=true",
                 "-p:Installer=true",
+                "-p:MacClient=true",
                 f"-p:GameReferences={refs / 'game'}",
                 f"-p:BepInExReferences={refs / 'bepinex'}",
                 "-p:NuGetAudit=false",
