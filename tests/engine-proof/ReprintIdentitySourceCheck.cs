@@ -115,6 +115,7 @@ internal static class ReprintIdentitySourceCheck
         ("Model/Rewind/TimeResetRules.cs", "game.Player2.Hero.Card.Id == InfiniteToki", "exact Infinite Toki mission hero in seat two"),
         ("Model/Rewind/TimeResetRules.cs", "game.Player1.Hero.Card.Id == InfiniteToki", "exact Infinite Toki mission hero in seat one"),
         ("Model/Rewind/TimeResetRules.cs", "e.Card.Id == TimelineCounter", "exact Infinite Toki counter enchantment"),
+        ("Model/Rewind/TimeResetRules.cs", "power.Card.AssetId == TemporalLoopDbfId", "the scenario reset applies to the registered Temporal Loop hero power"),
     };
 
     internal static void Run()

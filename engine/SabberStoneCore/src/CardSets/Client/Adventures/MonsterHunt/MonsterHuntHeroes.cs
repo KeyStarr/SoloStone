@@ -113,7 +113,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             // Live resets run through TimeResetRules; the empty PowerTask lets RewindDisabled AI search clones
             // treat the Hero Power cleanly without recursive snapshot restoration.
             register(48554, "GILA_900h", MonsterHuntCards.Plain);
-            register(48553, "GILA_900p", card => {
+            register(Model.Rewind.TimeResetRules.TemporalLoopDbfId, "GILA_900p", card => {
                 card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => { }) };
                 MonsterHuntCards.Plain(card);
             });

@@ -86,7 +86,8 @@ namespace SabberStoneCore.Model.Entities
             base.IsPlayableByPlayer && !IsPassiveHeroPower &&
             TemporalLoopAvailable;
 
-        internal bool TemporalLoopAvailable => Card.Id != "GILA_900p" || Model.Rewind.TimeResetRules.CanUseTemporalLoop(Game);
+        internal bool TemporalLoopAvailable => !Model.Rewind.TimeResetRules.IsTemporalLoop(this)
+            || Model.Rewind.TimeResetRules.CanUseTemporalLoop(Game);
 
 		public bool IsPassiveHeroPower => Card.HideStat || Actions.PassiveHeroPowerRules.IsMarked(Card) || Card.Id == "BE_004p" || Card.Id == "JAIL_800hp1" || Card.Id == "JAIL_800hp2";
 
