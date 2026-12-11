@@ -88,7 +88,7 @@ namespace SoloStone
             target = Safety.Canonical(target);
 
             // Step 0: Check source client
-            progress(0, "Checking your Hearthstone folder…", 0, 1);
+            progress(0, "Checking your Hearthstone folderâ€¦", 0, 1);
             cancel.ThrowIfCancellationRequested();
 
             string[] idle = MacHost.IdleFailures();
@@ -109,7 +109,7 @@ namespace SoloStone
                 throw new InvalidOperationException(idProblem);
 
             // Step 1: Check copy location
-            progress(1, "Checking the copy location…", 0, 1);
+            progress(1, "Checking the copy locationâ€¦", 0, 1);
             cancel.ThrowIfCancellationRequested();
 
             var targetCheck = CheckTarget(target, root, source);
@@ -121,24 +121,30 @@ namespace SoloStone
             Directory.CreateDirectory(Path.Combine(root, "reports"));
 
             string stage = InstallRecord.StageOf(target);
-            if (Directory.Exists(stage)) FsOps.DeleteTree(stage);
+            if (File.Exists(Path.Combine(root, "install.json")))
+                throw new InvalidOperationException("SoloStone is already installed.");
+            var record = new InstallRecord {
+                Schema = InstallRecord.CurrentSchema, InstallId = Guid.NewGuid().ToString("N"),
+                Root = root, Source = source, ClientPath = target, Files = facts.Files,
+                ClientVersion = facts.Build ?? facts.Version, ReleaseVersion = ReadReleaseVersion(bundleDir), Payload = payload };
+            var transaction = MacTransaction.Begin(record, "setup");
 
             try
             {
                 // Step 2: Clone/copy and verify
-                progress(2, "Copying Hearthstone into an isolated folder…", 0, 100);
+                progress(2, "Copying Hearthstone into an isolated folderâ€¦", 0, 100);
                 cancel.ThrowIfCancellationRequested();
                 MacHost.CloneOrCopyDirectory(source, stage, (done, total) =>
                 {
                     cancel.ThrowIfCancellationRequested();
-                    progress(2, "Copying Hearthstone…", done, total);
+                    progress(2, "Copying Hearthstoneâ€¦", done, total);
                 });
 
-                progress(2, "Verifying copied client files…", 90, 100);
+                progress(2, "Verifying copied client filesâ€¦", 90, 100);
                 Hashes.Verify(stage, facts.Files);
 
                 // Step 3: Add SoloStone offline files, patch identity, ad-hoc sign
-                progress(3, "Adding SoloStone offline files and isolating settings…", 0, 100);
+                progress(3, "Adding SoloStone offline files and isolating settingsâ€¦", 0, 100);
                 cancel.ThrowIfCancellationRequested();
 
                 var identityHashes = ClientIdentity.Apply(stage);
@@ -151,46 +157,26 @@ namespace SoloStone
                     File.Copy(src, dst, true);
                 }
 
-                string installId = Guid.NewGuid().ToString("N");
-                File.WriteAllText(Path.Combine(stage, InstallRecord.Marker), installId + "\n", new UTF8Encoding(false));
-
-                progress(3, "Signing isolated Hearthstone.app for macOS…", 75, 100);
+                progress(3, "Signing isolated Hearthstone.app for macOSâ€¦", 75, 100);
                 MacHost.AdHocSignApp(Path.Combine(stage, "Hearthstone.app"));
 
                 // Record post-sign hashes of the isolated copy (codesign updates the outer Mach-O signature).
                 var signedFiles = ClientFacts.Read(stage).Files;
 
-                // Commit staging folder atomically
-                if (Directory.Exists(target)) Directory.Delete(target);
-                Directory.Move(stage, target);
-
-                // Step 4: Configure and verify offline sandbox
+                // Verify the sandbox before publishing the copy; the journal owns staging throughout.
                 progress(4, "Verifying macOS offline sandbox…", 0, 100);
                 cancel.ThrowIfCancellationRequested();
-
                 string profilePath = MacHost.WriteOfflineProfile(root);
                 MacHost.VerifySandboxBlocksNetwork(profilePath);
-
-                var record = new InstallRecord
-                {
-                    Schema = InstallRecord.CurrentSchema,
-                    InstallId = installId,
-                    Root = root,
-                    Source = source,
-                    ClientPath = target,
-                    ClientVersion = facts.Build ?? facts.Version,
-                    ReleaseVersion = ReadReleaseVersion(bundleDir),
-                    Files = signedFiles,
-                    IdentityFiles = identityHashes,
-                    Payload = payload,
-                };
-                Json.Save(Path.Combine(root, "install.json"), record);
+                record.Files = signedFiles;
+                record.IdentityFiles = identityHashes;
+                transaction.Commit(record);
                 progress(4, "Setup complete.", 100, 100);
                 return record;
             }
             catch
             {
-                try { if (Directory.Exists(stage)) FsOps.DeleteTree(stage); } catch { }
+                try { Recover(root); } catch { }
                 throw;
             }
         }
@@ -246,76 +232,11 @@ namespace SoloStone
             return bundledVersion;
         }
 
-        static string PendingBackupRecordPath(string root) => Path.Combine(Safety.Canonical(root), "state", "client-backup.pending.json");
-        static string TrashOf(string client) => client + ".solostone-replacing";
-
         public static string Recover(string root)
         {
             root = Safety.Canonical(root);
             if (!Directory.Exists(root)) return null;
-            string note = null;
-            string installPath = Path.Combine(root, "install.json");
-            string pendingPath = PendingBackupRecordPath(root);
-
-            if (File.Exists(installPath))
-            {
-                InstallRecord record = null;
-                try { record = InstallRecord.Load(root); } catch { }
-                if (record != null)
-                {
-                    string client = record.Client;
-                    string stage = InstallRecord.StageOf(client);
-                    string trash = TrashOf(client);
-
-                    // If an upgrade or rollback crashed after moving client out of the way, restore it.
-                    if (!Directory.Exists(client))
-                    {
-                        if (Directory.Exists(trash) && InstallRecord.OwnsCopy(trash, record.InstallId))
-                        {
-                            Directory.Move(trash, client);
-                            note = "An interrupted client update was undone. Your previous copy is back.";
-                        }
-                        else if (File.Exists(pendingPath))
-                        {
-                            var pending = Atomic.TryRead<ClientBackupRecord>(pendingPath);
-                            if (pending != null && !string.IsNullOrEmpty(pending.BackupPath)
-                                && Directory.Exists(pending.BackupPath)
-                                && InstallRecord.OwnsCopy(pending.BackupPath, record.InstallId))
-                            {
-                                Directory.Move(pending.BackupPath, client);
-                                note = "An interrupted client update was undone. Your previous copy is back.";
-                            }
-                        }
-                    }
-
-                    if (Directory.Exists(stage))
-                    {
-                        try { FsOps.DeleteTree(stage); } catch { }
-                        note ??= "Cleaned up an interrupted setup or update staging folder.";
-                    }
-                    if (Directory.Exists(trash))
-                    {
-                        try { FsOps.DeleteTree(trash); } catch { }
-                        note ??= "Cleaned up leftover temporary files from a previous client update.";
-                    }
-                }
-            }
-            else
-            {
-                string defaultStage = InstallRecord.StageOf(MacHost.DefaultClientTarget(root));
-                if (Directory.Exists(defaultStage))
-                {
-                    try { FsOps.DeleteTree(defaultStage); } catch { }
-                    note = "Removed an incomplete setup copy.";
-                }
-            }
-
-            if (File.Exists(pendingPath))
-            {
-                try { File.Delete(pendingPath); } catch { }
-            }
-
-            return note;
+            return MacTransaction.Recover(root);
         }
 
         public static ClientBackupInfo ClientBackupStatus(string root)
@@ -329,7 +250,8 @@ namespace SoloStone
             try
             {
                 var current = InstallRecord.Load(root);
-                canRestore = InstallRecord.OwnsCopy(backup.BackupPath, current.InstallId);
+                MacTransaction.ValidateBackup(current, backup);
+                canRestore = true;
             }
             catch { }
             return new ClientBackupInfo
@@ -342,6 +264,9 @@ namespace SoloStone
                 CanRestore = canRestore,
             };
         }
+
+        internal static (UpgradeSpaceKind Kind, long ExtraForRollback, long Shortfall) EvaluateStagingSpace(long required, long free, long backupBytes)
+            => ClientUpgrade.EvaluateSpace(required, free, 0, backupBytes);
 
         public static ClientUpgradePlan PlanClientUpgrade(string root, string source, IBindingCheck binding = null)
         {
@@ -401,7 +326,11 @@ namespace SoloStone
                 long required = DirectorySize(canonicalSource) + 512L * 1024 * 1024;
                 long currentBytes = Directory.Exists(record.Client) ? DirectorySize(record.Client) : 0;
                 var existingBackup = ClientUpgrade.LoadBackup(root);
-                long backupBytes = existingBackup != null && Directory.Exists(existingBackup.BackupPath) ? existingBackup.Bytes : 0;
+                long backupBytes = 0;
+                if (existingBackup != null) {
+                    MacTransaction.ValidateBackup(record, existingBackup);
+                    if (Directory.Exists(existingBackup.BackupPath)) backupBytes = DirectorySize(existingBackup.BackupPath);
+                }
                 long free = 0;
                 try
                 {
@@ -410,7 +339,7 @@ namespace SoloStone
                 }
                 catch { }
 
-                var (kind, extra, shortfall) = ClientUpgrade.EvaluateSpace(required, free, currentBytes, backupBytes);
+                var (kind, extra, shortfall) = EvaluateStagingSpace(required, free, backupBytes);
                 plan.RequiredBytes = required;
                 plan.FreeBytes = free;
                 plan.CurrentClientBytes = currentBytes;
@@ -456,26 +385,34 @@ namespace SoloStone
             string releaseVersion = ReadReleaseVersion(bundleDir);
             string target = record.Client;
             string stage = InstallRecord.StageOf(target);
-            string trash = TrashOf(target);
-            string pendingPath = PendingBackupRecordPath(root);
 
-            if (Directory.Exists(stage)) FsOps.DeleteTree(stage);
-            if (Directory.Exists(trash)) FsOps.DeleteTree(trash);
+            // Preflight only credits the verified backup, never the active client.
+            MacTransaction.RequireAbsent(stage);
+            DeleteClientBackup(root);
+            // APFS clones can share extents: logical backup bytes need not equal reclaimed bytes.
+            if (new DriveInfo(Path.GetDirectoryName(target)).AvailableFreeSpace < plan.RequiredBytes)
+                throw new InvalidOperationException("Not enough free disk space to stage the replacement client after removing the previous backup.");
+            var backupRecord = new ClientBackupRecord {
+                Schema = ClientBackupRecord.CurrentSchema, InstallId = record.InstallId,
+                ClientVersion = record.ClientVersion, ReleaseVersion = record.ReleaseVersion,
+                BackupPath = record.Backup, Bytes = plan.CurrentClientBytes, Files = record.Files,
+                IdentityFiles = record.IdentityFiles, Payload = record.Payload, Utc = DateTime.UtcNow.ToString("o") };
+            var transaction = MacTransaction.Begin(record, "upgrade", backupRecord);
 
             try
             {
-                progress("Copying updated Hearthstone into staging…");
+                progress("Copying updated Hearthstone into stagingâ€¦");
                 cancel.ThrowIfCancellationRequested();
                 MacHost.CloneOrCopyDirectory(canonicalSource, stage, (done, total) =>
                 {
                     cancel.ThrowIfCancellationRequested();
-                    if (total > 0) progress("Copying Hearthstone… " + (int)(done * 100 / total) + "%");
+                    if (total > 0) progress("Copying Hearthstoneâ€¦ " + (int)(done * 100 / total) + "%");
                 });
 
-                progress("Verifying copied client files…");
+                progress("Verifying copied client filesâ€¦");
                 Hashes.Verify(stage, facts.Files);
 
-                progress("Adding SoloStone offline files and isolating settings…");
+                progress("Adding SoloStone offline files and isolating settingsâ€¦");
                 cancel.ThrowIfCancellationRequested();
                 var identityHashes = ClientIdentity.Apply(stage);
 
@@ -489,59 +426,21 @@ namespace SoloStone
 
                 File.WriteAllText(Path.Combine(stage, InstallRecord.Marker), record.InstallId + "\n", new UTF8Encoding(false));
 
-                progress("Signing isolated Hearthstone.app for macOS…");
+                progress("Signing isolated Hearthstone.app for macOSâ€¦");
                 MacHost.AdHocSignApp(Path.Combine(stage, "Hearthstone.app"));
                 var signedFiles = ClientFacts.Read(stage).Files;
 
-                // Remove any older client backup before swapping.
-                var oldBackup = ClientUpgrade.LoadBackup(root);
-                if (oldBackup != null)
-                {
-                    try { if (!string.IsNullOrEmpty(oldBackup.BackupPath) && Directory.Exists(oldBackup.BackupPath)) FsOps.DeleteTree(oldBackup.BackupPath); } catch { }
-                    try { string bp = ClientUpgrade.BackupRecordPath(root); if (File.Exists(bp)) File.Delete(bp); } catch { }
-                }
-
-                bool keepBackup = plan.Space == UpgradeSpaceKind.WithRollback;
+                bool keepBackup = true;
                 string previousVersion = record.ClientVersion;
                 long backupBytes = plan.CurrentClientBytes;
-
                 progress("Swapping in the updated client copy…");
-                if (keepBackup)
-                {
-                    string backupPath = Path.Combine(Path.GetDirectoryName(target), "client-backup-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
-                    var backupRecord = new ClientBackupRecord
-                    {
-                        Schema = ClientBackupRecord.CurrentSchema,
-                        InstallId = record.InstallId,
-                        ClientVersion = record.ClientVersion,
-                        ReleaseVersion = record.ReleaseVersion,
-                        BackupPath = backupPath,
-                        Bytes = backupBytes,
-                        Files = record.Files,
-                        IdentityFiles = record.IdentityFiles,
-                        Payload = record.Payload,
-                        Utc = DateTime.UtcNow.ToString("o"),
-                    };
-                    Atomic.Save(pendingPath, backupRecord);
-                    Directory.Move(target, backupPath);
-                    Directory.Move(stage, target);
-                    Atomic.Save(ClientUpgrade.BackupRecordPath(root), backupRecord);
-                    try { if (File.Exists(pendingPath)) File.Delete(pendingPath); } catch { }
-                }
-                else
-                {
-                    Directory.Move(target, trash);
-                    Directory.Move(stage, target);
-                    try { FsOps.DeleteTree(trash); } catch { }
-                }
-
                 record.Source = canonicalSource;
                 record.ClientVersion = facts.Build ?? facts.Version;
                 record.ReleaseVersion = releaseVersion;
                 record.Files = signedFiles;
                 record.IdentityFiles = identityHashes;
                 record.Payload = payload;
-                Json.Save(Path.Combine(root, "install.json"), record);
+                transaction.Commit(record);
 
                 return new ClientUpgradeResult
                 {
@@ -553,7 +452,7 @@ namespace SoloStone
             }
             catch
             {
-                try { if (Directory.Exists(stage)) FsOps.DeleteTree(stage); } catch { }
+                try { Recover(root); } catch { }
                 throw;
             }
         }
@@ -568,32 +467,15 @@ namespace SoloStone
             if (!InstallRecord.OwnsCopy(backup.BackupPath, record.InstallId))
                 throw new InvalidOperationException("The client backup does not match this SoloStone installation.");
 
-            string target = record.Client;
-            string trash = TrashOf(target);
-            if (Directory.Exists(trash)) FsOps.DeleteTree(trash);
-
+            MacTransaction.ValidateBackup(record, backup);
             string replacedVersion = record.ClientVersion;
-            Directory.Move(target, trash);
-            try
-            {
-                Directory.Move(backup.BackupPath, target);
-            }
-            catch
-            {
-                if (!Directory.Exists(target) && Directory.Exists(trash))
-                    Directory.Move(trash, target);
-                throw;
-            }
-
+            var transaction = MacTransaction.Begin(record, "rollback", backup);
             record.ClientVersion = backup.ClientVersion;
             record.Files = backup.Files;
             record.IdentityFiles = backup.IdentityFiles;
             record.Payload = backup.Payload;
             if (!string.IsNullOrEmpty(backup.ReleaseVersion)) record.ReleaseVersion = backup.ReleaseVersion;
-            Json.Save(Path.Combine(root, "install.json"), record);
-
-            try { string bp = ClientUpgrade.BackupRecordPath(root); if (File.Exists(bp)) File.Delete(bp); } catch { }
-            try { if (Directory.Exists(trash)) FsOps.DeleteTree(trash); } catch { }
+            transaction.Commit(record);
 
             // Ensure current bundled payload is synced into the restored copy.
             SyncBundledPayloadIfNeeded(root, bundleDir);
@@ -611,9 +493,11 @@ namespace SoloStone
             root = Safety.Canonical(root);
             var backup = ClientUpgrade.LoadBackup(root);
             if (backup == null) return 0;
+            var record = InstallRecord.ReadRecord(root, "install.json");
+            MacTransaction.ValidateBackup(record, backup);
             long bytes = backup.Bytes;
             if (!string.IsNullOrEmpty(backup.BackupPath) && Directory.Exists(backup.BackupPath))
-                FsOps.DeleteTree(backup.BackupPath);
+                MacTransaction.DeleteOwned(backup.BackupPath, record.InstallId);
             string bp = ClientUpgrade.BackupRecordPath(root);
             if (File.Exists(bp)) File.Delete(bp);
             return bytes;
@@ -624,7 +508,7 @@ namespace SoloStone
             root = Safety.Canonical(root);
             var record = InstallRecord.Load(root);
 
-            progress("Checking installation integrity…");
+            progress("Checking installation integrityâ€¦");
             var verdict = EvaluateInstalled(record);
             if (verdict.Kind == VerdictKind.Block)
                 throw new InvalidOperationException(verdict.Message);
@@ -641,6 +525,8 @@ namespace SoloStone
 
             string previousRun = null;
             string relaunchToken = null;
+            string targetSlot = null;
+            var usedTokens = new HashSet<string>();
 
             for (;;)
             {
@@ -649,9 +535,10 @@ namespace SoloStone
                 LaunchGrant.Write(reports, runId, verdictText, record.ClientVersion);
 
                 string markerPath = Path.Combine(reports, "plugin-loaded.txt");
-                string relaunchPath = Path.Combine(reports, "profile-switch-request.xml");
+                string boundPath = Path.Combine(reports, "save-bound.txt");
                 try { if (File.Exists(markerPath)) File.Delete(markerPath); } catch { }
-                try { if (File.Exists(relaunchPath)) File.Delete(relaunchPath); } catch { }
+                Safety.NoLinks(boundPath);
+                if (File.Exists(boundPath)) File.Delete(boundPath);
 
                 var gameArgs = new List<string>
                 {
@@ -679,7 +566,7 @@ namespace SoloStone
                 script.Append("exec ").Append(ShellQuote(Path.Combine(record.Client, "Hearthstone.app", "Contents", "MacOS", "Hearthstone")));
                 foreach (string a in gameArgs) script.Append(' ').Append(ShellQuote(a));
 
-                progress(previousRun == null ? "Starting SoloStone…" : "Switching save…");
+                progress(previousRun == null ? "Starting SoloStoneâ€¦" : "Switching saveâ€¦");
                 DateTime launchedUtc = DateTime.UtcNow;
 
                 var psi = new ProcessStartInfo("/usr/bin/sandbox-exec")
@@ -695,6 +582,8 @@ namespace SoloStone
 
                 using var proc = Process.Start(psi);
                 bool grantCleared = false;
+                bool saveBound = previousRun == null;
+                var confirmationClock = Stopwatch.StartNew();
                 while (!proc.HasExited)
                 {
                     if (!grantCleared && File.Exists(markerPath))
@@ -703,29 +592,52 @@ namespace SoloStone
                         grantCleared = true;
                         progress("SoloStone is running.");
                     }
+                    if (!saveBound) {
+                        saveBound = SaveBound(boundPath, runId, targetSlot, MacHost.SaveRoot);
+                        if (!saveBound && confirmationClock.Elapsed.TotalSeconds >= Health.FirstStartSeconds) {
+                            proc.Kill(); proc.WaitForExit();
+                            LaunchGrant.Remove(reports);
+                            throw new InvalidOperationException("The selected save was not confirmed. SoloStone was stopped; saves were preserved.");
+                        }
+                    }
                     Thread.Sleep(250);
                 }
 
                 try { LaunchGrant.Remove(reports); } catch { }
 
-                // Check for in-game save-switch relaunch request (exit 0 + valid profile-switch-request.xml).
-                if (proc.ExitCode == 0 && File.Exists(relaunchPath))
+                if (!saveBound && !SaveBound(boundPath, runId, targetSlot, MacHost.SaveRoot))
+                    throw new InvalidOperationException("The selected save was not confirmed; saves were preserved.");
+                relaunchToken = ReadSaveSwitch(proc.ExitCode, MacHost.SaveRoot, runId, launchedUtc, out targetSlot);
+                if (relaunchToken != null)
                 {
-                    try
-                    {
-                        relaunchToken = Relaunch.Read(relaunchPath, runId, launchedUtc);
-                        previousRun = runId;
-                        try { File.Delete(relaunchPath); } catch { }
-                        continue;
-                    }
-                    catch
-                    {
-                        // Stale or invalid relaunch file -> normal exit.
-                    }
+                    if (!usedTokens.Add(relaunchToken))
+                        throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
+                    previousRun = runId;
+                    // The successor plugin consumes the request after binding the selected save.
+                    continue;
                 }
 
                 return proc.ExitCode;
             }
+        }
+
+        internal static string ReadSaveSwitch(int exitCode, string saveRoot, string run, DateTime started, out string slot)
+        {
+            slot = null;
+            return exitCode == Health.ExitSaveSwitch
+                ? Relaunch.Read(Path.Combine(saveRoot, "profile-switch.xml"), run, started, out slot) : null;
+        }
+
+        internal static bool SaveBound(string path, string run, string slot, string saveRoot)
+        {
+            Safety.NoLinks(path);
+            if (!File.Exists(path) || new FileInfo(path).Length > 8192) return false;
+            try {
+                var lines = File.ReadAllLines(path);
+                string profile = slot == "legacy" ? Path.Combine(saveRoot, "profile.xml") : Path.Combine(saveRoot, "profiles", slot, "profile.xml");
+                return lines.Contains("schema=1") && lines.Contains("runId=" + run) && lines.Contains("slotId=" + slot)
+                    && lines.Any(line => Safety.Same(line, "profilePath=" + profile));
+            } catch (IOException) { return false; }
         }
 
         public static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding = null)

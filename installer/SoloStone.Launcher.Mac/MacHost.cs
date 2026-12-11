@@ -87,13 +87,15 @@ namespace SoloStone
             return found.ToArray();
         }
 
-        public static string[] IdleFailures()
+        public static string[] IdleFailures() => IdleFailures(IsProcessRunning);
+
+        internal static string[] IdleFailures(Func<string, bool> running)
         {
             var failures = new List<string>();
-            if (IsProcessRunning("Battle.net"))
-                failures.Add("Battle.net is running. Close Battle.net before continuing.");
-            if (IsProcessRunning("Hearthstone"))
-                failures.Add("Hearthstone is running. Close Hearthstone before continuing.");
+            if (running("Battle.net"))
+                failures.Add(ClientPolicy.BattleRunning);
+            if (running("Hearthstone"))
+                failures.Add(ClientPolicy.GameRunning);
             return failures.ToArray();
         }
 
@@ -167,12 +169,16 @@ namespace SoloStone
 
         public static void CloneOrCopyDirectory(string source, string destination, Action<long, long> progress = null)
         {
+            if (File.Exists(Path.Combine(source, InstallRecord.Marker)))
+                throw new InvalidOperationException("The source is already a SoloStone copy.");
+            Safety.NoLinks(destination);
             // Try instant APFS copy-on-write clone first (cp -c -R).
             string parent = Path.GetDirectoryName(destination);
             if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-            if (Directory.Exists(destination)) FsOps.DeleteTree(destination);
+            if (!Directory.Exists(destination) || !File.Exists(Path.Combine(destination, InstallRecord.Marker)))
+                throw new InvalidOperationException("Copy destination must be an owned staging folder.");
 
-            var cp = RunTool("/bin/cp", new[] { "-c", "-R", source, destination });
+            var cp = RunTool("/bin/cp", new[] { "-c", "-R", source + Path.DirectorySeparatorChar + ".", destination });
             if (cp.ExitCode == 0 && Directory.Exists(destination))
             {
                 progress?.Invoke(1, 1);
@@ -180,7 +186,7 @@ namespace SoloStone
             }
 
             // Fallback for non-APFS or cross-volume copies: regular file-by-file copy with byte progress.
-            if (Directory.Exists(destination)) FsOps.DeleteTree(destination);
+            // Keep the ownership marker and overwrite any partially cloned files.
             var files = Safety.Tree(source).ToArray();
             long total = files.Sum(f => new FileInfo(f).Length);
             long done = 0;

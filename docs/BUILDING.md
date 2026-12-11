@@ -169,7 +169,7 @@ python3 installer/build-macos.py \
 What it does:
 - Fetches and SHA-256-verifies every file in `installer/loader-inputs.macos.json` (pass `--loader-cache <dir>` to reuse
   downloaded archives).
-- Builds the release plugin (`EngineSource=true`, `Installer=true`) and scans `SoloStone.Plugin.dll` for any stray
+- Builds the release plugin (`EngineSource=true`, `Installer=true`, `MacClient=true`) and scans `SoloStone.Plugin.dll` for any stray
   test-hook markers.
 - Compares every payload file by SHA-256 against `--client-reference` to verify that no Hearthstone client file is
   included in the bundle.

@@ -64,7 +64,10 @@ namespace SoloStone
             return Lease.Open(Root, busyMessage);
         }
 
-        public string Recover() => MacInstaller.Recover(Root);
+        public string Recover()
+        {
+            using (AcquireLease()) return MacInstaller.Recover(Root);
+        }
 
         public Verdict CheckSourceClient(string folder)
         {
@@ -103,11 +106,11 @@ namespace SoloStone
                 CheckForUpdates = Settings.Load(Root).CheckForUpdates,
             };
 
-            try { status.RecoveryNote = MacInstaller.Recover(Root); } catch { }
-
-            if (!IsInstalled) return status;
             try
             {
+                using var lease = AcquireLease();
+                status.RecoveryNote = MacInstaller.Recover(Root);
+                if (!IsInstalled) return status;
                 if (syncPayload)
                     status.SyncedVersion = MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
                 status.Record = InstallRecord.Load(Root);
@@ -181,6 +184,7 @@ namespace SoloStone
         {
             using (AcquireLease("SoloStone is already running."))
             {
+                MacInstaller.Recover(Root);
                 MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
                 return MacInstaller.Launch(Root, acceptWarning, progress);
             }

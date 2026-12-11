@@ -7,6 +7,7 @@
     <AssemblyTitle>SoloStone</AssemblyTitle>
     <ApplicationIcon>../assets/launcher.ico</ApplicationIcon>
     <RootNamespace>SoloStone</RootNamespace>
+    <DefineConstants>$(DefineConstants);SOLOSTONE_MACOS</DefineConstants>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
