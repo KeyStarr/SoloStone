@@ -324,9 +324,11 @@ F	Assembly-CSharp	Card	m_suppressKeywordDeaths	*
 F	Assembly-CSharp	CardBackInfoManager	m_currentCardBackIdx	*
 F	Assembly-CSharp	CardBackInfoManager	m_description	*
 F	Assembly-CSharp	CardBackInfoManager	m_isStoreTransactionActive	*
+F	Assembly-CSharp	CardDef	m_SubSpellEffectDefs	System.Collections.Generic.List`1<CardEffectDef>
 F	Assembly-CSharp	CardEffect	m_owner	*
 F	Assembly-CSharp	CardEffect	m_spell	*
 F	Assembly-CSharp	CardEffect	m_spellPath	*
+F	Assembly-CSharp	CardEffectDef	m_SpellPath	System.String
 F	Assembly-CSharp	CardListPopup	m_info	*
 F	Assembly-CSharp	CardListPopup	m_okayButton	UIBButton
 F	Assembly-CSharp	CardListPopup+Info	m_callbackOnHide	DialogBase+HideCallback
@@ -1019,6 +1021,7 @@ M	Assembly-CSharp	Box	OnStoreHidden	*
 M	Assembly-CSharp	Box	OnStoreShown	*
 M	Assembly-CSharp	Box	OnTavernBrawlButtonPressed	*
 M	Assembly-CSharp	Box	PlayBattlegroundsMode	*
+M	Assembly-CSharp	Box	PlayBoxMusic	System.Void()
 M	Assembly-CSharp	Box	RemoveButtonPressListener	System.Boolean(Box+ButtonPressCallback)
 M	Assembly-CSharp	Box	SetBoxButtonInteractions	System.Void(System.Boolean,BoxMenuButton,System.Boolean)
 M	Assembly-CSharp	Box	SetButtonEnabled	System.Void(System.Boolean,BoxMenuButton,System.Boolean,System.Boolean)
@@ -2153,6 +2156,9 @@ M	Assembly-CSharp	MulliganManager	WaitForHeroesAndStartAnimations	*
 M	Assembly-CSharp	MultiSliceElement	AddSlice	System.Void(UnityEngine.GameObject,UnityEngine.Vector3,UnityEngine.Vector3,System.Boolean,System.Boolean,System.Boolean,System.Boolean,System.Boolean)
 M	Assembly-CSharp	MultiSliceElement	ClearSlices	System.Void()
 M	Assembly-CSharp	MultiSliceElement	UpdateSlices	System.Void()
+M	Assembly-CSharp	MusicManager	Get	MusicManager()
+M	Assembly-CSharp	MusicManager	GetCurrentPlaylist	MusicPlaylistType()
+M	Assembly-CSharp	MusicManager	get_Config	MusicConfig()
 M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
@@ -3656,6 +3662,7 @@ T	Assembly-CSharp	CardChangeDbfRecord
 T	Assembly-CSharp	CardDbfRecord		
 T	Assembly-CSharp	CardDef		
 T	Assembly-CSharp	CardEffect		
+T	Assembly-CSharp	CardEffectDef		
 T	Assembly-CSharp	CardHeroDbfRecord		
 T	Assembly-CSharp	CardInfoPane		
 T	Assembly-CSharp	CardListPanel		
@@ -3914,6 +3921,9 @@ T	Assembly-CSharp	MulliganButton
 T	Assembly-CSharp	MulliganManager		
 T	Assembly-CSharp	MultiSliceElement		
 T	Assembly-CSharp	MultiSliceElement+Slice		
+T	Assembly-CSharp	MusicConfig		
+T	Assembly-CSharp	MusicManager		
+T	Assembly-CSharp	MusicPlaylistType		
 T	Assembly-CSharp	NarrativeManager		
 T	Assembly-CSharp	Navigation		
 T	Assembly-CSharp	Navigation+NavigateBackHandler		

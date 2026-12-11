@@ -205,8 +205,6 @@ if (args.Contains("--legacy-pools-cold-child"))
 }
 
 HistoryHandDisplayProof.Register();
-AutomaticCastProof.Run();
-AutomaticCastRepeatProof.Run();
 
 if (args.Length == 2 && args[0] == "--card-state-round3") { CardStateRound3Proof.Run(args[1]); return; }
 
@@ -472,6 +470,8 @@ return;
 #endif
 if (!args.Contains("--after-admission-only"))
 {
+    AutomaticCastProof.Run();
+    AutomaticCastRepeatProof.Run();
     CompanionProof.Run();
     BasicHeroPowerProof.Run();
     RewindProof.Run();

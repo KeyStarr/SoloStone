@@ -3,8 +3,9 @@ using SabberStoneCore.Model;
 
 internal static class CoreCouplingSourceCheck
 {
-    // Upstream 0.6.0 has 1391 literals. The rebased Monster Hunt branch brings 48 existing run and Wild-card literals.
-    private const int CardIdLimit = 1439;
+    // Re-baselined on main after Classic mode, #396, #391, #395 (+3), and C'Thun ritual display OG_280 (+1) = 1392.
+    // The Monster Hunt branch adds 48 existing run and Wild-card literals.
+    private const int CardIdLimit = 1440;
     private const int ClientSetReferenceLimit = 38;
     private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 
