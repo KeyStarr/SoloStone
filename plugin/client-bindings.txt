@@ -2085,6 +2085,8 @@ M	Assembly-CSharp	InactivePlayerKicker	CheckInactivity	System.Void()
 M	Assembly-CSharp	InputCollection	GetKeyUp	System.Boolean(UnityEngine.KeyCode)
 M	Assembly-CSharp	InputCollection	GetMouseButton	System.Boolean(System.Int32)
 M	Assembly-CSharp	InputCollection	GetMousePosition	UnityEngine.Vector3()
+M	Assembly-CSharp	InputManager	ActivatePlaySpell	(Card)
+M	Assembly-CSharp	InputManager	ActivatePlaySpell	*
 M	Assembly-CSharp	InputManager	CancelOption	(System.Boolean)
 M	Assembly-CSharp	InputManager	DropHeldSpellLikeCard	*
 M	Assembly-CSharp	InputManager	Get	InputManager()

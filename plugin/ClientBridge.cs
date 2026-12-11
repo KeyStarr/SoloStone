@@ -18,6 +18,7 @@ using SabberStoneCore.Auras;
 
 internal static partial class ClientBridge
 {
+    private const string DogWhistleId = "GILA_400p";
     private static readonly string[] RequiredPaladinDefinitions = {
         "HERO_04", "HERO_04bp", "CS2_101t",
         "CS2_087", "CS2_088", "CS2_089", "CS2_091", "CS2_092", "CS2_093", "CS2_094", "CS2_097",
@@ -81,6 +82,13 @@ internal static partial class ClientBridge
         __result = __instance.GetEntity(choice.Source)?.HasHandTarget() == true;
     }
 
+    private static bool BeforeLocalPlaySpell(Card __0)
+    {
+        // The click normally starts this spell before the native POWER animation takes it over.
+        // We skip that animation below, so starting the spell here would leave it in BIRTH and the power's flip waiting forever.
+        return !OwnsLiveMatch || __0?.GetEntity()?.GetCardId() != DogWhistleId;
+    }
+
     private static bool BeforeLocalPowerAnimation(PowerTaskList __1, ref bool __result)
     {
         if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER)
@@ -89,7 +97,7 @@ internal static partial class ClientBridge
         // Extra Powder's impact throws; Dog Whistle's missile callback throws when a passive/aura enchants
         // the summoned Bloodhound (e.g. Companionship, Entrenchment); legacy Hunter missiles for On the Hunt,
         // Deadly Shot, and Flanking Strike can hang after removing a minion. Keep these on the native task path.
-        if (source is not ("GILA_604" or "GILA_400p" or "OG_061" or "EX1_617" or "CORE_EX1_617" or "LOOT_077"))
+        if (source is not ("GILA_604" or DogWhistleId or "OG_061" or "EX1_617" or "CORE_EX1_617" or "LOOT_077"))
             return true;
         __result = false;
         return false;
@@ -111,6 +119,7 @@ internal static partial class ClientBridge
         NativeVersusIntro.Initialize(logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
+        Patch(harmony, typeof(InputManager), "ActivatePlaySpell", nameof(BeforeLocalPlaySpell), new[] { typeof(Card) });
         var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
             new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
         if (powerAnimation?.ReturnType == typeof(bool))
