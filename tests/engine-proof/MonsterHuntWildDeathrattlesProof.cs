@@ -388,7 +388,7 @@ internal static partial class MonsterHuntHeroesProof
     {
         var game = HeroFight("GILA_900h", p1Hand: new[] { "UNG_027" });
         var owner = game.Player1;
-        foreach (var (id, stats, cost) in new[] { ("UNG_027", 2, 2), ("UNG_027t2", 6, 4), ("UNG_027t4", 10, 8) })
+        foreach (var (id, stats, cost) in new[] { ("UNG_027", 2, 2), ("UNG_027t2", 6, 6), ("UNG_027t4", 10, 10) })
         {
             var body = (Minion)owner.HandZone.Single(c => c.Card.Id == id);
             Check(body.AttackDamage == stats && body.Health == stats && body.Cost == cost, "Pyros has the printed stats and cost of this stage");

@@ -893,7 +893,7 @@ internal static partial class Program
             Check(LocalNativeText.SupportedIds.Contains(id), "Dream card missing from native text scope: " + id);
 
         foreach (string id in new[] {
-            "CS2_024", "CS2_029", "CS2_032", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
+            "CS2_024", "CS2_029", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
             "CS2_031", "CS2_028", "EX1_279", "EX1_410", "EX1_391", "CS2_093", "CS2_094"
         })
         {

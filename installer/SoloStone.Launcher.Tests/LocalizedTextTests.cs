@@ -24,7 +24,7 @@ static partial class Program
         "EX1_085","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","EX1_320","EX1_608","EX1_609",
         "FP1_025","FP1_028","GVG_035","GVG_056","KAR_076","LOOT_392","LOOT_412",
         "NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","OG_116","OG_313",
-        "UNG_027t2","UNG_028","UNG_028t","UNG_061","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_942","UNG_955","UNG_999t5","UNG_999t5e"
+        "UNG_028","UNG_028t","UNG_061","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_942","UNG_955","UNG_999t5","UNG_999t5e"
     };
 
     // The part of EngineRewrittenText whose engine text is the client's current retail English (hsdata 254477, layout marks aside): the

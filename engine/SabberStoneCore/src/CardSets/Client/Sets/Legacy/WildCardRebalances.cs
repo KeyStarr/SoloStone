@@ -93,13 +93,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
             og313.SetPrintedCost(2);
             og313.Text = "After you summon a Beast, give it +1/+1.";
 
-            // Pyros (6/6 and 10/10)
-            var ung027t2 = cards["UNG_027t2"];
-            ung027t2.SetPrintedCost(4);
-            ung027t2.Text = "<b>Deathrattle:</b> Return this to your hand as a 10/10 that costs (8).";
-
-            cards["UNG_027t4"].SetPrintedCost(8);
-
             // Open the Waygate (Time Warp UNG_028t is rewritten by LostCityQuestRewards)
             var ung028 = cards["UNG_028"];
             ung028.Tags[GameTag.QUEST_PROGRESS_TOTAL] = 8;
