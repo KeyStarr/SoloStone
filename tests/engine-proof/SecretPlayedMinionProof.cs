@@ -46,11 +46,11 @@ internal static class SecretPlayedMinionProof
                 Core2026Proof.Check(secret.Zone == owner.SecretZone, id + " stays hidden when the played minion is Untouchable");
             }
 
-            var live = (Minion)Play(game, enemy, "CS2_182");
+            var live = (Minion)Play(game, enemy, "CS2_200");
             Core2026Proof.Check(secret.Zone != owner.SecretZone, id + " reveals on a surviving minion");
             Core2026Proof.Check(id switch {
                 "EX1_294" => owner.BoardZone.Single().Card.Id == live.Card.Id,
-                "EX1_609" => live.Damage == 4,
+                "EX1_609" => live.Zone == enemy.BoardZone && live.Damage == 6,
                 "ICC_082" => owner.HandZone.Count(c => c.Card.Id == live.Card.Id) == 2,
                 _ => live.Health == 1
             }, id + " resolves on the surviving minion");

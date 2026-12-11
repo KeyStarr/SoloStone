@@ -76,7 +76,14 @@ internal static class AttackTriggerSweepProof
         // Keep Rehgar far from the unrelated attacker; non-Stealth/non-Mech controls cover Shaw/Slayer/Gaia.
         if (id == "CORE_CATA_004") Core2026Proof.Summon(p, "CS2_182");
         var attacker = id == "TLC_811" ? (Minion)source : Core2026Proof.Summon(p, "CS2_182");
-        var defender = Core2026Proof.Summon(p.Opponent, "CS2_182"); defender.BaseHealth = 100;
+        var defender = Core2026Proof.Summon(p.Opponent, "CS2_182");
+        if (id == "GIL_655")
+        {
+            // Festeroot Hulk listens to every friendly minion attack. An opposing attack is the negative control.
+            Core2026Proof.Check(g.Process(EndTurnTask.Any(p)), "the opposing minion gets its turn");
+            (attacker, defender) = (defender, attacker);
+        }
+        defender.BaseHealth = 100;
         attacker.BaseHealth = 100;
         string State() => string.Join("|", g.IdEntityDic.Values.OfType<IPlayable>()
             .Where(e => e.Id != attacker.Id && e.Id != defender.Id && e.Zone != null)

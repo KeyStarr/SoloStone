@@ -441,7 +441,8 @@ namespace SabberStoneCore.Model.Entities
 			{
                 // Granted Deathrattles use the enchantment's timestamp, not the recipient's.
                 Game.TaskQueue.Enqueue(Power.DeathrattleTask, Target.Controller, Target, this,
-                    deathId: Target.Id, deathOrder: OrderOfPlay, triggerKeyword: (int)GameTag.DEATHRATTLE);
+                    deathId: Target.Id, orderDeathByPlay: Card.Id == "ICC_314t1e", deathOrder: OrderOfPlay,
+                    triggerKeyword: (int)GameTag.DEATHRATTLE);
 			}
 
 			OngoingEffect?.Remove();

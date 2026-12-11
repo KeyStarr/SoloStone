@@ -19,7 +19,7 @@ namespace SabberStoneCore.Enchants
 {
 	public enum EffectOperator
 	{
-		ADD, SUB, MUL, SET, CAP
+		ADD, SUB, MUL, SET, CAP, SUB_TO_ONE
 	}
 
 	/// <summary>

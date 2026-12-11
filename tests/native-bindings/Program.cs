@@ -425,6 +425,7 @@ var hooks = new[] {
     // Dungeon Run (plugin/NativeRunModes.cs): the run mode's screen, the hero picker's Play, and a fight's end screen. Every patch
     // parameter is checked against its original below, a prefix's ref bool __result against the original's return type.
     ("GameMgr", "FindGameWithHero", "NativeRunModes", "FindGameWithHero"),
+    ("GameMgr", "FindGame", "NativeRunModes", "FindGame"),
     ("AbsDeckPickerTrayDisplay", "OnPlayGameButtonReleased", "NativeRunModes", "PickerPlayReleased"),
     ("EndGameScreen", "Show", "NativeRunModes", "EndScreenShowing"),
     ("EndGameScreen", "Show", "NativeRunModes", "EndScreenShown"),
@@ -434,6 +435,16 @@ var hooks = new[] {
     ("EndGameScreen", "ContinueButtonPress_Common", "NativeRunModes", "EndScreenContinue"),
     ("GameState", "HasPetEndgame", "NativeRunModes", "NoPetEndgame"),
     ("AdventureConfig", "OnAdventureSceneAwake", "NativeRunModes", "AdventureSceneAwake"),
+    ("AdventureConfig", "ShouldDisplayAdventure", "NativeRunModes", "ShouldDisplayAdventure"),
+    ("AdventureConfig", "CanPlayMode", "NativeRunModes", "CanPlayMode"),
+    ("AdventureConfig", "GetAdventurePlayerShouldSee", "NativeRunModes", "AdventurePlayerShouldSee"),
+    ("AdventureChooserTray", "BackToGameModes", "NativeRunModes", "ChooserBackToModes"),
+    ("AdventureProgressMgr", "OwnsWing", "NativeRunModes", "OwnsWing"),
+    ("AdventureProgressMgr", "OwnsOneOrMoreAdventureWings", "NativeRunModes", "OwnsOneOrMoreWings"),
+    ("AdventureProgressMgr", "IsWingEventActive", "NativeRunModes", "WingEventActive"),
+    ("AdventureProgressMgr", "CanPlayScenario", "NativeRunModes", "CanPlayScenario"),
+    ("AdventureProgressMgr", "HasDefeatedScenario", "NativeRunModes", "HasDefeatedScenario"),
+    ("AdventureProgressMgr", "GetRewardsForDefeatingScenario", "NativeRunModes", "RewardsForDefeatingScenario"),
     ("AdventureDungeonCrawlDisplay", "OnBackButtonPress", "NativeRunModes", "DisplayBack"),
     ("AdventureDungeonCrawlDisplay", "OnNavigateBack", "NativeRunModes", "NavigateBack"),
     ("AdventureDataDbfRecord", "get_DungeonCrawlIsRetireSupported", "NativeRunModes", "RetireSupported"),
@@ -544,6 +555,10 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
             "Boolean", signatures),
         ("TooltipZone", "ShowGameplayTooltip") or ("TooltipZone", "ShowGameplayTooltipLarge") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String", "String", "Vector3", "Int32" }, "Void", signatures),
+        ("AdventureConfig", "GetAdventurePlayerShouldSee") => MethodSignature(gameMetadata, typeName, methodName,
+            Array.Empty<string>(), "AdventureDbId", signatures),
+        ("AdventureProgressMgr", "HasDefeatedScenario") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Int32", "Boolean&" }, "Boolean", signatures),
         _ => Method(gameMetadata, typeName, methodName)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
@@ -1718,6 +1733,18 @@ foreach (var contract in new[] {
     ("AdventureConfig", "GetSelectedAdventure", Array.Empty<string>(), "AdventureDbId"),
     ("AdventureConfig", "GetSelectedMode", Array.Empty<string>(), "AdventureModeDbId"),
     ("AdventureConfig", "get_CurrentSubScene", Array.Empty<string>(), "Adventuresubscene"),
+    ("AdventureConfig", "SubSceneGoBack", new[] { "Boolean" }, "Void"),
+    ("AdventureConfig", "ShouldDisplayAdventure", new[] { "AdventureDbId" }, "Boolean"),
+    ("AdventureConfig", "CanPlayMode", new[] { "AdventureDbId", "AdventureModeDbId", "Boolean" }, "Boolean"),
+    ("AdventureConfig", "GetAdventurePlayerShouldSee", Array.Empty<string>(), "AdventureDbId"),
+    ("AdventureChooserTray", "BackToGameModes", Array.Empty<string>(), "Void"),
+    ("AdventureProgressMgr", "OwnsWing", new[] { "Int32" }, "Boolean"),
+    ("AdventureProgressMgr", "OwnsOneOrMoreAdventureWings", new[] { "AdventureDbId" }, "Boolean"),
+    ("AdventureProgressMgr", "IsWingEventActive", new[] { "Int32" }, "Boolean"),
+    ("AdventureProgressMgr", "CanPlayScenario", new[] { "Int32", "Boolean" }, "Boolean"),
+    ("AdventureProgressMgr", "HasDefeatedScenario", new[] { "Int32", "Boolean&" }, "Boolean"),
+    ("AdventureProgressMgr", "GetRewardsForDefeatingScenario", new[] { "Int32", "HashSet`1<RewardTiming>" }, "List`1<RewardData>"),
+    ("PlayButton", "Enable", Array.Empty<string>(), "Void"),
     ("AdventureDungeonCrawlDisplay", "Get", Array.Empty<string>(), "AdventureDungeonCrawlDisplay"),
     ("AdventureDungeonCrawlDisplay", "EnablePlayButton", Array.Empty<string>(), "Void"),
     ("AdventureDungeonCrawlPlayMat", "GetPlayMatState", Array.Empty<string>(), "PlayMatState"),
@@ -1752,6 +1779,7 @@ foreach (var (owner, field, type) in new[] {
     ("AdventureDungeonCrawlDisplay", "m_playMat", "AdventureDungeonCrawlPlayMat"),
     ("AdventureDungeonCrawlDisplay", "m_dungeonCrawlDeckTray", "AdventureDungeonCrawlDeckTray"),
     ("AdventureDungeonCrawlDeckTray", "m_deck", "CollectionDeck"),
+    ("AdventureBonusChallengeDisplay", "m_playButton", "PlayButton"),
     ("Reward", "ScreenEffectsHandle", "ScreenEffectsHandle"),
     ("ScreenEffectParameters", "BlurVignetteDesaturatePerspective", "ScreenEffectParameters")
 }) try { if (Field(gameMetadata, owner, field).DecodeSignature(signatures, (object)null) != type) failures.Add("Dungeon Run: field type changed: " + owner + "." + field); }
@@ -1780,7 +1808,13 @@ try
         "MoveNext", Array.Empty<string>(), "Boolean", signatures));
     if (heroIntroCalls.Count(call => call == "LoadingScreen.IsTransitioning") != 1
         || heroIntroCalls.Count(call => call == "SoundManager.IsActive") != 3)
-        failures.Add("Classic versus intro expects one reveal and three announcer playback waits");
+        failures.Add("Local versus intro expects one reveal and three announcer playback waits");
+    var matchStartupCalls = Body(Method(pluginMetadata, "ClientBridge", "Initialize"));
+    var versusTimeoutCalls = Body(Method(pluginMetadata, "NativeVersusIntro", "StillWaiting"));
+    if (!matchStartupCalls.Contains("NativeVersusIntro.Initialize")
+        || !versusTimeoutCalls.Contains("NativeRunModes.get_OwnsMonsterHuntFight")
+        || !versusTimeoutCalls.Contains("ClientBridge.get_OwnsClassicMatch"))
+        failures.Add("Local versus intro recovery must install for both Monster Hunt and Classic matches");
     var cardInfoPaneCalls = ClientCalls(MethodSignature(gameMetadata, "CardInfoPane", "UpdateContent", Array.Empty<string>(), "Void", signatures));
     if (!cardInfoPaneCalls.Contains("CollectionManager.GetThemeShowing"))
         failures.Add("Classic crafting card info pane expects CardInfoPane.UpdateContent to query CollectionManager.GetThemeShowing");

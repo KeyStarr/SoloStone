@@ -18,6 +18,7 @@ using SabberStoneCore.Auras;
 
 internal static partial class ClientBridge
 {
+    private const string DogWhistleId = "GILA_400p";
     private static readonly string[] RequiredPaladinDefinitions = {
         "HERO_04", "HERO_04bp", "CS2_101t",
         "CS2_087", "CS2_088", "CS2_089", "CS2_091", "CS2_092", "CS2_093", "CS2_094", "CS2_097",
@@ -81,6 +82,27 @@ internal static partial class ClientBridge
         __result = __instance.GetEntity(choice.Source)?.HasHandTarget() == true;
     }
 
+    private static bool BeforeLocalPlaySpell(Card __0)
+    {
+        // The click normally starts this spell before the native POWER animation takes it over.
+        // We skip that animation below, so starting the spell here would leave it in BIRTH and the power's flip waiting forever.
+        return !OwnsLiveMatch || __0?.GetEntity()?.GetCardId() != DogWhistleId;
+    }
+
+    private static bool BeforeLocalPowerAnimation(PowerTaskList __1, ref bool __result)
+    {
+        if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER)
+            return true;
+        var source = __1.GetSourceEntity(false)?.GetCardId();
+        // Extra Powder's impact throws; Dog Whistle's missile callback throws when a passive/aura enchants
+        // the summoned Bloodhound (e.g. Companionship, Entrenchment); legacy Hunter missiles for On the Hunt,
+        // Deadly Shot, and Flanking Strike can hang after removing a minion. Keep these on the native task path.
+        if (source is not ("GILA_604" or DogWhistleId or "OG_061" or "EX1_617" or "CORE_EX1_617" or "LOOT_077"))
+            return true;
+        __result = false;
+        return false;
+    }
+
     private static string reports;
 
     public static void Initialize(Harmony harmony, ManualLogSource logger, OfflineLaunchContext launch)
@@ -94,8 +116,14 @@ internal static partial class ClientBridge
         InstallAssemblePicker(harmony);
         NativeBigCardWatchdog.Initialize(harmony);
         NativeBigCardLoadRecovery.Initialize(harmony, logger);
+        NativeVersusIntro.Initialize(logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
+        Patch(harmony, typeof(InputManager), "ActivatePlaySpell", nameof(BeforeLocalPlaySpell), new[] { typeof(Card) });
+        var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
+            new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
+        if (powerAnimation?.ReturnType == typeof(bool))
+            harmony.Patch(powerAnimation, prefix: new HarmonyMethod(typeof(ClientBridge), nameof(BeforeLocalPowerAnimation)));
         NativeSigilGuard.Initialize(harmony, logger);
         NativeTurnBannerHold.Initialize(harmony, logger);
         ProfileStartupStatus.ClearBound(reports);
@@ -168,6 +196,19 @@ internal static partial class ClientBridge
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
         InstallTyphoonCleanup(harmony);
 #if ENGINE_SOURCE
+        NativeMatch.CthunRitualPrefab = () =>
+        {
+            try
+            {
+                using var card = DefLoader.Get()?.GetCardDef("OG_281");
+                return card?.CardDef?.m_SubSpellEffectDefs?.FirstOrDefault()?.m_SpellPath;
+            }
+            catch (Exception error)
+            {
+                log.LogWarning("C'Thun ritual effect unavailable: " + error.Message);
+                return null;
+            }
+        };
         harmony.Patch(AccessTools.Method(typeof(GameEntity), nameof(GameEntity.NotifyOfKeywordHelpPanelDisplay), new[] { typeof(Entity) }),
             postfix: new HarmonyMethod(typeof(ClientBridge), nameof(ShowFollowTooltip)));
 #endif
@@ -816,7 +857,9 @@ internal static partial class ClientBridge
         if (encounter == null || !encounter.ReplacesPlayerDeck || !encounter.ReplacesNpcDeck || encounter.PlayerHero == null || encounter.NpcHero == null)
             throw new ArgumentException("A run fight needs both heroes and both decks.");
         var cards = encounter.PlayerDeck.Concat(encounter.NpcDeck).Concat(encounter.PlayerLoadout ?? new string[0])
-            .Concat(encounter.NpcBoard ?? new string[0]).Concat(encounter.PlayerHand ?? new string[0])
+            .Concat(encounter.PlayerBoard ?? new string[0]).Concat(encounter.NpcBoard ?? new string[0])
+            .Concat(encounter.PlayerHand ?? new string[0])
+            .Concat(encounter.NpcStartingWeapon == null ? new string[0] : new[] { encounter.NpcStartingWeapon })
             .Concat(new[] { encounter.PlayerHero, encounter.NpcHero });
         string missing = cards.FirstOrDefault(id => !ClientKnowsCard(id));
         if (missing != null) throw new InvalidOperationException("Current card definition missing: " + missing);
@@ -1300,7 +1343,8 @@ internal static partial class ClientBridge
             // A mission plays on its own board: the encounter's, else its run definition's (the scenario table names none).
             EncounterSpec encounter = match.ActiveEncounter;
             int mission = encounter?.MissionId ?? 0;
-            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId : RunCatalog.ForScenario(mission)?.Client.Board ?? 0;
+            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId
+                : RunCatalog.ForScenario(mission)?.Client.Board ?? RunCatalog.ForBonusScenario(mission)?.BonusChallenge?.Board ?? 0;
             int missionBoard = BoardChoice.ForEncounter(wanted, present);
             if (missionBoard > 0)
             {

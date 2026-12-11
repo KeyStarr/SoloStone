@@ -34,6 +34,46 @@ namespace SabberStoneCore.Loader
                 case "VAN_EX1_298":
                     card.SetPrintedCantAttack();
                     break;
+                case "VAN_CS2_032":
+                    card.Power = new Power { PowerTask = new DamageTask(4, EntityType.OP_MINIONS, true) };
+                    break;
+                case "VAN_DS1_184":
+                    card.Power = new Power { PowerTask = ComplexTask.Create(new FuncNumberTask(p => {
+                        var deck = p.Controller.DeckZone;
+                        if (deck.IsEmpty) return 0;
+                        var ids = new List<int>(3);
+                        for (int i = 0; i < 3 && deck.Count != 0; i++)
+                        {
+                            IPlayable entity = deck.Remove(deck.TopCard);
+                            ids.Add(entity.Id);
+                            p.Controller.SetasideZone.Add(entity);
+                        }
+                        Actions.Generic.CreateChoice(p.Controller, p, ChoiceType.GENERAL, ChoiceAction.HAND, ids);
+                        return 0;
+                    })) };
+                    break;
+                case "VAN_EX1_085":
+                    card.SetPlayRequirements(new Dictionary<PlayReq, int>());
+                    card.TargetingAvailabilityPredicate = null;
+                    card.Power = new Power { PowerTask = ComplexTask.Create(
+                        new IncludeTask(EntityType.OP_MINIONS),
+                        new ConditionTask(EntityType.SOURCE, new SelfCondition(LegacyPoweredUpRules.FourEnemyMinions)),
+                        new FlagTask(false, new FuncPlayablesTask(p => new List<IPlayable>())),
+                        new RandomTask(1, EntityType.STACK),
+                        new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardFull),
+                        new FlagTask(false, new ControlTask(EntityType.STACK)),
+                        new FlagTask(true, new DestroyTask(EntityType.STACK))) };
+                    break;
+                case "VAN_EX1_608":
+                    card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) {
+                        Condition = SelfCondition.IsSpell } };
+                    break;
+                case "VAN_EX1_609":
+                    card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
+                        SingleTask = ComplexTask.Create(
+                            new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
+                            new FlagTask(true, ComplexTask.Secret(new DamageTask(4, EntityType.TARGET, true)))) } };
+                    break;
                 case "VAN_CS2_103e2":
                     card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Charge) };
                     break;

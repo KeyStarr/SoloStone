@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
@@ -736,7 +737,7 @@ namespace SabberStoneCore.CardSets
 			// [UNG_028] Open the Waygate - COST:1
 			// - Set: ungoro, Rarity: legendary
 			// --------------------------------------------------------
-			// Text: [x]<b>Quest:</b> Cast 6 spells that
+			// Text: [x]<b>Quest:</b> Cast 8 spells that
 			//       didn't start in your deck.
 			//       <b>Reward:</b> Time Warp.
 			// --------------------------------------------------------
@@ -791,7 +792,7 @@ namespace SabberStoneCore.CardSets
 			// [UNG_955] Meteor - COST:6
 			// - Set: ungoro, Rarity: epic
 			// --------------------------------------------------------
-			// Text: Deal $15 damage to a minion and $3 damage to adjacent ones. @spelldmg
+			// Text: Deal $15 damage to a minion and $4 damage to adjacent ones. @spelldmg
 			// --------------------------------------------------------
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
@@ -802,7 +803,7 @@ namespace SabberStoneCore.CardSets
 				PowerTask = ComplexTask.Create(
 					new DamageTask(15, EntityType.TARGET, true),
 					new IncludeAdjacentTask(EntityType.TARGET),
-					new DamageTask(3, EntityType.STACK, true))
+					new DamageTask(4, EntityType.STACK, true))
 			}));
 
 		}
@@ -1553,20 +1554,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_061", new CardDef(new Power
 			{
-				// TODO: possible performance hit
-				Aura = new AdaptiveCostEffect(p =>
-				{
-					List<PlayHistoryEntry> history = p.Controller.PlayHistory;
-					CardClass heroClass = p.Controller.HeroClass;
-					int count = 0;
-					for (int i = 0; i < history.Count; i++)
-						if (history[i].SourceCard.Class != heroClass)
-							count++;
-					return count;
-				})
-				//{
-				//	UpdateTrigger = (TriggerType.AFTER_PLAY_CARD, TriggerSource.FRIENDLY, null)
-				//}
+				Aura = new AdaptiveCostEffect(p => !p.Game.HistoricalCardReplay
+					? CardClassRules.CountNonRogueHandEntries(p.Controller)
+					: p.Controller.PlayHistory.Count(play => CardClassRules.IsFromAnotherClass(play.SourceCard, p.Controller.HeroClass)))
 			}));
 
 		}
@@ -1811,6 +1801,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.AFTER_SUMMON)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsRace(Race.MURLOC),
 					SingleTask = new QuestProgressTask("UNG_942t")
 				}

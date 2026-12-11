@@ -31,6 +31,18 @@ namespace SabberStoneCore.Actions
 
         public static bool HasEffect(Card card) => card != null && Definitions.ContainsKey(card.AssetId);
 
+        internal static void ApplyChosenPassive(IPlayable source)
+        {
+            if (!Definitions.TryGetValue(source.Card.AssetId, out var definition))
+                throw new InvalidOperationException("Chosen passive " + source.Card.Id + " declares no Start of Game effect.");
+            // The chosen treasure and its effects are public. Keep unchosen Discover options private.
+            source.NativeTags.Remove(Generic.PrivateDecisionOfferTag);
+            source[Loadout] = 1;
+            if (source.Game.History)
+                source.Game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.ShowEntity(source));
+            definition.Effect(source);
+        }
+
         /// <summary>Run modes' loadout (Dungeon Run's passive treasures): each card is set aside for its owner before the
         /// deal and resolves with the other Start of Game sources after both mulligans. A card without a declared Start of
         /// Game effect would do nothing, so it is refused.</summary>

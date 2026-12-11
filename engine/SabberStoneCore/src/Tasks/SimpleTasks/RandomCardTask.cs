@@ -38,10 +38,14 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		/// </summary>
 		/// <param name="type">EntityType to choose the random card from.</param>
 		/// <param name="opposite">If the card is for the opponent</param>
-		public RandomCardTask(EntityType type, bool opposite = false)
+		public RandomCardTask(EntityType type, bool opposite = false) : this(type, CardType.INVALID, opposite)
+		{
+		}
+
+		public RandomCardTask(EntityType type, CardType cardType, bool opposite = false)
 		{
 			_type = type;
-			_cardType = CardType.INVALID;
+			_cardType = cardType;
 			_cardSet = CardSet.INVALID;
 			_cardClass = CardClass.INVALID;
 			_race = Race.INVALID;

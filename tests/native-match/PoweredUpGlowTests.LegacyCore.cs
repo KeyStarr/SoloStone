@@ -105,7 +105,9 @@ internal static partial class PoweredUpGlowTests
 
         Scenario("EX1_085", (f, card, met) => {
             for (int i = 0; i < (met ? 4 : 3); i++) f.Summon("CS2_182", f.Game.Player2);
-        }, (f, card) => PlayCardTask.Minion(f.Player, (Minion)card),
+        }, (f, card) => f.Game.Player2.BoardZone.Count >= 4
+            ? PlayCardTask.MinionTarget(f.Player, (Minion)card, f.Game.Player2.BoardZone[0])
+            : PlayCardTask.Minion(f.Player, (Minion)card),
             (f, card) => {
                 Check(f.Game.Player2.BoardZone.Count == 3 && (f.Player.BoardZone.Count == 1 || f.Player.BoardZone.Count == 2),
                     "Mind Control Tech steals exactly one at four, none at three");

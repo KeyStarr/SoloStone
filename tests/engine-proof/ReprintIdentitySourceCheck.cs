@@ -109,6 +109,14 @@ internal static class ReprintIdentitySourceCheck
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunActiveTreasures.cs", "p.Card.Id == Hilt", "literal id of a run token with no reprint"),
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunFinals.cs", "p.Card.Id == Darkspawn", "literal id of a boss token with no reprint"),
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunFinals.cs", "m.Card.Id == MasterChest", "literal id of a boss token with no reprint"),
+        ("Actions/DeathContextRules.cs", "DeathNeighbourObservers.Contains(power.Card.AssetId)", "registry of hero powers that opt in to keeping death positions"),
+        ("CardSets/Client/Adventures/MonsterHunt/MonsterHuntHagatha.cs", "shaw.Opponent.Hero.Card.Id != Boss", "exact Final Challenge boss for the opening choice"),
+        ("CardSets/Client/Adventures/MonsterHunt/MonsterHuntHagatha.cs", "hero.Card.Id == Boss", "exact Final Challenge boss for the wounded line"),
+        ("CardSets/Client/Adventures/MonsterHunt/MonsterHuntHagatha.cs", "Opponent.Hero.Card.Id == Boss", "exact Final Challenge boss for the hunter's wounded line"),
+        ("Model/Rewind/TimeResetRules.cs", "game.Player2.Hero.Card.Id == InfiniteToki", "exact Infinite Toki mission hero in seat two"),
+        ("Model/Rewind/TimeResetRules.cs", "game.Player1.Hero.Card.Id == InfiniteToki", "exact Infinite Toki mission hero in seat one"),
+        ("Model/Rewind/TimeResetRules.cs", "e.Card.Id == TimelineCounter", "exact Infinite Toki counter enchantment"),
+        ("Model/Rewind/TimeResetRules.cs", "power.Card.AssetId == TemporalLoopDbfId", "the scenario reset applies to the registered Temporal Loop hero power"),
     };
 
     internal static void Run()

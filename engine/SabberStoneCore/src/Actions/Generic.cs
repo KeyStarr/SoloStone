@@ -713,6 +713,12 @@ namespace SabberStoneCore.Actions
                     {
                         // Readiness must use the new form, not a granted Charge/Rush on the old body.
                         m.ClearNativeKeywords();
+                        // Schema 2 replays preserve the original in-place transform state.
+                        if (!c.Game.LegacyPoolReplay)
+                        {
+                            if (m.IsFrozen) m.IsFrozen = false;
+                            if (m.IsSilenced) m.IsSilenced = false;
+                        }
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }

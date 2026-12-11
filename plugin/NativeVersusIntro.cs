@@ -5,9 +5,10 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using HarmonyLib;
+using Networking;
 using UnityEngine;
 
-internal static class ClassicVersusIntro
+internal static class NativeVersusIntro
 {
     // At this point the native intro has both hero actors and has presented the versus screen.
     // The local game may already be waiting for its opening hand while a presentation cue never finishes.
@@ -21,19 +22,28 @@ internal static class ClassicVersusIntro
         public float Since;
     }
 
-    internal static void Initialize(Harmony harmony, ManualLogSource logger)
+    internal static void Initialize(ManualLogSource logger)
     {
         log = logger;
-        var intro = AccessTools.Method(typeof(MulliganManager), "WaitForHeroesAndStartAnimations");
-        harmony.Patch(AccessTools.EnumeratorMoveNext(intro),
-            transpiler: new HarmonyMethod(typeof(ClassicVersusIntro), nameof(BoundPresentationWaits)));
+        var harmony = new Harmony("solostone.versus-intro");
+        try
+        {
+            var intro = AccessTools.Method(typeof(MulliganManager), "WaitForHeroesAndStartAnimations");
+            harmony.Patch(AccessTools.EnumeratorMoveNext(intro),
+                transpiler: new HarmonyMethod(typeof(NativeVersusIntro), nameof(BoundPresentationWaits)));
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException))
+        {
+            harmony.UnpatchSelf();
+            log.LogWarning("Versus intro recovery unavailable: " + error.Message);
+        }
     }
 
     private static IEnumerable<CodeInstruction> BoundPresentationWaits(IEnumerable<CodeInstruction> instructions)
     {
         var loading = AccessTools.Method(typeof(LoadingScreen), "IsTransitioning", Type.EmptyTypes);
         var audio = AccessTools.Method(typeof(SoundManager), "IsActive", new[] { GameTypes.ByName("UnityEngine.AudioSource") });
-        var wait = AccessTools.Method(typeof(ClassicVersusIntro), nameof(StillWaiting));
+        var wait = AccessTools.Method(typeof(NativeVersusIntro), nameof(StillWaiting));
         int transitions = 0, voices = 0;
         foreach (var instruction in instructions)
         {
@@ -53,10 +63,14 @@ internal static class ClassicVersusIntro
 
     private static bool StillWaiting(bool pending, object intro, int cue)
     {
-        if (!pending || !ClientBridge.OwnsClassicMatch) return pending;
+        if (!pending) return false;
+        var front = GameState.Get();
+        bool hunt = ClientBridge.OwnsLiveMatch && NativeRunModes.OwnsMonsterHuntFight
+            && front?.GetFriendlyEntityChoices()?.ChoiceType == CHOICE_TYPE.MULLIGAN;
+        if (!hunt && !ClientBridge.OwnsClassicMatch) return true;
         var scene = SceneMgr.Get();
         if (scene == null || scene.IsTransitioning() || scene.GetMode() != SceneMgr.Mode.GAMEPLAY
-            || NativeMatchmaking.Visible || GameState.Get()?.GetResponseMode() != GameState.ResponseMode.CHOICE)
+            || NativeMatchmaking.Visible || front?.GetResponseMode() != GameState.ResponseMode.CHOICE)
         {
             waits.Remove(intro);
             return true;
@@ -70,7 +84,8 @@ internal static class ClassicVersusIntro
             wait.Since = now;
         }
         if (now - wait.Since < MaxWaitSeconds) return true;
-        log.LogWarning("Classic versus intro continued after a stalled " + (cue == 0 ? "scene reveal" : "announcer cue " + cue));
+        log.LogWarning((hunt ? "Monster Hunt" : "Classic") + " versus intro continued after a stalled "
+            + (cue == 0 ? "scene reveal" : "announcer cue " + cue));
         return false;
     }
 }

@@ -39,9 +39,13 @@ internal static class HistoryCardProofChecks
             Core2026Proof.Check(packetsA.Count == packetsB.Count && packetsA.Zip(packetsB).All(pair => pair.First.SequenceEqual(pair.Second)),
                 id + " hidden deck/hand identity emits identical native packets");
 #endif
-            Core2026Proof.Check(Canonical.Value(a.Player1.NativeTags) == Canonical.Value(b.Player1.NativeTags)
-                && Canonical.Value(a.Player2.NativeTags) == Canonical.Value(b.Player2.NativeTags), "no public controller display leak");
+            Core2026Proof.Check(Canonical.Value(PowerHistoryBuilder.SnapshotTags(a.Player1.NativeTags)) ==
+                Canonical.Value(PowerHistoryBuilder.SnapshotTags(b.Player1.NativeTags)) &&
+                Canonical.Value(PowerHistoryBuilder.SnapshotTags(a.Player2.NativeTags)) ==
+                Canonical.Value(PowerHistoryBuilder.SnapshotTags(b.Player2.NativeTags)), "no public controller display leak");
             a.ProjectHistoryForFairView(a.Player1.PlayerId); b.ProjectHistoryForFairView(b.Player1.PlayerId);
+            Core2026Proof.Check(Canonical.Value(a.Player2.NativeTags) == Canonical.Value(b.Player2.NativeTags),
+                "fair view hides the opposing hand-entry counter");
             Core2026Proof.Check(a.HistoryFacts.CanonicalText() == b.HistoryFacts.CanonicalText(), "hidden permutations yield identical projected history");
         }
     }

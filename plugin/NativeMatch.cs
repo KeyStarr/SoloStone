@@ -735,6 +735,8 @@ public sealed class NativeMatch
     internal static int CoinSeed(int seed) => StableSeed.Derive(seed, 0x434F494E /* COIN */);
     internal static int CardBackSeed(int seed) => StableSeed.Derive(seed, 0x4241434B /* BACK */);
     public int HumanOptionsId => humanOptions?.Index ?? -1;
+    internal bool HasPublishedHumanOption(int entityId) => humanOptions?.PowerOptionList
+        .Any(option => option.MainOption?.EntityId == entityId) == true;
     internal int HumanChoiceId => humanChoices?.Index ?? -1;
     public LocalRewardFacts RewardFacts => new LocalRewardFacts {
         DistinctCardsPlayed = playedCardIds.Count,
@@ -810,6 +812,9 @@ public sealed class NativeMatch
     internal string CosmeticCoinCardId => cosmeticCoinCardId;
     // NativeMatch stays client-free (proof/transport builds compile it): ClientBridge installs the DBF lookup.
     internal static Func<int, string> NativeCoinCard = _ => null;
+#if ENGINE_SOURCE
+    internal static Func<string> CthunRitualPrefab;
+#endif
 
     private void IdentifyStartingCoin() => cosmeticCoinEntityId = StartingCoinId(Game);
 
@@ -986,7 +991,9 @@ public sealed class NativeMatch
                 Player2StartingMana = setup?.NpcStartingMana ?? 0,
                 SkipCoin = setup != null && !setup.NpcCoin,
                 Player1Loadout = setup?.PlayerLoadout,
+                Player1StartingBoard = setup?.PlayerBoard,
                 Player2StartingBoard = setup?.NpcBoard,
+                Player2StartingWeapon = setup?.NpcStartingWeapon,
                 Player1StartingHand = setup?.PlayerHand,
                 Player1RunBossesDefeated = setup?.PlayerBossesDefeated ?? 0,
 #endif
@@ -2297,8 +2304,18 @@ public sealed class NativeMatch
         foreach (IPowerHistoryEntry entry in entries ?? Enumerable.Empty<IPowerHistoryEntry>())
         {
 #if ENGINE_SOURCE
-            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame)
+            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame reset)
             {
+                if (!reset.SourceIsRewind)
+                {
+                    // Adventures settle their own rewards. Restart the native counters from the new board.
+                    playedCardIds.Clear();
+                    enemyBoardMinions.Clear();
+                    defeatedEnemyMinions.Clear();
+                    rewardControllers.Clear();
+                    minimumHealth = Math.Max(0, Game.Player1.Hero.Health);
+                    continue;
+                }
                 if (rewindRewards == null) throw new InvalidOperationException("Rewind reward checkpoint is missing.");
                 playedCardIds.Clear(); playedCardIds.UnionWith(rewindRewards.Played);
                 enemyBoardMinions.Clear(); enemyBoardMinions.UnionWith(rewindRewards.Board);
@@ -4834,9 +4851,8 @@ public sealed class NativeMatch
         // A bot Secret is never shown; judged by the card played, not a later transform of the entity.
         if (owner == BotPlayerId && DefinitionTag(played.Name, GameTag.SECRET, TagValue(played.Tags, GameTag.SECRET)) == 1)
         {
-            // Opponent PLAY always opens a big card; CanDuplicateEntity needs SECRET even for a nameless actor.
-            foreach (var tag in new[] { new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
-                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) })
+            // Opponent PLAY always opens a big card; publish the face-down presentation before it binds.
+            foreach (var tag in HiddenSecretPresentationTags(played))
             {
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = sourceId, Tag = (int)tag.Key, Value = tag.Value } };
@@ -5793,16 +5809,18 @@ public sealed class NativeMatch
 
     private int AppendRewindReset(NativePowerHistory packet, List<IPowerHistoryEntry> entries, int start)
     {
-        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset) || !reset.SourceIsRewind)
-            throw new InvalidOperationException("GAME_RESET requires a Rewind reset payload.");
+        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset))
+            throw new InvalidOperationException("GAME_RESET requires a reset payload.");
         int end = entries.FindIndex(start + 2, entry => entry is PowerHistoryBlockEnd);
         if (end < 0 || entries.Skip(start + 2).Take(end - start - 2).Any(entry => !(entry is PowerHistoryFullEntity)))
-            throw new InvalidOperationException("Rewind reset must be one complete snapshot block.");
+            throw new InvalidOperationException("A game reset must be one complete snapshot block.");
         var fulls = entries.Skip(start + 2).Take(end - start - 2).Cast<PowerHistoryFullEntity>().ToArray();
         int max = fulls.Max(full => full.Entity.Id);
         var previous = clientTransportTags.ToDictionary(pair => pair.Key, pair => new Dictionary<int, int>(pair.Value));
         var cards = new Dictionary<int, string>(clientTransportCards);
-        if (rewindAnonymousEntities == null)
+        if (!reset.SourceIsRewind)
+            rewindAnonymousEntities = new HashSet<int>();
+        else if (rewindAnonymousEntities == null)
             rewindAnonymousEntities = new HashSet<int>(cards.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key));
         // An opposing card the client holds burned stays in GRAVEYARD for good. When the restored state needs it elsewhere (burned
         // during the discarded attempt), its engine ID gets a fresh anonymous actor, as a Godfrey return does.
@@ -5827,15 +5845,23 @@ public sealed class NativeMatch
         decisionHandTargetSource = 0;
         substitutedTargetSource = 0;
         leylineTextEntities.Clear();
-        foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
         premiumBlocks.Clear();
-        // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
-        if (rewindDerivedPremiums != null)
+        if (reset.SourceIsRewind)
         {
-            derivedPremiums.Clear();
-            foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
+            // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
+            if (rewindDerivedPremiums != null)
+            {
+                derivedPremiums.Clear();
+                foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            }
+            foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
         }
-        foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
+        else
+        {
+            temporaryHandOrigins.Clear();
+            derivedPremiums.Clear();
+        }
         humanChoices = null; humanOptions = null; humanDecisionId = 0; humanDecisionController = 0;
         humanPlacementBoardHadLocations = false;
         // Replay completions are already recorded against the new graph; retain only those after this reset.
@@ -5850,10 +5876,10 @@ public sealed class NativeMatch
         foreach (var full in fulls.Where(full => !string.IsNullOrEmpty(full.Entity.Name)))
             engineIdentityHistory[full.Entity.Id] = full.Entity;
         effectPlayScopes.Clear(); scopedRevealSource = 0;
-        if (rewindPrivacy != null)
+        if (reset.SourceIsRewind && rewindPrivacy != null)
             foreach (var pair in rewindPrivacy.Where(pair => pair.Key <= max))
                 privacyTargets[pair.Key] = new HashSet<int>(pair.Value.Where(id => id <= max));
-        if (rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
+        if (reset.SourceIsRewind && rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
         var resetEntities = fulls.ToDictionary(full => full.Entity.Id, full => full.Entity);
         foreach (var entity in new[] { reset.CreateGame.Game }.Concat(reset.CreateGame.Players.Select(player => player.PowerEntity)))
             resetEntities.Add(entity.Id, new EngineHistoryEntity { Id = entity.Id, Tags = entity.Tags });
@@ -5888,6 +5914,12 @@ public sealed class NativeMatch
                     }
         packet.List.Add(ToNativeHistory(entries[start]));
         var resetPacket = ToNativeHistory(reset);
+        // A scenario reset rebuilds an already dealt turn. The mission client releases its turn-start
+        // input block on NEXT_STEP MAIN_START -> MAIN_ACTION, even when the new snapshot is already playable.
+        var resetGameEntity = resetPacket.ResetGame.CreateGame.GameEntity;
+        var nextStep = resetGameEntity.Tags.FirstOrDefault(tag => tag.Name == (int)GameTag.NEXT_STEP);
+        bool resumeScenarioTurn = !reset.SourceIsRewind && nextStep?.Value == (int)Step.MAIN_ACTION;
+        if (resumeScenarioTurn) nextStep.Value = (int)Step.MAIN_START;
         packet.List.Add(resetPacket); TrackVisibility(resetPacket);
         var restored = new Dictionary<int, Dictionary<int, int>>();
         restored[resetPacket.ResetGame.CreateGame.GameEntity.Id] = resetPacket.ResetGame.CreateGame.GameEntity.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5898,7 +5930,7 @@ public sealed class NativeMatch
         {
             var entity = new EngineHistoryEntity { Id = full.Entity.Id, Name = full.Entity.Name,
                 Tags = new Dictionary<GameTag, int>(full.Entity.Tags) };
-            if (rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
+            if (reset.SourceIsRewind && rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
             var native = ToNativeHistoryEntity(entity, resetEntities: resetEntities);
             snapshots.Add(native);
             restored[native.Entity] = native.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5938,7 +5970,15 @@ public sealed class NativeMatch
                 packet.List.Add(update); TrackVisibility(update);
             }
         packet.List.Add(ToNativeHistory(entries[end]));
-        if (rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
+        if (resumeScenarioTurn)
+        {
+            var ready = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                Entity = resetGameEntity.Id, Tag = (int)GameTag.NEXT_STEP, Value = (int)Step.MAIN_ACTION
+            } };
+            packet.List.Add(ready);
+            TrackVisibility(ready);
+        }
+        if (reset.SourceIsRewind && rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
         // All caches were rebuilt from the restored registry; candidate IDs above max are gone.
         if (clientTransportTags.Keys.Any(id => id > max)) throw new InvalidOperationException("Rewind cache cutoff failed.");
         hasRewound = true;
@@ -6446,6 +6486,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (entry is SabberStoneCore.Kettle.PowerHistorySubSpellStart subSpell)
         {
+            string prefab = subSpell is PowerHistoryCthunRitual ? CthunRitualPrefab?.Invoke() : subSpell.SpellPrefabGuid;
             bool Known(int id) => revealedEntities.Contains(id) && !IsHiddenFromHuman(id, null);
             bool publicOrigin = visualBlockSources.Count > 0 && Known(visualBlockSources.Peek());
             bool visible = (subSpell.Source == 0 ? publicOrigin : Known(subSpell.Source)) && subSpell.Targets.All(Known);
@@ -6464,12 +6505,20 @@ public sealed class NativeMatch
             if (subSpell.Targets.Count == 0 && subSpell.SpellPrefabGuid != SabberStoneCore.Kettle.PowerHistory.GeneratedShufflePrefab)
                 visible &= publicOrigin;
             if (presentingStartOfGame != 0 && subSpell.Source == presentingStartOfGame && subSpell.Targets.Count == 0) visible = true;
+            // Precise Shot's substitute missile can stall on the Monster Hunt board. Its damage and
+            // death tasks remain in the enclosing POWER block when the visual boundaries are omitted.
+            if (visible && ActiveEncounter?.MissionId == 2706 && publicOrigin
+                && Game.IdEntityDic.TryGetValue(visualBlockSources.Peek(), out var origin) && origin.Card.Id == "TIME_600"
+                && subSpell.SpellPrefabGuid == "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9")
+                visible = false;
             // SpawnToDeckSpell accepts anonymous DECK FULLs: INVALID definitions select Card_Hidden.
             // Keep the scope for both viewers; snapshot projection still owns identity privacy.
+            if (subSpell is PowerHistoryCthunRitual)
+                visible &= !string.IsNullOrEmpty(prefab);
             visibleSubSpells.Push(visible);
             if (!visible) return null;
             var row = new PowerHistoryData { SubSpellStart = new PegasusGame.PowerHistorySubSpellStart {
-                SpellPrefabGuid = subSpell.SpellPrefabGuid, SourceEntityId = subSpell.Source,
+                SpellPrefabGuid = prefab, SourceEntityId = subSpell.Source,
                 TargetEntityIds = new List<int>(subSpell.Targets)
             } };
             if (returnOwner != 0 && returnOwner != HumanPlayerId) privateReturnOwners[row] = returnOwner;
@@ -7536,8 +7585,14 @@ public sealed class NativeMatch
         if (entity.Tags != null && entity.Tags.ContainsKey(GameTag.ENTITY_ID))
             outboundTags = entity.Tags.Select(pair => pair.Key == GameTag.ENTITY_ID
                 ? new KeyValuePair<GameTag, int>(pair.Key, entity.Id) : pair);
-        var tags = ToNativeTags(hidden && outboundTags != null
-            ? outboundTags.Where(pair => IsPublicHiddenTag(pair.Key)) : outboundTags);
+        if (hidden && outboundTags != null)
+        {
+            outboundTags = outboundTags.Where(pair => IsPublicHiddenTag(pair.Key));
+            // Reset snapshots omit printed tags. Restore the face-down presentation from the checkpoint card.
+            if (TagValue(privacyTags, GameTag.SECRET) == 1 && TagValue(privacyTags, GameTag.ZONE) == (int)EngineZone.SECRET)
+                outboundTags = outboundTags.Concat(HiddenSecretPresentationTags(entity));
+        }
+        var tags = ToNativeTags(outboundTags);
 #if ENGINE_SOURCE
         if (retiredChooseOneActors.Contains(entity.Id))
             foreach (var tag in tags.Where(tag => tag.Name == (int)GameTag.PARENT_CARD)) tag.Value = 0;
@@ -7721,6 +7776,13 @@ public sealed class NativeMatch
         if (PlainCards)
             for (int at = 0; at < tags.Count; at++)
                 if (IsPremiumTag(tags[at].Name) && tags[at].Value != 0) tags[at] = new NativeTag { Name = tags[at].Name, Value = 0 };
+#if ENGINE_SOURCE
+        bool handGuessOffer = !hidden && completeSnapshot && raceDefinition != null && name.Length > 0
+            && TagValue(entity.Tags, GameTag.ZONE) == (int)EngineZone.SETASIDE
+            && TagValue(entity.Tags, SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag) != 0
+            && Game.IdEntityDic.TryGetValue(TagValue(entity.Tags, GameTag.CREATOR), out var choiceSource)
+            && choiceSource.Card.Id == "TIME_041";
+#endif
         return new PegasusGame.PowerHistoryEntity
         {
             Entity = entity.Id,
@@ -7734,6 +7796,10 @@ public sealed class NativeMatch
                 ? new[] { GameTag.ATK, GameTag.HEALTH, GameTag.COST }.Select(tag => new NativeTag { Name = (int)tag,
                     Value = tags.FirstOrDefault(shown => shown.Name == (int)tag)?.Value ?? 0 }).ToList()
 #if ENGINE_SOURCE
+                // A guess shows the printed cost of each printing. The client may have a different
+                // baseline for legacy cards, which would otherwise color an unmodified offer red or green.
+                : handGuessOffer
+                ? new List<NativeTag> { new NativeTag { Name = (int)GameTag.COST, Value = raceDefinition.Cost } }
                 // #381: Pyros keeps SoloStone's 6/10 forms while the client database uses 4/8.
                 // Send the printed baseline independently of the entity's effective cost.
                 : !hidden && name is "UNG_027t2" or "UNG_027t4" && raceDefinition != null
@@ -8114,6 +8180,17 @@ public sealed class NativeMatch
                tag == GameTag.ZONE || tag == GameTag.ZONE_POSITION;
     }
 
+    private static IEnumerable<KeyValuePair<GameTag, int>> HiddenSecretPresentationTags(EngineHistoryEntity secret)
+    {
+        yield return new KeyValuePair<GameTag, int>(GameTag.SECRET, 1);
+        yield return new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL);
+        // The client picks the face-down artwork from CLASS while the card ID is concealed.
+        int secretClass = secret.Tags != null && secret.Tags.TryGetValue(GameTag.CLASS, out int capturedClass)
+            ? capturedClass : DefinitionTag(secret.Name, GameTag.CLASS, (int)CardClass.INVALID);
+        if (secretClass != (int)CardClass.INVALID)
+            yield return new KeyValuePair<GameTag, int>(GameTag.CLASS, secretClass);
+    }
+
     private static int DefinitionTag(string cardId, GameTag tag, int fallback)
     {
         if (string.IsNullOrEmpty(cardId)) return fallback;
@@ -8172,8 +8249,9 @@ public sealed class NativeMatch
             || SabberStoneCore.Actions.AuraSpellRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.HealingRules.IsInternalTag(tag) || SabberStoneCore.Actions.ShatterRules.IsInternalTag(tag) || SabberStoneCore.Actions.HandProgressRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.CardClassRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AutonomousTurnRules.IsInternalTag(tag)
-            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag);
+            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || tag == SabberStoneCore.Actions.CannonRules.FiresThisGame;
 #else
         return false;
 #endif

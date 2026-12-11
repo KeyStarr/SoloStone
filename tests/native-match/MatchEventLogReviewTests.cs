@@ -511,16 +511,17 @@ internal static partial class Program
         var opField = typeof(HistoryFacts).GetField("NextOperation", BindingFlags.Instance | BindingFlags.NonPublic);
         long operationsBefore = (long)opField.GetValue(game.HistoryFacts);
         var open = ChoiceRetirementPlay(match, capture, tracking, 0);
-        // The wire offer is a display proxy; the engine's own choice keeps the SETASIDE original.
+        // Modern Tracking records a Discover operation; the wire offer is a display proxy for the deck original.
         match.SendChoices(open.Id, new List<int> { open.Entities[0] });
+        long operationsAfterFirst = (long)opField.GetValue(game.HistoryFacts);
+        Check(operationsAfterFirst == operationsBefore + 1, "first Tracking Discover advanced the operation counter once");
         int rewind = player.Choice.Choices.Single(id => game.IdEntityDic[id].Card.Id == "TIME_000tb");
         match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int> { rewind });
         player = game.Player1;
-        Check((long)opField.GetValue(game.HistoryFacts) == operationsBefore, "the engine restores the operation counter with the ledger");
-        Check(!lines.Any(l => l.Contains(" DISCOVER_PICK ")), "nothing completed before the Rewind, nothing announced:\n" + string.Join("\n", lines));
+        // Rewind restores NextOperation to operationsBefore, then replays Tracking (reusing the same op id: operationsBefore + 1).
+        Check((long)opField.GetValue(game.HistoryFacts) == operationsAfterFirst, "the engine restores the operation counter with the ledger");
         // Rewind replays the card by itself: a new Discover opens inside the reset batch; answering it completes the replayed operation.
         Check(player.Choice != null && lines.Any(l => l.Contains(" REWIND ")) && lines.Any(l => l.Contains(" CHOICE_OPEN ") && l.Contains("CS2_182")), "the replayed Discover opened:\n" + string.Join("\n", lines));
-        // (Tracking is not a recorded Discover operation, so no pick line exists in this flow; the announcement logic is covered below.)
 
         // Same op id announced twice: a Discover completes after the baseline, the baseline is restored, the same Discover replays.
         var (m2, _, _) = LoggedBoard();
