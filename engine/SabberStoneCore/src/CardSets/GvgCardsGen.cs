@@ -104,10 +104,13 @@ namespace SabberStoneCore.CardSets
 					Generic.SummonEntry(g, dormant, ((Minion)s).LastBoardPosition, s);
 				})
 			}) {
-				Configure = card => card.Dormant = new DormantDefinition(new SelfCondition(source =>
-					source.Game.HistoryFacts.Query.Deaths().Where(f => f.Sequence > DormantRules.SleepCheckpoint(source)
-						&& f.ControllerId == source.Controller.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST))
-						.Take(2).Count() == 2))
+				Configure = card => {
+					card.ConsumesHistory = true;
+					card.Dormant = new DormantDefinition(new SelfCondition(source =>
+						source.Game.HistoryFacts.Query.Deaths().Where(f => f.Sequence > DormantRules.SleepCheckpoint(source)
+							&& f.ControllerId == source.Controller.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST))
+							.Take(2).Count() == 2));
+				}
 			});
 
 			// ----------------------------------------- MINION - DRUID

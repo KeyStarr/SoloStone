@@ -60,7 +60,14 @@ internal static partial class MonsterHuntHeroesProof
 
     private static void ObsidianShardCost()
     {
-        var game = HeroFight("GILA_500h3", p1Hand: new[] { "UNG_061", "CS2_231", "GIL_827" }, wildPool: true);
+        foreach (string hero in new[] { "GILA_500h3", "HERO_03" })
+            CheckObsidianShardCost(hero);
+        Console.WriteLine("PASS M7 mechanic UNG_061: Neutral and Rogue controls, off-class hand-entry discount, and exact weapon");
+    }
+
+    private static void CheckObsidianShardCost(string hero)
+    {
+        var game = HeroFight(hero, p1Hand: new[] { "UNG_061", "CS2_231", "GIL_827" }, wildPool: true);
         var player = game.Player1;
         var shard = player.HandZone.Single(card => card.Card.Id == "UNG_061");
         Check(shard.Cost == 4, "Shard starts at four");
@@ -77,7 +84,6 @@ internal static partial class MonsterHuntHeroesProof
         PlayCard(game, player, shard);
         Check(player.Hero.Weapon?.Id == shard.Id && player.Hero.Weapon.AttackDamage == 3 && player.Hero.Weapon.Durability == 3,
             "the discounted Shard equips as the authored 3/3");
-        Console.WriteLine("PASS M7 mechanic UNG_061: Neutral and Rogue controls, off-class hand-entry discount, and exact weapon");
     }
 
     private static void HeroPowerEnhancers()

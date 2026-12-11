@@ -5,9 +5,9 @@ using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
-using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
@@ -60,9 +60,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                     TriggerSource = TriggerSource.WEAPON,
                     SingleTask = new CustomTask((g, c, s, t, stack) => {
                         if (t?.Controller != c || c.Hero.Weapon != null) return;
-                        var weapons = Cards.All.Where(x => x.Type == CardType.WEAPON && x.Collectible && x.Implemented
-                                && !x.ExcludeFromLegacyRandomPools).Distinct(CardIdentity.Comparer)
-                            .OrderBy(x => x.Id, StringComparer.Ordinal).ToArray();
+                        var weapons = MonsterHuntActiveTreasures.Pool(g, s, PoolDestination.Other, x => x.Type == CardType.WEAPON);
                         if (weapons.Length > 0)
                             new WeaponTask(weapons[MonsterHuntCards.Pick(g, weapons.Length)].Id).Process(g, c, s, null);
                     })

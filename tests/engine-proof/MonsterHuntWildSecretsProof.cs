@@ -2,6 +2,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class MonsterHuntHeroesProof
@@ -67,15 +68,20 @@ internal static partial class MonsterHuntHeroesProof
     private static void KeysmithPlacement()
     {
         var game = HeroFight("GILA_500h3", startingBoard: new[] { "GILA_507", "GILA_907" },
-            p1Hand: new[] { "GIL_116", "LOOT_080", "LOOT_214", "CFM_760" }, wildPool: true);
+            p1Hand: new[] { "GIL_116", "LOOT_080", "CFM_760" }, wildPool: true);
         var owner = game.Player1;
-        PlayCard(game, owner, owner.HandZone.Single(c => c.Card.Id == "LOOT_214"));
-        PlayCard(game, owner, owner.HandZone.Single(c => c.Card.Id == "GIL_116"));
+        var keysmith = owner.HandZone.Single(c => c.Card.Id == "GIL_116");
+        var pool = MatchRandomPool.For(game, PoolDestination.Other, keysmith);
+        var pinned = pool.Secrets(owner.HeroClass);
+        if (pinned.Count == 0) pinned = pool.Secrets(CardClass.MAGE);
+        var existing = PlayToHand(owner, pinned.First().Id);
+        PlayCard(game, owner, existing);
+        PlayCard(game, owner, keysmith);
         Check(owner.Choice != null, "Keysmith opens a Discover in the Wild encounter pool");
         var offers = owner.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
         Check(offers.Length is 2 or 3 && offers.Select(c => c.Card.Id).Distinct().Count() == offers.Length &&
-            offers.All(c => c.Card.IsSecret && c.Card.Class == CardClass.ROGUE && c.Card.Id != "LOOT_214"),
-            $"Tess discovers distinct Rogue Secrets excluding the one already active: {string.Join(", ", offers.Select(c => c.Card.Id))}");
+            offers.All(c => pinned.Contains(c.Card) && !c.Card.IsSameCardAs(existing.Card)),
+            $"Tess discovers distinct pinned Secrets excluding the one already active: {string.Join(", ", offers.Select(c => c.Card.Id))}");
         foreach (var resumed in new[] { game, Game.LoadSnapshot(game.SaveSnapshot()) })
         {
             owner = resumed.Player1;

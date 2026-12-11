@@ -1554,7 +1554,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_061", new CardDef(new Power
 			{
-				Aura = new AdaptiveCostEffect(p => p.Game.MonsterHunt
+				Aura = new AdaptiveCostEffect(p => !p.Game.HistoricalCardReplay
 					? CardClassRules.CountNonRogueHandEntries(p.Controller)
 					: p.Controller.PlayHistory.Count(play => CardClassRules.IsFromAnotherClass(play.SourceCard, p.Controller.HeroClass)))
 			}));

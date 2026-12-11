@@ -5,6 +5,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class MonsterHuntHeroesProof
@@ -39,13 +40,16 @@ internal static partial class MonsterHuntHeroesProof
             "Cannon passives still have their rules with presentation history disabled");
         End(noHistory);
         Check(noHistory.Player1.BoardZone.Last().AttackDamage == 4, "temporary attack expires without presentation history");
-        var pillage = HeroFight("GILA_600h", p1Hand: new[] { "GILA_413" }, loadout: new[] { "GILA_607" });
+        var pillage = PinnedPoolFixture.Use(HeroFight("GILA_600h", p1Hand: new[] { "GILA_413" },
+            loadout: new[] { "GILA_607" }, wildPool: true, seed: 1));
         PlayCard(pillage, pillage.Player1, pillage.Player1.HandZone.Single(card => card.Card.Id == "GILA_413"));
         var oldWeapon = pillage.Player1.Hero.Weapon;
         oldWeapon.Damage += oldWeapon.Durability;
         pillage.DeathProcessingAndAuraUpdate();
         Check(pillage.Player1.Hero.Weapon != null && pillage.Player1.Hero.Weapon != oldWeapon,
             "Pillage the Fallen replaces a destroyed weapon");
+        Check(MatchRandomPool.For(pillage, PoolDestination.Other).All.Any(card => card.Id == pillage.Player1.Hero.Weapon.Card.Id),
+            "Pillage the Fallen equips from the pinned weapon pool");
 
         var shaw = HeroFight("GILA_400h", p1Hand: new[] { "EX1_029" },
             loadout: new[] { "GILA_414", "GILA_415", "GILA_506", "GILA_814" });

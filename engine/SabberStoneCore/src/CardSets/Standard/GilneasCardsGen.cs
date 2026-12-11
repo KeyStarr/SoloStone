@@ -481,7 +481,7 @@ namespace SabberStoneCore.CardSets.Standard
 					Condition = new SelfCondition(TriggersRatTrap),
 					SingleTask = ComplexTask.Secret(new SummonTask("GIL_577t"))
 				}
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - HUNTER
 			// [GIL_828] Dire Frenzy - COST:4

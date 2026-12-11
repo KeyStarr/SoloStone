@@ -32,11 +32,11 @@ internal static class PoolCacheIsolationProof
     }
 
     private static Game NewGame(Setting setting, CardClass p1, CardClass p2, int seed,
-        IEnumerable<Card> p2Deck = null)
+        IEnumerable<Card> p2Deck = null, GenerationFormat generationFormat = GenerationFormat.Standard)
     {
         var game = new Game(new GameConfig {
             RandomSeed = seed, StartPlayer = 1, Shuffle = false, SkipMulligan = true,
-            Logging = false, History = true, FormatType = setting.Format, UnversionedRandomPoolReplay = setting.Legacy,
+            Logging = false, History = true, FormatType = setting.Format, PoolFormat = generationFormat, UnversionedRandomPoolReplay = setting.Legacy,
             Player1HeroClass = p1, Player2HeroClass = p2,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_179"), 30).ToList(),
             Player2Deck = (p2Deck ?? Enumerable.Repeat(Cards.FromId("CS2_179"), 30)).ToList()
@@ -230,6 +230,16 @@ internal static class PoolCacheIsolationProof
 
     private static void ConcurrentSecrets()
     {
+        // Wild generation currently falls back to the pinned Standard policy.
+        var wild = NewGame(PinnedOld, CardClass.MAGE, CardClass.WARRIOR, 1, generationFormat: GenerationFormat.Wild);
+        var mageSecrets = Cards.RandomPool(wild, PoolDestination.Other).Secrets(CardClass.MAGE);
+        var keysmith = Entity.FromCard(wild.Player1, Cards.FromId("GIL_116"));
+        var choices = Offer(wild, SpecificTask.ArcaneKeysmith, keysmith);
+        Check(choices.Length > 0 && choices.All(mageSecrets.Contains), "Wild Keysmith offers come from the pinned manifest");
+        SpecificTask.PutRandomSecret(CardClass.MAGE).Process(wild, wild.Player1, keysmith, null, new TaskStack());
+        Check(wild.Player1.SecretZone.Count == 1 && mageSecrets.Contains(wild.Player1.SecretZone.Single().Card),
+            "Wild Secret placement comes from the pinned manifest");
+
         // Exercise the shared helper used by both Arcane Keysmith and CastRandomSecret, without casting effects.
         // The frozen memo (legacy records) is keyed by format and class; the match pool keeps its own per manifest.
         var getSecrets = typeof(SpecificTask).GetMethod("GetFormatTypeClassSecrets", BindingFlags.Static | BindingFlags.NonPublic)

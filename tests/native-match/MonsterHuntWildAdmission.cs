@@ -4,6 +4,7 @@ using System.Linq;
 using PegasusGame;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.RandomPools;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class Program
@@ -670,8 +671,11 @@ internal static partial class Program
         Check(position >= 0, "native Keysmith play option exists");
         match.SendOption(options.Id, position, 0, -1, 3);
         var choice = capture.Last<EntityChoices>(17);
-        Check(choice.Entities.Count == 3 && owner.Choice.Choices.All(id => match.Game.IdEntityDic[id].Card.Class == CardClass.ROGUE),
-            "native Keysmith offers distinct Rogue Secrets in the Wild encounter");
+        var pool = MatchRandomPool.For(match.Game, PoolDestination.Other, keysmith);
+        var pinned = pool.Secrets(owner.HeroClass);
+        if (pinned.Count == 0) pinned = pool.Secrets(CardClass.MAGE);
+        Check(choice.Entities.Count == 3 && owner.Choice.Choices.All(id => pinned.Contains(match.Game.IdEntityDic[id].Card)),
+            "native Keysmith offers Secrets from the pinned class or Mage fallback");
         int chosen = choice.Entities[0], cursor = capture.Packets.Count;
         match.SendChoices(choice.Id, new List<int> { chosen });
         var fromDiscover = owner.SecretZone.Single();

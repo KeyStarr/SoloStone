@@ -254,7 +254,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Aura = new AdaptiveCostEffect(p => p.Game.HistoryFacts.Query.Summons().Count(f =>
 					f.ControllerId == p.Controller.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST)))
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- MINION - DRUID
 			// [AT_042] Druid of the Saber - COST:2 [ATK:2/HP:1]

@@ -778,9 +778,9 @@ namespace SabberStoneCore.Tasks
 				if (!secretClasses.Contains(cls))
 					cls = CardClass.MAGE;
 
-				var classSecrets = ClassSecrets(source.Game, cls, source, includeWildSecrets: true);
+				var classSecrets = ClassSecrets(source.Game, cls, source);
 				if (classSecrets.Length == 0 && cls != CardClass.MAGE)
-					classSecrets = ClassSecrets(source.Game, CardClass.MAGE, source, includeWildSecrets: true);
+					classSecrets = ClassSecrets(source.Game, CardClass.MAGE, source);
 				Card[] candidates = classSecrets
 					.Where(c => !existing.HasSameCard(c)).ToArray();
 
@@ -811,7 +811,7 @@ namespace SabberStoneCore.Tasks
 			new CustomTask((g, c, s, t, stack) =>
 			{
 				if (c.SecretZone.IsFull) return;
-				var candidates = CardIdentity.Distinct(ClassSecrets(g, cardClass, s, includeWildSecrets: true)
+				var candidates = CardIdentity.Distinct(ClassSecrets(g, cardClass, s)
 					.Where(card => !c.SecretZone.HasSameCard(card)).ToArray());
 				if (candidates.Length == 0) return;
 				var secret = (Spell)Entity.FromCard(c, candidates.Choose(g.Random),
@@ -821,15 +821,11 @@ namespace SabberStoneCore.Tasks
 			});
 
 		// The match's secret pool: cached on the pool instance (per manifest), or in the frozen format memo for legacy replays.
-		private static Card[] ClassSecrets(Game game, CardClass cardClass, IEntity source, bool includeWildSecrets = false)
+		private static Card[] ClassSecrets(Game game, CardClass cardClass, IEntity source)
 		{
 			var pool = Cards.RandomPool(game, PoolDestination.Other, source);
 			if (pool.Legacy) return GetFormatTypeClassSecrets(game.FormatType, cardClass);
-			var secrets = pool.Secrets(cardClass);
-			if (includeWildSecrets && game.PoolFormat == GenerationFormat.Wild)
-				secrets = CardIdentity.Distinct(secrets.Concat(GetFormatTypeClassSecrets(FormatType.FT_WILD, cardClass)
-					.Where(card => card.Collectible && card.Implemented && !card.ExcludeFromLegacyRandomPools)).ToArray());
-			return pool.WithoutSource(secrets, source).ToArray();
+			return pool.WithoutSource(pool.Secrets(cardClass), source).ToArray();
 		}
 
 		private static Card[] GetFormatTypeClassSecrets(FormatType format, CardClass cardClass)
