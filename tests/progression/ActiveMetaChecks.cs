@@ -121,6 +121,13 @@ internal static class ClassicWildChecks
                     Check(nonClassic.Length == 0, file + " " + deck.GetProperty("id").GetString() + " holds non-Classic cards: " + string.Join(",", nonClassic));
                     continue;
                 }
+                bool isWild = deck.TryGetProperty("format", out var wildFormat) && wildFormat.GetString() == LocalProfile.WildFormat;
+                if (isWild)
+                {
+                    var nonWild = Ids(deck).Where(id => !LocalDecks.IsLegalWildCard(id)).Distinct(StringComparer.Ordinal).ToArray();
+                    Check(nonWild.Length == 0, file + " " + deck.GetProperty("id").GetString() + " holds non-Wild cards: " + string.Join(",", nonWild));
+                    continue;
+                }
                 var wild = LocalCardCatalog.NonStandardIds(Ids(deck));
                 Check(wild.Count == 0, file + " " + deck.GetProperty("id").GetString() + " holds Wild cards: " + string.Join(",", wild));
             }

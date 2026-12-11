@@ -93,7 +93,7 @@ namespace SabberStoneCore.Loader
 		private static readonly AvailabilityPredicate ReqMin2EnemyMinions
 			= (c, card) => c.Opponent.BoardZone.CountInteractable() >= 2;
 		private static readonly AvailabilityPredicate ReqMin1TotalMinion
-			= (c, card) => c.BoardZone.CountInteractable() + c.Opponent.BoardZone.CountInteractable() > 0;
+			= (c, card) => c.BoardZone.Count + c.Opponent.BoardZone.Count > 0;
 
 		public static readonly AvailabilityPredicate ReqTargetForCombo
 			= (c, card) => c.IsComboActive;
@@ -171,7 +171,7 @@ namespace SabberStoneCore.Loader
 		{
 			if (value == 1)
 				return ReqMin1TotalMinion;
-			return (c, card) => c.BoardZone.CountInteractable() + c.Opponent.BoardZone.CountInteractable() >= value;
+			return (c, card) => c.BoardZone.Count + c.Opponent.BoardZone.Count >= value;
 		}
 
 		public static AvailabilityPredicate ReqEntireEntourageNotInPlay(int assetId)

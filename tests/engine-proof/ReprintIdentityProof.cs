@@ -252,7 +252,7 @@ internal static class ReprintIdentityProof
         int paired = candidates.Count(c => candidates.Any(o => o != c && o.IsSameCardAs(c)));
         Verify(paired >= 4, "the Wild minion pool holds printings of one card: " + paired);
         int redraws = 0;
-        for (int i = 0; i < 40000 && redraws < 5; i++)
+        for (int i = 0; i < 200000 && redraws < 5; i++)
         {
             var plain = g.Random.Clone();
             var indices = Enumerable.Range(0, candidates.Count).ToArray();
