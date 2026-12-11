@@ -200,7 +200,7 @@ internal static class LocalLadder
                 : resolved?.IsClassic == true || selected == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == selected);
             bool isWild = rematch ? lastMode == CasualRules.WildRanked
                 : !classic && !arena && (wild || resolved?.IsWild == true);
-            if (rematch && !classic && isWild != wild)
+            if (rematch && (isWild != wild || classic != (resolved?.IsClassic == true)))
                 throw new InvalidOperationException("Rematch unavailable: a different format is selected.");
             if (selected == LocalDecks.ClassicProofId) casual = true;
             if (rematch && casual) throw new InvalidOperationException("Rematch unavailable: " + LocalRematch.CasualRefusal);
@@ -402,10 +402,8 @@ internal static class LocalLadder
             if (!casual)
             {
                 string lastMode = profile.History.LastOrDefault()?.Mode;
-                bool formatMismatch = (lastMode == CasualRules.WildRanked && format != PegasusShared.FormatType.FT_WILD)
-                    || (lastMode == null && format == PegasusShared.FormatType.FT_WILD)
-                    || (lastMode == CasualRules.ClassicRanked && format != PegasusShared.FormatType.FT_CLASSIC)
-                    || (lastMode != CasualRules.ClassicRanked && format == PegasusShared.FormatType.FT_CLASSIC);
+                bool formatMismatch = (lastMode == CasualRules.WildRanked) != (format == PegasusShared.FormatType.FT_WILD)
+                    || (lastMode == CasualRules.ClassicRanked) != (format == PegasusShared.FormatType.FT_CLASSIC);
                 if (formatMismatch) refusal = "a different format is selected";
                 else rematchOffer = LocalRematch.Encounter(profile, LastRankedMatchmaker(), selected, out refusal);
             }
