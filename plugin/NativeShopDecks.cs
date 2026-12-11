@@ -32,6 +32,9 @@ internal static class NativeShopDecks
         string description = recipe.IsClassic
             ? (product.Kind == "Recipe" ? "Recipe only — cards not included; build this Classic deck in Collection"
                 : "Recipe plus missing Classic cards; saved as a ready-to-play Classic deck")
+            : recipe.IsWild
+            ? (product.Kind == "Recipe" ? "Recipe only — cards not included; build this Wild deck in Collection"
+                : "Recipe plus missing Wild cards; saved as a ready-to-play Wild deck")
             : (product.Kind == "Recipe" ? "Recipe only — cards not included; build it in the deck builder"
                 : "Recipe plus missing cards, Core included; saved as a ready-to-play deck");
         // ALT_DESCRIPTION names what is sold and the deck's label. The native page's header line is the selected

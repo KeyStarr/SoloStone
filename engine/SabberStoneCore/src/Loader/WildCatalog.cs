@@ -97,13 +97,21 @@ namespace SabberStoneCore.Loader
             if (currentVersion < 1 || boosterId < 1) throw new InvalidDataException("Invalid Wild eligibility header.");
 
             var waves = new List<Wave>();
-            var waveRegex = new Regex(@"\{[^{}]*?""poolVersion""\s*:\s*(\d+)[^{}]*?""label""\s*:\s*""([^""]+)""[^{}]*?""cards""\s*:\s*\[([^\]]*)\][^{}]*?\}", RegexOptions.Singleline);
+            int wavesStart = json.IndexOf("\"waves\"", StringComparison.Ordinal);
+            if (wavesStart < 0) throw new InvalidDataException("Wild eligibility catalog missing waves.");
+            var waveObjRegex = new Regex(@"\{[^{}]*\}", RegexOptions.Singleline);
             var cardRegex = new Regex(@"""([^""]+)""");
-            foreach (Match m in waveRegex.Matches(json))
+            foreach (Match m in waveObjRegex.Matches(json, wavesStart))
             {
-                int version = int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-                string label = m.Groups[2].Value;
-                var cards = cardRegex.Matches(m.Groups[3].Value).Cast<Match>().Select(c => c.Groups[1].Value).ToArray();
+                string block = m.Value;
+                var vMatch = Regex.Match(block, @"""poolVersion""\s*:\s*(\d+)");
+                var lMatch = Regex.Match(block, @"""label""\s*:\s*""([^""]+)""");
+                var cMatch = Regex.Match(block, @"""cards""\s*:\s*\[([^\]]*)\]", RegexOptions.Singleline);
+                if (!vMatch.Success || !lMatch.Success || !cMatch.Success)
+                    throw new InvalidDataException("Malformed Wild eligibility wave entry.");
+                int version = int.Parse(vMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                string label = lMatch.Groups[1].Value;
+                var cards = cardRegex.Matches(cMatch.Groups[1].Value).Cast<Match>().Select(c => c.Groups[1].Value).ToArray();
                 if (cards.Distinct(StringComparer.Ordinal).Count() != cards.Length)
                     throw new InvalidDataException("Duplicate card ID in Wild wave " + version);
                 waves.Add(new Wave(version, label, cards));

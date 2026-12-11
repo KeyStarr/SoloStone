@@ -1837,8 +1837,8 @@ internal static class NativeShop
     };
     internal static string Description(LocalShopProduct product, int price) => (product.Kind == "Pack"
         ? "One local " + product.PackType + " pack."
-        : product.Kind == "Recipe" ? (product.Format == LocalProfile.ClassicFormat ? "Recipe only — cards not included; build this Classic deck in Collection." : "Recipe only — cards not included; build it in the deck builder.")
-        : product.Kind == "Deck" ? (product.Format == LocalProfile.ClassicFormat ? "Recipe plus missing Classic cards and a saved, ready-to-play Classic deck." : "Recipe plus missing cards (Core cards not yet unlocked included) and a saved, ready-to-play deck.")
+        : product.Kind == "Recipe" ? (product.Format == LocalProfile.ClassicFormat ? "Recipe only — cards not included; build this Classic deck in Collection." : product.Format == LocalProfile.WildFormat ? "Recipe only — cards not included; build this Wild deck in Collection." : "Recipe only — cards not included; build it in the deck builder.")
+        : product.Kind == "Deck" ? (product.Format == LocalProfile.ClassicFormat ? "Recipe plus missing Classic cards and a saved, ready-to-play Classic deck." : product.Format == LocalProfile.WildFormat ? "Recipe plus missing Wild cards and a saved, ready-to-play Wild deck." : "Recipe plus missing cards (Core cards not yet unlocked included) and a saved, ready-to-play deck.")
         : product.Kind == "HubTheme" ? (product.HubTheme == LocalHubCosmetics.RandomTheme ? "Random owned main menu theme, rolled at each start of SoloStone."
             : "Main menu theme: " + Sentence(product.Description) + " Click to equip; shown from the next start of SoloStone.")
         : product.Kind == "Board" ? (product.Board == LocalHubCosmetics.RandomBoard ? "Random owned game board, picked for each match."

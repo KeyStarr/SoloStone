@@ -25,6 +25,7 @@ public static class NpcWorldRuntime
     public static CasualMatchmaker WildCasual { get; private set; }
     private static Func<string, LocalDeck> classicResolver;
     private static Func<IReadOnlyList<PopulationDeck>> classicPopulation;
+    private static Func<string, LocalDeck> wildResolver;
     private static Func<string, LocalDeck> deckResolver;
     private static bool clientSeams;
 
@@ -115,10 +116,43 @@ public static class NpcWorldRuntime
         classicPopulation = () => population;
     }
 
+    public static void InstallWild(NpcDeckLibrary library)
+    {
+        if (World == null || library.ActiveMeta != "wild") throw new InvalidOperationException("Wild world requires a Wild library.");
+        var errors = library.Validate();
+        if (errors.Count != 0) throw new InvalidOperationException(string.Join("; ", errors));
+        foreach (var entry in library.Decks)
+        {
+            if (!entry.IsWild || !entry.Cards.All(c => LocalDecks.IsLegalWildCard(c.Id)))
+                throw new InvalidOperationException("Illegal Wild NPC deck: " + entry.Id);
+            NpcDeckLibrary.ToLocalDeck(entry, entry.Name).Build();
+        }
+        var classes = library.Admitted.Select(d => d.Class).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToArray();
+        if (classes.Length < 2) throw new InvalidOperationException("Expected at least two Wild NPC classes.");
+        var identities = World.All.Select((npc, index) => {
+            var preferred = npc.FavoriteClasses.FirstOrDefault(classes.Contains) ?? classes[index % classes.Length];
+            var second = classes[(Array.IndexOf(classes, preferred) + 1 + index % (classes.Length - 1)) % classes.Length];
+            var decks = library.Admitted.Where(d => d.Class == preferred || d.Class == second).Select(d => d.Id);
+            return new NpcIdentity(npc.Id, npc.Version, npc.DisplayName, npc.Bio, npc.Notable, npc.HomeRating,
+                npc.PersonalityId, npc.Taste, new[] { preferred, second }, decks, null, null, npc.CardBack, npc.SkillId);
+        }).ToArray();
+        var original = World.Catalogs;
+        var catalogs = new NpcWorldCatalogs(library, original.Skills, original.Personalities, identities.Where(n => n.Notable), original.Names, original.Cosmetics);
+        var world = new NpcWorld(World.WorldVersion, World.WorldSeed, catalogs, identities);
+        var ranked = new LadderMatchmaker(world);
+        var casualDecks = library.Decks.Where(d => d.Admission == "casual").ToArray();
+        var casualLibrary = new NpcDeckLibrary(library.Schema, library.LibraryVersion, library.ActiveMeta,
+            casualDecks.Length != 0 ? casualDecks : library.Admitted);
+        var casual = new CasualMatchmaker(world, new CasualDeckCatalog(casualLibrary, null), ranked.Legend);
+        WildRanked = ranked;
+        WildCasual = casual;
+        wildResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
+    }
+
     private static void ClearClassic()
     {
         ClassicRanked = null; ClassicCasual = null; classicResolver = null; classicPopulation = null;
-        WildRanked = null; WildCasual = null;
+        WildRanked = null; WildCasual = null; wildResolver = null;
         NpcWorldHooks.ClassicPopulation = null;
     }
 
@@ -311,7 +345,7 @@ public static class NpcWorldRuntime
             NpcDeckEntry deck; bool auto = AutoDeckPlan.IsAutoPlanId(planId);
             if (auto) {
                 var id = planId.Substring(AutoDeckPlan.Prefix.Length);
-                deck = world.Catalogs.Decks.Find(id) ?? ClassicRanked?.World.Catalogs.Decks.Find(id);
+                deck = world.Catalogs.Decks.Find(id) ?? ClassicRanked?.World.Catalogs.Decks.Find(id) ?? WildRanked?.World.Catalogs.Decks.Find(id);
             }
             else deck = world.Catalogs.Decks.Decks.FirstOrDefault(d => d.PlanId == planId);
             if (deck == null) return null;
@@ -388,7 +422,7 @@ public static class NpcWorldRuntime
     public static LocalDeck DeckForId(string deckId)
     {
         var resolver = deckResolver;
-        return deckId == null ? null : resolver?.Invoke(deckId) ?? classicResolver?.Invoke(deckId);
+        return deckId == null ? null : resolver?.Invoke(deckId) ?? classicResolver?.Invoke(deckId) ?? wildResolver?.Invoke(deckId);
     }
 
     private static bool IsReferencedDeck(string deckId)

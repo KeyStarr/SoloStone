@@ -9936,6 +9936,1152 @@
         "deckCode": "curated:npc-classic-eaglehorn-traps",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-secret-mage",
+      "name": "Wild Secret Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Secret Mage",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Cheat out Mage Secrets with Mad Scientist and Kirin Tor Mage, burn down foes with Medivh's Valet and Flamewaker, then refill with Aluneth.",
+      "guide": {
+        "strategy": "Get Secrets out early with Mad Scientist and Kirin Tor Mage. Burn foes with Medivh's Valet, discount Kabal Crystal Runner, and refill with Aluneth.",
+        "strategyCards": [
+          "FP1_004",
+          "EX1_612",
+          "KAR_092",
+          "CFM_760",
+          "LOOT_108"
+        ],
+        "mulligan": "Keep Mad Scientist, Kirin Tor Mage, and Arcane Artificer. Keep Explosive Runes or Counterspell with Kirin Tor Mage.",
+        "keepCards": [
+          "FP1_004",
+          "EX1_612",
+          "LOOT_231"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_231",
+          "count": 2
+        },
+        {
+          "id": "UNG_018",
+          "count": 2
+        },
+        {
+          "id": "FP1_004",
+          "count": 2
+        },
+        {
+          "id": "KAR_092",
+          "count": 2
+        },
+        {
+          "id": "GVG_001",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "EX1_612",
+          "count": 2
+        },
+        {
+          "id": "EX1_294",
+          "count": 2
+        },
+        {
+          "id": "FP1_018",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "BRM_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CFM_760",
+          "count": 2
+        },
+        {
+          "id": "LOOT_108",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-secret-mage",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-mech-mage",
+      "name": "Wild Mech Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Mech Mage",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Snowball early Mech synergies with Cogmaster, Snowchugger, and Tinkertown Technician, then close games with Zilliax, Loatheb, and Dr. Boom.",
+      "guide": {
+        "strategy": "Open with Cogmaster and Snowchugger to win the board. Buff Mechs with Tinkertown Technician, stabilize with Zilliax, and finish with Dr. Boom.",
+        "strategyCards": [
+          "GVG_013",
+          "GVG_002",
+          "GVG_102",
+          "GVG_110",
+          "BOT_548"
+        ],
+        "mulligan": "Keep Cogmaster, Snowchugger, Annoy-o-Tron, and Flamecannon. Keep Tinkertown Technician with an early Mech.",
+        "keepCards": [
+          "GVG_013",
+          "GVG_002",
+          "GVG_102"
+        ]
+      },
+      "cards": [
+        {
+          "id": "GVG_013",
+          "count": 2
+        },
+        {
+          "id": "GVG_002",
+          "count": 2
+        },
+        {
+          "id": "GVG_001",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "CORE_GVG_085",
+          "count": 2
+        },
+        {
+          "id": "GVG_003",
+          "count": 2
+        },
+        {
+          "id": "GVG_102",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "GVG_006",
+          "count": 2
+        },
+        {
+          "id": "GVG_078",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "GVG_091",
+          "count": 2
+        },
+        {
+          "id": "AT_096",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "ICC_833",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-mech-mage",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-secret-paladin",
+      "name": "Wild Secret Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild Secret Paladin",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Curve out with Righteous Protector and Muster for Battle, pull a Christmas tree of Secrets with Mysterious Challenger, then finish with Tarim and Dr. Boom.",
+      "guide": {
+        "strategy": "Fight for early board with Muster for Battle and Avenge. Play Mysterious Challenger on turn 5 to pull every Secret, then close with Sunkeeper Tarim and Dr. Boom.",
+        "strategyCards": [
+          "AT_079",
+          "FP1_020",
+          "CORE_GVG_061",
+          "UNG_015",
+          "GVG_110"
+        ],
+        "mulligan": "Keep Righteous Protector, Haunted Creeper, and Muster for Battle. Always mulligan away Secrets so Mysterious Challenger pulls them.",
+        "keepCards": [
+          "CORE_ICC_038",
+          "FP1_002",
+          "CORE_GVG_061"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_ICC_038",
+          "count": 2
+        },
+        {
+          "id": "FP1_020",
+          "count": 2
+        },
+        {
+          "id": "EX1_130",
+          "count": 2
+        },
+        {
+          "id": "AT_073",
+          "count": 1
+        },
+        {
+          "id": "LOE_027",
+          "count": 1
+        },
+        {
+          "id": "EX1_379",
+          "count": 1
+        },
+        {
+          "id": "FP1_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_362",
+          "count": 2
+        },
+        {
+          "id": "CORE_GVG_061",
+          "count": 2
+        },
+        {
+          "id": "AT_074",
+          "count": 2
+        },
+        {
+          "id": "LOE_017",
+          "count": 2
+        },
+        {
+          "id": "OG_222",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_093",
+          "count": 2
+        },
+        {
+          "id": "AT_079",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "UNG_015",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_383",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-secret-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-cube-warlock",
+      "name": "Wild Cube Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Cube Warlock",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Cheat massive Demons into play with Voidcaller and Skull of the Man'ari, multiply them with Carnivorous Cube, and resurrect an army with Bloodreaver Gul'dan.",
+      "guide": {
+        "strategy": "Survive early pressure with Kobold Librarian and Defile. Cheat Doomguard or Voidlord via Voidcaller or Skull of the Man'ari, copy them with Carnivorous Cube, then play Bloodreaver Gul'dan.",
+        "strategyCards": [
+          "FP1_022",
+          "LOOT_420",
+          "LOOT_161",
+          "ICC_041",
+          "ICC_831"
+        ],
+        "mulligan": "Keep Kobold Librarian, Defile, and Voidcaller. Keep Skull of the Man'ari against slower opponents.",
+        "keepCards": [
+          "LOOT_014",
+          "ICC_041",
+          "FP1_022"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_302",
+          "count": 2
+        },
+        {
+          "id": "ICC_041",
+          "count": 2
+        },
+        {
+          "id": "CORE_ICC_055",
+          "count": 2
+        },
+        {
+          "id": "CORE_LOOT_013",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_062",
+          "count": 2
+        },
+        {
+          "id": "FP1_022",
+          "count": 2
+        },
+        {
+          "id": "LOOT_043",
+          "count": 2
+        },
+        {
+          "id": "LOOT_161",
+          "count": 2
+        },
+        {
+          "id": "LOOT_306",
+          "count": 2
+        },
+        {
+          "id": "LOOT_420",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_310",
+          "count": 2
+        },
+        {
+          "id": "FP1_012",
+          "count": 2
+        },
+        {
+          "id": "ICC_075",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_368",
+          "count": 2
+        },
+        {
+          "id": "ICC_831",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-cube-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-jade-druid",
+      "name": "Wild Jade Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild Jade Druid",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Ramp and stall with Spreading Plague and Branching Paths, grow infinite Jade Golems with Jade Idol, and refuel with Ultimate Infestation.",
+      "guide": {
+        "strategy": "Ramp with Jade Blossom and defend with Spreading Plague. Play Malfurion the Pestilent, shuffle Jade Idol late to avoid fatigue, and refill with Ultimate Infestation.",
+        "strategyCards": [
+          "CFM_602",
+          "CFM_713",
+          "ICC_054",
+          "ICC_832",
+          "ICC_085"
+        ],
+        "mulligan": "Keep Jade Blossom, Lesser Jasper Spellstone, and Oaken Summons. Keep Spreading Plague against aggressive decks.",
+        "keepCards": [
+          "CFM_713",
+          "LOOT_051",
+          "CORE_LOOT_309"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CFM_602",
+          "count": 2
+        },
+        {
+          "id": "LOOT_051",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_154",
+          "count": 2
+        },
+        {
+          "id": "ICC_051",
+          "count": 2
+        },
+        {
+          "id": "CFM_713",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "CORE_LOOT_309",
+          "count": 2
+        },
+        {
+          "id": "LOOT_048",
+          "count": 2
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "FP1_019",
+          "count": 2
+        },
+        {
+          "id": "CFM_343",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_044",
+          "count": 1
+        },
+        {
+          "id": "ICC_832",
+          "count": 1
+        },
+        {
+          "id": "ICC_085",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-jade-druid",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-pirate-warrior",
+      "name": "Wild Pirate Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Pirate Warrior",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Fire cannons early with N'Zoth's First Mate, Patches, and Ship's Cannon, buff weapons with Bloodsail Cultist and Upgrade!, and finish with Mortal Strike.",
+      "guide": {
+        "strategy": "Lead with N'Zoth's First Mate to summon Patches the Pirate and trigger Ship's Cannon. Buff weapons with Bloodsail Cultist and Death's Bite to finish fast.",
+        "strategyCards": [
+          "OG_312",
+          "CFM_637",
+          "GVG_075",
+          "OG_315",
+          "FP1_021"
+        ],
+        "mulligan": "Keep N'Zoth's First Mate, Sky Raider, and Ship's Cannon. Always mulligan Patches the Pirate back into your deck.",
+        "keepCards": [
+          "OG_312",
+          "CORE_DRG_024",
+          "GVG_075"
+        ]
+      },
+      "cards": [
+        {
+          "id": "OG_312",
+          "count": 2
+        },
+        {
+          "id": "EX1_409",
+          "count": 2
+        },
+        {
+          "id": "CORE_DRG_024",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "LOE_076",
+          "count": 1
+        },
+        {
+          "id": "GVG_075",
+          "count": 2
+        },
+        {
+          "id": "ICC_281",
+          "count": 2
+        },
+        {
+          "id": "OG_315",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_604",
+          "count": 2
+        },
+        {
+          "id": "AT_087",
+          "count": 2
+        },
+        {
+          "id": "FP1_021",
+          "count": 2
+        },
+        {
+          "id": "EX1_408",
+          "count": 2
+        },
+        {
+          "id": "LOOT_041",
+          "count": 2
+        },
+        {
+          "id": "GVG_016",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_414",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-pirate-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-overload-shaman",
+      "name": "Wild Overload Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Overload Shaman",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Supercharge Tunnel Trogg with Totem Golem, Jade Claws, and Crackle, clear locks with Lava Shock, and slam massive Fireguard Destroyers.",
+      "guide": {
+        "strategy": "Play Tunnel Trogg on turn 1 into Totem Golem or Jade Claws. Use Crackle and Lightning Bolt to clear blockers or burn face, and unlock Mana with Lava Shock.",
+        "strategyCards": [
+          "LOE_018",
+          "CORE_AT_052",
+          "GVG_038",
+          "BRM_011",
+          "CFM_717"
+        ],
+        "mulligan": "Keep Tunnel Trogg, Totem Golem, Whirling Zap-o-matic, and Jade Claws.",
+        "keepCards": [
+          "LOE_018",
+          "CORE_AT_052",
+          "CFM_717"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOE_018",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_238",
+          "count": 2
+        },
+        {
+          "id": "LOE_076",
+          "count": 1
+        },
+        {
+          "id": "CORE_AT_052",
+          "count": 2
+        },
+        {
+          "id": "GVG_037",
+          "count": 2
+        },
+        {
+          "id": "GVG_038",
+          "count": 2
+        },
+        {
+          "id": "BRM_011",
+          "count": 2
+        },
+        {
+          "id": "CFM_717",
+          "count": 2
+        },
+        {
+          "id": "KAR_073",
+          "count": 2
+        },
+        {
+          "id": "CFM_696",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_259",
+          "count": 2
+        },
+        {
+          "id": "BRM_012",
+          "count": 2
+        },
+        {
+          "id": "AT_047",
+          "count": 2
+        },
+        {
+          "id": "OG_028",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-overload-shaman",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-kingsbane-rogue",
+      "name": "Wild Kingsbane Oil Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Kingsbane Rogue",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Fetch Kingsbane with Cavern Shinyfinder, stack Deadly Poison, Leeching Poison, and Tinker's Sharpsword Oil, and dominate every turn with an endless blade.",
+      "guide": {
+        "strategy": "Fetch Kingsbane with Cavern Shinyfinder, stack Tinker's Sharpsword Oil, sweep boards with Blade Flurry, and outvalue late with Valeera the Hollow.",
+        "strategyCards": [
+          "LOOT_542",
+          "LOOT_033",
+          "GVG_022",
+          "CS2_233",
+          "ICC_827"
+        ],
+        "mulligan": "Keep Kingsbane, Cavern Shinyfinder, Buccaneer, and Deadly Poison.",
+        "keepCards": [
+          "LOOT_542",
+          "LOOT_033",
+          "CORE_CS2_074"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_542",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_074",
+          "count": 2
+        },
+        {
+          "id": "AT_029",
+          "count": 2
+        },
+        {
+          "id": "CS2_073",
+          "count": 2
+        },
+        {
+          "id": "ICC_221",
+          "count": 2
+        },
+        {
+          "id": "GVG_023",
+          "count": 2
+        },
+        {
+          "id": "LOOT_033",
+          "count": 2
+        },
+        {
+          "id": "EX1_124",
+          "count": 2
+        },
+        {
+          "id": "CS2_233",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_129",
+          "count": 2
+        },
+        {
+          "id": "GVG_022",
+          "count": 2
+        },
+        {
+          "id": "OG_267",
+          "count": 2
+        },
+        {
+          "id": "LOOT_211",
+          "count": 2
+        },
+        {
+          "id": "ICC_827",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-kingsbane-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-reno-priest",
+      "name": "Wild Reno Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Reno Priest",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Play a singleton toolbox with Reno Jackson and Zephrys the Great, wipe boards with Lightbomb and Psychic Scream, and close with Shadowreaper Anduin.",
+      "guide": {
+        "strategy": "Clear boards with Lightbomb and Psychic Scream. Stabilize with Reno Jackson and Zephrys the Great, then finish with Shadowreaper Anduin.",
+        "strategyCards": [
+          "LOE_011",
+          "ULD_003",
+          "ICC_830",
+          "GVG_008",
+          "LOOT_008"
+        ],
+        "mulligan": "Keep Potion of Madness, Shadow Visions, Zephrys the Great, and Reno Jackson against aggro.",
+        "keepCards": [
+          "CFM_603",
+          "UNG_029",
+          "ULD_003"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_CS1_130",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_004",
+          "count": 1
+        },
+        {
+          "id": "CFM_603",
+          "count": 1
+        },
+        {
+          "id": "ICC_802",
+          "count": 1
+        },
+        {
+          "id": "UNG_029",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_012",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_096",
+          "count": 1
+        },
+        {
+          "id": "FP1_023",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "UNG_035",
+          "count": 1
+        },
+        {
+          "id": "KAR_035",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_604",
+          "count": 1
+        },
+        {
+          "id": "UNG_963",
+          "count": 1
+        },
+        {
+          "id": "CFM_662",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS1_112",
+          "count": 1
+        },
+        {
+          "id": "LOE_111",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "BRM_028",
+          "count": 1
+        },
+        {
+          "id": "GVG_008",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "EX1_091",
+          "count": 1
+        },
+        {
+          "id": "LOOT_008",
+          "count": 1
+        },
+        {
+          "id": "ICC_830",
+          "count": 1
+        },
+        {
+          "id": "CORE_ICC_214",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-reno-priest",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-deathstalker-hunter",
+      "name": "Wild Deathstalker Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild Secret Hunter",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "midrange",
+      "research": null,
+      "preview": "Cheat out Hunter Secrets with Mad Scientist and Cloaked Huntress, swing with Eaglehorn Bow, and craft infinite Zombeasts with Deathstalker Rexxar.",
+      "guide": {
+        "strategy": "Cheat Wandering Monster and Secrets with Mad Scientist and Cloaked Huntress. Extend Eaglehorn Bow charges and outlast anyone with Deathstalker Rexxar.",
+        "strategyCards": [
+          "FP1_004",
+          "KAR_006",
+          "EX1_536",
+          "LOOT_079",
+          "ICC_828"
+        ],
+        "mulligan": "Keep Alleycat, Candleshot, Mad Scientist, and Cloaked Huntress.",
+        "keepCards": [
+          "CFM_315",
+          "FP1_004",
+          "KAR_006"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_222",
+          "count": 2
+        },
+        {
+          "id": "CFM_315",
+          "count": 2
+        },
+        {
+          "id": "CORE_DS1_184",
+          "count": 2
+        },
+        {
+          "id": "FP1_004",
+          "count": 2
+        },
+        {
+          "id": "CORE_BRM_013",
+          "count": 2
+        },
+        {
+          "id": "KAR_004",
+          "count": 2
+        },
+        {
+          "id": "LOOT_079",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_610",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_611",
+          "count": 1
+        },
+        {
+          "id": "KAR_006",
+          "count": 2
+        },
+        {
+          "id": "EX1_536",
+          "count": 2
+        },
+        {
+          "id": "CORE_NEW1_031",
+          "count": 2
+        },
+        {
+          "id": "EX1_538",
+          "count": 2
+        },
+        {
+          "id": "LOOT_077",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "ICC_828",
+          "count": 1
+        },
+        {
+          "id": "CORE_OG_211",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-11",
+        "patch": "37.0.0.254477 (Wild Wave 1-3)",
+        "deckCode": "curated:npc-wild-deathstalker-hunter",
+        "changes": ""
+      }
     }
   ]
 }

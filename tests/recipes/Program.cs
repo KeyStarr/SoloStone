@@ -25,9 +25,10 @@ string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/
 RecipeLibrary Fresh() => RecipeLibrary.LoadText(json);
 var shipped = RecipeLibrary.Load(path);
 Check(shipped.Validate().Count == 0, "shipped library validates");
-Check(shipped.Recipes.Count + shipped.Withheld.Count == 84, "all 84 shipped recipes accounted for");
-Check(shipped.Recipes.Count(r => !r.IsClassic) + shipped.Withheld.Count(r => !r.IsClassic) == 72, "72 Standard recipes");
+Check(shipped.Recipes.Count + shipped.Withheld.Count == 94, "all 94 shipped recipes accounted for");
+Check(shipped.Recipes.Count(r => !r.IsClassic && !r.IsWild) + shipped.Withheld.Count(r => !r.IsClassic && !r.IsWild) == 72, "72 Standard recipes");
 Check(shipped.Recipes.Count(r => r.IsClassic) == 12 && shipped.Withheld.Count(r => r.IsClassic) == 0, "12 active Classic recipes");
+Check(shipped.Recipes.Count(r => r.IsWild) == 10 && shipped.Withheld.Count(r => r.IsWild) == 0, "10 active Wild recipes");
 Check(shipped.Withheld.All(r => r.Pending != null && r.Pending.Waiting && r.Pending.Fallback == null
     && shipped.IsWithheld(r.Id) && !shipped.HasRecipe(r.Id)), "withheld recipes wait without a fallback and are not active");
 Check(shipped.Recipes.All(r => !shipped.IsWithheld(r.Id)), "active recipes are not withheld");
@@ -74,7 +75,7 @@ Check(shipped.Recipes.Select(recipe => recipe.Id).Distinct().Count() == shipped.
 // either may be the one in play. The data carries nothing else (no dead guide fields).
 {
     var rawRecipes = JsonNode.Parse(File.ReadAllText(path))!["recipes"]!.AsArray();
-    Check(rawRecipes.Count == 84, "guide check reads all 84 recipes");
+    Check(rawRecipes.Count == 94, "guide check reads all 94 recipes");
     string CardDisplayName(string id)
     {
         var card = RecipeLibrary.FindCard(id) ?? throw new Exception("Unknown recipe card: " + id);
@@ -203,9 +204,15 @@ Bad(r => r.Tag = "popular", "invalid tag");
 Bad(r => r.Style = "defensive", "invalid style");
 BadJson(root => root["recipes"]![0]!["tag"] = "popular", "invalid tag JSON");
 BadJson(root => root["recipes"]![0]!["style"] = "defensive", "invalid style JSON");
-BadJson(root => root["recipes"]![0]!["format"] = "Wild", "unsupported recipe format JSON");
+BadJson(root => root["recipes"]![0]!["format"] = "Twist", "unsupported recipe format JSON");
 BadJson(root => root["recipes"]![0]!["format"] = 3, "non-string recipe format JSON");
-Bad(r => r.Format = "Wild", "unsupported recipe format");
+Bad(r => r.Format = "Twist", "unsupported recipe format");
+var wildRecipeBase = shipped.Recipes.First(r => r.IsWild);
+Check(shipped.BuildDeck(wildRecipeBase, _ => 2).Deck.IsWild, "Wild recipe builds an IsWild deck");
+var badWildCard = RecipeLibrary.Load(path);
+var wildWithVan = badWildCard.Recipes.Single(r => r.Id == wildRecipeBase.Id);
+wildWithVan.Cards[0].Id = "VAN_CS2_024";
+Check(badWildCard.Validate(wildWithVan).Any(e => e.Contains("Wild pool")), "Wild recipe holding VAN card rejected");
 var badClassicBase = shipped.Recipes.First(r => r.IsClassic);
 var badClassicSideboard = RecipeLibrary.Load(path);
 var classicWithBoard = badClassicSideboard.Recipes.Single(r => r.Id == badClassicBase.Id);

@@ -867,7 +867,7 @@ internal static class NativeUIProjection
                 throw new InvalidOperationException("Personal match requires an explicit saved deck ID and snapshot.");
             // Same universe as deck saving and completeness (LocalProfile.PlayableDeck), never the narrower Custom list.
             LocalProfile.PlayableDeck(personalSnapshot.Name, personalSnapshot.Hero, personalSnapshot.CardIds,
-                personalSnapshot.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), personalSnapshot.IsClassic ? LocalProfile.ClassicFormat : null);
+                personalSnapshot.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), personalSnapshot.IsClassic ? LocalProfile.ClassicFormat : personalSnapshot.IsWild ? LocalProfile.WildFormat : null);
             return;
         }
         if (personalSnapshot != null || key == "custom")

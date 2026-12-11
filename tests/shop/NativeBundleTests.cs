@@ -61,7 +61,7 @@ partial class NativeBundleHarness
                 check(bundle.Attributes["tags"].Split(',').Contains("standalone_variant")
                     && bundle.Attributes["tags"].Split(',').Contains("show_price")
                     && !bundle.Attributes["tags"].Split(',').Contains("on_sale"), "deck and recipe tiles show their quote without sale styling");
-                check(bundle.DisplayDescription.Contains(product.Kind == "Recipe" ? "Recipe only — cards not included; build it in the deck builder" : "Recipe plus missing")
+                check(bundle.DisplayDescription.Contains(product.Kind == "Recipe" ? "Recipe only — cards not included; build " : "Recipe plus missing")
                     && bundle.DisplayDescription.Contains("123 gold"), "deck grant and quote explained");
                 check(bundle.DisplayName == (product.Kind == "Recipe" ? LocalShop.Default.Recipe(product.RecipeId).Name + " (Recipe)" : product.Description),
                     product.Id + ": native title marks recipes");
