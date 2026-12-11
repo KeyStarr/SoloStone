@@ -672,11 +672,6 @@ internal static partial class ClientBridge
             {
                 log.LogInfo("NPC_REPLY_PRIOR match=" + record.Id + " prior=" + NativeDeckInferenceOption.ThisMatch + " nextMatch=" + NativeDeckInferenceOption.Enabled);
                 log.LogInfo("PLAIN_CARDS match=" + record.Id + " thisMatch=" + match.PlainCards + " nextMatch=" + NativePlainCardsOption.Enabled);
-#if ENGINE_SOURCE
-                // Which pool this match's random effects read (the Standard policy, whatever FormatType the client shows).
-                log.LogInfo("MATCH_RANDOM_POOL match=" + record.Id + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
-                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
-#endif
                 var npc = NpcCatalog.ForDeck(record.Opponent);
                 var humanDeck = player ?? LocalDecks.Get(record.Deck);
                 var encounterFacts = EncounterFacts(record.Opponent);
@@ -747,7 +742,14 @@ internal static partial class ClientBridge
     // Hands the staged match's entry points to the native transport and resets the stage state.
     private static void ArmStagedMatch()
     {
-        StartMatch = match.Start;
+        StartMatch = () => {
+            match.Start();
+#if ENGINE_SOURCE
+            if (match.Game != null)
+                log.LogInfo("MATCH_RANDOM_POOL match=" + matchId + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
+                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
+#endif
+        };
 #if STANDARD_PROOF
         match.TradeTrace = recordJson => File.AppendAllText(reports + @"\trade-proof.jsonl",
             StandardProofNative.Envelope(runId,matchId,NativeTestControl.AttributeTrace(recordJson))+"\n");

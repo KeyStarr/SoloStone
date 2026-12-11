@@ -522,7 +522,7 @@ namespace SabberStoneCore.Model.Entities
 									}
 								case PlayReq.REQ_MINIMUM_ENEMY_MINIONS:
 									{
-										if (Controller.Opponent.BoardZone.Count < param)
+										if (Controller.Opponent.BoardZone.CountInteractable() < param)
 										{
 											Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"Need at least {param} enemy minions to play this card.");
 											return false;
@@ -531,7 +531,7 @@ namespace SabberStoneCore.Model.Entities
 									}
 								case PlayReq.REQ_MINIMUM_TOTAL_MINIONS:
 									{
-										if (Controller.BoardZone.Count + Controller.Opponent.BoardZone.Count < param)
+										if (Controller.BoardZone.CountInteractable() + Controller.Opponent.BoardZone.CountInteractable() < param)
 										{
 											Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"Need at least {param} minions to play this card.");
 											return false;

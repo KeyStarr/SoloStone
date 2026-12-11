@@ -104,6 +104,11 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, Minion minion)
 			{
                 var fromZone = minion.Zone?.Type ?? Zone.INVALID;
+                if (fromZone == Zone.PLAY && c.HandZone.IsFull)
+                {
+                    minion.Destroy();
+                    return false;
+                }
                 DarkGifts.RemoveForBackwardMove(minion, fromZone, Zone.HAND);
 				if (!RemoveFromZone.Invoke(c, minion))
 					return false;

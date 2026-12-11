@@ -89,11 +89,11 @@ namespace SabberStoneCore.Loader
 		}
 
 		private static readonly AvailabilityPredicate ReqMin1EnemyMinion
-			= (c, card) => c.Opponent.BoardZone.Count >= 1;
+			= (c, card) => c.Opponent.BoardZone.CountInteractable() >= 1;
 		private static readonly AvailabilityPredicate ReqMin2EnemyMinions
-			= (c, card) => c.Opponent.BoardZone.Count >= 2;
+			= (c, card) => c.Opponent.BoardZone.CountInteractable() >= 2;
 		private static readonly AvailabilityPredicate ReqMin1TotalMinion
-			= (c, card) => c.BoardZone.Count + c.Opponent.BoardZone.Count > 0;
+			= (c, card) => c.BoardZone.CountInteractable() + c.Opponent.BoardZone.CountInteractable() > 0;
 
 		public static readonly AvailabilityPredicate ReqTargetForCombo
 			= (c, card) => c.IsComboActive;
@@ -139,9 +139,9 @@ namespace SabberStoneCore.Loader
 		public static AvailabilityPredicate MinimumFriendlyMinions(int value)
 		{
 			if (value == 1)
-				return (c, card) => c.BoardZone.Count > 0;
+				return (c, card) => c.BoardZone.CountInteractable() > 0;
 			if (value == 4)
-				return (c, card) => c.BoardZone.Count >= 4;
+				return (c, card) => c.BoardZone.CountInteractable() >= 4;
 
 			throw new NotImplementedException(
 				$@"REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_MINIONS = {value} is not implemented. Please Check \Loader\TargetingPredicates.cs");
@@ -171,7 +171,7 @@ namespace SabberStoneCore.Loader
 		{
 			if (value == 1)
 				return ReqMin1TotalMinion;
-			return (c, card) => c.BoardZone.Count + c.Opponent.BoardZone.Count >= value;
+			return (c, card) => c.BoardZone.CountInteractable() + c.Opponent.BoardZone.CountInteractable() >= value;
 		}
 
 		public static AvailabilityPredicate ReqEntireEntourageNotInPlay(int assetId)

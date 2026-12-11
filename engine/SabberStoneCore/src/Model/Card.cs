@@ -165,7 +165,7 @@ namespace SabberStoneCore.Model
 							TwinSpell = true;
 							break;
 						// Client Elusive (1211) has the same spell/hero-power targeting rule.
-						case (GameTag)1211 when preserveText:
+						case (GameTag)1211 when tag.TagValue != 0:
 						case GameTag.CANT_BE_TARGETED_BY_SPELLS:
 							CantBeTargetedBySpells = true;
 							break;
