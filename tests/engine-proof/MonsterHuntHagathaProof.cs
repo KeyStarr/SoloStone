@@ -1,6 +1,7 @@
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
@@ -31,6 +32,7 @@ internal static class MonsterHuntHagathaProof
         game = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
         Pick(game, "GILA_415");
         Check(game.Player1.HandZone.All(c => c.Card.Id != "GILA_415"), "the opening choice activates as a passive");
+        VerifyTemporalLoopAfterHeroSwap(Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools));
         game.Player1.BaseMana = 10;
         int held = game.Player1.HandZone.Count;
         Play(game, "EX1_096");
@@ -81,11 +83,37 @@ internal static class MonsterHuntHagathaProof
             && game.Player1.BoardZone.First().Card.Id == "GILA_601", "Fog destroys the marked enemy at Hagatha's next turn");
     }
 
+    private static void VerifyTemporalLoopAfterHeroSwap(Game game)
+    {
+        Swap(game, "GILA_900h2", "GILA_900p", new[] { "GILA_913", "GILA_813", "LOOTA_825" }, "GILA_813", "EX1_277");
+        int turn = game.Turn;
+        game.Player1.UsedMana = 0;
+        Check(game.Process(HeroPowerTask.Any(game.Player1)), "Toki can restart the turn after swapping in");
+        var reset = game.PowerHistory.Last.OfType<PowerHistoryBlockStart>().Single(block => block.BlockType == BlockType.GAME_RESET);
+        Check(game.Turn == turn && game.Player1.Hero.Card.Id == "GILA_400h"
+            && (reset.Source == game.Id || game.IdEntityDic.ContainsKey(reset.Source)),
+            "the restart restores Shaw and cites a source in the restored timeline");
+
+        game = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
+        Swap(game, "GILA_900h2", "GILA_900p", new[] { "GILA_913", "GILA_813", "LOOTA_825" }, "GILA_813", "EX1_277");
+        var toki = game.Player1;
+        toki.UsedMana = 0;
+        Check(!toki.Options().Any(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER)
+            && !game.Process(HeroPowerTask.Any(toki, skipPrePhase: true)), "a fresh Toki power cannot restart that turn again");
+        End(game);
+        End(game);
+        game.Player1.BaseMana = 10;
+        Check(game.Player1.Options().Any(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER),
+            "Temporal Loop is offered on the next turn");
+        Check(game.Process(HeroPowerTask.Any(game.Player1)), "Temporal Loop resolves again on the next turn");
+    }
+
     private static void Swap(Game game, string heroId, string powerId, string[] passives, string pick, string packageCard)
     {
         var player = game.Player1;
         var previous = player.Hero;
         int oldArmor = previous.Armor;
+        int oldHealth = previous.Health;
         int deck = player.DeckZone.Count;
         player.BaseMana = 10;
         player.UsedMana = 0;
@@ -103,7 +131,7 @@ internal static class MonsterHuntHagathaProof
                 $"a snapshot taken in the passive choice resumes the hero change exactly once (hero {restored.Player1.Hero.Card.Id}, deck {restored.Player1.DeckZone.Count}, expected {deck + 12})");
         }
         Pick(game, pick);
-        Check(player.Hero.Card.Id == heroId && player.Hero.HeroPower.Card.Id == powerId && player.Hero.Health == 24
+        Check(player.Hero.Card.Id == heroId && player.Hero.HeroPower.Card.Id == powerId && player.Hero.Health == oldHealth
             && player.Hero.Armor == oldArmor + 5 && player.DeckZone.Count == deck + 12
             && player.DeckZone.Any(c => c.Card.Id == packageCard),
             heroId + " carries Health, adds armor, installs its power, and shuffles 12 cards");

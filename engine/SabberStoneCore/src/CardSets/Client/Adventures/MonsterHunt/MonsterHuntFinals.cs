@@ -61,6 +61,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
                     {
                         if (c.DeckZone.IsFull) break;
                         var copy = Generic.Copy(c, s, held, Zone.SETASIDE, preserveCapturedState: true);
+                        c.SetasideZone.Remove(copy);
                         Generic.ShuffleIntoDeck(c, s, copy);
                     }
                 }))));

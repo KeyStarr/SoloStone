@@ -1,8 +1,10 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Rewind;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static MonsterHuntRounds2To3Proof;
 using static MonsterHuntRounds4To5Proof;
@@ -54,6 +56,11 @@ internal static class MonsterHuntFinalsProof
         Play(shivers, "GILA_BOSS_60t");
         Check(shiversDeck.Count == before - 2 + shivers.Player2.HandZone.Count,
             "Cursed Crewmember draws first, then copies the resulting hand into the deck");
+        Check(shiversDeck.All(card => card.Zone == shiversDeck && !shivers.Player2.SetasideZone.Contains(card)),
+            "Cursed Crewmember's copies belong exclusively to the deck");
+        var restoredShivers = Game.LoadSnapshotWithPools(shivers.SaveSnapshot(), shivers.OfflinePools);
+        Check(restoredShivers.Player2.DeckZone.Select(card => card.Id).SequenceEqual(shiversDeck.Select(card => card.Id)),
+            "the copied deck survives a snapshot round trip");
         Console.WriteLine("PASS M7 mechanic GILA_BOSS_60t: two draws precede hand copying");
         Entity.FromCard(shivers.Player2, Cards.FromId("CFM_637"), zone: shiversDeck);
         Play(shivers, "AT_070");
@@ -93,5 +100,26 @@ internal static class MonsterHuntFinalsProof
             .Single(e => e.Card.Id == "GILA_BOSS_48e2")[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2,
             "a player-cast copy preserves Infinite Toki's current Health and increments the restored counter");
         Console.WriteLine("PASS M7 mechanic GILA_BOSS_48t GILA_BOSS_48e2: health-preserving reset, authored copy consumption and snapshot counter");
+        TimelineWithLethalRewind();
+    }
+
+    private static void TimelineWithLethalRewind()
+    {
+        var config = new GameConfig {
+            Player1HeroCard = Cards.FromId("GILA_600h"), Player1StartingHealth = 20,
+            Player2HeroCard = Cards.FromId("GILA_BOSS_48h"),
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player1Loadout = new[] { "GILA_911" },
+            StartPlayer = 2, SkipMulligan = true, Shuffle = false, History = true,
+        };
+        var game = new Game(config);
+        game.StartGame();
+        TimeResetRules.RequestAlternateTimeline(game.Player2);
+        game.Player1.Hero.Damage = game.Player1.Hero.BaseHealth;
+        Check(TimeResetRules.TryRestartMatch(game, config), "Timeline and lethal Rewind settle one restart");
+        Check(game.State == State.RUNNING && game.Player1.Hero.Health == 20 && !game.Player1.Hero.ToBeDestroyed
+            && RunDeckRules.RemovedPassives(game.Player1).Contains("GILA_911"),
+            "a simultaneous Timeline and lethal Rewind consume the passive and restart at encounter Health");
     }
 }

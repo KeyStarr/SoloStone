@@ -5812,7 +5812,9 @@ public sealed class NativeMatch
         int max = fulls.Max(full => full.Entity.Id);
         var previous = clientTransportTags.ToDictionary(pair => pair.Key, pair => new Dictionary<int, int>(pair.Value));
         var cards = new Dictionary<int, string>(clientTransportCards);
-        if (rewindAnonymousEntities == null)
+        if (!reset.SourceIsRewind)
+            rewindAnonymousEntities = new HashSet<int>();
+        else if (rewindAnonymousEntities == null)
             rewindAnonymousEntities = new HashSet<int>(cards.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key));
         // An opposing card the client holds burned stays in GRAVEYARD for good. When the restored state needs it elsewhere (burned
         // during the discarded attempt), its engine ID gets a fresh anonymous actor, as a Godfrey return does.
@@ -5837,15 +5839,23 @@ public sealed class NativeMatch
         decisionHandTargetSource = 0;
         substitutedTargetSource = 0;
         leylineTextEntities.Clear();
-        foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
         premiumBlocks.Clear();
-        // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
-        if (reset.SourceIsRewind && rewindDerivedPremiums != null)
+        if (reset.SourceIsRewind)
         {
-            derivedPremiums.Clear();
-            foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
+            // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
+            if (rewindDerivedPremiums != null)
+            {
+                derivedPremiums.Clear();
+                foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            }
+            foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
         }
-        foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
+        else
+        {
+            temporaryHandOrigins.Clear();
+            derivedPremiums.Clear();
+        }
         humanChoices = null; humanOptions = null; humanDecisionId = 0; humanDecisionController = 0;
         humanPlacementBoardHadLocations = false;
         // Replay completions are already recorded against the new graph; retain only those after this reset.

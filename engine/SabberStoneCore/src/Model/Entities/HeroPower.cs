@@ -84,7 +84,9 @@ namespace SabberStoneCore.Model.Entities
 		public override bool IsPlayableByPlayer =>
 			System.Linq.Enumerable.Contains(Controller.HeroPowers, this) && !IsExhausted && !Controller.HeroPowerDisabled &&
             base.IsPlayableByPlayer && !IsPassiveHeroPower &&
-            (Card.Id != "GILA_900p" || Model.Rewind.TimeResetRules.CanUseTemporalLoop(Game));
+            TemporalLoopAvailable;
+
+        internal bool TemporalLoopAvailable => Card.Id != "GILA_900p" || Model.Rewind.TimeResetRules.CanUseTemporalLoop(Game);
 
 		public bool IsPassiveHeroPower => Card.HideStat || Actions.PassiveHeroPowerRules.IsMarked(Card) || Card.Id == "BE_004p" || Card.Id == "JAIL_800hp1" || Card.Id == "JAIL_800hp2";
 

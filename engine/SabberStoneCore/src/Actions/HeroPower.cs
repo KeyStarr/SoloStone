@@ -37,7 +37,8 @@ namespace SabberStoneCore.Actions
                 if (heroPower == c.SecondaryHeroPower && (!heroPower.IsPlayable || !heroPower.IsValidPlayTarget(target))) return false;
 				Game game = c.Game;
 
-				if (heroPower.IsPassiveHeroPower || ImbueRules.IsPassivePower(heroPower.Card)) return false;
+				if (heroPower.IsPassiveHeroPower || ImbueRules.IsPassivePower(heroPower.Card) || !heroPower.TemporalLoopAvailable)
+					return false;
 
 				if (!skipPrePhase)
 					if (!heroPower.IsPlayable || !heroPower.IsValidPlayTarget(target))

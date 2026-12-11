@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using PegasusGame;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -20,8 +21,17 @@ internal static partial class Program
             game.Player2.Hero.Damage = 6;
             FlushFieldHistory(match);
             SendEndTurn(match, capture);
+            int reused = game.Player1.HandZone.First().Id;
+            Dictionary<int, int> Cache(string field) => (Dictionary<int, int>)typeof(NativeMatch)
+                .GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(match);
+            var premiums = Cache("derivedPremiums");
+            var temporaryOrigins = Cache("temporaryHandOrigins");
+            premiums[reused] = 2;
+            temporaryOrigins[reused] = game.Player2.PlayerId;
             var play = game.Player2.Options().First(option => option.Source?.Card.Id == timeline);
             match.ActNpc(new GoldenDecision(BotAction.From(play), 0, 1, 1, "Exhausted", null, null));
+            Check(game.IdEntityDic.ContainsKey(reused) && !premiums.ContainsKey(reused) && !temporaryOrigins.ContainsKey(reused),
+                "Alternate Timeline discards derived presentation state for reused IDs");
             var history = NativeHistory(capture, 0).ToList();
             int resetIndex = history.FindIndex(row => row.HasResetGame && !row.ResetGame.SourceIsRewind);
             Check(game.Turn == 1 && game.Player1.Hero.Health == 19 && game.Player2.Hero.Health == 60 &&
