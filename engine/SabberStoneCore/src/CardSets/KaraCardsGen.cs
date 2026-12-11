@@ -12,6 +12,8 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Sets;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
@@ -48,7 +50,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("KAR_065", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_FRIENDLY_TARGET,0},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_WITH_RACE,20}}, new Power
 			{
-				PowerTask = new CopyTask(EntityType.TARGET, Zone.PLAY)
+				PowerTask = new SummonCopyTask(EntityType.TARGET)
 			}));
 
 			// ----------------------------------------- MINION - DRUID
@@ -196,8 +198,8 @@ namespace SabberStoneCore.CardSets
 			// [KAR_076] Firelands Portal - COST:7
 			// - Set: kara, Rarity: common
 			// --------------------------------------------------------
-			// Text: Deal $5 damage. Summon a random
-			//       5-Cost minion. @spelldmg
+			// Text: Deal $6 damage. Summon a random
+			//       6-Cost minion. @spelldmg
 			// --------------------------------------------------------
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
@@ -205,8 +207,8 @@ namespace SabberStoneCore.CardSets
 			cards.Add("KAR_076", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(5, EntityType.TARGET),
-					ComplexTask.SummonRandomMinion(GameTag.COST, 5)),
+					new DamageTask(6, EntityType.TARGET, true),
+					ComplexTask.SummonRandomMinion(GameTag.COST, 6)),
 			}));
 
 		}
@@ -370,11 +372,9 @@ namespace SabberStoneCore.CardSets
 			cards.Add("KAR_070", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.AnyNonClassCardInHand(CardClass.ROGUE)),
-					new FlagTask(true, ComplexTask.Create(
-						new IncludeTask(EntityType.HAND),
-						new FilterStackTask(SelfCondition.IsNotCardClass(CardClass.ROGUE)),
-						new AddAuraEffect(Effects.ReduceCost(2), EntityType.STACK))))
+					new IncludeTask(EntityType.HAND),
+					new FilterStackTask(new SelfCondition(p => CardClassRules.IsFromAnotherClass(p.Card, CardClass.ROGUE))),
+					new AddAuraEffect(Effects.ReduceCost(2), EntityType.STACK))
 			}));
 
 			// ----------------------------------------- MINION - ROGUE
@@ -754,11 +754,8 @@ namespace SabberStoneCore.CardSets
 						IPlayable originalTarget = p[0].Game.IdEntityDic[id];
 						if (originalTarget.Controller.BoardZone.IsFull)
 							return null;
-						Entity.FromCard(originalTarget.Controller,
-							originalTarget.Card, null,
-							// untouchable-ok: Summon destination, no board enumeration.
-							originalTarget.Controller.BoardZone,
-							creator: p[0]);
+						var copy = (Minion)Entity.FromCard(originalTarget.Controller, originalTarget.Card);
+						Generic.SummonBlock(p[0].Game, copy, -1, p[0]);
 						return null;
 					}))
 			}));
@@ -833,19 +830,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("KAR_095", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.MINIONS),
-					new FilterStackTask(SelfCondition.IsRace(Race.BEAST)),
-					new RandomTask(1, EntityType.STACK),
-					new AddEnchantmentTask("KAR_095e", EntityType.STACK),
-					new IncludeTask(EntityType.MINIONS),
-					new FilterStackTask(SelfCondition.IsRace(Race.DRAGON)),
-					new RandomTask(1, EntityType.STACK),
-					new AddEnchantmentTask("KAR_095e", EntityType.STACK),
-					new IncludeTask(EntityType.MINIONS),
-					new FilterStackTask(SelfCondition.IsRace(Race.MURLOC)),
-					new RandomTask(1, EntityType.STACK),
-					new AddEnchantmentTask("KAR_095e", EntityType.STACK))
+				PowerTask = MenagerieMug.Buff("KAR_095e", 3, new[] { Race.BEAST, Race.DRAGON, Race.MURLOC })
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -905,8 +890,7 @@ namespace SabberStoneCore.CardSets
 						new IncludeTask(EntityType.DECK),
 						new FilterStackTask(SelfCondition.IsMinion),
 						new RandomTask(1, EntityType.STACK),
-						new CopyTask(EntityType.STACK, Zone.PLAY, addToStack: true),
-						new AddEnchantmentTask("KAR_114e", EntityType.STACK))))
+						new CopyTask(EntityType.STACK, Zone.PLAY, entryEnchantment: "KAR_114e"))))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

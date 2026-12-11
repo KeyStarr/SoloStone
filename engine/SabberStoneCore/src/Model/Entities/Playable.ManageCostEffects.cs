@@ -73,6 +73,9 @@ namespace SabberStoneCore.Model.Entities
 					case EffectOperator.SET:
 						_cachedValue = value;
 						break;
+					case EffectOperator.SUB_TO_ONE:
+						_toBeUpdated = true;
+						break;
 				}
 			}
 
@@ -133,6 +136,7 @@ namespace SabberStoneCore.Model.Entities
 			public void AddCostEnchantment(EffectOperator @operator, int value)
 			{
                 if (_cachedValue == int.MaxValue || _cachedValue == int.MinValue) _toBeUpdated = true;
+                if (_costEffects.Exists(e => e.Operator == EffectOperator.SUB_TO_ONE)) QueueUpdate();
                 if (TransformBaseCost.HasValue)
                     TransformBaseCost = @operator switch
                     {
@@ -177,7 +181,8 @@ namespace SabberStoneCore.Model.Entities
             {
                 TransformBaseCost = null;
                 // Preserve legacy aura/adaptive cache arithmetic; permanent-only managers track the scalar.
-                if (_costEffects.Count == 0 && _adaptiveCostEffect == null) QueueUpdate();
+                if (_costEffects.Count == 0 && _adaptiveCostEffect == null ||
+                    _costEffects.Exists(e => e.Operator == EffectOperator.SUB_TO_ONE)) QueueUpdate();
             }
 
             internal void ResetEnchantments()
@@ -244,6 +249,9 @@ namespace SabberStoneCore.Model.Entities
 							break;
 						case EffectOperator.SUB:
 							wide -= e.Value;
+							break;
+						case EffectOperator.SUB_TO_ONE:
+							if (wide > 0) wide = Math.Max(1L, wide - e.Value);
 							break;
 						case EffectOperator.SET:
 							wide = e.Value;

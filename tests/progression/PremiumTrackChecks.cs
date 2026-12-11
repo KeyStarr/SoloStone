@@ -100,7 +100,9 @@ internal static class PremiumTrackChecks
         var view = Feats(data); var catalog = LocalAchievementFeats.Create(data.Achievements);
         Check(before == Xml(data), "snapshot mutated profile");
         var classes = view.Categories.Single(row => row.Id == "classes");
-        Check(classes.Subcategories.Count == 13 && classes.Subcategories.First().Name == "Class Challenges", "class tabs missing/renamed ids");
+        Check(classes.Subcategories.Count == 14 && classes.Subcategories.First().Name == "Class Challenges"
+            && classes.Subcategories.Single(row => row.Id == "deck-challenges").Feats.Count == 11,
+            "class and deck challenges share the category alongside the existing level tabs");
         for (int i = 0; i < 11; i++) {
             var hero = LocalCoreProgression.Heroes[i];
             var sub = classes.Subcategories.Single(row => row.Id == "levels:" + i);

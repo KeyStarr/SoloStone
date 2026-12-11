@@ -214,13 +214,13 @@ namespace SabberStoneCore.Enchants
 
 		public bool Lifesteal
 		{
-			get => _data[7] > 0;
+			get => Type == CardType.MINION && _data[7] > 0;
 			set => _data[7] = value ? 1 : 0;
 		}
 
 		public bool Rush
 		{
-			get => _data[8] > 0;
+			get => Type == CardType.MINION && _data[8] > 0;
 			set => _data[8] = value ? 1 : 0;
 		}
 
@@ -232,7 +232,7 @@ namespace SabberStoneCore.Enchants
 
 		public bool CantAttack
 		{
-			get => _data[9] > 0;
+			get => Type == CardType.MINION && _data[9] > 0;
 			set => _data[9] = value ? 1 : 0;
 		}
 
@@ -334,7 +334,7 @@ namespace SabberStoneCore.Enchants
 						return CantBeTargetedBySpells ? 1 : 0;
 					case GameTag.CARD_COSTS_HEALTH:
 						return CardCostHealth ? 1 : 0;
-					case GameTag.RUSH:
+					case GameTag.RUSH when Type == CardType.MINION:
 						return Rush ? 1 : 0;
 					case GameTag.ECHO:
 						return Echo ? 1 : 0;

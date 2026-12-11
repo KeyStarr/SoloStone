@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
@@ -153,6 +154,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_SUMMON)
 				{
 					TriggerSource = TriggerSource.MINIONS_EXCEPT_SELF,
+					Condition = SelfCondition.IsRace(Race.BEAST),
 					SingleTask = new AddEnchantmentTask("OG_313e", EntityType.TARGET)
 				}
 			}));
@@ -1547,14 +1549,16 @@ namespace SabberStoneCore.CardSets
 			// [OG_116] Spreading Madness - COST:3
 			// - Set: og, Rarity: rare
 			// --------------------------------------------------------
-			// Text: Deal $9 damage randomly split among ALL characters. @spelldmg
+			// Text: Deal $13 damage randomly split among ALL characters. @spelldmg
 			// --------------------------------------------------------
 			// GameTag:
 			// - ImmuneToSpellpower = 1
 			// --------------------------------------------------------
 			cards.Add("OG_116", new CardDef(new Power
 			{
-				PowerTask = new EnqueueTask(9, ComplexTask.DamageRandomTargets(1, EntityType.ALL, 1), true)
+				PowerTask = new CustomTask((g, c, s, t, stack) => SplitHits.Inline(g, c, s,
+					SpellDamageRules.Amount((IPlayable)s, 13),
+					ComplexTask.DamageRandomTargets(1, EntityType.ALL, 1), deathProcessing: false))
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK
@@ -1705,7 +1709,8 @@ namespace SabberStoneCore.CardSets
 			cards.Add("OG_315", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsControllingRace(Race.PIRATE)),
+					new ConditionTask(EntityType.SOURCE,
+						new SelfCondition(p => p.Controller.BoardZone.Interactable.Any(m => m != p && m.Card.IsRace(Race.PIRATE)))),
 					new FlagTask(true, new AddEnchantmentTask("OG_315e", EntityType.WEAPON)))
 			}));
 

@@ -14,6 +14,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
@@ -417,7 +418,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_080", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = new SummonTask("LOOT_077t", 2),
-				Trigger = new Trigger(TriggerType.AFTER_CAST)
+				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsSecret,
@@ -559,7 +560,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOOT_080t2", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = new SummonTask("LOOT_077t", 3),
-				Trigger = new Trigger(TriggerType.AFTER_CAST)
+				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsSecret,
@@ -625,18 +626,18 @@ namespace SabberStoneCore.CardSets
 			// - ELITE = 1
 			// - BATTLECRY = 1
 			// --------------------------------------------------------
+			var alannaLeftDragon = new SummonTask("LOOT_535t", SummonSide.LEFT);
+			var alannaRightDragon = new SummonTask("LOOT_535t", SummonSide.RIGHT);
 			cards.Add("LOOT_535", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new FuncNumberTask(p =>
-						{
-							int number = Math.Min(p.Controller.PlayHistory.Count(x => x.SourceCard.Cost >= 5 && x.SourceCard.Type == CardType.SPELL),
-								p.Controller.BoardZone.FreeSpace);
-							return number == 0 ? 0 : number % 2 == 0 ? number / 2 : (number / 2) + 1;
-						}),
-					new EnqueueNumberTask(ComplexTask.Create(
-						new SummonTask("LOOT_535t", SummonSide.LEFT),
-						new SummonTask("LOOT_535t", SummonSide.RIGHT))))
+				PowerTask = new CustomTask((game, controller, source, target, stack) =>
+				{
+					int dragons = Math.Min(
+						controller.PlayHistory.Count(play => play.SourceCard.Type == CardType.SPELL && play.SourceCard.Cost >= 5),
+						controller.BoardZone.FreeSpace);
+					for (int index = 0; index < dragons; index++)
+						game.TaskQueue.Enqueue(index % 2 == 0 ? alannaLeftDragon : alannaRightDragon, controller, source, target);
+				})
 			}));
 
 			// ------------------------------------------ MINION - MAGE
@@ -652,9 +653,9 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.HAND),
-					new FilterStackTask(SelfCondition.IsNotStartInDeck),
+					new FilterStackTask(new SelfCondition(p => !p.Game.HistoryFacts.Query.StartedInDeck(p.Id, p.Controller.Id))),
 					new AddAuraEffect(Effects.ReduceCost(2), EntityType.STACK))
-			}));
+			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ------------------------------------------- SPELL - MAGE
 			// [LOOT_101] Explosive Runes - COST:3
@@ -691,6 +692,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
 					TriggerActivation = TriggerActivation.HAND,
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsRace(Race.ELEMENTAL),
 					SingleTask = ComplexTask.ProgressSpellStoneUpdate("LOOT_103t1")
 				}
@@ -818,6 +820,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
 					TriggerActivation = TriggerActivation.HAND,
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsRace(Race.ELEMENTAL),
 					SingleTask = ComplexTask.ProgressSpellStoneUpdate("LOOT_103t2")
 					//SingleTask = ComplexTask.Create(
@@ -1647,8 +1650,13 @@ namespace SabberStoneCore.CardSets
 					new IncludeTask(EntityType.HAND),
 					new FilterStackTask(SelfCondition.IsMinion),
 					new RandomTask(1, EntityType.STACK),
-					new CopyTask(EntityType.STACK, Zone.PLAY, addToStack: true),
-					new AddEnchantmentTask("LOOT_412e", EntityType.STACK))
+					new CustomTask((g, c, s, t, stack) => {
+						if (c.BoardZone.IsFull || stack.Playables.FirstOrDefault() is not Minion minion ||
+							minion.Zone != c.HandZone) return;
+						c.HandZone.Remove(minion);
+						Generic.AddEnchantmentBlock(g, Cards.FromId("LOOT_412e"), (IPlayable)s, minion);
+						Generic.SummonBlock(g, minion, -1, s);
+					}))
 			}));
 
 			// ------------------------------------------ SPELL - ROGUE
@@ -2326,6 +2334,15 @@ namespace SabberStoneCore.CardSets
 
 		}
 
+		private static CardDef RinSeal(string demonCard, string nextSeal) =>
+			new CardDef(new Power
+			{
+				PowerTask = ComplexTask.Create(
+					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+					new FlagTask(true, new SummonTask(demonCard)),
+					new AddCardTo(nextSeal, EntityType.HAND))
+			});
+
 		private static void WarlockNonCollect(IDictionary<string, CardDef> cards)
 		{
 			// --------------------------------------- MINION - WARLOCK
@@ -2423,15 +2440,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			// Text: Summon a 2/2 Demon. Add 'The Second Seal' to your hand.
 			// --------------------------------------------------------
-			// PlayReq:
-			// - REQ_NUM_MINION_SLOTS = 1
-			// --------------------------------------------------------
-			cards.Add("LOOT_415t1", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new SummonTask("LOOT_415t1t"),
-					new AddCardTo("LOOT_415t2", EntityType.HAND))
-			}));
+			cards.Add("LOOT_415t1", RinSeal("LOOT_415t1t", "LOOT_415t2"));
 
 			// ---------------------------------------- SPELL - WARLOCK
 			// [LOOT_415t2] The Second Seal (*) - COST:5
@@ -2440,15 +2449,7 @@ namespace SabberStoneCore.CardSets
 			// Text: Summon a 3/3 Demon. Add 'The Third Seal'
 			//       to your hand.
 			// --------------------------------------------------------
-			// PlayReq:
-			// - REQ_NUM_MINION_SLOTS = 1
-			// --------------------------------------------------------
-			cards.Add("LOOT_415t2", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new SummonTask("LOOT_415t2t"),
-					new AddCardTo("LOOT_415t3", EntityType.HAND))
-			}));
+			cards.Add("LOOT_415t2", RinSeal("LOOT_415t2t", "LOOT_415t3"));
 
 			// ---------------------------------------- SPELL - WARLOCK
 			// [LOOT_415t3] The Third Seal (*) - COST:5
@@ -2456,15 +2457,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			// Text: Summon a 4/4 Demon. Add 'The Fourth Seal' to your hand.
 			// --------------------------------------------------------
-			// PlayReq:
-			// - REQ_NUM_MINION_SLOTS = 1
-			// --------------------------------------------------------
-			cards.Add("LOOT_415t3", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new SummonTask("LOOT_415t3t"),
-					new AddCardTo("LOOT_415t4", EntityType.HAND))
-			}));
+			cards.Add("LOOT_415t3", RinSeal("LOOT_415t3t", "LOOT_415t4"));
 
 			// ---------------------------------------- SPELL - WARLOCK
 			// [LOOT_415t4] The Fourth Seal (*) - COST:5
@@ -2473,15 +2466,7 @@ namespace SabberStoneCore.CardSets
 			// Text: Summon a 5/5 Demon. Add 'The Final Seal'
 			//       to your hand.
 			// --------------------------------------------------------
-			// PlayReq:
-			// - REQ_NUM_MINION_SLOTS = 1
-			// --------------------------------------------------------
-			cards.Add("LOOT_415t4", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new SummonTask("LOOT_415t4t"),
-					new AddCardTo("LOOT_415t5", EntityType.HAND))
-			}));
+			cards.Add("LOOT_415t4", RinSeal("LOOT_415t4t", "LOOT_415t5"));
 
 			// ---------------------------------------- SPELL - WARLOCK
 			// [LOOT_415t5] The Final Seal (*) - COST:5
@@ -2491,15 +2476,7 @@ namespace SabberStoneCore.CardSets
 			//       Add 'Azari, the Devourer'
 			//       to your hand.
 			// --------------------------------------------------------
-			// PlayReq:
-			// - REQ_NUM_MINION_SLOTS = 1
-			// --------------------------------------------------------
-			cards.Add("LOOT_415t5", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new SummonTask("LOOT_415t5t"),
-					new AddCardTo("LOOT_415t6", EntityType.HAND))
-			}));
+			cards.Add("LOOT_415t5", RinSeal("LOOT_415t5t", "LOOT_415t6"));
 
 		}
 
@@ -2625,7 +2602,7 @@ namespace SabberStoneCore.CardSets
 				PowerTask = ComplexTask.Create(
 					new GetGameTagTask(GameTag.ARMOR, EntityType.HERO),
 					new SetGameTagTask(GameTag.ARMOR, 0, EntityType.HERO),
-					new DamageNumberTask(EntityType.OP_MINIONS))
+					new DamageNumberTask(EntityType.ALLMINIONS))
 			}));
 
 			// ---------------------------------------- SPELL - WARRIOR
@@ -3341,7 +3318,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.GRAVEYARD),
-					new FilterStackTask(SelfCondition.IsWeapon, SelfCondition.IsDead),
+					new FilterStackTask(new SelfCondition(p => p is Weapon && p.ToBeDestroyed)),
 					new RandomTask(1, EntityType.STACK),
 					new CopyTask(EntityType.STACK, Zone.HAND))
 			}));
@@ -3664,11 +3641,13 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_161e", new CardDef(new Power
 			{
-				DeathrattleTask = ComplexTask.Create(
-					new IncludeTask(EntityType.TARGET),
-					new FuncPlayablesTask(p =>
-						new List<IPlayable> { p[0].Game.IdEntityDic[p[0][GameTag.TAG_SCRIPT_DATA_NUM_1]] }),
-					new CopyTask(EntityType.STACK, Zone.PLAY, 2))
+				DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					if (t == null || !g.IdEntityDic.TryGetValue(t[GameTag.TAG_SCRIPT_DATA_NUM_1], out var swallowed))
+						return;
+					for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
+						Actions.Generic.SummonBlock(g, (Minion)Entity.FromCard(c, swallowed.Card), -1, s);
+				})
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
@@ -4046,7 +4025,23 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_998k", new CardDef(new Power
 			{
-				PowerTask = new ChangeEntityTask(EntityType.HAND, CardType.MINION, CardClass.INVALID, Rarity.LEGENDARY)
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var pool = RandomCardTask.GetCardList(s, CardType.MINION, rarity: Rarity.LEGENDARY);
+					if (pool.Count == 0 || c.HandZone.IsEmpty) return;
+
+					var hand = c.HandZone.ToArray();
+					foreach (var card in hand)
+						c.SetasideZone.Add(c.HandZone.Remove(card));
+					foreach (var _ in hand)
+					{
+						var definition = pool[g.Random.Next(pool.Count)];
+						var replacement = Entity.FromCard(c, definition,
+							new EntityData { [GameTag.CREATOR] = s.Id, [GameTag.DISPLAYED_CREATOR] = s.Id });
+						Generic.AddHandPhase(c, replacement);
+					}
+					g.OnRandomHappened(true);
+				})
 			}));
 
 			// ---------------------------------------- SPELL - NEUTRAL
@@ -4095,14 +4090,9 @@ namespace SabberStoneCore.CardSets
 						IPlayable drawed = list[0];
 						if (drawed == null) return null;
 						Controller c = drawed.Controller;
-						Card card = drawed.Card;
 						int space = drawed.Controller.HandZone.FreeSpace;
 						for (int i = 0; i < space; i++)
-						{
-							IPlayable copied = Entity.FromCard(c, card);
-							copied[GameTag.DISPLAYED_CREATOR] = drawed.Id;
-							c.HandZone.Add(copied);
-						}
+							Generic.Copy(c, drawed, drawed, Zone.HAND);
 						return null;
 					}))
 			}));
@@ -4135,6 +4125,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new DrawTask(true, 3),
+					new FilterStackTask(new SelfCondition(card => card.Zone == card.Controller.HandZone)),
 					new AddEnchantmentTask("LOOT_998le", EntityType.STACK))
 			}));
 

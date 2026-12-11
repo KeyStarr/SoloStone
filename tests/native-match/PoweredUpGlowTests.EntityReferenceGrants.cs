@@ -29,6 +29,7 @@ internal static partial class PoweredUpGlowTests
             DevouredSoulNamesTheDeadMinion(opponent);
         }
         HiddenDonorIsNeverNamed();
+        WildMinionReferencesRespectVisibility();
         ResetProjectionFollowsSnapshots();
         StoredClassIsCovered();
         Console.WriteLine("PASS entity-reference grants: Ascended, Assembled, Devoured Soul, Pack Mentality (both seats, copies, late reveal, privacy, Rewind) and class inventory");
@@ -237,6 +238,27 @@ internal static partial class PoweredUpGlowTests
         AssertNamesNothing(f, grant, new[] { hiddenDonor.Id }, "donor in the opponent's hand");
     }
 
+    private static void WildMinionReferencesRespectVisibility()
+    {
+        foreach (bool opponent in new[] { false, true })
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            var visible = f.Summon("CS2_182", owner.Opponent);
+            var hidden = Generic.DrawCard(f.Game.Player2, Cards.FromId("EX1_029"));
+            var host = f.Summon("CS2_120", owner);
+            f.Flush();
+            foreach (string id in new[] { "GIL_614e2", "ICC_314t1e" })
+            {
+                var definition = Cards.FromId(id);
+                var publicReference = Enchantment.GetInstance(owner, host, host, definition, visible.Id);
+                var hiddenReference = Enchantment.GetInstance(owner, host, host, definition, hidden.Id);
+                f.Flush();
+                AssertNamesCard(f, publicReference, visible.Card.Id, id + " board reference", visible.Id);
+                AssertNamesNothing(f, hiddenReference, new[] { hidden.Id }, id + " opposing hand reference");
+            }
+        }
+    }
+
     // Rewind builds reference text from the restored snapshots (ProjectResetReference): the donor must be public in them.
     private static void ResetProjectionFollowsSnapshots()
     {
@@ -247,7 +269,7 @@ internal static partial class PoweredUpGlowTests
         var snapshots = new Dictionary<int, SabberStoneCore.Kettle.PowerHistoryEntity>();
         foreach (var entity in new IPlayable[] { donor, other, npcCard })
             snapshots[entity.Id] = SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(entity, reset: true).Entity;
-        foreach (string id in new[] { "BE_731e", "EDR_491e" })
+        foreach (string id in new[] { "BE_731e", "EDR_491e", "GIL_614e2", "ICC_314t1e" })
         {
             int Project(int reference) => (int)project.Invoke(f.Match, new object[] { Cards.FromId(id), reference, snapshots });
             Check(Project(donor.Id) == donor.Id, id + " Rewind reset keeps a donor that is public in the restored snapshots");
@@ -262,7 +284,7 @@ internal static partial class PoweredUpGlowTests
     {
         var covered = new HashSet<string>(StringComparer.Ordinal) {
             "MEND_046t", "TIME_704t", "BE_055t", "EDR_454t", "CATA_563e2", "CATA_897e3", "EDR_494e", "EDR_259e1", "TLC_841e", // EntityReferenceText
-            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e" };                                                                   // this file
+            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e" };                                       // this file
         var declared = PayloadRules.EntityReferenceCardIds.ToArray();
         var missing = declared.Where(id => !covered.Contains(id)).ToArray();
         Check(missing.Length == 0, "declared reference hosts without a native scenario: " + string.Join(" ", missing));

@@ -7,6 +7,8 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.PlayerTasks;
 using Minion = SabberStoneCore.Model.Entities.Minion;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static partial class Program
 {
@@ -118,6 +120,219 @@ internal static partial class Program
             };
             Check(resolved, "the run admission fixture exercises " + id);
             AdmitFixture("dungeon-run", id, human.PlayerId, capture.HistorySnapshots(), game);
+        }
+        MonsterHuntTreasureAdmission(onlyCard);
+        MonsterHuntRoundOneAdmission(onlyCard);
+        MonsterHuntRoundsTwoAndThreeAdmission(onlyCard);
+        MonsterHuntLaterAdmission(onlyCard);
+        MonsterHuntFinalAdmission(onlyCard);
+        MonsterHuntWildAdmission(onlyCard);
+    }
+
+    private static void MonsterHuntRoundsTwoAndThreeAdmission(string onlyCard)
+    {
+        var fixtures = new (string Suffix, string PlayerMinion, string BossMinion, bool TargetPlayer, bool TargetBoss)[] {
+            ("22", "CS2_182", null, true, false),    // Shank
+            ("23", null, "GVG_065", false, true),   // Chuck
+            ("29", "CS2_231", null, false, false),  // Infatuation
+            ("31", null, null, false, false),       // Splinter
+            ("32", "CS2_182", null, false, false),  // Unstable Growth
+            ("36", "CS2_182", null, false, false),  // Witch's Kiss
+            ("37", null, null, false, false),       // It's Raining Fin
+            ("38", null, null, false, false),       // Call of the Raven
+            ("43", "FP1_007", "FP1_007", false, false), // Grave Mistake
+            ("44", "CS2_231", null, true, false),   // Hollow Needle
+            ("45", null, null, false, false),       // Poisoned Drink
+            ("66", "CS2_179", null, true, false),   // Silence
+        };
+        foreach (var fixture in fixtures)
+        {
+            string id = "GILA_BOSS_" + fixture.Suffix + "p";
+            if (onlyCard != null && id != onlyCard) continue;
+            bool cultist = fixture.Suffix == "45";
+            var encounter = new EncounterSpec {
+                PlayerHero = "GILA_600h", PlayerDeck = MageRunDeck.Split(','), PlayerStartingHealth = 20,
+                PlayerHand = cultist ? new[] { "EX1_050" } : null,
+                PlayerBoard = fixture.PlayerMinion == null ? new[] { "GILA_601" } : new[] { "GILA_601", fixture.PlayerMinion },
+                NpcHero = "GILA_BOSS_" + fixture.Suffix + "h",
+                NpcDeck = Enumerable.Repeat(fixture.Suffix == "37" ? "EX1_509" : "CS2_182", 15).ToArray(),
+                NpcBoard = fixture.BossMinion == null ? null : new[] { fixture.BossMinion },
+                NpcStartingMana = 3, NpcCoin = false, FirstPlayer = 1, MissionId = 2706, BoardId = 64, NpcCardBack = 131,
+            };
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
+                Encounter = encounter, DebugScenario = cultist ? DebugScenario.Parse("humanMana=10") : null, BotTrace = _ => { },
+            };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var game = match.Game;
+            var human = game.Player1;
+            var boss = game.Player2;
+            if (cultist)
+            {
+                int humanBefore = human.Hero.Health, bossBefore = boss.Hero.Health;
+                var oracle = human.HandZone.Single(card => card.Card.Id == "EX1_050");
+                SendCardOption(match, capture, oracle.Id);
+                Check(human.Hero.Health == humanBefore - 2 && boss.Hero.Health == bossBefore - 2,
+                    "Poisoned Drink deals one damage per Coldlight Oracle draw on both sides");
+                AdmitFixture("monster-hunt", id, human.PlayerId, capture.HistorySnapshots(), game);
+                continue;
+            }
+            SendEndTurn(match, capture);
+            int humanHealth = human.Hero.Health, bossHealth = boss.Hero.Health, deck = boss.DeckZone.Count, hand = boss.HandZone.Count;
+            Minion friendly = human.BoardZone.SingleOrDefault(minion => minion.Card.Id != "GILA_601");
+            Minion enemy = boss.BoardZone.SingleOrDefault();
+            if (fixture.Suffix == "44")
+            {
+                boss.Hero.Damage = 5;
+                FlushFieldHistory(match);
+            }
+            int? target = fixture.TargetPlayer ? friendly.Id : fixture.TargetBoss ? enemy.Id : null;
+            var task = boss.Options().Single(option => option.PlayerTaskType == PlayerTaskType.HERO_POWER && option.Target?.Id == target);
+            match.ActNpc(new GoldenDecision(BotAction.From(task), 0, 1, 1, "Exhausted", null, null));
+            bool resolved = fixture.Suffix switch {
+                "22" => friendly.Damage == 1 && boss.HandZone.Count == hand + 1,
+                "23" => enemy.Zone == boss.GraveyardZone && human.Hero.Health == humanHealth - 4,
+                "29" => friendly.Controller == boss && friendly.Zone == boss.BoardZone,
+                "31" => boss.Hero.Health == bossHealth - 2 && boss.BoardZone.Single().Card.Id == "EX1_158t",
+                "32" => friendly.AttackDamage == 5 && friendly.Health == 6,
+                "36" => human.BoardZone.Any(minion => minion.Card.Id == "hexfrog" && minion.HasTaunt),
+                "37" => boss.HandZone.Count == hand + 3 && boss.DeckZone.Count == deck - 3,
+                "38" => boss.HandZone.Count == hand + 1 && boss.DeckZone.Count == deck,
+                "43" => human.BoardZone.Count(minion => minion.Card.Id == "FP1_007t") == 2
+                    && boss.BoardZone.Count(minion => minion.Card.Id == "FP1_007t") == 2,
+                "44" => friendly.Zone == human.GraveyardZone && boss.Hero.Damage == 2,
+                "66" => friendly.IsSilenced && !friendly.HasTaunt,
+                _ => false
+            };
+            var cannon = human.BoardZone.Single(minion => minion.Card.Id == "GILA_601");
+            Check(resolved && cannon.AttackDamage == 0 && cannon.Health == 3, "the native run fixture exercises " + id);
+            AdmitFixture("monster-hunt", id, human.PlayerId, capture.HistorySnapshots(), game);
+        }
+    }
+
+    private static void MonsterHuntRoundOneAdmission(string onlyCard)
+    {
+        var bosses = new[] {
+            (Hero: "GILA_BOSS_20h", Power: "GILA_BOSS_20p"),
+            (Hero: "GILA_BOSS_65h", Power: "GILA_BOSS_65p"),
+            (Hero: "GILA_BOSS_21h", Power: "GILA_BOSS_21p")
+        };
+        foreach (var boss in bosses)
+        {
+            if (onlyCard != null && onlyCard != boss.Power) continue;
+            bool gobbles = boss.Hero == "GILA_BOSS_65h";
+            var encounter = new EncounterSpec {
+                PlayerHero = "GILA_900h", PlayerDeck = MageRunDeck.Split(','), PlayerStartingHealth = 10,
+                PlayerHand = gobbles ? new[] { "CS2_029" } : null,
+                NpcHero = boss.Hero, NpcDeck = Enumerable.Repeat("CS2_182", 10).ToArray(),
+                NpcBoard = gobbles ? new[] { "DS1_178" } : null, NpcStartingMana = 1,
+                NpcCoin = false, FirstPlayer = 1, MissionId = 2706, BoardId = 64, NpcCardBack = 131,
+            };
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
+                Encounter = encounter, DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first"), BotTrace = _ => { },
+            };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var game = match.Game;
+            var opponent = game.Player2;
+            int packetCursor = capture.WirePackets.Count;
+            if (gobbles)
+            {
+                int hand = opponent.HandZone.Count;
+                int fireball = game.Player1.HandZone.First(card => card.Card.Id == "CS2_029").Id;
+                SendCardOption(match, capture, fireball, opponent.BoardZone.Single().Id);
+                Check(opponent.BoardZone.IsEmpty && opponent.HandZone.Count == hand + 1,
+                    "Starving triggers a native draw after a friendly Beast dies");
+            }
+            else
+            {
+                SendEndTurn(match, capture);
+                var task = opponent.Options().Single(option => option.PlayerTaskType == PlayerTaskType.HERO_POWER);
+                match.ActNpc(new GoldenDecision(BotAction.From(task), 0, 1, 1, "Exhausted", null, null));
+                Check(boss.Hero == "GILA_BOSS_20h"
+                    ? opponent.HandZone.OfType<Minion>().Count(minion => minion.AttackDamage == 5 && minion.Health == 6) == 1
+                    : opponent.Hero.AttackDamage == 2, "the native boss power resolves for " + boss.Hero);
+            }
+            Check(capture.HistorySnapshots(packetCursor).Any(), boss.Hero + " emits native history for the boss power");
+            AdmitFixture("monster-hunt-round-one", boss.Power, opponent.PlayerId, capture.HistorySnapshots(), game);
+        }
+    }
+
+    private static void MonsterHuntTreasureAdmission(string onlyCard = null)
+    {
+        foreach (string id in new[] { "GILA_510", "GILA_812", "GILA_804", "GILA_825", "GILA_913", "GILA_911", "GILA_900p" })
+        {
+            if (onlyCard != null && id != onlyCard) continue;
+            bool rewind = id == "GILA_911", doubleTime = id == "GILA_913", temporalLoop = id == "GILA_900p";
+            string playId = rewind || temporalLoop ? "CS2_029" : doubleTime ? "CS2_075" : id;
+            var encounter = new EncounterSpec {
+                PlayerHero = rewind || doubleTime || temporalLoop ? "GILA_900h" : "GILA_500h3",
+                PlayerDeck = MageRunDeck.Split(','), PlayerStartingHealth = rewind ? 34 : 20,
+                PlayerHand = id == "GILA_825" ? new[] { id, "CS2_029" } : new[] { playId },
+                PlayerBoard = id == "GILA_825" ? new[] { "CS2_171", "CS2_182" } : null,
+                PlayerLoadout = rewind ? new[] { id, "GILA_813" } : doubleTime ? new[] { id } : null,
+                NpcHero = "LOOTA_BOSS_18h", NpcDeck = GiantRatDeck.Split(','), NpcBoard = new[] { "CS2_120", "CS2_171" },
+                NpcCoin = false, FirstPlayer = 1, MissionId = 2706,
+            };
+            var capture = new Capture();
+            string staging = "humanMana=10\nhumanSeat=first" + (rewind ? "\nhumanHeroDamage=29" : "");
+            var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
+                Encounter = encounter, DebugScenario = DebugScenario.Parse(staging), BotTrace = _ => { },
+            };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            if (rewind)
+            {
+                SendHuntOption(match.Game.Player1.Hero.HeroPower.Id, 0);
+                Check(match.Game.Player1.Hero.Health == 5, "Temporal Loop restores the staged Health before lethal damage");
+            }
+            int before = match.Game.Player2.Hero.Health;
+            int carrier = id == "GILA_825" ? match.Game.Player1.BoardZone.First().Id : 0;
+            int target = rewind ? match.Game.Player1.Hero.Id : temporalLoop ? match.Game.Player2.Hero.Id
+                : id == "GILA_804" ? match.Game.Player2.BoardZone.First().Id : carrier;
+            PlayHuntCard(playId, target);
+            if (id == "GILA_510")
+            {
+                var choice = capture.Last<EntityChoices>(17);
+                match.SendChoices(choice.Id, new List<int> { choice.Entities[0] });
+            }
+            if (id == "GILA_825") PlayHuntCard("CS2_029", carrier);
+            if (temporalLoop)
+            {
+                Check(match.Game.Player2.Hero.Health == before - 6, "Fireball hits before the native Temporal Loop");
+                SendHuntOption(match.Game.Player1.Hero.HeroPower.Id, 0);
+            }
+            var game = match.Game;
+            var human = game.Player1;
+            bool resolved = id switch {
+                "GILA_510" => human.Hero.Weapon?.Card.Id == "GILA_500t" && human.HandZone.Any(card => card.Card.Id == id),
+                "GILA_812" => human.BoardZone.IsFull,
+                "GILA_804" => human.BoardZone.Single().Health == 10 && human.BoardZone.Single().AttackDamage == 10,
+                "GILA_825" => human.BoardZone.Single().AttackDamage == 6,
+                "GILA_913" => game.Player2.Hero.Health == before - 6,
+                "GILA_911" => human.Hero.Health == 34 && human.AppliedEnchantments.Any(actor => actor.Card.Id == "GILA_813e") &&
+                    human.AppliedEnchantments.All(actor => actor.Card.Id != "GILA_911e") && capture.HistorySnapshots().SelectMany(packet => packet.List)
+                    .Any(entry => entry.ResetGame != null && !entry.ResetGame.SourceIsRewind),
+                "GILA_900p" => human.Hero.HeroPower.IsExhausted && game.Player2.Hero.Health == before &&
+                    capture.HistorySnapshots().SelectMany(packet => packet.List)
+                        .Any(entry => entry.ResetGame != null && !entry.ResetGame.SourceIsRewind),
+                _ => false,
+            };
+            Check(resolved, "the native Monster Hunt admission fixture exercises " + id);
+            AdmitFixture("monster-hunt", id, human.PlayerId, capture.HistorySnapshots(), game);
+
+            void PlayHuntCard(string cardId, int targetId)
+                => SendHuntOption(match.Game.Player1.HandZone.First(other => other.Card.Id == cardId).Id, targetId);
+
+            void SendHuntOption(int sourceId, int targetId)
+            {
+                var options = capture.Last<AllOptions>(14);
+                int play = options.Options.FindIndex(option => option.MainOption?.Id == sourceId);
+                Check(play >= 0, "Monster Hunt admission offers " + id);
+                match.SendOption(options.Id, play, targetId, -1, 0);
+            }
         }
     }
 }

@@ -541,6 +541,11 @@ internal static class LocalCoreProgression
         : hero == "HERO_06" ? "Druid" : hero == "HERO_05" ? "Hunter" : hero == "HERO_03" ? "Rogue"
         : hero == "HERO_02" ? "Shaman" : hero == "HERO_07" ? "Warlock" : hero == "HERO_11" ? "Death Knight" : hero == "HERO_10" ? "Demon Hunter" : "Unknown";
 
+    internal static string HeroForClass(string cls) => cls == "WARRIOR" ? "HERO_01" : cls == "SHAMAN" ? "HERO_02"
+        : cls == "ROGUE" ? "HERO_03" : cls == "PALADIN" ? "HERO_04" : cls == "HUNTER" ? "HERO_05"
+        : cls == "DRUID" ? "HERO_06" : cls == "WARLOCK" ? "HERO_07" : cls == "MAGE" ? "HERO_08"
+        : cls == "PRIEST" ? "HERO_09" : cls == "DEMONHUNTER" ? "HERO_10" : cls == "DEATHKNIGHT" ? "HERO_11" : null;
+
     internal static Dictionary<string, int> Owned(IReadOnlyDictionary<string, int> xp, bool availableOnly = true)
     {
         int combined = NeutralBaseCombinedLevel + Heroes.Sum(hero => Level(xp.TryGetValue(hero, out int amount) ? amount : 0) - 1);

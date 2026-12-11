@@ -12,6 +12,8 @@ public sealed class EncounterSpec
     public IReadOnlyList<string> PlayerLoadout;
     // Cards the player gets in hand after the mulligans (a run boss's rule).
     public IReadOnlyList<string> PlayerHand;
+    // Minions the player has in play from the start (e.g. Darius Crowley's Cannon).
+    public IReadOnlyList<string> PlayerBoard;
     // Bosses the player's run has defeated before this fight (its run-scaled treasures).
     public int PlayerBossesDefeated;
 
@@ -23,6 +25,8 @@ public sealed class EncounterSpec
     public string NpcName;
     // Minions the NPC has in play from the start (a run boss's starting board).
     public IReadOnlyList<string> NpcBoard;
+    // Weapon equipped on the NPC hero at start of game (e.g. Captain Shivers' Kingsbane).
+    public string NpcStartingWeapon;
     public int NpcStartingHealth, NpcStartingMana;
     public bool NpcCoin = true;
 

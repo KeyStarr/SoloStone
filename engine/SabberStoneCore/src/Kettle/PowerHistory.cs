@@ -31,7 +31,8 @@ namespace SabberStoneCore.Kettle
         public const GameTag SummonSourceTag = (GameTag)1254;
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
-            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
+                && !Actions.CardClassRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
 		public static PowerHistoryCreateGame CreateGame(Game game, Controller[] players)
 		{
@@ -89,7 +90,7 @@ namespace SabberStoneCore.Kettle
                 yield return new KeyValuePair<GameTag, int>(tag, controller[tag]);
         }
 
-        public static PowerHistoryResetGame ResetGame(Game game)
+        public static PowerHistoryResetGame ResetGame(Game game, bool sourceIsRewind = true)
         {
             var create = CreateGame(game, new[] { game.Player1, game.Player2 });
             foreach (var player in create.Players)
@@ -104,7 +105,7 @@ namespace SabberStoneCore.Kettle
             var retiredOptions = game.IdEntityDic.Values.Where(option => option[GameTag.PARENT_CARD] > 0
                 && game.IdEntityDic.TryGetValue(option[GameTag.PARENT_CARD], out var parent)
                 && parent.ChooseOnePlayables?.Any(active => active.Id == option.Id) != true);
-            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = true,
+            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = sourceIsRewind,
                 RetiredChooseOneIds = retiredOptions.Select(option => option.Id).ToArray() };
         }
 

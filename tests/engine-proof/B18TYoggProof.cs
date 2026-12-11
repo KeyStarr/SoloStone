@@ -168,8 +168,8 @@ internal static class B18TYoggProof
     {
         var g = CthunRulesProof.Fixture(); var p = g.Player1;
         PauseAtControlledTurn(g,p,p.Hero); PoolPilotProof.EmptyHand(p);
-        Summon(p,"EX1_608"); var banana = Add(p,"TIME_042t"); g.AuraUpdate();
-        Core2026Proof.Check(banana.Cost == 0,"real Apprentice makes self-replacing Infinite Banana free");
+        Summon(p,"UNG_034"); var banana = Add(p,"TIME_042t"); g.AuraUpdate();
+        Core2026Proof.Check(banana.Cost == 0,"Radiant Elemental makes self-replacing Infinite Banana free");
         int turn = g.Turn;
         AutonomousTurnRules.Run(g);
         int plays = g.HistoryFacts.Query.Plays().Count(f => f.DbfId == Cards.FromId("TIME_042t").AssetId);
@@ -177,7 +177,7 @@ internal static class B18TYoggProof
             && p.HandZone.Any(c => c.Card.Id == "TIME_042t"),"128 free self-replacing plays terminate despite legal actions remaining");
         g = CthunRulesProof.Fixture(); p = g.Player1;
         PauseAtControlledTurn(g,p,p.Hero); PoolPilotProof.EmptyHand(p);
-        Summon(p,"EX1_608"); Add(p,"TIME_042t"); g.AuraUpdate();
+        Summon(p,"UNG_034"); Add(p,"TIME_042t"); g.AuraUpdate();
         p[(GameTag)33422] = 127;
         PoolPilotProof.Resume(g,copy => {
             AutonomousTurnRules.Run(copy);

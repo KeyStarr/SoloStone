@@ -82,6 +82,7 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
         if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
@@ -892,7 +893,7 @@ internal static partial class Program
             Check(LocalNativeText.SupportedIds.Contains(id), "Dream card missing from native text scope: " + id);
 
         foreach (string id in new[] {
-            "CS2_024", "CS2_029", "CS2_032", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
+            "CS2_024", "CS2_029", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
             "CS2_031", "CS2_028", "EX1_279", "EX1_410", "EX1_391", "CS2_093", "CS2_094"
         })
         {
@@ -4034,7 +4035,8 @@ internal static partial class Program
                 option.MainOption?.Id == sourceId);
         Check(index >= 0, "accepted-action fixture lacks option for " + sourceId + " target " + targetId);
         int cursor = capture.Packets.Count;
-        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion ? 1 : 0;
+        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion minion &&
+            minion.Zone == minion.Controller.HandZone ? 1 : 0;
         match.SendOption(options.Id, index, targetId, -1, position);
         int historyPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 19);
         int optionsPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 14);
