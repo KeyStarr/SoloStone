@@ -76,7 +76,12 @@ public sealed class OfflineLaunchContext
 
 internal static class MacHost
 {
+#if SOLOSTONE_WINDOWS_CLIENT
+    // The launcher fixtures exercise a Windows client layout on every host.
+    internal static bool IsMacOS => false;
+#else
     internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
+#endif
 }
 
 // Is this process running with an elevated token? Unity's Mono answers WindowsPrincipal.IsInRole(Administrator) from the token's group list, deny-only
