@@ -7,7 +7,7 @@ namespace SabberStoneCore.Actions
     /// <summary>Printed deck membership, including modern class masks and historical faction groups.</summary>
     public static class CardClassRules
     {
-        private const GameTag NonRogueHandEntries = (GameTag)32703;
+        internal const GameTag NonRogueHandEntries = (GameTag)32703;
 
         public static bool IsInternalTag(GameTag tag) => tag == NonRogueHandEntries;
 
