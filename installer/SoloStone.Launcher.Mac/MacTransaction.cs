@@ -21,8 +21,8 @@ namespace SoloStone
             Checkpoint?.Invoke(step);
 #endif
         }
-        internal const string Pending = "mac-install.pending.json";
-        internal static string Journal(string root) => Path.Combine(root, "mac-transaction.json");
+        internal const string Pending = "state/mac-install.pending.json";
+        internal static string Journal(string root) => Path.Combine(root, "state", "mac-transaction.json");
 
         internal static void RequireAbsent(string path)
         {

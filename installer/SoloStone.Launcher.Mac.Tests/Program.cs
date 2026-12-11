@@ -86,6 +86,7 @@ static class Program
     }
     static void OwnershipAndLease(string temp) {
         var r = Fixture(Path.Combine(temp, "ownership"));
+        Check(Safety.ClientPathProblem(Path.Combine(r.Root, "state", "mac-transaction.json"), r.Root, null, null) != null, "transaction metadata cannot overlap a chosen client folder");
         Put(r.Stage, "unrelated", "keep");
         Refuses(() => MacTransaction.Begin(r, "upgrade", Backup(r)));
         Check(File.Exists(Path.Combine(r.Stage, "unrelated")), "unrelated staging preserved");
