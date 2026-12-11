@@ -9,6 +9,8 @@ One JSON file per meta. The engine embeds the file and loads every card from it,
 
 A second owner-approved exception (2026-11-20): rows move to the 37.0 definition, so the meta matches retail of September 2026. Base rows are the 38377 definitions except the ids listed in `clientRows` of the drift file (below), which are rebuilt from the 37.0 client export.
 
+A third owner-approved exception (2026-12-11, #468): the constructed Wild pool is pre-seeded from the same pinned 37.0.0.254477 export — the 19 post-2019 Wild sets, Legacy and the rotated Core-original Wild cards, plus their constructed tokens and enchantments, in all 13 locales — so Wild contributors never touch `facts/`.
+
 The file is generated from the client's card definitions by private tooling that is not in the public repository (`tools/gen_card_facts.py`, run after `tools/gen_card_overlay.py`; `--check` fails on a stale file). Base rows come from the client's card definitions (build 38377), which predate spell schools; the spell school (tag 1635) of a base row without one is taken from the client card export the overlay was generated from (its SHA-256 is the overlay's `exportSha256`, and the generator refuses any other file). Apart from that tag and the `clientRows`, nothing is taken from the export.
 
 ## Schema, version 1
