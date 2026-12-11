@@ -23,11 +23,11 @@ namespace SabberStoneCore.Model.Rewind
         private const string TimelineCounter = "GILA_BOSS_48e2";
         private const string InfiniteToki = "GILA_BOSS_48h";
         private const GameTag TimelinePending = (GameTag)34704;
-        private const GameTag TemporalLoopUsedTurn = (GameTag)34705;
+        private const GameTag TemporalLoopSwapTurn = (GameTag)34705;
 
         internal static bool IsTemporalLoop(HeroPower power) => power.Card.AssetId == TemporalLoopDbfId;
 
-        internal static bool IsInternalTag(GameTag tag) => tag is TimelinePending or TemporalLoopUsedTurn;
+        internal static bool IsInternalTag(GameTag tag) => tag is TimelinePending or TemporalLoopSwapTurn;
         internal static void RequestAlternateTimeline(Controller caster)
         {
             if (!caster.Game.RewindDisabled) caster[TimelinePending] = 1;
@@ -60,7 +60,7 @@ namespace SabberStoneCore.Model.Rewind
         }
 
         internal static bool CanUseTemporalLoop(Game game) =>
-            game.CurrentPlayer != null && game.CurrentPlayer[TemporalLoopUsedTurn] != game.Turn &&
+            game.CurrentPlayer != null && game.CurrentPlayer[TemporalLoopSwapTurn] != game.Turn &&
             (game.RewindDisabled || (game.Rewind == null && SnapshotOf(game) != null));
 
         private static bool HasLethalRewind(Controller player) =>
@@ -186,7 +186,8 @@ namespace SabberStoneCore.Model.Rewind
 
             Controller restoredController = game.ControllerById(controllerId);
             HeroPower restoredPower = restoredController.HeroPowers.FirstOrDefault(p => p.Id == powerId && IsTemporalLoop(p));
-            restoredController[TemporalLoopUsedTurn] = game.Turn;
+            // A swap undone by the reset has no power to exhaust. Prevent replaying it for a fresh use this turn.
+            if (restoredPower == null) restoredController[TemporalLoopSwapTurn] = game.Turn;
             EmitReset(game, restoredPower?.Id ?? game.Id);
             if (restoredPower != null) restoredPower.IsExhausted = true;
             restoredController.HeroPowerActivationsThisTurn = nextActivations;
