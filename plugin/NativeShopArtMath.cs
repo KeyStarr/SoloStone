@@ -184,11 +184,116 @@ internal static class NativeShopArtMath
     internal static bool HideCradle(bool enabled, string mode, int used, int sockets) =>
         enabled && !string.Equals(mode, "native", StringComparison.OrdinalIgnoreCase) && sockets > 0 && used >= 0 && used < sockets;
 
-    // Composites a native format icon (RGBA32, bottom-up Unity layout) inside a copy of a ShopMainTabs medallion sprite:
+    // Minimal standard PNG decoder (8-bit RGBA, color type 6, non-interlaced, all 5 row filters) returning Unity
+    // bottom-up RGBA32 bytes so embedded branding icons decode with zero Unity ImageConversionModule dependency and
+    // full offline unit-test coverage. Returns null on unsupported or corrupt PNG data.
+    internal static byte[] DecodePngRgba(byte[] png, out int width, out int height)
+    {
+        width = 0; height = 0;
+        if (png == null || png.Length < 33) return null;
+        if (png[0] != 137 || png[1] != 80 || png[2] != 78 || png[3] != 71 || png[4] != 13 || png[5] != 10 || png[6] != 26 || png[7] != 10) return null;
+
+        int pos = 8, w = 0, h = 0;
+        bool sawIhdr = false, sawIend = false;
+        using (var idat = new System.IO.MemoryStream())
+        {
+            while (pos + 12 <= png.Length)
+            {
+                uint length = ReadBe32(png, pos);
+                if (length > int.MaxValue || pos + 12L + length > png.Length) return null;
+                uint type = ReadBe32(png, pos + 4);
+                int dataAt = pos + 8;
+                pos = dataAt + (int)length + 4;
+                if (type == 0x49484452u) // IHDR
+                {
+                    if (length != 13 || sawIhdr) return null;
+                    w = (int)ReadBe32(png, dataAt);
+                    h = (int)ReadBe32(png, dataAt + 4);
+                    if (w <= 0 || h <= 0 || w > 1024 || h > 1024) return null;
+                    if (png[dataAt + 8] != 8 || png[dataAt + 9] != 6 || png[dataAt + 10] != 0 || png[dataAt + 11] != 0 || png[dataAt + 12] != 0) return null;
+                    sawIhdr = true;
+                }
+                else if (type == 0x49444154u) // IDAT
+                {
+                    if (!sawIhdr) return null;
+                    idat.Write(png, dataAt, (int)length);
+                }
+                else if (type == 0x49454E44u) // IEND
+                {
+                    sawIend = true;
+                    break;
+                }
+            }
+            if (!sawIhdr || !sawIend || idat.Length < 6) return null;
+            byte[] zlib = idat.ToArray();
+            if ((zlib[0] & 0x0F) != 8) return null; // deflate
+            int stride = w * 4;
+            int rawExpected = h * (stride + 1);
+            var raw = new byte[rawExpected];
+            try
+            {
+                using (var src = new System.IO.MemoryStream(zlib, 2, zlib.Length - 2))
+                using (var deflate = new System.IO.Compression.DeflateStream(src, System.IO.Compression.CompressionMode.Decompress))
+                {
+                    int read = 0;
+                    while (read < rawExpected)
+                    {
+                        int n = deflate.Read(raw, read, rawExpected - read);
+                        if (n <= 0) return null;
+                        read += n;
+                    }
+                }
+            }
+            catch (Exception) { return null; }
+
+            var rgba = new byte[w * h * 4];
+            var prev = new byte[stride];
+            var curr = new byte[stride];
+            for (int y = 0; y < h; y++)
+            {
+                int rowAt = y * (stride + 1);
+                byte filter = raw[rowAt];
+                for (int i = 0; i < stride; i++)
+                {
+                    byte x = raw[rowAt + 1 + i];
+                    byte a = i >= 4 ? curr[i - 4] : (byte)0;
+                    byte b = prev[i];
+                    byte c = i >= 4 ? prev[i - 4] : (byte)0;
+                    switch (filter)
+                    {
+                        case 0: curr[i] = x; break;
+                        case 1: curr[i] = (byte)(x + a); break;
+                        case 2: curr[i] = (byte)(x + b); break;
+                        case 3: curr[i] = (byte)(x + ((a + b) >> 1)); break;
+                        case 4: curr[i] = (byte)(x + Paeth(a, b, c)); break;
+                        default: return null;
+                    }
+                }
+                // Flip top-down PNG scanlines into Unity's bottom-up RGBA32 texture layout.
+                Buffer.BlockCopy(curr, 0, rgba, (h - 1 - y) * stride, stride);
+                var swap = prev; prev = curr; curr = swap;
+            }
+            width = w; height = h;
+            return rgba;
+        }
+    }
+
+    private static uint ReadBe32(byte[] data, int offset) =>
+        ((uint)data[offset] << 24) | ((uint)data[offset + 1] << 16) | ((uint)data[offset + 2] << 8) | data[offset + 3];
+
+    private static byte Paeth(byte a, byte b, byte c)
+    {
+        int p = a + b - c;
+        int pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    }
+
+    // Composites a format icon (RGBA32, bottom-up Unity layout) onto a copy of a ShopMainTabs medallion sprite:
     // preserves the outer metallic bevel rim and shadow verbatim, replaces the old center glyph with a radial gradient
-    // sampled from the medallion's own purple disc, auto-centers and fits the icon with a soft drop shadow, and lifts
-    // icon brightness on hover/selected states. Returns null on invalid inputs or a blank icon so the caller falls back.
-    internal static byte[] ComposeMedallionIcon(byte[] frameRgba, byte[] iconRgba, int size, bool lit)
+    // sampled from the medallion's own purple disc, then auto-centers and composites the icon at heroic rim-kissing
+    // scale (matching native ShopMainTabs HS/BG/Featured icons) with a soft drop shadow and hover/selected highlight lift.
+    // Returns null on invalid inputs or a blank icon so the caller falls back to the native atlas glyph.
+    internal static byte[] ComposeMedallionIcon(byte[] frameRgba, byte[] iconRgba, int size, bool lit, float fillFraction = 0.84f)
     {
         if (size < 16 || frameRgba == null || iconRgba == null) return null;
         int expected = size * size * 4;
@@ -215,7 +320,7 @@ internal static class NativeShopArtMath
         float baseG = purpleCount >= 8 ? (float)sumG / purpleCount : (lit ? 42f : 30f);
         float baseB = purpleCount >= 8 ? (float)sumB / purpleCount : (lit ? 108f : 84f);
 
-        // Non-transparent bounding box of the source icon so differently padded native textures balance optically.
+        // Non-transparent bounding box of the source icon so differently padded textures balance optically.
         int minX = size, minY = size, maxX = -1, maxY = -1;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
@@ -227,14 +332,16 @@ internal static class NativeShopArtMath
         if (maxX < minX || maxY < minY) return null;
 
         float span = Math.Max(maxX - minX + 1, maxY - minY + 1);
-        float target = size * 0.62f;
+        float clampedFill = fillFraction < 0.40f ? 0.40f : fillFraction > 0.96f ? 0.96f : fillFraction;
+        float target = size * clampedFill;
         float scale = span / target;
         float srcCx = (minX + maxX) * 0.5f, srcCy = (minY + maxY) * 0.5f;
-        float lift = lit ? 1.14f : 1f;
+        float lift = lit ? 1.12f : 1f;
 
         var output = new byte[expected];
         Buffer.BlockCopy(frameRgba, 0, output, 0, expected);
 
+        // Pass 1: erase old center glyph with radial shaded purple while preserving the outer metallic bevel rim.
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -246,8 +353,11 @@ internal static class NativeShopArtMath
                 float clampedR = Math.Min(rNorm, innerRadius);
                 float shade = 1.12f - 0.24f * (clampedR / innerRadius);
                 float discR = ClampByte(baseR * shade), discG = ClampByte(baseG * shade), discB = ClampByte(baseB * shade);
-
-                if (rNorm > innerRadius)
+                if (rNorm <= innerRadius)
+                {
+                    output[o] = (byte)discR; output[o + 1] = (byte)discG; output[o + 2] = (byte)discB; output[o + 3] = 255;
+                }
+                else
                 {
                     float t = (rNorm - innerRadius) / feather;
                     float s = t * t * (3f - 2f * t);
@@ -255,23 +365,38 @@ internal static class NativeShopArtMath
                     output[o + 1] = (byte)ClampByte(discG + (frameRgba[o + 1] - discG) * s);
                     output[o + 2] = (byte)ClampByte(discB + (frameRgba[o + 2] - discB) * s);
                     output[o + 3] = (byte)ClampByte(255f + (frameRgba[o + 3] - 255f) * s);
-                    continue;
+                }
+            }
+
+        // Pass 2: composite drop shadow and icon over the medallion (allowing tips/edges to kiss or slightly overlap
+        // the inner metallic rim, matching native ShopMainTabs emblems).
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x - cx, dy = y - cy;
+                float u = dx * scale + srcCx, v = dy * scale + srcCy;
+                SampleBilinear(iconRgba, size, u, v, out float ir, out float ig, out float ib, out float ia);
+                // Unity RGBA32 is bottom-up (y=0 at bottom), so sampling higher v casts the shadow downward.
+                SampleBilinear(iconRgba, size, u, v + 2.5f * scale, out _, out _, out _, out float shadowA);
+                if (ia <= 0.5f && shadowA <= 0.5f) continue;
+
+                int o = (y * size + x) * 4;
+                float bgA = output[o + 3] / 255f;
+                float bgR = output[o], bgG = output[o + 1], bgB = output[o + 2];
+                if (shadowA > 0.5f && bgA > 0.01f)
+                {
+                    float shadowFactor = 1f - 0.50f * (shadowA / 255f);
+                    bgR *= shadowFactor; bgG *= shadowFactor; bgB *= shadowFactor;
                 }
 
-                float u = dx * scale + srcCx, v = dy * scale + srcCy;
-                // Unity RGBA32 is bottom-up (y=0 at bottom), so sampling higher v casts the shadow downward.
-                SampleBilinear(iconRgba, size, u, v + 2.0f * scale, out _, out _, out _, out float shadowA);
-                float shadowFactor = 1f - 0.45f * (shadowA / 255f);
-                float bgR = discR * shadowFactor, bgG = discG * shadowFactor, bgB = discB * shadowFactor;
-
-                SampleBilinear(iconRgba, size, u, v, out float ir, out float ig, out float ib, out float ia);
                 float alpha = ia / 255f;
+                float outA = alpha + bgA * (1f - alpha);
+                if (outA <= 1e-4f) continue;
                 float fgR = ClampByte(ir * lift), fgG = ClampByte(ig * lift), fgB = ClampByte(ib * lift);
-
-                output[o] = (byte)ClampByte(fgR * alpha + bgR * (1f - alpha));
-                output[o + 1] = (byte)ClampByte(fgG * alpha + bgG * (1f - alpha));
-                output[o + 2] = (byte)ClampByte(fgB * alpha + bgB * (1f - alpha));
-                output[o + 3] = 255;
+                output[o] = (byte)ClampByte((fgR * alpha + bgR * bgA * (1f - alpha)) / outA);
+                output[o + 1] = (byte)ClampByte((fgG * alpha + bgG * bgA * (1f - alpha)) / outA);
+                output[o + 2] = (byte)ClampByte((fgB * alpha + bgB * bgA * (1f - alpha)) / outA);
+                output[o + 3] = (byte)ClampByte(outA * 255f);
             }
         return output;
     }
@@ -286,10 +411,12 @@ internal static class NativeShopArtMath
         float fx = u - x0, fy = v - y0;
         float w00 = (1f - fx) * (1f - fy), w10 = fx * (1f - fy), w01 = (1f - fx) * fy, w11 = fx * fy;
         int o00 = (y0 * size + x0) * 4, o10 = (y0 * size + x1) * 4, o01 = (y1 * size + x0) * 4, o11 = (y1 * size + x1) * 4;
-        r = rgba[o00] * w00 + rgba[o10] * w10 + rgba[o01] * w01 + rgba[o11] * w11;
-        g = rgba[o00 + 1] * w00 + rgba[o10 + 1] * w10 + rgba[o01 + 1] * w01 + rgba[o11 + 1] * w11;
-        b = rgba[o00 + 2] * w00 + rgba[o10 + 2] * w10 + rgba[o01 + 2] * w01 + rgba[o11 + 2] * w11;
-        a = rgba[o00 + 3] * w00 + rgba[o10 + 3] * w10 + rgba[o01 + 3] * w01 + rgba[o11 + 3] * w11;
+        float a00 = rgba[o00 + 3] * w00, a10 = rgba[o10 + 3] * w10, a01 = rgba[o01 + 3] * w01, a11 = rgba[o11 + 3] * w11;
+        a = a00 + a10 + a01 + a11;
+        if (a <= 1e-4f) { r = g = b = 0f; return; }
+        r = (rgba[o00] * a00 + rgba[o10] * a10 + rgba[o01] * a01 + rgba[o11] * a11) / a;
+        g = (rgba[o00 + 1] * a00 + rgba[o10 + 1] * a10 + rgba[o01 + 1] * a01 + rgba[o11 + 1] * a11) / a;
+        b = (rgba[o00 + 2] * a00 + rgba[o10 + 2] * a10 + rgba[o01 + 2] * a01 + rgba[o11 + 2] * a11) / a;
     }
 }
 

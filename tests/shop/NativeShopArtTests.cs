@@ -215,19 +215,40 @@ static class NativeShopArtTests
                 for (int x = 20; x <= 27; x++)
                 { int o = (y * size + x) * 4; icon[o] = 180; icon[o + 1] = 200; icon[o + 2] = 220; icon[o + 3] = 255; }
 
-            var baseImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false);
-            var litImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: true);
+            var baseImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false, fillFraction: 0.62f);
+            var litImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: true, fillFraction: 0.62f);
             check(baseImg != null && litImg != null, "medallion compositor produces output for valid buffers");
-            int rimO = (16 * size + 29) * 4; // rNorm ~ 0.84 (outer metallic rim)
+            int rimO = (16 * size + 29) * 4; // rNorm ~ 0.84 (outer metallic rim outside icon)
             check(baseImg[rimO] == 190 && baseImg[rimO + 1] == 180 && baseImg[rimO + 2] == 170 && baseImg[rimO + 3] == 255, "outer metallic rim preserved verbatim");
             int centerO = (16 * size + 16) * 4; // off-center icon should be re-centered here
             check(baseImg[centerO] == 180 && baseImg[centerO + 1] == 200 && baseImg[centerO + 2] == 220, "off-center icon auto-centered into medallion");
             check(litImg[centerO] > baseImg[centerO] && litImg[centerO + 1] > baseImg[centerO + 1], "lit state brightens composited icon");
             int discO = (16 * size + 26) * 4; // rNorm ~ 0.65 (purple ring outside fitted icon)
             check(baseImg[discO + 2] > baseImg[discO] && baseImg[discO + 1] < baseImg[discO + 2], "old glyph replaced with sampled purple disc");
+            var rimOverlap = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false, fillFraction: 0.88f);
+            int innerRimO = (16 * size + 28) * 4; // rNorm ~ 0.78 (inner metallic rim)
+            check(rimOverlap != null && rimOverlap[innerRimO + 2] > rimOverlap[innerRimO] && rimOverlap[innerRimO + 2] >= 210, "rim-kissing fillFraction lets icon overlap inner metallic rim cleanly");
             check(NativeShopArtMath.ComposeMedallionIcon(frame, new byte[size * size * 4], size, false) == null, "blank icon returns null so caller falls back");
             check(NativeShopArtMath.ComposeMedallionIcon(frame, icon, 8, false) == null, "tiny size rejected");
             check(NativeShopArtMath.ComposeMedallionIcon(null, icon, size, false) == null, "null frame rejected");
+
+            // Embedded original branding Shop tab PNGs decode cleanly via DecodePngRgba.
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "docs", "community", "branding", "shop-icons")))
+                dir = dir.Parent;
+            check(dir != null, "branding shop-icons directory found from test root");
+            string iconDir = Path.Combine(dir.FullName, "docs", "community", "branding", "shop-icons");
+            foreach (string iconName in new[] { "standard.png", "wild.png", "classic.png" })
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(iconDir, iconName));
+                byte[] decoded = NativeShopArtMath.DecodePngRgba(bytes, out int dw, out int dh);
+                check(decoded != null && dw == 128 && dh == 128 && decoded.Length == 128 * 128 * 4, "shop icon PNG decodes 128x128 RGBA: " + iconName);
+                check(decoded[3] == 0, "shop icon PNG has transparent corner: " + iconName);
+                int opaque = 0;
+                for (int i = 3; i < decoded.Length; i += 4) if (decoded[i] > 200) opaque++;
+                check(opaque > 1500 && opaque < 12000, "shop icon PNG has balanced opaque silhouette: " + iconName + " (" + opaque + ")");
+            }
+            check(NativeShopArtMath.DecodePngRgba(new byte[] { 1, 2, 3 }, out _, out _) == null, "malformed PNG rejected");
         }
     }
 }

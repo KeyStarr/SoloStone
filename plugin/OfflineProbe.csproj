@@ -96,6 +96,7 @@
     <EmbeddedResource Include="../data/shop/catalog-v1.json" LogicalName="SoloStone.Shop.catalog-v1.json" />
     <EmbeddedResource Include="../data/pools/offline-standard-v1.json" LogicalName="SoloStone.Shop.active-pool.json" />
     <EmbeddedResource Include="../data/shop/recipes-v1.json" LogicalName="SoloStone.Shop.recipes-v1.json" />
+    <EmbeddedResource Include="../docs/community/branding/shop-icons/*.png" LogicalName="SoloStone.Shop.Icons.%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- SoloStone's frozen card text per client language (facts/README.md): one file per non-English locale, read lazily by LocalizedCardText. -->
   <ItemGroup>

@@ -11,13 +11,13 @@ using UnityEngine;
 // leaves the native framed atlas glyph.
 internal static class NativeShopTabIcons
 {
-    // tab id -> "mat:<assetRef>", "sprite:<name>" or "tex:<name>[@x,y,w,h]". The [Shop] TabIcons cfg overrides these;
-    // "none" disables all overrides, "list" logs the loaded sprite/texture/material names once per shop open.
+    // tab id -> "res:<embeddedPng>[@fill]", "mat:<assetRef>", "sprite:<name>" or "tex:<name>[@x,y,w,h]".
+    // The [Shop] TabIcons cfg overrides these; "none" disables all overrides, "list" logs loaded sprites/textures/materials.
     internal static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [NativeShopTabs.Standard] = "mat:Icon_Standard.mat:4500bd2e072ccc74a9cbf31280fe9de9",
-        [NativeShopTabs.Wild] = "mat:Icon_Wild.mat:c88a02d121e84554d8842161923c1877",
-        [NativeShopTabs.Classic] = "mat:Icon_Classic.mat:0cb55844ed9d9cf428ec3159d69d9ee5",
+        [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.84",
+        [NativeShopTabs.Wild] = "res:SoloStone.Shop.Icons.wild.png@0.88",
+        [NativeShopTabs.Classic] = "res:SoloStone.Shop.Icons.classic.png@0.78",
     };
     private static readonly string[] IconRenderers = { "BaseIcon", "HighlightedIcon", "SelectedIcon" };
     private static Dictionary<string, string> wanted;
@@ -87,6 +87,35 @@ internal static class NativeShopTabIcons
                 log?.Invoke("[NativeShop] loaded material: " + material.name + " tex=" + material.mainTexture.name + " off=" + material.mainTextureOffset + " scale=" + material.mainTextureScale);
         }
         catch (Exception error) { log?.Invoke("[NativeShop] loaded asset list failed: " + error.Message); }
+    }
+
+    private static byte[] LoadEmbeddedRgba(string resourceName, out int size)
+    {
+        size = 0;
+        try
+        {
+            using (var stream = typeof(NativeShopTabIcons).Assembly.GetManifestResourceStream(resourceName))
+            {
+                if (stream == null) return null;
+                var png = new byte[stream.Length];
+                int read = 0;
+                while (read < png.Length)
+                {
+                    int n = stream.Read(png, read, png.Length - read);
+                    if (n <= 0) break;
+                    read += n;
+                }
+                var rgba = NativeShopArtMath.DecodePngRgba(png, out int w, out int h);
+                if (rgba == null || w != h) return null;
+                size = w;
+                return rgba;
+            }
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException))
+        {
+            log?.Invoke("[NativeShop] tab icon resource load failed (" + resourceName + "): " + error.Message);
+            return null;
+        }
     }
 
     private static Material LoadMaterial(string reference)
@@ -180,7 +209,30 @@ internal static class NativeShopTabIcons
         if (resolved.TryGetValue(key, out var cached) && cached != null) return cached;
         if (missing.Contains(key)) return null;
         Sprite sprite = null;
-        if (asset.StartsWith("mat:", StringComparison.Ordinal))
+        if (asset.StartsWith("res:", StringComparison.Ordinal))
+        {
+            string[] parts = asset.Substring(4).Split('@');
+            float fill = parts.Length == 2 && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed) ? parsed : 0.84f;
+            var frame = FrameSprite(rendererName, native);
+            byte[] iconBytes = LoadEmbeddedRgba(parts[0], out int iconSize);
+            if (iconBytes != null && iconSize >= 16 && frame != null && frame.texture != null && frame.texture.width > 0 && frame.texture.height > 0 && native.bounds.size.x > 0)
+            {
+                var rect = frame.rect;
+                var frameScale = new Vector2(rect.width / frame.texture.width, rect.height / frame.texture.height);
+                var frameOffset = new Vector2(rect.x / frame.texture.width, rect.y / frame.texture.height);
+                var frameBytes = BlitRgba(frame.texture, frameScale, frameOffset, iconSize);
+                var composed = NativeShopArtMath.ComposeMedallionIcon(frameBytes, iconBytes, iconSize, rendererName != "BaseIcon", fill);
+                if (composed != null)
+                {
+                    var texture = new Texture2D(iconSize, iconSize, TextureFormat.RGBA32, false);
+                    texture.LoadRawTextureData(composed);
+                    texture.Apply(false, true);
+                    texture.name = parts[0] + "_" + rendererName + "_SoloStoneTabIcon";
+                    sprite = Sprite.Create(texture, new Rect(0, 0, iconSize, iconSize), new Vector2(0.5f, 0.5f), iconSize / native.bounds.size.x);
+                }
+            }
+        }
+        else if (asset.StartsWith("mat:", StringComparison.Ordinal))
         {
             var material = LoadMaterial(asset.Substring(4));
             var iconTex = material == null ? null : material.mainTexture;
