@@ -733,6 +733,8 @@ public sealed class NativeMatch
     internal static int CoinSeed(int seed) => StableSeed.Derive(seed, 0x434F494E /* COIN */);
     internal static int CardBackSeed(int seed) => StableSeed.Derive(seed, 0x4241434B /* BACK */);
     public int HumanOptionsId => humanOptions?.Index ?? -1;
+    internal bool HasPublishedHumanOption(int entityId) => humanOptions?.PowerOptionList
+        .Any(option => option.MainOption?.EntityId == entityId) == true;
     internal int HumanChoiceId => humanChoices?.Index ?? -1;
     public LocalRewardFacts RewardFacts => new LocalRewardFacts {
         DistinctCardsPlayed = playedCardIds.Count,

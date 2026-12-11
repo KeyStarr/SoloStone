@@ -67,6 +67,7 @@ internal static partial class Program
             "Addled Grizzly buffs the Bloodhound from Dog Whistle");
         var after = capture.Last<AllOptions>(14);
         Check(!after.Options.Any(option => option.MainOption?.Id == power), "Dog Whistle is spent for this turn");
+        Check(!match.HasPublishedHumanOption(power), "report sees spent Dog Whistle absent from the published options");
 
         Check(match.Game.Process(EndTurnTask.Any(player)) && match.Game.Process(EndTurnTask.Any(player.Opponent)),
             "both turns pass");
@@ -74,6 +75,7 @@ internal static partial class Program
         Invoke0(match, "SendHumanOptions");
         Check(capture.Last<AllOptions>(14).Options.Any(option => option.MainOption?.Id == power),
             "Dog Whistle is offered again on Shaw's next turn");
+        Check(match.HasPublishedHumanOption(power), "report sees Dog Whistle in the refreshed published options");
         SendCardOption(match, capture, power);
         Check(player.BoardZone.Count(card => card.Card.Id == "GILA_400t") == 2,
             "a second native activation summons another Bloodhound");

@@ -855,6 +855,7 @@ M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_Icon	System.String()
 M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_SortOrder	System.Int32()
 M	Assembly-CSharp	Actor	Destroy	System.Void()
 M	Assembly-CSharp	Actor	GetCard	Card()
+M	Assembly-CSharp	Actor	GetCollider	UnityEngine.Collider()
 M	Assembly-CSharp	Actor	GetEntity	Entity()
 M	Assembly-CSharp	Actor	GetEntityDef	EntityDef()
 M	Assembly-CSharp	Actor	GetMeshRenderer	UnityEngine.MeshRenderer(System.Boolean)
@@ -1068,6 +1069,7 @@ M	Assembly-CSharp	Card	GetPlaySpell	Spell(System.Int32,System.Boolean)
 M	Assembly-CSharp	Card	GetZone	Zone()
 M	Assembly-CSharp	Card	IsActorLoading	System.Boolean()
 M	Assembly-CSharp	Card	IsActorReady	System.Boolean()
+M	Assembly-CSharp	Card	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	Card	IsShown	System.Boolean()
 M	Assembly-CSharp	Card	OnActorChanged	(Actor)
 M	Assembly-CSharp	Card	OnActorChanged	*
@@ -1534,6 +1536,8 @@ M	Assembly-CSharp	Entity	GetName	System.String()
 M	Assembly-CSharp	Entity	GetPetCard	Card()
 M	Assembly-CSharp	Entity	GetWeaponCard	Card()
 M	Assembly-CSharp	Entity	HasHandTarget	System.Boolean()
+M	Assembly-CSharp	Entity	HasQueuedChangeEntity	System.Boolean()
+M	Assembly-CSharp	Entity	HasQueuedControllerTagChange	System.Boolean()
 M	Assembly-CSharp	Entity	IsBusy	System.Boolean()
 M	Assembly-CSharp	Entity	IsControlledByOpposingSidePlayer	System.Boolean()
 M	Assembly-CSharp	Entity	IsLoadingAssets	System.Boolean()
@@ -1663,6 +1667,7 @@ M	Assembly-CSharp	GameState	GetPowerProcessor	PowerProcessor()
 M	Assembly-CSharp	GameState	GetResponseMode	GameState+ResponseMode()
 M	Assembly-CSharp	GameState	HasPetEndgame	*
 M	Assembly-CSharp	GameState	HasPetEndgame	System.Boolean()
+M	Assembly-CSharp	GameState	HasResponse	System.Boolean(Entity,System.Nullable`1<System.Boolean>,System.Nullable`1<System.Boolean>,System.Nullable`1<System.Boolean>)
 M	Assembly-CSharp	GameState	IsBlockingPowerProcessor	()
 M	Assembly-CSharp	GameState	IsBusy	System.Boolean()
 M	Assembly-CSharp	GameState	IsEntityInputEnabled	System.Boolean(Entity)
@@ -2453,6 +2458,11 @@ M	Assembly-CSharp	Network+HistBlockStart	get_TriggerKeyword	System.Int32()
 M	Assembly-CSharp	Network+MassDisenchantResponse	get_Amount	System.Int32()
 M	Assembly-CSharp	Network+MassDisenchantResponse	set_Amount	System.Void(System.Int32)
 M	Assembly-CSharp	Network+Options	get_ID	System.Int32()
+M	Assembly-CSharp	Network+Options	get_List	System.Collections.Generic.List`1<Network+Options+Option>()
+M	Assembly-CSharp	Network+Options+Option	get_Main	Network+Options+Option+SubOption()
+M	Assembly-CSharp	Network+Options+Option+PlayErrorInfo	IsValid	System.Boolean()
+M	Assembly-CSharp	Network+Options+Option+SubOption	get_ID	System.Int32()
+M	Assembly-CSharp	Network+Options+Option+SubOption	get_PlayErrorInfo	Network+Options+Option+PlayErrorInfo()
 M	Assembly-CSharp	Network+RewardChest	get_Rewards	System.Collections.Generic.List`1<RewardData>()
 M	Assembly-CSharp	Network+ShopSection	set_Attributes	System.Void(Shared.Scripts.Game.Shop.Product.AttributeSet)
 M	Assembly-CSharp	Network+ShopSection	set_InternalName	System.Void(System.String)
@@ -2938,6 +2948,7 @@ M	Assembly-CSharp	UpgradeToGoldenPopup	HandleEvent	*
 M	Assembly-CSharp	VictoryScreen	JustEarnedHeroReward	*
 M	Assembly-CSharp	VictoryTwoScoop	StopFireworksAudio	System.Void()
 M	Assembly-CSharp	Zone	GetCards	System.Collections.Generic.List`1<Card>()
+M	Assembly-CSharp	Zone	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	Zone	UpdateLayout	System.Void()
 M	Assembly-CSharp	ZoneChange	GetEntity	Entity()
 M	Assembly-CSharp	ZoneChange	GetSourceZone	Zone()
@@ -3955,6 +3966,9 @@ T	Assembly-CSharp	Network+GameSetup
 T	Assembly-CSharp	Network+HistBlockStart		
 T	Assembly-CSharp	Network+MassDisenchantResponse		
 T	Assembly-CSharp	Network+Options		
+T	Assembly-CSharp	Network+Options+Option		
+T	Assembly-CSharp	Network+Options+Option+PlayErrorInfo		
+T	Assembly-CSharp	Network+Options+Option+SubOption		
 T	Assembly-CSharp	Network+RewardChest		
 T	Assembly-CSharp	Network+ShopSection		
 T	Assembly-CSharp	Network+UserUI		
