@@ -583,13 +583,14 @@ namespace SoloStone
                 using var proc = Process.Start(psi);
                 bool grantCleared = false;
                 bool saveBound = previousRun == null;
-                var confirmationClock = Stopwatch.StartNew();
+                var confirmationClock = new Stopwatch();
                 while (!proc.HasExited)
                 {
                     if (!grantCleared && File.Exists(markerPath))
                     {
                         try { LaunchGrant.Remove(reports); } catch { }
                         grantCleared = true;
+                        confirmationClock.Start();
                         progress("SoloStone is running.");
                     }
                     if (!saveBound) {
