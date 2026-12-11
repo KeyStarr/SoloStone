@@ -194,5 +194,40 @@ static class NativeShopArtTests
             NativeShopLayout.ConfigureDeckHeaders("Header_Plate, , watermark "); check(NativeShopLayout.DeckHeaders == "header_plate,watermark", "deck header options trimmed and lower-cased");
         }
         finally { NativeShopLayout.DeckRowStyle = NativeShopLayout.DefaultDeckRowStyle; NativeShopLayout.DeckHeaders = NativeShopLayout.DefaultDeckHeaders; }
+
+        // Framed Shop tab medallion compositor (NativeShopArtMath.ComposeMedallionIcon).
+        {
+            const int size = 32;
+            var frame = new byte[size * size * 4];
+            var icon = new byte[size * size * 4];
+            float c = (size - 1) * 0.5f, half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int o = (y * size + x) * 4;
+                    float rn = (float)Math.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / half;
+                    if (rn >= 0.78f && rn <= 0.96f) { frame[o] = 190; frame[o + 1] = 180; frame[o + 2] = 170; frame[o + 3] = 255; } // silver rim
+                    else if (rn < 0.78f && rn >= 0.45f) { frame[o] = 60; frame[o + 1] = 30; frame[o + 2] = 95; frame[o + 3] = 255; } // purple disc
+                    else if (rn < 0.45f) { frame[o] = 240; frame[o + 1] = 200; frame[o + 2] = 40; frame[o + 3] = 255; } // old gold glyph
+                }
+            // Off-center bright silver-blue square in upper-right quadrant of icon buffer.
+            for (int y = 20; y <= 27; y++)
+                for (int x = 20; x <= 27; x++)
+                { int o = (y * size + x) * 4; icon[o] = 180; icon[o + 1] = 200; icon[o + 2] = 220; icon[o + 3] = 255; }
+
+            var baseImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false);
+            var litImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: true);
+            check(baseImg != null && litImg != null, "medallion compositor produces output for valid buffers");
+            int rimO = (16 * size + 29) * 4; // rNorm ~ 0.84 (outer metallic rim)
+            check(baseImg[rimO] == 190 && baseImg[rimO + 1] == 180 && baseImg[rimO + 2] == 170 && baseImg[rimO + 3] == 255, "outer metallic rim preserved verbatim");
+            int centerO = (16 * size + 16) * 4; // off-center icon should be re-centered here
+            check(baseImg[centerO] == 180 && baseImg[centerO + 1] == 200 && baseImg[centerO + 2] == 220, "off-center icon auto-centered into medallion");
+            check(litImg[centerO] > baseImg[centerO] && litImg[centerO + 1] > baseImg[centerO + 1], "lit state brightens composited icon");
+            int discO = (16 * size + 26) * 4; // rNorm ~ 0.65 (purple ring outside fitted icon)
+            check(baseImg[discO + 2] > baseImg[discO] && baseImg[discO + 1] < baseImg[discO + 2], "old glyph replaced with sampled purple disc");
+            check(NativeShopArtMath.ComposeMedallionIcon(frame, new byte[size * size * 4], size, false) == null, "blank icon returns null so caller falls back");
+            check(NativeShopArtMath.ComposeMedallionIcon(frame, icon, 8, false) == null, "tiny size rejected");
+            check(NativeShopArtMath.ComposeMedallionIcon(null, icon, size, false) == null, "null frame rejected");
+        }
     }
 }
