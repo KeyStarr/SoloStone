@@ -795,6 +795,9 @@ internal static class NativeShop
         new[] { "Method", "Hearthstone.UI.Clickable", "OnRollOut", "*", "ClearTilePress", "postfix" },
         new[] { "Method", "Hearthstone.UI.Clickable", "OnDisable", "*", "ClearTilePress", "postfix" },
         new[] { "Method", "ShopSection", "SetReservedSlotDataModel", "*", "HideEmptySlot", "" },
+        new[] { "Method", "ShopBrowser", "SetupInstances", "System.Int32", "StageReusedSections", "postfix" },
+        new[] { "Field", "ShopBrowser", "m_instances", "*", "", "" },
+        new[] { "Method", "ShopSlot", "ClearData", "", "ClearSlotProduct", "postfix" },
         new[] { "Method", "ShopBrowser", "LoadSectionsCoroutine", "", "DeckSectionDividers", "iterator-transpiler" },
         new[] { "Method", "ShopTabController", "RebindSubTabData", "*", "ShowUsedSubTabs", "" },
         new[] { "Method", "ShopTabController", "RebindSubTabData", "*", "HideUnusedSubTabs", "postfix" },
@@ -1767,6 +1770,9 @@ internal static class NativeShop
                 if (Shop.Get() != null && Shop.Get().IsOpen())
                 {
                     opening = false; Trace("opened");
+#if !SOLOSTONE_RELEASE
+                    tabIcons?.ConfigFile?.Reload();
+#endif
                     if (tabIcons != null) NativeShopTabIcons.Configure(tabIcons.Value, message => log?.LogInfo(message)); // cfg edits apply per open
                     if (tileArt != null) NativeShopTileArt.Configure(tileArt.Value, message => log?.LogInfo(message));
                     if (recipeTilePrice != null) NativeShopTilePrices.Configure(recipeTilePrice.Value, message => log?.LogInfo(message));
@@ -2206,6 +2212,40 @@ internal static class NativeShop
         if (previous != null) return current.DisplayDivder || previous.DisplayDivder;
         return Enabled && current != null && current.DisplayDivder
             && current.SectionId != null && current.SectionId.StartsWith("local-decks-", StringComparison.Ordinal);
+    }
+
+    // Native ShopBrowser.SetupInstances places newly created sections off-screen at z=1000 until PositionElement moves
+    // them in after LoadSection finishes, but reused sections from the previous tab keep their old on-screen position.
+    // When LoadSection re-activates a reused section to run LoadSlotsCoroutine, the previous tab's deck tiles and
+    // transitional placeholder states flash on screen before TIER_POSITIONED plays. Stage every section off-screen and
+    // pause its scrollable item until LoadSectionsCoroutine positions it (matching FetchDivider and newly created tiers).
+    private static void StageReusedSections(ShopBrowser __instance)
+    {
+        if (!Isolated || !Enabled || __instance == null) return;
+        try
+        {
+            var instances = Read(__instance, "m_instances") as IList;
+            if (instances != null)
+                for (int i = 0; i < instances.Count; i++)
+                    if (instances[i] is Component instance && instance != null)
+                    {
+                        instance.transform.localPosition = new Vector3(0f, 0f, 1000f);
+                        var section = instance.GetComponentInChildren<ShopSection>(true);
+                        if (section != null && section.IsElementEnabled)
+                            section.SetScrollableState(false);
+                    }
+            NativeShopTilePrices.HideAll();
+        }
+        catch (Exception error) { Refuse("stage shop sections: " + error.Message); }
+    }
+
+    // ShopSlot.ClearData binds an empty ShopBrowserButtonDataModel without unbinding ProductDataModel (15), leaving the
+    // previous tab's product bound on reused slots until RefreshContent runs several frames later.
+    private static void ClearSlotProduct(ShopSlot __instance)
+    {
+        if (!Isolated || !Enabled || __instance == null) return;
+        try { __instance.Widget?.UnbindDataModel(15); }
+        catch (Exception error) { Refuse("clear shop slot: " + error.Message); }
     }
 
     // Live 2026-10-25: 5 skins in a 4-wide section showed 3 "Reserved / Something new is coming!" tiles. Pinned

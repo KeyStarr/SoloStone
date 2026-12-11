@@ -713,6 +713,7 @@ F	Assembly-CSharp	Shop	m_browser	*
 F	Assembly-CSharp	Shop	m_browserScroller	*
 F	Assembly-CSharp	Shop	m_shopTabController	*
 F	Assembly-CSharp	ShopBrowser	m_activeDividers	*
+F	Assembly-CSharp	ShopBrowser	m_instances	*
 F	Assembly-CSharp	ShopButtonStatus	m_shopButtonDataModel	*
 F	Assembly-CSharp	ShopDivider	m_scrollableItem	*
 F	Assembly-CSharp	ShopSection	m_popupRoot	*
@@ -1883,6 +1884,7 @@ M	Assembly-CSharp	Hearthstone.DataModels.RewardScrollDataModel	set_WillFavoriteI
 M	Assembly-CSharp	Hearthstone.DataModels.ShopBrowserButtonDataModel	get_DisplayProduct	Hearthstone.DataModels.ProductDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopButtonDataModel	get_HasNewItems	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopButtonDataModel	set_HasNewItems	System.Void(System.Boolean)
+M	Assembly-CSharp	Hearthstone.DataModels.ShopTabDataModel	get_Icon	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopTabDataModel	get_Id	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.WalletDataModel	get_AllowRealMoneyPurchases	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.WalletDataModel	set_AllowRealMoneyPurchases	System.Void(System.Boolean)
@@ -1996,6 +1998,7 @@ M	Assembly-CSharp	Hearthstone.UI.Widget	RegisterReadyListenerDoOnce	System.Void(
 M	Assembly-CSharp	Hearthstone.UI.Widget	RemoveReadyListener	System.Void(System.Action`1<System.Object>)
 M	Assembly-CSharp	Hearthstone.UI.Widget	Show	System.Void()
 M	Assembly-CSharp	Hearthstone.UI.Widget	TriggerEvent	System.Boolean(System.String,Hearthstone.UI.TriggerEventParameters)
+M	Assembly-CSharp	Hearthstone.UI.Widget	UnbindDataModel	System.Void(System.Int32)
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_InitState	Hearthstone.UI.Widget+InitializationState()
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_IsActive	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_IsChangingStates	System.Boolean()
@@ -2767,14 +2770,19 @@ M	Assembly-CSharp	Shop	get_IsBrowserDirty	System.Boolean()
 M	Assembly-CSharp	Shop	get_IsBrowserReady	System.Boolean()
 M	Assembly-CSharp	Shop	get_ProductPageController	ProductPageController()
 M	Assembly-CSharp	ShopBrowser	LoadSectionsCoroutine	()
+M	Assembly-CSharp	ShopBrowser	SetupInstances	(System.Int32)
 M	Assembly-CSharp	ShopBrowserElement	SetEnabled	System.Void(System.Boolean)
+M	Assembly-CSharp	ShopBrowserElement	get_IsElementEnabled	System.Boolean()
+M	Assembly-CSharp	ShopBrowserElement	get_Widget	Hearthstone.UI.Widget()
 M	Assembly-CSharp	ShopButtonStatus	Get	*
 M	Assembly-CSharp	ShopButtonStatus	HasNewItems	*
 M	Assembly-CSharp	ShopInitialization	InitializeShopCoroutine	*
 M	Assembly-CSharp	ShopInitialization	StartInitializing	*
 M	Assembly-CSharp	ShopPopupSpawner	CreatePurchaseConfirmPopup	*
 M	Assembly-CSharp	ShopSection	SetReservedSlotDataModel	*
+M	Assembly-CSharp	ShopSection	SetScrollableState	System.Void(System.Boolean)
 M	Assembly-CSharp	ShopSection	get_ProductSectionData	Hearthstone.DataModels.ProductSectionDataModel()
+M	Assembly-CSharp	ShopSlot	ClearData	()
 M	Assembly-CSharp	ShopSlot	OnRelease	*
 M	Assembly-CSharp	ShopSlot	get_BrowserButtonDataModel	Hearthstone.DataModels.ShopBrowserButtonDataModel()
 M	Assembly-CSharp	ShopSlot	get_IsEmpty	System.Boolean()

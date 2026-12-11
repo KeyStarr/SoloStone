@@ -42,7 +42,7 @@ internal static class NativeShopTabIcons
     internal static void Tick(Component shop)
     {
         // Every few frames: a native rebind re-applies the atlas sprite at most a few frames before this swaps it back.
-        if (listing && !listed && shop != null) { listed = true; List(); }
+        if (listing && !listed && shop != null) { listed = true; List(shop); }
         if (failed || wanted == null || wanted.Count == 0 || shop == null || Time.frameCount % 4 != 0) return;
         try
         {
@@ -62,14 +62,23 @@ internal static class NativeShopTabIcons
     }
 
     // Diagnostic: every loaded sprite (with its texture) and texture, so a cfg value can name one.
-    private static void List()
+    private static void List(Component shop)
     {
         try
         {
+            foreach (var tab in shop.GetComponentsInChildren<ShopTab>(true))
+            {
+                log?.Invoke("[NativeShop] tab: id=" + (tab.CurrentData?.Id ?? "") + " icon=" + (tab.CurrentData?.Icon ?? ""));
+                foreach (var r in tab.GetComponentsInChildren<SpriteRenderer>(true))
+                    log?.Invoke("[NativeShop]   sr: " + r.gameObject.name + " parent=" + (r.transform.parent?.name ?? "") + " active=" + r.gameObject.activeInHierarchy
+                        + " sprite=" + (r.sprite == null ? "" : r.sprite.name + " rect=" + r.sprite.rect + " tex=" + (r.sprite.texture?.name ?? "")));
+            }
             foreach (var sprite in Resources.FindObjectsOfTypeAll<Sprite>().Where(s => s != null).OrderBy(s => s.name))
-                log?.Invoke("[NativeShop] loaded sprite: " + sprite.name + " texture=" + (sprite.texture == null ? "" : sprite.texture.name));
+                log?.Invoke("[NativeShop] loaded sprite: " + sprite.name + " rect=" + sprite.rect + " texture=" + (sprite.texture == null ? "" : sprite.texture.name));
             foreach (var texture in Resources.FindObjectsOfTypeAll<Texture2D>().Where(t => t != null).OrderBy(t => t.name))
                 log?.Invoke("[NativeShop] loaded texture: " + texture.name + " " + texture.width + "x" + texture.height);
+            foreach (var material in Resources.FindObjectsOfTypeAll<Material>().Where(m => m != null && m.mainTexture != null).OrderBy(m => m.name))
+                log?.Invoke("[NativeShop] loaded material: " + material.name + " tex=" + material.mainTexture.name + " off=" + material.mainTextureOffset + " scale=" + material.mainTextureScale);
         }
         catch (Exception error) { log?.Invoke("[NativeShop] loaded asset list failed: " + error.Message); }
     }
