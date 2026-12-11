@@ -16,6 +16,7 @@ internal static partial class NativeArena
         bool opponentsAvailable = false;
         var service = new ArenaService(profile, () => opponentsAvailable);
         ArenaServiceRegistry.Current = service;
+        LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
         var received = new List<(int Id, object Payload)>();
         Network.Receive = id => {
@@ -33,6 +34,11 @@ internal static partial class NativeArena
             received.Add((id, value));
         };
         void Tick() { Time.frameCount++; Update(); }
+        bool RendersAs(NetCache.CardDefinition card, TAG_PREMIUM expected)
+        {
+            var premium = expected == TAG_PREMIUM.NORMAL ? TAG_PREMIUM.GOLDEN : TAG_PREMIUM.NORMAL;
+            return card.Premium == expected && !DraftPremium(card.Name, ref premium) && premium == expected;
+        }
         // Season reward levels come from the real rules table at the save's pace (what the native rewards list shows).
         var table = service.View().RewardTable;
         var levels = BuildSession(service.View()).CurrentSeason.NormalRewards;
@@ -59,7 +65,8 @@ internal static partial class NativeArena
         var begin = (Network.BeginDraft)received.Last(row => row.Id == 246).Payload;
         var view = service.View();
         Check(view.Phase == ArenaPhase.ChoosingHero && view.Slot == 0 && profile.Gold == 850 && begin.DeckID == DeckId && DeckId != 0
-            && begin.MaxSlot == view.MaxSlot && begin.Heroes.Select(card => card.Name).SequenceEqual(view.HeroOffers), "begin pays once, hero offers come from the service");
+            && begin.MaxSlot == 27 && view.MaxSlot == 27 && begin.Heroes.Select(card => card.Name).SequenceEqual(view.HeroOffers)
+            && begin.Heroes.All(card => RendersAs(card, TAG_PREMIUM.NORMAL)), "begin pays once and renders unowned base heroes at Normal premium");
         int begins = received.Count(row => row.Id == 246);
         Refused(() => BeginRequest(false), "begin during a run");
         Check(profile.Gold == 850 && received.Count(row => row.Id == 246) == begins, "refused begin charges nothing");
@@ -72,78 +79,154 @@ internal static partial class NativeArena
         Tick();
         view = service.View();
         Check(view.Phase == ArenaPhase.Drafting && view.HeroCardId == hero && view.Slot == 1 && view.Offers.Count == 3, "hero choice maps to the service slot numbering");
+        var afterHero = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+        ContentsRequest(false); Tick();
+        var firstContents = (Network.DraftChoicesAndContents)received.Last().Payload;
+        Check(firstContents.Slot == 1 && firstContents.MaxSlot == 27 && view.OfferPackages.Count == 3, "current first pick and limits");
+        for (int i = 0; i < view.Offers.Count; i++)
+        {
+            var choice = firstContents.Choices[i];
+            Check(choice.CardDef.Name == view.Offers[i] && choice.PackageCardDefs.Count == 3
+                && choice.PackageCardDefs.Select(card => card.Name).SequenceEqual(view.OfferPackages[i])
+                && afterHero.NextChoices[i].PackageCardDefs.Select(card => card.Name).SequenceEqual(view.OfferPackages[i])
+                && new[] { choice, afterHero.NextChoices[i] }.All(offer => RendersAs(offer.CardDef, TAG_PREMIUM.NORMAL)
+                    && offer.PackageCardDefs.All(card => RendersAs(card, TAG_PREMIUM.NORMAL))),
+                "new and resumed first-pick replies carry the ordered package at Normal premium");
+        }
         var drafted = new List<string>();
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < 27; i++)
         {
             view = service.View();
             Check(view.Phase == ArenaPhase.Drafting && view.Slot == i + 1 && NativeSlot(view) == i + 1, "slot " + (i + 1) + " numbering");
-            drafted.Add(view.Offers[i % 3]);
+            string chosen = view.Offers[i % 3];
+            var package = i == 0 ? view.OfferPackages[i % 3] : new List<string>();
+            drafted.Add(chosen);
+            drafted.AddRange(package);
             ChoiceRequest(DeckId, NativeSlot(view), i % 3 + 1, 1, false, false, new List<int>()); Tick();
             var reply = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
-            Check(reply.ChosenCard.CardDef.Name == drafted.Last() && reply.NextChoices.Count == (i == 29 ? 0 : 3), "pick " + (i + 1) + " reply");
+            Check(reply.ChosenCard.CardDef.Name == chosen && reply.NextChoices.Count == (i == 26 ? 0 : 3)
+                && reply.ChosenCard.PackageCardDefs.Select(card => card.Name).SequenceEqual(package)
+                && reply.NextChoices.All(choice => choice.PackageCardDefs.Count == 0), "pick " + (i + 1) + " reply");
+            if (i == 0)
+            {
+                ContentsRequest(false); Tick();
+                var resumed = (Network.DraftChoicesAndContents)received.Last().Payload;
+                Check(resumed.Slot == 2 && resumed.MaxSlot == 27 && resumed.DeckInfo.Cards.Sum(card => card.Count) == 4
+                    && resumed.Choices.Count == 3 && resumed.Choices.All(choice => RendersAs(choice.CardDef, TAG_PREMIUM.NORMAL)),
+                    "resumed draft counts the four-card package as one pick and renders ordinary offers at Normal premium");
+            }
         }
         view = service.View();
-        Check(view.Phase == ArenaPhase.Ready && view.Slot == 30 && view.Deck.SequenceEqual(drafted), "ready after hero plus thirty picks, Slot == 30");
+        Check(view.Phase == ArenaPhase.Ready && view.Slot == 27 && view.Deck.SequenceEqual(drafted), "ready after 27 card picks");
         Refused(() => ChoiceRequest(DeckId, NativeSlot(view), 1, 1, false, false, new List<int>()), "pick after the deck is complete");
         opponentsAvailable = false;
         ContentsRequest(false); Tick();
         var ready = (Network.DraftChoicesAndContents)received.Last().Payload;
-        Check(ready.Slot == 31 && ready.MaxSlot == view.MaxSlot && ready.MaxWins == view.MaxWins && ready.MaxLosses == view.MaxLosses
-            && ready.DeckInfo.Cards.Sum(card => card.Count) == 30 && ready.Hero.Name == hero, "ready contents come from the service view");
+        Check(ready.Slot == 28 && ready.MaxSlot == 27 && ready.MaxWins == view.MaxWins && ready.MaxLosses == view.MaxLosses
+            && ready.DeckInfo.Cards.Sum(card => card.Count) == 30 && ready.Hero.Name == hero && ready.HeroPower.Name == "POWER_" + hero
+            && ready.Hero.Premium == TAG_PREMIUM.NORMAL && ready.HeroPower.Premium == TAG_PREMIUM.NORMAL,
+            "ready contents use the base hero and power at Normal premium without favorites or golden ownership");
 
         int gold = profile.Gold;
-        Refused(() => RetireRequest(DeckId + 1, 31, 1, false), "retire for another run");
-        RetireRequest(DeckId, 31, 1, false); Tick();
+        int completedSlot = ready.Slot;
+        Refused(() => RetireRequest(DeckId + 1, completedSlot, 1, false), "retire for another run");
+        RetireRequest(DeckId, completedSlot, 1, false); Tick();
         var chest = ((Network.DraftRetired)received.Last(row => row.Id == 247).Payload).Chest;
         view = service.View();
         Check(view.Phase == ArenaPhase.RewardPending && view.Reward != null && profile.Gold == gold + view.Reward.Gold
             && chest.Rewards.OfType<GoldRewardData>().Sum(row => row.Amount) == view.Reward.Gold, "retire pays once and the chest shows the paid reward");
         gold = profile.Gold; long dust = profile.DustBalance;
-        RetireRequest(DeckId, 31, 1, false); Tick();
+        RetireRequest(DeckId, completedSlot, 1, false); Tick();
         Check(profile.Gold == gold && profile.DustBalance == dust, "repeated retire cannot pay twice");
         Refused(() => BeginRequest(false), "begin while the reward is unclaimed");
-        AckRequest(DeckId, 31, false); Tick();
+        AckRequest(DeckId, completedSlot, false); Tick();
         Check(service.View().Phase == ArenaPhase.None && profile.Gold == gold && received.Last().Id == 288, "ack closes the run without paying again");
-        Refused(() => AckRequest(DeckId, 31, false), "ack with no run");
+        Refused(() => AckRequest(DeckId, completedSlot, false), "ack with no run");
         Check(DeckId == 0 && profile.Gold == gold, "no run, no deck id");
         opponentsAvailable = true;
         BeginRequest(false); Tick();
         Check(service.View().Phase == ArenaPhase.ChoosingHero && profile.Gold == gold - service.View().EntryCost, "a new run can begin after the claim");
 
-        // Favorite hero skins appear on the Arena draft screen while ArenaRun.Hero keeps the base HERO_01..HERO_11 class id.
         var skinView = service.View();
         string baseHero = skinView.HeroOffers[0];
+        var heroClass = (TAG_CLASS)LocalDecks.HeroClass(baseHero);
         var skinProduct = LocalShop.Default.Products.First(p => p.HeroSkin != null && p.Class == baseHero && p.HeroSkin != baseHero);
         string favoriteSkin = skinProduct.HeroSkin;
         int skinPrice = profile.PurchasePrice(skinProduct.Id);
-        profile.CommitChange(next => { next.GoldBalance += skinPrice; return true; });
-        profile.Purchase(skinProduct.Id, 1, skinPrice, "arena-skin-test");
-        profile.SetFavoriteHeroSkin(baseHero, favoriteSkin);
+        profile.CommitChange(next => {
+            next.GoldBalance += skinPrice;
+            next.PremiumCollection.Add(new LocalCardCount { Id = baseHero, Premium = 1, Count = 1, Acquired = 1 });
+            return true;
+        });
+        Network.DraftChoicesAndContents RequestContents()
+        {
+            ContentsRequest(false); Tick();
+            return (Network.DraftChoicesAndContents)received.Last().Payload;
+        }
+        void CheckPortrait(string portrait, TAG_PREMIUM expected, string scenario)
+        {
+            var contents = RequestContents();
+            var premium = TAG_PREMIUM.NORMAL;
+            Check(contents.Hero.Name == portrait && contents.HeroPower.Name == "POWER_" + portrait
+                && contents.Hero.Premium == expected && contents.HeroPower.Premium == expected
+                && !DraftHeroPremium(heroClass, ref premium) && premium == expected,
+                scenario + ": contents and class lookup agree on the portrait and power premium");
+            Check(contents.Choices.All(choice => RendersAs(choice.CardDef, TAG_PREMIUM.NORMAL)
+                && choice.PackageCardDefs.All(card => RendersAs(card, TAG_PREMIUM.NORMAL))),
+                scenario + ": drafted cards stay Normal");
+        }
+
         try
         {
-            ResolveDisplayHero = h => {
-                Check(h.StartsWith("HERO_", StringComparison.Ordinal), "DisplayHero must only receive hero ids, got: " + h);
-                return profile.DeckHero(null, h);
-            };
-            ContentsRequest(false); Tick();
-            var offerContents = (Network.DraftChoicesAndContents)received.Last().Payload;
-            Check(offerContents.Choices[0].CardDef.Name == favoriteSkin
-                && offerContents.Choices.Skip(1).Select(c => c.CardDef.Name).SequenceEqual(skinView.HeroOffers.Skip(1)),
-                "real service ChoosingHero contents show the player's favorite skin for offered classes");
+            var goldenOffer = RequestContents();
+            Check(goldenOffer.Choices[0].CardDef.Name == baseHero && RendersAs(goldenOffer.Choices[0].CardDef, TAG_PREMIUM.GOLDEN)
+                && goldenOffer.Choices.Skip(1).All(c => RendersAs(c.CardDef, TAG_PREMIUM.NORMAL))
+                && goldenOffer.Hero.Premium == TAG_PREMIUM.NORMAL && goldenOffer.HeroPower.Premium == TAG_PREMIUM.NORMAL,
+                "resumed hero offers render the owned base hero Golden and unowned heroes Normal");
+
+            profile.Purchase(skinProduct.Id, 1, skinPrice, "arena-skin-test");
+            profile.SetFavoriteHeroSkin(baseHero, favoriteSkin);
+            var offerContents = RequestContents();
+            var basePremium = TAG_PREMIUM.GOLDEN;
+            Check(offerContents.Choices[0].CardDef.Name == favoriteSkin && RendersAs(offerContents.Choices[0].CardDef, TAG_PREMIUM.NORMAL)
+                && !DraftPremium(baseHero, ref basePremium) && basePremium == TAG_PREMIUM.NORMAL
+                && offerContents.Choices.Skip(1).Select(c => c.CardDef.Name).SequenceEqual(skinView.HeroOffers.Skip(1))
+                && offerContents.Choices.Skip(1).All(c => RendersAs(c.CardDef, TAG_PREMIUM.NORMAL)),
+                "favorite skin takes precedence over golden base hero for its class only");
             ChoiceRequest(DeckId, 0, 1, 1, false, false, new List<int>()); Tick();
             var pickReply = (Network.DraftChosen)received.Last().Payload;
-            Check(pickReply.ChosenCard.CardDef.Name == favoriteSkin && profile.ArenaRun.Hero == baseHero,
-                "real service DraftChosen shows favorite skin while ArenaRun.Hero stays the base hero");
-            ContentsRequest(false); Tick();
-            var draftContents = (Network.DraftChoicesAndContents)received.Last().Payload;
-            Check(draftContents.Hero.Name == favoriteSkin && draftContents.HeroPower.Name == "POWER_" + favoriteSkin
-                && profile.ArenaRun.Hero == baseHero,
-                "real service BuildContents shows favorite skin and hero power while ArenaRun.Hero stays the base hero");
-        }
-        finally { ResolveDisplayHero = null; }
+            Check(pickReply.ChosenCard.CardDef.Name == favoriteSkin && pickReply.ChosenCard.CardDef.Premium == TAG_PREMIUM.NORMAL
+                && profile.ArenaRun.Hero == baseHero, "new draft choice presents the favorite skin and stores the base hero");
+            CheckPortrait(favoriteSkin, TAG_PREMIUM.NORMAL, "new draft");
 
-        ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false;
-        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 30 picks, retire, ack, refusals, favorite hero skins");
+            string resumePath = Path.Combine(root, "arena-transport-resumed.xml");
+            File.Copy(path, resumePath);
+            using var resumed = new LocalProfile(resumePath);
+            LocalLadder.Profile = resumed;
+            ArenaServiceRegistry.Current = new ArenaService(resumed, () => true);
+            Check(resumed.ArenaRun.RunId == skinView.RunId && resumed.ArenaRun.Hero == baseHero, "XML reload resumes the same draft and class");
+            CheckPortrait(favoriteSkin, TAG_PREMIUM.NORMAL, "resumed draft");
+
+            DefLoader.MissingDefinition = favoriteSkin;
+            CheckPortrait(baseHero, TAG_PREMIUM.GOLDEN, "missing favorite portrait definition");
+            DefLoader.MissingDefinition = null;
+            GameUtils.HeroPowerForHero = portrait => portrait == favoriteSkin ? null : "POWER_" + portrait;
+            CheckPortrait(baseHero, TAG_PREMIUM.GOLDEN, "missing favorite power definition");
+            GameUtils.HeroPowerForHero = null;
+
+            resumed.SetFavoriteHeroSkin(baseHero, baseHero);
+            CheckPortrait(baseHero, TAG_PREMIUM.GOLDEN, "resumed draft with base portrait selected");
+        }
+        finally
+        {
+            DefLoader.MissingDefinition = null;
+            GameUtils.HeroPowerForHero = null;
+            LocalLadder.Profile = null;
+            ArenaServiceRegistry.Current = null;
+            NativeUIProbe.Active = false;
+        }
+
+        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 27 picks with packages, 30 cards, retire, ack, refusals, new and resumed draft cosmetics");
     }
 }
 }

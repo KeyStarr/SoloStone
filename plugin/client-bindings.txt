@@ -459,6 +459,7 @@ F	Assembly-CSharp	DraftDisplay	m_confirmButton	*
 F	Assembly-CSharp	DraftDisplay	m_currentMode	*
 F	Assembly-CSharp	DraftDisplay	m_heroPower	*
 F	Assembly-CSharp	DraftDisplay	m_netCacheReady	*
+F	Assembly-CSharp	DraftManager	m_currentSlot	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
@@ -612,6 +613,7 @@ F	Assembly-CSharp	Network	CosmeticVersion	*
 F	Assembly-CSharp	Network+Bundle+CostInfo	CurrentCost	System.Int64
 F	Assembly-CSharp	Network+Bundle+CostInfo	OriginalCost	System.Int64
 F	Assembly-CSharp	Network+CardChoice	CardDef	NetCache+CardDefinition
+F	Assembly-CSharp	Network+CardChoice	PackageCardDefs	System.Collections.Generic.List`1<NetCache+CardDefinition>
 F	Assembly-CSharp	Network+UserUI	emoteInfo	Network+UserUI+EmoteInfo
 F	Assembly-CSharp	Network+UserUI	mouseInfo	Network+UserUI+MouseInfo
 F	Assembly-CSharp	Network+UserUI	playerId	System.Nullable`1<System.Int32>
@@ -1474,11 +1476,12 @@ M	Assembly-CSharp	DraftDisplay	NotifySceneLoadedWhenReady	*
 M	Assembly-CSharp	DraftDisplay	PlayButtonPress	*
 M	Assembly-CSharp	DraftDisplay	Start	*
 M	Assembly-CSharp	DraftDisplay	get_IsRewardsFlowPending	System.Boolean()
+M	Assembly-CSharp	DraftManager	AddCardAndPackageCardsToDeck	(CollectionDeck,Network+CardChoice)
 M	Assembly-CSharp	DraftManager	FindGame	*
 M	Assembly-CSharp	DraftManager	Get	DraftManager()
 M	Assembly-CSharp	DraftManager	GetArenaState	PegasusShared.ArenaSessionState(System.Boolean)
 M	Assembly-CSharp	DraftManager	GetCurrentClientState	ArenaClientStateType()
-M	Assembly-CSharp	DraftManager	GetDraftPremium	*
+M	Assembly-CSharp	DraftManager	GetDraftPremium	(System.String,System.Int32,System.Int32)
 M	Assembly-CSharp	DraftManager	GetLosses	System.Int32()
 M	Assembly-CSharp	DraftManager	GetMaxLosses	()
 M	Assembly-CSharp	DraftManager	GetMaxLosses	(System.Boolean)
@@ -2444,6 +2447,7 @@ M	Assembly-CSharp	Network+DraftChoicesAndContents	set_Session	System.Void(Pegasu
 M	Assembly-CSharp	Network+DraftChoicesAndContents	set_Slot	System.Void(System.Int32)
 M	Assembly-CSharp	Network+DraftChoicesAndContents	set_SlotType	System.Void(PegasusShared.DraftSlotType)
 M	Assembly-CSharp	Network+DraftChoicesAndContents	set_Wins	System.Void(System.Int32)
+M	Assembly-CSharp	Network+DraftChosen	get_ChosenCard	Network+CardChoice()
 M	Assembly-CSharp	Network+DraftChosen	set_ChosenCard	System.Void(Network+CardChoice)
 M	Assembly-CSharp	Network+DraftChosen	set_NextChoices	System.Void(System.Collections.Generic.List`1<Network+CardChoice>)
 M	Assembly-CSharp	Network+DraftChosen	set_SlotType	System.Void(PegasusShared.DraftSlotType)

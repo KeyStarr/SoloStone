@@ -831,6 +831,7 @@ internal static partial class ClientBridge
     private static void DropStagedMatch(Exception error)
     {
         log.LogError("LOCAL_STAGE_FAILED " + error);
+        NativeMatchmaking.Abort();
         match?.StopNpc();
         playtestRecord?.Dispose();
         playtestRecord = null;

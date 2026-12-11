@@ -197,6 +197,8 @@ foreach (var contract in new[] {
     ("DraftManager", "RegisterDisplayHandlers", Array.Empty<string>(), "Void"),
     ("DraftManager", "OnArenaSessionResponsePacket", new[] { "ArenaSessionResponse" }, "Void"),
     ("DraftManager", "FindGame", Array.Empty<string>(), "Void"),
+    ("DraftManager", "GetDraftPremium", new[] { "String", "Int32", "Int32" }, "TAG_PREMIUM"),
+    ("DraftManager", "AddCardAndPackageCardsToDeck", new[] { "CollectionDeck", "CardChoice" }, "Void"),
     ("ArenaLandingPageManager", "SpendTicket", Array.Empty<string>(), "Void"),
     ("ArenaLandingPageManager", "StartMatchmaking", Array.Empty<string>(), "Void"),
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", Array.Empty<string>(), "Void"),
@@ -207,6 +209,9 @@ foreach (var contract in new[] {
     ("PresenceMgr", "SetStatus", new[] { "Enum[]" }, "Boolean"),
     ("PresenceMgr", "SetPrevStatus", Array.Empty<string>(), "Boolean")
 }) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
+if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatures, (object)null) != "Int32"
+    || Field(gameMetadata, "CardChoice", "PackageCardDefs").DecodeSignature(signatures, (object)null) != "List`1<CardDefinition>")
+    throw new Exception("Arena package transport or draft slot field changed");
 Console.WriteLine("PASS Arena native message, boot and return contracts");
 // The DRAFT boot watch (plugin/arena/NativeArenaLoad.cs) reads every wait of the scene-loaded coroutines by field name.
 foreach (var (typeName, fieldName, fieldType) in new[] {
@@ -226,6 +231,7 @@ if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Navi
 var hooks = new[] {
     ("CollectionDeck", "SendChanges", "NativeArena", "ArenaDeckChanges"),
     ("CollectionManager", "GetHeroPremium", "NativeArena", "DraftHeroPremium"),
+    ("DraftManager", "GetDraftPremium", "NativeArena", "DraftPremium"),
     ("Network", "SendArenaSessionRequest", "NativeArena", "SessionRequest"),
     ("Network", "RequestDraftChoicesAndContents", "NativeArena", "ContentsRequest"),
     ("Network", "DraftBegin", "NativeArena", "BeginRequest"),
@@ -257,6 +263,7 @@ var hooks = new[] {
     ("ArenaLandingPageManager", "UpdateArenaRatingValues", "NativeArena", "NoRating"),
     ("ArenaModeToggleButton", "DetermineStartingState", "NativeArena", "ToggleStartingState"),
     ("DraftManager", "FindGame", "NativeArena", "FindGame"),
+    ("DraftManager", "AddCardAndPackageCardsToDeck", "NativeArena", "CountPackageAsOnePick"),
     ("ArenaLandingPageManager", "StartMatchmaking", "NativeArena", "FindGame"),
     ("DraftDisplay", "PlayButtonPress", "NativeArena", "FindGame"),
     ("GameMgr", "GetPostGameSceneMode", "NativeArena", "ReturnToDraft"),

@@ -31,7 +31,7 @@ internal static class ArenaMatchChecks
     {
         var service = new ArenaService(profile, () => true);
         Ok(service.Begin(request)); Ok(service.Choose(0, 0));
-        for (int slot = 1; slot <= 30; slot++) Ok(service.Choose(slot, slot % 3));
+        for (int slot = 1; slot <= service.View().MaxSlot; slot++) Ok(service.Choose(slot, slot % 3));
         Check(service.View().Phase == ArenaPhase.Ready, "run ready");
         return service;
     }
@@ -46,8 +46,8 @@ internal static class ArenaMatchChecks
 
     internal static void Run(string root)
     {
-        Begin(root); Settle(root); Ends(root); Recovery(root); Pays(root); Unchanged(root); Tamper(root); Hook(root); Decks();
-        Console.WriteLine("PASS ArenaMatch: Begin gates, settle into the run, 12th win/3rd loss pay once, restart recovery, no per-match payouts, XP/mastery/pets, Ranked unchanged, NPC decks deterministic");
+        Begin(root); Settle(root); Ends(root); Recovery(root); Pays(root); Unchanged(root); Tamper(root); Hook(root); NoRewardsCard(); Decks();
+        Console.WriteLine("PASS ArenaMatch: Begin gates, settle into the run, 12th win/3rd loss pay once, restart recovery, no per-match payouts, no No-Rewards card, XP/mastery/pets, Ranked unchanged, NPC decks deterministic");
     }
 
     private static void Begin(string root)
@@ -62,7 +62,7 @@ internal static class ArenaMatchChecks
         Reject(() => profile.Begin(key, "npc-x", 1, Npc, NpcDeck, 1300, ArenaRules.Mode), "Arena begin while choosing a hero");
         Ok(service.Choose(0, 0));
         Reject(() => profile.Begin(key, "npc-x", 1, Npc, NpcDeck, 1300, ArenaRules.Mode), "Arena begin while drafting");
-        for (int slot = 1; slot <= 30; slot++) Ok(service.Choose(slot, 0));
+        for (int slot = 1; slot <= service.View().MaxSlot; slot++) Ok(service.Choose(slot, 0));
         var bytes = File.ReadAllBytes(path);
         Reject(() => profile.Begin("arena:other", "npc-x", 1, Npc, NpcDeck, 1300, ArenaRules.Mode), "another run's deck key");
         Reject(() => profile.Begin("mage", "npc-x", 1, Npc, NpcDeck, 1300, ArenaRules.Mode), "Arena mode with a loaner deck");
@@ -164,11 +164,40 @@ internal static class ArenaMatchChecks
                 var service = new ArenaService(reopened, () => true);
                 Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Reward.RunId == runId && reopened.Gold == gold
                     && reopened.DustBalance == dust && Packs(reopened) == packs, row.Item3 + " restart shows the unclaimed reward with the same balances");
-                if (reopened.HasPendingRewardPresentation) Check(reopened.AcknowledgeRewardPresentation(reopened.History.Last().Id), "match presentation");
+                if (row.Item3 != "Abandoned") AcknowledgeFromHub(reopened, path);
                 Ok(service.AcknowledgeReward(runId));
                 Check(service.View().Phase == ArenaPhase.None && reopened.Gold == gold, row.Item3 + " claim pays nothing twice");
             }
         }
+    }
+
+    private static void AcknowledgeFromHub(LocalProfile profile, string path)
+    {
+        var match = profile.PendingRewardPresentation;
+        Check(match != null && ArenaRules.IsArena(match.Mode) && profile.ArenaRun.Phase == ArenaPhase.RewardPending,
+            "terminal Arena match receipt and its chest both survive a restart");
+        var receipt = LocalResultsReceipt.FromHistory(profile.History, match);
+        var flow = new LocalResultsFlow();
+        int token = flow.Begin(receipt, inHub: true);
+        Check(receipt.Arena && !receipt.HasItems && flow.Phase == LocalResultsPhase.Boxes && !flow.BoxesInGameplay
+            && flow.Complete(match.Id, token, LocalResultsPhase.Boxes) && flow.CanAcknowledge, "HUB resumes the Arena acknowledgement");
+
+        byte[] before = File.ReadAllBytes(path);
+        int refreshes = 0;
+        profile.CommitFailure = point => { if (point == "replace") throw new IOException("Arena acknowledgement injected"); };
+        try {
+            NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out _);
+            throw new Exception("expected acknowledgement save failure");
+        } catch (IOException) { } finally { profile.CommitFailure = null; }
+        Check(File.ReadAllBytes(path).SequenceEqual(before) && profile.PendingRewardPresentation?.Id == match.Id
+            && flow.CanAcknowledge && flow.Receipt.Arena && refreshes == 0, "save error preserves the pending HUB receipt and Arena route");
+
+        Check(NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out var refreshError)
+            && refreshError == null && refreshes == 1 && profile.PendingRewardPresentation == null,
+            "HUB retry acknowledges the match receipt");
+        Check(flow.Acknowledge(match.Id, token) && flow.Complete(match.Id, token, LocalResultsPhase.Acknowledged)
+            && flow.Phase == LocalResultsPhase.RouteChoice && flow.Receipt.Arena && profile.ArenaRun.Phase == ArenaPhase.RewardPending,
+            "the acknowledged Arena receipt can route to its still-unclaimed draft chest");
     }
 
     private static void Recovery(string root)
@@ -315,12 +344,58 @@ internal static class ArenaMatchChecks
             Check(!service.StartMatch(out string error) && error != null && calls == 0, "no start without a run");
             Ok(service.Begin("hook")); Ok(service.Choose(0, 0));
             Check(!service.StartMatch(out error) && calls == 0, "no start while drafting");
-            for (int slot = 1; slot <= 30; slot++) Ok(service.Choose(slot, 0));
+            for (int slot = 1; slot <= service.View().MaxSlot; slot++) Ok(service.Choose(slot, 0));
             Check(service.StartMatch(out error) && calls == 1, "Ready run starts through the hook");
             Start(profile);
             Check(!service.StartMatch(out error) && error.Contains("pending") && calls == 1, "no start with a pending match");
         } finally { ArenaMatchHook.MatchStarter = null; }
         Check(!new ArenaService(profile, () => true).StartMatch(out string none) && none != null, "no hook, no start");
+    }
+
+    // #293: a run pays at its end, never per match, so every Arena outcome is a zero-item summary. The plugin (pinned in
+    // tests/native-bindings-logic) skips the compact "No Rewards" card for Arena and acknowledges at once; here the policy
+    // inputs and the flow contract: an Arena receipt completes Boxes and acknowledges with nothing in between, while a
+    // non-Arena zero-item summary still waits for the card's CONTINUE.
+    private static void NoRewardsCard()
+    {
+        foreach (var row in new[] { ("Won", false), ("Lost", false), ("Lost", true), ("Tied", false) }) {
+            var match = new LocalMatchRecord { Id = "arena-card-" + row.Item1 + row.Item2, Mode = ArenaRules.Mode, Result = row.Item1,
+                Conceded = row.Item2, Turns = 9, RewardVersion = LocalEconomy.RollRewardVersion, RewardFacts = new LocalRewardFacts() };
+            var summary = LocalRewardPresentation.Summary(match);
+            Check(summary.Items.Count == 0 && summary.Body == "Arena rewards are paid when the run ends.",
+                "Arena " + row.Item1 + (row.Item2 ? " conceded" : "") + " is a zero-item summary (the run-end chest pays)");
+        }
+        var concede = new LocalMatchRecord { Id = "ranked-concede", Result = "Lost", Conceded = true, Turns = 8,
+            RewardVersion = LocalEconomy.ParticipationRewardVersion, RewardFacts = new LocalRewardFacts { ActiveTurns = 1, PlayMilliseconds = 540000 } };
+        Check(LocalRewardPresentation.Summary(concede).Items.Count == 0, "a non-Arena conceded loss keeps its zero-item summary");
+        // The skip path: BoxesCompleted readies an Arena receipt for acknowledgement with no popup asked for.
+        var arena = new LocalResultsFlow();
+        var receipt = new LocalResultsReceipt { MatchId = "arena-skip", Result = "Won", Arena = true, ArenaWins = 5, ArenaLosses = 2 };
+        Check(!receipt.HasItems && !receipt.HasRank, "an Arena receipt carries no items or rank");
+        int token = arena.Begin(receipt, false);
+        arena.Complete(receipt.MatchId, token, LocalResultsPhase.AwaitNativeScreen);
+        arena.Complete(receipt.MatchId, token, LocalResultsPhase.Celebration);
+        arena.Complete(receipt.MatchId, token, LocalResultsPhase.HidingScoop);
+        Check(arena.Phase == LocalResultsPhase.RouteHome, "no rank, pet or achievement step for an Arena receipt");
+        arena.EnterBoxes(receipt.MatchId, token, true);
+        Check(arena.Phase == LocalResultsPhase.Boxes && !arena.CanAcknowledge, "Arena receipt reaches the boxes step unacknowledged");
+        arena.Complete(receipt.MatchId, token, LocalResultsPhase.Boxes);   // NativeResultsUI.BoxesCompleted()
+        Check(arena.CanAcknowledge, "BoxesCompleted alone readies the Arena receipt for acknowledgement");
+        Check(arena.Acknowledge(receipt.MatchId, token) && arena.Complete(receipt.MatchId, token, LocalResultsPhase.Acknowledged)
+            && arena.Phase == LocalResultsPhase.RouteChoice, "the acknowledged Arena receipt routes on to the draft screen");
+        // The kept path: a non-Arena zero-item summary cannot acknowledge until the card's CONTINUE released the boxes step.
+        var plain = new LocalResultsFlow();
+        var zero = new LocalResultsReceipt { MatchId = "ranked-zero", Result = "Lost", Conceded = true };
+        int plainToken = plain.Begin(zero, false);
+        plain.Complete(zero.MatchId, plainToken, LocalResultsPhase.AwaitNativeScreen);
+        plain.Complete(zero.MatchId, plainToken, LocalResultsPhase.Celebration);
+        plain.Complete(zero.MatchId, plainToken, LocalResultsPhase.HidingScoop);
+        plain.EnterBoxes(zero.MatchId, plainToken, true);
+        Action cardContinue = null; int continued = 0;
+        plain.PresentNoItems(shown => { cardContinue = shown; return true; }, () => continued++);
+        Check(cardContinue != null && !plain.CanAcknowledge, "a non-Arena zero-item summary waits for the No Rewards card");
+        cardContinue();
+        Check(continued == 1 && plain.CanAcknowledge, "the card's CONTINUE, not the flow, releases the acknowledgement");
     }
 
     private static void Decks()
@@ -334,6 +409,12 @@ internal static class ArenaMatchChecks
         Check(rows.Count == ArenaDeckGenerator.DeckCount && rows.Select(r => r.Id).Distinct().Count() == rows.Count && rows.Select(r => r.Seed).Distinct().Count() == rows.Count, "200 distinct decks");
         foreach (var row in rows) {
             var ids = row.Cards.SelectMany(card => Enumerable.Repeat(card.Key, card.Value)).ToList();
+            var regularPicks = ids.ToList();
+            Check(row.RulesVersion == 2 && (row.Group.Hero == null || row.Group.Hero == row.Hero)
+                && new[] { row.Group.Legendary }.Concat(row.Group.Cards).All(regularPicks.Remove), "draft contains the entire curated group " + row.Id);
+            Check(regularPicks.Count == 26 && Math.Abs(regularPicks.Select(Cards.FromId)
+                .Average(card => DraftBot.SynergyScore(card, row.Group.Synergy)) - row.Synergy) <= 0.00005,
+                "draft synergy score matches its regular picks " + row.Id);
             var deck = LocalDecks.ArenaDeckFor("arena:test", row.Hero, ids);
             var built = deck.Build();
             Check(ids.Count == 30 && built.Count == 30 && LocalDecks.PlayerHeroes.Contains(row.Hero) && built.All(card => card != null && card.Implemented && rules.Eligible(card)
@@ -342,7 +423,7 @@ internal static class ArenaMatchChecks
             Check(built.All(card => card.Collectible && LocalCardCatalog.IsStandard(card) && card.Id != "GIL_213" && card.Id != "CFM_305"),
                 "NPC deck has only collectible Standard-legal cards (no Wild, Basic, Classic, Hall of Fame) " + row.Id);
         }
-        Check(rows.Select(r => r.Class).Distinct().Count() >= 8 && rows.Select(r => r.Skill).Distinct().Count() == ArenaDeckGenerator.Skills.Length, "mixed classes and drafter skill");
+        Check(rows.Select(r => r.Class).Distinct().Count() == 11 && rows.Select(r => r.Skill).Distinct().Count() == ArenaDeckGenerator.Skills.Length, "all classes and five drafter skills");
         double Mean(double skill) => rows.Where(r => r.Skill == skill).Average(r => r.Quality);
         Check(Mean(0.95) > Mean(0.15), "strong drafters score higher");
     }

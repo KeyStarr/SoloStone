@@ -129,6 +129,7 @@ internal static partial class Program
         if (args.Contains("--shuffle-only")) { NativeMatch.ClockFreeBot = true; GeneratedShuffleHistory(); return; }
         if (args.Contains("--shuffle-batch-only")) { NativeMatch.ClockFreeBot = true; ShuffleBatchHistory(); return; }
         if (args.Contains("--hero-skin-only")) { HeroSkinPresentationTests(); return; }
+        if (args.Contains("--arena-cosmetics-only")) { CosmeticsMatchTests.RunArena(); return; }
         if (args.Contains("--board-identity-only")) { NativeMatch.ClockFreeBot = true; BoardIdentityHistory(); return; }
         if (args.Contains("--rewind-presentation-only")) { RewindPresentationTags(); return; }
         if (args.Contains("--opposing-burn-rewind-only")) { NativeMatch.ClockFreeBot = true; RewindAfterOpposingBurn(); RewindAfterAttemptBurn(); return; }
@@ -207,6 +208,7 @@ internal static partial class Program
         BoardIdentityHistory();
         CosmeticsRuntimeTests.Run();
         CosmeticsMatchTests.Run();
+        CosmeticsMatchTests.RunArena();
         CoinSkinTests.Run();
         PetReactions();
         NpcPets_();

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using SabberStoneCore.Model;
 
@@ -16,9 +18,11 @@ internal static class ArenaSuite
         var skills = SkillCatalog.Parse(Program.Data("skills-v1.json"));
         var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
         var casual = CasualDeckCatalog.Parse(Program.Data("casual-decks-v1.json"));
-        var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json"));
+        var arenaData = NpcWorldJson.Object(NpcWorldJson.Parse(Program.Data("arena-decks-v1.json")));
+        var arena = ArenaDeckCatalog.Load(arenaData);
 
         Catalog(arena, ranked, casual);
+        CuratedDrafts(arena, arenaData);
         var merged = arena.MergeInto(casual.MergeInto(ranked));
         var rankedWorld = NpcWorld.Generate(new NpcWorldCatalogs(ranked, skills, personalities, notables, names, cosmetics));
         var world = NpcWorld.Generate(new NpcWorldCatalogs(merged, skills, personalities, notables, names, cosmetics));
@@ -40,7 +44,6 @@ internal static class ArenaSuite
         Program.Require(arena.Buckets.Count == ArenaDeckCatalog.BucketCount && arena.Buckets.All(b => b.Count == 40), "five equal quality buckets");
         for (int b = 1; b < arena.Buckets.Count; b++)
             Program.Require(arena.Buckets[b].Min(d => arena.Quality[d.Id]) >= arena.Buckets[b - 1].Max(d => arena.Quality[d.Id]), "buckets ordered by quality");
-        Program.Require(arena.Decks.Select(d => d.Hero).Distinct().Count() >= 8, "Arena decks cover the classes");
         int built = 0;
         foreach (var entry in arena.Decks)
         {
@@ -56,6 +59,52 @@ internal static class ArenaSuite
         try { ArenaDeckCatalog.Parse(Program.Data("decks-v1.json")); } catch (System.IO.InvalidDataException) { bad.Add("ranked"); }
         try { ArenaDeckCatalog.Parse(Program.Data("casual-decks-v1.json")); } catch (System.IO.InvalidDataException) { bad.Add("casual"); }
         Program.Require(bad.Count == 2, "a ranked or Casual library is refused as an Arena catalog");
+    }
+
+    private static void CuratedDrafts(ArenaDeckCatalog arena, IDictionary<string, object> arenaData)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "data", "arena", "legendary-groups-v1.json");
+        var groupData = NpcWorldJson.Object(NpcWorldJson.Parse(File.ReadAllText(path)));
+        var groups = NpcWorldJson.List(groupData, "groups").Cast<object>().Select(NpcWorldJson.Object)
+            .ToDictionary(row => NpcWorldJson.Text(row, "legendary"), StringComparer.Ordinal);
+        var drafts = NpcWorldJson.List(arenaData, "decks").Cast<object>().Select(NpcWorldJson.Object)
+            .ToDictionary(row => NpcWorldJson.Text(row, "id"), StringComparer.Ordinal);
+        var classCounts = arena.Decks.GroupBy(deck => deck.Class).OrderBy(g => g.Key.ToString(), StringComparer.Ordinal).ToArray();
+        Program.Require(classCounts.Length == 11 && classCounts.All(g => g.Count() >= 15 && g.Count() <= 22),
+            "all eleven Arena classes are well represented");
+        var usedGroups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var deck in arena.Decks)
+        {
+            var draft = drafts[deck.Id];
+            string legendary = NpcWorldJson.Text(draft, "legendaryGroup");
+            Program.Require(NpcWorldJson.Integer(draft, "rulesVersion") == 2 && groups.ContainsKey(legendary), "v2 curated group " + deck.Id);
+            var group = groups[legendary];
+            string hero = NpcWorldJson.Text(group, "hero", false);
+            var supports = NpcWorldJson.Strings(group, "cards", true);
+            var traits = NpcWorldJson.Object(group["synergy"]);
+            var archetype = NpcDeckLibrary.ParseEnum<DeckArchetype>(NpcWorldJson.Text(traits, "curve"));
+            var cards = new HashSet<string>(deck.Cards.Select(card => card.Id), StringComparer.Ordinal);
+            Program.Require((hero == null || hero == deck.Hero) && cards.Contains(legendary) && supports.Count == 3 && supports.All(cards.Contains)
+                && deck.Tags.Archetype == archetype, "deck contains its chosen, class-legal group and uses its archetype " + deck.Id);
+            double synergy = NpcWorldJson.Number(draft, "synergy");
+            Program.Require(synergy >= 0 && synergy <= 2.4, "valid synergy score " + deck.Id);
+            usedGroups.Add(legendary);
+        }
+        Program.Require(usedGroups.Count >= 80, "broad legendary group coverage: " + usedGroups.Count);
+        var skillGroups = drafts.Values.GroupBy(row => NpcWorldJson.Number(row, "skill")).OrderBy(g => g.Key).ToArray();
+        Program.Require(skillGroups.Length == 5 && skillGroups.All(g => g.Count() == 40), "five equal drafter skill samples");
+        double MeanSynergy(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "synergy"));
+        double BucketSynergy(int bucket) => MeanSynergy(arena.Buckets[bucket].Select(deck => drafts[deck.Id]));
+        Program.Require(MeanSynergy(skillGroups[4]) > MeanSynergy(skillGroups[0]) + 0.15,
+            "top-skill drafters make more synergistic regular picks");
+        Program.Require(BucketSynergy(4) > BucketSynergy(0) + 0.15, "top quality bucket has more synergistic decks");
+        string Number(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
+        Console.WriteLine("Arena classes: " + string.Join(", ", classCounts.Select(g => g.Key + "=" + g.Count()))
+            + ". Distinct groups: " + usedGroups.Count);
+        Console.WriteLine("Arena bucket quality (low to high): " + string.Join(", ", arena.Buckets.Select(bucket =>
+            Number(bucket.Min(deck => arena.Quality[deck.Id])) + "-" + Number(bucket.Max(deck => arena.Quality[deck.Id])))));
+        Console.WriteLine("Arena synergy by skill: " + string.Join(", ", skillGroups.Select(g =>
+            g.Key.ToString(CultureInfo.InvariantCulture) + "=" + Number(MeanSynergy(g)))));
     }
 
     // The merged library adds only non-admitted decks: generation, deck pools, skills, inference and both queues see the same world.

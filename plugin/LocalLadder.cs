@@ -450,7 +450,9 @@ internal static class LocalLadder
             var deck = LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(run.RunId), run.Hero, run.Deck);
             deck.Build();
             LocalDecks.ArenaDeck = deck;
-            StartSelected(deck.Id, deck, false, arena: true);
+            // #293: queue through the native match finder (the retail MatchingPopup3D), like a picker start; its preload
+            // covers the DRAFT scene, and a failed/timeout popup falls back to the old loading overlay.
+            StartSelected(deck.Id, deck, false, nativeMatchmaking: true, arena: true);
             if (screen == "Starting") return true;
             failure = error ?? "Arena match could not start.";
             return false;

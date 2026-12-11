@@ -1,7 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "entryGold": 150,
   "deckSize": 30,
+  "legendaryPackageSize": 3,
   "offerSize": 3,
   "maxWins": 12,
   "maxLosses": 3,

@@ -16,13 +16,14 @@ public sealed class ArenaService : IArenaService
     public ArenaView View()
     {
         var run = profile.ArenaRun;
-        var rules = DraftRules.Arena(run?.RulesVersion ?? 1);
+        var rules = DraftRules.Arena(run?.RulesVersion ?? DraftRules.CurrentVersion);
         return new ArenaView {
             Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
-            MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.DeckSize,
+            MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.MaxSlot,
             Slot = run == null || run.Hero == null ? 0 : run.Picks.Count + (run.Phase == ArenaPhase.Drafting ? 1 : 0),
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
             Offers = run?.Phase == ArenaPhase.Drafting ? run.PendingOffers.ToList() : new List<string>(),
+            OfferPackages = run?.PendingPackages ?? new List<List<string>>(),
             Deck = run?.Deck.ToList() ?? new List<string>(), Reward = ArenaRun.CopyReward(run?.Reward),
             EntryCost = rules.EntryGold, GoldBalance = profile.Gold,
             // Preview only: the generic Standard pack art. The paid set is chosen when the run ends (by missing copies), so no set is promised.
@@ -74,14 +75,24 @@ public sealed class ArenaService : IArenaService
             return Error("Invalid choice slot.");
         return Change(next => {
             var current = next.ArenaRun;
+            // The profile commit works from its current snapshot. A concurrent choice must never use a stale slot.
+            if (current?.RunId != run.RunId || current.Phase != run.Phase || current.Picks.Count != run.Picks.Count)
+                throw new InvalidOperationException("Invalid choice slot.");
             // The offer shown is the stored one; the rules generate an offer only when it is first created (next pick below).
             if (slot == 0) {
                 current.HeroIndex = index; current.Hero = current.HeroOffers[index]; current.Phase = ArenaPhase.Drafting;
                 current.PendingOffers = rules.Offers(current.Seed, 1, current.Hero, current.Deck).ToList();
+                if (rules.LegendaryPackageSize > 0)
+                    current.PendingPackages = current.PendingOffers.Select(id => rules.PackageFor(id).ToList()).ToList();
             } else {
-                var offers = current.PendingOffers.ToList();
-                current.Picks.Add(new ArenaPick { Offers = offers, Index = index }); current.Deck.Add(offers[index]);
-                if (current.Picks.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
+                var packages = current.PendingPackages;
+                var pick = new ArenaPick { Offers = current.PendingOffers, Index = index,
+                    PackageCards = packages.Count == 0 ? new List<string>() : packages[index] };
+                current.Picks.Add(pick);
+                current.Deck.Add(pick.Offers[index]);
+                current.Deck.AddRange(pick.PackageCards);
+                current.PendingPackages = new List<List<string>>();
+                if (current.Deck.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
                 else current.PendingOffers = rules.Offers(current.Seed, current.Picks.Count + 1, current.Hero, current.Deck).ToList();
             }
         });
