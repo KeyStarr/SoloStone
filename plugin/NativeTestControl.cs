@@ -683,11 +683,11 @@ internal sealed partial class NativeTestControl
             try
             {
                 RequireMatch(request, view);
-                if (ClientBridge.ActiveMatch?.HandoverPending != true) throw new InvalidOperationException("No handover pending");
+                if (ClientBridge.CurrentMatch?.HandoverPending != true) throw new InvalidOperationException("No handover pending");
                 operation.Detail["inputKind"] = "semantic-handover"; operation.Detail["matchId"] = view.MatchId;
                 if (!NativeCoopMode.ContinueHandoverForTest()) throw new InvalidOperationException("No handover popup");
                 mutations++;
-                operation.Detail["localSeat"] = ClientBridge.ActiveMatch?.LocalSeat ?? 0;
+                operation.Detail["localSeat"] = ClientBridge.CurrentMatch?.LocalSeat ?? 0;
                 operation.Phase = "settled";
             }
             catch (Exception error) { Reject(operation, error.Message); }
@@ -1372,7 +1372,7 @@ internal sealed partial class NativeTestControl
         if (!added) throw new InvalidOperationException("Unexpected ledger duplicate");
         bool escape = request.Command == "press" && UiRules.IsMatchEscape(request.Text("element"));
         // A hot-seat handover holds the match until its popup is answered: the popup's buttons are the way on.
-        bool handover = request.Command == "press" && ClientBridge.ActiveMatch?.HandoverPending == true
+        bool handover = request.Command == "press" && ClientBridge.CurrentMatch?.HandoverPending == true
             && request.Text("element").StartsWith("dialog.", StringComparison.Ordinal);
         if (fault != null && !escape) Reject(next, "Mutations frozen: " + fault);
         else if (active != null && !active.Finished && !escape && !handover) Reject(next, "Match action unresolved: " + active.Request.Id);

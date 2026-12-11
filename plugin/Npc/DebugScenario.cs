@@ -71,7 +71,7 @@ using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 //   missionId=N        (the client's mission/scenario id for this match, e.g. 2663 = Dungeon Run: the client then runs that mission's
 //       own game entity (boss voice lines, music). 0 or absent: the ordinary staged match.)
 //   hotSeat=1          (no NPC: both seats are played from this client, which is handed the other seat whenever the
-//       other player owes the next input, as in the Nefarian Rises! co-op brawl. Player 2 mulligans too.)
+//       other player owes the next input, as in the Nefarian Rises! co-op brawl. Player 2 keeps the opening hand.)
 //   runId=<this launch's run id>   (REQUIRED by Read: the file is bound to one launch, like enable-test-control)
 // ENGINE_SOURCE builds only (the Deck and lane builds); other builds ignore the file. A file is honoured only while test
 // control is live and its runId is this launch's; anything else is rejected (renamed .rejected-<utc>), and any file left over

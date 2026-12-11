@@ -36,8 +36,6 @@ internal static partial class ClientBridge
     private static NativeMatch match;
     // The match tracker's view of the running match (null outside one).
     internal static NativeMatch CurrentMatch => match;
-    // The match staged or under way (null between matches).
-    internal static NativeMatch ActiveMatch => match;
     private static string runId, matchId;
     private static PlaytestRecord playtestRecord;
     internal static bool OwnsLiveMatch => staged && requested && localConnected && match?.Game != null
@@ -544,6 +542,7 @@ internal static partial class ClientBridge
         {
             match.StopNpc();
             playtestRecord?.Dispose();
+            if (match.HotSeat && npcGameplaySeen && !gameplay) LeaveHotSeat(match);
         }
         if (!npcFailed)
         {
@@ -1451,11 +1450,24 @@ internal static partial class ClientBridge
     // one is up. Everywhere else the original keeps its retail meaning: the client's own cleanup for reasons such
     // as Unload and GameCanceled must still run, exactly as before. The menu idle kick that used to strand the
     // reconnect UI is stopped at its own source, InactivePlayerKicker.CheckInactivity (SuppressIdleKick below).
+    internal static void LeaveHotSeat(NativeMatch active)
+    {
+        if (active?.HotSeat != true || !ReferenceEquals(match, active)) return;
+        NativeCoopMode.Leave(active);
+        match = null;
+        matchId = null;
+        staged = requested = localConnected = false;
+        StartMatch = null; Option = null; Choices = null; Concede = null;
+    }
+
     private static bool Disconnect(Network.DisconnectReason __0)
     {
         if (!staged) return true;
         localConnected = false;
         match?.StopNpc();
+        match?.CancelHandover();
+        // The client disconnects as it opens the result screen. Keep its owner until Continue or scene exit.
+        if (__0 != Network.DisconnectReason.EndGameScreen) LeaveHotSeat(match);
         log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
     }
