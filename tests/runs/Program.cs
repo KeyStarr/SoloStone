@@ -237,7 +237,8 @@ internal static class Program
         RunAdmission gilAdmission = RunAdmission.Evaluate(gil, Playable, Labelled, RunClassCards.ClassCards);
         Check(gil.RequiresFullAdmission && gilAdmission.IsReady && gilAdmission.Blocked.Count == 0,
             "gil: the shipped cards and labels satisfy full admission");
-        foreach (string missing in new[] { gil.Bosses[0].Hero, gil.Buckets[0].Title, gil.PassiveTreasures[0], gil.ActiveTreasures[0] })
+        foreach (string missing in new[] { gil.Bosses[0].Hero, gil.Buckets[0].Title, gil.PassiveTreasures[0], gil.ActiveTreasures[0],
+            "GILA_BOSS_52h2", "GILA_BOSS_52p2", "OG_047", "KAR_710" })
             Check(!RunAdmission.Evaluate(gil, id => id != missing, id => id != missing).IsReady,
                 "gil: full admission requires " + missing);
         var noBosses = RunAdmission.Evaluate(gil, id => !gil.Bosses.Any(b => b.Hero == id), _ => true);
