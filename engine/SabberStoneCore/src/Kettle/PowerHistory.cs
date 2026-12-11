@@ -228,7 +228,7 @@ namespace SabberStoneCore.Kettle
         private static readonly GameTag[] auraDerivedTags = {
             GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS,
             GameTag.ECHO, GameTag.RUSH, GameTag.IMMUNE, GameTag.HEROPOWER_DAMAGE, GameTag.CANNOT_ATTACK_HEROES,
-            GameTag.CANT_PLAY, GameTag.CANT_ATTACK
+            GameTag.CANT_PLAY, GameTag.CANT_ATTACK, GameTag.LUNAHIGHLIGHTHINT
         };
 
         private static void AddAuraDerivedTags(IPlayable playable, Dictionary<GameTag, int> tags)

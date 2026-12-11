@@ -546,6 +546,11 @@ namespace SabberStoneCore.Auras
 						IPlayable entity = idDict[id];
 						for (int i = 0; i < effs.Length; i++)
 							effs[i].RemoveAuraFrom(entity, _ownerId);
+						// Hand glow flags carry no enchantment actor: publish the cleared value or the client keeps
+						// the glow after the aura's owner died, was silenced or transformed (BOT_103 LUNAHIGHLIGHTHINT).
+						if (Game.History && Array.Exists(effs, e => e.Tag == GameTag.LUNAHIGHLIGHTHINT))
+							Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(entity.Id, GameTag.LUNAHIGHLIGHTHINT,
+								entity[GameTag.LUNAHIGHLIGHTHINT]));
 					});
 			}
 

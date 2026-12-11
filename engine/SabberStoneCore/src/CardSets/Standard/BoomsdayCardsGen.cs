@@ -729,7 +729,13 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_103", new CardDef(new Power
 			{
-				// TODO: tag=LUNAHIGHLIGHTHINT
+				// The right-most hand card glows while Luna is on board: a restless hand aura re-checks the
+				// edge card on every aura update (draws, plays, Luna leaving or being silenced clear it).
+				Aura = new Aura(AuraType.HAND, new Effect(GameTag.LUNAHIGHLIGHTHINT, EffectOperator.SET, 1))
+				{
+					Restless = true,
+					Condition = new SelfCondition(p => p.ZonePosition == p.Controller.HandZone.Count - 1)
+				},
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
 					Condition = new SelfCondition(p => p.ZonePosition == p.Controller.HandZone.Count),
