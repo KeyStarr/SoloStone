@@ -716,7 +716,9 @@ namespace SabberStoneCore.Model.Entities
                         card.Type, card[GameTag.SPELL_SCHOOL], t)).ToArray();
 
                 // Filtering for target_if_available
-				bool blocksElusive = (parentType ?? card.Type) is CardType.SPELL or CardType.HERO_POWER;
+				var sourceType = parentType ?? card.Type;
+                bool blocksElusive = sourceType is CardType.SPELL or CardType.HERO_POWER;
+                bool Protected(Character target) => sourceType == CardType.HERO_POWER ? target.CantBeTargetedByHeroPowers : target.CantBeTargetedBySpells;
 				TargetingPredicate p = card.TargetingPredicate;
 				if (p != null)
 				{
@@ -726,7 +728,7 @@ namespace SabberStoneCore.Model.Entities
 						int i = 0;
 						for (int j = 0; j < targets.Length; ++j)
 						{
-							if (!p(targets[j]) || targets[j].CantBeTargetedBySpells) continue;
+							if (!p(targets[j]) || Protected(targets[j])) continue;
 							buffer[i] = targets[j];
 							i++;
 						}
@@ -768,7 +770,7 @@ namespace SabberStoneCore.Model.Entities
 					int i = 0;
 					for (int j = 0; j < targets.Length; ++j)
 					{
-						if (targets[j].CantBeTargetedBySpells) continue;
+						if (Protected(targets[j])) continue;
 						buffer[i] = targets[j];
 						i++;
 					}
@@ -807,6 +809,7 @@ namespace SabberStoneCore.Model.Entities
 				if (attackTargets != null) return;
 
 				Minion[] eMinions = GetEnemyMinions();
+                if (Actions.CoopRules.IsCoop(Game)) eMinions = eMinions.Where(Actions.CoopRules.IsBossSide).ToArray();
                 bool ignoreTaunt = Actions.CombatRules.IgnoresTaunt(Hero);
 				//var taunts = new Minion[eMinions.Length];
 				Minion[] taunts = null;

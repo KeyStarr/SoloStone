@@ -798,9 +798,9 @@ namespace SabberStoneCore.Model
 
         internal void CheckDeadHeroes()
         {
-            CoopRules.CheckBoss(this);
             Actions.CorpseRules.ResurrectHeroes(this);
             Actions.BossRules.TagInPartners(this);
+            CoopRules.CheckBoss(this);
 			// check dead heroes here again (TODO)
 			if (State != State.COMPLETE)
 			{
@@ -1577,7 +1577,6 @@ namespace SabberStoneCore.Model
 			}
 
             CheckDeadHeroes();
-            CoopRules.CheckBoss(this);
 		}
 
 		private void ResolveReborns()

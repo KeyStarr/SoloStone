@@ -116,6 +116,17 @@ internal static class NefarianRisesProof
             + " zone=" + boss.Zone?.Type + " hp=" + boss.Health + " defeated=" + CoopRules.IsBossDefeated(win) + " deathrattle=" + boss.Card.Deathrattle + ")");
         Check(CoopRules.IsBossDefeated(win), "boss marked defeated");
 
+        Game mutual = Brawl();
+        var last = Boss(mutual);
+        last[HealthPhase] = 2;
+        last[AttackPhase] = 2;
+        last.Damage = 199;
+        last.AttackDamage = 1;
+        mutual.Player1.Hero.Damage = mutual.Player1.Hero.BaseHealth - 1;
+        mutual.Player1.Hero.AttackDamage = 1;
+        Check(mutual.Process(HeroAttackTask.Any(mutual.Player1, last)), "mutual lethal hero swing accepted");
+        Check(mutual.Player1.PlayState == PlayState.LOST && mutual.Player2.PlayState == PlayState.LOST, "retaliation loses for both");
+
         // Without Coop the same death of a hero is an ordinary win for the other player.
         Game plain = Brawl(coop: false, boss: false);
         plain.Player1.Hero.Damage = 26;
@@ -129,7 +140,10 @@ internal static class NefarianRisesProof
         Game game = Brawl(health: 300);
         var boss = Boss(game);
         Check(boss.Controller == game.Player2 && boss.AttackDamage == 0 && boss.Health == 200 && boss.HasTaunt, "0/200 Taunt on Player 2's side");
-        Check(boss.CantBeTargetedBySpells, "can't be targeted by spells");
+        Check(boss.CantBeTargetedBySpells && !boss.CantBeTargetedByHeroPowers, "can't be targeted by spells");
+        Check(game.Player1.Hero.HeroPower.TargetingRequirements(boss), "Lesser Heal can target Nefarian");
+        var smite = (Spell)Entity.FromCard(game.Player1, Cards.FromId("CS1_130"));
+        Check(!smite.TargetingRequirements(boss), "Holy Smite cannot target Nefarian");
         Check(!boss.Card.Deathrattle && boss[GameTag.DEATHRATTLE] == 0, "no Deathrattle (the client would show its skull)");
         // His hover (the client's custom keyword effect) rides on every full entity, so a hot-seat swap keeps it.
         Check(SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(boss).Entity.Tags.TryGetValue(GameTag.CUSTOM_KEYWORD_EFFECT, out int hover)
@@ -158,6 +172,11 @@ internal static class NefarianRisesProof
         Check(Boss(full).Controller == full.Player1, "full side: he moved");
         // untouchable-ok: proof counts the whole board.
         Check(full.Player1.BoardZone.All(m => NefarianBoss.IsBoss(m) || m.Card.Id == NefarianBoss.RuneMinion), "full side: its minions destroyed");
+
+        Game refill = Brawl(health: 300);
+        for (int i = 0; i < 7; i++) Summon(refill.Player1, "LOE_089");
+        End(refill);
+        Check(Boss(refill).Controller == refill.Player1 && refill.Player1.BoardZone.IsFull, "Deathrattles leave room for the boss");
 
         // Reloaded from a snapshot he keeps switching.
         Game reloaded = Reload(Brawl(health: 300));
@@ -379,6 +398,8 @@ internal static class NefarianRisesProof
         Check(attacker.ValidAttackTargets.SequenceEqual(new ICharacter[] { enemyRune }), "co-op: a Rune is attackable, the teammate's hero is not");
         // A teammate's Taunt minion next to a Rune: the options offer the Rune only.
         Summon(runeAttack.Player2, "CS2_179");
+        enemyRune.HasTaunt = false;
+        Check(attacker.ValidAttackTargets.Contains(enemyRune), "friendly Taunt cannot mask a non-Taunt boss-side target");
         var runeOptions = runeAttack.Player1.Options().Where(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK).Select(t => t.Target).ToList();
         Check(runeOptions.Count == 1 && runeOptions[0] == enemyRune, "co-op options: a teammate Taunt minion is not attackable ("
             + string.Join(",", runeOptions.Select(t => t.Card.Id)) + ")");
@@ -391,6 +412,9 @@ internal static class NefarianRisesProof
         // untouchable-ok: proof reads the boards.
         Check(runes.Player1.BoardZone.Count(m => m.Card.Id == NefarianBoss.RuneMinion) == 1
             && runes.Player2.BoardZone.Count(m => m.Card.Id == NefarianBoss.RuneMinion) == 1, "Explosive Runes: one per side");
+        int incomingDamage = runes.Player2.Hero.Damage;
+        End(runes);
+        Check(runes.Player2.Hero.Damage == incomingDamage + 9 && runes.Player1.BoardZone.Interactable.Any(m => m.Card.Id == NefarianBoss.RuneMinion), "incoming Rune explodes before actions, outgoing Rune remains");
 
         // Elemental Eruption: 4-6 to every other minion, not Nefarian.
         Game eruption = Brawl();
@@ -469,13 +493,17 @@ internal static class NefarianRisesProof
         End(skulk);
         Check(skulker.Controller == skulk.Player2 && skulker[GameTag.IMMUNE_WHILE_ATTACKING] == 1, "Freewheeling Skulker: switched, Immune while attacking");
 
+        End(skulk);
+        Check(skulker.Controller == skulk.Player1 && skulker[GameTag.IMMUNE_WHILE_ATTACKING] == 0, "return to original side removes Team Player");
+
         // Intrepid Dragonstalker: +1/+1 whenever any player plays a card.
         Game stalk = Brawl(boss: false);
         var stalker = Summon(stalk.Player1, "TB_Coopv3_103");
-        Play(stalk, stalk.Player1, "CS2_120");
+        Play(stalk, stalk.Player1, "CS2_236", stalker);
+        Check(stalker.Health == 8, "Dragonstalker buffs before Divine Spirit doubles Health");
         End(stalk);
         Play(stalk, stalk.Player2, "CS2_120");
-        Check(stalker.AttackDamage == 5 && stalker.Health == 5, "Intrepid Dragonstalker: +1/+1 for each player's card ("
+        Check(stalker.AttackDamage == 5 && stalker.Health == 9, "Intrepid Dragonstalker: +1/+1 for each player's card ("
             + stalker.AttackDamage + "/" + stalker.Health + ")");
     }
 }

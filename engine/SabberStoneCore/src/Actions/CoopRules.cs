@@ -19,6 +19,8 @@ namespace SabberStoneCore.Actions
         private static readonly System.Collections.Generic.HashSet<int> BossCards = new System.Collections.Generic.HashSet<int>();
 
         // A card that is a co-op boss: its death wins the game for the team.
+        internal static bool BlocksTargetedSpell(ICharacter target) => target is Minion m && !m.IsSilenced && BossCards.Contains(m.Card.AssetId);
+
         internal static void MarkBoss(Card card) => BossCards.Add(card.AssetId);
 
         // The boss and what the boss puts on a player's side (Explosive Rune) are the only characters a co-op player may attack:
@@ -75,7 +77,7 @@ namespace SabberStoneCore.Actions
         {
             bool lost = false;
             foreach (Controller player in new[] { game.Player1, game.Player2 })
-                lost |= player.PlayState == PlayState.LOSING || player.PlayState == PlayState.CONCEDED || player.PlayState == PlayState.TIED
+                lost |= player.Hero.ToBeDestroyed || player.PlayState == PlayState.LOSING || player.PlayState == PlayState.CONCEDED || player.PlayState == PlayState.TIED
                     || player.PlayState == PlayState.LOST;
             // A boss dying in the same cleanup as a hero still means a hero was defeated: the team loses.
             PlayState shared = lost || !IsBossDefeated(game) ? PlayState.LOST : PlayState.WON;

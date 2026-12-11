@@ -79,8 +79,16 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     Trigger = new Trigger(TriggerType.TURN_END) {
                         SingleTask = new CustomTask((game, controller, source, target, stack) => {
                             if (!(source is Minion skulker) || skulker.Zone?.Type != Zone.PLAY || skulker.IsDead) return;
+                            var previous = skulker.Controller;
                             new ControlTask(EntityType.SOURCE, opposite: true).Process(game, controller, source, null);
-                            if (skulker.Zone?.Type == Zone.PLAY && skulker.AppliedEnchantments?.Any(e => e.Card.Id == TeamPlayer) != true)
+                            if (skulker.Zone?.Type != Zone.PLAY || skulker.Controller == previous) return;
+                            var buff = skulker.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == TeamPlayer);
+                            if (buff != null)
+                            {
+                                buff.Power.Enchant.RemoveEffect(skulker);
+                                buff.Remove();
+                            }
+                            else
                                 new EffectContext(game, skulker.Controller.Id, source.Id).GiveBuff(skulker.Id, TeamPlayer);
                         })
                     }
@@ -92,7 +100,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             // Intrepid Dragonstalker: Whenever ANY player plays a card, gain +1/+1 (Questing Adventurer's Level Up!).
             register(40387, "TB_Coopv3_103", card => {
                 card.Power = new Power {
-                    Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
+                    Trigger = new Trigger(TriggerType.PLAY_CARD) {
                         TriggerSource = TriggerSource.ALL,
                         EitherTurn = true,
                         Condition = new SelfCondition(p => p.Game.CurrentEventData?.EventSource != null),

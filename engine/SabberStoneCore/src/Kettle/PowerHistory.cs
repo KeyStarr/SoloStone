@@ -237,9 +237,7 @@ namespace SabberStoneCore.Kettle
             {
                 // AuraEffects.Rush storage exists only on minions; other types retain raw/printed values.
                 if (tag == GameTag.RUSH && !(playable is Minion)) continue;
-                int effective = playable is Character character
-                    && (tag == GameTag.CANT_BE_TARGETED_BY_SPELLS || tag == GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
-                    ? (character.CantBeTargetedBySpellsNoCache ? 1 : 0) : playable[tag];
+                int effective = playable[tag];
                 int fallback = tags.TryGetValue(tag, out int value) ? value : playable.Card[tag];
                 // Freeze only differences so ordinary snapshots keep their existing tag shape.
                 if (effective != fallback) tags[tag] = effective;
