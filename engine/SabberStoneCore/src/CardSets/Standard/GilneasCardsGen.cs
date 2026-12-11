@@ -1827,7 +1827,7 @@ namespace SabberStoneCore.CardSets.Standard
 					new IncludeTask(EntityType.DECK),
 					new FilterStackTask(SelfCondition.IsWeapon),
 					new RandomTask(1, EntityType.STACK),
-					new CustomTask((g, c, s, t, stack) => Generic.RevealCardBlock((IPlayable)s, stack.Playables[0])),
+					new RevealStackTask(),
 					new GetGameTagTask(GameTag.ATK, EntityType.STACK),
 					new DamageNumberTask(EntityType.ALLMINIONS, true))
 			}));

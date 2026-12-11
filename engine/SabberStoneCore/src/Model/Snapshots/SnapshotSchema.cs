@@ -60,7 +60,10 @@ namespace SabberStoneCore.Model.Snapshots
             .Concat(new[] { typeof(Tasks.SimpleTasks.ImpLosionDamageTask), typeof(Kettle.PowerHistoryCardUpgrade) })
             // The C'Thun ritual display entry is a history extension too: append it rather than let the
             // namespace-discovered table renumber every published definition type ID after it.
-            .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) }).ToArray();
+            .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) })
+            // The deck-reveal task is a SimpleTasks namespace type, so it must ride as an extension: a sorted-table
+            // entry would renumber every published definition type ID after it.
+            .Concat(new[] { typeof(Tasks.SimpleTasks.RevealStackTask) }).ToArray();
         private static readonly string[] Namespaces = {
             "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
             "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",
