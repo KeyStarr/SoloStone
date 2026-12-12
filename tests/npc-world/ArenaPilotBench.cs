@@ -88,22 +88,29 @@ internal static class ArenaPilotBench
             bool changed = false;
             double loss = 0;
             TurnSearchTrace.Finalists = (best, lines, chosen) => {
+                // A skill mistake can trigger another planner search on the same decision.
+                // Keep the first preference change, even if a later search has no alternatives.
+                if (changed) return;
                 changed = chosen != best;
                 close = spread = 0;
                 loss = best.Value - chosen.Value;
                 score = best.Value;
-                var near = lines.Where(l => l.Completed && l.PublicBoardSafe && !l.UnverifiedWin && !l.Survival.HasValue
-                    && l.Actions.Count > 0 && l.Actions[0].Type != PlayerTaskType.END_TURN && Math.Abs(l.Value - score) <= 3).ToArray();
-                if (!near.Contains(best)) return;
+                if (!ArenaPlay.Eligible(best)) return;
+                var near = lines.Where(l => ArenaPlay.Eligible(l) && Math.Abs(l.Value - score) <= 3).ToArray();
                 close = near.Select(l => l.Actions[0]).Distinct().Count();
                 spread = near.Max(l => l.HandIds.Length) - near.Min(l => l.HandIds.Length);
             };
             var watch = Stopwatch.StartNew();
-            var decision = BotDriver.Decide(game, seat.PlayerId, NpcDeckLibrary.StyleFor(pair[i].Deck.Tags.Archetype),
-                v => pilot.Decide(v, new GoldenContext(game.Turn, indices[i], unchecked(997 * game.Turn + indices[i] * 31), profiles[i])).ToPilotDecision(),
-                ref indices[i], ((IGoldenPilotHost)pilot).Options);
+            (PlayerTask Task, DriverTrace Trace) decision;
+            try
+            {
+                decision = BotDriver.Decide(game, seat.PlayerId, NpcDeckLibrary.StyleFor(pair[i].Deck.Tags.Archetype),
+                    v => pilot.Decide(v, new GoldenContext(game.Turn, indices[i], unchecked(997 * game.Turn + indices[i] * 31), profiles[i])).ToPilotDecision(),
+                    ref indices[i], ((IGoldenPilotHost)pilot).Options);
+            }
+            finally { TurnSearchTrace.Finalists = null; }
             watch.Stop();
-            TurnSearchTrace.Finalists = null;
+            Program.Require(!changed || loss >= 0 && loss <= 3, "Arena preference score bound");
             if (decision.Trace.FallbackReason != null) fallbacks++;
             trace.WriteLine(string.Join("\t", seed, swap, game.Turn, i, watch.Elapsed.TotalMilliseconds,
                 decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id, decision.Task.Target?.Card.Id,

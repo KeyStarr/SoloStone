@@ -34,11 +34,11 @@ Keep the PR in draft if the paired 95% interval extends outside ±3 percentage p
 
 The games file records wins from the subject's perspective. The moves file includes
 decision time, action and target, fallback, original score, distinct first actions within
-three points on completed safe lines, hand-size spread, style, final planner change, score
+three points on completed safe lines, hand-size spread, style, first planner preference change, score
 loss and skill guard. A planner change can be superseded by a skill mistake or validation.
 A game with a fallback is still included in the strength estimate. Check its trace separately
-before attributing any change to personality. Different engine runs can diverge even with
-the same input seed.
+before attributing any change to personality. Compare action traces with both controls disabled to
+check replay stability.
 
 For schedule analysis use the [Arena catalog benchmark](../progression/ARENA-BALANCE.md).
 The optional final argument `base` disables pairing. Run with the same catalog and 10,000
