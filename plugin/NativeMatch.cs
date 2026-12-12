@@ -964,6 +964,7 @@ public sealed class NativeMatch
                 Player2Deck = botCards,
 #if ENGINE_SOURCE
                 FormatType = classic ? FormatType.FT_CLASSIC : FormatType.FT_WILD,
+                DraftedDecks = playerDeck?.Drafted == true && opponentDeck?.Drafted == true,
 #else
                 FormatType = FormatType.FT_WILD,
 #endif

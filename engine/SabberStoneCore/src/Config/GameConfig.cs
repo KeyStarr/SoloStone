@@ -120,6 +120,9 @@ namespace SabberStoneCore.Config
 		/// </summary>
 		/// <value><see cref="FormatType"/></value>
 		public FormatType FormatType { get; set; } = FormatType.FT_STANDARD;
+        // An Arena match uses drafted lists. Classic format and class restrictions still apply.
+        public bool DraftedDecks { get; set; }
+
 
 		/// <summary>
 		/// Gets or sets the deck of the player with index 1.</summary>

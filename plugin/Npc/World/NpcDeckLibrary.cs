@@ -136,7 +136,7 @@ public sealed class NpcDeckLibrary
         if (entry == null) throw new ArgumentNullException(nameof(entry));
         var deck = new LocalDeck(entry.Id, entry.Name, entry.Hero, string.IsNullOrEmpty(opponentName) ? entry.Name : opponentName,
             "NPC library deck " + entry.Id + " v" + entry.Version, StyleFor(entry.Tags.Archetype), new string[0],
-            entry.ExpandedCardIds().ToArray(), entry.Source?.Url, classic: entry.IsClassic);
+            entry.ExpandedCardIds().ToArray(), entry.Source?.Url, classic: entry.IsClassic, drafted: entry.Admission == "arena");
         if (entry.Sideboards.Count != 0)
             deck.WithSideboards(entry.Sideboards.Select(board => new LocalSideboard { Source = board.Owner,
                 Cards = board.Cards.SelectMany(card => Enumerable.Repeat(card.Id, card.Count)).ToList() }), true);

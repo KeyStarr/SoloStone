@@ -208,6 +208,30 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         controls[button] = id;
     }
 
+    protected override void LayoutMenu()
+    {
+        // Native Show hides each cached plank. Lay out and fit them as the save picker does.
+        var container = m_menu.m_buttonContainer;
+        container.ClearSlices();
+        foreach (var row in rows) {
+            row.gameObject.SetActive(true);
+            container.AddSlice(row.gameObject, Vector3.zero, Vector3.zero, false, true, false, false);
+        }
+        container.UpdateSlices();
+        LayoutMenuBackground();
+        var camera = CameraUtils.FindFirstByLayerMask(1 << m_menu.gameObject.layer);
+        if (camera == null || rows.Count == 0) return;
+        var bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
+        float unit = DeckLayout.ScreenRect(rows[0].gameObject, camera).height;
+        if (bounds.width <= 0 || bounds.height <= 0 || unit <= 0) return;
+        var fit = ProfileMenuGeometry.Place(Screen.width, Screen.height, unit, bounds.width, bounds.height);
+        m_menu.transform.localScale *= fit.Scale;
+        bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
+        float depth = camera.WorldToScreenPoint(m_menu.transform.position).z;
+        m_menu.transform.position += camera.ScreenToWorldPoint(new Vector3(fit.CenterX, fit.CenterY, depth))
+            - camera.ScreenToWorldPoint(new Vector3(bounds.center.x, bounds.center.y, depth));
+    }
+
     public override void Show(bool playSound = true)
     {
         if (shown) return;

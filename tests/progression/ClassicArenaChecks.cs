@@ -85,6 +85,10 @@ internal static class ClassicArenaChecks
                 "a drafted Classic deck is 30 VAN_ cards");
             var deck = LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(view.RunId), view.HeroCardId, view.Deck, classic: true);
             Check(deck.IsClassic && deck.Build().Count == 30, "the Classic run's deck builds as a Classic deck");
+            var repeats = Enumerable.Repeat(view.Deck[0], 30).ToArray();
+            Check(LocalDecks.ArenaDeckFor(deck.Id, view.HeroCardId, repeats, classic: true).Build().Count == 30,
+                "drafted Classic decks may exceed constructed copy limits");
+            Reject(() => new LocalDeck("constructed", view.HeroCardId, repeats, classic: true).Build(), "constructed copy limits");
             Reject(() => LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(view.RunId), view.HeroCardId, view.Deck).Build(),
                 "the same list outside Classic format");
             int classicPacks = Packs(profile, FairPackRules.Classic);
