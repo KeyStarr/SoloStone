@@ -155,6 +155,7 @@ internal sealed class TurnBeam : INodeJob
     private readonly Func<FairBotState, double> evaluate;
     private readonly DeckPlanEvaluator plan;
     private readonly GoldenPublicInputs inputs;
+    private readonly ArenaPlay arena;
     private readonly bool endTurn, dedupe, prune, release, defensiveDiversity, allocation, faceTie, faceCounts;
     private readonly long rootEnemyLife;
     private readonly HashSet<int> rootFriendlyMinions;
@@ -186,8 +187,9 @@ internal sealed class TurnBeam : INodeJob
     internal TurnBeam(FairBotState state, Func<FairBotState, double> evaluate, int cap, int width,
         bool endTurn, DeckPlanEvaluator plan = null, GoldenPublicInputs inputs = null, bool dedupe = false, bool prune = false,
         BotAction firstAction = null, IEnumerable<int> heldSources = null, bool defensiveDiversity = false, bool attackAllocation = false,
-        bool faceTieBreak = false)
+        bool faceTieBreak = false, ArenaPlay arena = null)
     {
+        this.arena = arena;
         allocation = attackAllocation && !endTurn && state.Facts.Opponent.Board.Count > 0;
         faceTie = faceTieBreak && !endTurn;
         if (faceTie) {
@@ -371,12 +373,14 @@ internal sealed class TurnBeam : INodeJob
         if (selected.Type == PlayerTaskType.CHOOSE && plan != null) {
             var before = node.State.Facts.Own.Hand.Select(c => c.EntityId).ToArray();
             var added = child.Facts.Own.Hand.Where(c => !before.Contains(c.EntityId)).ToArray();
-            line.Preference += added.Sum(c => plan.DiscoverBonus(c.CardId, inputs?.DiscoverSource));
+            double Bonus(string id) => plan.DiscoverBonus(id, inputs?.DiscoverSource)
+                + (arena?.DiscoverBonus(id, inputs?.DiscoverSource) ?? 0);
+            line.Preference += added.Sum(c => Bonus(c.CardId));
             if (added.Length == 0 && inputs != null) {
                 string text = selected.ToString(); string choice = text.Substring(text.LastIndexOf(':') + 1);
                 int id;
                 if (int.TryParse(choice, out id)) line.Preference += inputs.Offered.Where(o => o.Key == id)
-                    .Sum(o => plan.DiscoverBonus(o.Value, inputs.DiscoverSource));
+                    .Sum(o => Bonus(o.Value));
             }
         }
         bool ends = !child.CanExpand || selected.Type == PlayerTaskType.END_TURN;
@@ -654,7 +658,7 @@ public sealed class TurnPlannerJob : INodeJob
         Func<FairBotState, double> score = GoldenAblation.LegacyEval ? (Func<FairBotState, double>)(s => s.Evaluate()) : s => s.Evaluate(evaluator);
         beam = new TurnBeam(state, score, own, GoldenAblation.OwnBeamWidth > 0 ? GoldenAblation.OwnBeamWidth : profile.Budget.OwnBeamWidth, false, evaluator, inputs, profile.Budget.Dedupe,
             profile.Budget.Brain != null && profile.Budget.Brain.Prune, firstAction, heldSources,
-            (normalReplyLimit > 2 || refit && this.cap >= 3 * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"));
+            (normalReplyLimit > 2 || refit && this.cap >= 3 * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
         Result = new PlannedTurn { Value = state.Evaluate(evaluator), Stop = SearchStop.Nodes };
     }
     // Fewer samples of an unchanged reply beat no reply: K4/R160 agreed with K14 on the diagnosed position, and K1 swung

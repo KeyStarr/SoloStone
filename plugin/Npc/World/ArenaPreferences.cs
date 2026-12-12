@@ -34,7 +34,7 @@ internal sealed class ArenaPreferences
     private readonly Dictionary<ArenaStyle, ArenaPlay> hints = new Dictionary<ArenaStyle, ArenaPlay>();
     internal ArenaPlay For(ArenaStyle style) => style == ArenaStyle.Neutral ? null : hints[style];
 
-    internal ArenaPreferences(NpcDeckEntry deck, double? synergy, string leader)
+    internal ArenaPreferences(NpcDeckEntry deck, double? synergy, string leader, string[] supports)
     {
         var cards = deck.ExpandedCardIds().Select(id => Cards.FromId(id)).Where(c => c != null).ToArray();
         var minions = cards.Where(c => c.Type == CardType.MINION).ToArray();
@@ -46,10 +46,24 @@ internal sealed class ArenaPreferences
         int discover = generators.Length;
         hints[ArenaStyle.Tempo] = new ArenaPlay(ArenaStyle.Tempo, Array.Empty<string>());
         hints[ArenaStyle.Control] = new ArenaPlay(ArenaStyle.Control, Array.Empty<string>());
-        hints[ArenaStyle.Discover] = new ArenaPlay(ArenaStyle.Discover, generators.Select(c => c.Id));
-        hints[ArenaStyle.Tribal] = new ArenaPlay(ArenaStyle.Tribal,
-            minions.Where(c => tribe != null && c.IsRace(tribe.Key)).Select(c => c.Id));
-        hints[ArenaStyle.Brewer] = new ArenaPlay(ArenaStyle.Brewer, leader == null ? Array.Empty<string>() : new[] { leader });
+        var members = minions.Where(c => tribe != null && c.IsRace(tribe.Key)).Select(c => c.Id).ToArray();
+        string name = tribe?.Key == Race.MECHANICAL ? "Mech" : tribe?.Key.ToString();
+        var payoffs = cards.Where(c => name != null && (c.Text ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+            .Select(c => c.Id);
+        hints[ArenaStyle.Tribal] = new ArenaPlay(ArenaStyle.Tribal, members, payoffs);
+        hints[ArenaStyle.Brewer] = new ArenaPlay(ArenaStyle.Brewer, supports,
+            leader == null ? Array.Empty<string>() : new[] { leader });
+        // Only static definitions of the offered cards and this NPC's own deck inform the tie break.
+        double Offer(string id)
+        {
+            var card = Cards.FromId(id);
+            if (card == null) return 0;
+            if (supports.Contains(id) || id == leader || tribe != null && tribe.Count() >= 5 && card.IsRace(tribe.Key)) return 1;
+            var roles = CardRoleClassifier.Classify(id).Auto;
+            if (early < 6 && card.Cost <= 2 && card.Type == CardType.MINION) return 1;
+            return (roles & (AutoRole.Removal | AutoRole.Draw | AutoRole.Taunt)) != 0 ? .5 : 0;
+        }
+        hints[ArenaStyle.Discover] = new ArenaPlay(ArenaStyle.Discover, generators.Select(c => c.Id), null, Offer);
         // Keep even an off-style pairing possible. Centers reflect the shipped catalog.
         double Weight(double delta, double range = .25) => 1 + range * Math.Max(-1, Math.Min(1, delta));
         fit = new[] { 1.0, Weight((early - 6.5) / 2), Weight((late - early + 2) / 3.0),

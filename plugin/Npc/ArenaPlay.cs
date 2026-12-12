@@ -9,13 +9,20 @@ internal enum ArenaStyle { Neutral, Tempo, Control, Tribal, Discover, Brewer }
 internal sealed class ArenaPlay
 {
     internal ArenaStyle Style { get; }
-    private readonly HashSet<string> favored;
+    private readonly HashSet<string> favored, payoffs;
+    private readonly Func<string, double> offer;
 
-    internal ArenaPlay(ArenaStyle style, IEnumerable<string> cards)
+    internal ArenaPlay(ArenaStyle style, IEnumerable<string> cards, IEnumerable<string> rewards = null,
+        Func<string, double> offer = null)
     {
         Style = style;
         favored = new HashSet<string>(cards, StringComparer.Ordinal);
+        payoffs = new HashSet<string>(rewards ?? Array.Empty<string>(), StringComparer.Ordinal);
+        this.offer = offer;
     }
+
+    internal double DiscoverBonus(string id, string source) =>
+        offer != null && favored.Contains(source) ? offer(id) : 0;
 
     private int Preference(TurnLine line, FairFacts facts)
     {
@@ -25,8 +32,17 @@ internal sealed class ArenaPlay
             case ArenaStyle.Tempo: return 2 * face + line.BoardCount;
             case ArenaStyle.Control: return line.HandIds.Length - face;
             default:
-                return line.Actions.Count(a => a.Type == PlayerTaskType.PLAY_CARD &&
-                    facts.Own.Hand.Any(c => c.EntityId == a.Source && favored.Contains(c.CardId)));
+                bool enabled = facts.Own.Board.Any(c => favored.Contains(c.CardId));
+                int priority = 0;
+                foreach (var action in line.Actions)
+                {
+                    if (action.Type != PlayerTaskType.PLAY_CARD) continue;
+                    var card = facts.Own.Hand.FirstOrDefault(c => c.EntityId == action.Source);
+                    if (card == null) continue;
+                    if (enabled && payoffs.Contains(card.CardId)) priority += 2;
+                    if (favored.Contains(card.CardId)) { enabled = true; priority++; }
+                }
+                return priority;
         }
     }
 

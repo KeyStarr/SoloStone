@@ -73,6 +73,26 @@ public sealed class ArenaDeckCatalog
         return -1;
     }
 
+    // Use the same opening package as the drafter. Synthetic catalogs may omit the resource.
+    private static readonly Lazy<Dictionary<string, string[]>> packages = new Lazy<Dictionary<string, string[]>>(() =>
+    {
+        var result = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        using (var stream = typeof(ArenaDeckCatalog).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json"))
+        {
+            if (stream == null) return result;
+            using (var reader = new StreamReader(stream))
+            {
+                var root = NpcWorldJson.Object(NpcWorldJson.Parse(reader.ReadToEnd()));
+                foreach (object value in NpcWorldJson.List(root, "groups"))
+                {
+                    var row = NpcWorldJson.Object(value);
+                    result.Add(NpcWorldJson.Text(row, "legendary"), NpcWorldJson.Strings(row, "cards", true).ToArray());
+                }
+            }
+        }
+        return result;
+    });
+
     private readonly Dictionary<string, string> leaders;
     private readonly Dictionary<string, double> synergy;
     private readonly Dictionary<string, ArenaPreferences> preferences = new Dictionary<string, ArenaPreferences>();
@@ -81,8 +101,12 @@ public sealed class ArenaDeckCatalog
         lock (preferences)
         {
             if (!preferences.TryGetValue(deck.Id, out var traits))
-                preferences.Add(deck.Id, traits = new ArenaPreferences(deck, synergy.TryGetValue(deck.Id, out var fit) ? fit : (double?)null,
-                    leaders.TryGetValue(deck.Id, out var leader) ? leader : null));
+            {
+                leaders.TryGetValue(deck.Id, out var leader);
+                var supports = leader != null && packages.Value.TryGetValue(leader, out var ids) ? ids : Array.Empty<string>();
+                traits = new ArenaPreferences(deck, synergy.TryGetValue(deck.Id, out var fit) ? fit : (double?)null, leader, supports);
+                preferences.Add(deck.Id, traits);
+            }
             return traits;
         }
     }
