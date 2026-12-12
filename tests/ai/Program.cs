@@ -4,6 +4,12 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
+if (args.Length == 5 && args[0] == "--arena-pairs")
+{
+    ArenaPairs.Run(args[1], args[2], args[3], int.Parse(args[4]));
+    return;
+}
+
 // --audit: the dated one-off audit reproductions (tests/run.py runs them as the `ai-audit` suite); the rest are name filters.
 if (args.Length > 0 && args[0] == "--audit") { Environment.ExitCode = AuditReproTests.Run(args.Skip(1).ToArray()); return; }
 

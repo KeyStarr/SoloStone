@@ -9,6 +9,41 @@ using SabberStoneCore.Model;
 // untouched, and the Arena matchmaker (determinism, record-weighted quality buckets, no repeat within a run, no rigging).
 internal static class ArenaSuite
 {
+    // Use fixed outcomes to isolate the queue from the strength of the player and pilot.
+    internal static void Schedules(string catalog, string output, int runs)
+    {
+        var arena = ArenaDeckCatalog.Parse(File.ReadAllText(catalog));
+        var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
+        var world = NpcWorld.Generate(new NpcWorldCatalogs(arena.MergeInto(ranked),
+            SkillCatalog.Parse(Program.Data("skills-v1.json")), PersonalityCatalog.Parse(Program.Data("personalities-v1.json")),
+            NpcNotables.Parse(Program.Data("notables-v1.json")), NpcNameTables.Parse(Program.Data("names-v1.json")),
+            NpcCosmeticPool.Parse(Program.Data("cosmetics-v1.json"))));
+        var queue = new ArenaMatchmaker(world, arena, null, SyntheticNpcWorld.StubProfile);
+        using (var writer = new StreamWriter(output))
+        {
+            writer.WriteLine("level,run,wins,losses,deck,hero,bucket");
+            foreach (var level in new[] { NpcDifficulties.Easy, NpcDifficulties.Medium, NpcDifficulties.Hard })
+            {
+                for (int run = 0; run < runs; run++)
+                {
+                    var decks = new List<string>();
+                    var npcs = new List<string>();
+                    int wins = 0, losses = 0;
+                    while (wins < 12 && losses < 3)
+                    {
+                        int i = wins + losses;
+                        var e = queue.Choose(new ArenaRequest(30000 + run, i, wins, losses, decks, npcs, level));
+                        writer.WriteLine($"{level.Id},{run},{wins},{losses},{e.Deck.Id},{e.Deck.Class},{arena.BucketOf(e.Deck.Id)}");
+                        decks.Add(e.Deck.Id);
+                        npcs.Add(e.Npc.Id);
+                        if (StableSeed.Index(StableSeed.Derive(run, i), 100) < (run % 2 == 0 ? 50 : 90)) wins++;
+                        else losses++;
+                    }
+                }
+            }
+        }
+    }
+
     internal static void Run()
     {
         var personalities = PersonalityCatalog.Parse(Program.Data("personalities-v1.json"));
