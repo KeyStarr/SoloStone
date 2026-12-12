@@ -17,7 +17,17 @@ namespace SabberStoneCore.Actions
         public const GameTag SecondaryEntity = (GameTag)4029;
         public const GameTag SecondaryIndex = (GameTag)3919;
         private const GameTag ReturnPower = (GameTag)31290;
+        private const GameTag PendingRefresh = (GameTag)31291;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31290 && (int)tag <= 31293;
+
+        internal static void RequestRefresh(HeroPower power) => power[PendingRefresh] = 1;
+
+        internal static void FinishRefresh(HeroPower power)
+        {
+            if (power[PendingRefresh] == 0) return;
+            power.NativeTags.Remove(PendingRefresh);
+            power.IsExhausted = false;
+        }
 
         public static HeroPower InstallPassive(Controller controller, IEntity source, Card assembled)
         {

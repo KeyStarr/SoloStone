@@ -146,7 +146,7 @@ internal static class EvHooksRegressionProof
         foreach (bool first in new[] { false, true })
         {
             var ooze = Cards.FromId("BE_734"); var beast = Cards.FromId("CS2_172");
-            var made = Card.CreateZombeastCard(first ? ooze : beast, first ? beast : ooze, true, true);
+            var made = Card.CreateZombeastCard(first ? ooze : beast, first ? beast : ooze, eventReward: true);
             Check(made.Races.OrderBy(r => r).SequenceEqual(new[] { Race.UNDEAD, Race.BEAST }.OrderBy(r => r)), "All component produces exactly Undead Beast");
             var g = QuestLifecycleProof.Fixture(); var actor = (Minion)Entity.FromCard(g.Player1, made, zone:g.Player1.HandZone);
             foreach (var next in new[] { g.CloneExact(), Game.LoadSnapshot(g.SaveSnapshot()) })

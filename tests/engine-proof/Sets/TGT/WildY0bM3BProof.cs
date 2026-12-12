@@ -61,7 +61,7 @@ internal static class WildY0bM3BProof
         Entity.FromCard(drawer, Cards.FromId("AT_035t"), zone: drawer.DeckZone);
         Generic.Draw(drawer);
         game.DeathProcessingAndAuraUpdate();
-        Check(opponent.BoardZone.Count == 7 && opponent.BoardZone.Count(m => m.Card.Id == "AT_036t") == 1,
+        Check(opponent.BoardZone.Count == 7 && opponent.BoardZone.Count(m => m.Card.Id == "FP1_007t") == 1,
             "an Ambush drawn with a free enemy slot summons the Nerubian into it: " + string.Join(",", opponent.BoardZone.Select(m => m.Card.Id)));
         Check(drawer.BoardZone.Count == 0, "nothing is summoned for the drawer");
         Check(drawer.HandZone.SingleOrDefault() == replacement, "an Ambush with room on the enemy board still draws its replacement");
@@ -230,7 +230,7 @@ internal static class WildY0bM3BProof
             var a = Summon(p, id); var b = Summon(p, id);
             End(g);
             Play(g, p.Opponent, "CS2_032");
-            Check(p.Hero.Damage == 8 && a.Zone.Type == Zone.GRAVEYARD && b.Zone.Type == Zone.GRAVEYARD, "two Wrathguards both trigger from one Flamestrike");
+            Check(p.Hero.Damage == 10 && a.Zone.Type == Zone.GRAVEYARD && b.Zone.Type == Zone.GRAVEYARD, "two Wrathguards both trigger from one Flamestrike");
             End(g);
             p.Hero.Damage = 0;
             var last = Summon(p, id);
@@ -601,16 +601,16 @@ internal static class WildY0bM3BProof
             var first = opp.DeckZone.First(c => c.Card.Id == "AT_035t");
             int deck = opp.DeckZone.Count;
             Generic.Draw(opp, first); g.DeathProcessingAndAuraUpdate();
-            Check(p.BoardZone.Count == 1 && p.BoardZone.Single().Card.Id == "AT_036t" && p.BoardZone.Single().AttackDamage == 4 && p.BoardZone.Single().Health == 4
+            Check(p.BoardZone.Count == 1 && p.BoardZone.Single().Card.Id == "FP1_007t" && p.BoardZone.Single().AttackDamage == 4 && p.BoardZone.Single().Health == 4
                 && p.BoardZone.Single().Controller == p, "drawing an Ambush summons a 4/4 Nerubian for me");
             Check(opp.DeckZone.Count == deck - 2 && opp.HandZone.Count == 1 && opp.HandZone.All(c => c.Card.Id != "AT_035t"), "the Ambush draws a card and is not kept: deck " + opp.DeckZone.Count + " hand " + opp.HandZone.Count);
             Check(opp.BoardZone.Count == 0, "nothing is summoned for the drawer");
             Kill(g, p.BoardZone.Single());
-            Check(p.BoardZone.Count == 1 && p.BoardZone.Single().Card.Id == "AT_036", "that Nerubian's Deathrattle summons Anub'arak (shared token): " + string.Join(",", p.BoardZone.Select(m => m.Card.Id)));
+            Check(p.BoardZone.IsEmpty, "an Ambush Nerubian dies without summoning Anub'arak");
             // draw out the rest: two more Nerubians, never above seven minions
             StandardSetsProof.ParkBoard(p);
             while (opp.DeckZone.Count > 0 && g.State != State.COMPLETE) { ParkHand(opp); Generic.Draw(opp); g.DeathProcessingAndAuraUpdate(); }
-            Check(p.BoardZone.Count(m => m.Card.Id == "AT_036t") == 2, "the other two Ambushes summon two more Nerubians: " + p.BoardZone.Count);
+            Check(p.BoardZone.Count(m => m.Card.Id == "FP1_007t") == 2, "the other two Ambushes summon two more Nerubians: " + p.BoardZone.Count);
             // full board: no Nerubian, no failure
             StandardSetsProof.ParkBoard(p);
             for (int i = 0; i < 7; i++) Summon(p, Yeti);
@@ -623,7 +623,7 @@ internal static class WildY0bM3BProof
             End(g);
             var turnAmbush = Entity.FromCard(opp, Cards.FromId("AT_035t"), zone: opp.DeckZone);
             Generic.Draw(opp, turnAmbush); g.DeathProcessingAndAuraUpdate();
-            Check(p.BoardZone.Count == 1 && p.BoardZone.Single().Card.Id == "AT_036t", "an Ambush drawn on the opponent's turn works the same");
+            Check(p.BoardZone.Count == 1 && p.BoardZone.Single().Card.Id == "FP1_007t", "an Ambush drawn on the opponent's turn works the same");
             // a nearly full deck (99 cards at most) takes only what fits
             foreach (var c in opp.DeckZone.Where(c => c.Card.Id == "AT_035t").ToArray()) opp.DeckZone.Remove(c);
             while (opp.DeckZone.Count < 98) Entity.FromCard(opp, Cards.FromId(Wisp), zone: opp.DeckZone);

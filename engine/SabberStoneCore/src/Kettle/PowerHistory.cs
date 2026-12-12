@@ -31,7 +31,8 @@ namespace SabberStoneCore.Kettle
         public const GameTag SummonSourceTag = (GameTag)1254;
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
-            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
+                && !Actions.CardClassRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
 		public static PowerHistoryCreateGame CreateGame(Game game, Controller[] players)
 		{
@@ -89,7 +90,7 @@ namespace SabberStoneCore.Kettle
                 yield return new KeyValuePair<GameTag, int>(tag, controller[tag]);
         }
 
-        public static PowerHistoryResetGame ResetGame(Game game)
+        public static PowerHistoryResetGame ResetGame(Game game, bool sourceIsRewind = true)
         {
             var create = CreateGame(game, new[] { game.Player1, game.Player2 });
             foreach (var player in create.Players)
@@ -104,7 +105,7 @@ namespace SabberStoneCore.Kettle
             var retiredOptions = game.IdEntityDic.Values.Where(option => option[GameTag.PARENT_CARD] > 0
                 && game.IdEntityDic.TryGetValue(option[GameTag.PARENT_CARD], out var parent)
                 && parent.ChooseOnePlayables?.Any(active => active.Id == option.Id) != true);
-            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = true,
+            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = sourceIsRewind,
                 RetiredChooseOneIds = retiredOptions.Select(option => option.Id).ToArray() };
         }
 
@@ -227,7 +228,7 @@ namespace SabberStoneCore.Kettle
         private static readonly GameTag[] auraDerivedTags = {
             GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS,
             GameTag.ECHO, GameTag.RUSH, GameTag.IMMUNE, GameTag.HEROPOWER_DAMAGE, GameTag.CANNOT_ATTACK_HEROES,
-            GameTag.CANT_PLAY, GameTag.CANT_ATTACK
+            GameTag.CANT_PLAY, GameTag.CANT_ATTACK, GameTag.LUNAHIGHLIGHTHINT
         };
 
         private static void AddAuraDerivedTags(IPlayable playable, Dictionary<GameTag, int> tags)
@@ -1611,7 +1612,9 @@ namespace SabberStoneCore.Kettle
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_ATTACK_BUFF, proxy[GameTag.ATK] - proxy.Card.ATK));
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_HEALTH_BUFF, proxy[GameTag.HEALTH] - proxy.Card.Health));
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_TAUNT_BUFF, proxy[GameTag.TAUNT]));
-            history.Add(new PowerHistoryCthunRitual());
+            // End-of-turn activations build a separate sub-spell task list. Bind the ritual to the
+            // card carrying its FX inputs, even when this invocation creates no new enchantment.
+            history.Add(new PowerHistoryCthunRitual { Source = source.Id });
             history.Add(new PowerHistorySubSpellEnd());
         }
     }

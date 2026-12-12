@@ -164,7 +164,13 @@ public static class Canonical
         {
             // Enchantment.GetEnumerator is unimplemented; merge keys directly, read effective values for auras.
             // Missing tags read as zero; explicit zero storage is not a behavioral difference.
-            var tags = entity.Card.Tags.Keys.Concat(entity.NativeTags.Keys).Concat(AuraKeys(entity)).Distinct().OrderBy(tag => (int)tag)
+            var keys = entity.Card.Tags.Keys.Concat(entity.NativeTags.Keys).Concat(AuraKeys(entity)).Distinct();
+#if SOURCE_ENGINE
+            // Existing recorded fingerprints included this counter only in Monster Hunt.
+            if (!includeDeathrattle && entity is Controller && !game.MonsterHunt)
+                keys = keys.Where(tag => tag != SabberStoneCore.Actions.CardClassRules.NonRogueHandEntries);
+#endif
+            var tags = keys.OrderBy(tag => (int)tag)
                 .Select(tag => new KeyValuePair<GameTag, int>(tag, entity[tag])).Where(pair => pair.Value != 0)
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
             text.Append(Value(new StateEntity(entity.Id, entity.Card?.Id,

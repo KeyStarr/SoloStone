@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -22,12 +23,17 @@ namespace SabberStoneCore.Actions
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31400 && (int)tag <= 31419;
         public static bool Active(Minion m) => m.Zone == m.Controller.BoardZone && !m.ToBeDestroyed && !m.IsSilenced && !m.Untouchable;
         public static int AttackAtDeath(IPlayable source) => source[Captured] != 0 ? source[LastAttack] : (source as ICharacter)?.AttackDamage ?? source.Card.ATK;
+        private static readonly HashSet<int> DeathNeighbourObservers = new HashSet<int>();
+
+        internal static void ObserveDeathNeighbours(Card heroPower) => DeathNeighbourObservers.Add(heroPower.AssetId);
 
         internal static void CaptureBatch(Game game)
         {
             if (game.DeadMinions.Count == 0) return;
             bool observer = game.Player1.BoardZone.Concat(game.Player2.BoardZone)
                 .Any(m => m[ObserveDeathAttack] != 0 && Active(m));
+            bool observeNeighbours = DeathNeighbourObservers.Count != 0
+                && (ObservesNeighbours(game.Player1) || ObservesNeighbours(game.Player2));
             foreach (var minion in game.DeadMinions.ToArray())
             {
                 if (minion[Captured] != 0) continue;
@@ -36,7 +42,7 @@ namespace SabberStoneCore.Actions
                     minion[LastAttack] = minion.AttackDamage;
                     minion[Captured] = 1;
                 }
-                if (minion[PositionAnchor] != 0 && !minion.IsSilenced)
+                if (observeNeighbours || minion[PositionAnchor] != 0 && !minion.IsSilenced)
                 {
                     game[PositionAnchor] = 1;
                     minion[Anchor] = minion.ZonePosition + 1;
@@ -47,10 +53,19 @@ namespace SabberStoneCore.Actions
             foreach (var victim in game.DeadMinions.Where(m => m[PendingTracker] != 0).OrderBy(m => m[FatalOrdinal]).ToArray())
             {
                 if (game.IdEntityDic.TryGetValue(victim[PendingTracker], out var tracker))
-                    PayloadRules.StoreCard(tracker, KillKey, victim.Card);
+                {
+                    // The Frozen Throne printing exposes one Trapped Soul enchantment per victim.
+                    if (tracker is Weapon weapon && weapon.Card.Id == "ICC_314t1")
+                        Generic.AddEnchantmentBlock(game, Cards.FromId("ICC_314t1e"), weapon, weapon, victim.Id, entityId: victim.Id);
+                    else
+                        PayloadRules.StoreCard(tracker, KillKey, victim.Card);
+                }
                 victim.NativeTags.Remove(PendingTracker);
             }
         }
+
+        private static bool ObservesNeighbours(Controller player) =>
+            player.Hero?.HeroPower is HeroPower power && DeathNeighbourObservers.Contains(power.Card.AssetId);
 
         internal static void RecordFatal(Minion victim, IPlayable source, bool combat)
         {

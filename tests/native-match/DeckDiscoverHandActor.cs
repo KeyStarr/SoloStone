@@ -25,7 +25,7 @@ internal static partial class Program
     {
         LegacyTrackingOffers();
         var failures = new List<string>();
-        foreach (string cardId in new[] { "EDR_856", "CORE_DS1_184", "JAIL_734", "TLC_515", "TIME_701" })
+        foreach (string cardId in new[] { "EDR_856", "CORE_DS1_184", "DS1_184", "JAIL_734", "TLC_515", "TIME_701" })
         foreach (bool opponent in new[] { false, true })
         foreach (bool fullHand in cardId == "EDR_856" ? new[] { false, true } : new[] { false })
         {
@@ -209,25 +209,25 @@ internal static partial class Program
         var owner = match.Game.Player1;
         Check(ReferenceEquals(match.ActiveEncounter, encounter), "legacy Tracking uses the Dungeon Run encounter");
         var tracking = owner.HandZone.Single(card => card.Card.Id == "DS1_184");
-        var top = owner.DeckZone.Reverse().Take(3).ToArray();
+        int deckBefore = owner.DeckZone.Count;
         var options = capture.Last<AllOptions>(14);
         int play = options.Options.FindIndex(option => option.MainOption?.Id == tracking.Id);
-        Check(play >= 0, "legacy Tracking is playable");
-        int playStart = capture.Packets.Count;
+        Check(play >= 0, "Tracking is playable in Dungeon Run");
         match.SendOption(options.Id, play, 0, -1, 0);
-        HandDeliveredChoiceWire(capture, match, owner, "legacy Tracking", top, pick: 1, fullHand: false, playStart);
-        Console.WriteLine("PASS legacy Tracking presents three named choices and delivers the selected card");
+        var choice = capture.Last<EntityChoices>(17);
+        Check(choice.ChoiceType == 2 && choice.CountMin == 1 && choice.CountMax == 1 && choice.Entities.Count == 3,
+            "modern Tracking in Dungeon Run offers three Discover choices from the deck");
+        match.SendChoices(choice.Id, new List<int> { choice.Entities[1] });
+        Check(owner.Choice == null && owner.DeckZone.Count == deckBefore - 1,
+            "modern Tracking in Dungeon Run draws the chosen card and keeps the other deck cards");
+        Console.WriteLine("PASS modern Tracking in Dungeon Run offers three Discover choices and keeps unchosen cards");
 
-        // The same wire contract for the sibling shapes: a deck too small to fill the choice, a full hand that burns
-        // the delivery, Master's Call's Discover-from-deck, and the Classic printing of the same card.
-        string[] pool = { "EX1_536", "CS2_119", "DS1_185" };
-        HandDeliveredSetasideScenario("Tracking one-card deck", "DS1_184", pool.Take(1).ToArray(), fullHand: false);
-        HandDeliveredSetasideScenario("Tracking two-card deck", "DS1_184", pool.Take(2).ToArray(), fullHand: false);
-        HandDeliveredSetasideScenario("Tracking full hand", "DS1_184", pool, fullHand: true);
+        // Hand-delivered SETASIDE choice wire contract: Master's Call and Classic Tracking (VAN_DS1_184, including
+        // short decks and full hand inside its isolated synthetic Classic process).
         HandDeliveredSetasideScenario("Master's Call non-all-Beast", "TRL_339",
             new[] { "CS2_182", "CS2_182", "CS2_200" }, fullHand: false);
         VanTrackingChildRun();
-        Console.WriteLine("PASS hand-delivered SETASIDE choices: short decks, full hand, Master's Call, Classic printing");
+        Console.WriteLine("PASS hand-delivered SETASIDE choices: Master's Call and Classic VAN_DS1_184 (normal, short decks, full hand)");
     }
 
     // A GENERAL choice answered into HAND whose offers are deck cards the source itself moved to SETASIDE (legacy
@@ -362,9 +362,12 @@ internal static partial class Program
             ClassicCompatibility.Disable("synthetic catalog: classic profile features are not under test here");
             var printing = Cards.FromId("VAN_DS1_184");
             Check(printing.Implemented, "synthetic catalog binds VAN_DS1_184 to the base Tracking power");
-            HandDeliveredSetasideScenario("classic VAN Tracking", "VAN_DS1_184",
-                new[] { "CS2_182", "CS2_200", "CS2_118" }, fullHand: false);
-            Console.WriteLine("PASS classic VAN_DS1_184 Tracking presents named choices through proxies");
+            string[] pool = { "CS2_182", "CS2_200", "CS2_118" };
+            HandDeliveredSetasideScenario("classic VAN Tracking", "VAN_DS1_184", pool, fullHand: false);
+            HandDeliveredSetasideScenario("classic VAN Tracking one-card deck", "VAN_DS1_184", pool.Take(1).ToArray(), fullHand: false);
+            HandDeliveredSetasideScenario("classic VAN Tracking two-card deck", "VAN_DS1_184", pool.Take(2).ToArray(), fullHand: false);
+            HandDeliveredSetasideScenario("classic VAN Tracking full hand", "VAN_DS1_184", pool, fullHand: true);
+            Console.WriteLine("PASS classic VAN_DS1_184 Tracking presents named choices through proxies (3, 2, 1 cards and full hand)");
         }
         finally { File.Delete(path); }
     }

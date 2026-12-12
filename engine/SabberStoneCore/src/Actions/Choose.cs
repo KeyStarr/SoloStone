@@ -70,6 +70,18 @@ namespace SabberStoneCore.Actions
 				switch (c.Choice.ChoiceAction)
 				{
 					case ChoiceAction.HAND:
+						if (playable.Zone == c.DeckZone && g.IdEntityDic.TryGetValue(c.Choice.SourceId, out var handChoiceSource)
+							&& handChoiceSource.Card.Id == "DS1_184")
+						{
+							foreach (int id in c.Choice.Choices)
+							{
+								IPlayable rejected = g.IdEntityDic[id];
+								if (id != choice && rejected.Zone == c.DeckZone)
+									c.SetasideZone.Add(c.DeckZone.Remove(rejected));
+							}
+							Draw(c, playable);
+							break;
+						}
 						if (gifted && playable.Zone == c.DeckZone)
                         {
                             Draw(c, playable);
@@ -97,6 +109,12 @@ namespace SabberStoneCore.Actions
 						RemoveFromZone(c, playable);
 						if (c.Choice.HistoryOptionResolution) ResolveSpellOption(c, g, (Spell)playable);
 						else CastSpell.Invoke(c, g, playable as Spell, null, 0);
+						break;
+
+					case ChoiceAction.PUT_SECRET:
+						if (playable is Spell secret && secret.IsSecret && !c.SecretZone.IsFull &&
+							!c.SecretZone.HasSameCard(secret.Card) && RemoveFromZone(c, secret))
+							ComplexTask.PlaceSecret(secret);
 						break;
 
 					case ChoiceAction.SPELL_RANDOM:
@@ -199,6 +217,9 @@ namespace SabberStoneCore.Actions
 					case ChoiceAction.STACK:
 						c.Choice.AddToStack(choice);
 						break;
+					case ChoiceAction.RUN_PASSIVE:
+						StartOfGameRules.ApplyChosenPassive(playable);
+						break;
 					case ChoiceAction.KAZAKUS:
 						//c.Choice.Choices.Where(p => p != choice).ToList().ForEach(p =>
 						//{
@@ -230,24 +251,20 @@ namespace SabberStoneCore.Actions
 						break;
 
 					case ChoiceAction.BUILDABEAST:
-						//if (c.Choice.ChoiceQueue.Count == 0)
-						if (c.Choice.NextChoice == null)
-						{
-							bool storm = g.IdEntityDic[c.Choice.SourceId].Card.Id == "TLC_EVENT_400";
-							Card firstCard = g.IdEntityDic[c.Choice.LastChoice].Card;
-							Card secondCard = playable.Card;
-							Card zombeastCard = Card.CreateZombeastCard(in firstCard, in secondCard, g.History, storm);
-                            IPlayable zombeast = storm ? Entity.FromCard(c, zombeastCard, new EntityData { [GameTag.ZONE] = (int)Zone.HAND,
-                                [GameTag.CREATOR] = c.Choice.SourceId, [GameTag.DISPLAYED_CREATOR] = c.Choice.SourceId }) : Entity.FromCard(in c, in zombeastCard);
-                            if (storm) CostRules.AddModifier((Playable)zombeast, EffectOperator.SUB, 3);
-                            else zombeast[GameTag.DISPLAYED_CREATOR] = playable[GameTag.DISPLAYED_CREATOR];
-
-							AddHandPhase.Invoke(c, zombeast);
-							break;
-						}
-						else
-							break;
-
+					{
+						if (c.Choice.LastChoice == 0) break;
+						int sourceId = c.Choice.SourceId;
+						bool storm = g.IdEntityDic[sourceId].Card.Id == "TLC_EVENT_400";
+						Card zombeastCard = Card.CreateZombeastCard(g.IdEntityDic[c.Choice.LastChoice].Card, playable.Card, storm);
+						var zombeast = storm
+							? Entity.FromCard(c, zombeastCard, new EntityData { [GameTag.ZONE] = (int)Zone.HAND,
+								[GameTag.CREATOR] = sourceId, [GameTag.DISPLAYED_CREATOR] = sourceId })
+							: Entity.FromCard(c, zombeastCard);
+						if (storm) CostRules.AddModifier((Playable)zombeast, EffectOperator.SUB, 3);
+						else zombeast[GameTag.DISPLAYED_CREATOR] = playable[GameTag.DISPLAYED_CREATOR];
+						AddHandPhase.Invoke(c, zombeast);
+						break;
+					}
 
 					default:
 						throw new NotImplementedException();
@@ -381,7 +398,8 @@ namespace SabberStoneCore.Actions
 					SourceId = source.Id
 				};
 				// Modern Tracking uses real deck entities; its frozen legacy recipe is not Discover.
-				if (type == ChoiceType.GENERAL && action == ChoiceAction.STACK && source.Card.AssetId == 69545)
+				if (type == ChoiceType.GENERAL && action == ChoiceAction.STACK &&
+					(source.Card.AssetId == 69545 || source.Card.Id == "DS1_184"))
 					c.Game.Facts.MarkDiscover(c.Choice);
 				return true;
 			};

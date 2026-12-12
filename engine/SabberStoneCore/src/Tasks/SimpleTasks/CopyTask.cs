@@ -28,14 +28,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		private readonly int _amount;
 		private readonly bool _addToStack;
 		private readonly bool _toOpponent;
+		private readonly string _entryEnchantment;
 
-		public CopyTask(EntityType type, Zone targetZone, int amount = 1, bool addToStack = false, bool toOpponent = false)
+		public CopyTask(EntityType type, Zone targetZone, int amount = 1, bool addToStack = false, bool toOpponent = false,
+			string entryEnchantment = null)
 		{
 			_entityType = type;
 			_amount = amount;
 			_zoneType = targetZone;
 			_addToStack = addToStack;
 			_toOpponent = toOpponent;
+			_entryEnchantment = entryEnchantment;
 		}
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
@@ -54,6 +57,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				return TaskState.STOP;
 
 			List<IPlayable> result = addToStack ? new List<IPlayable>() : null;
+			Action<IPlayable> initialize = null;
+			if (_entryEnchantment != null)
+			{
+				var creator = (IPlayable)source;
+				var enchantment = Cards.FromId(_entryEnchantment);
+				initialize = copy => Generic.AddEnchantmentBlock(copy.Game, enchantment, creator, copy);
+			}
 
 			if (_entityType == EntityType.STACK)
 			{
@@ -64,7 +74,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				{
 					for (int i = 0; i < amount; i++)
 					{
-						IPlayable copied = Generic.Copy(in c, in source, in p, zone);
+						IPlayable copied = Generic.Copy(in c, in source, in p, zone, initialize: initialize);
 						if (addToStack)
 							result.Add(copied);
 
@@ -123,7 +133,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 				for (int i = 0; i < amount; i++)
 				{
-					IPlayable copied = Generic.Copy(in c, in source, in toBeCopied, zone, deathrattle);
+					IPlayable copied = Generic.Copy(in c, in source, in toBeCopied, zone, deathrattle, initialize);
 
 					if (addToStack)
 						result.Add(copied);

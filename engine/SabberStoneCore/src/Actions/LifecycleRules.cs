@@ -14,7 +14,7 @@ namespace SabberStoneCore.Actions
         // Part of HealingRules' filtered range. Survives Silence, resets with the residence.
         internal const GameTag RecruitAppliedPlayer1 = (GameTag)31287;
         internal const GameTag RecruitAppliedPlayer2 = (GameTag)31289;
-        public static bool RetainActor(Card card) => card.Id == "BE_143t2e" || card.Id == "MEND_801e2" || card.Id == "CAP_800e";
+        public static bool RetainActor(Card card) => card.Id is "BE_143t2e" or "MEND_801e2" or "CAP_800e" or "GIL_614e1";
         public static int RecruitHealth(Controller owner) => 1 + (owner.AppliedEnchantments?.Count(e => e.Card.Id == "MEND_801e") ?? 0);
         internal static bool IsRecruit(IPlayable card) => card.Card.Id == "CS2_101t" || card.Card[(GameTag)3444] != 0;
 

@@ -88,7 +88,8 @@ internal static class EventTraceProof
         steps = 0;
         while (clone.State != State.COMPLETE && steps++ < 2000) Advance(clone, policy);
         Check(clone.State == State.COMPLETE, "trace clone terminates");
-        string history = $"history={Canonical.Sha(Canonical.Trace(game))}\nclone={Canonical.Sha(Canonical.Trace(clone))}\n";
+        string RecordedTrace(Game value) => Canonical.History(value) + "--- FINAL STATE ---\n" + Canonical.RecordedState(value);
+        string history = $"history={Canonical.Sha(RecordedTrace(game))}\nclone={Canonical.Sha(RecordedTrace(clone))}\n";
         return trace ? string.Join('\n', recorder.Lines) + "\n--- CLONE ---\n" +
             string.Join('\n', cloneRecorder.Lines) + "\n" + history : history;
     }

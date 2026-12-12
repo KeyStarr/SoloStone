@@ -149,11 +149,42 @@ internal static class DungeonRunActiveTreasuresProof
             && SabberStoneCore.Actions.RunDeckRules.Of(amulet.Player2).Count == 0, "Amulet of Domination: taken, added to the Dungeon Deck");
     }
 
+    private static void WondrousWandDraws()
+    {
+        foreach (bool fullHand in new[] { false, true })
+        {
+            var game = Fight();
+            var player = game.Player1;
+            var wand = Add(player, "LOOT_998l");
+            string[] top = fullHand
+                ? new[] { "EX1_124", "GVG_056t", "CS2_200" }
+                : new[] { "EX1_124", "LOOT_026e", "CS2_182", "CS2_200" };
+            var draws = top.Select(id => Entity.FromCard(player, Cards.FromId(id))).ToArray();
+            foreach (var card in draws.Reverse()) player.DeckZone.Add(card);
+            while (fullHand && !player.HandZone.IsFull) Add(player, "CS2_182");
+            int deckBefore = player.DeckZone.Count;
+            int damageBefore = player.Hero.Damage;
+            PlayEntity(game, player, wand);
+            Check(draws[0].Zone == player.HandZone && draws[0].Cost == 0 &&
+                player.DeckZone.Count == deckBefore - draws.Length, "Wand discounts its first direct draw and removes the expected number of cards");
+            if (fullHand)
+                Check(draws.Skip(1).All(card => card.Zone == player.GraveyardZone && card.Cost == card.Card.Cost) &&
+                    player.Hero.Damage == damageBefore && player.HandZone.IsFull,
+                    "a burned Mine and third draw keep their printed cost, and the Mine deals no damage or extra draw");
+            else
+                Check(player.BoardZone.Any(card => card.Card.Id == "LOOT_026t") &&
+                    draws[2].Zone == player.HandZone && draws[2].Cost == draws[2].Card.Cost &&
+                    draws[3].Zone == player.HandZone && draws[3].Cost == 0,
+                    "the Ambush casts and supplies its own undiscounted replacement between Wand's direct draws");
+        }
+    }
+
     [GroupProof("dungeon-run-active-treasures")]
     internal static void Run()
     {
         RunScaled();
         Combined();
+        WondrousWandDraws();
 
         // Bag of Coins: a hand full of Coins.
         Game coins = Fight();

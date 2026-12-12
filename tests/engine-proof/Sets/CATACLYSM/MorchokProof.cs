@@ -55,8 +55,8 @@ internal static class MorchokProof
             && p.DiscardedEntities.Count == discards && p.Hero.Fatigue == fatigue, "burns keep budget and consume remaining deck without discard/fatigue");
         Reset(p); Deck(p, "CS2_029", "CS2_200", "CS2_182", "CS2_182");
         var apprentice = Summon(p, "EX1_608"); Play(g, p, id);
-        Core2026Proof.Check(p.HandZone.Select(c => c.Cost).SequenceEqual(new[] { 0, 0, 3 })
-            && p.DeckZone.Count == 1, "current hand-entry cost under aura consumes 3 then 6 then 1: "
+        Core2026Proof.Check(p.HandZone.Select(c => c.Cost).SequenceEqual(new[] { 1, 0, 2 })
+            && p.DeckZone.Count == 1, "Apprentice keeps Fireball at one, so Morchok spends two, six and two: "
                 + string.Join(",", p.HandZone.Select(c => c.Card.Id + ":" + c.Cost)) + " deck=" + p.DeckZone.Count);
         apprentice.Silence(); g.DeathProcessingAndAuraUpdate();
         Core2026Proof.Check(p.HandZone.First().Cost == 1, "aura removal exposes permanent reduction rather than a permanent zero SET");

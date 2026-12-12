@@ -118,7 +118,10 @@ namespace SoloStone
     public static class FsOps
     {
         public static void DeleteTree(string path) {
-            if(File.Exists(path)) { Safety.NoLinks(path); File.Delete(path); return; }
+            // #493: a top-level file a player or another tool marked read-only (client.config, #186) must not stop
+            // an uninstall — Windows refuses to delete a read-only file, so clear the attribute first, exactly as
+            // the directory branch below does for every file in its tree.
+            if(File.Exists(path)) { Safety.NoLinks(path); Atomic.DeleteWritable(path); return; }
             if(!Directory.Exists(path)) return;
             Safety.NoLinks(path);
             foreach(string file in Safety.Tree(path)) { File.SetAttributes(file,FileAttributes.Normal); File.Delete(file); }

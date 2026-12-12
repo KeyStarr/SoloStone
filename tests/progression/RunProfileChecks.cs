@@ -25,6 +25,44 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
+    private static void ChooserRewards(string dir)
+    {
+        const string catalog = "data/runs";
+        string root = RepoRoot.Find(catalog + "/gil-v1.json");
+        RunDefinition Load(string id) => RunDefinition.Parse(File.ReadAllText(Path.Combine(root, catalog, id + "-v1.json")));
+        var hunt = Load("gil");
+        var dungeon = Load("loot");
+        var visible = new[] { hunt, dungeon };
+        string path = Path.Combine(dir, "chooser-rewards.xml");
+        void EarnReward(LocalProfile profile, RunDefinition definition, bool retire)
+        {
+            var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
+            profile.StartRun(engine, "MAGE", "HERO_08", 171);
+            var run = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            while (run.Offer != null) run = profile.ChooseRunReward(engine, 0);
+            if (retire) profile.RetireRun(engine);
+            else profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost);
+        }
+
+        using (var profile = new LocalProfile(path))
+        {
+            EarnReward(profile, dungeon, retire: true);
+            EarnReward(profile, hunt, retire: false);
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            RunDefinition Next(bool chooser) => profile.NextRunReward(visible, hunt, chooser, false, _ => true);
+            Check(Next(false) == null && Next(true) == dungeon,
+                "the chooser restores Dungeon Run's pending reward with Monster Hunt selected and its end banner unseen");
+            profile.MarkRunEndSeen(new RunEngine(RunAdmission.Evaluate(hunt, _ => true, _ => true)));
+            Check(Next(true) == hunt, "the chooser can present the selected adventure once its run end was seen");
+            profile.MarkRunRewardsShown(hunt, profile.UnshownRunRewards(hunt).Select(receipt => receipt.Id));
+            Check(Next(false) == null && Next(true) == dungeon, "dismissing the first chooser batch leaves the other adventure eligible");
+            profile.MarkRunRewardsShown(dungeon, profile.UnshownRunRewards(dungeon).Select(receipt => receipt.Id));
+            Check(Next(true) == null, "acknowledged chooser rewards stay dismissed");
+        }
+    }
+
     internal static void Run(string root)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
@@ -44,7 +82,10 @@ internal static class RunProfileChecks
         Check(RunRewardTable.MaximumRowAmount == LocalProfile.MaximumRunRewardAmount, "the table's raw row bound is the save's receipt amount cap");
         FightXpChecks(dir, engine);
         DraftMetadataChecks(dir);
+        MonsterHuntProfileChecks(dir);
+        ChooserRewards(dir);
         DungeonRunFeatChecks.Run(dir);
+        MonsterHuntFeatChecks.Run(dir);
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);
         // Drives a run of cls to a chosen end: bosses wins first (its offers drained), then a loss, a retire, or all eight.
         RunState EndRun(LocalProfile profile, string cls, string hero, long seed, int bosses, string end)
@@ -690,6 +731,113 @@ internal static class RunProfileChecks
             profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won, out var unowned);
             Check(unowned.PetFamily == null && unowned.PetXpAfter == 0 && profile.PetProgress.Count == 0,
                 "a pet that is equipped through All Cosmetics earns no XP without ownership");
+        }
+    }
+
+    private static void MonsterHuntProfileChecks(string dir)
+    {
+        const string json = @"{
+  ""schema"": ""solostone.run/1"",
+  ""id"": ""mh-prof"",
+  ""version"": 1,
+  ""name"": ""Monster Hunt Profile Fixture"",
+  ""source"": ""https://hearthstone.wiki.gg/wiki/Monster_Hunt"",
+  ""client"": { ""adventure"": 9911, ""mode"": 5, ""scenario"": 9912, ""wing"": 9930, ""extraWings"": [9931, 9932], ""serverKey"": 9940, ""clientKey"": 9941, ""board"": 64, ""bossCardBack"": 131 },
+  ""playerHealth"": { ""base"": 10, ""perWin"": 5 },
+  ""fight"": { ""playerFirst"": true, ""bossCoin"": false },
+  ""rounds"": [
+    { ""round"": 1, ""rewards"": [""passiveTreasure"", ""activeTreasure""] },
+    { ""round"": 2, ""rewards"": [], ""bossStartingMana"": 2 }
+  ],
+  ""classes"": [
+    { ""class"": ""WARRIOR"", ""hero"": ""BOT_238"", ""startingBoard"": [""CS2_182""], ""deck"": [""CS2_106"", ""CS2_108"", ""CS2_120""] },
+    { ""class"": ""MAGE"", ""hero"": ""HERO_08"", ""deck"": [""CS2_024"", ""CS2_029"", ""CS2_182""] }
+  ],
+  ""bosses"": [
+    { ""id"": ""boss-r1"", ""treasureDrop"": ""CS2_023"", ""hero"": ""HERO_02"", ""heroPower"": ""CS2_049"", ""rounds"": [1], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_182"", ""count"": 2 }] },
+    { ""id"": ""boss-r2"", ""hero"": ""HERO_04"", ""heroPower"": ""CS2_101"", ""rounds"": [2], ""source"": ""fixture"", ""deck"": [{ ""id"": ""CS2_120"", ""count"": 2 }] }
+  ],
+  ""buckets"": [],
+  ""treasures"": {
+    ""passive"": [""CS2_120"", ""CS2_121"", ""CS2_122""],
+    ""active"": [""CS2_023"", ""CS2_024"", ""CS2_025"", ""CS2_029""],
+    ""doubleStartingHealth"": [],
+    ""locked"": [""CS2_023""]
+  },
+  ""bonusChallenge"": {
+    ""scenario"": 9913, ""wing"": 9932, ""heroClass"": ""WARRIOR"", ""hero"": ""BOT_238"", ""heroPower"": ""CS2_102"", ""playerHealth"": 30,
+    ""playerDeck"": [{ ""id"": ""CS2_106"", ""count"": 2 }], ""bossHero"": ""HERO_07"", ""bossHeroPower"": ""CS2_056"", ""bossHealth"": 100,
+    ""bossStartingMana"": 2, ""bossDeck"": [{ ""id"": ""CS2_120"", ""count"": 2 }], ""source"": ""fixture""
+  },
+  ""cardBackRewards"": [
+    { ""when"": ""bonusChallenge"", ""cardBack"": 131, ""source"": ""fixture"" }
+  ]
+}";
+        RunDefinition def = RunDefinition.Parse(json);
+        var engine = new RunEngine(RunAdmission.Evaluate(def, Playable, Labelled));
+        string path = Path.Combine(dir, "mh-profile.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            RunState run = profile.StartRun(engine, "WARRIOR", "HERO_01", 31);
+            Check(run.Hero == "BOT_238", "guest hero override persisted at StartRun");
+            var f1 = profile.BeginRunFight(engine);
+            run = profile.ResolveRunFight(engine, f1.Id, RunFightResult.Won, out var xp1);
+            Check(xp1.Hero == "HERO_01" && xp1.ClassXpAfter == 60 && profile.ClassXp["HERO_01"] == 60,
+                "guest hero fight XP falls back to the class base hero (HERO_01)");
+            Check(profile.UnlockedRunTreasures(def).SequenceEqual(new[] { "CS2_023" }),
+                "boss TreasureDrop unlocks and persists on LocalRunSlot");
+            string pickedPassive = null;
+            while (run.Offer != null)
+            {
+                if (run.Offer.Kind == RunRewardKind.PassiveTreasure) pickedPassive = run.Offer.Options[0].Cards[0];
+                run = profile.ChooseRunReward(engine, 0);
+            }
+            var f2 = profile.BeginRunFight(engine);
+            run = profile.ResolveRunFight(engine, f2.Id, RunFightResult.Won, out _, passiveRemovals: new[] { pickedPassive });
+            Check(run.Status == RunStatus.Won && !run.Passives.Contains(pickedPassive),
+                "ResolveRunFight removes consumed passive treasures");
+            Check(!profile.BonusChallengeUnlocked(def), "bonus challenge stays locked until all classes win");
+            Reject(() => profile.BeginBonusFight(engine), "locked bonus challenge is refused");
+
+            // Win Mage run as well so bonus challenge unlocks.
+            RunState mageRun = profile.StartRun(engine, "MAGE", "HERO_08", 32);
+            Check(mageRun.UnlockedTreasures.Contains("CS2_023"), "next run inherits previously unlocked treasures");
+            while (mageRun.Status == RunStatus.Active)
+            {
+                if (mageRun.Offer != null) mageRun = profile.ChooseRunReward(engine, 0);
+                else mageRun = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            }
+            Check(profile.BonusChallengeUnlocked(def), "all classes winning unlocks the bonus challenge");
+
+            LocalBonusFight cancelled = profile.BeginBonusFight(engine);
+            Check(profile.BonusFightUnderway(def) && profile.RunFightUnderway(def), "BeginBonusFight marks bonus fight underway");
+            Reject(() => profile.BeginLaunch("mage", "warrior", 5, _ => { }), "ladder blocked while bonus fight underway");
+            profile.CancelBonusFight(def, cancelled.Id);
+            Check(!profile.BonusFightUnderway(def) && !profile.RunFightUnderway(def), "CancelBonusFight clears bonus fight marker");
+
+            LocalBonusFight interrupted = profile.BeginBonusFight(engine);
+            Check(interrupted.Spec.MissionId == 9913, "restarted bonus fight uses bonus scenario");
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            profile.RecoverInterrupted();
+            Check(!profile.BonusFightUnderway(def) && !profile.BonusChallengeDefeated(def)
+                && profile.UnlockedRunTreasures(def).SequenceEqual(new[] { "CS2_023" }),
+                "RecoverInterrupted clears interrupted bonus fight marker and preserves unlocked treasures");
+            LocalBonusFight debugWin = profile.BeginBonusFight(engine);
+            bool won = profile.ResolveBonusFight(engine, debugWin.Id, RunFightResult.Won, out var bx, debugFight: true);
+            Check(won && profile.BonusChallengeDefeated(def) && bx.Hero == "HERO_01" && bx.ClassXpAfter > bx.ClassXpBefore
+                && profile.OwnedCardBacks.Contains(131) && profile.UnshownRunCardBacks(def).SequenceEqual(new[] { 131 }),
+                "winning bonus challenge grants card back 131 and credits guest hero XP");
+            LocalProfileData ReadSave(string file)
+            {
+                using (var stream = File.OpenRead(file))
+                    return (LocalProfileData)new XmlSerializer(typeof(LocalProfileData)).Deserialize(stream);
+            }
+            Check(ReadSave(path).Runs.Single(r => r.Definition == "mh-prof").BonusDebugWin, "debug bonus win sets BonusDebugWin");
+            LocalBonusFight cleanWin = profile.BeginBonusFight(engine);
+            profile.ResolveBonusFight(engine, cleanWin.Id, RunFightResult.Won);
+            Check(!ReadSave(path).Runs.Single(r => r.Definition == "mh-prof").BonusDebugWin, "non-debug bonus win clears BonusDebugWin");
         }
     }
 }

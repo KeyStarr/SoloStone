@@ -82,7 +82,8 @@ namespace SabberStoneCore.Actions
 
         internal static Minion[] CleaveTargets(ICharacter source, ICharacter target)
         {
-            if (!(target is Minion defender) || source[Cleave] == 0 || source[GameTag.SILENCED] > 0)
+            bool cleaves = source[Cleave] != 0 || source is Hero hero && hero.Weapon != null && hero.Weapon[Cleave] != 0;
+            if (!(target is Minion defender) || !cleaves || source[GameTag.SILENCED] > 0)
                 return Array.Empty<Minion>();
             return defender.GetAdjacentMinions();
         }

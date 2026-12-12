@@ -19,13 +19,23 @@ static partial class Program
 
     // Cards the engine rewrites after load (Configure hooks) so that their text no longer says what the card file's English says.
     // A new entry here is a decision; a new mismatch outside it fails. Each is either in EngineRetailText (below) or shows English.
-    static readonly string[] EngineRewrittenText={"AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"};
+    static readonly string[] EngineRewrittenText={
+        "AT_036","AT_041","AT_051","BRM_034","CFM_690","CS2_032","DRG_403e","DS1_184",
+        "EX1_085","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","EX1_320","EX1_608","EX1_609",
+        "FP1_025","FP1_028","GVG_035","GVG_056","KAR_076","LOOT_392","LOOT_412",
+        "NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","OG_116","OG_313",
+        "UNG_028","UNG_028t","UNG_061","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_942","UNG_955","UNG_999t5","UNG_999t5e"
+    };
 
     // The part of EngineRewrittenText whose engine text is the client's current retail English (hsdata 254477, layout marks aside): the
     // locale files translate these from hsdata and list them in "retailText", keyed to the engine's English, so they read in every
-    // locale that has a text for them. The rest of EngineRewrittenText (a SoloStone rewording that matches neither build) shows English.
-    // Today every rewritten card is retail text.
-    static readonly string[] EngineRetailText=EngineRewrittenText;
+    // locale that has a text for them. The rest of EngineRewrittenText (or cards rewritten before the locale files are regenerated)
+    // shows English.
+    static readonly string[] EngineRetailText={
+        "AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248",
+        "LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t",
+        "UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
+    };
 
     static void LocalizedTextTests(string temp) {
         var originalOpen=LocalizedCardText.Open;
@@ -40,6 +50,24 @@ static partial class Program
             // Which locale the text follows.
             foreach(string none in new[]{null,"","enUS","enGB","xxYY","../x","ruru","de-DE"}) Check(LocalizedCardText.Normalize(none)==null,"English and junk follow no locale file: "+none);
             foreach(string locale in locales) Check(LocalizedCardText.Normalize(locale)==locale,"a client locale is kept: "+locale);
+
+            Check(ClassicLocaleText.Correct("VAN_EX1_536","ruRU","[x]?\nваш <b>секрет</b> +1")=="[x]?\n<b>секрет</b> +1" &&
+                ClassicLocaleText.Correct("VAN_EX1_536","zhTW","友方的<b>秘密</b> +1")=="<b>秘密</b> +1",
+                "Classic Eaglehorn Bow refers to either player's Secret");
+            Check(ClassicLocaleText.Correct("VAN_EX1_549","ruRU","Ваш зверь")=="Зверь" &&
+                ClassicLocaleText.Correct("VAN_EX1_549","jaJP","味方の獣")=="獣" &&
+                ClassicLocaleText.Correct("VAN_EX1_549","zhTW","友方野獸")=="野獸",
+                "Classic Bestial Wrath can target either player's Beast");
+            Check(ClassicLocaleText.Correct("VAN_CS2_233","jaJP","敵のミニオン\n全て")=="敵\n全て",
+                "Classic Blade Flurry also damages the enemy hero");
+            Check(ClassicLocaleText.Correct("VAN_EX1_320","enUS","Deal $3 damage")=="Deal $2 damage" &&
+                ClassicLocaleText.Correct("VAN_EX1_320","ruRU","Наносит $3 ед. урона")=="Наносит $2 ед. урона",
+                "Classic Bane of Doom keeps its 2014 2-damage text across locales");
+            Check(ClassicLocaleText.Correct("VAN_EX1_536","enUS","<b>Secret</b>")=="<b>Secret</b>" &&
+                ClassicLocaleText.Correct("EX1_536","ruRU","ваш <b>")=="ваш <b>" &&
+                ClassicLocaleText.Correct("EX1_320","enUS","$3")=="$3" &&
+                ClassicLocaleText.Correct("VAN_EX1_536","ruRU",null)==null,
+                "Classic corrections preserve other cards, locales and null text");
 
             // Resolve: the client's answer, unless it says English while Options started another language (not settled yet).
             Check(LocalizedCardText.Resolve("ruRU",null,out bool settled)=="ruRU" && settled,"the client's language wins and is settled");
@@ -93,7 +121,7 @@ static partial class Program
                 var ours=LocalizedCardText.Load(locale);
                 Check(ours!=null && ours.Count==expected.Count && expected.All(p=>ours.TryGetValue(p.Key,out var v) && v.Text==p.Value.Text && v.Key==p.Value.Key),"the plugin's reader agrees with System.Text.Json on every entry: "+locale);
             }
-            Check(JsonList(JsonDocument.Parse(File.ReadAllBytes(FactsFile("violet-hold-2026-09.ruRU.json"))).RootElement.GetProperty("tokenMismatch")).SequenceEqual(new[]{"DALA_BOSS_45h","BE_854","JAIL_515"}),"ruRU placeholder mismatches, as pinned: DALA_BOSS_45h BE_854 JAIL_515");
+            Check(JsonList(JsonDocument.Parse(File.ReadAllBytes(FactsFile("violet-hold-2026-09.ruRU.json"))).RootElement.GetProperty("tokenMismatch")).SequenceEqual(new[]{"DALA_BOSS_45h","AV_258t2","AV_281","BE_854","JAIL_515","ONY_010","ONY_014","TOY_382t","WORK_008","YOP_023"}),"ruRU placeholder mismatches, as pinned");
 
             // The real engine: a translation is only good while the engine plays the English it was made from.
             var rewritten=new SortedSet<string>(StringComparer.Ordinal); int compared=0;

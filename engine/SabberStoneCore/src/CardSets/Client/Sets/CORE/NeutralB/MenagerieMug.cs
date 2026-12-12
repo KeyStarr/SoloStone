@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = Buff("WON_141e", 3) };
         }
 
-        internal static ISimpleTask Buff(string enchantment, int maximum) => new CustomTask((g, c, s, t, stack) => {
+        internal static ISimpleTask Buff(string enchantment, int maximum, IReadOnlyList<Race> allowedTypes = null) => new CustomTask((g, c, s, t, stack) => {
             var minions = c.BoardZone.GetAll().Where(m => m.Card.Races.Count > 0).ToArray();
             var sets = new List<Minion[]>();
             int largest = 0;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             for (int mask = 1; mask < (1 << minions.Length); mask++)
             {
                 var set = minions.Where((m, i) => (mask & (1 << i)) != 0).ToArray();
-                if (set.Length > maximum || set.Length < largest || !Assignable(set, 0, 0)) continue;
+                if (set.Length > maximum || set.Length < largest || !Assignable(set, allowedTypes ?? Types, 0, 0)) continue;
                 if (set.Length > largest) { sets.Clear(); largest = set.Length; }
                 sets.Add(set);
             }
@@ -41,11 +41,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             foreach (var minion in sets[selected].OrderBy(m => m.OrderOfPlay)) ctx.GiveBuff(minion.Id, enchantment);
         });
 
-        private static bool Assignable(Minion[] set, int index, int used)
+        private static bool Assignable(Minion[] set, IReadOnlyList<Race> types, int index, int used)
         {
             if (index == set.Length) return true;
-            for (int i = 0; i < Types.Length; i++)
-                if ((used & (1 << i)) == 0 && set[index].Card.IsRace(Types[i]) && Assignable(set, index + 1, used | (1 << i))) return true;
+            for (int i = 0; i < types.Count; i++)
+                if ((used & (1 << i)) == 0 && set[index].Card.IsRace(types[i]) && Assignable(set, types, index + 1, used | (1 << i))) return true;
             return false;
         }
 

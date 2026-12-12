@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
@@ -579,23 +580,20 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DS1_184", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new FuncNumberTask(p =>
+				PowerTask = new CustomTask((g, c, s, t, stack) => {
+					if (!g.LegacyPoolReplay && !g.UnversionedRandomPoolReplay)
 					{
-						DeckZone deck = p.Controller.DeckZone;
-						if (deck.IsEmpty) return 0;
-						List<int> ids = new List<int>(3);
-						for (int i = 0; i < 3 && deck.Count != 0; i++)
-						{
-							IPlayable entity = deck.Remove(deck.TopCard);
-							ids.Add(entity.Id);
-							p.Controller.SetasideZone.Add(entity);
-						}
-
-						Actions.Generic.CreateChoice(p.Controller, p,
-							ChoiceType.GENERAL, ChoiceAction.HAND, ids);
-						return 0;
-					}))
+						Client.Core2026.Tracking.DiscoverFromDeck.Process(g, c, s, t, stack);
+						return;
+					}
+					if (c.DeckZone.IsEmpty) return;
+					var candidates = c.DeckZone.Reverse().Take(3).ToArray();
+					if (g.LegacyPoolReplay)
+						foreach (IPlayable entity in candidates)
+							c.SetasideZone.Add(c.DeckZone.Remove(entity));
+					Actions.Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.HAND,
+						candidates.Select(entity => entity.Id).ToList());
+				})
 			}));
 
 			// ----------------------------------------- SPELL - HUNTER
@@ -867,11 +865,12 @@ namespace SabberStoneCore.CardSets.Standard
 			// [CS2_032] Flamestrike - COST:7
 			// - Fac: neutral, Set: core, Rarity: free
 			// --------------------------------------------------------
-			// Text: Deal $4 damage to all enemy minions. @spelldmg
+			// Text: Deal $5 damage to all enemy minions. @spelldmg
 			// --------------------------------------------------------
 			cards.Add("CS2_032", new CardDef(new Power
 			{
-				PowerTask = new DamageTask(4, EntityType.OP_MINIONS, true)
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+					new DamageTask(g.HistoricalCardReplay ? 4 : 5, EntityType.OP_MINIONS, true).Process(g, c, s, t, stack))
 			}));
 
 			// ------------------------------------------- SPELL - MAGE

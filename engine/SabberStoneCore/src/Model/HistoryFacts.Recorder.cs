@@ -15,6 +15,7 @@ namespace SabberStoneCore.Model
 		{
 			if(ownerId!=Player1.PlayerId && ownerId!=Player2.PlayerId) throw new ArgumentOutOfRangeException(nameof(ownerId));
 			HistoryFacts=HistoryFacts.ProjectForFairView(this, ownerId, publiclyKnownHand);
+            Actions.CardClassRules.HideHandEntryCount(ownerId == Player1.PlayerId ? Player2 : Player1);
 		}
 	}
 	// The only gameplay writer. Scopes are invocation-local, never cloned or hydrated.
@@ -117,6 +118,7 @@ namespace SabberStoneCore.Model
 				? HistoryHandEntryKind.Other : HistoryHandEntryKind.Generated;
 		internal void HandEntered(IPlayable e,Zone from=Zone.INVALID)
 		{
+            Actions.CardClassRules.RecordHandEntry(e);
             var kind = HandEntryKind(e);
 			Store.Append(new HandEnteredFact(Seq,Turn,e.Controller.Id,Active,e.Id,kind,_executingSource?.Id ?? 0,_handEntity==e.Id && _handFrom!=Zone.INVALID ? _handFrom : from));
 			RecordTransfer(e);

@@ -92,7 +92,7 @@ public static class LocalDecks
 
     // The vendor engine has no definitions for these cards; source-engine proofs check this against tag 997.
     internal static readonly IReadOnlyDictionary<string, int> VendorDeckSizes = new Dictionary<string, int>(StringComparer.Ordinal) {
-        ["JAIL_430"] = 20, ["TIME_005"] = 40
+        ["JAIL_430"] = 20, ["REV_018"] = 40, ["TIME_005"] = 40
     };
 
     public static int DeckSize(IEnumerable<string> ids)

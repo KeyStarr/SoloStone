@@ -575,11 +575,19 @@ internal static class NativeAchievements
             if (!visible)
             {
                 if (changed) HideDrawerTooltip(widget);
-                if (NativeHomeUI.DrawerFeatsPresent(box)) NativeHomeUI.SyncJournalPosition(box);
+                if (NativeHomeUI.DrawerFeatsPresent(box))
+                {
+                    NativeHomeUI.SyncJournalPosition(box);
+                    // A retail refresh mid-transition hides the template between the label scans; the drawer is
+                    // still on screen, so counter it this frame instead of letting the icon pop out (#489).
+                    NativeHomeUI.ShowJournalWidget(box, null);
+                }
                 else if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)
                     widget.Hide();
                 return;
             }
+            // Settled drawer: a retail hide between label scans is countered this frame, not at the next scan.
+            NativeHomeUI.ShowJournalWidget(box, null);
             if (Time.realtimeSinceStartup < nextDrawerCheck) return;
             nextDrawerCheck = Time.realtimeSinceStartup + 0.5f;
             foreach (Clickable clickable in widget.GetComponentsInChildren<Clickable>(false))

@@ -145,7 +145,7 @@ internal static class HistorySnapshotProof
                 Entity.FromCard(g.Player1,HistoryCanonicalProof.Consumer());
                 if(!suspended) for(int i=0;i<150;i++){var body=Summon(g.Player1,"CS2_231");Kill(g,body);}
                 Kill(g,Summon(g.Player1,"JAIL_974"));
-                var composed=Card.CreateZombeastCard(Cards.FromId("CS2_182"),Cards.FromId("CS2_120"),true);
+                var composed=Card.CreateZombeastCard(Cards.FromId("CS2_182"),Cards.FromId("CS2_120"));
                 var custom=Entity.FromCard(g.Player1,composed,zone:g.Player1.HandZone);
                 PlayEntity(g,g.Player1,custom);Kill(g,(Minion)custom);
                 var death=g.HistoryFacts.Query.Deaths().Single(f=>f.EntityId==custom.Id);var def=death.Definition.Materialize();

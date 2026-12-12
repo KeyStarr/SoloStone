@@ -89,6 +89,32 @@ static partial class Program
         Installer.DeleteSaves(root,saves);
         Check(!Directory.Exists(saves) && !Directory.Exists(Path.Combine(root,"backups")),"delete-saves removes saves and backups");
         Directory.CreateDirectory(saves);
+        // #493: files another tool marked read-only (client.config is the one that happens, #186) must not stop the
+        // uninstaller with "Uninstall stopped. Your saves are kept." Windows refuses to delete a read-only file, so
+        // the removal clears the attribute on managed files first (Unix maps the attribute to a write bit).
+        string locked=Path.Combine(temp,"read-only-top-level-"+Guid.NewGuid().ToString("N")+".txt");
+        File.WriteAllText(locked,"locked"); File.SetAttributes(locked,FileAttributes.ReadOnly);
+        Check(new FileInfo(locked).IsReadOnly,"the fixture really is read-only (Unix maps the attribute to a write bit)");
+        FsOps.DeleteTree(locked);
+        Check(!File.Exists(locked),"DeleteTree clears the read-only attribute of a top-level file and deletes it");
+        string roRoot=Path.Combine(temp,"ro-root"), roClient=Path.Combine(temp,"ro","my copy");
+        File.WriteAllText(Path.Combine(saves,"profile.xml"),"keep");
+        Installer.Setup(SetupOf(source,roRoot,bundle,tested,saves,roClient));
+        foreach(string file in new[]{Path.Combine(roClient,"client.config"),Path.Combine(roClient,InstallRecord.Marker),
+            Path.Combine(roRoot,"install.json"),Path.Combine(roClient,"Hearthstone.exe")}) {
+            Check(File.Exists(file),"read-only uninstall fixture holds "+Path.GetFileName(file));
+            File.SetAttributes(file,FileAttributes.ReadOnly);
+            Check(new FileInfo(file).IsReadOnly,"the installed "+Path.GetFileName(file)+" is read-only before the uninstall");
+        }
+        Installer.Uninstall(roRoot,new string[0]);
+        Check(!Directory.Exists(roClient) && !File.Exists(Path.Combine(roRoot,"install.json")),"uninstall removes a read-only client copy and its record");
+        Check(File.ReadAllText(Path.Combine(saves,"profile.xml"))=="keep","the read-only uninstall still keeps saves");
+        // Unix deletes a write-less file anyway, so the Windows-only refusal is pinned in the source too.
+        Check(Source("Fs.cs").Contains("if(File.Exists(path)) { Safety.NoLinks(path); Atomic.DeleteWritable(path); return; }"),
+            "the file branch of DeleteTree clears the read-only attribute before deleting");
+        Check(Source("Install.cs").Contains("Atomic.DeleteWritable(marker); Directory.Delete(record.Client);")
+            && Source("Install.cs").Contains("Atomic.DeleteWritable(Path.Combine(root,\"install.json\"));"),
+            "uninstall clears read-only on its own marker and record before deleting them");
         // Cancel mid-copy: an owned stage and a pending record remain, Retry recopies, the source never changes.
         string cancelRoot=Path.Combine(temp,"cancel-root"), cancelClient=Path.Combine(temp,"cancel","copy");
         var cts=new CancellationTokenSource();
