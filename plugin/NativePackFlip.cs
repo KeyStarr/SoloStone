@@ -7,7 +7,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-// Single-pack Flip All clones the native Back plank onto the same UI layer as native Done, below the card fan.
+// Single-pack Flip All mounts a native text plank on the same UI layer as Done, below the card fan.
 // Each flip uses PackOpeningCard.ForceReveal; mass openings keep their native Reveal All and Continue controls.
 // NativeUIProbe supplies only an unacknowledged single-pack director. Failures hide this optional button.
 internal static class NativePackFlip
@@ -62,6 +62,12 @@ internal static class NativePackFlip
         bool show = sequence.ButtonVisible(director, states, paused);
         if (!show) { if (button != null && button.gameObject.activeSelf) button.gameObject.SetActive(false); return; }
         if (button == null || host != pack) { Retire(); button = Create(pack.m_BackButton); host = pack; placed = false; }
+        if (UniversalInputManager.UsePhoneUI)
+        {
+            if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(PackFlipText.ButtonLabel); }
+            if (!PlacePhone(pack)) button.gameObject.SetActive(false);
+            return;
+        }
         // Collider and camera bounds can lag a frame behind a fresh clone: stay hidden until the spot is on screen.
         if (placedWidth != Screen.width || placedHeight != Screen.height) placed = false;
         if (!placed && !(placed = Place(pack))) { button.gameObject.SetActive(false); return; }
@@ -111,13 +117,15 @@ internal static class NativePackFlip
         UIBButton clone = null;
         try
         {
-            clone = UnityEngine.Object.Instantiate(back, back.transform.parent);
+            bool phone = UniversalInputManager.UsePhoneUI;
+            clone = phone ? NativeButtonKit.CloneTextPlank(null, back.transform.parent)
+                : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = PackFlipText.ButtonObject;
             // PackOpeningDirector.OnDoneButtonLoadAttempted uses this layer recursively for its native button.
             ProfileFormKit.SetLayer(clone.gameObject, 19);
             clone.ClearEventListeners();
-            clone.SetText(PackFlipText.ButtonLabel);
-            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window (a Phone plank keeps its native width)
+            if (phone) clone.BubbleUpEvent = "";
+            NativeButtonKit.FitOrThrow(clone, PackFlipText.ButtonLabel);
             clone.gameObject.SetActive(false);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -129,6 +137,24 @@ internal static class NativePackFlip
             if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
             throw;
         }
+    }
+
+    private static bool PlacePhone(PackOpening pack)
+    {
+        UIBButton back = pack.m_BackButton;
+        Camera camera = NativeUiTree.CameraOf(button.gameObject);
+        if (camera == null || camera.WorldToScreenPoint(back.transform.position).z <= 0) return false;
+        button.transform.rotation = back.transform.rotation;
+        var obstacles = cards.Select(card => ScreenBounds(card.gameObject)).ToList();
+        if (back.gameObject.activeInHierarchy) obstacles.Add(ScreenBounds(back.gameObject));
+        foreach (float center in new[] { .59f, .77f })
+        {
+            var slot = new DeckRect(Screen.width * (center - .08f), Screen.height * .065f, Screen.width * .16f, Screen.height * .07f);
+            if (NativeButtonKit.PlacePhonePlank(button, camera, back.transform.position, slot, out DeckRect plate)
+                && PackFlipBounds.Clear(new[] { plate.X, plate.Y, plate.X + plate.Width, plate.Y + plate.Height }, obstacles, Screen.width, Screen.height))
+                return true;
+        }
+        return false;
     }
 
     // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera (overlay-aware: under the Phone
@@ -182,12 +208,13 @@ internal static class NativePackFlip
         {
             Camera camera = NativeUiTree.ProjectionCamera(box.Key, cameras);
             if (camera == null) return null;
+            var pass = NativeUiTree.PhoneRenderPassOf(box.Key);
             Bounds bounds = box.Value;
             for (int corner = 0; corner < 8; corner++)
             {
                 var world = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
                     (corner & 2) == 0 ? bounds.min.y : bounds.max.y, (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
-                Vector3 point = camera.WorldToScreenPoint(world);
+                Vector3 point = NativeUiTree.ProjectPoint(world, camera, pass);
                 if (point.z <= 0) return null;
                 left = Math.Min(left, point.x); bottom = Math.Min(bottom, point.y);
                 right = Math.Max(right, point.x); top = Math.Max(top, point.y);

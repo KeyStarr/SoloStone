@@ -36,3 +36,8 @@ with Path(sys.argv[1]).open("a") as output:
     output.write("\nstatic class DifficultySelectionHarness { internal static readonly List<string> Logs = new();\n"
                  "internal static bool Choose(bool locked, string id, Action select) {\n" + selection + "\nreturn choose(); }\n"
                  "private static class NativeProfileSelector { internal static void Log(string text) => Logs.Add(text); }\n}\n")
+
+buttons = (Path(__file__).parents[2] / "plugin/NativeButtonKit.cs").read_text()
+fit = re.search(r"^    internal static FitResult FitOrThrow\(.*?^    }", buttons, re.M | re.S).group()
+with Path(sys.argv[1]).open("a") as output:
+    output.write("\nstatic partial class ButtonFitHarness {\n" + fit + "\n}\n")

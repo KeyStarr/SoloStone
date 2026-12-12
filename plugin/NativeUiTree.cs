@@ -11,6 +11,8 @@ using UnityEngine;
 // priority, full-screen effects and render passes decide occlusion exactly as they do for a real click.
 internal static class NativeUiTree
 {
+    private static readonly MethodInfo ApplyPopupRendering =
+        (MethodInfo)NativeShop.UiBinding("Hearthstone.UI.PopupRoot", "ApplyPopupRendering");
 #if !SOLOSTONE_RELEASE
     // Fixed private API adapters for the pinned client. Missing adapters fail closed (busy / unlabelled).
     private static readonly FieldInfo MousePosition = (FieldInfo)NativeShop.UiBinding("UniversalInputManager", "m_mousePosition");
@@ -493,6 +495,31 @@ internal static class NativeUiTree
     // the physical screen (live 2026-12-13, lane 0 Phone: the picker's Play collider read 3012..3534 px of a 2560 px screen this way).
     internal static Camera CameraOf(GameObject gameObject) =>
         gameObject == null ? null : ProjectionCamera(gameObject, new Dictionary<int, Camera>());
+
+    internal static Camera PhoneOrLayerCameraOf(GameObject gameObject) => UniversalInputManager.UsePhoneUI
+        ? CameraOf(gameObject) : CameraUtils.FindFirstByLayerMask(1 << gameObject.layer);
+
+    internal static CameraOverridePass PhoneRenderPassOf(GameObject gameObject) => UniversalInputManager.UsePhoneUI
+        ? gameObject.GetComponentInParent<PopupRoot>()?.PrimaryRenderPass : null;
+
+    internal static void MountInRenderPass(GameObject child, Component anchor)
+    {
+        int layer = anchor.gameObject.layer;
+        ProfileFormKit.SetLayer(child, layer);
+        var popup = anchor.GetComponentInParent<PopupRoot>();
+        if (popup != null && popup.IsEnabled)
+        {
+            if (ApplyPopupRendering == null) throw new MissingMethodException("PopupRoot", "ApplyPopupRendering");
+            ApplyPopupRendering.Invoke(popup, new object[] { child.transform, null, true, layer, true });
+        }
+    }
+
+    internal static void MoveOnScreen(Transform node, Camera camera, CameraOverridePass pass, Vector2 from, Vector2 to)
+    {
+        Vector3 screen = ProjectPoint(node.position, camera, pass);
+        Vector2 offset = to - from;
+        node.position = UnprojectPoint(screen + new Vector3(offset.x, offset.y, 0), camera, pass);
+    }
 #if !SOLOSTONE_RELEASE
 
     private static void Project(UiElement item, List<Bounds> boxes, Camera camera, out Rect pixels, CameraOverridePass renderPass = null)
@@ -518,15 +545,12 @@ internal static class NativeUiTree
         item.W = (right - left) * 1280f / width; item.H = (top - bottom) * 720f / height;
     }
 
+#endif
+
     internal static Vector3 ProjectPoint(Vector3 world, Camera camera, CameraOverridePass renderPass)
     {
-        if (ReferenceEquals(renderPass, null) || (renderPass.toOverride & (CameraOverridePass.OverrideFlags.ProjectionMatrix
-            | CameraOverridePass.OverrideFlags.ViewMatrix)) == 0) return camera.WorldToScreenPoint(world);
+        if (!PopupMatrices(camera, renderPass, out var view, out var projection)) return camera.WorldToScreenPoint(world);
         // PopupRoot renders perspective pages with per-pass matrices; the shared UI camera stays orthographic.
-        var view = (renderPass.toOverride & CameraOverridePass.OverrideFlags.ViewMatrix) != 0
-            ? renderPass.viewMatrixOverride : camera.worldToCameraMatrix;
-        var projection = (renderPass.toOverride & CameraOverridePass.OverrideFlags.ProjectionMatrix) != 0
-            ? renderPass.projectionOverride : camera.projectionMatrix;
         Vector4 eye = view * new Vector4(world.x, world.y, world.z, 1);
         Vector4 clip = projection * eye;
         if (clip.w <= 0) return new Vector3(0, 0, -1);
@@ -535,6 +559,31 @@ internal static class NativeUiTree
             viewport.y + (clip.y / clip.w + 1) * .5f * viewport.height, -eye.z);
     }
 
+    // Invert the rendered viewport at the original eye depth, so moving a popup control in screen pixels preserves its depth.
+    internal static Vector3 UnprojectPoint(Vector3 screen, Camera camera, CameraOverridePass renderPass)
+    {
+        if (!PopupMatrices(camera, renderPass, out var view, out var projection)) return camera.ScreenToWorldPoint(screen);
+        Rect viewport = camera.pixelRect;
+        float x = 2 * (screen.x - viewport.x) / viewport.width - 1;
+        float y = 2 * (screen.y - viewport.y) / viewport.height - 1;
+        Matrix4x4 inverse = projection.inverse;
+        Vector4 a = inverse * new Vector4(x, y, -.5f, 1), b = inverse * new Vector4(x, y, .5f, 1);
+        Vector3 near = new Vector3(a.x, a.y, a.z) / a.w, far = new Vector3(b.x, b.y, b.z) / b.w;
+        Vector3 eye = Vector3.LerpUnclamped(near, far, (-screen.z - near.z) / (far.z - near.z));
+        return view.inverse.MultiplyPoint3x4(eye);
+    }
+
+    private static bool PopupMatrices(Camera camera, CameraOverridePass pass, out Matrix4x4 view, out Matrix4x4 projection)
+    {
+        var overrides = ReferenceEquals(pass, null) ? (CameraOverridePass.OverrideFlags)0 : pass.toOverride;
+        bool customView = (overrides & CameraOverridePass.OverrideFlags.ViewMatrix) != 0;
+        bool customProjection = (overrides & CameraOverridePass.OverrideFlags.ProjectionMatrix) != 0;
+        view = customView ? pass.viewMatrixOverride : customProjection ? camera.worldToCameraMatrix : default;
+        projection = customProjection ? pass.projectionOverride : customView ? camera.projectionMatrix : default;
+        return customView || customProjection;
+    }
+
+#if !SOLOSTONE_RELEASE
     // Playwright's "receives events": the element must be what a click at one of these points would hit.
     private static void HitTest(UiElement item, PegUIElement element, Rect pixels, UniversalInputManager input, PegUI peg, Dictionary<PegUIElement, string> names)
     {

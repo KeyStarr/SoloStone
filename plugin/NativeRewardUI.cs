@@ -288,7 +288,7 @@ internal static class NativeRewardUI
             clone.ClearEventListeners();
             clone.SetText(label);
             FitLabel(clone);
-            Camera camera = (placedCamera != null ? placedCamera : CameraUtils.FindFirstByLayerMask(1 << source.gameObject.layer))
+            Camera camera = (placedCamera != null ? placedCamera : NativeUiTree.PhoneOrLayerCameraOf(source.gameObject))
                 ?? throw new InvalidOperationException("Native reward button camera unavailable.");
             clone.transform.position = position(camera, source);
             clone.gameObject.SetActive(true);
@@ -366,7 +366,7 @@ internal static class NativeRewardUI
     {
         try
         {
-            camera = camera != null ? camera : CameraUtils.FindFirstByLayerMask(1 << done.gameObject.layer);
+            camera = camera != null ? camera : NativeUiTree.PhoneOrLayerCameraOf(done.gameObject);
             if (camera == null) return;
             Vector3 center = Plate(camera, done, out float _, out float height);
             done.transform.position = camera.ScreenToWorldPoint(center - new Vector3(0, height * LocalRewardPresentation.DoneDropHeights, 0));
@@ -670,7 +670,7 @@ internal static class NativeRewardUI
         string offscreen = camera == null ? null
             : LocalRewardSafety.OffScreen(new[] { Point(camera, name, target.transform.position) }, camera.nearClipPlane);
         if (offscreen != null) return LocalRewardSafety.Clickable(true, offscreen, null);
-        List<LocalHitProbe> probes = Probe(target, plates, camera ?? CameraUtils.FindFirstByLayerMask(1 << target.layer), out string cover);
+        List<LocalHitProbe> probes = Probe(target, plates, camera ?? NativeUiTree.PhoneOrLayerCameraOf(target), out string cover);
         bool clickable = LocalRewardSafety.Clickable(true, null, probes);
         if (!clickable) coveredBy = name + ":" + (cover ?? "nothing");
         return clickable;
@@ -806,6 +806,7 @@ internal static class NativeRewardUI
                 if (copy != null) copy.gameObject.SetActive(false);
             }
             cardButton.SetText(LocalRewardPresentation.RematchLabel);
+            if (UniversalInputManager.UsePhoneUI) NativeUiTree.MountInRenderPass(cardButton.gameObject, confirm);
             NativeButtonTint.Apply(cardButton, NativeButtonTint.Tint.Red);
             cardButton.AddEventListener(UIEventType.RELEASE, _ => Answer(alert, AlertPopup.Response.OK));
             var source = row.m_slices[index];
@@ -826,27 +827,34 @@ internal static class NativeRewardUI
     private static void PlaceCardDetails(AlertPopup alert)
     {
         UIBButton confirm = alert.m_confirmButton, cancel = alert.m_cancelButton;
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << confirm.gameObject.layer)
+        Camera camera = NativeUiTree.PhoneOrLayerCameraOf(confirm.gameObject)
             ?? throw new InvalidOperationException("Card camera unavailable.");
         cardDetails = UnityEngine.Object.Instantiate(cancel, cancel.transform.parent);
         cardDetails.name = "LocalDetailsCardButton";
         cardDetails.ClearEventListeners();
         cardDetails.gameObject.SetActive(true);
+        if (UniversalInputManager.UsePhoneUI) NativeUiTree.MountInRenderPass(cardDetails.gameObject, confirm);
         NativeButtonTint.Apply(cardDetails, NativeButtonTint.Tint.Grey);
         cardDetails.AddEventListener(UIEventType.RELEASE, _ => Answer(alert, AlertPopup.Response.CANCEL));
         Rect left = ScreenRect(camera, confirm), right = cardButton != null ? ScreenRect(camera, cardButton) : left;
-        Vector3 target = new Vector3((left.center.x + right.center.x) * 0.5f, left.center.y - left.height * LocalRewardPresentation.CardDetailsGapHeights,
-            camera.WorldToScreenPoint(confirm.transform.position).z);
+        var target = new Vector2((left.center.x + right.center.x) * 0.5f, left.center.y - left.height * LocalRewardPresentation.CardDetailsGapHeights);
         // Move by the screen offset between the copy's own visual centre and the target (its pivot need not be its centre).
         Rect own = ScreenRect(camera, cardDetails);
-        Vector3 from = new Vector3(own.center.x, own.center.y, target.z);
-        cardDetails.transform.position += camera.ScreenToWorldPoint(target) - camera.ScreenToWorldPoint(from);
+        if (UniversalInputManager.UsePhoneUI)
+            NativeUiTree.MoveOnScreen(cardDetails.transform, camera, NativeUiTree.PhoneRenderPassOf(confirm.gameObject), own.center, target);
+        else
+        {
+            float depth = camera.WorldToScreenPoint(confirm.transform.position).z;
+            cardDetails.transform.position += camera.ScreenToWorldPoint(new Vector3(target.x, target.y, depth))
+                - camera.ScreenToWorldPoint(new Vector3(own.center.x, own.center.y, depth));
+        }
         log?.LogInfo("NATIVE_RESULTS_CARD_DETAILS screen=" + ScreenRect(camera, cardDetails) + ";continue=" + left);
     }
 
     // On-screen rectangle of a button's enabled colliders.
     private static Rect ScreenRect(Camera camera, Component button)
     {
+        if (UniversalInputManager.UsePhoneUI) return NativeRematchUI.ScreenRect(camera, button.gameObject);
         bool any = false; float minX = 0, maxX = 0, minY = 0, maxY = 0;
         foreach (Collider collider in button.GetComponentsInChildren<Collider>(false))
         {

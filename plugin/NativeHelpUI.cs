@@ -81,10 +81,11 @@ internal static class NativeHelpUI
 
     private static Rect HelpRect(AlertPopup popup, Camera view)
     {
-        Rect rect = DeckLayout.ScreenRect(popup.m_body.gameObject, view);
+        var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
+        Rect rect = DeckLayout.ScreenRect(popup.m_body.gameObject, view, pass);
         foreach (GameObject part in new[] { popup.m_header.m_container.gameObject, popup.m_buttonContainer.gameObject })
         {
-            Rect one = DeckLayout.ScreenRect(part, view);
+            Rect one = DeckLayout.ScreenRect(part, view, pass);
             if (one.width <= 0) continue;
             rect = rect.width <= 0 ? one : Rect.MinMaxRect(Mathf.Min(rect.xMin, one.xMin), Mathf.Min(rect.yMin, one.yMin),
                 Mathf.Max(rect.xMax, one.xMax), Mathf.Max(rect.yMax, one.yMax));
@@ -99,7 +100,7 @@ internal static class NativeHelpUI
         fitting = true;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << __instance.gameObject.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(__instance.gameObject);
             if (view == null || helpBaseWidth <= 0) return;
             HandheldPolicy.HelpFit(DeckExperience.LayoutEnabled, out float fitShare, out float fitMax);
             float best = 0, bestScale = 0; Rect bestRect = Rect.zero;
@@ -206,16 +207,21 @@ internal static class NativeHelpUI
         UIBButton clone = null;
         try
         {
-            def = GameUtils.InstantiateGameObject(MenuDefPrefab) as GameObject;
-            UIBButton template = def != null ? def.GetComponent<ButtonListMenuDef>()?.m_templateButton : null;
-            if (template == null) throw new InvalidOperationException("native menu button template unavailable");
-            clone = UnityEngine.Object.Instantiate(template);
+            bool phone = UniversalInputManager.UsePhoneUI;
+            if (phone) clone = NativeButtonKit.CloneTextPlank(null, gear.transform.parent);
+            else
+            {
+                def = GameUtils.InstantiateGameObject(MenuDefPrefab) as GameObject;
+                UIBButton template = def != null ? def.GetComponent<ButtonListMenuDef>()?.m_templateButton : null;
+                if (template == null) throw new InvalidOperationException("native menu button template unavailable");
+                clone = UnityEngine.Object.Instantiate(template);
+            }
             clone.name = name;
             clone.ClearEventListeners();
             clone.SetText(label);
             int layer = gear.gameObject.layer;
             foreach (Transform part in clone.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = layer;
-            camera = CameraUtils.FindFirstByLayerMask(1 << layer) ?? throw new InvalidOperationException("bottom bar camera unavailable");
+            camera = NativeUiTree.PhoneOrLayerCameraOf(gear.gameObject) ?? throw new InvalidOperationException("bar camera unavailable");
             // Face the bar camera: turn the button so its label lies in the plane of the bar's own UberText (the clock).
             var textComponent = ButtonText?.GetValue(clone) as Component;
             var clock = Clock?.GetValue(bar) as Component;
@@ -225,6 +231,11 @@ internal static class NativeHelpUI
             // Start on the gear's depth plane (inside the bar camera's clip range); Place then aligns it on screen.
             clone.transform.position = gear.transform.position;
             clone.gameObject.SetActive(true);
+            if (phone)
+            {
+                clone.BubbleUpEvent = "";
+                NativeButtonKit.FitOrThrow(clone, label);
+            }
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => release());
             log?.LogInfo(name + " home button created layer=" + layer);
@@ -241,8 +252,9 @@ internal static class NativeHelpUI
     // Right-aligned with the gear, stacked above the bar (row 0 = Help, row 1 = Stats): clear of the gold counter, drawer and box.
     private static void Place(BnetBar bar, BnetBarMenuButton gear, UIBButton buttonObject, int row = 0)
     {
-        if (camera == null) camera = CameraUtils.FindFirstByLayerMask(1 << gear.gameObject.layer)
-            ?? throw new InvalidOperationException("bottom bar camera unavailable");
+        bool phone = UniversalInputManager.UsePhoneUI;
+        if (camera == null || phone) camera = NativeUiTree.PhoneOrLayerCameraOf(gear.gameObject)
+            ?? throw new InvalidOperationException("bar camera unavailable");
         // Own button: renderer bounds (current this frame; collider bounds can lag a physics sync). Gear: its hit plate.
         Rect button = ScreenRect(buttonObject.gameObject, false), menu = ScreenRect(gear.gameObject, true);
         Renderer barMesh = bar.GetComponent<Renderer>();
@@ -250,6 +262,7 @@ internal static class NativeHelpUI
         if (button.height <= 0 || menu.width <= 0) return;
         float height = Screen.height * HeightShare;
         float scale = height / button.height;
+        if (phone) scale = Mathf.Min(scale, Screen.width * .18f / button.width);
         if (Mathf.Abs(scale - 1) > 0.02f)
         {
             buttonObject.transform.localScale *= scale;
@@ -258,6 +271,12 @@ internal static class NativeHelpUI
         float gap = Screen.height * GapShare;
         float targetX = menu.xMax - button.width * 0.5f;
         var target = new Vector2(targetX, Mathf.Max(barTop, menu.yMax) + gap + button.height * 0.5f + row * (button.height + gap));
+        if (phone)
+        {
+            DeckRect slot = PhoneHubButtonLayout.BelowMenu(new DeckRect(menu.x, menu.y, menu.width, menu.height),
+                button.width, button.height, Screen.width, Screen.height, gap, row);
+            target = new Vector2(slot.X + slot.Width / 2, slot.Y + slot.Height / 2);
+        }
         Vector3 from = camera.WorldToScreenPoint(Center(buttonObject.gameObject));
         // Behind the gear's depth plane, where the native bar tooltips (gear, gold counter) sit, so they draw over this button
         // (owner 2026-10-28: they rendered behind it): the button's near face is held just beyond that plane.

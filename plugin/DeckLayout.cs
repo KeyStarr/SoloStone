@@ -142,14 +142,14 @@ internal static class DeckLayout
         try { Restore(); } catch { }
         log?.LogWarning("DECK mulligan layout disabled for session: " + error.Message);
     }
-    internal static Rect ScreenRect(GameObject root, Camera view)
+    internal static Rect ScreenRect(GameObject root, Camera view, CameraOverridePass pass = null)
     {
         Rect rect = Rect.zero;
         bool any = false;
         foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(false))
         {
             if (!renderer.enabled) continue;
-            Rect one = Project(renderer.bounds, view);
+            Rect one = Project(renderer.bounds, view, pass: pass);
             rect = any ? Rect.MinMaxRect(Mathf.Min(rect.xMin, one.xMin), Mathf.Min(rect.yMin, one.yMin),
                 Mathf.Max(rect.xMax, one.xMax), Mathf.Max(rect.yMax, one.yMax)) : one;
             any = true;
@@ -161,19 +161,20 @@ internal static class DeckLayout
         var mesh = face.GetComponent<MeshFilter>()?.sharedMesh;
         return mesh == null ? Project(face.bounds, view) : Project(mesh.bounds, view, face.transform);
     }
-    internal static Rect ColliderRect(Collider collider, Camera view)
+    internal static Rect ColliderRect(Collider collider, Camera view, CameraOverridePass pass = null)
     {
-        if (collider is BoxCollider box) return Project(new Bounds(box.center, box.size), view, box.transform);
-        return Project(collider.bounds, view);
+        if (collider is BoxCollider box) return Project(new Bounds(box.center, box.size), view, box.transform, pass);
+        return Project(collider.bounds, view, pass: pass);
     }
-    internal static Rect Project(Bounds bounds, Camera view, Transform local = null)
+    internal static Rect Project(Bounds bounds, Camera view, Transform local = null, CameraOverridePass pass = null)
     {
         float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
         for (int corner = 0; corner < 8; corner++)
         {
             Vector3 point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
                 (corner & 2) == 0 ? bounds.min.y : bounds.max.y, (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
-            point = view.WorldToScreenPoint(local == null ? point : local.TransformPoint(point));
+            if (local != null) point = local.TransformPoint(point);
+            point = ReferenceEquals(pass, null) ? view.WorldToScreenPoint(point) : NativeUiTree.ProjectPoint(point, view, pass);
             left = Mathf.Min(left, point.x); right = Mathf.Max(right, point.x);
             bottom = Mathf.Min(bottom, point.y); top = Mathf.Max(top, point.y);
         }
