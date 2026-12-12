@@ -1,0 +1,51 @@
+using SabberStoneCore.Model;
+
+// Opt-in paired experiment. Preserve the actual offers so evaluators need no draft scoring code.
+internal static class ArenaSample
+{
+    internal static void Write(string file, int samples)
+    {
+        if (samples < 1) throw new ArgumentOutOfRangeException(nameof(samples));
+        var rules = DraftRules.Arena();
+        var groups = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal).ToArray();
+        using var output = new StreamWriter(file);
+        output.WriteLine("group,hero,seed,replicate,skill,policy,offers,picks");
+        foreach (var group in groups)
+        {
+            var heroes = group.Hero == null ? rules.Heroes.ToArray() : new[] { group.Hero };
+            var lines = new string[samples];
+            Parallel.For(0, samples, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
+            {
+                string hero = heroes[i % heroes.Length];
+                int seed, attempt = 0;
+                do
+                {
+                    seed = StableSeed.Derive(0x415245, i, attempt++);
+                } while (!rules.HeroOffers(seed).Contains(hero)
+                    || !rules.Offers(seed, 1, hero, Array.Empty<string>()).Contains(group.Legendary));
+                double skill = ArenaDeckGenerator.Skills[i % ArenaDeckGenerator.Skills.Length];
+                foreach (string policy in new[] { "bot", "curve" })
+                {
+                    var deck = new List<string> { group.Legendary };
+                    deck.AddRange(group.Cards);
+                    var offers = new List<string>();
+                    for (int slot = 2; slot <= rules.MaxSlot; slot++)
+                    {
+                        var cards = deck.Select(Cards.FromId).ToArray();
+                        var ids = rules.Offers(seed, slot, hero, deck);
+                        offers.AddRange(ids);
+                        double Score(Card card) => policy == "bot" ? DraftBot.Score(card, cards, group, skill)
+                            : -Math.Abs(card.Cost - (slot % 5 + 1));
+                        var choices = ids.Select(Cards.FromId).OrderByDescending(Score)
+                            .ThenBy(c => c.Id, StringComparer.Ordinal).ToArray();
+                        bool miss = policy == "bot" && StableSeed.Index(StableSeed.Derive(seed, slot, 0x424f54), 10000) < (1 - skill) * 8000;
+                        deck.Add(choices[miss ? 1 : 0].Id);
+                    }
+                    lines[i] += FormattableString.Invariant($"{group.Legendary},{hero},{seed},{i},{skill},{policy},{string.Join(" ", offers)},{string.Join(" ", deck)}") + "\n";
+                }
+            });
+            foreach (string line in lines) output.Write(line);
+            output.Flush();
+        }
+    }
+}
