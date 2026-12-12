@@ -60,6 +60,20 @@ public static class SurvivalScoringTests
         }
     }
 
+    public static void TestNegativeManaAfterTurnProjection()
+    {
+        var game = Fixture();
+        var active = game.CurrentPlayer;
+        active.BaseMana = 1;
+        active.UsedMana = 2;
+        FairFacts Facts() => new FairFacts(game, active.Opponent, 0, new System.Collections.Generic.Dictionary<string, int>());
+        Check(Facts().Opponent.Mana == -1, "projected opponent has overspent mana");
+        var damage = new DeckPlanEvaluator(DeckPlans.DragonWarrior).PublicIncomingDamage(Facts());
+        active.UsedMana = 1;
+        Check(damage == new DeckPlanEvaluator(DeckPlans.DragonWarrior).PublicIncomingDamage(Facts()),
+            "negative mana has the same spending power as zero");
+    }
+
     public static void TestPublicBurnSpellPowerAndChargeCoverLowBoardPressure()
     {
         foreach (int seat in new[] { 1, 2 }) {
