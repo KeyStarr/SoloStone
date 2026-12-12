@@ -1,0 +1,53 @@
+# Measuring Arena opponents
+
+Run from the repository root with .NET 10 and Python 3.10 or later. The optional benchmark
+uses the Arena matchmaker, reply prior, automatic deck plans, skill-aware mulligans, decorated
+GoldenPilot and BotDriver fair views. It drives node-budget decisions synchronously without
+a Unity frame deadline. It does not measure live UI timing. Keep outputs outside the repository.
+
+```sh
+dotnet build tests/npc-world -c Release
+npc=tests/npc-world/bin/Release/net10.0/NpcWorldTests.dll
+out=$(mktemp -d)
+for mode in base pair play both; do
+    dotnet "$npc" --arena-pilots 0 100 "$out/$mode" "$mode"
+done
+python tests/npc-world/arena_pilots.py "$out/base" "$out/both"
+```
+
+The two integers are the first seed and number of pairs. Split a long run across processes
+with disjoint ranges and unique output prefixes such as base0 and base1. Compare runs on
+the same machine with the same concurrency. The report reads all shards matching each prefix.
+Use a fresh directory for each experiment. Compare base against pair and play separately
+to distinguish the two effects.
+
+- **base** disables Arena pairing and tie breaks as in #521.
+- **pair** changes the identity distribution within the drawn rating band, skill and notable status.
+- **play** keeps the original identities and enables close-play preferences.
+- **both** enables both changes. Only the subject changes in all comparisons.
+
+The sample rotates through Easy, Medium and Hard at 0–11 wins and zero losses.
+Each seed plays twice with seats swapped. The opposing pilot always uses the unstyled
+queue. The report scores ties as half a win and resamples paired seed differences.
+The final 30% of sorted seeds are reported separately. Freeze seed ranges before tuning.
+Keep the PR in draft if the paired 95% interval extends outside ±3 percentage points.
+
+The games file records wins from the subject's perspective. The moves file includes
+decision time, action and target, fallback, original score, distinct first actions within
+three points on completed safe lines, hand-size spread, style, final planner change, score
+loss and skill guard. A planner change can be superseded by a skill mistake or validation.
+A game with a fallback is still included in the strength estimate. Check its trace separately
+before attributing any change to personality. Different engine runs can diverge even with
+the same input seed.
+
+For schedule analysis use the [Arena catalog benchmark](../progression/ARENA-BALANCE.md).
+The optional final argument `base` disables pairing. Run with the same catalog and 10,000
+runs per difficulty in both modes. Compare level, run, record, deck ID, bucket and match
+seed row by row. Group by difficulty and run to check repeats. For each deck trait
+calculate the median over distinct deck IDs in each quality bucket. Compare the share
+strictly above that median for each corresponding style across the two runs.
+
+Tempo uses cheap minions, Control uses the late-to-early curve balance, Tribal uses
+the largest minion tribe, Discover uses card text and Brewer uses the catalog's package
+synergy score. These are proxies. A high score alone does not demonstrate a viable combo.
+Only the supplied NPC deck is inspected. No new drafts or player data are required.

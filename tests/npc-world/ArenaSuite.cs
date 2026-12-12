@@ -10,7 +10,7 @@ using SabberStoneCore.Model;
 internal static class ArenaSuite
 {
     // Use fixed outcomes to isolate the queue from the strength of the player and pilot.
-    internal static void Schedules(string catalog, string output, int runs)
+    internal static void Schedules(string catalog, string output, int runs, bool pair)
     {
         var arena = ArenaDeckCatalog.Parse(File.ReadAllText(catalog));
         var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
@@ -32,7 +32,7 @@ internal static class ArenaSuite
                     while (wins < 12 && losses < 3)
                     {
                         int i = wins + losses;
-                        var e = queue.Choose(new ArenaRequest(30000 + run, i, wins, losses, decks, npcs, level));
+                        var e = queue.Choose(new ArenaRequest(30000 + run, i, wins, losses, decks, npcs, level), pair, false);
                         var traits = arena.Preferences(e.Deck);
                         var fits = string.Join(",", Enum.GetValues(typeof(ArenaStyle)).Cast<ArenaStyle>().Skip(1)
                             .Select(style => traits.Fit(style).ToString("F4", CultureInfo.InvariantCulture)));

@@ -14,6 +14,8 @@ internal static class ArenaPilotBench
 {
     internal static void Run(int start, int count, string prefix, string mode)
     {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        Program.Require(start >= 0 && count > 0 && start <= int.MaxValue - count - 90000, "pilot seed range");
         Program.Require(new[] { "base", "pair", "play", "both" }.Contains(mode), "pilot mode");
         var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json"));
         var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
@@ -87,6 +89,7 @@ internal static class ArenaPilotBench
             double loss = 0;
             TurnSearchTrace.Finalists = (best, lines, chosen) => {
                 changed = chosen != best;
+                close = spread = 0;
                 loss = best.Value - chosen.Value;
                 score = best.Value;
                 var near = lines.Where(l => l.Completed && l.PublicBoardSafe && !l.UnverifiedWin && !l.Survival.HasValue
