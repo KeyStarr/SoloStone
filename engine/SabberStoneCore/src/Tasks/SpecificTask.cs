@@ -243,7 +243,8 @@ namespace SabberStoneCore.Tasks
 						card[GameTag.MULTIPLE_CLASSES] != 0 && CardClassRules.IsAllowedInDeck(card, op.BaseClass)) &&
 						card.Collectible && card.Implemented && card.Type != CardType.HERO).Distinct(CardIdentity.Comparer).ToArray();
 					if (actual.Length == 0) return;
-					var glimmerPool = Cards.RandomPool(g, PoolDestination.Other, s);
+					// The puzzle is about the opponent's deck, so their starting deck unlocks the conditional groups.
+					var glimmerPool = Cards.RandomPool(g, PoolDestination.Other, s, op);
 					var decoys = (glimmerPool.Legacy ? Cards.FormatTypeClassCards(g.FormatType)[op.BaseClass]
 							.Where(card => card.Class == op.BaseClass || op.BaseClass == CardClass.DEATHKNIGHT && card[GameTag.MULTIPLE_CLASSES] != 0)
 						: glimmerPool.ClassOnly(op.BaseClass))
@@ -263,7 +264,7 @@ namespace SabberStoneCore.Tasks
 				// Per call: these pools come from this opponent's starting deck, class and format.
 				var deckClassCards = new List<Card>();
 				var deckClassIds = new HashSet<int>();
-				var classPool = Cards.RandomPool(c.Game, PoolDestination.Other, s);
+				var classPool = Cards.RandomPool(c.Game, PoolDestination.Other, s, op);
 				IReadOnlyList<Card> classCards = (classPool.Legacy ? Cards.FormatTypeClassCards(c.Game.FormatType)[op.BaseClass]
 						.Where(card => card.Class == op.BaseClass)
 						: classPool.ClassOnly(op.BaseClass))
@@ -1219,9 +1220,9 @@ namespace SabberStoneCore.Tasks
 				controller.SetasideZone.Add(controller.Hero.HeroPower);
 				controller.Hero.HeroPower = heroPower;
 
-				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source);
-				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass)
-					: renouncePool.ClassOnly(randClass)).Where(p => !p.IsQuest).ToArray();
+				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
+				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass && !p.IsQuest)
+					: renouncePool.ClassOnly(randClass)).ToArray();
 
 				// replace cards in hand
 				for (int i = 0; i < controller.HandZone.Count; i++)

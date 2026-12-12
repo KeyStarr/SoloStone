@@ -151,6 +151,29 @@ internal static class Program
             "Mage Unique includes historical, active Standard and active extra cards");
         foreach (var extra in new[] { "BE_036", "BE_EVENT_100", "BE_EVENT_101", "BE_EVENT_102" }.Select(EngineCards.FromId))
             Check(RunClassCards.ClassCards(extra.Class.ToString()).Contains(extra.Id), extra.Id + " remains eligible for its class");
+        // #481: class-pool buckets never offer the retail-banned groups (quests, Fabled, Old Gods, three-rune) nor
+        // the conditional groups (Imbue, Herald, C'Thun followers, Galakrond, Invoke) nor Colossal bodies: a bucket
+        // deck is not built around their mechanics. The sweep is the regression test; the named cards document each
+        // group (all implemented, so the checks never pass vacuously). Sidequests stay offered.
+        foreach (string heroClass in new[] { "MAGE", "PRIEST", "WARLOCK" })
+        {
+            var pool = RunClassCards.ClassCards(heroClass).ToList();
+            foreach (string id in new[] { "TIME_852", "TIME_890", "TIME_005", "EDR_449", "CATA_722", "CATA_530", "CATA_561",
+                    "CATA_785", "TLC_460", "TLC_446", "OG_303", "OG_096", "OG_302", "DRG_202", "DRG_246" }
+                .Where(id => EngineCards.FromId(id).Class.ToString() == heroClass && Playable(id)))
+                Check(!pool.Contains(id), heroClass + " class pool excludes " + id);
+            Check(!pool.Any(id => SabberStoneCore.Model.GenerationBans.Banned(EngineCards.FromId(id)))
+                && !pool.Any(id => SabberStoneCore.Model.GenerationBans.IsColossal(EngineCards.FromId(id))),
+                heroClass + " class pool holds no banned-group or Colossal card");
+        }
+        // Galakrond hero cards, Invoke cards and Colossal bodies are Wild class cards: every class pool leaves them out.
+        Check(new[] { "DRG_600", "DRG_610", "DRG_620", "DRG_650", "DRG_660" }.Select(EngineCards.FromId)
+            .Where(gal => Playable(gal.Id)).All(gal => !RunClassCards.ClassCards(gal.Class.ToString()).Contains(gal.Id)),
+            "Galakrond hero cards stay out of class pools");
+        Check(new[] { "DRG_019", "DRG_021", "DRG_218", "DRG_246", "DRG_248" }.Where(Playable).All(id =>
+            !RunClassCards.ClassCards(EngineCards.FromId(id).Class.ToString()).Contains(id)), "Invoke cards stay out of class pools");
+        Check(new[] { "TSC_026", "TSC_937", "TSC_660", "TID_711" }.Where(Playable).All(id =>
+            !RunClassCards.ClassCards(EngineCards.FromId(id).Class.ToString()).Contains(id)), "Colossal bodies stay out of class pools");
         var zephrysBuckets = loot.Buckets.Where(b => b.Cards.Contains("ULD_003")).OrderBy(b => b.Id, StringComparer.Ordinal).ToList();
         Check(zephrysBuckets.Select(b => b.Id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
             && zephrysBuckets.All(b => b.ClassPool && lootAdmission.Buckets.Contains(b.Id) && lootAdmission.Pool(b).Contains("ULD_003")),

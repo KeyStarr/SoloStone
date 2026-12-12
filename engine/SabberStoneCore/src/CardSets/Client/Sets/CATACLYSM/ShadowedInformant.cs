@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }) },
                 PowerTask = new DecisionBattlecryTask("client/CATA_614/v1",
                     new DiscoverThenContinueTask((g, c, s, stack) => OfflineCardPools.SampleDistinct(g,
-                        Filter((CardClass)s[GameTag.TAG_SCRIPT_DATA_NUM_1]), c.HeroClass, DbfId), DiscoverRealRules.PrepareDiscover),
+                        Filter((CardClass)s[GameTag.TAG_SCRIPT_DATA_NUM_1]), c.HeroClass, DbfId, controller: c), DiscoverRealRules.PrepareDiscover),
                     new AddStackTo(EntityType.HAND))
             };
         }

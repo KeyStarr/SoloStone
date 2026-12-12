@@ -230,7 +230,7 @@ namespace SabberStoneCore.EffectSystem
             filter = ResolvePoolFilter(filter, costBinding, recipeDbfId, out var destination);
             if (action == ChoiceAction.STACK && _stack != null) _stack.Playables = new List<IPlayable>();
             var offers = OfflineCardPools.SampleDistinct(_game, filter, Controller.HeroClass, Source.Card.AssetId, action == ChoiceAction.SUMMON ? PoolDestination.Summon :
-                action == ChoiceAction.HAND || action == ChoiceAction.STACK ? destination : PoolDestination.Other, OfflineCardPools.PrintedClassMask(Source.Card));
+                action == ChoiceAction.HAND || action == ChoiceAction.STACK ? destination : PoolDestination.Other, OfflineCardPools.PrintedClassMask(Source.Card), Controller);
             if (offers.Length == 0 || !Discover(offers, action, afterChoose)) return false;
             var choice = Controller.Choice;
             while (choice.NextChoice != null) choice = choice.NextChoice;
@@ -242,21 +242,21 @@ namespace SabberStoneCore.EffectSystem
         public Card PickRandomCard(OfflinePoolFilter filter, PoolCostBinding costBinding = PoolCostBinding.None, int? recipeDbfId = null)
         {
             filter = ResolvePoolFilter(filter, costBinding, recipeDbfId, out var destination);
-            return OfflineCardPools.Pick(_game, filter, Controller.HeroClass, Source.Card.AssetId, destination);
+            return OfflineCardPools.Pick(_game, filter, Controller.HeroClass, Source.Card.AssetId, destination, Controller);
         }
 
         /// <summary>Like PickRandomCard, but cards the caller rejects are left out of the pool first (same one Next(count) draw).</summary>
         public Card PickRandomCard(OfflinePoolFilter filter, Func<Card, bool> exclude, int? recipeDbfId = null)
         {
             filter = ResolvePoolFilter(filter, PoolCostBinding.None, recipeDbfId, out var destination);
-            return OfflineCardPools.Pick(_game, filter, Controller.HeroClass, Source.Card.AssetId, destination, exclude);
+            return OfflineCardPools.Pick(_game, filter, Controller.HeroClass, Source.Card.AssetId, destination, exclude, Controller);
         }
 
         public Card PickAffordableSpell(OfflinePoolFilter filter, int? recipeDbfId = null)
         {
             filter = ResolvePoolFilter(filter, PoolCostBinding.None, recipeDbfId, out var destination);
             var candidates = SabberStoneCore.Actions.CostRules.AffordableSpells(Controller,
-                OfflineCardPools.Candidates(_game, Controller.HeroClass, filter, Source.Card.AssetId, destination));
+                OfflineCardPools.Candidates(_game, Controller.HeroClass, filter, Source.Card.AssetId, destination, controller: Controller));
             return candidates.Length == 0 ? null : candidates[_game.Random.Next(candidates.Length)];
         }
 
@@ -266,7 +266,7 @@ namespace SabberStoneCore.EffectSystem
             filter = ResolvePoolFilter(filter, costBinding, recipeDbfId, out var destination);
             if (action == ChoiceAction.STACK && _stack != null) _stack.Playables = new List<IPlayable>();
             return DiscoverWithDarkGift(OfflineCardPools.SampleDistinct(_game, filter, Controller.HeroClass, Source.Card.AssetId, action == ChoiceAction.SUMMON ? PoolDestination.Summon :
-                action == ChoiceAction.HAND || action == ChoiceAction.STACK ? destination : PoolDestination.Other, OfflineCardPools.PrintedClassMask(Source.Card)), action, afterChoose);
+                action == ChoiceAction.HAND || action == ChoiceAction.STACK ? destination : PoolDestination.Other, OfflineCardPools.PrintedClassMask(Source.Card), Controller), action, afterChoose);
         }
 
         /// <summary>Fixed card definitions become private SETASIDE offers; the original deck stays untouched.</summary>

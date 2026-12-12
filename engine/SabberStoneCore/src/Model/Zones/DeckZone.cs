@@ -131,7 +131,7 @@ namespace SabberStoneCore.Model.Zones
 
 		public void Fill(IReadOnlyCollection<string> excludeIds = null)
 		{
-			IReadOnlyList<Card> cards = Cards.RandomPool(Game, PoolDestination.Deck).ClassAndNeutral(Controller.HeroClass);
+			IReadOnlyList<Card> cards = Cards.RandomPool(Game, PoolDestination.Deck, null, Controller).ClassAndNeutral(Controller.HeroClass);
 			int cardsToAdd = StartingCards - _count;
 
 			Game.Log(LogLevel.INFO, BlockType.PLAY, "Deck", !Game.Logging ? "" :

@@ -502,6 +502,7 @@ LegacyPoolEligibilityProof.Run();
 OfflinePoolLegacyCompatibilityProof.Run();
 PoolCacheIsolationProof.Run();
 MatchRandomPoolProof.Run();
+GenerationBansProof.Run();
 MatchRandomRegressionProof.Run();
 MatchRandomSamplerProof.Run(quick: true);
 PoolInitOrderProof.Run();

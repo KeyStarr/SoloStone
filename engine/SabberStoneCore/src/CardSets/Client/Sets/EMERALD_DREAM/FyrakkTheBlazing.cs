@@ -24,9 +24,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 while (remaining>0 && g.State!=State.COMPLETE)
                 {
                     var filter=CombatEmeraldDreamPools.FireBudget().WithMaxCost(remaining);
-                    var candidates=OfflineCardPools.Candidates(g,c.HeroClass,filter,DbfId, PoolDestination.Other);
+                    var candidates=OfflineCardPools.Candidates(g,c.HeroClass,filter,DbfId, PoolDestination.Other, controller: c);
                     if (!candidates.Any(candidate=>candidate.Cost>0)) break;
-                    var chosen=OfflineCardPools.Pick(g,filter,c.HeroClass,DbfId, PoolDestination.Other);
+                    var chosen=OfflineCardPools.Pick(g,filter,c.HeroClass,DbfId, PoolDestination.Other, c);
                     g.OnRandomHappened(true);
                     remaining-=chosen.Cost;
                     var spell=(Spell)Entity.FromCard(c,chosen,new EntityData {

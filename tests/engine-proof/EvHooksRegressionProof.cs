@@ -122,7 +122,22 @@ internal static class EvHooksRegressionProof
     }
     private static void ChooseOneDefinition()
     {
-        var g = QuestLifecycleProof.Fixture(); var p = g.Player1;
+        // #481: the seeded pick (Twilight Timereaver is an Imbue-set card) needs the conditional groups unlocked, so
+        // the fixture deck carries one card of each group; everything else mirrors QuestLifecycleProof.Fixture.
+        var g = new Game(new SabberStoneCore.Config.GameConfig { RandomSeed = 19, StartPlayer = 1, Shuffle = false,
+            SkipMulligan = true, History = true, Logging = false, FormatType = FormatType.FT_WILD,
+            UnversionedRandomPoolReplay = true,
+            Player1HeroClass = CardClass.PALADIN, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 26).Concat(new[] { Cards.FromId("CATA_722"),
+                Cards.FromId("EDR_800"), Cards.FromId("OG_280"), Cards.FromId("DRG_019") }).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList() });
+        g.StartGame();
+        foreach (var player in new[] { g.Player1, g.Player2 })
+        {
+            foreach (var card in player.HandZone.ToArray()) { player.HandZone.Remove(card); player.SetasideZone.Add(card); }
+            player.BaseMana = 10;
+        }
+        var p = g.Player1;
         var catalog=KnownMetaProofFixture.BlackEmpireCatalog();
         catalog.Root.Element("Members").Elements("Card").Where(c=>(string)c.Attribute("set")=="EVENT").Remove();
         g.RestoreOfflinePools(OfflinePoolFixtures.Manifest(catalog));

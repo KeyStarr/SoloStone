@@ -35,7 +35,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in TaskStack stack = null)
 		{
 			IEntity effectSource = source;
-			var pool = Cards.RandomPool(game, PoolDestination.Transform, effectSource);
+			var pool = Cards.RandomPool(game, PoolDestination.Transform, effectSource, controller);
 			foreach (IPlayable p in IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables))
 			{
 				int cost = p.Card.Cost;

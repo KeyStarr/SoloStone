@@ -73,9 +73,17 @@ internal static partial class MonsterHuntHeroesProof
         Check(shard.Cost == 4, "Shard starts at four");
         PlayCard(game, player, player.HandZone.Single(card => card.Card.Id == "CS2_231"));
         Check(shard.Cost == 4, "a Neutral play does not discount Shard");
+        var beforeFox = player.HandZone.Select(card => card.Card.Id).ToList();
         PlayCard(game, player, player.HandZone.Single(card => card.Card.Id == "GIL_827"));
         int afterFox = shard.Cost;
-        Check(afterFox == 3, "Blink Fox's off-class card discounts Shard when it enters hand");
+        var foxAdded = player.HandZone.Single(card => !beforeFox.Contains(card.Card.Id));
+        // #481 shifted the seeded pick: a printing whose primary class is the INVALID sentinel (multi-class) or that
+        // also lists Rogue is not an off-class hand entry, so it correctly leaves Shard at four; a pick whose class
+        // list has no Rogue discounts it. The follow-up below proves the entry-discount rule itself either way.
+        bool offClassEntry = foxAdded.Card.Class != CardClass.INVALID
+            && !SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(foxAdded.Card, CardClass.ROGUE);
+        Check(afterFox == (offClassEntry ? 3 : 4),
+            "Blink Fox's off-class card discounts Shard when it enters hand");
         var foreign = PlayToHand(player, "CS2_008");
         game.AuraUpdate();
         Check(shard.Cost == afterFox - 1, "an off-class card discounts Shard as soon as it enters hand");

@@ -63,7 +63,9 @@ internal static class MatchRandomPoolProof
             bool colossalBody = pool.All.Any(c => c[(GameTag)2247] > 0);
             bool direct = dest == PoolDestination.Hand || dest == PoolDestination.Deck;
             Check(direct || !colossalBody, dest + ": Colossal bodies are never summoned or transformed into");
-            Check(pool.All.All(c => c[(GameTag)4538] == 0 || c[(GameTag)2247] == 0), dest + ": no Herald Colossal");
+            // #481: with no controller passed (this proof's decks hold no group card), always-banned and conditional
+            // groups are all banned; sidequests roll (GenerationBansProof pins the unlocked-controller case).
+            Check(pool.All.All(c => !GenerationBans.Banned(c)), dest + ": no retail-banned group card (Herald, Imbue, quests, Fabled, ...)");
             Check(pool.All.All(c => c[(GameTag)4754] == 0), dest + ": no Old God");
             Check(!pool.All.Any(c => c[GameTag.COST_BLOOD] + c[GameTag.COST_FROST] + c[GameTag.COST_UNHOLY] >= 3), dest + ": no three-rune cards");
         }

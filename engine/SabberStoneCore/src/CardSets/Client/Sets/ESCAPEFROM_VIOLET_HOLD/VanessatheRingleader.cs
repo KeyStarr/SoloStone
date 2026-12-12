@@ -22,9 +22,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     var chosen = new EffectContext(g, c.Id, s.Id, stack: stack)
                         .PickRandomCard(EscapeFromVioletHoldPools.BattlecryMinion(), recipeDbfId: DbfId);
                     if (chosen == null) return;
-                    var generated = Entity.FromCard(c, chosen);
+                    var generated = (Playable)Entity.FromCard(c, chosen);
                     generated[GameTag.DISPLAYED_CREATOR] = s.Id;
-                    generated.Cost -= 2;
+                    CostRules.AddModifier(generated, EffectOperator.SUB, 2);
                     Generic.AddHandPhase(c, generated);
                 })
             } };

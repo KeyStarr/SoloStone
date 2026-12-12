@@ -71,16 +71,17 @@ internal static partial class PinnedReplayEngineProof
         if (current.Winner != record.Winner) behaviourChanges.Add($"winner {record.Winner} -> {current.Winner}");
         int changedHashes = 0;
         for (int i = 0; i < legalNow.Count; i++) if (i >= record.LegalShas.Count || legalNow[i] != record.LegalShas[i]) changedHashes++;
-        if (fingerprint != replay.EngineFingerprint && drift.Count == 0)
+        if (replay.EngineFingerprint != null && fingerprint != replay.EngineFingerprint && drift.Count == 0)
             drift["unlabelled state"] = new List<string> { "final fingerprint differs without a labelled state change" };
         if (changedHashes != 0) drift["legal moves"] = new List<string> { changedHashes + " legal-move hashes differ" };
         Console.WriteLine($"{Path.GetFileName(path)}: {changedHashes} of {legalNow.Count} legal-move hashes differ" + (firstDrift < 0 ? "" : $", first at step {firstDrift}")
-            + $"; fingerprint {(fingerprint == replay.EngineFingerprint ? "unchanged" : "changed")}");
+            + $"; fingerprint {(replay.EngineFingerprint == null ? "not stored" : fingerprint == replay.EngineFingerprint ? "unchanged" : "changed")}");
         foreach (string problem in problems) Console.WriteLine("  PROBLEM " + problem);
         foreach (string change in behaviourChanges) Console.WriteLine("  BEHAVIOUR " + change);
         foreach (var change in drift)
             Console.WriteLine("  " + change.Key + ": " + change.Value.Select(v => v.Split(' ')[0]).Distinct().Count() + " steps, " + change.Value.Count + " changes, first " + change.Value[0]);
-        if (changedHashes == 0 && fingerprint == replay.EngineFingerprint && problems.Count == 0 && behaviourChanges.Count == 0 && drift.Count == 0) return 0;
+        if (changedHashes == 0 && (replay.EngineFingerprint == null || fingerprint == replay.EngineFingerprint)
+            && problems.Count == 0 && behaviourChanges.Count == 0 && drift.Count == 0) return 0;
         if (problems.Count != 0) { Console.Error.WriteLine("refusing to write: the recording no longer replays as recorded"); return 1; }
         if (baseline == null) Console.WriteLine("  no --baseline: run --dump on the last passing commit to see what drifted");
         if (!write) return 1;
@@ -90,14 +91,20 @@ internal static partial class PinnedReplayEngineProof
         if (behaviourChanges.Count != 0 && !Regex.IsMatch(behaviour ?? "", "^[0-9a-f]{7,40}: \\S.{9,}$"))
         { Console.Error.WriteLine("refusing to write: " + string.Join("; ", behaviourChanges) + " change the game; a deliberate change needs --accept-behaviour \"SHA: reason\""); return 1; }
         var legalPattern = new Regex("\"legalShas\":\\[[^\\]]*\\]");
-        if (!legalPattern.IsMatch(text) || !text.Contains($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", StringComparison.Ordinal))
+        // A replay without a stored fingerprint must stay without one: rerecording may not start pinning state.
+        bool fingerprintFormOk = replay.EngineFingerprint != null
+            ? text.Contains($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", StringComparison.Ordinal)
+            : !text.Contains("\"engineFingerprint\":\"", StringComparison.Ordinal);
+        if (!legalPattern.IsMatch(text) || !fingerprintFormOk)
         { Console.Error.WriteLine("refusing to write: the replay file is not in the expected compact form"); return 1; }
         string renewed = legalPattern.Replace(text, "\"legalShas\":[" + string.Join(",", legalNow.Select(h => "\"" + h + "\"")) + "]", 1);
-        renewed = renewed.Replace($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", $"\"engineFingerprint\":\"{fingerprint}\"", StringComparison.Ordinal);
+        if (replay.EngineFingerprint != null)
+            renewed = renewed.Replace($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", $"\"engineFingerprint\":\"{fingerprint}\"", StringComparison.Ordinal);
         if (behaviourChanges.Count != 0) // accepted with a reason: the stored outcome follows
             renewed = RewriteGameOutcome(renewed, current.Turns, current.Winner);
         File.WriteAllText(path, renewed);
-        Console.WriteLine($"rewrote {changedHashes} legal-move hashes and the fingerprint ({replay.EngineFingerprint} -> {fingerprint}); actions and decks untouched" + (behaviourChanges.Count != 0 ? "; " + string.Join(", ", behaviourChanges) + " accepted" : "; turns and winner untouched"));
+        Console.WriteLine($"rewrote {changedHashes} legal-move hashes" + (replay.EngineFingerprint != null ? $" and the fingerprint ({replay.EngineFingerprint} -> {fingerprint})" : " (no fingerprint stored)")
+            + "; actions and decks untouched" + (behaviourChanges.Count != 0 ? "; " + string.Join(", ", behaviourChanges) + " accepted" : "; turns and winner untouched"));
         return 0;
     }
 
@@ -166,6 +173,19 @@ internal static partial class PinnedReplayEngineProof
             File.WriteAllText(temp, original.Replace(winner.Value, "\"winner\":" + (winner.Groups[1].Value == "1" ? 2 : 1)));
             string changedWinner = File.ReadAllText(temp);
             Check(Renew(new[] { "--renew-replay", temp, "--baseline", baseline, "--accept", "", "--write" }) == 1 && File.ReadAllText(temp) == changedWinner, "renew: a changed winner is refused without --accept-behaviour");
+            // A replay that stores no fingerprint: renewal stays confined to the hashes and must not start pinning one.
+            string nullSource = Directory.GetFiles("tests/transport-invariants/replays", "*.json", SearchOption.AllDirectories)
+                .Order(StringComparer.Ordinal).First(f => !f.Contains("transport-debt") && !File.ReadAllText(f).Contains("\"engineFingerprint\":\"")
+                    && Renew(new[] { "--renew-replay", f }) == 0);
+            string nullOriginal = File.ReadAllText(nullSource);
+            string nullBaseline = Path.Combine(dir, "null-baseline");
+            Check(Renew(new[] { "--renew-replay", nullSource, "--dump", nullBaseline }) == 0, "renew: a matching fingerprint-less replay dumps clean and reports no drift");
+            string nullFirstHash = new Regex("\"legalShas\":\\[\"([0-9a-f]+)\"").Match(nullOriginal).Groups[1].Value;
+            string nullHashOnly = nullOriginal.Replace("\"legalShas\":[\"" + nullFirstHash, "\"legalShas\":[\"" + new string('1', nullFirstHash.Length));
+            File.WriteAllText(temp, nullHashOnly);
+            Check(Renew(new[] { "--renew-replay", temp, "--baseline", nullBaseline, "--accept", "legal moves", "--write" }) == 0
+                && File.ReadAllText(temp) == nullOriginal && !File.ReadAllText(temp).Contains("\"engineFingerprint\":\""),
+                "renew: a fingerprint-less replay is renewed to its hashes only, without gaining a fingerprint");
         }
         finally { Directory.Delete(dir, true); }
         Console.WriteLine("PASS pinned replay renewal tool: refuses illegal actions, changed winners and unaccepted state/legal drift; confines outcome rewrites to game");
@@ -225,14 +245,20 @@ internal static partial class PinnedReplayEngineProof
         if (firstDiff != expected) { Console.Error.WriteLine($"refusing: the first difference is at step {firstDiff}, expected {expected}"); return 1; }
         if (!args.Contains("--write")) return 1;
         var pattern = new Regex("\"actions\":\\[[^\\]]*\\]"); var legalPattern = new Regex("\"legalShas\":\\[[^\\]]*\\]");
-        if (!pattern.IsMatch(text) || !legalPattern.IsMatch(text) || !text.Contains($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", StringComparison.Ordinal))
+        // A replay without a stored fingerprint must stay without one: rerecording may not start pinning state.
+        bool fingerprintFormOk = replay.EngineFingerprint != null
+            ? text.Contains($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", StringComparison.Ordinal)
+            : !text.Contains("\"engineFingerprint\":\"", StringComparison.Ordinal);
+        if (!pattern.IsMatch(text) || !legalPattern.IsMatch(text) || !fingerprintFormOk)
         { Console.Error.WriteLine("refusing: the replay file is not in the expected compact form"); return 1; }
         string renewed = pattern.Replace(text, "\"actions\":[" + string.Join(",", actions) + "]", 1);
         renewed = legalPattern.Replace(renewed, "\"legalShas\":[" + string.Join(",", hashes.Select(h => "\"" + h + "\"")) + "]", 1);
         renewed = RewriteGameOutcome(renewed, current.Turns, current.Winner);
-        renewed = renewed.Replace($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", $"\"engineFingerprint\":\"{fingerprint}\"", StringComparison.Ordinal);
+        if (replay.EngineFingerprint != null)
+            renewed = renewed.Replace($"\"engineFingerprint\":\"{replay.EngineFingerprint}\"", $"\"engineFingerprint\":\"{fingerprint}\"", StringComparison.Ordinal);
         File.WriteAllText(path, renewed);
-        Console.WriteLine($"rewrote actions ({old.Actions.Count} -> {actions.Count}), legal-move hashes, turns, winner and fingerprint; id, decks, pool, seed and policy untouched");
+        Console.WriteLine($"rewrote actions ({old.Actions.Count} -> {actions.Count}), legal-move hashes, turns, winner" + (replay.EngineFingerprint != null ? " and fingerprint" : " (no fingerprint stored)")
+            + "; id, decks, pool, seed and policy untouched");
         return 0;
     }
 

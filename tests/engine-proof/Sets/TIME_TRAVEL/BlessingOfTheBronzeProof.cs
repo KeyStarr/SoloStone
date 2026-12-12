@@ -256,7 +256,9 @@ internal static class BlessingOfTheBronzeProof
             && p.HandZone.IsEmpty && rng.Equals(g.Random.CaptureState()) && g.Rewind == null, "empty pool completes with no RNG/entity/choice");
 
         g = Fixture(seed); p = g.Player1;
-        int count = g.OfflinePools.Standard.Count(m => m.Type == "MINION" && !m.Classes.Contains("ROGUE") && !m.Classes.Contains("NEUTRAL"));
+        // #481: the engine pool is the ban-filtered, controller-unlocked candidate list, so the identical-reroll
+        // search must count that list, not the raw manifest membership.
+        int count = OfflineCardPools.Candidates(g, p.HeroClass, SabberStoneCore.CardSets.Client.Sets.TimeTravelPools.BronzeMinion(), 121243, controller: p).Count;
         long identicalSeed = 1;
         for (;; identicalSeed++)
         {

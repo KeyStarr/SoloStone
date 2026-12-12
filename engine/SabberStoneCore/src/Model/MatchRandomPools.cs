@@ -30,8 +30,8 @@ namespace SabberStoneCore.Model.RandomPools
         internal static IReadOnlyList<OfflinePoolPolicy.Member> WildExtra(OfflinePoolManifest manifest) =>
             Array.Empty<OfflinePoolPolicy.Member>();
 
-        private sealed class Slot { public readonly ConcurrentDictionary<(GenerationFormat, PoolDestination), MatchRandomPool> Pools =
-            new ConcurrentDictionary<(GenerationFormat, PoolDestination), MatchRandomPool>(); }
+        private sealed class Slot { public readonly ConcurrentDictionary<(GenerationFormat, PoolDestination, GenerationBans.Groups), MatchRandomPool> Pools =
+            new ConcurrentDictionary<(GenerationFormat, PoolDestination, GenerationBans.Groups), MatchRandomPool>(); }
         private static readonly ConditionalWeakTable<OfflinePoolManifest, Slot> PerManifest = new ConditionalWeakTable<OfflinePoolManifest, Slot>();
         private static readonly MatchRandomPool LegacyStandard = new MatchRandomPool(FormatType.FT_STANDARD);
         private static readonly MatchRandomPool LegacyWild = new MatchRandomPool(FormatType.FT_WILD);
@@ -64,7 +64,8 @@ namespace SabberStoneCore.Model.RandomPools
             Legacy = true; _legacyFormat = legacyFormat; ManifestHash = "legacy";
         }
 
-        private MatchRandomPool(OfflinePoolManifest manifest, GenerationFormat format, PoolDestination destination)
+        private MatchRandomPool(OfflinePoolManifest manifest, GenerationFormat format, PoolDestination destination,
+            GenerationBans.Groups unlocked)
         {
             Format = format; Destination = destination; ManifestHash = manifest.Hash;
             var members = new List<OfflinePoolPolicy.Member>();
@@ -76,17 +77,16 @@ namespace SabberStoneCore.Model.RandomPools
                 // Hero cards never belong to a random pool (legacy pools excluded them too). Neither did they hold
                 // locations: each task keeps its current card-type behaviour (owner ruling, 2026-11-16).
                 if (m.Type == "HERO" || m.Type == "LOCATION") continue;
-                // Colossal bodies may be generated off-board, never selected for a direct summon/transform;
-                // a Herald Colossal is rejected from every pool (same rules as OfflineCardPools.Candidates).
+                // Colossal bodies may be generated off-board, never selected for a direct summon/transform
+                // (same destination rule as OfflineCardPools.Candidates).
                 if (m.Tags.TryGetValue(2247, out int colossal) && colossal > 0 &&
-                    !((destination == PoolDestination.Hand || destination == PoolDestination.Deck) &&
-                      (!m.Tags.TryGetValue(4538, out int herald) || herald <= 0))) continue;
-                // Old Gods are left out of ordinary pools.
-                if (m.Tags.TryGetValue(4754, out int oldGod) && oldGod > 0) continue;
+                    destination != PoolDestination.Hand && destination != PoolDestination.Deck) continue;
                 var card = OfflinePoolManifest.Definition(m);
                 if (card == null || !card.Implemented) continue;
-                // Retail 26.0.4: cards costing three runes of any mix are never generated.
-                if (card[GameTag.COST_BLOOD] + card[GameTag.COST_FROST] + card[GameTag.COST_UNHOLY] >= 3) continue;
+                // Retail-banned groups (#481): always-banned groups (Old Gods, quests, Fabled, three-rune, ...) never
+                // roll; conditional groups (Herald, Imbue, C'Thun, Galakrond/Invoke) roll only for a controller whose
+                // starting deck unlocked them.
+                if (GenerationBans.Banned(card, m, unlocked)) continue;
                 members.Add(m); cards.Add(card);
             }
             _members = members.ToArray(); _all = cards.ToArray();
@@ -102,7 +102,10 @@ namespace SabberStoneCore.Model.RandomPools
             }
         }
 
-        public static MatchRandomPool For(Game game, PoolDestination destination = PoolDestination.Other, IEntity source = null)
+        /// <summary>The acting controller unlocks their starting deck's conditional ban groups for the pool (#481);
+        /// without one (or without a source), no conditional group is unlocked.</summary>
+        public static MatchRandomPool For(Game game, PoolDestination destination = PoolDestination.Other, IEntity source = null,
+            Controller controller = null)
         {
             if (game == null) throw new ArgumentNullException(nameof(game));
             bool legacy = game.FormatType != FormatType.FT_CLASSIC && (game.LegacyPoolReplay || game.UnversionedRandomPoolReplay);
@@ -110,7 +113,8 @@ namespace SabberStoneCore.Model.RandomPools
             if (legacy) return game.FormatType == FormatType.FT_STANDARD ? LegacyStandard : LegacyWild;
             var manifest = game.OfflinePools ?? (game.FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic : OfflinePoolManifest.Installed);
             var slot = PerManifest.GetValue(manifest, _ => new Slot());
-            return slot.Pools.GetOrAdd((game.PoolFormat, destination), key => new MatchRandomPool(manifest, key.Item1, key.Item2));
+            var unlocked = GenerationBans.Unlocked(controller ?? source?.Controller);
+            return slot.Pools.GetOrAdd((game.PoolFormat, destination, unlocked), key => new MatchRandomPool(manifest, key.Item1, key.Item2, key.Item3));
         }
 
         /// <summary>Every generatable card (the AllStandard shape): no heroes.</summary>

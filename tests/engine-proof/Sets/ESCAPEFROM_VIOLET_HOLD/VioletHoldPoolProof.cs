@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -106,11 +107,18 @@ internal static class VioletHoldPoolProof
         {
             Member(g, source, card, Filter(source.Card.Id));
             Core2026Proof.Check(card.Zone == source.Controller.HandZone && card.ZonePosition == source.Controller.HandZone.ToList().IndexOf(card), "generated hand zone/position");
-            int expectedCost = ones ? 1 : Math.Max(0, card.Card.Cost - reduction - (card.Card.Id == "JAIL_514" ? card.Controller.HandZone.Count : 0));
+            int expectedCost = ExpectedHandCost(card, reduction, ones);
             Core2026Proof.Check(card.Cost == expectedCost, $"entity cost visible in hand {card.Card.Id}: actual={card.Cost} expected={expectedCost}");
             if (ones) Core2026Proof.Check(card is Minion m && m.AttackDamage == 1 && m.Health == 1, "generated 1/1 stats");
         }
         return cards;
+    }
+
+    internal static int ExpectedHandCost(IPlayable card, int reduction, bool ones = false)
+    {
+        int baseCost = CostRules.HasManaNumbers(card) ? CostRules.ManaNumbers(card) : card.Card.Cost;
+        if (card.Card.Id == "JAIL_514") baseCost -= card.Controller.HandZone.Count;
+        return ones ? 1 : Math.Max(0, baseCost - reduction);
     }
 
     internal static void HandLimits(Game g, Controller p, string id, int picks, int reduction = 0, bool death = false, bool ones = false)
@@ -151,14 +159,15 @@ internal static class VioletHoldPoolProof
     }
 
     // Test-only manifest injection follows PoolPilotProof; no shared Card or admission changes.
-    internal static void WithPool(Game g, string source, int count, Action action, int? cost = null)
+    internal static void WithPool(Game g, string source, int count, Action action, int? cost = null, string onlyCard = null)
     {
         var installed = g.OfflinePools;
         var filter = cost.HasValue ? Filter(source).WithCost(cost.Value) : Filter(source);
-        var candidates = OfflineCardPools.Candidates(g, g.Player1.HeroClass, filter, Cards.FromId(source).AssetId);
+        var candidates = OfflineCardPools.Candidates(g, g.Player1.HeroClass, filter, Cards.FromId(source).AssetId)
+            .Where(c => onlyCard == null || c.Id == onlyCard).Take(count).Select(c => c.Id).ToHashSet();
         var xml = OfflinePoolFixtures.Catalog();
         var rows = xml.Root.Element("Members");
-        var selected = rows.Elements("Card").Where(r => candidates.Take(count).Any(c => c.Id == (string)r.Attribute("cardId"))).ToArray();
+        var selected = rows.Elements("Card").Where(r => candidates.Contains((string)r.Attribute("cardId"))).ToArray();
         if (count == 0)
         {
             selected = rows.Elements("Card").Take(1).ToArray();

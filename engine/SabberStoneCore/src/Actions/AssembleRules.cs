@@ -122,7 +122,7 @@ namespace SabberStoneCore.Actions
             var pool = recipe == "BE_004" ? CardSets.Client.Sets.Rajh.Pool : Pool;
             if (!OfflinePoolDeclarations.Cards.Any(c => c.DbfId == sourceDbfId && c.Pools.Any(p => p.Filter == pool)))
                 throw new InvalidOperationException("Assemble requires its declared offline pool.");
-            return OfflineCardPools.Candidates(game, controller.HeroClass, pool, sourceDbfId, PoolDestination.Other)
+            return OfflineCardPools.Candidates(game, controller.HeroClass, pool, sourceDbfId, PoolDestination.Other, controller: controller)
                 .Where(AssembleCatalog.Supports).ToArray();
         }
 

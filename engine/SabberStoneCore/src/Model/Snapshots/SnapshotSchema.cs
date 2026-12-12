@@ -60,7 +60,10 @@ namespace SabberStoneCore.Model.Snapshots
             .Concat(new[] { typeof(Tasks.SimpleTasks.ImpLosionDamageTask), typeof(Kettle.PowerHistoryCardUpgrade) })
             // The C'Thun ritual display entry is a history extension too: append it rather than let the
             // namespace-discovered table renumber every published definition type ID after it.
-            .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) }).ToArray();
+            .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) })
+            // The #481 ban-pool helper lives in the discovered Model namespace: append it (and its Groups enum) so
+            // historical definition type IDs keep their numbers and pinned definitions keep decoding.
+            .Concat(new[] { typeof(GenerationBans), typeof(GenerationBans.Groups) }).ToArray();
         private static readonly string[] Namespaces = {
             "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
             "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",

@@ -44,10 +44,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (OpeningSources.Contains(card.Id)) return true;
                 var declaration = OfflinePoolDeclarations.Cards.FirstOrDefault(source => source.CardId == card.Id);
                 if (declaration == null) continue;
-                // Follow admitted intermediate generators too (for example spell Discover into a portal).
+                // Follow admitted intermediate generators too (for example spell Discover into a portal). The walk
+                // over-approximates what declared pools can ever admit, so conditional ban groups count as unlocked
+                // (#481): a missing opening capture is a correctness bug, an extra one is only snapshot state.
                 foreach (var pool in declaration.Pools)
                 foreach (var owner in new[] { game.Player1, game.Player2 })
-                foreach (var candidate in OfflineCardPools.Candidates(game, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card)))
+                foreach (var candidate in OfflineCardPools.Candidates(game.OfflinePools, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card), GenerationBans.Groups.All))
                     if (!seen.Contains(candidate.Id)) pending.Push(candidate);
             }
             return false;

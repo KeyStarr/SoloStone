@@ -180,7 +180,8 @@ internal static class KindredSpellsProof
         Core2026Proof.Check(requirement.Filter == OfflinePoolFilter.Random(type: CardType.MINION, minCost: 4, maxCost: 4),
             "Lean_: Any-class exact-four minion filter has no class, race or keyword restriction");
         // ClassDomain is printed identity; cross-class runtime coverage still needs all eleven controllers.
-        var counts = PoolRequirement.PlayableClasses.Select(c => OfflineCardPools.Candidates(g, PoolRequirement.HeroClass(c), requirement.Filter, 117316).Count).ToArray();
+        var counts = PoolRequirement.PlayableClasses.Select(c =>
+            OfflineCardPools.Candidates(g, PoolRequirement.HeroClass(c), requirement.Filter, 117316, requirement.Destination).Count).ToArray();
         Core2026Proof.Check(counts.All(n => n >= 3), "Lean_: minimum admitted candidates for every class");
         Console.WriteLine("kindred-pool: Any MINION cost=4; classes=" + counts.Length + "; min=" + counts.Min());
         KnownMetaProofFixture.UseBlackEmpire(g);
@@ -196,7 +197,8 @@ internal static class KindredSpellsProof
         var location = LocationProofs.Location(p); var left = Summon(p, "CS2_182"); var clone = g.CloneExact(history: true);
         var filter = Batch9PoolProof.Filter(id);
         var expected = g.CloneExact();
-        var rolls = Enumerable.Range(0, 2).Select(_ => OfflineCardPools.Pick(expected, filter, p.HeroClass, 117316).Id).ToArray();
+        var rolls = Enumerable.Range(0, 2).Select(_ =>
+            OfflineCardPools.Pick(expected, filter, p.HeroClass, 117316, requirement.Destination, expected.Player1).Id).ToArray();
         long beforeRandom = g.Random.DrawCount;
         var castSource = Play(g, p, id); Play(clone, clone.Player1, id);
         var outputs = p.BoardZone.Where(x => x != left).ToArray();
@@ -204,10 +206,18 @@ internal static class KindredSpellsProof
         Core2026Proof.Check(outputs.Select(x => x.Card.Id).SequenceEqual(rolls) && g.Random.DrawCount - beforeRandom == 2, "Lean_: two independent RNG draws, not one duplicated roll");
         Core2026Proof.Check(outputs.Length == 2 && outputs.All(x => x.Card.Cost == 4 && x.HasTaunt && x.AppliedEnchantments.Any(e => e.Card.Id == "TLC_815e")), "Lean_: two independent admitted rolls with Taunt");
         Core2026Proof.Check(p.BoardZone.Slots.Select(x => x.Card.Id).SequenceEqual(clone.Player1.BoardZone.Slots.Select(x => x.Card.Id)) && p.BoardZone.GetSlot(0).Id == location.Id && p.BoardZone.GetSlot(1).Id == left.Id, "Lean_: cloned RNG and far-right physical placement: " + string.Join(",", p.BoardZone.Slots.Select(x => x.Card.Id)) + " / " + string.Join(",", clone.Player1.BoardZone.Slots.Select(x => x.Card.Id)));
+        // Use an inert board for capacity checks. A seeded summon like Farseer Wo can react to the next cast.
+        ParkBoard(p);
+        LocationProofs.Location(p);
         while (p.BoardZone.FreeSpace > 1) Summon(p, "CS2_182");
-        Play(g, p, id); Core2026Proof.Check(p.BoardZone.IsFull && p.BoardZone.GetSlot(6).AppliedEnchantments.Any(x => x.Card.Id == "TLC_815e"), "Lean_: only remaining slot summoned and enchanted");
+        var filler = Summon(p, "CS2_182");
         int count = g.IdEntityDic.Count; beforeRandom = g.Random.DrawCount; Play(g, p, id);
-        Core2026Proof.Check(p.BoardZone.SlotCount == 7 && g.IdEntityDic.Count == count + 1 && g.Random.DrawCount == beforeRandom, "Lean_: full board makes no minion, orphan enchantment or random roll");
+        Core2026Proof.Check(p.BoardZone.SlotCount == 7 && g.IdEntityDic.Count == count + 1 && g.Random.DrawCount == beforeRandom,
+            "Lean_: full board makes no minion, orphan enchantment or random roll");
+        p.SetasideZone.Add(p.BoardZone.Remove(filler));
+        Play(g, p, id);
+        Core2026Proof.Check(p.BoardZone.IsFull && p.BoardZone.GetSlot(6).AppliedEnchantments.Any(x => x.Card.Id == "TLC_815e"),
+            "Lean_: only remaining slot summoned and enchanted");
         ParkBoard(p);
         Batch9PoolProof.WithPools(g, id, 0, () => {
             long random = g.Random.DrawCount; Resolve(g, p, id);

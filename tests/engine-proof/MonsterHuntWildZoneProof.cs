@@ -152,7 +152,9 @@ internal static partial class MonsterHuntHeroesProof
                 game.DeathProcessingAndAuraUpdate();
             }
             var added = tess.HandZone.Except(before).Where(c => c.Card.Id != id).ToArray();
-            Check(added.Length == count && added.All(c => c.Card.Class == CardClass.WARRIOR),
+            // #481 shifted some seeded picks onto multi-class printings (primary class INVALID or shared): "from
+            // the opposing class" means the card's class list contains it.
+            Check(added.Length == count && added.All(c => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.WARRIOR)),
                 id + " adds the expected number of opposing class cards");
             if (id == "GIL_696")
             {

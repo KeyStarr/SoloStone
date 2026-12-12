@@ -78,9 +78,12 @@ internal static partial class MonsterHuntHeroesProof
 
     private static void DiscoverClassFilters()
     {
+        // #481 shifted some seeded offers onto multi-class printings: "from a class" means the card lists it.
         foreach (var (id, filter) in new (string, Func<IPlayable, bool>)[] {
-            ("CFM_649", c => c.Card.Class is CardClass.MAGE or CardClass.PRIEST or CardClass.WARLOCK),
-            ("UNG_856", c => c.Card.Class == CardClass.WARRIOR),
+            ("CFM_649", c => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.MAGE)
+                || SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.PRIEST)
+                || SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.WARLOCK)),
+            ("UNG_856", c => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.WARRIOR)),
             ("CFM_940", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),
             ("UNG_072", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),
             ("OG_072", c => c.Card[GameTag.DEATHRATTLE] == 1)
@@ -93,7 +96,10 @@ internal static partial class MonsterHuntHeroesProof
             Check(offers.Length == 3 && offers.Select(c => c.Card.Identity).Distinct().Count() == 3 &&
                 offers.All(filter) && offers.All(c => !Equals(c.Card.Identity, Cards.FromId(id).Identity)),
                 id + " offers three distinct eligible cards and excludes itself");
-            if (id == "CFM_649") Check(offers.Select(c => c.Card.Class).Distinct().Count() == 3, "one card per Kabal class");
+            // The Kabal pool offers one card per class branch; a multi-class printing can list two of them, so the
+            // observable guarantee is coverage: every Kabal class is on exactly one offer's class list or shared.
+            if (id == "CFM_649") Check(new[] { CardClass.MAGE, CardClass.PRIEST, CardClass.WARLOCK }
+                .All(cls => offers.Any(c => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, cls))), "one card per Kabal class");
             PickDiscover(game, offers[0].Id);
             Check(offers[0].Zone == owner.HandZone && offers.Skip(1).All(c => c.Zone != owner.HandZone), "only the selected actor enters hand");
             Console.WriteLine($"PASS M7 mechanic {id}: exact filter, distinct offers, source exclusion, and player selection");

@@ -104,7 +104,7 @@ internal static partial class MonsterHuntHeroesProof
                 id + " fills the remaining slots and gives the opposing spell only for Spellslinger");
             Check(own.All(card => card.Controller == player) && opposing.All(card => card.Controller == enemy) &&
                 own.Concat(opposing).All(card => card.Card.Type == CardType.SPELL && pool.Contains(card.Card) &&
-                    !card.Card.IsQuest && !game.HistoryFacts.Query.StartedInDeck(card.Id, card.Controller.Id)),
+                    card.Card[GameTag.QUEST] == 0 && !game.HistoryFacts.Query.StartedInDeck(card.Id, card.Controller.Id)),
                 id + " creates eligible spell instances for the correct player");
         }
         Console.WriteLine("PASS M7 mechanic OG_090 KAR_009 AT_007: generated spell count, class scope, recipients, and crowded hands");

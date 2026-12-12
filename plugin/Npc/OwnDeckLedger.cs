@@ -224,7 +224,7 @@ internal sealed partial class OwnDeckLedger
         string SampleDruid()
         {
             druidPool = druidPool ?? OfflineCardPools.Candidates(game, player.BaseClass,
-                new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495);
+                new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495, controller: player);
             return druidPool.Count == 0 ? null : druidPool[random.Next(druidPool.Count)].Id;
         }
         // The owner sees whether its own observed cards were created; unobserved cards never read an origin.
@@ -283,7 +283,7 @@ internal sealed partial class OwnDeckLedger
             if ((observed || moveDefinitions.ContainsKey(move.Sequence)) && departure != null
                 && (Remove(departure, departed) || bag.Any(s => s.Definition == druidSlot)
                     && OfflineCardPools.Candidates(game, player.BaseClass,
-                        new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495).Any(c => c.Id == departure)
+                        new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495, controller: player).Any(c => c.Id == departure)
                     && Remove(druidSlot, departed) || Remove(null, departed))) continue;
             var removed = RemoveUnknown();
             if (retained != null && game.IdEntityDic.TryGetValue(move.EntityId, out var actor)

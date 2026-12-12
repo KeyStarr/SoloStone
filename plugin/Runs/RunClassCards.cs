@@ -15,6 +15,11 @@ public static class RunClassCards
             && c.Class.ToString() == cardClass)
 #if ENGINE_SOURCE
             .Where(SabberStoneCore.Model.OfflinePoolPolicy.Load().AllowsCard)
+            // #481: a loot bucket is a random offer, so the retail-banned groups (quests, Fabled, Old Gods, Titans,
+            // three-rune) and the conditional groups (Herald, Imbue, C'Thun, Galakrond/Invoke) stay out, and so do
+            // Colossal bodies: a bucket deck is not built around their appendages or mechanics. Curated buckets that
+            // name their cards by id are unaffected; these are the general class pools.
+            .Where(c => !SabberStoneCore.Model.GenerationBans.DraftExcluded(c))
 #endif
             .GroupBy(c => c.Name).Select(g => g.Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).First())
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
