@@ -1,0 +1,382 @@
+using HsSim;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+internal static class WildGreatestHitsProof
+{
+    internal static void Run()
+    {
+        RenathalAndReno();
+        OddAndEvenHeroPowers();
+        Guff();
+        Benedictus();
+        Astalor();
+        DeathKnightCards();
+        DemonHunterCards();
+        HeroCardMechanics();
+        Console.WriteLine("PASS Wild Greatest Hits gameplay, exact clone and snapshot restore");
+    }
+
+    private static void Check(bool condition, string message) =>
+        Core2026Proof.Check(condition, "Wild Greatest Hits: " + message);
+
+    private static Game NewGame(CardClass heroClass, List<Card> deck = null)
+    {
+        var game = new Game(new GameConfig {
+            RandomSeed = 31, StartPlayer = 1, Shuffle = false, SkipMulligan = true,
+            Logging = false, History = true, FormatType = FormatType.FT_WILD,
+            PoolFormat = GenerationFormat.Wild,
+            EnableCorpses = heroClass == CardClass.DEATHKNIGHT,
+            Player1HeroClass = heroClass, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = deck ?? Deck("CS2_182"), Player2Deck = Deck("CS2_182")
+        });
+        game.StartGame();
+        return game;
+    }
+
+    private static List<Card> Deck(string filler, params string[] specialCards) =>
+        specialCards.Concat(Enumerable.Repeat(filler, 30 - specialCards.Length)).Select(Cards.FromId).ToList();
+
+    private static void Play(Game game, IPlayable card, ICharacter target = null)
+    {
+        var task = card.Controller.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && t.Source?.Id == card.Id && t.Target?.Id == target?.Id);
+        Check(task != null && game.Process(task), "legal play of " + card.Card.Id);
+    }
+
+    private static IPlayable Held(Controller player, string id) => player.HandZone.Single(card => card.Card.Id == id);
+
+    private static void SameState(Game original, Game copy, string label)
+    {
+        Check(Canonical.State(original) == Canonical.State(copy), label + " canonical state");
+        Check(original.Random.CaptureState().Equals(copy.Random.CaptureState()), label + " RNG");
+    }
+
+    private static void Replay(Game game, string label, Action<Game> scenario)
+    {
+        var snapshot = game.SaveSnapshot();
+        var restored = Game.LoadSnapshot(snapshot);
+        Check(snapshot.SequenceEqual(restored.SaveSnapshot()), label + " snapshot byte round trip");
+        var clone = game.CloneExact(history: true);
+        SameState(game, clone, label + " clone");
+        SameState(game, restored, label + " restore");
+
+        var continuations = new List<string>();
+        foreach (var copy in new[] { game, clone, restored })
+        {
+            // Exact clones start with a fresh PowerHistory log.
+            int historyStart = copy.PowerHistory.Full.Count;
+            scenario(copy);
+            continuations.Add(string.Join("\n", copy.PowerHistory.Full.Skip(historyStart).Select(entry => Canonical.Value(entry))));
+        }
+        SameState(game, clone, label + " clone continuation");
+        SameState(game, restored, label + " restore continuation");
+        Check(continuations.Distinct().Count() == 1, label + " continuation history");
+    }
+
+    private static void RenathalAndReno()
+    {
+        // A singleton list lets the same submitted deck exercise both deckbuilding cards.
+        var ids = new[] {
+            "REV_018", "WW_0700", "CS2_119", "CS2_120", "CS2_121", "CS2_122", "CS2_124", "CS2_125",
+            "CS2_127", "CS2_141", "CS2_142", "CS2_147", "CS2_150", "CS2_168", "CS2_171", "CS2_172",
+            "CS2_179", "CS2_182", "CS2_186", "CS2_187", "CS2_189", "CS2_196", "CS2_197", "CS2_200",
+            "CS2_201", "CS2_213", "CS2_221", "CS2_222", "CS2_226", "CS2_227", "CS2_231", "EX1_010",
+            "EX1_011", "EX1_015", "EX1_019", "EX1_021", "EX1_023", "EX1_028", "EX1_032", "EX1_033"
+        };
+        var deck = new LocalDeck("Renathal Reno", "HERO_08", ids, wild: true).Build();
+        Check(deck.Count == 40 && deck.Select(card => card.Identity).Distinct().Count() == 40
+            && deck.All(card => Cards.IsFormatLegal(card, FormatType.FT_WILD)), "Renathal builds a legal 40-card singleton deck");
+        var game = NewGame(CardClass.MAGE, deck);
+        Replay(game, "Renathal opening", copy => {
+            var p = copy.Player1;
+            Check(p.Hero.BaseHealth == 40 && p.Hero.Health == 40 && p.DeckZone.Count + p.HandZone.Count == 40,
+                "Renathal starts at 40 current and maximum Health with all 40 cards");
+            Check(p.Opponent.Hero.BaseHealth == 30 && p.Opponent.Hero.Health == 30, "opponent starts at 30 Health");
+        });
+
+        var player = game.Player1;
+        var renoInDeck = player.DeckZone.SingleOrDefault(card => card.Card.Id == "WW_0700");
+        if (renoInDeck != null) Generic.Draw(player, renoInDeck);
+        player.BaseMana = 10;
+        var egg = Core2026Proof.Summon(player.Opponent, "FP1_007");
+        var enemy = Core2026Proof.Summon(player.Opponent, "CS2_182");
+        var dormant = Core2026Proof.Summon(player.Opponent, "CS2_182");
+        dormant[GameTag.DORMANT] = 1;
+        dormant[GameTag.UNTOUCHABLE] = 1;
+        Core2026Proof.Summon(player, "CS2_182");
+        Check(egg.HasDeathrattle, "Reno's removal target has a Deathrattle");
+        Replay(game, "highlander Reno", copy => {
+            var p = copy.Player1;
+            Play(copy, Held(p, "WW_0700"));
+            Check(p.Hero.Card.Id == "WW_0700" && p.BoardZone.Count == 1, "Reno leaves friendly minions in play");
+            Check(p.Opponent.BoardZone.Single().Id == dormant.Id, "Reno clears only interactable enemy minions without summoning the Egg's token");
+            Check(copy.IdEntityDic[egg.Id][GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME
+                && copy.IdEntityDic[enemy.Id][GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME,
+                "Reno removes enemy minions from the game without killing them");
+        });
+    }
+
+    private static void OddAndEvenHeroPowers()
+    {
+        foreach (var (heroClass, powerId) in new[] {
+            (CardClass.DEMONHUNTER, "HERO_10bp2"), (CardClass.DEATHKNIGHT, "HERO_11bp2"),
+            (CardClass.PALADIN, "AT_132_PALADIN")
+        })
+        {
+            var game = NewGame(heroClass, Deck("CS2_189", "GIL_826"));
+            game.Player1.BaseMana = 2;
+            Replay(game, "Baku " + heroClass, copy => {
+                var p = copy.Player1;
+                Check(p.Hero.HeroPower.Card.Id == powerId, "Baku upgrades " + heroClass + " to " + powerId);
+                Check(copy.Process(HeroPowerTask.Any(p)), powerId + " can be used");
+                bool resolved = heroClass switch {
+                    CardClass.DEMONHUNTER => p.Hero.AttackDamage == 2,
+                    CardClass.DEATHKNIGHT => p.BoardZone.Count == 1 && p.BoardZone[0].Card.Id == "HERO_11bpt"
+                        && p.BoardZone[0].AttackDamage == 2 && p.BoardZone[0].HasCharge,
+                    _ => p.BoardZone.Count == 2 && p.BoardZone.All(minion => minion.Card.Id == "CS2_101t")
+                };
+                Check(resolved, powerId + " resolves its upgraded effect");
+            });
+        }
+
+        var shaman = NewGame(CardClass.SHAMAN, Deck("CS2_182", "GIL_692"));
+        Replay(shaman, "Genn opening", copy => {
+            var p = copy.Player1;
+            Check(p.Hero.HeroPower.Card.Id == "CS2_049" && p.Hero.HeroPower.Cost == 1, "Genn reduces Totemic Call to 1");
+            Check(copy.Process(HeroPowerTask.Any(p)) && p.UsedMana == 1 && p.BoardZone.Count == 1
+                && Cards.BasicTotems.Contains(p.BoardZone[0].Card), "Totemic Call summons a totem for 1 mana");
+        });
+    }
+
+    private static void Guff()
+    {
+        var game = NewGame(CardClass.DRUID);
+        var player = game.Player1;
+        Check(player[GameTag.MAXRESOURCES] == 10, "starting mana cap is 10");
+        player.BaseMana = 10;
+        var guff = Core2026Proof.Add(player, "AV_205");
+        int cost = guff.Cost, hand = player.HandZone.Count, deck = player.DeckZone.Count;
+        Play(game, guff);
+
+        Replay(game, "Guff battlecry", copy => {
+            var p = copy.Player1;
+            var power = p.Hero.HeroPower;
+            Check(p.Hero.Card.Id == "AV_205" && power.Card.Id == "AV_205p" && p[GameTag.MAXRESOURCES] == 20,
+                "Guff equips Nurture and raises the mana cap to 20");
+            Check(p.BaseMana == 11 && p.RemainingMana == 10 - cost, "Guff gains one empty Mana Crystal");
+            Check(p.HandZone.Count == hand && p.DeckZone.Count == deck - 1, "Guff draws one card");
+            Check(power.ChooseOnePlayables != null && power.ChooseOnePlayables.Select(branch => branch.Card.Id)
+                .SequenceEqual(new[] { "AV_205a", "AV_205pb" }),
+                "Nurture maps both Choose One branches");
+
+            int mana = p.RemainingMana;
+            Check(copy.Process(HeroPowerTask.Any(p, chooseOne: 1)), "use Nurture's Mana Crystal branch");
+            Check(p.BaseMana == 12 && p.RemainingMana == mana - power.Cost && p.DeckZone.Count == deck - 1,
+                "Nurture gains an empty Mana Crystal with no draw");
+
+            Core2026Proof.End(copy);
+            Core2026Proof.End(copy);
+            int crystals = p.BaseMana, beforeDraw = p.DeckZone.Count, beforeHand = p.HandZone.Count;
+            Check(copy.Process(HeroPowerTask.Any(p, chooseOne: 2)), "use Nurture's draw branch");
+            Check(p.BaseMana == crystals && p.HandZone.Count == beforeHand + 1 && p.DeckZone.Count == beforeDraw - 1,
+                "Nurture draws one card without changing the Mana Crystal count");
+        });
+    }
+
+    private static void Benedictus()
+    {
+        var game = NewGame(CardClass.PRIEST, Deck("CS2_182", "SW_448", "EX1_622", "CS2_234"));
+        game.Player1.BaseMana = 2;
+        Replay(game, "Benedictus opening", copy => {
+            var p = copy.Player1;
+            Check(p.Hero.HeroPower.Card.Id == "EX1_625t", "Benedictus equips Mind Spike with only Shadow spells");
+            Check(copy.Process(HeroPowerTask.Any(p, p.Opponent.Hero)) && p.Opponent.Hero.Damage == 2,
+                "Mind Spike deals 2 damage to its target");
+        });
+
+        var mixed = NewGame(CardClass.PRIEST, Deck("CS2_182", "SW_448", "EX1_622", "CS1_130"));
+        Check(mixed.Player1.Hero.HeroPower.Card.Id == "CS1h_001", "a Holy spell prevents Benedictus from replacing the Hero Power");
+    }
+
+    private static void Astalor()
+    {
+        foreach (bool manathirst in new[] { false, true })
+        {
+            int belowThreshold = manathirst ? 0 : 1;
+            var game = NewGame(CardClass.MAGE);
+            var p = game.Player1;
+            p.BaseMana = 5 - belowThreshold;
+            Play(game, Core2026Proof.Add(p, "RLK_222"), manathirst ? p.Opponent.Hero : null);
+            int bloodswornDamage = manathirst ? 2 : 0;
+            Check(p.Opponent.Hero.Damage == bloodswornDamage, "Astalor Bloodsworn deals 2 only at Manathirst (5)");
+
+            Replay(game, "Astalor chain, Manathirst " + manathirst, copy => {
+                var player = copy.Player1;
+                player.BaseMana = 8 - belowThreshold;
+                player.UsedMana = 0;
+                Play(copy, Held(player, "RLK_222t1"));
+                Check(player.Hero.Armor == (manathirst ? 5 : 0), "Astalor the Protector gains 5 Armor only at Manathirst (8)");
+
+                player.BaseMana = 10 - belowThreshold;
+                player.UsedMana = 0;
+                Play(copy, Held(player, "RLK_222t2"));
+                Check(player.Opponent.Hero.Damage == bloodswornDamage + (manathirst ? 14 : 7),
+                    "Astalor the Flamebringer deals 7 damage, doubled at Manathirst (10)");
+            });
+        }
+    }
+
+    private static void DeathKnightCards()
+    {
+        var game = NewGame(CardClass.DEATHKNIGHT);
+        var player = game.Player1;
+        player.BaseMana = 10;
+        for (int i = 0; i < 3; i++)
+            Core2026Proof.Kill(game, Core2026Proof.Summon(player, "CS2_231"));
+        Check(CorpseRules.Available(player) == 3, "three friendly deaths generate three Corpses");
+        var blood = Core2026Proof.Add(player, "RLK_051");
+        int hand = player.HandZone.Count, deck = player.DeckZone.Count;
+        Play(game, blood);
+
+        Replay(game, "Vampiric Blood", copy => {
+            var p = copy.Player1;
+            Check(CorpseRules.Available(p) == 0 && p[GameTag.CORPSES_SPENT_THIS_GAME] == 3,
+                "Vampiric Blood spends three Corpses");
+            Check(p.Hero.BaseHealth == 40 && p.Hero.Health == 40, "Vampiric Blood grants 10 Health");
+            Check(p.HandZone.Count == hand && p.DeckZone.Count == deck - 1, "Vampiric Blood draws one card");
+
+            CorpseRules.Gain(p, 6);
+            var friendly = Core2026Proof.Summon(p, "CS2_182");
+            var enemy = Core2026Proof.Summon(p.Opponent, "CS2_182");
+            Play(copy, Core2026Proof.Add(p, "RLK_035"));
+            Check(p.BoardZone.Count == 0 && p.Opponent.BoardZone.Count == 0
+                && friendly.Zone == p.GraveyardZone && enemy.Zone == p.Opponent.GraveyardZone,
+                "Corpse Explosion clears both sides of the board");
+            Check(p[GameTag.CORPSES_SPENT_THIS_GAME] == 8 && CorpseRules.Available(p) == 2,
+                "Corpse Explosion spends five Corpses in five waves and stops when the board is clear");
+        });
+
+        var victim = Core2026Proof.Summon(player, "CS2_231");
+        var quarter = (BoardObject)Core2026Proof.Add(player, "NX2_036");
+        Play(game, quarter);
+        Replay(game, "Construct Quarter ready", copy => {
+            var p = copy.Player1;
+            var location = (BoardObject)copy.IdEntityDic[quarter.Id];
+            var target = copy.IdEntityDic[victim.Id];
+            int durability = location.Durability;
+            var activate = p.Options().OfType<ActivateLocationTask>().SingleOrDefault(t => t.Source == location && t.ActionTarget == target);
+            Check(activate != null && copy.Process(activate), "activate Construct Quarter targeting a friendly minion");
+            Check(target.Zone == p.GraveyardZone && location.Durability == durability - 1, "Construct Quarter destroys its target and spends a charge");
+            var token = p.BoardZone.Single();
+            Check(token.Card.Id == "RLK_057t" && token.AttackDamage == 4 && token.Health == 5
+                && token.IsRush && token.Card.IsRace(Race.UNDEAD), "Construct Quarter summons a 4/5 Rush Undead");
+        });
+    }
+
+    private static void DemonHunterCards()
+    {
+        var game = NewGame(CardClass.DEMONHUNTER);
+        var player = game.Player1;
+        player.BaseMana = 10;
+        Play(game, Core2026Proof.Add(player, "BT_175"));
+
+        Replay(game, "Twin Slice", copy => {
+            var p = copy.Player1;
+            Check(p.Hero.AttackDamage == 2, "Twin Slice gives the hero +2 Attack");
+            Play(copy, Held(p, "BT_175t"));
+            Check(p.Hero.AttackDamage == 4, "Second Slice adds another +2 Attack");
+
+            var firstTarget = Core2026Proof.Summon(p.Opponent, "CS2_179");
+            var secondTarget = Core2026Proof.Summon(p.Opponent, "CS2_179");
+            var interior = Core2026Proof.Add(p, "BT_490");
+            var edge = Core2026Proof.Add(p, "BT_490");
+            int deck = p.DeckZone.Count;
+            Check(firstTarget.HasTaunt && secondTarget.HasTaunt && !OutcastRules.AtEdge(interior) && OutcastRules.AtEdge(edge),
+                "Consume Magic fixture puts copies at different hand positions against Taunt minions");
+            Play(copy, interior, firstTarget);
+            Check(firstTarget.IsSilenced && !firstTarget.HasTaunt && p.DeckZone.Count == deck,
+                "Consume Magic silences from the middle of the hand without drawing");
+            int hand = p.HandZone.Count;
+            Play(copy, edge, secondTarget);
+            Check(secondTarget.IsSilenced && !secondTarget.HasTaunt && p.DeckZone.Count == deck - 1 && p.HandZone.Count == hand,
+                "Outcast Consume Magic silences and draws one card");
+
+            Play(copy, Core2026Proof.Add(p, "AV_204"));
+            Check(p.Hero.Card.Id == "AV_204" && p.BoardZone.Count == 2 && p.BoardZone.All(minion =>
+                minion.Card.Id == "AV_204t2" && minion.IsRush && minion.Card.IsRace(Race.DEMON)),
+                "Kurtrus summons two Rush Demons");
+        });
+    }
+
+    private static void HeroCardMechanics()
+    {
+        // Lightforged Cariel's Immovable Object halves incoming damage BEFORE Armor absorption.
+        var paladin = NewGame(CardClass.PALADIN);
+        var p = paladin.Player1;
+        p.BaseMana = 10;
+        Play(paladin, Core2026Proof.Add(p, "AV_206"));
+        Check(p.Hero.Armor == 5 && p.Hero.Weapon?.Card.Id == "AV_146", "Cariel gains 5 Armor and equips Immovable Object");
+        Core2026Proof.End(paladin);
+        var opp = paladin.Player2;
+        opp.BaseMana = 10;
+        Play(paladin, Core2026Proof.Add(opp, "CS2_029"), p.Hero); // Fireball: 6 -> halved to 3 before Armor
+        Check(p.Hero.Armor == 2 && p.Hero.Damage == 0, "Immovable Object halves 6 damage to 3 before Armor");
+
+        // Rokara's Grand Slam Honorable Kill triggers on exact lethal (2 dmg -> 2 HP), not overkill (2 dmg -> 1 HP).
+        var warrior = NewGame(CardClass.WARRIOR);
+        var wp = warrior.Player1;
+        wp.BaseMana = 10;
+        Play(warrior, Core2026Proof.Add(wp, "AV_202"));
+        int armorAfterPlay = wp.Hero.Armor;
+        var oneHp = Core2026Proof.Summon(wp.Opponent, "CS2_231"); // 1/1 Wisp
+        Check(warrior.Process(HeroPowerTask.Any(wp, oneHp)), "Rokara hero power targets 1-HP minion");
+        Check(wp.Hero.Armor == armorAfterPlay, "Overkilling a 1-HP minion does not trigger Honorable Kill");
+        Core2026Proof.End(warrior);
+        Core2026Proof.End(warrior);
+        var twoHp = Core2026Proof.Summon(wp.Opponent, "CS2_172"); // 3/2 Bloodfen Raptor
+        Check(warrior.Process(HeroPowerTask.Any(wp, twoHp)), "Rokara hero power targets 2-HP minion");
+        Check(wp.Hero.Armor == armorAfterPlay + 4, "Exact lethal on a 2-HP minion triggers Honorable Kill for +4 Armor");
+
+        // Replacing Reno Lone Ranger's Hero Power cancels its start-of-turn rotation trigger.
+        var mage = NewGame(CardClass.MAGE);
+        var mp = mage.Player1;
+        mp.BaseMana = 10;
+        Play(mage, Core2026Proof.Add(mp, "WW_0700"));
+        Check(mp.Hero.HeroPower.Card.Id.StartsWith("WW_0700p", StringComparison.Ordinal), "Reno equips a rotating bullet Hero Power");
+        mp.UsedMana = 0;
+        Play(mage, Core2026Proof.Add(mp, "AV_200"));
+        string dawngraspPower = mp.Hero.HeroPower.Card.Id;
+        Core2026Proof.End(mage);
+        Core2026Proof.End(mage);
+        Check(mp.Hero.HeroPower.Card.Id == dawngraspPower, "Replaced Reno Hero Power does not overwrite the new Hero Power");
+
+        // Temporary Hero Power swap (Metamorphosis) pauses Reno's bullet and resumes rotation when restored.
+        var dh = NewGame(CardClass.DEMONHUNTER);
+        var dp = dh.Player1;
+        dp.BaseMana = 10;
+        Play(dh, Core2026Proof.Add(dp, "WW_0700"));
+        string savedBullet = dp.Hero.HeroPower.Card.Id;
+        Check(savedBullet.StartsWith("WW_0700p", StringComparison.Ordinal), "DH Reno equips a rotating bullet");
+        dp.UsedMana = 0;
+        Play(dh, Core2026Proof.Add(dp, "BT_429"));
+        Check(dp.Hero.HeroPower.Card.Id == "BT_429p", "Metamorphosis temporarily replaces Reno's bullet");
+        Check(dh.Process(HeroPowerTask.Any(dp, dp.Opponent.Hero)), "First Demonic Blast fires");
+        Core2026Proof.End(dh);
+        Core2026Proof.End(dh);
+        Check(dp.Hero.HeroPower.Card.Id == "BT_429p2", "Paused Reno bullet did not overwrite second Demonic Blast");
+        Replay(dh, "Metamorphosis restores Reno bullet", copy => {
+            var p = copy.Player1;
+            Check(copy.Process(HeroPowerTask.Any(p, p.Opponent.Hero)), "Second Demonic Blast fires");
+            Check(p.Hero.HeroPower.Card.Id == savedBullet, "Metamorphosis restores the saved Reno bullet");
+            Core2026Proof.End(copy);
+            Core2026Proof.End(copy);
+            Check(p.Hero.HeroPower.Card.Id.StartsWith("WW_0700p", StringComparison.Ordinal) && p.Hero.HeroPower.Card.Id != savedBullet,
+                "Restored Reno bullet resumes rotating on the next turn");
+        });
+    }
+}

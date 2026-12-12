@@ -112,10 +112,11 @@ internal static partial class MonsterHuntHeroesProof
             Console.WriteLine($"PASS M7 mechanic {spell}: exact-cost transforms reset buffs, damage, Freeze and Silence without crossing sides");
         }
 
-        var emptyTier = HeroFight("GILA_600h", p1Hand: new[] { "CFM_696" }, p2Board: new[] { "GVG_093" }, wildPool: true);
+        // Use a non-collectible 0-cost token so Devolve's reroll at 0 is guaranteed to change Card.Id even when collectible 0-drops like GVG_093 are admitted to Wild.
+        var emptyTier = HeroFight("GILA_600h", p1Hand: new[] { "CFM_696" }, p2Board: new[] { "EX1_506a" }, wildPool: true);
         var dummy = emptyTier.Player2.BoardZone.Single();
         PlayCard(emptyTier, emptyTier.Player1, emptyTier.Player1.HandZone.Single(c => c.Card.Id == "CFM_696"));
-        Check(dummy.Card.Cost == 0 && dummy.Zone == emptyTier.Player2.BoardZone && dummy.Card.Id != "GVG_093",
+        Check(dummy.Card.Cost == 0 && dummy.Zone == emptyTier.Player2.BoardZone && dummy.Card.Id != "EX1_506a",
             "Devolve rerolls at zero when there is no lower tier");
 
         var capped = HeroFight("GILA_600h", p1Hand: new[] { "OG_027" }, startingBoard: new[] { "EX1_620" }, wildPool: true);

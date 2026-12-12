@@ -544,7 +544,8 @@ internal static class ProfileCatalogChecks
                 .Concat(FairPackRules.PackTypes.SelectMany(type => FairPackRules.Eligible(type, FairPackRules.RuleVersion)))
                 .Where(card => card != null && card.Collectible && card.Implemented && card.Type != SabberStoneCore.Enums.CardType.HERO && LocalCardCatalog.InActiveMeta(card))
                 .Select(card => card.Id).Distinct(StringComparer.Ordinal).ToArray();
-            Check(expectedCards.All(id => profile.OwnedCount(id) == LocalCrafting.Playset(id)), "all-cards option missed playable Normal copies");
+            var missedNormal = expectedCards.Where(id => profile.OwnedCount(id) != LocalCrafting.Playset(id)).Select(id => id + "=" + profile.OwnedCount(id) + "/" + LocalCrafting.Playset(id)).ToArray();
+            Check(missedNormal.Length == 0, "all-cards option missed playable Normal copies: " + string.Join(", ", missedNormal.Take(10)));
             var collectionCards = LocalShop.StandardCollectionCards.Where(card => card.Implemented && LocalCardCatalog.InActiveMeta(card)
                 && !LocalCardCatalog.IsCore(card.Id)).Select(card => card.Id).Distinct(StringComparer.Ordinal).ToArray();
             Check(collectionCards.All(id => profile.OwnedCount(id) == LocalCrafting.Playset(id)) && profile.OwnedCount("CATA_190h") == 1

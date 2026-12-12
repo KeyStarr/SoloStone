@@ -17,10 +17,11 @@ namespace SabberStoneCore.Actions
         public const GameTag ReplaceHeroDamage = (GameTag)31367;
         internal const GameTag DeathPasses = (GameTag)31368;
         internal const GameTag PreparationDepth = (GameTag)31369;
+        public const GameTag HalveHeroDamage = (GameTag)31370;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31369;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31370;
 
         private static bool Active(Minion minion) => !minion.IsSilenced && !minion.Untouchable;
         public static bool IgnoresTaunt(ICharacter source) => IgnoresTaunt(source.Controller);
@@ -66,6 +67,9 @@ namespace SabberStoneCore.Actions
         internal static int CapHeroDamage(Hero target, int damage)
         {
             if (target == null || damage <= 1) return damage;
+            if (target.Weapon != null && target.Weapon[HalveHeroDamage] > 0)
+                damage = (int)(((long)damage + 1) / 2);
+            if (damage <= 1) return damage;
             var board = target.Controller.BoardZone;
             return board.AnyInteractable(m => m.Card.Id == "LOE_119" && !m.IsSilenced && !m.IsDead)
                 && !board.AnyInteractable(m => m.Card.Id == "AT_124" && m.ActivatedTrigger?.IsActive == true) ? 1 : damage;

@@ -40,14 +40,16 @@ internal static partial class Program
                     CardClass.SHAMAN => "HERO_02",
                     CardClass.WARLOCK => "HERO_07",
                     CardClass.WARRIOR => "HERO_01",
+                    CardClass.DEMONHUNTER => "HERO_10",
+                    CardClass.DEATHKNIGHT => "HERO_11",
                     _ => "HERO_08",
                 };
                 string deckKey = LocalDecks.All.Concat(LocalDecks.PlayerStarterDecks).FirstOrDefault(d => !d.IsClassic && d.Hero == hero)?.Id ?? "mage";
                 var capture = new Capture();
-                // Put one friendly minion of several tribes (GVG_078 Mech, CS2_120 Beast, CS2_182) + 2 enemy minions
+                // Put one friendly minion of several tribes (GVG_078 Mech, CS2_120 Beast, FP1_012 Undead) + 2 enemy minions
                 var match = new NativeMatch(capture.Send, deckKey, "warrior", 777) {
                     IsWild = true,
-                    DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanBoard=GVG_078,CS2_120,CS2_182\nnpcBoard=CS2_182,CS2_120"),
+                    DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanBoard=GVG_078,CS2_120,FP1_012\nnpcBoard=CS2_182,CS2_120"),
                     BotTrace = _ => { },
                 };
                 match.Start();
@@ -91,7 +93,11 @@ internal static partial class Program
                     human.SetasideZone.Add(drop);
                 }
                 var staged = Generic.DrawCard(human, card);
-                if (staged.Cost > 10) staged[GameTag.COST] = 10;
+                if (staged.Cost > 10)
+                {
+                    staged[GameTag.COST] = 10;
+                    if (staged.Cost > 10) human.BaseMana = Math.Max(human.BaseMana, staged.Cost);
+                }
                 FlushFieldHistory(match);
                 typeof(NativeMatch).GetMethod("SendHumanOptions", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(match, null);
 
@@ -129,7 +135,7 @@ internal static partial class Program
                     continue;
                 }
 
-                int position = card.Type == CardType.MINION ? 1 : 0;
+                int position = (card.Type == CardType.MINION || card.Type == CardType.LOCATION) ? 1 : 0;
                 match.SendOption(options.Id, playIndex, targetId, subIndex, position);
 
                 // Resolve up to 4 chained Discover / Choice screens if the card opened any

@@ -10,7 +10,7 @@ internal static class AzalinaDeckSizeProof
     {
         foreach (var row in new[] { ("JAIL_430", 20), ("CS2_182", 30), ("TIME_005", 40) })
             Core2026Proof.Check(FabledRules.DeckSize(new[] { row.Item1 }) == row.Item2, "tag-driven deck size " + row.Item1);
-        // Prince Renathal (40) is outside the engine universe; Rafaam is the in-pool 40-card rule.
+        // Prince Renathal (REV_018, 40) is pre-seeded for Wild; Rafaam (TIME_005) is the Standard 40-card rule.
         Core2026Proof.Check(FabledRules.DeckErrors(FabledRules.ExpandForDeckbuilding(new[] { "JAIL_430", "TIME_005" }))
             .Any(error => error.Contains("different limits")), "conflicting size rules");
         Core2026Proof.Check(!FabledRules.DeckErrors(FabledRules.ExpandForDeckbuilding(new[] { "TIME_005" })).Any(),

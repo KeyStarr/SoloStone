@@ -11082,6 +11082,3522 @@
         "deckCode": "curated:npc-wild-deathstalker-hunter",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-odd-demon-hunter",
+      "name": "Wild Odd Demon Hunter",
+      "format": "Wild",
+      "class": "DEMONHUNTER",
+      "hero": "HERO_10",
+      "archetype": "Wild Odd Demon Hunter",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Baku upgrades Demon Claws to +2 Attack for 1 Mana, fueling relentless Twin Slice, Mana Burn, and Pirate aggression.",
+      "guide": {
+        "strategy": "Pressure every turn with your upgraded 2-Attack Hero Power, Battlefiend, and Pirates. Lock out board clears with Mana Burn or Loatheb, then close with Zilliax.",
+        "strategyCards": [
+          "BT_753",
+          "FP1_030",
+          "CORE_BT_351",
+          "BOT_548"
+        ],
+        "mulligan": "Keep Battlefiend, Twin Slice, Demon Companion, and Southsea Deckhand for an explosive turn one.",
+        "keepCards": [
+          "CORE_BT_351",
+          "BT_175",
+          "SCH_600"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_175",
+          "count": 2
+        },
+        {
+          "id": "BT_490",
+          "count": 2
+        },
+        {
+          "id": "BT_753",
+          "count": 2
+        },
+        {
+          "id": "SCH_600",
+          "count": 2
+        },
+        {
+          "id": "BAR_330",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_351",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_480",
+          "count": 2
+        },
+        {
+          "id": "CORE_YOP_001",
+          "count": 2
+        },
+        {
+          "id": "CS2_146",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "AV_261",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_921",
+          "count": 2
+        },
+        {
+          "id": "GIL_534",
+          "count": 2
+        },
+        {
+          "id": "BT_173",
+          "count": 1
+        },
+        {
+          "id": "BT_430",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "GIL_826",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-odd-demon-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-outcast-demon-hunter",
+      "name": "Wild Kurtrus Outcast DH",
+      "format": "Wild",
+      "class": "DEMONHUNTER",
+      "hero": "HERO_10",
+      "archetype": "Wild Kurtrus Outcast DH",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Chain Outcast draws with Skull of Gul'dan and Altruis, bypass Taunts with Kayn Sunfury, and finish with Kurtrus, Demon-Render.",
+      "guide": {
+        "strategy": "Keep cards flowing from the hand edges for Skull of Gul'dan discounts and Altruis the Outcast bursts. Use Metamorphosis, Kayn Sunfury, and Kurtrus to push lethal through Taunts.",
+        "strategyCards": [
+          "AV_204",
+          "BT_601",
+          "BT_937",
+          "BT_429",
+          "CORE_BT_187"
+        ],
+        "mulligan": "Keep Battlefiend, Battleworn Vanguard, Twin Slice, and Crimson Sigil Runner to control the early board.",
+        "keepCards": [
+          "CORE_BT_351",
+          "AV_118",
+          "BT_175"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_175",
+          "count": 2
+        },
+        {
+          "id": "BT_490",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_351",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_480",
+          "count": 2
+        },
+        {
+          "id": "CORE_YOP_001",
+          "count": 2
+        },
+        {
+          "id": "AV_118",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_035",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_491",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_801",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_921",
+          "count": 2
+        },
+        {
+          "id": "BT_814",
+          "count": 2
+        },
+        {
+          "id": "BT_937",
+          "count": 1
+        },
+        {
+          "id": "BT_429",
+          "count": 1
+        },
+        {
+          "id": "CORE_BT_187",
+          "count": 1
+        },
+        {
+          "id": "BAR_333",
+          "count": 1
+        },
+        {
+          "id": "BT_601",
+          "count": 2
+        },
+        {
+          "id": "AV_204",
+          "count": 1
+        },
+        {
+          "id": "AV_265",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-outcast-demon-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-deathrattle-demon-hunter",
+      "name": "Wild Deathrattle DH",
+      "format": "Wild",
+      "class": "DEMONHUNTER",
+      "hero": "HERO_10",
+      "archetype": "Wild Deathrattle DH",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Chain Razorboar and Razorfen Beastmaster into sticky Deathrattles, explode boards with Death Speaker Blackthorn, and reload with N'Zoth.",
+      "guide": {
+        "strategy": "Tutor Deathrattles with Tuskpiercer and cheat them out with Razorboar and Beastmaster. Curve into Death Speaker Blackthorn, Carnivorous Cube, and N'Zoth.",
+        "strategyCards": [
+          "BAR_329",
+          "BAR_330",
+          "BAR_325",
+          "LOOT_161",
+          "OG_133"
+        ],
+        "mulligan": "Keep Tuskpiercer, Razorboar, Nerubian Egg, and Razorfen Beastmaster for smooth Deathrattle chains.",
+        "keepCards": [
+          "BAR_330",
+          "BAR_325",
+          "BAR_326"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BAR_330",
+          "count": 2
+        },
+        {
+          "id": "BT_175",
+          "count": 2
+        },
+        {
+          "id": "BT_490",
+          "count": 2
+        },
+        {
+          "id": "BAR_325",
+          "count": 2
+        },
+        {
+          "id": "FP1_007",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_491",
+          "count": 2
+        },
+        {
+          "id": "BAR_326",
+          "count": 2
+        },
+        {
+          "id": "BAR_327",
+          "count": 2
+        },
+        {
+          "id": "CORE_WC_701",
+          "count": 2
+        },
+        {
+          "id": "BAR_328",
+          "count": 2
+        },
+        {
+          "id": "AV_269",
+          "count": 2
+        },
+        {
+          "id": "CORE_BT_187",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 2
+        },
+        {
+          "id": "LOOT_161",
+          "count": 2
+        },
+        {
+          "id": "AV_204",
+          "count": 1
+        },
+        {
+          "id": "BAR_329",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-deathrattle-demon-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-even-unholy-dk",
+      "name": "Wild Even Unholy DK",
+      "format": "Wild",
+      "class": "DEATHKNIGHT",
+      "hero": "HERO_11",
+      "archetype": "Wild Even Unholy DK",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Genn drops Ghoul Charge to 1 Mana, generating endless Corpses for Battlefield Necromancer, Tomb Guardians, and Grave Strength bursts.",
+      "guide": {
+        "strategy": "Use your 1-Mana Ghoul every early turn to farm Corpses and trigger Battlefield Necromancer. Flood with Nerubian Swarmguard and finish with Grave Strength.",
+        "strategyCards": [
+          "RLK_061",
+          "RLK_707",
+          "CORE_RLK_062"
+        ],
+        "mulligan": "Keep Battlefield Necromancer, Plague Strike, Haunted Creeper, and Dark Transformation to build early Corpses.",
+        "keepCards": [
+          "RLK_061",
+          "RLK_018",
+          "FP1_002"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_018",
+          "count": 2
+        },
+        {
+          "id": "RLK_057",
+          "count": 2
+        },
+        {
+          "id": "RLK_061",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_116",
+          "count": 2
+        },
+        {
+          "id": "JAM_006",
+          "count": 2
+        },
+        {
+          "id": "CORE_EDR_002",
+          "count": 2
+        },
+        {
+          "id": "GVG_085",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "FP1_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_062",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_745",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_118",
+          "count": 2
+        },
+        {
+          "id": "RLK_707",
+          "count": 2
+        },
+        {
+          "id": "JAM_007",
+          "count": 2
+        },
+        {
+          "id": "GIL_692",
+          "count": 1
+        },
+        {
+          "id": "RLK_720",
+          "count": 1
+        },
+        {
+          "id": "ETC_526",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-even-unholy-dk",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-frost-burn-dk",
+      "name": "Wild Frost Burn DK",
+      "format": "Wild",
+      "class": "DEATHKNIGHT",
+      "hero": "HERO_11",
+      "archetype": "Wild Frost Burn DK",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Freeze enemy boards solid with Howling Blast and Frostwyrm's Fury while burning opponents out with Horn of Winter and Marrow Manipulator.",
+      "guide": {
+        "strategy": "Chip early with Bone Breaker and Frost Strike while building Corpses. Chain Horn of Winter into Deathchiller, Marrow Manipulator, and back-to-back Frostwyrm's Fury.",
+        "strategyCards": [
+          "CORE_RLK_063",
+          "RLK_042",
+          "CORE_RLK_083",
+          "RLK_516",
+          "RLK_025"
+        ],
+        "mulligan": "Keep Body Bagger, Bone Breaker, Harbinger of Winter, and Frost Strike for tempo and card draw.",
+        "keepCards": [
+          "RLK_503",
+          "RLK_516",
+          "RLK_511"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_042",
+          "count": 2
+        },
+        {
+          "id": "RLK_038",
+          "count": 2
+        },
+        {
+          "id": "RLK_516",
+          "count": 2
+        },
+        {
+          "id": "RLK_503",
+          "count": 2
+        },
+        {
+          "id": "RLK_025",
+          "count": 2
+        },
+        {
+          "id": "RLK_511",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_083",
+          "count": 2
+        },
+        {
+          "id": "CORE_CATA_009",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_012",
+          "count": 1
+        },
+        {
+          "id": "RLK_015",
+          "count": 2
+        },
+        {
+          "id": "RLK_708",
+          "count": 2
+        },
+        {
+          "id": "RLK_223",
+          "count": 1
+        },
+        {
+          "id": "RLK_709",
+          "count": 2
+        },
+        {
+          "id": "RLK_752",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_505",
+          "count": 1
+        },
+        {
+          "id": "CORE_RLK_063",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-frost-burn-dk",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-blood-dk",
+      "name": "Wild XL Renathal Blood DK",
+      "format": "Wild",
+      "class": "DEATHKNIGHT",
+      "hero": "HERO_11",
+      "archetype": "Wild XL Renathal Blood DK",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Start at 40 Health with Prince Renathal, climb past 60 with Vampiric Blood, clear everything with Corpse Explosion, and shred combos with Patchwerk.",
+      "guide": {
+        "strategy": "Build Corpses early, survive aggro with Blood Boil and Corpse Explosion, and disrupt win conditions with Dirty Rat, Mutanus the Devourer, and Patchwerk while Mograine drains them.",
+        "strategyCards": [
+          "RLK_035",
+          "RLK_071",
+          "CORE_CFM_790",
+          "RLK_730",
+          "WC_030"
+        ],
+        "mulligan": "Keep Body Bagger, Heart Strike, Hematurge, and Chillfallen Baron to stockpile Corpses and answers.",
+        "keepCards": [
+          "RLK_503",
+          "RLK_034",
+          "CORE_RLK_066"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_034",
+          "count": 2
+        },
+        {
+          "id": "RLK_503",
+          "count": 2
+        },
+        {
+          "id": "RLK_051",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_066",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_712",
+          "count": 2
+        },
+        {
+          "id": "RLK_711",
+          "count": 2
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "RLK_012",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_087",
+          "count": 2
+        },
+        {
+          "id": "RLK_708",
+          "count": 2
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "RLK_024",
+          "count": 2
+        },
+        {
+          "id": "RLK_035",
+          "count": 2
+        },
+        {
+          "id": "RLK_730",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "RLK_067",
+          "count": 2
+        },
+        {
+          "id": "RLK_071",
+          "count": 1
+        },
+        {
+          "id": "CORE_RLK_706",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "RLK_741",
+          "count": 2
+        },
+        {
+          "id": "CORE_RLK_506",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-blood-dk",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-odd-paladin",
+      "name": "Wild Odd Baku Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild Odd Baku Paladin",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Baku summons two Silver Hand Recruits every turn, setting up crushing Quartermaster and Level Up! boards.",
+      "guide": {
+        "strategy": "Flood the board with upgraded Silver Hand Recruits and Muster for Battle. Protect your wide board with Righteous Protector and Loatheb, then buff with Quartermaster or Level Up!",
+        "strategyCards": [
+          "CORE_GVG_061",
+          "GVG_060",
+          "LOOT_333",
+          "CORE_ICC_038",
+          "FP1_030"
+        ],
+        "mulligan": "Keep Righteous Protector, Fire Fly, Crystology, and Muster for Battle to seize turn-one board control.",
+        "keepCards": [
+          "CORE_ICC_038",
+          "BOT_909",
+          "CORE_GVG_061"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_ICC_038",
+          "count": 2
+        },
+        {
+          "id": "FP1_020",
+          "count": 2
+        },
+        {
+          "id": "EX1_130",
+          "count": 2
+        },
+        {
+          "id": "AT_073",
+          "count": 2
+        },
+        {
+          "id": "BOT_909",
+          "count": 2
+        },
+        {
+          "id": "CS2_146",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "UNG_809",
+          "count": 2
+        },
+        {
+          "id": "CORE_GVG_061",
+          "count": 2
+        },
+        {
+          "id": "OG_310",
+          "count": 2
+        },
+        {
+          "id": "AT_074",
+          "count": 2
+        },
+        {
+          "id": "EX1_136",
+          "count": 1
+        },
+        {
+          "id": "GVG_060",
+          "count": 2
+        },
+        {
+          "id": "LOOT_333",
+          "count": 2
+        },
+        {
+          "id": "LOOT_167",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "GIL_826",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-odd-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-reno-cariel-paladin",
+      "name": "Wild XL Reno Cariel Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild XL Reno Cariel Paladin",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "40-HP Renathal Highlander Paladin featuring Lightforged Cariel's Immovable Object, both Renos, Zephrys, and High Priest Thekal.",
+      "guide": {
+        "strategy": "Stabilize with Equality, Consecration, Zephrys the Great the Great, and Reno Jackson. Play Lightforged Cariel to halve incoming damage, clear boards with Reno, Lone Ranger, and grind out foes.",
+        "strategyCards": [
+          "AV_206",
+          "WW_0700",
+          "LOE_011",
+          "CORE_EX1_619",
+          "ULD_003"
+        ],
+        "mulligan": "Keep Crystology, Righteous Protector, Zephrys the Great the Great, and Muster for Battle to smooth early turns.",
+        "keepCards": [
+          "BOT_909",
+          "ULD_003",
+          "CORE_GVG_061"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_ICC_038",
+          "count": 1
+        },
+        {
+          "id": "BOT_909",
+          "count": 1
+        },
+        {
+          "id": "FP1_020",
+          "count": 1
+        },
+        {
+          "id": "EX1_130",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_619",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "GVG_057",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_362",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_093",
+          "count": 1
+        },
+        {
+          "id": "CORE_GVG_061",
+          "count": 1
+        },
+        {
+          "id": "TRL_308",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "UNG_072",
+          "count": 1
+        },
+        {
+          "id": "UNG_928",
+          "count": 1
+        },
+        {
+          "id": "EX1_050",
+          "count": 1
+        },
+        {
+          "id": "LOOT_093",
+          "count": 1
+        },
+        {
+          "id": "LOE_017",
+          "count": 1
+        },
+        {
+          "id": "BOT_911",
+          "count": 1
+        },
+        {
+          "id": "BOT_312",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "GVG_069",
+          "count": 1
+        },
+        {
+          "id": "BRM_028",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "UNG_015",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "AV_206",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_383",
+          "count": 1
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-reno-cariel-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-even-shaman",
+      "name": "Wild Even Totem Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Even Totem Shaman",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Genn makes Totemic Call cost 1 Mana, discounting Thing from Below to zero alongside Flamewreathed Faceless and Totem Golem.",
+      "guide": {
+        "strategy": "Tap your 1-Mana Totem early to power up Draenei Totemcarver and zero-cost Thing from Below. Blow past Taunts with Devolve and burn out foes with Crackle.",
+        "strategyCards": [
+          "OG_028",
+          "CFM_696",
+          "GVG_038",
+          "AT_047"
+        ],
+        "mulligan": "Keep Totem Golem, Haunted Creeper, Whirling Zap-o-matic, and Thing from Below for relentless early pressure.",
+        "keepCards": [
+          "AT_052",
+          "FP1_002",
+          "OG_028"
+        ]
+      },
+      "cards": [
+        {
+          "id": "AT_052",
+          "count": 2
+        },
+        {
+          "id": "GVG_038",
+          "count": 2
+        },
+        {
+          "id": "CFM_696",
+          "count": 2
+        },
+        {
+          "id": "GIL_586",
+          "count": 2
+        },
+        {
+          "id": "GVG_037",
+          "count": 2
+        },
+        {
+          "id": "KAR_073",
+          "count": 2
+        },
+        {
+          "id": "DAL_049",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "FP1_002",
+          "count": 2
+        },
+        {
+          "id": "OG_024",
+          "count": 2
+        },
+        {
+          "id": "AT_047",
+          "count": 2
+        },
+        {
+          "id": "CFM_717",
+          "count": 2
+        },
+        {
+          "id": "GVG_039",
+          "count": 1
+        },
+        {
+          "id": "OG_028",
+          "count": 2
+        },
+        {
+          "id": "GIL_692",
+          "count": 1
+        },
+        {
+          "id": "BRM_012",
+          "count": 1
+        },
+        {
+          "id": "DAL_047",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-even-shaman",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-reno-shudderwock",
+      "name": "Wild XL Reno Shudderwock",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild XL Reno Shudderwock",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "40-HP Highlander Shaman blending Shudderwock, Hagatha, both Renos, Zephrys, Mutanus, Astalor, and Loatheb into an endless Battlecry engine.",
+      "guide": {
+        "strategy": "Control the board with Devolve, Lightning Storm, and Walking Fountain. Disrupt hands with Dirty Rat and Mutanus the Devourer, then replay every Battlecry with Shudderwock.",
+        "strategyCards": [
+          "GIL_820",
+          "WC_030",
+          "CFM_696",
+          "CORE_CFM_790",
+          "CORE_EX1_259"
+        ],
+        "mulligan": "Keep Zephrys the Great the Great, Devolve, Lightning Storm, and Astalor Bloodsworn to bridge into your midgame value.",
+        "keepCards": [
+          "ULD_003",
+          "CFM_696",
+          "RLK_222"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOE_018",
+          "count": 1
+        },
+        {
+          "id": "UNG_809",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "CFM_696",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "KAR_073",
+          "count": 1
+        },
+        {
+          "id": "GVG_038",
+          "count": 1
+        },
+        {
+          "id": "AT_052",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_012",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_259",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_238",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "UNG_072",
+          "count": 1
+        },
+        {
+          "id": "UNG_928",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_007",
+          "count": 1
+        },
+        {
+          "id": "LOE_016",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_246",
+          "count": 1
+        },
+        {
+          "id": "GIL_622",
+          "count": 1
+        },
+        {
+          "id": "AT_047",
+          "count": 1
+        },
+        {
+          "id": "OG_024",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "GVG_069",
+          "count": 1
+        },
+        {
+          "id": "ICC_481",
+          "count": 1
+        },
+        {
+          "id": "BRM_028",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "OG_028",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "GIL_504",
+          "count": 1
+        },
+        {
+          "id": "DAL_047",
+          "count": 1
+        },
+        {
+          "id": "GIL_820",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-reno-shudderwock-shaman",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-guff-ramp-druid",
+      "name": "Wild XL Guff Ramp Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild XL Guff Ramp Druid",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Ramp to 20 Mana with Wildheart Guff and 40 Health with Prince Renathal, then bury opponents under Ultimate Infestation, Astalor, and N'Zoth.",
+      "guide": {
+        "strategy": "Dig for Jade Blossom and Wildheart Guff with Moonlit Guidance. Stall aggro with Spreading Plague and Branching Paths, then overwhelm foes with 20-Mana Astalor Bloodsworn and N'Zoth turns.",
+        "strategyCards": [
+          "AV_205",
+          "DED_002",
+          "RLK_222",
+          "CFM_713",
+          "LOOT_054"
+        ],
+        "mulligan": "Keep Jade Blossom, Moonlit Guidance, Wrath, and Wildheart Guff to accelerate your mana.",
+        "keepCards": [
+          "CFM_713",
+          "DED_002",
+          "AV_205"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_051",
+          "count": 2
+        },
+        {
+          "id": "CFM_602",
+          "count": 2
+        },
+        {
+          "id": "DED_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_154",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 2
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "CFM_713",
+          "count": 2
+        },
+        {
+          "id": "UNG_928",
+          "count": 2
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "EX1_164",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "ICC_832",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "ICC_085",
+          "count": 2
+        },
+        {
+          "id": "OG_042",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-guff-ramp-druid",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-cthun-druid",
+      "name": "Wild C'Thun Ramp Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild C'Thun Ramp Druid",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Ramp with Wildheart Guff while powering up C'Thun, wall off aggro with Twin Emperor Vek'lor, and unleash a massive Old God finale.",
+      "guide": {
+        "strategy": "Grow C'Thun past 10 Attack using Beckoner of Evil, Disciple of C'Thun, and Twilight Elder. Stabilize with Twin Emperor Vek'lor and Malfurion, then finish with Brann Bronzebeard plus C'Thun.",
+        "strategyCards": [
+          "OG_280",
+          "OG_131",
+          "OG_286",
+          "OG_281",
+          "OG_162"
+        ],
+        "mulligan": "Keep Beckoner of Evil, Jade Blossom, Wrath, and Twilight Elder for early C'Thun scaling.",
+        "keepCards": [
+          "OG_281",
+          "CFM_713",
+          "OG_286"
+        ]
+      },
+      "cards": [
+        {
+          "id": "LOOT_051",
+          "count": 2
+        },
+        {
+          "id": "OG_281",
+          "count": 2
+        },
+        {
+          "id": "DED_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_154",
+          "count": 2
+        },
+        {
+          "id": "OG_162",
+          "count": 2
+        },
+        {
+          "id": "OG_286",
+          "count": 2
+        },
+        {
+          "id": "CFM_713",
+          "count": 2
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "EX1_164",
+          "count": 2
+        },
+        {
+          "id": "FP1_012",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "OG_131",
+          "count": 1
+        },
+        {
+          "id": "ICC_832",
+          "count": 1
+        },
+        {
+          "id": "OG_255",
+          "count": 1
+        },
+        {
+          "id": "OG_280",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-cthun-druid",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-shadow-aggro-priest",
+      "name": "Wild Shadow Aggro Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Shadow Aggro Priest",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Darkbishop Benedictus starts you in Shadowform for 2-damage Hero Powers, pairing Pirate pressure with Raise Dead and Mind Blast burn.",
+      "guide": {
+        "strategy": "Swarm early with Pirates and ping targets down with Mind Spike. Refill cheap minions via Raise Dead, then burn the opponent out with Void Shard, Mind Blast, and Zilliax.",
+        "strategyCards": [
+          "DS1_233",
+          "CORE_SW_442",
+          "BOT_548"
+        ],
+        "mulligan": "Keep Southsea Deckhand, Fire Fly, Raise Dead, and Potion of Madness for fast turn-one starts.",
+        "keepCards": [
+          "CS2_146",
+          "UNG_809",
+          "CFM_603"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SCH_514",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "CS2_146",
+          "count": 2
+        },
+        {
+          "id": "CFM_603",
+          "count": 2
+        },
+        {
+          "id": "CFM_325",
+          "count": 2
+        },
+        {
+          "id": "UNG_809",
+          "count": 2
+        },
+        {
+          "id": "DS1_233",
+          "count": 2
+        },
+        {
+          "id": "ICC_802",
+          "count": 2
+        },
+        {
+          "id": "UNG_029",
+          "count": 2
+        },
+        {
+          "id": "DAL_413",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_027",
+          "count": 2
+        },
+        {
+          "id": "CORE_BAR_311",
+          "count": 2
+        },
+        {
+          "id": "AT_087",
+          "count": 2
+        },
+        {
+          "id": "CORE_SW_442",
+          "count": 2
+        },
+        {
+          "id": "SW_448",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-shadow-aggro-priest",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-big-priest",
+      "name": "Wild Big Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Big Priest",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Cheat massive Legendaries like Ragnaros, Obsidian Statue, and Y'Shaarj onto the board with Barnes, Shadow Essence, and Archmage Vargoth.",
+      "guide": {
+        "strategy": "Clear early aggression with Spirit Lash, Mass Hysteria, and Lightbomb. Tutor Shadow Essence via Shadow Visions and double it with Archmage Vargoth to summon overwhelming threats.",
+        "strategyCards": [
+          "ICC_235",
+          "DAL_558",
+          "UNG_029",
+          "ICC_802",
+          "TRL_258"
+        ],
+        "mulligan": "Keep Shadow Visions, Spirit Lash, Barnes, and Archmage Vargoth to survive into Shadow Essence.",
+        "keepCards": [
+          "UNG_029",
+          "ICC_802",
+          "KAR_114"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CFM_603",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_004",
+          "count": 2
+        },
+        {
+          "id": "UNG_029",
+          "count": 2
+        },
+        {
+          "id": "ICC_802",
+          "count": 2
+        },
+        {
+          "id": "TRL_097",
+          "count": 2
+        },
+        {
+          "id": "GIL_813",
+          "count": 2
+        },
+        {
+          "id": "CORE_BAR_311",
+          "count": 2
+        },
+        {
+          "id": "DAL_558",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_197",
+          "count": 2
+        },
+        {
+          "id": "TRL_258",
+          "count": 2
+        },
+        {
+          "id": "KAR_114",
+          "count": 1
+        },
+        {
+          "id": "GVG_008",
+          "count": 2
+        },
+        {
+          "id": "LOE_104",
+          "count": 1
+        },
+        {
+          "id": "ICC_235",
+          "count": 2
+        },
+        {
+          "id": "LOOT_008",
+          "count": 2
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "CORE_ICC_214",
+          "count": 1
+        },
+        {
+          "id": "OG_042",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-big-priest",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-odd-boom-warrior",
+      "name": "Wild Odd Dr. Boom Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Odd Dr. Boom Warrior",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Baku gives Tank Up (+4 Armor), fueling massive Shield Slams and Reckless Flurries before Dr. Boom, Mad Genius and Rokara take over.",
+      "guide": {
+        "strategy": "Stack Armor with Tank Up, clear every board with Brawl, Dyn-o-matic, and Supercollider, then outvalue opponents forever with Dr. Boom, Mad Genius and Rokara.",
+        "strategyCards": [
+          "BOT_238",
+          "AV_202",
+          "BOT_104",
+          "EX1_407",
+          "BOT_406"
+        ],
+        "mulligan": "Keep Town Crier, Shield Slam, Stonehill Defender, and Dyn-o-matic to stop early boards.",
+        "keepCards": [
+          "GIL_580",
+          "EX1_410",
+          "BOT_104"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_410",
+          "count": 2
+        },
+        {
+          "id": "GIL_580",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_108",
+          "count": 2
+        },
+        {
+          "id": "LOOT_364",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_007",
+          "count": 2
+        },
+        {
+          "id": "UNG_072",
+          "count": 2
+        },
+        {
+          "id": "UNG_928",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_149",
+          "count": 2
+        },
+        {
+          "id": "EX1_407",
+          "count": 2
+        },
+        {
+          "id": "BOT_104",
+          "count": 2
+        },
+        {
+          "id": "BOT_406",
+          "count": 2
+        },
+        {
+          "id": "CFM_756",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "GIL_547",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "AV_202",
+          "count": 1
+        },
+        {
+          "id": "BOT_238",
+          "count": 1
+        },
+        {
+          "id": "GIL_826",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-odd-boom-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-reno-warrior",
+      "name": "Wild XL Reno Control Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild XL Reno Control Warrior",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "40-HP Highlander Warrior packed with Rokara, Dr. Boom, both Renos, Zephrys, Ancient Shieldbearer, and endless Armor removal.",
+      "guide": {
+        "strategy": "Outlast aggro with Armor, Warpath, and Reno Jackson. Disrupt combo decks with Dirty Rat and Mutanus the Devourer, stack Armor with Ancient Shieldbearer, and close with Rokara or Dr. Boom.",
+        "strategyCards": [
+          "AV_202",
+          "BOT_238",
+          "WW_0700",
+          "OG_301",
+          "GIL_654"
+        ],
+        "mulligan": "Keep Town Crier, Shield Block, Zephrys the Great the Great, and Death's Bite to control the early game.",
+        "keepCards": [
+          "GIL_580",
+          "ULD_003",
+          "FP1_021"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_410",
+          "count": 1
+        },
+        {
+          "id": "GIL_580",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_108",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_391",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "EX1_402",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 1
+        },
+        {
+          "id": "GIL_654",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "LOOT_364",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_007",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "UNG_072",
+          "count": 1
+        },
+        {
+          "id": "UNG_928",
+          "count": 1
+        },
+        {
+          "id": "CORE_OG_149",
+          "count": 1
+        },
+        {
+          "id": "FP1_021",
+          "count": 1
+        },
+        {
+          "id": "ICC_064",
+          "count": 1
+        },
+        {
+          "id": "GIL_803",
+          "count": 1
+        },
+        {
+          "id": "DAL_008",
+          "count": 1
+        },
+        {
+          "id": "EX1_407",
+          "count": 1
+        },
+        {
+          "id": "BOT_104",
+          "count": 1
+        },
+        {
+          "id": "BOT_406",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "GIL_547",
+          "count": 1
+        },
+        {
+          "id": "CFM_756",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "OG_301",
+          "count": 1
+        },
+        {
+          "id": "BOT_218",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "AV_202",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "BOT_238",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-reno-rokara-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-odd-rogue",
+      "name": "Wild Odd Baku Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Odd Baku Rogue",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Baku upgrades your Hero Power into a 2/2 Dagger every turn, powering Hench-Clan Thug, EVIL Miscreant, Vilespine Slayer, and Cold Blood.",
+      "guide": {
+        "strategy": "Equip your upgraded 2/2 weapon on turn two to clear minions and grow Hench-Clan Thug. Swing tempo with Vilespine Slayer and Loatheb, then burst with Cold Blood and Zilliax.",
+        "strategyCards": [
+          "GIL_534",
+          "UNG_064",
+          "BOT_548",
+          "CS2_073",
+          "FP1_030"
+        ],
+        "mulligan": "Keep Buccaneer, Southsea Deckhand, Fire Fly, and Hench-Clan Thug for dominant early tempo.",
+        "keepCards": [
+          "AT_029",
+          "UNG_809",
+          "GIL_534"
+        ]
+      },
+      "cards": [
+        {
+          "id": "AT_029",
+          "count": 2
+        },
+        {
+          "id": "CS2_146",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "CORE_KAR_069",
+          "count": 2
+        },
+        {
+          "id": "CS2_073",
+          "count": 2
+        },
+        {
+          "id": "UNG_809",
+          "count": 2
+        },
+        {
+          "id": "DAL_415",
+          "count": 2
+        },
+        {
+          "id": "GIL_534",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_134",
+          "count": 2
+        },
+        {
+          "id": "CORE_NEW1_027",
+          "count": 2
+        },
+        {
+          "id": "EX1_613",
+          "count": 1
+        },
+        {
+          "id": "AT_087",
+          "count": 2
+        },
+        {
+          "id": "UNG_064",
+          "count": 2
+        },
+        {
+          "id": "LOOT_167",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "LOOT_149",
+          "count": 1
+        },
+        {
+          "id": "GIL_826",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-odd-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-scabbs-lackey-rogue",
+      "name": "Wild Scabbs Lackey Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Scabbs Lackey Rogue",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Bounce EVIL Miscreant and Astalor with Shadowstep and Waggle Pick, loot treasures via Heistbaron Togwaggle, and swing games with Shadowcrafter Scabbs.",
+      "guide": {
+        "strategy": "Generate Lackeys with EVIL Miscreant and EVIL Cable Rat to activate Heistbaron Togwaggle. Reset big enemy boards with Shadowcrafter Scabbs and replay Astalor Bloodsworn or Loatheb via Shadowstep.",
+        "strategyCards": [
+          "AV_203",
+          "DAL_415",
+          "DAL_417",
+          "EX1_144",
+          "RLK_222"
+        ],
+        "mulligan": "Keep Backstab, Swashburglar, EVIL Miscreant, and Shadowstep to start generating Lackeys.",
+        "keepCards": [
+          "CORE_CS2_072",
+          "DAL_415",
+          "EX1_144"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "EX1_144",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "CORE_KAR_069",
+          "count": 2
+        },
+        {
+          "id": "CFM_637",
+          "count": 1
+        },
+        {
+          "id": "CS2_146",
+          "count": 2
+        },
+        {
+          "id": "DAL_010",
+          "count": 1
+        },
+        {
+          "id": "EX1_124",
+          "count": 2
+        },
+        {
+          "id": "DAL_400",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "DAL_415",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_134",
+          "count": 2
+        },
+        {
+          "id": "EX1_613",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "CORE_DAL_720",
+          "count": 2
+        },
+        {
+          "id": "DAL_416",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "UNG_064",
+          "count": 1
+        },
+        {
+          "id": "DAL_417",
+          "count": 1
+        },
+        {
+          "id": "AV_203",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-scabbs-lackey-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-reno-mage",
+      "name": "Wild XL Reno Hero Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild XL Reno Hero Mage",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "40-HP Highlander Mage packing Magister Dawngrasp, Frost Lich Jaina, Reno Lone Ranger, The Amazing Reno, Luna's Pocket Galaxy, and Kalecgos.",
+      "guide": {
+        "strategy": "Survive behind Ice Block, Blizzard, and Reno Jackson. Cast spells from Fire, Frost, and Arcane schools to supercharge Magister Dawngrasp and overwhelm foes with Hero cards.",
+        "strategyCards": [
+          "AV_200",
+          "WW_0700",
+          "EX1_295",
+          "CORE_CS2_028",
+          "LOE_011"
+        ],
+        "mulligan": "Keep Mad Scientist, Zephrys the Great the Great, Primordial Glyph, and Doomsayer to reach your big Hero turns.",
+        "keepCards": [
+          "FP1_004",
+          "ULD_003",
+          "UNG_941"
+        ]
+      },
+      "cards": [
+        {
+          "id": "DAL_577",
+          "count": 1
+        },
+        {
+          "id": "KAR_009",
+          "count": 1
+        },
+        {
+          "id": "LOOT_231",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 1
+        },
+        {
+          "id": "UNG_941",
+          "count": 1
+        },
+        {
+          "id": "GVG_001",
+          "count": 1
+        },
+        {
+          "id": "FP1_004",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_021",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_012",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "BT_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 1
+        },
+        {
+          "id": "EX1_612",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 1
+        },
+        {
+          "id": "BT_002",
+          "count": 1
+        },
+        {
+          "id": "DAL_558",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "BOT_257",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 1
+        },
+        {
+          "id": "TRL_316",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "DAL_609",
+          "count": 1
+        },
+        {
+          "id": "ICC_833",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "YOD_009",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-reno-dawngrasp-mage",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-magnetic-mech-hunter",
+      "name": "Wild Magnetic Mech Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild Magnetic Mech Hunter",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Snowball Mechwarper starts by magnetizing Venomizer, Spider Bomb, Replicating Menace, and Zilliax onto Mechs for explosive damage.",
+      "guide": {
+        "strategy": "Discount your hand with Mechwarper and magnetize Spider Bomb or Replicating Menace onto sticky Mechs. Trigger Goblin Bombs with Fireworks Tech and combo Venomizer plus Missile Launcher.",
+        "strategyCards": [
+          "GVG_006",
+          "BOT_251",
+          "BOT_312",
+          "BOT_035",
+          "BOT_038"
+        ],
+        "mulligan": "Keep Mecharoo, Cogmaster, Mechwarper, and Upgradeable Framebot for unstoppable Mech curves.",
+        "keepCards": [
+          "BOT_445",
+          "GVG_006",
+          "BOT_309"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BOT_445",
+          "count": 2
+        },
+        {
+          "id": "BOT_020",
+          "count": 2
+        },
+        {
+          "id": "BOT_031",
+          "count": 2
+        },
+        {
+          "id": "GVG_013",
+          "count": 2
+        },
+        {
+          "id": "GVG_006",
+          "count": 2
+        },
+        {
+          "id": "BOT_035",
+          "count": 2
+        },
+        {
+          "id": "BOT_038",
+          "count": 2
+        },
+        {
+          "id": "BOT_309",
+          "count": 2
+        },
+        {
+          "id": "GVG_085",
+          "count": 2
+        },
+        {
+          "id": "BOT_251",
+          "count": 2
+        },
+        {
+          "id": "GVG_048",
+          "count": 2
+        },
+        {
+          "id": "BOT_021",
+          "count": 2
+        },
+        {
+          "id": "BOT_312",
+          "count": 2
+        },
+        {
+          "id": "BOT_039",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "BOT_107",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-magnetic-mech-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-xl-reno-tamsin-warlock",
+      "name": "Wild XL Reno Tamsin Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild XL Reno Tamsin Warlock",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "40-HP Renathal Highlander Warlock combining Dreadlich Tamsin, Bloodreaver Gul'dan, Voidcaller Demons, both Renos, Zephrys, and Mutanus.",
+      "guide": {
+        "strategy": "Clear early boards with Defile, Hellfire, and Dreadlich Tamsin. Cheat out Voidlord with Voidcaller or Skull of the Man'ari, disrupt combos with Mutanus the Devourer, and close with Bloodreaver Gul'dan.",
+        "strategyCards": [
+          "AV_316",
+          "ICC_831",
+          "ICC_041",
+          "CORE_CS2_062",
+          "FP1_022"
+        ],
+        "mulligan": "Keep Kobold Librarian, Defile, Zephrys the Great the Great, and Voidcaller to stabilize early.",
+        "keepCards": [
+          "LOOT_014",
+          "ICC_041",
+          "ULD_003"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SCH_514",
+          "count": 1
+        },
+        {
+          "id": "LOOT_014",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "ICC_041",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_021",
+          "count": 1
+        },
+        {
+          "id": "DAL_606",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_062",
+          "count": 1
+        },
+        {
+          "id": "BT_307",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "UNG_072",
+          "count": 1
+        },
+        {
+          "id": "UNG_928",
+          "count": 1
+        },
+        {
+          "id": "CAP_405",
+          "count": 1
+        },
+        {
+          "id": "FP1_022",
+          "count": 1
+        },
+        {
+          "id": "LOOT_043",
+          "count": 1
+        },
+        {
+          "id": "DAL_558",
+          "count": 1
+        },
+        {
+          "id": "LOOT_420",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 1
+        },
+        {
+          "id": "GVG_069",
+          "count": 1
+        },
+        {
+          "id": "LOOT_161",
+          "count": 1
+        },
+        {
+          "id": "BRM_028",
+          "count": 1
+        },
+        {
+          "id": "AV_316",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "DAL_422",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_312",
+          "count": 1
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_368",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "ICC_831",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-xl-reno-tamsin-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-waygate-cyclone-mage",
+      "name": "Wild Waygate Cyclone Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Waygate Cyclone Mage",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Discount your deck with Incanter's Flow, storm off with Mana Cyclone and Flamewaker, then take an Extra Turn with Open the Waygate.",
+      "guide": {
+        "strategy": "Generate cheap spells via Babbling Book, Primordial Glyph, Ray of Frost, and Mana Cyclone to finish Open the Waygate. Pair Time Warp with Flamewaker or Antonidas to win.",
+        "strategyCards": [
+          "UNG_028",
+          "DAL_603",
+          "BRM_002",
+          "DAL_577",
+          "KAR_009"
+        ],
+        "mulligan": "Keep Open the Waygate, Incanter's Flow, Babbling Book, and Primordial Glyph.",
+        "keepCards": [
+          "UNG_028",
+          "BT_002",
+          "KAR_009"
+        ]
+      },
+      "cards": [
+        {
+          "id": "UNG_028",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "KAR_009",
+          "count": 2
+        },
+        {
+          "id": "LOOT_231",
+          "count": 2
+        },
+        {
+          "id": "DAL_603",
+          "count": 2
+        },
+        {
+          "id": "EX1_608",
+          "count": 2
+        },
+        {
+          "id": "UNG_941",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "BRM_002",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "BT_003",
+          "count": 2
+        },
+        {
+          "id": "BT_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_559",
+          "count": 1
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "YOD_009",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-waygate-mage",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-zuljin-spell-hunter",
+      "name": "Wild Zul'jin Spell Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild Zul'jin Spell Hunter",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Zero minions! Upgrade Emerald Spellstone with Secrets, summon twin companions with To My Side!, refill with Rhok'delar, and replay everything with Zul'jin.",
+      "guide": {
+        "strategy": "Power up Lesser Emerald Spellstone with Secrets for a massive turn-five wolf board. Refill your hand with Rhok'delar and Deathstalker Rexxar, then replay every spell with Zul'jin.",
+        "strategyCards": [
+          "TRL_065",
+          "LOOT_085",
+          "LOOT_080",
+          "ICC_828"
+        ],
+        "mulligan": "Keep Lesser Emerald Spellstone, Wandering Monster, Cat Trick, and Eaglehorn Bow.",
+        "keepCards": [
+          "LOOT_080",
+          "LOOT_079",
+          "EX1_536"
+        ]
+      },
+      "cards": [
+        {
+          "id": "CORE_DS1_184",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_610",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_611",
+          "count": 2
+        },
+        {
+          "id": "LOOT_079",
+          "count": 2
+        },
+        {
+          "id": "KAR_004",
+          "count": 2
+        },
+        {
+          "id": "ICC_200",
+          "count": 2
+        },
+        {
+          "id": "BRM_013",
+          "count": 2
+        },
+        {
+          "id": "CORE_NEW1_031",
+          "count": 2
+        },
+        {
+          "id": "EX1_536",
+          "count": 2
+        },
+        {
+          "id": "EX1_538",
+          "count": 2
+        },
+        {
+          "id": "LOOT_077",
+          "count": 2
+        },
+        {
+          "id": "LOOT_080",
+          "count": 2
+        },
+        {
+          "id": "LOOT_217",
+          "count": 2
+        },
+        {
+          "id": "ICC_828",
+          "count": 1
+        },
+        {
+          "id": "LOOT_085",
+          "count": 1
+        },
+        {
+          "id": "TRL_065",
+          "count": 1
+        },
+        {
+          "id": "OG_211",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-zuljin-spell-hunter",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-mill-rogue",
+      "name": "Wild Coldlight Mill Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Coldlight Mill Rogue",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Overdraw opponents into Fatigue by bouncing Coldlight Oracle with Shadowstep, Gang Up, Brann, Vanish, and Shadowcrafter Scabbs.",
+      "guide": {
+        "strategy": "Shuffle extra Coldlight Oracles with Gang Up or Togwaggle's Scheme. Clear wide boards with Vanish and Shadowcrafter Scabbs, heal with Antique Healbot, and burn foes in Fatigue.",
+        "strategyCards": [
+          "BRM_007",
+          "NEW1_004",
+          "AV_203",
+          "DAL_010",
+          "GVG_069"
+        ],
+        "mulligan": "Keep Coldlight Oracle, Shadowstep, Backstab, and Doomsayer to set up your draw engine.",
+        "keepCards": [
+          "EX1_050",
+          "EX1_144",
+          "CORE_NEW1_021"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_144",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "DAL_010",
+          "count": 2
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "BRM_007",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_129",
+          "count": 2
+        },
+        {
+          "id": "EX1_124",
+          "count": 2
+        },
+        {
+          "id": "CORE_NEW1_021",
+          "count": 2
+        },
+        {
+          "id": "LOOT_211",
+          "count": 2
+        },
+        {
+          "id": "EX1_050",
+          "count": 2
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_012",
+          "count": 2
+        },
+        {
+          "id": "GVG_069",
+          "count": 2
+        },
+        {
+          "id": "NEW1_004",
+          "count": 2
+        },
+        {
+          "id": "AV_203",
+          "count": 1
+        },
+        {
+          "id": "ICC_827",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-mill-rogue",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-mech-paladin",
+      "name": "Wild Magnetic Mech Paladin",
+      "format": "Wild",
+      "class": "PALADIN",
+      "hero": "HERO_04",
+      "archetype": "Wild Magnetic Mech Paladin",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Draw cheap Mechs with Crystology, stack Annoy-o-Module and Replicating Menace onto Mechano-Egg, and bring the army back with both N'Zoths.",
+      "guide": {
+        "strategy": "Tutor Glow-Tron and Mecharoo with Crystology, discount with Mechwarper, and stack Magnetic buffs on Mechano-Egg. Close long games with Lightforged Cariel and N'Zoth.",
+        "strategyCards": [
+          "BOT_909",
+          "BOT_537",
+          "AV_206",
+          "DMF_002",
+          "BOT_906"
+        ],
+        "mulligan": "Keep Crystology, Glow-Tron, Mecharoo, and Mechwarper for fast Magnetic boards.",
+        "keepCards": [
+          "BOT_909",
+          "BOT_906",
+          "GVG_006"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BOT_906",
+          "count": 2
+        },
+        {
+          "id": "BOT_909",
+          "count": 2
+        },
+        {
+          "id": "BOT_445",
+          "count": 2
+        },
+        {
+          "id": "BOT_020",
+          "count": 2
+        },
+        {
+          "id": "CORE_ICC_038",
+          "count": 2
+        },
+        {
+          "id": "GVG_006",
+          "count": 2
+        },
+        {
+          "id": "BOT_309",
+          "count": 2
+        },
+        {
+          "id": "GVG_085",
+          "count": 2
+        },
+        {
+          "id": "BOT_021",
+          "count": 2
+        },
+        {
+          "id": "BOT_911",
+          "count": 2
+        },
+        {
+          "id": "BOT_312",
+          "count": 2
+        },
+        {
+          "id": "BOT_537",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "AV_206",
+          "count": 1
+        },
+        {
+          "id": "GVG_110",
+          "count": 1
+        },
+        {
+          "id": "GVG_113",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        },
+        {
+          "id": "OG_133",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-mech-paladin",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-rafaam-darkglare-warlock",
+      "name": "Wild Rafaam Darkglare Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Rafaam Darkglare Warlock",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Flood 1-drops with Magic Carpet, refresh Mana with Darkglare and Raise Dead, then transform your deck into pure Legendaries with Arch-Villain Rafaam.",
+      "guide": {
+        "strategy": "Swarm with Flame Imp, Kobold Librarian, and Magic Carpet while refreshing mana off Darkglare. When aggro stalls, drop Dreadlich Tamsin or Arch-Villain Rafaam for Legendary chaos.",
+        "strategyCards": [
+          "DAL_422",
+          "BT_307",
+          "DAL_773",
+          "AV_316",
+          "LOOT_014"
+        ],
+        "mulligan": "Keep Kobold Librarian, Flame Imp, Raise Dead, and Magic Carpet for explosive turns.",
+        "keepCards": [
+          "LOOT_014",
+          "CORE_EX1_319",
+          "DAL_773"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SCH_514",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_319",
+          "count": 2
+        },
+        {
+          "id": "OG_241",
+          "count": 2
+        },
+        {
+          "id": "BOT_445",
+          "count": 2
+        },
+        {
+          "id": "UNG_809",
+          "count": 2
+        },
+        {
+          "id": "ICC_041",
+          "count": 2
+        },
+        {
+          "id": "DAL_606",
+          "count": 2
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "BT_307",
+          "count": 2
+        },
+        {
+          "id": "DAL_773",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_062",
+          "count": 2
+        },
+        {
+          "id": "LOOT_043",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "AV_316",
+          "count": 1
+        },
+        {
+          "id": "DAL_422",
+          "count": 1
+        },
+        {
+          "id": "BOT_424",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-rafaam-darkglare-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-cagehead-deathrattle-dk",
+      "name": "Wild Cage Head Deathrattle DK",
+      "format": "Wild",
+      "class": "DEATHKNIGHT",
+      "hero": "HERO_11",
+      "archetype": "Wild Cage Head Deathrattle DK",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Crack Nerubian Eggs with Construct Quarter, unleash a 9/9 Charge Blight Boar via Cage Head plus Yelling Yodeler, and reload with The Scourge.",
+      "guide": {
+        "strategy": "Build early boards with Plagued Grain, Nerubian Egg, and Construct Quarter. Combo Cage Head with Yelling Yodeler, Dead Air, or Carnivorous Cube for massive 9/9 Charge Blight Boars.",
+        "strategyCards": [
+          "ETC_526",
+          "JAM_005",
+          "NX2_036",
+          "JAM_008",
+          "RLK_039"
+        ],
+        "mulligan": "Keep Plagued Grain, Body Bagger, Nerubian Egg, and Construct Quarter for early board explosions.",
+        "keepCards": [
+          "RLK_039",
+          "FP1_007",
+          "NX2_036"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_039",
+          "count": 2
+        },
+        {
+          "id": "RLK_503",
+          "count": 2
+        },
+        {
+          "id": "RLK_018",
+          "count": 2
+        },
+        {
+          "id": "RLK_057",
+          "count": 2
+        },
+        {
+          "id": "JAM_008",
+          "count": 2
+        },
+        {
+          "id": "FP1_007",
+          "count": 2
+        },
+        {
+          "id": "NX2_036",
+          "count": 2
+        },
+        {
+          "id": "RLK_705",
+          "count": 2
+        },
+        {
+          "id": "RLK_708",
+          "count": 2
+        },
+        {
+          "id": "JAM_005",
+          "count": 2
+        },
+        {
+          "id": "JAM_007",
+          "count": 2
+        },
+        {
+          "id": "RLK_504",
+          "count": 2
+        },
+        {
+          "id": "RLK_077",
+          "count": 1
+        },
+        {
+          "id": "LOOT_161",
+          "count": 2
+        },
+        {
+          "id": "ETC_526",
+          "count": 1
+        },
+        {
+          "id": "RLK_122",
+          "count": 1
+        },
+        {
+          "id": "DMF_002",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-12",
+        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "deckCode": "curated:npc-wild-casual-cagehead-deathrattle-dk",
+        "changes": ""
+      }
     }
   ]
 }

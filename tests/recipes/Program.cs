@@ -25,10 +25,10 @@ string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/
 RecipeLibrary Fresh() => RecipeLibrary.LoadText(json);
 var shipped = RecipeLibrary.Load(path);
 Check(shipped.Validate().Count == 0, "shipped library validates");
-Check(shipped.Recipes.Count + shipped.Withheld.Count == 94, "all 94 shipped recipes accounted for");
+Check(shipped.Recipes.Count + shipped.Withheld.Count == 121, "all 121 shipped recipes accounted for");
 Check(shipped.Recipes.Count(r => !r.IsClassic && !r.IsWild) + shipped.Withheld.Count(r => !r.IsClassic && !r.IsWild) == 72, "72 Standard recipes");
 Check(shipped.Recipes.Count(r => r.IsClassic) == 12 && shipped.Withheld.Count(r => r.IsClassic) == 0, "12 active Classic recipes");
-Check(shipped.Recipes.Count(r => r.IsWild) == 10 && shipped.Withheld.Count(r => r.IsWild) == 0, "10 active Wild recipes");
+Check(shipped.Recipes.Count(r => r.IsWild) == 37 && shipped.Withheld.Count(r => r.IsWild) == 0, "37 active Wild recipes");
 Check(shipped.Withheld.All(r => r.Pending != null && r.Pending.Waiting && r.Pending.Fallback == null
     && shipped.IsWithheld(r.Id) && !shipped.HasRecipe(r.Id)), "withheld recipes wait without a fallback and are not active");
 Check(shipped.Recipes.All(r => !shipped.IsWithheld(r.Id)), "active recipes are not withheld");
@@ -75,7 +75,7 @@ Check(shipped.Recipes.Select(recipe => recipe.Id).Distinct().Count() == shipped.
 // either may be the one in play. The data carries nothing else (no dead guide fields).
 {
     var rawRecipes = JsonNode.Parse(File.ReadAllText(path))!["recipes"]!.AsArray();
-    Check(rawRecipes.Count == 94, "guide check reads all 94 recipes");
+    Check(rawRecipes.Count == 121, "guide check reads all 121 recipes");
     string CardDisplayName(string id)
     {
         var card = RecipeLibrary.FindCard(id) ?? throw new Exception("Unknown recipe card: " + id);
@@ -333,13 +333,14 @@ finally
 foreach (var r in library.Recipes)
 {
     var empty = library.BuildDeck(r, emptyOwned);
-    Check(empty.CardIds.Count == 30 && empty.CardIds.GroupBy(id => id).All(g => g.Count() == r.Cards.Single(c => c.Id == g.Key).Count), r.Id + " full list with missing cards");
+    int expectedSize = r.Cards.Sum(c => c.Count);
+    Check(empty.CardIds.Count == expectedSize && empty.CardIds.GroupBy(id => id).All(g => g.Count() == r.Cards.Single(c => c.Id == g.Key).Count), r.Id + " full list with missing cards");
     Check(empty.Copies.All(c => c.Missing == c.Needed - c.Owned), r.Id + " empty collection missing counts");
     Check(empty.Incomplete, r.Id + " incomplete deck flagged");
     var full = library.BuildDeck(r, _ => 2);
     Check(!full.Incomplete && full.Copies.All(c => c.Missing == 0), r.Id + " full collection");
     var extras = library.BuildDeck(r, _ => 20);
-    Check(extras.Copies.All(c => c.Owned == 20 && c.Missing == 0) && extras.CardIds.Count == 30, r.Id + " extras never add deck cards or negative missing");
+    Check(extras.Copies.All(c => c.Owned == 20 && c.Missing == 0) && extras.CardIds.Count == expectedSize, r.Id + " extras never add deck cards or negative missing");
     var partial = library.BuildDeck(r, _ => 1);
     Check(partial.Copies.Sum(c => c.Missing) == r.Cards.Count(c => c.Count == 2), r.Id + " partial collection");
     var legend = empty.Copies.First(c => c.Rarity == Rarity.LEGENDARY);
@@ -353,7 +354,7 @@ foreach (var r in library.Recipes)
     }
     var before = r.Cards.Select(c => (c.Id, c.Count)).ToArray();
     empty.Deck.CardIds.Clear();
-    Check(r.Cards.Select(c => (c.Id, c.Count)).SequenceEqual(before) && library.BuildDeck(r, _ => 0).CardIds.Count == 30, "build does not mutate recipe");
+    Check(r.Cards.Select(c => (c.Id, c.Count)).SequenceEqual(before) && library.BuildDeck(r, _ => 0).CardIds.Count == expectedSize, "build does not mutate recipe");
 }
 Reject(() => library.BuildDeck(library.Recipes[0], null), "null ownership delegate");
 Reject(() => RecipeLibrary.OwnedCount(null), "null collection");
