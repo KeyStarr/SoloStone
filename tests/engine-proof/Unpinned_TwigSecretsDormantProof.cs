@@ -167,7 +167,7 @@ internal static class Unpinned_TwigSecretsDormantProof
         foreach (bool storm in new[] { false, true })
         foreach (bool patriarchFirst in new[] { false, true })
         {
-            var made = Card.CreateZombeastCard(patriarchFirst ? patriarch : raptor, patriarchFirst ? raptor : patriarch, true, storm);
+            var made = Card.CreateZombeastCard(patriarchFirst ? patriarch : raptor, patriarchFirst ? raptor : patriarch, eventReward: storm);
             Verify(made.Dormant != null && made.Dormant.Turns == 3, $"storm={storm} patriarchFirst={patriarchFirst}: Zombeast carries the Dormant definition");
             var g = HistoryFactsProof.Fixture(); var p = g.Player1;
             var minion = (Minion)Entity.FromCard(p, made, zone: p.HandZone);
@@ -181,7 +181,7 @@ internal static class Unpinned_TwigSecretsDormantProof
     {
         foreach (bool storm in new[] { false, true })
         {
-            var made = Card.CreateZombeastCard(Cards.FromId("CS2_172"), Cards.FromId("CS2_120"), true, storm);
+            var made = Card.CreateZombeastCard(Cards.FromId("CS2_172"), Cards.FromId("CS2_120"), eventReward: storm);
             Verify(made.Dormant == null, $"storm={storm}: two plain Beasts make an awake Zombeast");
         }
     }

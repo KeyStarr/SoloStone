@@ -251,24 +251,20 @@ namespace SabberStoneCore.Actions
 						break;
 
 					case ChoiceAction.BUILDABEAST:
-						//if (c.Choice.ChoiceQueue.Count == 0)
-						if (c.Choice.NextChoice == null)
-						{
-							bool storm = g.IdEntityDic[c.Choice.SourceId].Card.Id == "TLC_EVENT_400";
-							Card firstCard = g.IdEntityDic[c.Choice.LastChoice].Card;
-							Card secondCard = playable.Card;
-							Card zombeastCard = Card.CreateZombeastCard(in firstCard, in secondCard, g.History, storm);
-                            IPlayable zombeast = storm ? Entity.FromCard(c, zombeastCard, new EntityData { [GameTag.ZONE] = (int)Zone.HAND,
-                                [GameTag.CREATOR] = c.Choice.SourceId, [GameTag.DISPLAYED_CREATOR] = c.Choice.SourceId }) : Entity.FromCard(in c, in zombeastCard);
-                            if (storm) CostRules.AddModifier((Playable)zombeast, EffectOperator.SUB, 3);
-                            else zombeast[GameTag.DISPLAYED_CREATOR] = playable[GameTag.DISPLAYED_CREATOR];
-
-							AddHandPhase.Invoke(c, zombeast);
-							break;
-						}
-						else
-							break;
-
+					{
+						if (c.Choice.LastChoice == 0) break;
+						int sourceId = c.Choice.SourceId;
+						bool storm = g.IdEntityDic[sourceId].Card.Id == "TLC_EVENT_400";
+						Card zombeastCard = Card.CreateZombeastCard(g.IdEntityDic[c.Choice.LastChoice].Card, playable.Card, storm);
+						var zombeast = storm
+							? Entity.FromCard(c, zombeastCard, new EntityData { [GameTag.ZONE] = (int)Zone.HAND,
+								[GameTag.CREATOR] = sourceId, [GameTag.DISPLAYED_CREATOR] = sourceId })
+							: Entity.FromCard(c, zombeastCard);
+						if (storm) CostRules.AddModifier((Playable)zombeast, EffectOperator.SUB, 3);
+						else zombeast[GameTag.DISPLAYED_CREATOR] = playable[GameTag.DISPLAYED_CREATOR];
+						AddHandPhase.Invoke(c, zombeast);
+						break;
+					}
 
 					default:
 						throw new NotImplementedException();
