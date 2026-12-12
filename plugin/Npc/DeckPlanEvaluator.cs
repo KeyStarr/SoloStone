@@ -344,7 +344,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     {
         var enemy = f.Opponent;
         bool active = enemy.PlayerId == f.CurrentPlayerId;
-        int mana = active ? enemy.Mana : Math.Max(0, Math.Min(10, enemy.BaseMana + 1) - enemy.OverloadOwed);
+        // Projected turns can transiently expose more spent mana than available crystals.
+        int mana = Math.Max(0, active ? enemy.Mana : Math.Min(10, enemy.BaseMana + 1) - enemy.OverloadOwed);
         int unknown = Math.Min(10, enemy.Hand.Count(c => c.Unknown) + (!active && enemy.DeckCount > 0 && enemy.Hand.Count < 10 ? 1 : 0));
         int spellPower = enemy.Board.Sum(c => Math.Max(0, Tag(c, GameTag.SPELLPOWER)));
         bool heroPower = !active || !enemy.HeroPower.Exhausted, boardSlot = enemy.Board.Count < 7;
