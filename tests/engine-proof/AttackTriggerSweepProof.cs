@@ -21,7 +21,7 @@ internal static class AttackTriggerSweepProof
 
     // Cards the trigger-member scan below cannot find, added by hand so the negative control still covers them.
     private static readonly string[] EventGuardCards = {
-        "EDR_487", "TLC_821", "TIME_217", "TIME_214", "TTN_737e", "TLC_229", "TLC_830", "TLC_EVENT_400", "END_026",
+        "EDR_487", "GIL_655", "TLC_821", "TIME_217", "TIME_214", "TTN_737e", "TLC_229", "TLC_830", "TLC_EVENT_400", "END_026",
         "TLC_435e", "TLC_442e", "TLC_824e", "TLC_900e", "TLC_836", "EDR_781", "TID_712"
     };
     internal static string[] Members() => OfflinePoolPolicy.Load().Members.Select(m => m.CardId)

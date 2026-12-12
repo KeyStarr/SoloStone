@@ -1788,12 +1788,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_655", new CardDef(new Power
 			{
-				// TODO
-				//Trigger = new Trigger(TriggerType.AFTER_ATTACK)
-				//{
-				//	TriggerSource = TriggerSource.MINIONS,
-				//	SingleTask = new AddEnchantmentTask("GIL_655e", EntityType.SOURCE)
-				//}
+				Trigger = new Trigger(TriggerType.AFTER_ATTACK)
+				{
+					TriggerSource = TriggerSource.MINIONS,
+					SingleTask = new AddEnchantmentTask("GIL_655e", EntityType.SOURCE)
+				}
 			}));
 
 			// --------------------------------------- MINION - WARRIOR
