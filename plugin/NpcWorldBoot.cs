@@ -58,7 +58,20 @@ internal static class NpcWorldBoot
                 limited?.Invoke("npc-world Classic catalog unavailable: " + failure.Message);
             }
         }
+        if (installed && LocalDecks.WildEnabled)
+        {
+            try { InstallWild(); }
+            catch (Exception failure) when (!(failure is OutOfMemoryException)) {
+                limited?.Invoke("npc-world Wild catalog unavailable: " + failure.Message);
+            }
+        }
         return installed;
+    }
+
+    private static void InstallWild()
+    {
+        var library = NpcDeckLibrary.Parse(Read("SoloStone.Npc.wild-decks-v1.json"));
+        NpcWorldRuntime.InstallWild(library);
     }
 
     private static void InstallClassic(Action<string> log)

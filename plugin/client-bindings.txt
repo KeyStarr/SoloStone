@@ -713,6 +713,7 @@ F	Assembly-CSharp	Shop	m_browser	*
 F	Assembly-CSharp	Shop	m_browserScroller	*
 F	Assembly-CSharp	Shop	m_shopTabController	*
 F	Assembly-CSharp	ShopBrowser	m_activeDividers	*
+F	Assembly-CSharp	ShopBrowser	m_instances	*
 F	Assembly-CSharp	ShopButtonStatus	m_shopButtonDataModel	*
 F	Assembly-CSharp	ShopDivider	m_scrollableItem	*
 F	Assembly-CSharp	ShopSection	m_popupRoot	*
@@ -1176,6 +1177,7 @@ M	Assembly-CSharp	CollectionDeck	GetSlotsIncludingSideboards	System.Collections.
 M	Assembly-CSharp	CollectionDeck	HasClass	System.Boolean(TAG_CLASS)
 M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32) | M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 M	Assembly-CSharp	CollectionDeck	IsBeingEdited	System.Boolean()
+M	Assembly-CSharp	CollectionDeck	IsValidSlot	*
 M	Assembly-CSharp	CollectionDeck	MarkNetworkContentsLoaded	System.Void()
 M	Assembly-CSharp	CollectionDeck	NetworkContentsLoaded	System.Boolean()
 M	Assembly-CSharp	CollectionDeck	OnContentChangesComplete	System.Void()
@@ -1882,6 +1884,7 @@ M	Assembly-CSharp	Hearthstone.DataModels.RewardScrollDataModel	set_WillFavoriteI
 M	Assembly-CSharp	Hearthstone.DataModels.ShopBrowserButtonDataModel	get_DisplayProduct	Hearthstone.DataModels.ProductDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopButtonDataModel	get_HasNewItems	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopButtonDataModel	set_HasNewItems	System.Void(System.Boolean)
+M	Assembly-CSharp	Hearthstone.DataModels.ShopTabDataModel	get_Icon	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.ShopTabDataModel	get_Id	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.WalletDataModel	get_AllowRealMoneyPurchases	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.WalletDataModel	set_AllowRealMoneyPurchases	System.Void(System.Boolean)
@@ -1995,6 +1998,7 @@ M	Assembly-CSharp	Hearthstone.UI.Widget	RegisterReadyListenerDoOnce	System.Void(
 M	Assembly-CSharp	Hearthstone.UI.Widget	RemoveReadyListener	System.Void(System.Action`1<System.Object>)
 M	Assembly-CSharp	Hearthstone.UI.Widget	Show	System.Void()
 M	Assembly-CSharp	Hearthstone.UI.Widget	TriggerEvent	System.Boolean(System.String,Hearthstone.UI.TriggerEventParameters)
+M	Assembly-CSharp	Hearthstone.UI.Widget	UnbindDataModel	System.Void(System.Int32)
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_InitState	Hearthstone.UI.Widget+InitializationState()
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_IsActive	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.Widget	get_IsChangingStates	System.Boolean()
@@ -2766,14 +2770,19 @@ M	Assembly-CSharp	Shop	get_IsBrowserDirty	System.Boolean()
 M	Assembly-CSharp	Shop	get_IsBrowserReady	System.Boolean()
 M	Assembly-CSharp	Shop	get_ProductPageController	ProductPageController()
 M	Assembly-CSharp	ShopBrowser	LoadSectionsCoroutine	()
+M	Assembly-CSharp	ShopBrowser	SetupInstances	(System.Int32)
 M	Assembly-CSharp	ShopBrowserElement	SetEnabled	System.Void(System.Boolean)
+M	Assembly-CSharp	ShopBrowserElement	get_IsElementEnabled	System.Boolean()
+M	Assembly-CSharp	ShopBrowserElement	get_Widget	Hearthstone.UI.Widget()
 M	Assembly-CSharp	ShopButtonStatus	Get	*
 M	Assembly-CSharp	ShopButtonStatus	HasNewItems	*
 M	Assembly-CSharp	ShopInitialization	InitializeShopCoroutine	*
 M	Assembly-CSharp	ShopInitialization	StartInitializing	*
 M	Assembly-CSharp	ShopPopupSpawner	CreatePurchaseConfirmPopup	*
 M	Assembly-CSharp	ShopSection	SetReservedSlotDataModel	*
+M	Assembly-CSharp	ShopSection	SetScrollableState	System.Void(System.Boolean)
 M	Assembly-CSharp	ShopSection	get_ProductSectionData	Hearthstone.DataModels.ProductSectionDataModel()
+M	Assembly-CSharp	ShopSlot	ClearData	()
 M	Assembly-CSharp	ShopSlot	OnRelease	*
 M	Assembly-CSharp	ShopSlot	get_BrowserButtonDataModel	Hearthstone.DataModels.ShopBrowserButtonDataModel()
 M	Assembly-CSharp	ShopSlot	get_IsEmpty	System.Boolean()
@@ -2982,6 +2991,7 @@ M	Blizzard.T5.MiniJSON	MiniJSON.Json	Serialize	System.String(System.Object)
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	Get	!!0()
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	IsAvailable	System.Boolean()
 M	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager	TryGet	System.Boolean(!!0&)
+M	UnityEngine.CoreModule	Unity.Collections.NativeArray`1	ToArray	!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Application	OpenURL	System.Void(System.String)
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void()
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void(System.Int32)
@@ -3025,6 +3035,7 @@ M	UnityEngine.CoreModule	UnityEngine.Camera	set_orthographic	System.Void(System.
 M	UnityEngine.CoreModule	UnityEngine.Camera	set_orthographicSize	System.Void(System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Camera	set_targetTexture	System.Void(UnityEngine.RenderTexture)
 M	UnityEngine.CoreModule	UnityEngine.Color	Lerp	UnityEngine.Color(UnityEngine.Color,UnityEngine.Color,System.Single)
+M	UnityEngine.CoreModule	UnityEngine.Color	get_clear	UnityEngine.Color()
 M	UnityEngine.CoreModule	UnityEngine.Color	get_white	UnityEngine.Color()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponent	!!0()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponent	UnityEngine.Component(System.Type)
@@ -3043,6 +3054,7 @@ M	UnityEngine.CoreModule	UnityEngine.Component	get_transform	UnityEngine.Transfo
 M	UnityEngine.CoreModule	UnityEngine.Debug	Log	System.Void(System.Object)
 M	UnityEngine.CoreModule	UnityEngine.Debug	LogError	System.Void(System.Object)
 M	UnityEngine.CoreModule	UnityEngine.Debug	LogWarning	System.Void(System.Object)
+M	UnityEngine.CoreModule	UnityEngine.GL	Clear	System.Void(System.Boolean,System.Boolean,UnityEngine.Color)
 M	UnityEngine.CoreModule	UnityEngine.GameObject	AddComponent	!!0()
 M	UnityEngine.CoreModule	UnityEngine.GameObject	GetComponent	!!0()
 M	UnityEngine.CoreModule	UnityEngine.GameObject	GetComponent	UnityEngine.Component(System.Type)
@@ -3189,6 +3201,8 @@ M	UnityEngine.CoreModule	UnityEngine.Texture	set_wrapMode	System.Void(UnityEngin
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	Apply	System.Void()
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	Apply	System.Void(System.Boolean,System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	GetPixels32	UnityEngine.Color32[]()
+M	UnityEngine.CoreModule	UnityEngine.Texture2D	GetRawTextureData	Unity.Collections.NativeArray`1<!!0>()
+M	UnityEngine.CoreModule	UnityEngine.Texture2D	LoadRawTextureData	System.Void(System.Byte[])
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	ReadPixels	System.Void(UnityEngine.Rect,System.Int32,System.Int32)
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	ReadPixels	System.Void(UnityEngine.Rect,System.Int32,System.Int32,System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Texture2D	SetPixel	System.Void(System.Int32,System.Int32,UnityEngine.Color)
@@ -4203,6 +4217,7 @@ T	Blizzard.T5.MiniJSON	MiniJSON.Json
 T	Blizzard.T5.MiniJSON	MiniJSON.JsonList		
 T	Blizzard.T5.MiniJSON	MiniJSON.JsonNode		
 T	Blizzard.T5.ServiceLocator	Blizzard.T5.Services.ServiceManager		
+T	UnityEngine.CoreModule	Unity.Collections.NativeArray`1		
 T	UnityEngine.CoreModule	UnityEngine.Application		
 T	UnityEngine.CoreModule	UnityEngine.Behaviour		
 T	UnityEngine.CoreModule	UnityEngine.Bounds		
@@ -4215,6 +4230,7 @@ T	UnityEngine.CoreModule	UnityEngine.Coroutine
 T	UnityEngine.CoreModule	UnityEngine.Debug		
 T	UnityEngine.CoreModule	UnityEngine.FilterMode		
 T	UnityEngine.CoreModule	UnityEngine.FindObjectsSortMode		
+T	UnityEngine.CoreModule	UnityEngine.GL		
 T	UnityEngine.CoreModule	UnityEngine.GameObject		
 T	UnityEngine.CoreModule	UnityEngine.Graphics		
 T	UnityEngine.CoreModule	UnityEngine.HideFlags		

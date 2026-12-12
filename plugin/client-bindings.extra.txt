@@ -34,6 +34,7 @@ site NativeClassicFormatUi.LoadMaterial | Enumerate | (unknown type) # selects t
 site NativeClassicFormatUi.LoadMaterial | Method | (unknown type) # invokes LoadMaterial with a native AssetReference
 site NativeClassicFormatUi.ClassicHeroIcon | Method | (unknown type) # AssetLoader.LoadMaterial for the native sepia class icon
 site NativeClassicFormatUi.UpdateBadge | Method | (unknown type) # loads the badge through the same Material loader
+site NativeShopTabIcons.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument AssetLoader.LoadMaterial overload for Shop tab format icons
 # CardArt.Tick
 site CardArt.Tick | Property | (unknown type) # AssetHandle<T>.Asset, read by reflection on the handle CardDef's portrait getters return (the plugin does not reference Blizzard.T5.AssetManager); a miss turns the tracker's card art off for the session
 
@@ -46,11 +47,13 @@ row M PrefabInstanceLoadTracker InstantiatePrefab # GetMethods().Single(name == 
 row M InactivePlayerKicker CheckInactivity System.Void() # #185: the idle kicker is patched at its own source; the pinned client's method is the parameterless instance void one, and Type.EmptyTypes alone pins no return type
 row E PackOpeningDirector NewHighlightsReadyImpl # mass pack opening page iterator, transpiled by NativeUIProbe.MassPageMoveNext
 row M CollectionDeck CountCardsByStatus # NativeUIProbe.Hook with a Nullable<FormatType> parameter list, spelled differently by the scanner
+row M CollectionDeck IsValidSlot # NativeUIProbe.Hook with a Nullable<FormatType> parameter list, spelled differently by the scanner
 row M GameSaveDataManager Request # NativeUIProbe.Hook with a List<GameSaveKeyId> and delegate parameter list, spelled differently by the scanner
 row M Network SetFavoritePet # NativeCosmetics.Hook with int, bool?, bool? parameters, spelled differently by the scanner
 row M Network SetFavoritePetVariant # NativeCosmetics.Hook with int, bool?, bool? parameters, spelled differently by the scanner
 site ClientBridge.Initialize | Enumerate | PrefabInstanceLoadTracker.(members chosen at run time) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | Method | CollectionDeck.CountCardsByStatus (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
+site ClientBridge.Initialize | Method | CollectionDeck.IsValidSlot (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | Method | GameSaveDataManager.Request (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | Method | Network.SetFavoritePet (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
 site ClientBridge.Initialize | Method | Network.SetFavoritePetVariant (not on this type) # rows above cover the board-load Single(...) lookup, the mass-page iterator reached through NativeUIProbe.MassPageMoveNext, and Hook calls whose generic parameter lists the scanner spells differently than the client
@@ -584,10 +587,10 @@ site NativeTurnTimerOption.Initialize | Patch | (target not known from the IL) #
 row F DeckTemplatePicker m_currentSelectedDeck # recipe guide: which template is selected
 site NativeUIProbe+<>c__DisplayClass215_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
 
-# NativeUIProbe+<MassBoosterOpened>d__428.MoveNext
+# NativeUIProbe+<MassBoosterOpened>d__429.MoveNext
 row F PackOpeningDirector m_massPackOpeningHighlights # mass pack opening: the widgets must have loaded before the receipt is fed
 row F PackOpeningDirector m_massPackOpeningSummary # mass pack opening: the widgets must have loaded before the receipt is fed
-site NativeUIProbe+<MassBoosterOpened>d__428.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
+site NativeUIProbe+<MassBoosterOpened>d__429.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
 
 # NativeUIProbe.Batch
 row F NetCache+NetCacheBatchRequest m_requests # cache batch requests are made non-reloading while the probe is active
@@ -680,9 +683,9 @@ site ProfileFormKit.Request | Method | (unknown type) # NativeRewardUI.LoadRaw l
 # Added after the review: closures and table rows the scanner now follows
 site NativeAchievementStep+<>c__DisplayClass94_0.<SerializedAudioFields>b__1 | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null
 site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager+BigCardEntry.RunFinishedCallbackAndDestroyBigCard (not on this type) # the row table's Method rows read as Field names on the other type; the real rows are listed above
-site NativeShop+<>c__DisplayClass265_1.<.cctor>b__7 | Field | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
-site NativeShop+<>c__DisplayClass265_1.<.cctor>b__7 | Method | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
-site NativeShop+<>c__DisplayClass265_1.<.cctor>b__7 | Property | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
+site NativeShop+<>c__DisplayClass267_1.<.cctor>b__7 | Field | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
+site NativeShop+<>c__DisplayClass267_1.<.cctor>b__7 | Method | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
+site NativeShop+<>c__DisplayClass267_1.<.cctor>b__7 | Property | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
 site NativeUIProbe.BeforeMassRevealAll | Field | (unknown type) # reads the same PackOpeningDirector fields as MassPageCards, rowed under the pack reveal proof
 site NativeUIProbe.MassPageCards | Field | (unknown type) # m_massPackOpeningHiddenCards and HiddenCards.m_cards, rowed under the pack reveal proof
 site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager+BigCardEntry.CutoffBigCardTransformEffects (not on this type) # the row table splits on row[0], and the scan reads both arms; the real field and method rows are listed under NativeBigCardWatchdog above

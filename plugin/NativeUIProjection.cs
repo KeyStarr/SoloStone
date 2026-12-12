@@ -43,11 +43,11 @@ internal static class NativeUIProjection
     // One native deck-contents row per (card, version), in first-seen order.
     // Exact per-copy versions go to SavePremiumDraft; Normal-only decks keep the id path, which accepts missing (ghost) copies.
     internal static void SaveNativeDraft(LocalProfile profile, long id, string name, string hero,
-        IReadOnlyList<LocalDeckCard> entries, IReadOnlyList<LocalSideboard> boards, long sortOrder, LocalDeckCosmetics cosmetics = null)
+        IReadOnlyList<LocalDeckCard> entries, IReadOnlyList<LocalSideboard> boards, long sortOrder, LocalDeckCosmetics cosmetics = null, string format = null)
     {
         if (entries.Any(card => card.Premium != 0) || boards.Any(board => board.CardEntries.Any(card => card.Premium != 0)))
-            profile.SavePremiumDraft(id, name, hero, entries, sortOrder, boards, cosmetics);
-        else profile.SaveDraft(id, name, hero, entries.Select(card => card.Id).ToArray(), sortOrder, boards, cosmetics);
+            profile.SavePremiumDraft(id, name, hero, entries, sortOrder, boards, cosmetics, format);
+        else profile.SaveDraft(id, name, hero, entries.Select(card => card.Id).ToArray(), sortOrder, boards, cosmetics, format);
     }
 
     internal static List<DeckRow> DeckRows(IEnumerable<LocalDeckCard> entries)
@@ -82,11 +82,11 @@ internal static class NativeUIProjection
             profile.SetFavoriteHeroSkin(heroClass, favorite ? id : heroClass);
     }
 
-    internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets) => sets.Where(set => LocalCardCatalog.InActiveMetaSet(set) || (set == 1646 && LocalDecks.ClassicCards.Value.Length != 0)).Distinct();
+    internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets) => sets.Where(set => LocalCardCatalog.InActiveMetaSet(set) || (set == 1646 && LocalDecks.ClassicCards.Value.Length != 0) || LocalDecks.WildCards.Value.Any(c => (int)c.Set == set)).Distinct();
     // A window admission can belong to an otherwise inactive set (M.O.T.H.E.R. in BE).
     // Expose that set only for owned, admitted grants; card admission still governs its contents.
     internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets, IEnumerable<LocalCardCount> owned) =>
-        DisplayableSetIds(sets.Concat(LocalDecks.ClassicCards.Value.Select(c => (int)c.Set))).Concat(OwnedGrantOnlyIds(owned).Select(id => (int)SabberStoneCore.Model.Cards.FromId(id).Set)).Distinct();
+        DisplayableSetIds(sets.Concat(LocalDecks.ClassicCards.Value.Select(c => (int)c.Set)).Concat(LocalDecks.WildCards.Value.Select(c => (int)c.Set))).Concat(OwnedGrantOnlyIds(owned).Select(id => (int)SabberStoneCore.Model.Cards.FromId(id).Set)).Distinct();
     internal static IReadOnlyDictionary<string, int> CoreGrantCounts(IReadOnlyDictionary<string, int> owned,
         Func<string, int> nativeCount)
     {
@@ -180,6 +180,10 @@ internal static class NativeUIProjection
     internal static bool ForcesTestPlayability(bool active, string cardId) =>
         active && cardId != null && (testStandardIds.Value.Contains(cardId) || LocalDecks.IsLegalDeckbuildingCard(cardId));
 
+    // Admitted Wild expansion cards also rely on server launch events offline; ownership and format rules still apply.
+    internal static bool ForcesWildPlayability(bool active, string cardId) =>
+        active && LocalDecks.IsAdmittedWildCard(cardId);
+
     // A deck's hero card goes through the same event check when its deck box is opened or picked. The client ties
     // Illidan (HERO_10) to the "bt_gameplay" event, which is never active offline, so Demon Hunter decks showed
     // "This class is not yet available." The other base heroes use "always".
@@ -271,7 +275,7 @@ internal static class NativeUIProjection
     // entry for each id. Cards outside it exist natively only once owned (from the collection packet) and only in the
     // owned version, so they never list as missing and CanUpgradeCardToGolden answers NotUpgradable.
     internal static List<string> NativeCollectiblePool(IEnumerable<string> craftable, IEnumerable<LocalCardCount> owned = null) => Supported.Concat(CosmeticHeroPool)
-        .Concat(LocalDecks.ClassicCards.Value.Select(card => card.Id)).Concat((craftable ?? Enumerable.Empty<string>()).Where(id => !LocalDecks.HiddenClassicCard(id))).Concat(OwnedGrantOnlyIds(owned))
+        .Concat(LocalDecks.ClassicCards.Value.Select(card => card.Id)).Concat(LocalDecks.WildCards.Value.Select(card => card.Id)).Concat((craftable ?? Enumerable.Empty<string>()).Where(id => !LocalDecks.HiddenClassicCard(id))).Concat(OwnedGrantOnlyIds(owned))
         .Distinct(StringComparer.Ordinal).OrderBy(id => id).ToList();
     private static bool AdmittedGrantOnly(string id) => LocalWelcomeGift.HistoricalCardIds.Contains(id)
         && LocalProfile.KnownLedgerCard(id) && LocalCardCatalog.InActiveMeta(SabberStoneCore.Model.Cards.FromId(id));
@@ -280,7 +284,7 @@ internal static class NativeUIProjection
     // Deck-slot collectibility: native EvaluateSlot checks it before ownership, so narrowing it turns missing cards
     // (blue ghosts) into invalid ones. Keep the historical predicate and only add owned admitted grants.
     internal static bool IsNativeCollectible(string id, LocalProfile profile) =>
-        LocalDecks.IsLegalClassicCard(id) || Supported.Contains(id) || LocalDecks.TestStandardCardIds.Contains(id) || CosmeticHeroPool.Contains(id)
+        LocalDecks.IsLegalClassicCard(id) || LocalDecks.IsAdmittedWildCard(id) || Supported.Contains(id) || LocalDecks.TestStandardCardIds.Contains(id) || CosmeticHeroPool.Contains(id)
         || (AdmittedGrantOnly(id) && profile.TotalOwnedCount(id) > 0);
     internal static readonly HashSet<string> Supported = new HashSet<string>(LocalEconomy.Catalog.Select(c => c.Id)
 #if STANDARD_PROOF
@@ -868,7 +872,7 @@ internal static class NativeUIProjection
                 throw new InvalidOperationException("Personal match requires an explicit saved deck ID and snapshot.");
             // Same universe as deck saving and completeness (LocalProfile.PlayableDeck), never the narrower Custom list.
             LocalProfile.PlayableDeck(personalSnapshot.Name, personalSnapshot.Hero, personalSnapshot.CardIds,
-                personalSnapshot.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), personalSnapshot.IsClassic ? LocalProfile.ClassicFormat : null);
+                personalSnapshot.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), personalSnapshot.IsClassic ? LocalProfile.ClassicFormat : personalSnapshot.IsWild ? LocalProfile.WildFormat : null);
             return;
         }
         if (personalSnapshot != null || key == "custom")
@@ -1163,9 +1167,10 @@ internal static class NativeUIProjection
         }
         return null;
     }
-    // Classic requires the installed Classic catalog.
+    // Classic requires the installed Classic catalog; Wild requires admitted Wild cards.
     internal static bool IsDisabledFormatMode(string mode) => mode != null && mode != "STANDARD" && mode != "CASUAL"
-        && (mode != "CLASSIC" || LocalDecks.ClassicStarters.Count == 0);
+        && (mode != "CLASSIC" || LocalDecks.ClassicStarters.Count == 0)
+        && (mode != "WILD" || !LocalDecks.WildEnabled);
     // The native picker's ranked/Casual choice (NativeFormatLock.StandardMode keeps it; boot restores the save's
     // LocalProfile.PrefersCasual). IN_RANKED_PLAY_MODE reads its inverse, so the client renders Casual natively.
     internal static bool CasualPlayMode;

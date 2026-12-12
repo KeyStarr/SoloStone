@@ -12,9 +12,12 @@ static class Program
 {
     const ulong Seed = 0x534f4c4f53544f4eUL;
     static readonly string[] PreBE = { "EMERALD_DREAM", "THE_LOST_CITY", "TIME_TRAVEL", "CATACLYSM", "ESCAPEFROM_VIOLET_HOLD" };
-    static IEnumerable<string> WithInstalledPacks(IEnumerable<string> standardTypes) =>
-        Cards.All.Any(c => c.Id == "VAN_EX1_298" && c.Collectible)
+    static IEnumerable<string> WithInstalledPacks(IEnumerable<string> standardTypes)
+    {
+        var types = Cards.All.Any(c => c.Id == "VAN_EX1_298" && c.Collectible)
             ? standardTypes.Append(FairPackRules.Classic) : standardTypes;
+        return FairPackRules.CurrentWildPoolVersion > 0 ? types.Append(FairPackRules.Wild) : types;
+    }
 
     static int Cap(string id) => Cards.FromId(id).Rarity == Rarity.LEGENDARY ? 1 : 2;
     static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -256,7 +259,7 @@ static class Program
         using var premiumGolden = JsonDocument.Parse(Resource("FairPackGoldenV2.json"));
         var states = new[] { new FairPackCounters(), new FairPackCounters { PacksOpened = 9, PacksSinceLegendary = 9, PacksSinceEpic = 9 },
             new FairPackCounters { PacksOpened = 100, PacksSinceLegendary = 12, PacksSinceEpic = 4, FirstLegendaryReceived = true } };
-        var standardTypes = FairPackRules.PackTypes.Where(t => t != FairPackRules.Classic).ToArray();
+        var standardTypes = FairPackRules.PackTypes.Where(t => t != FairPackRules.Classic && t != FairPackRules.Wild).ToArray();
         foreach (string type in standardTypes)
         {
             string key = type == "STANDARD" ? type + ":" + string.Join(",", standardTypes.Skip(1)) : type;

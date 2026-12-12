@@ -102,6 +102,8 @@ internal static partial class Program
         }
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
+        if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Length >= 2 && args[0] == "--wild-candidate-sweep") { RunWildCandidateSweep(args[1], args.Length >= 3 ? args[2] : null); return; }
         if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--local-reconnect-only")) { NativeMatch.ClockFreeBot = true; RubySanctumLocalTimeout(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
@@ -200,6 +202,7 @@ internal static partial class Program
         CoinFlipTests();
         DebugScenarioTests();
         SandboxStageNative();
+        WildProfileProof();
         TrackerFacts();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");

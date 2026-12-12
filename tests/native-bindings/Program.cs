@@ -1880,7 +1880,7 @@ try
             failures.Add("Dungeon Run: refresh crafting dust after a successful " + commit + " payout");
     }
     // A run fight marker the save refused to roll back refuses every match start: each start and each scene change rolls it back first.
-    if (!Body(MethodSignature(pluginMetadata, "LocalLadder", "StartSelected", new[] { "String", "LocalDeck", "Boolean", "Boolean", "Boolean", "Boolean", "Boolean" }, "Void", signatures))
+    if (!Body(MethodSignature(pluginMetadata, "LocalLadder", "StartSelected", new[] { "String", "LocalDeck", "Boolean", "Boolean", "Boolean", "Boolean", "Boolean", "Boolean" }, "Void", signatures))
             .Contains("NativeRunModes.FlushFailedStart")
         || !Body(Method(pluginMetadata, "NativeUIProbe", "Navigate")).Contains("NativeRunModes.FlushFailedStart"))
         failures.Add("Dungeon Run: every match start and every scene change must roll back a refused run fight marker first (FlushFailedStart)");

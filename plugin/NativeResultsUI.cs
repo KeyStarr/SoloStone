@@ -318,15 +318,16 @@ internal static class NativeResultsUI
         try
         {
             var r = flow.Receipt;
-            var format = r.Classic ? PegasusShared.FormatType.FT_CLASSIC : PegasusShared.FormatType.FT_STANDARD;
-            var league = NativeUIProbe.ResolveMedalLeague(r.Position(false), out _, r.Classic);
+            var format = r.Classic ? PegasusShared.FormatType.FT_CLASSIC : r.Wild ? PegasusShared.FormatType.FT_WILD : PegasusShared.FormatType.FT_STANDARD;
+            string formatName = r.Classic ? LocalProfile.ClassicFormat : r.Wild ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+            var league = NativeUIProbe.ResolveMedalLeague(r.Position(false), out _, formatName);
             int top = league.Ranks.Max(row => row.StarLevel);
             var rows = league.Ranks.Select(row => new LadderRankRow {
                 StarLevel = row.StarLevel, Stars = row.Stars, Legend = row.StarLevel == top }).ToArray();
             var before = NativeUIProbe.ProjectMedal(LadderRules.Medal(r.Position(false), league.ID, rows, r.ArrivedByWinBefore, r.Pace.Ladder),
-                r.Ladder.RatingBefore, r.SeasonGamesBefore, r.SeasonWinsBefore, classic: r.Classic);
+                r.Ladder.RatingBefore, r.SeasonGamesBefore, r.SeasonWinsBefore, format: format);
             var after = NativeUIProbe.ProjectMedal(LadderRules.Medal(r.Position(true), league.ID, rows, r.ArrivedByWinAfter, r.Pace.Ladder),
-                r.Ladder.RatingAfter, r.SeasonGamesAfter, r.SeasonWinsAfter, classic: r.Classic);
+                r.Ladder.RatingAfter, r.SeasonGamesAfter, r.SeasonWinsAfter, format: format);
             var translator = new MedalInfoTranslator(after, before);
             rankChange = translator.GetChangeType(format).ToString();
             NativeRewardUI.LoadRaw(RankPrefab, raw => {

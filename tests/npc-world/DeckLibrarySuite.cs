@@ -43,6 +43,7 @@ internal static class DeckLibrarySuite
             new[] { "test-standard-mecha-deathknight-2", "BE_EVENT_100" }, new[] { "test-standard-b11-mage", "BE_EVENT_101" } })
             Program.Require(LocalDecks.Get(pair[0]).CardIds.Contains(pair[1]) == LocalCardCatalog.InActiveMeta(Cards.FromId(pair[1]))
                 && LocalDecks.Get(pair[0]).Build().Count == 30, "loaner seat follows installed catalog " + pair[0]);
+        WildLibrary();
 
         var thief = library.Find("npc-priest-thief");
         Program.Require(thief.Admitted && thief.Tags.Allows(LadderBand.Legend), "Azalina is admitted at Legend");
@@ -283,6 +284,26 @@ internal static class DeckLibrarySuite
             Program.Require(library.LocalDeckResolver(referenced: id => { throw new Exception("x"); })(pending.Id) == null, "throwing referenced predicate");
         }
         finally { NpcWorldHooks.Reset(); LocalDecks.ExternalDecks = null; LocalDecks.ExternalDecksLog = null; }
+    }
+
+    private static void WildLibrary()
+    {
+        var wild = NpcDeckLibrary.Parse(Program.Data("wild-decks-v1.json"));
+        Program.Require(wild.ActiveMeta == "wild", "wild-decks-v1 activeMeta");
+        var problems = wild.Validate();
+        Program.Require(problems.Count == 0, "wild-decks-v1 Validate: " + string.Join("; ", problems.Take(5)));
+        Program.Require(wild.Admitted.Count() >= 18, "wild-decks-v1 admitted ranked decks");
+        Program.Require(wild.Decks.Count(d => d.Admission == "casual") >= 6, "wild-decks-v1 casual meme decks");
+        Program.Require(wild.Admitted.Select(d => d.Class).Distinct().Count() == 9, "wild-decks-v1 covers all 9 classic classes");
+        foreach (var entry in wild.Decks)
+        {
+            Program.Require(entry.IsWild && !entry.IsClassic, "wild deck prefix: " + entry.Id);
+            Program.Require(entry.Cards.All(c => LocalDecks.IsLegalWildCard(c.Id)), "wild deck legal cards: " + entry.Id);
+            var local = NpcDeckLibrary.ToLocalDeck(entry, entry.Name);
+            Program.Require(local.IsWild && local.Build().Count == 30, "wild deck builds 30 cards: " + entry.Id);
+            var plan = AutoDeckPlan.Derive(entry);
+            Program.Require(plan != null && plan.DeckId == entry.Id, "wild deck derives AutoDeckPlan: " + entry.Id);
+        }
     }
 
     private static string Fingerprint(DeckPlan plan) => string.Join("|",

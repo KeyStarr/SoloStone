@@ -18,7 +18,7 @@ internal sealed class DeckCodeRefusal : Exception
 internal sealed class DeckCodePlan
 {
     internal string Hero, Name;
-    internal bool IsClassic;
+    internal bool IsClassic, IsWild;
     internal List<string> Cards = new List<string>();
     internal List<LocalSideboard> Sideboards = new List<LocalSideboard>();
     // Copies the code held (main deck plus sideboards) and what became of the ones that were not kept.
@@ -71,10 +71,12 @@ internal static class NativeDeckCodeImport
         && heroUnlocked && !duplicateEditedDeck;
 
     internal static DeckCodePlan Plan(string hero, string codeName, string fallbackName,
-        IEnumerable<(string id, int qty)> main, IEnumerable<(string owner, string id, int qty)> side, bool classic = false)
+        IEnumerable<(string id, int qty)> main, IEnumerable<(string owner, string id, int qty)> side, bool classic = false, bool wild = false)
     {
         if (classic && LocalDecks.ClassicStarters.Count == 0)
             throw new DeckCodeRefusal(DeckCodeRefusalReason.NoUsableCards, "Classic is unavailable on this client.");
+        if (wild && !LocalDecks.WildEnabled)
+            throw new DeckCodeRefusal(DeckCodeRefusalReason.NoUsableCards, "Wild is unavailable on this client.");
         if (hero == null || !(classic ? LocalDecks.ClassicHeroes : LocalDecks.PlayerHeroes).Contains(hero))
             throw new DeckCodeRefusal(DeckCodeRefusalReason.UnsupportedClass, "This deck code is for a class SoloStone does not have.");
         var mainRows = (main ?? Enumerable.Empty<(string, int)>()).ToList();
@@ -84,7 +86,7 @@ internal static class NativeDeckCodeImport
             throw new DeckCodeRefusal(DeckCodeRefusalReason.Malformed, "This deck code is damaged.");
         if (mainRows.Sum(row => row.qty) == 0)
             throw new DeckCodeRefusal(DeckCodeRefusalReason.Empty, "This deck code holds no cards.");
-        var plan = new DeckCodePlan { Hero = hero, IsClassic = classic, CodeCards = (int)total, Name = Name(hero, codeName, fallbackName) };
+        var plan = new DeckCodePlan { Hero = hero, IsClassic = classic, IsWild = wild, CodeCards = (int)total, Name = Name(hero, codeName, fallbackName) };
         var heroClass = LocalDecks.HeroClass(hero);
 
         // 1. Usable, class-legal cards in code order. Fabled companions are never listed: each primary brings its own.
@@ -98,7 +100,9 @@ internal static class NativeDeckCodeImport
                     if (!mainRows.Any(other => other.id != null && other.qty > 0 && LocalDecks.FabledBundle(other.id).Contains(row.id))) plan.Unusable++;
                     continue;
                 }
-                bool usable = classic ? LocalDecks.IsLegalClassicCard(row.id) : Usable(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id);
+                bool usable = classic ? LocalDecks.IsLegalClassicCard(row.id)
+                    : wild ? LocalDecks.IsLegalWildCard(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id)
+                    : Usable(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id);
                 if (!usable) { plan.Unusable++; continue; }
                 if (!LocalDecks.IsAllowedInDeck(Cards.FromId(row.id), heroClass)) { plan.WrongClass++; continue; }
                 legal.Add(row.id);

@@ -144,24 +144,26 @@ static class NativeShopArtTests
         check(!NativeShopArtQueue.Quiet(10f, 7f) && NativeShopArtQueue.Quiet(11f, 7f), "pre-warm waits for 4 s without input");
 
         // Open category: the first one with products.
-        check(NativeShopTabs.Ids.SequenceEqual(new[] { "cards", "decks_1", "decks_2", "classic", "cosmetics" }), "stable category ids in drawer order");
-        check(NativeShopTabs.KitBadgeTabs.SetEquals(new[] { "decks_1", "decks_2", "classic" }), "kit badges only on Decks I, Decks II and Classic categories");
+        check(NativeShopTabs.Ids.SequenceEqual(new[] { "standard", "wild", "classic", "cosmetics" }), "stable category ids in drawer order");
+        check(NativeShopTabs.KitBadgeTabs.SetEquals(new[] { "standard", "wild", "classic" }), "kit badges on Standard, Wild and Classic categories");
         check(NativeShopTabs.DeckClasses.Select(c => c.Hero).SequenceEqual(new[] {
             "HERO_11", "HERO_10", "HERO_06", "HERO_05", "HERO_08", "HERO_04", "HERO_09", "HERO_03", "HERO_02", "HERO_07", "HERO_01"
-        }) && NativeShopTabs.DeckClasses.Select(c => c.Tab).SequenceEqual(Enumerable.Repeat("decks_1", 6).Concat(Enumerable.Repeat("decks_2", 5))), "class hero order and six/five split");
-        check(NativeShopTabs.DeckClasses.All(c => c.Id == "deck_" + c.Label.ToLowerInvariant().Replace(" ", "")), "class sub-tab ids match labels");
-        check(NativeShopTabs.SubTabs.SequenceEqual(new[] { "packs" }.Concat(NativeShopTabs.DeckClasses.Select(c => c.Id))
-            .Concat(new[] { "classic_decks", "hero_skins", "card_backs", "coin_list", "pet_list", "board_list", "theme_list" })), "stable sub-tab ids");
-        check(NativeShopTabs.OpenTab(new[] { "Board", "Pack" }) == NativeShopTabs.Cards, "cards first");
-        check(NativeShopTabs.OpenTab(new[] { "Deck", "Pack" }) == NativeShopTabs.Cards, "packs before decks");
-        check(NativeShopTabs.OpenTab(new[] { "Board", "Deck" }) == "decks_1", "decks open Decks I");
-        check(NativeShopTabs.OpenTab(new[] { "Deck", "Recipe" }, new[] { "HERO_09", "HERO_01" }) == "decks_2", "only Priest-Warrior decks open Decks II");
-        check(NativeShopTabs.OpenTab(new[] { "Deck", "Recipe" }, Array.Empty<string>(), hasClassicDeck: true) == NativeShopTabs.Classic, "only Classic decks open Classic");
-        check(NativeShopTabs.OpenTab(new[] { "Recipe" }, new[] { "HERO_09", "HERO_11" }) == "decks_1", "any Decks I class opens Decks I");
-        check(NativeShopTabs.OpenTab(new[] { "HeroSkin", "Recipe" }) == "decks_1", "recipes open Decks I");
-        check(NativeShopTabs.OpenTab(new[] { "HubTheme", "CardBack" }) == NativeShopTabs.Cosmetics, "no cards or decks: cosmetics");
-        check(NativeShopTabs.OpenTab(new[] { "Board" }) == NativeShopTabs.Cosmetics, "only boards: cosmetics");
-        check(NativeShopTabs.OpenTab(Array.Empty<string>()) == NativeShopTabs.Cards && NativeShopTabs.OpenTab(null) == NativeShopTabs.Cards, "empty catalogue: cards");
+        }), "class hero order for skins");
+        check(NativeShopTabs.DeckStyles.Select(s => s.Style).SequenceEqual(new[] { "aggro", "tempo", "midrange", "control", "combo" }), "playstyle order");
+        check(NativeShopTabs.SubTabs.SequenceEqual(new[] { "standard_packs" }
+            .Concat(NativeShopTabs.DeckStyles.Select(s => "standard_" + s.Style))
+            .Concat(new[] { "wild_packs" })
+            .Concat(NativeShopTabs.DeckStyles.Select(s => "wild_" + s.Style))
+            .Concat(new[] { "classic_packs", "classic_decks", "hero_skins", "card_backs", "coin_list", "pet_list", "board_list", "theme_list" })), "stable sub-tab ids");
+        check(NativeShopTabs.OpenTab(true, true, true, true) == NativeShopTabs.Standard, "standard first");
+        check(NativeShopTabs.OpenTab(false, true, true, true) == NativeShopTabs.Wild, "wild when no standard");
+        check(NativeShopTabs.OpenTab(false, false, true, true) == NativeShopTabs.Classic, "classic when only classic and cosmetics");
+        check(NativeShopTabs.OpenTab(false, false, false, true) == NativeShopTabs.Cosmetics, "cosmetics when no format offers");
+        check(NativeShopTabs.OpenTab(false, false, false, false) == NativeShopTabs.Standard, "empty catalogue falls back to standard");
+        check(NativeShopTabs.OpenTab(new[] { new LocalShopProduct { Kind = "Pack", PackType = FairPackRules.Wild } }) == NativeShopTabs.Wild, "wild pack opens wild");
+        check(NativeShopTabs.OpenTab(new[] { new LocalShopProduct { Kind = "Deck", Format = LocalProfile.ClassicFormat } }) == NativeShopTabs.Classic, "classic deck opens classic");
+        check(NativeShopTabs.OpenTab(new[] { new LocalShopProduct { Kind = "Board" } }) == NativeShopTabs.Cosmetics, "only boards: cosmetics");
+        check(NativeShopTabs.OpenTab(Array.Empty<LocalShopProduct>()) == NativeShopTabs.Standard && NativeShopTabs.OpenTab(null) == NativeShopTabs.Standard, "empty offered list: standard");
         var messages = new List<string>();
         try {
             foreach (string style in new[] { "standard", "standardsingle" }) {
@@ -192,5 +194,61 @@ static class NativeShopArtTests
             NativeShopLayout.ConfigureDeckHeaders("Header_Plate, , watermark "); check(NativeShopLayout.DeckHeaders == "header_plate,watermark", "deck header options trimmed and lower-cased");
         }
         finally { NativeShopLayout.DeckRowStyle = NativeShopLayout.DefaultDeckRowStyle; NativeShopLayout.DeckHeaders = NativeShopLayout.DefaultDeckHeaders; }
+
+        // Framed Shop tab medallion compositor (NativeShopArtMath.ComposeMedallionIcon).
+        {
+            const int size = 32;
+            var frame = new byte[size * size * 4];
+            var icon = new byte[size * size * 4];
+            float c = (size - 1) * 0.5f, half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int o = (y * size + x) * 4;
+                    float rn = (float)Math.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / half;
+                    if (rn >= 0.78f && rn <= 0.96f) { frame[o] = 190; frame[o + 1] = 180; frame[o + 2] = 170; frame[o + 3] = 255; } // silver rim
+                    else if (rn < 0.78f && rn >= 0.45f) { frame[o] = 60; frame[o + 1] = 30; frame[o + 2] = 95; frame[o + 3] = 255; } // purple disc
+                    else if (rn < 0.45f) { frame[o] = 240; frame[o + 1] = 200; frame[o + 2] = 40; frame[o + 3] = 255; } // old gold glyph
+                }
+            // Off-center bright silver-blue square in upper-right quadrant of icon buffer.
+            for (int y = 20; y <= 27; y++)
+                for (int x = 20; x <= 27; x++)
+                { int o = (y * size + x) * 4; icon[o] = 180; icon[o + 1] = 200; icon[o + 2] = 220; icon[o + 3] = 255; }
+
+            var baseImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false, fillFraction: 0.62f);
+            var litImg = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: true, fillFraction: 0.62f);
+            check(baseImg != null && litImg != null, "medallion compositor produces output for valid buffers");
+            int rimO = (16 * size + 29) * 4; // rNorm ~ 0.84 (outer metallic rim outside icon)
+            check(baseImg[rimO] == 190 && baseImg[rimO + 1] == 180 && baseImg[rimO + 2] == 170 && baseImg[rimO + 3] == 255, "outer metallic rim preserved verbatim");
+            int centerO = (16 * size + 16) * 4; // off-center icon should be re-centered here
+            check(baseImg[centerO] == 180 && baseImg[centerO + 1] == 200 && baseImg[centerO + 2] == 220, "off-center icon auto-centered into medallion");
+            check(litImg[centerO] > baseImg[centerO] && litImg[centerO + 1] > baseImg[centerO + 1], "lit state brightens composited icon");
+            int discO = (16 * size + 26) * 4; // rNorm ~ 0.65 (purple ring outside fitted icon)
+            check(baseImg[discO + 2] > baseImg[discO] && baseImg[discO + 1] < baseImg[discO + 2], "old glyph replaced with sampled purple disc");
+            var rimOverlap = NativeShopArtMath.ComposeMedallionIcon(frame, icon, size, lit: false, fillFraction: 0.88f);
+            int innerRimO = (16 * size + 28) * 4; // rNorm ~ 0.78 (inner metallic rim)
+            check(rimOverlap != null && rimOverlap[innerRimO + 2] > rimOverlap[innerRimO] && rimOverlap[innerRimO + 2] >= 210, "rim-kissing fillFraction lets icon overlap inner metallic rim cleanly");
+            check(NativeShopArtMath.ComposeMedallionIcon(frame, new byte[size * size * 4], size, false) == null, "blank icon returns null so caller falls back");
+            check(NativeShopArtMath.ComposeMedallionIcon(frame, icon, 8, false) == null, "tiny size rejected");
+            check(NativeShopArtMath.ComposeMedallionIcon(null, icon, size, false) == null, "null frame rejected");
+
+            // Embedded original branding Shop tab PNGs decode cleanly via DecodePngRgba.
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "docs", "community", "branding", "shop-icons")))
+                dir = dir.Parent;
+            check(dir != null, "branding shop-icons directory found from test root");
+            string iconDir = Path.Combine(dir.FullName, "docs", "community", "branding", "shop-icons");
+            foreach (string iconName in new[] { "standard.png", "wild.png", "classic.png" })
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(iconDir, iconName));
+                byte[] decoded = NativeShopArtMath.DecodePngRgba(bytes, out int dw, out int dh);
+                check(decoded != null && dw == 128 && dh == 128 && decoded.Length == 128 * 128 * 4, "shop icon PNG decodes 128x128 RGBA: " + iconName);
+                check(decoded[3] == 0, "shop icon PNG has transparent corner: " + iconName);
+                int opaque = 0;
+                for (int i = 3; i < decoded.Length; i += 4) if (decoded[i] > 200) opaque++;
+                check(opaque > 1500 && opaque < 12000, "shop icon PNG has balanced opaque silhouette: " + iconName + " (" + opaque + ")");
+            }
+            check(NativeShopArtMath.DecodePngRgba(new byte[] { 1, 2, 3 }, out _, out _) == null, "malformed PNG rejected");
+        }
     }
 }

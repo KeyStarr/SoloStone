@@ -31,12 +31,14 @@ partial class NativeBundleHarness
         var englishSections = BuildSections();
         try
         {
-            global::GameStrings.Translations["GLUE_STORE_MODE_CARDS"] = "[xx] Cards";
-            global::GameStrings.Translations["GLOBAL_CLASS_DRUID"] = "[xx] Druid";
+            global::GameStrings.Translations["GLOBAL_STANDARD"] = "[xx] Standard";
+            global::GameStrings.Translations["GLOBAL_WILD"] = "[xx] Wild";
+            global::GameStrings.Translations["GLUE_BOX_PACKS"] = "[xx] Packs";
             var localized = BuildSections();
             check(localized.Select(s => s.InternalName).SequenceEqual(englishSections.Select(s => s.InternalName)), "localization preserves shop section ids and order");
-            check(localized.Single(s => s.InternalName == NativeShopTabs.Cards).Label == "[xx] Cards"
-                && localized.Single(s => s.InternalName == "deck_druid").Label == "[xx] Druid", "shop and class labels localize at catalogue build time");
+            check(localized.Single(s => s.InternalName == NativeShopTabs.Standard).Label == "[xx] Standard"
+                && localized.Single(s => s.InternalName == NativeShopTabs.Wild).Label == "[xx] Wild"
+                && localized.Single(s => s.InternalName == "standard_packs").Label == "[xx] Packs", "shop format and pack labels localize at catalogue build time");
         }
         finally { global::GameStrings.Translations.Clear(); }
         foreach (var product in NativeShopPurchase.Products)
@@ -61,7 +63,7 @@ partial class NativeBundleHarness
                 check(bundle.Attributes["tags"].Split(',').Contains("standalone_variant")
                     && bundle.Attributes["tags"].Split(',').Contains("show_price")
                     && !bundle.Attributes["tags"].Split(',').Contains("on_sale"), "deck and recipe tiles show their quote without sale styling");
-                check(bundle.DisplayDescription.Contains(product.Kind == "Recipe" ? "Recipe only — cards not included; build it in the deck builder" : "Recipe plus missing")
+                check(bundle.DisplayDescription.Contains(product.Kind == "Recipe" ? "Recipe only — cards not included; build " : "Recipe plus missing")
                     && bundle.DisplayDescription.Contains("123 gold"), "deck grant and quote explained");
                 check(bundle.DisplayName == (product.Kind == "Recipe" ? LocalShop.Default.Recipe(product.RecipeId).Name + " (Recipe)" : product.Description),
                     product.Id + ": native title marks recipes");
@@ -89,18 +91,19 @@ partial class NativeBundleHarness
         try {
             foreach (string style in new[] { "standard", "standardsingle" }) {
                 NativeShopLayout.DeckRowStyle = style;
-                // Mix a Deck-only offer and a lone Recipe among Rogue's remaining Deck/Recipe offerings.
-                var meta = NativeShopDecks.ShopOrder(library.Where(r => r.Hero == "HERO_03" && r.Tag == "meta")).ToArray();
+                // Mix a Deck-only offer and a lone Recipe among Standard Tempo's remaining Deck/Recipe offerings.
+                var meta = NativeShopDecks.ShopOrder(library.Where(r => !r.IsClassic && !r.IsWild && r.Style == "tempo" && r.Tag == "meta")).ToArray();
                 string missing = meta[0].Id, loneRecipe = meta[1].Id;
                 NativeShopPurchase.Seed(p => original.Contains(p.Id) && (p.Kind == "Deck" || p.Kind == "Recipe")
-                    && library.Single(r => r.Id == p.RecipeId).Hero == "HERO_03" && !(p.Kind == "Recipe" && p.RecipeId == missing)
+                    && library.Single(r => r.Id == p.RecipeId) is var r && !r.IsClassic && !r.IsWild && r.Style == "tempo"
+                    && !(p.Kind == "Recipe" && p.RecipeId == missing)
                     && !(p.Kind == "Deck" && p.RecipeId == loneRecipe), null);
                 var sections = BuildSections();
-                check(sections.Where(s => s.Attributes.ContainsKey("tab_id")).Select(s => s.InternalName).SequenceEqual(new[] { "decks_2" })
-                    && sections.Where(s => s.Attributes.ContainsKey("subtab_id")).Select(s => s.InternalName).SequenceEqual(new[] { "deck_rogue" }),
-                    "empty categories and class sub-tabs omitted");
+                check(sections.Where(s => s.Attributes.ContainsKey("tab_id")).Select(s => s.InternalName).SequenceEqual(new[] { "standard" })
+                    && sections.Where(s => s.Attributes.ContainsKey("subtab_id")).Select(s => s.InternalName).SequenceEqual(new[] { "standard_tempo" }),
+                    "empty categories and playstyle sub-tabs omitted");
                 check(sections.Where(s => s.Attributes.ContainsKey("tab_id") || s.Attributes.ContainsKey("subtab_id")).All(s => s.Attributes["tab_order"] == "0"),
-                    "omitted categories and classes leave contiguous order");
+                    "omitted categories and playstyles leave contiguous order");
                 check(sections.SelectMany(s => s.ProductOrder).Select(p => p.Item1).OrderBy(id => id)
                     .SequenceEqual(NativeShopPurchase.Products.Where(p => p.Kind == "Deck" || p.RecipeId == loneRecipe)
                         .Select(NativeShopPurchase.PmtId).OrderBy(id => id)), "partial offerings show each Deck and the lone Recipe exactly once");
@@ -113,9 +116,9 @@ partial class NativeBundleHarness
                 }
                 NativeShopPurchase.Seed(p => original.Contains(p.Id) && p.Kind == "Recipe" && p.RecipeId == missing, null);
                 sections = BuildSections();
-                check(sections.Count == 3 && sections[0].InternalName == "decks_2" && sections[1].InternalName == "deck_rogue"
+                check(sections.Count == 3 && sections[0].InternalName == "standard" && sections[1].InternalName == "standard_tempo"
                     && sections[2].ProductOrder.Count == 1 && NativeShopPurchase.Product(sections[2].ProductOrder[0].Item1).Kind == "Recipe",
-                    "recipe-only class still offered");
+                    "recipe-only playstyle still offered");
                 RunPageVariants(check);
                 NativeShopPurchase.Seed(_ => false, null);
                 check(BuildSections().Count == 0, "empty catalogue omits every category");
@@ -142,29 +145,34 @@ partial class NativeBundleHarness
         check(offered.All(p => NativeShopDecks.PageVariant(p) == PageVariant(p)),
             "page variants are exactly the offered Recipes whose Deck is offered, for every class");
         var tabs = sections.Where(s => s.Attributes.ContainsKey("tab_id")).ToArray();
-        bool hasClassicDecks = offered.Any(p => (p.Kind == "Deck" || p.Kind == "Recipe") && library.Any(r => r.Id == p.RecipeId && r.IsClassic));
-        var expectedTabIds = hasClassicDecks ? new[] { "cards", "decks_1", "decks_2", "classic", "cosmetics" } : new[] { "cards", "decks_1", "decks_2", "cosmetics" };
-        var expectedTabLabels = hasClassicDecks ? new[] { "Cards", "Decks I", "Decks II", "Classic", "Cosmetics" } : new[] { "Cards", "Decks I", "Decks II", "Cosmetics" };
-        var expectedTabIcons = hasClassicDecks ? new[] { "hs", "bg", "rs", "other", "featured" } : new[] { "hs", "bg", "rs", "featured" };
+        bool hasWild = offered.Any(p => p.IsWildOffer);
+        bool hasClassic = offered.Any(p => p.IsClassicOffer);
+        var expectedList = new List<(string Id, string Label, string Icon)> { ("standard", "Standard", "hs") };
+        if (hasWild) expectedList.Add(("wild", "Wild", "bg"));
+        if (hasClassic) expectedList.Add(("classic", "Classic", "other"));
+        expectedList.Add(("cosmetics", "Cosmetics", "featured"));
         check(tabs.Length <= 5, "fits the native five main-tab slots");
-        check(tabs.Select(s => s.InternalName).SequenceEqual(expectedTabIds)
-            && tabs.Select(s => s.Label).SequenceEqual(expectedTabLabels),
-            "owner categories in order");
-        check(tabs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, expectedTabIds.Length)), "category order attributes");
-        check(tabs.Select(s => s.Attributes["tab_icon"]).SequenceEqual(expectedTabIcons), "framed atlas category icons");
-        var layout = new Dictionary<string, (string Id, string Label, string Kind, string Hero)[]> {
-            ["cards"] = new[] { ("packs", "Packs", "Pack", "") },
-            ["classic"] = new[] { ("classic_decks", "Classic Decks", "Deck", "CLASSIC") },
-            ["cosmetics"] = new[] { ("hero_skins", "Hero Skins", "HeroSkin", ""), ("card_backs", "Card Backs", "CardBack", ""), ("coin_list", "Coins", "Coin", ""), ("pet_list", "Pets", "Pet", ""), ("board_list", "Boards", "Board", ""), ("theme_list", "Game Themes", "HubTheme", "") } };
-        foreach (string category in new[] { NativeShopTabs.Decks1, NativeShopTabs.Decks2 })
-            layout[category] = NativeShopTabs.DeckClasses.Where(c => c.Tab == category).Select(c => (c.Id, c.Label, "Deck", c.Hero)).ToArray();
+        check(tabs.Select(s => s.InternalName).SequenceEqual(expectedList.Select(e => e.Id))
+            && tabs.Select(s => s.Label).SequenceEqual(expectedList.Select(e => e.Label)),
+            "format-first categories in order");
+        check(tabs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, expectedList.Count)), "category order attributes");
+        check(tabs.Select(s => s.Attributes["tab_icon"]).SequenceEqual(expectedList.Select(e => e.Icon)), "framed atlas category icons");
+        var layout = new Dictionary<string, (string Id, string Label, string Kind, string Format, string Style)[]> {
+            ["standard"] = new[] { ("standard_packs", "Packs", "Pack", "standard", "") }
+                .Concat(NativeShopTabs.DeckStyles.Select(s => ("standard_" + s.Style, s.Label, "Deck", "standard", s.Style))).ToArray(),
+            ["wild"] = new[] { ("wild_packs", "Packs", "Pack", "wild", "") }
+                .Concat(NativeShopTabs.DeckStyles.Select(s => ("wild_" + s.Style, s.Label, "Deck", "wild", s.Style))).ToArray(),
+            ["classic"] = new[] { ("classic_packs", "Packs", "Pack", "classic", ""), ("classic_decks", "Classic Decks", "Deck", "classic", "") },
+            ["cosmetics"] = new[] { ("hero_skins", "Hero Skins", "HeroSkin", "", ""), ("card_backs", "Card Backs", "CardBack", "", ""), ("coin_list", "Coins", "Coin", "", ""), ("pet_list", "Pets", "Pet", "", ""), ("board_list", "Boards", "Board", "", ""), ("theme_list", "Game Themes", "HubTheme", "", "") } };
+        bool MatchFormat(DeckRecipe r, string fmt) => fmt == "classic" ? r.IsClassic : fmt == "wild" ? r.IsWild : !r.IsClassic && !r.IsWild;
+        bool MatchPack(LocalShopProduct p, string fmt) => p.Kind == "Pack" && (fmt == "classic" ? p.IsClassicOffer : fmt == "wild" ? p.IsWildOffer : !p.IsClassicOffer && !p.IsWildOffer);
         foreach (var top in tabs) {
             int start = sections.IndexOf(top);
             var inTab = sections.Skip(start + 1).TakeWhile(s => !s.Attributes.ContainsKey("tab_id")).ToArray();
             var subs = inTab.Where(s => s.Attributes.ContainsKey("subtab_id")).ToArray();
-            var want = layout[top.InternalName].Where(t => t.Hero == "" ? any(t.Kind)
-                : t.Hero == "CLASSIC" ? hasClassicDecks
-                : offered.Any(p => (p.Kind == "Deck" || p.Kind == "Recipe") && library.Any(r => r.Id == p.RecipeId && !r.IsClassic && r.Hero == t.Hero))).ToArray();
+            var want = layout[top.InternalName].Where(t => t.Kind == "Pack" ? offered.Any(p => MatchPack(p, t.Format))
+                : t.Format == "" ? any(t.Kind)
+                : offered.Any(p => (p.Kind == "Deck" || p.Kind == "Recipe") && library.Any(r => r.Id == p.RecipeId && MatchFormat(r, t.Format) && (t.Style == "" || r.Style == t.Style)))).ToArray();
             check(subs.Select(s => s.InternalName).SequenceEqual(want.Select(t => t.Id)) && subs.Select(s => s.Label).SequenceEqual(want.Select(t => t.Label)),
                 top.InternalName + ": sub-tabs, labels and order (empty ones omitted)");
             check(subs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, subs.Length)), top.InternalName + ": sub-tab order attributes");
@@ -173,17 +181,20 @@ partial class NativeBundleHarness
                 var parts = inTab.SkipWhile(s => s != subs[i]).Skip(1).TakeWhile(s => !s.Attributes.ContainsKey("subtab_id")).ToArray();
                 var rows = parts.SelectMany(s => s.ProductOrder).Select(p => NativeShopPurchase.Product(p.Item1)).ToArray();
                 check(rows.Length > 0, subs[i].InternalName + ": no empty sub-tabs");
-                if (want[i].Hero == "") {
+                if (want[i].Kind == "Pack") {
+                    check(rows.All(p => MatchPack(p, want[i].Format)) && rows.Length == offered.Count(p => MatchPack(p, want[i].Format)),
+                        subs[i].InternalName + ": every pack of its format");
+                    continue;
+                }
+                if (want[i].Format == "") {
                     check(rows.All(p => p.Kind == want[i].Kind) && rows.Length == offered.Count(p => p.Kind == want[i].Kind),
                         subs[i].InternalName + ": every offer of its kind");
                     continue;
                 }
-                string hero = want[i].Hero;
-                bool classicSub = hero == "CLASSIC";
-                check(rows.All(p => (p.Kind == "Deck" || p.Kind == "Recipe") && (classicSub
-                    ? library.Single(r => r.Id == p.RecipeId).IsClassic
-                    : !library.Single(r => r.Id == p.RecipeId).IsClassic && library.Single(r => r.Id == p.RecipeId).Hero == hero)),
-                    subs[i].InternalName + ": only its matching decks and recipes");
+                string fmt = want[i].Format, st = want[i].Style;
+                check(rows.All(p => (p.Kind == "Deck" || p.Kind == "Recipe") && library.Single(r => r.Id == p.RecipeId) is var r
+                    && MatchFormat(r, fmt) && (st == "" || r.Style == st)),
+                    subs[i].InternalName + ": only its matching format/style decks and recipes");
                 // Continuation chunks read "Meta (cont.)" / "Fan favourite (cont.)"; the first chunk of a group has the plain label.
                 string Group(string label) => label.EndsWith(" (cont.)", StringComparison.Ordinal) ? label.Substring(0, label.Length - 8) : label;
                 var tags = parts.Select(s => Group(s.Label)).ToArray();
@@ -194,12 +205,12 @@ partial class NativeBundleHarness
                     subs[i].InternalName + ": Meta sections before Fan favourite sections");
                 foreach (var group in new[] { ("meta", "Meta"), ("fan", "Fan favourite") }) {
                     var chunks = parts.Where(s => Group(s.Label) == group.Item2).ToArray();
-                    string id = "local-decks-" + (classicSub ? "classic" : hero.ToLowerInvariant()) + "-" + group.Item1;
+                    string id = "local-decks-" + (st == "" ? fmt : fmt + "-" + st) + "-" + group.Item1;
                     check(chunks.Select(s => s.InternalName).SequenceEqual(chunks.Select((s, n) => id + (n == 0 ? "" : "-" + n))), "deck group section ids");
                     // Every deck section carries the native divider style, including the first (handled by the iterator patch).
                     check(chunks.All(s => s.Attributes.TryGetValue("divider_options", out var d) && d == NativeShopLayout.DeckHeaders),
                         "deck group header divider on every deck section");
-                    var expected = NativeShopDecks.ShopOrder(library.Where(r => (classicSub ? r.IsClassic : !r.IsClassic && r.Hero == hero) && r.Tag == group.Item1))
+                    var expected = NativeShopDecks.ShopOrder(library.Where(r => MatchFormat(r, fmt) && (st == "" || r.Style == st) && r.Tag == group.Item1))
                         .SelectMany(r => Tiles(r.Id)).ToArray();
                     check(chunks.SelectMany(s => s.ProductOrder).Select(p => NativeShopPurchase.Product(p.Item1).Id).SequenceEqual(expected.Select(p => p.Id)),
                         subs[i].InternalName + ": " + group.Item2 + " ordered Deck tiles or lone Recipes");

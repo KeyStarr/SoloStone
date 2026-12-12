@@ -20,6 +20,15 @@
       "Description": "Five Classic cards with at least one Rare or better."
     },
     {
+      "Id": "pack-wild",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "WILD",
+      "Description": "Five Wild cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-emerald-dream",
       "Kind": "Pack",
       "Price": 100,
@@ -4256,6 +4265,226 @@
       "MaxQuantity": 1,
       "Description": "N'Zoth",
       "verify": false
+    },
+    {
+      "Id": "recipe-wild-secret-mage",
+      "Kind": "Recipe",
+      "NativeId": 85,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-secret-mage",
+      "Format": "Wild",
+      "Description": "Cheat out Mage Secrets with Mad Scientist and Kirin Tor Mage, burn down foes with Medivh's Valet and Flamewaker, then refill with Aluneth."
+    },
+    {
+      "Id": "deck-wild-secret-mage",
+      "Kind": "Deck",
+      "NativeId": 85,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-secret-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Secret Mage"
+    },
+    {
+      "Id": "recipe-wild-mech-mage",
+      "Kind": "Recipe",
+      "NativeId": 86,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mech-mage",
+      "Format": "Wild",
+      "Description": "Snowball early Mech synergies with Cogmaster, Snowchugger, and Tinkertown Technician, then close games with Zilliax, Loatheb, and Dr. Boom."
+    },
+    {
+      "Id": "deck-wild-mech-mage",
+      "Kind": "Deck",
+      "NativeId": 86,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mech-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Mech Mage"
+    },
+    {
+      "Id": "recipe-wild-secret-paladin",
+      "Kind": "Recipe",
+      "NativeId": 87,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-secret-paladin",
+      "Format": "Wild",
+      "Description": "Curve out with Righteous Protector and Muster for Battle, pull a Christmas tree of Secrets with Mysterious Challenger, then finish with Tarim and Dr. Boom."
+    },
+    {
+      "Id": "deck-wild-secret-paladin",
+      "Kind": "Deck",
+      "NativeId": 87,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-secret-paladin",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Secret Paladin"
+    },
+    {
+      "Id": "recipe-wild-cube-warlock",
+      "Kind": "Recipe",
+      "NativeId": 88,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-cube-warlock",
+      "Format": "Wild",
+      "Description": "Cheat massive Demons into play with Voidcaller and Skull of the Man'ari, multiply them with Carnivorous Cube, and resurrect an army with Bloodreaver Gul'dan."
+    },
+    {
+      "Id": "deck-wild-cube-warlock",
+      "Kind": "Deck",
+      "NativeId": 88,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-cube-warlock",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Cube Warlock"
+    },
+    {
+      "Id": "recipe-wild-jade-druid",
+      "Kind": "Recipe",
+      "NativeId": 89,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-jade-druid",
+      "Format": "Wild",
+      "Description": "Ramp and stall with Spreading Plague and Branching Paths, grow infinite Jade Golems with Jade Idol, and refuel with Ultimate Infestation."
+    },
+    {
+      "Id": "deck-wild-jade-druid",
+      "Kind": "Deck",
+      "NativeId": 89,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-jade-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Jade Druid"
+    },
+    {
+      "Id": "recipe-wild-pirate-warrior",
+      "Kind": "Recipe",
+      "NativeId": 90,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-pirate-warrior",
+      "Format": "Wild",
+      "Description": "Fire cannons early with N'Zoth's First Mate, Patches, and Ship's Cannon, buff weapons with Bloodsail Cultist and Upgrade!, and finish with Mortal Strike."
+    },
+    {
+      "Id": "deck-wild-pirate-warrior",
+      "Kind": "Deck",
+      "NativeId": 90,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-pirate-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Pirate Warrior"
+    },
+    {
+      "Id": "recipe-wild-overload-shaman",
+      "Kind": "Recipe",
+      "NativeId": 91,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-overload-shaman",
+      "Format": "Wild",
+      "Description": "Supercharge Tunnel Trogg with Totem Golem, Jade Claws, and Crackle, clear locks with Lava Shock, and slam massive Fireguard Destroyers."
+    },
+    {
+      "Id": "deck-wild-overload-shaman",
+      "Kind": "Deck",
+      "NativeId": 91,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-overload-shaman",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Overload Shaman"
+    },
+    {
+      "Id": "recipe-wild-kingsbane-rogue",
+      "Kind": "Recipe",
+      "NativeId": 92,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-kingsbane-rogue",
+      "Format": "Wild",
+      "Description": "Fetch Kingsbane with Cavern Shinyfinder, stack Deadly Poison, Leeching Poison, and Tinker's Sharpsword Oil, and dominate every turn with an endless blade."
+    },
+    {
+      "Id": "deck-wild-kingsbane-rogue",
+      "Kind": "Deck",
+      "NativeId": 92,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-kingsbane-rogue",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Kingsbane Oil Rogue"
+    },
+    {
+      "Id": "recipe-wild-reno-priest",
+      "Kind": "Recipe",
+      "NativeId": 93,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-reno-priest",
+      "Format": "Wild",
+      "Description": "Play a singleton toolbox with Reno Jackson and Zephrys the Great, wipe boards with Lightbomb and Psychic Scream, and close with Shadowreaper Anduin."
+    },
+    {
+      "Id": "deck-wild-reno-priest",
+      "Kind": "Deck",
+      "NativeId": 93,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-reno-priest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Reno Priest"
+    },
+    {
+      "Id": "recipe-wild-deathstalker-hunter",
+      "Kind": "Recipe",
+      "NativeId": 94,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-deathstalker-hunter",
+      "Format": "Wild",
+      "Description": "Cheat out Hunter Secrets with Mad Scientist and Cloaked Huntress, swing with Eaglehorn Bow, and craft infinite Zombeasts with Deathstalker Rexxar."
+    },
+    {
+      "Id": "deck-wild-deathstalker-hunter",
+      "Kind": "Deck",
+      "NativeId": 94,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-deathstalker-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Deathstalker Hunter"
     }
   ],
   "CosmeticsSource": {
@@ -5529,7 +5758,7 @@
       },
       "Champion": {
         "Id": 500,
-        "Name": "Champion’s Crest 2025",
+        "Name": "Champion\u2019s Crest 2025",
         "Season": 0
       }
     },

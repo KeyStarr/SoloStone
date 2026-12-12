@@ -92,6 +92,7 @@ internal static class ReprintIdentitySourceCheck
         ("Loader/TargetingPredicates.cs", "ent[m] == span[i].Card.AssetId", "targeting table lookup by dbf"),
         ("Model/DarkGifts.cs", "g.SpellId == spell.Card.Id", "gift registry lookup by gift spell id"),
         ("Model/Entities/Minion.cs", "card.AssetId == enchantment.Card.AssetId", "aura to enchantment link"),
+        ("Model/OfflineCardPools.cs", "combined.GroupBy(m => m.DbfId)", "Wild pool merges Standard and Wild by exact printing DbfId before ReprintIdentity deduplication at sampling"),
         ("Model/OfflinePoolAdmission.cs", "id != source.CardId", "pool registry integrity"),
         ("Model/OfflinePoolPolicy.cs", "id != dependency.DbfId", "pool registry integrity"),
         ("Model/OfflinePoolPolicy.cs", "pair.Value == dependency.DbfId", "pool registry integrity"),

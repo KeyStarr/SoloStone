@@ -18,7 +18,7 @@ public sealed partial class LocalProfile
             .SelectMany(type => FairPackRules.Eligible(type, FairPackRules.RuleVersion)))
         .Concat(LocalShop.StandardCollectionCards)
         .Where(card => card != null && card.Collectible && card.Implemented && LocalCardCatalog.InActiveMeta(card)
-            && (card.Type != CardType.HERO || collectionCardIds.Value.Contains(card.Id) && !LocalCoreProgression.Heroes.Contains(card.Id)))
+            && (card.Type != CardType.HERO || (collectionCardIds.Value.Contains(card.Id) || LocalDecks.IsAdmittedWildCard(card.Id)) && !LocalCoreProgression.Heroes.Contains(card.Id)))
         // Every profile already owns Classic Basic cards. Include the other collectibles even when packs exclude them.
         .Concat(LocalDecks.ClassicCards.Value.Where(card => card.Rarity != Rarity.FREE))
         .GroupBy(card => card.Id, StringComparer.Ordinal).Select(group => group.First())
