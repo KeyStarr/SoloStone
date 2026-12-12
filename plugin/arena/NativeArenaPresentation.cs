@@ -38,7 +38,7 @@ internal static partial class NativeArena
         }
         if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(landing) is ArenaLandingPageDataModel model)
         {
-            model.isUndergroundUnlocked = true; // Presentation only: its click always explains "coming later".
+            model.isUndergroundUnlocked = LocalLadder.Profile?.UndergroundUnlocked == true;
         }
         NoRating(landing);
     }
@@ -134,17 +134,23 @@ internal static partial class NativeArena
     {
         if (!Offline || __instance == null) return;
         if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model)
-            model.isUndergroundUnlocked = true; // Presentation only: its click always explains "coming later".
+            model.isUndergroundUnlocked = LocalLadder.Profile?.UndergroundUnlocked == true;
         NoRating(__instance);
     }
     private static bool NoRating(ArenaLandingPageManager __instance)
     {
         if (!Offline) return true;
-        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model)
-            model.rating = model.undergroundRating = string.Empty;
-        foreach (string field in new[] { "m_arenaNormalLandingPageDataModel", "m_arenaUndergroundLandingPageDataModel" })
-            if (AccessTools.Field(typeof(ArenaLandingPageManager), field).GetValue(__instance) is ArenaLandingPageModeDataModel mode)
-                mode.rating = string.Empty;
+        var profile = LocalLadder.Profile;
+        string regular = profile == null || Read().Mode == ArenaMode.Classic ? "" : Math.Round(profile.RegularArenaRating).ToString();
+        string underground = profile == null ? "" : Math.Round(profile.UndergroundArenaRating).ToString();
+        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model) {
+            model.rating = regular;
+            model.undergroundRating = underground;
+        }
+        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaNormalLandingPageDataModel").GetValue(__instance) is ArenaLandingPageModeDataModel normal)
+            normal.rating = regular;
+        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaUndergroundLandingPageDataModel").GetValue(__instance) is ArenaLandingPageModeDataModel deep)
+            deep.rating = underground;
         return false;
     }
 }
@@ -176,6 +182,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
             active.ModeRow(profile, ArenaMode.Regular, true);
             active.ModeRow(profile, ArenaMode.Classic, ArenaService.ClassicArenaAvailable
                 && (NpcWorldRuntime.ClassicArena != null || profile.GetArenaRun(ArenaMode.Classic) != null));
+            active.ModeRow(profile, ArenaMode.Underground, profile.UndergroundUnlocked);
             active.Row("arena.mode.back", NativeStrings.Get("GLOBAL_BUTTON_BACK", "Back"), Close, true);
             active.Show();
         } catch { Close(); throw; }
@@ -186,7 +193,9 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         var run = profile.GetArenaRun(mode);
         var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
         string label = (run?.Mode ?? mode).ToString();
-        string status = !available ? "Unavailable" : run == null ? rules.MaxWins + " wins"
+        string status = !available && mode == ArenaMode.Underground ? profile.RegularArenaLifetimeWins + "/7 wins"
+            : !available ? "Unavailable" : run?.Phase == ArenaPhase.RedraftPending || run?.Phase == ArenaPhase.Redrafting ? "Redraft"
+            : run?.Phase == ArenaPhase.Editing ? "Edit" : run == null ? rules.MaxWins + " wins"
             : run.Phase == ArenaPhase.RewardPending ? "Rewards" : run.Phase == ArenaPhase.Drafting || run.Phase == ArenaPhase.ChoosingHero
             ? "Draft" : run.Wins + "–" + run.Losses;
         Row("arena.mode." + mode.ToString().ToLowerInvariant(), label + " · " + status, () => {

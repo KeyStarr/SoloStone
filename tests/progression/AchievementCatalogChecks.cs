@@ -29,7 +29,7 @@ internal static class AchievementCatalogChecks
         var catalog = LocalAchievementCatalog.All;
         var milestones = catalog.Skip(60).Take(4).ToArray();
         var arena = catalog.Skip(82).ToArray();
-        Check(arena.Length == 6 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
+        Check(arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
         var dungeonFeats = catalog.Skip(64).Take(18).ToArray();
         Check(dungeonFeats.Length == 18 && dungeonFeats.All(row => DungeonRunAchievements.IsFeat(row.Id)

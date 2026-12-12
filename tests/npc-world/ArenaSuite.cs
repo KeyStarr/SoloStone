@@ -248,6 +248,10 @@ internal static class ArenaSuite
         Program.Require(hot.Select((w, i) => new { w, i }).OrderByDescending(x => x.w).First().i == 4 && cold.Select((w, i) => new { w, i }).OrderByDescending(x => x.w).First().i == 1,
             "wins favour the top bucket, losses the lower one");
         Program.Require(hot[4] / hot.Sum() > even[4] / even.Sum() && cold[0] / cold.Sum() > even[0] / even.Sum(), "weights move with the record");
+        var oneSwap = matchmaker.BucketWeights(0, 1, redraftOnLoss: true);
+        var twoSwaps = matchmaker.BucketWeights(0, 2, redraftOnLoss: true);
+        Program.Require(oneSwap[4] / oneSwap.Sum() > even[4] / even.Sum() && twoSwaps[4] / twoSwaps.Sum() > oneSwap[4] / oneSwap.Sum(),
+            "Underground rivals improve their decks after each redraft");
         double MeanBucket(int wins, int losses)
         {
             double sum = 0; int n = 600;
@@ -312,7 +316,7 @@ internal static class ArenaSuite
         // No rigging: the choice reads only the run's seed, index, record, rating and earlier opponents. (The request has no deck, hand or
         // collection field to read; the result of the match being chosen never exists yet.)
         var props = typeof(ArenaRequest).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray();
-        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,PlayerRating,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
+        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,PlayerRating,RedraftOnLoss,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
         double MeanOpponent(double rating) => Enumerable.Range(0, 100).Average(i =>
             matchmaker.Choose(new ArenaRequest(83000 + i, 0, 0, 0, null, null, playerRating: rating)).Npc.HomeRating);
         Program.Require(MeanOpponent(1600) > MeanOpponent(1000) + 200, "Regular rating shifts the opening field at equal records");

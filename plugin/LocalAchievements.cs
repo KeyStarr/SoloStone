@@ -165,6 +165,9 @@ internal static class LocalAchievementCatalog
         A("arena-classic-old-school", "No Orange Required", "Reach 7 wins in Classic Arena without drafting a Legendary.", dust: 400),
         A("arena-classic-windlord", "Like the Wind", "Win a Classic Arena run.", heroSkinId: "HERO_02bu"),
         A("arena-classic-flawless", "The Original Dozen", "Finish a Classic Arena run at 12–0.", gold: 300),
+        A("arena-underground-second-wind", "Second Wind", "Win an Underground game with a card from a redraft in your deck.", gold: 100),
+        A("arena-underground-deep-end", "Into the Deep", "Win an Underground Arena run.", heroSkinId: "HERO_10cb"),
+        A("arena-underground-untouchable", "Out of Reach", "Finish an Underground Arena run at 12–0.", gold: 600),
     }).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);

@@ -151,6 +151,11 @@ public sealed partial class LocalProfile
                 if (run.Wins == 12) Earn("arena-classic-windlord");
                 if (run.Wins == 12 && run.Losses == 0) Earn("arena-classic-flawless");
                 break;
+            case ArenaMode.Underground:
+                if (run.UsesRedraftCard()) Earn("arena-underground-second-wind");
+                if (run.Wins == 12) Earn("arena-underground-deep-end");
+                if (run.Wins == 12 && run.Losses == 0) Earn("arena-underground-untouchable");
+                break;
         }
         if (match.AchievementGrants.Count != 0) next.PendingAchievementToastMatchIds.Add(match.Id);
     }

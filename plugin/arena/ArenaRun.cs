@@ -23,6 +23,28 @@ public sealed class ArenaRun
     public List<string> HeroOffers = new List<string>();
     public string Hero;
     public int HeroIndex = -1;
+    public const int ExtraPicks = ArenaView.ExtraPicks;
+    public List<ArenaPick> RedraftPicks = new List<ArenaPick>();
+    public bool ShouldSerializeRedraftPicks() => RedraftPicks.Count != 0;
+    private IEnumerable<string> InitialDraft() => Picks.SelectMany(pick => new[] { pick.Offers[pick.Index] }.Concat(pick.PackageCards));
+    internal bool UsesRedraftCard() => RedraftPicks.Count != 0
+        && !InitialDraft().OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(Deck.OrderBy(id => id, StringComparer.Ordinal));
+    internal IEnumerable<string> DraftPool() => InitialDraft()
+        .Concat(RedraftPicks.Select(pick => pick.Offers[pick.Index]));
+
+    internal List<string> Reserve()
+    {
+        var pool = DraftPool().ToList();
+        foreach (var id in Deck) pool.Remove(id);
+        return pool;
+    }
+
+    internal bool OwnsDeck(IEnumerable<string> cards)
+    {
+        var pool = DraftPool().ToList();
+        return cards.All(id => pool.Remove(id));
+    }
+
     public List<ArenaPick> Picks = new List<ArenaPick>();
     public List<string> Deck = new List<string>();
     // The offer of the pick in progress, stored when it is generated: a later card-pool or rules change never rerolls it.
@@ -39,6 +61,7 @@ public sealed class ArenaRun
     public ArenaRun Copy() => new ArenaRun {
         RunId = RunId, Mode = Mode, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
         HeroOffers = HeroOffers.ToList(), Hero = Hero, HeroIndex = HeroIndex,
+        RedraftPicks = RedraftPicks.Select(pick => pick.Copy()).ToList(),
         Picks = Picks.Select(pick => pick.Copy()).ToList(), Deck = Deck.ToList(), PendingOffers = PendingOffers?.ToList() ?? new List<string>(), Wins = Wins, Losses = Losses,
         PendingPackages = PendingPackages.Select(package => package.ToList()).ToList(),
         EntryGold = EntryGold, EntryRequestId = EntryRequestId, Reward = CopyReward(Reward), Retired = Retired
@@ -59,6 +82,7 @@ public sealed class ArenaRun
         else if (result != "Tied") throw new InvalidOperationException("Invalid Arena match result.");
         var rules = DraftRules.For(Mode, RulesVersion);
         if (next.Wins == rules.MaxWins || next.Losses == rules.MaxLosses) next.End(false, packType);
+        else if (Mode == ArenaMode.Underground && next.Losses > Losses) next.Phase = ArenaPhase.RedraftPending;
         next.Validate();
         return next;
     }
@@ -95,7 +119,22 @@ public sealed class ArenaRun
             drafted.Add(chosen);
             drafted.AddRange(pick.PackageCards);
         }
-        if (!Deck.SequenceEqual(drafted)) Invalid();
+        if (RedraftPicks == null || RedraftPicks.Count > 2 * ExtraPicks) Invalid();
+        bool redraft = Phase == ArenaPhase.RedraftPending || Phase == ArenaPhase.Redrafting || Phase == ArenaPhase.Editing;
+        if (redraft || RedraftPicks.Count != 0) {
+            if (Mode != ArenaMode.Underground || Losses == 0 || drafted.Count != rules.DeckSize || Deck.Count != rules.DeckSize) Invalid();
+            foreach (var pick in RedraftPicks)
+                if (pick == null || pick.Index < 0 || pick.Index >= rules.OfferSize || !ValidOffer(pick.Offers, rules.OfferSize)
+                    || pick.PackageCards?.Count != 0) Invalid();
+            if (!OwnsDeck(Deck)) Invalid();
+        } else if (!Deck.SequenceEqual(drafted)) Invalid();
+        if (Mode == ArenaMode.Underground) {
+            int due = Math.Min(Losses, rules.MaxLosses - 1) * ExtraPicks;
+            int missing = due - RedraftPicks.Count;
+            if (missing < 0 || missing > ExtraPicks || Phase == ArenaPhase.RedraftPending && missing != ExtraPicks
+                || Phase == ArenaPhase.Redrafting && missing == 0 || !Retired && Phase != ArenaPhase.Redrafting
+                    && Phase != ArenaPhase.RedraftPending && missing != 0) Invalid();
+        }
         bool complete = Deck.Count == rules.DeckSize;
         if (Phase == ArenaPhase.Drafting) {
             if (Hero == null || complete || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
@@ -103,6 +142,8 @@ public sealed class ArenaRun
             if (PendingPackages.Count != (packageSize == 0 ? 0 : rules.OfferSize)) Invalid();
             for (int i = 0; i < PendingPackages.Count; i++)
                 if (!rules.MatchesStaticPackage(PendingOffers[i], Hero, PendingPackages[i])) Invalid();
+        } else if (Phase == ArenaPhase.Redrafting) {
+            if (PendingPackages.Count != 0 || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
         } else if (PendingOffers.Count != 0 || PendingPackages.Count != 0) Invalid();
         if ((Phase == ArenaPhase.Ready || Phase == ArenaPhase.RewardPending && !Retired) && !complete
             || Phase != ArenaPhase.RewardPending && (Reward != null || Retired || Wins == rules.MaxWins || Losses == rules.MaxLosses)

@@ -249,6 +249,8 @@ public sealed class LocalProfileData
     public bool ShouldSerializeClassicArenaRun() => ClassicArenaRun != null;
     public ArenaRun UndergroundArenaRun;
     public bool ShouldSerializeUndergroundArenaRun() => UndergroundArenaRun != null;
+    public double UndergroundArenaRating = 1250;
+    public bool ShouldSerializeUndergroundArenaRating() => UndergroundArenaRating != 1250;
     public double RegularArenaRating = 1250;
     public bool ShouldSerializeRegularArenaRating() => RegularArenaRating != 1250;
     public int RegularArenaLifetimeWins;
@@ -1255,6 +1257,8 @@ public sealed partial class LocalProfile : IDisposable
         run = SettleArenaMatch(next, run.RunId, match.Result);
         if (run.Mode == ArenaMode.Regular)
             next.RegularArenaRating = CasualRules.Apply(next.RegularArenaRating, match.Result, match.NpcRating ?? 1250);
+        if (run.Mode == ArenaMode.Underground)
+            next.UndergroundArenaRating = CasualRules.Apply(next.UndergroundArenaRating, match.Result, match.NpcRating ?? 1250);
         match.ArenaWins = run.Wins; match.ArenaLosses = run.Losses;
     }
 
@@ -2165,6 +2169,7 @@ public sealed partial class LocalProfile : IDisposable
         ArenaRun = data.ArenaRun?.Copy(),
         ClassicArenaRun = data.ClassicArenaRun?.Copy(),
         UndergroundArenaRun = data.UndergroundArenaRun?.Copy(),
+        UndergroundArenaRating = data.UndergroundArenaRating,
         RegularArenaRating = data.RegularArenaRating,
         RegularArenaLifetimeWins = data.RegularArenaLifetimeWins,
         ArenaReceipts = data.ArenaReceipts.Select(row => row.Copy()).ToList(),

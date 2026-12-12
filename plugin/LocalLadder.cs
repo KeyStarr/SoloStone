@@ -429,7 +429,8 @@ internal static class LocalLadder
         var played = profile.History.Where(match => match.ArenaRunId == run.RunId && match.Result != null).ToList();
         var request = new ArenaRequest(run.Seed, played.Count, run.Wins, run.Losses,
             played.Where(match => match.NpcDeckId != null).Select(match => match.NpcDeckId), played.Where(match => match.NpcId != null).Select(match => match.NpcId),
-            NpcDifficulties.Find(profile.NpcDifficulty), run.Mode == ArenaMode.Regular ? profile.RegularArenaRating : (double?)null);   // read at each match start: an Options change applies from the next match
+            NpcDifficulties.Find(profile.NpcDifficulty), run.Mode == ArenaMode.Regular ? profile.RegularArenaRating : (double?)null,
+            redraftOnLoss: run.Mode == ArenaMode.Underground);   // read at each match start: an Options change applies from the next match
         NpcEncounter encounter = matchmaker.Next(request);
         string deckId = encounter.Deck.Id;
         if (string.IsNullOrWhiteSpace(deckId) || deckId.Length > 64 || deckId.Any(char.IsControl))

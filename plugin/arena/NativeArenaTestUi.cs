@@ -35,7 +35,7 @@ internal static partial class NativeArena
         {
             var view = Read();
             return new JsonNode { { "scene", SceneMgr.IsInitialized() ? SceneMgr.Get().GetMode().ToString() : null },
-                { "mode", view.Mode.ToString() }, { "rating", view.Rating },
+                { "redraftSlot", view.RedraftSlot }, { "reserve", view.Reserve }, { "mode", view.Mode.ToString() }, { "rating", view.Rating },
                 { "phase", view.Phase.ToString() }, { "slot", view.Slot }, { "maxSlot", view.MaxSlot }, { "nativeSlot", NativeSlot(view) }, { "wins", view.Wins }, { "losses", view.Losses },
                 { "maxWins", view.MaxWins }, { "maxLosses", view.MaxLosses }, { "hero", view.HeroCardId }, { "runId", view.RunId },
                 { "offers", TestControlProtocol.List((view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Cast<object>()) },

@@ -28,10 +28,12 @@ public sealed class ProfileOptions {
     public bool ShouldSerializeNpcDifficulty() => NpcDifficulty != null;
     // Sandbox "All decks" (owner 2026-10-28). Optional element, written only when set: options files from before it load
     // unchanged (false), and saves without it stay readable by builds that predate it. Same Version 1 schema.
+    public bool UnlockUnderground;
+    public bool ShouldSerializeUnlockUnderground() => UnlockUnderground;
     public bool AllDecks;
     public bool ShouldSerializeAllDecks() => AllDecks;
     // A Sandbox save: any creation-time cheat option. Not serialized (a method, not a field).
-    internal bool IsSandbox() => AllCards || AllCosmetics || InfiniteGold || InfiniteDust || StartLegendOne || AllDecks;
+    internal bool IsSandbox() => AllCards || AllCosmetics || InfiniteGold || InfiniteDust || StartLegendOne || AllDecks || UnlockUnderground;
 }
 public sealed class ProfileSwitchRequest { public int Version; public string RunId; public string Token; public string TargetId; }
 // Read-only picker facts for the delete confirmation; Readable=false means the save's files could not be fully read.

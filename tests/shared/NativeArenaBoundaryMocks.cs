@@ -70,11 +70,16 @@ internal static class FairPackRules { internal static int NativeBoosterId(string
 internal static class GameUtils
 {
     internal static Func<string, string> HeroPowerForHero = null;
-    internal static int TranslateCardIdToDbId(string id) => id[id.Length - 1];
+    private static readonly Dictionary<string, int> dbIds = new();
+    internal static int TranslateCardIdToDbId(string id)
+    {
+        if (!dbIds.TryGetValue(id, out int value)) dbIds[id] = value = dbIds.Count + 1;
+        return value;
+    }
     internal static string GetHeroPowerCardIdFromHero(string hero) => HeroPowerForHero != null ? HeroPowerForHero(hero) : "POWER_" + hero;
 }
 internal enum DeckType { NORMAL_DECK, DRAFT_DECK }
-internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; }
+internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; internal List<string> Cards = new(); internal List<string> GetCardsWithCardID() => Cards.ToList(); }
 internal enum TAG_PREMIUM { NORMAL, GOLDEN }
 internal enum TAG_CLASS { MAGE = 4, WARRIOR = 10, NEUTRAL = 12 }
 internal abstract class RewardData { }
@@ -101,19 +106,20 @@ internal sealed class Network
     }
     internal sealed class DraftChoicesAndContents
     {
+        internal bool IsUnderground; internal int MaxRedraftSlot; internal long RedraftDeckId; internal DeckContents RedraftDeckInfo = new();
         internal int Slot, RedraftSlot, MaxSlot, MaxWins, MaxLosses, Wins, Losses; internal DraftSlotType SlotType; internal ArenaSession Session;
         internal RewardChest Chest; internal DeckContents DeckInfo = new(); internal NetCache.CardDefinition Hero = new(), HeroPower = new();
         internal List<CardChoice> Choices = new(); internal List<DraftSlotType> UniqueSlotTypesForDraft = new();
     }
     internal sealed class DraftChosen { internal CardChoice ChosenCard; internal DraftSlotType SlotType; internal List<CardChoice> NextChoices; }
-    internal sealed class DraftRetired { internal long Deck; internal RewardChest Chest; }
+    internal sealed class DraftRetired { internal bool IsUnderground; internal long Deck; internal RewardChest Chest; }
     internal sealed class RewardChest { internal List<RewardData> Rewards = new(); }
 }
 }
 
 namespace NativeArenaBoundary.PegasusShared
 {
-internal enum ArenaSessionState { NO_RUN, DRAFTING, MIDRUN, REWARDS }
+internal enum ArenaSessionState { NO_RUN, DRAFTING, MIDRUN, REWARDS, MIDRUN_REDRAFT_PENDING, REDRAFTING, EDITING_DECK }
 internal enum DraftSlotType { DRAFT_SLOT_HERO, DRAFT_SLOT_CARD }
 internal enum RuneType { }
 internal enum ErrorCode { ERROR_OK }
@@ -124,7 +130,7 @@ internal sealed class CardDef { internal int Asset, Premium; }
 namespace NativeArenaBoundary.PegasusUtil
 {
 using PegasusShared;
-internal sealed class ArenaSeasonInfo { internal int CurrentSeasonDisplayId; internal bool IsDualClass; internal ArenaSeasonSpec Season; internal List<ArenaRewardLevel> NormalRewards = new(); }
+internal sealed class ArenaSeasonInfo { internal int CurrentSeasonDisplayId; internal bool IsDualClass; internal ArenaSeasonSpec Season; internal List<ArenaRewardLevel> NormalRewards = new(), UndergroundRewards = new(); }
 internal sealed class ArenaRewardLevel { internal int Wins, Losses; internal List<ArenaRewardSlot> Rewards = new(); }
 internal sealed class ArenaRewardSlot { internal List<ArenaRewardCurrencySlot> CurrencyRewards = new(); internal List<ArenaRewardSpecificBoosterSlot> SpecificBoosterRewards = new(); }
 internal enum ArenaRewardCurrencyType { GOLD, DUST, TAVERN_TICKET }
@@ -133,7 +139,7 @@ internal sealed class ArenaRewardSpecificBoosterSlot { internal int BoosterType,
 internal sealed class ArenaSession { internal int Wins, Losses; internal bool IsActive, IsInRewards, IsUnderground; internal ArenaSessionState State; internal ArenaSeasonInfo Info; }
 internal sealed class ArenaSessionResponse { internal enum PacketID { ID = 351 } internal ErrorCode ErrorCode; internal ArenaSeasonInfo CurrentSeason; internal ArenaSession Session, UndergroundSession; }
 internal sealed class ArenaRatingInfoResponse { internal enum PacketID { ID = 719 } internal ArenaPlayerInfo PlayerInfo; }
-internal sealed class ArenaPlayerInfo { internal int NormalWins, NormalLosses, NormalMaxWins, NormalMaxLosses, UndergroundMaxWins, UndergroundMaxLosses, Rating; }
+internal sealed class ArenaPlayerInfo { internal int Rating, UndergroundRating, UndergroundWins, UndergroundLosses, NormalWins, NormalLosses, NormalMaxWins, NormalMaxLosses, UndergroundMaxWins, UndergroundMaxLosses; }
 internal sealed class SaveArenaDeckResponse { internal enum PacketID { ID = 716 } internal DeckContents Decks; }
 internal sealed class DeckContents { internal long DeckId; internal List<DeckCardData> Cards = new(); }
 internal sealed class DeckCardData { internal CardDef Def; internal int Qty; }

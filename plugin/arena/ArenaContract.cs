@@ -10,6 +10,9 @@ public enum ArenaPhase
     ChoosingHero,  // entry paid, 3 hero offers shown (slot 0)
     Drafting,      // hero chosen, card picks in progress (first pick: legendaries)
     Ready,         // 30 cards drafted, between matches
+    RedraftPending, // a non-final Underground loss
+    Redrafting,     // five extra choices
+    Editing,        // confirm 30 cards from the drafted pool
     RewardPending, // run ended: reward already paid into the save, presentation not yet acknowledged
 }
 
@@ -24,6 +27,9 @@ public sealed class ArenaReward
 
 public sealed class ArenaView
 {
+    public const int ExtraPicks = 5;
+    public int RedraftSlot;
+    public List<string> Reserve = new List<string>();
     public double? Rating;
     public ArenaMode Mode;
     public ArenaPhase Phase;
@@ -42,6 +48,13 @@ public sealed class ArenaView
     public int EntryCost;            // 150
     public long GoldBalance;
     public string Error;             // null on success; a short reason when the call was refused
+}
+
+public interface IArenaRedraft
+{
+    ArenaView BeginRedraft();
+    ArenaView Redraft(int slot, int index);
+    ArenaView SaveDeck(IReadOnlyList<string> cards);
 }
 
 public interface IArenaService

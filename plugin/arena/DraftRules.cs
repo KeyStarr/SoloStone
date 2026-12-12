@@ -54,6 +54,7 @@ public sealed class DraftRules
         : throw new InvalidOperationException("Unknown Arena rules version.");
     private static readonly Lazy<DraftRules> arena = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion));
     private static readonly Lazy<DraftRules> legacy = new Lazy<DraftRules>(() => new DraftRules(1));
+    private static readonly Lazy<DraftRules> underground = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Underground));
     private static readonly Lazy<DraftRules> regular = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Regular));
     // Classic 2014 Arena: its own table (the "classic" section), VAN_ pool, no packages and no nudge. One table serves every
     // rules version: the versioned v1-v3 differences (package size, nudge) are all Regular/Legacy-only.
@@ -65,8 +66,8 @@ public sealed class DraftRules
         {
             case ArenaMode.Regular when version == CurrentVersion: return regular.Value;
             case ArenaMode.Classic when version >= 1 && version <= CurrentVersion: return classicRules.Value;
-            case ArenaMode.Legacy:
-            case ArenaMode.Underground: return Arena(version);
+            case ArenaMode.Legacy: return Arena(version);
+            case ArenaMode.Underground when version == CurrentVersion: return underground.Value;
             default: throw new InvalidOperationException("Unknown Arena mode or rules version.");
         }
     }
@@ -117,7 +118,7 @@ public sealed class DraftRules
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
             if (Required(root, "version") != CurrentVersion) throw new InvalidOperationException("Invalid Arena rules version.");
             // Regular and Classic carry their own section; Legacy reads the root table (which holds every key it needs).
-            var run = mode == ArenaMode.Regular ? EmbeddedJson.Object(root["regular"]) : mode == ArenaMode.Classic ? EmbeddedJson.Object(root["classic"]) : root;
+            var run = mode == ArenaMode.Legacy ? root : EmbeddedJson.Object(root[mode.ToString().ToLowerInvariant()]);
             EntryGold = Required(run, "entryGold");
             DeckSize = Required(root, "deckSize"); OfferSize = Required(root, "offerSize");
             MaxWins = Required(run, "maxWins"); MaxLosses = Required(run, "maxLosses");
@@ -284,6 +285,21 @@ public sealed class DraftRules
         var ids = deck.ToArray();
         if (!heroes.Contains(hero) || slot < 1 || slot > MaxSlot || ids.Length != (slot == 1 ? 0 : slot - 1 + LegendaryPackageSize))
             throw new InvalidOperationException("Invalid draft slot or hero.");
+        return DrawOffers(seed, slot, hero, ids);
+    }
+
+    // Use all picks to keep every combination of the reserve and active deck rune-compatible.
+    internal IReadOnlyList<string> RedraftOffers(ArenaRun run)
+    {
+        if (mode != ArenaMode.Underground || run.Phase != ArenaPhase.Redrafting)
+            throw new InvalidOperationException("No redraft is in progress.");
+        var ids = run.DraftPool().ToArray();
+        long stream = StableSeed.Derive(run.Seed, 701, run.RedraftPicks.Count);
+        return DrawOffers(stream, MaxSlot, run.Hero, ids);
+    }
+
+    private IReadOnlyList<string> DrawOffers(long seed, int slot, string hero, string[] ids)
+    {
         int decision = StableSeed.Derive(seed, SeedVersion, slot, Hash(hero), Hash(string.Join("|", ids)));
         if (slot == 1 && LegendaryPackageSize > 0) return GroupOffers(hero, decision);
         var heroClass = LocalDecks.HeroClass(hero);

@@ -17,10 +17,12 @@ public sealed class ArenaRequest
     public IReadOnlyList<string> UsedNpcIds { get; }     // this run's earlier opponents
     // The save's NPC difficulty when the match starts (#305); null or Hard = the Arena queue as it was, unchanged.
     public NpcDifficultyLevel Difficulty { get; }
+    public bool RedraftOnLoss { get; }
     public double? PlayerRating { get; }
     public ArenaRequest(long runSeed, int matchIndex, int wins, int losses, IEnumerable<string> usedDeckIds, IEnumerable<string> usedNpcIds,
-        NpcDifficultyLevel difficulty = null, double? playerRating = null)
+        NpcDifficultyLevel difficulty = null, double? playerRating = null, bool redraftOnLoss = false)
     {
+        RedraftOnLoss = redraftOnLoss;
         PlayerRating = playerRating;
         RunSeed = runSeed; MatchIndex = matchIndex; Wins = wins; Losses = losses;
         UsedDeckIds = GoldenData.Copy(usedDeckIds ?? new string[0]); UsedNpcIds = GoldenData.Copy(usedNpcIds ?? new string[0]);
@@ -163,10 +165,12 @@ public sealed class ArenaMatchmaker
     }
 
     // Weight of each quality bucket for a record (before the used-deck filter).
-    public double[] BucketWeights(int wins, int losses, NpcDifficultyLevel difficulty = null)
+    public double[] BucketWeights(int wins, int losses, NpcDifficultyLevel difficulty = null, bool redraftOnLoss = false)
     {
         // The difficulty shift applies after the top clamp, so Easy and Medium stay below Hard even deep in a winning run.
-        double centre = Math.Max(0, Math.Min(ArenaDeckCatalog.BucketCount - 1, Rules.MiddleBucket + (wins - losses) * Rules.BucketPerNetWin)
+        double centre = Math.Max(0, Math.Min(ArenaDeckCatalog.BucketCount - 1, Rules.MiddleBucket + (wins - losses) * Rules.BucketPerNetWin
+            // Each Underground redraft offsets the usual loss adjustment and improves the target by a quarter bucket.
+            + (redraftOnLoss ? Math.Min(2, losses) * (Rules.BucketPerNetWin + 0.25) : 0))
             - Rules.BucketShiftFor(difficulty));
         var weights = new double[ArenaDeckCatalog.BucketCount];
         for (int b = 0; b < weights.Length; b++)
@@ -205,13 +209,13 @@ public sealed class ArenaMatchmaker
         var usedNpcs = new HashSet<string>(request.UsedNpcIds, StringComparer.Ordinal);
 
         var free = Catalog.Buckets.Select(bucket => bucket.Where(candidate => !usedDecks.Contains(candidate.Id)).ToArray()).ToArray();
-        var weights = BucketWeights(request.Wins, request.Losses, request.Difficulty);
+        var weights = BucketWeights(request.Wins, request.Losses, request.Difficulty, request.RedraftOnLoss);
         for (int b = 0; b < weights.Length; b++) if (free[b].Length == 0) weights[b] = 0;
         if (weights.All(w => w <= 0))
         {
             // Every deck was met (not reachable in one run): repeat rather than refuse.
             free = Catalog.Buckets.Select(bucket => bucket.ToArray()).ToArray();
-            weights = BucketWeights(request.Wins, request.Losses, request.Difficulty);
+            weights = BucketWeights(request.Wins, request.Losses, request.Difficulty, request.RedraftOnLoss);
         }
         int bucketIndex = new MatchRng(seed, StreamBucket).Pick(weights);
         var deck = free[bucketIndex][new MatchRng(seed, StreamDeck).Pick(Enumerable.Repeat(1.0, free[bucketIndex].Length).ToArray())];
