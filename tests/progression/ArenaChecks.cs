@@ -379,6 +379,10 @@ internal static class ArenaChecks
             Draft(service);
             runId = service.View().RunId;
         }
+        var history = new LocalMatchRecord { ArenaRunId = runId };
+        Check(!history.ShouldSerializeArenaMode(), "Legacy match history stays byte-compatible with pre-mode saves");
+        history.ArenaMode = ArenaMode.Regular;
+        Check(history.ShouldSerializeArenaMode(), "new match history persists its mode");
         var old = Read(path);
         old.Version = 19;
         old.ArenaRun.Mode = ArenaMode.Legacy;

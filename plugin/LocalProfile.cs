@@ -121,7 +121,7 @@ public sealed class LocalMatchRecord
     // Arena (#6): the run this match belongs to (Mode "Arena" only), and the run's record right after this match settled.
     // Additive and optional like Mode: absent elements keep older saves byte-identical.
     public ArenaMode ArenaMode;
-    public bool ShouldSerializeArenaMode() => ArenaRunId != null;
+    public bool ShouldSerializeArenaMode() => ArenaRunId != null && ArenaMode != ArenaMode.Legacy;
     public string ArenaRunId;
     public int ArenaWins, ArenaLosses;
     public bool ShouldSerializeArenaRunId() => ArenaRunId != null;
