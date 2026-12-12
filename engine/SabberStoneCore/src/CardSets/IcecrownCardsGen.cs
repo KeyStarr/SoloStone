@@ -856,7 +856,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_047a", new CardDef(new Power
 			{
-				PowerTask = new ChangeEntityTask("ICC_047t")
+				PowerTask = new ChangeEntityTask("ICC_047t2")
 			}));
 
 			// ------------------------------------------ SPELL - DRUID
@@ -867,7 +867,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_047b", new CardDef(new Power
 			{
-				PowerTask = new ChangeEntityTask("ICC_047t2")
+				PowerTask = new ChangeEntityTask("ICC_047t")
 			}));
 
 			// ------------------------------------------ SPELL - DRUID

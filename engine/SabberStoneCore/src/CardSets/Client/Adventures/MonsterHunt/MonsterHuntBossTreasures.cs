@@ -98,9 +98,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.MonsterHunt
             register(48944, "GILA_BOSS_57t", card => {
                 card.ConsumesHistory = true;
                 Effect(card, new CustomTask((g, c, s, t, stack) => {
-                    var dead = g.HistoryFacts.Query.Deaths().Where(f => f.DefinitionKnown).Select(f => f.Definition.ReadDefinition());
-                    foreach (var definition in Take(g, dead, c.BoardZone.FreeSpace))
-                        if (!c.BoardZone.IsFull) Generic.SummonBlock(g, (Minion)Entity.FromCard(c, definition), -1, s);
+                    var dead = g.HistoryFacts.Query.Deaths().Where(f => f.DefinitionKnown);
+                    foreach (var death in Take(g, dead, c.BoardZone.FreeSpace))
+                    {
+                        if (c.BoardZone.IsFull) continue;
+                        var minion = (Minion)Entity.FromCard(c, death.Definition.ReadDefinition());
+                        HeraldRules.PreserveTier(death, minion);
+                        Generic.SummonBlock(g, minion, -1, s);
+                    }
                 }));
             });
         }

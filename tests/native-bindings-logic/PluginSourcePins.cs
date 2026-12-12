@@ -138,9 +138,30 @@ internal static class PluginSourcePins
         DeckImportPins(root, failures);
         RunModePins(root, failures);
         CollectionUiPins(root, failures);
+        FeatsDrawerPins(root, failures);
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
         Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints)");
     }
+    // #489: the drawer Feats icon lives in NativeAchievements client glue that only native-match builds compile; the
+    // NativeHomeUI half is checked in NativeHomeTests.cs. These pins keep the per-frame counter wired: a retail hide
+    // between label scans must never outlive the frame while the drawer is on the HUB screen.
+    private static void FeatsDrawerPins(string root, List<string> failures)
+    {
+        string achievements = File.ReadAllText(Path.Combine(root, "plugin/NativeAchievements.cs"));
+        string sync = achievements.Substring(achievements.IndexOf("private static void SyncDrawerButton()", StringComparison.Ordinal));
+        sync = sync.Substring(0, sync.IndexOf("private static string PathOf(", StringComparison.Ordinal));
+        if (!sync.Contains("if (NativeHomeUI.DrawerFeatsPresent(box))", StringComparison.Ordinal)
+            || !sync.Contains("NativeHomeUI.SyncJournalPosition(box);", StringComparison.Ordinal)
+            || !sync.Contains("NativeHomeUI.ShowJournalWidget(box, null);", StringComparison.Ordinal)
+            || !sync.Contains("else if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)", StringComparison.Ordinal)
+            || !sync.Contains("widget.Hide();", StringComparison.Ordinal))
+            failures.Add("SyncDrawerButton must follow the drawer, counter retail's hide through NativeHomeUI.ShowJournalWidget, and hide the widget once the drawer hierarchy is gone (#489)");
+        int settled = sync.IndexOf("// Settled drawer:", StringComparison.Ordinal);
+        int throttle = sync.IndexOf("if (Time.realtimeSinceStartup < nextDrawerCheck) return;", StringComparison.Ordinal);
+        if (settled < 0 || throttle < 0 || sync.IndexOf("NativeHomeUI.ShowJournalWidget(box, null);", settled, StringComparison.Ordinal) > throttle)
+            failures.Add("the settled-drawer re-show must run before the 0.5 s throttle, so the icon never waits a scan to come back");
+    }
+
     // #184 / #272: the collection-side fixes live in client glue the suites here only compile partially, so pin their wiring.
     // The merge itself is pure projection (tests/projection/ReprintMergeChecks.cs); these keep the hooks installed and the
     // persisted flag routed through the one onboarding read/write pair that owns client options.
@@ -219,6 +240,15 @@ internal static class PluginSourcePins
             || !guestPickerDestroyed.Contains("GuestHeroPickerTrayDisplay.Get() == null", StringComparison.Ordinal)
             || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must remove the guest picker's Back handler after its last instance is destroyed");
+        // #494: the run screen's Back can leave for the chooser without the client's navigation, which is the only thing
+        // that pops the display's Back handler off the navigation stack. A display destroyed that way strands a handler
+        // that answers false forever and blocks every Back under it, the chooser's Back button included.
+        string displayDestroyed = Body(runs, "private static void ForgetDisplayNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetDisplayNavigation))", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("AdventureDungeonCrawlDisplay.Get() == null", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("Navigation.RemoveHandler(AdventureDungeonCrawlDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the run screen's Back handler after its last display is destroyed (#494)");
         string present = Body(runs, "private static void PresentWaitingRunRewards(");
         string write = Body(runs, "internal static void Write(");
         if (!present.Contains("!NativeUIProbe.SceneSettled", StringComparison.Ordinal)

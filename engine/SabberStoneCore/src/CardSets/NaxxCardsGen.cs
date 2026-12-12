@@ -229,13 +229,19 @@ namespace SabberStoneCore.CardSets
 			// - REQ_TARGET_TO_PLAY = 0
 			// - REQ_MINION_TARGET = 0
 			// --------------------------------------------------------
+			var destroyForReincarnate = new DestroyTask(EntityType.TARGET, true);
 			cards.Add("FP1_025", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.TARGET, RelaCondition.IsFriendly),
-					new DestroyTask(EntityType.TARGET, true),
-					new FlagTask(true, new CopyTask(EntityType.TARGET, Zone.PLAY)),
-					new FlagTask(false, new CopyTask(EntityType.TARGET, Zone.PLAY, toOpponent: true)))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var owner = t.Controller;
+					// Cheat Death can move the original to hand and clear its tier during death processing.
+					int heraldFactor = HeraldRules.SoldierFactor(t as Minion);
+					destroyForReincarnate.Process(g, c, s, t, stack);
+					using var historyShuffle = g.Facts.Shuffle(c.Id);
+					if (!owner.BoardZone.IsFull)
+						Generic.Copy(owner, s, t, Zone.PLAY, resummonHeraldFactor: heraldFactor);
+				})
 			}) { Configure = card => card.AddTargetingPredicate(target => !Entity.IsLegendary(target)) });
 
 		}

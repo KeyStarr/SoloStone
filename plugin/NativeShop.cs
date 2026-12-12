@@ -1924,7 +1924,7 @@ internal static class NativeShop
                 begin(hero.Id, NativeStrings.ClassName(hero.Label));
                 foreach (var group in new[] { Tuple.Create("meta", "Meta"), Tuple.Create("fan", "Fan favourite") })
                     section("local-decks-" + hero.Hero.ToLowerInvariant() + "-" + group.Item1, group.Item2, NativeShopLayout.DeckRowStyle,
-                        NativeShopDecks.ShopOrder(shopRecipes.Where(r => !r.IsClassic && r.Hero == hero.Hero && r.Tag == group.Item1))
+                        RecipeLibrary.ShopOrder(shopRecipes.Where(r => !r.IsClassic && r.Hero == hero.Hero && r.Tag == group.Item1))
                             .SelectMany(r => offered.Where(p => p.RecipeId == r.Id && (p.Kind == "Deck" || p.Kind == "Recipe")
                                 && !NativeShopDecks.PageVariant(p))));
             }
@@ -1934,7 +1934,7 @@ internal static class NativeShop
         begin("classic_decks", "Classic Decks");
         foreach (var group in new[] { Tuple.Create("meta", "Meta"), Tuple.Create("fan", "Fan favourite") })
             section("local-decks-classic-" + group.Item1, group.Item2, NativeShopLayout.DeckRowStyle,
-                NativeShopDecks.ShopOrder(shopRecipes.Where(r => r.IsClassic && r.Tag == group.Item1))
+                RecipeLibrary.ShopOrder(shopRecipes.Where(r => r.IsClassic && r.Tag == group.Item1))
                     .SelectMany(r => offered.Where(p => p.RecipeId == r.Id && (p.Kind == "Deck" || p.Kind == "Recipe")
                         && !NativeShopDecks.PageVariant(p))));
         // Cosmetics: hero skins, card backs, coins, pets, game boards, main-menu themes (exact 6 sub-tabs).

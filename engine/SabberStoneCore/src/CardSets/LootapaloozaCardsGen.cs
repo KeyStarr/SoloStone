@@ -744,11 +744,11 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_172", new CardDef(new Power
 			{
-				// TODO RevealCardBlock
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.DECK),
 					new FilterStackTask(SelfCondition.IsSpell),
 					new RandomTask(1, EntityType.STACK),
+					new RevealStackTask(),
 					new GetGameTagTask(GameTag.COST, EntityType.STACK),
 					new DamageNumberTask(EntityType.ALLMINIONS, true))
 			}));
@@ -3481,10 +3481,7 @@ namespace SabberStoneCore.CardSets
 					new IncludeTask(EntityType.DECK),
 					new FilterStackTask(SelfCondition.IsSpell),
 					new RandomTask(1, EntityType.STACK),
-					new CustomTask((g, c, s, t, stack) => {
-						if (stack?.Playables != null && stack.Playables.Count > 0)
-							SabberStoneCore.Actions.Generic.RevealCardBlock((IPlayable)s, stack.Playables[0]);
-					}),
+					new RevealStackTask(),
 					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
 					new FlagTask(true, ComplexTask.Create(
 						new GetGameTagTask(GameTag.COST, EntityType.STACK),

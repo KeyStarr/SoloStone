@@ -675,6 +675,7 @@ QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
 QuestSnapshotProof.Run();
 CopyInitializationProof.Run();
+DungeonRunPresentationProof.Run();
 PayloadRulesProof.Run();
 ImbueProof.Run();
 SilenceValueProof.Run();

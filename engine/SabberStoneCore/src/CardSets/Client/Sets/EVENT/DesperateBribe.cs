@@ -33,7 +33,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 foreach (var minion in c.BoardZone.Interactable.Where(m => !m.Untouchable && !m.ToBeDestroyed).ToArray())
                 {
                     if (minion.Zone != c.BoardZone || minion.ToBeDestroyed) continue;
-                    var chosen = EventCardPools.PickMinion(g, c, s, minion.Card.Cost + 1, PoolDestination.Transform);
+                    // TierCost: printed Cost + 1, scaled 1/2/4 + 1 for a Herald Soldier (#192).
+                    var chosen = EventCardPools.PickMinion(g, c, s, HeraldRules.TierCost(minion) + 1, PoolDestination.Transform);
                     if (chosen != null) Generic.TransformBlock(c, chosen, minion);
                     g.DeathProcessingAndAuraUpdate();
                 }

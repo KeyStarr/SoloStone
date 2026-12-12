@@ -61,6 +61,9 @@ namespace SabberStoneCore.Model.Snapshots
             // The C'Thun ritual display entry is a history extension too: append it rather than let the
             // namespace-discovered table renumber every published definition type ID after it.
             .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) })
+            // The deck-reveal task is a SimpleTasks namespace type, so it must ride as an extension: a sorted-table
+            // entry would renumber every published definition type ID after it.
+            .Concat(new[] { typeof(Tasks.SimpleTasks.RevealStackTask) })
             // The #481 ban-pool helper lives in the discovered Model namespace: append it (and its Groups enum) so
             // historical definition type IDs keep their numbers and pinned definitions keep decoding.
             .Concat(new[] { typeof(GenerationBans), typeof(GenerationBans.Groups) }).ToArray();

@@ -41,7 +41,7 @@ internal static class HeraldCompletionProof
             HeraldProof.Herald(copy, copy.Player1); HeraldProof.Herald(restored, restored.Player1);
             int factor = new[] { 1, 1, 2, 2, 4, 4 }[prior];
             Check(soldier.Card.Id == (cls == CardClass.ROGUE ? "CATA_158t" : "CATA_780t")
-                && soldier.AttackDamage == factor && soldier.BaseHealth == factor && soldier.Cost == 1, "pinned Soldier identity/body");
+                && soldier.AttackDamage == factor && soldier.BaseHealth == factor && soldier.Cost == soldier.Card.Cost * factor, "pinned Soldier identity/body");
             Check(soldier[GameTag.TAG_SCRIPT_DATA_NUM_1] == (cls == CardClass.ROGUE ? factor : 2 * factor)
                 && HeraldRules.Count(p) == prior + 1 && HeraldRules.Count(p.Opponent) == 0, "old-tier magnitude, owner-only count");
             Check(p.HandZone.Count == 1, "one generated card per self summon");
