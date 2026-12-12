@@ -241,8 +241,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 original.IsExhausted = false;
                 c.Hero.HeroPower = original;
                 original.ActivatedTrigger?.Remove();
-                HeroSwapRules.ActivateHeroPowerTrigger(c.Hero);
                 BasicHeroPowerRules.EnrollPowerAuras(c, original);
+                if (original.ActivatedTrigger == null) HeroSwapRules.ActivateHeroPowerTrigger(c.Hero);
                 game.AuraUpdate();
             }
         }
