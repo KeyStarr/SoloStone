@@ -107,10 +107,12 @@ internal static partial class NativeArena
         Patch(harmony, typeof(ArenaLandingPageManager), "UpdateArenaRatingValues", nameof(NoRating));
         Patch(harmony, typeof(ArenaLandingPageManager), "StartMatchmaking", nameof(FindGame));
         Patch(harmony, typeof(DraftManager), "FindGame", nameof(FindGame));
-        Patch(harmony, typeof(DraftDisplay), "PlayButtonPress", nameof(FindGame));
+        Patch(harmony, typeof(DraftDisplay), "PlayButtonPress", nameof(PlayButtonPress));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
-        if (AccessTools.Field(typeof(DraftManager), "m_currentSlot")?.FieldType != typeof(int))
-            throw new MissingFieldException(typeof(DraftManager).FullName, "m_currentSlot");
+        Patch(harmony, typeof(DraftManager), "IsRedraftOnLossEnabled", nameof(RedraftEnabled));
+        foreach (var slot in new[] { "m_currentSlot", "m_currentUndergroundSlot" })
+            if (AccessTools.Field(typeof(DraftManager), slot)?.FieldType != typeof(int))
+                throw new MissingFieldException(typeof(DraftManager).FullName, slot);
         harmony.Patch(Required(typeof(DraftManager), "AddCardAndPackageCardsToDeck", new[] { typeof(CollectionDeck), typeof(Network.CardChoice) }),
             postfix: new HarmonyMethod(typeof(NativeArena), nameof(CountPackageAsOnePick)));
         Patch(harmony, typeof(DraftManager), "GetDraftPremium", nameof(DraftPremium), typeof(string), typeof(int), typeof(int));
@@ -344,7 +346,7 @@ internal static partial class NativeArena
         ArenaView before = Read();
         var offers = before.Phase == ArenaPhase.ChoosingHero ? before.HeroOffers : before.Offers;
         bool redraft = before.Phase == ArenaPhase.Redrafting;
-        if (__0 != DeckId || __4 != redraft || __5 != IsUnderground
+        if (__0 != (redraft ? ReserveDeckId(DeckId) : DeckId) || __4 != redraft || __5 != IsUnderground
             || __1 != (redraft ? before.RedraftSlot : NativeSlot(before)) || __2 < 1 || __2 > offers.Count)
         { Refuse("Arena choice is stale. Try the current offers."); return false; }
         var chosen = Choice(before, offers[__2 - 1], __2 - 1);
@@ -358,10 +360,12 @@ internal static partial class NativeArena
     }
     // After adding the cards, retail OnChosen advances by the entire package size.
     // Offset its counter before that advance so our package occupies one pick.
-    private static void CountPackageAsOnePick(Network.CardChoice __1, ref int ___m_currentSlot)
+    private static void CountPackageAsOnePick(Network.CardChoice __1, ref int ___m_currentSlot, ref int ___m_currentUndergroundSlot)
     {
-        if (Live && delivering?.Payload is Network.DraftChosen chosen && ReferenceEquals(chosen.ChosenCard, __1))
-            ___m_currentSlot -= __1.PackageCardDefs.Count;
+        if (Live && delivering?.Payload is Network.DraftChosen chosen && ReferenceEquals(chosen.ChosenCard, __1)) {
+            if (IsUnderground) ___m_currentUndergroundSlot -= __1.PackageCardDefs.Count;
+            else ___m_currentSlot -= __1.PackageCardDefs.Count;
+        }
     }
     private static bool RetireRequest(long __0, int __1, int __2, bool __3)
     {
@@ -456,6 +460,27 @@ internal static partial class NativeArena
         var view = Mutate(service => ((IArenaRedraft)service).BeginRedraft());
         if (view != null) QueueContents(view, completesEdit: true);
         return false;
+    }
+
+    private static bool RedraftEnabled(ref bool __result)
+    {
+        if (!Offline) return true;
+        __result = IsUnderground;
+        return false;
+    }
+
+    // The real Play button starts a redraft by requesting contents. It does not send RedraftBegin.
+    // Keep its UI transition, but commit the first offer before the client's contents request.
+    private static bool PlayButtonPress()
+    {
+        if (!Live || !IsUnderground) return FindGame();
+        var phase = Read().Phase;
+        if (phase == ArenaPhase.Redrafting) return true;
+        if (phase != ArenaPhase.RedraftPending) return FindGame();
+        if (mutationPending || !(Service() is IArenaRedraft redraft)) return false;
+        var view = redraft.BeginRedraft();
+        if (view.Error != null) { Refuse(view.Error); return false; }
+        return true;
     }
 
     private static bool FindGame()
@@ -580,6 +605,7 @@ internal static partial class NativeArena
     }
     private static List<Network.CardChoice> Choices(ArenaView view) =>
         (view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Select((id, i) => Choice(view, id, i)).ToList();
+    private static long ReserveDeckId(long id) => id == long.MaxValue ? 1 : id + 1;
     internal static Network.DraftChoicesAndContents BuildContents(ArenaView view)
     {
         var contents = new Network.DraftChoicesAndContents { Slot = NativeSlot(view), MaxSlot = view.MaxSlot,
@@ -590,7 +616,7 @@ internal static partial class NativeArena
             SlotType = SlotType(view), Session = BuildRunSession(view), Chest = Chest(view.Reward) };
         contents.DeckInfo.Deck = DeckIdFor(view);
         if (view.Mode == ArenaMode.Underground) {
-            contents.RedraftDeckInfo.Deck = contents.RedraftDeckId = contents.DeckInfo.Deck == long.MaxValue ? 1 : contents.DeckInfo.Deck + 1;
+            contents.RedraftDeckInfo.Deck = contents.RedraftDeckId = ReserveDeckId(contents.DeckInfo.Deck);
             foreach (var group in view.Reserve.GroupBy(id => id)) contents.RedraftDeckInfo.Cards.Add(new Network.CardUserData {
                 DbId = GameUtils.TranslateCardIdToDbId(group.Key), Count = group.Count(), Premium = TAG_PREMIUM.NORMAL });
         }

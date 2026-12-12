@@ -17,7 +17,7 @@ internal static partial class NativeArena
         Check(stub.View().Phase == ArenaPhase.None, "inactive transport leaves service unchanged");
         NativeUIProbe.Active = true;
         var received = new List<(int Id, object Payload)>();
-        int clientSlot = 0;
+        int clientSlot = 0, undergroundSlot = 0;
         Network.Receive = id => {
             object value = null;
             switch (id)
@@ -27,7 +27,7 @@ internal static partial class NativeArena
                 case 248: Network.DraftChoicesAndContents contents = null; Check(!ContentsReply(ref contents), "contents accessor"); value = contents; break;
                 case 249:
                     Network.DraftChosen chosen = null; Check(!ChoiceReply(ref chosen), "chosen accessor"); value = chosen;
-                    CountPackageAsOnePick(chosen.ChosenCard, ref clientSlot);
+                    CountPackageAsOnePick(chosen.ChosenCard, ref clientSlot, ref undergroundSlot);
                     clientSlot += 1 + chosen.ChosenCard.PackageCardDefs.Count;
                     break;
                 case 247: Network.DraftRetired retired = null; Check(!RetireReply(ref retired), "retire accessor"); value = retired; break;
@@ -98,8 +98,8 @@ internal static partial class NativeArena
         Check(stub.View().Phase == ArenaPhase.Ready && stub.View().Slot == 27 && stub.View().Deck.Count == 30 && clientSlot == 28,
             "twenty-seven picks finish the native and service drafts together");
         int unrelatedSlot = 1;
-        CountPackageAsOnePick(firstContents.Choices[0], ref unrelatedSlot);
-        Check(unrelatedSlot == 1, "slot correction only runs in the offline chosen reply");
+        CountPackageAsOnePick(firstContents.Choices[0], ref unrelatedSlot, ref undergroundSlot);
+        Check(unrelatedSlot == 1 && undergroundSlot == 0, "slot correction only runs in the offline chosen reply");
         long firstDeckId = DeckId;
         Check(firstDeckId != DeckIdFor(new ArenaView { RunId = "another-run" }), "deck ids distinguish successive runs");
         ContentsRequest(false); Tick();

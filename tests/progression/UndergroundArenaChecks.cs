@@ -112,7 +112,7 @@ internal static class UndergroundArenaChecks
         using (var profile = new LocalProfile(Path.Combine(root, "unlock.xml"), new ProfileOptions { UnlockUnderground = true, InfiniteGold = true })) {
             Check(profile.UndergroundUnlocked && profile.RegularArenaLifetimeWins == 0, "cheat grants access without fake wins");
             var early = new ArenaService(profile, () => true, ArenaMode.Underground);
-            Draft(early, "early");
+            NativeArena.DraftUnderground(profile, early);
             Play(profile, early, "Lost");
             NativeArena.CheckUndergroundTransport(profile, early);
         }

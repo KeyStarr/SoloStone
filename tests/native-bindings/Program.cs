@@ -210,6 +210,7 @@ foreach (var contract in new[] {
     ("PresenceMgr", "SetPrevStatus", Array.Empty<string>(), "Boolean")
 }) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
 if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatures, (object)null) != "Int32"
+    || Field(gameMetadata, "DraftManager", "m_currentUndergroundSlot").DecodeSignature(signatures, (object)null) != "Int32"
     || Field(gameMetadata, "CardChoice", "PackageCardDefs").DecodeSignature(signatures, (object)null) != "List`1<CardDefinition>")
     throw new Exception("Arena package transport or draft slot field changed");
 Console.WriteLine("PASS Arena native message, boot and return contracts");
@@ -265,7 +266,8 @@ var hooks = new[] {
     ("DraftManager", "FindGame", "NativeArena", "FindGame"),
     ("DraftManager", "AddCardAndPackageCardsToDeck", "NativeArena", "CountPackageAsOnePick"),
     ("ArenaLandingPageManager", "StartMatchmaking", "NativeArena", "FindGame"),
-    ("DraftDisplay", "PlayButtonPress", "NativeArena", "FindGame"),
+    ("DraftDisplay", "PlayButtonPress", "NativeArena", "PlayButtonPress"),
+    ("DraftManager", "IsRedraftOnLossEnabled", "NativeArena", "RedraftEnabled"),
     ("GameMgr", "GetPostGameSceneMode", "NativeArena", "ReturnToDraft"),
     ("GameMenu", "Awake", "NativeReportUI", "AddRow"),
     ("GameMenu", "GetButtons", "NativeReportUI", "ListRow"),

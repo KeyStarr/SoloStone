@@ -7,6 +7,42 @@ using PegasusUtil;
 // The stub-service run lives in native-bindings-logic; this one proves the contract numbering and the money/state rules end to end.
 internal static partial class NativeArena
 {
+    internal static void DraftUnderground(LocalProfile profile, ArenaService service)
+    {
+        log = new ManualLogSource();
+        ArenaServiceRegistry.Current = service;
+        LocalLadder.Profile = profile;
+        NativeUIProbe.Active = true; disabled = false;
+        int regular = 0, underground = 0;
+        var previous = Network.Receive;
+        Network.Receive = id => {
+            if (id == 246) {
+                Network.BeginDraft begin = null;
+                Check(!BeginReply(ref begin) && begin.MaxSlot == 27, "Underground entry");
+                return;
+            }
+            Network.DraftChosen chosen = null;
+            Check(id == 249 && !ChoiceReply(ref chosen), "Underground native pick");
+            CountPackageAsOnePick(chosen.ChosenCard, ref regular, ref underground);
+            underground += 1 + chosen.ChosenCard.PackageCardDefs.Count;
+        };
+        try {
+            BeginRequest(true); Time.frameCount++; Update();
+            for (int slot = 0; slot <= 27; slot++) {
+                Check(underground == slot && regular == 0, "package advances only the Underground counter by one");
+                ChoiceRequest(DeckId, underground, 1, 1, false, true, new List<int>());
+                Time.frameCount++; Update();
+            }
+            Check(underground == 28 && service.View().Phase == ArenaPhase.Ready && service.View().Deck.Count == 30,
+                "Underground draft completed with a package and 26 cards");
+        } finally {
+            Network.Receive = previous;
+            LocalLadder.Profile = null;
+            ArenaServiceRegistry.Current = null;
+            NativeUIProbe.Active = false;
+        }
+    }
+
     internal static void CheckUndergroundTransport(LocalProfile profile, ArenaService service)
     {
         log = new ManualLogSource();
@@ -14,12 +50,14 @@ internal static partial class NativeArena
         LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
         int saves = 0, choices = 0;
+        long reserveId = 0;
         var previous = Network.Receive;
         Network.Receive = id => {
             switch (id) {
                 case 248:
                     Network.DraftChoicesAndContents contents = null;
                     Check(!ContentsReply(ref contents) && contents.IsUnderground && contents.RedraftSlot == 1, "redraft begin reply");
+                    reserveId = contents.RedraftDeckId;
                     break;
                 case 249:
                     Network.DraftChosen chosen = null;
@@ -40,9 +78,12 @@ internal static partial class NativeArena
         };
         void Tick() { Time.frameCount++; Update(); }
         try {
-            RedraftRequest(true); Tick();
+            bool enabled = false;
+            Check(!RedraftEnabled(ref enabled) && enabled && PlayButtonPress(), "Play starts a native redraft");
+            ContentsRequest(true); Tick();
+            Check(reserveId != 0 && reserveId != DeckId, "redraft deck has an independent id");
             for (int slot = 1; slot <= 5; slot++) {
-                ChoiceRequest(DeckId, slot, 1, 1, true, true, new List<int>()); Tick();
+                ChoiceRequest(reserveId, slot, 1, 1, true, true, new List<int>()); Tick();
             }
             var view = service.View();
             Check(choices == 5 && view.Phase == ArenaPhase.Editing && view.Reserve.Count == 5, "native editing phase");
