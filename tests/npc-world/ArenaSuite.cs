@@ -309,10 +309,13 @@ internal static class ArenaSuite
                 if ((run + m) % 3 == 0) losses = Math.Min(2, losses + 1); else wins = Math.Min(11, wins + 1);
             }
         }
-        // No rigging: the choice reads only the run's seed, index, record and earlier opponents. (The request has no deck, hand or
+        // No rigging: the choice reads only the run's seed, index, record, rating and earlier opponents. (The request has no deck, hand or
         // collection field to read; the result of the match being chosen never exists yet.)
         var props = typeof(ArenaRequest).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray();
-        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
+        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,PlayerRating,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
+        double MeanOpponent(double rating) => Enumerable.Range(0, 100).Average(i =>
+            matchmaker.Choose(new ArenaRequest(83000 + i, 0, 0, 0, null, null, playerRating: rating)).Npc.HomeRating);
+        Program.Require(MeanOpponent(1600) > MeanOpponent(1000) + 200, "Regular rating shifts the opening field at equal records");
         // NPC skill is today's default scale: the NPC's own tier, no Arena difficulty levels.
         var picked = matchmaker.Choose(request);
         var expectedSkill = picked.Npc.SkillId != null ? world.Catalogs.Skills.Find(picked.Npc.SkillId) : NpcPopulationRules.SkillFor(world.Catalogs.Skills, picked.Npc.HomeRating);
