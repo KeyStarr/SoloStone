@@ -306,6 +306,7 @@ public sealed class ArenaMatchmaker
         }).ToArray();
         var chosen = npcs[new MatchRng(seed, StreamNpc).Pick(npcWeights)];
 
+        var original = chosen;
         if (pair) chosen = Pair(chosen, npcs, npcWeights, deck, seed);
         var skill = chosen.SkillId != null ? World.Catalogs.Skills.Find(chosen.SkillId)
             : NpcPopulationRules.SkillFor(World.Catalogs.Skills, chosen.HomeRating);
@@ -315,7 +316,8 @@ public sealed class ArenaMatchmaker
         NpcProfile Build(NpcIdentity npc, NpcDeckEntry list, PersonalityArchetype persona, SkillProfile tier)
         {
             var built = BuildArenaProfile(npc, list, persona, tier);
-            return play ? built?.WithArenaPlay(Catalog.Preferences(list).For(npc)) : built;
+            return built?.WithArenaPlay(play ? Catalog.Preferences(list).For(npc) : null,
+                chosen == original ? null : original.Id);
         }
         var profile = Build(chosen, deck, personality, skill);
         int matchSeed = StableSeed.Derive(seed, StreamMatch) & int.MaxValue;

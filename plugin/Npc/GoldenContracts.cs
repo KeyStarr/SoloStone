@@ -22,17 +22,20 @@ public sealed class NpcProfile
     { Id = id; Version = version; DisplayName = displayName; DeckId = deckId; HeroSkin = heroSkin;
       CardBack = cardBack; Personality = personality; Budget = budget; PlanId = planId; HeroSkinPower = heroSkinPower; Fixes = fixes ?? new AiFixes(); }
     internal ArenaPlay Arena { get; private set; }
-    internal NpcProfile WithArenaPlay(ArenaPlay play)
+    // Pairing changes identity, but must not reroll the skill policy's seeded mistakes.
+    internal string SkillRollId { get; private set; }
+    internal NpcProfile WithArenaPlay(ArenaPlay play, string rollId = null)
     {
-        if (Arena == play) return this;
+        if (Arena == play && SkillRollId == rollId) return this;
         var copy = (NpcProfile)MemberwiseClone();
         copy.Arena = play;
+        copy.SkillRollId = rollId;
         return copy;
     }
     public NpcProfile WithFixes(AiFixes fixes) => new NpcProfile(Id, Version, DisplayName, DeckId, HeroSkin,
-        CardBack, Personality, Budget, PlanId, HeroSkinPower, fixes).WithArenaPlay(Arena);
+        CardBack, Personality, Budget, PlanId, HeroSkinPower, fixes).WithArenaPlay(Arena, SkillRollId);
     public NpcProfile WithBudget(Budget budget) => new NpcProfile(Id, Version, DisplayName, DeckId, HeroSkin,
-        CardBack, Personality, budget, PlanId, HeroSkinPower, Fixes).WithArenaPlay(Arena);
+        CardBack, Personality, budget, PlanId, HeroSkinPower, Fixes).WithArenaPlay(Arena, SkillRollId);
 }
 
 public sealed class Personality

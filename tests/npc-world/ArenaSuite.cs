@@ -93,6 +93,13 @@ internal static class ArenaSuite
             Program.Require(baseline.Npc == played.Npc && styled.Npc == paired.Npc &&
                 paired.Profile.Arena == null && baseline.Profile.Arena == null, "independent Arena controls");
             if (baseline.Npc != styled.Npc) switched++;
+            foreach (var encounter in new[] { paired, styled })
+            {
+                var pilotProfile = encounter.WithReplyPrior(ReplyPrior.Arena).Profile;
+                var tuned = SkilledPilot.Tune(pilotProfile, null, SkilledVariant.NoReply);
+                Program.Require((tuned.SkillRollId ?? tuned.Id) == baseline.Profile.Id &&
+                    tuned.Id == encounter.Npc.Id, "Arena pairing preserves skill rolls and visible identity");
+            }
             var style = ArenaPreferences.Resolve(styled.Npc);
             styles.Add(style);
             var profile = styled.WithReplyPrior(ReplyPrior.Arena).Profile;
