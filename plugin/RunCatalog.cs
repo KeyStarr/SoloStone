@@ -15,7 +15,7 @@ internal static class RunCatalog
 
     // The run mode whose client scenario this is (Dungeon Run: 2663), or null.
     internal static RunDefinition ForScenario(int scenario) =>
-        scenario == 0 ? null : All.FirstOrDefault(definition => definition.Client.Scenario == scenario);
+        scenario == 0 ? null : All.FirstOrDefault(d => d.Client.Scenario == scenario || d.ChapterFor(scenario) != null);
 
     internal static RunDefinition ForBonusScenario(int scenario) =>
         scenario == 0 ? null : All.FirstOrDefault(definition => definition.BonusChallenge != null && definition.BonusChallenge.Scenario == scenario);
@@ -37,8 +37,11 @@ internal static class RunCatalog
             {
                 RunDefinition definition = RunDefinition.Parse(reader.ReadToEnd());
                 if (definition.ResourceName != name) throw new InvalidDataException(name + " holds " + definition.ResourceName);
-                if (!scenarios.Add(definition.Client.Scenario))
-                    throw new InvalidDataException(name + ": scenario " + definition.Client.Scenario + " belongs to two run modes");
+                if (definitions.Any(d => d.Id == definition.Id || d.Client.Adventure == definition.Client.Adventure))
+                    throw new InvalidDataException(name + ": duplicate adventure or run id.");
+                foreach (int scenario in definition.Scenarios())
+                    if (!scenarios.Add(scenario))
+                        throw new InvalidDataException(name + ": scenario " + scenario + " belongs to two run modes");
                 if (definition.BonusChallenge != null && !scenarios.Add(definition.BonusChallenge.Scenario))
                     throw new InvalidDataException(name + ": bonus scenario " + definition.BonusChallenge.Scenario + " belongs to two run modes");
                 foreach (int key in new[] { definition.Client.ServerKey, definition.Client.ClientKey })

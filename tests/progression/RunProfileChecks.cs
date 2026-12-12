@@ -25,6 +25,132 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
+    private static RunDefinition Paused(RunDefinition definition)
+    {
+        using var resource = typeof(RunCatalog).Assembly.GetManifestResourceStream(definition.ResourceName);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(resource);
+        json["enabled"] = false;
+        return RunDefinition.Parse(json.ToJsonString());
+    }
+
+    // Exercise the plugin catalog and real save transactions. Only this test assembly embeds the book.
+    private static void ChapterProgress(string dir)
+    {
+        var book = RunCatalog.ForAdventure(9800);
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        Check(book != null && RunCatalog.ForScenario(9801) == book && RunCatalog.ForScenario(9802) == book
+            && RunCatalog.ForScenario(0) == null && RunCatalog.ForScenario(9899) == null
+            && dungeon.Id == "loot" && hunt.Id == "gil" && RunCatalog.ForBonusScenario(hunt.BonusChallenge.Scenario) == hunt,
+            "one catalog routes both chapters, both ordinary adventures and the bonus mission");
+        RunEngine Engine(RunDefinition d) => new RunEngine(RunAdmission.Evaluate(d, Playable, Labelled));
+        var engine = Engine(book);
+        var off = Paused(book);
+        var paused = Engine(off);
+        string path = Path.Combine(dir, "chapters.xml");
+        string pending, receipt;
+        int gold;
+        long dust;
+        using (var profile = new LocalProfile(path))
+        {
+            Reject(() => profile.StartRun(paused, "MAGE", "HERO_08", 1, 9801), "a paused book cannot create a run");
+            Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 1, 9802), "a direct start cannot skip the first chapter");
+            profile.StartRun(engine, "MAGE", "HERO_08", 1, 9801);
+            profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            profile.ChooseRunReward(engine, 0);
+            string fight = profile.BeginRunFight(engine).Id;
+            Reject(() => profile.ResolveRunFight(paused, fight, RunFightResult.Won), "a paused campaign cannot settle a fight");
+            profile.CommitFailure = step => { if (step == "replace") throw new IOException("injected chapter save failure"); };
+            try { Reject(() => profile.ResolveRunFight(engine, fight, RunFightResult.Won), "a refused chapter clear can be retried"); }
+            finally { profile.CommitFailure = null; }
+            Check(!profile.ChapterCleared(book, "first") && profile.RunFightUnderway(book) && profile.UnshownRunRewards(book).Count == 0,
+                "the clear, fight and payout roll back together");
+            var won = profile.ResolveRunFight(engine, fight, RunFightResult.Won);
+            Reject(() => profile.ResolveRunFight(engine, fight, RunFightResult.Won), "a chapter cannot settle twice");
+            Check(book.Entry(won) == RunTarget.DungeonCrawl && !profile.CanPlayRunScenario(book, 9802),
+                "the first chapter keeps its unseen end banner before moving on");
+            Reject(() => profile.MarkRunEndSeen(paused), "a paused chapter cannot consume its end banner");
+            profile.MarkRunEndSeen(engine);
+            Check(book.Entry(profile.RunOf(book)) == RunTarget.ChapterBook && profile.CanPlayRunScenario(book, 9802),
+                "a committed clear unlocks the next chapter");
+            profile.StartRun(engine, "MAGE", "HERO_08", 2, 9802);
+            var second = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            Check(second.ChapterId == "second" && second.Offer != null && !profile.CanPlayRunScenario(book, 9801),
+                "an active second chapter cannot be replaced by the first");
+            pending = Describe(second);
+            profile.SetRunClientFlag(book, 8, new long[] { 4 });
+            receipt = profile.UnshownRunRewards(book).Single().Id;
+            gold = profile.StoredGoldBalance;
+            dust = profile.DustBalance;
+        }
+        // A definition that no longer knows the saved chapter must not silently replace its run.
+        string future = Path.Combine(dir, "unknown-chapter.xml");
+        File.WriteAllText(future, File.ReadAllText(path).Replace("<ChapterId>second</ChapterId>", "<ChapterId>future</ChapterId>"));
+        using (var profile = new LocalProfile(future))
+        {
+            byte[] original = File.ReadAllBytes(future);
+            Check(profile.RunOf(book) == null && !profile.CanPlayRunScenario(book, 9801), "unknown chapters stay dormant");
+            Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 3, 9801), "an unknown chapter cannot be overwritten");
+            Check(original.SequenceEqual(File.ReadAllBytes(future)), "the unrecognized slot survives intact");
+        }
+        // Simulate an older profile envelope around the optional fields, then reopen with the book off.
+        var older = System.Xml.Linq.XDocument.Load(path);
+        older.Root.Element("Version").Value = "19";
+        older.Save(path);
+        byte[] v19 = File.ReadAllBytes(path);
+        using (var profile = new LocalProfile(path))
+        {
+            Check(File.ReadAllBytes(path + ".v19.bak").SequenceEqual(v19)
+                && File.ReadAllText(path).Contains($"<Version>{LocalProfile.SaveVersion}</Version>"),
+                "a paused chapter survives profile migration with an exact backup");
+            byte[] before = File.ReadAllBytes(path);
+            Check(off.Entry(null) == RunTarget.None && profile.RunOf(off) == null && !profile.CanPlayRunScenario(off, 9802)
+                && profile.NextRunReward(new[] { off }, off, true, false, _ => true) == null
+                && profile.UnshownRunCardBacks(off).Count == 0 && profile.OwnedCardBacks.Contains(119),
+                "off hides resume and pending claims but keeps earned ownership");
+            Reject(() => profile.BeginRunFight(paused), "a paused chapter cannot start a fight");
+            Reject(() => profile.ChooseRunReward(paused, 0), "a paused offer cannot be claimed");
+            Reject(() => profile.RetireRun(paused), "a paused chapter cannot retire");
+            Reject(() => profile.SetRunClientFlag(off, 8, new long[] { 5 }), "a paused client flag cannot change");
+            Reject(() => profile.MarkRunRewardsShown(off, new[] { receipt }), "a paused receipt cannot be dismissed");
+            Reject(() => profile.MarkRunCardBacksShown(off, new[] { 119 }), "a paused card back cannot be dismissed");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)), "paused operations leave the entire save byte-identical");
+            // Commit unrelated changes while the chapter is hidden. The profile must still copy its slot.
+            profile.StartRun(Engine(dungeon), "MAGE", "HERO_08", 3);
+            profile.StartRun(Engine(hunt), "MAGE", "HERO_08", 4);
+            Check(profile.RunOf(Paused(dungeon)) == null && profile.RunOf(hunt).Seed == 4
+                && profile.RunOf(Paused(hunt)) == null && profile.RunOf(dungeon).Seed == 3,
+                "either ordinary adventure can pause independently while the other is playable");
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            var run = profile.RunOf(book);
+            Check(run.ChapterId == "second" && Describe(run) == pending && profile.ChapterCleared(book, "first")
+                && profile.RunClientFlags(book).Single().Values.Single() == 4 && profile.RunOf(dungeon).Seed == 3 && profile.RunOf(hunt).Seed == 4,
+                "on again restores the exact offer and progress alongside both ordinary runs");
+            Check(profile.UnshownRunRewards(book).Single().Id == receipt && profile.UnshownRunCardBacks(book).Single() == 119
+                && profile.NextRunReward(new[] { hunt, book, dungeon }, hunt, true, false, _ => true) == book,
+                "a pending chapter receipt is visible again from the chooser");
+            profile.MarkRunRewardsShown(book, new[] { receipt });
+            profile.MarkRunCardBacksShown(book, new[] { 119 });
+            Check(profile.StoredGoldBalance == gold && profile.DustBalance == dust && profile.OwnedCardBacks.Count(x => x == 119) == 1,
+                "presentation does not pay twice");
+            profile.ChooseRunReward(engine, 0);
+            var resumed = profile.BeginRunFight(engine);
+            Check(resumed.Encounter.ToSpec(book).MissionId == 9802, "the resumed fight still launches the second mission");
+        }
+        using (var profile = new LocalProfile(path))
+        {
+            profile.RecoverInterrupted();
+            Check(profile.UnshownRunRewards(book).Count == 0 && profile.UnshownRunCardBacks(book).Count == 0
+                && profile.RunOf(book).ChapterId == "second" && profile.RunOf(book).Offer == null,
+                "interruption releases only the fight marker, without repeating claims");
+            profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Won);
+            Check(profile.ChapterCleared(book, "second") && profile.RunWins(book).Single().Runs == 2,
+                "the second chapter completes through the same run engine");
+        }
+    }
+
     private static void ChooserRewards(string dir)
     {
         const string catalog = "data/runs";
@@ -56,10 +182,18 @@ internal static class RunProfileChecks
                 "the chooser restores Dungeon Run's pending reward with Monster Hunt selected and its end banner unseen");
             profile.MarkRunEndSeen(new RunEngine(RunAdmission.Evaluate(hunt, _ => true, _ => true)));
             Check(Next(true) == hunt, "the chooser can present the selected adventure once its run end was seen");
+            var hiddenHunt = Paused(hunt);
+            var hiddenDungeon = Paused(dungeon);
+            Check(profile.NextRunReward(new[] { hiddenHunt, dungeon }, hiddenHunt, true, false, _ => true) == dungeon
+                && profile.NextRunReward(new[] { hiddenDungeon, hunt }, hiddenDungeon, true, false, _ => true) == hunt
+                && profile.NextRunReward(new[] { hiddenHunt, hiddenDungeon }, hiddenHunt, true, false, _ => true) == null,
+                "the chooser skips only paused receipts, including when all adventures are paused");
             profile.MarkRunRewardsShown(hunt, profile.UnshownRunRewards(hunt).Select(receipt => receipt.Id));
             Check(Next(false) == null && Next(true) == dungeon, "dismissing the first chooser batch leaves the other adventure eligible");
             profile.MarkRunRewardsShown(dungeon, profile.UnshownRunRewards(dungeon).Select(receipt => receipt.Id));
             Check(Next(true) == null, "acknowledged chooser rewards stay dismissed");
+            string xml = File.ReadAllText(path);
+            Check(!xml.Contains("<ChapterId") && !xml.Contains("<ClearedChapters"), "ordinary runs still write no chapter fields");
         }
     }
 
@@ -84,6 +218,7 @@ internal static class RunProfileChecks
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
         ChooserRewards(dir);
+        ChapterProgress(dir);
         DungeonRunFeatChecks.Run(dir);
         MonsterHuntFeatChecks.Run(dir);
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);

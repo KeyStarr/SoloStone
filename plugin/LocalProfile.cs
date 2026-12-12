@@ -409,6 +409,9 @@ public sealed class LocalRunSlot
 {
     public string Definition;
     public LocalRunRecord Run;
+    // Optional stable ids, independent of catalog order and of whether the adventure is currently enabled.
+    public List<string> ClearedChapters = new List<string>();
+    public bool ShouldSerializeClearedChapters() => ClearedChapters != null && ClearedChapters.Count != 0;
     // Set from the start of a boss fight until its result. A fight a quit or crash interrupted is fought again: recovery
     // clears the marker and leaves the run as it was (same boss, same Health, same deck).
     public string FightId;
@@ -477,6 +480,8 @@ public sealed class LocalRunFlag
 public sealed class LocalRunRecord
 {
     public int DefinitionVersion;
+    public string ChapterId;
+    public bool ShouldSerializeChapterId() => ChapterId != null;
     public string Class;
     public string Hero;
     public long Seed;
@@ -2372,6 +2377,8 @@ public sealed partial class LocalProfile : IDisposable
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
+            Require(Ids(slot.ClearedChapters) && slot.ClearedChapters.Distinct(StringComparer.Ordinal).Count() == slot.ClearedChapters.Count,
+                slot.Definition + " cleared chapters");
             Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
             Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
             Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
@@ -2407,6 +2414,7 @@ public sealed partial class LocalProfile : IDisposable
             Require(slot.FightId == null || (ValidName(slot.FightId, 64) && run != null && run.Status == "Active" && run.Offer == null),
                 slot.Definition + " fight marker without an active run between rewards");
             if (run == null) continue;
+            Require(run.ChapterId == null || ValidName(run.ChapterId, 64), slot.Definition + " chapter id");
             Require(run.DefinitionVersion > 0 && ValidName(run.Class, 32) && ValidName(run.Hero, 64) && RunStatuses.Contains(run.Status)
                 && run.Step >= 0 && run.BossesDefeated >= 0, slot.Definition + " run header");
             Require(Ids(run.Deck, false) && Ids(run.Passives) && Ids(run.BossesFought) && Ids(run.Defeated) && run.Defeated.Count == run.BossesDefeated
@@ -2937,6 +2945,7 @@ public sealed partial class LocalProfile : IDisposable
     };
     private static LocalRunSlot Copy(LocalRunSlot slot) => slot == null ? null : new LocalRunSlot {
         Definition = slot.Definition, Run = Copy(slot.Run), FightId = slot.FightId,
+        ClearedChapters = (slot.ClearedChapters ?? new List<string>()).ToList(),
         BonusFightId = slot.BonusFightId, BonusDefeated = slot.BonusDefeated, BonusDebugWin = slot.BonusDebugWin,
         UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList(),
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
@@ -2950,7 +2959,7 @@ public sealed partial class LocalProfile : IDisposable
         Gold = receipt.Gold, Dust = receipt.Dust, PackTypes = receipt.PackTypes?.ToList(), Shown = receipt.Shown
     };
     private static LocalRunRecord Copy(LocalRunRecord run) => run == null ? null : new LocalRunRecord {
-        DefinitionVersion = run.DefinitionVersion, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
+        DefinitionVersion = run.DefinitionVersion, ChapterId = run.ChapterId, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
         Deck = run.Deck?.ToList(), Passives = run.Passives?.ToList(), BossesFought = run.BossesFought?.ToList(), Defeated = run.Defeated?.ToList(),
         ChosenBuckets = run.ChosenBuckets?.ToArray(),
         BossesDefeated = run.BossesDefeated, NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),

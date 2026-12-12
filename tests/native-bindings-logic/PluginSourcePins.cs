@@ -208,6 +208,14 @@ internal static class PluginSourcePins
         int change = awake.IndexOf("__instance.ChangeSubScene(Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL);", StringComparison.Ordinal);
         if (reset < 0 || change < reset || runs.Contains("ResetSubScene(Assets.AdventureData.Adventuresubscene.", StringComparison.Ordinal))
             failures.Add("Dungeon Run: the adventure scene must reach the run screen by ResetSubScene() then ChangeSubScene; a reset straight onto it empties the client's subscene back stack");
+        if (!Body(runs, "internal static bool IsVisible(").Contains("definition?.Enabled != true", StringComparison.Ordinal)
+            || !Body(runs, "private static void StartFight(").Contains("profile.CanPlayRunScenario(definition, missionId)", StringComparison.Ordinal)
+            || !Body(runs, "internal static void Write(").Contains("definition.RequireEnabled();", StringComparison.Ordinal))
+            failures.Add("Solo Adventures: pause and chapter checks must cover the menu, direct start and save callbacks");
+        if (!Body(runs, "private static void OpenRun(").Contains("definition.Entry(", StringComparison.Ordinal)
+            || awake.IndexOf("RunTarget.ChapterBook", StringComparison.Ordinal) < reset
+            || !awake.Contains("__instance.ChangeSubSceneToSelectedAdventure()", StringComparison.Ordinal))
+            failures.Add("Solo Adventures: resolve re-entry from the profile and reset the subscene before opening a chapter book");
         // The client's own Back answers only for a display that is up, is the current subscene, and is not changing over.
         string back = Body(runs, "private static bool NavigateBack(");
         int showing = back.IndexOf("CurrentSubScene != Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL", StringComparison.Ordinal);
