@@ -99,7 +99,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
     // Fork only decision state; views and public inputs are supplied by the harness, never authoritative state.
     internal SkilledPilot ForkForRecheck(AiFixes fixes)
     {
-        var copy = new SkilledPilot(Skill, MatchSeed, Plan, v => ((GoldenPilot)variants[v]).ForkForRecheck(fixes), Profile.Id);
+        var copy = new SkilledPilot(Skill, MatchSeed, Plan, v => ((GoldenPilot)variants[v]).ForkForRecheck(fixes), Profile.SkillRollId ?? Profile.Id);
         copy.turn = turn; copy.ignoreAoe = ignoreAoe; copy.lethalCommitted = lethalCommitted; copy.lethalState = lethalState;
         copy.held.UnionWith(held); Array.Copy(mistakeCounts, copy.mistakeCounts, mistakeCounts.Length);
         copy.SoftmaxDeviations = SoftmaxDeviations; copy.PerturbFailures = PerturbFailures;
