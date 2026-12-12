@@ -666,14 +666,55 @@ internal static class ArenaChecks
         var murloc = Cards.FromId("CORE_EX1_509");
         Check(Fit("TLC_229")(murloc) == 3 && Fit("TLC_229", murloc.Id)(murloc) == 0, "favor missing types");
         var beast = DraftRules.Arena().Pool.First(c => c.IsRace(Race.BEAST) && c.ATK == 3);
-        Check(Fit("TLC_830")(beast) == 3 && Fit("TLC_830", beast.Id)(beast) == 1, "favor missing Attack values");
+        Check(Fit("TLC_830")(beast) == 3 && Fit("TLC_830", beast.Id)(beast) == 2 && Fit("TLC_830", beast.Id, beast.Id)(beast) == 1, "favor missing Attack values");
         Check(Fit("CATA_458")(Cards.FromId("CORE_EX1_154")) == 3 && Fit("CORE_EX1_012")(Cards.FromId("CAP_102")) == 0,
             "Spell Damage favors scaling damage spells");
+    }
+
+    private static void BuildAroundDrafts()
+    {
+        var rules = DraftRules.Arena();
+        var esho = rules.GroupFor("TLC_110");
+        bool sawPivot = false;
+        foreach (var hero in rules.Heroes)
+        {
+            var deck = new List<string> { esho.Legendary };
+            deck.AddRange(esho.Cards);
+            for (int slot = 2; slot <= rules.MaxSlot; slot++)
+            {
+                var choices = rules.Offers(7201, slot, hero, deck).Select(Cards.FromId).ToArray();
+                Check(choices.Any(DraftRules.FitsEsho), "Esho has a compatible choice for " + hero + " at " + slot);
+                sawPivot |= choices.Any(c => !DraftRules.FitsEsho(c));
+                deck.Add(DraftBot.Pick(7201, slot, choices, deck.Select(Cards.FromId).ToArray(), esho, 0).Id);
+            }
+            Check(Card.MinionsShareRace(deck.Skip(1).Select(Cards.FromId)), "Esho is active after a low-skill draft");
+        }
+        Check(sawPivot, "Esho leaves alternatives");
+        var pivot = new[] { esho.Legendary }.Concat(esho.Cards).Append("CORE_EX1_509").Select(Cards.FromId);
+        Check(DraftRules.Support(esho.Legendary, pivot)(Cards.FromId(esho.Cards[0])) == 0,
+            "a different tribe releases the Esho restriction");
+
+        var ladder = rules.GroupFor("TLC_830");
+        int complete = 0;
+        for (int seed = 0; seed < 24; seed++)
+        {
+            var deck = new List<string> { ladder.Legendary };
+            deck.AddRange(ladder.Cards);
+            for (int slot = 2; slot <= rules.MaxSlot; slot++)
+            {
+                var choices = rules.Offers(seed, slot, ladder.Hero, deck).Select(Cards.FromId).ToArray();
+                deck.Add(DraftBot.Pick(seed, slot, choices, deck.Select(Cards.FromId).ToArray(), ladder, 0.75).Id);
+            }
+            var attacks = deck.Select(Cards.FromId).Where(c => c.IsRace(Race.BEAST)).Select(c => c.ATK).ToHashSet();
+            if (new[] { 1, 3, 5, 7 }.All(attacks.Contains)) complete++;
+        }
+        Check(complete >= 18, "Beast Ladder covers all printed Attack values in " + complete + "/24 drafts");
     }
 
     private static void SynergyNudge()
     {
         BuildArounds();
+        BuildAroundDrafts();
         var rules = DraftRules.Arena();
         var legacy = DraftRules.Arena(1);
         var baseline = DraftRules.WithPool(rules.Pool, DraftRules.CurrentVersion, synergyNudge: false);

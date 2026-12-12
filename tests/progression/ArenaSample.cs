@@ -38,12 +38,12 @@ internal static class ArenaSample
                         var cards = deck.Select(Cards.FromId).ToArray();
                         var ids = rules.Offers(seed, slot, hero, deck);
                         offers.AddRange(ids);
-                        double Score(Card card) => policy == "bot" ? DraftBot.Score(card, cards, group, skill, variant == "bot" || variant == "both")
-                            : -Math.Abs(card.Cost - (slot % 5 + 1));
-                        var choices = ids.Select(Cards.FromId).OrderByDescending(Score)
-                            .ThenBy(c => c.Id, StringComparer.Ordinal).ToArray();
-                        bool miss = policy == "bot" && StableSeed.Index(StableSeed.Derive(seed, slot, 0x424f54), 10000) < (1 - skill) * 8000;
-                        deck.Add(choices[miss ? 1 : 0].Id);
+                        var choices = ids.Select(Cards.FromId).ToArray();
+                        var pick = policy == "bot"
+                            ? DraftBot.Pick(seed, slot, choices, cards, group, skill, variant == "bot" || variant == "both")
+                            : choices.OrderBy(card => Math.Abs(card.Cost - (slot % 5 + 1)))
+                                .ThenBy(card => card.Id, StringComparer.Ordinal).First();
+                        deck.Add(pick.Id);
                     }
                     lines[i] += FormattableString.Invariant($"{group.Legendary},{hero},{seed},{i},{skill},{policy},{string.Join(" ", offers)},{string.Join(" ", deck)}") + "\n";
                 }
