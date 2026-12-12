@@ -3,15 +3,19 @@ using SabberStoneCore.Model;
 // Opt-in paired experiment. Preserve the actual offers so evaluators need no draft scoring code.
 internal static class ArenaSample
 {
-    internal static void Write(string file, int samples)
+    internal static void Write(string file, int samples, string variant)
     {
         if (samples < 1) throw new ArgumentOutOfRangeException(nameof(samples));
-        var rules = DraftRules.Arena();
+        if (variant != "base" && variant != "offers" && variant != "bot" && variant != "both")
+            throw new ArgumentException("Expected base, offers, bot or both.");
+        var rules = DraftRules.Arena(variant == "base" || variant == "bot" ? 2 : 3);
         var groups = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal).ToArray();
         using var output = new StreamWriter(file);
         output.WriteLine("group,hero,seed,replicate,skill,policy,offers,picks");
         foreach (var group in groups)
         {
+            if ((variant == "offers" || variant == "bot") && DraftRules.Support(group.Legendary, Array.Empty<Card>()) == null)
+                continue;
             var heroes = group.Hero == null ? rules.Heroes.ToArray() : new[] { group.Hero };
             var lines = new string[samples];
             Parallel.For(0, samples, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
@@ -34,7 +38,7 @@ internal static class ArenaSample
                         var cards = deck.Select(Cards.FromId).ToArray();
                         var ids = rules.Offers(seed, slot, hero, deck);
                         offers.AddRange(ids);
-                        double Score(Card card) => policy == "bot" ? DraftBot.Score(card, cards, group, skill)
+                        double Score(Card card) => policy == "bot" ? DraftBot.Score(card, cards, group, skill, variant == "bot" || variant == "both")
                             : -Math.Abs(card.Cost - (slot % 5 + 1));
                         var choices = ids.Select(Cards.FromId).OrderByDescending(Score)
                             .ThenBy(c => c.Id, StringComparer.Ordinal).ToArray();

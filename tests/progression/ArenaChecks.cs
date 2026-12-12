@@ -651,8 +651,29 @@ internal static class ArenaChecks
         Console.WriteLine($"PASS Arena NPC drafts (100 paired seeds): skill 1 quality {high/100:F4}, synergy {highSynergy/100:F4}; skill 0 quality {low/100:F4}, synergy {lowSynergy/100:F4}");
     }
 
+    private static void BuildArounds()
+    {
+        Func<Card, int> Fit(string id, params string[] deck) => DraftRules.Support(id, deck.Select(Cards.FromId));
+        var choose = Fit("CORE_OG_044");
+        Check(choose(Cards.FromId("CORE_EX1_154")) == 3 && choose(Cards.FromId("CORE_OG_044")) < 3,
+            "a Choose One payoff is not itself a Choose One play");
+        Check(Fit("TLC_836")(Cards.FromId("CORE_EX1_509")) == 3 && Fit("TLC_836")(Cards.FromId("CORE_EX1_154")) == 0,
+            "Niri needs a one-cost card");
+        Check(Fit("CAP_106")(Cards.FromId("CAP_102")) == 3 && Fit("CAP_106")(Cards.FromId("CORE_EX1_509")) == 0,
+            "Cannoneer generators count even on spells");
+        Check(Fit("TLC_426")(Cards.FromId("CORE_EX1_509")) == 3 && Fit("TLC_426")(Cards.FromId("CORE_EX1_154")) == 0,
+            "unrelated spells do not advance the Murloc quest");
+        var murloc = Cards.FromId("CORE_EX1_509");
+        Check(Fit("TLC_229")(murloc) == 3 && Fit("TLC_229", murloc.Id)(murloc) == 0, "favor missing types");
+        var beast = DraftRules.Arena().Pool.First(c => c.IsRace(Race.BEAST) && c.ATK == 3);
+        Check(Fit("TLC_830")(beast) == 3 && Fit("TLC_830", beast.Id)(beast) == 1, "favor missing Attack values");
+        Check(Fit("CATA_458")(Cards.FromId("CORE_EX1_154")) == 3 && Fit("CORE_EX1_012")(Cards.FromId("CAP_102")) == 0,
+            "Spell Damage favors scaling damage spells");
+    }
+
     private static void SynergyNudge()
     {
+        BuildArounds();
         var rules = DraftRules.Arena();
         var legacy = DraftRules.Arena(1);
         var baseline = DraftRules.WithPool(rules.Pool, DraftRules.CurrentVersion, synergyNudge: false);

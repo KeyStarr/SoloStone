@@ -289,6 +289,36 @@ public sealed class DraftRules
         return result.AsReadOnly();
     }
 
+    // Direct enablers outrank related cards. Null keeps the generic profile for flexible packages.
+    // These are draft-time estimates. Generated cards and in-game buffs may also advance a quest.
+    internal static Func<EngineCard, int> Support(string leader, IEnumerable<EngineCard> deck)
+    {
+        switch (leader)
+        {
+            case "CORE_OG_044":
+                return c => c.ChooseOne ? 3 : HasKeyword(c, c.Text ?? "", "Choose") ? 1 : 0;
+            case "TLC_836":
+                return c => c.Cost == 1 && (c.Type == CardType.MINION || c.Type == CardType.SPELL) ? 3 : 0;
+            case "CAP_106":
+                return c => (c.Text ?? "").Contains("Cannoneer") ? 3 : c.IsRace(Race.PIRATE) ? 1 : 0;
+            case "TLC_426":
+                return c => c.IsRace(Race.MURLOC) ? 3 : (c.Text ?? "").Contains("Murloc") ? 1 : 0;
+            case "TLC_830":
+                var missing = new HashSet<int> { 1, 3, 5, 7 };
+                foreach (var card in deck.Where(c => c.IsRace(Race.BEAST))) missing.Remove(card.ATK);
+                return c => c.IsRace(Race.BEAST) ? (missing.Contains(c.ATK) ? 3 : 1) : 0;
+            case "TLC_229":
+                var seen = new HashSet<Race>(deck.Where(c => c.Type == CardType.MINION).SelectMany(CardRaces));
+                return c => c.Type == CardType.MINION && (c.IsRace(Race.ALL) || CardRaces(c).Any(r => !seen.Contains(r))) ? 3 : 0;
+            case "CATA_458":
+            case "CORE_EX1_012":
+                return c => c.Type == CardType.SPELL && (c.Text ?? "").Contains("$")
+                    && c.Text.IndexOf("damage", StringComparison.OrdinalIgnoreCase) >= 0 ? 3 : 0;
+            default:
+                return null;
+        }
+    }
+
     // The synergy nudge (#504): on slots 2..MaxSlot one offer card can be drawn from the cards that fit the deck's
     // build instead of the plain rarity roll. The build is the Pick-1 legendary group's synergy plus the races and
     // build-around keywords the post-package picks have already stacked. It fires with a chance decaying from
@@ -301,9 +331,11 @@ public sealed class DraftRules
         var activeRaces = new List<Race>();
         var activeKeywords = new List<string>();
         CardType? activeCardType = null;
+        var support = Version >= 3 && ids.Length > 0
+            ? Support(ids[0], ids.Select(KnownCard).Where(c => c != null)) : null;
         // Pick-1 anchor: what the curated group of the deck's legendary builds around. Minions never pass as the card
         // type — a minion bias would drag every offer against the draft curve.
-        if (ids.Length > 0 && staticGroups.Value.TryGetValue(ids[0], out var group))
+        if (support == null && ids.Length > 0 && staticGroups.Value.TryGetValue(ids[0], out var group))
         {
             activeRaces.AddRange(group.Synergy.Races.Where(race => race != Race.INVALID && race != Race.ALL));
             activeKeywords.AddRange(group.Synergy.Keywords.Where(keyword => keyword != "One"));
@@ -324,13 +356,13 @@ public sealed class DraftRules
             if (pair.Value >= SynergyEmergentThreshold && !activeRaces.Contains(pair.Key)) activeRaces.Add(pair.Key);
         foreach (var pair in keywordCounts)
             if (pair.Value >= SynergyEmergentThreshold && !activeKeywords.Contains(pair.Key)) activeKeywords.Add(pair.Key);
-        if (activeRaces.Count == 0 && activeKeywords.Count == 0 && !activeCardType.HasValue) return null;
+        if (support == null && activeRaces.Count == 0 && activeKeywords.Count == 0 && !activeCardType.HasValue) return null;
         int span = Math.Max(1, MaxSlot - 2);
         int chance = SynergyEarlyChance - (SynergyEarlyChance - SynergyLateChance) * (slot - 2) / span;
         int nudgeSeed = StableSeed.Derive(decision, 0x53594E /* SYN */);
         if (StableSeed.Index(nudgeSeed, 100) >= chance) return null;
         var synergyCandidates = candidates.Where(card =>
-            activeRaces.Any(card.IsRace)
+            (support != null && support(card) > 0) || activeRaces.Any(card.IsRace)
             || activeKeywords.Any(keyword => HasKeyword(card, card.Text ?? "", keyword))
             || activeCardType.HasValue && card.Type == activeCardType.Value).ToList();
         if (synergyCandidates.Count == 0) return null;
@@ -342,6 +374,7 @@ public sealed class DraftRules
         for (int i = 0; i < synergyCandidates.Count; i++)
         {
             int weight = WeightFor(synergyCandidates[i]) * 100;
+            if (support != null && support(synergyCandidates[i]) == 3) weight *= 4;
             copyCounts.TryGetValue(synergyCandidates[i].Id, out int count);
             for (int k = 0; k < count; k++) weight = Math.Max(1, weight * SynergyCopyDecayPercent / 100);
             weights[i] = weight; total += weight;
@@ -479,14 +512,16 @@ public static class DraftBot
         return result;
     }
 
-    internal static double Score(EngineCard card, IReadOnlyList<EngineCard> deck, LegendaryGroup group, double skill)
+    internal static double Score(EngineCard card, IReadOnlyList<EngineCard> deck, LegendaryGroup group, double skill, bool focused = true)
     {
         var synergy = group.Synergy;
         int[] target = synergy.Curve == ArenaDraftCurve.Aggro ? AggroCurve
             : synergy.Curve == ArenaDraftCurve.Control ? ControlCurve : MidrangeCurve;
         int bucket = ManaBucket(card);
         double pressure = deck.Count(c => ManaBucket(c) == bucket) - target[bucket] * (deck.Count + 1) / 30.0;
-        return CardValue(card) + skill * SynergyScore(card, synergy) - (0.25 + 0.25 * skill) * pressure;
+        var support = focused ? DraftRules.Support(group.Legendary, deck) : null;
+        double fit = support == null ? SynergyScore(card, synergy) : 0.5 * support(card);
+        return CardValue(card) + skill * fit - (0.25 + 0.25 * skill) * pressure;
     }
 
     internal static double SynergyScore(EngineCard card, LegendaryGroupSynergy synergy)
