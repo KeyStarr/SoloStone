@@ -135,11 +135,6 @@ internal static class NativeUIProjection
     internal static bool ForcesCorePlayability(bool active, string cardId) =>
         active && LocalCoreProgression.IsAvailable(cardId);
 
-    // Offline the client never receives expansion launch events (e.g. bt_gameplay, rlk_gameplay), so
-    // GameUtils.IsCardGameplayEventActive rejects admitted Wild cards as invalid/incomplete deck slots.
-    internal static bool ForcesWildPlayability(bool active, string cardId) =>
-        active && LocalDecks.IsAdmittedWildCard(cardId);
-
     // #87: offline the client has no set-rotation timings, so it calls every set Standard. These answer instead, from the
     // engine's Standard rule (LocalCardCatalog.IsStandard). Null leaves the client's own answer (inactive, or not ours).
     // A card: Wild when the engine knows it as a collectible card outside Standard (Basic, Classic, Hall of Fame).
@@ -184,6 +179,10 @@ internal static class NativeUIProjection
         new HashSet<string>(LocalDecks.TestStandardCardIds, StringComparer.Ordinal));
     internal static bool ForcesTestPlayability(bool active, string cardId) =>
         active && cardId != null && (testStandardIds.Value.Contains(cardId) || LocalDecks.IsLegalDeckbuildingCard(cardId));
+
+    // Admitted Wild expansion cards also rely on server launch events offline; ownership and format rules still apply.
+    internal static bool ForcesWildPlayability(bool active, string cardId) =>
+        active && LocalDecks.IsAdmittedWildCard(cardId);
 
     // A deck's hero card goes through the same event check when its deck box is opened or picked. The client ties
     // Illidan (HERO_10) to the "bt_gameplay" event, which is never active offline, so Demon Hunter decks showed

@@ -28,6 +28,15 @@ internal static partial class Program
             "Unadmitted Wild cards and Classic VAN_ cards are excluded from Wild legality");
         Check(LocalDecks.IsLegalWildCard("CORE_CS2_029") && LocalDecks.IsLegalWildCard("GVG_001"),
             "Standard Core and admitted Wild cards are legal in Wild");
+        Check(LocalDecks.WildCards.Value.All(c => NativeUIProjection.ForcesWildPlayability(true, c.Id) && !NativeUIProjection.ForcesWildPlayability(false, c.Id))
+            && NativeUIProjection.ForcesWildPlayability(true, "LOOT_161")
+            && NativeUIProjection.ForcesWildPlayability(true, "ICC_831")
+            && NativeUIProjection.ForcesWildPlayability(true, "FP1_022")
+            && NativeUIProjection.ForcesWildPlayability(true, "OG_133")
+            && !NativeUIProjection.ForcesWildPlayability(true, "GVG_054")
+            && !NativeUIProjection.ForcesWildPlayability(true, "VAN_CS2_029")
+            && !NativeUIProjection.ForcesWildPlayability(true, null),
+            "Native gameplay-event playability bypass covers exactly admitted Wild cards when active");
 
         // Mech Mage launch deck: 24 Wild (12 pairs) + 6 Core (3 pairs) = 30 cards.
         string[] mechMagePairs = {
