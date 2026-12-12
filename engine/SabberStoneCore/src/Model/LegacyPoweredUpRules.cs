@@ -20,6 +20,7 @@ namespace SabberStoneCore.Model
         internal static bool AnotherMech(IPlayable source) => source.Controller.BoardZone
             .Any(p => p != source && p.IsRace(Race.MECHANICAL));
         internal static bool ControlsBeast(IPlayable source) => Beast.Eval(source);
+        internal static bool HasBattlecryTarget(IPlayable source) => source.HasAnyValidPlayTargets;
         internal static bool EmptyHand(IPlayable source) => !source.Controller.HandZone.Any(p => p != source);
         internal static bool FourEnemyMinions(IPlayable source) => source.Controller.Opponent.BoardZone.CountExceptUntouchables >= 4;
         internal static bool MortalStrike(IPlayable source) => LowHealth.Eval(source.Controller.Hero);
@@ -27,6 +28,5 @@ namespace SabberStoneCore.Model
         internal static bool InShadowform(IPlayable source) => ShadowformTwo.Eval(source) || ShadowformVoid.Eval(source);
         internal static bool CthunEmpowered(IPlayable source) => CthunAttackTen.Eval(source);
         internal static bool PlayedElementalLastTurn(IPlayable source) => ElementalLastTurn.Eval(source);
-
     }
 }
