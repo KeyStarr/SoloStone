@@ -25,7 +25,7 @@ internal static class HistoryRegressionProof
     private static void DefinitionIsolation()
     {
         var g = HistoryFactsProof.Fixture(); var p = g.Player1;
-        var card = Card.CreateZombeastCard(Cards.FromId("CS2_182"), Cards.FromId("CS2_120"), true);
+        var card = Card.CreateZombeastCard(Cards.FromId("CS2_182"), Cards.FromId("CS2_120"));
         typeof(Card).GetProperty("PlayRequirements").SetValue(card, new Dictionary<PlayReq,int>(card.PlayRequirements));
         card.Power = new Power { PowerTask = new ArmorTask(1), DeathrattleTask = new ArmorTask(2),
             Enchant = new Enchant(GameTag.ATK, EffectOperator.ADD, 1) };

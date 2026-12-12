@@ -38,10 +38,11 @@ internal static partial class Program
                 if (Environment.GetEnvironmentVariable("HS_OPPOSING_DEBUG") == "1")
                     Console.WriteLine($"DEBUG {cardId} shown player={shown.PlayerId} type={shown.ChoiceType} source={shown.Source}/{source.Id} min={shown.CountMin} max={shown.CountMax} hide={shown.HideChosen} entities={string.Join(",", shown.Entities)} engine={string.Join(",", bot.Choice.Choices)} ");
                 Check(shown.PlayerId == bot.PlayerId && shown.ChoiceType == (int)ChoiceType.GENERAL && shown.Source == bot.Choice.SourceId
-                    && shown.CountMin == 1 && shown.CountMax == 1 && !shown.HideChosen, cardId + " opposing GENERAL EntityChoices published");
+                    && shown.CountMin == 1 && shown.CountMax == 1 && shown.HideChosen, cardId + " opposing GENERAL EntityChoices conceals every back");
                 Check(seenChoices.Add(shown.Id), cardId + " every NPC choice round gets a fresh native choice id");
                 Check(capture.Packets.Count(p => p.Id == 17 && ((EntityChoices)p.Message).Id == shown.Id) == 1, cardId + " one packet per round");
-                Check(shown.Entities.SequenceEqual(bot.Choice.Choices), cardId + " SETASIDE offers keep their own ids");
+                var offers = bot.Choice.Choices.ToArray();
+                Check(shown.Entities.Count == offers.Length && !shown.Entities.Intersect(offers).Any(), cardId + " uses separate choice actors");
                 Check(shown.Entities.All(seenEntities.Add), cardId + " a refresh deals a new set of backs");
                 OpposingChoiceHidden(capture, shown.Entities, cardId);
                 // Pick: refresh token while refreshes remain, otherwise the first real offer.
@@ -54,26 +55,18 @@ internal static partial class Program
                 int chosenAt = capture.Packets.FindIndex(answerStart, p => p.Id == 13);
                 Check(chosenAt == answerStart, cardId + " EntitiesChosen comes first, before the answer's history");
                 var chosen = (EntitiesChosen)capture.Packets[chosenAt].Message;
-                Check(chosen.PlayerId == bot.PlayerId && chosen.ChooseEntities.Id == shown.Id && chosen.ChooseEntities.Entities.SequenceEqual(new[] { pick })
+                int chosenBack = shown.Entities[Array.IndexOf(offers, pick)];
+                Check(chosen.PlayerId == bot.PlayerId && chosen.ChooseEntities.Id == shown.Id && chosen.ChooseEntities.Entities.SequenceEqual(new[] { chosenBack })
                     && chosen.ChoiceType == (int)ChoiceType.GENERAL, cardId + " EntitiesChosen names the NPC pick for its choice id");
                 var answer = DeckDiscoverWireHistory(capture, answerStart);
                 var state = DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0));
-                bool spent = game.IdEntityDic[pick].Zone?.Type == EngineZone.SETASIDE && bot.Choice?.Choices?.Contains(pick) != true;
-                if (spent)
-                {
-                    int retire = answer.FindIndex(e => IsZone(e, pick, EngineZone.REMOVEDFROMGAME));
-                    Check(retire >= 0 && answer.Count(e => IsZone(e, pick, EngineZone.REMOVEDFROMGAME)) == 1,
-                        cardId + " spent SETASIDE pick (Adapt option / refresh token) retires once so its back cannot linger");
-                    var after = capture.Packets.FindIndex(answerStart, p => p.Id == 17);
-                    if (after >= 0)
-                        Check(capture.Packets.Take(after).Skip(answerStart).Any(p => p.Id == 19 && ((PowerHistory)p.Message).List.Any(e => IsZone(e, pick, EngineZone.REMOVEDFROMGAME))),
-                            cardId + " the spent pick retires before the next set of backs");
-                }
-                else Check(state[pick].Card == "" || game.IdEntityDic[pick].Zone?.Type == EngineZone.PLAY,
-                    cardId + " the pick follows ordinary privacy (hidden in the NPC hand)");
+                var after = capture.Packets.FindIndex(answerStart, p => p.Id == 17);
+                var beforeNextPrompt = after < 0 ? answer : capture.HistorySnapshots(answerStart, after).SelectMany(p => p.List).ToList();
+                Check(shown.Entities.All(id => answer.Count(e => IsZone(e, id, EngineZone.REMOVEDFROMGAME)) == 1
+                    && beforeNextPrompt.Any(e => IsZone(e, id, EngineZone.REMOVEDFROMGAME))), cardId + " all backs retire before the next prompt");
                 if (game.IdEntityDic[pick].Zone?.Type == EngineZone.HAND)
-                    Check(state[pick] == ("", (int)EngineZone.HAND), cardId + " Discover pick flies to the NPC hand as a card back");
-                foreach (int unchosen in shown.Entities.Where(id => id != pick))
+                    Check(state[pick] == ("", (int)EngineZone.HAND), cardId + " Discover delivers the original as a hidden hand card");
+                foreach (int unchosen in offers.Where(id => id != pick))
                     Check(!answer.Any(e => (e.HasFullEntity || e.HasShowEntity || e.HasChangeEntity) && SnapshotEntity(e) == unchosen && SnapshotName(e) != ""),
                         cardId + " unchosen offers are never named");
             }
@@ -537,9 +530,7 @@ internal static partial class Program
         var shown = capture.Packets.Where(p => p.Id == 17).Select(p => (EntityChoices)p.Message).Last();
         Check(shown.PlayerId == bot.PlayerId && shown.Entities.Count == offers.Length, "Tracking opposing choice published");
         var proxied = shown.Entities.Where((id, i) => id != offers[i]).ToList();
-        Check(offers.All(id => game.IdEntityDic[id].Zone?.Type == EngineZone.SETASIDE) ? proxied.Count == 0
-            : proxied.Count == offers.Count(id => game.IdEntityDic[id].Zone?.Type != EngineZone.SETASIDE),
-            "exactly the non-SETASIDE offers get stand-ins");
+        Check(proxied.Count == offers.Length, "every offer gets a stand-in");
         Check(shown.Entities.All(id => !deck.Any(c => c.Id == id)), "the opposing choice never shows a real DECK entity");
         OpposingChoiceHidden(capture, shown.Entities, "Tracking");
         var history = DeckDiscoverWireHistory(capture, 0);
@@ -556,8 +547,7 @@ internal static partial class Program
         var chosen = (EntitiesChosen)capture.Packets[answerStart].Message;
         Check(chosen.ChooseEntities.Entities.SequenceEqual(new[] { shown.Entities[0] }), "EntitiesChosen acknowledges the shown stand-in");
         var answer = DeckDiscoverWireHistory(capture, answerStart);
-        if (proxied.Contains(shown.Entities[0]))
-            Check(answer.Count(e => IsZone(e, shown.Entities[0], EngineZone.REMOVEDFROMGAME)) == 1, "chosen stand-in retires once");
+        Check(proxied.All(id => answer.Count(e => IsZone(e, id, EngineZone.REMOVEDFROMGAME)) == 1), "all stand-ins retire once");
         var state = DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0));
         Check(deck.All(c => state.TryGetValue(c.Id, out var s) ? s.Card == "" : true), "deck originals stay nameless");
         capture.SerializeAll();
@@ -709,6 +699,8 @@ internal static partial class Program
         FlushFieldHistory(match);
         int first = match.OpposingChoiceId;
         int token = bot.Choice.Choices.Single(id => game.IdEntityDic[id].Card.Id == "JAIL_319t");
+        var firstPrompt = capture.Last<EntityChoices>(17);
+        int tokenBack = firstPrompt.Entities[bot.Choice.Choices.IndexOf(token)];
         int answerStart = capture.Packets.Count;
         InvokeProcess(match, ChooseTask.Pick(bot, token));
         FlushFieldHistory(match);
@@ -716,9 +708,10 @@ internal static partial class Program
         int second = match.OpposingChoiceId;
         Check(!capture.Packets.Skip(answerStart).Any(p => p.Id == 13) && match.DeferredOpposingChosen == 1,
             "no EntitiesChosen before the client processed that EntityChoices");
-        Check(!DeckDiscoverWireHistory(capture, answerStart).Any(e => IsZone(e, token, EngineZone.REMOVEDFROMGAME)),
+        Check(!DeckDiscoverWireHistory(capture, answerStart).Any(e => IsZone(e, tokenBack, EngineZone.REMOVEDFROMGAME)),
             "spent token is not retired while its choice may still be shown");
         int pick = bot.Choice.Choices.First(id => game.IdEntityDic[id].Card.Id != "JAIL_319t");
+        int pickBack = capture.Last<EntityChoices>(17).Entities[bot.Choice.Choices.IndexOf(pick)];
         InvokeProcess(match, ChooseTask.Pick(bot, pick));
         FlushFieldHistory(match);
         Check(match.DeferredOpposingChosen == 2, "the next conceal queues behind the first, in order");
@@ -729,10 +722,10 @@ internal static partial class Program
         match.TickNpc();
         var chosen = capture.Packets.Skip(flushed).Where(p => p.Id == 13).Select(p => (EntitiesChosen)p.Message).ToList();
         Check(match.DeferredOpposingChosen == 0 && chosen.Select(c => c.ChooseEntities.Id).SequenceEqual(new[] { first, second })
-            && chosen[0].ChooseEntities.Entities.SequenceEqual(new[] { token }) && chosen[1].ChooseEntities.Entities.SequenceEqual(new[] { pick }),
+            && chosen[0].ChooseEntities.Entities.SequenceEqual(new[] { tokenBack }) && chosen[1].ChooseEntities.Entities.SequenceEqual(new[] { pickBack }),
             "receipts release both EntitiesChosen in order with their picks");
         int firstAt = capture.Packets.FindIndex(flushed, p => p.Id == 13);
-        int retire = capture.Packets.FindIndex(flushed, p => p.Id == 19 && ((PowerHistory)p.Message).List.Any(e => IsZone(e, token, EngineZone.REMOVEDFROMGAME)));
+        int retire = capture.Packets.FindIndex(flushed, p => p.Id == 19 && ((PowerHistory)p.Message).List.Any(e => IsZone(e, tokenBack, EngineZone.REMOVEDFROMGAME)));
         Check(retire > firstAt, "the spent token retires after its EntitiesChosen");
         capture.SerializeAll();
         Console.WriteLine("CHECK opposing choice backs: EntitiesChosen waits for client receipt, in order");
@@ -823,19 +816,16 @@ internal static partial class Program
     {
         var (capture, match) = OpposingChoiceMatch();
         var bot = match.Game.Player2;
-        var source = Generic.DrawCard(bot, Cards.FromId("UNG_941"));
+        var source = SabberStoneCore.Model.Entities.Entity.FromCard(bot, Cards.FromId("CS2_182"), zone: bot.BoardZone);
+        var offers = new[] { "CS2_182", "CS2_029", "CS2_200" }.Select(id =>
+            SabberStoneCore.Model.Entities.Entity.FromCard(bot, Cards.FromId(id), zone: bot.SetasideZone).Id).ToList();
         FlushFieldHistory(match);
-        InvokeProcess(match, bot.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == source.Id));
+        int named = offers[1];
+        Check(DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0))[named].Card == "CS2_029", "client already knows the real offer");
+        Check(Generic.CreateChoice(bot, source, ChoiceType.GENERAL, ChoiceAction.HAND, offers), "choice over existing SETASIDE cards");
         FlushFieldHistory(match);
-        int named = bot.Choice.Choices[1];
-        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        ((Dictionary<int, string>)typeof(NativeMatch).GetField("clientTransportCards", flags).GetValue(match))[named] = "CS2_029";
-        typeof(NativeMatch).GetField("opposingChoices", flags).SetValue(match, null);
-        typeof(NativeMatch).GetMethod("PublishOpposingChoice", flags).Invoke(match,
-            new object[] { ((SabberStoneCore.Kettle.PowerEntityChoices)null, (List<int>)null, (HashSet<int>)null) });
         var shown = capture.Packets.Where(p => p.Id == 17).Select(p => (EntityChoices)p.Message).Last();
-        Check(shown.Entities[0] == bot.Choice.Choices[0] && shown.Entities[2] == bot.Choice.Choices[2] && shown.Entities[1] != named,
-            "a client-named offer is replaced by a stand-in; nameless offers keep their ids");
+        Check(!shown.Entities.Intersect(bot.Choice.Choices).Any(), "even a client-named offer uses an anonymous stand-in");
         var create = DeckDiscoverWireHistory(capture, 0).Single(e => e.HasFullEntity && e.FullEntity.Entity == shown.Entities[1]);
         Check(create.FullEntity.Name == "" && create.FullEntity.Tags.All(t => t.Name == (int)GameTag.ENTITY_ID || t.Name == (int)GameTag.CONTROLLER
             || t.Name == (int)GameTag.ZONE || t.Name == (int)GameTag.ZONE_POSITION), "stand-in is nameless");
