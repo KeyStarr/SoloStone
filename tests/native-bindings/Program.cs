@@ -415,6 +415,7 @@ var hooks = new[] {
     ("Hearthstone.Progression.AchievementManager", "GetClaimedDate", "NativeAchievements", "LocalClaimedDate"),
     ("Hearthstone.Progression.AchievementManager", "GetAchievementDataModel", "NativeAchievements", "LocalAchievementModel"),
     ("Hearthstone.Progression.AchievementManager", "ClaimAchievementReward", "NativeAchievements", "RefuseLocalClaim"),
+    ("Hearthstone.Progression.AchievementCell", "HandleClaimAchievement", "NativeAchievements", "ClaimCell"),
     ("Hearthstone.Progression.Section", "LoadAchievements", "NativeAchievements", "KeepLocalSection"),
     ("Hearthstone.Progression.JournalPopup", "HandleEvent", "NativeAchievements", "PopupEvent"),
     ("Hearthstone.Progression.JournalPopup", "OnDestroy", "NativeAchievements", "PopupDestroyed"),

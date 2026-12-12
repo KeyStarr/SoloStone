@@ -893,6 +893,7 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnablePlayButton	System.Void()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	Get	AdventureDungeonCrawlDisplay()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	HandleRetireSuccessOrFail	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnBackButtonPress	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDestroy	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRetirePopupResponse	*
@@ -1764,10 +1765,12 @@ M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel	set_Name	S
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel	set_Stats	System.Void(Hearthstone.DataModels.AchievementStatsDataModel)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel	set_Subcategories	System.Void(Hearthstone.DataModels.AchievementSubcategoryListDataModel)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel	get_Categories	Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.AchievementCategoryDataModel>()
+M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel	get_Stats	Hearthstone.DataModels.AchievementStatsDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel	set_Categories	System.Void(Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.AchievementCategoryDataModel>)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel	set_Stats	System.Void(Hearthstone.DataModels.AchievementStatsDataModel)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	get_DisplayDelay	System.Single()
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	get_ID	System.Int32()
+M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	get_RewardList	Hearthstone.DataModels.RewardListDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	set_AllowExceedQuota	System.Void(System.Boolean)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	set_CompletionDate	System.Void(System.String)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	set_Description	System.Void(System.String)
@@ -1891,6 +1894,7 @@ M	Assembly-CSharp	Hearthstone.Login.LoginService	StartLogin	*
 M	Assembly-CSharp	Hearthstone.Login.OfflineAuthTokenCache	RefreshTokenCacheIfNeeded	*
 M	Assembly-CSharp	Hearthstone.Progression.Achievement	UpdateProgress	System.Void(Hearthstone.DataModels.AchievementDataModel)
 M	Assembly-CSharp	Hearthstone.Progression.Achievement	UpdateTiers	System.Void(Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.AchievementDataModel>)
+M	Assembly-CSharp	Hearthstone.Progression.AchievementCell	HandleClaimAchievement	*
 M	Assembly-CSharp	Hearthstone.Progression.AchievementInspectionPopup	UpdateAchievement	*
 M	Assembly-CSharp	Hearthstone.Progression.AchievementManager	ClaimAchievementReward	*
 M	Assembly-CSharp	Hearthstone.Progression.AchievementManager	Get	Hearthstone.Progression.AchievementManager()
@@ -3840,6 +3844,7 @@ T	Assembly-CSharp	Hearthstone.Login.DesktopLoginTokenFetcher
 T	Assembly-CSharp	Hearthstone.Login.LoginService		
 T	Assembly-CSharp	Hearthstone.Login.OfflineAuthTokenCache		
 T	Assembly-CSharp	Hearthstone.Progression.Achievement		
+T	Assembly-CSharp	Hearthstone.Progression.AchievementCell		
 T	Assembly-CSharp	Hearthstone.Progression.AchievementInspectionPopup		
 T	Assembly-CSharp	Hearthstone.Progression.AchievementManager		
 T	Assembly-CSharp	Hearthstone.Progression.AchievementManager+AchievementDisplayMode		

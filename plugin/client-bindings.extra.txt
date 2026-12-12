@@ -84,8 +84,8 @@ site LaneMute.ResolveAudio | Property | (unknown type) # UnityEngine.AudioModule
 # MatchRecorder..cctor
 site MatchRecorder..cctor | Method | (unknown type) # engine reflection on SabberStoneCore (hash-pinned, not the client)
 
-# NativeAchievementStep+<Values>d__97.MoveNext
-site NativeAchievementStep+<Values>d__97.MoveNext | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null (achievement toast sound and render diagnostics, try/catch and null-safe)
+# NativeAchievementStep+<Values>d__99.MoveNext
+site NativeAchievementStep+<Values>d__99.MoveNext | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null (achievement toast sound and render diagnostics, try/catch and null-safe)
 
 # NativeAchievementStep.CaptionReady
 site NativeAchievementStep.CaptionReady | Field | UnityEngine.Component.m_Hidden (not on this type) # diagnostic: only logs, a missing member degrades to null (achievement toast caption readiness, UberText is outside references/game)
@@ -678,7 +678,7 @@ row M AssetLoader LoadGameObject # GetMethods().Single(name == LoadGameObject &&
 site ProfileFormKit.Request | Method | (unknown type) # NativeRewardUI.LoadRaw lookups (row under NativeRewardUI.BeginAnimation); a failure leaves the picker on the native planks
 
 # Added after the review: closures and table rows the scanner now follows
-site NativeAchievementStep+<>c__DisplayClass94_0.<SerializedAudioFields>b__1 | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null
+site NativeAchievementStep+<>c__DisplayClass96_0.<SerializedAudioFields>b__1 | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null
 site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager+BigCardEntry.RunFinishedCallbackAndDestroyBigCard (not on this type) # the row table's Method rows read as Field names on the other type; the real rows are listed above
 site NativeShop+<>c__DisplayClass265_1.<.cctor>b__7 | Field | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
 site NativeShop+<>c__DisplayClass265_1.<.cctor>b__7 | Method | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly

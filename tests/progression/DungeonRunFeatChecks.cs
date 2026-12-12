@@ -88,6 +88,8 @@ internal static class DungeonRunFeatChecks
             Check(feats.Find(mage).Earned && feats.Find(mage).SubcategoryId == "dungeon-run"
                 && feats.Find(allClasses).Progress == 1 && feats.Find(allBosses).Progress == 1 && feats.Find(third).Progress == 1,
                 "Native Feats must show earned status and aggregate progress.");
+            Check(profile.UnclaimedFeatCount == 3 && feats.Stats.Unclaimed == 3 && feats.Find(mage).Unclaimed
+                && Feats(profile).Stats.Unclaimed == 3, "Opening Feats must not clear new unlocks.");
             legacy = profile.FeatsSnapshot();
             legacy.DungeonRunFeatUnlocks.Clear();
         }
@@ -112,6 +114,20 @@ internal static class DungeonRunFeatChecks
         using (var profile = new LocalProfile(path))
         {
             Check(profile.PendingNonMatchAchievementNotice == null, "Acknowledged notices must stay acknowledged after restart.");
+            var feats = Feats(profile);
+            var category = feats.Categories.Single(c => c.Id == feats.Find(mage).CategoryId);
+            var sub = category.Subcategories.Single(s => s.Id == "dungeon-run");
+            Check(sub.Stats.Unclaimed == 3 && category.Stats.Unclaimed == 3 && feats.Stats.Unclaimed == 3,
+                "Automatic toasts must leave every badge intact.");
+            profile.CommitFailure = stage => { if (stage == "replace") throw new IOException("test fault"); };
+            Reject(() => profile.ClaimFeat(mage));
+            profile.CommitFailure = null;
+            Check(profile.UnclaimedFeatCount == 3 && !profile.ClaimFeat(third) && !profile.ClaimFeat("missing")
+                && profile.ClaimFeat(mage) && !profile.ClaimFeat(mage), "Claims require an earned row and commit once.");
+            feats.MarkClaimed(feats.Find(mage));
+            Check(sub.Stats.Unclaimed == 2 && category.Stats.Unclaimed == 2 && feats.Stats.Unclaimed == 2
+                && feats.Find(mage).Earned && !feats.Find(mage).Unclaimed && feats.RecentlyCompleted.First().Unclaimed
+                && Feats(profile).Stats.Points == feats.Stats.Points, "One claim updates every badge without changing earned points.");
             string debugFight = StageFinal(profile, "MAGE", "HERO_08", "azari-the-devourer", debugFirst: true);
             profile.ResolveRunFight(engine, debugFight, RunFightResult.Won);
             Check(profile.RunOf(definition).DebugRun && profile.RunWins(definition).Single().Runs == 2
@@ -121,6 +137,7 @@ internal static class DungeonRunFeatChecks
 
         using (var profile = new LocalProfile(path))
         {
+            Check(profile.UnclaimedFeatCount == 2 && !Feats(profile).Find(mage).Unclaimed, "Claim survives restart.");
             Check(profile.RunOf(definition).DebugRun && Feats(profile).Find(third).Progress == 1 && Earned(profile).Length == 3,
                 "A debug clear must remain ineligible on reload.");
             string loss = StageFinal(profile, "WARRIOR", "HERO_01", "xol-the-unscathed");
