@@ -315,7 +315,7 @@ public sealed class ArenaMatchmaker
         NpcProfile Build(NpcIdentity npc, NpcDeckEntry list, PersonalityArchetype persona, SkillProfile tier)
         {
             var built = BuildArenaProfile(npc, list, persona, tier);
-            return play ? built?.WithArenaPlay(Catalog.Preferences(list).For(ArenaPreferences.Resolve(npc))) : built;
+            return play ? built?.WithArenaPlay(Catalog.Preferences(list).For(npc)) : built;
         }
         var profile = Build(chosen, deck, personality, skill);
         int matchSeed = StableSeed.Derive(seed, StreamMatch) & int.MaxValue;

@@ -116,7 +116,22 @@ internal static class ArenaSuite
         var hint = new ArenaPlay(ArenaStyle.Tribal, new[] { preferred });
         var lines = new List<TurnLine> { best, other };
         TurnLine Pick() => hint.Pick(best, lines, view.Facts);
-        Program.Require(Pick() == other && other.Value == 17 && best.Value == 20, "bounded preference keeps scores");
+        Program.Require(Pick() == best, "one tribal member alone cannot justify three points");
+        other.Value = 18.6;
+        Program.Require(Pick() == other && other.Value == 18.6 && best.Value == 20, "primary preference keeps scores");
+        other.Value = 18.4;
+        Program.Require(Pick() == best, "primary bonus is limited to 1.5");
+        var first = view.Facts.Own.Hand.Single(c => c.EntityId == plays[0].Source).CardId;
+        var brewer = new ArenaPlay(ArenaStyle.Brewer, new[] { preferred }, new[] { first });
+        var combo = Line(1, 17.1);
+        combo.Actions.Add(plays[0]);
+        var combos = new List<TurnLine> { best, combo };
+        Program.Require(brewer.Pick(best, combos, view.Facts) == combo, "setup before payoff earns the full bonus");
+        combo.Actions.Reverse();
+        Program.Require(brewer.Pick(best, combos, view.Facts) == best, "reversed sequence gets no combo bonus");
+        var discover = new ArenaPlay(ArenaStyle.Discover, new[] { first }, null, id => id == preferred ? 1 : 0);
+        Program.Require(discover.DiscoverBonus(preferred, first) == 1 && discover.DiscoverBonus(preferred, null) == 0,
+            "only recognized Discover sources get offer preferences");
         other.Value = 16.99;
         Program.Require(Pick() == best, "outside the three-point band");
         other.Value = 19;

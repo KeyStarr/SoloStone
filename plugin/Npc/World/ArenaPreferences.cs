@@ -28,6 +28,17 @@ internal sealed class ArenaPreferences
         }
     }
 
+    internal ArenaPlay For(NpcIdentity npc)
+    {
+        var primary = For(Resolve(npc));
+        if (primary == null) return null;
+        // A persistent inclination to develop the board or conserve resources.
+        bool proactive = npc.PersonalityId == "speedster" || npc.Taste == DeckTaste.Tryhard ||
+            npc.PersonalityId != "professor" && npc.PersonalityId != "grinder" &&
+            (SkilledPilot.StableHashOf(npc.Id) & 1) == 0;
+        return primary.WithSecondary(proactive ? ArenaStyle.Tempo : ArenaStyle.Control);
+    }
+
     private readonly double[] fit;
     internal double Fit(ArenaStyle style) => fit[(int)style];
 
