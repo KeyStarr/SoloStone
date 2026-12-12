@@ -28,7 +28,7 @@ internal static class ArenaDeckGenerator
         var rules = DraftRules.Arena();
         var rows = new List<Row>();
         var heroCounts = Skills.Select(_ => rules.Heroes.ToDictionary(hero => hero, _ => 0)).ToArray();
-        for (int i = 0; i < DeckCount; i++)
+        for (int i = 0; i < DeckCount * 5; i++)
         {
             int seed = StableSeed.Derive(RootSeed, rules.SeedVersion, i);
             int skillIndex = i % Skills.Length;
@@ -47,7 +47,41 @@ internal static class ArenaDeckGenerator
                     .Select(group => new KeyValuePair<string, int>(group.Key, group.Count())).ToList()
             });
         }
-        return rows;
+        return SelectCatalog(rows);
+    }
+
+    // Match the quality distribution of the original 200 drafts, preserving each class/skill quota.
+    // Take the strongest slots first, where matchmaking has the narrowest spread.
+    private static List<Row> SelectCatalog(List<Row> pool)
+    {
+        var original = pool.Take(DeckCount).ToArray();
+        var remaining = original.GroupBy(r => (r.Hero, r.Skill)).ToDictionary(g => g.Key, g => g.Count());
+        var chosen = new List<Row>();
+        var seen = new HashSet<string>();
+        var bucket = new List<Row>();
+        foreach (var target in original.OrderByDescending(r => r.Quality))
+        {
+            if (bucket.Count == DeckCount / 5) bucket.Clear();
+            double Cost(Row row) => Math.Abs(row.Quality - target.Quality)
+                + 0.045 * bucket.Count(other => other.Hero == row.Hero)
+                + (bucket.Any(other => other.Group.Legendary == row.Group.Legendary) ? 0.12 : 0)
+                + (seen.Contains(row.Group.Legendary) ? 0.025 : 0);
+            var pick = pool.Where(r => r.Skill == target.Skill && remaining.GetValueOrDefault((r.Hero, r.Skill)) > 0)
+                .OrderBy(Cost).First();
+            remaining[(pick.Hero, pick.Skill)]--;
+            pool.Remove(pick);
+            seen.Add(pick.Group.Legendary);
+            bucket.Add(pick);
+            chosen.Add(pick);
+        }
+        // Keep historical deck IDs bound to the same hero and drafter skill.
+        var slots = chosen.GroupBy(r => (r.Hero, r.Skill)).ToDictionary(g => g.Key, g => new Queue<Row>(g));
+        var ids = original.Select(r => (r.Id, r.Hero, r.Skill)).ToArray();
+        return ids.Select(slot => {
+            var row = slots[(slot.Hero, slot.Skill)].Dequeue();
+            row.Id = slot.Id;
+            return row;
+        }).ToList();
     }
 
     private static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);

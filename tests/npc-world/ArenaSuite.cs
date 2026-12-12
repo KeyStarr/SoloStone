@@ -125,7 +125,11 @@ internal static class ArenaSuite
             Program.Require(synergy >= 0 && synergy <= 2.4, "valid synergy score " + deck.Id);
             usedGroups.Add(legendary);
         }
-        Program.Require(usedGroups.Count >= 80, "broad legendary group coverage: " + usedGroups.Count);
+        var top = arena.Buckets.Last();
+        int topGroups = top.Select(d => NpcWorldJson.Text(drafts[d.Id], "legendaryGroup")).Distinct().Count();
+        int twoLargest = top.GroupBy(d => d.Class).Select(g => g.Count()).OrderByDescending(n => n).Take(2).Sum();
+        Program.Require(topGroups >= 28 && twoLargest <= 16, "top Arena variety: " + topGroups + " groups, top two classes " + twoLargest);
+        Program.Require(usedGroups.Count >= 87, "broad legendary group coverage: " + usedGroups.Count);
         var skillGroups = drafts.Values.GroupBy(row => NpcWorldJson.Number(row, "skill")).OrderBy(g => g.Key).ToArray();
         Program.Require(skillGroups.Length == 5 && skillGroups.All(g => g.Count() == 40), "five equal drafter skill samples");
         double MeanSynergy(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "synergy"));
