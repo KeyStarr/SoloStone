@@ -54,6 +54,19 @@ public sealed class DraftRules
         : throw new InvalidOperationException("Unknown Arena rules version.");
     private static readonly Lazy<DraftRules> arena = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion));
     private static readonly Lazy<DraftRules> legacy = new Lazy<DraftRules>(() => new DraftRules(1));
+    private static readonly Lazy<DraftRules> regular = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Regular));
+
+    public static DraftRules For(ArenaMode mode, int version = CurrentVersion)
+    {
+        switch (mode)
+        {
+            case ArenaMode.Regular when version == CurrentVersion: return regular.Value;
+            case ArenaMode.Legacy:
+            case ArenaMode.Classic:
+            case ArenaMode.Underground: return Arena(version);
+            default: throw new InvalidOperationException("Unknown Arena mode or rules version.");
+        }
+    }
     public int Version { get; }
     public int EntryGold { get; }
     public int DeckSize { get; }
@@ -90,7 +103,7 @@ public sealed class DraftRules
     // Tests only: called with the offer position a fired synergy nudge placed its card at.
     internal static Action<int> NudgeTrace = null;
 
-    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true)
+    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true, ArenaMode mode = ArenaMode.Legacy)
     {
         Version = version;
         nudgeOn = version >= 2 && synergyNudge;
@@ -98,9 +111,10 @@ public sealed class DraftRules
         {
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
             if (Required(root, "version") != CurrentVersion) throw new InvalidOperationException("Invalid Arena rules version.");
-            EntryGold = Required(root, "entryGold");
+            var run = mode == ArenaMode.Regular ? EmbeddedJson.Object(root["regular"]) : root;
+            EntryGold = Required(run, "entryGold");
             DeckSize = Required(root, "deckSize"); OfferSize = Required(root, "offerSize");
-            MaxWins = Required(root, "maxWins"); MaxLosses = Required(root, "maxLosses");
+            MaxWins = Required(run, "maxWins"); MaxLosses = Required(run, "maxLosses");
             ClassWeight = Required(root, "classWeight");
             LegendaryPackageSize = version == 1 ? 0 : Required(root, "legendaryPackageSize");
             var nudge = root.TryGetValue("synergyNudge", out object nudgeValue) && nudgeValue is JsonNode nudgeRow ? nudgeRow : null;
@@ -116,7 +130,7 @@ public sealed class DraftRules
                 var row = EmbeddedJson.Object(value);
                 return new KeyValuePair<Rarity, int>((Rarity)Enum.Parse(typeof(Rarity), EmbeddedJson.Text(row, "rarity")), Required(row, "weight"));
             }).ToArray();
-            rewards = EmbeddedJson.Array(root["rewards"]).Select((value, index) => {
+            rewards = EmbeddedJson.Array(run["rewards"]).Select((value, index) => {
                 var row = EmbeddedJson.Object(value);
                 if (Required(row, "wins") != index) throw new InvalidOperationException("Invalid Arena reward order.");
                 return new[] { Required(row, "packs"), Required(row, "gold"), Required(row, "dust") };

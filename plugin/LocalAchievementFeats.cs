@@ -55,6 +55,10 @@ internal static class LocalAchievementFeatTable
                 R("welcome-to-legend", 25, "Reach Legend for the first time."),
                 R("among-the-hundred", 50, "Finish a ranked match at Legend 100 or better."),
                 R("there-can-be-only-one", 50, "Finish a ranked match at Legend 1.")),
+            new Subcategory("arena-regular", "Regular Arena", "ARENA",
+                R("arena-regular-triplicate", 25, "Reach 3 wins in Regular Arena with three copies of the same card."),
+                R("arena-regular-house-money", 25, "Win a Regular Arena run."),
+                R("arena-regular-big-game", 50, "Finish a Regular Arena run at 5–0.")),
             new Subcategory("dungeon-run", "Dungeon Run", "GRYPHON",
                 DungeonRunAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray())),
         new Category("gameplay", "Gameplay", "gameplay",
@@ -503,6 +507,8 @@ internal sealed class LocalAchievementFeats
 
     internal static string Eligibility(string id)
     {
+        if (LocalAchievementCatalog.IsArenaFeat(id))
+            return "Only wins in the specified Arena mode count. Debug games do not count.";
         if (DungeonRunAchievements.IsFeat(id))
             return "Completed Dungeon Runs count. Debug scenarios do not count.";
         if (id == "the-complete-works")

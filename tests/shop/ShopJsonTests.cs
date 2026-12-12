@@ -99,6 +99,11 @@ internal static class ShopJsonTests
         foreach (var tier in LocalShop.LadderExclusiveCardBacks)
             check(tier.Value == (int)reserved[tier.Key]!["Id"]!, "runtime reservation agrees with generated DBF data: " + tier.Key);
         check(shop.Version == (int)expectedCatalog["Version"]!, "catalog version preserved");
+        // Some unadmitted alternates are reserved for Arena feats. They stay in the source curation for diagnostics.
+        foreach (var skin in skins.Where(row => AchievementExclusiveCosmetics.ContainsHeroSkin((string)row!["HeroSkin"]!))) {
+            check((bool)skin!["verify"]!, "achievement reservations must not displace purchasable skins");
+            expectedCatalog["Products"]!.AsArray().Remove(skin);
+        }
         check(shop.Products.Count == expectedCatalog["Products"]!.AsArray().Count, "catalog count preserved");
         for (int i = 0; i < shop.Products.Count; i++) SameFields(shop.Products[i], expectedCatalog["Products"]![i]!);
         check(Catalog(catalog.Insert(1, "\"unknown\":null,")).Version == 1, "unknown fields remain ignored");

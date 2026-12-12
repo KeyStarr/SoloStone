@@ -1,16 +1,16 @@
 using System.Collections.Generic;
 
-// Arena MVP (#6): the contract between the run state (profile side, ArenaRun*.cs) and the native Draft screens (NativeArena*.cs).
-// One mode: 12 wins / 3 losses, no redraft, no rating. The native layer never touches the profile directly; it only calls this
-// service and turns ArenaView into the client's Draft/Arena replies. Every mutating call is one atomic profile commit and returns
-// the state after it. A call that is not allowed in the current phase changes nothing and returns Error (never throws for that).
+// The native Draft screens use this service to read Arena state and commit each move to the profile.
+// A call refused in its current phase changes nothing and returns Error.
+public enum ArenaMode { Legacy, Regular, Classic, Underground }
+
 public enum ArenaPhase
 {
     None,          // no run: Begin may start one
     ChoosingHero,  // entry paid, 3 hero offers shown (slot 0)
     Drafting,      // hero chosen, card picks in progress (first pick: legendaries)
     Ready,         // 30 cards drafted, between matches
-    RewardPending, // run ended (12 wins, 3 losses or retire): reward already paid into the save, presentation not yet acknowledged
+    RewardPending, // run ended: reward already paid into the save, presentation not yet acknowledged
 }
 
 public sealed class ArenaReward
@@ -24,6 +24,8 @@ public sealed class ArenaReward
 
 public sealed class ArenaView
 {
+    public double? Rating;
+    public ArenaMode Mode;
     public ArenaPhase Phase;
     public string RunId;             // null when Phase == None
     public int Wins, Losses;

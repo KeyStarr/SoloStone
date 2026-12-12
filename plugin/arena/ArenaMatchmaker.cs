@@ -17,9 +17,11 @@ public sealed class ArenaRequest
     public IReadOnlyList<string> UsedNpcIds { get; }     // this run's earlier opponents
     // The save's NPC difficulty when the match starts (#305); null or Hard = the Arena queue as it was, unchanged.
     public NpcDifficultyLevel Difficulty { get; }
+    public double? PlayerRating { get; }
     public ArenaRequest(long runSeed, int matchIndex, int wins, int losses, IEnumerable<string> usedDeckIds, IEnumerable<string> usedNpcIds,
-        NpcDifficultyLevel difficulty = null)
+        NpcDifficultyLevel difficulty = null, double? playerRating = null)
     {
+        PlayerRating = playerRating;
         RunSeed = runSeed; MatchIndex = matchIndex; Wins = wins; Losses = losses;
         UsedDeckIds = GoldenData.Copy(usedDeckIds ?? new string[0]); UsedNpcIds = GoldenData.Copy(usedNpcIds ?? new string[0]);
         Difficulty = difficulty;
@@ -215,7 +217,8 @@ public sealed class ArenaMatchmaker
         var npcs = World.All.Where(npc => !usedNpcs.Contains(npc.Id)).ToList();
         if (npcs.Count == 0) npcs = World.All.ToList();
         if (npcs.Count == 0) throw new InvalidOperationException("The NPC world has no Arena opponent.");
-        double hardTarget = Rules.NpcTargetFor(request.Wins, request.Losses);
+        double hardTarget = Rules.NpcTargetFor(request.Wins, request.Losses)
+            + ((request.PlayerRating ?? Rules.NpcTargetRating) - Rules.NpcTargetRating);
         double npcTarget = request.Shifted ? hardTarget - request.Difficulty.ShiftRating : hardTarget;
         var density = Density(npcs);
         double sigma = Rules.NpcSigmaFor(request.Wins);

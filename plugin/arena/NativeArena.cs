@@ -441,7 +441,8 @@ internal static partial class NativeArena
     internal const string UndergroundNotice = "This Arena mode is coming in a later SoloStone update.";
     // The "?" button: our own rules, not retail's first-visit slides (5 wins, other players).
     internal static string RulesText(ArenaView view) =>
-        "Draft a deck of " + 30 + " cards, then play NPC opponents who drafted decks of their own. "
+        (view.Rating.HasValue ? view.Mode + " Arena rating " + Math.Round(view.Rating.Value) + ". " : "")
+        + "Draft a deck of 30 cards, then play NPC opponents who drafted decks of their own. "
         + "Your run ends at " + view.MaxWins + " wins or " + view.MaxLosses + " losses. "
         + "Entry costs " + view.EntryCost + " gold. Rewards grow with every win. "
         + "You can retire at any time and keep the reward you have earned so far.";

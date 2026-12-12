@@ -6,6 +6,19 @@
   "offerSize": 3,
   "maxWins": 12,
   "maxLosses": 3,
+  "regular": {
+    "entryGold": 150,
+    "maxWins": 5,
+    "maxLosses": 2,
+    "rewards": [
+      {"wins": 0, "packs": 1, "gold": 0, "dust": 0},
+      {"wins": 1, "packs": 1, "gold": 75, "dust": 28},
+      {"wins": 2, "packs": 2, "gold": 150, "dust": 56},
+      {"wins": 3, "packs": 2, "gold": 225, "dust": 84},
+      {"wins": 4, "packs": 2, "gold": 300, "dust": 112},
+      {"wins": 5, "packs": 3, "gold": 450, "dust": 140}
+    ]
+  },
   "classWeight": 3,
   "synergyNudge": {"earlyChance": 35, "lateChance": 15, "emergentThreshold": 2, "copyDecayPercent": 50, "beastCoverageChance": 55},
   "heroes": ["HERO_01", "HERO_02", "HERO_03", "HERO_04", "HERO_05", "HERO_06", "HERO_07", "HERO_08", "HERO_09", "HERO_10", "HERO_11"],

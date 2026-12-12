@@ -615,6 +615,25 @@ static partial class Program
         Check(autoClassic.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "manual rollback succeeds once the pre-update V18 backup is restored");
 
+        // Arena mode slots and lifetime wins require V21 after the first successful save.
+        var arena=NewFixture(temp,profile:ProfileXml(19),saveSchema:19);
+        Check(Update(arena,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap from V19 to Arena V21");
+        string arenaCode=arena.Code;
+        string arenaSavePath=Path.Combine(arena.Saves,"profile.xml");
+        string arenaProfile=ProfileXml(21).Replace("</LocalProfileData>",
+            "<RegularArenaLifetimeWins>7</RegularArenaLifetimeWins></LocalProfileData>");
+        File.WriteAllText(arenaSavePath,arenaProfile);
+        var arenaFailed=arena.Engine().ReportHealth(HealthOutcome.Failed,"exit 42");
+        Check(!arenaFailed.Restored && arena.Code==arenaCode && arena.Engine().JournalActive
+            && File.ReadAllText(arenaSavePath)==arenaProfile,"failed first start preserves Arena V21 saves and binaries");
+        var arenaRollback=arena.Engine().Rollback();
+        Check(arenaRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && arenaRollback.OffersBackup
+            && new Backups(arena.Root).Verified(arenaRollback.BackupId).SaveSchema==19
+            && File.ReadAllText(arenaSavePath)==arenaProfile,"Arena V21 blocks rollback and offers pre-update V19 save");
+        arena.Engine().RestoreBackup(arenaRollback.BackupId);
+        Check(arena.Engine().Rollback().Outcome==RollbackOutcome.Done
+            && File.ReadAllText(arenaSavePath)==ProfileXml(19),"Arena rollback succeeds after restoring V19");
+
         // An unreadable save during a failed first start also blocks auto-rollback (fail closed).
         var unreadableAuto=NewFixture(temp,profile:ProfileXml(18),saveSchema:18);
         Check(Update(unreadableAuto,"2.0.0",19).Outcome==UpdateOutcome.Swapped,"swap before unreadable save test");

@@ -47,7 +47,7 @@ internal static class ArenaMatchChecks
     internal static void Run(string root)
     {
         Begin(root); Settle(root); Ends(root); Recovery(root); Pays(root); Unchanged(root); Tamper(root); Hook(root); NoRewardsCard(); Decks();
-        Console.WriteLine("PASS ArenaMatch: Begin gates, settle into the run, 12th win/3rd loss pay once, restart recovery, no per-match payouts, no No-Rewards card, XP/mastery/pets, Ranked unchanged, NPC decks deterministic");
+        Console.WriteLine("PASS ArenaMatch: Begin gates, settle into the run, Regular and Legacy terminal matches pay once, restart recovery, no per-match payouts, no No-Rewards card, XP/mastery/pets, Ranked unchanged, NPC decks deterministic");
     }
 
     private static void Begin(string root)
@@ -119,54 +119,69 @@ internal static class ArenaMatchChecks
 
     private static void Ends(string root)
     {
-        foreach (var row in new[] { (11, 0, "Won", 12, 0), (0, 2, "Lost", 0, 3), (0, 2, "Abandoned", 0, 3) }) {
-            string path = Path.Combine(root, "arena-m-end-" + row.Item3 + ".xml");
-            string runId; int gold, packs; long dust;
-            using (var profile = new LocalProfile(path)) {
-                Fund(profile);
-                var service = Ready(profile, "end"); runId = profile.ArenaRun.RunId;
-                profile.CommitChange(next => { next.ArenaRun.Wins = row.Item1; next.ArenaRun.Losses = row.Item2; return true; });
-                var pending = Start(profile);
-                int goldBefore = profile.Gold, packsBefore = Packs(profile); long dustBefore = profile.DustBalance;
-                if (row.Item3 == "Abandoned") {
-                    profile.MarkStarted(pending.Id);
-                    foreach (string stage in new[] { "write", "flush", "replace" }) {
-                        byte[] before = File.ReadAllBytes(path);
-                        profile.CommitFailure = point => { if (point == stage) throw new IOException("Arena recovery injected"); };
-                        try { profile.RecoverInterrupted(); throw new Exception("expected failure"); } catch (IOException) { } finally { profile.CommitFailure = null; }
-                        Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Pending != null && profile.ArenaRun.Losses == 2, "abandon failure " + stage);
+        foreach (var mode in new[] { ArenaMode.Regular, ArenaMode.Legacy })
+        {
+            var rules = DraftRules.For(mode);
+            foreach (var row in new[] { (rules.MaxWins - 1, 0, "Won", rules.MaxWins, 0),
+                (0, rules.MaxLosses - 1, "Lost", 0, rules.MaxLosses), (0, rules.MaxLosses - 1, "Abandoned", 0, rules.MaxLosses) }) {
+                string path = Path.Combine(root, "arena-m-end-" + mode + "-" + row.Item3 + ".xml");
+                string runId; int gold, packs; long dust;
+                using (var profile = new LocalProfile(path)) {
+                    Fund(profile);
+                    var service = Ready(profile, "end"); runId = profile.ArenaRun.RunId;
+                    profile.CommitChange(next => { next.ArenaRun.Mode = mode; next.ArenaRun.Wins = row.Item1; next.ArenaRun.Losses = row.Item2; return true; });
+                    var pending = Start(profile);
+                    int goldBefore = profile.Gold, packsBefore = Packs(profile); long dustBefore = profile.DustBalance;
+                    if (row.Item3 == "Abandoned") {
+                        profile.MarkStarted(pending.Id);
+                        foreach (string stage in new[] { "write", "flush", "replace" }) {
+                            byte[] before = File.ReadAllBytes(path);
+                            profile.CommitFailure = point => { if (point == stage) throw new IOException("Arena recovery injected"); };
+                            try { profile.RecoverInterrupted(); throw new Exception("expected failure"); } catch (IOException) { } finally { profile.CommitFailure = null; }
+                            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Pending != null && profile.ArenaRun.Losses == row.Item2, "abandon failure " + stage);
+                        }
+                        profile.RecoverInterrupted();
+                    } else {
+                        foreach (string stage in new[] { "write", "flush", "replace" }) {
+                            byte[] before = File.ReadAllBytes(path);
+                            profile.CommitFailure = point => { if (point == stage) throw new IOException("Arena settle injected"); };
+                            try { profile.Settle(pending.Id, row.Item3, 8, false); throw new Exception("expected failure"); } catch (IOException) { } finally { profile.CommitFailure = null; }
+                            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Pending?.Id == pending.Id && profile.ArenaRun.Wins == row.Item1
+                                && profile.ArenaRun.Phase == ArenaPhase.Ready && profile.Gold == goldBefore && profile.DustBalance == dustBefore
+                                && profile.RegularArenaLifetimeWins == 0, "settle failure " + stage + " leaves the save byte-identical");
+                        }
+                        profile.Settle(pending.Id, row.Item3, 8, false);
                     }
-                    profile.RecoverInterrupted();
-                } else {
-                    foreach (string stage in new[] { "write", "flush", "replace" }) {
-                        byte[] before = File.ReadAllBytes(path);
-                        profile.CommitFailure = point => { if (point == stage) throw new IOException("Arena settle injected"); };
-                        try { profile.Settle(pending.Id, row.Item3, 8, false); throw new Exception("expected failure"); } catch (IOException) { } finally { profile.CommitFailure = null; }
-                        Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Pending?.Id == pending.Id && profile.ArenaRun.Wins == row.Item1
-                            && profile.ArenaRun.Phase == ArenaPhase.Ready && profile.Gold == goldBefore && profile.DustBalance == dustBefore, "settle failure " + stage + " leaves the save byte-identical");
+                    var run = profile.ArenaRun;
+                    Check(mode == ArenaMode.Legacy ? profile.RegularArenaRating == 1250 :
+                        row.Item3 == "Won" ? profile.RegularArenaRating > 1250 : profile.RegularArenaRating < 1250,
+                        "only Regular results change Regular matchmaking");
+                    Check(run.Phase == ArenaPhase.RewardPending && run.Wins == row.Item4 && run.Losses == row.Item5 && run.Reward.Wins == row.Item4, row.Item3 + " ends the run");
+                    bool sweep = mode == ArenaMode.Regular && row.Item3 == "Won";
+                    var awards = profile.History.Single(m => m.Id == pending.Id).AchievementGrants;
+                    Check(sweep ? awards.Count == 2 && awards.Any(a => a.HeroSkinId == "HERO_05k")
+                        && awards.Any(a => a.Gold == 150) : awards.Count == 0, "Regular sweep feats only on a win");
+                    Check(profile.Gold == goldBefore + run.Reward.Gold + (sweep ? 150 : 0) && profile.DustBalance == dustBefore + run.Reward.Dust
+                        && Packs(profile) == packsBefore + run.Reward.PackTypes.Count && profile.FeatsSnapshot().ArenaReceipts.Count(r => r.RunId == runId) == 1,
+                        row.Item3 + " pays the run reward exactly once, in the settle commit");
+                    gold = profile.Gold; dust = profile.DustBalance; packs = Packs(profile);
+                    if (row.Item3 != "Abandoned") {
+                        var settled = profile.History.Single(m => m.Id == pending.Id);
+                        var again = profile.Settle(pending.Id, row.Item3, 8, false);
+                        Check(again.Id == settled.Id && profile.Gold == gold && profile.DustBalance == dust && Packs(profile) == packs
+                            && profile.FeatsSnapshot().ArenaReceipts.Count == 1, "repeated settle pays nothing more");
                     }
-                    profile.Settle(pending.Id, row.Item3, 8, false);
                 }
-                var run = profile.ArenaRun;
-                Check(run.Phase == ArenaPhase.RewardPending && run.Wins == row.Item4 && run.Losses == row.Item5 && run.Reward.Wins == row.Item4, row.Item3 + " ends the run");
-                Check(profile.Gold == goldBefore + run.Reward.Gold && profile.DustBalance == dustBefore + run.Reward.Dust
-                    && Packs(profile) == packsBefore + run.Reward.PackTypes.Count && profile.FeatsSnapshot().ArenaReceipts.Count(r => r.RunId == runId) == 1,
-                    row.Item3 + " pays the run reward exactly once, in the settle commit");
-                gold = profile.Gold; dust = profile.DustBalance; packs = Packs(profile);
-                if (row.Item3 != "Abandoned") {
-                    var settled = profile.History.Single(m => m.Id == pending.Id);
-                    var again = profile.Settle(pending.Id, row.Item3, 8, false);
-                    Check(again.Id == settled.Id && profile.Gold == gold && profile.DustBalance == dust && Packs(profile) == packs
-                        && profile.FeatsSnapshot().ArenaReceipts.Count == 1, "repeated settle pays nothing more");
+                using (var reopened = new LocalProfile(path)) {
+                    var service = new ArenaService(reopened, () => true);
+                    Check(reopened.RegularArenaLifetimeWins == (mode == ArenaMode.Regular && row.Item3 == "Won" ? 1 : 0),
+                        "lifetime wins survive restart, count Regular only, and ignore settle retries");
+                    Check(service.View().Mode == mode && service.View().Phase == ArenaPhase.RewardPending && service.View().Reward.RunId == runId && reopened.Gold == gold
+                        && reopened.DustBalance == dust && Packs(reopened) == packs, row.Item3 + " restart shows the unclaimed reward with the same balances");
+                    if (row.Item3 != "Abandoned") AcknowledgeFromHub(reopened, path);
+                    Ok(service.AcknowledgeReward(runId));
+                    Check(service.View().Phase == ArenaPhase.None && reopened.Gold == gold, row.Item3 + " claim pays nothing twice");
                 }
-            }
-            using (var reopened = new LocalProfile(path)) {
-                var service = new ArenaService(reopened, () => true);
-                Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Reward.RunId == runId && reopened.Gold == gold
-                    && reopened.DustBalance == dust && Packs(reopened) == packs, row.Item3 + " restart shows the unclaimed reward with the same balances");
-                if (row.Item3 != "Abandoned") AcknowledgeFromHub(reopened, path);
-                Ok(service.AcknowledgeReward(runId));
-                Check(service.View().Phase == ArenaPhase.None && reopened.Gold == gold, row.Item3 + " claim pays nothing twice");
             }
         }
     }
@@ -179,7 +194,14 @@ internal static class ArenaMatchChecks
         var receipt = LocalResultsReceipt.FromHistory(profile.History, match);
         var flow = new LocalResultsFlow();
         int token = flow.Begin(receipt, inHub: true);
-        Check(receipt.Arena && !receipt.HasItems && flow.Phase == LocalResultsPhase.Boxes && !flow.BoxesInGameplay
+        if (match.AchievementGrants.Count != 0) {
+            Check(receipt.HasAchievements && receipt.HasItems && profile.OwnedHeroSkins.Contains("HERO_05k")
+                && profile.PendingAchievementToastMatchId == match.Id && LocalRewardPresentation.Summary(match).Items.Count == 1,
+                "HUB resumes the feat, skin and gold before the run chest");
+            Check(flow.EnterBoxes(match.Id, token, false) && flow.EnterBoxes(match.Id, token, false),
+                "feat toast and tier continuation");
+        } else Check(!receipt.HasItems, "no ordinary match reward");
+        Check(receipt.Arena && flow.Phase == LocalResultsPhase.Boxes && !flow.BoxesInGameplay
             && flow.Complete(match.Id, token, LocalResultsPhase.Boxes) && flow.CanAcknowledge, "HUB resumes the Arena acknowledgement");
 
         byte[] before = File.ReadAllBytes(path);
@@ -325,6 +347,7 @@ internal static class ArenaMatchChecks
         foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
             data => data.Matches[0].Gold = 5, data => data.Matches[0].PackReward = true, data => data.Matches[0].DustReward = 3,
             data => data.Matches[0].ArenaRunId = null, data => data.Matches[0].Mode = null,
+            data => data.Matches[0].ArenaRunId = Guid.NewGuid().ToString("D"),
             data => data.Matches[0].Casual = new LocalCasualReceipt { RatingBefore = 1000, RatingAfter = 1016, OpponentRating = 1000 },
             data => data.Matches[0].RivalGold = 50,
         }) {

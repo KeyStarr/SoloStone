@@ -227,7 +227,7 @@ internal static class LocalRewardPresentation
             throw new ArgumentException("A settled reward record is required.", nameof(match));
         string header = match.Result == "Won" ? "VICTORY" : match.Result == "Tied" ? "DRAW" : "DEFEAT";
         string progression = profile?.ProgressionSummary(match) ?? "";
-        if (ArenaRules.IsArena(match.Mode))
+        if (ArenaRules.IsArena(match.Mode) && !(match.AchievementGrants?.Count > 0))
             return new LocalRewardSummary(header, "Arena rewards are paid when the run ends." + progression, Array.Empty<LocalRewardItem>());
         if (LocalEconomy.IsRolled(match.RewardVersion)) return CurrentSummary(match, header, progression);
         var items = new List<LocalRewardItem>();

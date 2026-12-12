@@ -91,9 +91,11 @@ public sealed partial class LocalProfile
             if (ArenaRules.IsArena(match.Mode)) {
                 if (match.Casual != null || match.Ladder != null || (match.TierRewards != null && match.TierRewards.Count != 0)
                     || match.RivalGold != 0 || match.Gold != 0 || match.BonusGold != 0 || match.PackReward
-                    || !Guid.TryParseExact(match.ArenaRunId ?? "", "D", out _) || match.ArenaWins < 0 || match.ArenaLosses < 0
+                    || !Guid.TryParseExact(match.ArenaRunId ?? "", "D", out _) || match.Deck != ArenaRules.DeckKey(match.ArenaRunId)
+                    || match.ArenaWins < 0 || match.ArenaLosses < 0
                     || (match.Packs != null && match.Packs.Count != 0) || (settled && match.DustReward != 0)
-                    || (match.AchievementGrants != null && match.AchievementGrants.Count != 0))
+                    || !Enum.IsDefined(typeof(ArenaMode), match.ArenaMode)
+                    || profile.FindArenaRun(match.ArenaRunId) is ArenaRun run && run.Mode != match.ArenaMode)
                     throw new InvalidOperationException("Invalid Arena match record.");
                 continue;
             }

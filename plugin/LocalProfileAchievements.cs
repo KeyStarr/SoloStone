@@ -33,7 +33,7 @@ public sealed partial class LocalProfile
         var main = AchievementCards(deck.CardIds, premiumEntries);
         // Arena (owner 2026-11-15, owned cards only): the frozen deck lists only cards the player owned in the real collection (normal or
         // premium copies, no loaners) when the match started, so mastery never counts a drafted card the player does not own. Arena records
-        // feed mastery only (no achievement reads this list for Arena). Earlier Arena records froze the whole deck and stay valid (shape only).
+        // feed mastery only. Arena feats read the settled run instead. Earlier Arena records froze the whole deck and stay valid (shape only).
         if (ownedCardsOnly)
             main = main.Where(row => owned.Contains(LocalCardCatalog.CopyGroup(row.BaseCardId))).ToList();
         return new LocalAchievementPendingContext {
@@ -76,8 +76,13 @@ public sealed partial class LocalProfile
     private static void SettleAchievements(LocalProfileData next, LocalMatchRecord match, LocalAchievementMatchEvidence evidence)
     {
         var pending = match.AchievementContext;
-        // Arena (#6) earns no achievement or Feat: its frozen context only feeds card mastery, so the evidence is not evaluated.
-        if (ArenaRules.IsArena(match.Mode)) { match.AchievementEvidenceFingerprint = evidence?.Fingerprint; return; }
+        // Draft feats read the settled run. Ordinary constructed achievements never see a drafted deck.
+        if (ArenaRules.IsArena(match.Mode)) {
+            match.AchievementEvidenceFingerprint = evidence?.Fingerprint;
+            if (pending != null && match.Result == "Won" && !match.Conceded && !match.DebugScenario)
+                GrantArenaFeats(next, match);
+            return;
+        }
         if (pending == null) {
             if (evidence != null) throw new InvalidOperationException("Ineligible match supplied achievement evidence.");
             return;
@@ -127,6 +132,22 @@ public sealed partial class LocalProfile
         career.CreditedEnemyMinionDeaths = Math.Min(1000, checked(career.CreditedEnemyMinionDeaths + delta.CreditedEnemyMinionDeaths));
         if (delta.DefeatedNpcId != null) career.DefeatedNpcIds = career.DefeatedNpcIds.Concat(new[] { delta.DefeatedNpcId })
             .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).Take(25).ToList();
+    }
+
+    private static void GrantArenaFeats(LocalProfileData next, LocalMatchRecord match)
+    {
+        var run = next.FindArenaRun(match.ArenaRunId);
+        if (run == null || run.Wins != match.ArenaWins || run.Losses != match.ArenaLosses) return;
+        void Earn(string id) => ApplyAchievementGrant(next, id, "Match", match,
+            new LocalAchievementWitnessRecord { Kind = "Career", Value = run.Wins });
+        switch (run.Mode) {
+            case ArenaMode.Regular:
+                if (run.Wins == 3 && run.Deck.GroupBy(id => id).Any(group => group.Count() >= 3)) Earn("arena-regular-triplicate");
+                if (run.Wins == 5) Earn("arena-regular-house-money");
+                if (run.Wins == 5 && run.Losses == 0) Earn("arena-regular-big-game");
+                break;
+        }
+        if (match.AchievementGrants.Count != 0) next.PendingAchievementToastMatchIds.Add(match.Id);
     }
 
     private static bool ApplyAchievementGrant(LocalProfileData next, string id, string provenance,
@@ -466,6 +487,11 @@ public sealed partial class LocalProfile
         }
         if (match.AchievementContext != null) ValidateAchievementContext(match.AchievementContext, match, state.Career);
         foreach (var receipt in match.AchievementGrants) {
+            bool arena = ArenaRules.IsArena(match.Mode);
+            if (arena != LocalAchievementCatalog.IsArenaFeat(receipt.AchievementId)
+                || arena && (match.Result != "Won" || match.Conceded || match.DebugScenario
+                    || !receipt.AchievementId.StartsWith("arena-" + match.ArenaMode.ToString().ToLowerInvariant() + "-", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Achievement does not belong to this match mode.");
             var unlock = state.Unlocks.SingleOrDefault(row => row.Id == receipt.AchievementId);
             if (unlock == null || unlock.MatchId != match.Id || (unlock.Provenance != "Match" && unlock.Provenance != "Ladder"))
                 throw new InvalidOperationException("Match achievement receipt lacks global unlock.");
@@ -561,6 +587,7 @@ public sealed partial class LocalProfile
 
     private static string ExpectedWitnessKind(string id)
     {
+        if (LocalAchievementCatalog.IsArenaFeat(id)) return "Career";
         switch (id)
         {
             case "calculated": case "out-of-cards-not-ideas": case "untouchable": case "no-time-to-explain":

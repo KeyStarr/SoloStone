@@ -338,7 +338,7 @@ internal static partial class Program
         var v18Bytes = File.ReadAllBytes(v18Path);
         using (var upgraded = new LocalProfile(v18Path, options))
             Check(upgraded.IsClassicPreferred && upgraded.GetDraft(draftId).Format == LocalProfile.ClassicFormat &&
-                XDocument.Load(v18Path).Root.Element("Version").Value == "19", "V18 upgrades with Classic preference and decks intact");
+                XDocument.Load(v18Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(), "V18 upgrades with Classic preference and decks intact");
         Check(File.ReadAllBytes(v18Path + ".v18.bak").SequenceEqual(v18Bytes), "V18 migration saves a byte-exact backup");
 
         foreach (var cause in new[] { "catalog", "ui" }) {

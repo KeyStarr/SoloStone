@@ -172,7 +172,7 @@ internal static class NativeRewardUI
         rewards = RewardItems(summary, match.RewardVersion);
         if (rewards.Count == 0)
         {
-            // Arena (#293): a run pays at its end, never per match, so every Arena summary is empty. Skip the compact
+            // Arena (#293): a run pays at its end. Only a separate feat award can add items here. Skip the compact
             // "No Rewards" card and finish the receipt at once: the post-match route lands back on the draft screen (or
             // its run-end reward chest). Non-Arena zero-item summaries (a conceded or too-short loss) still show the card.
             if (ArenaRules.IsArena(match.Mode))

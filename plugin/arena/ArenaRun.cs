@@ -14,6 +14,8 @@ public sealed class ArenaPick
 public sealed class ArenaRun
 {
     public string RunId;
+    public ArenaMode Mode;
+    public bool ShouldSerializeMode() => Mode != ArenaMode.Legacy;
     public long Seed;
     public int RulesVersion;
     public string GrindTier;
@@ -35,7 +37,7 @@ public sealed class ArenaRun
     public bool Retired;
 
     public ArenaRun Copy() => new ArenaRun {
-        RunId = RunId, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
+        RunId = RunId, Mode = Mode, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
         HeroOffers = HeroOffers.ToList(), Hero = Hero, HeroIndex = HeroIndex,
         Picks = Picks.Select(pick => pick.Copy()).ToList(), Deck = Deck.ToList(), PendingOffers = PendingOffers?.ToList() ?? new List<string>(), Wins = Wins, Losses = Losses,
         PendingPackages = PendingPackages.Select(package => package.ToList()).ToList(),
@@ -55,7 +57,7 @@ public sealed class ArenaRun
         if (result == "Won") next.Wins++;
         else if (result == "Lost" || result == "Conceded" || result == "Abandoned") next.Losses++;
         else if (result != "Tied") throw new InvalidOperationException("Invalid Arena match result.");
-        var rules = DraftRules.Arena(RulesVersion);
+        var rules = DraftRules.For(Mode, RulesVersion);
         if (next.Wins == rules.MaxWins || next.Losses == rules.MaxLosses) next.End(false, packType);
         next.Validate();
         return next;
@@ -64,13 +66,13 @@ public sealed class ArenaRun
     internal void End(bool retired, string packType)
     {
         Retired = retired; Phase = ArenaPhase.RewardPending; PendingOffers.Clear(); PendingPackages.Clear();
-        Reward = DraftRules.Arena(RulesVersion).Reward(RunId, Wins, GrindTier, packType);
+        Reward = DraftRules.For(Mode, RulesVersion).Reward(RunId, Wins, GrindTier, packType);
     }
 
     // Validate the stored draft history without rechecking today's card pool or reward table.
     internal void Validate()
     {
-        var rules = DraftRules.Arena(RulesVersion);
+        var rules = DraftRules.For(Mode, RulesVersion);
         if (!Guid.TryParseExact(RunId, "D", out _) || !ValidRequest(EntryRequestId) || !GrindTiers.IsKnown(GrindTier)
             || EntryGold <= 0 || HeroOffers == null || Picks == null || Deck == null || PendingOffers == null || PendingPackages == null
             || !ValidOffer(HeroOffers, rules.OfferSize) || Picks.Count > rules.MaxSlot || Deck.Count > rules.DeckSize
@@ -107,7 +109,7 @@ public sealed class ArenaRun
             || !complete && (Wins != 0 || Losses != 0)) Invalid();
         if (Phase == ArenaPhase.RewardPending) {
             if (!Retired && Wins != rules.MaxWins && Losses != rules.MaxLosses) Invalid();
-            ValidateReward(Reward, RunId, Wins, GrindTier, RulesVersion);
+            ValidateReward(Reward, RunId, Wins, rules);
         }
     }
 
@@ -119,9 +121,8 @@ public sealed class ArenaRun
     internal static bool ValidRequest(string id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Any(char.IsControl);
     internal static void Invalid() => throw new InvalidOperationException("Invalid Arena run record.");
     // A paid reward is a receipt: amounts are history (paid under the table and pace of their day), so only shape and bounds are checked.
-    internal static void ValidateReward(ArenaReward reward, string runId, int wins, string tier, int version)
+    internal static void ValidateReward(ArenaReward reward, string runId, int wins, DraftRules rules)
     {
-        var rules = DraftRules.Arena(version);
         if (reward == null || reward.PackTypes == null || reward.PackTypes.Count == 0 || reward.PackTypes.Count > 16
             || reward.PackTypes.Any(pack => string.IsNullOrEmpty(pack) || pack.Length > 64) || reward.RunId != runId || reward.Wins != wins
             || wins < 0 || wins > rules.MaxWins || reward.Gold < 0 || reward.Dust < 0 || reward.Gold > 10000000 || reward.Dust > 10000000) Invalid();
@@ -131,13 +132,15 @@ public sealed class ArenaRun
 public sealed class ArenaReceipt
 {
     public string RunId;
+    public ArenaMode Mode;
+    public bool ShouldSerializeMode() => Mode != ArenaMode.Legacy;
     public string EntryRequestId;
     public int RulesVersion;
     public string GrindTier;
     public int Wins, Losses;
     public ArenaReward Reward;
     public bool Retired;
-    internal ArenaReceipt Copy() => new ArenaReceipt { RunId = RunId, EntryRequestId = EntryRequestId,
+    internal ArenaReceipt Copy() => new ArenaReceipt { RunId = RunId, Mode = Mode, EntryRequestId = EntryRequestId,
         RulesVersion = RulesVersion, GrindTier = GrindTier, Wins = Wins, Losses = Losses,
         Reward = ArenaRun.CopyReward(Reward), Retired = Retired };
 }

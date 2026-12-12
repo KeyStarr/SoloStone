@@ -240,7 +240,7 @@ internal static class LocalLadder
                 opponent = playtest.Opponent(false);
             }
             else if (rematch) encounter = RematchEncounter(selected, out worldDeck);
-            else if (arena) encounter = ArenaEncounter(out worldDeck);
+            else if (arena) encounter = ArenaEncounter(selected, out worldDeck);
             else
             {
 #if STANDARD_PROOF
@@ -418,15 +418,16 @@ internal static class LocalLadder
     // Arena (#6): the Arena NPC of the run's next match. No fallback to a ladder or legacy opponent (an Arena start that cannot
     // find its drafted-deck opponent refuses). Inputs: the run's own record, its earlier opponents and the save's NPC difficulty
     // (#305), never the player's deck.
-    private static NpcEncounter ArenaEncounter(out LocalDeck deck)
+    private static NpcEncounter ArenaEncounter(string deckKey, out LocalDeck deck)
     {
         deck = null;
         var matchmaker = NpcWorldRuntime.Arena ?? throw new InvalidOperationException("Arena opponents are unavailable.");
-        var run = profile.ArenaRun ?? throw new InvalidOperationException("No Arena run.");
+        var run = profile.FindArenaRunByDeckKey(deckKey);
+        if (run?.Phase != ArenaPhase.Ready) throw new InvalidOperationException("No Ready Arena run for this deck.");
         var played = profile.History.Where(match => match.ArenaRunId == run.RunId && match.Result != null).ToList();
         var request = new ArenaRequest(run.Seed, played.Count, run.Wins, run.Losses,
             played.Where(match => match.NpcDeckId != null).Select(match => match.NpcDeckId), played.Where(match => match.NpcId != null).Select(match => match.NpcId),
-            NpcDifficulties.Find(profile.NpcDifficulty));   // read at each match start: an Options change applies from the next match
+            NpcDifficulties.Find(profile.NpcDifficulty), run.Mode == ArenaMode.Regular ? profile.RegularArenaRating : (double?)null);   // read at each match start: an Options change applies from the next match
         NpcEncounter encounter = matchmaker.Next(request);
         string deckId = encounter.Deck.Id;
         if (string.IsNullOrWhiteSpace(deckId) || deckId.Length > 64 || deckId.Any(char.IsControl))
@@ -443,7 +444,8 @@ internal static class LocalLadder
     internal static bool StartArenaMatch(ArenaRun run, out string failure)
     {
         failure = null;
-        if (profile == null || run == null || run.Phase != ArenaPhase.Ready) { failure = "No Ready Arena run."; return false; }
+        run = profile?.FindArenaRun(run?.RunId);
+        if (run?.Phase != ArenaPhase.Ready) { failure = "No Ready Arena run."; return false; }
         if (screen == "Starting" || screen == "Playing" || profile.Pending != null) { failure = "A match is already running."; return false; }
         try
         {

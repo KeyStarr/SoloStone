@@ -7,8 +7,8 @@ internal static class HeroSkinRewardChecks
         var grant = typeof(LocalProfile).GetMethod("GrantClassRewards", BindingFlags.Static | BindingFlags.NonPublic)!;
         using var profile = new LocalProfile(Path.Combine(root, "honored-auto-equip.xml"));
         foreach (var portrait in LocalClassRewards.Portraits)
-        foreach (string choice in new[] { (string)null, portrait.Hero,
-            AchievementExclusiveCosmetics.All.Single(row => row.Class == portrait.Hero).HeroSkinId })
+        foreach (string choice in new[] { (string)null, portrait.Hero }.Concat(
+            AchievementExclusiveCosmetics.All.Where(row => row.Class == portrait.Hero).Select(row => row.HeroSkinId)))
         {
             var data = profile.FeatsSnapshot();
             if (choice != null) data.FavoriteHeroSkins.Add(new LocalHeroFavorite { Class = portrait.Hero, HeroCardId = choice });

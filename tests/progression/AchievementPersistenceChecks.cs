@@ -173,6 +173,10 @@ internal static class AchievementPersistenceChecks
         ExclusiveCosmetics(root, path);
     }
 
+    // Arena cosmetics are exercised by actual Arena settlements, not the constructed match fixture.
+    private static bool Constructed(AchievementExclusiveCosmetic item) => item.HeroSkinId == null ||
+        !LocalAchievementCatalog.IsArenaFeat(LocalAchievementCatalog.All.Single(row => row.Reward.HeroSkinId == item.HeroSkinId).Id);
+
     private static void ExclusiveCosmetics(string root, string collectionGrantPath)
     {
         string basePath = Path.Combine(root, "achievement-exclusive-base.xml");
@@ -198,7 +202,7 @@ internal static class AchievementPersistenceChecks
         using (var validated = new LocalProfile(basePath)) Check(validated.Achievements.Grants.Count == 0, "valid exclusive test fixture");
         HeroSkinGrants(root, basePath);
 
-        foreach (var cosmetic in AchievementExclusiveCosmetics.All)
+        foreach (var cosmetic in AchievementExclusiveCosmetics.All.Where(Constructed))
         {
             string path = Path.Combine(root, "achievement-exclusive-" + cosmetic.Id + ".xml");
             if (cosmetic.CardBackId == 189) File.Copy(collectionGrantPath, path);
@@ -241,7 +245,7 @@ internal static class AchievementPersistenceChecks
     {
         var grant = typeof(LocalProfile).GetMethod("ApplyAchievementGrant",
             System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-        foreach (var cosmetic in AchievementExclusiveCosmetics.All.Where(row => row.Kind == "HeroSkin"))
+        foreach (var cosmetic in AchievementExclusiveCosmetics.All.Where(row => row.Kind == "HeroSkin" && Constructed(row)))
         foreach (string choice in new[] { (string)null, cosmetic.Class, LocalClassRewards.Portraits.Single(row => row.Hero == cosmetic.Class).Honored })
         {
             string path = Path.Combine(root, "achievement-equip-" + cosmetic.HeroSkinId + "-" + (choice ?? "unset") + ".xml");

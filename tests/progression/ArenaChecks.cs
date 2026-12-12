@@ -38,7 +38,7 @@ internal static class ArenaChecks
 
     internal static void Run(string root)
     {
-        Offers(); SynergyNudge(); Rewards();
+        Offers(); SynergyNudge(); Rewards(); RegularRewards();
         using (var poor = new LocalProfile(Path.Combine(root, "arena-poor.xml"))) {
             Fund(poor, 40);
             Check(new ArenaService(poor, () => true).Begin("poor-1").Error == "Arena costs 150 gold. You have 40 gold.", "refusal names the cost and the gold");
@@ -52,7 +52,9 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin(""), "empty request");
             Ok(service.Begin("entry-1")); runId = service.View().RunId;
             Check(profile.Gold == 850 && service.View().Phase == ArenaPhase.ChoosingHero && service.View().MaxSlot == 27
-                && profile.ArenaRun.RulesVersion == 3, "entry cost, phase and v3 limits");
+                && service.Mode == ArenaMode.Regular && service.View().Mode == ArenaMode.Regular
+                && service.View().MaxWins == 5 && service.View().MaxLosses == 2
+                && profile.ArenaRun.RulesVersion == 3, "Regular entry cost, phase and v3 limits");
             var bytes = File.ReadAllBytes(path);
             Ok(service.Begin("entry-1")); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "retry entry no write");
             Unchanged(profile, path, () => service.Begin("entry-2"), "second active run");
@@ -89,12 +91,12 @@ internal static class ArenaChecks
             bytes = File.ReadAllBytes(path); Ok(service.Choose(27, 0)); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "last card retry");
             Unchanged(profile, path, () => service.Choose(28, 0), "28th pick");
             Check(!service.StartMatch(out string error) && error == "Arena matches are not available here.", "no match starter without the plugin");
-            profile.CommitChange(next => { next.ArenaRun.Wins = 5; return true; });   // a non-zero reward: 0 wins would pass trivially
+            profile.CommitChange(next => { next.ArenaRun.Wins = 4; return true; });   // a non-zero reward: 0 wins would pass trivially
             FailsAtomically(profile, path, service.Retire);
             long dust = profile.DustBalance; int gold = profile.Gold, packs = profile.FeatsSnapshot().UnopenedPacks.Sum(row => row.Count);
             Ok(service.Retire());
             var reward = service.View().Reward;
-            Check(reward.Wins == 5 && reward.Gold == profile.GrindTier.Gold(375) && reward.Dust == profile.GrindTier.Dust(140) && reward.Gold > 0
+            Check(reward.Wins == 4 && reward.Gold == profile.GrindTier.Gold(300) && reward.Dust == profile.GrindTier.Dust(112) && reward.Gold > 0
                 && reward.PackTypes.Count == 2 && profile.Gold == gold + reward.Gold && profile.DustBalance == dust + reward.Dust
                 && profile.FeatsSnapshot().UnopenedPacks.Sum(row => row.Count) == packs + 2, "retire paid atomically");
             bytes = File.ReadAllBytes(path); Ok(service.Retire()); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "retire retry");
@@ -122,7 +124,7 @@ internal static class ArenaChecks
         }
         RetireAfterPackage(root); PackageTamper(root);
         Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); PackageResume(root); Registry(root); Bot();
-        StoredHistory(root);
+        StoredHistory(root); V19Migration(root); ModeSlots(root);
         ArenaMatchChecks.Run(root);
         Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
     }
@@ -343,6 +345,151 @@ internal static class ArenaChecks
         Console.WriteLine($"PASS Arena 50% expectation: {expectedWins:F4} wins, {games:F4} games, {gold/games:F4} gold + {dust/games:F4} dust/game, {packValue/100:F4} packs/run (Ranked 36.67g + 13.33d)");
     }
 
+    private static void RegularRewards()
+    {
+        var rules = DraftRules.For(ArenaMode.Regular);
+        var legacy = DraftRules.Arena();
+        Check(rules.Version == legacy.Version && rules.EntryGold == 150 && rules.MaxWins == 5 && rules.MaxLosses == 2
+            && rules.MaxSlot == legacy.MaxSlot, "Regular changes run length while keeping the v3 draft");
+        foreach (var tier in GrindTiers.All) {
+            var reward = rules.RewardTable(tier.Id, FairPackRules.NewestSet).ToArray();
+            Check(reward.Length == 6 && reward[0].Gold == 0 && reward[0].Dust == 0 && reward[0].PackTypes.Count == 1
+                && reward[5].Gold == tier.Gold(450) && reward[5].Dust == tier.Dust(140) && reward[5].PackTypes.Count == 3,
+                "Regular reward bounds and pace " + tier.Id);
+            for (int i = 1; i < reward.Length; i++)
+                Check(reward[i].Gold >= reward[i - 1].Gold && reward[i].Dust >= reward[i - 1].Dust
+                    && reward[i].PackTypes.Count >= reward[i - 1].PackTypes.Count, "Regular rewards grow with wins");
+        }
+        var pay = rules.RewardTable(GrindTiers.Standard.Id, FairPackRules.NewestSet).ToArray();
+        // Terminal win probabilities with independent 50% games and a five-win/two-loss cap.
+        double[] probability = { .25, .25, .1875, .125, .078125, .109375 };
+        double gold = pay.Select((row, i) => row.Gold * probability[i]).Sum();
+        double packValue = pay.Select((row, i) => row.PackTypes.Count * 100 * probability[i]).Sum();
+        Check(Math.Abs(gold - rules.EntryGold) <= 5 && packValue > rules.EntryGold, "Regular 50% win rate is near gold-neutral with packs worth the entry");
+    }
+
+    private static void V19Migration(string root)
+    {
+        string path = Path.Combine(root, "arena-v19.xml");
+        string runId;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            var service = new ArenaService(profile, () => true);
+            Ok(service.Begin("v19-legacy"));
+            Draft(service);
+            runId = service.View().RunId;
+        }
+        var old = Read(path);
+        old.Version = 19;
+        old.ArenaRun.Mode = ArenaMode.Legacy;
+        old.ArenaRun.Wins = 11;
+        Write(path, old);
+        byte[] v19 = File.ReadAllBytes(path);
+        using (var profile = new LocalProfile(path)) {
+            var service = new ArenaService(profile, () => true);
+            var view = service.Begin("v19-legacy");
+            Check(view.Error == null && view.RunId == runId && view.Mode == ArenaMode.Legacy && view.Wins == 11
+                && view.MaxWins == 12 && view.MaxLosses == 3 && service.Mode == ArenaMode.Regular,
+                "Regular slot resumes its V19 run under Legacy caps");
+            profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, runId, "Won"); return true; });
+        }
+        Check(v19.SequenceEqual(File.ReadAllBytes(path + ".v19.bak")), "V21 upgrade keeps a byte-exact V19 backup");
+        using (var profile = new LocalProfile(path)) {
+            var service = new ArenaService(profile, () => true);
+            Check(service.View().Mode == ArenaMode.Legacy && service.View().Reward.Wins == 12
+                && service.View().Reward.Gold == profile.GrindTier.Gold(1100) && profile.RegularArenaLifetimeWins == 0,
+                "V19 run pays Legacy chest and earns no Regular lifetime wins");
+            Ok(service.AcknowledgeReward(runId));
+            var current = service.Begin("v21-regular");
+            Check(current.Error == null && current.Mode == ArenaMode.Regular && current.MaxWins == 5 && current.RunId != runId,
+                "new run in migrated slot is Regular");
+            Ok(service.AcknowledgeReward(runId));
+            Check(service.View().RunId == current.RunId, "old reward retry preserves the newer run");
+        }
+        string reserved = Path.Combine(root, "arena-v20.xml");
+        old.Version = 20;
+        Write(reserved, old);
+        byte[] bytes = File.ReadAllBytes(reserved);
+        Reject(() => { using var profile = new LocalProfile(reserved); }, "reserved V20 save");
+        Check(File.ReadAllBytes(reserved).SequenceEqual(bytes), "unsupported V20 save stays intact");
+    }
+
+    private static void ModeSlots(string root)
+    {
+        string path = Path.Combine(root, "arena-mode-slots.xml");
+        string classicId, undergroundId, regularId;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            var regular = new ArenaService(profile, () => true);
+            var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
+            var underground = new ArenaService(profile, () => true, ArenaMode.Underground);
+            Check(classic.View().Mode == ArenaMode.Classic && underground.View().Mode == ArenaMode.Underground
+                && classic.Begin("unsupported").Error != null && underground.Begin("unsupported").Error != null && profile.Gold == 1000,
+                "inactive mode views never admit an entry");
+            Ok(regular.Begin("mode-template"));
+            var template = profile.ArenaRun;
+            Ok(regular.Retire());
+            Ok(regular.AcknowledgeReward(template.RunId));
+            var classicRun = template.Copy();
+            var undergroundRun = template.Copy();
+            classicRun.RunId = classicId = Guid.NewGuid().ToString("D");
+            classicRun.EntryRequestId = "mode-classic";
+            classicRun.Mode = ArenaMode.Classic;
+            undergroundRun.RunId = undergroundId = Guid.NewGuid().ToString("D");
+            undergroundRun.EntryRequestId = "mode-underground";
+            undergroundRun.Mode = ArenaMode.Underground;
+            profile.CommitChange(next => {
+                next.SetArenaRun(classicRun.Mode, classicRun);
+                next.SetArenaRun(undergroundRun.Mode, undergroundRun);
+                next.ArenaEntryRequestIds.Add(classicRun.EntryRequestId);
+                next.ArenaEntryRequestIds.Add(undergroundRun.EntryRequestId);
+                return true;
+            });
+            Ok(classic.Retire());
+            Check(underground.AcknowledgeReward(classicId).Error != null, "another mode cannot claim a pending chest");
+            var snapshot = profile.GetArenaRun(ArenaMode.Classic);
+            snapshot.Reward.PackTypes.Clear();
+            Check(classic.View().Reward.PackTypes.Count == 1, "mode snapshots detach nested reward data");
+            Reject(() => profile.CommitChange(next => { next.UndergroundArenaRun.Mode = ArenaMode.Classic; return true; }), "run in wrong mode slot");
+            Reject(() => profile.CommitChange(next => { next.UndergroundArenaRun.RunId = classicId; return true; }), "duplicate run id across slots");
+            Reject(() => profile.CommitChange(next => { next.RegularArenaLifetimeWins = -1; return true; }), "negative lifetime wins");
+            for (int i = 0; i < 21; i++) {
+                Fund(profile);
+                Ok(regular.Begin("mode-rolling-" + i));
+                Ok(regular.Retire());
+                Ok(regular.AcknowledgeReward(regular.View().RunId));
+            }
+            Check(profile.FeatsSnapshot().ArenaReceipts.Count == 20
+                && profile.FeatsSnapshot().ArenaReceipts.Any(row => row.RunId == classicId && row.Mode == ArenaMode.Classic),
+                "pruning preserves a different mode's pending receipt");
+            Draft(underground);
+            var run = profile.FindArenaRun(undergroundId);
+            var match = profile.Begin(ArenaRules.DeckKey(undergroundId), "arena-npc", 41, null, null, null, ArenaRules.Mode);
+            Check(match.ArenaRunId == undergroundId && match.DeckHero == run.Hero, "match uses the deck key's run and hero");
+        }
+        using (var profile = new LocalProfile(path)) {
+            var regular = new ArenaService(profile, () => true);
+            var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
+            var underground = new ArenaService(profile, () => true, ArenaMode.Underground);
+            Check(classic.View().RunId == classicId && classic.View().Phase == ArenaPhase.RewardPending
+                && underground.View().RunId == undergroundId && underground.View().Phase == ArenaPhase.Ready
+                && profile.Pending?.ArenaRunId == undergroundId, "each mode reloads its own run and phase");
+            profile.RecoverInterrupted();
+            Check(profile.History.Single().ArenaRunId == undergroundId && underground.View().Losses == 1
+                && classic.View().Phase == ArenaPhase.RewardPending && regular.View().Phase == ArenaPhase.None,
+                "restart settles only the interrupted match's mode");
+            byte[] before = File.ReadAllBytes(path);
+            Check(regular.Begin("mode-underground").Error == "Entry request already used."
+                && File.ReadAllBytes(path).SequenceEqual(before), "entry request cannot be reused in another mode");
+            Ok(regular.Begin("three-slots"));
+            regularId = regular.View().RunId;
+            Ok(classic.AcknowledgeReward(classicId));
+            Ok(classic.AcknowledgeReward(classicId));
+            Check(profile.FindArenaRun(classicId) == null && profile.FindArenaRun(undergroundId)?.Mode == ArenaMode.Underground
+                && profile.FindArenaRun(regularId)?.Mode == ArenaMode.Regular, "reward acknowledgement only clears its own slot");
+        }
+    }
+
     private static void Gates(string root)
     {
         string path = Path.Combine(root, "arena-gates.xml");
@@ -360,10 +507,10 @@ internal static class ArenaChecks
             Fund(paced); paced.SetGrindTier(tier.Id);
             var arena = new ArenaService(paced, () => true); Ok(arena.Begin("pace"));
             Check(paced.Gold == 850 && paced.ArenaRun.GrindTier == tier.Id, "flat entry and stamped pace " + tier.Id);
-            Draft(arena); paced.CommitChange(next => { next.ArenaRun.Wins = 5; return true; });
+            Draft(arena); paced.CommitChange(next => { next.ArenaRun.Wins = 4; return true; });
             paced.SetGrindTier(tier == GrindTiers.Retail ? GrindTiers.Relaxed6x.Id : GrindTiers.Retail.Id);
             Ok(arena.Retire());
-            Check(arena.View().Reward.Wins == 5 && arena.View().Reward.Gold == tier.Gold(375) && arena.View().Reward.Dust == tier.Dust(140),
+            Check(arena.View().Reward.Wins == 4 && arena.View().Reward.Gold == tier.Gold(300) && arena.View().Reward.Dust == tier.Dust(112),
                 "retire uses stamped pace " + tier.Id);
         }
     }
@@ -374,39 +521,40 @@ internal static class ArenaChecks
         using var profile = new LocalProfile(path); Fund(profile, 10000);
         var service = new ArenaService(profile, () => true); Ok(service.Begin("settle")); Draft(service);
         var initial = profile.ArenaRun;
-        var rules = DraftRules.Arena(); string pack = FairPackRules.NewestSet;
+        var rules = DraftRules.For(ArenaMode.Regular); string pack = FairPackRules.NewestSet;
         foreach (string result in new[] { "Lost", "Conceded", "Abandoned" })
             Check(initial.SettleMatch(result, pack).Losses == 1 && initial.Losses == 0, result + " pure loss");
         Check(initial.SettleMatch("Won", pack).Wins == 1 && initial.Wins == 0, "pure win");
         Check(initial.SettleMatch("Tied", pack).Wins == 0 && initial.SettleMatch("Tied", pack).Losses == 0, "tie");
         Reject(() => initial.SettleMatch("bogus", pack), "bad match result");
-        initial.Wins = 11;
+        initial.Wins = 4;
         var finished = initial.SettleMatch("Won", pack);
-        Check(finished.Wins == 12 && finished.Phase == ArenaPhase.RewardPending && finished.Reward.Gold == profile.GrindTier.Gold(1100), "12 win end");
-        initial.Wins = 0; initial.Losses = 2; finished = initial.SettleMatch("Abandoned", pack);
-        Check(finished.Losses == 3 && finished.Phase == ArenaPhase.RewardPending && finished.Reward.PackTypes.Count == 1, "3 loss end");
+        Check(finished.Wins == 5 && finished.Phase == ArenaPhase.RewardPending && finished.Reward.Gold == profile.GrindTier.Gold(450), "Regular five-win end");
+        initial.Wins = 0; initial.Losses = 1; finished = initial.SettleMatch("Abandoned", pack);
+        Check(finished.Losses == 2 && finished.Phase == ArenaPhase.RewardPending && finished.Reward.PackTypes.Count == 1, "Regular two-loss end");
         // Profile-side integration API must credit terminal reward and receipt in that same commit.
-        profile.CommitChange(next => { next.ArenaRun.Wins = 11; return true; });
+        profile.CommitChange(next => { next.ArenaRun.Wins = 4; return true; });
         foreach (string stage in new[] { "write", "flush", "replace" }) {
             byte[] before = File.ReadAllBytes(path); int oldGold = profile.Gold;
             profile.CommitFailure = point => { if (point == stage) throw new IOException("Arena settle injected"); };
-            try { profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, "Won"); return true; }); throw new Exception("expected failure"); }
+            try { profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, initial.RunId, "Won"); return true; }); throw new Exception("expected failure"); }
             catch (IOException) { }
             finally { profile.CommitFailure = null; }
-            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Gold == oldGold && profile.ArenaRun.Wins == 11, "terminal settlement failure");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.Gold == oldGold && profile.ArenaRun.Wins == 4 && profile.RegularArenaLifetimeWins == 0, "terminal settlement failure");
         }
         int gold = profile.Gold; long dust = profile.DustBalance;
-        profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, "Won"); return true; });
+        profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, initial.RunId, "Won"); return true; });
         Check(profile.ArenaRun.Phase == ArenaPhase.RewardPending && profile.Gold == gold + profile.ArenaRun.Reward.Gold
-            && profile.DustBalance == dust + profile.ArenaRun.Reward.Dust && profile.FeatsSnapshot().ArenaReceipts.Count == 1, "terminal settlement atomic credits");
+            && profile.DustBalance == dust + profile.ArenaRun.Reward.Dust && profile.FeatsSnapshot().ArenaReceipts.Count == 1
+            && profile.RegularArenaLifetimeWins == 1, "terminal settlement and lifetime wins commit together");
         Reject(() => profile.CommitChange(next => {
             next.ArenaRun.Retired = true; next.ArenaReceipts.Last().Retired = true; return true;
         }), "retired terminal run");
-        Reject(() => profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, "Won"); return true; }), "double terminal settlement");
+        Reject(() => profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, initial.RunId, "Won"); return true; }), "double terminal settlement");
         Ok(service.AcknowledgeReward(service.View().RunId)); Ok(service.Begin("loss-settle")); Draft(service);
-        profile.CommitChange(next => { next.ArenaRun.Losses = 2; return true; });
-        profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, "Lost"); return true; });
-        Check(profile.ArenaRun.Losses == 3 && profile.ArenaRun.Reward.Wins == 0 && profile.FeatsSnapshot().ArenaReceipts.Count == 2, "profile 3 losses pays once");
+        profile.CommitChange(next => { next.ArenaRun.Losses = 1; return true; });
+        profile.CommitChange(next => { LocalProfile.SettleArenaMatch(next, next.ArenaRun.RunId, "Lost"); return true; });
+        Check(profile.ArenaRun.Losses == 2 && profile.ArenaRun.Reward.Wins == 0 && profile.FeatsSnapshot().ArenaReceipts.Count == 2, "Regular two losses pay once");
     }
 
     private static void Compatibility(string root)
@@ -424,7 +572,7 @@ internal static class ArenaChecks
         }
         var valid = Read(path);
         foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
-            next => next.ArenaRun.Wins = 13, next => next.ArenaRun.Deck[0] = "TLC_248",
+            next => next.ArenaRun.Wins = 6, next => next.ArenaRun.Deck[0] = "TLC_248",
             next => next.ArenaRun.Picks[0].Offers.Reverse(), next => next.ArenaRun.EntryGold = 0,
             next => next.ArenaRun.Picks[0].PackageCards.Reverse(),
             next => { next.ArenaRun.Picks[0].PackageCards.Reverse(); next.ArenaRun.Deck.Reverse(1, 3); },
@@ -460,6 +608,7 @@ internal static class ArenaChecks
         Check(before.Phase == ArenaPhase.Drafting && before.Picks.Count == 2 && legacy.Version == LocalProfile.SaveVersion,
             "new Arena run uses the current schema");
         legacy.Version = 15;
+        before.Mode = ArenaMode.Legacy;
         legacy.Collection.Add(new LocalCardCount { Id = "CS2_029", Count = 1, Acquired = 1 });
         var classic = legacy.CustomDecks.Single(deck => deck.Id == draftId);
         classic.Format = null;
@@ -506,13 +655,14 @@ internal static class ArenaChecks
                 && run.Deck.Count == 30 && run.Deck.SequenceEqual(before.ArenaRun.Deck), "the run in progress survives the upgrade");
             Check(profile.Gold == before.GoldBalance && profile.History.Count(m => m.Mode == ArenaRules.Mode) == 3, "gold and Arena matches survive");
             var view = new ArenaService(profile, () => true).View();
-            Check(view.Error == null && view.Phase == ArenaPhase.Ready && view.Wins == 1 && view.Slot == 30 && view.MaxSlot == 30
+            Check(view.Mode == ArenaMode.Legacy && view.MaxWins == 12 && view.MaxLosses == 3
+                && view.Error == null && view.Phase == ArenaPhase.Ready && view.Wins == 1 && view.Slot == 30 && view.MaxSlot == 30
                 && view.OfferPackages.Count == 0 && run.RulesVersion == 1 && run.Picks.Count == 30
                 && run.Picks.All(pick => pick.PackageCards.Count == 0), "the upgraded v1 run is playable");
             profile.CommitChange(next => true);
         }
         var after = Read(path);
-        Check(after.Version == LocalProfile.SaveVersion && after.ArenaReceipts.Count == 1 && after.ArenaEntryRequestIds.Count == 2,
+        Check(after.Version == LocalProfile.SaveVersion && after.ArenaReceipts.Count == 1 && after.ArenaReceipts[0].Mode == ArenaMode.Legacy && after.ArenaEntryRequestIds.Count == 2,
             "upgraded to the current version with receipts and spent entry ids");
         Check(original.SequenceEqual(File.ReadAllBytes(path + ".v15.bak")), "byte-exact V15 backup for a rollback");
         Check(!File.ReadAllText(path).Contains("PackageCards") && !File.ReadAllText(path).Contains("PendingPackages"),
@@ -533,6 +683,7 @@ internal static class ArenaChecks
             profile.CommitChange(next => {
                 var run = next.ArenaRun;
                 run.Seed = seed;
+                run.Mode = ArenaMode.Legacy;
                 run.RulesVersion = 2;
                 run.HeroOffers = DraftRules.Arena(2).HeroOffers(seed).ToList();
                 return true;
