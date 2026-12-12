@@ -328,7 +328,7 @@ internal static partial class NativeUIProbe
         BindSave(null);
     }
 
-    // The crafting ledger and the Arena service act on the bound save: both are set and cleared together, here only.
+    // Bind both to the same save before a pending results screen can resume in the Hub.
     private static void BindSave(LocalProfile selectedProfile)
     {
 #if STANDARD_PROOF
@@ -337,7 +337,8 @@ internal static partial class NativeUIProbe
         ArenaServiceRegistry.Current = null;
 #else
         CraftingLedgerRegistry.Current = selectedProfile == null ? null : new LocalCraftingLedger(selectedProfile);
-        ArenaServiceRegistry.Current = selectedProfile == null ? null : new ArenaService(selectedProfile, () => NpcWorldRuntime.Arena != null);
+        ArenaServiceRegistry.Current = selectedProfile == null ? null
+            : NativeArenaMenu.ServiceFor(selectedProfile, selectedProfile.ArenaModeOnStartup);
 #endif
     }
 

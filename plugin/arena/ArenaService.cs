@@ -217,6 +217,15 @@ public sealed partial class LocalProfile
 {
     internal const int MaximumArenaRequests = MaximumRecords;
     private const int MaximumArenaReceipts = 20;
+    // A resumed results screen returns directly to DRAFT, without visiting the mode picker.
+    internal ArenaMode ArenaModeOnStartup
+    {
+        get {
+            var mode = data.FindArenaRun(PendingRewardPresentation?.ArenaRunId)?.Mode;
+            return mode == null || mode == ArenaMode.Legacy ? ArenaMode.Regular : mode.Value;
+        }
+    }
+
     public ArenaRun ArenaRun => GetArenaRun(ArenaMode.Regular);
     public ArenaRun GetArenaRun(ArenaMode mode) => data.GetArenaRun(mode)?.Copy();
     public ArenaRun FindArenaRun(string runId) => data.FindArenaRun(runId)?.Copy();

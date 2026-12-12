@@ -188,6 +188,10 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         } catch { Close(); throw; }
     }
 
+    internal static ArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>
+        new ArenaService(profile, () => mode == ArenaMode.Classic
+            ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null, mode);
+
     private void ModeRow(LocalProfile profile, ArenaMode mode, bool available)
     {
         var run = profile.GetArenaRun(mode);
@@ -201,8 +205,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         Row("arena.mode." + mode.ToString().ToLowerInvariant(), label + " · " + status, () => {
             if (active != this || !ReferenceEquals(profile, LocalLadder.Profile)) return;
             Close();
-            ArenaServiceRegistry.Current = new ArenaService(profile, () => mode == ArenaMode.Classic
-                ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null, mode);
+            ArenaServiceRegistry.Current = ServiceFor(profile, mode);
             NativeUIProbe.Navigate(SceneMgr.Mode.DRAFT);
         }, available);
     }

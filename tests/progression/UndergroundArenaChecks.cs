@@ -13,7 +13,7 @@ internal static class UndergroundArenaChecks
         Check(service.View().Phase == ArenaPhase.Ready, "draft did not finish");
     }
 
-    private static LocalMatchRecord Play(LocalProfile profile, ArenaService service, string result)
+    private static LocalMatchRecord Play(LocalProfile profile, ArenaService service, string result, bool acknowledge = true)
     {
         var view = service.View();
         string key = ArenaRules.DeckKey(view.RunId);
@@ -22,7 +22,7 @@ internal static class UndergroundArenaChecks
         var context = profile.AchievementContextFor(deck, true, npc, 1300, "Gold", null, null, true);
         var match = profile.BeginLaunch(key, id, 11, npc, id, 1300, context, ArenaRules.Mode, _ => { });
         var done = profile.Settle(match.Id, result, 9, false);
-        profile.AcknowledgeRewardPresentation(match.Id);
+        if (acknowledge) profile.AcknowledgeRewardPresentation(match.Id);
         return done;
     }
 
@@ -50,9 +50,17 @@ internal static class UndergroundArenaChecks
             id = service.View().RunId;
             Check(profile.Gold == balance - 300 && service.View().MaxWins == 12 && service.View().MaxLosses == 3, "entry");
             var rating = profile.RegularArenaRating;
-            Play(profile, service, "Lost");
+            Play(profile, service, "Lost", acknowledge: false);
             Check(profile.RegularArenaRating == rating && profile.UndergroundArenaRating < 1250
                 && service.View().Phase == ArenaPhase.RedraftPending && !service.StartMatch(out _), "loss requires redraft");
+        }
+        using (var profile = new LocalProfile(path)) {
+            var service = new ArenaService(profile, () => true, profile.ArenaModeOnStartup);
+            Check(service.Mode == ArenaMode.Underground && service.View().RunId == id && profile.ArenaRun.Wins == 3,
+                "recovered results must return to the Underground run with Regular still in progress");
+            profile.AcknowledgeRewardPresentation(profile.PendingRewardPresentation.Id);
+            Check(profile.ArenaModeOnStartup == ArenaMode.Regular && service.View().Phase == ArenaPhase.RedraftPending,
+                "acknowledging the recovered result keeps the selected redraft");
             var session = NativeArena.BuildSession(service.View());
             Check(session.UndergroundSession.State == ArenaSessionState.MIDRUN_REDRAFT_PENDING && !session.Session.IsActive
                 && session.CurrentSeason.UndergroundRewards.Count == 13, "native redraft session");
