@@ -9,15 +9,16 @@ internal enum ArenaStyle { Neutral, Tempo, Control, Tribal, Discover, Brewer }
 internal sealed class ArenaPlay
 {
     internal ArenaStyle Style { get; }
-    private readonly HashSet<string> favored, payoffs;
+    private readonly HashSet<string> favored, payoffs, draws;
     private readonly Func<string, double> offer;
 
     internal ArenaPlay(ArenaStyle style, IEnumerable<string> cards, IEnumerable<string> rewards = null,
-        Func<string, double> offer = null)
+        Func<string, double> offer = null, IEnumerable<string> drawCards = null)
     {
         Style = style;
         favored = new HashSet<string>(cards, StringComparer.Ordinal);
         payoffs = new HashSet<string>(rewards ?? Array.Empty<string>(), StringComparer.Ordinal);
+        draws = new HashSet<string>(drawCards ?? Array.Empty<string>(), StringComparer.Ordinal);
         this.offer = offer;
     }
 
@@ -99,6 +100,43 @@ internal sealed class ArenaPlay
         !line.Survival.HasValue && !line.UnverifiedWin && !line.UncertifiedEndTurnWin && Math.Abs(line.Value) < 999000 &&
         line.Actions.Count > 0 && line.Actions[0].Type != PlayerTaskType.END_TURN;
 
+    // Prefer a recognizable opener only when the scored lines and their style
+    // bonuses tie. Use actions the search actually evaluated, never reorder a line.
+    private int Lead(BotAction action, FairFacts facts)
+    {
+        bool attack = TurnLine.IsAttack(action);
+        bool face = attack && action.Target == facts.Opponent.Hero.EntityId;
+        if (Style == ArenaStyle.Tempo) return face ? 2 : action.Type == PlayerTaskType.PLAY_CARD ? 1 : 0;
+        if (Style == ArenaStyle.Control)
+        {
+            var threat = attack ? facts.Opponent.Board.FirstOrDefault(c => c.EntityId == action.Target) : null;
+            return threat == null ? 0 : 1 + Math.Max(0, threat.Attack);
+        }
+        if (attack)
+        {
+            var minion = facts.Own.Board.FirstOrDefault(c => c.EntityId == action.Source);
+            if (minion == null) return 0;
+            // Lead the charge with the tribe. Brewers test the waters with
+            // small attacks. Discover pilots favor trades that save a card.
+            if (Style == ArenaStyle.Tribal) return favored.Contains(minion.CardId) ? 2 : 0;
+            if (Style == ArenaStyle.Brewer) return minion.Attack <= 2 ? 1 : 0;
+            if (Style == ArenaStyle.Discover && !face)
+                return facts.Opponent.Board.Any(c => c.EntityId == action.Target &&
+                    c.Health <= minion.Attack && c.Attack < minion.Health && !c.DivineShield) ? 1 : 0;
+            return 0;
+        }
+        if (action.Type != PlayerTaskType.PLAY_CARD) return 0;
+        var card = facts.Own.Hand.FirstOrDefault(c => c.EntityId == action.Source);
+        if (card == null) return 0;
+        if (favored.Contains(card.CardId)) return 4;
+        if (payoffs.Contains(card.CardId)) return 3;
+        // Brewers lead with cheap enablers. Discover pilots collect information
+        // before committing attacks or playing the rest of their hand.
+        if (Style == ArenaStyle.Brewer && card.Cost <= 2) return 2;
+        if (Style == ArenaStyle.Discover && draws.Contains(card.CardId)) return 2;
+        return 0;
+    }
+
     internal TurnLine Pick(TurnLine best, List<TurnLine> lines, FairFacts facts)
     {
         if (Style == ArenaStyle.Neutral || !Eligible(best)) return best;
@@ -108,7 +146,8 @@ internal sealed class ArenaPlay
         {
             if (line == best || !Eligible(line) || line.Value < best.Value - 3) continue;
             double value = line.Value + Bonus(line, facts);
-            if (value > high || (value == high && line.Value > chosen.Value))
+            if (value > high || value == high && (line.Value > chosen.Value ||
+                line.Value == chosen.Value && Lead(line.Actions[0], facts) > Lead(chosen.Actions[0], facts)))
             {
                 high = value;
                 chosen = line;

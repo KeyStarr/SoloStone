@@ -139,6 +139,17 @@ internal static class ArenaSuite
         var discover = new ArenaPlay(ArenaStyle.Discover, new[] { first }, null, id => id == preferred ? 1 : 0);
         Program.Require(discover.DiscoverBonus(preferred, first) == 1 && discover.DiscoverBonus(preferred, null) == 0,
             "only recognized Discover sources get offer preferences");
+        var early = Line(1, 20);
+        early.Actions.Add(plays[0]);
+        var late = Line(0, 20);
+        late.Actions.Add(plays[1]);
+        var orders = new List<TurnLine> { late, early };
+        var draw = new ArenaPlay(ArenaStyle.Discover, Array.Empty<string>(), drawCards: new[] { preferred });
+        Program.Require(hint.Pick(late, orders, view.Facts) == early &&
+            draw.Pick(late, orders, view.Facts) == early, "lead with tribe or draw on tied orders");
+        early.Value = 19.99;
+        Program.Require(hint.Pick(late, orders, view.Facts) == late &&
+            draw.Pick(late, orders, view.Facts) == late, "ordering cannot spend score");
         var plan = PassivitySuite.Plan();
         var hand = new MulliganView(new[] { new MulliganCard(10, first, 1), new MulliganCard(11, preferred, 3),
             new MulliganCard(12, "GAME_005", 0), new MulliganCard(13, preferred, 5) }, true,

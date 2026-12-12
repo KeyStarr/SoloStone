@@ -74,7 +74,8 @@ internal sealed class ArenaPreferences
             if (early < 6 && card.Cost <= 2 && card.Type == CardType.MINION) return 1;
             return (roles & (AutoRole.Removal | AutoRole.Draw | AutoRole.Taunt)) != 0 ? .5 : 0;
         }
-        hints[ArenaStyle.Discover] = new ArenaPlay(ArenaStyle.Discover, generators.Select(c => c.Id), null, Offer);
+        hints[ArenaStyle.Discover] = new ArenaPlay(ArenaStyle.Discover, generators.Select(c => c.Id), null, Offer,
+            cards.Where(c => (CardRoleClassifier.Classify(c.Id).Auto & AutoRole.Draw) != 0).Select(c => c.Id));
         // Keep even an off-style pairing possible. Centers reflect the shipped catalog.
         double Weight(double delta, double range = .25) => 1 + range * Math.Max(-1, Math.Min(1, delta));
         fit = new[] { 1.0, Weight((early - 6.5) / 2), Weight((late - early + 2) / 3.0),

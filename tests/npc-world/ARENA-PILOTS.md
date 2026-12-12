@@ -23,6 +23,8 @@ to distinguish the two effects.
 
 - **base** disables Arena pairing and tie breaks as in #521.
 - **pair** changes the identity distribution within the drawn rating band, skill and notable status.
+  The original identity still seeds skill mistakes. Existing personality-specific
+  evaluation weights can change with the selected NPC.
 - **play** keeps the original identities and enables close-play preferences.
 - **both** enables both changes. Only the subject changes in all comparisons.
 
@@ -43,11 +45,14 @@ check replay stability.
 
 The style rows count **games**, once per metric. A close choice requires at least two
 distinct first actions within the three-point safety window on a comparable search.
+A planner change counts any different preferred line, including a change later
+in a turn. A tied action is a changed action with zero raw evaluation loss.
 A changed action requires the first changed planner line to start differently and the
 driver to submit that preferred first action without falling back. This conservative
 count excludes changes later in a line, equal-score Discover ties and further replans.
-For blind review shuffle the original and preferred columns of acted rows within each
-decision. Hold back the style and answer key until after scoring. Identical action
+For a paired recognition check sample one changed move per seed, randomize
+the original and preferred columns and show the target style. Hide the answer key
+until after scoring. Report abstentions and the sample size. Identical action
 descriptions can occur for different copies or positions.
 
 For schedule analysis use the [Arena catalog benchmark](../progression/ARENA-BALANCE.md).

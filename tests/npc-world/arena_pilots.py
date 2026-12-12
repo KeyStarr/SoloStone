@@ -14,7 +14,7 @@ def load(prefix):
     games = {}
     counts = Counter()
     styles = defaultdict(set)
-    opportunities, acted = set(), set()
+    opportunities, planned, acted, tied = set(), set(), set(), set()
     timings, changes, guards = [], 0, set()
     for filename in sorted(glob.glob(glob.escape(prefix) + "*.games")):
         with open(filename, encoding="utf-8-sig", newline="") as stream:
@@ -34,7 +34,11 @@ def load(prefix):
                         styles[row["style"] or "Neutral"].add(key)
                         if row["opportunity"] == "True":
                             opportunities.add(key)
+                        if row["changed"] == "True":
+                            planned.add(key)
                         if row["acted"] == "True":
+                            if float(row["loss"]) == 0:
+                                tied.add(key)
                             acted.add(key)
                     timings.append(float(row["ms"]))
                     changes += row.get("changed") == "True"
@@ -51,6 +55,8 @@ def load(prefix):
     opening = {key for key, game in games.items() if game.get("openingChanged") == "True"}
     for style, keys in sorted(styles.items()):
         print(f"  {style} games={len(keys)} close choices={len(keys & opportunities)} "
+              f"planner changed={len(keys & planned)} ({len(keys & planned) / len(keys):.1%}) "
+              f"tied action={len(keys & tied)} "
               f"opening changed={len(keys & opening)} changed action={len(keys & acted)} "
               f"either={len(keys & (opening | acted)) / len(keys):.1%}")
     return games
