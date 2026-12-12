@@ -1295,6 +1295,7 @@ namespace SabberStoneCore.Model
 		{
 			// TODO: Use placeholders
 			Card potion = firstCard.Clone();
+			potion.PlayRequirements = new Dictionary<PlayReq, int>(firstCard.PlayRequirements);
 			potion.ConsumesHistory = firstCard.ConsumesHistory || secondCard.ConsumesHistory || thirdCard.ConsumesHistory;
 
 			potion.Text = secondCard.Text + "\n" + thirdCard.Text;
@@ -1314,7 +1315,7 @@ namespace SabberStoneCore.Model
 
 		public static Card GetTigerCard(int value, bool modifyTags)
 		{
-			Card instance = Cards.FromId("TRL_309t");
+			Card instance = Cards.FromId("TRL_309t").Clone();
 			instance.ATK = value;
 			instance.Health = value;
 			if (modifyTags)
