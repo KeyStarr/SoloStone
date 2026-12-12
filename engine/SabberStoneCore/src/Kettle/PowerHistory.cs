@@ -1612,7 +1612,9 @@ namespace SabberStoneCore.Kettle
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_ATTACK_BUFF, proxy[GameTag.ATK] - proxy.Card.ATK));
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_HEALTH_BUFF, proxy[GameTag.HEALTH] - proxy.Card.Health));
             history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_TAUNT_BUFF, proxy[GameTag.TAUNT]));
-            history.Add(new PowerHistoryCthunRitual());
+            // End-of-turn activations build a separate sub-spell task list. Bind the ritual to the
+            // card carrying its FX inputs, even when this invocation creates no new enchantment.
+            history.Add(new PowerHistoryCthunRitual { Source = source.Id });
             history.Add(new PowerHistorySubSpellEnd());
         }
     }

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enums;
@@ -13,6 +12,8 @@ namespace SabberStoneCore.Model
         internal static readonly SelfCondition Beast = SelfCondition.IsControllingRace(Race.BEAST);
         internal static readonly SelfCondition ShadowformTwo = SelfCondition.IsHeroPowerCard("EX1_625t");
         internal static readonly SelfCondition ShadowformVoid = SelfCondition.IsHeroPowerCard("ICC_830p");
+        internal static readonly SelfCondition CthunAttackTen = SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ);
+        private static readonly SelfCondition ElementalLastTurn = SelfCondition.ElementalPlayedLastTurn;
 
         internal static bool HoldingDragon(IPlayable source) => source.Controller.HandZone
             .Any(p => p != source && p is ICharacter character && character.IsRace(Race.DRAGON));
@@ -24,24 +25,8 @@ namespace SabberStoneCore.Model
         internal static bool MortalStrike(IPlayable source) => LowHealth.Eval(source.Controller.Hero);
         internal static bool WeaponEquipped(IPlayable source) => SelfCondition.IsAnyWeaponEquiped.Eval(source.Controller.Hero);
         internal static bool InShadowform(IPlayable source) => ShadowformTwo.Eval(source) || ShadowformVoid.Eval(source);
+        internal static bool CthunEmpowered(IPlayable source) => CthunAttackTen.Eval(source);
+        internal static bool PlayedElementalLastTurn(IPlayable source) => ElementalLastTurn.Eval(source);
 
-        internal static void Apply(Dictionary<string, Card> cards)
-        {
-            cards["CORE_KAR_062"].PoweredUpWhen(HoldingDragon);
-            cards["CORE_LOE_039"].PoweredUpWhen(AnotherMech);
-            cards["CORE_TRL_111"].PoweredUpWhen(ControlsBeast);
-            cards["TRL_111"].PoweredUpWhen(ControlsBeast);
-            cards["CORE_BRM_013"].PoweredUpWhen(EmptyHand);
-            cards["EX1_085"].PoweredUpWhen(FourEnemyMinions);
-            cards["EX1_408"].PoweredUpWhen(MortalStrike);
-            cards["EX1_409"].PoweredUpWhen(WeaponEquipped);
-            cards["EX1_625"].PoweredUpWhen(InShadowform);
-            // #366: the Beast-conditional classic cards share the Headhunter's Hatchet glow predicate, so the hand cue
-            // tracks a friendly Beast entering and leaving the board while their powers answer the same condition.
-            cards["EX1_539"].PoweredUpWhen(ControlsBeast);   // Kill Command: 5 damage instead of 3
-            cards["GVG_080"].PoweredUpWhen(ControlsBeast);   // Druid of the Fang: transforms with a Beast
-            cards["AT_010"].PoweredUpWhen(ControlsBeast);    // Ram Wrangler: summons a random Beast with a Beast
-            cards["LOE_073"].PoweredUpWhen(ControlsBeast);   // Fossilized Devilsaur: gains Taunt with a Beast
-        }
     }
 }
