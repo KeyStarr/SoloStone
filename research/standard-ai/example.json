@@ -1,0 +1,46 @@
+{
+  "context": {
+    "turn": 4,
+    "activeSide": "self",
+    "phase": "play",
+    "players": [
+      {
+        "side": "self",
+        "mana": 0
+      },
+      {
+        "side": "opponent"
+      }
+    ],
+    "entities": [
+      {
+        "ref": "m",
+        "zone": "board",
+        "owner": "self",
+        "type": "MINION",
+        "identityKnown": true,
+        "atk": 2,
+        "health": 2
+      },
+      {
+        "ref": "h",
+        "zone": "hero",
+        "owner": "opponent",
+        "type": "HERO",
+        "identityKnown": true,
+        "health": 1,
+        "armor": 0
+      }
+    ]
+  },
+  "legal_actions": [
+    {
+      "kind": "attack",
+      "source": "m",
+      "target": "h"
+    },
+    {
+      "kind": "end_turn"
+    }
+  ]
+}
