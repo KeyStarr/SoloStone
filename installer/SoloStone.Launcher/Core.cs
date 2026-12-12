@@ -412,9 +412,19 @@ namespace SoloStone
         internal static Payload FromMap(Dictionary<string,object> map) => new Payload { Schema=PlainJson.Int(map,"schema"), BepInExVersion=PlainJson.Str(map,"bepInExVersion"),
             DoorstopVersion=PlainJson.Str(map,"doorstopVersion"), SourceRevision=PlainJson.Str(map,"sourceRevision"), EngineSha256=PlainJson.Str(map,"engineSha256"),
             PluginSha256=PlainJson.Str(map,"pluginSha256"), Files=PlainJson.Strings(map,"files") };
+#if SOLOSTONE_WINDOWS_CLIENT
+        // The Windows launcher fixture suite runs on every host and embeds Windows tested-client inputs.
+        internal static bool IsMacOS => false;
+#elif SOLOSTONE_MACOS
+        internal static bool IsMacOS => true;
+#else
+        internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
+#endif
         public void Verify(string folder) {
+            bool loaderOk = IsMacOS ? Files != null && Files.ContainsKey("libdoorstop.dylib")
+                : Files != null && Files.ContainsKey("winhttp.dll") && Files.ContainsKey("doorstop_config.ini");
             if (Schema!=1 || string.IsNullOrEmpty(DoorstopVersion) || string.IsNullOrEmpty(SourceRevision)
-                || Files==null || !Files.ContainsKey("winhttp.dll") || !Files.ContainsKey("doorstop_config.ini")
+                || !loaderOk
                 || !Files.ContainsKey("client.config") || !Files.ContainsKey("BepInEx/core/BepInEx.dll")
                 || !Files.ContainsKey("BepInEx/core/BepInEx.Preloader.dll") || !Files.ContainsKey("BepInEx/unstripped_corlib/mscorlib.dll") || !Files.ContainsKey("BepInEx/core/0Harmony.dll")
                 || !Files.ContainsKey(PublicNames.PluginPayloadPath) || !Files.ContainsKey("BepInEx/plugins/SabberStoneCore.dll")

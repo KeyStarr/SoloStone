@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../data/packs/FairPackResources.props" />
+  <PropertyGroup Condition="'$(MacClient)' == 'true'"><DefineConstants>$(DefineConstants);SOLOSTONE_MACOS</DefineConstants></PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>

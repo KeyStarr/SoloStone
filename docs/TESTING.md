@@ -515,3 +515,13 @@ repository ships no client file.
 
 A change you make here is checked by the suites above, but not by those. The maintainer runs them before a release.
 If your change touches the plugin's native code, say so in your pull request.
+
+### macOS launcher regression checks
+
+`python tests/run.py --suite launcher-macos` runs synthetic macOS-layout fixtures on any host.
+It covers setup, upgrade and rollback interruptions at each publication boundary, ownership
+refusals, competing status/recovery leases, process-exit retries and save-bound confirmation.
+The existing `launcher` suite explicitly uses Windows-layout fixtures and Windows tested-client
+inputs on every host; the macOS suite embeds `tested-client.macos.json`.
+Run both suites on macOS as well. These fixtures do not replace a real macOS setup, APFS/cross-volume
+copy, sandbox, signing and in-game save-switch smoke test.

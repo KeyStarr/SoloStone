@@ -27,7 +27,9 @@ internal static class NativeReportUI
     private static ReportRedaction Redaction => redaction ?? (redaction = BuildRedaction());
     private static ReportRedaction BuildRedaction()
     {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localAppData = MacHost.IsMacOS
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var built = ReportRedaction.FromEnvironment(Environment.UserName, Environment.MachineName, localAppData, Environment.GetEnvironmentVariable);
 #if SOLOSTONE_INSTALLER
         // The install root, the saves folder and the player's own Hearthstone folder can sit outside the profile (any drive, any folder name).
@@ -222,16 +224,19 @@ internal static class NativeReportUI
         if (!PreviewPending || exporting) return;
         try { ReportExport.Commit(result); }
         catch (Exception failure) { error = Safe(failure.GetType().Name + ": " + failure.Message); Failed(failure); popup.Refresh(); return; }
-        bool wine = Wine.IsWine, dryRun = NativeReportText.DryRun(launch.LaneId);
+        bool wine = !MacHost.IsMacOS && Wine.IsWine, dryRun = NativeReportText.DryRun(launch.LaneId);
         displayPath = wine ? Wine.UnixPath(result.ZipPath) : result.ZipPath;
-        revealMode = wine ? "copy-path" : dryRun ? "dry-run" : "explorer";
+        revealMode = wine ? "copy-path" : dryRun ? "dry-run" : MacHost.IsMacOS ? "finder" : "explorer";
         if (!wine && dryRun) log?.LogInfo("REPORT_ISSUE dry-run reveal " + result.ZipPath);
         if (!wine && !dryRun)
         {
             try
             {
+                var startInfo = MacHost.IsMacOS
+                    ? new ProcessStartInfo("/usr/bin/open", "-R \"" + result.ZipPath.Replace("\"", "\\\"") + "\"") { UseShellExecute = false }
+                    : new ProcessStartInfo("explorer.exe", "/select,\"" + result.ZipPath + "\"") { UseShellExecute = true };
                 // explorer.exe /select normally exits 1 even on success: only an exception or no process means fallback.
-                using (var process = Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + result.ZipPath + "\"") { UseShellExecute = true }))
+                using (var process = Process.Start(startInfo))
                     if (process == null) revealMode = "copy-path";
             }
             catch { revealMode = "copy-path"; }
@@ -258,7 +263,7 @@ internal static class NativeReportUI
     private static void BeginExport()
     {
         if (!CanExport) return;
-        string profile = Environment.GetEnvironmentVariable("USERPROFILE");
+        string profile = MacHost.IsMacOS ? Environment.GetEnvironmentVariable("HOME") : Environment.GetEnvironmentVariable("USERPROFILE");
         var request = new ReportExport.Request {
             Reports = launch.Reports, ProfilePath = ClientBridge.DiagnosticProfilePath ?? launch.ProfilePath,
             BepInExLog = Path.Combine(BepInEx.Paths.BepInExRootPath, "LogOutput.log"),
@@ -285,9 +290,9 @@ internal static class NativeReportUI
                 var done = new Completion();
                 try
                 {
-                    bool wine = Wine.IsWine;
-                    request.Metadata["wine"] = wine; request.Metadata["wineVersion"] = Wine.Version();
-                    request.Metadata["wineHost"] = Wine.HostVersion();
+                    bool wine = !MacHost.IsMacOS && Wine.IsWine;
+                    request.Metadata["wine"] = wine; request.Metadata["wineVersion"] = wine ? Wine.Version() : null;
+                    request.Metadata["wineHost"] = wine ? Wine.HostVersion() : null;
                     done.Result = ReportExport.Export(request);
                 }
                 catch (Exception failure) { done.Error = Safe(failure.GetType().Name + ": " + failure.Message); }
@@ -316,7 +321,10 @@ internal static class NativeReportUI
         string[] args = Environment.GetCommandLineArgs();
         for (int i = 0; i + 1 < args.Length; i++) if (string.Equals(args[i], "-logFile", StringComparison.OrdinalIgnoreCase)) return args[i + 1];
         // companyName is also absent in the reference subset; this pinned client's native company is fixed.
-        return string.IsNullOrEmpty(profile) ? null : Path.Combine(profile, "AppData", "LocalLow", "Blizzard Entertainment", product, "Player.log");
+        if (string.IsNullOrEmpty(profile)) return null;
+        return MacHost.IsMacOS
+            ? Path.Combine(profile, "Library", "Logs", "Blizzard Entertainment", product, "Player.log")
+            : Path.Combine(profile, "AppData", "LocalLow", "Blizzard Entertainment", product, "Player.log");
     }
     private static class Wine
     {

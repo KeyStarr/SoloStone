@@ -11,9 +11,10 @@ using System.Linq;
 // and is saved in the BepInEx config. Switching in place would need the native reset and download flow, which is mobile-only
 // and online, so a change applies from the next start.
 // A language needs its own files in the copy: Strings/<locale>/ for the game's text and, for every language but enUS (the base
-// catalog), Data/Win/asset_manifest_<locale>.unity3d, the catalog of its localized asset bundles. Card names and text in the
-// card database (Data/Win/dbf.unity3d) already hold every language. Battle.net installs a language's files when it is chosen as
-// Hearthstone's text language; the SoloStone copy has the ones that were installed when it was made.
+// catalog), Data/Win/asset_manifest_<locale>.unity3d (Windows) or Data/OSX/asset_manifest_<locale>.unity3d (macOS), the catalog
+// of its localized asset bundles. Card names and text in the card database (dbf.unity3d) already hold every language. Battle.net
+// installs a language's files when it is chosen as Hearthstone's text language; the SoloStone copy has the ones that were
+// installed when it was made.
 internal static class GameLanguage
 {
     internal const string Default = "enUS";
@@ -29,13 +30,24 @@ internal static class GameLanguage
     internal static bool Known(string locale) => locale != null && names.ContainsKey(locale);
     internal static string Name(string locale) => Known(locale) ? names[locale] : locale;
 
+    private static readonly string[] dataSubdirs = { "Data/Win", "Data/OSX" };
+
+    private static bool SafeExists(Func<string, bool> exists, string path)
+    {
+        try { return exists(path); } catch { return false; }
+    }
+
     // Paths relative to the client folder, '/'-separated, that must exist for the client to run in this locale.
-    internal static string[] RequiredFiles(string locale) => locale == Default
-        ? new[] { "Strings/enUS/GLOBAL.txt" }
-        : new[] { "Strings/" + locale + "/GLOBAL.txt", "Data/Win/asset_manifest_" + locale.ToLowerInvariant() + ".unity3d" };
+    internal static bool IsInstalled(string locale, Func<string, bool> exists)
+    {
+        if (!SafeExists(exists, "Strings/" + locale + "/GLOBAL.txt")) return false;
+        if (locale == Default) return true;
+        string manifest = "asset_manifest_" + locale.ToLowerInvariant() + ".unity3d";
+        return dataSubdirs.Any(dir => SafeExists(exists, dir + "/" + manifest));
+    }
 
     internal static List<string> Installed(Func<string, bool> exists) =>
-        Locales.Where(locale => RequiredFiles(locale).All(path => { try { return exists(path); } catch { return false; } })).ToList();
+        Locales.Where(locale => IsInstalled(locale, exists)).ToList();
 
     internal static List<string> Installed(string clientRoot) =>
         Installed(path => File.Exists(Path.Combine(clientRoot, path.Replace('/', Path.DirectorySeparatorChar))));
