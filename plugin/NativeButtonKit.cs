@@ -202,7 +202,7 @@ internal static class NativeButtonKit
     internal static FitResult Fit(UIBButton button, float widthScale = 1f)
     {
         var result = new FitResult();
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera view = ViewOf(button);
         if (view == null) { result.Detail = "no camera"; return result; }
         Vector3 right = view.transform.right;
         Chrome chrome = Find(button, right);
@@ -231,27 +231,46 @@ internal static class NativeButtonKit
 
     // Fit, failing closed: a clone that is not a 3-slice plate, or whose widening was refused, is not a button we can vouch for. Callers destroy
     // the clone (their Create already does on a throw) and show nothing.
-    internal static FitResult FitOrThrow(UIBButton button, float widthScale = 1f)
+    // One accepted exception (live 2026-12-13, lane 0 Phone UI): the Phone layout's native buttons are single-mesh planks, not 3-slice plates,
+    // so a clone cannot be widened at all. A plank at its NATIVE width (widthScale <= 1) is sound chrome — the label is bounded to the body by
+    // Fit, like the results screen's unsliced NormalButtons — and passes. A wider demand on a plank only passes with `unslicedLabel`: the clone
+    // then keeps its native width and takes the short label instead (the letters, not the plate, give way).
+    internal static FitResult FitOrThrow(UIBButton button, float widthScale = 1f, string unslicedLabel = null)
     {
         FitResult fit = Fit(button, widthScale);
-        if (!fit.Sliced) throw new InvalidOperationException(button.name + " is not a 3-slice plate (" + fit.Detail + ")");
+        if (!fit.Sliced)
+        {
+            if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
+            if (widthScale <= 1.0001f) return fit;
+            if (unslicedLabel == null) throw new InvalidOperationException(button.name + " is not a 3-slice plate (" + fit.Detail + ")");
+            button.SetText(unslicedLabel);
+            fit = Fit(button, 1f);
+            if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
+            return fit;
+        }
         if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
         if (widthScale > 1.0001f && !fit.Widened) throw new InvalidOperationException(button.name + " was not widened");
         return fit;
     }
 
     // Distance from the hit body's edge to the art's edge (screen pixels) of a plate: what a layout must keep clear on top of the hit rect (the frame
-    // art reaches about 36 px past the body on each side at 1080p). Null until the plate has an on-screen body and art.
+    // art reaches about 36 px past the body on each side at 1080p). Null until the plate has an on-screen body and art. A plank whose collider is
+    // wider than its art (the Phone layout's planks: the collection Done measures art 417 px over a 457 px body) clamps to 0: nothing reaches past
+    // the hit rect, so there is nothing extra to keep clear.
     internal static FrameMargin? FrameMarginOf(UIBButton button)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera view = ViewOf(button);
         if (view == null) return null;
         ButtonChromeRules.Facts facts = Measure(button, view, null);
         if (!facts.Art.HasValue || !facts.Body.HasValue) return null;
         DeckRect art = facts.Art.Value, body = facts.Body.Value;
-        var margin = new FrameMargin(body.X - art.X, art.X + art.Width - (body.X + body.Width), (art.Height - body.Height) / 2);
+        var margin = new FrameMargin(Math.Max(0, body.X - art.X), Math.Max(0, art.X + art.Width - (body.X + body.Width)), Math.Max(0, (art.Height - body.Height) / 2));
         return margin.Left >= 0 && margin.Right >= 0 && margin.Vertical >= 0 ? margin : (FrameMargin?)null;
     }
+
+    // The camera that actually renders this button's screen: overlay ownership first (under the Phone layout the shared UI camera the layer mask
+    // finds projects overlay content outside the physical screen), the layer's first camera otherwise.
+    private static Camera ViewOf(UIBButton button) => NativeUiTree.CameraOf(button.gameObject);
 
     // Text box = LabelFillShare of the cream window (of the body for a button without slices): UberText ResizeToFit then keeps every letter
     // inside it. The box is resized to exactly that, wider or narrower than the clone's own.
@@ -382,7 +401,7 @@ internal static class NativeButtonKit
             var one = new JsonNode { { "name", button.name }, { "custom", custom }, { "fitted", marker == null ? null : marker.Result } };
             try
             {
-                Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+                Camera view = ViewOf(button);
                 if (view == null) { one["error"] = "no camera"; list.Add(one); continue; }
                 var meshes = dump ? new List<JsonNode>() : null;
                 var facts = Measure(button, view, meshes);

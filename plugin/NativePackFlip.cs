@@ -80,7 +80,7 @@ internal static class NativePackFlip
         cards = list.Cast<PackOpeningCard>().Where(card => card != null && card.gameObject.activeInHierarchy).ToArray();
         foreach (var card in cards)
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << card.gameObject.layer);
+            Camera view = NativeUiTree.CameraOf(card.gameObject);
             float x = view != null ? view.WorldToScreenPoint(card.transform.position).x : card.transform.position.x;
             states.Add(new PackFlipCard(card.IsReady() && card.IsRevealEnabled() && card.IsInputEnabled(), card.IsRevealed(), x));
         }
@@ -117,7 +117,7 @@ internal static class NativePackFlip
             ProfileFormKit.SetLayer(clone.gameObject, 19);
             clone.ClearEventListeners();
             clone.SetText(PackFlipText.ButtonLabel);
-            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window; not a 3-slice plate: no button
+            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window (a Phone plank keeps its native width)
             clone.gameObject.SetActive(false);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -131,12 +131,13 @@ internal static class NativePackFlip
         }
     }
 
-    // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera.
+    // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera (overlay-aware: under the Phone
+    // layout the layer's first camera is not the one that renders the canvas).
     private static bool Place(PackOpening pack)
     {
         UIBButton back = pack.m_BackButton;
         if (back == null) throw new InvalidOperationException("Back button missing");
-        Camera ui = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera ui = NativeUiTree.CameraOf(button.gameObject);
         if (ui == null) return false;
         float depth = ui.WorldToScreenPoint(back.transform.position).z;
         if (depth <= 0) return false;

@@ -87,11 +87,19 @@ internal struct FrameMargin
 // reaches FrameMargin past the body (about 36 px at 1080p), so a plate that clears Play by body can still sit on Play's artwork. Play is a round
 // button: its rect's inscribed ellipse is the obstacle for the art; My Collection and REMATCH are checked by body. The first step that is clear
 // is used; none means no button. Decided from the live rects every frame and only answered while Play's rect is known.
+//
+// Phone layout (live 2026-12-13, lane 0, 1280x720-normalized): Back is a big plank at the BOTTOM LEFT [3,624 154x93], My Collection sits beside
+// it [467,648], and everything above the bottom bar is the deck pages (down to y=581) plus a vertical deck column on the right (x=973..1260,
+// its last tile hanging past the bottom edge), so no step above Back is free and the far right is the deck column too. The one clean slot is
+// BESIDE Back, in the gap before My Collection — the same slot NativeRematchUI's Phone REMATCH takes. With `screen` set (the Phone layout) this
+// layout offers only that slot, slot 5; REMATCH occupies it while it shows, so at most one of the two buttons is up, and the Guide's fail-closed
+// "no free slot" answers the conflict (the REMATCH offer is transient, the Guide also opens from the deck builder).
 internal static class DeckGuideLayout
 {
     internal const int MaxSlots = 4;
+    internal const int PhoneSlot = 5;
     internal const float GapShare = .25f, MarginShare = .05f;
-    internal static DeckRect? Place(DeckRect back, FrameMargin frame, DeckRect? play, IEnumerable<DeckRect> others, out int slot)
+    internal static DeckRect? Place(DeckRect back, FrameMargin frame, DeckRect? play, IEnumerable<DeckRect> others, out int slot, DeckRect? screen = null)
     {
         slot = 0;
         if (back.Width <= 0 || back.Height <= 0 || !play.HasValue || play.Value.Width <= 0 || play.Value.Height <= 0) return null;
@@ -99,18 +107,32 @@ internal static class DeckGuideLayout
         var obstacles = others.Where(rect => rect.Width > 0 && rect.Height > 0).ToArray();
         DeckRect ring = play.Value;
         float cx = ring.X + ring.Width / 2, cy = ring.Y + ring.Height / 2, reach = Math.Min(ring.Width, ring.Height) / 2 + margin;
-        for (int step = 1; step <= MaxSlots; step++)
-        {
-            var plate = new DeckRect(back.X, back.Y + step * back.Height * (1 + GapShare), back.Width, back.Height);
-            // The art's nearest point to Play's centre must be outside the ring.
-            float nearX = Math.Max(plate.X - frame.Left, Math.Min(cx, plate.X + plate.Width + frame.Right));
-            float nearY = Math.Max(plate.Y - frame.Vertical, Math.Min(cy, plate.Y + plate.Height + frame.Vertical));
-            if ((nearX - cx) * (nearX - cx) + (nearY - cy) * (nearY - cy) < reach * reach) continue;
-            var padded = new DeckRect(plate.X - margin, plate.Y - margin, plate.Width + 2 * margin, plate.Height + 2 * margin);
-            if (obstacles.Any(rect => OptionsPaceLayout.Overlap(padded, rect))) continue;
-            slot = step;
-            return plate;
-        }
-        return null;
+        // The Phone layout (`screen` set) never tries the steps above Back: that space belongs to the deck pages, and those tiles are not
+        // per-frame obstacles (deciding against them would mean walking every deck box each frame). It answers its one bottom-bar slot only.
+        if (!screen.HasValue)
+            for (int step = 1; step <= MaxSlots; step++)
+            {
+                var plate = new DeckRect(back.X, back.Y + step * back.Height * (1 + GapShare), back.Width, back.Height);
+                if (!Clear(plate, frame, cx, cy, reach, margin, obstacles)) continue;
+                slot = step;
+                return plate;
+            }
+        // The Phone slot: beside Back, in the bottom bar's gap before My Collection (and inside the screen).
+        if (!screen.HasValue) return null;
+        var beside = new DeckRect(back.X + back.Width * (1 + GapShare), back.Y, back.Width, back.Height);
+        if (beside.X + beside.Width + frame.Right > screen.Value.X + screen.Value.Width) return null;
+        if (!Clear(beside, frame, cx, cy, reach, margin, obstacles)) return null;
+        slot = PhoneSlot;
+        return beside;
+    }
+
+    private static bool Clear(DeckRect plate, FrameMargin frame, float cx, float cy, float reach, float margin, DeckRect[] obstacles)
+    {
+        // The art's nearest point to Play's centre must be outside the ring.
+        float nearX = Math.Max(plate.X - frame.Left, Math.Min(cx, plate.X + plate.Width + frame.Right));
+        float nearY = Math.Max(plate.Y - frame.Vertical, Math.Min(cy, plate.Y + plate.Height + frame.Vertical));
+        if ((nearX - cx) * (nearX - cx) + (nearY - cy) * (nearY - cy) < reach * reach) return false;
+        var padded = new DeckRect(plate.X - margin, plate.Y - margin, plate.Width + 2 * margin, plate.Height + 2 * margin);
+        return !obstacles.Any(rect => OptionsPaceLayout.Overlap(padded, rect));
     }
 }

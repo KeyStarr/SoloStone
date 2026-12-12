@@ -487,6 +487,12 @@ internal static class NativeUiTree
         }
         return camera;
     }
+
+    // The camera one control's screen rect must be read through: overlay ownership first, the layer's first camera otherwise. Under the Phone
+    // layout the first camera the UI layer mask finds is not the one that renders the phone canvas, so controls measured through it land outside
+    // the physical screen (live 2026-12-13, lane 0 Phone: the picker's Play collider read 3012..3534 px of a 2560 px screen this way).
+    internal static Camera CameraOf(GameObject gameObject) =>
+        gameObject == null ? null : ProjectionCamera(gameObject, new Dictionary<int, Camera>());
 #if !SOLOSTONE_RELEASE
 
     private static void Project(UiElement item, List<Bounds> boxes, Camera camera, out Rect pixels, CameraOverridePass renderPass = null)

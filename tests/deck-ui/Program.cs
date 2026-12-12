@@ -262,6 +262,53 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
     Check(DeckGuideLayout.Place(new DeckRect(0, 0, 0, 0), frame, play, new DeckRect[0], out int noBack) == null && noBack == 0, "Back without a rect: no button " + label);
 }
 
+// Phone picker (live 2026-12-13, lane 0, UI Mode Phone, `hslive ui` on the 2560x1440 screen, 1280x720-normalized, top-left origin as
+// captured): Back is a big plank bottom left @3,624 154x93; My Collection @467,648 336x73; Play @908,516 206x196; the deck pages run down to
+// y=581 (three columns from x=137) and a vertical deck column x=973..1260 reaches past the bottom edge; the format popup @1172,9 and the page
+// arrows @1183,292 sit on the right. Everything above the bottom bar is the deck lists, so the phone layout answers ONE slot: beside Back in
+// the gap before My Collection (DeckGuideLayout.PhoneSlot), which the phone REMATCH takes first (NativeRematchUI.Place's beside offset).
+{
+    DeckRect Box(float left, float top, float width, float height) => new DeckRect(left, 720 - top - height, width, height);
+    var back = Box(3, 624, 154, 93);
+    var play = Box(908, 516, 206, 196);
+    var collection = Box(467, 648, 336, 73);
+    var phoneScreen = new DeckRect(0, 0, 1280, 720);
+    // A plank's collider can be wider than its art (the phone Done measured 457 px of body over 417 px of art), so its frame margin clamps to 0.
+    var plank = new FrameMargin(0, 0, 0);
+    var rematch = new DeckRect(back.X + back.Width * (1 + DeckGuideLayout.GapShare), back.Y, back.Width, back.Height);
+    Check(Math.Abs(rematch.X - 195.5f) < .01f && Math.Abs(rematch.Y - back.Y) < .01f, "the phone REMATCH sits beside Back, same row");
+    Check(!OptionsPaceLayout.Overlap(rematch, collection) && !OptionsPaceLayout.Overlap(rematch, back) && !OptionsPaceLayout.Overlap(rematch, play),
+        "the phone REMATCH slot clears My Collection, Back and Play");
+    // The Guide alone takes the beside slot; with REMATCH up it has no slot and stays hidden (fail closed, REMATCH wins the one free spot).
+    var guide = DeckGuideLayout.Place(back, plank, play, new[] { collection }, out int guideSlot, phoneScreen);
+    Check(guide.HasValue && guideSlot == DeckGuideLayout.PhoneSlot, "the phone Guide takes the beside slot when REMATCH is down");
+    Check(Math.Abs(guide!.Value.X - rematch.X) < .01f && Math.Abs(guide.Value.Y - rematch.Y) < .01f && guide.Value.Width == back.Width && guide.Value.Height == back.Height,
+        "the phone Guide is Back's own size in the beside slot");
+    Check(DeckGuideLayout.Place(back, plank, play, new[] { collection, rematch }, out int taken, phoneScreen) == null && taken == 0,
+        "with REMATCH up there is no phone Guide slot: no button");
+    Check(DeckGuideLayout.Place(back, plank, play, new DeckRect[0], out int noCollection, phoneScreen) != null && noCollection == DeckGuideLayout.PhoneSlot,
+        "a missing My Collection rect (not active) does not block the phone slot");
+    Check(DeckGuideLayout.Place(back, plank, play, new[] { rematch, new DeckRect(300, 0, 200, 720) }, out int crowded, phoneScreen) == null && crowded == 0,
+        "a phone bottom bar that leaves no gap means no button");
+    // The phone layout never walks the desktop steps above Back (that space is the deck pages', and their tiles are not obstacles here).
+    var wide = DeckGuideLayout.Place(back, plank, play, new DeckRect[0], out int wideSlot, phoneScreen);
+    Check(wide.HasValue && wideSlot == DeckGuideLayout.PhoneSlot && Math.Abs(wide.Value.X - rematch.X) < .01f,
+        "even with nothing else listed the phone Guide stays in the bottom bar, never above Back");
+    // Play's ring still guards the phone slot: a Play whose ring covers the beside slot blocks it.
+    Check(DeckGuideLayout.Place(back, plank, new DeckRect(150, 0, 400, 200), new[] { collection }, out int ringTaken, phoneScreen) == null && ringTaken == 0,
+        "a Play plate over the beside slot means no button");
+    // The record line (a label, not a control): on the phone it anchors on My Collection and lands in the free band between the deck pages
+    // (down to y=139 from the bottom) and the bottom bar, clear of the REMATCH slot and the deck tiles.
+    var recordAnchor = collection;
+    var tiles = new[] { Box(137, 433, 321, 148), Box(476, 433, 317, 148), Box(810, 433, 320, 148), Box(973, 532, 287, 133) };
+    var record = DeckRecordLayout.Place(recordAnchor, 180, 24, 1280, 720, tiles.Concat(new[] { back, rematch, play }), out int recordSlot);
+    Check(record.HasValue && recordSlot == DeckRecordLayout.Above, "the phone record line sits above My Collection");
+    Check(record!.Value.Y >= collection.Y + collection.Height && record.Value.Y + record.Value.Height <= 139, "the phone record line stays between the bottom bar and the deck pages");
+    Check(!tiles.Concat(new[] { back, rematch, play, collection }).Any(rect => OptionsPaceLayout.Overlap(
+        new DeckRect(record.Value.X - 6, record.Value.Y - 6, record.Value.Width + 12, record.Value.Height + 12), rect)),
+        "the phone record line clears the deck tiles, the bottom bar and the REMATCH slot");
+}
+
 // Native button chrome (ButtonChromeRules): the numbers are the retail Back button and the old Deck Guide clone as `hslive buttons` measured them at
 // 1920x1080 on 2026-11-05 (Back: plate 1541.2..1636.7, caps 20.5 and 20.8 px, "Back" 58.7 px wide; Deck Guide: root scaled 1.08 in x, label 90.6 px).
 {

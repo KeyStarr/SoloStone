@@ -16,6 +16,8 @@ internal static class NativeRematchUI
     internal const string Id = "picker.rematch";
     // Gap between Back and REMATCH as a share of Back's on-screen height.
     internal const float GapShare = 0.25f;
+    private static readonly System.Reflection.FieldInfo PlayField =
+        (System.Reflection.FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
     private static readonly LocalRematchRequest queued = new LocalRematchRequest();
     private static ManualLogSource log;
     private static UIBButton button;
@@ -84,6 +86,11 @@ internal static class NativeRematchUI
             button.gameObject.SetActive(true);
             button.SetText(Label);   // in case the cloned label re-localized while hidden
         }
+        else if (UniversalInputManager.UsePhoneUI && Touches(tray))
+        {
+            // The Phone slot is beside Back in the bottom bar; the plan is checked per frame once it has been live a frame, like the Guide's.
+            throw new InvalidOperationException("REMATCH button overlaps a picker control at the Phone slot");
+        }
         Log("shown npc=" + offer.Npc.Id + ";deck=" + offer.Deck.Id
             + ";rating=" + offer.Rating.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
     }
@@ -115,7 +122,7 @@ internal static class NativeRematchUI
 
     internal static bool OnScreen(UIBButton back)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << back.gameObject.layer);
+        Camera camera = NativeUiTree.CameraOf(back.gameObject);
         return camera != null && ScreenRect(camera, back.gameObject).height > 0;
     }
 
@@ -148,7 +155,7 @@ internal static class NativeRematchUI
             clone.name = "SoloStoneRematchButton";
             clone.ClearEventListeners();
             clone.SetText(Label);
-            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window; not a 3-slice plate: no button
+            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window (a Phone plank keeps its native width)
             NativeButtonTint.Apply(clone, NativeButtonTint.Tint.Red);
             clone.gameObject.SetActive(true);
             clone.SetEnabled(true);
@@ -163,19 +170,47 @@ internal static class NativeRematchUI
         }
     }
 
-    // Directly above Back, one Back height plus a gap. A sibling of Back with a fixed local offset, so it follows the tray as it
-    // slides without per-frame work.
+    // Desktop: directly above Back, one Back height plus a gap. Phone: directly BESIDE Back (one Back width plus the same share of it to the
+    // right) — the phone picker's bottom bar is the only strip clear of the deck pages above it, and its steps above Back are the deck grid
+    // (live 2026-12-13, lane 0 Phone: Back [3,624 154x93], My Collection [467,648], the deck pages down to y=581 and a vertical deck column
+    // x=973..1260 on the right, 1280x720-normalized). A sibling of Back with a fixed local offset, so it follows the tray as it slides without
+    // per-frame work.
     private static bool Place(UIBButton back)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << back.gameObject.layer);
+        Camera camera = NativeUiTree.CameraOf(back.gameObject);
         Rect rect = camera == null ? Rect.zero : ScreenRect(camera, back.gameObject);
         if (rect.height <= 0) return false;
         Vector3 from = camera.WorldToScreenPoint(back.transform.position);
-        Vector3 world = camera.ScreenToWorldPoint(from + new Vector3(0, rect.height * (1 + GapShare), 0));
+        Vector3 move = UniversalInputManager.UsePhoneUI
+            ? new Vector3(rect.width * (1 + GapShare), 0, 0)
+            : new Vector3(0, rect.height * (1 + GapShare), 0);
+        Vector3 world = camera.ScreenToWorldPoint(from + move);
         button.transform.localRotation = back.transform.localRotation;
         button.transform.localScale = back.transform.localScale;
         button.transform.position = world;
         return true;
+    }
+
+    // The Phone slot must clear the picker's own bottom-bar controls (checked once the button has been active a frame).
+    private static bool Touches(DeckPickerTrayDisplay tray)
+    {
+        Camera camera = NativeUiTree.CameraOf(button.gameObject);
+        DeckRect? mine = camera == null ? null : RectOf(camera, button);
+        if (mine == null) return false;
+        foreach (var other in new Component[] { tray.m_backButton, tray.m_collectionButton })
+        {
+            DeckRect? rect = RectOf(camera, other);
+            if (rect != null && OptionsPaceLayout.Overlap(mine.Value, rect.Value)) return true;
+        }
+        DeckRect? play = RectOf(camera, PlayField?.GetValue(tray) as Component);
+        return play != null && OptionsPaceLayout.Overlap(mine.Value, play.Value);
+    }
+
+    private static DeckRect? RectOf(Camera camera, Component control)
+    {
+        if (control == null || !control.gameObject.activeInHierarchy) return null;
+        Rect rect = ScreenRect(camera, control.gameObject);
+        return rect.height > 0 && rect.width > 0 ? new DeckRect(rect.x, rect.y, rect.width, rect.height) : (DeckRect?)null;
     }
 
     internal static Rect ScreenRect(Camera camera, GameObject root)

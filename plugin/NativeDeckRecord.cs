@@ -219,7 +219,7 @@ internal static class NativeDeckRecord
         lastAnchor = lastRect = null; decided = false; decidedPlaced = false;
     }
 
-    private static Camera CameraOf(GameObject go) => go == null ? null : CameraUtils.FindFirstByLayerMask(1 << go.layer);
+    private static Camera CameraOf(GameObject go) => NativeUiTree.CameraOf(go);
 
     // Screen rect of a control (colliders), bottom-left origin; null when missing, inactive or without bounds.
     private static DeckRect? RectOf(object control)
@@ -309,7 +309,10 @@ internal static class NativeDeckRecord
         if (at.localScale != scale) at.localScale = scale;
         at.position = from.position; at.rotation = from.rotation;
         Camera camera = CameraOf(name.gameObject);
-        DeckRect? anchor = TextRect(name), mine = TextRect(cloneText);
+        // Desktop anchors on the hero name's own text. The Phone picker's hero name lives past the right edge of the physical screen (the phone
+        // canvas is wider than it, live 2026-12-13: [3052,559] of a 2560 px screen), so the line anchors on My Collection instead and
+        // DeckRecordLayout's "above" slot puts it in the free band between the deck pages (down to y=581) and the bottom bar.
+        DeckRect? anchor = UniversalInputManager.UsePhoneUI ? RectOf(tray.m_collectionButton) : TextRect(name), mine = TextRect(cloneText);
         if (camera == null || anchor == null || mine == null) { slot = 0; reason = "bounds unknown"; return false; }
         lastAnchor = anchor;
         var obstacles = Obstacles(tray);

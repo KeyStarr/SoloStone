@@ -159,12 +159,16 @@ internal static class NativeDeckPickerGuide
         return rect.height > 0 && rect.width > 0 ? new DeckRect(rect.x, rect.y, rect.width, rect.height) : (DeckRect?)null;
     }
 
-    // The first free step above Back, right-aligned with it (DeckGuideLayout), recomputed each frame and moved as a sibling of Back by the
-    // plate centre's offset from Back's centre. -1, with the reason in `reason`, until Back and Play have on-screen rects, or when no step is
-    // free (a warning with the rects is logged once per deck, and there is no button).
+    // The camera that renders the picker's controls: overlay ownership first. Under the Phone layout the first camera the UI layer mask finds
+    // projects the tray outside the physical screen (live 2026-12-13: Play read 3012..3534 px of a 2560 px screen that way).
+    private static Camera CameraOf(Component control) => NativeUiTree.CameraOf(control.gameObject);
+
+    // The first free step above Back (Desktop), or Back's beside-slot in the bottom bar (Phone), right-aligned per plan (DeckGuideLayout),
+    // recomputed each frame and moved as a sibling of Back by the plate centre's offset from Back's centre. -1, with the reason in `reason`,
+    // until Back and Play have on-screen rects, or when no slot is free (a warning with the rects is logged once per deck, and there is no button).
     private static int Place(DeckPickerTrayDisplay tray, UIBButton back, DeckRecipe guide)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << back.gameObject.layer);
+        Camera camera = CameraOf(back);
         DeckRect? backRect = camera == null ? null : RectOf(camera, back);
         if (backRect == null) { slot = 0; reason = "back unknown"; return -1; }
         DeckRect? play = RectOf(camera, PlayField?.GetValue(tray) as Component);
@@ -179,7 +183,8 @@ internal static class NativeDeckPickerGuide
         }
         FrameMargin? frame = NativeButtonKit.FrameMarginOf(back);
         if (frame == null) { slot = 0; reason = "back art unknown"; return -1; }
-        DeckRect? plate = DeckGuideLayout.Place(backRect.Value, frame.Value, play, others, out int step);
+        DeckRect? screen = UniversalInputManager.UsePhoneUI ? new DeckRect(0, 0, Screen.width, Screen.height) : (DeckRect?)null;
+        DeckRect? plate = DeckGuideLayout.Place(backRect.Value, frame.Value, play, others, out int step, screen);
         if (plate == null)
         {
             slot = 0; reason = "no free slot";
@@ -207,7 +212,7 @@ internal static class NativeDeckPickerGuide
     // True when the shown clone's own bounds touch Play, My Collection or REMATCH (checked once it has been active a frame).
     private static bool Touches(DeckPickerTrayDisplay tray)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera camera = CameraOf(button);
         DeckRect? mine = camera == null ? null : RectOf(camera, button);
         if (mine == null) return false;
         foreach (var other in new Component[] { PlayField?.GetValue(tray) as Component, tray.m_collectionButton, NativeRematchUI.Button })
@@ -262,7 +267,7 @@ internal static class NativeDeckPickerGuide
             DeckRecipe guide = selected == null ? null : GuideFor(selected.ID);
             node["hasGuide"] = guide != null; node["guideId"] = guide?.Id; node["guideName"] = guide?.Name;
             if (Button == null || tray == null) return node;
-            Camera camera = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+            Camera camera = CameraOf(button);
             if (camera == null) return node;
             Rect mine = NativeRematchUI.ScreenRect(camera, button.gameObject);
             node["rect"] = TestControlProtocol.List(new object[] { mine.x, mine.y, mine.width, mine.height });

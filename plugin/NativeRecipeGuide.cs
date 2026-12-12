@@ -34,10 +34,12 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 button.ClearEventListeners();
                 button.BubbleUpEvent = "";
                 button.SetText("Recipe guide");
-                camera = CameraUtils.FindFirstByLayerMask(1 << source.gameObject.layer)
+                camera = NativeUiTree.CameraOf(source.gameObject)
                     ?? throw new InvalidOperationException("Native guide button camera unavailable.");
                 // 1.4x the Done plate: the centre slices stretch and the end caps stay native (a root x-scale stretched the rivet caps 40%).
-                NativeButtonKit.FitOrThrow(button, 1.4f);
+                // The Phone builder's Done is a single-mesh plank (live 2026-12-13: unsliced, 112x49 of 1280x720), which cannot be widened at
+                // all, so the clone keeps its native width and the short "Guide" label instead (the picker's Deck Guide uses the same label).
+                NativeButtonKit.FitOrThrow(button, 1.4f, "Guide");
                 button.SetEnabled(true);
                 button.AddEventListener(UIEventType.RELEASE, _ => {
                     var current = NativeUIProbe.CurrentRecipeGuide(owner);
@@ -46,10 +48,13 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
             }
             if (button != null)
             {
-                // Anchor above the page, clear of the tray's card counter and native Back.
+                // Desktop anchors above the page at the top centre, clear of the tray's card counter and native Back. The Phone collection's
+                // top bar owns the centre and left of the top strip (class header x133..415, filters x474..669, crafting x577..765 of 1280,
+                // live 2026-12-13) and the deck tray's header tooltip x997..1181, so the button anchors between them, right of the crafting
+                // button and left of the tray header.
                 var screen = camera.WorldToScreenPoint(source.transform.position);
-                screen.x = Screen.width * 0.5f;
-                screen.y = Screen.height * 0.965f;
+                if (UniversalInputManager.UsePhoneUI) { screen.x = Screen.width * 0.70f; screen.y = Screen.height * 0.905f; }
+                else { screen.x = Screen.width * 0.5f; screen.y = Screen.height * 0.965f; }
                 button.transform.position = camera.ScreenToWorldPoint(screen);
                 button.gameObject.SetActive(recipe != null && !showing
                     && UniversalInputManager.Get()?.IsDialogActive() != true);
