@@ -899,7 +899,10 @@ public sealed partial class LocalProfile : IDisposable
                 if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Classic && !FairPackRules.IsKnown(FairPackRules.Classic))
                     CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
                 var reward = PendingRewardPresentation;
-                if (reward != null && (reward.Mode == CasualRules.ClassicRanked || reward.Mode == CasualRules.ClassicMode) && !FairPackRules.IsKnown(FairPackRules.Classic))
+                // A missing Classic catalog cannot render the Arena pack preview. Clear only the match
+                // presentation, leaving the paid run and its chest intact until Classic returns.
+                if (reward != null && (reward.Mode == CasualRules.ClassicRanked || reward.Mode == CasualRules.ClassicMode
+                    || reward.ArenaMode == ArenaMode.Classic) && !FairPackRules.IsKnown(FairPackRules.Classic))
                     AcknowledgeRewardPresentation(reward.Id);
                 if (data.Pending == null && data.LadderCalibration == null && LegacyPrefix(data) > 0) {
                     var next = Snapshot();

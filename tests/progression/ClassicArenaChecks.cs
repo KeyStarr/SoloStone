@@ -60,6 +60,21 @@ internal static class ClassicArenaChecks
         return profile.BeginLaunch(key, NpcDeck, seed, Npc, NpcDeck, 1300, context, ArenaRules.Mode, _ => { });
     }
 
+    internal static void StageInterruptedResult(LocalProfile profile)
+    {
+        Fund(profile);
+        Ok(new ArenaService(profile, () => true).Begin("keep-regular"));
+        var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
+        Ok(classic.Begin("recover-classic"));
+        Ok(classic.Choose(0, 0));
+        for (int slot = 1; slot <= 30; slot++) Ok(classic.Choose(slot, 0));
+        profile.CommitChange(next => { next.ClassicArenaRun.Losses = 2; return true; });
+        var match = Start(profile);
+        profile.Settle(match.Id, "Lost", 8, false);
+        Check(profile.ArenaModeOnStartup == ArenaMode.Classic && classic.View().Phase == ArenaPhase.RewardPending,
+            "a terminal result should resume its Classic chest when supported");
+    }
+
     private static void Run(string root)
     {
         string path = Path.Combine(root, "classic-run.xml");
