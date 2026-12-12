@@ -150,6 +150,8 @@ namespace SabberStoneCore.Enchants
                 case GameTag.CANT_BE_TARGETED_BY_SPELLS: _data[2] += delta; break;
                 case GameTag.CANNOT_ATTACK_HEROES when Type == CardType.HERO: _data[4] += delta; break;
                 case GameTag.HEALTH_MINIMUM: break;
+                // Presentation flags live only in the SET list; the entity indexer reads them from there.
+                case GameTag.LUNAHIGHLIGHTHINT: break;
                 default: this[tag] += delta; break;
             }
         }
@@ -342,6 +344,9 @@ namespace SabberStoneCore.Enchants
 						return CannotAttackHeroes ? 1 : 0;
 					case GameTag.HEROPOWER_DAMAGE:
 						return HeroPowerDamage;
+					// Hand glow flags: stored as SET effects, surfaced as 0/1 regardless of source count.
+					case GameTag.LUNAHIGHLIGHTHINT:
+						return SetValue(_setEffects, t) > 0 ? 1 : 0;
 					default:
 						return 0;
 				}

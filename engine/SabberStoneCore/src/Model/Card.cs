@@ -1216,85 +1216,14 @@ namespace SabberStoneCore.Model
             return result;
         }
 
-		public static Card CreateZombeastCard(in Card firstCard, in Card secondCard, bool modifyTags, bool eventReward = false)
-        {
-            if (eventReward)
-            {
-                var result = Actions.GeneratedDefinitionRules.Creation(firstCard, secondCard);
-                var template = Cards.FromId("ICC_828t");
-                result.Tags[GameTag.CLASS] = template[GameTag.CLASS];
-                result.Tags[GameTag.CARD_SET] = template[GameTag.CARD_SET];
-                result.Tags[GameTag.CARDRACE] = (int)Race.UNDEAD;
-                foreach (var tag in AdditionalRaceTags.Keys) result.Tags.Remove(tag);
-                result.Tags[AdditionalRaceTags.First(x => x.Value == Race.BEAST).Key] = 1;
-                result.Tags[GameTag.OVERRIDECARDNAME] = 46119;
-                var raw = result.Tags.Select(x => new Tag(x.Key, x.Value)).Concat(new[] {
-                    new Tag(GameTag.CARDNAME, "Zombeast"), new Tag(GameTag.CARDTEXT, result.Text) }).ToArray();
-                var beast = new Card("ICC_828t", 46119, raw, new Dictionary<PlayReq,int>(result.PlayRequirements),
-                    result.Entourage, result.RefTags.Select(x => new Tag(x.Key,x.Value)).ToArray(), preserveText:true);
-                beast.Power = result.Power; beast.Implemented = true; beast.ExcludeFromLegacyRandomPools = true;
-                beast.Dormant = result.Dormant; // Unpinned (owner ruling 2026-11-18, #181): Creation carries a Dormant part's definition.
-                beast.UseGeneratedTargeting();
-                return beast;
-            }
-            Card zombeast = firstCard.Clone();
-			zombeast.Dormant = firstCard.Dormant ?? secondCard.Dormant; // Unpinned (owner ruling 2026-11-18, #181): the first part's Dormant by clone, else the second's.
-			zombeast.ATK += secondCard.ATK;
-			zombeast.Health += secondCard.Health;
-			zombeast.Cost += secondCard.Cost;
-			zombeast.Taunt = secondCard.Taunt;
-			zombeast.Poisonous = secondCard.Poisonous;
-			zombeast.Stealth = secondCard.Stealth;
-			zombeast.Windfury = secondCard.Windfury;
-			zombeast.Charge = secondCard.Charge;
-			zombeast.LifeSteal = secondCard.LifeSteal;
-			zombeast.CantBeTargetedBySpells = secondCard.CantBeTargetedBySpells;
-			zombeast.Rush = secondCard.Rush;
-			zombeast.Echo = secondCard.Echo;
-			zombeast.Name = "Zombeast";
-			zombeast.Text = secondCard.Text + "\n" + zombeast.Text;
-
-			zombeast.Tags.Add(GameTag.MODULAR_ENTITY_PART_1, firstCard.AssetId);
-			zombeast.Tags.Add(GameTag.MODULAR_ENTITY_PART_2, secondCard.AssetId);
-
-			if (modifyTags)
-			{
-				zombeast.Tags[GameTag.ATK] += secondCard[GameTag.ATK];
-				zombeast.Tags[GameTag.HEALTH] += secondCard[GameTag.HEALTH];
-				zombeast.Tags[GameTag.COST] += secondCard[GameTag.COST];
-				if (secondCard.Tags.ContainsKey(GameTag.TAUNT))
-					zombeast.Tags[GameTag.TAUNT] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.POISONOUS))
-					zombeast.Tags[GameTag.POISONOUS] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.STEALTH))
-					zombeast.Tags[GameTag.STEALTH] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.WINDFURY))
-					zombeast.Tags[GameTag.WINDFURY] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.CHARGE))
-					zombeast.Tags[GameTag.CHARGE] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.LIFESTEAL))
-					zombeast.Tags[GameTag.LIFESTEAL] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.CANT_BE_TARGETED_BY_HERO_POWERS))
-					zombeast.Tags[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.CANT_BE_TARGETED_BY_SPELLS))
-					zombeast.Tags[GameTag.CANT_BE_TARGETED_BY_SPELLS] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.RUSH))
-					zombeast.Tags[GameTag.RUSH] = 1;
-				if (secondCard.Tags.ContainsKey(GameTag.ECHO))
-					zombeast.Tags[GameTag.ECHO] = 1;
-
-				// OVERRIDECARDNAME: 46119
-				// OVERRIDECARDTEXTBUILDER: 14
-				// RARITY: INVALID;
-			}
-
-			return zombeast;
-		}
+		public static Card CreateZombeastCard(Card firstCard, Card secondCard, bool eventReward = false)
+			=> Actions.GeneratedDefinitionRules.Zombeast(firstCard, secondCard, eventReward);
 
 		public static Card CreateKazakusPotion(in Card firstCard, in Card secondCard, in Card thirdCard, bool modifyTags)
 		{
 			// TODO: Use placeholders
 			Card potion = firstCard.Clone();
+			potion.PlayRequirements = new Dictionary<PlayReq, int>(firstCard.PlayRequirements);
 			potion.ConsumesHistory = firstCard.ConsumesHistory || secondCard.ConsumesHistory || thirdCard.ConsumesHistory;
 
 			potion.Text = secondCard.Text + "\n" + thirdCard.Text;
@@ -1314,7 +1243,7 @@ namespace SabberStoneCore.Model
 
 		public static Card GetTigerCard(int value, bool modifyTags)
 		{
-			Card instance = Cards.FromId("TRL_309t");
+			Card instance = Cards.FromId("TRL_309t").Clone();
 			instance.ATK = value;
 			instance.Health = value;
 			if (modifyTags)

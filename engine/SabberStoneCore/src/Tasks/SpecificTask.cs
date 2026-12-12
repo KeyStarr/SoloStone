@@ -329,12 +329,15 @@ namespace SabberStoneCore.Tasks
 				{
 					lock (locker)
 					{
-						var dic = new Dictionary<Rarity, Card[]>(4);
-						dic.Add(Rarity.COMMON, LegacyGenerationV1.Get("Ungoro/COMMON").ToArray());
-						dic.Add(Rarity.RARE, LegacyGenerationV1.Get("Ungoro/RARE").ToArray());
-						dic.Add(Rarity.EPIC, LegacyGenerationV1.Get("Ungoro/EPIC").ToArray());
-						dic.Add(Rarity.LEGENDARY, LegacyGenerationV1.Get("Ungoro/LEGENDARY").ToArray());
-						_ungoroPackMemory = new ReadOnlyDictionary<Rarity, Card[]>(dic);
+						if (_ungoroPackMemory == null)
+						{
+							var dic = new Dictionary<Rarity, Card[]>(4);
+							dic.Add(Rarity.COMMON, LegacyGenerationV1.Get("Ungoro/COMMON").ToArray());
+							dic.Add(Rarity.RARE, LegacyGenerationV1.Get("Ungoro/RARE").ToArray());
+							dic.Add(Rarity.EPIC, LegacyGenerationV1.Get("Ungoro/EPIC").ToArray());
+							dic.Add(Rarity.LEGENDARY, LegacyGenerationV1.Get("Ungoro/LEGENDARY").ToArray());
+							_ungoroPackMemory = new ReadOnlyDictionary<Rarity, Card[]>(dic);
+						}
 					}
 				}
 
@@ -366,7 +369,7 @@ namespace SabberStoneCore.Tasks
 
 				g.OnRandomHappened(true);
 			});
-		private static ReadOnlyDictionary<Rarity, Card[]> _ungoroPackMemory;
+		private static volatile ReadOnlyDictionary<Rarity, Card[]> _ungoroPackMemory;
 
 		public static ISimpleTask BuildABeast
 			=> ComplexTask.Create(

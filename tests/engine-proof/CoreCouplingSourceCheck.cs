@@ -4,9 +4,10 @@ using SabberStoneCore.Model;
 internal static class CoreCouplingSourceCheck
 {
     // Re-baselined on main after Classic mode, #396, #391, #395 (+3), and C'Thun ritual display OG_280 (+1) = 1392.
-    // The Monster Hunt branch adds 48 existing run and Wild-card literals (+48 = 1440).
-    // Recounted after the retail 37.2 SubSpellRecipes additions.
-    private const int CardIdLimit = 1454;
+    // The Monster Hunt branch adds 48 existing run and Wild-card literals (1440).
+    // +30: existing engine string literals now matched by Cards.All after #468 pre-seeded post-2019 Wild card facts (zero new core references).
+    // +3 net over main (1470): retail 37.2 SubSpellRecipes additions in #497 (+14) offset by #501 moving LegacyPoweredUpCards (-11).
+    private const int CardIdLimit = 1473;
     private const int ClientSetReferenceLimit = 38;
     private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 

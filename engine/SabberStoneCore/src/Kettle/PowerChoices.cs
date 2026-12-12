@@ -38,7 +38,7 @@ namespace SabberStoneCore.Kettle
 	public class PowerEntityChoices
 	{
 
-		private static int _index;
+		private static int _lastIndex;
 		public int Index { get; set; }
 
 		public ChoiceType ChoiceType { get; set; }
@@ -51,7 +51,7 @@ namespace SabberStoneCore.Kettle
 
 		public PowerEntityChoices(Game game)
 		{
-			Index = Interlocked.Increment(ref _index);
+			Index = Interlocked.Increment(ref _lastIndex);
 			game.EntityChoicesMap.Add(Index, this);
 		}
 

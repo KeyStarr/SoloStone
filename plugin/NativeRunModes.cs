@@ -91,6 +91,8 @@ internal static class NativeRunModes
         harmony.Patch(AccessTools.Method(typeof(AdventureChooserTray), "BackToGameModes"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ChooserBackToModes)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(GuestHeroPickerTrayDisplay), "OnDestroy"),
             postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetGuestPickerNavigation)));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), "OnDestroy"),
+            postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetDisplayNavigation)));
         harmony.Patch(AccessTools.Method(typeof(AdventureProgressMgr), "OwnsWing"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(OwnsWing)));
         harmony.Patch(AccessTools.Method(typeof(AdventureProgressMgr), "OwnsOneOrMoreAdventureWings"),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(OwnsOneOrMoreWings)));
@@ -153,6 +155,16 @@ internal static class NativeRunModes
         // The orphaned handler returns false and blocks the chooser's handler underneath it.
         if (Enabled && GuestHeroPickerTrayDisplay.Get() == null)
             Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);
+    }
+
+    // The run mode's own Back leaves the run screen for the chooser (or the Modes screen) without the client's navigation,
+    // and only the client's navigation pops the display's Back handler off its stack. The display is destroyed with the
+    // subscene change and never removes the handler itself: stranded, it answers false once its display is gone and blocks
+    // every Back underneath it — the chooser's Back button included — for the rest of the session.
+    private static void ForgetDisplayNavigation()
+    {
+        if (Enabled && AdventureDungeonCrawlDisplay.Get() == null)
+            Navigation.RemoveHandler(AdventureDungeonCrawlDisplay.OnNavigateBack);
     }
 
     private static bool OwnsWing(int wing, ref bool __result)

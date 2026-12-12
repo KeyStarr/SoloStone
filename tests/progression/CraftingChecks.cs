@@ -18,6 +18,11 @@ internal static class CraftingChecks
         foreach (var card in LocalDecks.KnownBundleAndSideboardCards.Where(LocalCardCatalog.InActiveMeta))
             Check(card.Collectible ? LocalCrafting.TryGetPrice(card.Id, out int buy, out int sell) && buy == 1600 && sell == 800
                 : !LocalCrafting.TryGetPrice(card.Id, out _, out _), "Fabled/sideboard crafting price: " + card.Id);
+        // #490: collectible playable Hero cards (Deathwing, Worldbreaker) craft and disenchant as normal legendaries,
+        // while base hero portraits (HERO_08 below) stay HeroOrNonCard.
+        Check(LocalCrafting.GetIneligibility("CATA_190h") == CraftIneligibility.None
+            && LocalCrafting.TryGetPrice("CATA_190h", out int heroBuy, out int heroSell) && heroBuy == 1600 && heroSell == 800
+            && LocalCrafting.CraftableCardIds.Contains("CATA_190h"), "playable Hero card is craftable: CATA_190h");
         foreach (var reason in new[] {
             ("NO_SUCH_CARD", CraftIneligibility.UnknownCard),
             ("CS2_boar", CraftIneligibility.NotCollectible),

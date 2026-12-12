@@ -16,13 +16,17 @@ internal sealed class NativeRecipeTemplates
             throw new InvalidOperationException("Recipe template ID collision.");
     }
 
-    internal List<CollectionManager.TemplateDeck> ForClass(IEnumerable<string> owned, FormatType format, TAG_CLASS heroClass)
+    // maxSlots is the native picker's button budget. The owned list is capped at it in the shop's display order
+    // (#488): the shipped catalogue sells more recipes per class than the picker has slots, and an uncapped list
+    // fails ButtonVisibility's capacity check, which recovers the whole picker to the Custom Deck button.
+    internal List<CollectionManager.TemplateDeck> ForClass(IEnumerable<string> owned, FormatType format, TAG_CLASS heroClass, int maxSlots = 3)
     {
         if (format != FormatType.FT_WILD && format != FormatType.FT_STANDARD && format != FormatType.FT_CLASSIC)
             return new List<CollectionManager.TemplateDeck>();
         bool wantClassic = format == FormatType.FT_CLASSIC;
         var entitlements = new HashSet<string>(owned, StringComparer.Ordinal);
-        return recipes.Where(recipe => recipe.IsClassic == wantClassic && entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString())
+        return RecipeLibrary.ShopOrder(recipes.Where(recipe => recipe.IsClassic == wantClassic && entitlements.Contains(recipe.Id) && recipe.Class == heroClass.ToString()))
+            .Take(Math.Max(0, maxSlots))
             .Select(recipe => templates[recipe.Id]).ToList();
     }
 

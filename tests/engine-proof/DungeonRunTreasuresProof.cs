@@ -237,4 +237,33 @@ internal static class DungeonRunTreasuresProof
         }
     }
 
+    [GroupProof("scepter-molten-giant")]
+    internal static void ScepterMoltenGiant()
+    {
+        var game = Fight("LOOTA_803");
+        var giant = Add(game.Player1, "EX1_620");
+        game.AuraUpdate();
+        Check(giant.Cost == 5, "#439 Scepter sets an undamaged hero's Molten Giant to five");
+        game.Player1.Hero.Damage = 2;
+        game.AuraUpdate();
+
+        foreach (var position in new[] { game, game.CloneExact(), Reload(game) })
+        {
+            var owner = position.Player1;
+            var held = owner.HandZone.Single(c => c.Id == giant.Id);
+            owner.Hero.Damage = 5;
+            position.AuraUpdate();
+            Check(held.Cost == 0, "#439 the adaptive discount floors at zero");
+            owner.Hero.Damage = 2;
+            position.AuraUpdate();
+            Check(held.Cost == 3 && CostRules.Quote(owner, held).Amount == 3,
+                "#439 two damage reduces Scepter's five to three");
+            owner.BaseMana = 3;
+            var play = owner.Options().FirstOrDefault(t => t.Source?.Id == held.Id);
+            Check(play != null && position.Process(play) && owner.UsedMana == 3,
+                "#439 Molten Giant can be played with exactly three mana");
+        }
+        Console.WriteLine("PASS #439 Scepter/Molten Giant: cap first, damage discount, zero floor, and three-mana payment after clone and reload");
+    }
+
 }

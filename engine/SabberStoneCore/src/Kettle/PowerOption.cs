@@ -34,7 +34,7 @@ namespace SabberStoneCore.Kettle
 	//}
 	public class PowerAllOptions
 	{
-		private static int _index;
+		private static int _lastIndex;
 		public int Index { get; set; }
 
 		public List<PowerOption> PowerOptionList { get; set; }
@@ -43,7 +43,8 @@ namespace SabberStoneCore.Kettle
 
 		public PowerAllOptions(Game game)
 		{
-			Index = Interlocked.Increment(ref _index);
+			// Different games allocate packets concurrently from this counter.
+			Index = Interlocked.Increment(ref _lastIndex);
 			game.AllOptionsMap.Add(Index, this);
 			PowerOptionList = new List<PowerOption>();
 		}

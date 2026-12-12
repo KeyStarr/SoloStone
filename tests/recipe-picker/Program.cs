@@ -136,6 +136,28 @@ var mergedClassic = NativeRecipeTemplates.MergeClassicTemplates(new[] { classicT
 Check(mergedClassic.Count == 3 && ReferenceEquals(mergedClassic[0], classicTemplate)
     && ReferenceEquals(mergedClassic[1], vanillaClassic[0]) && ReferenceEquals(mergedClassic[2], vanillaClassic[1]),
     "owned Classic shop recipe leads the 3-slot Classic picker ahead of vanilla templates");
+// #488: the shipped catalogue sells more Standard recipes per class than the picker's 3 button slots. Owning them
+// all used to overflow ButtonVisibility, whose failure recovered the whole picker to the Custom Deck button; the
+// owned list is now capped at the slot budget in the shop's display order (meta first, then name).
+var standard = library.Recipes.Where(row => !row.IsClassic).ToArray();
+foreach (var group in standard.GroupBy(row => row.Class))
+{
+    var heroClass = (TAG_CLASS)Enum.Parse(typeof(TAG_CLASS), group.Key);
+    string[] everyOwned = group.Select(row => row.Id).ToArray();
+    Check(everyOwned.Length > 3, "the shipped catalogue sells " + group.Key + " more recipes than the picker's slots: " + everyOwned.Length);
+    var shown = templates.ForClass(everyOwned, FormatType.FT_STANDARD, heroClass, 3);
+    Check(shown.Count == 3 && NativeRecipeTemplates.ButtonVisibility(shown.Count, 3).All(slot => slot),
+        "owning every " + group.Key + " recipe fills exactly the picker's three slots");
+    var expected = group.OrderBy(row => row.Tag == "meta" ? 0 : 1).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
+    Check(shown.Select(template => template.m_title).SequenceEqual(expected.Select(row => row.Name))
+        && shown.Select(template => templates.Recipe(template).Id).SequenceEqual(expected.Select(row => row.Id)),
+        "the " + group.Key + " slots take the shop's display order: meta first, then name");
+    Check(templates.ForClass(everyOwned, FormatType.FT_WILD, heroClass, 3).Select(template => template.m_id)
+        .SequenceEqual(shown.Select(template => template.m_id)), "Standard and Wild share the same capped template identity");
+}
+var rogueOwned = standard.Where(row => row.Class == "ROGUE").Select(row => row.Id).ToArray();
+var unbounded = templates.ForClass(rogueOwned, FormatType.FT_STANDARD, TAG_CLASS.ROGUE, int.MaxValue);
+Check(unbounded.Count == rogueOwned.Length, "an unbounded budget keeps every owned recipe (tests may ask for more than the native slots)");
 var classicDraft = new LocalCustomDeck { Id = 910000011, SortOrder = 8, Hero = classicRecipe.Hero, Name = "New Classic", Format = LocalProfile.ClassicFormat };
 var classicChoice = NativeRecipeTemplates.PrepareChoice(library, classicRecipe, classicDraft, classicOwned, _ => 0);
 Check(classicChoice.Format == LocalProfile.ClassicFormat && classicChoice.SourceRecipeId == classicRecipe.Id && classicChoice.Cards.Count == 30,
