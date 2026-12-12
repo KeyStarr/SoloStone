@@ -30,7 +30,7 @@ internal static class ArenaDeckGenerator
         var heroCounts = Skills.Select(_ => rules.Heroes.ToDictionary(hero => hero, _ => 0)).ToArray();
         for (int i = 0; i < DeckCount; i++)
         {
-            int seed = StableSeed.Derive(RootSeed, rules.Version, i);
+            int seed = StableSeed.Derive(RootSeed, rules.SeedVersion, i);
             int skillIndex = i % Skills.Length;
             double skill = Skills[skillIndex];
             var counts = heroCounts[skillIndex];

@@ -46,8 +46,11 @@ public sealed record LegendaryGroup
 // Versioned inputs and stable integer draws keep every offer reproducible across runtimes and save reloads.
 public sealed class DraftRules
 {
-    public const int CurrentVersion = 2;
-    public static DraftRules Arena(int version = CurrentVersion) => version == CurrentVersion ? arena.Value : version == 1 ? legacy.Value
+    public const int CurrentVersion = 3;
+    // Keep the v2 random streams. A new support preference changes only decisions it influences.
+    internal int SeedVersion => Version == 3 ? 2 : Version;
+    private static readonly Lazy<DraftRules> packages = new Lazy<DraftRules>(() => new DraftRules(2));
+    public static DraftRules Arena(int version = CurrentVersion) => version == CurrentVersion ? arena.Value : version == 2 ? packages.Value : version == 1 ? legacy.Value
         : throw new InvalidOperationException("Unknown Arena rules version.");
     private static readonly Lazy<DraftRules> arena = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion));
     private static readonly Lazy<DraftRules> legacy = new Lazy<DraftRules>(() => new DraftRules(1));
@@ -90,7 +93,7 @@ public sealed class DraftRules
     private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true)
     {
         Version = version;
-        nudgeOn = version == CurrentVersion && synergyNudge;
+        nudgeOn = version >= 2 && synergyNudge;
         using (var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.arena-rules-v1.json"))
         {
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
@@ -119,7 +122,7 @@ public sealed class DraftRules
             }).ToArray();
         }
         if (EntryGold <= 0 || DeckSize <= 0 || OfferSize < 2 || MaxWins <= 0 || MaxLosses <= 0
-            || LegendaryPackageSize >= DeckSize || version == CurrentVersion && LegendaryPackageSize != 3
+            || LegendaryPackageSize >= DeckSize || version >= 2 && LegendaryPackageSize != 3
             || ClassWeight <= 0 || heroes.Distinct().Count() != heroes.Length || heroes.Length < OfferSize
             || rarities.Length == 0 || rarities.Any(row => row.Value <= 0 || row.Key == Rarity.LEGENDARY)
             || rewards.Length != MaxWins + 1 || rewards.Any(row => row.Any(value => value < 0))
@@ -133,6 +136,7 @@ public sealed class DraftRules
         legendaryGroups = new Lazy<IReadOnlyDictionary<string, LegendaryGroup>>(EligibleGroups);
     }
 
+    // Versions 2 and 3 share this immutable table. Add a new resource for future companion changes.
     private IReadOnlyDictionary<string, LegendaryGroup> LoadLegendaryGroups()
     {
         using var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json")
@@ -252,7 +256,7 @@ public sealed class DraftRules
         var ids = deck.ToArray();
         if (!heroes.Contains(hero) || slot < 1 || slot > MaxSlot || ids.Length != (slot == 1 ? 0 : slot - 1 + LegendaryPackageSize))
             throw new InvalidOperationException("Invalid draft slot or hero.");
-        int decision = StableSeed.Derive(seed, Version, slot, Hash(hero), Hash(string.Join("|", ids)));
+        int decision = StableSeed.Derive(seed, SeedVersion, slot, Hash(hero), Hash(string.Join("|", ids)));
         if (slot == 1 && LegendaryPackageSize > 0) return GroupOffers(hero, decision);
         var heroClass = LocalDecks.HeroClass(hero);
         // Runes matter for Death Knight only; a drafted card a later card-data update no longer knows adds none instead of throwing.
@@ -390,7 +394,7 @@ public sealed class DraftRules
     {
         var result = new List<string>();
         for (int i = 0; i < OfferSize; i++) {
-            int index = StableSeed.Index(StableSeed.Derive(seed, Version, slot, i), choices.Count);
+            int index = StableSeed.Index(StableSeed.Derive(seed, SeedVersion, slot, i), choices.Count);
             result.Add(choices[index]); choices.RemoveAt(index);
         }
         return result.AsReadOnly();

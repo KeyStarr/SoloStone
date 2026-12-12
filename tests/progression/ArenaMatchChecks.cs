@@ -410,7 +410,7 @@ internal static class ArenaMatchChecks
         foreach (var row in rows) {
             var ids = row.Cards.SelectMany(card => Enumerable.Repeat(card.Key, card.Value)).ToList();
             var regularPicks = ids.ToList();
-            Check(row.RulesVersion == 2 && (row.Group.Hero == null || row.Group.Hero == row.Hero)
+            Check(row.RulesVersion == DraftRules.CurrentVersion && (row.Group.Hero == null || row.Group.Hero == row.Hero)
                 && new[] { row.Group.Legendary }.Concat(row.Group.Cards).All(regularPicks.Remove), "draft contains the entire curated group " + row.Id);
             Check(regularPicks.Count == 26 && Math.Abs(regularPicks.Select(Cards.FromId)
                 .Average(card => DraftBot.SynergyScore(card, row.Group.Synergy)) - row.Synergy) <= 0.00005,

@@ -52,7 +52,7 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin(""), "empty request");
             Ok(service.Begin("entry-1")); runId = service.View().RunId;
             Check(profile.Gold == 850 && service.View().Phase == ArenaPhase.ChoosingHero && service.View().MaxSlot == 27
-                && profile.ArenaRun.RulesVersion == 2, "entry cost, phase and v2 limits");
+                && profile.ArenaRun.RulesVersion == 3, "entry cost, phase and v3 limits");
             var bytes = File.ReadAllBytes(path);
             Ok(service.Begin("entry-1")); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "retry entry no write");
             Unchanged(profile, path, () => service.Begin("entry-2"), "second active run");
@@ -121,7 +121,7 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
         RetireAfterPackage(root); PackageTamper(root);
-        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); Registry(root); Bot();
+        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); PackageResume(root); Registry(root); Bot();
         StoredHistory(root);
         ArenaMatchChecks.Run(root);
         Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
@@ -517,6 +517,41 @@ internal static class ArenaChecks
         Check(original.SequenceEqual(File.ReadAllBytes(path + ".v15.bak")), "byte-exact V15 backup for a rollback");
         Check(!File.ReadAllText(path).Contains("PackageCards") && !File.ReadAllText(path).Contains("PendingPackages"),
             "legacy picks do not serialize package fields");
+    }
+
+    private static void PackageResume(string root)
+    {
+        using var table = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json");
+        Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(table)) ==
+            "6C07B9C815202A295A97A09ABE83F74415DEAC0BA0F961E5CCF8381BE525E4A2", "preserve v2 packages in their original resource");
+        const int seed = -1430134883;
+        string path = Path.Combine(root, "arena-v2-resume.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            Fund(profile);
+            Ok(new ArenaService(profile, () => true).Begin("v2-resume"));
+            profile.CommitChange(next => {
+                var run = next.ArenaRun;
+                run.Seed = seed;
+                run.RulesVersion = 2;
+                run.HeroOffers = DraftRules.Arena(2).HeroOffers(seed).ToList();
+                return true;
+            });
+        }
+        // Reload across every boundary, including the pending package and completed deck.
+        for (int slot = 0; slot <= 28; slot++)
+        {
+            using var profile = new LocalProfile(path);
+            var service = new ArenaService(profile, () => true);
+            var view = service.View();
+            Check(profile.ArenaRun.RulesVersion == 2, "resuming never upgrades the draft");
+            if (slot == 28) { Check(view.Phase == ArenaPhase.Ready && view.Deck.Count == 30, "v2 ready"); break; }
+            if (slot == 2) Check(string.Join(",", view.Offers) == "CORE_NEW1_023,EDR_270,CATA_138", "v2 opening follow-up");
+            if (slot == 3) Check(string.Join(",", view.Offers) == "CORE_SW_066,EDR_861,MEND_040", "v2 next offer");
+            int index = slot == 0 ? view.HeroOffers.ToList().IndexOf("HERO_06")
+                : slot == 1 ? view.Offers.ToList().IndexOf("CORE_OG_044") : slot == 2 ? 1 : 0;
+            Ok(service.Choose(slot, index));
+        }
     }
 
     private static void LegacyDraft(string root)

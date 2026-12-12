@@ -112,7 +112,7 @@ internal static class ArenaSuite
         {
             var draft = drafts[deck.Id];
             string legendary = NpcWorldJson.Text(draft, "legendaryGroup");
-            Program.Require(NpcWorldJson.Integer(draft, "rulesVersion") == 2 && groups.ContainsKey(legendary), "v2 curated group " + deck.Id);
+            Program.Require(NpcWorldJson.Integer(draft, "rulesVersion") == 3 && groups.ContainsKey(legendary), "v3 curated group " + deck.Id);
             var group = groups[legendary];
             string hero = NpcWorldJson.Text(group, "hero", false);
             var supports = NpcWorldJson.Strings(group, "cards", true);
