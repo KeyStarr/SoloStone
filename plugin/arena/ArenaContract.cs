@@ -29,7 +29,8 @@ public sealed class ArenaView
 {
     public const int ExtraPicks = 5;
     public int RedraftSlot;
-    public List<string> Reserve = new List<string>();
+    public List<string> Reserve = new List<string>(); // all unused cards, including previous discards
+    public List<string> CurrentRedraft = new List<string>(); // only picks made after the current loss
     public double? Rating;
     public ArenaMode Mode;
     public ArenaPhase Phase;

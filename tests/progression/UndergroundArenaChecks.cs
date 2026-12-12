@@ -80,16 +80,28 @@ internal static class UndergroundArenaChecks
                     Play(profile, service, "Lost");
                     Ok(service.BeginRedraft());
                 }
-                for (int slot = loss == 1 ? 3 : 1; slot <= 5; slot++) Ok(service.Redraft(slot, 0));
+                var picks = new List<string>(loss == 1 ? view.Reserve : Array.Empty<string>());
+                for (int slot = loss == 1 ? 3 : 1; slot <= 5; slot++) {
+                    var partial = service.View();
+                    Check(NativeArena.BuildContents(partial).RedraftDeckInfo.Cards.Sum(card => card.Count) == slot - 1,
+                        "resuming a redraft must not replay earlier discards");
+                    picks.Add(partial.Offers[0]);
+                    Ok(service.Redraft(slot, 0));
+                }
                 view = service.View();
                 Check(view.Phase == ArenaPhase.Editing && view.Reserve.Count == loss * 5 && view.Deck.Count == 30,
                     "thirty plus five reserve cards per non-final loss");
+                var editor = NativeArena.BuildContents(view);
+                var additions = editor.RedraftDeckInfo.Cards.SelectMany(card => Enumerable.Repeat(card.DbId, card.Count));
+                Check(editor.DeckInfo.Cards.Sum(card => card.Count) == 30
+                    && additions.OrderBy(x => x).SequenceEqual(picks.Select(GameUtils.TranslateCardIdToDbId).OrderBy(x => x)),
+                    "the native editor must open with exactly the current five picks and the last playable deck");
                 var before = File.ReadAllBytes(path);
                 Check(service.SaveDeck(view.Deck.Skip(1).ToList()).Error != null
                     && service.SaveDeck(Enumerable.Repeat(view.Deck[0], 30).ToList()).Error != null
                     && service.SaveDeck(view.Deck.Skip(1).Append("FORGED").ToList()).Error != null
                     && File.ReadAllBytes(path).SequenceEqual(before), "invalid edits changed the save");
-                var revised = view.Deck.Skip(1).Append(view.Reserve.Last()).ToList();
+                var revised = view.Deck.Skip(1).Append(picks.Last()).ToList();
                 Ok(service.SaveDeck(revised));
                 Check(service.View().Deck.SequenceEqual(revised) && service.View().Phase == ArenaPhase.Ready, "edited deck ready");
                 var won = Play(profile, service, "Won");

@@ -31,6 +31,9 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
             Rating = mode == ArenaMode.Regular ? profile.RegularArenaRating :
                 mode == ArenaMode.Underground ? profile.UndergroundArenaRating : (double?)null,
             Reserve = run?.Reserve() ?? new List<string>(),
+            CurrentRedraft = run?.Phase == ArenaPhase.Redrafting || run?.Phase == ArenaPhase.Editing
+                ? run.RedraftPicks.Skip((run.Losses - 1) * ArenaRun.ExtraPicks).Select(p => p.Offers[p.Index]).ToList()
+                : new List<string>(),
             RedraftSlot = run?.Phase == ArenaPhase.Redrafting ? run.RedraftPicks.Count % ArenaRun.ExtraPicks + 1 : 0,
             Mode = mode, Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
             MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.MaxSlot,

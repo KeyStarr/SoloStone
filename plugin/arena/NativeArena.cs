@@ -617,7 +617,9 @@ internal static partial class NativeArena
         contents.DeckInfo.Deck = DeckIdFor(view);
         if (view.Mode == ArenaMode.Underground) {
             contents.RedraftDeckInfo.Deck = contents.RedraftDeckId = ReserveDeckId(contents.DeckInfo.Deck);
-            foreach (var group in view.Reserve.GroupBy(id => id)) contents.RedraftDeckInfo.Cards.Add(new Network.CardUserData {
+            // The editor appends this packet to the playable deck and has only five discard slots.
+            // Replaying the previous discards here would strand the second edit at 35/30.
+            foreach (var group in view.CurrentRedraft.GroupBy(id => id)) contents.RedraftDeckInfo.Cards.Add(new Network.CardUserData {
                 DbId = GameUtils.TranslateCardIdToDbId(group.Key), Count = group.Count(), Premium = TAG_PREMIUM.NORMAL });
         }
         string displayHero = DisplayHero(view.HeroCardId);
