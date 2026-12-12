@@ -198,7 +198,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 [GameTag.CREATOR] = source.Id,
                 [GameTag.TAG_SCRIPT_DATA_ENT_1] = originalId
             });
-            if (originalId != current.Id) current.ActivatedTrigger?.Remove();
+            current.ActivatedTrigger?.Remove();
             c.SetasideZone.Add(current);
             c.Hero.HeroPower = blast;
             blast.Power.Trigger.Activate(blast);
@@ -240,6 +240,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 original[GameTag.ZONE] = (int)Zone.PLAY;
                 original.IsExhausted = false;
                 c.Hero.HeroPower = original;
+                original.ActivatedTrigger?.Remove();
+                HeroSwapRules.ActivateHeroPowerTrigger(c.Hero);
                 BasicHeroPowerRules.EnrollPowerAuras(c, original);
                 game.AuraUpdate();
             }

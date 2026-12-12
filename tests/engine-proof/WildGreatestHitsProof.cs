@@ -354,5 +354,29 @@ internal static class WildGreatestHitsProof
         Core2026Proof.End(mage);
         Core2026Proof.End(mage);
         Check(mp.Hero.HeroPower.Card.Id == dawngraspPower, "Replaced Reno Hero Power does not overwrite the new Hero Power");
+
+        // Temporary Hero Power swap (Metamorphosis) pauses Reno's bullet and resumes rotation when restored.
+        var dh = NewGame(CardClass.DEMONHUNTER);
+        var dp = dh.Player1;
+        dp.BaseMana = 10;
+        Play(dh, Core2026Proof.Add(dp, "WW_0700"));
+        string savedBullet = dp.Hero.HeroPower.Card.Id;
+        Check(savedBullet.StartsWith("WW_0700p", StringComparison.Ordinal), "DH Reno equips a rotating bullet");
+        dp.UsedMana = 0;
+        Play(dh, Core2026Proof.Add(dp, "BT_429"));
+        Check(dp.Hero.HeroPower.Card.Id == "BT_429p", "Metamorphosis temporarily replaces Reno's bullet");
+        Check(dh.Process(HeroPowerTask.Any(dp, dp.Opponent.Hero)), "First Demonic Blast fires");
+        Core2026Proof.End(dh);
+        Core2026Proof.End(dh);
+        Check(dp.Hero.HeroPower.Card.Id == "BT_429p2", "Paused Reno bullet did not overwrite second Demonic Blast");
+        Replay(dh, "Metamorphosis restores Reno bullet", copy => {
+            var p = copy.Player1;
+            Check(copy.Process(HeroPowerTask.Any(p, p.Opponent.Hero)), "Second Demonic Blast fires");
+            Check(p.Hero.HeroPower.Card.Id == savedBullet, "Metamorphosis restores the saved Reno bullet");
+            Core2026Proof.End(copy);
+            Core2026Proof.End(copy);
+            Check(p.Hero.HeroPower.Card.Id.StartsWith("WW_0700p", StringComparison.Ordinal) && p.Hero.HeroPower.Card.Id != savedBullet,
+                "Restored Reno bullet resumes rotating on the next turn");
+        });
     }
 }
