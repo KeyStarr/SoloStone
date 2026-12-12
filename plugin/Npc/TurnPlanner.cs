@@ -141,7 +141,7 @@ internal sealed class TurnLine
 // Both own-turn and opponent beams retain their cursor. One StepNode applies at most one action.
 internal static class TurnSearchTrace
 {
-    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>, TurnLine> Finalists;
+    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>, TurnLine, bool, FairFacts> Finalists;
     [ThreadStatic] internal static Action<string, IReadOnlyList<BotAction>, double> Observe;
 }
 
@@ -929,10 +929,12 @@ public sealed class TurnPlannerJob : INodeJob
         var best = TurnLine.Rank(candidates).FirstOrDefault();
         bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
         var original = best;
-        if (!interrupted && !stopped && !comparePass && profile.Arena != null && !root.HasPendingChoice &&
-            !HasVerifiedLethal && (scored.Count == 0 || candidates.All(scored.Contains)))
+        bool comparable = (profile.Arena != null || TurnSearchTrace.Finalists != null) &&
+            !interrupted && !stopped && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
+            (scored.Count == 0 || candidates.All(scored.Contains));
+        if (comparable && profile.Arena != null)
             best = profile.Arena.Pick(best, candidates, root.Facts);
-        if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best);
+        if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best, comparable, root.Facts);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };

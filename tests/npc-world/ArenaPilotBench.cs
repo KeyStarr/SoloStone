@@ -31,7 +31,7 @@ internal static class ArenaPilotBench
         using (var trace = new StreamWriter(prefix + ".moves"))
         {
             games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks");
-            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard");
+            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard\topportunity\tacted\toriginal\tpreferred");
             for (int seed = start; seed < start + count; seed++)
             {
                 var level = levels[seed % 3];
@@ -87,7 +87,10 @@ internal static class ArenaPilotBench
             double score = 0;
             bool changed = false;
             double loss = 0;
-            TurnSearchTrace.Finalists = (best, lines, chosen) => {
+            bool opportunity = false;
+            BotAction before = null, after = null;
+            string original = null, preferred = null;
+            TurnSearchTrace.Finalists = (best, lines, chosen, comparable, facts) => {
                 // A skill mistake can trigger another planner search on the same decision.
                 // Keep the first preference change, even if a later search has no alternatives.
                 if (changed) return;
@@ -98,6 +101,21 @@ internal static class ArenaPilotBench
                 if (!ArenaPlay.Eligible(best)) return;
                 var near = lines.Where(l => ArenaPlay.Eligible(l) && Math.Abs(l.Value - score) <= 3).ToArray();
                 close = near.Select(l => l.Actions[0]).Distinct().Count();
+                opportunity |= comparable && close > 1;
+                if (changed)
+                {
+                    before = best.Actions[0];
+                    after = chosen.Actions[0];
+                    string Describe(BotAction action)
+                    {
+                        var card = facts.Own.Hand.Concat(facts.Own.Board).FirstOrDefault(c => c.EntityId == action.Source);
+                        var target = facts.Opponent.Board.FirstOrDefault(c => c.EntityId == action.Target);
+                        return action.Type + "/" + card?.CardId + "/" +
+                            (action.Target == facts.Opponent.Hero.EntityId ? "face" : target?.CardId);
+                    }
+                    original = Describe(before);
+                    preferred = Describe(after);
+                }
                 spread = near.Max(l => l.HandIds.Length) - near.Min(l => l.HandIds.Length);
             };
             var watch = Stopwatch.StartNew();
@@ -112,10 +130,13 @@ internal static class ArenaPilotBench
             watch.Stop();
             Program.Require(!changed || loss >= 0 && loss <= 3, "Arena preference score bound");
             if (decision.Trace.FallbackReason != null) fallbacks++;
+            bool acted = changed && !before.Equals(after) && decision.Trace.FallbackReason == null &&
+                after.Equals(BotAction.From(decision.Task));
             trace.WriteLine(string.Join("\t", seed, swap, game.Turn, i, watch.Elapsed.TotalMilliseconds,
                 decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id, decision.Task.Target?.Card.Id,
                 decision.Trace.Kind, decision.Trace.FallbackReason, score, close, spread,
-                profiles[i].Arena?.Style, changed, loss, (pilot as GuardedSkilledPilot)?.DisabledReason));
+                profiles[i].Arena?.Style, changed, loss, (pilot as GuardedSkilledPilot)?.DisabledReason,
+                opportunity, acted, original, preferred));
             if (decision.Task is ChooseTask choice && pending != null)
                 Program.Require(game.TryAnswer(new DecisionAnswer(pending.Id, pending.ControllerId, choice.Choices), out var error), "choice " + error);
             else Program.Require(game.Process(decision.Task), "action rejected " + decision.Task.PlayerTaskType);
