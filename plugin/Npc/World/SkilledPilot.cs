@@ -155,7 +155,9 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
     {
         var plan = Plan ?? (Inner as GoldenPilot)?.Plan;
         if (plan == null) return Inner.Mulligan(view, ctx);
-        return new SkilledMulligan(plan, Skill, StableSeed.Derive(MatchSeed, NpcHash, 0x4D554C)).Keep(new MulliganView(
+        var arena = (Inner as GoldenPilot)?.Profile.Arena;
+        return new SkilledMulligan(plan, Skill, arena == null ? StableSeed.Derive(MatchSeed, NpcHash, 0x4D554C) : MatchSeed, arena)
+            .Keep(new MulliganView(
             view.Offered.Select(c => new MulliganCard(c.EntityId, c.CardId, c.Cost)), view.HasCoin, view.OwnDeckIds, view.OpponentClass));
     }
 
@@ -605,12 +607,15 @@ public sealed class SkilledMulligan : MulliganPolicy
     public DeckPlan Plan { get; }
     public SkillProfile Skill { get; }
     public int Seed { get; }
-    public SkilledMulligan(DeckPlan plan, SkillProfile skill, int seed) { Plan = plan; Skill = skill; Seed = seed; }
+    private readonly ArenaPlay arena;
+    public SkilledMulligan(DeckPlan plan, SkillProfile skill, int seed) : this(plan, skill, seed, null) { }
+    internal SkilledMulligan(DeckPlan plan, SkillProfile skill, int seed, ArenaPlay arena)
+    { Plan = plan; Skill = skill; Seed = seed; this.arena = arena; }
     public bool Greedy => Skill != null && SkilledPilot.Roll(Seed, MistakeKind.GreedyMulligan) < Skill.Chance(MistakeKind.GreedyMulligan);
     public override IReadOnlyList<int> Keep(MulliganView view)
     {
         var kept = new DeckPlanMulligan(Plan).Keep(view).ToList();
-        if (!Greedy) return kept;
+        if (!Greedy) return arena?.Opening(view, Plan, kept) ?? kept;
         try
         {
             var offered = view.Offered.Where(c => c.CardId != "GAME_005").ToArray();

@@ -132,6 +132,15 @@ internal static class ArenaSuite
         var discover = new ArenaPlay(ArenaStyle.Discover, new[] { first }, null, id => id == preferred ? 1 : 0);
         Program.Require(discover.DiscoverBonus(preferred, first) == 1 && discover.DiscoverBonus(preferred, null) == 0,
             "only recognized Discover sources get offer preferences");
+        var plan = PassivitySuite.Plan();
+        var hand = new MulliganView(new[] { new MulliganCard(10, first, 1), new MulliganCard(11, preferred, 3),
+            new MulliganCard(12, "GAME_005", 0), new MulliganCard(13, preferred, 5) }, true,
+            new[] { first, preferred }, SabberStoneCore.Enums.CardClass.MAGE);
+        Program.Require(brewer.Opening(hand, plan, new List<int> { 10 }).SequenceEqual(new[] { 10, 11 }),
+            "package support with early curve, never the coin or expensive duplicate");
+        Program.Require(!brewer.Opening(hand, plan, new List<int>()).Any(), "no unsupported slow keep");
+        Program.Require(new ArenaPlay(ArenaStyle.Discover, new[] { preferred }).Opening(hand, plan,
+            new List<int> { 10 }).SequenceEqual(new[] { 10, 11 }), "one affordable generator");
         other.Value = 16.99;
         Program.Require(Pick() == best, "outside the three-point band");
         other.Value = 19;

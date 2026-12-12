@@ -66,6 +66,35 @@ internal sealed class ArenaPlay
         return 0;
     }
 
+    // A style may keep one additional playable card. It cannot discard a quest, an
+    // existing curve keep or a prerequisite, or replace the skill's greedy roll.
+    internal IReadOnlyList<int> Opening(MulliganView view, DeckPlan plan, List<int> kept)
+    {
+        var held = view.Offered.Where(c => kept.Contains(c.EntityId)).ToArray();
+        bool early = held.Any(c => c.Cost >= 1 && c.Cost <= 2);
+        bool pressure = plan.MatchupClasses.Any(m => m.Matchup == Matchup.Aggro && m.Classes.Contains(view.OpponentClass));
+        bool Candidate(MulliganCard card)
+        {
+            if (card.CardId == "GAME_005" || kept.Contains(card.EntityId) || card.Cost > (early ? 3 : 2) ||
+                QuestValue.IsQuest(card.CardId)) return false;
+            bool Has(CardRole role) => plan.CardRoles.Any(r => r.CardId == card.CardId && (r.Roles & role) != 0);
+            switch (Style)
+            {
+                case ArenaStyle.Tempo: return card.Cost <= 2 && Has(CardRole.Development | CardRole.Rush);
+                case ArenaStyle.Control: return pressure && Has(CardRole.Removal | CardRole.Rush);
+                case ArenaStyle.Discover: return favored.Contains(card.CardId);
+                case ArenaStyle.Tribal:
+                case ArenaStyle.Brewer:
+                    return early && (favored.Contains(card.CardId) ||
+                        payoffs.Contains(card.CardId) && held.Any(c => favored.Contains(c.CardId)));
+                default: return false;
+            }
+        }
+        var extra = view.Offered.Where(Candidate).OrderBy(c => c.Cost).ThenBy(c => c.EntityId).FirstOrDefault();
+        if (extra != null) kept.Add(extra.EntityId);
+        return view.Offered.Where(c => kept.Contains(c.EntityId)).Select(c => c.EntityId).ToArray();
+    }
+
     internal static bool Eligible(TurnLine line) => line != null && line.Completed && line.PublicBoardSafe &&
         !line.Survival.HasValue && !line.UnverifiedWin && !line.UncertifiedEndTurnWin && Math.Abs(line.Value) < 999000 &&
         line.Actions.Count > 0 && line.Actions[0].Type != PlayerTaskType.END_TURN;

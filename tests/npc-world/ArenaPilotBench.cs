@@ -30,7 +30,7 @@ internal static class ArenaPilotBench
         using (var games = new StreamWriter(prefix + ".games") { AutoFlush = true })
         using (var trace = new StreamWriter(prefix + ".moves"))
         {
-            games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks");
+            games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks\topeningChanged");
             trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard\topportunity\tacted\toriginal\tpreferred");
             for (int seed = start; seed < start + count; seed++)
             {
@@ -59,6 +59,7 @@ internal static class ArenaPilotBench
         var profiles = new NpcProfile[2];
         var pilots = new IGoldenPilot[2];
         var indices = new int[2];
+        bool openingChanged = false;
         game.StartGame();
         var seats = new[] { game.Player1, game.Player2 };
         for (int i = 0; i < 2; i++)
@@ -67,13 +68,19 @@ internal static class ArenaPilotBench
             var p = profiles[i] = NpcWorldRuntime.Active.Profile;
             Program.Require(p.Budget.Brain.ReplyPrior == ReplyPrior.Arena, "Arena prior");
             pilots[i] = NpcWorldRuntime.DecoratePilot(p, new GoldenPilot(p, plans[i]));
+            var policy = NpcWorldRuntime.MulliganFor(p, plans[i]) ?? new DeckPlanMulligan(plans[i]);
             NpcWorldRuntime.End();
             var seat = seats[i];
             var view = new MulliganView(seat.Choice.Choices.Select(id => new MulliganCard(id,
                 game.IdEntityDic[id].Card.Id, game.IdEntityDic[id].Card.Cost)), seat != game.FirstPlayer,
                 pair[i].Deck.ExpandedCardIds(), seat.Opponent.Hero.Card.Class);
-            var policy = new SkilledMulligan(plans[i], pair[i].Skill, pair[i].MatchSeed);
-            Program.Require(game.Process(ChooseTask.Mulligan(seat, BotDriver.Mulligan(view, policy).ToList())), "mulligan");
+            var kept = BotDriver.Mulligan(view, policy).ToList();
+            if (i == swap)
+            {
+                var control = new SkilledMulligan(plans[i], pair[i].Skill, pair[i].MatchSeed);
+                openingChanged = !new HashSet<int>(kept).SetEquals(control.Keep(view));
+            }
+            Program.Require(game.Process(ChooseTask.Mulligan(seat, kept)), "mulligan");
         }
         if (game.Step == Step.BEGIN_MULLIGAN) game.MainBegin();
         int moves = 0, fallbacks = 0;
@@ -145,6 +152,6 @@ internal static class ArenaPilotBench
         Program.Require(game.State == State.COMPLETE, "unfinished game");
         var subject = pair[swap];
         games.WriteLine(string.Join("\t", seed, swap, level, wins, subject.Npc.Id, subject.Skill.Id, subject.Deck.Id,
-            pair[1 - swap].Deck.Id, seats[swap].PlayState, game.Turn, moves, fallbacks));
+            pair[1 - swap].Deck.Id, seats[swap].PlayState, game.Turn, moves, fallbacks, openingChanged));
     }
 }
