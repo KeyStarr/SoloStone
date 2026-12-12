@@ -645,7 +645,8 @@ internal static partial class NativeUIProbe
 #if !STANDARD_PROOF
     private static bool CorePlayable(string __0, ref bool __result)
     {
-        if (!(active && LocalDecks.IsLegalClassicCard(__0)) && !NativeUIProjection.ForcesCorePlayability(active, __0)
+        if (!(active && LocalDecks.IsLegalClassicCard(__0)) && !NativeUIProjection.ForcesWildPlayability(active, __0)
+            && !NativeUIProjection.ForcesCorePlayability(active, __0)
             && !NativeUIProjection.ForcesTestPlayability(active, __0)
             && !NativeUIProjection.ForcesHeroPlayability(active, __0)) return true;
         __result = true; return false;
