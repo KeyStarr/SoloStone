@@ -223,13 +223,12 @@ internal static class NativeProfileSelector
         using (var reader = System.Xml.XmlReader.Create(path, new System.Xml.XmlReaderSettings {
             DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 64 * 1024 * 1024
         }))
-            // LocalProfileData serializes GrindTier (optional), NpcDifficulty (optional), then Version and the rest: the first
-            // other depth-1 element means the field is absent, so an old save is never read to its end.
+            // Optional Arena fields and pace precede difficulty. Stop at Version, before match history.
             while (reader.Read())
             {
                 if (reader.NodeType != System.Xml.XmlNodeType.Element || reader.Depth != 1) continue;
                 if (reader.LocalName == "NpcDifficulty") return NpcDifficultyIds.Resolve(reader.ReadElementContentAsString());
-                if (reader.LocalName != "GrindTier") break;
+                if (reader.LocalName == "Version" || reader.LocalName == "Matches" || reader.LocalName == "History") break;
             }
         return NpcDifficultyIds.Default;
     }
