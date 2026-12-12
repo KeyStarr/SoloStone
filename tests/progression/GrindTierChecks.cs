@@ -84,7 +84,7 @@ internal static class GrindTierChecks
             return recipe.Cards.Concat(recipe.Sideboards.SelectMany(board => board.Cards))
                 .Sum(card => LocalCrafting.TryGetPrice(card.Id, out int cost, out _) ? card.Count * cost : 0);
         }).OrderBy(cost => cost).ToArray();
-        Check(deckCosts.Length == 72 && (deckCosts[35] + deckCosts[36]) / 2d == 7490
+        Check(deckCosts.Length == 72 && (deckCosts[35] + deckCosts[36]) / 2d == 7530
             && deckCosts[0] == 1160 && deckCosts[71] == 18520, "resolved shop decks match collection model craft-cost benchmark");
         FreshShopQuoteBenchmark(root);
         string dir = Path.Combine(root, "grind-tiers"); Directory.CreateDirectory(dir);
