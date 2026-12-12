@@ -41,8 +41,9 @@ internal static class NativeAchievements
 #if !SOLOSTONE_RELEASE
     private static readonly MethodInfo ScrollCenter = AccessTools.Method(typeof(UIBScrollable), "CenterObjectInView");
     private static readonly FieldInfo ScrollEase = AccessTools.Field(typeof(UIBScrollable), "m_ScrollEaseType");
-    private static readonly FieldInfo RevealDialog = AccessTools.Field(typeof(DialogManager), "m_currentDialog");
 #endif
+    private static readonly FieldInfo RevealDialog = AccessTools.Field(typeof(DialogManager), "m_currentDialog");
+    private static readonly FieldInfo ClickablePeg = AccessTools.Field(typeof(Clickable), "m_pegUiElement");
     private static readonly FieldInfo SubcategorySections = AccessTools.Field(typeof(AchievementSubcategory), "m_sections");
     private static readonly HashSet<string> loggedEvents = new HashSet<string>();
     private static ManualLogSource log;
@@ -198,7 +199,9 @@ internal static class NativeAchievements
         private readonly AchievementDataModel model;
         internal Widget Root;
         private RewardScroll scroll;
-        private bool dialog;
+        private AlertPopup.PopupInfo dialog;
+        private string summary;
+        private Clickable dismiss;
         private float wait;
 
         internal FeatReveal(LocalFeat feat, WidgetTemplate source, AchievementDataModel achievement)
@@ -211,35 +214,70 @@ internal static class NativeAchievements
         internal void Show()
         {
             // Points and linked milestones have no inventory item. Also cover missing cosmetic previews.
-            string summary = "+" + Feat.Points + " Feats points";
+            summary = "+" + Feat.Points + " Feats points";
             if (Feat.Reward.GrantKindCount > 0) summary += "\n" + Feat.RewardText;
-            if (model.RewardList.Items.Count == 0)
+            if (model.RewardList.Items.Count == 0) { ShowText(); return; }
+            try
             {
-                dialog = true;
-                var info = new AlertPopup.PopupInfo {
-                    m_id = "LOCAL_FEAT_REWARD", m_headerText = Feat.Name, m_text = summary,
-                    m_showAlertIcon = false, m_iconSet = AlertPopup.PopupInfo.IconSet.None,
-                    m_responseDisplay = AlertPopup.ResponseDisplay.OK, m_okText = NativeStrings.Get("GLOBAL_OKAY", "OK"),
-                    m_responseCallback = (_, __) => Dismissed()
-                };
-                if (DialogManager.Get()?.ShowUniquePopup(info) != true) Cancel();
-                return;
+                Root = RewardScroll.ShowFakeRewardWidget(new RewardScrollDataModel {
+                    DisplayName = Feat.Name, Description = summary, RewardList = model.RewardList,
+                    WillFavoriteItem = false, AllowQuickEquip = false, AllowGoToCollection = false
+                }, () => { if (dialog == null && scroll != null) Dismissed(); }, ready => {
+                    if (reveal == this && dialog == null) scroll = ready;
+                    else if (ready != null) UnityEngine.Object.Destroy(ready.GetComponentInParent<WidgetInstance>()?.gameObject ?? ready.gameObject);
+                });
             }
-            Root = RewardScroll.ShowFakeRewardWidget(new RewardScrollDataModel {
-                DisplayName = Feat.Name, Description = summary, RewardList = model.RewardList,
-                WillFavoriteItem = false, AllowQuickEquip = false, AllowGoToCollection = false
-            }, Dismissed, ready => {
-                if (reveal == this) scroll = ready;
-                else if (ready != null) UnityEngine.Object.Destroy(ready.GetComponentInParent<WidgetInstance>()?.gameObject ?? ready.gameObject);
-            });
+            catch (Exception error)
+            {
+                log?.LogWarning("NATIVE_FEATS scroll failed: " + error.Message);
+                ShowText();
+            }
         }
 
-        internal void Update()
+        private void ShowText()
         {
-            if (dialog && DialogManager.Get()?.ShowingDialog() == true || scroll != null) return;
+            wait = 0;
+            dialog = new AlertPopup.PopupInfo {
+                m_id = "LOCAL_FEAT_REWARD", m_headerText = Feat.Name, m_text = summary,
+                m_showAlertIcon = false, m_iconSet = AlertPopup.PopupInfo.IconSet.None,
+                m_responseDisplay = AlertPopup.ResponseDisplay.OK, m_okText = NativeStrings.Get("GLOBAL_OKAY", "OK"),
+                m_responseCallback = (_, __) => Dismissed()
+            };
+            DestroyScroll();
+            if (DialogManager.Get()?.ShowUniquePopup(dialog) != true) { dialog = null; Cancel(); }
+        }
+
+        internal bool OwnsAlert(AlertPopup popup) => dialog != null && popup != null && ReferenceEquals(popup.GetInfo(), dialog);
+
+        internal PegUIElement DismissElement
+        {
+            get
+            {
+                if (scroll == null || Root == null) return null;
+                if (dismiss == null)
+                {
+                    var template = scroll.GetComponent<WidgetTemplate>();
+                    dismiss = Root.GetComponentsInChildren<Clickable>(true)
+                        .FirstOrDefault(c => ReferenceEquals(c.Owner, template) && c.isActiveAndEnabled && c.Active);
+                }
+                return dismiss == null ? null : ClickablePeg?.GetValue(dismiss) as PegUIElement ?? dismiss.GetComponent<PegUIElement>();
+            }
+        }
+
+        internal void Tick()
+        {
+            // The ready callback runs before Initialize and Show. Wait for actual input.
+            if (dialog != null)
+            {
+                var dialogs = DialogManager.Get();
+                if (dialogs != null && OwnsAlert(RevealDialog.GetValue(dialogs) as AlertPopup)) return;
+            }
+            else if (DismissElement is PegUIElement element && element.gameObject.activeInHierarchy
+                && element.IsEnabled(UIEventType.RELEASE) && !dismiss.Owner.IsDesiredHiddenInHierarchy) return;
             if (Application.isFocused && Time.timeScale > 0f)
                 wait += Math.Min(Time.unscaledDeltaTime, MaxCountedFrameSeconds);
-            if ((!dialog && Root == null) || wait > ReadyTimeoutSeconds) Cancel();
+            if (dialog == null && (Root == null || wait > ReadyTimeoutSeconds)) ShowText();
+            else if (wait > ReadyTimeoutSeconds) Cancel();
         }
 
         internal void Dismiss()
@@ -253,7 +291,7 @@ internal static class NativeAchievements
             reveal = null;
             try
             {
-                if (!active || (!dialog && scroll == null) || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)
+                if (!active || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)
                     || FatalErrorMgr.IsInitialized() && FatalErrorMgr.Get().HasError()) return;
                 if (!ownerProfile.ClaimFeat(Feat.Id)) return;
                 feats.MarkClaimed(Feat);
@@ -277,12 +315,20 @@ internal static class NativeAchievements
             catch (Exception error) { log?.LogWarning("NATIVE_FEATS cell refresh: " + error.Message); }
         }
 
-        internal void Cancel()
+        private void DestroyScroll()
         {
-            reveal = null;
             try { if (scroll != null) UIContext.GetRoot()?.DismissPopup(scroll.gameObject); }
             catch (Exception error) { log?.LogWarning("NATIVE_FEATS dismiss: " + error.Message); }
             if (Root != null) UnityEngine.Object.Destroy(Root.gameObject);
+            Root = null; scroll = null; dismiss = null;
+        }
+
+        internal void Cancel()
+        {
+            reveal = null;
+            DestroyScroll();
+            try { if (dialog != null) DialogManager.Get()?.DismissAlertOrRemoveFromQueue(dialog.m_id); }
+            catch (Exception error) { log?.LogWarning("NATIVE_FEATS alert cleanup: " + error.Message); }
             RefreshCell();
         }
     }
@@ -494,7 +540,7 @@ internal static class NativeAchievements
             if (!shown && readyWait > ReadyTimeoutSeconds) { TimeOut(); return; }
             if (shown) HideUnsupportedTabs();
             if (!ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)) Close("profile-changed");
-            else reveal?.Update();
+            else reveal?.Tick();
         }
         catch (Exception error) { Fail(error); }
     }
@@ -766,7 +812,7 @@ internal static class NativeAchievements
 
     internal static bool OwnsInput(PegUIElement element) => reveal == null ? Owns(element)
         : element != null && (reveal.Root != null ? element.transform.IsChildOf(reveal.Root.transform)
-            : element.GetComponentInParent<AlertPopup>()?.GetInfo()?.m_id == "LOCAL_FEAT_REWARD");
+            : reveal.OwnsAlert(element.GetComponentInParent<AlertPopup>()));
 
     private static readonly Dictionary<AchievementTileTray, UIBScrollable> subcategoryScrollers = new Dictionary<AchievementTileTray, UIBScrollable>();
     private static int subcategoryScrollerFrame = -1;
@@ -895,7 +941,7 @@ internal static class NativeAchievements
 #if !SOLOSTONE_RELEASE
     internal static string ControlId(PegUIElement element)
     {
-        if (reveal?.Root != null && OwnsInput(element)) return "feats.reward.dismiss";
+        if (reveal != null && ReferenceEquals(element, reveal.DismissElement)) return "feats.reward.dismiss";
         if (!Owns(element)) return null;
         // Live names: JournalPopup/Root/ClicktoDismiss closes Feats; JournalPopupManager/Root/DismissClickable closes an
         // inspection or reward preview; the inspection's See Rewards button carries the retail rewards-button key.
