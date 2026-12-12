@@ -202,6 +202,7 @@ internal static class NativeAchievements
         private AlertPopup.PopupInfo dialog;
         private string summary;
         private Clickable dismiss;
+        private bool scrollShown;
         private float wait;
 
         internal FeatReveal(LocalFeat feat, WidgetTemplate source, AchievementDataModel achievement)
@@ -222,7 +223,7 @@ internal static class NativeAchievements
                 Root = RewardScroll.ShowFakeRewardWidget(new RewardScrollDataModel {
                     DisplayName = Feat.Name, Description = summary, RewardList = model.RewardList,
                     WillFavoriteItem = false, AllowQuickEquip = false, AllowGoToCollection = false
-                }, () => { if (dialog == null && scroll != null) Dismissed(); }, ready => {
+                }, () => { if (dialog == null && scrollShown) Dismissed(); }, ready => {
                     if (reveal == this && dialog == null) scroll = ready;
                     else if (ready != null) UnityEngine.Object.Destroy(ready.GetComponentInParent<WidgetInstance>()?.gameObject ?? ready.gameObject);
                 });
@@ -272,8 +273,13 @@ internal static class NativeAchievements
                 var dialogs = DialogManager.Get();
                 if (dialogs != null && OwnsAlert(RevealDialog.GetValue(dialogs) as AlertPopup)) return;
             }
-            else if (DismissElement is PegUIElement element && element.gameObject.activeInHierarchy
-                && element.IsEnabled(UIEventType.RELEASE) && !dismiss.Owner.IsDesiredHiddenInHierarchy) return;
+            else if (scroll != null && scroll.gameObject.activeInHierarchy && DismissElement is PegUIElement element
+                && dismiss.isActiveAndEnabled && dismiss.Active && !dismiss.Owner.IsDesiredHiddenInHierarchy
+                && element.gameObject.activeInHierarchy && element.IsEnabled(UIEventType.RELEASE))
+            {
+                scrollShown = true;
+                return;
+            }
             if (Application.isFocused && Time.timeScale > 0f)
                 wait += Math.Min(Time.unscaledDeltaTime, MaxCountedFrameSeconds);
             if (dialog == null && (Root == null || wait > ReadyTimeoutSeconds)) ShowText();
@@ -282,7 +288,7 @@ internal static class NativeAchievements
 
         internal void Dismiss()
         {
-            if (scroll != null) scroll.Hide(false);
+            if (scrollShown && scroll != null) scroll.Hide(false);
         }
 
         private void Dismissed()
