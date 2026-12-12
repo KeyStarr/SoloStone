@@ -50,10 +50,13 @@ static partial class Program
                 "Classic Bestial Wrath can target either player's Beast");
             Check(ClassicLocaleText.Correct("VAN_CS2_233","jaJP","敵のミニオン\n全て")=="敵\n全て",
                 "Classic Blade Flurry also damages the enemy hero");
+            Check(ClassicLocaleText.Correct("VAN_EX1_320","enUS","Deal $3 damage")=="Deal $2 damage" &&
+                ClassicLocaleText.Correct("VAN_EX1_320","ruRU","Наносит $3 ед. урона")=="Наносит $2 ед. урона",
+                "Classic Bane of Doom keeps its 2014 2-damage text across locales");
             Check(ClassicLocaleText.Correct("VAN_EX1_536","enUS","<b>Secret</b>")=="<b>Secret</b>" &&
                 ClassicLocaleText.Correct("EX1_536","ruRU","ваш <b>")=="ваш <b>" &&
-                ClassicLocaleText.Correct("VAN_EX1_536","ruRU",null)==null &&
-                ClassicLocaleText.Correct("VAN_EX1_320","ruRU","$3")=="$3",
+                ClassicLocaleText.Correct("EX1_320","enUS","$3")=="$3" &&
+                ClassicLocaleText.Correct("VAN_EX1_536","ruRU",null)==null,
                 "Classic corrections preserve other cards, locales and null text");
 
             // Resolve: the client's answer, unless it says English while Options started another language (not settled yet).

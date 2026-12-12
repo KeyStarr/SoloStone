@@ -5,6 +5,8 @@ internal static class ClassicLocaleText
         if (text == null) return null;
         switch (cardId)
         {
+            case "VAN_EX1_320":
+                return text.Replace("$3", "$2");
             case "VAN_EX1_536":
                 if (locale == "ruRU") return text.Replace("ваш <b>", "<b>");
                 if (locale == "zhTW") return text.Replace("友方的<b>", "<b>");

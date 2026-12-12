@@ -82,7 +82,7 @@ internal static class SyntheticCatalog
         var bane = Cards.FromId("VAN_EX1_320");
         var expectedDemons = new HashSet<string>(
             "VAN_CS2_059 VAN_CS2_065 VAN_EX1_319 VAN_CS2_064 VAN_EX1_306 VAN_EX1_301".Split(' '));
-        if (bane.Type != CardType.SPELL || bane.Cost != 5 || bane.Text != "$3" ||
+        if (bane.Type != CardType.SPELL || bane.Cost != 5 || bane.Text != "$2" ||
             !expectedDemons.SetEquals(bane.Entourage))
             throw new InvalidDataException("Classic Bane of Doom has the wrong definition or Demon roster.");
 
@@ -92,16 +92,27 @@ internal static class SyntheticCatalog
             !classic.Process(PlayCardTask.Any(player, spell, player.Opponent.Hero)))
             throw new InvalidDataException("Classic Bane of Doom could not be played on the enemy hero.");
         if (player.RemainingMana != manaBefore - 5 ||
-            player.Opponent.Hero.Damage != 3 ||
+            player.Opponent.Hero.Damage != 2 ||
             spell.Zone != player.GraveyardZone ||
             player.BoardZone.Count != 0)
-            throw new InvalidDataException("Classic Bane of Doom did not deal three damage, spend five mana and stay off the board.");
+            throw new InvalidDataException("Classic Bane of Doom did not deal two damage, spend five mana and stay off the board.");
 
         var victim = (Minion)Entity.FromCard(player.Opponent, victimDefinition, zone: player.Opponent.BoardZone);
         spell = Generic.DrawCard(player, bane);
         manaBefore = player.RemainingMana;
         if (!classic.Process(PlayCardTask.Any(player, spell, victim)))
             throw new InvalidDataException("Classic Bane of Doom could not be played on a minion.");
+        if (player.RemainingMana != manaBefore - 5 ||
+            victim.Damage != 2 ||
+            !player.Opponent.BoardZone.Contains(victim) ||
+            player.BoardZone.Count != 0)
+            throw new InvalidDataException("Classic Bane of Doom did not deal two non-lethal damage without summoning a Demon.");
+
+        player.UsedMana = 0;
+        spell = Generic.DrawCard(player, bane);
+        manaBefore = player.RemainingMana;
+        if (!classic.Process(PlayCardTask.Any(player, spell, victim)))
+            throw new InvalidDataException("Classic Bane of Doom could not finish off a damaged minion.");
         if (player.RemainingMana != manaBefore - 5 ||
             player.Opponent.BoardZone.Contains(victim) ||
             victim.Zone != player.Opponent.GraveyardZone ||
