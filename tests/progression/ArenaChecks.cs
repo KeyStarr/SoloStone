@@ -52,7 +52,7 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin(""), "empty request");
             Ok(service.Begin("entry-1")); runId = service.View().RunId;
             Check(profile.Gold == 850 && service.View().Phase == ArenaPhase.ChoosingHero && service.View().MaxSlot == 27
-                && profile.ArenaRun.RulesVersion == 2, "entry cost, phase and v2 limits");
+                && profile.ArenaRun.RulesVersion == 3, "entry cost, phase and v3 limits");
             var bytes = File.ReadAllBytes(path);
             Ok(service.Begin("entry-1")); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "retry entry no write");
             Unchanged(profile, path, () => service.Begin("entry-2"), "second active run");
@@ -121,7 +121,7 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
         RetireAfterPackage(root); PackageTamper(root);
-        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); Registry(root); Bot();
+        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); PackageResume(root); Registry(root); Bot();
         StoredHistory(root);
         ArenaMatchChecks.Run(root);
         Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
@@ -519,6 +519,41 @@ internal static class ArenaChecks
             "legacy picks do not serialize package fields");
     }
 
+    private static void PackageResume(string root)
+    {
+        using var table = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json");
+        Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(table)) ==
+            "6C07B9C815202A295A97A09ABE83F74415DEAC0BA0F961E5CCF8381BE525E4A2", "preserve v2 packages in their original resource");
+        const int seed = -1430134883;
+        string path = Path.Combine(root, "arena-v2-resume.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            Fund(profile);
+            Ok(new ArenaService(profile, () => true).Begin("v2-resume"));
+            profile.CommitChange(next => {
+                var run = next.ArenaRun;
+                run.Seed = seed;
+                run.RulesVersion = 2;
+                run.HeroOffers = DraftRules.Arena(2).HeroOffers(seed).ToList();
+                return true;
+            });
+        }
+        // Reload across every boundary, including the pending package and completed deck.
+        for (int slot = 0; slot <= 28; slot++)
+        {
+            using var profile = new LocalProfile(path);
+            var service = new ArenaService(profile, () => true);
+            var view = service.View();
+            Check(profile.ArenaRun.RulesVersion == 2, "resuming never upgrades the draft");
+            if (slot == 28) { Check(view.Phase == ArenaPhase.Ready && view.Deck.Count == 30, "v2 ready"); break; }
+            if (slot == 2) Check(string.Join(",", view.Offers) == "CORE_NEW1_023,EDR_270,CATA_138", "v2 opening follow-up");
+            if (slot == 3) Check(string.Join(",", view.Offers) == "CORE_SW_066,EDR_861,MEND_040", "v2 next offer");
+            int index = slot == 0 ? view.HeroOffers.ToList().IndexOf("HERO_06")
+                : slot == 1 ? view.Offers.ToList().IndexOf("CORE_OG_044") : slot == 2 ? 1 : 0;
+            Ok(service.Choose(slot, index));
+        }
+    }
+
     private static void LegacyDraft(string root)
     {
         string source = Path.Combine(AppContext.BaseDirectory, "profile-fixtures", "v15-arena-566bc92.xml");
@@ -616,8 +651,70 @@ internal static class ArenaChecks
         Console.WriteLine($"PASS Arena NPC drafts (100 paired seeds): skill 1 quality {high/100:F4}, synergy {highSynergy/100:F4}; skill 0 quality {low/100:F4}, synergy {lowSynergy/100:F4}");
     }
 
+    private static void BuildArounds()
+    {
+        Func<Card, int> Fit(string id, params string[] deck) => DraftRules.Support(id, deck.Select(Cards.FromId));
+        var choose = Fit("CORE_OG_044");
+        Check(choose(Cards.FromId("CORE_EX1_154")) == 3 && choose(Cards.FromId("CORE_OG_044")) < 3,
+            "a Choose One payoff is not itself a Choose One play");
+        Check(Fit("TLC_836")(Cards.FromId("CORE_EX1_509")) == 3 && Fit("TLC_836")(Cards.FromId("CORE_EX1_154")) == 0,
+            "Niri needs a one-cost card");
+        Check(Fit("CAP_106")(Cards.FromId("CAP_102")) == 3 && Fit("CAP_106")(Cards.FromId("CORE_EX1_509")) == 0,
+            "Cannoneer generators count even on spells");
+        Check(Fit("TLC_426")(Cards.FromId("CORE_EX1_509")) == 3 && Fit("TLC_426")(Cards.FromId("CORE_EX1_154")) == 0,
+            "unrelated spells do not advance the Murloc quest");
+        var murloc = Cards.FromId("CORE_EX1_509");
+        Check(Fit("TLC_229")(murloc) == 3 && Fit("TLC_229", murloc.Id)(murloc) == 0, "favor missing types");
+        var beast = DraftRules.Arena().Pool.First(c => c.IsRace(Race.BEAST) && c.ATK == 3);
+        Check(Fit("TLC_830")(beast) == 3 && Fit("TLC_830", beast.Id)(beast) == 2 && Fit("TLC_830", beast.Id, beast.Id)(beast) == 1, "favor missing Attack values");
+        Check(Fit("CATA_458")(Cards.FromId("CORE_EX1_154")) == 3 && Fit("CORE_EX1_012")(Cards.FromId("CAP_102")) == 0,
+            "Spell Damage favors scaling damage spells");
+    }
+
+    private static void BuildAroundDrafts()
+    {
+        var rules = DraftRules.Arena();
+        var esho = rules.GroupFor("TLC_110");
+        bool sawPivot = false;
+        foreach (var hero in rules.Heroes)
+        {
+            var deck = new List<string> { esho.Legendary };
+            deck.AddRange(esho.Cards);
+            for (int slot = 2; slot <= rules.MaxSlot; slot++)
+            {
+                var choices = rules.Offers(7201, slot, hero, deck).Select(Cards.FromId).ToArray();
+                Check(choices.Any(DraftRules.FitsEsho), "Esho has a compatible choice for " + hero + " at " + slot);
+                sawPivot |= choices.Any(c => !DraftRules.FitsEsho(c));
+                deck.Add(DraftBot.Pick(7201, slot, choices, deck.Select(Cards.FromId).ToArray(), esho, 0).Id);
+            }
+            Check(Card.MinionsShareRace(deck.Skip(1).Select(Cards.FromId)), "Esho is active after a low-skill draft");
+        }
+        Check(sawPivot, "Esho leaves alternatives");
+        var pivot = new[] { esho.Legendary }.Concat(esho.Cards).Append("CORE_EX1_509").Select(Cards.FromId);
+        Check(DraftRules.Support(esho.Legendary, pivot)(Cards.FromId(esho.Cards[0])) == 0,
+            "a different tribe releases the Esho restriction");
+
+        var ladder = rules.GroupFor("TLC_830");
+        int complete = 0;
+        for (int seed = 0; seed < 24; seed++)
+        {
+            var deck = new List<string> { ladder.Legendary };
+            deck.AddRange(ladder.Cards);
+            for (int slot = 2; slot <= rules.MaxSlot; slot++)
+            {
+                var choices = rules.Offers(seed, slot, ladder.Hero, deck).Select(Cards.FromId).ToArray();
+                deck.Add(DraftBot.Pick(seed, slot, choices, deck.Select(Cards.FromId).ToArray(), ladder, 0.75).Id);
+            }
+            var attacks = deck.Select(Cards.FromId).Where(c => c.IsRace(Race.BEAST)).Select(c => c.ATK).ToHashSet();
+            if (new[] { 1, 3, 5, 7 }.All(attacks.Contains)) complete++;
+        }
+        Check(complete >= 18, "Beast Ladder covers all printed Attack values in " + complete + "/24 drafts");
+    }
+
     private static void SynergyNudge()
     {
+        BuildArounds();
+        BuildAroundDrafts();
         var rules = DraftRules.Arena();
         var legacy = DraftRules.Arena(1);
         var baseline = DraftRules.WithPool(rules.Pool, DraftRules.CurrentVersion, synergyNudge: false);

@@ -4,6 +4,12 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
+if ((args.Length == 5 || args.Length == 6) && args[0] == "--arena-pairs")
+{
+    ArenaPairs.Run(args[1], args[2], args[3], int.Parse(args[4]), args.Length == 6 ? int.Parse(args[5]) : 0);
+    return;
+}
+
 // --audit: the dated one-off audit reproductions (tests/run.py runs them as the `ai-audit` suite); the rest are name filters.
 if (args.Length > 0 && args[0] == "--audit") { Environment.ExitCode = AuditReproTests.Run(args.Skip(1).ToArray()); return; }
 
@@ -31,6 +37,24 @@ static Game PaladinFixture()
 static List<PlayerTask> CardOrEnd(Game game, IPlayable card) => game.Player1.Options().Where(task =>
     task.PlayerTaskType == PlayerTaskType.END_TURN || task.Source?.Id == card.Id).ToList();
 static PlayerTask ChooseCard(Game game, IPlayable card) => LocalBot.Choose(CardOrEnd(game, card));
+
+// The fallback pilot used to alternate Bloodpetal and Seedling until the turn budget expired.
+{
+    var loop = DriverTests.Fixture();
+    var owner = loop.Player1;
+    var brewer = (Minion)Entity.FromCard(owner, Cards.FromId("TLC_107"), zone:owner.BoardZone);
+    brewer.IsExhausted = false;
+    var flower = Entity.FromCard(loop.Player2, Cards.FromId("TLC_234"), zone:loop.Player2.BoardZone);
+    var attack = owner.Options().Single(t => t.Source == brewer && t.Target == flower);
+    Check(loop.Process(attack), "Stormbrewer attacks Bloodpetal");
+    var seedling = loop.Player2.BoardZone.GetAll().Single(m => m.Card.Id == "TLC_234t");
+    var choices = owner.Options().Where(t => (t.Source == brewer && t.Target == seedling) || t.PlayerTaskType == PlayerTaskType.END_TURN).ToList();
+    Check(choices.Count == 2 && LocalBot.Choose(choices).PlayerTaskType == PlayerTaskType.END_TURN,
+        "avoid restoring Bloodpetal with a free pre-hit");
+    seedling.Silence();
+    Check(LocalBot.Choose(owner.Options().Where(t => (t.Source == brewer && t.Target == seedling) || t.PlayerTaskType == PlayerTaskType.END_TURN).ToList()).Target == seedling,
+        "a silenced Seedling can be removed");
+}
 
 var live = Fixture();
 int count = live.Player1.DeckCards.Count;

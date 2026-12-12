@@ -42,6 +42,12 @@ public static class LocalBot
             if (target == null) return -1000;
             if (target is Hero)
                 return source.AttackDamage >= (long)target.Health + target.Armor ? 100000 : 12.0 + source.AttackDamage * 2.0;
+            // Stormbrewer keeps its attack when the pre-hit kills. Attacking the Seedling then
+            // restores Bloodpetal, which can be turned straight back into another Seedling.
+            if (id == "TLC_107" && target.Card.Id == "TLC_234t" && target.Health <= 3
+                && source is Minion brewer && !brewer.IsSilenced
+                && target is Minion seedling && !seedling.IsSilenced && !seedling.HasDivineShield)
+                return -11000;
             bool kill = source.AttackDamage >= target.Health && !(target is Minion shieldTarget && shieldTarget.HasDivineShield);
             bool survive = (long)source.Health + source.Armor > target.AttackDamage || (source is Minion shieldSource && shieldSource.HasDivineShield);
             return (kill ? 24.0 + (long)target.Card.Cost * 3 : 1) + (survive ? 12 : -(long)source.Card.Cost * 3)

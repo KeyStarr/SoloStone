@@ -8,6 +8,12 @@ if (args.Length == 2 && args[0] == "--deck-premium-owner-save")
     return;
 }
 
+if (args.Length == 4 && args[0] == "--arena-sample")
+{
+    ArenaSample.Write(args[1], int.Parse(args[2]), args[3]);
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--gen-arena-decks")
 {
     ArenaDeckGenerator.Write(args[1]);
