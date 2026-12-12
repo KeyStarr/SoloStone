@@ -55,7 +55,7 @@ internal static class GameUtils
 }
 internal enum DeckType { NORMAL_DECK, DRAFT_DECK }
 internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; }
-internal enum TAG_PREMIUM { NORMAL, GOLDEN }
+internal enum TAG_PREMIUM { NORMAL, GOLDEN, DIAMOND, SIGNATURE }
 internal abstract class RewardData { }
 internal sealed class GoldRewardData(int amount) : RewardData { internal int Amount = amount; }
 internal sealed class ArcaneDustRewardData(int amount) : RewardData { internal int Amount = amount; }

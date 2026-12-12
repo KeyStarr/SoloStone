@@ -40,7 +40,8 @@ internal static class ArenaMatchChecks
     {
         var run = profile.ArenaRun;
         string key = ArenaRules.DeckKey(run.RunId);
-        var frozen = context ? profile.AchievementContextFor(LocalDecks.ArenaDeckFor(key, run.Hero, run.Deck), true, Npc, 1300, "Gold", null, null, true) : null;   // as LocalLadder: owned cards only
+        // As LocalLadder: the frozen context carries the run's pick-time premiums, owned cards only.
+        var frozen = context ? profile.AchievementContextFor(LocalDecks.ArenaDeckFor(key, run.Hero, run.Deck), true, Npc, 1300, "Gold", ArenaService.PremiumEntries(run), null, true) : null;
         return profile.BeginLaunch(key, NpcDeck, seed, Npc, NpcDeck, 1300, frozen, ArenaRules.Mode, _ => { });
     }
 
@@ -223,6 +224,8 @@ internal static class ArenaMatchChecks
         string goldOnly = distinct.First(id => !ownedNow.Contains(LocalCardCatalog.CopyGroup(id)));
         profile.CommitChange(next => { next.PremiumCollection.Add(new LocalCardCount { Id = goldOnly, Premium = 1, Count = 1, Acquired = 1 }); return true; });
         ownedNow.Add(LocalCardCatalog.CopyGroup(goldOnly));
+        Check(run.Deck.Zip(profile.ArenaRun.DeckPremiums, (id, premium) => (id, premium)).Where(row => row.id == goldOnly).All(row => row.premium == 0),
+            "a golden copy gained after the draft stays out of the frozen run premiums");
         var unowned = distinct.Where(id => !ownedNow.Contains(LocalCardCatalog.CopyGroup(id))).ToList();
         Check(unowned.Count > 0 && mine.All(id => ownedNow.Contains(LocalCardCatalog.CopyGroup(id))), "test deck mixes owned and unowned cards");
         var pending = Start(profile);

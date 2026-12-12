@@ -605,7 +605,7 @@ internal static partial class ClientBridge
             throw new InvalidOperationException("Arena deck is not staged.");
         if (!arena) NativeUIProjection.ValidateMatchDeckBinding(deck, player);
         var prepared = player == null
-            ? new NativeMatch(Send, deck, opponent, seed, stars)
+            ? new NativeMatch(Send, deck, opponent, seed, stars, premiumEntries)
             : new NativeMatch(Send, player, opponent, seed, stars, premiumEntries) { CosmeticDeckId = PersonalDeckId(deck) };
         prepared.PlainCards = NativePlainCardsOption.Enabled;
         var defs = DefLoader.Get().GetAllEntityDefs();

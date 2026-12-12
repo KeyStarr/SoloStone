@@ -28,6 +28,7 @@ internal static partial class NativeArena
                 case 247: Network.DraftRetired retired = null; Check(!RetireReply(ref retired), "retire accessor"); value = retired; break;
                 case 288: long deck = 0; Check(!AckReply(ref deck), "ack accessor"); value = deck; break;
                 case 251: DraftError error = null; Check(!ErrorReply(ref error), "error accessor"); value = error; break;
+                case 716: SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
                 default: throw new Exception("unexpected reply " + id);
             }
             received.Add((id, value));
@@ -142,8 +143,65 @@ internal static partial class NativeArena
         }
         finally { ResolveDisplayHero = null; }
 
+        // Owned premiums reach every packet the draft screen reads (#520): offers, the chosen card, the deck tray and the save.
+        // Offers are forced onto known common cards: the natural first pick is a legendary (max 1), which the copy-count
+        // rule treats differently, and this block is about the non-legendary budget.
+        {
+            view = service.View();
+            Check(view.Phase == ArenaPhase.Drafting && view.Offers.Count == 3, "premium transport drafts");
+            void Grant(string id, int premium, int count) => profile.CommitChange(next => {
+                var row = next.PremiumCollection.SingleOrDefault(entry => entry.Id == id && entry.Premium == premium);
+                if (row == null) { row = new LocalCardCount { Id = id, Premium = premium }; next.PremiumCollection.Add(row); }
+                row.Count = checked(row.Count + count); row.Acquired = Math.Min(2, row.Count); return true;
+            });
+            string Known(Func<SabberStoneCore.Model.Card, bool> where) => LocalCardCatalog.ActivePoolIds()
+                .Select(id => { try { return SabberStoneCore.Model.Cards.FromId(id); } catch (KeyNotFoundException) { return null; } })
+                .First(card => card != null && card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL
+                    && card.Rarity == SabberStoneCore.Enums.Rarity.COMMON && LocalClassRewards.IsAvailable(card.Id) && where(card)).Id;
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            string Fresh() { string id = Known(card => !used.Contains(card.Id)); used.Add(id); return id; }
+            string goldOne = Fresh(), goldFull = Fresh(), plain = Fresh();
+            Grant(goldOne, 1, 1);          // one golden copy: only the first drafted copy is golden
+            Grant(goldFull, 1, 2);         // golden playset: every drafted copy is golden
+            void ForceOffer(string id) => profile.CommitChange(next =>
+                { next.ArenaRun.PendingOffers = new List<string> { id, plain, goldFull }; return true; });
+            ForceOffer(goldOne);
+            ContentsRequest(false); Tick();
+            var offered = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 248).Payload;
+            Check(offered.Choices.Select(choice => (int)choice.CardDef.Premium).SequenceEqual(new[] { 1, 0, 1 }),
+                "offers carry the premium the next copy would be drafted as");
+            TAG_PREMIUM asked = TAG_PREMIUM.NORMAL;
+            DraftPremium(goldOne, ref asked);
+            Check(asked == TAG_PREMIUM.GOLDEN, "GetDraftPremium reads the run's offer premiums");
+            DraftPremium("NOT_AN_OFFER", ref asked);
+            Check(asked == TAG_PREMIUM.NORMAL, "GetDraftPremium of a card not offered stays Normal");
+            // Draft the same golden card twice: the deck tray and the autosave must hold one golden and one normal row.
+            ForceOffer(goldOne);
+            ChoiceRequest(DeckId, NativeSlot(service.View()), 1, 1, false, false, new List<int>()); Tick();
+            var picked = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+            Check(picked.ChosenCard.CardDef.Name == goldOne && picked.ChosenCard.CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                "the chosen card keeps the premium its offer showed");
+            ForceOffer(goldOne);
+            ChoiceRequest(DeckId, NativeSlot(service.View()), 1, 1, false, false, new List<int>()); Tick();
+            var again = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+            Check(again.ChosenCard.CardDef.Name == goldOne && again.ChosenCard.CardDef.Premium == TAG_PREMIUM.NORMAL,
+                "the second copy of the same card drafts Normal when only one golden copy is owned");
+            ContentsRequest(false); Tick();
+            var deckShown = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 248).Payload;
+            Check(deckShown.DeckInfo.Cards.Count == 2 && deckShown.DeckInfo.Cards.Sum(card => card.Count) == 2
+                && deckShown.DeckInfo.Cards.Single(card => card.Premium == TAG_PREMIUM.GOLDEN).DbId == GameUtils.TranslateCardIdToDbId(goldOne)
+                && deckShown.DeckInfo.Cards.Single(card => card.Premium == TAG_PREMIUM.NORMAL).Count == 1,
+                "deck contents group by card and premium");
+            SaveRequest(DeckId, null, 0, 0, null, false); Tick();
+            var autosaved = (SaveArenaDeckResponse)received.Last(row => row.Id == 716).Payload;
+            Check(autosaved.Decks.Cards.Count == 2 && autosaved.Decks.Cards.Sum(card => card.Qty) == 2
+                && autosaved.Decks.Cards.Any(card => card.Def.Premium == (int)TAG_PREMIUM.GOLDEN && card.Qty == 1)
+                && autosaved.Decks.Cards.Any(card => card.Def.Premium == 0 && card.Qty == 1),
+                "the arena autosave answer carries per-premium rows");
+        }
+
         ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false;
-        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 30 picks, retire, ack, refusals, favorite hero skins");
+        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 30 picks, retire, ack, refusals, favorite hero skins, owned premiums");
     }
 }
 }

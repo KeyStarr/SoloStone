@@ -111,7 +111,7 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
         Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); Registry(root); Bot();
-        StoredHistory(root);
+        StoredHistory(root); Premiums(root);
         ArenaMatchChecks.Run(root);
         Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
     }
@@ -426,6 +426,128 @@ internal static class ArenaChecks
             Check(service.View().Slot == 7 && profile.FeatsSnapshot().ArenaReceipts[0].Reward.Gold > 0, "run continues, receipt loads");
         }
     }
+
+    // Retail Arena card quality (#520): drafted copies use the best premium version owned, frozen at pick time.
+    // Tier budgets are per version (a Signature copy never spends a Golden one), a tier at the deck maximum (1 legendary,
+    // 2 otherwise) covers every drafted copy, a Diamond covers only the first, and Arena's lack of a copy limit is why the
+    // "full playset" case exists at all (own 2 golden, draft 5: all golden).
+    private static void Premiums(string root)
+    {
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 0, 1).SequenceEqual(new[] { 1, 0, 0 }), "one golden covers only the first copy");
+        Check(ArenaRun.PremiumPlan(5, 2, 0, 0, 2).SequenceEqual(new[] { 1, 1, 1, 1, 1 }), "a full golden playset covers every copy");
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 1, 1).SequenceEqual(new[] { 3, 1, 0 }), "signature then golden then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 1, 1, 0).SequenceEqual(new[] { 2, 3 }), "diamond first copy, signature second");
+        Check(ArenaRun.PremiumPlan(3, 1, 0, 1, 0).SequenceEqual(new[] { 3, 3, 3 }), "one signature legendary covers every copy");
+        Check(ArenaRun.PremiumPlan(4, 2, 1, 0, 1).SequenceEqual(new[] { 2, 1, 0, 0 }), "diamond, golden, then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 0, 0, 0).SequenceEqual(new[] { 0, 0 }), "no premium copies owned drafts Normal");
+
+        string path = Path.Combine(root, "arena-premium.xml");
+        // Neutral collectible cards of the active meta, so IsAvailable (the premium ownership gate) is true for each.
+        var pool = LocalCardCatalog.ActivePoolIds().Select(Known).Where(card => card != null && card.Class == CardClass.NEUTRAL
+            && card.Type == CardType.MINION && LocalClassRewards.IsAvailable(card.Id)).ToList();
+        Check(pool.Count(card => card.Rarity == Rarity.COMMON) >= 8 && pool.Any(card => card.Rarity == Rarity.LEGENDARY), "premium test pool");
+        string legendary = pool.First(card => card.Rarity == Rarity.LEGENDARY).Id;
+        // One golden owned / a golden playset / signature+golden / diamond+golden / unowned during the draft.
+        var targets = pool.Where(card => card.Rarity == Rarity.COMMON && card.Id != legendary).Select(card => card.Id).Take(5).ToList();
+        // Three unowned fillers, so a wanted filler still leaves two distinct offer mates (offers must be three distinct ids).
+        string[] fillers = pool.Where(card => card.Rarity == Rarity.RARE && !targets.Contains(card.Id) && card.Id != legendary)
+            .Take(3).Select(card => card.Id).ToArray();
+        void Grant(LocalProfile owner, string id, int premium, int copies) =>
+            owner.CommitChange(next => {
+                var row = next.PremiumCollection.SingleOrDefault(entry => entry.Id == id && entry.Premium == premium);
+                if (row == null) { row = new LocalCardCount { Id = id, Premium = premium }; next.PremiumCollection.Add(row); }
+                row.Count = checked(row.Count + copies); row.Acquired = Math.Min(2, row.Count); return true;
+            });
+
+        string runId; ArenaView view;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            Grant(profile, targets[0], 1, 1);                       // one golden
+            Grant(profile, targets[1], 1, 2);                       // golden playset
+            Grant(profile, targets[2], 3, 1); Grant(profile, targets[2], 1, 1);   // one signature + one golden
+            Grant(profile, targets[3], 2, 1); Grant(profile, targets[3], 1, 1);   // one diamond + one golden
+            Grant(profile, legendary, 1, 1);                       // one golden legendary (a full playset at maximum 1)
+            var service = new ArenaService(profile, () => true);
+            Ok(service.Begin("premium")); Ok(service.Choose(0, 0));
+            // Picks are driven, not hoped for: two copies of the legendary, the owned-premium targets, then unowned fillers.
+            void Offer(string wanted) => profile.CommitChange(next =>
+                { next.ArenaRun.PendingOffers = new[] { wanted }.Concat(fillers.Where(id => id != wanted)).Take(3).ToList(); return true; });
+            var order = new List<string> { legendary, legendary, targets[0], targets[0],
+                targets[1], targets[1], targets[1], targets[2], targets[2], targets[2],
+                targets[3], targets[3], targets[3], targets[4], targets[4] }
+                .Concat(Enumerable.Repeat(fillers[0], 8)).Concat(Enumerable.Repeat(fillers[1], 7)).ToList();
+            Check(order.Count == 30, "premium draft order fills the deck");
+            for (int slot = 1; slot <= 30; slot++) {
+                string wanted = order[slot - 1];
+                Offer(wanted);
+                view = service.View();
+                int copy = view.Deck.Count(id => id == wanted) + 1;
+                int expected = ArenaRun.PremiumPlan(copy, wanted == legendary ? 1 : 2,
+                    profile.OwnedCount(wanted, 2), profile.OwnedCount(wanted, 3), profile.OwnedCount(wanted, 1))[copy - 1];
+                Check(view.OfferPremiums.Count == 3 && view.OfferPremiums[0] == expected,
+                    "offer " + slot + " shows the premium the next copy would get (" + wanted + ":" + expected + ")");
+                Ok(service.Choose(slot, 0));
+            }
+            view = service.View();
+            Check(view.Phase == ArenaPhase.Ready, "premium run ready");
+            var deck = view.Deck; var premiums = view.DeckPremiums;
+            Check(premiums.Count == 30 && deck.Count == 30, "premium per deck copy");
+            void CheckCopies(string id, params int[] expectedPremiums) => Check(deck.Zip(premiums, (card, premium) => (card, premium))
+                .Where(row => row.card == id).Select(row => row.premium).SequenceEqual(expectedPremiums), id + " copies " + string.Join(",", expectedPremiums));
+            CheckCopies(legendary, 1, 1);
+            CheckCopies(targets[0], 1, 0);
+            CheckCopies(targets[1], 1, 1, 1);
+            CheckCopies(targets[2], 3, 1, 0);
+            CheckCopies(targets[3], 2, 1, 0);
+            CheckCopies(targets[4], 0, 0);
+            Check(deck.Zip(premiums, (card, premium) => (card, premium)).Where(row => row.card == fillers[0] || row.card == fillers[1])
+                .All(row => row.premium == 0), "unowned cards draft Normal");
+            runId = view.RunId;
+        }
+        using (var profile = new LocalProfile(path)) {
+            var run = profile.ArenaRun;
+            var reopened = ArenaService.PremiumEntries(run);
+            Check(run.RunId == runId && reopened.Count == 30 && reopened.Select(entry => entry.Id).SequenceEqual(run.Deck)
+                && reopened.Select(entry => entry.Premium).SequenceEqual(ArenaService.PaddedPremiums(run)), "premium entries reopen with the run");
+            // Frozen at pick time (retail): gaining a golden playset for an unowned drafted card changes nothing already drafted.
+            string draftedUnowned = run.Deck.First(id => id == fillers[0] || id == fillers[1]);
+            profile.CommitChange(next => { next.PremiumCollection.Add(new LocalCardCount { Id = draftedUnowned, Premium = 1, Count = 2, Acquired = 2 }); return true; });
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(run.DeckPremiums) && profile.ArenaRun.Deck.SequenceEqual(run.Deck),
+                "a later craft never rewrites drafted premiums");
+        }
+        // A run drafted before premiums (no DeckPremiums rows) keeps loading, its old picks stay Normal and new picks get premiums.
+        string legacy = Path.Combine(root, "arena-premium-legacy.xml");
+        using (var profile = new LocalProfile(legacy)) {
+            Fund(profile); var service = new ArenaService(profile, () => true);
+            Ok(service.Begin("legacy")); Ok(service.Choose(0, 0));
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(1, 0));
+            var data = Read(legacy); Check(data.ArenaRun.Deck.Count == 1 && data.ArenaRun.DeckPremiums.Count == 0, "legacy save has no premium rows");
+        }
+        using (var profile = new LocalProfile(legacy)) {
+            var service = new ArenaService(profile, () => true);
+            var view2 = service.View();
+            Check(view2.Deck.Count == 1 && view2.DeckPremiums.SequenceEqual(new[] { 0 }), "legacy pick reads as Normal");
+            Grant(profile, targets[0], 1, 1);   // the golden copy is gained between sessions, after the legacy pick
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(2, 0));
+            Check(service.View().DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the next pick of the same card takes the golden copy");
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the run commit stored the padded premiums");
+        }
+        // Tampered premium rows refuse the save.
+        var saved = Read(path);
+        foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
+            next => next.ArenaRun.DeckPremiums[0] = 4,
+            next => next.ArenaRun.DeckPremiums[0] = -1,
+            next => next.ArenaRun.DeckPremiums = next.ArenaRun.DeckPremiums.Take(3).ToList(),
+        }) {
+            Write(path, saved); var tampered = Read(path); mutate(tampered); Write(path, tampered);
+            Reject(() => { using var bad = new LocalProfile(path); }, "tampered premium row");
+        }
+        Write(path, saved); using (new LocalProfile(path)) { }
+    }
+
+    private static Card Known(string id) { try { return Cards.FromId(id); } catch (KeyNotFoundException) { return null; } }
 
     private static void Registry(string root)
     {
