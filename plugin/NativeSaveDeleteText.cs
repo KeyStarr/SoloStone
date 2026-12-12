@@ -29,10 +29,18 @@ internal static class NativeSaveDeleteText
         : popupId == NoticePopupId && button == "cancel" ? NoticeBackId : null;
 
     // The save's own name is player text: the test-control denylist reads a dialog's header only, never this body.
-    internal static string Body(string name, string createdUtc, bool readable, bool sandbox, string rank, int gold, bool unlimitedGold, int decks)
+    internal static string Body(string name, string createdUtc, bool readable, bool sandbox, string rank, int gold, bool unlimitedGold, int decks, bool chinese = false)
     {
         string created = DateTime.TryParse(createdUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime when)
             ? when.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "unknown date";
+        if (chinese)
+        {
+            string date = created == "unknown date" ? "日期未知" : when.ToString("yyyy年M月d日", CultureInfo.InvariantCulture);
+            string details = readable ? " · " + (sandbox ? "沙盒" : "普通") + "存档\\n排名 " + rank + " · "
+                + (unlimitedGold ? "无限" : gold.ToString("N0", CultureInfo.InvariantCulture)) + "金币 · 套牌数：" + decks
+                : "\\n无法读取存档文件，详情不可用。";
+            return "确定要删除“" + name + "”吗？\\n创建时间：" + date + details + "\\n此存档将从列表中移除，无法在游戏内恢复。";
+        }
         string lines = "Delete \"" + name + "\"?\n";
         if (!readable) lines += "Created " + created + "\nDetails unavailable: this save's files could not be read.\n";
         else lines += "Created " + created + " · " + (sandbox ? "Sandbox" : "Real") + " save\nRank " + rank + " · "
