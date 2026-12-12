@@ -31,6 +31,9 @@ namespace SabberStoneCore.Model
 		/// Object holding the information of all known cards.
 		/// </summary>
 		private static readonly CardContainer Data;
+		private static readonly object _assetIndexLock = new object();
+		private static volatile Dictionary<int, Card> _assetIndex;
+		private static volatile int _assetIndexCount;
 
 		/// <summary>
 		/// Specifies which card sets combine into the STANDARD set.
@@ -167,6 +170,20 @@ namespace SabberStoneCore.Model
 
 			// filtered out cards ... cosmetic purpose
 			Data.Cards.Remove("HERO_01c"); // HERO Deathwing
+
+			// Keep the first definition for each asset ID, as the original linear lookup did.
+			RebuildAssetIndexLocked();
+		}
+
+		private static Dictionary<int, Card> RebuildAssetIndexLocked()
+		{
+			var index = new Dictionary<int, Card>();
+			foreach (var card in Data.Cards.Values)
+				if (!index.ContainsKey(card.AssetId))
+					index.Add(card.AssetId, card);
+			_assetIndex = index;
+			_assetIndexCount = Data.Cards.Count;
+			return index;
 		}
 
 		#endregion
@@ -370,15 +387,15 @@ namespace SabberStoneCore.Model
 			var index = _assetIndex;
 			if (index == null || _assetIndexCount != Data.Cards.Count)
 			{
-				// First card per asset id, as the linear scan this replaces returned.
-				index = new Dictionary<int, Card>();
-				foreach (var card in Data.Cards.Values) if (!index.ContainsKey(card.AssetId)) index.Add(card.AssetId, card);
-				_assetIndexCount = Data.Cards.Count; _assetIndex = index;
+				lock (_assetIndexLock)
+				{
+					index = _assetIndex;
+					if (index == null || _assetIndexCount != Data.Cards.Count)
+						index = RebuildAssetIndexLocked();
+				}
 			}
 			return index.TryGetValue(assetId, out var found) ? found : null;
 		}
-		private static volatile Dictionary<int, Card> _assetIndex;
-		private static int _assetIndexCount;
 
 		#endregion
 
