@@ -3,29 +3,32 @@ using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 // Diagnostic only. Hold the inexpensive fallback pilot fixed on both sides.
 internal static class ArenaPairs
 {
-    private record Entry(string Id, CardClass Hero, Card[] Cards);
+    private record Entry(string Id, string Leader, CardClass Hero, Card[] Cards);
 
     private static Entry[] Read(string path)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         return doc.RootElement.GetProperty("decks").EnumerateArray().Select(d => new Entry(
-            d.GetProperty("id").GetString(), Enum.Parse<CardClass>(d.GetProperty("class").GetString()),
+            d.GetProperty("id").GetString(), d.GetProperty("legendaryGroup").GetString(), Enum.Parse<CardClass>(d.GetProperty("class").GetString()),
             d.GetProperty("cards").EnumerateArray().SelectMany(c => Enumerable.Repeat(
                 Cards.FromId(c.GetProperty("id").GetString()), c.GetProperty("count").GetInt32())).ToArray())).ToArray();
     }
 
-    internal static void Run(string candidate, string reference, string file, int pairs)
+    internal static void Run(string candidate, string reference, string file, int pairs, int start)
     {
+        if (start < 0 || pairs < 1 || start > int.MaxValue - pairs) throw new ArgumentOutOfRangeException(nameof(pairs));
         var a = Read(candidate);
         var b = Read(reference);
         using var output = new StreamWriter(file) { AutoFlush = true };
-        output.WriteLine("pair,deck,reference,first,result,turn");
+        output.WriteLine("pair,deck,reference,first,result,turn,leader,played,questRewarded,forcedEnds");
         int failed = 0;
-        for (int i = 0; i < pairs; i++)
+        for (int i = start; i < start + pairs; i++)
         {
             var left = a[i % a.Length];
             var right = b[(i * 73 + 31 + i / a.Length) % b.Length];
@@ -33,7 +36,9 @@ internal static class ArenaPairs
             {
                 var one = first ? left : right;
                 var two = first ? right : left;
-                int turn = 0;
+                int turn = 0, actions = 0, forcedEnds = 0;
+                bool played = false;
+                Spell quest = null;
                 string result;
                 try
                 {
@@ -45,6 +50,7 @@ internal static class ArenaPairs
                     game.StartGame();
                     for (int step = 0; step < 1000 && game.State != State.COMPLETE; step++)
                     {
+                        if (turn != game.Turn) actions = 0;
                         turn = game.Turn;
                         if (game.Player1.Choice != null || game.Player2.Choice != null || game.Resolution.HasSuspendedEffect)
                         {
@@ -54,7 +60,17 @@ internal static class ArenaPairs
                                 throw new InvalidOperationException("Rejected choice " + error);
                             continue;
                         }
-                        var action = LocalBot.Choose(game.CurrentPlayer.Options());
+                        var options = game.CurrentPlayer.Options();
+                        // Mirror NativeMatch.MaxBotActions and report every intervention separately.
+                        var action = actions++ >= 128 ? options.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null;
+                        if (action != null) forcedEnds++;
+                        else action = LocalBot.Choose(options);
+                        if (action.Controller == (first ? game.Player1 : game.Player2)
+                            && action.PlayerTaskType == PlayerTaskType.PLAY_CARD && action.Source?.Card.Id == left.Leader)
+                        {
+                            played = true;
+                            quest = action.Source as Spell;
+                        }
                         if (!game.Process(action))
                             throw new InvalidOperationException("Rejected " + action.PlayerTaskType);
                     }
@@ -66,7 +82,7 @@ internal static class ArenaPairs
                     result = "ERROR";
                 }
                 if (result == "LIMIT" || result == "ERROR") failed++;
-                output.WriteLine($"{i},{left.Id},{right.Id},{first},{result},{turn}");
+                output.WriteLine($"{i},{left.Id},{right.Id},{first},{result},{turn},{left.Leader},{played},{quest?.QuestState?.RewardedGeneration >= 0},{forcedEnds}");
             }
         }
         if (failed > 0) throw new InvalidOperationException($"{failed} incomplete games");

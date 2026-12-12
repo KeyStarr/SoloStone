@@ -9,7 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def report(path):
+def report(path, held_path=None):
+    held = []
+    catalog = json.loads((ROOT / "data/npc/arena-decks-v1.json").read_text(encoding="utf8"))
+    classes = {row["hero"]: row["class"] for row in catalog["decks"]}
     facts = json.loads((ROOT / "facts/violet-hold-2026-09.json").read_text(encoding="utf8"))
     cards = {c["id"]: c for c in facts["cards"] + facts["overlay"]["cards"]}
     tags = {key: dict(card["tags"]) for key, card in cards.items()}
@@ -48,10 +51,18 @@ def report(path):
             picked = support(group, deck[4:])
             if picked is not None:
                 stats[key + (group,)].append((support(group, offers), picked, int(picked == 0)))
+                if split == "holdout" and row["policy"] == "bot":
+                    held.append({
+                        "id": group + "-" + row["replicate"], "legendaryGroup": group,
+                        "class": classes[row["hero"]],
+                        "cards": [{"id": card, "count": n} for card, n in sorted(Counter(deck).items())],
+                    })
+    if held_path:
+        Path(held_path).write_text(json.dumps({"decks": held}), encoding="utf8")
     print("split policy group n offered picked zero_rate (all rows show early minions and 3+ copy rate)")
     for key, rows in sorted(stats.items()):
         print(*key, len(rows), *(round(statistics.mean(col), 4) for col in zip(*rows)))
 
 
 if __name__ == "__main__":
-    report(sys.argv[1])
+    report(*sys.argv[1:])

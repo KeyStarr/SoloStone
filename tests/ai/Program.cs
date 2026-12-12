@@ -4,9 +4,9 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-if (args.Length == 5 && args[0] == "--arena-pairs")
+if ((args.Length == 5 || args.Length == 6) && args[0] == "--arena-pairs")
 {
-    ArenaPairs.Run(args[1], args[2], args[3], int.Parse(args[4]));
+    ArenaPairs.Run(args[1], args[2], args[3], int.Parse(args[4]), args.Length == 6 ? int.Parse(args[5]) : 0);
     return;
 }
 
