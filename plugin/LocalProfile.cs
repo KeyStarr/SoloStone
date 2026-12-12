@@ -611,7 +611,7 @@ public sealed partial class LocalProfile : IDisposable
     internal const string WildFormat = "Wild";
     // Personal decks only; loaners (NativeUIProjection.PlayerLoanerCapacity) sit above this cap. Raising it never
     // invalidates a save: load accepts any library size up to MaximumRecords and only shows the first drafts.
-    public const int MaximumCustomDecks = 100;
+    public const int MaximumCustomDecks = 150;
     internal static string PersonalDeckLimitMessage => "The personal deck limit is " + MaximumCustomDecks + ".";
 
     // Hideable: a Core or Classic starter loaner; builds without the source engine list none, so they accept the

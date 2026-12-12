@@ -235,7 +235,7 @@ internal static class CraftingLedgerTests
             }
             using (var p = new LocalProfile(failed)) Check(Memory(p) == original && p.OwnedCount(Common, 1) == 0, "failed upgrade reload has no partial changes");
         }
-        foreach (string invalid in new[] { "CORE_CS2_029", "EX1_008", "does-not-exist" }) {
+        foreach (string invalid in new[] { "CORE_CS2_029", "CS2_029", "does-not-exist" }) {
             string invalidPath = Fresh("upgrade-invalid-" + invalid);
             using var p = new LocalProfile(invalidPath);
             Check(!LocalCrafting.TryGetUpgradePrice(invalid, out _), "Core, free and unknown cannot upgrade");
@@ -650,7 +650,7 @@ internal static class CraftingLedgerTests
             Check(ledger.CommitBatch(Common, CraftDirection.Craft, 1, 0).Ok && p.Acquired[Common] == 2, "recraft caps lifetime acquisition");
             Unchanged(p, path, () => ledger.CommitBatch(Common, CraftDirection.Craft, 1, 0)); // Stale view.
             Unchanged(p, path, () => ledger.CommitBatch(Common, CraftDirection.Craft, 2, 1));
-            Unchanged(p, path, () => ledger.CommitBatch("EX1_008", CraftDirection.Craft, 1, 0));
+            Unchanged(p, path, () => ledger.CommitBatch("DRG_226", CraftDirection.Craft, 1, 0));
             Unchanged(p, path, () => ledger.CommitMassDisenchant());
         }
         string poor = Fresh("poor", 39);
@@ -844,7 +844,7 @@ internal static class CraftingLedgerTests
         using (var p = new LocalProfile(tokenPath)) {
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CraftsWithToken(Legendary) && ledger.CraftsWithToken(Epic) && !ledger.CraftsWithToken(Common)
-                && !ledger.CraftsWithToken("CORE_EX1_012") && !ledger.CraftsWithToken("EX1_008"), "token eligibility by rarity and craftability");
+                && !ledger.CraftsWithToken("CORE_EX1_012") && !ledger.CraftsWithToken("DRG_226"), "token eligibility by rarity and craftability");
             var plan = ledger.CommitBatch(Legendary, CraftDirection.Craft, 1, 0);
             Check(plan.Ok && plan.DustDelta == 0 && plan.TokenRarity == LocalTokenRarity.Legendary && ledger.DustBalance == 100
                 && ledger.OwnedCount(Legendary) == 1 && p.Acquired[Legendary] == 1 && p.CardTokenCount(LocalTokenRarity.Legendary) == 1,
