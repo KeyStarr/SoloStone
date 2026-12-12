@@ -180,6 +180,10 @@ internal static class NativeUIProjection
     internal static bool ForcesTestPlayability(bool active, string cardId) =>
         active && cardId != null && (testStandardIds.Value.Contains(cardId) || LocalDecks.IsLegalDeckbuildingCard(cardId));
 
+    // Admitted Wild expansion cards also rely on server launch events offline; ownership and format rules still apply.
+    internal static bool ForcesWildPlayability(bool active, string cardId) =>
+        active && LocalDecks.IsAdmittedWildCard(cardId);
+
     // A deck's hero card goes through the same event check when its deck box is opened or picked. The client ties
     // Illidan (HERO_10) to the "bt_gameplay" event, which is never active offline, so Demon Hunter decks showed
     // "This class is not yet available." The other base heroes use "always".
