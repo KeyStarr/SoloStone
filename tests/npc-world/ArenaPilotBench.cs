@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Decisions;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+// One process per shard. The second encounter is the fixed control in both seat orders.
+internal static class ArenaPilotBench
+{
+    internal static void Run(int start, int count, string prefix)
+    {
+        var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json"));
+        var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
+        var world = NpcWorld.Generate(new NpcWorldCatalogs(arena.MergeInto(ranked),
+            SkillCatalog.Parse(Program.Data("skills-v1.json")), PersonalityCatalog.Parse(Program.Data("personalities-v1.json")),
+            NpcNotables.Parse(Program.Data("notables-v1.json")), NpcNameTables.Parse(Program.Data("names-v1.json")),
+            NpcCosmeticPool.Parse(Program.Data("cosmetics-v1.json"))));
+        var population = arena.Library.ArenaPopulation();
+        NpcWorldHooks.ArenaPopulation = () => population;
+        var queue = new ArenaMatchmaker(world, arena);
+        var levels = new[] { NpcDifficulties.Easy, NpcDifficulties.Medium, NpcDifficulties.Hard };
+        using (var games = new StreamWriter(prefix + ".games") { AutoFlush = true })
+        using (var trace = new StreamWriter(prefix + ".moves"))
+        {
+            games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks");
+            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread");
+            for (int seed = start; seed < start + count; seed++)
+            {
+                var level = levels[seed % 3];
+                int wins = seed / 3 % 12;
+                var a = queue.Choose(new ArenaRequest(70000 + seed, wins, wins, 0, null, null, level));
+                var b = queue.Choose(new ArenaRequest(90000 + seed, wins, wins, 0, null, null, level));
+                for (int swap = 0; swap < 2; swap++)
+                {
+                    var pair = swap == 0 ? new[] { a, b } : new[] { b, a };
+                    Play(pair, seed, swap, level.Id, wins, games, trace);
+                    trace.Flush();
+                }
+            }
+        }
+    }
+
+    private static void Play(NpcEncounter[] pair, int seed, int swap, string level, int wins, StreamWriter games, StreamWriter trace)
+    {
+        var lists = pair.Select(e => NpcDeckLibrary.ToLocalDeck(e.Deck, e.Deck.Name).Build()).ToArray();
+        var game = new Game(new GameConfig {
+            Player1HeroClass = LocalDecks.HeroClass(pair[0].Deck.Hero), Player2HeroClass = LocalDecks.HeroClass(pair[1].Deck.Hero),
+            Player1Deck = lists[0], Player2Deck = lists[1], StartPlayer = 1, Shuffle = true, RandomSeed = 7139 + seed,
+            SkipMulligan = false, History = true, Logging = false });
+        var plans = pair.Select(e => AutoDeckPlan.Derive(e.Deck)).ToArray();
+        var profiles = new NpcProfile[2];
+        var pilots = new IGoldenPilot[2];
+        var indices = new int[2];
+        game.StartGame();
+        var seats = new[] { game.Player1, game.Player2 };
+        for (int i = 0; i < 2; i++)
+        {
+            NpcWorldRuntime.Begin(pair[i]);
+            var p = profiles[i] = NpcWorldRuntime.Active.Profile;
+            Program.Require(p.Budget.Brain.ReplyPrior == ReplyPrior.Arena, "Arena prior");
+            pilots[i] = NpcWorldRuntime.DecoratePilot(p, new GoldenPilot(p, plans[i]));
+            NpcWorldRuntime.End();
+            var seat = seats[i];
+            var view = new MulliganView(seat.Choice.Choices.Select(id => new MulliganCard(id,
+                game.IdEntityDic[id].Card.Id, game.IdEntityDic[id].Card.Cost)), seat != game.FirstPlayer,
+                pair[i].Deck.ExpandedCardIds(), seat.Opponent.Hero.Card.Class);
+            var policy = new SkilledMulligan(plans[i], pair[i].Skill, pair[i].MatchSeed);
+            Program.Require(game.Process(ChooseTask.Mulligan(seat, BotDriver.Mulligan(view, policy).ToList())), "mulligan");
+        }
+        if (game.Step == Step.BEGIN_MULLIGAN) game.MainBegin();
+        int moves = 0, fallbacks = 0;
+        while (game.State != State.COMPLETE && game.Turn <= 100 && moves < 1500)
+        {
+            var pending = game.GetPendingDecisions().FirstOrDefault();
+            var seat = pending == null ? game.CurrentPlayer : seats.Single(s => s.Id == pending.ControllerId);
+            int i = seat == seats[0] ? 0 : 1;
+            var pilot = pilots[i];
+            int close = 0, spread = 0;
+            double score = 0;
+            TurnSearchTrace.Finalists = (best, lines) => {
+                score = best.Value;
+                var near = lines.Where(l => l.Completed && l.PublicBoardSafe && !l.UnverifiedWin && !l.Survival.HasValue
+                    && l.Actions.Count > 0 && l.Actions[0].Type != PlayerTaskType.END_TURN && Math.Abs(l.Value - score) <= 3).ToArray();
+                if (!near.Contains(best)) return;
+                close = near.Select(l => l.Actions[0]).Distinct().Count();
+                spread = near.Max(l => l.HandIds.Length) - near.Min(l => l.HandIds.Length);
+            };
+            var watch = Stopwatch.StartNew();
+            var decision = BotDriver.Decide(game, seat.PlayerId, NpcDeckLibrary.StyleFor(pair[i].Deck.Tags.Archetype),
+                v => pilot.Decide(v, new GoldenContext(game.Turn, indices[i], unchecked(997 * game.Turn + indices[i] * 31), profiles[i])).ToPilotDecision(),
+                ref indices[i], ((IGoldenPilotHost)pilot).Options);
+            watch.Stop();
+            TurnSearchTrace.Finalists = null;
+            if (decision.Trace.FallbackReason != null) fallbacks++;
+            trace.WriteLine(string.Join("\t", seed, swap, game.Turn, i, watch.Elapsed.TotalMilliseconds,
+                decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id, decision.Task.Target?.Card.Id,
+                decision.Trace.Kind, decision.Trace.FallbackReason, score, close, spread));
+            if (decision.Task is ChooseTask choice && pending != null)
+                Program.Require(game.TryAnswer(new DecisionAnswer(pending.Id, pending.ControllerId, choice.Choices), out var error), "choice " + error);
+            else Program.Require(game.Process(decision.Task), "action rejected " + decision.Task.PlayerTaskType);
+            moves++;
+        }
+        Program.Require(game.State == State.COMPLETE, "unfinished game");
+        var subject = pair[swap];
+        games.WriteLine(string.Join("\t", seed, swap, level, wins, subject.Npc.Id, subject.Skill.Id, subject.Deck.Id,
+            pair[1 - swap].Deck.Id, seats[swap].PlayState, game.Turn, moves, fallbacks));
+    }
+}

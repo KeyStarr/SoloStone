@@ -141,6 +141,7 @@ internal sealed class TurnLine
 // Both own-turn and opponent beams retain their cursor. One StepNode applies at most one action.
 internal static class TurnSearchTrace
 {
+    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>> Finalists;
     [ThreadStatic] internal static Action<string, IReadOnlyList<BotAction>, double> Observe;
 }
 
@@ -926,6 +927,7 @@ public sealed class TurnPlannerJob : INodeJob
     {
         var candidates = Candidates().ToList();
         var best = TurnLine.Rank(candidates).FirstOrDefault();
+        if (best != null) TurnSearchTrace.Finalists?.Invoke(best, candidates);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };

@@ -21,7 +21,7 @@ internal static class ArenaSuite
         var queue = new ArenaMatchmaker(world, arena, null, SyntheticNpcWorld.StubProfile);
         using (var writer = new StreamWriter(output))
         {
-            writer.WriteLine("level,run,wins,losses,deck,hero,bucket");
+            writer.WriteLine("level,run,wins,losses,deck,hero,bucket,npc,skill,rating,notable,personality,taste,seed");
             foreach (var level in new[] { NpcDifficulties.Easy, NpcDifficulties.Medium, NpcDifficulties.Hard })
             {
                 for (int run = 0; run < runs; run++)
@@ -33,7 +33,7 @@ internal static class ArenaSuite
                     {
                         int i = wins + losses;
                         var e = queue.Choose(new ArenaRequest(30000 + run, i, wins, losses, decks, npcs, level));
-                        writer.WriteLine($"{level.Id},{run},{wins},{losses},{e.Deck.Id},{e.Deck.Class},{arena.BucketOf(e.Deck.Id)}");
+                        writer.WriteLine($"{level.Id},{run},{wins},{losses},{e.Deck.Id},{e.Deck.Class},{arena.BucketOf(e.Deck.Id)},{e.Npc.Id},{e.Skill.Id},{e.Npc.HomeRating},{e.Npc.Notable},{e.Npc.PersonalityId},{e.Npc.Taste},{e.MatchSeed}");
                         decks.Add(e.Deck.Id);
                         npcs.Add(e.Npc.Id);
                         if (StableSeed.Index(StableSeed.Derive(run, i), 100) < (run % 2 == 0 ? 50 : 90)) wins++;
