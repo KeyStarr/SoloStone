@@ -21,6 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         internal static void PrepareDecks(Game game)
         {
+            Wild.WildModernIconsCards.PrepareDecks(game);
             var players = new[]{game.Player1,game.Player2};
             if (!players.Any(p=>p.DeckZone.Any(e=>e.Card.Id=="JAIL_430"))) return;
             var decks = players.Select(p=>p.DeckZone.ToArray()).ToArray();
