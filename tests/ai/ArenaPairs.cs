@@ -26,7 +26,7 @@ internal static class ArenaPairs
         var a = Read(candidate);
         var b = Read(reference);
         using var output = new StreamWriter(file) { AutoFlush = true };
-        output.WriteLine("pair,deck,reference,first,result,turn,leader,played,questRewarded,forcedEnds");
+        output.WriteLine("pair,deck,reference,first,result,turn,leader,played,questRewarded,forcedEnds,eshoReady");
         int failed = 0;
         for (int i = start; i < start + pairs; i++)
         {
@@ -37,7 +37,7 @@ internal static class ArenaPairs
                 var one = first ? left : right;
                 var two = first ? right : left;
                 int turn = 0, actions = 0, forcedEnds = 0;
-                bool played = false;
+                bool played = false, eshoReady = false;
                 Spell quest = null;
                 string result;
                 try
@@ -69,6 +69,8 @@ internal static class ArenaPairs
                             && action.PlayerTaskType == PlayerTaskType.PLAY_CARD && action.Source?.Card.Id == left.Leader)
                         {
                             played = true;
+                            if (left.Leader == "TLC_110")
+                                eshoReady |= Card.MinionsShareRace(action.Controller.DeckZone.Select(c => c.Card));
                             quest = action.Source as Spell;
                         }
                         if (!game.Process(action))
@@ -82,7 +84,7 @@ internal static class ArenaPairs
                     result = "ERROR";
                 }
                 if (result == "LIMIT" || result == "ERROR") failed++;
-                output.WriteLine($"{i},{left.Id},{right.Id},{first},{result},{turn},{left.Leader},{played},{quest?.QuestState?.RewardedGeneration >= 0},{forcedEnds}");
+                output.WriteLine($"{i},{left.Id},{right.Id},{first},{result},{turn},{left.Leader},{played},{quest?.QuestState?.RewardedGeneration >= 0},{forcedEnds},{eshoReady}");
             }
         }
         if (failed > 0) throw new InvalidOperationException($"{failed} incomplete games");
