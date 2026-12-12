@@ -424,7 +424,7 @@ internal static class ArenaChecks
             var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
             var underground = new ArenaService(profile, () => true, ArenaMode.Underground);
             Check(classic.View().Mode == ArenaMode.Classic && underground.View().Mode == ArenaMode.Underground
-                && classic.Begin("unsupported").Error != null && underground.Begin("unsupported").Error != null && profile.Gold == 1000,
+                && underground.Begin("unsupported").Error != null && profile.Gold == 1000,
                 "inactive mode views never admit an entry");
             Ok(regular.Begin("mode-template"));
             var template = profile.ArenaRun;
@@ -445,7 +445,13 @@ internal static class ArenaChecks
                 next.ArenaEntryRequestIds.Add(undergroundRun.EntryRequestId);
                 return true;
             });
-            Ok(classic.Retire());
+            // Simulate a historical paid receipt even on a headless client without Classic packs.
+            profile.CommitChange(next => {
+                var old = next.ClassicArenaRun;
+                old.End(true, FairPackRules.Standard);
+                LocalProfile.PayArenaReward(next, old);
+                return true;
+            });
             Check(underground.AcknowledgeReward(classicId).Error != null, "another mode cannot claim a pending chest");
             var snapshot = profile.GetArenaRun(ArenaMode.Classic);
             snapshot.Reward.PackTypes.Clear();

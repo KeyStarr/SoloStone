@@ -281,7 +281,7 @@ internal static class LocalLadder
                 if (scenario.FirstPlayer.HasValue) profile.ArmFirstPlayer(scenario.FirstPlayer.Value);
             }
             try {
-            profile.BeginLaunch(selected, opponent.Id, seed, encounter, achievementContext, classic ? (casual ? CasualRules.ClassicMode : CasualRules.ClassicRanked) : casual ? CasualRules.Mode : arena ? ArenaRules.Mode : null, record => {
+            profile.BeginLaunch(selected, opponent.Id, seed, encounter, achievementContext, arena ? ArenaRules.Mode : classic ? (casual ? CasualRules.ClassicMode : CasualRules.ClassicRanked) : casual ? CasualRules.Mode : null, record => {
                 // Stage first: a refusal throws before any displayed state (a previous result, the active id) changes.
                 ClientBridge.StartLocalMatch(record, prepared, queued, nativeMatchmaking, scenario);
                 active = record;
@@ -421,8 +421,10 @@ internal static class LocalLadder
     private static NpcEncounter ArenaEncounter(string deckKey, out LocalDeck deck)
     {
         deck = null;
-        var matchmaker = NpcWorldRuntime.Arena ?? throw new InvalidOperationException("Arena opponents are unavailable.");
         var run = profile.FindArenaRunByDeckKey(deckKey);
+        // A Classic run meets the Classic queue: VAN_ decks drafted under the Classic rules, never the modern Arena catalog.
+        var matchmaker = (run?.Mode == ArenaMode.Classic ? NpcWorldRuntime.ClassicArena : NpcWorldRuntime.Arena)
+            ?? throw new InvalidOperationException("Arena opponents are unavailable.");
         if (run?.Phase != ArenaPhase.Ready) throw new InvalidOperationException("No Ready Arena run for this deck.");
         var played = profile.History.Where(match => match.ArenaRunId == run.RunId && match.Result != null).ToList();
         var request = new ArenaRequest(run.Seed, played.Count, run.Wins, run.Losses,
@@ -449,7 +451,7 @@ internal static class LocalLadder
         if (screen == "Starting" || screen == "Playing" || profile.Pending != null) { failure = "A match is already running."; return false; }
         try
         {
-            var deck = LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(run.RunId), run.Hero, run.Deck);
+            var deck = LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(run.RunId), run.Hero, run.Deck, run.Mode == ArenaMode.Classic);
             deck.Build();
             LocalDecks.ArenaDeck = deck;
             // #293: queue through the native match finder (the retail MatchingPopup3D), like a picker start; its preload

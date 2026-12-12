@@ -15,6 +15,9 @@ public static class NpcWorldRuntime
     public static CasualMatchmaker Casual { get; private set; }
     // Arena (#6) opponents: drafted decks met by run record; null when no Arena catalog loaded (Arena matches then refuse to start).
     public static ArenaMatchmaker Arena { get; private set; }
+    // Classic Arena opponents: the Classic catalog's VAN_ drafts (npc-arena-classic-*); null without it, so Classic Arena
+    // matches refuse to start while the run itself (draft, rewards) keeps working.
+    public static ArenaMatchmaker ClassicArena { get; private set; }
     public const string ArenaReason = "arena";
 
     private static readonly object planGate = new object();
@@ -39,7 +42,7 @@ public static class NpcWorldRuntime
         if (world == null) throw new ArgumentNullException(nameof(world));
         if (matchmaker == null) throw new ArgumentNullException(nameof(matchmaker));
         ClearClassic();
-        World = world; Matchmaker = matchmaker; Active = null; Casual = null; Arena = null;
+        World = world; Matchmaker = matchmaker; Active = null; Casual = null; Arena = null; ClassicArena = null;
         Legend = (matchmaker as LadderMatchmaker)?.Legend ?? new NpcLegendField(world);
         lock (planGate) plans.Clear();
         deckResolver = world.Catalogs.Decks.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
@@ -75,7 +78,7 @@ public static class NpcWorldRuntime
         var population = catalog.Library.ArenaPopulation(); NpcWorldHooks.ArenaPopulation = () => population;
     }
 
-    public static void InstallClassic(NpcDeckLibrary library)
+    public static void InstallClassic(NpcDeckLibrary library, ArenaDeckCatalog arenaClassic = null)
     {
         if (World == null || library.ActiveMeta != "classic") throw new InvalidOperationException("Classic world requires a Classic library.");
         var errors = library.Validate();
@@ -108,13 +111,30 @@ public static class NpcWorldRuntime
             .Concat(LocalDecks.ClassicStarters.Select(d => new PopulationDeck(d.Id, LocalDecks.HeroClass(d.Hero), d.CardIds))));
         ClassicRanked = ranked;
         ClassicCasual = casual;
-        classicResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
         classicPopulation = () => population;
+        // Drafts allow repeated cards. Keep them out of constructed validation, ladder, Casual and inference.
+        ClassicArena = null;
+        if (arenaClassic != null) {
+            try {
+                var playable = arenaClassic.Keep(deck => {
+                    if (!deck.IsClassic || library.Find(deck.Id) != null || deck.Sideboards.Count != 0
+                        || deck.Cards.Any(card => !LocalDecks.IsLegalClassicCard(card.Id))) return false;
+                    try { NpcDeckLibrary.ToLocalDeck(deck, deck.Name).Build(); return true; }
+                    catch (InvalidOperationException) { return false; }
+                });
+                var combined = playable.MergeInto(library);
+                ClassicArena = new ArenaMatchmaker(world, playable);
+                library = combined;
+            } catch (Exception failure) when (!(failure is OutOfMemoryException)) {
+                Say(DecorationLog, "Classic Arena unavailable: " + failure.Message);
+            }
+        }
+        classicResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
     }
 
     private static void ClearClassic()
     {
-        ClassicRanked = null; ClassicCasual = null; classicResolver = null; classicPopulation = null;
+        ClassicRanked = null; ClassicCasual = null; classicResolver = null; classicPopulation = null; ClassicArena = null;
         NpcWorldHooks.ClassicPopulation = null;
     }
 
@@ -130,7 +150,7 @@ public static class NpcWorldRuntime
             clientSeams = false;
         }
         PendingNpcForDeck = null; DecorationLog = null; DifficultyLog = null; difficultyLogged = null;
-        World = null; Matchmaker = null; Legend = null; Active = null; Casual = null; Arena = null; deckResolver = null;
+        World = null; Matchmaker = null; Legend = null; Active = null; Casual = null; Arena = null; ClassicArena = null; deckResolver = null;
         lock (planGate) plans.Clear();
     }
 
@@ -267,8 +287,10 @@ public static class NpcWorldRuntime
         }
         // Arena: the opponent's deck was drafted, so the NPC predicts its hand from the drafted decks, not constructed lists.
         // Only an Arena encounter (Reason "arena") gets it; every other match keeps its own prior and the same encounter object.
-        Active = encounter.Reason == ArenaReason && ArenaReplyTable.DeckCount() > 0 ? encounter.WithReplyPrior(ReplyPrior.Arena)
-            : inferred ? encounter.WithReplyPrior(ReplyPrior.Inferred) : encounter;
+        // A Classic Arena deck is not in the modern drafted-deck table, so it keeps the class prior (never a Wild-card prior).
+        Active = encounter.Reason == ArenaReason && encounter.Deck?.IsClassic != true && ArenaReplyTable.DeckCount() > 0
+            ? encounter.WithReplyPrior(ReplyPrior.Arena)
+            : inferred && encounter.Reason != ArenaReason ? encounter.WithReplyPrior(ReplyPrior.Inferred) : encounter;
         // One line per match: a start begins the same encounter twice (deck resolve, then the start itself).
         if (ReferenceEquals(encounter, difficultyLogged)) return;
         difficultyLogged = encounter;

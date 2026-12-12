@@ -128,6 +128,7 @@ internal static partial class Program
 
     private static void VerifyClassicProfile(string path)
     {
+        ClassicArenaChecks.RunAll(Path.GetDirectoryName(path));
         ClassicRulesAcrossLocales();
         ClassicJaraxxusHistory();
         NpcWorldIntegrationTests.ClassicQueues();

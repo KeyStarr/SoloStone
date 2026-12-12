@@ -23,7 +23,26 @@ internal static class NpcWorldIntegrationTests
             NpcWorldRuntime.Install(world, new LadderMatchmaker(world));
             NpcWorldRuntime.InstallClientSeams(null);
             var classic = NpcDeckLibrary.Parse(Data("classic-decks-v1.json"));
-            NpcWorldRuntime.InstallClassic(classic);
+            var arena = ArenaDeckCatalog.Parse(Data("arena-classic-decks-v1.json"));
+            NpcWorldRuntime.InstallClassic(classic, arena);
+            Check(NpcWorldRuntime.ClassicArena?.Catalog.Decks.Count == 200 && arena.Decks.All(deck => deck.IsClassic
+                && !deck.Admitted && deck.Cards.All(card => LocalDecks.IsLegalClassicCard(card.Id))), "Classic Arena catalog");
+            var draft = NpcWorldRuntime.ClassicArena.Next(new ArenaRequest(617, 0, 0, 0, null, null));
+            NpcWorldRuntime.Begin(draft);
+            var rival = LocalDecks.Get(draft.Deck.Id);
+            var player = arena.Decks.First(deck => deck.Id != draft.Deck.Id);
+            LocalDecks.ArenaDeck = LocalDecks.ArenaDeckFor(ArenaRules.DeckKey(Guid.NewGuid().ToString("D")),
+                player.Hero, player.ExpandedCardIds(), classic: true);
+            try {
+                var game = new NativeMatch((id, packet) => { }, LocalDecks.ArenaDeck.Id, rival.Id, 617);
+                game.Start();
+                try {
+                    Check(game.IsClassic && rival.IsClassic && ((NpcProfile)NpcProfileField.GetValue(game))?.DeckId == rival.Id,
+                        "Classic Arena match uses a Classic pilot and format");
+                    Check(DeckInference.Candidates().All(deck => !deck.Id.StartsWith("npc-arena-", StringComparison.Ordinal)),
+                        "drafts cannot leak into constructed inference");
+                } finally { game.StopNpc(); }
+            } finally { LocalDecks.ArenaDeck = null; NpcWorldRuntime.End(); }
             Check(classic.Decks.Count == 36 && classic.Decks.GroupBy(d => d.Class).All(g => g.Count() == 4), "Classic library covers nine classes");
             foreach (var deck in classic.Decks) {
                 var built = NpcDeckLibrary.ToLocalDeck(deck, deck.Name);

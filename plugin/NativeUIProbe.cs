@@ -333,6 +333,7 @@ internal static partial class NativeUIProbe
     {
 #if STANDARD_PROOF
         CraftingLedgerRegistry.Current = null;
+        NativeArenaMenu.Close();
         ArenaServiceRegistry.Current = null;
 #else
         CraftingLedgerRegistry.Current = selectedProfile == null ? null : new LocalCraftingLedger(selectedProfile);
@@ -1592,7 +1593,11 @@ internal static partial class NativeUIProbe
             CollectionManager.Get().NotifyOfBoxTransitionStart();
             Navigate(SceneMgr.Mode.COLLECTIONMANAGER);
         }
-        else if (route == NativeMenuTarget.Arena) Navigate(SceneMgr.Mode.DRAFT);
+        else if (route == NativeMenuTarget.Arena)
+        {
+            if (Profile != null && ArenaServiceRegistry.Current is ArenaService) NativeArenaMenu.Open(Profile);
+            else Navigate(SceneMgr.Mode.DRAFT);
+        }
         else if (route == NativeMenuTarget.Pack) Navigate(SceneMgr.Mode.PACKOPENING);
         else if (route == NativeMenuTarget.LocalShop) { } // NativeShop raised this press after opening the local shop.
         else if (route == NativeMenuTarget.Modes) NativeModesMenu.Open();

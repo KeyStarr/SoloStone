@@ -103,6 +103,7 @@ internal static class NativeUiTree
         foreach (var button in NativeFormatLock.PickerButtons)
             if (button.Mode != null) Name(button.Element, "picker.format." + button.Mode.ToLowerInvariant());
         foreach (var control in NativeProfileSelector.Controls) Name(control.Key, control.Value);
+        foreach (var control in NativeArenaMenu.Controls) Name(control.Key, control.Value);
         foreach (var control in NativeReportUI.Controls) Name(control.Key, control.Value);
         // #57: a Core starter's delete button (it hides the starter) and Options' Restore Starter Decks plank. Personal
         // decks' delete buttons keep their path ids: deleting a personal deck is not a reviewed test-control action.

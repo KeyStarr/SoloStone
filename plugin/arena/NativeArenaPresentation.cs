@@ -20,7 +20,7 @@ internal static partial class NativeArena
         var button = root?.GetComponentInChildren<PlayButton>(true);
         if (button != null)
         {
-            button.SetText("Enter Arena");
+            button.SetText(view.Mode + " Arena");
             button.SetSecondaryText(GoldCostText(view.EntryCost));
             button.SetTertiaryText(view.GoldBalance + " gold available");
         }
@@ -146,5 +146,95 @@ internal static partial class NativeArena
             if (AccessTools.Field(typeof(ArenaLandingPageManager), field).GetValue(__instance) is ArenaLandingPageModeDataModel mode)
                 mode.rating = string.Empty;
         return false;
+    }
+}
+
+// Keep the normal draft scene and its reward routing. Only a fresh visit from Home chooses a slot.
+internal sealed class NativeArenaMenu : ButtonListMenu
+{
+    private static NativeArenaMenu active;
+    private readonly List<UIBButton> rows = new List<UIBButton>();
+    private readonly Dictionary<PegUIElement, string> controls = new Dictionary<PegUIElement, string>();
+    private bool shown;
+
+    internal static IEnumerable<KeyValuePair<PegUIElement, string>> Controls
+    {
+        get { if (active != null && active.shown) foreach (var item in active.controls) yield return item; }
+    }
+
+    protected override void Awake() { m_showAnimation = false; base.Awake(); Hide(); }
+    protected override List<UIBButton> GetButtons() => rows;
+    protected override void OnBlockerRelease(UIEvent e) => Close();
+
+    internal static void Open(LocalProfile profile)
+    {
+        if (active != null) return;
+        active = new GameObject("SoloStoneArenaModes").AddComponent<NativeArenaMenu>();
+        try {
+            var header = AccessTools.Field(typeof(ButtonListMenuDef), "m_headerText").GetValue(active.m_menu) as Component;
+            ProfileFormKit.SetText(header, "Arena");
+            active.ModeRow(profile, ArenaMode.Regular, true);
+            active.ModeRow(profile, ArenaMode.Classic, ArenaService.ClassicArenaAvailable
+                && (NpcWorldRuntime.ClassicArena != null || profile.GetArenaRun(ArenaMode.Classic) != null));
+            active.Row("arena.mode.back", NativeStrings.Get("GLOBAL_BUTTON_BACK", "Back"), Close, true);
+            active.Show();
+        } catch { Close(); throw; }
+    }
+
+    private void ModeRow(LocalProfile profile, ArenaMode mode, bool available)
+    {
+        var run = profile.GetArenaRun(mode);
+        var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
+        string label = (run?.Mode ?? mode).ToString();
+        string status = !available ? "Unavailable" : run == null ? rules.MaxWins + " wins"
+            : run.Phase == ArenaPhase.RewardPending ? "Rewards" : run.Phase == ArenaPhase.Drafting || run.Phase == ArenaPhase.ChoosingHero
+            ? "Draft" : run.Wins + "–" + run.Losses;
+        Row("arena.mode." + mode.ToString().ToLowerInvariant(), label + " · " + status, () => {
+            if (active != this || !ReferenceEquals(profile, LocalLadder.Profile)) return;
+            Close();
+            ArenaServiceRegistry.Current = new ArenaService(profile, () => mode == ArenaMode.Classic
+                ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null, mode);
+            NativeUIProbe.Navigate(SceneMgr.Mode.DRAFT);
+        }, available);
+    }
+
+    private void Row(string id, string label, Action selected, bool enabled)
+    {
+        var button = CreateMenuButton(id, label, _ => { if (enabled && active == this) selected(); });
+        button.SetText(label);
+        button.SetEnabled(enabled);
+        if (!enabled) NativeButtonTint.Apply(button, NativeButtonTint.Tint.Grey);
+        rows.Add(button);
+        controls[button] = id;
+    }
+
+    public override void Show(bool playSound = true)
+    {
+        if (shown) return;
+        int before = DeckExperience.GameDialogCount;
+        try { base.Show(playSound); shown = true; }
+        catch { shown = DeckExperience.GameDialogCount > before; throw; }
+    }
+
+    public override void Hide()
+    {
+        if (!shown) { gameObject.SetActive(false); return; }
+        shown = false;
+        base.Hide();
+    }
+
+    internal static void Close()
+    {
+        if (active == null) return;
+        var menu = active;
+        active = null;
+        try { menu.Hide(); }
+        finally { UnityEngine.Object.Destroy(menu.gameObject); }
+    }
+
+    protected override void OnDestroy()
+    {
+        if (active == this) active = null;
+        try { Hide(); } finally { base.OnDestroy(); }
     }
 }

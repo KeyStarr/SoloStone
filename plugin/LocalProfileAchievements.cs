@@ -146,6 +146,11 @@ public sealed partial class LocalProfile
                 if (run.Wins == 5) Earn("arena-regular-house-money");
                 if (run.Wins == 5 && run.Losses == 0) Earn("arena-regular-big-game");
                 break;
+            case ArenaMode.Classic:
+                if (run.Wins == 7 && !run.Deck.Any(id => DraftRules.For(run.Mode, run.RulesVersion).IsLegendary(id))) Earn("arena-classic-old-school");
+                if (run.Wins == 12) Earn("arena-classic-windlord");
+                if (run.Wins == 12 && run.Losses == 0) Earn("arena-classic-flawless");
+                break;
         }
         if (match.AchievementGrants.Count != 0) next.PendingAchievementToastMatchIds.Add(match.Id);
     }

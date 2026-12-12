@@ -162,6 +162,9 @@ internal static class LocalAchievementCatalog
         A("arena-regular-triplicate", "Three of a Kind", "Reach 3 wins in Regular Arena with three copies of the same card.", standardPacks: 1),
         A("arena-regular-house-money", "House Money", "Win a Regular Arena run.", gold: 150),
         A("arena-regular-big-game", "Big Game Hunter", "Finish a Regular Arena run at 5–0.", heroSkinId: "HERO_05k"),
+        A("arena-classic-old-school", "No Orange Required", "Reach 7 wins in Classic Arena without drafting a Legendary.", dust: 400),
+        A("arena-classic-windlord", "Like the Wind", "Win a Classic Arena run.", heroSkinId: "HERO_02bu"),
+        A("arena-classic-flawless", "The Original Dozen", "Finish a Classic Arena run at 12–0.", gold: 300),
     }).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
