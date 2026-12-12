@@ -347,7 +347,7 @@ internal static partial class NativeArena
         var offers = before.Phase == ArenaPhase.ChoosingHero ? before.HeroOffers : before.Offers;
         bool redraft = before.Phase == ArenaPhase.Redrafting;
         if (__0 != (redraft ? ReserveDeckId(DeckId) : DeckId) || __4 != redraft || __5 != IsUnderground
-            || __1 != (redraft ? before.RedraftSlot : NativeSlot(before)) || __2 < 1 || __2 > offers.Count)
+            || __1 != (redraft ? NativeRedraftSlot(before) : NativeSlot(before)) || __2 < 1 || __2 > offers.Count)
         { Refuse("Arena choice is stale. Try the current offers."); return false; }
         var chosen = Choice(before, offers[__2 - 1], __2 - 1);
         ArenaView view = Mutate(service => redraft ? ((IArenaRedraft)service).Redraft(before.RedraftSlot, __2 - 1)
@@ -605,13 +605,15 @@ internal static partial class NativeArena
     }
     private static List<Network.CardChoice> Choices(ArenaView view) =>
         (view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Select((id, i) => Choice(view, id, i)).ToList();
+    // The redraft display adds one to both the current and last slot. The service numbers picks 1–5.
+    private static int NativeRedraftSlot(ArenaView view) => view.Phase == ArenaPhase.Redrafting ? view.RedraftSlot - 1 : -1;
     private static long ReserveDeckId(long id) => id == long.MaxValue ? 1 : id + 1;
     internal static Network.DraftChoicesAndContents BuildContents(ArenaView view)
     {
         var contents = new Network.DraftChoicesAndContents { Slot = NativeSlot(view), MaxSlot = view.MaxSlot,
             IsUnderground = view.Mode == ArenaMode.Underground,
-            RedraftSlot = view.Phase == ArenaPhase.Redrafting ? view.RedraftSlot : -1,
-            MaxRedraftSlot = view.Mode == ArenaMode.Underground ? ArenaView.ExtraPicks : 0,
+            RedraftSlot = NativeRedraftSlot(view),
+            MaxRedraftSlot = view.Mode == ArenaMode.Underground ? ArenaView.ExtraPicks - 1 : 0,
             MaxWins = view.MaxWins, MaxLosses = view.MaxLosses, Wins = view.Wins, Losses = view.Losses,
             SlotType = SlotType(view), Session = BuildRunSession(view), Chest = Chest(view.Reward) };
         contents.DeckInfo.Deck = DeckIdFor(view);

@@ -56,7 +56,8 @@ internal static partial class NativeArena
             switch (id) {
                 case 248:
                     Network.DraftChoicesAndContents contents = null;
-                    Check(!ContentsReply(ref contents) && contents.IsUnderground && contents.RedraftSlot == 1, "redraft begin reply");
+                    Check(!ContentsReply(ref contents) && contents.IsUnderground && contents.RedraftSlot == 0
+                        && contents.MaxRedraftSlot == 4, "redraft display begins at 1/5");
                     reserveId = contents.RedraftDeckId;
                     break;
                 case 249:
@@ -82,7 +83,7 @@ internal static partial class NativeArena
             Check(!RedraftEnabled(ref enabled) && enabled && PlayButtonPress(), "Play starts a native redraft");
             ContentsRequest(true); Tick();
             Check(reserveId != 0 && reserveId != DeckId, "redraft deck has an independent id");
-            for (int slot = 1; slot <= 5; slot++) {
+            for (int slot = 0; slot < 5; slot++) {
                 ChoiceRequest(reserveId, slot, 1, 1, true, true, new List<int>()); Tick();
             }
             var view = service.View();

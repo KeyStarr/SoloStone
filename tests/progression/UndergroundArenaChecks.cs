@@ -75,7 +75,7 @@ internal static class UndergroundArenaChecks
             Check(view.RunId == id && view.RedraftSlot == 3 && view.Offers.SequenceEqual(offers)
                 && view.Reserve.Count == 2 && view.Deck.Count == 30, "reload pending choice");
             var contents = NativeArena.BuildContents(view);
-            Check(contents.IsUnderground && contents.RedraftSlot == 3 && contents.MaxRedraftSlot == 5
+            Check(contents.IsUnderground && contents.RedraftSlot + 1 == 3 && contents.MaxRedraftSlot + 1 == 5
                 && contents.Choices.Count == 3 && contents.DeckInfo.Cards.Sum(card => card.Count) == 30
                 && contents.RedraftDeckId != contents.DeckInfo.Deck && contents.RedraftDeckInfo.Cards.Sum(card => card.Count) == 2,
                 "native redraft restores the next choice and a separate reserve");
