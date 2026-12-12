@@ -1,4 +1,5 @@
 """Paired, seat-swapped Arena pilot report. Arguments are two shard prefixes."""
+from collections import Counter, defaultdict
 import csv
 import glob
 import random
@@ -11,6 +12,9 @@ SCORE = {"WON": 1.0, "LOST": 0.0, "TIED": 0.5}
 
 def load(prefix):
     games = {}
+    counts = Counter()
+    styles = defaultdict(set)
+    opportunities, acted = set(), set()
     timings, changes, guards = [], 0, set()
     for filename in sorted(glob.glob(glob.escape(prefix) + "*.games")):
         with open(filename, encoding="utf-8-sig", newline="") as stream:
@@ -24,17 +28,31 @@ def load(prefix):
                 key = int(row["seed"]), int(row["seat"])
                 if key not in games:
                     raise ValueError(f"Unfinished game {key} in {filename}")
+                counts[key] += 1
                 if row["player"] == row["seat"]:
+                    if "acted" in row:
+                        styles[row["style"] or "Neutral"].add(key)
+                        if row["opportunity"] == "True":
+                            opportunities.add(key)
+                        if row["acted"] == "True":
+                            acted.add(key)
                     timings.append(float(row["ms"]))
                     changes += row.get("changed") == "True"
                     if row.get("guard"):
                         guards.add(key)
     if not games or any((s, 1 - i) not in games for s, i in games):
         raise ValueError(f"Expected complete seat pairs under {prefix}")
+    if any(counts[key] != int(game["moves"]) for key, game in games.items()):
+        raise ValueError(f"Incomplete decision traces under {prefix}")
     fallbacks = sum(int(r["fallbacks"]) for r in games.values())
     p95 = statistics.quantiles(timings, n=20)[18]
     print(f"{prefix} games={len(games)} fallbacks (both seats)={fallbacks} "
           f"subject guarded games={len(guards)} planner changes={changes}/{len(timings)} p95={p95:.1f}ms")
+    opening = {key for key, game in games.items() if game.get("openingChanged") == "True"}
+    for style, keys in sorted(styles.items()):
+        print(f"  {style} games={len(keys)} close choices={len(keys & opportunities)} "
+              f"opening changed={len(keys & opening)} changed action={len(keys & acted)} "
+              f"either={len(keys & (opening | acted)) / len(keys):.1%}")
     return games
 
 
