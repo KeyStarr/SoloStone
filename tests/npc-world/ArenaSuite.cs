@@ -21,7 +21,7 @@ internal static class ArenaSuite
         var queue = new ArenaMatchmaker(world, arena, null, SyntheticNpcWorld.StubProfile);
         using (var writer = new StreamWriter(output))
         {
-            writer.WriteLine("level,run,wins,losses,deck,hero,bucket,npc,skill,rating,notable,personality,taste,seed");
+            writer.WriteLine("level,run,wins,losses,deck,hero,bucket,npc,skill,rating,notable,personality,taste,seed,style,tempo,control,tribal,discover,brewer");
             foreach (var level in new[] { NpcDifficulties.Easy, NpcDifficulties.Medium, NpcDifficulties.Hard })
             {
                 for (int run = 0; run < runs; run++)
@@ -33,7 +33,10 @@ internal static class ArenaSuite
                     {
                         int i = wins + losses;
                         var e = queue.Choose(new ArenaRequest(30000 + run, i, wins, losses, decks, npcs, level));
-                        writer.WriteLine($"{level.Id},{run},{wins},{losses},{e.Deck.Id},{e.Deck.Class},{arena.BucketOf(e.Deck.Id)},{e.Npc.Id},{e.Skill.Id},{e.Npc.HomeRating},{e.Npc.Notable},{e.Npc.PersonalityId},{e.Npc.Taste},{e.MatchSeed}");
+                        var traits = arena.Preferences(e.Deck);
+                        var fits = string.Join(",", Enum.GetValues(typeof(ArenaStyle)).Cast<ArenaStyle>().Skip(1)
+                            .Select(style => traits.Fit(style).ToString("F4", CultureInfo.InvariantCulture)));
+                        writer.WriteLine(FormattableString.Invariant($"{level.Id},{run},{wins},{losses},{e.Deck.Id},{e.Deck.Class},{arena.BucketOf(e.Deck.Id)},{e.Npc.Id},{e.Skill.Id},{e.Npc.HomeRating},{e.Npc.Notable},{e.Npc.PersonalityId},{e.Npc.Taste},{e.MatchSeed},{ArenaPreferences.Resolve(e.Npc)},{fits}"));
                         decks.Add(e.Deck.Id);
                         npcs.Add(e.Npc.Id);
                         if (StableSeed.Index(StableSeed.Derive(run, i), 100) < (run % 2 == 0 ? 50 : 90)) wins++;
@@ -65,9 +68,76 @@ internal static class ArenaSuite
         Pools(rankedWorld, casualWorld, world, ranked, merged, casual);
         var matchmaker = new ArenaMatchmaker(world, arena, null, SyntheticNpcWorld.StubProfile);
         Queue(world, arena, matchmaker);
+        Personalities(world, arena);
         HeroSkins(world, arena, cosmetics);
         ReplyTable(arena, matchmaker);
         Console.WriteLine("arena suite passed");
+    }
+
+    private static void Personalities(NpcWorld world, ArenaDeckCatalog catalog)
+    {
+        var queue = new ArenaMatchmaker(world, catalog);
+        var styles = new HashSet<ArenaStyle>();
+        int switched = 0;
+        for (int seed = 0; seed < 240; seed++)
+        {
+            var level = new[] { NpcDifficulties.Easy, NpcDifficulties.Medium, NpcDifficulties.Hard }[seed % 3];
+            var request = new ArenaRequest(70000 + seed, seed / 3 % 12, seed / 3 % 12, 0, null, null, level);
+            var baseline = queue.Choose(request, false, false);
+            var paired = queue.Choose(request, true, false);
+            var played = queue.Choose(request, false, true);
+            var styled = queue.Choose(request);
+            Program.Require(baseline.Deck == styled.Deck && baseline.MatchSeed == styled.MatchSeed &&
+                baseline.Skill.Id == styled.Skill.Id && baseline.Npc.Notable == styled.Npc.Notable &&
+                Math.Abs(styled.Rating - baseline.Rating) < 40, "pairing preserves the encounter stratum");
+            Program.Require(baseline.Npc == played.Npc && styled.Npc == paired.Npc &&
+                paired.Profile.Arena == null && baseline.Profile.Arena == null, "independent Arena controls");
+            if (baseline.Npc != styled.Npc) switched++;
+            var style = ArenaPreferences.Resolve(styled.Npc);
+            styles.Add(style);
+            var profile = styled.WithReplyPrior(ReplyPrior.Arena).Profile;
+            Program.Require((profile.Arena?.Style ?? ArenaStyle.Neutral) == style &&
+                profile.Arena == styled.Profile.Arena && profile.WithFixes(profile.Fixes).Arena == profile.Arena &&
+                SkilledPilot.Tune(profile, null, SkilledVariant.NoReply).Arena == profile.Arena, "encounter keeps Arena preference");
+            var normal = NpcEncounterProfiles.Build(styled.Npc, styled.Deck, styled.Personality, styled.Skill);
+            Program.Require(normal.Arena == null, "ordinary profile unchanged");
+        }
+        Program.Require(switched > 0 && styles.Count == Enum.GetValues(typeof(ArenaStyle)).Length, "Arena preference coverage");
+
+        var view = PassivitySuite.View(PassivitySuite.Fixture(10, "CS2_231", "CS2_200"));
+        var plays = view.Actions.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.PLAY_CARD)
+            .GroupBy(a => a.Source).Select(g => g.First()).ToArray();
+        Program.Require(plays.Length == 2, "two different playable minions");
+        TurnLine Line(int index, double score) => new TurnLine { State = view.Apply(plays[index]), Completed = true,
+            PublicBoardSafe = true, Value = score, Actions = new List<BotAction> { plays[index] } };
+        var best = Line(0, 20);
+        var other = Line(1, 17);
+        var preferred = view.Facts.Own.Hand.Single(c => c.EntityId == plays[1].Source).CardId;
+        var hint = new ArenaPlay(ArenaStyle.Tribal, new[] { preferred });
+        var lines = new List<TurnLine> { best, other };
+        TurnLine Pick() => hint.Pick(best, lines, view.Facts);
+        Program.Require(Pick() == other && other.Value == 17 && best.Value == 20, "bounded preference keeps scores");
+        other.Value = 16.99;
+        Program.Require(Pick() == best, "outside the three-point band");
+        other.Value = 19;
+        other.PublicBoardSafe = false;
+        Program.Require(Pick() == best, "unsafe alternative");
+        other.PublicBoardSafe = true;
+        other.Survival = .9;
+        Program.Require(Pick() == best, "survival comparison");
+        other.Survival = null;
+        other.Completed = false;
+        Program.Require(Pick() == best, "partial line");
+        other.Completed = true;
+        best.UnverifiedWin = true;
+        Program.Require(Pick() == best, "uncertain win");
+        best.UnverifiedWin = false;
+        best.Value = 1000000;
+        Program.Require(Pick() == best, "terminal win");
+        best.Value = 20;
+        var pass = new TurnLine { Value = 19.5, Completed = true, PublicBoardSafe = true };
+        lines.Add(pass);
+        Program.Require(Pick() == best && hint.Pick(pass, lines, view.Facts) == pass, "pass boundary");
     }
 
     private static void Catalog(ArenaDeckCatalog arena, NpcDeckLibrary ranked, CasualDeckCatalog casual)

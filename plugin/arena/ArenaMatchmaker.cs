@@ -41,7 +41,13 @@ public sealed class ArenaDeckCatalog
     public IReadOnlyList<IReadOnlyList<NpcDeckEntry>> Buckets { get; }
 
     public ArenaDeckCatalog(NpcDeckLibrary library, IDictionary<string, double> quality)
+        : this(library, quality, new Dictionary<string, string>(), new Dictionary<string, double>()) { }
+
+    private ArenaDeckCatalog(NpcDeckLibrary library, IDictionary<string, double> quality,
+        Dictionary<string, string> leaders, Dictionary<string, double> synergy)
     {
+        this.leaders = leaders;
+        this.synergy = synergy;
         Library = library ?? throw new ArgumentNullException(nameof(library));
         if (library.Decks.Count < BucketCount) throw new InvalidDataException("The Arena deck catalog is too small.");
         Quality = new Dictionary<string, double>(quality ?? throw new ArgumentNullException(nameof(quality)), StringComparer.Ordinal);
@@ -67,17 +73,36 @@ public sealed class ArenaDeckCatalog
         return -1;
     }
 
+    private readonly Dictionary<string, string> leaders;
+    private readonly Dictionary<string, double> synergy;
+    private readonly Dictionary<string, ArenaPreferences> preferences = new Dictionary<string, ArenaPreferences>();
+    internal ArenaPreferences Preferences(NpcDeckEntry deck)
+    {
+        lock (preferences)
+        {
+            if (!preferences.TryGetValue(deck.Id, out var traits))
+                preferences.Add(deck.Id, traits = new ArenaPreferences(deck, synergy.TryGetValue(deck.Id, out var fit) ? fit : (double?)null,
+                    leaders.TryGetValue(deck.Id, out var leader) ? leader : null));
+            return traits;
+        }
+    }
+
     public static ArenaDeckCatalog Parse(string json) => Load(NpcWorldJson.Parse(json));
     public static ArenaDeckCatalog Load(object root)
     {
         var library = NpcDeckLibrary.Load(root);
         var quality = new Dictionary<string, double>(StringComparer.Ordinal);
+        var leaders = new Dictionary<string, string>();
+        var fits = new Dictionary<string, double>();
         foreach (object value in NpcWorldJson.List(NpcWorldJson.Object(root), "decks"))
         {
             var row = NpcWorldJson.Object(value);
-            quality[NpcWorldJson.Text(row, "id")] = NpcWorldJson.Number(row, "quality");
+            string id = NpcWorldJson.Text(row, "id");
+            quality[id] = NpcWorldJson.Number(row, "quality");
+            leaders[id] = NpcWorldJson.Text(row, "legendaryGroup", false);
+            if (row.ContainsKey("synergy")) fits[id] = NpcWorldJson.Number(row, "synergy");
         }
-        return new ArenaDeckCatalog(library, quality);
+        return new ArenaDeckCatalog(library, quality, leaders, fits);
     }
 
     // The library plus these decks, one lookup for plans and LocalDecks.Get (served only while an encounter references them).
@@ -144,7 +169,7 @@ public sealed class ArenaMatchmaker
 {
     private const long ArenaTag = 0x41524e41;   // "ARNA"
     private const long SkinTag = 0x41534b4e;    // "ASKN"
-    private const int StreamBucket = 1, StreamDeck = 2, StreamNpc = 3, StreamMatch = 4;
+    private const int StreamBucket = 1, StreamDeck = 2, StreamNpc = 3, StreamMatch = 4, StreamPair = 5;
     public NpcWorld World { get; }
     public ArenaDeckCatalog Catalog { get; }
     public ArenaQueueRules Rules { get; }
@@ -192,7 +217,38 @@ public sealed class ArenaMatchmaker
         return density;
     }
 
-    public NpcEncounter Choose(ArenaRequest request)
+    // The usual draw selects a rating band, skill and notable status. Within that stratum
+    // accept with probability fit / maxFit, otherwise draw from the exact fit-weighted
+    // distribution. Both paths have the same conditional distribution after acceptance.
+    private NpcIdentity Pair(NpcIdentity original, List<NpcIdentity> pool, double[] weights, NpcDeckEntry deck, int seed)
+    {
+        var rng = new MatchRng(seed, StreamPair);
+        var traits = Catalog.Preferences(deck);
+        double Fit(NpcIdentity npc) => traits.Fit(ArenaPreferences.Resolve(npc));
+        double initial = Fit(original);
+        if (rng.NextDouble() * 1.35 <= initial) return original;
+
+        string Skill(NpcIdentity npc) => npc.SkillId ?? NpcPopulationRules.SkillFor(World.Catalogs.Skills, npc.HomeRating)?.Id;
+        string skill = Skill(original);
+        double band = Math.Floor(original.HomeRating / 40);
+        var candidates = new List<NpcIdentity>();
+        var adjusted = new List<double>();
+        bool varies = false;
+        for (int i = 0; i < pool.Count; i++)
+        {
+            var npc = pool[i];
+            if (npc.Notable != original.Notable || Math.Floor(npc.HomeRating / 40) != band || Skill(npc) != skill) continue;
+            double fit = Fit(npc);
+            varies |= fit != initial;
+            candidates.Add(npc);
+            adjusted.Add(weights[i] * fit);
+        }
+        return varies ? candidates[rng.Pick(adjusted.ToArray())] : original;
+    }
+
+    public NpcEncounter Choose(ArenaRequest request) => Choose(request, true, true);
+
+    internal NpcEncounter Choose(ArenaRequest request, bool pair, bool play)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (request.MatchIndex < 0 || request.Wins < 0 || request.Losses < 0) throw new ArgumentException("Invalid Arena request.");
@@ -226,17 +282,23 @@ public sealed class ArenaMatchmaker
         }).ToArray();
         var chosen = npcs[new MatchRng(seed, StreamNpc).Pick(npcWeights)];
 
+        if (pair) chosen = Pair(chosen, npcs, npcWeights, deck, seed);
         var skill = chosen.SkillId != null ? World.Catalogs.Skills.Find(chosen.SkillId)
             : NpcPopulationRules.SkillFor(World.Catalogs.Skills, chosen.HomeRating);
         var personality = World.Catalogs.Personalities.Find(chosen.PersonalityId);
         if (skill == null || personality == null)
             throw new InvalidOperationException("NPC " + chosen.Id + " references an unknown skill or personality.");
-        var profile = BuildArenaProfile(chosen, deck, personality, skill);
+        NpcProfile Build(NpcIdentity npc, NpcDeckEntry list, PersonalityArchetype persona, SkillProfile tier)
+        {
+            var built = BuildArenaProfile(npc, list, persona, tier);
+            return play ? built?.WithArenaPlay(Catalog.Preferences(list).For(ArenaPreferences.Resolve(npc))) : built;
+        }
+        var profile = Build(chosen, deck, personality, skill);
         int matchSeed = StableSeed.Derive(seed, StreamMatch) & int.MaxValue;
         var encounter = new NpcEncounter(chosen, deck, skill, personality, profile, chosen.HomeRating, matchSeed, "arena");
         // Drafted decks have no Core step: Easy/Medium shape only the NPC's play (NpcDifficultyShaper.Shape returns Hard untouched).
         int position = request.Shifted ? request.Difficulty.RatingPosition(hardTarget) : 0;
-        return NpcDifficultyShaper.Shape(encounter, request.Difficulty, position, World, BuildArenaProfile);
+        return NpcDifficultyShaper.Shape(encounter, request.Difficulty, position, World, Build);
     }
 
     private static int Hash(string text)

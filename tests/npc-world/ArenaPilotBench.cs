@@ -12,8 +12,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // One process per shard. The second encounter is the fixed control in both seat orders.
 internal static class ArenaPilotBench
 {
-    internal static void Run(int start, int count, string prefix)
+    internal static void Run(int start, int count, string prefix, string mode)
     {
+        Program.Require(new[] { "base", "pair", "play", "both" }.Contains(mode), "pilot mode");
         var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json"));
         var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
         var world = NpcWorld.Generate(new NpcWorldCatalogs(arena.MergeInto(ranked),
@@ -28,13 +29,13 @@ internal static class ArenaPilotBench
         using (var trace = new StreamWriter(prefix + ".moves"))
         {
             games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks");
-            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread");
+            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard");
             for (int seed = start; seed < start + count; seed++)
             {
                 var level = levels[seed % 3];
                 int wins = seed / 3 % 12;
-                var a = queue.Choose(new ArenaRequest(70000 + seed, wins, wins, 0, null, null, level));
-                var b = queue.Choose(new ArenaRequest(90000 + seed, wins, wins, 0, null, null, level));
+                var a = queue.Choose(new ArenaRequest(70000 + seed, wins, wins, 0, null, null, level), mode == "pair" || mode == "both", mode == "play" || mode == "both");
+                var b = queue.Choose(new ArenaRequest(90000 + seed, wins, wins, 0, null, null, level), false, false);
                 for (int swap = 0; swap < 2; swap++)
                 {
                     var pair = swap == 0 ? new[] { a, b } : new[] { b, a };
@@ -82,7 +83,11 @@ internal static class ArenaPilotBench
             var pilot = pilots[i];
             int close = 0, spread = 0;
             double score = 0;
-            TurnSearchTrace.Finalists = (best, lines) => {
+            bool changed = false;
+            double loss = 0;
+            TurnSearchTrace.Finalists = (best, lines, chosen) => {
+                changed = chosen != best;
+                loss = best.Value - chosen.Value;
                 score = best.Value;
                 var near = lines.Where(l => l.Completed && l.PublicBoardSafe && !l.UnverifiedWin && !l.Survival.HasValue
                     && l.Actions.Count > 0 && l.Actions[0].Type != PlayerTaskType.END_TURN && Math.Abs(l.Value - score) <= 3).ToArray();
@@ -99,7 +104,8 @@ internal static class ArenaPilotBench
             if (decision.Trace.FallbackReason != null) fallbacks++;
             trace.WriteLine(string.Join("\t", seed, swap, game.Turn, i, watch.Elapsed.TotalMilliseconds,
                 decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id, decision.Task.Target?.Card.Id,
-                decision.Trace.Kind, decision.Trace.FallbackReason, score, close, spread));
+                decision.Trace.Kind, decision.Trace.FallbackReason, score, close, spread,
+                profiles[i].Arena?.Style, changed, loss, (pilot as GuardedSkilledPilot)?.DisabledReason));
             if (decision.Task is ChooseTask choice && pending != null)
                 Program.Require(game.TryAnswer(new DecisionAnswer(pending.Id, pending.ControllerId, choice.Choices), out var error), "choice " + error);
             else Program.Require(game.Process(decision.Task), "action rejected " + decision.Task.PlayerTaskType);

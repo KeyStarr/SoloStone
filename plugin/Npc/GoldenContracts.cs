@@ -21,10 +21,18 @@ public sealed class NpcProfile
         int cardBack, Personality personality, Budget budget, string planId, string heroSkinPower = null, AiFixes fixes = null)
     { Id = id; Version = version; DisplayName = displayName; DeckId = deckId; HeroSkin = heroSkin;
       CardBack = cardBack; Personality = personality; Budget = budget; PlanId = planId; HeroSkinPower = heroSkinPower; Fixes = fixes ?? new AiFixes(); }
+    internal ArenaPlay Arena { get; private set; }
+    internal NpcProfile WithArenaPlay(ArenaPlay play)
+    {
+        if (Arena == play) return this;
+        var copy = (NpcProfile)MemberwiseClone();
+        copy.Arena = play;
+        return copy;
+    }
     public NpcProfile WithFixes(AiFixes fixes) => new NpcProfile(Id, Version, DisplayName, DeckId, HeroSkin,
-        CardBack, Personality, Budget, PlanId, HeroSkinPower, fixes);
+        CardBack, Personality, Budget, PlanId, HeroSkinPower, fixes).WithArenaPlay(Arena);
     public NpcProfile WithBudget(Budget budget) => new NpcProfile(Id, Version, DisplayName, DeckId, HeroSkin,
-        CardBack, Personality, budget, PlanId, HeroSkinPower, Fixes);
+        CardBack, Personality, budget, PlanId, HeroSkinPower, Fixes).WithArenaPlay(Arena);
 }
 
 public sealed class Personality

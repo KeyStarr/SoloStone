@@ -141,7 +141,7 @@ internal sealed class TurnLine
 // Both own-turn and opponent beams retain their cursor. One StepNode applies at most one action.
 internal static class TurnSearchTrace
 {
-    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>> Finalists;
+    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>, TurnLine> Finalists;
     [ThreadStatic] internal static Action<string, IReadOnlyList<BotAction>, double> Observe;
 }
 
@@ -905,7 +905,7 @@ public sealed class TurnPlannerJob : INodeJob
     }
     internal PlannedTurn StopSearch()
     {
-        if (!IsDone) Finish();
+        if (!IsDone) Finish(true);
         return Result;
     }
     private IEnumerable<TurnLine> Candidates()
@@ -923,11 +923,16 @@ public sealed class TurnPlannerJob : INodeJob
         }
         return uncertainWins.Length == 0 ? scored : scored.Concat(uncertainWins);
     }
-    private void Finish()
+    private void Finish(bool stopped = false)
     {
         var candidates = Candidates().ToList();
         var best = TurnLine.Rank(candidates).FirstOrDefault();
-        if (best != null) TurnSearchTrace.Finalists?.Invoke(best, candidates);
+        bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        var original = best;
+        if (!interrupted && !stopped && !comparePass && profile.Arena != null && !root.HasPendingChoice &&
+            !HasVerifiedLethal && (scored.Count == 0 || candidates.All(scored.Contains)))
+            best = profile.Arena.Pick(best, candidates, root.Facts);
+        if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };
@@ -947,7 +952,7 @@ public sealed class TurnPlannerJob : INodeJob
         Result.Nodes = steps;
         DiagnosticFinished?.Invoke(this);
         // Fewer samples are not the tier's verdict: a pass from them must face pass validation.
-        Result.Interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        Result.Interrupted = interrupted;
         Result.Stop = Math.Abs(Result.Value) >= 999000 ? SearchStop.Terminal : steps >= cap || beam.Capped ? SearchStop.Nodes : SearchStop.Exhausted;
         var endRoot = root.Actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
         Result.Candidates = GoldenData.Copy(candidates.Select(n => new KeyValuePair<BotAction, double>(
