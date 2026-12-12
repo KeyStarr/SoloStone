@@ -2,6 +2,21 @@ int checks = 0;
 void Check(bool value, string label) { checks++; if (!value) throw new Exception(label); }
 DeckLayoutRuntimeHarness.Run(Check);
 ProfileMenuRuntimeHarness.Run(Check);
+NativeLanguageOption.Running = "zhCN";
+Check(SaveMenuText.Choose == "选择存档" && SaveMenuText.Create == "创建存档", "Chinese save headers");
+Check(SaveMenuText.Cosmetics == "解锁全部外观" && SaveMenuText.Cards("fallback") == "拥有全部卡牌"
+    && SaveMenuText.Hint.Contains("无法更改"), "Chinese sandbox options and lock warning");
+Check(NpcDifficultyIds.All.Select(SaveMenuText.Level).SequenceEqual(new[] { "简单", "中等", "困难", "极限" })
+    && SaveMenuText.Summary(NpcDifficultyIds.Extreme) == "敬请期待", "Chinese difficulty rows");
+Check(SaveMenuText.Estimate("2.6", "31").Contains("2.6 小时") && SaveMenuText.Tier("future") == "future",
+    "Chinese estimates keep the supplied values and unknown tiers fall back");
+Check(NativeSaveDeleteText.Body("My Save", "2026-01-02T00:00:00Z", true, true, "3", 0, true, 4, true)
+    .Contains("My Save") && SaveMenuText.DeleteFailure("refused-current").Contains("切换存档"),
+    "Chinese delete prompt preserves the player name and explains locked saves");
+NativeLanguageOption.Running = "frFR";
+Check(SaveMenuText.Cosmetics == "All cosmetics" && SaveMenuText.Level("medium") == "Medium"
+    && SaveMenuText.Estimate("2.6", "31") == "one meta deck ~2.6 h · half collection ~31 h", "English fallback");
+NativeLanguageOption.Running = "enUS";
 NpcDifficultyUiChecks.Run(Check);
 // Save picker paging after a delete (six a page): the page falls back to the last one that still has rows; Next only with rows beyond.
 Check(new[] { (0, 0, 0), (0, 5, 0), (1, 6, 0), (1, 7, 1), (2, 13, 2), (3, 13, 2), (3, 12, 1), (4, 20, 3), (9, 1, 0), (-1, 4, 0) }
@@ -320,3 +335,8 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
 DeckRecordLayoutChecks.Run((value, label) => Check(value, label));
 
 Console.WriteLine($"Handheld UI: {checks} checks passed");
+
+internal static class NativeLanguageOption
+{
+    internal static string Running = "enUS";
+}

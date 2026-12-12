@@ -13,9 +13,10 @@ internal static class ProfileMenuRules
 
     // Tapping a row asks to delete it (id save.delete:<id>, never save.slot:). The root (legacy) save lives outside the profiles
     // folder: disabled, unmarked. So is the save open right now, under its own id save.current:<id>.
-    internal static ManageRowPlan ManageRow(string id, string label, bool root, bool open) => new ManageRowPlan {
+    internal static ManageRowPlan ManageRow(string id, string label, bool root, bool open, bool chinese = false) => new ManageRowPlan {
         Id = open ? NativeSaveDeleteText.CurrentRowId(id) : NativeSaveDeleteText.RowId(id),
-        Label = open ? NativeSaveDeleteText.CurrentLabel(label) : root ? label + " (cannot delete)" : NativeSaveDeleteText.MarkedLabel(label),
+        Label = open ? (chinese ? label + "（当前）" : NativeSaveDeleteText.CurrentLabel(label))
+            : root ? label + (chinese ? "（无法删除）" : " (cannot delete)") : NativeSaveDeleteText.MarkedLabel(label),
         Locked = root || open, Marked = !root && !open
     };
 
