@@ -68,7 +68,8 @@ namespace SabberStoneCore.Actions
                 secret[GameTag.REVEALED] = 1;
                 owner.GraveyardZone.Add(owner.SecretZone.Remove(secret));
                 if (!owner.BoardZone.IsFull && game.IdEntityDic.TryGetValue(targetId, out var target) && target is Minion dead)
-                    Generic.Copy(owner, secret, dead, Zone.PLAY, deathrattle: true);
+                    Generic.Copy(owner, secret, dead, Zone.PLAY, deathrattle: true,
+                        resummonHeraldFactor: HeraldRules.LatestDeathFactor(dead));
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
             return true;

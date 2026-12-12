@@ -20,6 +20,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 {
                     if (c.BoardZone.IsFull) break;
                     var body = (Minion)Entity.FromCard(c, entry.Card, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
+                    // #192: a released Soldier returns at the Herald tier it was killed at (captured on the entry).
+                    HeraldRules.ApplyCapturedTier(entry, body);
                     Generic.SummonBlock(g, body, -1, s);
                 }
             }) };

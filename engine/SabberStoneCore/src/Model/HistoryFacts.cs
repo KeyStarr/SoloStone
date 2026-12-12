@@ -146,13 +146,16 @@ namespace SabberStoneCore.Model
 		public bool IsTreant { get; }
         public int CostAtDeath { get; }
         public bool HadDeathrattle { get; }
+        public int HeraldFactor { get; }
 		public int SourceId { get; } public int SourceControllerId { get; } public HistoryDeathCause Cause { get; }
 		public long CastId { get; } public long ResolutionId { get; } public long FatalDamageSequence { get; }
-		internal MinionDiedFact(long s,int t,int c,int a,int e,HistoryDefinition d,Card card,bool? o,long incarnation,long play,int playedTurn,bool treant,int costAtDeath,bool hadDeathrattle,
+		internal MinionDiedFact(long s,int t,int c,int a,int e,HistoryDefinition d,Card card,bool? o,long incarnation,long play,int playedTurn,bool treant,int costAtDeath,bool hadDeathrattle,int heraldFactor,
 			int source,int sourceController,HistoryDeathCause cause,long cast,long resolution,long damageSequence)
-			: base(s,t,c,a,e,d,card,o) { Incarnation=incarnation;FromPlayId=play;PlayedTurn=playedTurn;IsTreant=treant;CostAtDeath=costAtDeath;HadDeathrattle=hadDeathrattle;
+			: base(s,t,c,a,e,d,card,o) { Incarnation=incarnation;FromPlayId=play;PlayedTurn=playedTurn;IsTreant=treant;CostAtDeath=costAtDeath;HadDeathrattle=hadDeathrattle;HeraldFactor=heraldFactor;
 				SourceId=source;SourceControllerId=sourceController;Cause=cause;CastId=cast;ResolutionId=resolution;FatalDamageSequence=damageSequence; }
-		internal override string Payload() => FormattableString.Invariant($"{CardText()},{Incarnation},{FromPlayId},{PlayedTurn},{(IsTreant?1:0)},{CostAtDeath},{SourceId},{SourceControllerId},{(int)Cause},{CastId},{ResolutionId},{FatalDamageSequence}");
+		// Printed Tier 0 needs no suffix in the historical payload.
+		internal override string Payload() => FormattableString.Invariant($"{CardText()},{Incarnation},{FromPlayId},{PlayedTurn},{(IsTreant?1:0)},{CostAtDeath},{SourceId},{SourceControllerId},{(int)Cause},{CastId},{ResolutionId},{FatalDamageSequence}")
+			+ (HeraldFactor > 1 ? FormattableString.Invariant($",herald={HeraldFactor}") : "");
 	}
 	public sealed class HandEnteredFact : HistoryFact
 	{
@@ -653,7 +656,7 @@ namespace SabberStoneCore.Model
                     else if(card is CardTransferredFact transfer) projected=new CardTransferredFact(f.Sequence,f.Turn,f.ControllerId,f.ActiveControllerId,0,
                         transfer.ControllerId==owner.Id?retained:null,transfer.ControllerId==owner.Id?definition:null,origin,transfer.TransferId,transfer.FromControllerId,transfer.FromZone,
                         hidden.Contains(transfer.SourceId)?0:transfer.SourceId,transfer.SourceControllerId,transfer.CastId,transfer.ResolutionId);
-                    else if(card is MinionDiedFact death) projected=new MinionDiedFact(f.Sequence,f.Turn,f.ControllerId,f.ActiveControllerId,0,retained,definition,origin,death.Incarnation,death.FromPlayId,death.PlayedTurn,death.IsTreant,death.CostAtDeath,death.HadDeathrattle,
+                    else if(card is MinionDiedFact death) projected=new MinionDiedFact(f.Sequence,f.Turn,f.ControllerId,f.ActiveControllerId,0,retained,definition,origin,death.Incarnation,death.FromPlayId,death.PlayedTurn,death.IsTreant,death.CostAtDeath,death.HadDeathrattle,death.HeraldFactor,
                         hidden.Contains(death.SourceId)?0:death.SourceId,death.SourceControllerId,death.Cause,death.CastId,death.ResolutionId,death.FatalDamageSequence);
 				}
 				if(f is HandEnteredFact hand) projected=new HandEnteredFact(f.Sequence,f.Turn,f.ControllerId,f.ActiveControllerId,knownHand.Contains(hand.EntityId)?hand.EntityId:0,hand.EntryKind,hidden.Contains(hand.SourceId)?0:hand.SourceId,hand.FromZone);

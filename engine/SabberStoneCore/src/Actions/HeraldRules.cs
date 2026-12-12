@@ -18,6 +18,53 @@ namespace SabberStoneCore.Actions
         public const GameTag Keyword = (GameTag)4309;
         // Script 2 is an instance-only initialized factor, not another increment counter.
         public const GameTag RealizedFactor = GameTag.TAG_SCRIPT_DATA_NUM_2;
+        // Private tag storing a Soldier's realized factor (1, 2, or 4) on capture enchantments so resummons
+        // keep the original Herald tier instead of re-scaling to the controller's current tier (#192).
+        public const GameTag CapturedFactor = (GameTag)31011;
+        public static bool IsInternalTag(GameTag tag) => tag == CapturedFactor;
+        public static int FactorToTier(int factor) => factor >= 4 ? 2 : factor >= 2 ? 1 : 0;
+        public static int TierCost(Minion minion) => IsSoldier(minion.Card) && minion[RealizedFactor] > 1
+            ? minion.Card.Cost * minion[RealizedFactor] : minion.Card.Cost;
+        public static int TierCost(MinionDiedFact death)
+        {
+            int cost = death.Definition.ReadDefinition().Cost;
+            return death.HeraldFactor > 1 ? cost * death.HeraldFactor : cost;
+        }
+        // Minion.Silence() resets RealizedFactor to 0; a Soldier's silence means printed Tier 0, never "no factor".
+        // Every reader of a Soldier's factor treats 0 as 1 so a silenced Soldier resummons at its 1-Cost base stats
+        // instead of upgrading to the controller's current Herald tier (#192).
+        public static int SoldierFactor(Minion m) => m != null && IsSoldier(m.Card) ? Math.Max(1, m[RealizedFactor]) : 0;
+        internal static int LatestDeathFactor(Minion minion)
+        {
+            if (!IsSoldier(minion.Card)) return 0;
+            var death = minion.Game.HistoryFacts.Query.Deaths().LastOrDefault(f => f.EntityId == minion.Id);
+            return death is { HeraldFactor: > 0 } ? death.HeraldFactor : 0;
+        }
+        public static void CaptureFrom(IEntity holder, IEntity original)
+        {
+            if (holder != null && original is Minion m && IsSoldier(m.Card))
+                holder[CapturedFactor] = SoldierFactor(m);
+        }
+        public static void CaptureFactor(IEntity holder, int factor)
+        {
+            if (holder != null && factor > 0) holder[CapturedFactor] = factor;
+        }
+        public static void ApplyCapturedTier(IEntity holder, IPlayable summoned)
+        {
+            if (holder != null && holder[CapturedFactor] > 0 && summoned is Minion m && IsSoldier(m.Card))
+                ConfigureSummon(m, FactorToTier(holder[CapturedFactor]));
+        }
+        public static void PreserveTier(IEntity original, IPlayable summoned)
+        {
+            if (original is Minion orig && IsSoldier(orig.Card)
+                && summoned is Minion m && IsSoldier(m.Card))
+                ConfigureSummon(m, FactorToTier(SoldierFactor(orig)));
+        }
+        public static void PreserveTier(MinionDiedFact death, IPlayable summoned)
+        {
+            if (death.HeraldFactor > 0 && summoned is Minion m && IsSoldier(m.Card))
+                ConfigureSummon(m, FactorToTier(death.HeraldFactor));
+        }
         public static int Count(Controller controller) => controller[Progress];
         public static int Tier(Controller controller) => Math.Min(2, Count(controller) / 2);
         public static string Soldier(CardClass profile) => profile switch {
@@ -104,6 +151,8 @@ namespace SabberStoneCore.Actions
             m[GameTag.TAG_SCRIPT_DATA_NUM_1] = m.Card[GameTag.TAG_SCRIPT_DATA_NUM_1] * factor;
             m.AttackDamage += m.Card.ATK * (factor - 1);
             m.BaseHealth += m.Card.Health * (factor - 1);
+            // Retail build 258741 scales a Soldier's base Cost alongside its stats (1 -> 2 -> 4).
+            if (factor > 1) m.SetCostValue(m.Card.Cost * factor, persistent: false);
         }
         public static void ConsumeNeighbor(Minion source)
         {

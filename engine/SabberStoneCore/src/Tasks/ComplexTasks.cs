@@ -253,11 +253,14 @@ namespace SabberStoneCore.Tasks
 				using var historyShuffle = game.Facts.Shuffle(controller.Id);
 				for (int i = 0; i < deaths.Length && !controller.BoardZone.IsFull; i++)
 				{
-					if (bodies[i] is IPlayable body)
+					var death = deaths[i];
+					if (death.HeraldFactor > 0)
+						SummonRecordedDeath(controller, source, death);
+					else if (bodies[i] is IPlayable body)
 						Generic.Copy(controller, source, body, Zone.PLAY);
 					else
 					{
-						var minion = (Minion)Entity.FromCard(controller, deaths[i].Definition.ReadDefinition(),
+						var minion = (Minion)Entity.FromCard(controller, death.Definition.ReadDefinition(),
 							new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
 						PayloadRules.MarkCopy(controller, minion);
 						Generic.SummonBlock(game, minion, -1, source);
@@ -281,7 +284,9 @@ namespace SabberStoneCore.Tasks
             var minion = (Minion)Entity.FromCard(owner, death.Definition.ReadDefinition(),
                 new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
             PayloadRules.MarkCopy(owner, minion);
-            if (body != null) PayloadRules.CopyState(body, minion, resummon: true);
+            if (body != null)
+                PayloadRules.CopyState(body, minion, resummon: true);
+            HeraldRules.PreserveTier(death, minion);
             Generic.SummonBlock(owner.Game, minion, position, source);
             return minion;
         }
@@ -564,7 +569,15 @@ namespace SabberStoneCore.Tasks
 				foreach (var death in deaths)
 				{
 					if (board.IsFull) return;
-					Entity.FromCard(c, death.Definition.ReadDefinition(), zone: board, creator: s);
+					var card = death.Definition.ReadDefinition();
+					if (HeraldRules.IsSoldier(card))
+					{
+						var minion = (Minion)Entity.FromCard(c, card);
+						HeraldRules.PreserveTier(death, minion);
+						Generic.SummonBlock(g, minion, -1, s);
+					}
+					else
+						Entity.FromCard(c, card, zone: board, creator: s);
 				}
 			});
 		}

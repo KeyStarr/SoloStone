@@ -269,6 +269,8 @@ namespace SabberStoneCore.Actions
                 if (effectDefinition[tag] != 0) definition.Tags[tag] = effectDefinition[tag];
             var actor=Enchantment.GetInstance(recipient.Controller,recipient,recipient,definition,0,0,reference);
             actor.CapturedCard=original?.CapturedCard;
+            // A captured Herald Deathrattle (Ascendance's return) keeps the tier its resummon must restore (#192).
+            if(original != null) HeraldRules.CaptureFactor(actor, original[HeraldRules.CapturedFactor]);
             actor[CapturedEffect]=1;
             actor[GameTag.TAG_SCRIPT_DATA_NUM_1]=(frozenDefinition??donor.Card).AssetId;
             for(int i=0;i<Scripts.Length;i++)

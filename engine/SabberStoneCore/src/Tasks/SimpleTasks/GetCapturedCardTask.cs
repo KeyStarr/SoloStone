@@ -32,6 +32,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				throw new Exception($"{e} does not have any captured Card.");
 
 			IPlayable entity = Entity.FromCard(in controller, in c);
+			SabberStoneCore.Actions.HeraldRules.ApplyCapturedTier(e, entity);
 
 			stack.Playables = new[] {entity};
 

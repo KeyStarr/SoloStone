@@ -131,9 +131,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				if (toBeCopied == null)
 					return TaskState.STOP;
 
+				// Cheat Death can clear the Soldier's tier before the Deathrattle runs.
+				int resummonHeraldFactor = deathrattle && toBeCopied is Minion { Zone.Type: not Zone.PLAY } dead
+					? HeraldRules.LatestDeathFactor(dead) : 0;
 				for (int i = 0; i < amount; i++)
 				{
-					IPlayable copied = Generic.Copy(in c, in source, in toBeCopied, zone, deathrattle, initialize);
+					IPlayable copied = Generic.Copy(in c, in source, in toBeCopied, zone, deathrattle, initialize,
+						resummonHeraldFactor: resummonHeraldFactor);
 
 					if (addToStack)
 						result.Add(copied);

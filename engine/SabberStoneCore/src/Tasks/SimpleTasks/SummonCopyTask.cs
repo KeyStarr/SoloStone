@@ -104,7 +104,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						});
 
                     PayloadRules.MarkCopy(entities[i], minion);
-                    if (entities[i].Zone?.Type == Zone.GRAVEYARD) PayloadRules.CopyState(entities[i],minion,resummon: true);
+                    if (entities[i].Zone?.Type == Zone.GRAVEYARD)
+                    {
+                        PayloadRules.CopyState(entities[i],minion,resummon: true);
+                        // #192: a resummoned Soldier keeps the tier it died at, never the controller's current one.
+                        HeraldRules.PreserveTier(entities[i], minion);
+                    }
 					Generic.SummonBlock.Invoke(game, minion,
 						SummonTask.GetPosition(in source, _side, stack?.Number ?? 0, ref alternateCount),
 						source);
@@ -172,6 +177,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
                     OldGodRules.CopyState(minion,copy);
 					PayloadRules.CopyState(minion, copy);
+                    // A board-copied Herald Soldier keeps its scaled Cost: ConfigureSummon wrote it as a non-persistent
+                    // scalar no copied enchantment re-applies. CopyableScalar carries any further explicit scalar cost
+                    // unchanged, so the scaled base never clobbers it.
+                    if (HeraldRules.IsSoldier(minion.Card) && minion[HeraldRules.RealizedFactor] > 1
+                        && !CostRules.HasManaNumbers(minion) && CostRules.CopyableScalar(minion) is int scaledCost)
+                        copy.SetCostValue(scaledCost, persistent: false);
 
 					// Copied attributes and enchantments must exist before AFTER_SUMMON runs.
 					Generic.SummonBlock.Invoke(game, copy, zonePosition, source);

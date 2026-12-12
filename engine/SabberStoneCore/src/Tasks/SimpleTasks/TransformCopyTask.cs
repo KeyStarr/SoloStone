@@ -94,6 +94,16 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			minionSource = (Minion) Generic.ChangeEntity(controller, minionSource, minionTarget.Card, true, minionTarget, intercept: false);
 
 			minionTarget.CopyInternalAttributes(minionSource);
+            // A transform-copy of a Herald Soldier keeps its realized tier: ChangeEntity just reset the old entity's factor
+            // (and, with removeEnchantments, its scalar Cost), so re-apply the target's. The preserved-state branch copies the
+            // scalar Cost below; the plain branch has nothing else that would carry the scaled base.
+            if (HeraldRules.IsSoldier(minionTarget.Card) && minionTarget[HeraldRules.RealizedFactor] > 0)
+            {
+                minionSource[HeraldRules.RealizedFactor] = minionTarget[HeraldRules.RealizedFactor];
+                minionSource[GameTag.TAG_SCRIPT_DATA_NUM_1] = minionTarget[GameTag.TAG_SCRIPT_DATA_NUM_1];
+                if (!preserveBoardState && minionTarget[HeraldRules.RealizedFactor] > 1)
+                    ((Playable)minionSource).SetCostValue(minionTarget.Card.Cost * minionTarget[HeraldRules.RealizedFactor], persistent: false);
+            }
             // Attacks are spent by the destination entity and do not transfer with the copied form.
             minionSource.NumAttacksThisTurn = attacks;
             DeathContextRules.CopyShield(minionTarget, minionSource);
