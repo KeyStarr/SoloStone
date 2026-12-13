@@ -95,6 +95,14 @@ namespace SoloStone
     public static class Installer
     {
         public static string DefaultClient(string root) => Path.Combine(root,"client");
+
+        internal static void PreparePreviewFolders(InstallRecord record) {
+            // BepInEx creates this directory even when no patchers are installed.
+            // Prepare it before each start so the sandbox only needs read access to code.
+            Directory.CreateDirectory(Safety.Child(record.Client,"BepInEx/patchers"));
+            if (record.Sandbox == SandboxIdentity.Mods)
+                Directory.CreateDirectory(Safety.Child(record.Client,"BepInEx/plugins/Custom"));
+        }
         public static void Preflight(string root,string app,IEnumerable<string> registered,bool uninstall) {
             root=Safety.Canonical(root); app=Safety.Canonical(app);
             Safety.Destination(root,registered); Safety.NoLinks(app);

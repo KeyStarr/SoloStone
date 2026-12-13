@@ -111,7 +111,7 @@ namespace SoloStone
                     var installed=Installer.Setup(new SetupOptions { Source=source, Root=o.Root, ClientPath=o.ClientPath, Bundle=bundle, SaveRoot=o.SaveFolder, Sandbox=o.Sandbox, Registered=WindowsHost.RegisteredFolders(),
                         Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)), AcceptedWarning=o.AcceptWarning, Progress=step=>progress(step.Message) });
                     if (o.Sandbox != null) {
-                        WindowsSandbox.PrepareMods(installed);
+                        Installer.PreparePreviewFolders(installed);
                         progress("Preview copy ready. Use SoloStone.exe launch "+(o.Sandbox==SandboxIdentity.Mods?"--modded":"--sandbox")+". Always start through SoloStone.");
                         return 0;
                     }

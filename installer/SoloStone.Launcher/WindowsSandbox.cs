@@ -101,10 +101,6 @@ namespace SoloStone
             FileAccessFor(log, sid, FileSystemRights.Modify);
             PreferencesAccess(sid, false);
         }
-        internal static void PrepareMods(InstallRecord record) {
-            if (record.Sandbox == SandboxIdentity.Mods)
-                Directory.CreateDirectory(Safety.Child(record.Client,"BepInEx/plugins/Custom"));
-        }
         internal static void Remove(InstallRecord record) {
             Safety.Tree(record.Root).Count();
             var extras = Safety.Child(record.Client,"BepInEx/plugins/Custom");
@@ -131,7 +127,7 @@ namespace SoloStone
 
         internal static Process Start(InstallRecord record, ProcessStartInfo start) {
             CheckHost(record.Root);
-            PrepareMods(record);
+            Installer.PreparePreviewFolders(record);
             // No redirected tree may receive a permission change.
             foreach (var file in Safety.Tree(record.Root)) ConfigRepair.RequireSingleLink(file);
             var sid = Profile(record);

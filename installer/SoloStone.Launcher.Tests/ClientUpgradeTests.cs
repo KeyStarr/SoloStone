@@ -80,6 +80,18 @@ static partial class Program
         var read=InstallRecord.Load(previewRoot);
         SandboxIdentity.CheckCopy(read,SandboxIdentity.Mods,made.InstallId);
         Check(read.Sandbox==SandboxIdentity.Mods && read.Client==Installer.DefaultClient(previewRoot),"preview record round trips");
+        var patchers=Path.Combine(read.Client,"BepInEx","patchers");
+        var custom=Path.Combine(read.Client,"BepInEx","plugins","Custom");
+        Installer.PreparePreviewFolders(read);
+        Check(Directory.Exists(patchers) && Directory.Exists(custom),"modded preview prepares both loader folders");
+        Directory.Delete(patchers);
+        Installer.PreparePreviewFolders(read);
+        Check(Directory.Exists(patchers),"relaunch repairs a missing patchers folder before starting BepInEx");
+        var trialClient=Path.Combine(dir,"trial-client");
+        Installer.PreparePreviewFolders(new InstallRecord { ClientPath=trialClient, Sandbox=SandboxIdentity.Trial });
+        Check(Directory.Exists(Path.Combine(trialClient,"BepInEx","patchers"))
+            && !Directory.Exists(Path.Combine(trialClient,"BepInEx","plugins","Custom")),
+            "unmodded preview prepares patchers without creating the custom plugin folder");
         Refuses(()=>SandboxIdentity.CheckCopy(read,SandboxIdentity.Trial,made.InstallId),"wrong preview mode refused");
         Refuses(()=>SandboxIdentity.CheckCopy(read,SandboxIdentity.Mods,Guid.NewGuid().ToString("N")),"wrong preview ID refused");
         read.ClientPath=src370;
