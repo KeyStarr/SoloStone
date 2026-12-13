@@ -56,7 +56,8 @@ internal static class NativePhonePicker
     {
         var play = PlayField?.GetValue(tray) as Component;
         if (!Slots(play, name, out _, out DeckRect rematch, out DeckRect guide)) return false;
-        DeckRect slot = isRematch ? rematch : guide;
+        bool paired = isRematch ? NativeDeckPickerGuide.ShowsOnPhone(tray) : NativeRematchUI.ShowsOnPhone(tray);
+        DeckRect slot = paired ? (isRematch ? rematch : guide) : PhonePickerLayout.Centered(rematch, guide);
         Camera camera = NativeUiTree.CameraOf(button.gameObject);
         // Use the Play control's depth plane, inside the popup's hit layer and in front of its OffClickCatcher.
         return camera != null && Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)

@@ -37,6 +37,10 @@ internal static class NativeDeckPickerGuide
     // True from the press until the last page is closed, including the short gap between pages when no dialog is up: Play does not start
     // and Escape does not open the Game Menu in it (NativeUIProbe.PickerCanStart, NativeRewardUI.BeforeRewardEscape).
     internal static bool Open => open;
+    internal static bool ShowsOnPhone(DeckPickerTrayDisplay tray) =>
+        !disabled && !blocked && tray != null && !SceneMgr.Get().IsTransitioning()
+        && NativeUIProbe.PickerCanStart && !NativeMatchmaking.Visible && !tray.IsModeSwitchShowing && !open
+        && UniversalInputManager.Get()?.IsDialogActive() != true && Resolve(tray, out _) != null;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
 

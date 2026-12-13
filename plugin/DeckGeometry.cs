@@ -142,6 +142,10 @@ internal static class PhonePickerLayout
         return true;
     }
 
+    // Center a single picker button between the deck record and Play when its sibling is absent.
+    internal static DeckRect Centered(DeckRect rematch, DeckRect guide) =>
+        new DeckRect((rematch.X + guide.X) / 2f, rematch.Y, rematch.Width, rematch.Height);
+
     internal static bool Contains(DeckRect outer, DeckRect inner) =>
         inner.Width > 0 && inner.Height > 0 && inner.X >= outer.X && inner.Y >= outer.Y &&
         inner.X + inner.Width <= outer.X + outer.Width && inner.Y + inner.Height <= outer.Y + outer.Height;

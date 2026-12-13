@@ -278,6 +278,12 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
         "foreground slots clear the title, Play, Back and My Collection");
     Check(record.Y > rematch.Y + rematch.Height && record.Y > guide.Y + guide.Height &&
         rematch.X + rematch.Width < guide.X, "record sits below the title and both buttons fit beside each other above Play");
+    var solo = PhonePickerLayout.Centered(rematch, guide);
+    Check(Math.Abs((solo.X + solo.Width / 2) - (play.X + play.Width / 2)) < .01f
+        && solo.Y == rematch.Y && solo.Width == rematch.Width && solo.Height == rematch.Height
+        && PhonePickerLayout.Contains(screen, solo)
+        && new[] { title, play, back, collection }.All(control => !OptionsPaceLayout.Overlap(solo, control)),
+        "a single Phone picker button centers cleanly above Play without overlapping controls");
     Check(record.Height >= 20 && Math.Min(rematch.Height, rematch.Width / 5) * .94f is >= 38 and <= 44 && rematch.Height == guide.Height &&
         rematch.Width >= 195 && guide.Width >= 195,
         "measured gap leaves readable text and plate sizes at 720p");

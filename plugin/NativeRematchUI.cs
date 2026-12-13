@@ -27,6 +27,10 @@ internal static class NativeRematchUI
     internal static UIBButton Button => button != null && button.gameObject.activeInHierarchy ? button : null;
     // The results screen offers REMATCH only while this side can still run the queued start.
     internal static bool Available => !disabled;
+    internal static bool ShowsOnPhone(DeckPickerTrayDisplay tray) =>
+        !disabled && !blocked && tray != null && !SceneMgr.Get().IsTransitioning()
+        && NativeUIProbe.PickerCanStart && !NativeMatchmaking.Visible && !tray.IsModeSwitchShowing && !NativeDeckPickerGuide.Open
+        && UniversalInputManager.Get()?.IsDialogActive() != true && queued.Match == null && Offer(tray, out _) != null;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
 
