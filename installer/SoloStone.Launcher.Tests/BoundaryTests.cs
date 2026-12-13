@@ -68,6 +68,16 @@ static partial class Program
             && sandbox.Contains("ExtendedStartup | Suspended") && sandbox.Contains("TerminateProcess(child.Process")
             && !sandbox.Contains("Process.Start(") && launch.Contains("isolated?WindowsSandbox.Start(record,start):Process.Start(start)"),
             "sandbox verifies the suspended child and has no ordinary launch fallback");
+        int guard = sandbox.IndexOf("SetStartupGuard(job, true)",StringComparison.Ordinal);
+        Check(guard>=0 && guard<create && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)<create
+            && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)>guard
+            && sandbox.IndexOf("SetStartupGuard(job, false)",StringComparison.Ordinal)>sandbox.IndexOf("ResumeThread(child.Thread)",StringComparison.Ordinal),
+            "launcher crash cannot strand a paused client and the guard ends at resume");
+        string preflight=Body(program,"Installer.ResumeInterrupted(o.Root", "Installer.Preflight(o.Root");
+        string helper=Body(program,"using(var lease=Lease.Wait(", "o.StartAppAfter=true;");
+        Check(preflight.Contains("WindowsSandbox.Recover(o.Root)") && preflight.IndexOf("WindowsSandbox.Recover(o.Root)")<preflight.IndexOf("return pending;")
+            && helper.Contains("WindowsSandbox.Recover(o.Root)") && helper.IndexOf("WindowsSandbox.Recover(o.Root)")<helper.IndexOf(".RunHelper("),
+            "setup and update helpers recover access under the lease before changing files");
         Check(runtime.Contains("SandboxIdentity.VerifySelf(id)") && runtime.Contains("install.Sandbox!=null")
             && runtime.Contains("SandboxIdentity.CheckCopy("),"plugin checks the container and rejects ordinary launch of a preview");
         Check(launch.Contains("client.ExitCode==46") && launch.Contains("Relaunch.Read(request,run,started,out target)"),"exit-46 relaunch intact");

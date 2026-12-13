@@ -213,20 +213,29 @@ namespace SoloStone
         // buffer alive until DeleteProcThreadAttributeList. No handles inherited.
         static Process StartRestricted(ProcessStartInfo start, IntPtr sid, bool verifyOnly) {
             const uint ExtendedStartup = 0x80000, Suspended = 4;
-            const int SecurityCapabilities = 0x20009;
+            const int SecurityCapabilities = 0x20009, JobList = 0x2000D;
             IntPtr size = IntPtr.Zero;
-            InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
+            InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref size);
             if (size == IntPtr.Zero) throw new Win32Exception();
             var list = Marshal.AllocHGlobal(size);
             bool initialized = false;
-            IntPtr data = IntPtr.Zero;
+            IntPtr data = IntPtr.Zero, job = IntPtr.Zero, jobs = IntPtr.Zero;
             try {
-                initialized = InitializeProcThreadAttributeList(list, 1, 0, ref size);
+                initialized = InitializeProcThreadAttributeList(list, 2, 0, ref size);
                 if (!initialized) throw new Win32Exception();
                 int bytes = Marshal.SizeOf(typeof(Capabilities));
                 data = Marshal.AllocHGlobal(bytes);
                 Marshal.StructureToPtr(new Capabilities { Sid = sid }, data, false);
                 if (!UpdateProcThreadAttribute(list, 0, (IntPtr)SecurityCapabilities, data, (IntPtr)bytes, IntPtr.Zero, IntPtr.Zero))
+                    throw new Win32Exception();
+                // Attach at creation. If the launcher dies during verification,
+                // Windows closes the last job handle and discards the paused game.
+                job = CreateJobObjectW(IntPtr.Zero, null);
+                if (job == IntPtr.Zero) throw new Win32Exception();
+                SetStartupGuard(job, true);
+                jobs = Marshal.AllocHGlobal(IntPtr.Size);
+                Marshal.WriteIntPtr(jobs, job);
+                if (!UpdateProcThreadAttribute(list, 0, (IntPtr)JobList, jobs, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
                     throw new Win32Exception();
                 var startup = new Startup { Size = Marshal.SizeOf(typeof(Startup)), Desktop = @"WinSta0\Default", Attributes = list };
                 var cmd = new StringBuilder(FirewallPlan.Quote(start.FileName) + " " + start.Arguments);
@@ -240,7 +249,11 @@ namespace SoloStone
                     _ = process.Handle;
                     if (verifyOnly) {
                         if (!TerminateProcess(child.Process, 0)) throw new Win32Exception();
-                    } else if (ResumeThread(child.Thread) != 1) throw new Win32Exception();
+                    } else {
+                        if (ResumeThread(child.Thread) != 1) throw new Win32Exception();
+                        // A later launcher crash must not end a match in progress.
+                        SetStartupGuard(job, false);
+                    }
                     return process;
                 } catch {
                     TerminateProcess(child.Process, 48);
@@ -252,10 +265,40 @@ namespace SoloStone
                 }
             } finally {
                 if (initialized) DeleteProcThreadAttributeList(list);
+                if (job != IntPtr.Zero) SandboxIdentity.CloseHandle(job);
+                Marshal.FreeHGlobal(jobs);
                 Marshal.FreeHGlobal(data);
                 Marshal.FreeHGlobal(list);
             }
         }
+
+        static void SetStartupGuard(IntPtr job, bool active) {
+            const int ExtendedLimitInformation = 9;
+            const uint KillOnJobClose = 0x2000;
+            var limits = new JobLimits();
+            limits.Basic.Flags = active ? KillOnJobClose : 0;
+            if (!SetInformationJobObject(job, ExtendedLimitInformation, ref limits, Marshal.SizeOf(typeof(JobLimits))))
+                throw new Win32Exception();
+        }
+
+        // JOBOBJECT_EXTENDED_LIMIT_INFORMATION includes pointer-sized fields.
+        [StructLayout(LayoutKind.Sequential)] struct BasicLimits {
+            internal long ProcessTime, JobTime;
+            internal uint Flags;
+            internal UIntPtr MinWorkingSet, MaxWorkingSet;
+            internal uint ActiveProcesses;
+            internal UIntPtr Affinity;
+            internal uint Priority, Scheduling;
+        }
+        [StructLayout(LayoutKind.Sequential)] struct JobLimits {
+            internal BasicLimits Basic;
+            internal ulong Reads, Writes, Other, ReadBytes, WriteBytes, OtherBytes;
+            internal UIntPtr ProcessMemory, JobMemory, PeakProcessMemory, PeakJobMemory;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        static extern IntPtr CreateJobObjectW(IntPtr attributes, string name);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref JobLimits limits, int length);
 
         [StructLayout(LayoutKind.Sequential)] struct Capabilities {
             internal IntPtr Sid, Groups;

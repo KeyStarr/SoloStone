@@ -64,7 +64,11 @@ namespace SoloStone
                 if(o.App==null) throw new InvalidOperationException("Preflight requires the actual --app destination.");
                 // Setup's temporary launcher can finish an update a kill cut short. It runs outside the app folder, so it needs no helper.
                 var pending=new UpdateEngine(o.Root,new WindowsUpdateHost(o.Root),progress);
-                if(o.Command=="preflight" || pending.Journal?.ClientSwap!=null) Installer.ResumeInterrupted(o.Root,()=>pending);
+                if(o.Command=="preflight" || pending.Journal?.ClientSwap!=null)
+                    Installer.ResumeInterrupted(o.Root,()=> {
+                        WindowsSandbox.Recover(o.Root);
+                        return pending;
+                    });
                 Installer.Preflight(o.Root,o.App,WindowsHost.RegisteredFolders(),o.Command=="preflight-uninstall"); return 0;
             }
             if(o.Command=="check-payload") return CheckPayload(o,o.App??bundle,progress);
@@ -211,6 +215,7 @@ namespace SoloStone
             }
             Action<string> logged=line=>{ InstallerLog.Write(o.Root,line); progress(line); };
             using(var lease=Lease.Wait(o.Root,TimeSpan.FromSeconds(30))) {
+                WindowsSandbox.Recover(o.Root);
                 new UpdateEngine(o.Root,host,logged).RunHelper(o.Command,o.Version,o.Source,o.AcceptWarning);
                 o.StartAppAfter=true;
             }
