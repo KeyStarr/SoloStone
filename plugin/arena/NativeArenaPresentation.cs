@@ -28,14 +28,15 @@ internal static partial class NativeArena
         // Never during loading either: SceneMgr waits for the first states to settle (DraftDisplay.NotifySceneLoadedWhenReady).
         if (SceneMgr.Get().IsSceneLoaded() && !SceneMgr.Get().IsTransitioning())
         {
-            HideCrowdsFavor(landing);
             var screen = new List<Component> { landing, page, DraftDisplay.Get() };
             var activeRun = AccessTools.Field(typeof(ArenaLandingPage), "m_playButtonActiveRun").GetValue(page) as GameObject;
             foreach (var play in new[] { root, activeRun }) if (play != null) screen.Add(play.transform);
+            HideCrowdsFavor(landing, screen);
             var tickets = AccessTools.Field(typeof(ArenaLandingPageManager), "m_tavernTicketDisplay").GetValue(landing) as TavernTicketDisplay;
             HideOwnPart(tickets == null ? null : tickets.m_widget != null ? tickets.m_widget as Component : tickets, "tickets", screen);
             HideOwnPart(AccessTools.Field(typeof(ArenaLandingPage), "m_getMoreTicketsButtonWidget").GetValue(page) as Component, "moreTickets", screen);
             SweepTicketTexts(landing, root, activeRun, view);
+            RewriteLandingHeadlines(landing, root, activeRun, view);
         }
         LandingRatings(landing);
     }
@@ -67,6 +68,36 @@ internal static partial class NativeArena
     private static string TextOf(Component text) => AccessTools.Property(UberTextType, "Text")?.GetValue(text, null) as string;
     private static void SetTextOf(Component text, string value) => AccessTools.Property(UberTextType, "Text")?.SetValue(text, value, null);
     private static bool Mentions(string text, string word) => !string.IsNullOrEmpty(text) && text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+    private static bool Inside(Transform node, GameObject root) => root != null && node.IsChildOf(root.transform);
+
+    private static void RewriteLandingHeadlines(ArenaLandingPageManager landing, GameObject playNoRun, GameObject playActive, ArenaView view)
+    {
+        if (view.Mode == ArenaMode.Underground) return;
+        var toggle = AccessTools.Field(typeof(ArenaLandingPageManager), "m_modeToggleButtonWidget").GetValue(landing) as Component;
+        string title = view.Mode + " Arena";
+        string welcome = "Welcome to " + title + "!";
+        foreach (var text in Texts(landing.transform))
+        {
+            if (Inside(text.transform, playNoRun) || Inside(text.transform, playActive) || Inside(text.transform, toggle?.gameObject)) continue;
+            string value = TextOf(text);
+            switch (value?.Trim())
+            {
+                case "The Arena":
+                case "Regular Arena":
+                case "Classic Arena":
+                case "Legacy Arena":
+                    if (value != title) SetTextOf(text, title);
+                    break;
+                case "Welcome to The Arena!":
+                case "Welcome to Regular Arena!":
+                case "Welcome to Classic Arena!":
+                case "Welcome to Legacy Arena!":
+                    if (value != welcome) SetTextOf(text, welcome);
+                    break;
+            }
+        }
+    }
+
     private static bool NamedFor(Transform node, Transform root, string word)
     {
         for (var at = node; at != null && at != root.parent; at = at.parent) if (Mentions(at.name, word)) return true;
@@ -78,7 +109,7 @@ internal static partial class NativeArena
         {
             string value = TextOf(text);
             if (string.IsNullOrEmpty(value)) continue;
-            bool inPlay = (playNoRun != null && text.transform.IsChildOf(playNoRun.transform)) || (playActive != null && text.transform.IsChildOf(playActive.transform));
+            bool inPlay = Inside(text.transform, playNoRun) || Inside(text.transform, playActive);
             if (Mentions(value, "ticket"))
             {
                 // On the play button the label becomes the gold cost; anywhere else the ticket count is blanked.
@@ -133,19 +164,65 @@ internal static partial class NativeArena
         return false;
     }
 
-    // Crowd's Favor has reward rows but no visibility property on either landing model.
-    // Both layouts are loaded under the landing controller, including the rewards popup.
-    private static void HideCrowdsFavor(ArenaLandingPageManager landing)
+    private static bool IsCrowdsFavor(string value)
+    {
+        string normalized = value?.Replace(" ", "").Replace("_", "").Replace("'", "").Replace("’", "");
+        return Mentions(normalized, "crowdsfavor") || Mentions(normalized, "crowdfavor");
+    }
+
+    private static bool HasOtherBannerText(Transform target) => Texts(target).Any(text =>
+    {
+        string value = TextOf(text);
+        return !string.IsNullOrWhiteSpace(value) && !IsCrowdsFavor(value);
+    });
+
+    private static void HideCrowdsFavor(ArenaLandingPageManager landing, List<Component> screen)
     {
         if (!Offline || !IsUnderground || landing == null) return;
-        foreach (var child in landing.GetComponentsInChildren<Transform>(true))
+        var root = landing.transform;
+        var nodes = root.GetComponentsInChildren<Transform>(true);
+        // The rewards preview chest has no label of its own.
+        var chests = nodes.Where(node => node.name == "rewardsChest").ToArray();
+        bool CanHide(Transform target) => !HoldsScreen(target, screen)
+            && !chests.Any(chest => chest.IsChildOf(target)) && !HasOtherBannerText(target);
+
+        Transform sharedLabel = null;
+        // Phone can put the label inside a generically named ribbon. Start there so its art goes with it.
+        foreach (var text in Texts(root))
         {
-            if (child == null || child == landing.transform || !child.gameObject.activeSelf) continue;
-            string name = child.name?.Replace(" ", "").Replace("_", "").Replace("'", "").Replace("’", "");
-            if (name != null && (name.IndexOf("crowdsfavor", StringComparison.OrdinalIgnoreCase) >= 0
-                || name.IndexOf("crowdfavor", StringComparison.OrdinalIgnoreCase) >= 0))
-                child.gameObject.SetActive(false);
+            if (text == null || !text.gameObject.activeInHierarchy || !IsCrowdsFavor(TextOf(text))) continue;
+            Transform banner = null;
+            for (var target = text.transform; target != root && CanHide(target); target = target.parent)
+                banner = target;
+            if (banner != null)
+            {
+                banner.gameObject.SetActive(false);
+                LogCrowdsFavorHidden(banner);
+            }
+            else
+            {
+                sharedLabel = text.transform;
+                SetTextOf(text, "");
+                var parent = text.transform.parent;
+                if (parent != null && parent != root && IsCrowdsFavor(parent.name) && !HoldsScreen(parent, screen)
+                    && !chests.Any(chest => chest.IsChildOf(parent)))
+                    foreach (var renderer in parent.GetComponents<Renderer>()) renderer.enabled = false;
+            }
         }
+        foreach (var child in nodes)
+        {
+            if (child == null || child == root || !child.gameObject.activeInHierarchy || !IsCrowdsFavor(child.name) || !CanHide(child)) continue;
+            child.gameObject.SetActive(false);
+            LogCrowdsFavorHidden(child);
+        }
+        if (sharedLabel != null && partsLogged.Add("crowdsFavor"))
+            log.LogInfo("NATIVE_ARENA_PRESENTATION crowdsFavor path=" + PathOf(sharedLabel, null, 12) + " shared container: label hidden");
+    }
+
+    private static void LogCrowdsFavorHidden(Transform banner)
+    {
+        if (partsLogged.Add("crowdsFavor"))
+            log.LogInfo("NATIVE_ARENA_PRESENTATION crowdsFavor path=" + PathOf(banner, null, 12) + " hidden");
     }
 
     private static bool RemoveEditingPremiums(DraftManager __instance, ref CollectionDeck ___m_baseUndergroundRedraftDeck)

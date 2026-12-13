@@ -17,8 +17,14 @@ source = re.sub(r"^using (BepInEx.Logging|HarmonyLib|Hearthstone.UI|PegasusShare
 source = source.replace("Hearthstone.UI.Widget", "Widget")
 # Progression has the real LocalProfile and can exercise the production presentation.
 presentation = (arena / "NativeArenaPresentation.cs").read_text()
+guards = presentation[presentation.index("    private static readonly HashSet<string> partsLogged"):
+                      presentation.index("    private static void HideOwnPart(")]
+headlines = presentation[presentation.index("    // UberText lives"):
+                         presentation.index("    private static bool NamedFor(")]
 start = presentation.index("    private static bool LandingRatings(")
 end = presentation.index("\n}\n", start)
-source = source.rstrip().removesuffix("}") + "#if ENGINE_SOURCE\n" + presentation[start:end] + "\n#endif\n}\n"
+load = (arena / "NativeArenaLoad.cs").read_text()
+path_of = load[load.index("    private static string PathOf("):load.index("    private static bool Alive(")]
+source = source.rstrip().removesuffix("}") + "#if ENGINE_SOURCE\n" + guards + headlines + presentation[start:end] + "\n" + path_of + "#endif\n}\n"
 source += "\n#if ENGINE_SOURCE\n" + (arena / "NativeArenaMatch.cs").read_text() + "\n#endif\n"
 Path(sys.argv[1]).write_text("namespace NativeArenaBoundary {\nusing PegasusShared;\nusing PegasusUtil;\n" + source + "\n}\n")

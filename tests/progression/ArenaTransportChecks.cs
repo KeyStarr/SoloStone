@@ -358,23 +358,77 @@ internal static partial class NativeArena
         }
     }
 
+    private static void CheckLandingHeadlines(ArenaView legacy, ArenaView regular)
+    {
+        foreach (bool phone in new[] { false, true })
+        {
+            var landing = new ArenaLandingPageManager(phone);
+            var title = new Transform("Title", landing.transform).AddText(" The Arena ");
+            var welcome = new Transform("Welcome", landing.transform).AddText(" Welcome to The Arena! ");
+            var undergroundTitle = new Transform("UndergroundTitle", landing.transform).AddText("The Underground");
+            var undergroundWelcome = new Transform("UndergroundWelcome", landing.transform).AddText("Welcome to The Underground!");
+            var playNoRun = new Transform("PlayNoRun", landing.transform).AddText("Legacy Arena");
+            var playActive = new Transform("PlayActive", landing.transform).AddText("Regular Arena");
+            var toggle = new Transform("SwitchModes", (phone ? landing.Phone : landing.Desktop).transform).AddText("The Arena");
+
+            void Rewrite(ArenaView view) => RewriteLandingHeadlines(landing, playNoRun.gameObject, playActive.gameObject, view);
+            Rewrite(new ArenaView { Mode = ArenaMode.Underground });
+            Check(title.Text == " The Arena " && welcome.Text == " Welcome to The Arena! ", "Underground skips headline rewrites");
+            foreach (var view in new[] { new ArenaView { Mode = ArenaMode.Classic }, legacy, regular })
+            {
+                Rewrite(view);
+                Check(title.Text == view.Mode + " Arena" && welcome.Text == "Welcome to " + view.Mode + " Arena!",
+                    view.Mode + " updates the existing landing headlines on " + (phone ? "Phone" : "Desktop"));
+            }
+            Check(undergroundTitle.Text == "The Underground" && undergroundWelcome.Text == "Welcome to The Underground!",
+                "normal Arena leaves Underground headlines alone");
+            Check(playNoRun.Text == "Legacy Arena" && playActive.Text == "Regular Arena" && toggle.Text == "The Arena",
+                "play and switch mode labels are excluded");
+        }
+    }
+
     private static void CheckCrowdsFavor(LocalProfile profile)
     {
         var previous = ArenaServiceRegistry.Current;
-        var banner = new Transform { name = "CrowdsFavorWidget" };
-        var play = new Transform { name = "PlayButton" };
-        var landing = new ArenaLandingPageManager { Children = new[] { null, banner, play } };
+        var landing = new ArenaLandingPageManager(phone: true);
+        var screenHolder = new Transform("CrowdsFavorScreenRoot", landing.transform);
+        var play = new Transform("PlayButton", screenHolder);
+        var screen = new List<Component> { new Component(landing.transform), play };
+        var rewards = new Transform("Rewards", screenHolder);
+        var topRewards = new Transform("TopRewards", rewards).AddText("Top Rewards");
+        var chestGroup = new Transform("ChestGroup", rewards);
+        var chest = new Transform("rewardsChest", chestGroup);
+        chest.gameObject.SetActive(false);
+        var rating = new Transform("Rating", screenHolder).AddText("Your Rating");
+        var banner = new Transform("SpecialRewardBanner", chestGroup);
+        var burst = new Transform("LightBurst", banner);
+        new Transform("Label", banner).AddText("Crowd's Favor");
+        var named = new Transform("Crowd_Favor_Glow", rewards);
+        var shared = screenHolder.AddText("Crowd’s Favor");
+        var sharedRibbon = new Transform("CrowdsFavorRibbon", rewards);
+        var sharedArt = sharedRibbon.AddRenderer();
+        var sharedTextNode = new Transform("Labels", sharedRibbon);
+        var sharedRibbonLabel = sharedTextNode.AddText("CROWD_FAVOR");
+        var otherLabel = sharedTextNode.AddText("Rewards Info");
         try {
-            HideCrowdsFavor(landing);
-            Check(banner.gameObject.activeSelf, "Regular leaves the banner alone");
+            HideCrowdsFavor(landing, screen);
+            Check(banner.gameObject.activeSelf && named.gameObject.activeSelf, "Regular leaves the banner alone");
             ArenaServiceRegistry.Current = new ArenaService(profile, () => true, ArenaMode.Underground);
             NativeUIProbe.Active = false;
-            HideCrowdsFavor(landing);
+            HideCrowdsFavor(landing, screen);
             Check(banner.gameObject.activeSelf, "retail keeps Crowd's Favor");
             NativeUIProbe.Active = true;
-            HideCrowdsFavor(null);
-            HideCrowdsFavor(landing);
-            Check(!banner.gameObject.activeSelf && play.gameObject.activeSelf, "only the offline Underground banner is hidden");
+            HideCrowdsFavor(null, screen);
+            HideCrowdsFavor(landing, screen);
+            Check(!banner.gameObject.activeSelf && !burst.gameObject.activeInHierarchy && !named.gameObject.activeSelf,
+                "offline Underground hides the text-matched ribbon and burst plus name-matched art");
+            chest.gameObject.SetActive(true);
+            Check(topRewards.gameObject.activeInHierarchy && chest.gameObject.activeInHierarchy && rating.gameObject.activeInHierarchy,
+                "Crowd's Favor suppression preserves neighboring rewards and rating");
+            Check(screenHolder.gameObject.activeInHierarchy && play.gameObject.activeInHierarchy && shared.Text == "",
+                "shared Crowd's Favor label is blanked while the screen-holding ancestor stays active");
+            Check(!sharedArt.enabled && sharedRibbonLabel.Text == "" && otherLabel.gameObject.activeInHierarchy && otherLabel.Text == "Rewards Info",
+                "shared ribbon loses its own renderer and label while preserving the other label");
         } finally {
             NativeUIProbe.Active = true;
             ArenaServiceRegistry.Current = previous;
@@ -406,6 +460,12 @@ internal static partial class NativeArena
             SelectMode(legacy, ArenaMode.Regular);
             Check(ReferenceEquals(ArenaServiceRegistry.Current, legacyService) && SceneMgr.Reloads == reloads,
                 "Regular is the same picker row as an active Legacy run");
+            ArenaView legacyHeadlines = legacyService.View();
+            ArenaView retired = legacyService.Retire();
+            ArenaView regularHeadlines = legacyService.AcknowledgeReward(retired.RunId);
+            Check(legacyHeadlines.Mode == ArenaMode.Legacy && regularHeadlines.Mode == ArenaMode.Regular,
+                "claiming the retired Legacy run returns to Regular");
+            CheckLandingHeadlines(legacyHeadlines, regularHeadlines);
             ArenaServiceRegistry.Current = service;
         }
         var received = new List<(int Id, object Payload)>();

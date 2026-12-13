@@ -48,19 +48,67 @@ internal static class AccessTools
 {
     internal static System.Reflection.FieldInfo Field(Type owner, string name) =>
         owner.GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+#if ENGINE_SOURCE
+    internal static System.Reflection.PropertyInfo Property(Type owner, string name) => owner.GetProperty(name);
+#endif
 }
 #if ENGINE_SOURCE
 internal sealed class ArenaLandingPageDataModel { internal bool isUndergroundUnlocked; internal string rating, undergroundRating; }
 internal sealed class ArenaLandingPageModeDataModel { internal string rating; }
+internal static class GameTypes { internal static Type ByName(string name) => name == "UberText" ? typeof(UberText) : null; }
+internal class Component(Transform node)
+{
+    internal Transform transform => node ?? (Transform)this;
+    internal GameObject gameObject => transform.Object;
+}
+internal sealed class UberText(Transform node, string value) : Component(node) { public string Text { get; set; } = value; }
+internal sealed class Renderer(Transform node) : Component(node) { internal bool enabled = true; }
 internal sealed class GameObject
 {
+    internal readonly Transform transform;
     internal bool activeSelf = true;
+    internal bool activeInHierarchy => activeSelf && (transform.parent?.gameObject.activeInHierarchy ?? true);
+    internal GameObject(Transform transform) => this.transform = transform;
     internal void SetActive(bool active) => activeSelf = active;
 }
-internal sealed class Transform
+internal sealed class Transform : Component
 {
-    internal string name;
-    internal readonly GameObject gameObject = new();
+    internal readonly string name;
+    internal readonly Transform parent;
+    internal readonly GameObject Object;
+    private readonly List<Component> components = new();
+    private readonly List<Transform> children = new();
+
+    internal Transform(string name, Transform parent = null) : base(null)
+    {
+        this.name = name;
+        this.parent = parent;
+        Object = new GameObject(this);
+        components.Add(this);
+        parent?.children.Add(this);
+    }
+
+    internal UberText AddText(string value)
+    {
+        var text = new UberText(this, value);
+        components.Add(text);
+        return text;
+    }
+
+    internal Renderer AddRenderer()
+    {
+        var renderer = new Renderer(this);
+        components.Add(renderer);
+        return renderer;
+    }
+
+    internal bool IsChildOf(Transform ancestor) => this == ancestor || (parent?.IsChildOf(ancestor) ?? false);
+    internal Component[] GetComponentsInChildren(Type type, bool includeInactive) =>
+        components.Where(type.IsInstanceOfType).Concat(children.Where(child => includeInactive || child.gameObject.activeInHierarchy)
+            .SelectMany(child => child.GetComponentsInChildren(type, includeInactive))).ToArray();
+
+    internal T[] GetComponentsInChildren<T>(bool includeInactive) => GetComponentsInChildren(typeof(T), includeInactive).Cast<T>().ToArray();
+    internal T[] GetComponents<T>() => components.OfType<T>().ToArray();
 }
 internal sealed class CardDataModel { internal TAG_PREMIUM Premium; }
 internal sealed class DraftPhoneDeckTray
@@ -157,9 +205,19 @@ internal sealed class ArenaLandingPageManager
 {
     internal static ArenaLandingPageManager Current;
     internal static ArenaLandingPageManager Get() => Current;
-    internal readonly WidgetInstance Desktop = new(), Phone = new();
+    internal readonly WidgetInstance Desktop, Phone;
     private readonly WidgetInstance m_modeToggleButtonWidget;
-    internal ArenaLandingPageManager(bool phone = false) => m_modeToggleButtonWidget = phone ? Phone : Desktop;
+    internal ArenaLandingPageManager(bool phone = false)
+    {
+#if ENGINE_SOURCE
+        Desktop = new WidgetInstance(new Transform("DesktopToggle", transform));
+        Phone = new WidgetInstance(new Transform("PhoneToggle", transform));
+#else
+        Desktop = new WidgetInstance();
+        Phone = new WidgetInstance();
+#endif
+        m_modeToggleButtonWidget = phone ? Phone : Desktop;
+    }
     private bool OnNavigateBack()
     {
         bool result = false;
@@ -169,15 +227,16 @@ internal sealed class ArenaLandingPageManager
     }
     internal Widget GetWidget() => new Widget();
 #if ENGINE_SOURCE
-    internal readonly Transform transform = new();
-    internal Transform[] Children = Array.Empty<Transform>();
-    internal T[] GetComponentsInChildren<T>(bool includeInactive) => Children.Cast<T>().ToArray();
+    internal readonly Transform transform = new("Landing");
     internal readonly ArenaLandingPageDataModel m_arenaLandingPageDataModel = new();
     internal readonly ArenaLandingPageModeDataModel m_arenaNormalLandingPageDataModel = new();
     internal readonly ArenaLandingPageModeDataModel m_arenaUndergroundLandingPageDataModel = new();
 #endif
 }
 internal sealed class WidgetInstance
+#if ENGINE_SOURCE
+    (Transform node) : Component(node)
+#endif
 {
     internal readonly Clickable Clickable = new();
     internal T GetComponentInChildren<T>() where T : class => Clickable as T;
