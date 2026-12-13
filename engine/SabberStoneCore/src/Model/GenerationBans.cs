@@ -29,7 +29,8 @@ namespace SabberStoneCore.Model
         internal const GameTag Titan = (GameTag)2772;
         // Tag 2247 marks a Colossal body. Generation pools keep the destination rule (OfflineCardPools.Candidates,
         // MatchRandomPool): a Colossal may be added to a hand or deck, never summoned or transformed at random.
-        // Draft and loot-bucket pools exclude it outright: a drafted deck is not built around its appendages.
+        // Standalone Colossals bring their own appendages when played, so drafts and loot buckets allow them unless
+        // they also belong to a banned group (such as Herald).
         internal const GameTag Colossal = (GameTag)2247;
 
         /// <summary>The conditionally-banned groups. A controller whose starting deck holds a card of a group
@@ -90,9 +91,10 @@ namespace SabberStoneCore.Model
 
         public static bool IsColossal(Card card) => card != null && card[Colossal] > 0;
 
-        /// <summary>Draft and loot buckets (Arena, Dungeon Run class pools) exclude every banned group and Colossal
-        /// bodies outright: a drafted deck is not built around quests, appendages or the conditional groups' mechanics.</summary>
-        public static bool DraftExcluded(Card card) => Banned(card) || IsColossal(card);
+        /// <summary>Draft and loot buckets (Arena, Dungeon Run class pools) exclude every banned group outright:
+        /// a drafted deck is not built around quests, Fabled bundles, Old Gods, Titans, three-rune cards, or the
+        /// conditional groups' mechanics. Standalone Colossal minions stay draftable.</summary>
+        public static bool DraftExcluded(Card card) => Banned(card);
 
         // Fabled cards come as bundles (FabledRules holds the canonical map); the 2936 tag marks deck-conditioned
         // legendaries in general, not only Fabled ones.

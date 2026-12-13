@@ -75,8 +75,8 @@ public sealed class DraftRules
         if (SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(card.Id)) return false;
 #endif
         // #481: retail-banned groups (quests, Fabled, Old Gods, Titans, three-rune, the hard-coded wiki ids) and the
-        // conditional groups (Herald, Imbue, C'Thun, Galakrond/Invoke) never enter an Arena draft, and neither do
-        // Colossal bodies: a drafted deck is not built around their dependencies. No deck exists yet to unlock a group.
+        // conditional groups (Herald, Imbue, C'Thun, Galakrond/Invoke) never enter an Arena draft: no deck exists yet
+        // to unlock a conditional group. Standalone Colossal minions stay draftable.
         if (SabberStoneCore.Model.GenerationBans.DraftExcluded(card)) return false;
         string text = card.Text ?? "";
         // Printed deck conditions have no single engine tag (highlander, parity, starting-deck replacements).

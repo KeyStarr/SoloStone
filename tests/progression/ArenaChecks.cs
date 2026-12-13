@@ -146,14 +146,15 @@ internal static class ArenaChecks
             || card[(GameTag)2931] > 0 || card[(GameTag)997] > 0 || card[(GameTag)1048] > 0))
             Check(!rules.Eligible(card), "excluded metadata " + card.Id);
         // #481: the retail-banned groups (quests, Fabled, Old Gods, Titans, three-rune, hard-coded wiki ids) and the
-        // conditional groups (Imbue consumers, Herald, C'Thun, Galakrond, Invoke) never enter an Arena draft, and
-        // neither do Colossal bodies. Sidequests stay draftable.
-        Check(new[] { "EDR_800", "END_000", "CATA_722", "CATA_530", "CATA_190h", "TSC_026", "TIME_852", "TLC_446", "CATA_EVENT_110", "DRG_099" }
-            .All(id => !rules.Eligible(Cards.FromId(id))), "retail-banned groups and Colossal bodies are not draftable");
+        // conditional groups (Imbue consumers, Herald including Herald-group Colossals, C'Thun, Galakrond, Invoke)
+        // never enter an Arena draft. Sidequests and standalone Colossal minions stay draftable.
+        Check(new[] { "EDR_800", "END_000", "CATA_722", "CATA_530", "CATA_190h", "CATA_150", "TIME_852", "TLC_446", "CATA_EVENT_110", "DRG_099" }
+            .All(id => !rules.Eligible(Cards.FromId(id))), "retail-banned groups and Herald Colossals are not draftable");
         Check(!SabberStoneCore.Model.GenerationBans.DraftExcluded(Cards.FromId("DRG_008"))
             && rules.Eligible(Cards.FromId("TLC_EVENT_400")), "sidequests are not banned from drafts");
-        Check(!rules.Pool.Any(card => SabberStoneCore.Model.GenerationBans.Banned(card))
-            && !rules.Pool.Any(SabberStoneCore.Model.GenerationBans.IsColossal), "the Arena pool holds no banned-group or Colossal card");
+        Check(rules.Eligible(Cards.FromId("CATA_139")) && rules.Eligible(Cards.FromId("CATA_488")),
+            "standalone Colossal minions stay draftable");
+        Check(!rules.Pool.Any(card => SabberStoneCore.Model.GenerationBans.Banned(card)), "the Arena pool holds no banned-group card");
         Check(rules.Eligible(Cards.FromId("EDR_001")) && rules.Eligible(Cards.FromId("CATA_452")),
             "ordinary Standard minions and spells stay draftable");
         // denyIds that do not exist in this engine are dead entries (reported by name below, never silently passing as "excluded").

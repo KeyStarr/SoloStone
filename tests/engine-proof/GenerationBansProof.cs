@@ -8,9 +8,9 @@ using SabberStoneCore.Model.RandomPools;
 // #481: the retail wiki ban pools, split by their real rules. Always-banned groups (quests and questlines, Fabled
 // cards and companions, Old Gods, Titans, three-rune Death Knight cards, the hard-coded wiki ids) never roll at
 // random for anyone, starting deck or not. Conditional groups (Herald, Imbue, C'Thun, Galakrond and Invoke) roll
-// only for a controller whose starting deck holds a card of the same group. Sidequests are never banned. Draft and
-// loot pools exclude every group and Colossal bodies. Curated id lists and keyword asks for a group's marker tag
-// still reach any card.
+// only for a controller whose starting deck holds a card of the same group. Sidequests and standalone Colossal
+// minions stay draftable; Herald-group Colossals are excluded by Herald. Curated id lists and keyword asks for a
+// group's marker tag still reach any card.
 internal static class GenerationBansProof
 {
     private static readonly GenerationBans.Groups AllGroups =
@@ -144,13 +144,14 @@ internal static class GenerationBansProof
 
     private static void DraftAndLootPools()
     {
-        // Drafts and loot buckets exclude every banned group and Colossal bodies outright: the deck is being built,
-        // not around them. Sidequests and ordinary cards stay draftable.
+        // Drafts and loot buckets exclude every banned group outright: the deck is being built, not around them.
+        // Sidequests, ordinary cards, and standalone Colossal minions stay draftable (Herald-group Colossals such as
+        // CATA_150 stay excluded via Groups.Herald).
         foreach (string id in new[] { "TLC_446", "TIME_852", "TIME_005t1", "BE_013", "BE_283", "DRG_099", "CATA_EVENT_110",
-                "CATA_722", "CATA_530", "CATA_190h", "EDR_449", "END_000", "OG_303", "DRG_600", "DRG_202", "TSC_026" })
+                "CATA_722", "CATA_530", "CATA_190h", "CATA_150", "EDR_449", "END_000", "OG_303", "DRG_600", "DRG_202" })
             Check(GenerationBans.DraftExcluded(Cards.FromId(id)), id + " is excluded from drafts and loot buckets");
-        foreach (string id in new[] { "DRG_008", "DRG_051", "TLC_EVENT_400", "EDR_001", "CATA_452", "CS2_182" })
-            Check(!GenerationBans.DraftExcluded(Cards.FromId(id)), id + " (sidequest or ordinary card) stays draftable");
+        foreach (string id in new[] { "DRG_008", "DRG_051", "TLC_EVENT_400", "EDR_001", "CATA_452", "CS2_182", "TSC_026", "CATA_139", "CATA_488" })
+            Check(!GenerationBans.DraftExcluded(Cards.FromId(id)), id + " (sidequest, standalone Colossal, or ordinary card) stays draftable");
     }
 
     private static void PoolExclusions()
