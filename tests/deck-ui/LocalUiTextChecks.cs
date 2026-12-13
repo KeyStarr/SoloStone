@@ -1,0 +1,76 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+internal static class LocalUiTextChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var assembly = typeof(LocalUiText).Assembly;
+        const string prefix = "SoloStone.Ui.";
+        Dictionary<string, string> Read(string resource)
+        {
+            using var stream = assembly.GetManifestResourceStream(resource);
+            using var json = JsonDocument.Parse(stream);
+            return json.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString());
+        }
+
+        var english = Read(prefix + "enUS.json");
+        var files = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+        check(files.Contains(prefix + "zhCN.json"), "Chinese translations are embedded");
+        foreach (string file in files)
+        {
+            var table = Read(file);
+            check(english.Keys.ToHashSet().SetEquals(table.Keys), file + " matches English keys");
+            foreach (var (key, value) in table)
+            {
+                check(!string.IsNullOrWhiteSpace(value) && !value.Contains(@"\n"), file + " valid text " + key);
+                static IEnumerable<string> Slots(string text) =>
+                    Regex.Matches(text, @"\{\d+\}").Select(m => m.Value).OrderBy(v => v);
+                check(Slots(value).SequenceEqual(Slots(english[key])), file + " placeholders " + key);
+                _ = string.Format(value, new object[Slots(english[key]).Count()]);
+            }
+        }
+
+        string locale = "zhCN";
+        LocalUiText.LocaleProvider = () => locale;
+        try
+        {
+            check(LocalUiText.Get("save.choose", "") == "选择存档" && LocalUiText.Get("save.create", "") == "创建存档", "Chinese save headers");
+            check(LocalUiText.Get("save.cosmetics", "") == "解锁全部外观" && LocalUiText.Get("save.cards", "") == "解锁当前环境全部卡牌"
+                && LocalUiText.Get("save.hint", "").Contains("无法更改"), "Chinese sandbox options and lock warning");
+            check(NpcDifficultyIds.All.Select(SaveMenuText.Level).SequenceEqual(new[] { "简单", "中等", "困难", "极限" })
+                && SaveMenuText.Summary(NpcDifficultyIds.Extreme) == "敬请期待", "Chinese difficulty rows");
+            check(SaveMenuText.Estimate("2.6", "31").Contains("2.6 小时") && SaveMenuText.PaceTip("relaxed-6x", "").Contains("6 倍"), "Chinese pace");
+            const string name = "自定义 {0} Save";
+            const string created = "2026-01-02T00:00:00Z";
+            foreach (bool readable in new[] { true, false })
+            {
+                string body = NativeSaveDeleteText.Body(name, created, readable, true, "Bronze 3", 0, true, 4);
+                check(body.Split('\n').Length == 4 && !body.Contains(@"\n") && body.Contains(name)
+                    && body.Contains("2026年1月2日") && body.Contains("无法在游戏内恢复"), "Chinese confirmation preserves the name and uses real line breaks");
+                check(readable ? body.Contains("青铜 3") && body.Contains("无限") && body.Contains("套牌数：4")
+                    : body.Contains("无法读取") && !body.Contains("青铜"), "Chinese delete details");
+            }
+            var current = ProfileMenuRules.ManageRow("slot", name, false, true);
+            check(current.Id == "save.current:slot" && current.Locked && current.Label == name + "（当前）"
+                && ProfileMenuRules.ManageRow("legacy", name, true, false).Label == name + "（无法删除）", "Chinese labels preserve control ids");
+            check(NativeSaveDeleteText.Failure("refused-current").Contains("切换存档")
+                && NativeSaveDeleteText.Failure("failed:IO") == "无法删除存档：IO", "delete refusal and diagnostic");
+            check(SaveMenuText.Unavailable("save file missing") == "（不可用：存档文件缺失）"
+                && SaveMenuText.Unavailable("options unreadable").Contains("无法读取设置文件"), "localized unavailable rows");
+            check(SaveMenuText.Notice("save-missing", name, false, "", "").Contains("存档文件缺失")
+                && SaveMenuText.Notice("save-missing", name, true, "", "").Contains("移除"), "missing and removed saves are distinct");
+            check(LocalUiText.Get("future.key", "fallback") == "fallback", "unknown key fallback");
+            foreach (var id in new[] { "frFR", null, "enUS" })
+            {
+                locale = id;
+                check(LocalUiText.Get("save.cosmetics", "") == "All cosmetics" && SaveMenuText.Level("medium") == "Medium"
+                    && SaveMenuText.Estimate("2.6", "31") == "one meta deck ~2.6 h · half collection ~31 h", "English fallback");
+                check(NativeSaveDeleteText.Body("My Save", created, true, false, "Gold 1", 1234, false, 1) ==
+                    "Delete \"My Save\"?\nCreated 2 Jan 2026 · Real save\nRank Gold 1 · 1,234 gold · 1 deck\nIt leaves the save list and cannot be restored from the game.",
+                    "English delete wording and singular deck");
+            }
+        }
+        finally { LocalUiText.LocaleProvider = null; }
+    }
+}

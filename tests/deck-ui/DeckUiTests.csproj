@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../data/ui-strings/*.json" LogicalName="SoloStone.Ui.%(Filename)%(Extension)" />
+    <Compile Include="../shared/MiniJSON.cs" Link="MiniJSON.cs" />
+    <Compile Include="../../plugin/LocalUiText.cs" Link="LocalUiText.cs" />
+    <Compile Include="../../plugin/ProfileMenuRules.cs" Link="ProfileMenuRules.cs" />
     <Compile Include="../../plugin/SaveMenuText.cs" Link="SaveMenuText.cs" />
     <Compile Include="../../plugin/DeckGeometry.cs" Link="DeckGeometry.cs" />
     <Compile Include="../../plugin/ButtonChromeRules.cs" Link="ButtonChromeRules.cs" />

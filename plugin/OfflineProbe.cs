@@ -300,6 +300,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeOpponentPetsOption.Initialize(Logger, Config);
         // Localized text can now access the engine catalogue installed by the startup checks.
         LocalNativeText.RunningLocale = () => NativeLanguageOption.Running;
+        LocalUiText.LocaleProvider = LocalNativeText.ClientLocale;
         MatchOverlay.Initialize(Logger, Config);
         NativeMatchTracker.Initialize(Logger);
         CardArt.Initialize(Logger);
