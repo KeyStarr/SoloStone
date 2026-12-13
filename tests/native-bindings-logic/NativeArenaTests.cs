@@ -126,11 +126,12 @@ internal static partial class NativeArena
         Check(!ArenaDeckChanges(new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK }, CollectionDeck.ChangeSource.Arena), "Arena editor save bypasses constructed validation and login gate");
         Tick(); Check(received.Last().Id == 716, "Arena editor save gets authoritative reply");
         RedraftRequest(); Tick(); Check(stub.View().Phase == ArenaPhase.Ready, "redraft refused");
-        Check(!Underground() && NativeArenaMenu.OpenedProfile == null, "Switch Modes consumes the click when no profile is bound");
+        Check(!Underground() && NativeArenaMenu.OpenedProfile == null, "retail toggle is blocked when no profile is bound");
         var profile = LocalLadder.Profile = new LocalProfile();
-        Check(!Underground() && NativeArenaMenu.OpenedProfile == profile && ReferenceEquals(ArenaServiceRegistry.Current, stub)
-            && stub.View().Phase == ArenaPhase.Ready, "Switch Modes opens the picker and keeps the current run until a choice");
-        NativeArenaMenu.Close();
+        CheckSwitchModes(profile);
+        Check(ReferenceEquals(ArenaServiceRegistry.Current, stub) && stub.View().Phase == ArenaPhase.Ready,
+            "opening the picker keeps the current run until a choice");
+        CheckArenaBack();
         bool underground = true; NormalMode(ref underground); Check(!underground, "retail preference cannot enable Underground");
         int errorsBefore = errorSeq; FindGame();
         Check(lastNotice == "stub" && errorSeq == errorsBefore && !MatchActive, "stub never launches a match; the notice is not an error");
@@ -173,6 +174,92 @@ internal static partial class NativeArena
         RunHeroPremiumTests();
         ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false; LocalLadder.Profile = null;
         Console.WriteLine("PASS Arena transport: deferred/scoped replies, 27 picks with packages, 30 cards, no copy cap, errors, chest, claim, return, hero skins, hero premium");
+    }
+
+    private static void CheckSwitchModes(LocalProfile profile)
+    {
+        foreach (bool phone in new[] { false, true })
+        {
+            var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager(phone);
+            var toggle = (phone ? landing.Phone : landing.Desktop).Clickable;
+            var other = (phone ? landing.Desktop : landing.Phone).Clickable;
+            int opens = NativeArenaMenu.Opens;
+
+            toggle.Press();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens, "Switch Modes press has no animation or menu");
+            toggle.ReleaseOutside();
+            toggle.Release();
+            Check(NativeArenaMenu.Opens == opens, "release outside cancels Switch Modes");
+            toggle.Press();
+            toggle.Release();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens + 1
+                && NativeArenaMenu.OpenedProfile == profile, "Switch Modes release opens the picker without animation");
+            Check(!Underground() && NativeArenaMenu.Opens == opens + 1, "retail fallback cannot reopen the picker");
+            NativeArenaMenu.Close();
+            toggle.Press();
+            toggle.Active = false;
+            toggle.Release();
+            toggle.Active = true;
+            toggle.Press();
+            toggle.isActiveAndEnabled = false;
+            toggle.Release();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens + 1, "disabled release cannot open the picker");
+            toggle.isActiveAndEnabled = true;
+            toggle.Apply(Clickable.VisualState.MouseOver);
+            other.Press();
+            other.Release();
+            Check(toggle.Visuals.SequenceEqual(new[] { Clickable.VisualState.MouseOver })
+                && other.Visuals.SequenceEqual(new[] { Clickable.VisualState.Clicked, Clickable.VisualState.Released }),
+                "hover and other Clickables keep native states");
+
+            NativeUIProbe.Active = false;
+            toggle.Press();
+            toggle.Release();
+            NativeUIProbe.Active = true;
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            toggle.Press();
+            toggle.Release();
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            Check(toggle.Visuals.Count == 5 && NativeArenaMenu.Opens == opens + 1,
+                "picker intercept is scoped to offline DRAFT");
+        }
+        ArenaLandingPageManager.Current = null;
+    }
+
+    private static void CheckArenaBack()
+    {
+        var display = DraftDisplay.Current;
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
+        Navigation.NavigateBackHandler other = () => true;
+        Navigation.History.AddRange(new[] { other, ArenaBack(landing), ArenaBack(display), ArenaBack(display), ArenaBack(landing) });
+        display.RegisterPreUnload();
+
+        display.HeroZoomed = true;
+        NativeUIProbe.Navigated = null;
+        Check(!BackFromLandingWidget() && display.HeroCancels == 1 && NativeUIProbe.Navigated == null
+            && Navigation.History.Count == 5, "EXIT_ARENA cancels hero zoom without leaving");
+        Check(!BackFromDraftWidget(display) && NativeUIProbe.Navigated == SceneMgr.Mode.HUB
+            && Navigation.History.SequenceEqual(new[] { other }), "MOVETO_LANDING goes Home and removes both Arena handlers");
+        Check(!BackFromLandingWidget() && Navigation.History.SequenceEqual(new[] { other }),
+            "a second widget event during exit leaves the underlying history alone");
+
+        Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display) });
+        DetachDraftScene(display);
+        Check(SceneMgr.PreUnload.Count == 0 && Navigation.History.SequenceEqual(new[] { other }),
+            "unload clears both Arena handlers and the pre-unload callback");
+        Navigation.History.Add(ArenaBack(landing));
+        DetachLanding(landing);
+        Check(Navigation.History.SequenceEqual(new[] { other }), "landing teardown without a display removes its handler");
+
+        DraftDisplay.Current = null;
+        NativeUIProbe.Navigated = null;
+        Navigation.History.Add(ArenaBack(landing));
+        Check(!BackFromLandingWidget() && NativeUIProbe.Navigated == SceneMgr.Mode.HUB
+            && Navigation.History.SequenceEqual(new[] { other }), "landing-only Back goes Home in one tap");
+        DraftDisplay.Current = display;
+        Navigation.History.Clear();
+        ArenaLandingPageManager.Current = null;
+        NativeUIProbe.Navigated = null;
     }
 
     private static void RunFavoriteHeroSkinTests()

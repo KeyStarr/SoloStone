@@ -247,6 +247,28 @@ if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatu
         throw new Exception("Arena DraftManager.OnChosen must call AddCardAndPackageCardsToDeck before reading m_currentSlot and advancing it by 1 + PackageCardDefs.Count");
 }
 Console.WriteLine("PASS Arena native message, boot and return contracts");
+if (new[] { "m_modeToggleButtonPC", "m_modeToggleButtonPhone", "m_modeToggleButtonWidget" }
+    .Any(field => Field(gameMetadata, "ArenaLandingPageManager", field).DecodeSignature(signatures, (object)null) != "WidgetInstance"))
+    throw new Exception("Arena desktop/phone toggle widget contract changed");
+var landingAwake = Instructions(game, Method(gameMetadata, "ArenaLandingPageManager", "Awake")).ToArray();
+if (!landingAwake.Contains((OpCodes.Ldfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonPhone")))
+    || !landingAwake.Contains((OpCodes.Ldfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonPC")))
+    || !landingAwake.Contains((OpCodes.Stfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonWidget"))))
+    throw new Exception("Arena Awake no longer selects the desktop or phone toggle");
+foreach (var (owner, caller, target, called) in new[] {
+    ("Hearthstone.UI.Clickable", "OnClick", "Clickable", "SetVisualState"),
+    ("Hearthstone.UI.Clickable", "OnRelease", "Clickable", "SetVisualState"),
+    ("DraftDisplay", "HandleArenaDraftScreenEvent", "DraftDisplay", "OnMovedToLanding"),
+    ("DraftDisplay", "OnNavigateBack", "DraftDisplay", "DoHeroCancelAnimation"),
+    ("DraftDisplay", "OnNavigateBack", "DraftDisplay", "ExitDraftScene"),
+    ("DraftDisplay", "OnEditDeckButtonReleased", "DialogManager", "ShowPopup"),
+    ("ArenaLandingPageManager", "HandleArenaLandingPageEvent", "ArenaLandingPageManager", "BackButtonPress"),
+    ("ArenaLandingPageManager", "OnNavigateBack", "ArenaLandingPageManager", "ExitDraftScene"),
+    ("DraftScene", "Unload", "DraftDisplay", "Unload")
+})
+    if (!Calls(game, gameMetadata, Method(gameMetadata, owner, caller)).Contains((target, called)))
+        throw new Exception("Arena UI call path changed: " + owner + "." + caller + " -> " + target + "." + called);
+Console.WriteLine("PASS Arena Switch Modes and Back call paths");
 // The DRAFT boot watch (plugin/arena/NativeArenaLoad.cs) reads every wait of the scene-loaded coroutines by field name.
 foreach (var (typeName, fieldName, fieldType) in new[] {
     ("DraftDisplay", "m_confirmButton", "NormalButton"), ("DraftDisplay", "m_heroPower", "Actor"),
@@ -271,12 +293,16 @@ MethodSignature(gameMetadata, "SceneMgr", "ReloadMode", Array.Empty<string>(), "
 MethodSignature(gameMetadata, "DraftManager", "ClearDeckInfo", Array.Empty<string>(), "Void", signatures);
 if (Field(gameMetadata, "DraftManager", "m_inRewards").DecodeSignature(signatures, (object)null) != "Boolean")
     throw new Exception("DraftManager reward state changed");
-var switchModes = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "Underground")).ToArray();
+var switchModes = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "SwitchModeVisualState")).ToArray();
+var toggleFallback = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "Underground")).ToArray();
 var chooseMode = Method(pluginMetadata, "NativeArena", "SelectMode");
+var chooseModeCalls = Calls(plugin, pluginMetadata, chooseMode).ToArray();
 if (!switchModes.Contains(("NativeArenaMenu", "Open"))
+    || toggleFallback.Contains(("NativeArenaMenu", "Open"))
     || !IlCalls.Calls(plugin.GetMethodBody(chooseMode.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("SceneMgr.ReloadMode")
-    || !Calls(plugin, pluginMetadata, chooseMode).Contains(("NativeUIProbe", "Navigate")))
-    throw new Exception("Arena picker must open in DRAFT and support both reload and Home entry");
+    || !chooseModeCalls.Contains(("NativeArena", "DetachArenaBack"))
+    || !chooseModeCalls.Contains(("NativeUIProbe", "Navigate")))
+    throw new Exception("Arena picker must open from the visual-state intercept and detach Back handlers on reload");
 var hideFavor = Method(pluginMetadata, "NativeArena", "HideCrowdsFavor");
 if (!IlCalls.Calls(plugin.GetMethodBody(hideFavor.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("GameObject.SetActive"))
     throw new Exception("Offline Crowd's Favor must hide the banner object");
@@ -310,6 +336,14 @@ var hooks = new[] {
     ("ArenaLandingPageManager", "Awake", "NativeArena", "BeforeScene"),
     ("DraftDisplay", "Awake", "NativeArena", "BeforeScene"),
     ("DraftDisplay", "Unload", "NativeArena", "DetachDraftScene"),
+    ("DraftDisplay", "OnDestroy", "NativeArena", "DetachDraftDisplay"),
+    ("ArenaLandingPageManager", "OnDestroy", "NativeArena", "DetachLanding"),
+    ("DraftDisplay", "OnMovedToLanding", "NativeArena", "BackFromDraftWidget"),
+    ("ArenaLandingPageManager", "BackButtonPress", "NativeArena", "BackFromLandingWidget"),
+    ("ArenaLandingPageManager", "OnNavigateBack", "NativeArena", "BackFromLandingHandler"),
+    ("DraftDisplay", "ExitDraftScene", "NativeArena", "BeforeExitDraftScene"),
+    ("ArenaLandingPageManager", "ExitDraftScene", "NativeArena", "BeforeExitDraftScene"),
+    ("Hearthstone.UI.Clickable", "SetVisualState", "NativeArena", "SwitchModeVisualState"),
     ("ArenaLandingPageManager", "SpendTicket", "NativeArena", "Enter"),
     ("ArenaLandingPageManager", "ToggleUndergroundState", "NativeArena", "Underground"),
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", "NativeArena", "Disclaimer"),
@@ -613,6 +647,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         // check names, not a silent patch onto whatever still matches the bare name.
         ("InactivePlayerKicker", "CheckInactivity") => MethodSignature(gameMetadata, typeName, methodName,
             Array.Empty<string>(), "Void", signatures),
+        ("Hearthstone.UI.Clickable", "SetVisualState") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Hearthstone.UI.Clickable+VisualState" }, "System.Boolean", qualifiedSignatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String&" }, "Boolean", signatures),
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,

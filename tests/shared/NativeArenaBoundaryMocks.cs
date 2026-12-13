@@ -33,7 +33,8 @@ internal static class LocalLadder { internal static LocalProfile Profile; }
 internal static class NativeArenaMenu
 {
     internal static LocalProfile OpenedProfile;
-    internal static void Open(LocalProfile profile) => OpenedProfile = profile;
+    internal static int Opens;
+    internal static void Open(LocalProfile profile) { OpenedProfile = profile; Opens++; }
     internal static void Close() => OpenedProfile = null;
     internal static IArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>
 #if ENGINE_SOURCE
@@ -42,12 +43,12 @@ internal static class NativeArenaMenu
         throw new NotSupportedException();
 #endif
 }
-#if ENGINE_SOURCE
 internal static class AccessTools
 {
     internal static System.Reflection.FieldInfo Field(Type owner, string name) =>
         owner.GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 }
+#if ENGINE_SOURCE
 internal sealed class ArenaLandingPageDataModel { internal bool isUndergroundUnlocked; internal string rating, undergroundRating; }
 internal sealed class ArenaLandingPageModeDataModel { internal string rating; }
 internal sealed class GameObject
@@ -97,19 +98,46 @@ internal static class NativeUIProbe
 }
 internal sealed class SceneMgr
 {
+    internal delegate void ScenePreUnloadCallback(Mode mode, object scene, object userData);
     internal enum Mode { HUB, TOURNAMENT, DRAFT, GAMEPLAY }
     internal static Mode CurrentMode = Mode.DRAFT;
     internal static int Reloads;
+    internal static readonly List<ScenePreUnloadCallback> PreUnload = new();
     internal static SceneMgr Get() => new SceneMgr();
     internal static bool IsInitialized() => true;
     internal Mode GetMode() => CurrentMode;
+    internal bool IsModeRequested(Mode mode) => NativeUIProbe.Navigated == mode;
     internal void ReloadMode() => Reloads++;
+    internal static bool UnregisterScenePreUnloadEventFromInstance(ScenePreUnloadCallback handler) => PreUnload.Remove(handler);
+}
+internal static class Navigation
+{
+    internal delegate bool NavigateBackHandler();
+    internal static readonly List<NavigateBackHandler> History = new();
+    internal static bool RemoveHandler(NavigateBackHandler handler) => History.RemoveAll(entry => entry == handler) > 0;
+    internal static bool GoBack()
+    {
+        var handler = History.LastOrDefault();
+        if (handler == null || !handler()) return false;
+        if (History.LastOrDefault() == handler) History.RemoveAt(History.Count - 1);
+        return true;
+    }
 }
 internal sealed class DraftDisplay
 {
     internal static DraftDisplay Current = new DraftDisplay();
     internal static DraftDisplay Get() => Current;
     internal bool IsRewardsFlowPending;
+    internal bool HeroZoomed;
+    internal int HeroCancels;
+    internal void RegisterPreUnload() => SceneMgr.PreUnload.Add(OnScenePreUnload);
+    private void OnScenePreUnload(SceneMgr.Mode mode, object scene, object userData) { }
+    private bool OnNavigateBack()
+    {
+        if (HeroZoomed) { HeroZoomed = false; HeroCancels++; return false; }
+        NativeArena.TestExit();
+        return true;
+    }
 #if ENGINE_SOURCE
     internal List<Widget> m_redraftCardSlotWidgets = new();
     internal List<DraftPhoneDeckTray> m_draftDeckTrays = new();
@@ -126,6 +154,18 @@ internal sealed class Widget
 }
 internal sealed class ArenaLandingPageManager
 {
+    internal static ArenaLandingPageManager Current;
+    internal static ArenaLandingPageManager Get() => Current;
+    internal readonly WidgetInstance Desktop = new(), Phone = new();
+    private readonly WidgetInstance m_modeToggleButtonWidget;
+    internal ArenaLandingPageManager(bool phone = false) => m_modeToggleButtonWidget = phone ? Phone : Desktop;
+    private bool OnNavigateBack()
+    {
+        bool result = false;
+        if (!NativeArena.TestLandingHandler(ref result)) return result;
+        NativeArena.TestExit();
+        return true;
+    }
     internal Widget GetWidget() => new Widget();
 #if ENGINE_SOURCE
     internal readonly Transform transform = new();
@@ -135,6 +175,38 @@ internal sealed class ArenaLandingPageManager
     internal readonly ArenaLandingPageModeDataModel m_arenaNormalLandingPageDataModel = new();
     internal readonly ArenaLandingPageModeDataModel m_arenaUndergroundLandingPageDataModel = new();
 #endif
+}
+internal sealed class WidgetInstance
+{
+    internal readonly Clickable Clickable = new();
+    internal T GetComponentInChildren<T>() where T : class => Clickable as T;
+}
+internal sealed class Clickable
+{
+    internal enum VisualState { Clicked, Released, MouseOver }
+    internal bool Active = true, isActiveAndEnabled = true;
+    internal readonly List<VisualState> Visuals = new();
+    private bool clicked;
+    internal void Press()
+    {
+        if (Active && isActiveAndEnabled && !clicked) { clicked = true; Apply(VisualState.Clicked); }
+    }
+    internal void Release()
+    {
+        if (clicked) { clicked = false; Apply(VisualState.Released); }
+    }
+    internal void ReleaseOutside() => clicked = false;
+    internal void Apply(VisualState state)
+    {
+        if (NativeArena.TestVisualState(this, state)) Visuals.Add(state);
+    }
+}
+internal static partial class NativeArena
+{
+    // Let the boundary model invoke the same prefixes Harmony installs in Unity.
+    internal static bool TestVisualState(Clickable clickable, Clickable.VisualState state) => SwitchModeVisualState(clickable, state);
+    internal static bool TestLandingHandler(ref bool result) => BackFromLandingHandler(ref result);
+    internal static void TestExit() { BeforeExitDraftScene(); NativeUIProbe.Navigate(SceneMgr.Mode.HUB); }
 }
 internal sealed class ArenaModeToggleButton { internal T GetComponent<T>() where T : new() => new T(); }
 internal enum Option { HAS_DISABLED_PREMIUMS_THIS_DRAFT }

@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using BepInEx.Logging;
 using HarmonyLib;
+using Hearthstone.UI;
 using PegasusShared;
 using PegasusUtil;
 using UnityEngine;
@@ -101,7 +102,15 @@ internal static partial class NativeArena
         harmony.Patch(Required(typeof(ArenaLandingPageManager), "Awake"), postfix: new HarmonyMethod(typeof(NativeArena), nameof(LandingModels)));
         Patch(harmony, typeof(DraftDisplay), "Awake", nameof(BeforeScene));
         Patch(harmony, typeof(DraftDisplay), "Unload", nameof(DetachDraftScene));
+        Patch(harmony, typeof(DraftDisplay), "OnDestroy", nameof(DetachDraftDisplay));
+        Patch(harmony, typeof(ArenaLandingPageManager), "OnDestroy", nameof(DetachLanding));
+        Patch(harmony, typeof(DraftDisplay), "OnMovedToLanding", nameof(BackFromDraftWidget));
+        Patch(harmony, typeof(ArenaLandingPageManager), "BackButtonPress", nameof(BackFromLandingWidget));
+        Patch(harmony, typeof(ArenaLandingPageManager), "OnNavigateBack", nameof(BackFromLandingHandler));
+        Patch(harmony, typeof(DraftDisplay), "ExitDraftScene", nameof(BeforeExitDraftScene));
+        Patch(harmony, typeof(ArenaLandingPageManager), "ExitDraftScene", nameof(BeforeExitDraftScene));
         Patch(harmony, typeof(ArenaLandingPageManager), "SpendTicket", nameof(Enter));
+        Patch(harmony, typeof(Clickable), "SetVisualState", nameof(SwitchModeVisualState), typeof(Clickable.VisualState));
         Patch(harmony, typeof(ArenaLandingPageManager), "ToggleUndergroundState", nameof(Underground));
         Patch(harmony, typeof(ArenaLandingPageManager), "ShowArenaDisclaimer", nameof(Disclaimer));
         Patch(harmony, typeof(ArenaLandingPageManager), "CheckForFTUXPopup", nameof(NoFtue));
@@ -186,24 +195,6 @@ internal static partial class NativeArena
         catch (Exception error) { Disable("scene bootstrap failed", error); }
     }
 
-    private static void DetachDraftScene(DraftDisplay __instance)
-    {
-        if (!Offline) return;
-        // The client registers these on each visit and does not remove them in DraftDisplay.OnDestroy.
-        var preUnload = Required(typeof(DraftDisplay), "OnScenePreUnload");
-        SceneMgr.Get().UnregisterScenePreUnloadEvent((SceneMgr.ScenePreUnloadCallback)
-            Delegate.CreateDelegate(typeof(SceneMgr.ScenePreUnloadCallback), __instance, preUnload));
-        var displayBack = Required(typeof(DraftDisplay), "OnNavigateBack");
-        Navigation.RemoveHandler((Navigation.NavigateBackHandler)
-            Delegate.CreateDelegate(typeof(Navigation.NavigateBackHandler), __instance, displayBack));
-        var landing = ArenaLandingPageManager.Get();
-        if (landing != null)
-        {
-            var landingBack = Required(typeof(ArenaLandingPageManager), "OnNavigateBack");
-            Navigation.RemoveHandler((Navigation.NavigateBackHandler)
-                Delegate.CreateDelegate(typeof(Navigation.NavigateBackHandler), landing, landingBack));
-        }
-    }
     private static void SeedSession(DraftManager manager)
     {
         manager.SetUndergroundState(Read().Mode == ArenaMode.Underground);
@@ -603,13 +594,88 @@ internal static partial class NativeArena
     // Keep GT_VS_AI transport/presentation. Only post-game routing changes; retail's OnGameOver must not count a second result.
     internal static SceneMgr.Mode NavigationTarget(SceneMgr.Mode mode) => Live && MatchActive && mode == SceneMgr.Mode.TOURNAMENT ? SceneMgr.Mode.DRAFT : mode;
     private static void ReturnToDraft(ref SceneMgr.Mode __result) { if (Live && MatchActive && !EntryBlocked) __result = SceneMgr.Mode.DRAFT; }
-    private static bool Underground()
+    private static bool SwitchModeVisualState(Clickable __instance, Clickable.VisualState __0)
     {
-        if (!Offline) return true;
-        if (disabled) return Inert();
-        var profile = LocalLadder.Profile;
-        if (profile != null) NativeArenaMenu.Open(profile);
+        if ((__0 != Clickable.VisualState.Clicked && __0 != Clickable.VisualState.Released) || !InDraft) return true;
+
+        // Awake selects the desktop or phone instance. Find its Clickable the same way SetModeToggleButtonEnabled does.
+        var landing = ArenaLandingPageManager.Get();
+        if (landing == null) return true;
+        var toggle = (WidgetInstance)AccessTools.Field(typeof(ArenaLandingPageManager), "m_modeToggleButtonWidget").GetValue(landing);
+        if (toggle == null || toggle.GetComponentInChildren<Clickable>() != __instance) return true;
+
+        // Clickable still tracks press, drag and release-all. Skip the visual states that drive the retail flip.
+        if (__0 == Clickable.VisualState.Released && __instance.isActiveAndEnabled && __instance.Active)
+        {
+            if (disabled) return Inert();
+            var profile = LocalLadder.Profile;
+            if (profile != null) NativeArenaMenu.Open(profile);
+        }
         return false;
+    }
+    private static bool Underground() => !Offline;
+
+    private static Navigation.NavigateBackHandler ArenaBack(object owner) =>
+        (Navigation.NavigateBackHandler)Delegate.CreateDelegate(typeof(Navigation.NavigateBackHandler), owner, "OnNavigateBack");
+
+    private static bool BackFromDraftWidget(DraftDisplay __instance)
+    {
+        if (!InDraft) return true;
+        // MOVETO_LANDING is the widget Back route. Reuse 37.0's hero cancel and native HUB exit.
+        if (!SceneMgr.Get().IsModeRequested(SceneMgr.Mode.HUB)) ArenaBack(__instance)();
+        return false;
+    }
+
+    private static bool BackFromLandingWidget()
+    {
+        if (!InDraft) return true;
+        // EXIT_ARENA already dispatches through Navigation. Drop the second, unconditional retail exit.
+        if (!SceneMgr.Get().IsModeRequested(SceneMgr.Mode.HUB)) Navigation.GoBack();
+        return false;
+    }
+
+    private static bool BackFromLandingHandler(ref bool __result)
+    {
+        if (!InDraft) return true;
+        var display = DraftDisplay.Get();
+        if (display == null) return true;
+        // Either Start can push last. Keep hero-zoom cancellation even if the landing handler is on top.
+        __result = ArenaBack(display)();
+        return false;
+    }
+
+    private static void BeforeExitDraftScene()
+    {
+        if (!InDraft) return;
+        DetachArenaBack(DraftDisplay.Get(), ArenaLandingPageManager.Get());
+        NativeArenaMenu.Close();
+    }
+
+    private static void DetachArenaBack(DraftDisplay display, ArenaLandingPageManager landing)
+    {
+        // RemoveHandler removes every occurrence of the delegate, including duplicates below the top.
+        if (!ReferenceEquals(display, null)) Navigation.RemoveHandler(ArenaBack(display));
+        if (!ReferenceEquals(landing, null)) Navigation.RemoveHandler(ArenaBack(landing));
+    }
+
+    private static void DetachDraftScene(DraftDisplay __instance)
+    {
+        if (!Offline) return;
+        DetachDraftDisplay(__instance);
+        DetachLanding(ArenaLandingPageManager.Get());
+    }
+
+    private static void DetachDraftDisplay(DraftDisplay __instance)
+    {
+        if (!Offline) return;
+        DetachArenaBack(__instance, null);
+        SceneMgr.UnregisterScenePreUnloadEventFromInstance((SceneMgr.ScenePreUnloadCallback)
+            Delegate.CreateDelegate(typeof(SceneMgr.ScenePreUnloadCallback), __instance, "OnScenePreUnload"));
+    }
+
+    private static void DetachLanding(ArenaLandingPageManager __instance)
+    {
+        if (Offline) DetachArenaBack(null, __instance);
     }
 
     internal static void SelectMode(LocalProfile profile, ArenaMode mode)
@@ -627,6 +693,7 @@ internal static partial class NativeArena
         ArenaServiceRegistry.Current = NativeArenaMenu.ServiceFor(profile, mode);
         if (inDraft)
         {
+            DetachArenaBack(DraftDisplay.Get(), ArenaLandingPageManager.Get());
             LeftDraft();
             ResetDraftLoadWatch();
             reloadingDraft = true;

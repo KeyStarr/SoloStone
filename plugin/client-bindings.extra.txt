@@ -169,6 +169,9 @@ row M Network GetDraftError # Arena prefix target selected through the shared Pa
 row M ArenaLandingPageManager Awake # Arena prefix target selected through the shared Patch helper
 row M DraftDisplay Awake # Arena prefix target selected through the shared Patch helper
 row M DraftDisplay Unload # Detach the Arena scene listeners before the replacement Draft scene starts
+row M DraftDisplay OnNavigateBack System.Boolean() # Bound as a delegate for MOVETO_LANDING and handler removal
+row M ArenaLandingPageManager OnNavigateBack System.Boolean() # Bound as a delegate for landing handler removal
+row M DraftDisplay OnScenePreUnload System.Void(SceneMgr+Mode,PegasusScene,System.Object) # Bound as a delegate for listener removal
 row M ArenaLandingPageManager SpendTicket # Arena prefix target selected through the shared Patch helper
 row M ArenaLandingPageManager ToggleUndergroundState # Arena prefix target selected through the shared Patch helper
 row M ArenaLandingPageManager ShowArenaDisclaimer # Arena prefix target selected through the shared Patch helper

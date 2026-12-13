@@ -13,7 +13,7 @@ start = source.index("    private static bool HomeButton(")
 end = source.index("    internal static void Update()", start)
 source = source[:start] + source[end:]
 source = source.replace("    private static DraftManager loggedIn;\n", "")
-source = re.sub(r"^using (BepInEx.Logging|HarmonyLib|PegasusShared|PegasusUtil|UnityEngine);\n", "", source, flags=re.M)
+source = re.sub(r"^using (BepInEx.Logging|HarmonyLib|Hearthstone.UI|PegasusShared|PegasusUtil|UnityEngine);\n", "", source, flags=re.M)
 source = source.replace("Hearthstone.UI.Widget", "Widget")
 # Progression has the real LocalProfile and can exercise the production presentation.
 presentation = (arena / "NativeArenaPresentation.cs").read_text()

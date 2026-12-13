@@ -248,6 +248,7 @@ F	Assembly-CSharp	ArenaLandingPageManager	m_arenaUndergroundLandingPageDataModel
 F	Assembly-CSharp	ArenaLandingPageManager	m_isNormalWidgetLoaded	*
 F	Assembly-CSharp	ArenaLandingPageManager	m_isUndergroundWidgetLoaded	*
 F	Assembly-CSharp	ArenaLandingPageManager	m_isWidgetDoneInitialStateChanging	*
+F	Assembly-CSharp	ArenaLandingPageManager	m_modeToggleButtonWidget	*
 F	Assembly-CSharp	ArenaLandingPageManager	m_tavernTicketDisplay	*
 F	Assembly-CSharp	ArenaModeToggleButton	m_undergroundUnlocked	System.Boolean
 F	Assembly-CSharp	AttackSpellController	m_attackType	*
@@ -937,13 +938,17 @@ M	Assembly-CSharp	AnimationUtil	ShowWithPunch	System.Void(UnityEngine.GameObject
 M	Assembly-CSharp	ArcaneDustAmount	UpdateCurrentDustAmount	System.Void()
 M	Assembly-CSharp	ArcaneDustRewardData	get_Amount	System.Int32()
 M	Assembly-CSharp	ArenaLandingPageManager	Awake	*
+M	Assembly-CSharp	ArenaLandingPageManager	BackButtonPress	*
 M	Assembly-CSharp	ArenaLandingPageManager	CheckForFTUXPopup	*
+M	Assembly-CSharp	ArenaLandingPageManager	ExitDraftScene	*
 M	Assembly-CSharp	ArenaLandingPageManager	Get	ArenaLandingPageManager()
 M	Assembly-CSharp	ArenaLandingPageManager	GetArenaLandingPage	ArenaLandingPage()
 M	Assembly-CSharp	ArenaLandingPageManager	GetWidget	Hearthstone.UI.Widget()
 M	Assembly-CSharp	ArenaLandingPageManager	IsLoadingComplete	System.Boolean()
 M	Assembly-CSharp	ArenaLandingPageManager	NotifySceneLoadedWhenReady	*
+M	Assembly-CSharp	ArenaLandingPageManager	OnDestroy	*
 M	Assembly-CSharp	ArenaLandingPageManager	OnNavigateBack	*
+M	Assembly-CSharp	ArenaLandingPageManager	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	ArenaLandingPageManager	ShowArenaDisclaimer	*
 M	Assembly-CSharp	ArenaLandingPageManager	SpendTicket	*
 M	Assembly-CSharp	ArenaLandingPageManager	Start	*
@@ -1494,14 +1499,17 @@ M	Assembly-CSharp	DialogManager	add_OnDialogHidden	System.Void(System.Action)
 M	Assembly-CSharp	DialogManager	remove_OnDialogHidden	System.Void(System.Action)
 M	Assembly-CSharp	DisenchantButton	OnRelease	*
 M	Assembly-CSharp	DraftDisplay	Awake	*
+M	Assembly-CSharp	DraftDisplay	ExitDraftScene	*
 M	Assembly-CSharp	DraftDisplay	Get	DraftDisplay()
 M	Assembly-CSharp	DraftDisplay	HandleGameStartupFailure	*
 M	Assembly-CSharp	DraftDisplay	InitializeDraftScreen	*
 M	Assembly-CSharp	DraftDisplay	IsLoadingComplete	System.Boolean()
 M	Assembly-CSharp	DraftDisplay	NotifySceneLoadedWhenReady	*
+M	Assembly-CSharp	DraftDisplay	OnDestroy	*
 M	Assembly-CSharp	DraftDisplay	OnEditDeckButtonReleased	*
-M	Assembly-CSharp	DraftDisplay	OnNavigateBack	*
-M	Assembly-CSharp	DraftDisplay	OnScenePreUnload	*
+M	Assembly-CSharp	DraftDisplay	OnMovedToLanding	*
+M	Assembly-CSharp	DraftDisplay	OnNavigateBack	System.Boolean()
+M	Assembly-CSharp	DraftDisplay	OnScenePreUnload	System.Void(SceneMgr+Mode,PegasusScene,System.Object)
 M	Assembly-CSharp	DraftDisplay	PlayButtonPress	*
 M	Assembly-CSharp	DraftDisplay	Start	*
 M	Assembly-CSharp	DraftDisplay	Unload	*
@@ -2001,6 +2009,7 @@ M	Assembly-CSharp	Hearthstone.UI.Clickable	OnDisable	*
 M	Assembly-CSharp	Hearthstone.UI.Clickable	OnRelease	*
 M	Assembly-CSharp	Hearthstone.UI.Clickable	OnReleaseAll	*
 M	Assembly-CSharp	Hearthstone.UI.Clickable	OnRollOut	*
+M	Assembly-CSharp	Hearthstone.UI.Clickable	SetVisualState	(Hearthstone.UI.Clickable+VisualState)
 M	Assembly-CSharp	Hearthstone.UI.Clickable	get_Active	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.Clickable	set_Active	System.Void(System.Boolean)
 M	Assembly-CSharp	Hearthstone.UI.DataModelList`1	Add	System.Void(!0)
@@ -2210,6 +2219,7 @@ M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
 M	Assembly-CSharp	Navigation	RemoveHandler	System.Boolean(Navigation+NavigateBackHandler)
+M	Assembly-CSharp	Navigation+NavigateBackHandler	Invoke	System.Boolean()
 M	Assembly-CSharp	NetCache	Get	*
 M	Assembly-CSharp	NetCache	Get	NetCache()
 M	Assembly-CSharp	NetCache	GetArcaneDustBalance	System.Int64()
@@ -2807,7 +2817,7 @@ M	Assembly-CSharp	SceneMgr	NotifySceneLoaded	System.Void()
 M	Assembly-CSharp	SceneMgr	RegisterScenePreLoadEvent	System.Void(SceneMgr+ScenePreLoadCallback)
 M	Assembly-CSharp	SceneMgr	ReloadMode	System.Void()
 M	Assembly-CSharp	SceneMgr	SetNextMode	System.Void(SceneMgr+Mode,SceneMgr+TransitionHandlerType,SceneMgr+OnSceneLoadCompleteForSceneDrivenTransition,System.Object,System.Boolean)
-M	Assembly-CSharp	SceneMgr	UnregisterScenePreUnloadEvent	System.Boolean(SceneMgr+ScenePreUnloadCallback)
+M	Assembly-CSharp	SceneMgr	UnregisterScenePreUnloadEventFromInstance	System.Boolean(SceneMgr+ScenePreUnloadCallback)
 M	Assembly-CSharp	SceneMgr	get_LoadingScreen	LoadingScreen()
 M	Assembly-CSharp	ScreenEffectsHandle	StartEffect	System.Void(ScreenEffectParameters,System.Action)
 M	Assembly-CSharp	ScreenEffectsHandle	StopEffect	System.Void(System.Action)
@@ -3965,6 +3975,7 @@ T	Assembly-CSharp	Hearthstone.Store.ProductInfo
 T	Assembly-CSharp	Hearthstone.Streaming.GameDownloadManagerProvider		
 T	Assembly-CSharp	Hearthstone.Streaming.IGameDownloadManager		
 T	Assembly-CSharp	Hearthstone.UI.Clickable		
+T	Assembly-CSharp	Hearthstone.UI.Clickable+VisualState		
 T	Assembly-CSharp	Hearthstone.UI.DataModelList`1		
 T	Assembly-CSharp	Hearthstone.UI.IDataModel		
 T	Assembly-CSharp	Hearthstone.UI.IDataModelProvider		

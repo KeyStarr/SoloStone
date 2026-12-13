@@ -86,6 +86,7 @@ internal static partial class NativeArena
         };
         void Tick() { Time.frameCount++; Update(); }
         try {
+            CheckUndergroundBack(ArenaPhase.RedraftPending);
             bool enabled = false;
             bool unlocked = false;
             Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
@@ -107,6 +108,7 @@ internal static partial class NativeArena
             }
             var view = service.View();
             Check(choices == 5 && view.Phase == ArenaPhase.Editing && view.Reserve.Count == 5, "native editing phase");
+            CheckUndergroundBack(ArenaPhase.Editing);
             int goldenDbId = GameUtils.TranslateCardIdToDbId(golden);
             Check(BuildContents(view).RedraftDeckInfo.Cards.Any(card => card.DbId == goldenDbId && card.Premium == TAG_PREMIUM.GOLDEN),
                 "resumed tray has the Golden redraft copy");
@@ -142,6 +144,7 @@ internal static partial class NativeArena
                 && service.View().Deck.OrderBy(id => id).SequenceEqual(view.Deck.OrderBy(id => id))
                 && service.View().Reserve.Zip(service.View().ReservePremiums).Contains((golden, 1)),
                 "delta deletes the Golden copy and preserves cards absent from the payload");
+            CheckUndergroundBack(ArenaPhase.Ready);
             RatingRequest(); Tick();
         } finally {
             DraftManager.EditedDeck = null;
@@ -150,6 +153,21 @@ internal static partial class NativeArena
             ArenaServiceRegistry.Current = null;
             NativeUIProbe.Active = false;
         }
+    }
+
+    private static void CheckUndergroundBack(ArenaPhase phase)
+    {
+        var display = DraftDisplay.Get();
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager(phone: true);
+        Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display) });
+        NativeUIProbe.Navigated = null;
+        var before = Read();
+        Check(before.Phase == phase && !BackFromDraftWidget(display)
+            && NativeUIProbe.Navigated == SceneMgr.Mode.HUB && Navigation.History.Count == 0
+            && Read().Phase == phase && Read().RunId == before.RunId,
+            "phone Back leaves " + phase + " in one tap and keeps the run for resuming");
+        ArenaLandingPageManager.Current = null;
+        NativeUIProbe.Navigated = null;
     }
 
     private static void CheckRemoveEditingPremiums(LocalProfile profile, CollectionDeck liveDeck)
@@ -256,17 +274,23 @@ internal static partial class NativeArena
     {
         var originalService = ArenaServiceRegistry.Current;
         int reloads = SceneMgr.Reloads;
+        var display = DraftDisplay.Get();
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
         try {
-            Underground();
+            landing.Desktop.Clickable.Press();
+            landing.Desktop.Clickable.Release();
+            Check(NativeArenaMenu.OpenedProfile == profile, "release opens the real profile's mode picker");
             SelectMode(profile, ArenaMode.Regular);
             Check(NativeArenaMenu.OpenedProfile == null && SceneMgr.Reloads == reloads
                 && ReferenceEquals(ArenaServiceRegistry.Current, originalService), "same mode closes picker without reloading");
 
             ContentsRequest(false);
             foreach (var mode in new[] { ArenaMode.Classic, ArenaMode.Underground, ArenaMode.Regular }) {
+                Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display), ArenaBack(display) });
                 SelectMode(profile, mode);
-                Check(Read().Mode == mode && SceneMgr.Reloads == ++reloads && replies.Count == 0,
-                    "switching to " + mode + " replaces service and reloads DRAFT with an empty reply queue");
+                Check(Read().Mode == mode && SceneMgr.Reloads == ++reloads && replies.Count == 0 && Navigation.History.Count == 0,
+                    "switching to " + mode + " replaces service and reloads DRAFT with no old replies or Back handlers");
+                landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
             }
 
             SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
@@ -275,6 +299,7 @@ internal static partial class NativeArena
                 "Home picker still navigates to DRAFT for the same selected mode");
         } finally {
             reloadingDraft = false;
+            ArenaLandingPageManager.Current = null;
             SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
             ArenaServiceRegistry.Current = originalService;
         }
