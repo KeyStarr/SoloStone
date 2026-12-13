@@ -603,8 +603,11 @@ public sealed partial class LocalProfile : IDisposable
     private const int ClassicMigrationVersion = 16;
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
     // V19: Classic play preferences and match modes are unreadable by the V18 release.
-    // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), and Wild play preferences, ladder state, match modes, and versioned Wild pack pools.
-    private const int CurrentVersion = 20;
+    // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), which the V19 release rejects on load.
+    // V21: Arena v2 runs and claimed receipts persist RulesVersion = 2, which the V20 release rejects on load.
+    // V22: Wild play preferences, ladder state, match modes and versioned Wild pack pools, which the V21 release cannot
+    // read. Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
+    private const int CurrentVersion = 22;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -794,7 +797,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2189,9 +2192,9 @@ public sealed partial class LocalProfile : IDisposable
         },
         Achievements = Copy(data.Achievements), PendingNonMatchAchievementNoticeId = data.PendingNonMatchAchievementNoticeId,
         DungeonRunFeatUnlocks = data.DungeonRunFeatUnlocks.Select(row => new LocalDungeonRunFeatUnlock {
-            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         MonsterHuntFeatUnlocks = data.MonsterHuntFeatUnlocks.Select(row => new LocalMonsterHuntFeatUnlock {
-            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(data).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(data.CardTokens), DeckKits = data.DeckKits.Select(Copy).ToList(), Trophies = data.Trophies.Select(Copy).ToList(),
         LegendDeck = Copy(data.LegendDeck), MilestoneCatchUp = Copy(data.MilestoneCatchUp), Welcome = Copy(data.Welcome),

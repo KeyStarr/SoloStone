@@ -233,16 +233,10 @@ static class NativeShopArtTests
             check(NativeShopArtMath.ComposeMedallionIcon(null, icon, size, false) == null, "null frame rejected");
 
             // Embedded original branding Shop tab PNGs decode cleanly via DecodePngRgba.
-            DirectoryInfo FindShopIconsRoot(string start)
-            {
-                var d = new DirectoryInfo(start);
-                while (d != null && !Directory.Exists(Path.Combine(d.FullName, "docs", "community", "branding", "shop-icons")))
-                    d = d.Parent;
-                return d;
-            }
-            var dir = FindShopIconsRoot(AppContext.BaseDirectory) ?? FindShopIconsRoot(Directory.GetCurrentDirectory());
-            check(dir != null, "branding shop-icons directory found from test root");
-            string iconDir = Path.Combine(dir.FullName, "docs", "community", "branding", "shop-icons");
+            const string icons = "docs/community/branding/shop-icons";
+            string root = RepoRoot.Find(icons);
+            check(root != null, "branding shop-icons directory found from test root");
+            string iconDir = Path.Combine(root, icons);
             foreach (string iconName in new[] { "standard.png", "wild.png", "classic.png" })
             {
                 byte[] bytes = File.ReadAllBytes(Path.Combine(iconDir, iconName));

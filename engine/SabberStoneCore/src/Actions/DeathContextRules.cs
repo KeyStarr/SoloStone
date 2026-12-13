@@ -56,9 +56,18 @@ namespace SabberStoneCore.Actions
                 {
                     // The Frozen Throne printing exposes one Trapped Soul enchantment per victim.
                     if (tracker is Weapon weapon && weapon.Card.Id == "ICC_314t1")
-                        Generic.AddEnchantmentBlock(game, Cards.FromId("ICC_314t1e"), weapon, weapon, victim.Id, entityId: victim.Id);
+                    {
+                        var soulCard = Cards.FromId("ICC_314t1e");
+                        Generic.AddEnchantmentBlock(game, soulCard, weapon, weapon, victim.Id, entityId: victim.Id);
+                        // #192: the soul releases its victim at the Herald tier it died at; GetCapturedCardTask applies it.
+                        var soul = weapon.AppliedEnchantments?.LastOrDefault(e => e.Card.IsSameCardAs(soulCard));
+                        HeraldRules.CaptureFrom(soul, victim);
+                    }
                     else
-                        PayloadRules.StoreCard(tracker, KillKey, victim.Card);
+                    {
+                        var stored = PayloadRules.StoreCard(tracker, KillKey, victim.Card);
+                        HeraldRules.CaptureFrom(stored, victim);
+                    }
                 }
                 victim.NativeTags.Remove(PendingTracker);
             }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -20,6 +21,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Card identity = target.Card;
                 new DamageTask(4, EntityType.TARGET, true).Process(g, c, s, t, stack);
                 if (!target.IsDead) return;
+                if (HeraldRules.IsSoldier(identity))
+                {
+                    // #192: the copy of a killed Herald Soldier keeps the tier it died at. SummonTask's exact shape
+                    // (board check before creation, ZONE/DISPLAYED_CREATOR tags, appended position), inline only for
+                    // Soldiers so PreserveTier runs on the fresh body; every other minion keeps the plain task.
+                    if (c.BoardZone.IsFull) return;
+                    var summoned = (Minion)Entity.FromCard(c, identity, new EntityData {
+                        [GameTag.ZONE] = (int)Zone.PLAY, [GameTag.DISPLAYED_CREATOR] = s.Id });
+                    HeraldRules.PreserveTier(target, summoned);
+                    Generic.SummonBlock(g, summoned, -1, s);
+                    return;
+                }
                 new SummonTask(card: identity).Process(g, c, s, null, stack);
             }) };
         }

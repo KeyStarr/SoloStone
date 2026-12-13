@@ -33,8 +33,13 @@ namespace SoloStone
         internal static string[] IdleFailures(string root=null) {
             var failures=new List<string>();
             // The updater outlives Battle.net by a minute or two; while Battle.net itself runs, "quit Battle.net" is the one thing to say.
-            if(Process.GetProcessesByName("Battle.net").Length!=0) failures.Add(ClientPolicy.BattleRunning);
-            else if(Process.GetProcessesByName("Agent").Length!=0) failures.Add(ClientPolicy.AgentRunning);
+            // #492: only Blizzard's own Battle.net.exe / Agent.exe count, and the message names what is being waited for.
+            string battle=BlockingProcess("Battle.net",ClientPolicy.IsBattleNetClientPath,ClientPolicy.BattleRunningFor);
+            if(battle!=null) failures.Add(battle);
+            else {
+                string agent=BlockingProcess("Agent",ClientPolicy.IsBattleNetAgentPath,ClientPolicy.AgentRunningFor);
+                if(agent!=null) failures.Add(agent);
+            }
             string copy=null;
             try { if(root!=null) copy=Path.Combine(InstallRecord.Load(root).Client,"Hearthstone.exe"); }
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
@@ -48,6 +53,21 @@ namespace SoloStone
             }
             if(failures.Count!=0) return failures.ToArray();
             return new string[0];
+        }
+        // #492: a name match alone matched any Agent.exe on the machine (EaseUS Partition Manager and friends), which
+        // read as "Battle.net is still closing" forever. The executable path decides; a path that cannot be read
+        // (an elevated process of another account) still blocks, because waiting is the safe side.
+        static string BlockingProcess(string name,Func<string,bool> isBattleNet,Func<string,string> message) {
+            var processes=Process.GetProcessesByName(name);
+            foreach(var process in processes) {
+                using(process) {
+                    string path=null;
+                    try { path=process.MainModule?.FileName; } catch(Exception e) when(e is Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                    if(path!=null && !isBattleNet(path)) continue;
+                    return message(path ?? name+" (executable path unreadable)");
+                }
+            }
+            return null;
         }
         internal static void RequireIdle(string root=null) { foreach(string failure in IdleFailures(root)) throw new InvalidOperationException(failure); }
         internal static string[] Executables(InstallRecord record) => Safety.Tree(record.Client)

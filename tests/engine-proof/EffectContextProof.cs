@@ -224,8 +224,10 @@ internal static class EffectContextProof
                     }
                     Pick(old, second); Pick(current, second); Same(old, current, "composed beast");
                     var beast = current.IdEntityDic.Values.Single(e => e.Card.Name == "Zombeast");
-                    Check(beast.Card.ATK == firstCard.ATK + secondCard.ATK && beast.Card.Health == firstCard.Health + secondCard.Health &&
-                        beast.Card.Cost == firstCard.Cost + secondCard.Cost && ReferenceEquals(beast.Card.Power, firstCard.Power), "composition stats/power");
+                    Check(beast.Card.Id == "ICC_828t" && beast.Card.ATK == firstCard.ATK + secondCard.ATK &&
+                        beast.Card.Health == firstCard.Health + secondCard.Health && beast.Card.Cost == firstCard.Cost + secondCard.Cost &&
+                        beast[GameTag.MODULAR_ENTITY_PART_1] == firstCard.AssetId && beast[GameTag.MODULAR_ENTITY_PART_2] == secondCard.AssetId,
+                        "generated Zombeast identity, stats and parts");
                     Check(beast[GameTag.DISPLAYED_CREATOR] == current.Player1.Hero.HeroPower.Id &&
                         beast.Zone.Type == (fullHand ? Zone.GRAVEYARD : Zone.HAND), "generated creator/capacity");
                     var loaded = Game.LoadSnapshot(current.SaveSnapshot()); Same(current, loaded, "dynamic card snapshot");

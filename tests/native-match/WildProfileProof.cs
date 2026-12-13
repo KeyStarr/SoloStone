@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
@@ -11,7 +12,11 @@ internal static partial class Program
     private static void WildProfileProof()
     {
         var temp = Directory.CreateTempSubdirectory("wild-profile-");
-        try { VerifyWildProfile(Path.Combine(temp.FullName, "save.xml")); }
+        try
+        {
+            VerifyWildProfile(Path.Combine(temp.FullName, "save.xml"));
+            VerifyWildSweepExitCode(temp.FullName);
+        }
         finally { temp.Delete(true); }
     }
 
@@ -56,8 +61,10 @@ internal static partial class Program
         using (var p = new LocalProfile(path, options))
         {
             p.CommitChange(next => { next.GoldBalance = 2000; return true; });
+            Check(LocalProfile.SaveVersion == 22 && XDocument.Load(path).Root.Element("Version").Value == "22",
+                "fresh Wild profile writes V22");
             Check(p.PackCounters.All(row => row.PackType != FairPackRules.Wild),
-                "fresh V20 save lazily creates Wild pack counters only on first opening");
+                "fresh V22 save lazily creates Wild pack counters only on first opening");
 
             // 2. Wild Pack purchase, pending reveal with PoolVersion, reload, and completion.
             var req = Guid.NewGuid().ToString();
@@ -152,7 +159,7 @@ internal static partial class Program
                 "Wild Casual updates WildCasualHistory without moving WildLadder or Standard Casual");
         }
 
-        // 6. Reload persistence & V19 -> V20 migration with backup.
+        // 6. Reload persistence and V19/V20/V21 migrations with backups.
         using (var p = new LocalProfile(path, options))
         {
             Check(p.IsWildPreferred && !p.PrefersCasual && p.WildLadder.StarIndex == wildStars
@@ -176,9 +183,36 @@ internal static partial class Program
         {
             Check(upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && XDocument.Load(v19Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
-                "V19 save with pending Standard pack reveal upgrades cleanly to V20");
+                "V19 save with pending Standard pack reveal upgrades cleanly to V22");
         }
         Check(File.ReadAllBytes(v19Path + ".v19.bak").SequenceEqual(v19Bytes), "V19 upgrade writes byte-exact backup");
+
+        string v20Path = Path.Combine(Path.GetDirectoryName(path), "v20.xml");
+        var v20Doc = new XDocument(v19Doc);
+        v20Doc.Root.Element("Version").Value = "20";
+        v20Doc.Root.Add(new XElement("HiddenLoaners", new XElement("string", "classic-mage")));
+        v20Doc.Save(v20Path);
+        byte[] v20Bytes = File.ReadAllBytes(v20Path);
+        using (var upgraded = new LocalProfile(v20Path))
+        {
+            Check(XDocument.Load(v20Path).Root.Element("Version").Value == "22", "V20 upgrades to V22");
+            Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
+                && upgraded.IsLoanerHidden("classic-mage"), "V20 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
+        }
+        Check(File.ReadAllBytes(v20Path + ".v20.bak").SequenceEqual(v20Bytes), "V20 upgrade writes byte-exact backup");
+
+        string v21Path = Path.Combine(Path.GetDirectoryName(path), "v21.xml");
+        var v21Doc = new XDocument(v20Doc);
+        v21Doc.Root.Element("Version").Value = "21";
+        v21Doc.Save(v21Path);
+        byte[] v21Bytes = File.ReadAllBytes(v21Path);
+        using (var upgraded = new LocalProfile(v21Path))
+        {
+            Check(XDocument.Load(v21Path).Root.Element("Version").Value == "22", "V21 upgrades to V22");
+            Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
+                && upgraded.IsLoanerHidden("classic-mage"), "V21 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
+        }
+        Check(File.ReadAllBytes(v21Path + ".v21.bak").SequenceEqual(v21Bytes), "V21 upgrade writes byte-exact backup");
 
         // 7. Tamper rejection: corrupt WildLadderState & invalid Wild PoolVersion.
         string corruptLadder = Path.Combine(Path.GetDirectoryName(path), "corrupt-wild-ladder.xml");
@@ -221,6 +255,33 @@ internal static partial class Program
         Check(sideboardWild.IsWild && sideboardWild.Sideboards["JAIL_831"].SequenceEqual(new[] { beast.Id, beast.Id }),
             "WildDraft accepts Underbelly Wild sideboard cleanly");
 
-        Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19->V20 upgrade, tamper rejection");
+        Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19/V20/V21 upgrades to V22, tamper rejection");
+    }
+
+    private static void VerifyWildSweepExitCode(string directory)
+    {
+        string candidates = Path.Combine(directory, "candidates.txt");
+        string report = Path.Combine(directory, "sweep");
+        const string unknownId = "WILD_SWEEP_TEST_MISSING_CARD";
+        foreach (bool hasFailure in new[] { false, true })
+        {
+            File.WriteAllText(candidates, hasFailure ? unknownId : string.Empty);
+            var start = new ProcessStartInfo(Environment.ProcessPath) { RedirectStandardOutput = true, UseShellExecute = false };
+            if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet")
+                start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            foreach (string arg in new[] { "--wild-candidate-sweep", candidates, report }) start.ArgumentList.Add(arg);
+            using var child = Process.Start(start);
+            var output = child.StandardOutput.ReadToEndAsync();
+            if (!child.WaitForExit(30000))
+            {
+                child.Kill();
+                throw new TimeoutException("Wild candidate sweep did not exit");
+            }
+            Check(child.ExitCode == (hasFailure ? 1 : 0), "Wild candidate sweep exit code:\n" + output.GetAwaiter().GetResult());
+            var failures = File.ReadAllLines(report + ".fail.txt");
+            Check(hasFailure ? failures.Length == 1 && failures[0].StartsWith(unknownId + "\t", StringComparison.Ordinal)
+                : failures.Length == 0, "Wild candidate sweep writes the failure report before exiting");
+        }
+        Console.WriteLine("PASS Wild candidate sweep exit codes and failure report");
     }
 }

@@ -667,6 +667,29 @@ static partial class Program
         classic.Engine().RestoreBackup(classicRollback.BackupId);
         Check(classic.Engine().Rollback().Outcome==RollbackOutcome.Done,"Classic rollback succeeds after restoring V18");
 
+        // The launcher reads the schema before the V20 plugin can encounter any Arena v2 state.
+        var arena=NewFixture(temp,profile:ProfileXml(20),saveSchema:20);
+        Check(Update(arena,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap from V20 to Arena v2");
+        arena.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        string arenaPath=Path.Combine(arena.Saves,"profile.xml");
+        const string v2Receipt="<ArenaReceipts><ArenaReceipt><RulesVersion>2</RulesVersion></ArenaReceipt></ArenaReceipts>";
+        string arenaBackup=null;
+        foreach (var (state, body) in new[] {
+            ("active draft", "<ArenaRun><Phase>Drafting</Phase><RulesVersion>2</RulesVersion></ArenaRun>"),
+            ("pending chest", "<ArenaRun><Phase>RewardPending</Phase><RulesVersion>2</RulesVersion></ArenaRun>"+v2Receipt),
+            ("claimed receipt", v2Receipt)
+        }) {
+            string arenaProfile=ProfileXml(21).Replace("</LocalProfileData>",body+"</LocalProfileData>");
+            File.WriteAllText(arenaPath,arenaProfile);
+            var arenaRollback=arena.Engine().Rollback();
+            Check(arenaRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && arenaRollback.OffersBackup
+                && new Backups(arena.Root).Verified(arenaRollback.BackupId).SaveSchema==20
+                && File.ReadAllText(arenaPath)==arenaProfile,"Arena v2 "+state+" blocks rollback and offers the pre-update V20 backup");
+            arenaBackup=arenaRollback.BackupId;
+        }
+        arena.Engine().RestoreBackup(arenaBackup);
+        Check(arena.Engine().Rollback().Outcome==RollbackOutcome.Done,"Arena rollback succeeds after restoring V20");
+
         // Auto-rollback on a failed first start must also refuse to downgrade V19 binaries over a migrated V19 save.
         var autoClassic=NewFixture(temp,profile:ProfileXml(18),saveSchema:18);
         Check(Update(autoClassic,"2.0.0",19).Outcome==UpdateOutcome.Swapped,"swap from V18 to V19 before first start");
@@ -689,6 +712,33 @@ static partial class Program
         autoClassic.Engine().RestoreBackup(manualAfterAuto.BackupId);
         Check(autoClassic.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "manual rollback succeeds once the pre-update V18 backup is restored");
+
+        // Wild saves are V22: main's V21 Arena v2 release cannot read Wild play modes, ladders or pack state.
+        // A save Wild has written must stop a rollback to V21, on a failed first start and by hand alike,
+        // and the pre-update V21 backup must still be the way back.
+        var wildAuto=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
+        Check(Update(wildAuto,"2.0.0",22).Outcome==UpdateOutcome.Swapped,"swap from main's V21 to Wild V22");
+        string wildCode=wildAuto.Code, wildSavePath=Path.Combine(wildAuto.Saves,"profile.xml");
+        string wildProfile=ProfileXml(22).Replace("</LocalProfileData>","<PlayMode>wild</PlayMode><WildLadderState><StarIndex>2</StarIndex></WildLadderState></LocalProfileData>");
+        File.WriteAllText(wildSavePath,wildProfile);
+        var wildTimeout=wildAuto.Engine().ReportHealth(HealthOutcome.RetryLater,"The game did not confirm the mod in time.");
+        Check(!wildTimeout.Restored && wildTimeout.Message!=null && wildTimeout.Message.Contains("cannot read your current saves")
+            && wildAuto.Code==wildCode && File.ReadAllText(wildSavePath)==wildProfile && wildAuto.Engine().JournalActive,
+            "first-start timeout after a Wild V22 save refuses auto-rollback and keeps the Wild binaries and save");
+        var wildManual=wildAuto.Engine().Rollback();
+        Check(wildManual.Outcome==RollbackOutcome.SaveSchemaTooNew && wildManual.OffersBackup
+            && new Backups(wildAuto.Root).Verified(wildManual.BackupId).SaveSchema==21
+            && wildAuto.Code==wildCode && File.ReadAllText(wildSavePath)==wildProfile,
+            "manual rollback to V21 over a Wild V22 save is refused and offers the pre-update V21 backup");
+        wildAuto.Engine().RestoreBackup(wildManual.BackupId);
+        Check(wildAuto.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "rollback to V21 succeeds once the pre-update V21 backup is restored");
+        // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
+        var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
+        Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");
+        sameNumber.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        File.WriteAllText(Path.Combine(sameNumber.Saves,"profile.xml"),wildProfile.Replace("<Version>22</Version>","<Version>21</Version>"));
+        Check(sameNumber.Engine().Rollback().Outcome==RollbackOutcome.Done,"two releases that share V21 roll back over each other's save, which is why Wild took V22");
 
         // An unreadable save during a failed first start also blocks auto-rollback (fail closed).
         var unreadableAuto=NewFixture(temp,profile:ProfileXml(18),saveSchema:18);

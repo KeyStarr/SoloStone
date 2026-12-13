@@ -97,9 +97,11 @@ namespace SabberStoneCore.Actions
                 if (game.LegacyPoolReplay) continue;
                 var declaration = OfflinePoolDeclarations.Cards.FirstOrDefault(source => source.CardId == card.Id);
                 if (declaration == null) continue;
+                // Same over-approximating reachability walk as TheFinsBeyondTime.RequiresOpening: conditional ban
+                // groups count as unlocked (#481); the marker must exist whenever consumers could be admitted.
                 foreach (var pool in declaration.Pools)
                 foreach (var owner in new[] { game.Player1, game.Player2 })
-                foreach (var candidate in OfflineCardPools.Candidates(game, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card)))
+                foreach (var candidate in OfflineCardPools.Candidates(game.OfflinePools, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card), GenerationBans.Groups.All))
                     if (!seen.Contains(candidate.Id)) pending.Push(candidate);
             }
             // No zero marker/history entry in matches without consumers (including pinned replays).
@@ -269,6 +271,8 @@ namespace SabberStoneCore.Actions
                 if (effectDefinition[tag] != 0) definition.Tags[tag] = effectDefinition[tag];
             var actor=Enchantment.GetInstance(recipient.Controller,recipient,recipient,definition,0,0,reference);
             actor.CapturedCard=original?.CapturedCard;
+            // A captured Herald Deathrattle (Ascendance's return) keeps the tier its resummon must restore (#192).
+            if(original != null) HeraldRules.CaptureFactor(actor, original[HeraldRules.CapturedFactor]);
             actor[CapturedEffect]=1;
             actor[GameTag.TAG_SCRIPT_DATA_NUM_1]=(frozenDefinition??donor.Card).AssetId;
             for(int i=0;i<Scripts.Length;i++)

@@ -82,6 +82,12 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--dungeon-run-presentation-only"))
+        {
+            NativeMatch.ClockFreeBot = true;
+            BarnesDoubledSummon(); DungeonRunPresentationHistory(); PoweredUpGlowTests.DungeonRunGlows();
+            return;
+        }
         if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
@@ -103,7 +109,13 @@ internal static partial class Program
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
-        if (args.Length >= 2 && args[0] == "--wild-candidate-sweep") { RunWildCandidateSweep(args[1], args.Length >= 3 ? args[2] : null); return; }
+        if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
+        {
+            // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
+            int sweepFailed = RunWildCandidateSweep(args[1], args.Length >= 3 ? args[2] : null);
+            if (sweepFailed > 0) { Console.WriteLine("TEST: " + sweepFailed + " Wild candidate(s) failed the sweep"); Environment.ExitCode = 1; }
+            return;
+        }
         if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--local-reconnect-only")) { NativeMatch.ClockFreeBot = true; RubySanctumLocalTimeout(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
@@ -131,6 +143,7 @@ internal static partial class Program
         if (args.Contains("--shuffle-only")) { NativeMatch.ClockFreeBot = true; GeneratedShuffleHistory(); return; }
         if (args.Contains("--shuffle-batch-only")) { NativeMatch.ClockFreeBot = true; ShuffleBatchHistory(); return; }
         if (args.Contains("--hero-skin-only")) { HeroSkinPresentationTests(); return; }
+        if (args.Contains("--arena-cosmetics-only")) { CosmeticsMatchTests.RunArena(); return; }
         if (args.Contains("--board-identity-only")) { NativeMatch.ClockFreeBot = true; BoardIdentityHistory(); return; }
         if (args.Contains("--rewind-presentation-only")) { RewindPresentationTags(); return; }
         if (args.Contains("--opposing-burn-rewind-only")) { NativeMatch.ClockFreeBot = true; RewindAfterOpposingBurn(); RewindAfterAttemptBurn(); return; }
@@ -210,6 +223,7 @@ internal static partial class Program
         BoardIdentityHistory();
         CosmeticsRuntimeTests.Run();
         CosmeticsMatchTests.Run();
+        CosmeticsMatchTests.RunArena();
         CoinSkinTests.Run();
         PetReactions();
         NpcPets_();

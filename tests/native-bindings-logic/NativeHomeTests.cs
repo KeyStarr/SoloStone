@@ -342,14 +342,36 @@ internal static class NativeHomeTests
             feats.CurrentState = state;
             fJournal.position += new UnityEngine.Vector3(0, -1, 0);
             NativeHomeUI.SyncJournalPosition(feats);
+            // #489: a retail refresh mid-transition hides the template while the drawer is still on the HUB
+            // screen; the label refresh (what the native refresh hooks run) counters it this frame and re-places
+            // the icon, instead of letting it pop out at the mode click.
+            featsWidget.Hide();
+            NativeHomeUI.HideJournalLabels(feats, null);
             Check(NativeHomeUI.DrawerFeatsPresent(feats) && !NativeHomeUI.DrawerFeatsVisible(feats)
-                && featsWidget.transform.position == fJournal.position + iconOffset && !featsWidget.Hidden,
-                "Feats follows the sliding drawer during " + state);
+                && featsWidget.transform.position == fJournal.position + iconOffset && !featsWidget.Hidden
+                && !featsTemplate.IsDesiredHidden,
+                "Feats follows the sliding drawer and survives the retail hide during " + state);
         }
+        Check(featsWidget.Events.Count == eventsBeforeClose, "a transition state never re-enables Feats interaction");
+        // Backing out to the main menu: the drawer hierarchy returns while the box is still loading, and the
+        // icon comes back at once, already placed, instead of after the drawer settles on a later scan.
+        drawerParent.gameObject.SetActive(false);
         featsWidget.Hide();
+        feats.CurrentState = Box.State.LOADING;
+        drawerParent.gameObject.SetActive(true);
         NativeHomeUI.HideJournalLabels(feats, null);
-        Check(featsWidget.Hidden && featsWidget.Events.Count == eventsBeforeClose,
-            "OPEN while still in HUB cannot re-show or re-enable Feats");
+        Check(NativeHomeUI.DrawerOnHub(feats) && !NativeHomeUI.DrawerFeatsVisible(feats) && !featsWidget.Hidden
+            && featsWidget.transform.position == fJournal.position + iconOffset,
+            "the returning drawer shows Feats immediately at its slot, before the drawer state settles");
+        Check(featsWidget.Events.Count == eventsBeforeClose, "interaction still waits for the settled drawer");
+        try
+        {
+            SceneMgr.Get().FirePreLoad(SceneMgr.Mode.TOURNAMENT);
+            featsWidget.Hide();
+            NativeHomeUI.HideJournalLabels(feats, null);
+            Check(featsWidget.Hidden, "off Hub the retail hide stands and Feats stays hidden");
+        }
+        finally { SceneMgr.Get().FirePreLoad(SceneMgr.Mode.HUB); }
         drawerParent.gameObject.SetActive(false);
         Check(!NativeHomeUI.DrawerFeatsPresent(feats), "Feats disappears with the drawer hierarchy");
         NativeAchievements.HomeJournalReady = false;

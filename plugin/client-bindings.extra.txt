@@ -87,8 +87,8 @@ site LaneMute.ResolveAudio | Property | (unknown type) # UnityEngine.AudioModule
 # MatchRecorder..cctor
 site MatchRecorder..cctor | Method | (unknown type) # engine reflection on SabberStoneCore (hash-pinned, not the client)
 
-# NativeAchievementStep+<Values>d__97.MoveNext
-site NativeAchievementStep+<Values>d__97.MoveNext | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null (achievement toast sound and render diagnostics, try/catch and null-safe)
+# NativeAchievementStep+<Values>d__99.MoveNext
+site NativeAchievementStep+<Values>d__99.MoveNext | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null (achievement toast sound and render diagnostics, try/catch and null-safe)
 
 # NativeAchievementStep.CaptionReady
 site NativeAchievementStep.CaptionReady | Field | UnityEngine.Component.m_Hidden (not on this type) # diagnostic: only logs, a missing member degrades to null (achievement toast caption readiness, UberText is outside references/game)
@@ -177,7 +177,7 @@ row M ArenaLandingPageManager StartMatchmaking # Arena prefix target selected th
 row M DraftManager FindGame # Arena prefix target selected through the shared Patch helper
 row M DraftDisplay PlayButtonPress # Arena prefix target selected through the shared Patch helper
 row M DraftManager SetUndergroundState # Arena prefix target selected through the shared Patch helper
-row M DraftManager GetDraftPremium # Arena prefix target selected through the shared Patch helper
+row M DraftManager GetDraftPremium (System.String,System.Int32,System.Int32) # Arena prefix target selected through the shared Patch helper
 row M DraftManager HasAlreadySeenPhaseMessage # Arena prefix target selected through the shared Patch helper
 row M CollectionManager GetHeroPremium (TAG_CLASS) # Arena prefix target selected through the shared Patch helper
 row M DraftManager GetNumTicketsOwned # Arena prefix target selected through the shared Patch helper
@@ -681,7 +681,7 @@ row M AssetLoader LoadGameObject # GetMethods().Single(name == LoadGameObject &&
 site ProfileFormKit.Request | Method | (unknown type) # NativeRewardUI.LoadRaw lookups (row under NativeRewardUI.BeginAnimation); a failure leaves the picker on the native planks
 
 # Added after the review: closures and table rows the scanner now follows
-site NativeAchievementStep+<>c__DisplayClass94_0.<SerializedAudioFields>b__1 | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null
+site NativeAchievementStep+<>c__DisplayClass96_0.<SerializedAudioFields>b__1 | Property | (unknown type) # diagnostic: only logs, a missing member degrades to null
 site NativeBigCardWatchdog.ResolveAdmissionBindings | Field | HistoryManager+BigCardEntry.RunFinishedCallbackAndDestroyBigCard (not on this type) # the row table's Method rows read as Field names on the other type; the real rows are listed above
 site NativeShop+<>c__DisplayClass267_1.<.cctor>b__7 | Field | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly
 site NativeShop+<>c__DisplayClass267_1.<.cctor>b__7 | Method | (unknown type) # the lazy resolver of NativeShop.ReflectionBindings, whose rows the scanner reads directly

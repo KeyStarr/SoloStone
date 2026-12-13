@@ -23,6 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 {
                     if (c.BoardZone.IsFull) break;
                     var body = (Minion)Entity.FromCard(c, entry.Card, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
+                    HeraldRules.ApplyCapturedTier(entry, body);
                     Generic.SummonBlock(g, body, position++, s);
                 }
             }), PowerTask = new CustomTask((g, c, s, t, stack) => {

@@ -17,9 +17,9 @@ internal static class ArenaChecks
     private static void Fund(LocalProfile profile, int gold = 1000) => profile.CommitChange(next => { next.GoldBalance = gold; return true; });
     private static void Draft(ArenaService service)
     {
-        Ok(service.Choose(0, 0));
-        for (int slot = 1; slot <= 30; slot++) Ok(service.Choose(slot, slot % 3));
-        Check(service.View().Phase == ArenaPhase.Ready && service.View().Slot == 30 && service.View().Deck.Count == 30, "30 picks ready");
+        var view = service.Choose(0, 0); Ok(view);
+        for (int slot = 1; slot <= view.MaxSlot; slot++) { view = service.Choose(slot, slot % 3); Ok(view); }
+        Check(view.Phase == ArenaPhase.Ready && view.Slot == 27 && view.MaxSlot == 27 && view.Deck.Count == 30, "27 picks draft 30 cards");
     }
     private static void Unchanged(LocalProfile profile, string path, Func<ArenaView> action, string message)
     {
@@ -44,14 +44,15 @@ internal static class ArenaChecks
             Check(new ArenaService(poor, () => true).Begin("poor-1").Error == "Arena costs 150 gold. You have 40 gold.", "refusal names the cost and the gold");
         }
         string path = Path.Combine(root, "arena-run.xml");
-        string runId; List<string> offers;
+        string runId; List<string> offers; List<List<string>> packages;
         using (var profile = new LocalProfile(path)) {
             Fund(profile);
             var service = new ArenaService(profile, () => true);
             FailsAtomically(profile, path, () => service.Begin("entry-1"));
             Unchanged(profile, path, () => service.Begin(""), "empty request");
             Ok(service.Begin("entry-1")); runId = service.View().RunId;
-            Check(profile.Gold == 850 && service.View().Phase == ArenaPhase.ChoosingHero, "entry cost/phase");
+            Check(profile.Gold == 850 && service.View().Phase == ArenaPhase.ChoosingHero && service.View().MaxSlot == 27
+                && profile.ArenaRun.RulesVersion == 2, "entry cost, phase and v2 limits");
             var bytes = File.ReadAllBytes(path);
             Ok(service.Begin("entry-1")); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "retry entry no write");
             Unchanged(profile, path, () => service.Begin("entry-2"), "second active run");
@@ -62,22 +63,31 @@ internal static class ArenaChecks
             bytes = File.ReadAllBytes(path); Ok(service.Choose(0, 1)); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "hero retry no write");
             Unchanged(profile, path, () => service.Choose(0, 2), "different old hero");
             offers = service.View().Offers;
+            packages = service.View().OfferPackages;
+            Check(packages.Count == offers.Count && packages.All(package => package.Count == 3), "each first-pick offer has three companion cards");
         }
         // Reopen is the simulated crash after a successful entry/pick commit but before the caller got its reply.
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Ok(service.Begin("entry-1")); Check(profile.Gold == 850 && profile.ArenaRun.RunId == runId, "restart entry not charged twice");
-            Check(service.View().Offers.SequenceEqual(offers), "restart exact offer");
+            var before = service.View();
+            Check(before.Offers.SequenceEqual(offers) && before.OfferPackages.Zip(packages, (a, b) => a.SequenceEqual(b)).Count(same => same) == 3,
+                "restart exact offer and packages");
             FailsAtomically(profile, path, () => service.Choose(1, 2));
             Ok(service.Choose(1, 2));
+            var chosen = profile.ArenaRun;
+            Check(chosen.Picks.Single().PackageCards.SequenceEqual(packages[2])
+                && chosen.Deck.SequenceEqual(new[] { offers[2] }.Concat(packages[2]))
+                && service.View().Slot == 2 && service.View().MaxSlot == 27 && service.View().OfferPackages.Count == 0,
+                "one pack pick writes four ordered cards and advances one slot");
             var bytes = File.ReadAllBytes(path); Ok(service.Choose(1, 2)); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "card retry no write");
             Unchanged(profile, path, () => service.Choose(1, 1), "different old card");
             Unchanged(profile, path, () => service.Choose(3, 0), "future slot");
             Unchanged(profile, path, () => service.Choose(2, -1), "negative index");
-            for (int slot = 2; slot <= 30; slot++) Ok(service.Choose(slot, 0));
-            Check(service.View().Phase == ArenaPhase.Ready && service.View().Slot == 30, "draft ready");
-            bytes = File.ReadAllBytes(path); Ok(service.Choose(30, 0)); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "last card retry");
-            Unchanged(profile, path, () => service.Choose(31, 0), "31st pick");
+            for (int slot = 2; slot <= 27; slot++) Ok(service.Choose(slot, 0));
+            Check(service.View().Phase == ArenaPhase.Ready && service.View().Slot == 27 && service.View().Deck.Count == 30, "draft ready");
+            bytes = File.ReadAllBytes(path); Ok(service.Choose(27, 0)); Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "last card retry");
+            Unchanged(profile, path, () => service.Choose(28, 0), "28th pick");
             Check(!service.StartMatch(out string error) && error == "Arena matches are not available here.", "no match starter without the plugin");
             profile.CommitChange(next => { next.ArenaRun.Wins = 5; return true; });   // a non-zero reward: 0 wins would pass trivially
             FailsAtomically(profile, path, service.Retire);
@@ -110,16 +120,112 @@ internal static class ArenaChecks
             Check(profile.FeatsSnapshot().ArenaReceipts.Count == 20 && !profile.FeatsSnapshot().ArenaReceipts.Any(row => row.RunId == runId), "audit receipts bounded");
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
-        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); Registry(root); Bot();
-        StoredHistory(root);
+        RetireAfterPackage(root); PackageTamper(root);
+        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); V2SaveVersion(root); LegacyDraft(root); Registry(root); Bot();
+        StoredHistory(root); Premiums(root);
         ArenaMatchChecks.Run(root);
-        Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
+        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, V21 Arena v2 saves, NPC drafter");
+    }
+
+    private static void RetireAfterPackage(string root)
+    {
+        string path = Path.Combine(root, "arena-retire-after-package.xml");
+        ArenaReward reward;
+        (int Gold, long Dust, int Packs) Balances(LocalProfile profile) =>
+            (profile.Gold, profile.DustBalance, profile.FeatsSnapshot().UnopenedPacks.Sum(row => row.Count));
+        (int Gold, long Dust, int Packs) paid;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            var service = new ArenaService(profile, () => true);
+            Ok(service.Begin("mid-draft-retire")); Ok(service.Choose(0, 0)); Ok(service.Choose(1, 0));
+            var draft = service.View();
+            Check(draft.Phase == ArenaPhase.Drafting && draft.Slot == 2 && draft.Deck.Count == 4, "retire immediately after the four-card pick");
+            var before = Balances(profile);
+            var retired = service.Retire(); Ok(retired);
+            reward = retired.Reward;
+            paid = Balances(profile);
+            Check(retired.Phase == ArenaPhase.RewardPending && reward.Wins == 0 && reward.PackTypes.Count == 1
+                && paid == (before.Gold + reward.Gold, before.Dust + reward.Dust, before.Packs + reward.PackTypes.Count),
+                "mid-draft retire pays the zero-win chest once");
+        }
+        using (var profile = new LocalProfile(path)) {
+            var service = new ArenaService(profile, () => true);
+            var restored = service.View();
+            Check(restored.Phase == ArenaPhase.RewardPending && restored.Deck.Count == 4 && restored.Reward.RunId == reward.RunId
+                && restored.Reward.Wins == reward.Wins && restored.Reward.Gold == reward.Gold && restored.Reward.Dust == reward.Dust
+                && restored.Reward.PackTypes.SequenceEqual(reward.PackTypes) && Balances(profile) == paid,
+                "reloading the mid-draft chest preserves the four cards and paid reward");
+            byte[] pending = File.ReadAllBytes(path);
+            Ok(service.Retire()); Ok(service.Retire());
+            Check(pending.SequenceEqual(File.ReadAllBytes(path)) && Balances(profile) == paid, "repeated mid-draft retire leaves the chest and payout unchanged");
+            Ok(service.AcknowledgeReward(reward.RunId));
+            byte[] claimed = File.ReadAllBytes(path);
+            Ok(service.AcknowledgeReward(reward.RunId));
+            Check(service.View().Phase == ArenaPhase.None && Balances(profile) == paid && claimed.SequenceEqual(File.ReadAllBytes(path))
+                && profile.FeatsSnapshot().ArenaReceipts.Single().RunId == reward.RunId, "repeated mid-draft chest claims leave one paid receipt");
+        }
+    }
+
+    private static void PackageTamper(string root)
+    {
+        string path = Path.Combine(root, "arena-package-tamper.xml");
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            var service = new ArenaService(profile, () => true);
+            Ok(service.Begin("package-tamper")); Ok(service.Choose(0, 0));
+        }
+        byte[] valid = File.ReadAllBytes(path);
+        var saved = Read(path).ArenaRun;
+        var rotated = DraftRules.WithPool(Array.Empty<Card>(), saved.RulesVersion);
+        Check(rotated.GroupFor(saved.PendingOffers[0]) == null
+            && rotated.MatchesStaticPackage(saved.PendingOffers[0], saved.Hero, saved.PendingPackages[0]),
+            "a rotated group is ineligible for new offers but remains valid in a saved offer");
+        foreach (Action<ArenaRun> mutate in new Action<ArenaRun>[] {
+            run => run.PendingPackages[0][0] = "UNKNOWN_COMPANION",
+            run => run.PendingPackages[1].Reverse(),
+        }) {
+            File.WriteAllBytes(path, valid);
+            var tampered = Read(path); mutate(tampered.ArenaRun); Write(path, tampered);
+            byte[] bytes = File.ReadAllBytes(path);
+            Reject(() => { using var profile = new LocalProfile(path); }, "tampered pending package");
+            Check(bytes.SequenceEqual(File.ReadAllBytes(path)), "rejected pending package leaves the save unchanged");
+        }
+        File.WriteAllBytes(path, valid);
+        using (var profile = new LocalProfile(path)) {
+            var service = new ArenaService(profile, () => true);
+            Ok(service.Choose(1, 0));
+            Check(profile.ArenaRun.Deck.SequenceEqual(new[] { saved.PendingOffers[0] }.Concat(saved.PendingPackages[0])),
+                "the original stored package still reloads and can be chosen");
+        }
     }
 
     private static void Offers()
     {
         var rules = DraftRules.Arena();
         var activeIds = new HashSet<string>(LocalCardCatalog.ActivePoolIds(), StringComparer.Ordinal);
+        var groups = rules.LegendaryGroups.ToArray();
+        using (var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json"))
+        using (var source = System.Text.Json.JsonDocument.Parse(stream!))
+        {
+            var rows = source.RootElement.GetProperty("groups").EnumerateArray().ToArray();
+            var missingGroups = rows.Select(row => row.GetProperty("legendary").GetString()).Except(groups.Select(group => group.Legendary));
+            Check(rows.Length == 124 && groups.Length == 124, "all 124 groups are live. Missing: " + string.Join(", ", missingGroups));
+        }
+        Check(groups.Select(group => group.Hero).Distinct().Count() == 12, "curated groups cover all eleven heroes and Neutral");
+        foreach (var group in groups)
+        {
+            var cards = new[] { group.Legendary }.Concat(group.Cards).Select(Cards.FromId).ToArray();
+            Check(cards.Length == 4 && cards.Distinct().Count() == 4 && cards[0].Rarity == Rarity.LEGENDARY
+                && cards.Skip(1).All(card => card.Rarity != Rarity.LEGENDARY)
+                && cards.All(card => activeIds.Contains(card.Id) && LocalCardCatalog.IsStandard(card) && rules.Eligible(card)),
+                "eligible legendary and three distinct nonlegendary supports: " + group.Legendary);
+            foreach (string hero in group.Hero == null ? rules.Heroes : new[] { group.Hero })
+            {
+                var heroClass = LocalDecks.HeroClass(hero);
+                Check(cards.All(card => LocalDecks.IsAllowedInDeck(card, heroClass)), "group class legal: " + group.Legendary + " for " + hero);
+                if (hero == "HERO_11") Check(LocalDecks.RuneCounts(cards).Sum() <= 3, "group rune legal: " + group.Legendary);
+            }
+        }
         // Arena uses the Ranked pool: every card it can offer is one a player may put in a current Standard deck.
         Console.WriteLine("ARENA pool size " + rules.Pool.Count + " (ActivePoolIds " + activeIds.Count + ")");
         Check(rules.Pool.Count > 0 && rules.Pool.All(LocalCardCatalog.IsStandard), "pool is only Standard-legal cards");
@@ -145,6 +251,18 @@ internal static class ArenaChecks
             || SabberStoneCore.Actions.FabledRules.IsCompanion(card.Id) || SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(card.Id)
             || card[(GameTag)2931] > 0 || card[(GameTag)997] > 0 || card[(GameTag)1048] > 0))
             Check(!rules.Eligible(card), "excluded metadata " + card.Id);
+        // #481: the retail-banned groups (quests, Fabled, Old Gods, Titans, three-rune, hard-coded wiki ids) and the
+        // conditional groups (Imbue consumers, Herald including Herald-group Colossals, C'Thun, Galakrond, Invoke)
+        // never enter an Arena draft. Sidequests and standalone Colossal minions stay draftable.
+        Check(new[] { "EDR_800", "END_000", "CATA_722", "CATA_530", "CATA_190h", "CATA_150", "TIME_852", "TLC_446", "CATA_EVENT_110", "DRG_099" }
+            .All(id => !rules.Eligible(Cards.FromId(id))), "retail-banned groups and Herald Colossals are not draftable");
+        Check(!SabberStoneCore.Model.GenerationBans.DraftExcluded(Cards.FromId("DRG_008"))
+            && rules.Eligible(Cards.FromId("TLC_EVENT_400")), "sidequests are not banned from drafts");
+        Check(rules.Eligible(Cards.FromId("CATA_139")) && rules.Eligible(Cards.FromId("CATA_488")),
+            "standalone Colossal minions stay draftable");
+        Check(!rules.Pool.Any(card => SabberStoneCore.Model.GenerationBans.Banned(card)), "the Arena pool holds no banned-group card");
+        Check(rules.Eligible(Cards.FromId("EDR_001")) && rules.Eligible(Cards.FromId("CATA_452")),
+            "ordinary Standard minions and spells stay draftable");
         // denyIds that do not exist in this engine are dead entries (reported by name below, never silently passing as "excluded").
         var missing = new[] { "TLC_248", "ETC_080", "TOY_330", "REV_018", "BOT_914", "TOY_700", "DAL_800", "GIL_692", "GIL_826" }.Where(x => !Cards.All.Any(c => c.Id == x)).ToList();
         Console.WriteLine("ARENA denyIds not in the engine: " + string.Join(",", missing));
@@ -179,7 +297,7 @@ internal static class ArenaChecks
             Check(heroes.Count == 3 && heroes.Distinct().Count() == 3 && heroes.SequenceEqual(rules.HeroOffers(seed)), "hero offers");
             string hero = seed % 2 == 0 ? "HERO_11" : LocalCoreProgression.Heroes[seed % LocalCoreProgression.Heroes.Length];
             var deck = new List<string>();
-            for (int slot = 1; slot <= 30; slot++) {
+            for (int slot = 1; slot <= rules.MaxSlot; slot++) {
                 var offers = rules.Offers(seed, slot, hero, deck);
                 Check(offers.Count == 3 && offers.Distinct().Count() == 3 && offers.SequenceEqual(rules.Offers(seed, slot, hero, deck)), "card offers");
                 foreach (string id in offers) {
@@ -187,14 +305,21 @@ internal static class ArenaChecks
                     Check(rules.Eligible(card) && activeIds.Contains(id)
                         && LocalDecks.IsAllowedInDeck(card, LocalDecks.HeroClass(hero)), "active class offer " + id);
                     Check((card.Rarity == Rarity.LEGENDARY) == (slot == 1), "legendary slot");
+                    var package = slot == 1 ? rules.PackageFor(id) : Array.Empty<string>();
+                    if (slot == 1)
+                        Check(package.Count == 3 && (rules.GroupFor(id).Hero == null || rules.GroupFor(id).Hero == hero), "hero-eligible curated offer");
                     if (hero == "HERO_11") {
-                        Check(LocalDecks.RuneCounts(deck.Concat(new[] { id }).Select(Cards.FromId)).Sum() <= 3, "DK rune bound");
+                        Check(LocalDecks.RuneCounts(deck.Append(id).Concat(package).Select(Cards.FromId)).Sum() <= 3, "cumulative DK rune bound");
                         if (LocalDecks.RuneCounts(new[] { card }).Sum() > 0) runeOffers++;
                     }
                 }
                 // Force rune commitments where possible, including repeated two/three-rune cards.
-                deck.Add(hero == "HERO_11" ? offers.OrderByDescending(id => LocalDecks.RuneCounts(new[] { Cards.FromId(id) }).Sum()).First() : offers[seed % 3]);
+                string pick = hero == "HERO_11" ? offers.OrderByDescending(id => LocalDecks.RuneCounts(new[] { id }
+                    .Concat(slot == 1 ? rules.PackageFor(id) : Array.Empty<string>()).Select(Cards.FromId)).Sum()).First() : offers[seed % 3];
+                deck.Add(pick);
+                if (slot == 1) deck.AddRange(rules.PackageFor(pick));
             }
+            Check(deck.Count == 30, "v2 offer loop drafts 30 cards");
         }
         Check(runeOffers > 100, "rune test exercised requirements");
     }
@@ -307,12 +432,19 @@ internal static class ArenaChecks
             Check(profile.ArenaRun == null, "current profile starts without a run");
             profile.CommitChange(next => true);
             Check(old.SequenceEqual(File.ReadAllBytes(path)), "current profile no-op commit byte identical");
-            var service = new ArenaService(profile, () => true); Ok(service.Begin("tamper")); Ok(service.Choose(0, 0)); Ok(service.Choose(1, 0));
+            var service = new ArenaService(profile, () => true); Ok(service.Begin("tamper")); Ok(service.Choose(0, 0)); Ok(service.Choose(1, 0)); Ok(service.Choose(2, 0));
         }
         var valid = Read(path);
         foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
             next => next.ArenaRun.Wins = 13, next => next.ArenaRun.Deck[0] = "TLC_248",
             next => next.ArenaRun.Picks[0].Offers.Reverse(), next => next.ArenaRun.EntryGold = 0,
+            next => next.ArenaRun.Picks[0].PackageCards.Reverse(),
+            next => { next.ArenaRun.Picks[0].PackageCards.Reverse(); next.ArenaRun.Deck.Reverse(1, 3); },
+            next => { next.ArenaRun.Picks[0].PackageCards[0] = next.ArenaRun.Deck[1] = "UNKNOWN_COMPANION"; },
+            next => next.ArenaRun.Picks[0].PackageCards.Clear(),
+            next => next.ArenaRun.Deck.Reverse(1, 3),
+            next => next.ArenaRun.Picks[1].PackageCards.Add("UNEXPECTED_CARD"),
+            next => { next.ArenaRun.Picks[0].PackageCards[1] = next.ArenaRun.Deck[2] = next.ArenaRun.Deck[1]; },
             next => next.ArenaRun.HeroOffers.Reverse(), next => next.ArenaEntryRequestIds.Clear(),
             next => next.ArenaRun.Phase = ArenaPhase.Ready,
         }) {
@@ -350,7 +482,8 @@ internal static class ArenaChecks
         using (var profile = new LocalProfile(path)) {
             var run = profile.ArenaRun;
             Check(run.RunId == before.RunId && run.Phase == before.Phase && run.Picks.Count == before.Picks.Count
-                && run.Picks.Zip(before.Picks, (a, b) => a.Index == b.Index && a.Offers.SequenceEqual(b.Offers)).All(same => same)
+                && run.Picks.Zip(before.Picks, (a, b) => a.Index == b.Index && a.Offers.SequenceEqual(b.Offers)
+                    && a.PackageCards.SequenceEqual(b.PackageCards)).All(same => same)
                 && run.Deck.SequenceEqual(before.Deck) && run.PendingOffers.SequenceEqual(before.PendingOffers),
                 "V15 upgrade keeps the run, phase, picks, deck and offer in progress");
         }
@@ -385,13 +518,94 @@ internal static class ArenaChecks
                 && run.Deck.Count == 30 && run.Deck.SequenceEqual(before.ArenaRun.Deck), "the run in progress survives the upgrade");
             Check(profile.Gold == before.GoldBalance && profile.History.Count(m => m.Mode == ArenaRules.Mode) == 3, "gold and Arena matches survive");
             var view = new ArenaService(profile, () => true).View();
-            Check(view.Error == null && view.Phase == ArenaPhase.Ready && view.Wins == 1 && view.Slot == 30, "the upgraded run is playable");
+            Check(view.Error == null && view.Phase == ArenaPhase.Ready && view.Wins == 1 && view.Slot == 30 && view.MaxSlot == 30
+                && view.OfferPackages.Count == 0 && run.RulesVersion == 1 && run.Picks.Count == 30
+                && run.Picks.All(pick => pick.PackageCards.Count == 0), "the upgraded v1 run is playable");
             profile.CommitChange(next => true);
         }
         var after = Read(path);
         Check(after.Version == LocalProfile.SaveVersion && after.ArenaReceipts.Count == 1 && after.ArenaEntryRequestIds.Count == 2,
             "upgraded to the current version with receipts and spent entry ids");
         Check(original.SequenceEqual(File.ReadAllBytes(path + ".v15.bak")), "byte-exact V15 backup for a rollback");
+        Check(!File.ReadAllText(path).Contains("PackageCards") && !File.ReadAllText(path).Contains("PendingPackages"),
+            "legacy picks do not serialize package fields");
+
+        string v20Path = Path.Combine(root, "arena-v20-upgrade.xml");
+        after.Version = 20;
+        Write(v20Path, after);
+        byte[] v20 = File.ReadAllBytes(v20Path);
+        using (var upgraded = new LocalProfile(v20Path)) {
+            var run = upgraded.ArenaRun;
+            var receipt = upgraded.FeatsSnapshot().ArenaReceipts.Single();
+            Check(run.RulesVersion == 1 && run.RunId == after.ArenaRun.RunId && run.Phase == ArenaPhase.Ready
+                && run.Deck.SequenceEqual(after.ArenaRun.Deck) && receipt.RulesVersion == 1
+                && receipt.RunId == after.ArenaReceipts.Single().RunId, "V20 upgrade keeps the legacy v1 run and receipt");
+        }
+        Check(Read(v20Path).Version == LocalProfile.SaveVersion && LocalProfile.SaveVersion >= 21,
+            "opening a V20 Arena profile writes the current schema version above V20");
+        Check(v20.SequenceEqual(File.ReadAllBytes(v20Path + ".v20.bak")), "V20 Arena upgrade keeps a byte-exact rollback backup");
+    }
+
+    private static void V2SaveVersion(string root)
+    {
+        string path = Path.Combine(root, "arena-v21.xml");
+        using var profile = new LocalProfile(path);
+        Fund(profile);
+        var service = new ArenaService(profile, () => true);
+        Ok(service.Begin("v21")); Ok(service.Choose(0, 0));
+        string runId = service.View().RunId;
+
+        LocalProfileData ReadAboveV20(string state)
+        {
+            var saved = Read(path);
+            Check(saved.Version == LocalProfile.SaveVersion && saved.Version > 20, state + " is rejected by the V20 schema gate");
+            return saved;
+        }
+
+        var draft = ReadAboveV20("active draft");
+        Check(draft.ArenaRun.Phase == ArenaPhase.Drafting && draft.ArenaRun.RulesVersion == 2, "active draft persists Arena v2 rules");
+        Ok(service.Retire());
+        var chest = ReadAboveV20("pending chest");
+        Check(chest.ArenaRun.Phase == ArenaPhase.RewardPending && chest.ArenaRun.RulesVersion == 2
+            && chest.ArenaRun.Reward.RunId == runId, "pending chest persists Arena v2 rules");
+        Ok(service.AcknowledgeReward(runId));
+        var claimed = ReadAboveV20("claimed receipt");
+        var receipt = claimed.ArenaReceipts.Single();
+        Check(claimed.ArenaRun == null && receipt.RunId == runId && receipt.RulesVersion == 2, "claimed receipt persists Arena v2 rules");
+    }
+
+    private static void LegacyDraft(string root)
+    {
+        string source = Path.Combine(AppContext.BaseDirectory, "profile-fixtures", "v15-arena-566bc92.xml");
+        var fixture = Read(source);
+        var rules = DraftRules.Arena(1);
+        string path = Path.Combine(root, "arena-v1-mid-draft.xml");
+        // Seed an old save's run before and after the legendary pick, with its stored offers.
+        foreach (int picks in new[] { 0, 12 })
+        {
+            using (var profile = new LocalProfile(path))
+            {
+                var run = fixture.ArenaRun.Copy();
+                run.Phase = ArenaPhase.Drafting; run.Wins = run.Losses = 0;
+                run.PendingOffers = run.Picks[picks].Offers.ToList();
+                run.Picks = run.Picks.Take(picks).ToList();
+                run.Deck = run.Deck.Take(picks).ToList();
+                profile.CommitChange(next => {
+                    if (!next.ArenaEntryRequestIds.Contains(run.EntryRequestId)) next.ArenaEntryRequestIds.Add(run.EntryRequestId);
+                    next.ArenaRun = run;
+                    return true;
+                });
+            }
+            using var resumed = new LocalProfile(path);
+            var service = new ArenaService(resumed, () => true);
+            var view = service.View();
+            Check(view.Slot == picks + 1 && view.MaxSlot == 30 && view.OfferPackages.Count == 0
+                && view.Offers.SequenceEqual(fixture.ArenaRun.Picks[picks].Offers), "legacy mid-draft resumes the exact offer");
+            while (view.Phase == ArenaPhase.Drafting) { view = service.Choose(view.Slot, 0); Ok(view); }
+            Check(view.Phase == ArenaPhase.Ready && view.Slot == rules.MaxSlot && view.Deck.Count == rules.DeckSize
+                && resumed.ArenaRun.Picks.Count == 30 && resumed.ArenaRun.Picks.All(pick => pick.PackageCards.Count == 0)
+                && !File.ReadAllText(path).Contains("PackageCards"), "legacy draft completes with 30 single-card picks");
+        }
     }
 
     // Offers and rewards are stored history: a card-pool, rules or pace change after they were made must neither fail the load nor
@@ -399,13 +613,13 @@ internal static class ArenaChecks
     private static void StoredHistory(string root)
     {
         string path = Path.Combine(root, "arena-stored.xml");
-        string first, shown;
+        string shown;
         using (var profile = new LocalProfile(path)) {
             Fund(profile); var service = new ArenaService(profile, () => true);
             Ok(service.Begin("old-run")); Ok(service.Retire()); Ok(service.AcknowledgeReward(service.View().RunId));
             Ok(service.Begin("live-run")); Ok(service.Choose(0, 0));
             for (int slot = 1; slot <= 5; slot++) Ok(service.Choose(slot, 1));
-            first = profile.ArenaRun.Deck[0]; shown = string.Join(",", service.View().Offers);
+            shown = string.Join(",", service.View().Offers);
             Check(service.View().Slot == 6 && service.View().Offers.Count == 3, "mid-draft");
         }
         string Other(Rarity rarity, IEnumerable<string> used) => Cards.All.First(c => c.Rarity == rarity && c.Collectible && !used.Contains(c.Id)).Id;
@@ -422,10 +636,144 @@ internal static class ArenaChecks
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(string.Join(",", service.View().Offers) == edited && edited != shown, "stored offer is shown unchanged after the rules moved on");
-            Ok(service.Choose(6, 2)); Check(profile.ArenaRun.Deck[5] == edited.Split(',')[2], "the pick takes the stored offer");
+            Ok(service.Choose(6, 2)); Check(profile.ArenaRun.Deck.Last() == edited.Split(',')[2], "the pick takes the stored offer");
             Check(service.View().Slot == 7 && profile.FeatsSnapshot().ArenaReceipts[0].Reward.Gold > 0, "run continues, receipt loads");
         }
     }
+
+    // Retail Arena card quality (#520): drafted copies use the best premium version owned, frozen at pick time.
+    // Tier budgets are per version (a Signature copy never spends a Golden one), a tier at the deck maximum (1 legendary,
+    // 2 otherwise) covers every drafted copy, a Diamond covers only the first, and Arena's lack of a copy limit is why the
+    // "full playset" case exists at all (own 2 golden, draft 5: all golden).
+    private static void Premiums(string root)
+    {
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 0, 1).SequenceEqual(new[] { 1, 0, 0 }), "one golden covers only the first copy");
+        Check(ArenaRun.PremiumPlan(5, 2, 0, 0, 2).SequenceEqual(new[] { 1, 1, 1, 1, 1 }), "a full golden playset covers every copy");
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 1, 1).SequenceEqual(new[] { 3, 1, 0 }), "signature then golden then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 1, 1, 0).SequenceEqual(new[] { 2, 3 }), "diamond first copy, signature second");
+        Check(ArenaRun.PremiumPlan(3, 1, 0, 1, 0).SequenceEqual(new[] { 3, 3, 3 }), "one signature legendary covers every copy");
+        Check(ArenaRun.PremiumPlan(4, 2, 1, 0, 1).SequenceEqual(new[] { 2, 1, 0, 0 }), "diamond, golden, then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 0, 0, 0).SequenceEqual(new[] { 0, 0 }), "no premium copies owned drafts Normal");
+
+        string path = Path.Combine(root, "arena-premium.xml");
+        // Neutral collectible cards of the active meta, so IsAvailable (the premium ownership gate) is true for each.
+        var pool = LocalCardCatalog.ActivePoolIds().Select(Known).Where(card => card != null && card.Class == CardClass.NEUTRAL
+            && card.Type == CardType.MINION && LocalClassRewards.IsAvailable(card.Id)).ToList();
+        Check(pool.Count(card => card.Rarity == Rarity.COMMON) >= 8 && pool.Any(card => card.Rarity == Rarity.LEGENDARY), "premium test pool");
+        string legendary = pool.First(card => card.Rarity == Rarity.LEGENDARY).Id;
+        // One golden owned / a golden playset / signature+golden / diamond+golden / unowned during the draft.
+        var targets = pool.Where(card => card.Rarity == Rarity.COMMON && card.Id != legendary).Select(card => card.Id).Take(5).ToList();
+        // Three unowned fillers, so a wanted filler still leaves two distinct offer mates (offers must be three distinct ids).
+        string[] fillers = pool.Where(card => card.Rarity == Rarity.RARE && !targets.Contains(card.Id) && card.Id != legendary)
+            .Take(3).Select(card => card.Id).ToArray();
+        // These sequences exercise V1 single-card picks. The V2 package runs through the real transport checks.
+        void BeginLegacy(ArenaService service, LocalProfile profile, string requestId)
+        {
+            Ok(service.Begin(requestId));
+            profile.CommitChange(next => {
+                var run = next.ArenaRun;
+                run.RulesVersion = 1;
+                run.HeroOffers = DraftRules.Arena(1).HeroOffers(run.Seed).ToList();
+                return true;
+            });
+            Ok(service.Choose(0, 0));
+        }
+        void Grant(LocalProfile owner, string id, int premium, int copies) =>
+            owner.CommitChange(next => {
+                var row = next.PremiumCollection.SingleOrDefault(entry => entry.Id == id && entry.Premium == premium);
+                if (row == null) { row = new LocalCardCount { Id = id, Premium = premium }; next.PremiumCollection.Add(row); }
+                row.Count = checked(row.Count + copies); row.Acquired = Math.Min(2, row.Count); return true;
+            });
+
+        string runId; ArenaView view;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            Grant(profile, targets[0], 1, 1);                       // one golden
+            Grant(profile, targets[1], 1, 2);                       // golden playset
+            Grant(profile, targets[2], 3, 1); Grant(profile, targets[2], 1, 1);   // one signature + one golden
+            Grant(profile, targets[3], 2, 1); Grant(profile, targets[3], 1, 1);   // one diamond + one golden
+            Grant(profile, legendary, 1, 1);                       // one golden legendary (a full playset at maximum 1)
+            var service = new ArenaService(profile, () => true);
+            BeginLegacy(service, profile, "premium");
+            // Picks are driven, not hoped for: two copies of the legendary, the owned-premium targets, then unowned fillers.
+            void Offer(string wanted) => profile.CommitChange(next =>
+                { next.ArenaRun.PendingOffers = new[] { wanted }.Concat(fillers.Where(id => id != wanted)).Take(3).ToList(); return true; });
+            var order = new List<string> { legendary, legendary, targets[0], targets[0],
+                targets[1], targets[1], targets[1], targets[2], targets[2], targets[2],
+                targets[3], targets[3], targets[3], targets[4], targets[4] }
+                .Concat(Enumerable.Repeat(fillers[0], 8)).Concat(Enumerable.Repeat(fillers[1], 7)).ToList();
+            Check(order.Count == 30, "premium draft order fills the deck");
+            for (int slot = 1; slot <= 30; slot++) {
+                string wanted = order[slot - 1];
+                Offer(wanted);
+                view = service.View();
+                int copy = view.Deck.Count(id => id == wanted) + 1;
+                int expected = ArenaRun.PremiumPlan(copy, wanted == legendary ? 1 : 2,
+                    profile.OwnedCount(wanted, 2), profile.OwnedCount(wanted, 3), profile.OwnedCount(wanted, 1))[copy - 1];
+                Check(view.OfferPremiums.Count == 3 && view.OfferPremiums[0] == expected,
+                    "offer " + slot + " shows the premium the next copy would get (" + wanted + ":" + expected + ")");
+                Ok(service.Choose(slot, 0));
+            }
+            view = service.View();
+            Check(view.Phase == ArenaPhase.Ready, "premium run ready");
+            var deck = view.Deck; var premiums = view.DeckPremiums;
+            Check(premiums.Count == 30 && deck.Count == 30, "premium per deck copy");
+            void CheckCopies(string id, params int[] expectedPremiums) => Check(deck.Zip(premiums, (card, premium) => (card, premium))
+                .Where(row => row.card == id).Select(row => row.premium).SequenceEqual(expectedPremiums), id + " copies " + string.Join(",", expectedPremiums));
+            CheckCopies(legendary, 1, 1);
+            CheckCopies(targets[0], 1, 0);
+            CheckCopies(targets[1], 1, 1, 1);
+            CheckCopies(targets[2], 3, 1, 0);
+            CheckCopies(targets[3], 2, 1, 0);
+            CheckCopies(targets[4], 0, 0);
+            Check(deck.Zip(premiums, (card, premium) => (card, premium)).Where(row => row.card == fillers[0] || row.card == fillers[1])
+                .All(row => row.premium == 0), "unowned cards draft Normal");
+            runId = view.RunId;
+        }
+        using (var profile = new LocalProfile(path)) {
+            var run = profile.ArenaRun;
+            var reopened = ArenaService.PremiumEntries(run);
+            Check(run.RunId == runId && reopened.Count == 30 && reopened.Select(entry => entry.Id).SequenceEqual(run.Deck)
+                && reopened.Select(entry => entry.Premium).SequenceEqual(ArenaService.PaddedPremiums(run)), "premium entries reopen with the run");
+            // Frozen at pick time (retail): gaining a golden playset for an unowned drafted card changes nothing already drafted.
+            string draftedUnowned = run.Deck.First(id => id == fillers[0] || id == fillers[1]);
+            profile.CommitChange(next => { next.PremiumCollection.Add(new LocalCardCount { Id = draftedUnowned, Premium = 1, Count = 2, Acquired = 2 }); return true; });
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(run.DeckPremiums) && profile.ArenaRun.Deck.SequenceEqual(run.Deck),
+                "a later craft never rewrites drafted premiums");
+        }
+        // A run drafted before premiums (no DeckPremiums rows) keeps loading, its old picks stay Normal and new picks get premiums.
+        string legacy = Path.Combine(root, "arena-premium-legacy.xml");
+        using (var profile = new LocalProfile(legacy)) {
+            Fund(profile); var service = new ArenaService(profile, () => true);
+            BeginLegacy(service, profile, "legacy");
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(1, 0));
+            var data = Read(legacy); Check(data.ArenaRun.Deck.Count == 1 && data.ArenaRun.DeckPremiums.Count == 0, "legacy save has no premium rows");
+        }
+        using (var profile = new LocalProfile(legacy)) {
+            var service = new ArenaService(profile, () => true);
+            var view2 = service.View();
+            Check(view2.Deck.Count == 1 && view2.DeckPremiums.SequenceEqual(new[] { 0 }), "legacy pick reads as Normal");
+            Grant(profile, targets[0], 1, 1);   // the golden copy is gained between sessions, after the legacy pick
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(2, 0));
+            Check(service.View().DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the next pick of the same card takes the golden copy");
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the run commit stored the padded premiums");
+        }
+        // Tampered premium rows refuse the save.
+        var saved = Read(path);
+        foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
+            next => next.ArenaRun.DeckPremiums[0] = 4,
+            next => next.ArenaRun.DeckPremiums[0] = -1,
+            next => next.ArenaRun.DeckPremiums = next.ArenaRun.DeckPremiums.Take(3).ToList(),
+        }) {
+            Write(path, saved); var tampered = Read(path); mutate(tampered); Write(path, tampered);
+            Reject(() => { using var bad = new LocalProfile(path); }, "tampered premium row");
+        }
+        Write(path, saved); using (new LocalProfile(path)) { }
+    }
+
+    private static Card Known(string id) { try { return Cards.FromId(id); } catch (KeyNotFoundException) { return null; } }
 
     private static void Registry(string root)
     {
@@ -441,16 +789,19 @@ internal static class ArenaChecks
 
     private static void Bot()
     {
-        double high = 0, low = 0;
+        double high = 0, low = 0, highSynergy = 0, lowSynergy = 0;
         for (int seed = 0; seed < 100; seed++) {
             var best = DraftBot.Draft(seed, 1); var weaker = DraftBot.Draft(seed, 0);
             var repeat = DraftBot.Draft(seed, 1);
             Check(best.Deck.Count == 30 && weaker.Deck.Count == 30 && best.Deck.SequenceEqual(repeat.Deck)
-                && best.Hero == repeat.Hero && best.Quality == repeat.Quality, "valid deterministic bot draft");
+                && best.Hero == repeat.Hero && best.Quality == repeat.Quality && best.Synergy == repeat.Synergy, "valid deterministic bot draft");
+            Check(best.LegendaryGroup == weaker.LegendaryGroup && best.Deck.Take(4)
+                .SequenceEqual(new[] { best.LegendaryGroup.Legendary }.Concat(best.LegendaryGroup.Cards)), "bot drafts the package first at both skills");
             LocalDecks.ValidateRunes(best.Deck.Select(Cards.FromId), LocalDecks.HeroClass(best.Hero));
             high += best.Quality; low += weaker.Quality;
+            highSynergy += best.Synergy; lowSynergy += weaker.Synergy;
         }
-        Check(high > low, "skill 1 has higher mean quality");
-        Console.WriteLine($"PASS Arena NPC draft quality: skill 1 {high/100:F4}, skill 0 {low/100:F4} (100 seeds)");
+        Check(high > low && highSynergy > lowSynergy, "skill 1 has higher mean quality and synergy");
+        Console.WriteLine($"PASS Arena NPC drafts (100 paired seeds): skill 1 quality {high/100:F4}, synergy {highSynergy/100:F4}; skill 0 quality {low/100:F4}, synergy {lowSynergy/100:F4}");
     }
 }

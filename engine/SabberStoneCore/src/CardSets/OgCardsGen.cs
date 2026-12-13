@@ -106,7 +106,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new RitualTask(),
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ)),
+					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.CthunAttackTen),
 					new FlagTask(true, new AddEnchantmentTask("OG_188e", EntityType.SOURCE)))
 			}));
 
@@ -858,7 +858,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new RitualTask(),
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ)),
+					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.CthunAttackTen),
 					new FlagTask(true, new HealTask(10, EntityType.HERO)))
 			}));
 
@@ -1679,7 +1679,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new RitualTask(),
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ)),
+					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.CthunAttackTen),
 					new FlagTask(true, new ArmorTask(10)))
 			}));
 
@@ -1932,7 +1932,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new RitualTask(),
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsCthunGameTag(GameTag.ATK, 10, RelaSign.GEQ)),
+					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.CthunAttackTen),
 					new FlagTask(true, new SummonTask("OG_131", SummonSide.RIGHT)))
 			}));
 

@@ -188,6 +188,18 @@ internal static class B16TimersBoundaryProof
             victim.Silence();g.DeathProcessingAndAuraUpdate();
             Check(victim.Zone.Type==Zone.GRAVEYARD,"failed full-board return destroys");
         }
+        {
+            // #520: a transform consumes the lease (any ChangeEntity transform: Wind, Hex, Evolve) —
+            // the new body stays with its current controller for good and the turn ban dies with the lease.
+            var g=HeraldProof.New(CardClass.WARLOCK);var p=g.Player1;
+            var victim=Summon(p.Opponent,"CS2_182");Play(g,p,"CATA_496",victim);
+            Check(victim.Controller==p && TemporaryRules.BlocksAttack(victim),"fixture: leased before transform");
+            Generic.ChangeEntityBlock(p,victim,Cards.FromId("CS2_120"),true);
+            Check(victim.Card.Id=="CS2_120" && victim.Controller==p && victim.Zone==p.BoardZone
+                && !TemporaryRules.BlocksAttack(victim),"transform consumes the lease: body stays, ban lifts (#520)");
+            End(g);End(g);End(g);
+            Check(victim.Controller==p && victim.Zone==p.BoardZone,"no later boundary returns the transformed body");
+        }
     }
     private static void Unpinned_Mana()
     {

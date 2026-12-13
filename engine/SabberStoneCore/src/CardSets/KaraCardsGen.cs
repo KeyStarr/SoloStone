@@ -741,6 +741,7 @@ namespace SabberStoneCore.CardSets
 				InfoCardId = "KAR_041e",
 				PowerTask = ComplexTask.Create(
 					new GetGameTagTask(GameTag.ENTITY_ID, EntityType.TARGET),
+					new CustomTask((g, c, s, t, stack) => HeraldRules.CaptureFrom(s, t)),
 					new DestroyTask(EntityType.TARGET),
 					new SetGameTagNumberTask(GameTag.MOAT_LURKER_MINION, EntityType.SOURCE)),
 				DeathrattleTask = ComplexTask.Create(
@@ -755,6 +756,7 @@ namespace SabberStoneCore.CardSets
 						if (originalTarget.Controller.BoardZone.IsFull)
 							return null;
 						var copy = (Minion)Entity.FromCard(originalTarget.Controller, originalTarget.Card);
+						HeraldRules.ApplyCapturedTier(p[0], copy);
 						Generic.SummonBlock(p[0].Game, copy, -1, p[0]);
 						return null;
 					}))

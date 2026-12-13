@@ -138,9 +138,74 @@ internal static class PluginSourcePins
         DeckImportPins(root, failures);
         RunModePins(root, failures);
         CollectionUiPins(root, failures);
+        ArenaV02Pins(root, failures);
+        FeatsDrawerPins(root, failures);
         if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
-        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints)");
+        Console.WriteLine("PASS plugin source-text pins (achievement toast, reward UI, format lock, shop open, creation portrait, deck-code import, Dungeon Run, collection reprints, Arena v0.2, Feats drawer)");
     }
+    // Arena v0.2 (#293): LocalLadder and NativeRewardUI are client glue no suite here compiles, so pin their wiring. The
+    // matchmaking controller itself and the reward/flow policy run as logic in NativeMatchmakingTests and tests/progression.
+    private static void ArenaV02Pins(string root, List<string> failures)
+    {
+        // One member's text, from its first line to the closing brace a class member ends with.
+        string Body(string source, string opening)
+        {
+            int start = source.IndexOf(opening, StringComparison.Ordinal);
+            int end = start < 0 ? -1 : source.IndexOf("\n    }", start, StringComparison.Ordinal);
+            return start < 0 || end < 0 ? "" : source.Substring(start, end - start);
+        }
+        string matchmaking = File.ReadAllText(Path.Combine(root, "plugin/NativeMatchmaking.cs"));
+        string preload = Body(matchmaking, "private static void OnScenePreLoad(");
+        if (!preload.Contains("mode == SceneMgr.Mode.TOURNAMENT") || !preload.Contains("mode == SceneMgr.Mode.DRAFT")
+            || !Body(matchmaking, "private static void HookPreload(").Contains("SceneMgr.Mode.DRAFT"))
+            failures.Add("the native matchmaking popup must preload for the picker (TOURNAMENT) and the Arena draft screen (DRAFT) (#293)");
+        string bridge = File.ReadAllText(Path.Combine(root, "plugin/ClientBridge.cs"));
+        if (!Body(bridge, "private static void DropStagedMatch(").Contains("NativeMatchmaking.Abort();"))
+            failures.Add("the stage failure rollback must release the native matchmaking popup");
+        string ladder = File.ReadAllText(Path.Combine(root, "plugin/LocalLadder.cs"));
+        if (!Body(ladder, "internal static bool StartArenaMatch(").Contains("nativeMatchmaking: true"))
+            failures.Add("an Arena match must start through the native match finder (StartSelected with nativeMatchmaking: true, #293)");
+        string rewardUi = File.ReadAllText(Path.Combine(root, "plugin/NativeRewardUI.cs"));
+        string begin = Body(rewardUi, "private static void BeginRewards(LocalMatchRecord match)");
+        int arenaSkip = begin.IndexOf("ArenaRules.IsArena(match.Mode)", StringComparison.Ordinal);
+        int noItems = begin.IndexOf("ShowNoItemsPopup()", StringComparison.Ordinal);
+        if (arenaSkip < 0 || noItems < 0 || arenaSkip > noItems
+            || !begin.Contains("NativeResultsUI.BoxesCompleted()") || !begin.Contains("AcknowledgeAndRoute(matchId)"))
+            failures.Add("an Arena zero-item summary must skip the No Rewards card (BoxesCompleted + AcknowledgeAndRoute before ShowNoItemsPopup) while non-Arena keeps it (#293)");
+        string ack = Body(rewardUi, "private static void AcknowledgeAndRoute(");
+        string retry = Body(rewardUi, "private static void ShowAckRetry(");
+        string route = Body(rewardUi, "private static void FinishRoute(");
+        string results = File.ReadAllText(Path.Combine(root, "plugin/NativeResultsUI.cs"));
+        if (!ack.Contains("NativeResultsUI.TryAcknowledgeAndRoute(expectedMatchId, Acknowledge, SaveFailed, arena => FinishRoute(expectedMatchId, arena))")
+            || !results.Contains("LocalRewardRoute.TryAcknowledgeAndRoute(flow, match, acknowledge, onSaveError, navigate)")
+            || !ack.Contains("NativeUIProjection.AcknowledgeAndRefreshCore(")
+            || !ack.Contains("phase = LocalRewardPhase.SaveError;") || !ack.Contains("ShowAckRetry(expectedMatchId, error.Message);")
+            || !retry.Contains("matchId != expectedMatchId || generation != expectedGeneration || phase != LocalRewardPhase.SaveError")
+            || !retry.Contains("AcknowledgeAndRoute(expectedMatchId);")
+            || !route.Contains("NativeUIProbe.Navigate(arena ? SceneMgr.Mode.DRAFT : SceneMgr.Mode.TOURNAMENT);")
+            || !route.Contains("NativeResultsUI.RouteCompleted(expectedMatch);"))
+            failures.Add("an Arena receipt resumed in HUB must keep its DRAFT route through acknowledgement and its save retry");
+    }
+    // #489: the drawer Feats icon lives in NativeAchievements client glue that only native-match builds compile; the
+    // NativeHomeUI half is checked in NativeHomeTests.cs. These pins keep the per-frame counter wired: a retail hide
+    // between label scans must never outlive the frame while the drawer is on the HUB screen.
+    private static void FeatsDrawerPins(string root, List<string> failures)
+    {
+        string achievements = File.ReadAllText(Path.Combine(root, "plugin/NativeAchievements.cs"));
+        string sync = achievements.Substring(achievements.IndexOf("private static void SyncDrawerButton()", StringComparison.Ordinal));
+        sync = sync.Substring(0, sync.IndexOf("private static string PathOf(", StringComparison.Ordinal));
+        if (!sync.Contains("if (NativeHomeUI.DrawerFeatsPresent(box))", StringComparison.Ordinal)
+            || !sync.Contains("NativeHomeUI.SyncJournalPosition(box);", StringComparison.Ordinal)
+            || !sync.Contains("NativeHomeUI.ShowJournalWidget(box, null);", StringComparison.Ordinal)
+            || !sync.Contains("else if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)", StringComparison.Ordinal)
+            || !sync.Contains("widget.Hide();", StringComparison.Ordinal))
+            failures.Add("SyncDrawerButton must follow the drawer, counter retail's hide through NativeHomeUI.ShowJournalWidget, and hide the widget once the drawer hierarchy is gone (#489)");
+        int settled = sync.IndexOf("// Settled drawer:", StringComparison.Ordinal);
+        int throttle = sync.IndexOf("if (Time.realtimeSinceStartup < nextDrawerCheck) return;", StringComparison.Ordinal);
+        if (settled < 0 || throttle < 0 || sync.IndexOf("NativeHomeUI.ShowJournalWidget(box, null);", settled, StringComparison.Ordinal) > throttle)
+            failures.Add("the settled-drawer re-show must run before the 0.5 s throttle, so the icon never waits a scan to come back");
+    }
+
     // #184 / #272: the collection-side fixes live in client glue the suites here only compile partially, so pin their wiring.
     // The merge itself is pure projection (tests/projection/ReprintMergeChecks.cs); these keep the hooks installed and the
     // persisted flag routed through the one onboarding read/write pair that owns client options.
@@ -219,6 +284,15 @@ internal static class PluginSourcePins
             || !guestPickerDestroyed.Contains("GuestHeroPickerTrayDisplay.Get() == null", StringComparison.Ordinal)
             || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must remove the guest picker's Back handler after its last instance is destroyed");
+        // #494: the run screen's Back can leave for the chooser without the client's navigation, which is the only thing
+        // that pops the display's Back handler off the navigation stack. A display destroyed that way strands a handler
+        // that answers false forever and blocks every Back under it, the chooser's Back button included.
+        string displayDestroyed = Body(runs, "private static void ForgetDisplayNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetDisplayNavigation))", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("AdventureDungeonCrawlDisplay.Get() == null", StringComparison.Ordinal)
+            || !displayDestroyed.Contains("Navigation.RemoveHandler(AdventureDungeonCrawlDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the run screen's Back handler after its last display is destroyed (#494)");
         string present = Body(runs, "private static void PresentWaitingRunRewards(");
         string write = Body(runs, "internal static void Write(");
         if (!present.Contains("!NativeUIProbe.SceneSettled", StringComparison.Ordinal)

@@ -249,7 +249,8 @@ namespace SabberStoneCore.Tasks
 						card[GameTag.MULTIPLE_CLASSES] != 0 && CardClassRules.IsAllowedInDeck(card, op.BaseClass)) &&
 						card.Collectible && card.Implemented && card.Type != CardType.HERO).Distinct(CardIdentity.Comparer).ToArray();
 					if (actual.Length == 0) return;
-					var glimmerPool = Cards.RandomPool(g, PoolDestination.Other, s);
+					// The puzzle is about the opponent's deck, so their starting deck unlocks the conditional groups.
+					var glimmerPool = Cards.RandomPool(g, PoolDestination.Other, s, op);
 					var decoys = (glimmerPool.Legacy ? Cards.FormatTypeClassCards(g.FormatType)[op.BaseClass]
 							.Where(card => card.Class == op.BaseClass || op.BaseClass == CardClass.DEATHKNIGHT && card[GameTag.MULTIPLE_CLASSES] != 0)
 						: glimmerPool.ClassOnly(op.BaseClass))
@@ -269,7 +270,7 @@ namespace SabberStoneCore.Tasks
 				// Per call: these pools come from this opponent's starting deck, class and format.
 				var deckClassCards = new List<Card>();
 				var deckClassIds = new HashSet<int>();
-				var classPool = Cards.RandomPool(c.Game, PoolDestination.Other, s);
+				var classPool = Cards.RandomPool(c.Game, PoolDestination.Other, s, op);
 				IReadOnlyList<Card> classCards = (classPool.Legacy ? Cards.FormatTypeClassCards(c.Game.FormatType)[op.BaseClass]
 						.Where(card => card.Class == op.BaseClass)
 						: classPool.ClassOnly(op.BaseClass))
@@ -335,12 +336,15 @@ namespace SabberStoneCore.Tasks
 				{
 					lock (locker)
 					{
-						var dic = new Dictionary<Rarity, Card[]>(4);
-						dic.Add(Rarity.COMMON, LegacyGenerationV1.Get("Ungoro/COMMON").ToArray());
-						dic.Add(Rarity.RARE, LegacyGenerationV1.Get("Ungoro/RARE").ToArray());
-						dic.Add(Rarity.EPIC, LegacyGenerationV1.Get("Ungoro/EPIC").ToArray());
-						dic.Add(Rarity.LEGENDARY, LegacyGenerationV1.Get("Ungoro/LEGENDARY").ToArray());
-						_ungoroPackMemory = new ReadOnlyDictionary<Rarity, Card[]>(dic);
+						if (_ungoroPackMemory == null)
+						{
+							var dic = new Dictionary<Rarity, Card[]>(4);
+							dic.Add(Rarity.COMMON, LegacyGenerationV1.Get("Ungoro/COMMON").ToArray());
+							dic.Add(Rarity.RARE, LegacyGenerationV1.Get("Ungoro/RARE").ToArray());
+							dic.Add(Rarity.EPIC, LegacyGenerationV1.Get("Ungoro/EPIC").ToArray());
+							dic.Add(Rarity.LEGENDARY, LegacyGenerationV1.Get("Ungoro/LEGENDARY").ToArray());
+							_ungoroPackMemory = new ReadOnlyDictionary<Rarity, Card[]>(dic);
+						}
 					}
 				}
 
@@ -372,7 +376,7 @@ namespace SabberStoneCore.Tasks
 
 				g.OnRandomHappened(true);
 			});
-		private static ReadOnlyDictionary<Rarity, Card[]> _ungoroPackMemory;
+		private static volatile ReadOnlyDictionary<Rarity, Card[]> _ungoroPackMemory;
 
 		public static ISimpleTask BuildABeast
 			=> ComplexTask.Create(
@@ -495,17 +499,19 @@ namespace SabberStoneCore.Tasks
 				new CustomTask((game, controller, source, target, stack) =>
 				{
 					var pool = game.HistoryFacts.Query.FriendlyDeaths(controller.Id)
-						.Select(death => death.Definition.ReadDefinition())
-						.Distinct(CardIdentity.Comparer) // A reprint is the same card (#225).
+						.Select(death => (death, card: death.Definition.ReadDefinition()))
+						.GroupBy(x => x.card, CardIdentity.Comparer) // A reprint is the same card (#225).
+						.Select(group => group.First())
 						.ToArray();
 					game.OnRandomHappened(true);
 					Util.DeepCloneableRandom rnd = game.Random;
-					var selected = pool.OrderBy(card => rnd.Next()).Take(i).ToArray();
+					var selected = pool.OrderBy(_ => rnd.Next()).Take(i).ToArray();
 					stack.Playables = Array.Empty<IPlayable>(); // Archived lists still run SummonStackTask after this callback.
-					foreach (var card in selected)
+					foreach (var (death, card) in selected)
 					{
 						if (controller.BoardZone.IsFull) break;
 						var minion = (Minion)Entity.FromCard(controller, card);
+						HeraldRules.PreserveTier(death, minion);
 						Generic.SummonBlock(game, minion, -1, source);
 					}
 				}));
@@ -1225,9 +1231,9 @@ namespace SabberStoneCore.Tasks
 				controller.SetasideZone.Add(controller.Hero.HeroPower);
 				controller.Hero.HeroPower = heroPower;
 
-				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source);
-				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass)
-					: renouncePool.ClassOnly(randClass)).Where(p => !p.IsQuest).ToArray();
+				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
+				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass && !p.IsQuest)
+					: renouncePool.ClassOnly(randClass)).ToArray();
 
 				// replace cards in hand
 				for (int i = 0; i < controller.HandZone.Count; i++)
@@ -1276,12 +1282,20 @@ namespace SabberStoneCore.Tasks
 		public class GetRandomPastLegendary : SimpleTask
 		{
             private static readonly Card[] PastLegendaryMinions = LegacyGenerationV1.Get("PastLegendary").ToArray();
+            private static readonly System.Collections.Concurrent.ConcurrentDictionary<GenerationBans.Groups, Card[]> FilteredByUnlock =
+                new System.Collections.Concurrent.ConcurrentDictionary<GenerationBans.Groups, Card[]>();
+
+            internal static Card[] Candidates(GenerationBans.Groups unlocked) =>
+                FilteredByUnlock.GetOrAdd(unlocked, u => PastLegendaryMinions.Where(c => !GenerationBans.Banned(c, u)).ToArray());
 
 			public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 				in IPlayable target,
 				in TaskStack stack = null)
 			{
-				Card pick = PastLegendaryMinions.Choose(game.Random);
+				bool legacy = Cards.RandomPool(game, PoolDestination.Hand, source, controller).Legacy;
+				Card[] pool = legacy ? PastLegendaryMinions : Candidates(GenerationBans.Unlocked(controller));
+				if (pool.Length == 0) return TaskState.COMPLETE;
+				Card pick = pool.Choose(game.Random);
 				Entity.FromCard(in controller, in pick, null, controller.HandZone);
 				return TaskState.COMPLETE;
 			}

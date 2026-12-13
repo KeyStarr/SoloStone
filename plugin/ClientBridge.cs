@@ -605,7 +605,7 @@ internal static partial class ClientBridge
             throw new InvalidOperationException("Arena deck is not staged.");
         if (!arena) NativeUIProjection.ValidateMatchDeckBinding(deck, player);
         var prepared = player == null
-            ? new NativeMatch(Send, deck, opponent, seed, stars)
+            ? new NativeMatch(Send, deck, opponent, seed, stars, premiumEntries)
             : new NativeMatch(Send, player, opponent, seed, stars, premiumEntries) { CosmeticDeckId = PersonalDeckId(deck) };
         prepared.PlainCards = NativePlainCardsOption.Enabled;
         var defs = DefLoader.Get().GetAllEntityDefs();
@@ -837,6 +837,7 @@ internal static partial class ClientBridge
     private static void DropStagedMatch(Exception error)
     {
         log.LogError("LOCAL_STAGE_FAILED " + error);
+        NativeMatchmaking.Abort();
         match?.StopNpc();
         playtestRecord?.Dispose();
         playtestRecord = null;
@@ -1196,8 +1197,8 @@ internal static partial class ClientBridge
 
     private static void ClassicRawCardText(string __0, ref string __result)
     {
-        if (__0 == "VAN_EX1_320" && (staged || NativeUIProbe.Active) && __result != null)
-            __result = __result.Replace("$3", "$2");
+        if (staged || NativeUIProbe.Active)
+            __result = ClassicLocaleText.Correct(__0, LocalNativeText.ClientLocale(), __result);
     }
 
     private static bool LocalRawCardText(string __0, ref string __result)

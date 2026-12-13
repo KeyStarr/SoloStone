@@ -70,6 +70,7 @@ internal static partial class Program
 
     private static void RunTreasureAdmission(string onlyCard = null)
     {
+        if (onlyCard == null || onlyCard == "EX1_407") MillhouseBrawlAdmission();
         foreach (string id in new[] { "LOOTA_834", "LOOTA_836", "LOOTA_805", "LOOTA_813", "LOOTA_843", "LOOTA_820", "LOOTA_839", "EX1_279" })
         {
             if (onlyCard != null && onlyCard != id) continue;
@@ -127,6 +128,47 @@ internal static partial class Program
         MonsterHuntLaterAdmission(onlyCard);
         MonsterHuntFinalAdmission(onlyCard);
         MonsterHuntWildAdmission(onlyCard);
+    }
+
+    private static void MillhouseBrawlAdmission()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
+            Encounter = new EncounterSpec {
+                PlayerHero = "HERO_01", PlayerDeck = MageRunDeck.Split(','),
+                PlayerHand = new[] { "CFM_653", "EX1_407" },
+                NpcHero = "LOOTA_BOSS_19h", NpcDeck = Enumerable.Repeat("CS2_200", 15).ToArray(),
+                FirstPlayer = 1, NpcCoin = false, MissionId = 2663,
+            },
+            DebugScenario = DebugScenario.Parse("humanMana=2\nnpcMana=2\nnpcHand=NEW1_029\nnpcPlayNext=NEW1_029"),
+            BotTrace = _ => { },
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        CompleteNpcTurn(match, capture);
+
+        var game = match.Game;
+        var player = game.Player1;
+        var brawl = player.HandZone.Single(card => card.Card.Id == "EX1_407");
+        var hiredGun = player.HandZone.Single(card => card.Card.Id == "CFM_653");
+        int Find(AllOptions options, IPlayable card) => options.Options.FindIndex(o => o.MainOption?.Id == card.Id);
+        var before = capture.Last<AllOptions>(14);
+        Check(game.Player2.BoardZone.Single().Card.Id == "NEW1_029" && brawl.Cost == 0 && Find(before, brawl) < 0,
+            "#482 Millhouse makes Brawl free but the client gets no Brawl option while only Millhouse is in play");
+        int hiredGunIndex = Find(before, hiredGun);
+        Check(hiredGunIndex >= 0, "#482 client gets the Hired Gun option");
+        match.SendOption(before.Id, hiredGunIndex, 0, -1, 1);
+        var after = capture.Last<AllOptions>(14);
+        int brawlIndex = Find(after, brawl);
+        Check(after.Id != before.Id && player.RemainingMana == 0 && brawlIndex >= 0
+            && after.Options[brawlIndex].MainOption.Targets.Count == 0,
+            "#482 the next native options offer untargeted Brawl after Hired Gun spends the remaining mana");
+        match.SendOption(after.Id, brawlIndex, 0, -1, 0);
+        Check(brawl.Zone == player.GraveyardZone && player.RemainingMana == 0,
+            "#482 the published native Brawl option executes for zero mana");
+        Check(AdmitFixture("dungeon-run", "EX1_407", player.PlayerId, capture.HistorySnapshots(), game).Count == 0,
+            "#482 Dungeon Run Brawl packet admission");
+        Console.WriteLine("PASS #482 native Millhouse/Brawl: offer refresh, zero-mana play, R1-R7");
     }
 
     private static void MonsterHuntRoundsTwoAndThreeAdmission(string onlyCard)

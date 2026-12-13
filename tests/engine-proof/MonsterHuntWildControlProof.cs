@@ -112,12 +112,18 @@ internal static partial class MonsterHuntHeroesProof
             Console.WriteLine($"PASS M7 mechanic {spell}: exact-cost transforms reset buffs, damage, Freeze and Silence without crossing sides");
         }
 
-        // Use a non-collectible 0-cost token so Devolve's reroll at 0 is guaranteed to change Card.Id even when collectible 0-drops like GVG_093 are admitted to Wild.
-        var emptyTier = HeroFight("GILA_600h", p1Hand: new[] { "CFM_696" }, p2Board: new[] { "EX1_506a" }, wildPool: true);
+        // Target Dummy itself is in the Wild zero-cost pool. Silence makes even a same-card reroll observable.
+        var emptyTier = HeroFight("GILA_600h", p1Hand: new[] { "CFM_696", "EX1_332" }, p2Board: new[] { "GVG_093" }, wildPool: true);
         var dummy = emptyTier.Player2.BoardZone.Single();
+        PlayCard(emptyTier, emptyTier.Player1, emptyTier.Player1.HandZone.Single(c => c.Card.Id == "EX1_332"), dummy);
+        Check(dummy.IsSilenced, "Target Dummy starts the zero-cost reroll silenced");
+        var zero = Cards.RandomPool(emptyTier, PoolDestination.Transform).MinionsOfCost(0);
+        var rng = emptyTier.Random.Clone();
+        var expected = zero[rng.Next(zero.Count)];
         PlayCard(emptyTier, emptyTier.Player1, emptyTier.Player1.HandZone.Single(c => c.Card.Id == "CFM_696"));
-        Check(dummy.Card.Cost == 0 && dummy.Zone == emptyTier.Player2.BoardZone && dummy.Card.Id != "EX1_506a",
-            "Devolve rerolls at zero when there is no lower tier");
+        Check(dummy.Card.Cost == 0 && dummy.Zone == emptyTier.Player2.BoardZone && !dummy.IsSilenced
+            && dummy.Card.Id == expected.Id && emptyTier.Random.DrawCount == rng.DrawCount,
+            "Devolve rerolls at zero and clears Silence even when it rolls the same minion");
 
         var capped = HeroFight("GILA_600h", p1Hand: new[] { "OG_027" }, startingBoard: new[] { "EX1_620" }, wildPool: true);
         var giant = capped.Player1.BoardZone.Single();

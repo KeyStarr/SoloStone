@@ -47,7 +47,7 @@ internal static class HeraldProof
                 Check(m != null && m.Card.Id == HeraldRules.Soldier(cls), "class-specific identity");
                 Check(m.ZonePosition == source.ZonePosition + (first == null ? 1 : 2) && right.ZonePosition > m.ZonePosition, "right of source, after earlier Soldier");
                 Check(m.AttackDamage - (m.AuraEffects?.ATK ?? 0) == m.Card.ATK * expectedFactor
-                    && m.BaseHealth == m.Card.Health * expectedFactor && m.Cost == 1, "realized stats, fixed cost");
+                    && m.BaseHealth == m.Card.Health * expectedFactor && m.Cost == m.Card.Cost * expectedFactor, "realized stats, scaled cost");
                 Check(m[GameTag.TAG_SCRIPT_DATA_NUM_1] == m.Card[GameTag.TAG_SCRIPT_DATA_NUM_1] * expectedFactor,
                     "effect magnitude scales with body");
                 Check(HeraldRules.Count(p) == count + 1 && HeraldRules.Count(p.Opponent) == 0, "owner-only count");
@@ -73,6 +73,10 @@ internal static class HeraldProof
             Check(Herald(g, p) == null && HeraldRules.Count(p) == before + 1, "full board advances without wrong returned ID");
         }
         Azshara(); AlAkir(); ChoGall(); Ragnaros(); Boundaries(); CopyAndReturn();
+        SuccumbToMadness(); MoatLurker(); WildResummons(); ResummonsAfterCheatDeath();
+        DeathCopiesAfterCheatDeath();
+        RebornAfterCheatDeath();
+        ReincarnateAfterCheatDeath();
         Console.WriteLine("PASS Herald primitive: four profiles, tiers 0..5, summon/copy/Silence/transform/full board, expiry, cross-class fallback (a/b/c/d), indirect casts, clone/snapshot/RNG");
     }
     private static void Azshara()
@@ -153,8 +157,498 @@ internal static class HeraldProof
             .Process(g, p, p.Hero, m, new TaskStack());
         Check(m.Zone.Type == Zone.HAND && m[HeraldRules.RealizedFactor] == 0, "bounce clears realized state");
         PlayEntity(g, p, m);
-        Check(m.AttackDamage == 8 && m.BaseHealth == 4 && p.Hero.AttackDamage == beforeAttack + 4,
-            "playing returned Soldier scales before summon ability");
+        Check(m.AttackDamage == 8 && m.BaseHealth == 4 && m.Cost == 4 && p.Hero.AttackDamage == beforeAttack + 4,
+            "playing returned Soldier scales stats and Cost before summon ability");
+        ResummonKeepsOriginalTier();
+    }
+
+    // #192 (retail build 258741): resummoning a Soldier preserves its original Herald tier & Cost, never upgrading to current tier.
+    private static void ResummonKeepsOriginalTier()
+    {
+        // 1. Ancestral Spirit (CopyTask from graveyard) — mirrors retail Corpse Raiser / Moat Lurker trace.
+        var g = New(CardClass.SHAMAN); var p = g.Player1; p[HeraldRules.Progress] = 2;
+        var tier1 = Herald(g, p);
+        Check(tier1.AttackDamage == 2 && tier1.BaseHealth == 4 && tier1.Cost == 2 && tier1[HeraldRules.RealizedFactor] == 2,
+            "tier 1 Shaman Soldier has 2-Cost 2/4");
+        Play(g, p, "CS2_038", tier1);
+        p[HeraldRules.Progress] = 4;
+        Kill(g, tier1);
+        var back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2
+            && HeraldRules.Magnitude(back) == 2, "Ancestral Spirit resummons tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 2. Ascendance (CATA_567) — original #192 report.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        Play(g, p, "CATA_567");
+        var evolved = p.BoardZone.Single();
+        Check(evolved.Card.Id != "CATA_565t" && evolved.Card.Cost == 3, "Ascendance evolves 2-Cost tier 1 Soldier into a 3-Cost minion");
+        p[HeraldRules.Progress] = 4;
+        Kill(g, evolved);
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "Ascendance Deathrattle returns tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 3. Slime 'em! (CAP_805) — #192 follow-up report.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        Play(g, p, "CAP_805");
+        p[HeraldRules.Progress] = 4;
+        var ecto = p.HandZone.Single(c => c.Card.Id == "CAP_805t");
+        PlayEntity(g, p, ecto);
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "Slime 'em! resummons tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 4. Reborn keeps original tier & Cost.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p); tier1[GameTag.REBORN] = 1;
+        p[HeraldRules.Progress] = 4;
+        Kill(g, tier1);
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Health == 1 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "Reborn restores tier 1 Soldier as 2-Cost 2/1 (max 4), not tier 2");
+
+        // 5. Resuscitate keeps original tier & Cost (matches 2-Cost slot for dead tier 1 Soldier).
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p); Kill(g, tier1);
+        p[HeraldRules.Progress] = 4;
+        Play(g, p, "TLC_818");
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "Resuscitate brings back dead tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 6. Silence restores printed Cost (1) alongside printed stats.
+        back.Silence();
+        Check(back.Cost == 1 && back.AttackDamage == 1 && back.BaseHealth == 2, "Silence resets Soldier Cost back to printed 1");
+        SilencedResummonAndCopies();
+        TieredDeathRecords();
+    }
+
+    // #192 follow-ups: the remaining resummon/transform paths that must read a Soldier's death or realized tier
+    // Also covers transform-copies, both Frostmournes, Memoriam Manifest, Initiation and the
+    // TierCost evolve band of Blessing of the Wind.
+    private static void TieredDeathRecords()
+    {
+        // 1. TransformCopyTask keeps the copied Soldier's tier in both board-state modes.
+        var g = New(CardClass.SHAMAN); var p = g.Player1;
+        foreach (bool preserve in new[] { false, true })
+        {
+            g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+            var tier1 = Herald(g, p);
+            var form = Summon(p, "CS2_182");
+            new TransformCopyTask().ProcessBoardState(g, p, form, tier1, new TaskStack(), preserveBoardState: preserve);
+            g.DeathProcessingAndAuraUpdate();
+            Check(form.Card.Id == "CATA_565t" && form[HeraldRules.RealizedFactor] == 2
+                && form[GameTag.TAG_SCRIPT_DATA_NUM_1] == tier1[GameTag.TAG_SCRIPT_DATA_NUM_1] && form.Cost == 2,
+                $"TransformCopyTask (preserveBoardState: {preserve}) keeps the copied tier 1 Soldier's factor and 2-Cost");
+            Check(form.AttackDamage - (form.AuraEffects?.ATK ?? 0) == 2 && form.BaseHealth == 4,
+                $"TransformCopyTask (preserveBoardState: {preserve}) keeps the copied 2/4 body");
+        }
+
+        // 2. Frostmourne (CORE_RLK_086) releases a killed Soldier at the tier it died at (KillKey entry capture).
+        g = New(CardClass.WARRIOR, 1, CardClass.SHAMAN); p = g.Player1;
+        var enemy = g.Player2; enemy[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, enemy);
+        Play(g, p, "CORE_RLK_086");
+        Check(g.Process(p.Options().Single(t => t.PlayerTaskType == PlayerTaskType.HERO_ATTACK && t.Target?.Id == soldier.Id)),
+            "Frostmourne hero attack on the enemy Soldier accepted");
+        g.DeathProcessingAndAuraUpdate();
+        Check(soldier.Zone.Type == Zone.GRAVEYARD, "Frostmourne killed the enemy tier 1 Soldier");
+        p.Hero.Weapon.Destroy(); g.DeathProcessingAndAuraUpdate();
+        var released = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(released.AttackDamage == 2 && released.BaseHealth == 4 && released.Cost == 2 && released[HeraldRules.RealizedFactor] == 2,
+            "Frostmourne releases the killed tier 1 Soldier at 2-Cost 2/4, not at its controller's Herald tier");
+
+        // 3. The Lich King's Frostmourne (ICC_314t1) Trapped Souls carry the captured tier (GetCapturedCardTask).
+        g = New(CardClass.WARRIOR, 1, CardClass.SHAMAN); p = g.Player1; enemy = g.Player2;
+        enemy[HeraldRules.Progress] = 2;
+        soldier = Herald(g, enemy);
+        Play(g, p, "ICC_314t1");
+        Check(g.Process(p.Options().Single(t => t.PlayerTaskType == PlayerTaskType.HERO_ATTACK && t.Target?.Id == soldier.Id)),
+            "Wild Frostmourne hero attack on the enemy Soldier accepted");
+        g.DeathProcessingAndAuraUpdate();
+        Check(soldier.Zone.Type == Zone.GRAVEYARD
+            && p.Hero.Weapon.AppliedEnchantments.Any(e => e.Card.Id == "ICC_314t1e"
+                && e[HeraldRules.CapturedFactor] == 2), "the Trapped Soul captured the tier 1 death factor");
+        p.Hero.Weapon.Destroy(); g.DeathProcessingAndAuraUpdate();
+        released = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(released.AttackDamage == 2 && released.BaseHealth == 4 && released.Cost == 2 && released[HeraldRules.RealizedFactor] == 2,
+            "the Trapped Soul releases the killed tier 1 Soldier at 2-Cost 2/4");
+
+        // 4. Memoriam Manifest (TIME_616) ranks a dead Soldier by its death tier and resummons it there.
+        g = New(CardClass.DEATHKNIGHT); p = g.Player1; p[HeraldRules.Progress] = 4;
+        var tier2 = Herald(g, p);
+        Check(tier2.Card.Id == "CATA_780t" && tier2.Cost == 4 && tier2.AttackDamage == 4 && tier2.BaseHealth == 4,
+            "tier 2 Soldier of Onyxia is a 4-Cost 4/4 Undead");
+        Kill(g, tier2);
+        Kill(g, Summon(p, "RLK_708"));
+        p[HeraldRules.Progress] = 0;
+        Play(g, p, "TIME_616");
+        var risen = p.BoardZone.Single(x => x.Card.Id == "CATA_780t");
+        Check(risen.AttackDamage == 4 && risen.BaseHealth == 4 && risen.Cost == 4 && risen[HeraldRules.RealizedFactor] == 4,
+            "Memoriam Manifest ranks the dead tier 2 Soldier at Cost 4 over the 3-Cost Undead and resummons it at its death tier");
+
+        // 5. Initiation (CORE_SCH_512) summons the copy of a killed Soldier at the tier it died at.
+        g = New(CardClass.PRIEST, 1, CardClass.SHAMAN); p = g.Player1;
+        enemy = g.Player2; enemy[HeraldRules.Progress] = 2;
+        soldier = Herald(g, enemy);
+        Play(g, p, "CORE_SCH_512", soldier);
+        g.DeathProcessingAndAuraUpdate();
+        var initiation = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(initiation.AttackDamage == 2 && initiation.BaseHealth == 4 && initiation.Cost == 2
+            && initiation[HeraldRules.RealizedFactor] == 2, "Initiation's copy of the killed tier 1 Soldier is 2-Cost 2/4");
+
+        // 6. Blessing of the Wind (EDR_448p) evolves a Soldier from its TierCost, so tier 1 -> 3 and tier 2 -> 5
+        // at one Imbue (printed 1/2/4 + magnitude, never the printed Cost alone).
+        foreach (var (progress, expected) in new[] { (2, 3), (4, 5) })
+        {
+            g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = progress;
+            var tiered = Herald(g, p);
+            var wind = (HeroPower)Entity.FromCard(p, Cards.FromId("EDR_448p"));
+            p.Hero.HeroPower = wind;
+            wind[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1;
+            wind.Power.PowerTask.Process(g, p, wind, tiered, null);
+            g.DeathProcessingAndAuraUpdate();
+            Check(tiered.Card.Id != "CATA_565t" && tiered.Card.Cost == expected,
+                $"Blessing of the Wind evolves a Herald tier {progress / 2} Soldier (scaled Cost {expected - 1}) into a {expected}-Cost minion");
+        }
+    }
+
+    private static void SuccumbToMadness()
+    {
+        foreach (var cls in new[] { CardClass.DEATHKNIGHT, CardClass.ROGUE })
+        foreach (bool queued in new[] { false, true })
+        {
+            var g = New(cls); var p = g.Player1;
+            var spell = Add(p, "EDR_455");
+            p[HeraldRules.Progress] = 2;
+            var soldier = Herald(g, p);
+            Kill(g, soldier);
+            p[HeraldRules.Progress] = 4;
+
+            if (queued)
+            {
+                Generic.CreateChoiceCards(p, p.Hero, null, ChoiceType.GENERAL, ChoiceAction.HAND,
+                    new[] { Cards.FromId("CS2_182") }, null);
+                int firstOffer = p.Choice.Choices.Single();
+                new EffectContext(g, p.Id, p.Hero.Id).CastSpell(spell.Id, HistoryCastKind.Effect);
+                Check(p.Choice.Choices.Single() == firstOffer && p.Choice.NextChoice?.SourceId == spell.Id,
+                    "Succumb to Madness appends its choice behind the pending choice");
+                Check(g.Process(ChooseTask.Pick(p, firstOffer)), "pending choice remains answerable");
+            }
+            else PlayEntity(g, p, spell);
+
+            int offer = p.Choice.Choices.Single();
+            Check(g.Process(ChooseTask.Pick(p, offer)), "Succumb to Madness Dragon choice accepted");
+            var risen = p.BoardZone.Single();
+            Check(risen.Id == offer && risen.Card.Id == soldier.Card.Id && risen.Cost == 2
+                && risen.AttackDamage == 2 && risen.BaseHealth == 2 && risen[HeraldRules.RealizedFactor] == 2,
+                $"Succumb to Madness resummons {soldier.Card.Id} at its death tier (queued: {queued})");
+        }
+    }
+
+    private static void MoatLurker()
+    {
+        var g = New(CardClass.WARRIOR, 1, CardClass.SHAMAN); var p = g.Player1; var enemy = g.Player2;
+        enemy[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, enemy);
+        var lurker = (Minion)Play(g, p, "KAR_041", soldier);
+        Check(soldier.Zone == enemy.GraveyardZone && lurker[HeraldRules.CapturedFactor] == 2,
+            "Moat Lurker destroys the enemy Soldier and captures its tier");
+        enemy[HeraldRules.Progress] = 4;
+        Kill(g, lurker);
+        var risen = enemy.BoardZone.Single();
+        Check(risen.Card.Id == soldier.Card.Id && risen.AttackDamage == 2 && risen.BaseHealth == 4
+            && risen.Cost == 2 && risen[HeraldRules.RealizedFactor] == 2,
+            "Moat Lurker resummons the Soldier for its owner at the captured tier");
+    }
+
+    // #192: Silence resets RealizedFactor to 0, which every tier reader must read as factor 1 (Tier 0),
+    // and the copy/resummon class sweep (Enchantment.CopyAttachment, PayloadRules.CaptureEffect, SummonCopyTask,
+    // TransformCopyTask, Copy, Gigafin, Calia, SummonAllFriendlyDiedThisTurn) must preserve the captured or realized tier.
+    private static void SilencedResummonAndCopies()
+    {
+        // 1. A silenced Soldier resummons at Tier 0 (1-Cost base stats) even at Herald tier 2.
+        var g = New(CardClass.SHAMAN); var p = g.Player1; p[HeraldRules.Progress] = 2;
+        var tier1 = Herald(g, p);
+        tier1.Silence(); g.DeathProcessingAndAuraUpdate();
+        Check(tier1[HeraldRules.RealizedFactor] == 0 && tier1.Cost == 1, "Silence resets the realized factor and Cost");
+        Play(g, p, "CS2_038", tier1);
+        p[HeraldRules.Progress] = 4;
+        Kill(g, tier1);
+        var back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == back.Card.ATK && back.BaseHealth == back.Card.Health && back.Cost == 1
+            && back[HeraldRules.RealizedFactor] == 1 && HeraldRules.Magnitude(back) == back.Card[GameTag.TAG_SCRIPT_DATA_NUM_1],
+            "Ancestral Spirit resummons the silenced Soldier at Tier 0 (1-Cost printed stats), not Herald tier 2");
+
+        // 2. A silenced Soldier evolves through Ascendance and returns at Tier 0: the capture reads factor 0 as 1.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        tier1.Silence(); g.DeathProcessingAndAuraUpdate();
+        Play(g, p, "CATA_567");
+        var evolved = p.BoardZone.Single(x => !HeraldRules.IsSoldier(x.Card));
+        Check(evolved.Card.Cost == 2, "Ascendance evolves the silenced 1-Cost Soldier into a 2-Cost minion");
+        p[HeraldRules.Progress] = 4;
+        Kill(g, evolved);
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == back.Card.ATK && back.BaseHealth == back.Card.Health && back.Cost == 1,
+            "Ascendance Deathrattle returns the silenced Soldier at Tier 0 even at Herald tier 2");
+
+        // 3. Board copies keep the scaled Cost, and an explicit scalar discount survives the copy (never re-based to
+        // printed Cost * factor). A created-in-play copy folds its own tag changes into its FULL_ENTITY, so the wire
+        // proof reads the published snapshot, not a separate COST tag change.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        var taskCopy = new SabberStoneCore.Tasks.SimpleTasks.SummonCopyTask(SabberStoneCore.Tasks.SimpleTasks.EntityType.TARGET);
+        taskCopy.Process(g, p, p.Hero, tier1, new TaskStack());
+        g.DeathProcessingAndAuraUpdate();
+        var summoned = p.BoardZone.Last(x => x.Card.Id == "CATA_565t" && x.Id != tier1.Id);
+        Check(summoned.Cost == 2 && summoned[HeraldRules.RealizedFactor] == 2
+            && summoned.AttackDamage - (summoned.AuraEffects?.ATK ?? 0) == 2 && summoned.BaseHealth == 4,
+            "SummonCopyTask board copy of a tier 1 Soldier keeps the scaled 2-Cost 2/4 body");
+        var summonSnapshot = g.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistoryFullEntity>()
+            .Single(e => e.Entity.Id == summoned.Id).Entity.Tags;
+        Check(summonSnapshot.TryGetValue(GameTag.COST, out int publishedCost) && publishedCost == 2,
+            "SummonCopyTask board copy publishes its FULL_ENTITY with the scaled Cost");
+        ((Playable)tier1).SetCostValue(1, persistent: false);
+        var discounted = (Minion)Generic.Copy(p, p.Hero, tier1, Zone.PLAY);
+        g.DeathProcessingAndAuraUpdate();
+        Check(discounted.Cost == 1 && discounted[HeraldRules.RealizedFactor] == 2,
+            "board copy keeps an explicit scalar Cost discount instead of re-basing to the scaled printed Cost");
+        p[HeraldRules.Progress] = 4;
+        var copied = (Minion)Generic.Copy(p, summoned, summoned, Zone.PLAY);
+        g.DeathProcessingAndAuraUpdate();
+        Check(copied.Cost == 2 && copied[HeraldRules.RealizedFactor] == 2
+            && copied.AttackDamage - (copied.AuraEffects?.ATK ?? 0) == 2 && copied.BaseHealth == 4,
+            "Generic board copy of a tier 1 Soldier keeps the scaled 2-Cost 2/4 body at Herald tier 2");
+        var copySnapshot = g.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistoryFullEntity>()
+            .Single(e => e.Entity.Id == copied.Id).Entity.Tags;
+        Check(copySnapshot.TryGetValue(GameTag.COST, out int copiedCost) && copiedCost == 2,
+            "Generic board copy publishes its FULL_ENTITY with the scaled Cost, never a duplicate scalar set");
+
+        // 4. A copied Ascendance enchantment keeps the captured tier: the copy's Deathrattle returns the Soldier at tier 1.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        Play(g, p, "CATA_567");
+        evolved = p.BoardZone.Single(x => !HeraldRules.IsSoldier(x.Card));
+        p[HeraldRules.Progress] = 4;
+        var evolveCopy = (Minion)Generic.Copy(p, evolved, evolved, Zone.PLAY);
+        g.DeathProcessingAndAuraUpdate();
+        Kill(g, evolveCopy);
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "copied Ascendance Deathrattle preserves the captured tier 1 at Herald tier 2");
+        Kill(g, p.BoardZone.Single(x => !HeraldRules.IsSoldier(x.Card)));
+        var returns = p.BoardZone.Where(x => x.Card.Id == "CATA_565t").ToArray();
+        Check(returns.Length == 2 && returns.All(m => m.AttackDamage - (m.AuraEffects?.ATK ?? 0) == 2 && m.BaseHealth == 4 && m.Cost == 2),
+            "the original Ascendance return still preserves tier 1");
+
+        // 5. Calia Menethil preserves the Soldier's tier at death.
+        g = New(CardClass.PRIEST, 1, CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        Check(tier1.Card.Id == "CATA_565t", "Priest vs Shaman Herald resolves the opponent's Shaman Soldier");
+        Kill(g, tier1);
+        p[HeraldRules.Progress] = 4;
+        PlayEntity(g, p, Add(p, "CORE_CATA_002"));
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "Calia Menethil resummons the dead tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 6. Gigafin swallows a Soldier and releases it at the tier it was eaten at (CaptureFrom/ApplyCapturedTier).
+        g = New(CardClass.MAGE, 1, CardClass.SHAMAN); var enemy = g.Player2;
+        enemy[HeraldRules.Progress] = 2;
+        var swallowed = Herald(g, enemy);
+        enemy[HeraldRules.Progress] = 4;
+        var fin = (Minion)Play(g, g.Player1, "TSC_962");
+        Check(swallowed.Zone.Type != Zone.PLAY, "Gigafin swallows the enemy Soldier");
+        Kill(g, fin); g.DeathProcessingAndAuraUpdate();
+        var released = enemy.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(released.AttackDamage == 2 && released.BaseHealth == 4 && released.Cost == 2 && released[HeraldRules.RealizedFactor] == 2,
+            "Gigafin releases the swallowed tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+
+        // 7. Kel'Thuzad's task preserves Soldier tier alongside fresh non-Soldier summons.
+        g = New(CardClass.SHAMAN); p = g.Player1; p[HeraldRules.Progress] = 2;
+        tier1 = Herald(g, p);
+        Kill(g, tier1);
+        var taka = Summon(p, "DINO_430");
+        PayloadRules.StoreCard(taka, 1, Cards.FromId("CS2_171"),
+            PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.Resummon);
+        Kill(g, taka);
+        Check(PayloadRules.Entries(taka, 1).Length == 1, "Taka retains its stored Beast in the graveyard");
+        p[HeraldRules.Progress] = 4;
+        SabberStoneCore.Tasks.ComplexTask.SummonAllFriendlyDiedThisTurn()
+            .Process(g, p, p.Hero, null, new TaskStack());
+        g.DeathProcessingAndAuraUpdate();
+        back = p.BoardZone.Single(x => x.Card.Id == "CATA_565t");
+        Check(back.AttackDamage == 2 && back.BaseHealth == 4 && back.Cost == 2 && back[HeraldRules.RealizedFactor] == 2,
+            "SummonAllFriendlyDiedThisTurn resummons the tier 1 Soldier at 2-Cost 2/4 even at Herald tier 2");
+        var freshTaka = p.BoardZone.Single(x => x.Card.IsSameCardAs(taka.Card));
+        Check(PayloadRules.Entries(freshTaka, 1).Length == 0 && freshTaka[GameTag.DISPLAYED_CREATOR] == 0,
+            "SummonAllFriendlyDiedThisTurn resummons Taka without its stored Beast or a displayed creator tag");
+    }
+
+    private static void WildResummons()
+    {
+        var g = New(CardClass.PRIEST, opponent: CardClass.SHAMAN); var p = g.Player1;
+        p[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, p);
+        Kill(g, soldier);
+        p[HeraldRules.Progress] = 4;
+        var servitude = Add(p, "ICC_213");
+        Generic.CreateChoiceCards(p, p.Hero, null, ChoiceType.GENERAL, ChoiceAction.HAND,
+            new[] { Cards.FromId("CS2_182") }, null);
+        int pending = p.Choice.Choices.Single();
+        new EffectContext(g, p.Id, p.Hero.Id).CastSpell(servitude.Id, HistoryCastKind.Effect);
+        Check(p.Choice.Choices.Single() == pending && p.Choice.NextChoice?.SourceId == servitude.Id,
+            "Eternal Servitude queues its offer behind the pending choice");
+        var offer = g.IdEntityDic[p.Choice.NextChoice.Choices.Single()];
+        Check(offer.Card.IsSameCardAs(soldier.Card) && offer.Cost == 2 && offer[HeraldRules.RealizedFactor] == 2,
+            "Eternal Servitude's queued Soldier offer has its death tier");
+        Check(g.Process(ChooseTask.Pick(p, pending)) && g.Process(ChooseTask.Pick(p, offer.Id)),
+            "Eternal Servitude picks the Soldier offer");
+        var risen = p.BoardZone.Single();
+        Check(risen.Id == offer.Id && risen.AttackDamage == 2 && risen.BaseHealth == 4 && risen.Cost == 2,
+            "Eternal Servitude summons the tier 1 Soldier at 2-Cost 2/4");
+
+        g = New(CardClass.PRIEST, opponent: CardClass.SHAMAN); p = g.Player1;
+        p[HeraldRules.Progress] = 2;
+        soldier = Herald(g, p);
+        Kill(g, soldier);
+        p[HeraldRules.Progress] = 4;
+        Play(g, p, "LOOT_507");
+        risen = p.BoardZone.Single();
+        Check(risen.Card.IsSameCardAs(soldier.Card) && risen.AttackDamage == 2 && risen.BaseHealth == 4
+            && risen.Cost == 2 && risen[HeraldRules.RealizedFactor] == 2,
+            "Diamond Spellstone summons the tier 1 Soldier at 2-Cost 2/4");
+    }
+
+    private static void ResummonsAfterCheatDeath()
+    {
+        var g = New(CardClass.DEATHKNIGHT); var p = g.Player1;
+        Play(g, p, "LOOT_204");
+        p[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, p);
+        End(g);
+        Kill(g, soldier);
+        Check(soldier.Zone == p.HandZone && soldier[HeraldRules.RealizedFactor] == 0,
+            "Cheat Death returns the Soldier to hand and resets its factor");
+        End(g);
+        p[HeraldRules.Progress] = 4;
+
+        var clone = g.CloneExact(history: true);
+        var restored = Game.LoadSnapshot(g.SaveSnapshot());
+        foreach (var (game, spell) in new[] {
+            (g, "ICC_213"), (clone, "LOOT_507"),
+            (restored, "TLC_818"), (g.CloneExact(history: true), "TIME_616"),
+            (g.CloneExact(history: true), "BRM_017")
+        })
+        {
+            var death = game.HistoryFacts.Query.Deaths().Single();
+            Check(death.EntityId == soldier.Id && death.HeraldFactor == 2 && HeraldRules.TierCost(death) == 2,
+                $"{spell} reads tier 1 from the death fact after Cheat Death");
+            var owner = game.Player1;
+            if (spell == "TLC_818")
+            {
+                Play(game, owner, "LOOT_204");
+                var returned = Summon(owner, "CS2_171");
+                End(game);
+                Kill(game, returned);
+                Check(returned.Zone == owner.HandZone && game.HistoryFacts.Query.Deaths().Any(d => d.EntityId == returned.Id),
+                    "Cheat Death returns a 1-Cost non-Soldier and still records its death");
+                End(game);
+                Kill(game, Summon(owner, "CS2_127"));
+            }
+            Play(game, owner, spell);
+            if (spell == "ICC_213")
+                Check(game.Process(ChooseTask.Pick(owner, owner.Choice.Choices.Single())), "Eternal Servitude picks the Soldier");
+            if (spell == "TLC_818")
+                Check(owner.BoardZone.Count == 2 && owner.BoardZone.Any(m => m.Card.Id == "CS2_127" && m[GameTag.REBORN] == 1)
+                    && owner.HandZone.Any(m => m.Card.Id == "CS2_171"),
+                    "Resuscitate raises the graveyard non-Soldier and excludes the non-Soldier returned by Cheat Death");
+            var risen = owner.BoardZone.Single(x => x.Card.IsSameCardAs(soldier.Card));
+            Check(risen.Card.IsSameCardAs(soldier.Card) && risen.Cost == 2 && risen.AttackDamage == 2
+                && risen.BaseHealth == 2 && risen[HeraldRules.RealizedFactor] == 2,
+                $"{spell} summons the tier 1 Soldier at 2-Cost 2/2 after Cheat Death");
+        }
+    }
+
+    private static void DeathCopiesAfterCheatDeath()
+    {
+        foreach (var (cardId, name) in new[] {
+            ("CS2_038", "Ancestral Spirit"), ("ICC_257", "Corpse Raiser"), ("TIME_620", "Untimely Death")
+        })
+        {
+            var g = New(CardClass.SHAMAN); var p = g.Player1;
+            Play(g, p, "LOOT_204");
+            p[HeraldRules.Progress] = 2;
+            var soldier = Herald(g, p);
+            if (cardId != "TIME_620") Play(g, p, cardId, soldier);
+
+            p[HeraldRules.Progress] = 4;
+            End(g);
+            if (cardId == "TIME_620")
+            {
+                // Untimely Death is deferred. Exercise its pending continuation in the death pass.
+                var secret = Entity.FromCard(p, Cards.FromId(cardId), zone: p.SecretZone);
+                secret[LifecycleRules.DeathContinuationTarget] = soldier.Id;
+            }
+            Kill(g, soldier);
+            Check(soldier.Zone == p.HandZone && soldier[HeraldRules.RealizedFactor] == 0,
+                $"Cheat Death returns the Soldier to hand and resets its factor in the {name} case");
+            var copy = p.BoardZone.Single(m => m.Card.IsSameCardAs(soldier.Card));
+            var history = g.HistoryFacts.Query;
+            Check(history.LatestHandEntry(soldier.Id).Sequence < history.Summons().Single(m => m.EntityId == copy.Id).Sequence,
+                $"Cheat Death resolves before {name} resummons the Soldier");
+            Check(copy.Id != soldier.Id && copy.Cost == 2 && copy.AttackDamage == 2 && copy.Health == 4
+                && copy[HeraldRules.RealizedFactor] == 2,
+                $"{name} restores the Tier 1, 2-Cost 2/4 Soldier after Cheat Death at controller Tier 2");
+        }
+    }
+
+    private static void RebornAfterCheatDeath()
+    {
+        var g = New(CardClass.DEATHKNIGHT); var p = g.Player1;
+        Play(g, p, "LOOT_204");
+        p[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, p);
+        soldier[GameTag.REBORN] = 1;
+        p[HeraldRules.Progress] = 4;
+        End(g);
+        Kill(g, soldier);
+        Check(soldier.Zone == p.HandZone && soldier[HeraldRules.RealizedFactor] == 0,
+            "Cheat Death resets the original Soldier before Reborn");
+        var reborn = p.BoardZone.Single();
+        Check(reborn.Id != soldier.Id && reborn.Card.IsSameCardAs(soldier.Card) && reborn[GameTag.HAS_BEEN_REBORN] == 1
+            && reborn[HeraldRules.RealizedFactor] == 2 && reborn.Cost == 2 && reborn.AttackDamage == 2
+            && reborn.BaseHealth == 2 && reborn.Health == 1, "Reborn restores the Soldier as a tier 1, 2-Cost 2/1");
+
+        End(g);
+        PlayEntity(g, p, soldier);
+        Kill(g, soldier);
+        Check(g.HistoryFacts.Query.Deaths().Where(d => d.EntityId == soldier.Id).Select(d => d.HeraldFactor)
+            .SequenceEqual(new[] { 2, 4 }), "the same Soldier dies again at tier 2 after being replayed");
+        Play(g, p, "CAP_806");
+        var raised = p.BoardZone.Single(m => m.Id != reborn.Id && m.Card.IsSameCardAs(soldier.Card));
+        Check(raised.Cost == 2 && raised.AttackDamage == 2 && raised.Health == 2 && raised[HeraldRules.RealizedFactor] == 2,
+            "Raith van Geist uses the death that produced the Reborn Soldier");
+    }
+
+    private static void ReincarnateAfterCheatDeath()
+    {
+        var g = New(CardClass.SHAMAN); var p = g.Player1;
+        Play(g, p, "LOOT_204");
+        p[HeraldRules.Progress] = 2;
+        var soldier = Herald(g, p);
+        p[HeraldRules.Progress] = 4;
+        End(g);
+        Play(g, p.Opponent, "FP1_025", soldier);
+        Check(soldier.Zone == p.HandZone && soldier[HeraldRules.RealizedFactor] == 0,
+            "Cheat Death returns Reincarnate's target to hand and resets its tier");
+        var returned = p.BoardZone.Single();
+        Check(returned.Id != soldier.Id && returned.Card.IsSameCardAs(soldier.Card) && returned.Cost == 2
+            && returned.AttackDamage == 2 && returned.Health == 4 && returned[HeraldRules.RealizedFactor] == 2,
+            "Reincarnate restores the Soldier at its original 2-Cost 2/4 tier");
     }
 
     private static void Boundaries()
