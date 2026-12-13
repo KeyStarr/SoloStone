@@ -141,7 +141,7 @@ public sealed partial class LocalProfile
         if (receipt.HeroSkinId != null) GrantHeroSkin(next, receipt.HeroSkinId);
         next.Achievements.Unlocks.Add(new LocalAchievementUnlock { Id = id, CatalogVersion = LocalAchievementCatalog.Version,
             UnlockedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), MatchId = match?.Id,
-            Provenance = provenance, Witness = witness });
+            Provenance = provenance, Witness = witness, Unclaimed = provenance != "Creation" });
         next.Achievements.Grants.Add(Copy(receipt));
         if (match != null) match.AchievementGrants.Add(Copy(receipt));
         return true;
@@ -169,7 +169,15 @@ public sealed partial class LocalProfile
         }
         // Sandbox All decks grants what buying the decks would (Purchase reconciles the collection achievement too); like
         // All cards, a satisfied collection achievement is granted silently at creation.
-        if (options.AllCards || options.AllDecks) { ReconcileCollectionAchievement(next); next.PendingNonMatchAchievementNoticeId = null; }
+        if (options.AllCards || options.AllDecks)
+        {
+            ReconcileCollectionAchievement(next);
+            if (next.PendingNonMatchAchievementNoticeId != null)
+            {
+                next.Achievements.Unlocks.Single(row => row.Id == next.PendingNonMatchAchievementNoticeId).Unclaimed = false;
+                next.PendingNonMatchAchievementNoticeId = null;
+            }
+        }
     }
 
     internal static void ReconcileCollectionAchievement(LocalProfileData next)
@@ -238,7 +246,7 @@ public sealed partial class LocalProfile
         if (ids.Count == 0) return;
         string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         foreach (string id in ids)
-            next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc });
+            next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
     }
 
     private static List<string> UnclaimedMonsterHuntFeats(LocalProfileData profile, LocalRunSlot slot)
@@ -270,7 +278,27 @@ public sealed partial class LocalProfile
         if (ids.Count == 0) return;
         string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         foreach (string id in ids)
-            next.MonsterHuntFeatUnlocks.Add(new LocalMonsterHuntFeatUnlock { Id = id, UnlockedUtc = utc });
+            next.MonsterHuntFeatUnlocks.Add(new LocalMonsterHuntFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+    }
+
+    internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
+        + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed)
+        + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed);
+
+    // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
+    internal bool ClaimFeat(string id)
+    {
+        if (data.PackRevealPending || data.Pending != null) return false;
+        var next = Snapshot();
+        var regular = next.Achievements.Unlocks.SingleOrDefault(row => row.Id == id);
+        var dungeon = next.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var hunt = next.MonsterHuntFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        if (regular?.Unclaimed == true) regular.Unclaimed = false;
+        else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
+        else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
+        else return false;
+        Commit(next);
+        return true;
     }
 
     // An absent optional queue adopts only an old still-pending receipt, never acknowledged history.
@@ -295,13 +323,25 @@ public sealed partial class LocalProfile
 
     internal bool HasPendingAchievementToast(string matchId) => AchievementToastIds(data).Contains(matchId);
 
-    internal bool AcknowledgeAchievementToast(string matchId)
+    // A match can award several feats. Resume at the first one whose own toast never finished.
+    internal LocalAchievementGrantReceipt NextAchievementToast(string matchId)
+    {
+        if (!HasPendingAchievementToast(matchId)) return null;
+        var unlock = data.Achievements.Unlocks.FirstOrDefault(row => row.MatchId == matchId && !row.ToastShown);
+        return unlock == null ? null : Copy(data.Achievements.Grants.Single(row => row.AchievementId == unlock.Id));
+    }
+
+    internal bool AcknowledgeAchievementToast(string matchId, string featId)
     {
         if (!data.Matches.Any(row => row.Id == matchId && row.AchievementGrants.Count > 0))
             throw new InvalidOperationException("Unknown match achievement acknowledgement.");
         if (!HasPendingAchievementToast(matchId)) return false;
         var next = Snapshot();
-        next.PendingAchievementToastMatchIds.Remove(matchId);
+        var unlock = next.Achievements.Unlocks.FirstOrDefault(row => row.MatchId == matchId && !row.ToastShown);
+        if (unlock == null || unlock.Id != featId) return false;
+        unlock.ToastShown = true;
+        if (!next.Achievements.Unlocks.Any(row => row.MatchId == matchId && !row.ToastShown))
+            next.PendingAchievementToastMatchIds.Remove(matchId);
         Commit(next);
         return true;
     }
@@ -428,7 +468,8 @@ public sealed partial class LocalProfile
         if (toastIds.Length > LocalAchievementCatalog.All.Count
             || toastIds.Distinct(StringComparer.Ordinal).Count() != toastIds.Length
             || toastIds.Any(id => string.IsNullOrEmpty(id)
-                || !profile.Matches.Any(match => match.Id == id && match.AchievementGrants?.Count > 0)))
+                || !profile.Matches.Any(match => match.Id == id && match.AchievementGrants?.Count > 0)
+                || !state.Unlocks.Any(row => row.MatchId == id && !row.ToastShown)))
             throw new InvalidOperationException("Invalid pending achievement toast queue.");
         ValidateAchievementCareer(state.Career);
         foreach (var match in profile.Matches.Concat(profile.Pending == null ? Enumerable.Empty<LocalMatchRecord>() : new[] { profile.Pending }))
@@ -643,7 +684,7 @@ public sealed partial class LocalProfile
     };
     private static LocalAchievementUnlock Copy(LocalAchievementUnlock row) => row == null ? null : new LocalAchievementUnlock {
         Id = row.Id, CatalogVersion = row.CatalogVersion, UnlockedUtc = row.UnlockedUtc, MatchId = row.MatchId,
-        Provenance = row.Provenance, Witness = Copy(row.Witness)
+        Provenance = row.Provenance, Witness = Copy(row.Witness), Unclaimed = row.Unclaimed, ToastShown = row.ToastShown
     };
     private static LocalAchievementGrantReceipt Copy(LocalAchievementGrantReceipt row) => row == null ? null : new LocalAchievementGrantReceipt {
         AchievementId = row.AchievementId, CatalogVersion = row.CatalogVersion, Gold = row.Gold, Dust = row.Dust,

@@ -63,6 +63,7 @@ internal static class NativeDeckRecord
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
     internal static bool Visible => clone != null && clone.activeInHierarchy && placed;
+    internal static Component NameOf(DeckPickerTrayDisplay tray) => NameField?.GetValue(tray) as Component;
 
     // tray: the picker NativeUIProbe.BindPicker found this frame (null outside TOURNAMENT).
     internal static void Update(DeckPickerTrayDisplay tray)
@@ -95,7 +96,8 @@ internal static class NativeDeckRecord
         LocalProfile profile = LocalLadder.Profile;
         if (key == null || profile == null) { deckKey = ""; Hide("no deck"); return; }
         deckKey = key;
-        var name = NameField?.GetValue(tray) as Component;
+        bool phone = UniversalInputManager.UsePhoneUI;
+        var name = phone ? NativePhonePicker.ReadyName(tray) : NameOf(tray);
         if (name == null || !name.gameObject.activeInHierarchy) { Hide("no anchor"); return; }
 
         // Cheap per-frame part: the record (re-folded only when the profile, its match count or the deck changes) and the inputs signature.
@@ -122,6 +124,7 @@ internal static class NativeDeckRecord
             relabel = false; shown = text; relabels++;
             ProfileFormKit.SetText(cloneText, text);
             ProfileFormKit.UpdateNow(cloneText);
+            if (phone) NativeUiTree.MountInRenderPass(clone, name);
         }
         decidedPlaced = Place(tray, name);
         if (!decidedPlaced) { placeFailures++; HideClone(); return; }
@@ -219,7 +222,7 @@ internal static class NativeDeckRecord
         lastAnchor = lastRect = null; decided = false; decidedPlaced = false;
     }
 
-    private static Camera CameraOf(GameObject go) => go == null ? null : CameraUtils.FindFirstByLayerMask(1 << go.layer);
+    private static Camera CameraOf(GameObject go) => NativeUiTree.CameraOf(go);
 
     // Screen rect of a control (colliders), bottom-left origin; null when missing, inactive or without bounds.
     private static DeckRect? RectOf(object control)
@@ -230,13 +233,6 @@ internal static class NativeDeckRecord
         if (camera == null) return null;
         Rect rect = NativeRematchUI.ScreenRect(camera, go);
         return rect.height > 0 && rect.width > 0 ? new DeckRect(rect.x, rect.y, rect.width, rect.height) : (DeckRect?)null;
-    }
-
-    // Particles, trails and lines are effects, not art: their bounds are huge and mostly empty. (The particle module is not referenced.)
-    private static bool IsEffect(Renderer renderer)
-    {
-        string type = renderer.GetType().Name;
-        return type.StartsWith("ParticleSystem", StringComparison.Ordinal) || type == "TrailRenderer" || type == "LineRenderer";
     }
 
     // An animated hero skin draws its portrait on a render-texture quad much larger than the frame it sits in (live 2026-11-10, Turalyon
@@ -266,7 +262,7 @@ internal static class NativeDeckRecord
         Bounds? union = null;
         foreach (var renderer in go.GetComponentsInChildren<Renderer>(false))
         {
-            if (renderer == null || !renderer.enabled || IsEffect(renderer) || InsideRenderTextureFrame(renderer, go)) continue;
+            if (renderer == null || !renderer.enabled || DeckLayout.IsEffect(renderer) || InsideRenderTextureFrame(renderer, go)) continue;
             if (clone != null && renderer.transform.IsChildOf(clone.transform)) continue;
             if (renderer.bounds.size.sqrMagnitude <= 0) continue;
             if (union.HasValue) { var b = union.Value; b.Encapsulate(renderer.bounds); union = b; } else union = renderer.bounds;
@@ -275,11 +271,14 @@ internal static class NativeDeckRecord
         return rect.HasValue && rect.Value.width > 0 && rect.Value.height > 0 ? new DeckRect(rect.Value.x, rect.Value.y, rect.Value.width, rect.Value.height) : (DeckRect?)null;
     }
 
-    private static DeckRect? TextRect(Component text)
+    internal static DeckRect? TextRect(Component text)
     {
         Bounds? bounds = ProfileFormKit.RenderedBounds(text, true);
         Camera camera = CameraOf(text.gameObject);
-        Rect? rect = bounds.HasValue && camera != null ? ProfileFormKit.ScreenRect(bounds.Value, camera) : null;
+        var pass = NativeUiTree.PhoneRenderPassOf(text.gameObject);
+        Rect? rect = bounds.HasValue && camera != null
+            ? ReferenceEquals(pass, null) ? ProfileFormKit.ScreenRect(bounds.Value, camera) : DeckLayout.Project(bounds.Value, camera, pass: pass)
+            : null;
         return rect.HasValue && rect.Value.width > 0 && rect.Value.height > 0 ? new DeckRect(rect.Value.x, rect.Value.y, rect.Value.width, rect.Value.height) : (DeckRect?)null;
     }
 
@@ -288,11 +287,15 @@ internal static class NativeDeckRecord
     private static List<KeyValuePair<string, DeckRect>> Obstacles(DeckPickerTrayDisplay tray)
     {
         var all = new List<KeyValuePair<string, DeckRect>>();
+        bool phone = UniversalInputManager.UsePhoneUI;
         foreach (var control in ControlList(tray))
         {
+            if (phone && control.Name != "play" && control.Name != "back" && control.Name != "collection" &&
+                control.Name != "guide" && control.Name != "rematch") continue;
             DeckRect? rect = control.Art ? ArtRectOf(control.Target) : RectOf(control.Target);
             if (rect.HasValue) all.Add(new KeyValuePair<string, DeckRect>(control.Name, rect.Value));
         }
+        if (phone) return all;   // The deck grid is behind the details popup.
         foreach (var deckBox in UnityEngine.Object.FindObjectsByType<CollectionDeckBoxVisual>(FindObjectsSortMode.None))
         {
             DeckRect? rect = RectOf(deckBox);
@@ -313,6 +316,8 @@ internal static class NativeDeckRecord
         if (camera == null || anchor == null || mine == null) { slot = 0; reason = "bounds unknown"; return false; }
         lastAnchor = anchor;
         var obstacles = Obstacles(tray);
+        if (UniversalInputManager.UsePhoneUI)
+            return PlacePhone(tray, name, camera, anchor.Value, mine.Value, obstacles);
         DeckRect? target = DeckRecordLayout.Place(anchor.Value, mine.Value.Width, mine.Value.Height, Screen.width, Screen.height,
             obstacles.Select(pair => pair.Value), out int step);
         if (target == null)
@@ -336,6 +341,30 @@ internal static class NativeDeckRecord
         if (now.HasValue && obstacles.Any(pair => OptionsPaceLayout.Overlap(now.Value, pair.Value)))
             throw new InvalidOperationException("deck record overlaps " + string.Join("/", obstacles.Where(pair => OptionsPaceLayout.Overlap(now.Value, pair.Value)).Select(pair => pair.Key)));
         slot = step; placed = true; lastRect = now;
+        return true;
+    }
+
+    private static bool PlacePhone(DeckPickerTrayDisplay tray, Component name, Camera camera, DeckRect title, DeckRect mine,
+        List<KeyValuePair<string, DeckRect>> obstacles)
+    {
+        reason = "no free details slot"; slot = 0;
+        if (!NativePhonePicker.Slots(tray, name, out DeckRect area, out _, out _)) return false;
+        float scale = Mathf.Min(1, area.Width / mine.Width, area.Height / mine.Height) * .96f;
+        clone.transform.localScale *= scale;
+        var resized = TextRect(cloneText);
+        if (resized == null) return false;
+        mine = resized.Value;
+        float center = Mathf.Clamp(title.X + title.Width / 2, area.X + mine.Width / 2, area.X + area.Width - mine.Width / 2);
+        NativeUiTree.MoveOnScreen(clone.transform, camera, NativeUiTree.PhoneRenderPassOf(name.gameObject),
+            new Vector2(mine.X + mine.Width / 2, mine.Y + mine.Height / 2), new Vector2(center, area.Y + area.Height / 2));
+        lastRect = TextRect(cloneText);
+        bool sliding = NativePhonePicker.IsSliding(tray);
+        bool usedCache = NativePhonePicker.UsedCachedSlots;
+        if (!lastRect.HasValue || !PhonePickerLayout.Contains(area, lastRect.Value) ||
+            obstacles.Any(pair => (!sliding || (pair.Key != "back" && pair.Key != "collection"))
+                && (!usedCache || pair.Key != "play")
+                && OptionsPaceLayout.Overlap(lastRect.Value, pair.Value))) return false;
+        slot = DeckRecordLayout.Below; placed = true;
         return true;
     }
     private static string Fmt(DeckRect r) => "[" + (int)r.X + "," + (int)r.Y + "," + (int)r.Width + "," + (int)r.Height + "]";

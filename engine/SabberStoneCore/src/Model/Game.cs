@@ -1591,6 +1591,12 @@ namespace SabberStoneCore.Model
 					[GameTag.HAS_BEEN_REBORN] = 1
 				}, rebornFrom: source.Id);
 				PayloadRules.CopyState(source, minion, resummon: true);
+				if (HeraldRules.IsSoldier(source.Card))
+				{
+					var death = HistoryFacts.Query.Deaths().LastOrDefault(f => f.EntityId == source.Id);
+					if (death != null) HeraldRules.PreserveTier(death, minion);
+					else HeraldRules.PreserveTier(source, minion);
+				}
 				if (DarkGiftRebirths.TryGetValue(source.Id, out var gifts))
                     DarkGifts.RestoreRebirth(minion, gifts, source);
                 else minion.Damage = Math.Max(0, minion.BaseHealth - 1);

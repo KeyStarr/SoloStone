@@ -37,17 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Legacy
                 card.Power = new Power { PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsRace(Race.PIRATE)) };
                 card.Implemented = true;
             });
-            register(47516, "GIL_655", card => {
-                card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
-                    TriggerSource = TriggerSource.MINIONS,
-                    SingleTask = new AddEnchantmentTask("GIL_655e", EntityType.SOURCE)
-                } };
-                card.Implemented = true;
-            });
-            register(49484, "GIL_655e", card => {
-                card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1)) };
-                card.Implemented = true;
-            });
 
             // King of Beasts (Bristlesnarl's deck).
             register(2014, "GVG_046", card => {

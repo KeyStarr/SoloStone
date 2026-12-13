@@ -210,6 +210,9 @@ public sealed class LocalDungeonRunFeatUnlock
 {
     public string Id;
     public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
     public bool Shown;
 }
 
@@ -217,6 +220,9 @@ public sealed class LocalMonsterHuntFeatUnlock
 {
     public string Id;
     public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
     public bool Shown;
 }
 
@@ -233,8 +239,13 @@ public sealed class LocalAchievementUnlock
     public string Id;
     public int CatalogVersion;
     public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
     public string MatchId;
     public string Provenance;
+    public bool ToastShown;
+    public bool ShouldSerializeToastShown() => ToastShown;
     public LocalAchievementWitnessRecord Witness;
 }
 

@@ -264,10 +264,9 @@ namespace SabberStoneCore.Model.Entities
 					}
 				}
 
-				// 3. Lastly apply Adaptive Cost Effect (e.g. Giants)
-				c = AttributeArithmetic.Clamp(wide);
+				// Finish the external aura layer before applying the card's adaptive cost (e.g. Giants).
+				c = AttributeArithmetic.Clamp(Math.Min(wide, cap));
 				c = GeneratedDefinitionRules.ApplyAdaptive(_adaptiveCostEffect, c);
-				c = Math.Min(c, cap);
 
                 // Overlay evaluation must not overwrite HEAD's permanent cache (notably SET auras).
                 if (cache)

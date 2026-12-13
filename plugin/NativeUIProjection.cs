@@ -82,11 +82,31 @@ internal static class NativeUIProjection
             profile.SetFavoriteHeroSkin(heroClass, favorite ? id : heroClass);
     }
 
-    internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets) => sets.Where(set => LocalCardCatalog.InActiveMetaSet(set) || (set == 1646 && LocalDecks.ClassicCards.Value.Length != 0) || LocalDecks.WildCards.Value.Any(c => (int)c.Set == set)).Distinct();
-    // A window admission can belong to an otherwise inactive set (M.O.T.H.E.R. in BE).
-    // Expose that set only for owned, admitted grants; card admission still governs its contents.
+    // InActiveMetaSet includes historical Wild sets and excludes unreleased expansions.
+    internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets) =>
+        sets.Distinct().Where(set => LocalCardCatalog.InActiveMetaSet(set)
+            || (set == 1646 && LocalDecks.ClassicCards.Value.Length != 0));
+    // A window admission can belong to an otherwise inactive set (M.O.T.H.E.R. in BE). #517: exposing that set made the
+    // client treat the unreleased expansion as a displayable Standard set and list its collectible cards as unowned.
+    // An owned admitted grant instead presents under EVENT (NativeGrantOnlyCardSet), like its sibling admissions, so an
+    // unreleased meta set never becomes displayable, in any collection or crafting filter.
     internal static IEnumerable<int> DisplayableSetIds(IEnumerable<int> sets, IEnumerable<LocalCardCount> owned) =>
-        DisplayableSetIds(sets.Concat(LocalDecks.ClassicCards.Value.Select(c => (int)c.Set)).Concat(LocalDecks.WildCards.Value.Select(c => (int)c.Set))).Concat(OwnedGrantOnlyIds(owned).Select(id => (int)SabberStoneCore.Model.Cards.FromId(id).Set)).Distinct();
+        DisplayableSetIds(sets.Concat(LocalDecks.ClassicCards.Value.Select(c => (int)c.Set))
+            .Concat(LocalDecks.WildCards.Value.Select(c => (int)c.Set)))
+            .Concat(OwnedGrantOnlyIds(owned).Select(id => GrantPresentationSet((int)SabberStoneCore.Model.Cards.FromId(id).Set)))
+            .Distinct();
+    // The set an owned admitted grant-only card presents under: EVENT when its own set is an unreleased meta set
+    // (where retail would place the card only once the expansion is live), otherwise its own, already displayable set.
+    internal static int GrantPresentationSet(int engineSet) =>
+        LocalCardCatalog.IsUnreleasedMetaSet(engineSet) ? NativeEventSet : engineSet;
+    // #517: the native set answer for one card: EVENT for an owned, admitted grant-only card of an unreleased meta set
+    // (M.O.T.H.E.R. in BE), null to keep the client's own answer. NativeFormatWild applies it beside the INVALID
+    // fallback. Not memoized: only unreleased-set cards reach the ownership check, and the owned-grant answer follows
+    // the profile bound before the probe activates.
+    internal static int? NativeGrantOnlyCardSet(bool active, LocalProfile profile, string cardId, int nativeSet) =>
+        active && cardId != null && nativeSet != 0 && LocalCardCatalog.IsUnreleasedMetaSet(nativeSet)
+            && AdmittedGrantOnly(cardId) && profile != null && profile.TotalOwnedCount(cardId) > 0
+            ? (int?)GrantPresentationSet(nativeSet) : null;
     internal static IReadOnlyDictionary<string, int> CoreGrantCounts(IReadOnlyDictionary<string, int> owned,
         Func<string, int> nativeCount)
     {

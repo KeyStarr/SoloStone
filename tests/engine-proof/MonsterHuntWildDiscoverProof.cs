@@ -80,7 +80,8 @@ internal static partial class MonsterHuntHeroesProof
     {
         foreach (var (id, filter) in new (string, Func<IPlayable, bool>)[] {
             ("CFM_649", c => c.Card.Class is CardClass.MAGE or CardClass.PRIEST or CardClass.WARLOCK),
-            ("UNG_856", c => c.Card.Class == CardClass.WARRIOR),
+            // Multi-class offers such as CATA_722 use a class mask and have no single printed class.
+            ("UNG_856", c => Cards.RandomPool(c.Game, PoolDestination.Hand).InClass(c.Card, CardClass.WARRIOR)),
             ("CFM_940", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),
             ("UNG_072", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),
             ("OG_072", c => c.Card[GameTag.DEATHRATTLE] == 1)

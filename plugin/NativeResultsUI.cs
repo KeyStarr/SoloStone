@@ -211,11 +211,13 @@ internal static class NativeResultsUI
             AccessTools.Property(continueText.GetType(), "Text").SetValue(continueText, GameStrings.Get("GLOBAL_CLICK_TO_CONTINUE"), null);
             ((Component)continueText).gameObject.SetActive(false);
             ((Component)Get(__instance, "m_noGoldRewardText")).gameObject.SetActive(false);
-            inputCamera = CameraUtils.FindFirstByLayerMask(1 << 19);
+            bool phone = UniversalInputManager.UsePhoneUI;
+            if (phone) SetLayer(__instance.m_hitbox.gameObject);
+            inputCamera = phone ? NativeUiTree.CameraOf(__instance.m_hitbox.gameObject) : CameraUtils.FindFirstByLayerMask(1 << 19);
             // Balance only our registration; existing scene registrations remain scene-owned.
             cameraAdded = inputCamera != null && !((System.Collections.IList)Get(PegUI.Get(), "m_UICams")).Contains(inputCamera);
             if (cameraAdded) PegUI.Get().AddInputCamera(inputCamera);
-            SetLayer(__instance.m_hitbox.gameObject);
+            if (!phone) SetLayer(__instance.m_hitbox.gameObject);
             SetLayer(((Component)continueText).gameObject);
             Set(__instance, "m_screenEffectsHandle", new ScreenEffectsHandle(__instance));
         }

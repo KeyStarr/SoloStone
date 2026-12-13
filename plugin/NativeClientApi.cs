@@ -147,6 +147,12 @@ internal static class NativeClientApi
             && ctor.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameters) ? ctor : null;
     }
 
+    // The standard GOLD initializer refuses while virtual currency is off outside the shop.
+    internal static RewardItemDataModel CurrencyReward(RewardItemType type, int quantity) =>
+        new RewardItemDataModel { ItemType = type, Quantity = quantity,
+            Currency = new PriceDataModel { Currency = RewardUtils.RewardItemTypeToCurrencyType(type), Amount = quantity,
+                DisplayText = quantity.ToString() } };
+
     internal static bool InitializeReward(RewardItemDataModel item, TAG_RARITY rarity, TAG_PREMIUM premium, out string reason)
     {
         object[] args = Updated(reward.Value, 4) ? new object[] { item, rarity, premium, 0, null } : new object[] { item, rarity, premium, null };

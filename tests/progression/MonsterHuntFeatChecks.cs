@@ -63,6 +63,9 @@ internal static class MonsterHuntFeatChecks
         {
             int points = MonsterHuntAchievements.Feats().Sum(feat => feat.Points);
             var feats = LocalAchievementFeats.Create(reopened.Achievements, reopened.FeatsSnapshot());
+            Check(feats.Stats.Unclaimed == 8 && reopened.ClaimFeat(shaw) && reopened.UnclaimedFeatCount == 7
+                && reopened.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie,
+                "Claiming a Monster Hunt feat must leave other notices intact.");
             Check(feats.Categories.Count == 5 && feats.Categories.Select(category => category.RetailIcon).Distinct().Count() == 5,
                 "Each feat category has its own slot in the native Journal");
             Check(Earned(reopened).Count == 8 && reopened.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie &&

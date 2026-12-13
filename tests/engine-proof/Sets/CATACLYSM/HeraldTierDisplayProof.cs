@@ -14,9 +14,9 @@ internal static class HeraldTierDisplayProof
     internal static void Run()
     {
         Lean_VariantOfCount();
-        Unpinned_ResummonTakesCurrentTier();
+        Pinned_ResummonKeepsOriginalTier();
         SilenceReturnsPrintedCounter();
-        Console.WriteLine("PASS Herald tier display: tiered cards, variant 0,1,0,1,2 by count (not stored), resummon at current tier, copy keeps factor");
+        Console.WriteLine("PASS Herald tier display: tiered cards, variant 0,1,0,1,2 by count (not stored), resummon keeps original tier and Cost, copy keeps factor");
     }
 
     // Lean, derived from the "@" texts ("Herald twice/once to upgrade", final), upgrades at 2 and 4 Heralds.
@@ -39,15 +39,16 @@ internal static class HeraldTierDisplayProof
         Check(held[(GameTag)955] == 0, "the engine stores no text variant");
     }
 
-    // UNPINNED rule (coordinator, from wiki Herald: upgrades apply only after the Soldier is summoned; Herald cards generated
-    // mid-game take the current count): a Soldier entering the board takes its controller's tier at that moment, a resummon
-    // (Ectoplasm, Deathrattle) included; a copy keeps its source's realized factor. Lean until a retail trace pins it.
-    private static void Unpinned_ResummonTakesCurrentTier()
+    // PINNED rule (retail build 258741, trace wild-b258741-692a7d11.xml, #192): a resummoned Soldier keeps its original
+    // Herald tier and Cost — the Ectoplasm carries the captured RealizedFactor — never re-scaling to the controller's
+    // current tier. A copy keeps its source's realized factor too.
+    private static void Pinned_ResummonKeepsOriginalTier()
     {
         var g = HeraldProof.New(CardClass.WARRIOR); var p = g.Player1;
         var source = Summon(p, "CS2_182");
         var soldier = HeraldProof.Herald(g, p, source);
-        Check(soldier.BaseHealth == soldier.Card.Health && soldier[HeraldRules.RealizedFactor] == 1, "first Soldier at base tier");
+        Check(soldier.BaseHealth == soldier.Card.Health && soldier.Cost == soldier.Card.Cost && soldier[HeraldRules.RealizedFactor] == 1,
+            "first Soldier at base tier");
         Play(g, p, "CAP_805");
         var ectoplasm = p.HandZone.Single(c => c.Card.Id == "CAP_805t");
         Check(soldier.Zone == p.GraveyardZone, "Slime 'em! destroys the Soldier");
@@ -57,12 +58,12 @@ internal static class HeraldTierDisplayProof
         p.UsedMana = 0;
         PlayEntity(g, p, ectoplasm);
         var back = p.BoardZone.Single(m => m.Card.Id == "CATA_580t");
-        Check(back[HeraldRules.RealizedFactor] == 2 && back.AttackDamage == 2 * back.Card.ATK && back.BaseHealth == 2 * back.Card.Health,
-            "Unpinned lean: the resummoned Soldier comes back at the current tier");
+        Check(back[HeraldRules.RealizedFactor] == 1 && back.AttackDamage == back.Card.ATK && back.BaseHealth == back.Card.Health
+            && back.Cost == soldier.Cost, "the resummoned Soldier keeps its original tier and Cost, not the current tier");
         p[HeraldRules.Progress] = 4;
         var copy = (Minion)Generic.Copy(p, back, back, Zone.PLAY); g.DeathProcessingAndAuraUpdate();
-        Check(copy[HeraldRules.RealizedFactor] == 2 && copy.BaseHealth == back.BaseHealth,
-            "Unpinned lean: a copy keeps its source's factor, not the current tier");
+        Check(copy[HeraldRules.RealizedFactor] == 1 && copy.BaseHealth == back.BaseHealth && copy.Cost == back.Cost,
+            "a copy keeps its source's factor and Cost, not the current tier");
     }
 
     // #275: Silence returns the Soldier to its printed self, so the text counter follows the printed card. The client builds

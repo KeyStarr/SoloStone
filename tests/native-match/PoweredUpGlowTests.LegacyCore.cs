@@ -60,6 +60,43 @@ internal static class PoweredUpInventory
 
 internal static partial class PoweredUpGlowTests
 {
+    [GroupProof("powered-up-dungeon-run", ProofKind.PoweredUp)]
+    internal static void DungeonRunGlows()
+    {
+        var ritual = new Fixture();
+        var devotees = new[] { "OG_131", "OG_096", "OG_188", "OG_301" }.Select(ritual.Draw).ToArray();
+        ritual.Flush();
+        foreach (var card in devotees) ritual.Expected(card, 0, "before any ritual");
+        var beckoner = ritual.Draw("OG_281");
+        var elder = ritual.Draw("OG_286");
+        ritual.Process(PlayCardTask.Any(ritual.Player, beckoner));
+        ritual.Process(PlayCardTask.Any(ritual.Player, elder));
+        foreach (int bonus in new[] { 3, 4 })
+        {
+            ritual.Process(EndTurnTask.Any(ritual.Player));
+            foreach (var card in devotees) ritual.Expected(card, 0, "opponent turn");
+            ritual.Process(EndTurnTask.Any(ritual.Game.Player2));
+            foreach (var card in devotees) ritual.Expected(card, bonus == 4 ? 1 : 0, "C'Thun Attack " + (6 + bonus));
+        }
+
+        string[] elementalIds = { "UNG_021", "UNG_070", "UNG_082", "UNG_208", "UNG_211", "UNG_816", "UNG_847",
+            "GIL_645", "BOT_093", "TRL_311", "TRL_313" };
+        foreach (var group in elementalIds.Chunk(6))
+        {
+            var fixture = new Fixture();
+            var cards = group.Select(fixture.Draw).ToArray();
+            fixture.Process(PlayCardTask.Any(fixture.Player, fixture.Draw("UNG_809")));
+            foreach (var card in cards) fixture.Expected(card, 0, "Elemental played this turn");
+            fixture.Process(EndTurnTask.Any(fixture.Player));
+            fixture.Process(EndTurnTask.Any(fixture.Game.Player2));
+            foreach (var card in cards) fixture.Expected(card, 1, "Elemental played last turn");
+            fixture.Process(EndTurnTask.Any(fixture.Player));
+            fixture.Process(EndTurnTask.Any(fixture.Game.Player2));
+            foreach (var card in cards) fixture.Expected(card, 0, "Elemental condition expired");
+        }
+        Console.WriteLine("PASS #487 native: C'Thun at 9/10, all last-turn Elemental registrations, and glow clears");
+    }
+
     private static void InventoryIsComplete()
     {
         string[] glowIds = PoweredUpInventory.ValidateClassifications();
@@ -75,12 +112,13 @@ internal static partial class PoweredUpGlowTests
         foreach (string id in new[] { "CORE_BRM_013", "CORE_KAR_062", "CORE_LOE_039", "CORE_TRL_111" })
             Check(StandardSets.CollectibleIds.Contains(id) && PoweredUp.RegisteredIds.Contains(id),
                 id + " Standard registration retains its shared glow predicate");
-        foreach (string id in new[] { "CORE_KAR_062", "CORE_LOE_039" })
+        foreach (string id in new[] { "CORE_KAR_062", "CORE_LOE_039", "KAR_062", "LOE_039" })
             Scenario(id, (f, card, met) => {
+                bool holdsDragon = id.EndsWith("KAR_062", StringComparison.Ordinal);
                 // Enemy tribes never satisfy the friendly hand/board conditions.
-                f.Summon(id == "CORE_KAR_062" ? "EX1_561" : "EX1_556", f.Game.Player2);
+                f.Summon(holdsDragon ? "EX1_561" : "EX1_556", f.Game.Player2);
                 if (!met) return; // Historian alone and Gorillabot alone must stay dark.
-                if (id == "CORE_KAR_062") f.Draw("EX1_561");
+                if (holdsDragon) f.Draw("EX1_561");
                 else f.Summon("EX1_556", f.Player);
             }, (f, card) => PlayCardTask.Minion(f.Player, (Minion)card), (f, card) => {
                 bool discovered = f.Player.Choice != null;
@@ -93,7 +131,8 @@ internal static partial class PoweredUpGlowTests
             });
 
         int draws = 0;
-        Scenario("CORE_BRM_013", (f, card, met) => {
+        foreach (string id in new[] { "CORE_BRM_013", "BRM_013" })
+        Scenario(id, (f, card, met) => {
             if (!met) f.Draw("CS2_231");
             draws = f.Player.NumCardsDrawnThisTurn;
         }, (f, card) => PlayCardTask.SpellTarget(f.Player, card, f.Game.Player2.Hero), (f, card) => {

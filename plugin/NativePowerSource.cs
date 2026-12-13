@@ -5,23 +5,30 @@ using UnityEngine;
 
 // Frame rate persistence (owner 2026-10-28). Native GraphicsManager.UpdateFramerateSettings runs at every start: when
 // ITouchScreenService.GetBatteryMode() is BatteryPower and the saved GFX_TARGET_FRAME_RATE is above 30 it clamps the rate
-// to 30 AND writes the 30 back to the options file. UnityTouchScreenService derives that from SystemInfo.batteryStatus,
-// which Proton reports as Discharging on a handheld running on battery. So the Steam Deck "forgot" High at every boot.
-// A handheld has no business throttling itself on battery and overwriting the player's choice: report AC power (Deck host only).
+// to 30 AND writes the 30 back to the options file. Two hosts hit that with no business being throttled:
+// - UnityTouchScreenService derives the mode from SystemInfo.batteryStatus, which Proton reports as Discharging on a
+//   Steam Deck running on battery. So the Deck "forgot" High at every boot. A handheld has no business throttling
+//   itself on battery and overwriting the player's choice: report AC power (Deck host only).
+// - A Windows/Mac host in Phone/Tablet UI mode: NativeTouchUiOption sets PlatformSettings.s_screen, and the phone/tablet
+//   graphics path clamps the same way whatever the power source. There the battery report stays native (a laptop in
+//   Desktop mode keeps the native throttle untouched); only the saved rate is protected.
 // The first-run default (GFX_TARGET_FRAME_RATE absent -> 60) is untouched.
 internal static class NativePowerSource
 {
     private static ManualLogSource log;
     private static bool logged;
 
-    // Deck host only: a Windows laptop keeps the native battery throttle (nobody asked to change it there).
-    internal static void Initialize(Harmony harmony, ManualLogSource logger, bool deckHost)
+    // Deck host: the AC spoof plus the rate restore. Any host running a Phone/Tablet layout: the rate restore only.
+    internal static void Initialize(Harmony harmony, ManualLogSource logger, bool deckHost, bool touchUiActive)
     {
         log = logger;
-        if (!deckHost) return;
-        var method = AccessTools.Method(typeof(UnityTouchScreenService), "GetBatteryMode")
-            ?? throw new MissingMethodException("UnityTouchScreenService", "GetBatteryMode");
-        harmony.Patch(method, postfix: new HarmonyMethod(typeof(NativePowerSource), nameof(AlwaysMains)));
+        if (!HandheldPolicy.ProtectFrameRate(deckHost, touchUiActive)) return;
+        if (deckHost)
+        {
+            var method = AccessTools.Method(typeof(UnityTouchScreenService), "GetBatteryMode")
+                ?? throw new MissingMethodException("UnityTouchScreenService", "GetBatteryMode");
+            harmony.Patch(method, postfix: new HarmonyMethod(typeof(NativePowerSource), nameof(AlwaysMains)));
+        }
         // Belt and braces: whatever lowers the saved rate inside UpdateFramerateSettings, the player's higher choice is put back.
         harmony.Patch(AccessTools.Method(typeof(GraphicsManager), "UpdateFramerateSettings")
             ?? throw new MissingMethodException("GraphicsManager", "UpdateFramerateSettings"),

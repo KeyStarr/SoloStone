@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client
     internal static class BuildABeast
     {
         internal const int DbfId = 43183;
-        // The legacy choice adapter composes actual beast cards, not these display templates.
+        // The choice adapter composes actual Beast cards from the offers.
         internal static readonly IReadOnlyDictionary<int, string> Components = new Dictionary<int, string>
         {
             [46120] = "ICC_828e", [46119] = "ICC_828t", [46204] = "ICC_828t2", [46672] = "ICC_828t3",
@@ -41,7 +41,8 @@ namespace SabberStoneCore.CardSets.Client
             ctx.Discover(first, ChoiceAction.BUILDABEAST);
             ctx.Discover(second, ChoiceAction.BUILDABEAST);
             for (var choice = c.Choice; choice != null; choice = choice.NextChoice)
-                foreach (int id in choice.Choices) g.IdEntityDic[id][Actions.Generic.PrivateDecisionOfferTag] = c.PlayerId;
+                if (choice.SourceId == source.Id && choice.ChoiceAction == ChoiceAction.BUILDABEAST)
+                    foreach (int id in choice.Choices) g.IdEntityDic[id][Actions.Generic.PrivateDecisionOfferTag] = c.PlayerId;
         }
         internal static Card[] StormCandidates(Game g, Controller c, PoolScope scope, bool text)
         {
@@ -72,7 +73,6 @@ namespace SabberStoneCore.CardSets.Client
             var second = ctx.SampleDistinct(LegacyGenerationV1.Get(format + "/Beasts/Second"), 3);
             ctx.Discover(first, ChoiceAction.BUILDABEAST);
             ctx.Discover(second, ChoiceAction.BUILDABEAST);
-            // ChoicePick retains the clone/composition/creator/AddHandPhase path for both answers.
             return TaskState.COMPLETE;
         }
     }

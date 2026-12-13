@@ -7,12 +7,13 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-// Single-pack Flip All clones the native Back plank onto the same UI layer as native Done, below the card fan.
+// Single-pack Flip All mounts a native text plank on the same UI layer as Done, below the card fan.
 // Each flip uses PackOpeningCard.ForceReveal; mass openings keep their native Reveal All and Continue controls.
 // NativeUIProbe supplies only an unacknowledged single-pack director. Failures hide this optional button.
 internal static class NativePackFlip
 {
     private const float HandheldScale = 1.3f;
+    private const int DoneLayer = 19; // PackOpeningDirector.OnDoneButtonLoadAttempted: IgnoreFullScreenEffects.
     private static readonly FieldInfo HiddenCards = AccessTools.Field(typeof(PackOpeningDirector), "m_hiddenCards");
     private static readonly FieldInfo HiddenCardList = HiddenCards == null ? null : AccessTools.Field(HiddenCards.FieldType, "m_cards");
     private static readonly PackFlipSequence sequence = new PackFlipSequence();
@@ -22,7 +23,7 @@ internal static class NativePackFlip
     private static PackOpening host;
     private static PackOpeningDirector director;
     private static PackOpeningCard[] cards = Array.Empty<PackOpeningCard>();
-    private static bool disabled, placed;
+    private static bool disabled, placed, phoneFailureLogged;
     private static int placedWidth, placedHeight;
     private static string logged = "", clearanceWarning = "";
 
@@ -62,6 +63,20 @@ internal static class NativePackFlip
         bool show = sequence.ButtonVisible(director, states, paused);
         if (!show) { if (button != null && button.gameObject.activeSelf) button.gameObject.SetActive(false); return; }
         if (button == null || host != pack) { Retire(); button = Create(pack.m_BackButton); host = pack; placed = false; }
+        if (UniversalInputManager.UsePhoneUI)
+        {
+            if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(PackFlipText.ButtonLabel); }
+            if (!PlacePhone(pack, out string reason))
+            {
+                button.gameObject.SetActive(false);
+                if (!phoneFailureLogged)
+                {
+                    phoneFailureLogged = true;
+                    log?.LogWarning("PACK_FLIP phone place failed: " + reason);
+                }
+            }
+            return;
+        }
         // Collider and camera bounds can lag a frame behind a fresh clone: stay hidden until the spot is on screen.
         if (placedWidth != Screen.width || placedHeight != Screen.height) placed = false;
         if (!placed && !(placed = Place(pack))) { button.gameObject.SetActive(false); return; }
@@ -80,7 +95,7 @@ internal static class NativePackFlip
         cards = list.Cast<PackOpeningCard>().Where(card => card != null && card.gameObject.activeInHierarchy).ToArray();
         foreach (var card in cards)
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << card.gameObject.layer);
+            Camera view = NativeUiTree.CameraOf(card.gameObject);
             float x = view != null ? view.WorldToScreenPoint(card.transform.position).x : card.transform.position.x;
             states.Add(new PackFlipCard(card.IsReady() && card.IsRevealEnabled() && card.IsInputEnabled(), card.IsRevealed(), x));
         }
@@ -111,13 +126,21 @@ internal static class NativePackFlip
         UIBButton clone = null;
         try
         {
-            clone = UnityEngine.Object.Instantiate(back, back.transform.parent);
+            bool phone = UniversalInputManager.UsePhoneUI;
+            clone = phone ? NativeButtonKit.CloneTextPlank(null)
+                : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = PackFlipText.ButtonObject;
-            // PackOpeningDirector.OnDoneButtonLoadAttempted uses this layer recursively for its native button.
-            ProfileFormKit.SetLayer(clone.gameObject, 19);
             clone.ClearEventListeners();
-            clone.SetText(PackFlipText.ButtonLabel);
-            NativeButtonKit.FitOrThrow(clone);   // same plate as Back; the label box is sized to its cream window; not a 3-slice plate: no button
+            ProfileFormKit.SetLayer(clone.gameObject, DoneLayer);
+            if (phone)
+            {
+                clone.gameObject.SetActive(true);
+                clone.BubbleUpEvent = "";
+                Camera camera = NativeUiTree.CameraOf(clone.gameObject)
+                    ?? throw new InvalidOperationException("Phone pack button camera unavailable");
+                NativeButtonKit.FitPhonePlank(clone, camera, PackFlipText.ButtonLabel);
+            }
+            else NativeButtonKit.FitOrThrow(clone, PackFlipText.ButtonLabel);
             clone.gameObject.SetActive(false);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -131,12 +154,57 @@ internal static class NativePackFlip
         }
     }
 
-    // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera.
+    private static bool PlacePhone(PackOpening pack, out string reason)
+    {
+        UIBButton back = pack.m_BackButton;
+        Camera camera = NativeUiTree.CameraOf(button.gameObject);
+        reason = "Done-layer camera unavailable";
+        if (camera == null) return false;
+        // The native Done button sits in front of the reveal's input blocker on this plane.
+        Transform anchor = pack.m_Bones?.m_DoneButton;
+        if (anchor == null) anchor = back.transform;
+        var pass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
+        float depth = NativeUiTree.ProjectPoint(anchor.position, camera, pass).z;
+        if (!(depth > 0 && depth >= camera.nearClipPlane && depth <= camera.farClipPlane))
+        {
+            reason = $"anchor {anchor.name} depth {depth:F3} outside camera clip range {camera.nearClipPlane:F3}..{camera.farClipPlane:F3}";
+            return false;
+        }
+        // ScreenBounds and the slot use Unity's bottom-left origin, including for cards drawn by the scene camera.
+        var obstacles = cards.Select(card => ScreenBounds(card.gameObject, preferColliders: true)).ToList();
+        Camera backCamera = NativeUiTree.CameraOf(back.gameObject);
+        if (back.gameObject.activeInHierarchy && backCamera != null)
+        {
+            var backPass = NativeUiTree.PhoneRenderPassOf(back.gameObject);
+            Rect backBounds = NativeButtonKit.PlankBounds(back, backCamera, backPass);
+            if (backBounds.width <= 0 || backBounds.height <= 0)
+                backBounds = DeckLayout.ScreenRect(back.gameObject, backCamera, backPass);
+            if (backBounds.width > 0 && backBounds.height > 0)
+                obstacles.Add(new[] { backBounds.xMin, backBounds.yMin, backBounds.xMax, backBounds.yMax });
+        }
+        DeckRect? slot = PackFlipBounds.PhoneSlot(obstacles, Screen.width, Screen.height);
+        if (!slot.HasValue)
+        {
+            reason = $"no clear slot at {Screen.width}x{Screen.height}; obstacles=" + string.Join("|", obstacles.Select(BoundsText));
+            return false;
+        }
+        DeckRect target = slot.Value;
+        if (!NativeButtonKit.PlacePhonePlank(button, camera, anchor, target, PackFlipText.ButtonLabel))
+        {
+            reason = $"plank bounds unavailable or outside slot {target.X:F1},{target.Y:F1},{target.Width:F1},{target.Height:F1} at depth {depth:F3}";
+            return false;
+        }
+        reason = null;
+        return true;
+    }
+
+    // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera (overlay-aware: under the Phone
+    // layout the layer's first camera is not the one that renders the canvas).
     private static bool Place(PackOpening pack)
     {
         UIBButton back = pack.m_BackButton;
         if (back == null) throw new InvalidOperationException("Back button missing");
-        Camera ui = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera ui = NativeUiTree.CameraOf(button.gameObject);
         if (ui == null) return false;
         float depth = ui.WorldToScreenPoint(back.transform.position).z;
         if (depth <= 0) return false;
@@ -165,15 +233,27 @@ internal static class NativePackFlip
         clearanceWarning = warning;
     }
     private static string BoundsText(float[] bounds) => bounds == null ? "unknown" : string.Join(",", bounds.Select(value => Mathf.RoundToInt(value).ToString()));
-    private static float[] ScreenBounds(GameObject target)
+    private static float[] ScreenBounds(GameObject target, bool preferColliders = false)
     {
         var boxes = new List<KeyValuePair<GameObject, Bounds>>();
+        bool hasEnabledCollider = false;
         foreach (var collider in target.GetComponentsInChildren<Collider>())
-            if (collider.enabled && collider.bounds.size.sqrMagnitude > 0)
-                boxes.Add(new KeyValuePair<GameObject, Bounds>(collider.gameObject, collider.bounds));
-        foreach (var renderer in target.GetComponentsInChildren<Renderer>())
-            if (renderer.enabled && renderer.bounds.size.sqrMagnitude > 0)
-                boxes.Add(new KeyValuePair<GameObject, Bounds>(renderer.gameObject, renderer.bounds));
+        {
+            if (!collider.enabled) continue;
+            hasEnabledCollider = true;
+            Bounds bounds = collider.bounds;
+            if (bounds.size.sqrMagnitude > 0)
+                boxes.Add(new KeyValuePair<GameObject, Bounds>(collider.gameObject, bounds));
+        }
+        if (!preferColliders || !hasEnabledCollider)
+        {
+            foreach (var renderer in target.GetComponentsInChildren<Renderer>())
+            {
+                if (preferColliders && DeckLayout.IsEffect(renderer)) continue;
+                if (renderer.enabled && renderer.bounds.size.sqrMagnitude > 0)
+                    boxes.Add(new KeyValuePair<GameObject, Bounds>(renderer.gameObject, renderer.bounds));
+            }
+        }
         if (boxes.Count == 0) return null;
         var cameras = new Dictionary<int, Camera>();
         float left = float.MaxValue, bottom = float.MaxValue, right = float.MinValue, top = float.MinValue;
@@ -181,12 +261,13 @@ internal static class NativePackFlip
         {
             Camera camera = NativeUiTree.ProjectionCamera(box.Key, cameras);
             if (camera == null) return null;
+            var pass = NativeUiTree.PhoneRenderPassOf(box.Key);
             Bounds bounds = box.Value;
             for (int corner = 0; corner < 8; corner++)
             {
                 var world = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
                     (corner & 2) == 0 ? bounds.min.y : bounds.max.y, (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
-                Vector3 point = camera.WorldToScreenPoint(world);
+                Vector3 point = NativeUiTree.ProjectPoint(world, camera, pass);
                 if (point.z <= 0) return null;
                 left = Math.Min(left, point.x); bottom = Math.Min(bottom, point.y);
                 right = Math.Max(right, point.x); top = Math.Max(top, point.y);

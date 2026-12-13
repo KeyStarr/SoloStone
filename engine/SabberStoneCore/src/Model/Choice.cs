@@ -165,7 +165,10 @@ namespace SabberStoneCore.Model
 			nextChoice = NextChoice;
 			if (nextChoice == null)
 				return false;
-			nextChoice.LastChoice = lastChoice;
+			// A craft's second prompt gets its first ingredient. An unrelated answer cannot start a craft.
+			if (nextChoice.ChoiceAction != ChoiceAction.BUILDABEAST ||
+				ChoiceAction == ChoiceAction.BUILDABEAST && SourceId == nextChoice.SourceId && LastChoice == 0)
+				nextChoice.LastChoice = lastChoice;
 			nextChoice.TryPrepare();
 			nextChoice.EntityStack = EntityStack;
 			return true;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hearthstone.UI;
 using MiniJSON;
 using UnityEngine;
 
@@ -20,6 +21,112 @@ internal static class NativeButtonKit
 
     internal static Component LabelOf(UIBButton button) => ButtonText?.GetValue(button) as Component;
 
+    // Keep popup/overlay camera ownership while avoiding the stretched parents used by Phone controls.
+    internal static Transform UniformParent(Transform anchor)
+    {
+        var popup = anchor.GetComponentInParent<PopupRoot>();
+        var overlay = OverlayUI.Get();
+        Transform overlayRoot = overlay != null && overlay.HasObject(anchor.gameObject) ? overlay.transform : null;
+        Transform popupRoot = popup != null ? popup.transform : null;
+        if (anchor == popupRoot || anchor == overlayRoot) return overlayRoot;
+        for (Transform parent = anchor.parent; parent != null; parent = parent.parent)
+        {
+            Vector3 scale = parent.lossyScale;
+            float x = Math.Abs(scale.x), y = Math.Abs(scale.y), z = Math.Abs(scale.z);
+            float min = Math.Min(x, Math.Min(y, z));
+            float max = Math.Max(x, Math.Max(y, z));
+            if (min > 0 && max / min <= 1.05f) return parent;
+            if (parent == popupRoot || parent == overlayRoot) break;
+        }
+        return overlayRoot;
+    }
+
+    // Phone Back/Done/Collection controls can be icon-only or unsliced. The game menu supplies a 3-slice text plank.
+    internal static UIBButton CloneTextPlank(Transform parent)
+    {
+        GameObject definition = GameUtils.InstantiateGameObject(NativeHelpUI.MenuDefPrefab) as GameObject;
+        try
+        {
+            UIBButton template = definition != null ? definition.GetComponent<ButtonListMenuDef>()?.m_templateButton : null;
+            if (template == null || LabelOf(template) == null)
+                throw new InvalidOperationException("Native menu plank has no UberText");
+            return UnityEngine.Object.Instantiate(template, parent);
+        }
+        finally { if (definition != null) UnityEngine.Object.Destroy(definition); }
+    }
+
+    internal static void FaceCamera(UIBButton button, Camera camera)
+        => FaceLabel(button, Quaternion.LookRotation(camera.transform.forward, camera.transform.up));
+
+    // The label's XY plane can be tilted relative to the plank root. Turn the whole plank with it.
+    internal static void FaceLabel(UIBButton button, Quaternion facing)
+    {
+        Transform pose = button.transform;
+        Component label = LabelOf(button);
+        Quaternion labelInButton = label != null ? Quaternion.Inverse(pose.rotation) * label.transform.rotation : Quaternion.identity;
+        pose.rotation = facing * Quaternion.Inverse(labelInButton);
+    }
+
+    internal static void FitPhonePlank(UIBButton button, Camera camera, string label)
+    {
+        FaceCamera(button, camera);
+        if (!FitOrThrow(button, label).Sliced)
+            throw new InvalidOperationException(button.name + " menu plank is not 3-sliced");
+    }
+
+    internal static Rect PlankBounds(UIBButton button, Camera view, CameraOverridePass pass)
+    {
+        Rect art = DeckLayout.ScreenRect(button.gameObject, view, pass);
+        Rect hit = NativeRematchUI.ScreenRect(view, button.gameObject);
+        if (art.width <= 0 || hit.width <= 0) return Rect.zero;
+        return Union(art, hit);
+    }
+
+    private sealed class PhonePlacement : MonoBehaviour
+    {
+        internal Vector3 BaseScale;
+        internal bool Placed;
+        internal (Camera Camera, Rect Viewport, int Width, int Height, Matrix4x4 View, Matrix4x4 Projection,
+            Matrix4x4 Anchor, Matrix4x4 Parent, Rect Slot, string Label) Inputs;
+    }
+
+    // Fit a native plank by uniform scaling at the anchor's depth. Leave its transform untouched while the inputs are steady.
+    internal static bool PlacePhonePlank(UIBButton button, Camera view, Transform anchor, DeckRect slot, string label)
+    {
+        var pass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
+        Transform pose = button.transform;
+        if (!NativeUiTree.PopupMatrices(view, pass, out var viewMatrix, out var projection))
+        {
+            viewMatrix = view.worldToCameraMatrix;
+            projection = view.projectionMatrix;
+        }
+        var inputs = (view, view.pixelRect, Screen.width, Screen.height, viewMatrix, projection, anchor.localToWorldMatrix,
+            pose.parent != null ? pose.parent.localToWorldMatrix : Matrix4x4.identity, new Rect(slot.X, slot.Y, slot.Width, slot.Height), label);
+        var saved = button.GetComponent<PhonePlacement>();
+        if (saved == null)
+        {
+            saved = button.gameObject.AddComponent<PhonePlacement>();
+            saved.BaseScale = pose.localScale;
+        }
+        if (saved.Placed && saved.Inputs.Equals(inputs)) return true;
+        saved.Placed = false;
+
+        float depth = NativeUiTree.ProjectPoint(anchor.position, view, pass).z;
+        if (depth <= 0) return false;
+        var center = new Vector2(slot.X + slot.Width / 2, slot.Y + slot.Height / 2);
+        FaceCamera(button, view);
+        pose.localScale = saved.BaseScale;
+        pose.position = NativeUiTree.UnprojectPoint(new Vector3(center.x, center.y, depth), view, pass);
+        Rect bounds = PlankBounds(button, view, pass);
+        if (bounds.width <= 0 || bounds.height <= 0) return false;
+        pose.localScale *= Mathf.Min(slot.Width / bounds.width, slot.Height / bounds.height) * .94f;
+        bounds = PlankBounds(button, view, pass);
+        NativeUiTree.MoveOnScreen(pose, view, pass, bounds.center, center);
+        bounds = PlankBounds(button, view, pass);
+        saved.Inputs = inputs;
+        return saved.Placed = PhonePickerLayout.Contains(slot, new DeckRect(bounds.x, bounds.y, bounds.width, bounds.height));
+    }
+
     // Marks a button this kit has fitted (also names it custom for the audit). Never read for behaviour.
     internal sealed class Fitted : MonoBehaviour
     {
@@ -27,6 +134,7 @@ internal static class NativeButtonKit
         internal float WidthScale = 1f;
         internal float BaseAspect;   // worst raw cap aspect of the native source at the first Fit: the audit judges a clone against it, not against 1
         internal float BaseBody;   // hit width at the first Fit: the unit WidthScale is relative to, so Fit can be called again with another scale
+        internal bool LabelRequired;
     }
 
     // ---- slices -------------------------------------------------------------------------------------------------------------------------
@@ -202,7 +310,7 @@ internal static class NativeButtonKit
     internal static FitResult Fit(UIBButton button, float widthScale = 1f)
     {
         var result = new FitResult();
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera view = ViewOf(button);
         if (view == null) { result.Detail = "no camera"; return result; }
         Vector3 right = view.transform.right;
         Chrome chrome = Find(button, right);
@@ -231,27 +339,50 @@ internal static class NativeButtonKit
 
     // Fit, failing closed: a clone that is not a 3-slice plate, or whose widening was refused, is not a button we can vouch for. Callers destroy
     // the clone (their Create already does on a throw) and show nothing.
-    internal static FitResult FitOrThrow(UIBButton button, float widthScale = 1f)
+    // A native-width plank can pass, and a wider demand can use a short fallback label. Both paths require the button's wired UberText
+    // when called with text: UIBButton.SetText silently ignores requests on icon-only buttons.
+    internal static FitResult FitOrThrow(UIBButton button, string label, float widthScale = 1f, string unslicedLabel = null)
     {
+        bool labelRequired = !string.IsNullOrEmpty(label) || !string.IsNullOrEmpty(unslicedLabel);
+        if (labelRequired && LabelOf(button) == null)
+            throw new InvalidOperationException(button.name + " has no UberText for its label");
+        button.SetText(label);
         FitResult fit = Fit(button, widthScale);
-        if (!fit.Sliced) throw new InvalidOperationException(button.name + " is not a 3-slice plate (" + fit.Detail + ")");
+        var marker = button.GetComponent<Fitted>();
+        if (marker != null) marker.LabelRequired = labelRequired;
+        if (!fit.Sliced)
+        {
+            if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
+            if (widthScale <= 1.0001f) return fit;
+            if (unslicedLabel == null) throw new InvalidOperationException(button.name + " is not a 3-slice plate (" + fit.Detail + ")");
+            button.SetText(unslicedLabel);
+            fit = Fit(button, 1f);
+            if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
+            return fit;
+        }
         if (fit.Detail.Length != 0) throw new InvalidOperationException(button.name + " fit refused: " + fit.Detail);
         if (widthScale > 1.0001f && !fit.Widened) throw new InvalidOperationException(button.name + " was not widened");
         return fit;
     }
 
     // Distance from the hit body's edge to the art's edge (screen pixels) of a plate: what a layout must keep clear on top of the hit rect (the frame
-    // art reaches about 36 px past the body on each side at 1080p). Null until the plate has an on-screen body and art.
+    // art reaches about 36 px past the body on each side at 1080p). Null until the plate has an on-screen body and art. A plank whose collider is
+    // wider than its art (the Phone layout's planks: the collection Done measures art 417 px over a 457 px body) clamps to 0: nothing reaches past
+    // the hit rect, so there is nothing extra to keep clear.
     internal static FrameMargin? FrameMarginOf(UIBButton button)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera view = ViewOf(button);
         if (view == null) return null;
         ButtonChromeRules.Facts facts = Measure(button, view, null);
         if (!facts.Art.HasValue || !facts.Body.HasValue) return null;
         DeckRect art = facts.Art.Value, body = facts.Body.Value;
-        var margin = new FrameMargin(body.X - art.X, art.X + art.Width - (body.X + body.Width), (art.Height - body.Height) / 2);
+        var margin = new FrameMargin(Math.Max(0, body.X - art.X), Math.Max(0, art.X + art.Width - (body.X + body.Width)), Math.Max(0, (art.Height - body.Height) / 2));
         return margin.Left >= 0 && margin.Right >= 0 && margin.Vertical >= 0 ? margin : (FrameMargin?)null;
     }
+
+    // The camera that actually renders this button's screen: overlay ownership first (under the Phone layout the shared UI camera the layer mask
+    // finds projects overlay content outside the physical screen), the layer's first camera otherwise.
+    private static Camera ViewOf(UIBButton button) => NativeUiTree.CameraOf(button.gameObject);
 
     // Text box = LabelFillShare of the cream window (of the body for a button without slices): UberText ResizeToFit then keeps every letter
     // inside it. The box is resized to exactly that, wider or narrower than the clone's own.
@@ -300,18 +431,20 @@ internal static class NativeButtonKit
         return names.Count == 0 ? "." : string.Join("/", names);
     }
 
-    private static Rect PieceRect(Transform piece, Camera view) => DeckLayout.Project(piece.GetComponent<Renderer>().bounds, view);
+    private static Rect PieceRect(Transform piece, Camera view, CameraOverridePass pass) =>
+        DeckLayout.Project(piece.GetComponent<Renderer>().bounds, view, pass: pass);
 
     // Everything the rules need, in screen pixels, plus the per-mesh parts for the dump.
     internal static ButtonChromeRules.Facts Measure(UIBButton button, Camera view, List<JsonNode> meshes)
     {
         var facts = new ButtonChromeRules.Facts();
         Transform root = button.transform;
+        var pass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
         Rect? art = null, body = null;
         foreach (Renderer renderer in button.GetComponentsInChildren<Renderer>(false))
         {
             if (!renderer.enabled || ProfileFormKit.InText(renderer.transform)) continue;
-            Rect rect = DeckLayout.Project(renderer.bounds, view);
+            Rect rect = DeckLayout.Project(renderer.bounds, view, pass: pass);
             if (rect.width <= 0 && rect.height <= 0) continue;
             art = Union(art, rect);
             if (meshes == null) continue;
@@ -332,13 +465,14 @@ internal static class NativeButtonKit
             meshes.Add(node);
         }
         foreach (Collider collider in button.GetComponentsInChildren<Collider>(false))
-            if (collider.enabled) body = Union(body, DeckLayout.ColliderRect(collider, view));
+            if (collider.enabled) body = Union(body, DeckLayout.ColliderRect(collider, view, pass));
         facts.Art = Deck(art); facts.Body = Deck(body);
         Component text = LabelOf(button);
         if (text != null)
         {
             Bounds? drawn = ProfileFormKit.RenderedBounds(text, true);
-            if (drawn.HasValue) facts.Label = Deck(ProfileFormKit.ScreenRect(drawn.Value, view));
+            if (drawn.HasValue) facts.Label = Deck(ReferenceEquals(pass, null)
+                ? ProfileFormKit.ScreenRect(drawn.Value, view) : DeckLayout.Project(drawn.Value, view, pass: pass));
         }
         Chrome chrome = Find(button, view.transform.right);
         if (chrome == null) return facts;
@@ -357,7 +491,7 @@ internal static class NativeButtonKit
         }
         if (chrome.Plate != null)
         {
-            Rect left = PieceRect(chrome.Plate.Left, view), centre = PieceRect(chrome.Plate.Center, view), rightCap = PieceRect(chrome.Plate.Right, view);
+            Rect left = PieceRect(chrome.Plate.Left, view, pass), centre = PieceRect(chrome.Plate.Center, view, pass), rightCap = PieceRect(chrome.Plate.Right, view, pass);
             facts.Plate = Deck(Union(Union(left, centre), rightCap)); facts.CapLeft = left.width; facts.CapRight = rightCap.width;
         }
         return facts;
@@ -382,7 +516,7 @@ internal static class NativeButtonKit
             var one = new JsonNode { { "name", button.name }, { "custom", custom }, { "fitted", marker == null ? null : marker.Result } };
             try
             {
-                Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+                Camera view = ViewOf(button);
                 if (view == null) { one["error"] = "no camera"; list.Add(one); continue; }
                 var meshes = dump ? new List<JsonNode>() : null;
                 var facts = Measure(button, view, meshes);
@@ -405,7 +539,7 @@ internal static class NativeButtonKit
                     one["capAspectRaw"] = Round(facts.RawCapAspect * 100) / 100;
                 }
                 var issues = new JsonList();
-                foreach (string issue in ButtonChromeRules.Judge(facts, !string.IsNullOrEmpty(label))) issues.Add(issue);
+                foreach (string issue in ButtonChromeRules.Judge(facts, (marker?.LabelRequired ?? false) || !string.IsNullOrEmpty(label))) issues.Add(issue);
                 one["issues"] = issues;
                 if (dump)
                 {

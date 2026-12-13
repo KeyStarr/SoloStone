@@ -164,7 +164,7 @@ internal static class NativeOptionsPanels
         if (options == null || !options.IsShown()) return;
         CheckBox shake = options.m_screenShakeCheckbox;
         if (shake == null) throw new InvalidOperationException("Screen Shake checkbox missing");
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << shake.gameObject.layer);
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(shake.gameObject);
         if (view == null || DeckLayout.ScreenRect(shake.gameObject, view).height < 12) return;
         Vector3 right = view.transform.right, up = view.transform.up;
         if (!Span(shake.gameObject, right, up, true, out PanelRect shakeRect) || !Span(soloButton.gameObject, right, up, false, out PanelRect plank))
@@ -455,7 +455,7 @@ internal static class NativeOptionsPanels
             var overlay = OverlayUI.Get() ?? throw new InvalidOperationException("OverlayUI missing");
             overlay.AddGameObject(root); // Keeps the prefab's local transform, as native Sound Options.
             panel.Normal = root.transform.localScale;
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << root.layer) ?? throw new InvalidOperationException("no camera for the panel's layer");
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(root) ?? throw new InvalidOperationException("no camera for the panel's layer");
             GameObject blocker = CameraUtils.CreateInputBlocker(view, "SoloStoneOptionsPanelInputBlocker", root.transform, root.transform, 10f);
             blocker.layer = root.layer;
             panel.Blocker = blocker.AddComponent<PegUIElement>();
@@ -577,7 +577,7 @@ internal static class NativeOptionsPanels
     // frame along the camera's axes, so it holds at any point of the open animation.
     private static void Layout(Panel panel)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer) ?? throw new InvalidOperationException("no camera for the panel");
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root) ?? throw new InvalidOperationException("no camera for the panel");
         Vector3 right = view.transform.right, up = view.transform.up;
         var rows = Live(panel);
         var shown = new List<List<Row>>();
@@ -631,7 +631,7 @@ internal static class NativeOptionsPanels
     // One line per settled layout: every visible row's screen rect (pixels, top-left origin) and what it overlaps.
     private static void Report(Panel panel)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer);
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root);
         if (view == null) return;
         var parts = new List<string>(); var overlaps = new List<string>();
         foreach (var row in Live(panel).Where(row => row.Control.gameObject.activeInHierarchy))
@@ -736,7 +736,7 @@ internal static class NativeOptionsPanels
         if (button == null || options == null || !button.gameObject.activeInHierarchy) return node;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(button.gameObject);
             if (view == null) return node;
             node["rect"] = Normalized(DeckLayout.ScreenRect(button.gameObject, view));
             node["overlaps"] = TestControlProtocol.List(NativeFpsCounter.Overlaps(options, button, Obstacles(options), out bool measured, soloButton, trackerButton)
@@ -769,7 +769,7 @@ internal static class NativeOptionsPanels
         if (!OnScreen(control) || panel == null) return node;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root);
             if (view == null) return node;
             node["rect"] = Normalized(DeckLayout.ScreenRect(control.gameObject, view));
             node["overlaps"] = TestControlProtocol.List(RowClashes(panel, control, view, out bool measured).Cast<object>());

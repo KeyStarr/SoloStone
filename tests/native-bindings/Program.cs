@@ -63,6 +63,10 @@ foreach (string pair in nativeAlternatives)
 }
 Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
 
+MethodSignature(gameMetadata, "Hearthstone.UI.PopupRoot", "ApplyPopupRendering", new[] { "UnityEngine.Transform",
+    "System.Collections.Generic.HashSet`1<Hearthstone.UI.Core.IPopupRendering>", "System.Boolean", "System.Int32", "System.Boolean" },
+    "System.Void", pairSignatures);
+
 if (!Field(gameMetadata, "GameState", "m_queuedChoices").DecodeSignature(signatures, (object)null).StartsWith("Queue"))
     throw new Exception("Choice diagnostics queue contract changed");
 MethodSignature(gameMetadata, "MulliganManager", "IsCoinCard", new[] { "Card" }, "Boolean", signatures);
@@ -415,6 +419,7 @@ var hooks = new[] {
     ("Hearthstone.Progression.AchievementManager", "GetClaimedDate", "NativeAchievements", "LocalClaimedDate"),
     ("Hearthstone.Progression.AchievementManager", "GetAchievementDataModel", "NativeAchievements", "LocalAchievementModel"),
     ("Hearthstone.Progression.AchievementManager", "ClaimAchievementReward", "NativeAchievements", "RefuseLocalClaim"),
+    ("Hearthstone.Progression.AchievementCell", "HandleClaimAchievement", "NativeAchievements", "ClaimCell"),
     ("Hearthstone.Progression.Section", "LoadAchievements", "NativeAchievements", "KeepLocalSection"),
     ("Hearthstone.Progression.JournalPopup", "HandleEvent", "NativeAchievements", "PopupEvent"),
     ("Hearthstone.Progression.JournalPopup", "OnDestroy", "NativeAchievements", "PopupDestroyed"),
@@ -447,6 +452,7 @@ var hooks = new[] {
     ("AdventureProgressMgr", "GetRewardsForDefeatingScenario", "NativeRunModes", "RewardsForDefeatingScenario"),
     ("AdventureDungeonCrawlDisplay", "OnBackButtonPress", "NativeRunModes", "DisplayBack"),
     ("AdventureDungeonCrawlDisplay", "OnNavigateBack", "NativeRunModes", "NavigateBack"),
+    ("AdventureDungeonCrawlDisplay", "OnDestroy", "NativeRunModes", "ForgetDisplayNavigation"),
     ("AdventureDataDbfRecord", "get_DungeonCrawlIsRetireSupported", "NativeRunModes", "RetireSupported"),
     ("AdventureDungeonCrawlDisplay", "OnRetirePopupResponse", "NativeRunModes", "RetireAnswered"),
     ("RewardPopups", "ShowRewardsForAdventureUnlocks", "NativeRunModes", "AdventureUnlocks"),
@@ -1747,6 +1753,7 @@ foreach (var contract in new[] {
     ("PlayButton", "Enable", Array.Empty<string>(), "Void"),
     ("AdventureDungeonCrawlDisplay", "Get", Array.Empty<string>(), "AdventureDungeonCrawlDisplay"),
     ("AdventureDungeonCrawlDisplay", "EnablePlayButton", Array.Empty<string>(), "Void"),
+    ("AdventureDungeonCrawlDisplay", "OnDestroy", Array.Empty<string>(), "Void"),
     ("AdventureDungeonCrawlPlayMat", "GetPlayMatState", Array.Empty<string>(), "PlayMatState"),
     ("AdventureDataDbfRecord", "get_DungeonCrawlIsRetireSupported", Array.Empty<string>(), "Boolean"),
     ("AdventureDataDbfRecord", "get_AdventureId", Array.Empty<string>(), "Int32"),
@@ -1859,6 +1866,11 @@ try
     int leave = At(back, "NativeModesMenu.Open");
     if (!back.Contains("AdventureDungeonCrawlDisplay.Get") || showing < 0 || mat < showing || leave < mat)
         failures.Add("Dungeon Run: the navigation Back handler must ask for the run screen and its play mat's state before it leaves for the Modes screen");
+    // The run screen's own Back leaves without the client's navigation, which is what pops the display's handler off its
+    // stack: a destroyed display that keeps its handler there answers false forever and blocks every Back under it (#494).
+    var forget = Body(Method(pluginMetadata, "NativeRunModes", "ForgetDisplayNavigation"));
+    if (!forget.Contains("AdventureDungeonCrawlDisplay.Get") || !forget.Contains("Navigation.RemoveHandler"))
+        failures.Add("Dungeon Run: the display's OnDestroy must drop the run screen's stranded Back handler from the navigation stack (#494)");
     // The client reads Retire support once to wire the click and again when it shows the resumed run.
     const string retireGetter = "AdventureDataDbfRecord.get_DungeonCrawlIsRetireSupported";
     List<string> DisplayCalls(string name) => IlCalls.Calls(game.GetMethodBody(Method(gameMetadata, "AdventureDungeonCrawlDisplay", name).RelativeVirtualAddress).GetILBytes(), gameMetadata);

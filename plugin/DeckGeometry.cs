@@ -102,15 +102,66 @@ internal static class DeckGuideLayout
         for (int step = 1; step <= MaxSlots; step++)
         {
             var plate = new DeckRect(back.X, back.Y + step * back.Height * (1 + GapShare), back.Width, back.Height);
-            // The art's nearest point to Play's centre must be outside the ring.
-            float nearX = Math.Max(plate.X - frame.Left, Math.Min(cx, plate.X + plate.Width + frame.Right));
-            float nearY = Math.Max(plate.Y - frame.Vertical, Math.Min(cy, plate.Y + plate.Height + frame.Vertical));
-            if ((nearX - cx) * (nearX - cx) + (nearY - cy) * (nearY - cy) < reach * reach) continue;
-            var padded = new DeckRect(plate.X - margin, plate.Y - margin, plate.Width + 2 * margin, plate.Height + 2 * margin);
-            if (obstacles.Any(rect => OptionsPaceLayout.Overlap(padded, rect))) continue;
+            if (!Clear(plate, frame, cx, cy, reach, margin, obstacles)) continue;
             slot = step;
             return plate;
         }
         return null;
+    }
+
+    private static bool Clear(DeckRect plate, FrameMargin frame, float cx, float cy, float reach, float margin, DeckRect[] obstacles)
+    {
+        // The art's nearest point to Play's centre must be outside the ring.
+        float nearX = Math.Max(plate.X - frame.Left, Math.Min(cx, plate.X + plate.Width + frame.Right));
+        float nearY = Math.Max(plate.Y - frame.Vertical, Math.Min(cy, plate.Y + plate.Height + frame.Vertical));
+        if ((nearX - cx) * (nearX - cx) + (nearY - cy) * (nearY - cy) < reach * reach) return false;
+        var padded = new DeckRect(plate.X - margin, plate.Y - margin, plate.Width + 2 * margin, plate.Height + 2 * margin);
+        return !obstacles.Any(rect => OptionsPaceLayout.Overlap(padded, rect));
+    }
+}
+
+// Phone selection opens a sharp panel over the blurred deck grid. Fit the record and both plates in the gap between
+// the deck title and Play, in screen coordinates (bottom-left origin).
+internal static class PhonePickerLayout
+{
+    internal static bool Slots(DeckRect name, DeckRect play, float width, float height, out DeckRect record, out DeckRect rematch, out DeckRect guide,
+        bool allowOffscreen = false)
+    {
+        record = rematch = guide = default;
+        float margin = height * .008f, center = play.X + play.Width / 2;
+        float bottom = play.Y + play.Height + margin, top = name.Y - margin;
+        float halfWidth = allowOffscreen
+            ? Math.Min(play.Width, width * .45f)
+            : Math.Min(play.Width, Math.Min(center - margin, width - margin - center));
+        // Aim for 43px at 720p while reserving a 20px record line and a gap above each row.
+        float buttonHeight = Math.Min(height * .06f, top - bottom - margin - height * .028f);
+        if (name.Width <= 0 || name.Height <= 0 || play.Width <= 0 || play.Height <= 0 ||
+            (!allowOffscreen && (bottom < margin || top > height - margin)) ||
+            buttonHeight < height * .043f || halfWidth < width * .08f ||
+            Math.Abs(center - name.X - name.Width / 2) > halfWidth) return false;
+        float recordBottom = bottom + buttonHeight + margin;
+        record = new DeckRect(center - halfWidth, recordBottom, halfWidth * 2, top - recordBottom);
+        rematch = new DeckRect(center - halfWidth, bottom, halfWidth - margin / 2, buttonHeight);
+        guide = new DeckRect(center + margin / 2, bottom, halfWidth - margin / 2, buttonHeight);
+        return true;
+    }
+
+    // Center a single picker button between the deck record and Play when its sibling is absent.
+    internal static DeckRect Centered(DeckRect rematch, DeckRect guide) =>
+        new DeckRect((rematch.X + guide.X) / 2f, rematch.Y, rematch.Width, rematch.Height);
+
+    internal static bool Contains(DeckRect outer, DeckRect inner) =>
+        inner.Width > 0 && inner.Height > 0 && inner.X >= outer.X && inner.Y >= outer.Y &&
+        inner.X + inner.Width <= outer.X + outer.Width && inner.Y + inner.Height <= outer.Y + outer.Height;
+}
+
+internal static class PhoneHubButtonLayout
+{
+    internal static DeckRect BelowMenu(DeckRect menu, float width, float height, int row)
+    {
+        float buttonWidth = width * .18f, buttonHeight = height * .054f, gap = height * .012f;
+        float right = Math.Min(menu.X + menu.Width, width - gap);
+        float top = Math.Min(menu.Y, height - gap) - gap - row * (buttonHeight + gap);
+        return new DeckRect(right - buttonWidth, top - buttonHeight, buttonWidth, buttonHeight);
     }
 }

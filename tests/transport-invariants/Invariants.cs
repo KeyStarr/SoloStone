@@ -116,7 +116,7 @@ internal static class Invariants
         || StartOfGameRules.IsInternalTag(tag) || CombatRules.IsInternalTag(tag) || BasicHeroPowerRules.IsInternalTag(tag)
         || QuestRules.IsInternalTag(tag) || CostRules.IsInternalTag(tag) || Generic.IsDecisionInternalTag(tag)
         || LeylineRules.IsInternalTag(tag) || StatGainRules.IsInternalTag(tag) || SwapRules.IsInternalTag(tag)
-        || CompanionRules.IsInternalTag(tag) || tag == ColossalRules.RealizedFactor
+        || CompanionRules.IsInternalTag(tag) || tag == ColossalRules.RealizedFactor || HeraldRules.IsInternalTag(tag)
         || DormantRules.IsPrivateTag(tag) || TemporaryRules.IsPrivateTag(tag) || PlayLockRules.IsPrivateTag(tag) || BossRules.IsInternalTag(tag)
         || PayloadRules.IsInternalTag(tag) || AuraSpellRules.IsInternalTag(tag) || HealingRules.IsInternalTag(tag)
         || ShatterRules.IsInternalTag(tag) || HandProgressRules.IsInternalTag(tag) || CthunRules.IsInternalTag(tag)
