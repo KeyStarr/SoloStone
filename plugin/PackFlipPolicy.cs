@@ -99,10 +99,15 @@ internal static class PackFlipBounds
     // Reserve room below the card fan, starting near the right edge and stepping left if Back or a card occupies it.
     internal static DeckRect? PhoneSlot(IReadOnlyList<float[]> obstacles, float width, float height)
     {
+        // The Phone carousel can put cards beyond the viewport or behind the camera.
+        var visible = new List<float[]>();
+        foreach (var bounds in obstacles)
+            if (Valid(bounds) && bounds[2] > 0 && bounds[3] > 0 && bounds[0] < width && bounds[1] < height)
+                visible.Add(bounds);
         for (int step = 0; step < 3; step++)
         {
             var slot = new DeckRect(width * (.78f - step * .16f), height * .045f, width * .16f, height * .07f);
-            if (Clear(new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height }, obstacles, width, height))
+            if (Clear(new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height }, visible, width, height))
                 return slot;
         }
         return null;

@@ -43,8 +43,8 @@ fit = re.search(r"^    internal static FitResult FitOrThrow\(.*?^    }", buttons
 phone_fit = re.search(r"^    internal static void FitPhonePlank\(.*?^    }", buttons, re.M | re.S).group()
 with Path(sys.argv[1]).open("a") as output:
     output.write("\nstatic partial class ButtonFitHarness {\n" + fit + "\n" + phone_fit + "\n}\n")
-    placement = re.findall(r"^    (?:private sealed class PhonePlacement|internal static (?:bool PlacePhonePlank|void FaceLabel)\().*?^    }", buttons, re.M | re.S)
-    if len(placement) != 3:
+    placement = re.findall(r"^    (?:private sealed class PhonePlacement|internal static (?:bool PlacePhonePlank|void FaceLabel|Transform UniformParent)\().*?^    }", buttons, re.M | re.S)
+    if len(placement) != 4:
         raise ValueError("Missing production Phone plank placement code")
     output.write("\nstatic partial class PhonePlacementHarness {\n" + "\n".join(placement)
                  .replace("Quaternion.identity", "Quaternion.Identity").replace("Matrix4x4.identity", "Matrix4x4.Identity") + "\n}\n")

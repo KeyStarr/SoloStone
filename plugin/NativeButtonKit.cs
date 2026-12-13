@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hearthstone.UI;
 using MiniJSON;
 using UnityEngine;
 
@@ -19,6 +20,26 @@ internal static class NativeButtonKit
     private static readonly System.Reflection.FieldInfo ButtonText = HarmonyLib.AccessTools.Field(typeof(UIBButton), "m_ButtonText");
 
     internal static Component LabelOf(UIBButton button) => ButtonText?.GetValue(button) as Component;
+
+    // Keep popup/overlay camera ownership while avoiding the stretched parents used by Phone controls.
+    internal static Transform UniformParent(Transform anchor)
+    {
+        var popup = anchor.GetComponentInParent<PopupRoot>();
+        var overlay = OverlayUI.Get();
+        Transform overlayRoot = overlay != null && overlay.HasObject(anchor.gameObject) ? overlay.transform : null;
+        Transform popupRoot = popup != null ? popup.transform : null;
+        if (anchor == popupRoot || anchor == overlayRoot) return overlayRoot;
+        for (Transform parent = anchor.parent; parent != null; parent = parent.parent)
+        {
+            Vector3 scale = parent.lossyScale;
+            float x = Math.Abs(scale.x), y = Math.Abs(scale.y), z = Math.Abs(scale.z);
+            float min = Math.Min(x, Math.Min(y, z));
+            float max = Math.Max(x, Math.Max(y, z));
+            if (min > 0 && max / min <= 1.05f) return parent;
+            if (parent == popupRoot || parent == overlayRoot) break;
+        }
+        return overlayRoot;
+    }
 
     // Phone Back/Done/Collection controls can be icon-only or unsliced. The game menu supplies a 3-slice text plank.
     internal static UIBButton CloneTextPlank(Transform parent)

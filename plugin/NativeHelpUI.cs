@@ -207,7 +207,7 @@ internal static class NativeHelpUI
         try
         {
             bool phone = UniversalInputManager.UsePhoneUI;
-            if (phone) clone = NativeButtonKit.CloneTextPlank(gear.transform.parent);
+            if (phone) clone = NativeButtonKit.CloneTextPlank(NativeButtonKit.UniformParent(gear.transform));
             else
             {
                 def = GameUtils.InstantiateGameObject(MenuDefPrefab) as GameObject;
@@ -226,6 +226,8 @@ internal static class NativeHelpUI
                 clone.gameObject.SetActive(true);
                 clone.BubbleUpEvent = "";
                 NativeUiTree.MountInRenderPass(clone.gameObject, gear);
+                if (NativeUiTree.CameraOf(clone.gameObject) != camera)
+                    throw new InvalidOperationException("Phone HUB button camera differs from the gear camera");
                 NativeButtonKit.FitPhonePlank(clone, camera, label);
             }
             else

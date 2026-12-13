@@ -15,7 +15,17 @@ static partial class PhonePlacementHarness
     internal sealed class Transform
     {
         internal Vector3 position, localScale = new(1, 1, 1);
+        internal Vector3 lossyScale = new(1, 1, 1);
         internal Transform parent;
+        internal readonly GameObject gameObject;
+        internal PopupRoot Popup;
+        internal Transform() => gameObject = new GameObject { Node = this };
+        internal T GetComponentInParent<T>() where T : class
+        {
+            for (Transform node = this; node != null; node = node.parent)
+                if (node.Popup is T component) return component;
+            return null;
+        }
         internal Quaternion LocalRotation = Quaternion.Identity;
         internal Quaternion rotation
         {
@@ -33,8 +43,21 @@ static partial class PhonePlacementHarness
     }
     internal class Component { internal readonly Transform transform = new(); }
     internal class MonoBehaviour { }
+    internal sealed class PopupRoot : Component { }
+    internal sealed class OverlayUI : Component
+    {
+        internal static OverlayUI Instance;
+        internal static OverlayUI Get() => Instance;
+        internal bool HasObject(GameObject target)
+        {
+            for (Transform node = target.Node; node != null; node = node.parent)
+                if (node == transform) return true;
+            return false;
+        }
+    }
     internal sealed class GameObject
     {
+        internal Transform Node;
         internal MonoBehaviour Saved;
         internal T AddComponent<T>() where T : MonoBehaviour, new() => (T)(Saved = new T());
     }
@@ -72,6 +95,7 @@ static partial class PhonePlacementHarness
 
     internal static void Run(Action<bool, string> check)
     {
+        CheckUniformParent(check);
         Screen.width = 1280; Screen.height = 720;
         var button = new UIBButton();
         var camera = new Camera();
@@ -105,5 +129,36 @@ static partial class PhonePlacementHarness
             "changed slot repositions the plank");
         check(PlacePhonePlank(button, camera, anchor, slot, "REMATCH") && pose.localScale == placed.localScale &&
             button.Measurements == placed.Measurements + 15, "changed label remeasures and refits from the original uniform scale");
+    }
+
+    private static void CheckUniformParent(Action<bool, string> check)
+    {
+        var world = new Transform();
+        var bar = new Transform { parent = world, lossyScale = new Vector3(-1, 1.05f, 1) };
+        var stretched = new Transform { parent = bar, lossyScale = new Vector3(53.45f, 1, 1) };
+        var gear = new Transform { parent = stretched };
+        check(UniformParent(gear) == bar, "Phone gear skips its stretched parent and accepts the nearest uniform scale within 5%");
+        bar.lossyScale = new Vector3(1, 1.051f, 1);
+        check(UniformParent(gear) == world, "parent just outside the 5% tolerance is skipped");
+        bar.lossyScale = new Vector3(0, 0, 0);
+        check(UniformParent(gear) == world, "zero scale is skipped");
+
+        var popup = new PopupRoot();
+        popup.transform.Popup = popup;
+        popup.transform.parent = world;
+        stretched.parent = popup.transform;
+        check(UniformParent(gear) == popup.transform, "Phone popup keeps its own render pass");
+        popup.transform.lossyScale = new Vector3(2, 1, 1);
+        check(UniformParent(gear) == null, "Phone popup search stops at its root");
+
+        var overlay = new OverlayUI();
+        OverlayUI.Instance = overlay;
+        overlay.transform.parent = world;
+        overlay.transform.lossyScale = new Vector3(2, 1, 1);
+        stretched.parent = overlay.transform;
+        check(UniformParent(gear) == overlay.transform, "Phone overlay falls back to its own root when all parents are stretched");
+        stretched.parent = null;
+        check(UniformParent(gear) == null, "Phone control outside the overlay falls back to the scene root");
+        OverlayUI.Instance = null;
     }
 }

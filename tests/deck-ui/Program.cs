@@ -302,26 +302,31 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
         "HUB slots reserve about 36px for the fitted planks at 720p and scale at 1440p");
 }
 
-// Pack-opening samples are normalized by hslive to 1280x720, with y down and the fifth card past the right edge.
+// Phone carousel samples from hslive, normalized to 1280x720 with y down.
 foreach (int scale in new[] { 1, 2 })
 {
     int width = 1280 * scale, height = 720 * scale;
     float[] Box(float left, float top, float w, float h) => new[] { left * scale, height - (top + h) * scale,
         (left + w) * scale, height - top * scale };
     float[] Edges(DeckRect slot) => new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height };
-    var obstacles = new List<float[]> { Box(473, 96, 347, 477), Box(760, 125, 280, 390), Box(995, 157, 215, 287),
-        Box(1220, 205, 170, 230), Box(1425, 249, 130, 177), Box(10, 620, 150, 100) };
+    var obstacles = new List<float[]> { Box(473, 96, 347, 477), Box(823, 144, 280, 385), Box(1086, 183, 225, 308),
+        Box(1287, 217, 176, 241), Box(1425, 249, 130, 177), Box(10, 620, 150, 100) };
     DeckRect? slot = PackFlipBounds.PhoneSlot(obstacles, width, height);
     Check(slot.HasValue && slot.Value.X > width * .75f && slot.Value.Y + slot.Value.Height < obstacles[0][1] &&
         PackFlipBounds.Clear(Edges(slot.Value), obstacles, width, height), "Flip All fits below the Phone card fan and clear of Back");
+    obstacles[3] = Box(1281, 620, 176, 100); // A card just beyond the viewport is irrelevant even in the bottom band.
+    obstacles[4] = null; // A card behind its camera has no screen bounds.
+    Check(PackFlipBounds.PhoneSlot(obstacles, width, height).Equals(slot),
+        "offscreen and unprojectable carousel cards leave the Phone slot available");
     obstacles[5] = Box(1120, 632, 160, 88);
     var shifted = PackFlipBounds.PhoneSlot(obstacles, width, height);
-    Check(shifted.HasValue && shifted.Value.X < slot.Value.X && PackFlipBounds.Clear(Edges(shifted.Value), obstacles, width, height),
+    Check(shifted.HasValue && shifted.Value.X < slot.Value.X &&
+        PackFlipBounds.Clear(Edges(shifted.Value), new[] { obstacles[0], obstacles[1], obstacles[2], obstacles[5] }, width, height),
         "Flip All moves left when Back occupies the lower-right slot");
     obstacles[1] = Box(0, 610, 1280, 110);
     Check(!PackFlipBounds.PhoneSlot(obstacles, width, height).HasValue, "Flip All waits while the lower band is occupied");
-    obstacles[1] = null;
-    Check(!PackFlipBounds.PhoneSlot(obstacles, width, height).HasValue, "Flip All waits for unknown card bounds");
+    Check(!PackFlipBounds.Clear(Edges(slot.Value), new float[][] { null }, width, height),
+        "desktop clearance still rejects unknown bounds");
 }
 
 ButtonFitHarness.Run(Check);
