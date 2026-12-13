@@ -59,10 +59,11 @@ internal static class NativeReportUI
     internal static bool PreviewPending => result != null && result.Pending;
     internal static bool IncludeSave { get; private set; }
     internal static string Body => NativeReportText.Guidance; // The report id travels inside the zip (report.json).
-    internal static string Status => exporting ? "Preparing the preview..." : error != null ? "Export failed: " + error
+    internal static string Status => exporting ? LocalUiText.Get("report.preparing-preview", "Preparing the preview...")
+        : error != null ? LocalUiText.Format("report.error", "Export failed: {0}", error)
         : result == null ? ""
         : result.Pending ? NativeReportText.Preview(PreviewFiles(result), result.IncludeSave, result.Replaced)
-        : "Exported. Attach this zip:\n" + NativeReportText.WrapPath(displayPath);
+        : LocalUiText.Format("report.exported", "Exported. Attach this zip:\n{0}", NativeReportText.WrapPath(displayPath));
     private static List<KeyValuePair<string, long>> PreviewFiles(ReportExport.Result preview)
     {
         var files = new List<KeyValuePair<string, long>>();
@@ -115,19 +116,20 @@ internal static class NativeReportUI
     }
     private static void AddRow(GameMenu __instance) => Guard(() => {
         menuButton = null;
-        menuButton = __instance.CreateMenuButton(RowName, "Report Issue", _ => Guard(() => {
+        menuButton = __instance.CreateMenuButton(RowName, NativeReportText.MenuLabel, _ => Guard(() => {
             // Native menu hide and form show do not consult GameState or engine work.
             var bar = BnetBar.Get();
             if (bar != null) bar.HideGameMenu(); else __instance.GameMenuHide();
             Open();
         }));
-        menuButton.SetText("Report Issue");
+        menuButton.SetText(NativeReportText.MenuLabel);
     });
     private static void ListRow(GameMenu __instance, ref List<UIBButton> __result)
     {
         try
         {
             if (menuButton == null || __result == null || __result.Contains(menuButton) || !menuButton.transform.IsChildOf(__instance.transform.root)) return;
+            menuButton.SetText(NativeReportText.MenuLabel);
             int quit = __result.IndexOf(AccessTools.Field(typeof(GameMenu), "m_quitButton").GetValue(__instance) as UIBButton);
             __result.Insert(quit < 0 ? __result.Count : quit, menuButton);
         }
@@ -409,14 +411,14 @@ internal sealed class NativeReportMenu : ButtonListMenu
         if (NativeReportUI.PreviewPending)
             Row("report.save", NativeReportText.SaveLabel, NativeReportUI.Save);
         else if (NativeReportUI.CanExport || NativeReportUI.Exporting)
-            Row("report.export", NativeReportUI.Exporting ? "Preparing..." : NativeReportText.PreviewLabel, NativeReportUI.Export,
+            Row("report.export", NativeReportUI.Exporting ? LocalUiText.Get("report.preparing", "Preparing...") : NativeReportText.PreviewLabel, NativeReportUI.Export,
                 NativeReportUI.CanExport);
         Row("report.discord", NativeReportText.DiscordLabel, NativeReportUI.Discord, NativeReportText.DiscordEnabled);
         string status = NativeReportUI.Status;
         // Under the guidance, not low in the panel, where the native board darkens text.
         if (status.Length != 0) { Text(status, toggle, 5f); var line = slices[slices.Count - 1]; slices.RemoveAt(slices.Count - 1); slices.Insert(1, line); }
-        if (NativeReportUI.CopyVisible) Row("report.copy-path", "COPY PATH", NativeReportUI.CopyPath);
-        Row("report.close", NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "CLOSE").ToUpperInvariant(), NativeReportUI.Close);
+        if (NativeReportUI.CopyVisible) Row("report.copy-path", LocalUiText.Get("report.copy-path", "COPY PATH"), NativeReportUI.CopyPath);
+        Row("report.close", NativeStrings.Get("GLOBAL_BUTTON_CLOSE", LocalUiText.Get("report.close", "CLOSE")).ToUpperInvariant(), NativeReportUI.Close);
     }
     public override void Show(bool playSound = true)
     {

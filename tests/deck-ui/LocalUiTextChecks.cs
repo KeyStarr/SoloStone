@@ -35,6 +35,12 @@ internal static class LocalUiTextChecks
         LocalUiText.LocaleProvider = () => locale;
         try
         {
+            check(LocalUiText.Get("menu.change-profile", "") == "切换存档" && LocalUiText.Get("menu.report-issue", "") == "反馈问题",
+                "Chinese game menu entries");
+            check(LocalUiText.Get("report.include", "").EndsWith("开") && LocalUiText.Get("report.exclude", "").EndsWith("关"),
+                "report save opt-in is explicit");
+            check(LocalUiText.Format("report.summary", "", 2, "4 KB", LocalUiText.Get("report.excluded", ""), 3)
+                == "压缩包内有 2 个文件，共 4 KB。\n未附带存档。\n已替换 3 处个人信息。\n未上传任何内容。", "report preview and privacy notice");
             check(LocalUiText.Get("save.choose", "") == "选择存档" && LocalUiText.Get("save.create", "") == "创建存档", "Chinese save headers");
             check(LocalUiText.Get("save.cosmetics", "") == "解锁全部外观" && LocalUiText.Get("save.cards", "") == "解锁当前环境全部卡牌"
                 && LocalUiText.Get("save.hint", "").Contains("无法更改"), "Chinese sandbox options and lock warning");
@@ -64,6 +70,8 @@ internal static class LocalUiTextChecks
             foreach (var id in new[] { "frFR", null, "enUS" })
             {
                 locale = id;
+                check(LocalUiText.Get("menu.change-profile", "") == "Change Profile" && LocalUiText.Get("menu.report-issue", "") == "Report Issue",
+                    "English game menu fallback");
                 check(LocalUiText.Get("save.cosmetics", "") == "All cosmetics" && SaveMenuText.Level("medium") == "Medium"
                     && SaveMenuText.Estimate("2.6", "31") == "one meta deck ~2.6 h · half collection ~31 h", "English fallback");
                 check(NativeSaveDeleteText.Body("My Save", created, true, false, "Gold 1", 1234, false, 1) ==
