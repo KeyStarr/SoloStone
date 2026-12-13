@@ -96,8 +96,7 @@ namespace SoloStone
 
         // A custom client may be on another volume. Only walk trees receiving
         // inherited access. Never grant the sandbox access to updates or backups.
-        static void CheckPaths(InstallRecord record) {
-            var saves = Saves(record);
+        static void CheckPaths(InstallRecord record, string saves) {
             if (record.Sandbox == null) {
                 var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
                 if (string.IsNullOrEmpty(local) || !Safety.Same(PublicNames.SaveRoot(local), saves))
@@ -115,12 +114,12 @@ namespace SoloStone
             ConfigRepair.RequireSingleLink(Safety.Child(record.Root, "install.json"));
         }
 
-        static void Access(InstallRecord record, SecurityIdentifier sid) {
+        static void Access(InstallRecord record, string saves, SecurityIdentifier sid) {
             string root = record.Root, client = record.Client;
             DirectoryAccess(root, sid, Read, false);
             FileAccessFor(Path.Combine(root, "install.json"), sid, FileSystemRights.Read);
             DirectoryAccess(client, sid, Read);
-            DirectoryAccess(Saves(record), sid, Data);
+            DirectoryAccess(saves, sid, Data);
             DirectoryAccess(Path.Combine(root, "reports"), sid, Data);
             foreach (string dir in WritableClientFolders(record)) DirectoryAccess(dir, sid, Data);
             var log = Path.Combine(client, "BepInEx", "LogOutput.log");
@@ -129,8 +128,10 @@ namespace SoloStone
             FileAccessFor(log, sid, FileSystemRights.Modify);
             PreferencesAccess(sid, false);
         }
-        internal static void Remove(InstallRecord record) {
-            CheckPaths(record);
+        internal static void Remove(InstallRecord record) => Remove(record, Saves(record));
+
+        static void Remove(InstallRecord record, string saves) {
+            CheckPaths(record, saves);
             var extras = Safety.Child(record.Client,"BepInEx/plugins/Custom");
             if (record.Sandbox != null && Directory.Exists(extras) && Directory.GetFileSystemEntries(extras).Length != 0)
                 throw new InvalidOperationException("Move your custom plugins out of "+extras+" before uninstalling this copy.");
@@ -146,7 +147,7 @@ namespace SoloStone
                     acl.PurgeAccessRules(sid);
                     File.SetAccessControl(file, acl);
                 }
-                foreach (string dir in new[] { record.Root, Saves(record), Path.Combine(record.Root, "reports"), record.Client }
+                foreach (string dir in new[] { record.Root, saves, Path.Combine(record.Root, "reports"), record.Client }
                     .Concat(WritableClientFolders(record))) {
                     Safety.NoLinks(dir);
                     if (!Directory.Exists(dir)) continue;
@@ -162,20 +163,19 @@ namespace SoloStone
 
         // Standard grants belong to one run. A crash leaves a receipt so the
         // next lease removes them before a client or save folder can be moved.
-        static string AccessPath(string root) => Path.Combine(root, "state", "appcontainer.access");
+        static string CurrentUserSid() {
+            using (var identity = WindowsIdentity.GetCurrent())
+                return identity.User?.Value ?? throw new InvalidOperationException("Cannot identify the Windows account.");
+        }
+
         internal static void Recover(string root) {
-            var path = AccessPath(root);
-            Safety.NoLinks(path);
-            if (!File.Exists(path)) return;
             try {
-                var record = InstallRecord.Load(root);
-                if (record.Sandbox != null || !OfflineProtection.ReadMarker(record, path))
-                    throw new InvalidOperationException("Cannot verify pending AppContainer cleanup.");
-                WindowsHost.RequireIdle(root, maintenance:true);
-                Safety.Destinations(record, WindowsHost.RegisteredFolders());
-                Remove(record);
-                Atomic.Delete(path);
-                if (File.Exists(path)) throw new IOException("Could not remove the cleanup record.");
+                string saves = WindowsHost.SaveRoot;
+                SandboxAccessReceipt.Recover(root, CurrentUserSid(), saves, record => {
+                    WindowsHost.RequireIdle(root, maintenance:true);
+                    Safety.Destinations(record, WindowsHost.RegisteredFolders());
+                    Remove(record, saves);
+                });
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException
                 || e is System.Security.SecurityException || e is Win32Exception) {
                 throw new InvalidOperationException("AppContainer cleanup is pending. " + e.Message + " Close the game and retry in SoloStone.", e);
@@ -198,12 +198,13 @@ namespace SoloStone
         internal static Process Start(InstallRecord record, ProcessStartInfo start) => StartCore(record, start, false);
         static Process StartCore(InstallRecord record, ProcessStartInfo start, bool verifyOnly) {
             CheckHost(record.Root);
-            CheckPaths(record);
+            string saves = Saves(record);
+            CheckPaths(record, saves);
             Installer.PreparePreviewFolders(record);
-            if (record.Sandbox == null) OfflineProtection.WriteMarker(record, AccessPath(record.Root));
+            if (record.Sandbox == null) SandboxAccessReceipt.Begin(record, CurrentUserSid(), saves);
             var sid = Profile(record);
             try {
-                Access(record, new SecurityIdentifier(sid));
+                Access(record, saves, new SecurityIdentifier(sid));
                 return StartRestricted(start, sid, verifyOnly);
             } finally { SandboxIdentity.FreeSid(sid); }
         }

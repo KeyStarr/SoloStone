@@ -22,6 +22,50 @@ static partial class Program
         Json.Save(Path.Combine(folder, "release.json"), new ReleaseInfo { Schema = 1, Version = version, SaveSchema = 18 });
     }
 
+    static void SandboxAccessTests(InstallRecord record, string saves)
+    {
+        const string owner = "S-1-5-21-1-2-3-1001", other = "S-1-5-21-1-2-3-1002";
+        string root = record.Root, path = Path.Combine(root, "state", "appcontainer.access");
+        int removed = 0;
+        void Recover(string sid, string folder) => SandboxAccessReceipt.Recover(root, sid, folder, _ => removed++);
+
+        Recover(other, saves);
+        Check(removed == 0, "no pending grant needs cleanup");
+        SandboxAccessReceipt.Begin(record, owner, saves);
+        var original = File.ReadAllBytes(path);
+        Refuses(() => Recover(other, saves), "another account cannot clear access even with the same save folder");
+        Refuses(() => Recover(owner, saves + "-redirected"), "redirected saves cannot clear access");
+        try {
+            SandboxAccessReceipt.Begin(record, other, saves);
+            throw new Exception("second start replaced a pending receipt");
+        } catch (IOException) { }
+        Check(removed == 0 && File.ReadAllBytes(path).SequenceEqual(original), "refusals preserve the original grant");
+
+        File.WriteAllText(path, record.InstallId);
+        Refuses(() => Recover(owner, saves), "installation ID alone cannot authorize cleanup");
+        Check(removed == 0 && File.ReadAllText(path) == record.InstallId, "unverified receipt remains pending");
+        File.WriteAllBytes(path, original);
+        Refuses(() => SandboxAccessReceipt.Recover(root, owner, saves, _ => throw new InvalidOperationException("busy")),
+            "cleanup failure is reported");
+        Check(File.ReadAllBytes(path).SequenceEqual(original), "failed cleanup can be retried");
+        Recover(owner, saves + Path.DirectorySeparatorChar);
+        Recover(owner, saves);
+        Check(removed == 1 && !File.Exists(path) && OfflineProtection.Selected(record),
+            "owner removes the grant once without changing the saved mode");
+
+        var changed = InstallRecord.Load(root);
+        changed.ClientPath += "-other";
+        SandboxAccessReceipt.Begin(changed, owner, saves);
+        Refuses(() => Recover(owner, saves), "different game folder cannot clear access");
+        File.Delete(path);
+        changed = InstallRecord.Load(root);
+        changed.InstallId = Guid.NewGuid().ToString("N");
+        SandboxAccessReceipt.Begin(changed, owner, saves);
+        Refuses(() => Recover(owner, saves), "different installation cannot clear access");
+        Check(removed == 1 && File.Exists(path), "wrong installation leaves access pending");
+        File.Delete(path);
+    }
+
     static void ClientUpgradeTests(string temp)
     {
         // 1. Pure 3-case disk-space classification
@@ -107,6 +151,7 @@ static partial class Program
         bool checkedFirst = false;
         OfflineProtection.Change(initial,true,()=>checkedFirst = !OfflineProtection.Selected(initial));
         Check(checkedFirst && OfflineProtection.Selected(InstallRecord.Load(root)), "verified mode persists after reload");
+        SandboxAccessTests(initial, saves);
         Settings.SaveChecks(root,false); Settings.SaveSkipped(root,"0.6.1");
         Check(OfflineProtection.Selected(initial) && installBytes.SequenceEqual(File.ReadAllBytes(Path.Combine(root,"install.json")))
             && File.ReadAllText(saveFile)=="<profile>keep-me</profile>", "normal saves, install metadata and mode survive settings edits");

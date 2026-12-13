@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 
 namespace SoloStone
@@ -14,10 +16,7 @@ namespace SoloStone
         static string PathOf(InstallRecord record) => Path.Combine(record.Root, "state", "appcontainer.id");
 
         internal static bool Selected(InstallRecord record) {
-            return ReadMarker(record, PathOf(record));
-        }
-
-        internal static bool ReadMarker(InstallRecord record, string path) {
+            string path = PathOf(record);
             Safety.NoLinks(path);
             try {
                 using (var stream = File.OpenRead(path)) {
@@ -30,7 +29,7 @@ namespace SoloStone
             throw new InvalidOperationException("The saved offline protection choice is invalid. Choose protection again in the launcher.");
         }
 
-        internal static void WriteMarker(InstallRecord record, string path) {
+        static void WriteMarker(InstallRecord record, string path) {
             if (!Guid.TryParseExact(record.InstallId, "N", out _)) throw new InvalidOperationException("Invalid installation ID.");
             Safety.NoLinks(path);
             Safety.NoLinks(path + ".tmp");
@@ -64,6 +63,51 @@ namespace SoloStone
             if (sandbox) WriteMarker(record, path);
             else Atomic.Delete(path);
             if (Selected(record) != sandbox) throw new IOException("Windows could not save the offline protection choice.");
+        }
+    }
+
+    // A standard install can be shared, but the profile, preferences and saves
+    // belong to the launching user. Never take a cleanup path from shared state.
+    internal static class SandboxAccessReceipt
+    {
+        static string PathOf(string root) => Path.Combine(root, "state", "appcontainer.access");
+
+        static byte[] Fingerprint(InstallRecord record, string accountSid, string saves) {
+            if (record.Sandbox != null || !Guid.TryParseExact(record.InstallId, "N", out _) || string.IsNullOrWhiteSpace(accountSid))
+                throw new InvalidOperationException("Cannot verify the installation or Windows account for AppContainer.");
+            string scope = string.Join("\n", "SoloStone.AppContainer.1", record.InstallId, accountSid,
+                Safety.Canonical(record.Root), Safety.Canonical(record.Client), Safety.Canonical(saves));
+            using (var sha = SHA256.Create())
+                return Encoding.ASCII.GetBytes(FsOps.Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(scope))));
+        }
+
+        internal static void Begin(InstallRecord record, string accountSid, string saves) {
+            var bytes = Fingerprint(record, accountSid, saves);
+            string path = PathOf(record.Root);
+            Safety.NoLinks(path);
+            // The installation lease lives in per-user temp. Publish without
+            // replacing another account's receipt, even on simultaneous starts.
+            string temp = path + "." + Guid.NewGuid().ToString("N");
+            Atomic.Write(temp, bytes);
+            try { File.Move(temp, path); }
+            finally { Atomic.Delete(temp); }
+        }
+
+        internal static void Recover(string root, string accountSid, string saves, Action<InstallRecord> remove) {
+            string path = PathOf(root);
+            Safety.NoLinks(path);
+            FileStream stream;
+            try { stream = File.OpenRead(path); }
+            catch (FileNotFoundException) { return; }
+            catch (DirectoryNotFoundException) { return; }
+            using (var reader = new BinaryReader(stream)) {
+                var record = InstallRecord.Load(root);
+                var expected = Fingerprint(record, accountSid, saves);
+                if (stream.Length != expected.Length || !reader.ReadBytes(expected.Length).SequenceEqual(expected))
+                    throw new InvalidOperationException("Reopen SoloStone with the original Windows account, game folder and save folder.");
+                remove(record);
+            }
+            File.Delete(path);
         }
     }
 
