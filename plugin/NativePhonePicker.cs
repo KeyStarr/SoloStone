@@ -7,6 +7,7 @@ internal static class NativePhonePicker
     private static readonly System.Reflection.FieldInfo PlayField =
         (System.Reflection.FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
     private static GameObject cachedDetails;
+    private static Transform cachedDepthAnchor;
     private static int cachedWidth, cachedHeight;
     private static float cachedTitleCenterX, cachedTitleY;
     private static DeckRect cachedRecord, cachedRematch, cachedGuide;
@@ -90,6 +91,13 @@ internal static class NativePhonePicker
             cachedRecord = record;
             cachedRematch = rematch;
             cachedGuide = guide;
+            if (cachedDepthAnchor == null || cachedDepthAnchor.parent != tray.m_hierarchyDetails.transform)
+            {
+                var anchor = new GameObject("SoloStonePhoneDepthAnchor");
+                anchor.transform.SetParent(tray.m_hierarchyDetails.transform, false);
+                cachedDepthAnchor = anchor.transform;
+            }
+            cachedDepthAnchor.position = play.transform.position;
         }
         return true;
     }
@@ -105,8 +113,9 @@ internal static class NativePhonePicker
         bool paired = isRematch ? NativeDeckPickerGuide.ShowsOnPhone(tray) : NativeRematchUI.ShowsOnPhone(tray);
         DeckRect slot = paired ? (isRematch ? rematch : guide) : PhonePickerLayout.Centered(rematch, guide);
         Camera camera = NativeUiTree.CameraOf(button.gameObject);
-        Transform depthAnchor = play != null ? play.transform : name.transform;
-        // Use the Play control's depth plane, inside the popup's hit layer and in front of its OffClickCatcher.
+        // Use the resting Play depth plane (anchored to the sliding tray so Play's press-down Z dip never clips the frame).
+        Transform depthAnchor = HasSettledLayout(tray) && cachedDepthAnchor != null
+            ? cachedDepthAnchor : (play != null ? play.transform : name.transform);
         return camera != null && (sliding || (Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)))
             && NativeButtonKit.PlacePhonePlank(button, camera, depthAnchor, slot, label);
     }
