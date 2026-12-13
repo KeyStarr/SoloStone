@@ -108,6 +108,14 @@ internal static partial class Program
         }
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
+        if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
+        {
+            // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
+            int sweepFailed = RunWildCandidateSweep(args[1], args.Length >= 3 ? args[2] : null);
+            if (sweepFailed > 0) { Console.WriteLine("TEST: " + sweepFailed + " Wild candidate(s) failed the sweep"); Environment.ExitCode = 1; }
+            return;
+        }
         if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--local-reconnect-only")) { NativeMatch.ClockFreeBot = true; RubySanctumLocalTimeout(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
@@ -207,6 +215,7 @@ internal static partial class Program
         CoinFlipTests();
         DebugScenarioTests();
         SandboxStageNative();
+        WildProfileProof();
         TrackerFacts();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");

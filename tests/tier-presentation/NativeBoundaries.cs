@@ -185,7 +185,7 @@ public class DialogManager
 }
 internal interface ILocalTierRewardStep { bool AwaitingPlayer { get; } void Present(LocalResultsReceipt receipt, Action done); void Retire(); }
 internal class LocalTierReward { }
-internal class LocalResultsReceipt { public bool Classic; public string MatchId; public IReadOnlyList<LocalTierReward> TierRewards; }
+internal class LocalResultsReceipt { public bool Classic, Wild; public string MatchId; public IReadOnlyList<LocalTierReward> TierRewards; }
 internal enum LocalTierRewardTileKind { Pack, CardBack, RandomCard }
 internal class LocalTierRewardTile { public LocalTierRewardTileKind Kind; public int Id, Count; public string Rarity; }
 internal class LocalTierRewardPlan

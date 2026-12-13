@@ -83,6 +83,7 @@ internal static partial class MonsterHuntHeroesProof
             ("CFM_649", c => SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.MAGE)
                 || SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.PRIEST)
                 || SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.WARLOCK)),
+            // The Wild pool also offers multi-class printings such as CATA_722, which carry a class mask and no single printed class.
             ("UNG_856", c => SabberStoneCore.Actions.CardClassRules.IsClassCard(c.Card, CardClass.WARRIOR)),
             ("CFM_940", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),
             ("UNG_072", c => c.Card.Type == CardType.MINION && c.Card[GameTag.TAUNT] == 1),

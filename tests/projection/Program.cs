@@ -1452,9 +1452,10 @@ Check(NativeUIProjection.FormatPickerMode(new[] { "WILD_BUTTON_CLICKED" }, new[]
     && NativeUIProjection.FormatPickerMode(null, new[] { "Background" }) == null,
     "format picker buttons classify by their own events first, then the nearest single-mode name");
 Check(!NativeUIProjection.IsDisabledFormatMode("STANDARD") && !NativeUIProjection.IsDisabledFormatMode("CASUAL")
-    && !NativeUIProjection.IsDisabledFormatMode(null) && new[] { "WILD", "TWIST" }.All(NativeUIProjection.IsDisabledFormatMode)
+    && !NativeUIProjection.IsDisabledFormatMode(null) && NativeUIProjection.IsDisabledFormatMode("TWIST")
+    && NativeUIProjection.IsDisabledFormatMode("WILD") == !LocalDecks.WildEnabled
     && NativeUIProjection.IsDisabledFormatMode("CLASSIC") == (LocalDecks.ClassicStarters.Count == 0),
-    "Classic picker follows catalog availability; Standard and Casual stay selectable, Wild and Twist disabled");
+    "Classic and Wild pickers follow catalog availability; Standard and Casual stay selectable, Twist disabled");
 var dimmedColor = NativeUIProjection.DisabledFormatTint((1f, 0.8f, 0.6f, 0.9f), (0.2f, 0.2f, 0.2f, 1f));
 var dimmedTint = NativeUIProjection.DisabledFormatTint(null, (1f, 1f, 1f, 0.5f));
 Check(dimmedColor.HasValue && dimmedColor.Value.Property == "_Color"

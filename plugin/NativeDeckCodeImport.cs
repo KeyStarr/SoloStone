@@ -18,7 +18,7 @@ internal sealed class DeckCodeRefusal : Exception
 internal sealed class DeckCodePlan
 {
     internal string Hero, Name;
-    internal bool IsClassic;
+    internal bool IsClassic, IsWild;
     internal List<string> Cards = new List<string>();
     internal List<LocalSideboard> Sideboards = new List<LocalSideboard>();
     // Copies the code held (main deck plus sideboards) and what became of the ones that were not kept.
@@ -39,6 +39,11 @@ internal static class NativeDeckCodeImport
     // (Deathwing, Worldbreaker) is a collectible hero card in the engine data, the ledger and the editor, so it is usable too.
     internal static bool Usable(string id) => id != null && Known(id) && Cards.FromId(id).Collectible
         && (LocalDecks.IsCustomCard(id) || LocalProfile.KnownLedgerCard(id) && LocalShop.IsStandardCard(Cards.FromId(id)));
+
+    // A Wild code takes an admitted Wild card, or what a Standard code takes (Usable). IsLegalWildCard alone also passes every
+    // card of a Standard set, uncollectible tokens included (MEND_046t): such a card is saved, but has no ledger entry, so the
+    // deck holding it is hidden while it keeps a deck slot (LocalProfile.VisibleDrafts). Fabled companions still ride with their primary.
+    internal static bool WildUsable(string id) => LocalDecks.IsLegalWildCard(id) && (LocalDecks.IsAdmittedWildCard(id) || Usable(id));
 
     private static bool Known(string id)
     {
@@ -71,10 +76,12 @@ internal static class NativeDeckCodeImport
         && heroUnlocked && !duplicateEditedDeck;
 
     internal static DeckCodePlan Plan(string hero, string codeName, string fallbackName,
-        IEnumerable<(string id, int qty)> main, IEnumerable<(string owner, string id, int qty)> side, bool classic = false)
+        IEnumerable<(string id, int qty)> main, IEnumerable<(string owner, string id, int qty)> side, bool classic = false, bool wild = false)
     {
         if (classic && LocalDecks.ClassicStarters.Count == 0)
             throw new DeckCodeRefusal(DeckCodeRefusalReason.NoUsableCards, "Classic is unavailable on this client.");
+        if (wild && !LocalDecks.WildEnabled)
+            throw new DeckCodeRefusal(DeckCodeRefusalReason.NoUsableCards, "Wild is unavailable on this client.");
         if (hero == null || !(classic ? LocalDecks.ClassicHeroes : LocalDecks.PlayerHeroes).Contains(hero))
             throw new DeckCodeRefusal(DeckCodeRefusalReason.UnsupportedClass, "This deck code is for a class SoloStone does not have.");
         var mainRows = (main ?? Enumerable.Empty<(string, int)>()).ToList();
@@ -84,7 +91,7 @@ internal static class NativeDeckCodeImport
             throw new DeckCodeRefusal(DeckCodeRefusalReason.Malformed, "This deck code is damaged.");
         if (mainRows.Sum(row => row.qty) == 0)
             throw new DeckCodeRefusal(DeckCodeRefusalReason.Empty, "This deck code holds no cards.");
-        var plan = new DeckCodePlan { Hero = hero, IsClassic = classic, CodeCards = (int)total, Name = Name(hero, codeName, fallbackName) };
+        var plan = new DeckCodePlan { Hero = hero, IsClassic = classic, IsWild = wild, CodeCards = (int)total, Name = Name(hero, codeName, fallbackName) };
         var heroClass = LocalDecks.HeroClass(hero);
 
         // 1. Usable, class-legal cards in code order. Fabled companions are never listed: each primary brings its own.
@@ -98,7 +105,9 @@ internal static class NativeDeckCodeImport
                     if (!mainRows.Any(other => other.id != null && other.qty > 0 && LocalDecks.FabledBundle(other.id).Contains(row.id))) plan.Unusable++;
                     continue;
                 }
-                bool usable = classic ? LocalDecks.IsLegalClassicCard(row.id) : Usable(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id);
+                bool usable = classic ? LocalDecks.IsLegalClassicCard(row.id)
+                    : wild ? WildUsable(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id)
+                    : Usable(row.id) && !LocalDecks.IsUnsupportedSideboardOwner(row.id);
                 if (!usable) { plan.Unusable++; continue; }
                 if (!LocalDecks.IsAllowedInDeck(Cards.FromId(row.id), heroClass)) { plan.WrongClass++; continue; }
                 legal.Add(row.id);
@@ -143,7 +152,10 @@ internal static class NativeDeckCodeImport
             var board = new List<string>();
             if (!classic && owner.Key.Length > 0 && ids.Contains(owner.Key) && LocalDecks.HasModelledSideboard(owner.Key))
                 foreach (string id in wanted)
-                    if (id != null && LocalDecks.SideboardEligible(owner.Key, id) && board.Count < LocalDecks.SideboardSlotCount(owner.Key)) board.Add(id);
+                    // Engine eligibility and the active meta say nothing about Wild admission: a pick WildDraft refuses (EX1_066 for
+                    // JAIL_397) is left out and counted here, instead of refusing the whole deck when it is saved.
+                    if (id != null && LocalDecks.SideboardEligible(owner.Key, id) && (!wild || WildUsable(id))
+                        && board.Count < LocalDecks.SideboardSlotCount(owner.Key)) board.Add(id);
             bool accepted = board.Count > 0 && FitsSideboard(ids, owner.Key, board);
             if (accepted) plan.Sideboards.Add(new LocalSideboard { Source = owner.Key, Cards = board });
             plan.SideboardCardsDropped += wanted.Count - (accepted ? board.Count : 0);

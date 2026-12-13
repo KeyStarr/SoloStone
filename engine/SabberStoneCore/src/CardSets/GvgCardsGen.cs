@@ -2743,7 +2743,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("GVG_110t", new CardDef(new Power
 			{
 				DeathrattleTask = ComplexTask.Create(
-					new RandomTask(1, EntityType.ENEMIES),
+					RandomTask.Harmful(1, EntityType.ENEMIES),
 					new MathRandTask(1, 4),
 					new DamageNumberTask(EntityType.STACK))
 			}));
