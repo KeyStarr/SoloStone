@@ -266,10 +266,11 @@ internal static class NativeRewardUI
     {
         if (owner?.m_DoneButton == null || detailedButton != null) return;
         string expectedMatch = matchId; int expectedGeneration = generation;
+        bool phone = UniversalInputManager.UsePhoneUI;
         // The breakdown is a convenience: Done keeps working without it.
         detailedButton = CloneDone(owner.m_DoneButton, "LocalDetailedResultsButton", LocalRewardPresentation.BoxesDetailsLabel,
-            (camera, source) => UnderDone(camera, source, column, count), () => OpenDetails(expectedMatch, expectedGeneration),
-            "NATIVE_RESULTS_DETAILED_BUTTON");
+            (camera, source) => UnderDone(camera, source, column, count, phone), () => OpenDetails(expectedMatch, expectedGeneration),
+            "NATIVE_RESULTS_DETAILED_BUTTON", LocalRewardPresentation.SecondaryButtonScale(phone));
         NativeButtonTint.Apply(detailedButton, NativeButtonTint.Tint.Grey);
     }
 
@@ -280,15 +281,16 @@ internal static class NativeRewardUI
     {
         if (owner?.m_DoneButton == null || rematchButton != null) return;
         string expectedMatch = matchId; int expectedGeneration = generation;
+        bool phone = UniversalInputManager.UsePhoneUI;
         rematchButton = CloneDone(owner.m_DoneButton, "LocalRematchButton", NativeRematchUI.Label,
-            (camera, source) => UnderDone(camera, source, 0, 2), () => RematchFromBoxes(expectedMatch, expectedGeneration),
-            "NATIVE_RESULTS_REMATCH_BUTTON");
+            (camera, source) => UnderDone(camera, source, 0, 2, phone), () => RematchFromBoxes(expectedMatch, expectedGeneration),
+            "NATIVE_RESULTS_REMATCH_BUTTON", LocalRewardPresentation.SecondaryButtonScale(phone));
         NativeButtonTint.Apply(rematchButton, NativeButtonTint.Tint.Red);
     }
 
     // Null (and logged) on failure: these extras never block Done.
     private static NormalButton CloneDone(NormalButton source, string name, string label, Func<Camera, NormalButton, Vector3> position,
-        Action release, string failure)
+        Action release, string failure, float scale = 1f)
     {
         NormalButton clone = null;
         try
@@ -301,6 +303,7 @@ internal static class NativeRewardUI
             Camera camera = (placedCamera != null ? placedCamera : NativeUiTree.PhoneOrLayerCameraOf(source.gameObject))
                 ?? throw new InvalidOperationException("Native reward button camera unavailable.");
             clone.transform.position = position(camera, source);
+            if (scale != 1f) clone.transform.localScale *= scale;
             clone.gameObject.SetActive(true);
             // Same native show path as RewardBoxesDisplay.AllDone: Spell BIRTH on the visual child.
             // SpellBase lives in Blizzard.T5.Game, absent from the compile references: reach Spell through Component.
@@ -356,17 +359,18 @@ internal static class NativeRewardUI
     // The column-th of count secondary buttons in one row centred under Done, in screen space (camera-independent axes);
     // a column beside Done when the row would leave the screen. Measured on Done at its native size, before it is enlarged
     // (colliders lag a frame behind a scale change). Height comes from Done's hit plate only: its renderers include glow FX.
-    private static Vector3 UnderDone(Camera camera, NormalButton source, int column, int count)
+    private static Vector3 UnderDone(Camera camera, NormalButton source, int column, int count, bool phone)
     {
+        float secondaryScale = LocalRewardPresentation.SecondaryButtonScale(phone);
         Vector3 center = Plate(camera, source, out float width, out float height);
         Vector3 target = center;
-        target.y -= height * LocalRewardPresentation.UnderDoneHeights;
-        target.x += width * LocalRewardPresentation.UnderDoneColumn(column, count);
-        if (target.y - height * 0.5f < Screen.height * 0.02f)
+        target.y -= height * LocalRewardPresentation.UnderDoneHeightsFor(phone);
+        target.x += width * LocalRewardPresentation.UnderDoneColumn(column, count, phone);
+        if (target.y - height * secondaryScale * 0.5f < Screen.height * 0.02f)
         {
             target = center;
-            target.x += width * (LocalRewardPresentation.DoneScale * 0.5f + 0.6f);
-            target.y -= height * 1.2f * (column - (count - 1) * 0.5f);
+            target.x += width * (LocalRewardPresentation.DoneScale * 0.5f + secondaryScale * 0.5f + 0.1f);
+            target.y -= height * secondaryScale * 1.2f * (column - (count - 1) * 0.5f);
         }
         return camera.ScreenToWorldPoint(target);
     }
@@ -509,7 +513,7 @@ internal static class NativeRewardUI
         string expectedMatch = matchId; int expectedGeneration = generation;
         revealButton = CloneDone(owner.m_DoneButton, RewardRevealText.ButtonObject, RewardRevealText.ButtonLabel,
             (camera, source) => source.transform.position, () => RevealAllPressed(expectedMatch, expectedGeneration),
-            "NATIVE_RESULTS_REVEAL_BUTTON");
+            "NATIVE_RESULTS_REVEAL_BUTTON", LocalRewardPresentation.RevealAllScale(UniversalInputManager.UsePhoneUI));
         if (revealButton == null) { revealButtonFailed = true; return; }
         // Done's own hit plate stays live (though inert) while hidden: at this exact spot two colliders would make
         // PegUI's pick arbitrary. Done only becomes clickable after OnDoneButtonShown, which re-enables its colliders
@@ -693,15 +697,30 @@ internal static class NativeRewardUI
         if (!(depth > near * 1.5f) || !(depth < far * 0.9f)) depth = near + (far - near) * 0.1f;
         double half = camera.orthographic ? camera.orthographicSize : depth * Math.Tan(camera.fieldOfView * Math.PI / 360);
         Transform root = candidate.transform;
-        LocalRewardPlacement placement = LocalRewardPlacement.Fit(new[] { V(box.position) }, V(candidate.m_DoneButton.transform.position),
-            V(root.position), V(view.position), V(view.right), V(view.up), V(view.forward), depth, half);
-        root.position = U(placement.Position);
-        root.rotation = new Quaternion((float)placement.Qx, (float)placement.Qy, (float)placement.Qz, (float)placement.Qw) * root.rotation;
-        root.localScale = root.localScale * (float)placement.Scale;
+        Vector3 basePosition = root.position, baseScale = root.localScale;
+        Quaternion baseRotation = root.rotation;
+        LocalVec boxPosition = V(box.position), donePosition = V(candidate.m_DoneButton.transform.position), rootPosition = V(basePosition);
+        double[] boosts = UniversalInputManager.UsePhoneUI
+            ? LocalRewardPresentation.PhoneDisplayScaleCandidates
+            : LocalRewardPresentation.DesktopDisplayScaleCandidates;
+        LocalRewardPlacement placement = null;
+        string offscreen = null;
+        foreach (double boost in boosts)
+        {
+            root.position = basePosition;
+            root.rotation = baseRotation;
+            root.localScale = baseScale;
+            placement = LocalRewardPlacement.Fit(new[] { boxPosition }, donePosition, rootPosition,
+                V(view.position), V(view.right), V(view.up), V(view.forward), depth, half, boost);
+            root.position = U(placement.Position);
+            root.rotation = new Quaternion((float)placement.Qx, (float)placement.Qy, (float)placement.Qz, (float)placement.Qw) * baseRotation;
+            root.localScale = baseScale * (float)placement.Scale;
+            offscreen = PlacedOffScreen(candidate, camera);
+            if (offscreen == null) break;
+        }
         placedScale = placement.Scale;
         placedCamera = camera;
         EnsureInputCamera(camera);
-        string offscreen = PlacedOffScreen(candidate, camera);
         placementFacts = "camera:" + camera.name + ":mask=0x" + camera.cullingMask.ToString("X") + ":depth=" + depth.ToString("G4")
             + ":scale=" + placement.Scale.ToString("G4") + ":viewport=" + (offscreen ?? "ok") + ":cameras=" + candidates;
         if (offscreen == null)

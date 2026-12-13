@@ -273,6 +273,25 @@ internal static class RewardPlacementTests
         // One live box of a single-reward presentation never shows the button, whatever the sequence state.
         var single = new List<RewardRevealBox> { new RewardRevealBox(true, false) };
         Check(!new RewardRevealSequence().ButtonVisible(display, single, false), "a single box never shows Reveal All");
+
+        // Phone reward scaling: Desktop keeps 1.0x/1.75/1.1; Phone boosts display + secondary buttons cleanly without overlap.
+        Check(LocalRewardPresentation.SecondaryButtonScale(false) == 1f
+            && LocalRewardPresentation.SecondaryButtonScale(true) > 1.3f
+            && Math.Abs(LocalRewardPresentation.UnderDoneHeightsFor(false) - LocalRewardPresentation.UnderDoneHeights) < 1e-6f
+            && LocalRewardPresentation.UnderDoneHeightsFor(true) > LocalRewardPresentation.UnderDoneHeightsFor(false),
+            "Phone secondary reward buttons scale up and increase drop clearance while Desktop stays exact");
+        float phoneGap = LocalRewardPresentation.UnderDoneColumn(1, 2, true) - LocalRewardPresentation.UnderDoneColumn(0, 2, true);
+        Check(phoneGap > LocalRewardPresentation.SecondaryButtonScale(true),
+            "Phone Rematch and Details columns clear each other's enlarged widths");
+        Check(LocalRewardPresentation.RevealAllScale(true) > LocalRewardPresentation.RevealAllScale(false)
+            && LocalRewardPresentation.RevealAllScale(false) > 1f,
+            "Reveal All scales prominently on both Desktop and Phone");
+        var desktopFit = LocalRewardPlacement.Fit(new[] { new LocalVec(0, 0, 1) }, new LocalVec(0, 0, 0), new LocalVec(0, 0, 0),
+            new LocalVec(0, 0, 0), new LocalVec(1, 0, 0), new LocalVec(0, 1, 0), new LocalVec(0, 0, 1), 10, 5, 1.0);
+        var phoneFit = LocalRewardPlacement.Fit(new[] { new LocalVec(0, 0, 1) }, new LocalVec(0, 0, 0), new LocalVec(0, 0, 0),
+            new LocalVec(0, 0, 0), new LocalVec(1, 0, 0), new LocalVec(0, 1, 0), new LocalVec(0, 0, 1), 10, 5, 1.6);
+        Check(Math.Abs(phoneFit.Scale - desktopFit.Scale * 1.6) < 1e-9,
+            "Phone reward display boost multiplies placement scale linearly");
         Console.WriteLine("PASS reward reveal: gate on Revealing/2+/created/unopened, staggered leftmost-first run, pause holds, stall fails closed");
     }
 }
