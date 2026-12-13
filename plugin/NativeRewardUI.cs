@@ -138,7 +138,18 @@ internal static class NativeRewardUI
         }
         if (phase == LocalRewardPhase.LoadingRewardBoxes && Time.realtimeSinceStartup - loadBegan > 45f)
             Fallback("Native reward asset load timed out.");
-        if (phase == LocalRewardPhase.Revealing || phase == LocalRewardPhase.DoneReady) Watch();
+        if (phase == LocalRewardPhase.Revealing || phase == LocalRewardPhase.DoneReady)
+        {
+            // While a covering menu/dialog pauses the reveal, freeze watchdog clocks so opening Options never forces fallback.
+            if (RevealPaused())
+            {
+                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.25f);
+                revealBegan += dt;
+                if (allOpenedAt >= 0) allOpenedAt += dt;
+                if (phase == LocalRewardPhase.DoneReady) doneReadyAt += dt;
+            }
+            else Watch();
+        }
         if (phase == LocalRewardPhase.Revealing) RevealTick();
         if (phase == LocalRewardPhase.Summary) { ShowNoItemsPopup(); StyleNoItemsCard(); return; }
         if (phase == LocalRewardPhase.NativeFallback && !fallbackPopup) { ShowFallbackPopup(); return; }
@@ -571,6 +582,7 @@ internal static class NativeRewardUI
         revealButton = null;
         revealButtonFailed = false;
         revealStates.Clear();
+        revealSequence.Reset();
         if (old != null) UnityEngine.Object.Destroy(old.gameObject);
     }
 

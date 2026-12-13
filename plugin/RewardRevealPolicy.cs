@@ -85,6 +85,11 @@ internal sealed class RewardRevealSequence
         return RewardRevealStep.Reveal;
     }
 
+    internal void Reset()
+    {
+        owner = null; running = false; stalled = false; attempted.Clear();
+    }
+
     private void Own(object display)
     {
         if (ReferenceEquals(display, owner)) return;

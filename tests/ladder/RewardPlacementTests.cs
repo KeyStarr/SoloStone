@@ -270,6 +270,9 @@ internal static class RewardPlacementTests
         Check(stuck.Step(fresh, waiting, 9f, false, out index) == RewardRevealStep.Idle && !stuck.Stalled, "a new presentation clears the stall");
         Check(stuck.ButtonVisible(fresh, waiting, false), "the new presentation shows the button again");
         Check(stuck.Start(fresh, waiting, 9f), "the new presentation can start a run");
+        // Reset drops the retained display owner and clears running/stalled state.
+        stuck.Reset();
+        Check(!stuck.Running && !stuck.Stalled && !stuck.ButtonVisible(fresh, waiting, false), "Reset clears owner and running/stalled flags");
         // One live box of a single-reward presentation never shows the button, whatever the sequence state.
         var single = new List<RewardRevealBox> { new RewardRevealBox(true, false) };
         Check(!new RewardRevealSequence().ButtonVisible(display, single, false), "a single box never shows Reveal All");
