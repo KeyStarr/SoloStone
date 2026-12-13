@@ -121,10 +121,10 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
         RetireAfterPackage(root); PackageTamper(root);
-        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); Registry(root); Bot();
+        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); V2SaveVersion(root); LegacyDraft(root); Registry(root); Bot();
         StoredHistory(root);
         ArenaMatchChecks.Run(root);
-        Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
+        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, V21 Arena v2 saves, NPC drafter");
     }
 
     private static void RetireAfterPackage(string root)
@@ -517,6 +517,49 @@ internal static class ArenaChecks
         Check(original.SequenceEqual(File.ReadAllBytes(path + ".v15.bak")), "byte-exact V15 backup for a rollback");
         Check(!File.ReadAllText(path).Contains("PackageCards") && !File.ReadAllText(path).Contains("PendingPackages"),
             "legacy picks do not serialize package fields");
+
+        string v20Path = Path.Combine(root, "arena-v20-upgrade.xml");
+        after.Version = 20;
+        Write(v20Path, after);
+        byte[] v20 = File.ReadAllBytes(v20Path);
+        using (var upgraded = new LocalProfile(v20Path)) {
+            var run = upgraded.ArenaRun;
+            var receipt = upgraded.FeatsSnapshot().ArenaReceipts.Single();
+            Check(run.RulesVersion == 1 && run.RunId == after.ArenaRun.RunId && run.Phase == ArenaPhase.Ready
+                && run.Deck.SequenceEqual(after.ArenaRun.Deck) && receipt.RulesVersion == 1
+                && receipt.RunId == after.ArenaReceipts.Single().RunId, "V20 upgrade keeps the legacy v1 run and receipt");
+        }
+        Check(Read(v20Path).Version == LocalProfile.SaveVersion && LocalProfile.SaveVersion == 21,
+            "opening a V20 Arena profile writes V21");
+        Check(v20.SequenceEqual(File.ReadAllBytes(v20Path + ".v20.bak")), "V20 Arena upgrade keeps a byte-exact rollback backup");
+    }
+
+    private static void V2SaveVersion(string root)
+    {
+        string path = Path.Combine(root, "arena-v21.xml");
+        using var profile = new LocalProfile(path);
+        Fund(profile);
+        var service = new ArenaService(profile, () => true);
+        Ok(service.Begin("v21")); Ok(service.Choose(0, 0));
+        string runId = service.View().RunId;
+
+        LocalProfileData ReadAboveV20(string state)
+        {
+            var saved = Read(path);
+            Check(saved.Version == LocalProfile.SaveVersion && saved.Version > 20, state + " is rejected by the V20 schema gate");
+            return saved;
+        }
+
+        var draft = ReadAboveV20("active draft");
+        Check(draft.ArenaRun.Phase == ArenaPhase.Drafting && draft.ArenaRun.RulesVersion == 2, "active draft persists Arena v2 rules");
+        Ok(service.Retire());
+        var chest = ReadAboveV20("pending chest");
+        Check(chest.ArenaRun.Phase == ArenaPhase.RewardPending && chest.ArenaRun.RulesVersion == 2
+            && chest.ArenaRun.Reward.RunId == runId, "pending chest persists Arena v2 rules");
+        Ok(service.AcknowledgeReward(runId));
+        var claimed = ReadAboveV20("claimed receipt");
+        var receipt = claimed.ArenaReceipts.Single();
+        Check(claimed.ArenaRun == null && receipt.RunId == runId && receipt.RulesVersion == 2, "claimed receipt persists Arena v2 rules");
     }
 
     private static void LegacyDraft(string root)

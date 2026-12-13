@@ -597,7 +597,8 @@ public sealed partial class LocalProfile : IDisposable
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
     // V19: Classic play preferences and match modes are unreadable by the V18 release.
     // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), which the V19 release rejects on load.
-    private const int CurrentVersion = 20;
+    // V21: Arena v2 runs and claimed receipts persist RulesVersion = 2, which the V20 release rejects on load.
+    private const int CurrentVersion = 21;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -786,7 +787,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 

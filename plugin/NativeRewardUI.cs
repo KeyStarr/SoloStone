@@ -1264,15 +1264,11 @@ internal static class NativeRewardUI
 
     private static void AcknowledgeAndRoute(string expectedMatchId)
     {
-        if (!NativeResultsUI.CanAcknowledge(expectedMatchId))
-        {
+        if (!NativeResultsUI.TryAcknowledgeAndRoute(expectedMatchId, Acknowledge, SaveFailed, arena => FinishRoute(expectedMatchId, arena)))
             // Nothing is up any more: the HUB gate no longer depends on phase, and a HUB with no receipt resets it.
             log?.LogWarning("NATIVE_REWARD_ACK_SKIPPED match=" + expectedMatchId + ";phase=" + phase + ";results=" + NativeResultsUI.Diagnostics);
-            return;
-        }
-        // The results receipt survives a failed save and still identifies the mode when resumed in HUB.
-        bool arena = NativeResultsUI.Receipt.Arena;
-        try
+
+        void Acknowledge()
         {
             bool acknowledged = NativeUIProjection.AcknowledgeAndRefreshCore(NativeUIProbe.RewardProfile,
                 expectedMatchId, NativeUIProbe.RefreshCoreProgression, out Exception refreshError);
@@ -1283,22 +1279,19 @@ internal static class NativeRewardUI
                 log.LogError("NATIVE_CORE_REFRESH " + refreshError);
             }
         }
-        catch (Exception error)
+        void SaveFailed(Exception error)
         {
             ackState = "failed:" + error.Message;
             ackRetryReason = error.Message;
             phase = LocalRewardPhase.SaveError;
             ShowAckRetry(expectedMatchId, error.Message);
-            return;
         }
-        NativeResultsUI.Acknowledged();
-        phase = LocalRewardPhase.RouteChoice;
-        FinishRoute(expectedMatchId, arena);
     }
 
     // Arena returns to the run or its chest. Constructed returns to the picker with the played deck selected.
     private static void FinishRoute(string expectedMatch, bool arena)
     {
+        phase = LocalRewardPhase.RouteChoice;
         try { NativeUIProbe.RememberPlayedDeck(playedDeck); }
         catch (Exception error) { log?.LogWarning("NATIVE_RESULTS_PLAYED_DECK " + error.Message); }
         LocalLadder.RewardPresentationComplete();

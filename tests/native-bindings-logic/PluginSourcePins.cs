@@ -175,10 +175,15 @@ internal static class PluginSourcePins
         string ack = Body(rewardUi, "private static void AcknowledgeAndRoute(");
         string retry = Body(rewardUi, "private static void ShowAckRetry(");
         string route = Body(rewardUi, "private static void FinishRoute(");
-        if (!ack.Contains("bool arena = NativeResultsUI.Receipt.Arena;") || !ack.Contains("FinishRoute(expectedMatchId, arena);")
+        string results = File.ReadAllText(Path.Combine(root, "plugin/NativeResultsUI.cs"));
+        if (!ack.Contains("NativeResultsUI.TryAcknowledgeAndRoute(expectedMatchId, Acknowledge, SaveFailed, arena => FinishRoute(expectedMatchId, arena))")
+            || !results.Contains("LocalRewardRoute.TryAcknowledgeAndRoute(flow, match, acknowledge, onSaveError, navigate)")
+            || !ack.Contains("NativeUIProjection.AcknowledgeAndRefreshCore(")
             || !ack.Contains("phase = LocalRewardPhase.SaveError;") || !ack.Contains("ShowAckRetry(expectedMatchId, error.Message);")
+            || !retry.Contains("matchId != expectedMatchId || generation != expectedGeneration || phase != LocalRewardPhase.SaveError")
             || !retry.Contains("AcknowledgeAndRoute(expectedMatchId);")
-            || !route.Contains("NativeUIProbe.Navigate(arena ? SceneMgr.Mode.DRAFT : SceneMgr.Mode.TOURNAMENT);"))
+            || !route.Contains("NativeUIProbe.Navigate(arena ? SceneMgr.Mode.DRAFT : SceneMgr.Mode.TOURNAMENT);")
+            || !route.Contains("NativeResultsUI.RouteCompleted(expectedMatch);"))
             failures.Add("an Arena receipt resumed in HUB must keep its DRAFT route through acknowledgement and its save retry");
     }
     // #489: the drawer Feats icon lives in NativeAchievements client glue that only native-match builds compile; the

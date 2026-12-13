@@ -657,7 +657,7 @@ public sealed class NativeMatch
             throw new InvalidOperationException("Effects are still resolving; wait for the turn to settle.");
         scenario.ValidateSandboxStage();
         var premiums = new Dictionary<int, int>();
-        var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums);
+        var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums, out var startingPower);
         int coinId = StartingCoinId(next);
         // Pets and other presentation actors count down from int.MaxValue, above the engine ID range.
         int entityIdFloor = checked(1 + clientTransportTags.Keys.Concat(wireEntities.Keys)
@@ -671,6 +671,7 @@ public sealed class NativeMatch
 
         persistGuard();
         Game = next;
+        cosmeticStartingPower = startingPower;
         sandboxStaged = true;
         DebugScenario = scenario; DebugScenarioApplied = applied;
         committed?.Invoke(applied);
@@ -842,6 +843,7 @@ public sealed class NativeMatch
 
     private string cosmeticHero, cosmeticBaseHero;
     private int cosmeticHeroPremium;
+    private (int EntityId, string CardId) cosmeticStartingPower;
     // Frozen seat definitions + each history entity's own controller/name survive replacement and Rewind.
     private readonly Dictionary<int, Dictionary<string, string>> cosmeticPowerCards = new Dictionary<int, Dictionary<string, string>>();
     private readonly Dictionary<int, int> powerControllers = new Dictionary<int, int>();
@@ -999,7 +1001,7 @@ public sealed class NativeMatch
             };
         }
         var config = Configure(activeEncounter);
-        Game = CreateOpeningGame(config, entityPremiums);
+        Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
@@ -1020,7 +1022,7 @@ public sealed class NativeMatch
                 || ordinary.PoolFormat != config.PoolFormat)
             {
                 config = ordinary;
-                Game = CreateOpeningGame(config, entityPremiums);
+                Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
             }
         }
 #endif
@@ -1070,9 +1072,12 @@ public sealed class NativeMatch
     private static bool AllPremium(Controller owner, Dictionary<int, int> premiums) => owner.DeckZone.Count > 0
         && owner.DeckZone.All(card => premiums.TryGetValue(card.Id, out int premium) && premium > 0);
 
-    private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums)
+    private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums, out (int EntityId, string CardId) startingPower)
     {
         var game = new EngineGame(config);
+        // Freeze both identifiers before effects can change or replace the starting power.
+        startingPower = game.Player1.Hero.Card.Id == cosmeticBaseHero && game.Player1.Hero.HeroPower is { } power
+            ? (power.Id, power.Card.Id) : default;
 #if ENGINE_SOURCE
         game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
         game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
@@ -4185,13 +4190,14 @@ public sealed class NativeMatch
     }
 #endif
 
-    // Owned premium of a deck copy or the starting hero; 0 leaves engine-authored values (e.g. Zola's Golden copy) intact.
+    // Owned premium of a deck copy, starting hero or starting power. Zero leaves engine-authored premium intact.
     private int EntityPremium(int id, string cardId)
     {
         if (PlainCards) return 0;
         int premium = SourcePremium(id);
         if (premium != 0) return premium;
-        return cosmeticHero != null && id == Game.Player1.Hero.Id && cardId == cosmeticBaseHero
+        if (cosmeticHeroPremium == 0 || cardId == null) return 0;
+        return (id, cardId) == cosmeticStartingPower || (id == Game.Player1.Hero.Id && cardId == cosmeticBaseHero)
             ? cosmeticHeroPremium : 0;
     }
 
@@ -7796,7 +7802,7 @@ public sealed class NativeMatch
             tags.RemoveAll(tag => tag.Name == (int)GameTag.HEALTH);
             tags.Add(new NativeTag { Name = (int)GameTag.HEALTH, Value = durability });
         }
-        // Premium is presentation owned by the original deck entity ID (and the player's starting hero).
+        // Premium is presentation owned by the original deck entity ID, starting hero or starting power.
         int premium = hidden || string.IsNullOrEmpty(name) ? 0 : EntityPremium(entity.Id, entity.Name);
         // Native renders Diamond/Signature only with the matching quality flag; the other flag is cleared.
         if (premium != 0)
