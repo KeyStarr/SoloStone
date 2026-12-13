@@ -12,12 +12,12 @@ It has been tested on few machines. Read "Known issues" near the end before you 
 ## What SoloStone does to your PC
 
 SoloStone makes a separate copy of the Hearthstone you already have, adds its own files to the copy, and blocks the
-copy from the internet with Windows Firewall. Your own Hearthstone folder is only read. SoloStone never talks to a
+copy from the internet with Windows Firewall or AppContainer (Beta). Your own Hearthstone folder is only read. SoloStone never talks to a
 Blizzard service and never logs in anywhere.
 
 ## Fair play and safety
 
-- SoloStone runs a separate offline copy of the game. It never connects to Blizzard's servers: Windows Firewall blocks the copy, and SoloStone refuses to start if it detects a connection.
+- SoloStone runs a separate offline copy of the game. Always use the SoloStone shortcut. The launcher checks your selected protection before the game runs.
 - It doesn't change your own Hearthstone, your Battle.net app or your account, and it never logs in.
 - It has no online features, so it can't affect anyone else's games.
 - SoloStone is an unofficial fan project, not affiliated with or endorsed by Blizzard Entertainment. Use it at your own risk; it comes with no warranty (see [LICENSE](../LICENSE)).
@@ -43,8 +43,7 @@ From the [Releases page](https://github.com/KeyStarr/SoloStone/releases), downlo
    with a paid Windows code-signing certificate, so Windows does not know who made it. Choose **More info**, then
    **Run anyway**. This is expected. Do not turn off your antivirus or SmartScreen to get past it. To check the file
    first, see "Optional: check your download" at the end.
-3. Setup installs the launcher for your account in `%LOCALAPPDATA%\SoloStone\app`. The standard setup
-   needs administrator approval for the firewall rules in step 5. A standard user may need an administrator's help.
+3. Setup installs the launcher for your account in `%LOCALAPPDATA%\SoloStone\app`. Choose how to keep the game offline in step 4. Only Windows Firewall needs administrator approval.
 4. SoloStone's own setup window opens with five steps:
 
 | Step | What you see | Does it write anything? |
@@ -52,19 +51,34 @@ From the [Releases page](https://github.com/KeyStarr/SoloStone/releases), downlo
 | 1. How it works | A short explanation | No |
 | 2. Your Hearthstone folder | Found for you, or choose it with Browse. It shows the client version SoloStone was last tested with and the version of yours | No |
 | 3. Copy to | Default `%LOCALAPPDATA%\SoloStone\client`, with free space and path checks | No |
-| 4. What will happen | The plain list of what the next step does, and the "Check for updates" box | No |
+| 4. What will happen | Choose offline protection and whether to check for updates | No |
 | 5. Do it | Progress for each step, and a Cancel button | Only here |
 
 Closing the window or clicking Cancel in steps 1 to 4 leaves no copy of Hearthstone behind. SoloStone itself stays
 installed, and its shortcut opens setup again until a copy exists.
 
-5. In step 5, **Windows asks for permission** (a UAC prompt for Windows' own `cmd.exe` and `netsh.exe`). Say
-   Yes. It adds one outbound block rule per program in the copy. A copy with unusually many programs needs one
-   prompt per batch, because a single command line cannot carry them all; the window says how it is going. If you
-   say No at any prompt, the batches that already finished stay changed and the window offers "Ask again", which
-   re-runs every batch (removals first, so a part-finished state repairs itself). The copy is kept and SoloStone
-   cannot start until all rules are in place. Windows asks again if you later remove or re-apply the rules,
-   and at uninstall.
+5. Click **Install**. SoloStone copies the game first, then checks the protection you chose.
+
+## Choose offline protection
+
+| Option | What to expect |
+|---|---|
+| **Windows Firewall** (default) | Windows asks for administrator approval during setup, after copying. It blocks outgoing connections for each copied program, even when opened directly. |
+| **AppContainer (Beta)** | No administrator prompt. Windows starts the game in a restricted environment each time you press Play. **Opening Hearthstone.exe directly skips this protection.** |
+
+If you decline the Windows prompt, choose **Ask again** or **Use AppContainer (Beta)**. Your copy is ready and you
+do not have to copy the game again. A large number of programs can mean several prompts. Rules added before you
+declined stay in place.
+
+**Already installed?** Updating keeps your current choice. Older installs stay on Windows Firewall.
+Close the game, then use **Use AppContainer (Beta)** or **Use Windows Firewall** in the launcher.
+Both use the same game copy and saves. Switching to AppContainer leaves any existing firewall rules in place.
+Switching back checks the rules and asks for permission if repairs are needed. Uninstalling may ask for permission
+to remove rules left from an earlier choice.
+
+Run SoloStone without administrator privileges for AppContainer. It needs local NTFS storage and running Windows
+filtering services. SoloStone checks that Windows can start the game with no network permissions before saving the
+choice. If a check fails, you can retry or choose the other option. SoloStone never falls back to an unprotected launch.
 
 If setup stops half-way, step 5 offers **Try again**, **Remove partial copy** and **Open log**
 (`%LOCALAPPDATA%\SoloStone\reports\installer.log`).
@@ -72,13 +86,13 @@ If setup stops half-way, step 5 offers **Try again**, **Remove partial copy** an
 If a tracker changes or deletes the copy's `client.config`, the Windows launcher restores the verified file
 at launch. It saves the last replaced copy in `%LOCALAPPDATA%\SoloStone\reports\client.config.replaced.txt`.
 If the tracker keeps the file locked, close it and try again. A startup error shows the last step reached by
-this launch. **Fix firewall** appears when SoloStone finds broken or missing rules it can repair.
+this launch. **Repair firewall** appears for broken or missing rules. You can also switch to AppContainer.
 
 ## Windows sandbox preview
 
 Experimental command-line test of [issue #459](https://github.com/KeyStarr/SoloStone/issues/459).
 **Windows gameplay and network isolation still need live verification. Use a disposable test account.**
-The usual shortcut keeps using the firewall. The preview creates a separate copy and separate saves.
+These command-line previews create separate copies and saves. For your regular game, use the launcher switch above.
 Budget another full client download's worth of disk space for each preview copy.
 
 From PowerShell in the folder containing the matching launcher and its `payload` folder, run these commands
@@ -131,9 +145,9 @@ and a redirect to any other host is refused. **GitHub sees what any web visitor 
 that you fetched those files.** The signature is checked before the file is read, and an update that is not newer
 than yours is ignored.
 
-All requests finish before the game starts. The game itself makes no web requests of its own and stays behind its
-firewall rules. At every start the mod does try two test connections (to 1.1.1.1 and to a typical home-router address on the private network, port 443) to
-prove the firewall blocks them; if either one gets through, the game quits. If GitHub cannot be reached, you keep
+All update requests finish before the game starts. At every start the mod tries two test connections on port 443,
+one to 1.1.1.1 and one to a typical home-router address. If either gets through, the game quits. AppContainer also
+requires an explicit denial from Windows for both attempts. If GitHub cannot be reached, you keep
 your current version and can still play.
 
 A few buttons in the game (help and bug reporting) open a web page in your normal browser. That happens only when
@@ -303,7 +317,7 @@ Close or Escape to leave.
   and not the key your own Hearthstone uses. The copy keeps its options in
   `%LOCALAPPDATA%\Blizzard\Hearthstone\SoloStone`, beside your own Hearthstone's data but separate from it, and may
   write to `%USERPROFILE%\AppData\LocalLow\SoloStone Offline Mods\Hearthstone`.
-- Your account permissions. Standard setup requests administrator approval for Windows' own `cmd.exe`
+- Your account permissions. Firewall mode requests administrator approval for Windows' own `cmd.exe`
   and `netsh.exe` to manage firewall rules.
 
 ## Uninstall

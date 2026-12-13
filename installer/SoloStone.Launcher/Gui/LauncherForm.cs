@@ -22,6 +22,8 @@ namespace SoloStone
             updateNow = Ui.Button("launcher.update-now", Texts.UpdateNow), later = Ui.Button("launcher.update-later", Texts.Later), skipVersion = Ui.Button("launcher.update-skip-version", Texts.SkipVersion);
         readonly FlowLayoutPanel updateButtons = new FlowLayoutPanel { Name = "launcher.update-buttons", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         readonly WrapText notice = new WrapText("launcher.message") { MaxHeight = 240 };
+        readonly WrapText protection = new WrapText("launcher.protection");
+        readonly Button changeProtection = Ui.Button("launcher.change-protection", Texts.UseSandbox);
         readonly CheckBox switchBox = Ui.Check("launcher.updates-switch", Texts.UpdatesSwitch);
         readonly Row upgradeRow = new Row("upgrade.path", "upgrade.browse", Texts.FolderBrowse);
         readonly Button upgradeRecheck = Ui.Button("upgrade.recheck", Texts.Recheck);
@@ -67,7 +69,7 @@ namespace SoloStone
             upgradeButtons.Controls.AddRange(new Control[] { upgradeGo, upgradeRecheck, upgradeCancel });
             uninstallButtons.Controls.AddRange(new Control[] { uninstallGo, uninstallKeep });
             var fanNotice = new WrapText("launcher.fan-notice") { ForeColor = SystemColors.GrayText, Font = new Font(Font.FontFamily, Font.Size * 0.9f) }; fanNotice.SetText(Texts.FanNotice);
-            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, notice, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, switchBox, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
+            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, notice, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, switchBox, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
             foreach (var button in new[] { firewall, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
             stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footer); Controls.Add(header);
             AcceptButton = play;
@@ -145,6 +147,13 @@ namespace SoloStone
                 Background(() => runner.UpgradeClient(source, acceptWarn, noRollback, token));
             };
             deleteClientBackup.Click += (s, e) => { if (model.CanDeleteClientBackup) { model.Busy("Deleting previous client backup copy…"); Render(); Background(() => runner.DeleteClientBackup()); } };
+            changeProtection.Click += (s, e) => {
+                if (!model.CanChangeProtection || confirmingUninstall) return;
+                bool enable = !model.AppContainer;
+                model.Busy(enable ? "Checking AppContainer protection…" : "Checking Windows Firewall…");
+                Render();
+                Background(() => runner.SetProtection(enable));
+            };
             firewall.Click += (s, e) => { if (model.CanFixFirewall) { model.Busy("Windows will ask for permission…"); Render(); Background(() => runner.RepairFirewall()); } };
             switchBox.CheckedChanged += (s, e) => { if (!updating && model.CanSwitch) { bool on = switchBox.Checked; Background(() => runner.SetUpdates(on)); } };
             uninstall.Click += (s, e) => { if (model.CanUninstall) { confirmingUninstall = true; Render(); } };
@@ -242,7 +251,13 @@ namespace SoloStone
                 upgradeClient.Visible = installed && free; upgradeClient.Enabled = model.CanUpgradeClient && free;
                 deleteClientBackup.Visible = model.HasClientBackup; deleteClientBackup.Text = Texts.DeleteClientBackupText(model.ClientBackupBytes); deleteClientBackup.Enabled = model.CanDeleteClientBackup && free;
                 restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
-                firewall.Visible = model.FirewallProblem; firewall.Enabled = model.CanFixFirewall && free;
+                protection.Visible = changeProtection.Visible = installed && free;
+                protection.SetText(model.Report?.ProtectionProblem ?? (model.AppContainer
+                    ? "Offline protection: AppContainer (Beta). " + Texts.SandboxHelp
+                    : "Offline protection: Windows Firewall. AppContainer needs no admin prompt and only protects games started through SoloStone."));
+                changeProtection.Text = model.AppContainer ? Texts.UseFirewall : Texts.UseSandbox;
+                changeProtection.Enabled = model.CanChangeProtection && free;
+                firewall.Visible = (model.FirewallProblem || model.Report?.ProtectionProblem != null) && !model.AppContainer; firewall.Enabled = model.CanFixFirewall && free;
                 uninstall.Visible = installed && !showUpgrade; uninstall.Enabled = model.CanUninstall && free;
                 play.Visible = !showUpgrade && model.Phase != LauncherPhase.NotInstalled;
             } finally { updating = false; }

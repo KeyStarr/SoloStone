@@ -24,6 +24,11 @@ namespace SoloStone
                 || record.Payload == null)
                 throw new InvalidOperationException("This copy does not match the requested sandbox.");
         }
+        internal static void CheckInstalledCopy(InstallRecord record, string id, string executable) {
+            if (record.Sandbox != null || record.InstallId != id || !Guid.TryParseExact(id, "N", out _)
+                || record.Payload == null || !Safety.Same(Path.Combine(record.Client, "Hearthstone.exe"), executable))
+                throw new InvalidOperationException("This game does not match the selected SoloStone installation.");
+        }
         internal static bool Matches(bool isolated, int capabilities, bool sameSid) => isolated && capabilities == 0 && sameSid;
 
         [DllImport("userenv.dll", CharSet = CharSet.Unicode)]

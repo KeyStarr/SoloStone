@@ -60,7 +60,8 @@ namespace SoloStone
             return Installer.Recover(root, bundle, WindowsHost.RegisteredFolders(), WindowsHost.SaveRoot, progress, cancel);
         }
         public InstallRecord Load() => InstallRecord.Load(root);
-        public void ApplyFirewall(InstallRecord record) => WindowsHost.Firewall(record, true);
+        public void ApplyAppContainer(InstallRecord record) => WindowsHost.SetProtection(record, true);
+        public void ApplyFirewall(InstallRecord record) => WindowsHost.SetProtection(record, false);
         public void SaveSettings(bool checkForUpdates) => Settings.SaveChecks(root, checkForUpdates);
         public void RemovePartial() => Installer.RemovePartial(root, WindowsHost.RegisteredFolders());
         public string LogPath => Texts.LogFile(root);
@@ -76,8 +77,13 @@ namespace SoloStone
         public bool AfterHelper => afterHelper;
         UpdateEngine Engine(Action<string> progress = null) => new UpdateEngine(root, new WindowsUpdateHost(root), progress);
         UpdateService NewService() => new UpdateService(root, UpdateConfig.Compiled(), new WebHttp(), Engine(), afterHelper);
-        public IDisposable Lease() => Program.OpenLease(root);
-        public ResumeOutcome Resume() => Engine().Resume();
+        // Startup must be able to display the installation and the recovery
+        // error even when cleanup fails. All other actions retry under the lease.
+        public IDisposable Lease(bool startup = false) => Program.OpenLease(root, recover: !startup);
+        public ResumeOutcome Resume() {
+            WindowsSandbox.Recover(root);
+            return Engine().Resume();
+        }
         public StatusReport Status()
             => StatusReport.Build(root, Engine(), TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
         public UpdateStatus Check(CancellationToken cancel) => NewService().Check(cancel);
@@ -103,7 +109,7 @@ namespace SoloStone
             if (result.Outcome == RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(root)?.CanRestore == true) {
                 WindowsHost.RequireIdle(root);
                 var restored = ClientUpgrade.RestoreBackup(root, WindowsHost.RegisteredFolders());
-                if (restored.FirewallUpdateNeeded || !WindowsHost.HasRules(restored.Record)) WindowsHost.Firewall(restored.Record, true);
+                if (WindowsHost.NeedsFirewall(restored.Record, restored.FirewallUpdateNeeded)) WindowsHost.Firewall(restored.Record, true);
                 return new RollbackResult { Outcome = RollbackOutcome.Done, Version = restored.RestoredVersion, Message = "Rolled back client copy to Hearthstone " + restored.RestoredVersion + "." };
             }
             return result;
@@ -112,11 +118,8 @@ namespace SoloStone
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;
         public void SkipVersion(string version) => Settings.SaveSkipped(root, version);
-        public void RepairFirewall() {
-            var record = InstallRecord.Load(root);
-            Safety.Destinations(record, WindowsHost.RegisteredFolders());
-            WindowsHost.Firewall(record, true);
-        }
+        public void SetProtection(bool appContainer) => WindowsHost.SetProtection(InstallRecord.Load(root), appContainer);
+        public void RepairFirewall() => SetProtection(false);
         public ClientUpgradePlan PlanClientUpgrade(string source, string releaseVersion = null) {
             if (releaseVersion != null) return Engine().PlanClientUpgrade(releaseVersion, source);
             string chosen = string.IsNullOrWhiteSpace(source) ? InstallRecord.Load(root).Source : source;
@@ -131,7 +134,7 @@ namespace SoloStone
                 Registered = WindowsHost.RegisteredFolders(), Check = facts => Program.CheckFolder(facts, own, WindowsHost.IdleFailures(root)),
                 AcceptedWarning = acceptWarning, AllowNoRollback = allowNoRollback, Progress = progress, Cancel = cancel
             });
-            if (result.FirewallUpdateNeeded || !WindowsHost.HasRules(result.Record)) {
+            if (WindowsHost.NeedsFirewall(result.Record, result.FirewallUpdateNeeded)) {
                 progress("Windows will ask permission to update the copy's internet block…");
                 WindowsHost.Firewall(result.Record, true);
             }

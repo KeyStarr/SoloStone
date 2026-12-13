@@ -127,7 +127,7 @@ static partial class Program
         // A rule repair only helps if the recheck found a broken rule.
         var model=new LauncherModel();
         string host=Source("WindowsHost.cs");
-        Check(host.Contains("case Health.ExitFirewallRefused: return record.Sandbox==null ? FirewallRefused(record,repairable)") && host.Contains("if(e is FirewallRulesException) repairable?.Invoke()"),"exit 47 distinguishes preview, policy and broken rules");
+        Check(host.Contains("case Health.ExitFirewallRefused: return !isolated ? FirewallRefused(record,repairable)") && host.Contains("if(e is FirewallRulesException) repairable?.Invoke()"),"exit 47 distinguishes preview, policy and broken rules");
         model.LaunchEnded(1,Messages.FirewallRefused(null));
         Check(!model.FirewallProblem,"a clean recheck offers retry");
         model.LaunchEnded(1,Messages.FirewallRefused("Missing rule"),true);

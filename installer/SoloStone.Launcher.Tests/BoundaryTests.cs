@@ -66,7 +66,7 @@ static partial class Program
         int create=sandbox.IndexOf("if (!CreateProcessW("), verify=sandbox.IndexOf("SandboxIdentity.Verify(child.Process, sid)");
         Check(create>0 && verify>create && sandbox.IndexOf("ResumeThread(child.Thread)")>verify
             && sandbox.Contains("ExtendedStartup | Suspended") && sandbox.Contains("TerminateProcess(child.Process")
-            && !sandbox.Contains("Process.Start(") && launch.Contains("sandbox==null?Process.Start(start):WindowsSandbox.Start(record,start)"),
+            && !sandbox.Contains("Process.Start(") && launch.Contains("isolated?WindowsSandbox.Start(record,start):Process.Start(start)"),
             "sandbox verifies the suspended child and has no ordinary launch fallback");
         Check(runtime.Contains("SandboxIdentity.VerifySelf(id)") && runtime.Contains("install.Sandbox!=null")
             && runtime.Contains("SandboxIdentity.CheckCopy("),"plugin checks the container and rejects ordinary launch of a preview");
@@ -137,11 +137,14 @@ static partial class Program
         string play=Body(model,"public int Play(","public void RollBack(");
         Check(!play.Contains("ops.Check(") && !play.Contains("ops.Apply(") && play.Contains("LauncherPhase.Ready"),"Play refuses until the start step finished, and makes no update call");
         string start=Body(model,"public bool Start(","bool WasSkipped(");
-        int lease=start.IndexOf("using (ops.Lease())",StringComparison.Ordinal), resume=start.IndexOf("ops.Resume()",StringComparison.Ordinal);
+        int lease=start.IndexOf("using (ops.Lease(startup:true))",StringComparison.Ordinal), resume=start.IndexOf("ops.Resume()",StringComparison.Ordinal);
         Check(lease>=0 && lease<resume && resume<start.IndexOf("CheckForUpdate(",StringComparison.Ordinal),"start order: lease, resume, then check");
         string check=Body(model,"void CheckForUpdate(","public bool ConfirmUpdate(");
         Check(check.Contains("ops.Check(") && !check.Contains("ops.Apply(") && !start.Contains("ApplyChosen("),"starting the launcher checks for updates without applying one");
-        Check(start.IndexOf("ops.Lease()",StringComparison.Ordinal)>=0 && start.LastIndexOf("Restart()",StringComparison.Ordinal)>start.IndexOf("post(model.Ready)",StringComparison.Ordinal),"the restart comes after the lease is released");
+        Check(lease>=0 && start.LastIndexOf("Restart()",StringComparison.Ordinal)>start.IndexOf("post(model.Ready)",StringComparison.Ordinal),"the restart comes after the lease is released");
+        string resumeBody=Body(ops,"public ResumeOutcome Resume()", "public StatusReport Status()");
+        Check(resumeBody.Contains("WindowsSandbox.Recover(root)") && resumeBody.IndexOf("WindowsSandbox.Recover(root)") < resumeBody.IndexOf("Engine().Resume()")
+            && ops.Contains("Program.OpenLease(root, recover: !startup)"),"cleanup precedes resume and every later mutation retries cleanup");
         string restart=Body(ops,"public void Restart(","public int Launch(");
         Check(restart.IndexOf("Process.Start",StringComparison.Ordinal)>=0 && restart.Contains("\"app\"") && restart.Contains("Environment.Exit"),"a swap restarts from Root\\app and the old process exits");
         // Wizard: the form never writes. Only the step 5 runner does, so Cancel before step 5 leaves nothing.

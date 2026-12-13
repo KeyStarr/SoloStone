@@ -43,6 +43,42 @@ namespace SoloStone
     }
     public static partial class FirewallPlan
     {
+        // Keep only the names derived from verified executable lists. An old
+        // rule may stay in place across an AppContainer upgrade. Never recreate
+        // an old rule, or accept an arbitrary path just because its prefix fits.
+        static string HistoryPath(InstallRecord record) => Path.Combine(record.Root, "state", "firewall-" + record.InstallId + ".json");
+        internal static HashSet<string> History(InstallRecord record) {
+            var path = HistoryPath(record);
+            Safety.NoLinks(path);
+            return new HashSet<string>(File.Exists(path) ? Json.Read<string[]>(path) : Array.Empty<string>(), StringComparer.Ordinal);
+        }
+        internal static void RememberPrograms(InstallRecord record) {
+            var history = History(record);
+            int before = history.Count;
+            foreach (var program in Programs(record)) history.Add(Name(record, program));
+            if (before == history.Count) return;
+            var path = HistoryPath(record);
+            Safety.NoLinks(path + ".tmp");
+            if (File.Exists(path + ".tmp")) ConfigRepair.RequireSingleLink(path + ".tmp");
+            Atomic.Save(path, history.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        }
+        // Only a matching rule read from Windows can add a former target to
+        // the removal plan. The normal command builder validates it again.
+        internal static InstallRecord RemovalRecord(InstallRecord record) => new InstallRecord {
+            Root = record.Root, ClientPath = record.Client, InstallId = record.InstallId,
+            Files = new Dictionary<string, string>(record.Files, StringComparer.OrdinalIgnoreCase)
+        };
+        internal static void IncludeOwnedRule(InstallRecord removal, HashSet<string> history, string name, string program, string group) {
+            if (history.Contains(name) && name == Name(removal, program)
+                && Safety.Within(program, removal.Client) && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                && program.Length > removal.Client.Length + 1 && (string.IsNullOrEmpty(group) || group == "SoloStone")) {
+                string relative = program.Substring(removal.Client.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
+                CmdQuote(relative);
+                if (Safety.Same(Safety.Child(removal.Client, relative), program)) removal.Files[relative] = "";
+            }
+            CheckOwnedRule(removal, name, program, group);
+        }
+
         // cmd.exe stops reading at 8191 characters, so a plan for many copied executables is split into
         // batches (#236), each its own elevated command. Never execute a truncated security plan.
         public const int CommandLimit=8191;
@@ -182,13 +218,14 @@ namespace SoloStone
     }
     public static partial class LaunchGrant
     {
-        public static string Text(string runId,string verdict,string clientVersion) {
+        public static string Text(string runId,string verdict,string clientVersion,string saves=null) {
             if(verdict!="allow" && verdict!="warning") throw new InvalidOperationException("Only an allowed or accepted client can start.");
-            return "schema=1\nrunId="+runId+"\nverdict="+verdict+"\nclientVersion="+clientVersion+"\n";
+            return (saves==null?"schema=1":"schema=2")+"\nrunId="+runId+"\nverdict="+verdict+"\nclientVersion="+clientVersion+"\n"
+                +(saves==null?"":"saves="+saves+"\n");
         }
-        public static void Write(string reports,string runId,string verdict,string clientVersion) {
+        public static void Write(string reports,string runId,string verdict,string clientVersion,string saves=null) {
             string path=PathIn(reports); Safety.NoLinks(path); Safety.NoLinks(path+".tmp");
-            File.WriteAllText(path+".tmp",Text(runId,verdict,clientVersion));
+            File.WriteAllText(path+".tmp",Text(runId,verdict,clientVersion,saves));
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         }
         public static void Remove(string reports) { string path=PathIn(reports); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path); }

@@ -99,6 +99,33 @@ static partial class Program
         Installer.Uninstall(previewRoot,Array.Empty<string>());
         var initial = Installer.Setup(SetupOf(src370, root, bundle370, tested370, saves));
         Check(initial.ClientVersion == "37.0.0", "upgrade setup: initial 37.0.0 installed");
+        var installBytes = File.ReadAllBytes(Path.Combine(root, "install.json"));
+        Check(!OfflineProtection.Selected(initial), "legacy installations need no new settings");
+        Refuses(()=>OfflineProtection.Change(initial,true,()=>throw new InvalidOperationException("failed check")),
+            "failed sandbox verification stops opt-in");
+        Check(!OfflineProtection.Selected(initial), "unverified mode is not published");
+        bool checkedFirst = false;
+        OfflineProtection.Change(initial,true,()=>checkedFirst = !OfflineProtection.Selected(initial));
+        Check(checkedFirst && OfflineProtection.Selected(InstallRecord.Load(root)), "verified mode persists after reload");
+        Settings.SaveChecks(root,false); Settings.SaveSkipped(root,"0.6.1");
+        Check(OfflineProtection.Selected(initial) && installBytes.SequenceEqual(File.ReadAllBytes(Path.Combine(root,"install.json")))
+            && File.ReadAllText(saveFile)=="<profile>keep-me</profile>", "normal saves, install metadata and mode survive settings edits");
+        Refuses(()=>OfflineProtection.Change(initial,false,()=>throw new FirewallCancelledException()),"declined UAC stops switch");
+        Check(OfflineProtection.Selected(initial), "failed firewall verification keeps AppContainer");
+        var foreign = new InstallRecord { Root=root, InstallId=Guid.NewGuid().ToString("N") };
+        Refuses(()=>OfflineProtection.Selected(foreign), "a different install cannot reuse the protection marker");
+        var customRecord = new InstallRecord { Root=root, InstallId=initial.InstallId, Payload=initial.Payload, ClientPath=Path.Combine(dir,"custom") };
+        OfflineProtection.CheckFolders(customRecord, saves, Array.Empty<string>());
+        OfflineProtection.CheckFolders(customRecord, Path.Combine(root, PublicNames.SavesFolder), Array.Empty<string>());
+        foreach (var unsafeSave in new[]{root, Path.GetDirectoryName(root), Path.Combine(root,"state"), Path.Combine(root,"backups"), customRecord.Client})
+            Refuses(()=>OfflineProtection.CheckFolders(customRecord,unsafeSave,Array.Empty<string>()),"sandbox cannot write to launcher, backups or code");
+        Refuses(()=>OfflineProtection.CheckFolders(initial,Path.Combine(src370,"saves"),Array.Empty<string>()),"sandbox cannot overwrite the source");
+        Refuses(()=>OfflineProtection.CheckFolders(customRecord,saves,new[]{saves}),"sandbox cannot write to a registered client");
+        var customImage = Path.Combine(customRecord.Client,"Hearthstone.exe");
+        SandboxIdentity.CheckInstalledCopy(customRecord,initial.InstallId,customImage);
+        Refuses(()=>SandboxIdentity.CheckInstalledCopy(customRecord,foreign.InstallId,customImage), "wrong sandbox identity rejected");
+        Refuses(()=>SandboxIdentity.CheckInstalledCopy(customRecord,initial.InstallId,Path.Combine(src370,"Hearthstone.exe")), "wrong image rejected");
+        Refuses(()=>OfflineProtection.Change(made,true,()=>{}),"preview copy cannot become a standard installation");
 
         var same = ClientUpgrade.Plan(root, src370, tested370, null, new NoBindingManifest(), new string[0], saves, new string[0], freeBytesOverride: 40 * gb);
         var window = new LauncherModel();
@@ -129,6 +156,9 @@ static partial class Program
         });
         Check(up.Record.ClientVersion == "37.2.0" && up.PreviousVersion == "37.0.0" && up.BackupCreated, "upgrade: 37.0 -> 37.2 succeeded with backup");
         Check(up.Record.InstallId == initial.InstallId, "upgrade: preserves installId");
+        Check(OfflineProtection.Selected(up.Record), "client upgrade keeps the selected protection");
+        Check(FirewallPlan.History(up.Record).Contains(FirewallPlan.Name(initial, Path.Combine(initial.Client,"Hearthstone.exe"))),
+            "upgrade retains former rule identities while using AppContainer");
         Check(!up.FirewallUpdateNeeded, "upgrade: identical exe list needs no UAC firewall change");
         Check(ClientVersion.Read(up.Record.Client) == "37.2.0", "upgrade: live copy is now 37.2.0");
         Check(File.ReadAllText(saveFile) == "<profile>keep-me</profile>", "upgrade: saves untouched");
@@ -138,6 +168,9 @@ static partial class Program
 
         // Roll back client copy from 37.2.0 back to 37.0.0
         var rb = ClientUpgrade.RestoreBackup(root, new string[0]);
+        Check(OfflineProtection.Selected(rb.Record), "rollback retains protection");
+        OfflineProtection.Change(rb.Record,false,()=>{});
+        Check(!OfflineProtection.Selected(InstallRecord.Load(root)), "firewall switch persists after reload");
         Check(rb.RestoredVersion == "37.0.0" && rb.ReplacedVersion == "37.2.0", "client rollback: restored 37.0.0");
         Check(ClientVersion.Read(rb.Record.Client) == "37.0.0", "client rollback: live copy is back on 37.0.0");
         Check(ClientUpgrade.BackupInfo(root) == null, "client rollback: backup record cleared after restore");

@@ -175,7 +175,7 @@ namespace SoloStone
 #if SOLOSTONE_PLUGIN
                 // The host checked the physical drive before granting access. QueryDosDevice
                 // is unavailable in the container. Never relax the check outside its root.
-                if (InstallerRuntime.SandboxRoot == null || !Within(Path.GetFullPath(path), InstallerRuntime.SandboxRoot))
+                if (!InstallerRuntime.SandboxPath(Path.GetFullPath(path)))
 #endif
                 PhysicalPaths.RequireLocalDrive(path.Substring(0,2));
                 foreach (string part in path.Substring(3).Split('\\','/'))
@@ -198,7 +198,7 @@ namespace SoloStone
                 catch(FileNotFoundException) {} catch(DirectoryNotFoundException) {}
 #if SOLOSTONE_PLUGIN
                 // The verified container has access only from its install root down.
-                if (Same(current, InstallerRuntime.SandboxRoot)) break;
+                if (InstallerRuntime.SandboxPath(current, true)) break;
 #endif
 #endif
             }
@@ -572,13 +572,26 @@ namespace SoloStone
         public const string FileName="launch-grant.txt";
         public static string PathIn(string reports) => Path.Combine(reports,FileName);
         // Resolve runs twice per launch, so checking never consumes the grant. The launcher deletes it after the plugin marker.
-        public static void Check(string reports,string runId,string clientVersion) {
+        public static string Check(string reports,string runId,string clientVersion,bool standardContainer=false) {
             string path=PathIn(reports); Safety.NoLinks(path);
-            if(!File.Exists(path) || new FileInfo(path).Length>1024) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
+            if(!File.Exists(path) || new FileInfo(path).Length>(standardContainer?4096:1024)) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
             string[] lines=File.ReadAllText(path).Split('\n');
-            if(lines.Length!=5 || lines[4]!="" || lines[0]!="schema=1" || lines[1]!="runId="+runId
+            if(lines.Length!=(standardContainer?6:5) || lines[lines.Length-1]!="" || lines[0]!=(standardContainer?"schema=2":"schema=1") || lines[1]!="runId="+runId
                 || (lines[2]!="verdict=allow" && lines[2]!="verdict=warning") || lines[3]!="clientVersion="+clientVersion)
                 throw new InvalidOperationException("This game's launch grant does not match. Start it from the SoloStone launcher.");
+            if (!standardContainer) return null;
+            // Windows can give a restricted process its own LOCALAPPDATA.
+            // Use the exact folder verified by the launcher for this run.
+            const string prefix = "saves=";
+            var saves = lines[4].StartsWith(prefix, StringComparison.Ordinal) ? lines[4].Substring(prefix.Length) : "";
+            if (string.IsNullOrEmpty(saves) || saves.Any(char.IsControl) || !Path.IsPathRooted(saves)
+                || !Safety.Same(Path.GetFullPath(saves), saves) || !Safety.Same(Path.GetFileName(saves), PublicNames.SavesFolder))
+                throw new InvalidOperationException("The launcher could not confirm the save folder.");
+            var parent = Path.GetDirectoryName(saves);
+            var local = string.IsNullOrEmpty(parent) ? null : Path.GetDirectoryName(parent);
+            if (string.IsNullOrEmpty(local) || !Safety.Same(PublicNames.SaveRoot(local), saves))
+                throw new InvalidOperationException("This save folder does not belong to SoloStone.");
+            return saves;
         }
     }
 }

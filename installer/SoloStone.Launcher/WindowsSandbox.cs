@@ -11,8 +11,8 @@ using Microsoft.Win32;
 
 namespace SoloStone
 {
-    // An opt-in, separate install. No migration of existing rules or saves and no
-    // ordinary Process.Start fallback. The game never needs write access to the launcher.
+    // Standard installs keep their existing paths. Legacy previews retain separate
+    // copies and saves. Neither mode falls back to an ordinary game process.
     internal static class WindowsSandbox
     {
         const string Preferences = @"Software\AppDataLow\Software\" + ClientIdentity.NewName + @"\" + ClientIdentity.Product;
@@ -35,9 +35,9 @@ namespace SoloStone
         }
 
         internal static void CheckHost(string root) {
-            if (WindowsHost.Elevated) throw new InvalidOperationException("Run the sandbox preview from a non-elevated Windows account.");
+            if (WindowsHost.Elevated) throw new InvalidOperationException("Start SoloStone without Run as administrator to use AppContainer.");
             if (!Safety.Same(new DriveInfo(Path.GetPathRoot(root)).DriveFormat, "NTFS"))
-                throw new InvalidOperationException("The sandbox preview needs a local NTFS drive for its access permissions.");
+                throw new InvalidOperationException("AppContainer needs a local NTFS drive for its access permissions.");
             if (FirewallRegistry.ServiceRunning("BFE") != true || FirewallRegistry.ServiceRunning("MpsSvc") != true)
                 throw new InvalidOperationException("Windows filtering services could not be verified. No sandbox was started.");
         }
@@ -86,15 +86,43 @@ namespace SoloStone
                 key.SetAccessControl(acl);
             }
         }
+        static string Saves(InstallRecord record) => record.Sandbox == null
+            ? WindowsHost.SaveRoot : Path.Combine(record.Root, PublicNames.SavesFolder);
+
+        static string[] WritableClientFolders(InstallRecord record) => new[] {
+            Path.Combine(record.Client, "Logs"), Path.Combine(record.Client, @"BepInEx\cache"),
+            Path.Combine(record.Client, @"BepInEx\config")
+        };
+
+        // A custom client may be on another volume. Only walk trees receiving
+        // inherited access. Never grant the sandbox access to updates or backups.
+        static void CheckPaths(InstallRecord record) {
+            var saves = Saves(record);
+            if (record.Sandbox == null) {
+                var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+                if (string.IsNullOrEmpty(local) || !Safety.Same(PublicNames.SaveRoot(local), saves))
+                    throw new InvalidOperationException("Windows could not confirm the existing save folder.");
+                OfflineProtection.CheckFolders(record, saves, WindowsHost.RegisteredFolders());
+            }
+            Safety.NoLinks(record.Root);
+            foreach (var dir in new[] { record.Client, saves, Path.Combine(record.Root, "reports") }) {
+                Safety.NoLinks(dir);
+                if (!Safety.Same(new DriveInfo(Path.GetPathRoot(dir)).DriveFormat, "NTFS"))
+                    throw new InvalidOperationException("AppContainer needs local NTFS folders for the game and saves.");
+                if (Directory.Exists(dir))
+                    foreach (var file in Safety.Tree(dir)) ConfigRepair.RequireSingleLink(file);
+            }
+            ConfigRepair.RequireSingleLink(Safety.Child(record.Root, "install.json"));
+        }
+
         static void Access(InstallRecord record, SecurityIdentifier sid) {
             string root = record.Root, client = record.Client;
             DirectoryAccess(root, sid, Read, false);
             FileAccessFor(Path.Combine(root, "install.json"), sid, FileSystemRights.Read);
             DirectoryAccess(client, sid, Read);
-            foreach (string dir in new[] { "saves", "reports" })
-                DirectoryAccess(Path.Combine(root, dir), sid, Data);
-            foreach (string dir in new[] { "Logs", @"BepInEx\cache", @"BepInEx\config" })
-                DirectoryAccess(Path.Combine(client, dir), sid, Data);
+            DirectoryAccess(Saves(record), sid, Data);
+            DirectoryAccess(Path.Combine(root, "reports"), sid, Data);
+            foreach (string dir in WritableClientFolders(record)) DirectoryAccess(dir, sid, Data);
             var log = Path.Combine(client, "BepInEx", "LogOutput.log");
             Safety.NoLinks(log);
             using (File.Open(log, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) { }
@@ -102,9 +130,9 @@ namespace SoloStone
             PreferencesAccess(sid, false);
         }
         internal static void Remove(InstallRecord record) {
-            Safety.Tree(record.Root).Count();
+            CheckPaths(record);
             var extras = Safety.Child(record.Client,"BepInEx/plugins/Custom");
-            if (Directory.Exists(extras) && Directory.GetFileSystemEntries(extras).Length != 0)
+            if (record.Sandbox != null && Directory.Exists(extras) && Directory.GetFileSystemEntries(extras).Length != 0)
                 throw new InvalidOperationException("Move your custom plugins out of "+extras+" before uninstalling this copy.");
             string name = SandboxIdentity.Name(record.InstallId);
             if (SandboxIdentity.DeriveAppContainerSidFromAppContainerName(name, out var pointer) != 0)
@@ -112,7 +140,14 @@ namespace SoloStone
             try {
                 var sid = new SecurityIdentifier(pointer);
                 PreferencesAccess(sid, true);
-                foreach (string dir in new[] { record.Root, Path.Combine(record.Root, "saves"), Path.Combine(record.Root, "reports") }) {
+                foreach (var file in new[] { Path.Combine(record.Root, "install.json"), Path.Combine(record.Client, @"BepInEx\LogOutput.log") }) {
+                    if (!File.Exists(file)) continue;
+                    var acl = File.GetAccessControl(file);
+                    acl.PurgeAccessRules(sid);
+                    File.SetAccessControl(file, acl);
+                }
+                foreach (string dir in new[] { record.Root, Saves(record), Path.Combine(record.Root, "reports"), record.Client }
+                    .Concat(WritableClientFolders(record))) {
                     Safety.NoLinks(dir);
                     if (!Directory.Exists(dir)) continue;
                     var acl = Directory.GetAccessControl(dir);
@@ -125,21 +160,57 @@ namespace SoloStone
             } finally { SandboxIdentity.FreeSid(pointer); }
         }
 
-        internal static Process Start(InstallRecord record, ProcessStartInfo start) {
+        // Standard grants belong to one run. A crash leaves a receipt so the
+        // next lease removes them before a client or save folder can be moved.
+        static string AccessPath(string root) => Path.Combine(root, "state", "appcontainer.access");
+        internal static void Recover(string root) {
+            var path = AccessPath(root);
+            Safety.NoLinks(path);
+            if (!File.Exists(path)) return;
+            try {
+                var record = InstallRecord.Load(root);
+                if (record.Sandbox != null || !OfflineProtection.ReadMarker(record, path))
+                    throw new InvalidOperationException("Cannot verify pending AppContainer cleanup.");
+                WindowsHost.RequireIdle(root, maintenance:true);
+                Safety.Destinations(record, WindowsHost.RegisteredFolders());
+                Remove(record);
+                Atomic.Delete(path);
+                if (File.Exists(path)) throw new IOException("Could not remove the cleanup record.");
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException
+                || e is System.Security.SecurityException || e is Win32Exception) {
+                throw new InvalidOperationException("AppContainer cleanup is pending. " + e.Message + " Close the game and retry in SoloStone.", e);
+            }
+        }
+
+        // Confirm that Windows can create the actual game image in the required
+        // container. Do not execute game code or touch player progress during setup.
+        internal static void VerifyAvailable(InstallRecord record) {
+            var image = Safety.Child(record.Client, "Hearthstone.exe");
+            try {
+                using (var probe = StartCore(record, new ProcessStartInfo(image) {
+                    WorkingDirectory = record.Client, UseShellExecute = false
+                }, true)) {
+                    if (!probe.WaitForExit(5000)) throw new InvalidOperationException("The AppContainer check could not finish.");
+                }
+            } finally { Recover(record.Root); }
+        }
+
+        internal static Process Start(InstallRecord record, ProcessStartInfo start) => StartCore(record, start, false);
+        static Process StartCore(InstallRecord record, ProcessStartInfo start, bool verifyOnly) {
             CheckHost(record.Root);
+            CheckPaths(record);
             Installer.PreparePreviewFolders(record);
-            // No redirected tree may receive a permission change.
-            foreach (var file in Safety.Tree(record.Root)) ConfigRepair.RequireSingleLink(file);
+            if (record.Sandbox == null) OfflineProtection.WriteMarker(record, AccessPath(record.Root));
             var sid = Profile(record);
             try {
                 Access(record, new SecurityIdentifier(sid));
-                return StartRestricted(start, sid);
+                return StartRestricted(start, sid, verifyOnly);
             } finally { SandboxIdentity.FreeSid(sid); }
         }
 
         // STARTUPINFOEX with PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES. Keep every
         // buffer alive until DeleteProcThreadAttributeList. No handles inherited.
-        static Process StartRestricted(ProcessStartInfo start, IntPtr sid) {
+        static Process StartRestricted(ProcessStartInfo start, IntPtr sid, bool verifyOnly) {
             const uint ExtendedStartup = 0x80000, Suspended = 4;
             const int SecurityCapabilities = 0x20009;
             IntPtr size = IntPtr.Zero;
@@ -166,7 +237,9 @@ namespace SoloStone
                     process = Process.GetProcessById(child.Id);
                     // Open the process while suspended so early exits still have a stable handle.
                     _ = process.Handle;
-                    if (ResumeThread(child.Thread) != 1) throw new Win32Exception();
+                    if (verifyOnly) {
+                        if (!TerminateProcess(child.Process, 0)) throw new Win32Exception();
+                    } else if (ResumeThread(child.Thread) != 1) throw new Win32Exception();
                     return process;
                 } catch {
                     TerminateProcess(child.Process, 48);
@@ -211,6 +284,6 @@ namespace SoloStone
         static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr processAttributes, IntPtr threadAttributes, bool inherit,
             uint flags, IntPtr environment, string directory, ref Startup startup, out Child child);
         [DllImport("kernel32.dll", SetLastError = true)] static extern uint ResumeThread(IntPtr thread);
-        [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool TerminateProcess(IntPtr process, uint code);
     }
 }

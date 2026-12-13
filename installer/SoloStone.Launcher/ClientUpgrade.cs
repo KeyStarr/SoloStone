@@ -348,6 +348,7 @@ namespace SoloStone
 
             o.Cancel.ThrowIfCancellationRequested();
             string[] oldPrograms = FirewallPlan.Programs(record);
+            FirewallPlan.RememberPrograms(record);
             string previousVersion = record.ClientVersion;
 
             // Never accumulate more than one backup copy: clear any previous owned backup first.
@@ -492,6 +493,7 @@ namespace SoloStone
             if (backup.IdentityFiles != null) ClientIdentity.Verify(backup.BackupPath, backup.IdentityFiles);
 
             string[] currentPrograms = FirewallPlan.Programs(record);
+            FirewallPlan.RememberPrograms(record);
             var restored = new InstallRecord {
                 Schema = InstallRecord.CurrentSchema, InstallId = record.InstallId, Root = root, Source = record.Source, ClientPath = record.Client,
                 ClientVersion = backup.ClientVersion, ReleaseVersion = record.ReleaseVersion,

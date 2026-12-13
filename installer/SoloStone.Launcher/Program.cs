@@ -82,7 +82,7 @@ namespace SoloStone
             var host=new WindowsUpdateHost(o.Root,o.SaveFolder);
             if(o.Command=="finish-swap" || o.Command=="finish-undo") return FinishInHelper(o,host,progress);
             // Keep the unelevated lifecycle lease while Windows system tools change firewall rules.
-            using(var lease=OpenLease(o.Root)) {
+            using(var lease=OpenLease(o.Root, o.Command!="status" && o.Command!="settings")) {
                 var engine=new UpdateEngine(o.Root,host,progress);
                 if (o.Sandbox != null) {
                     Safety.Destination(o.Root, WindowsHost.RegisteredFolders());
@@ -145,7 +145,7 @@ namespace SoloStone
                     var upgraded=ClientUpgrade.Upgrade(new ClientUpgradeOptions { Root=o.Root, Source=o.Source, Bundle=bundle, SaveRoot=WindowsHost.SaveRoot,
                         Registered=WindowsHost.RegisteredFolders(), Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)),
                         AcceptedWarning=o.AcceptWarning, AllowNoRollback=o.NoRollback, Progress=progress });
-                    if(upgraded.FirewallUpdateNeeded || !WindowsHost.HasRules(upgraded.Record)) {
+                    if(WindowsHost.NeedsFirewall(upgraded.Record, upgraded.FirewallUpdateNeeded)) {
                         progress("Windows will ask permission to update the copy's internet block…");
                         WindowsHost.Firewall(upgraded.Record,true);
                     }
@@ -163,7 +163,7 @@ namespace SoloStone
                     if(result.Outcome==RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(o.Root)?.CanRestore==true) {
                         WindowsHost.RequireIdle(o.Root);
                         var restored=ClientUpgrade.RestoreBackup(o.Root,WindowsHost.RegisteredFolders(),progress);
-                        if(restored.FirewallUpdateNeeded || !WindowsHost.HasRules(restored.Record)) WindowsHost.Firewall(restored.Record,true);
+                        if(WindowsHost.NeedsFirewall(restored.Record, restored.FirewallUpdateNeeded)) WindowsHost.Firewall(restored.Record,true);
                         progress("Rolled back client copy to Hearthstone "+restored.RestoredVersion+".");
                         return 0;
                     }
@@ -248,7 +248,13 @@ namespace SoloStone
             if(problem!=null) throw new InvalidOperationException(problem);
             progress("Payload rules passed."); return 0;
         }
-        internal static IDisposable OpenLease(string root) => Lease.Open(root);
+        internal static IDisposable OpenLease(string root, bool recover = true) {
+            var lease = Lease.Open(root);
+            try {
+                if (recover) WindowsSandbox.Recover(root);
+                return lease;
+            } catch { lease.Dispose(); throw; }
+        }
     }
     // Progress window for the command-line style commands (setup, recover, firewall, update and so on) run without --quiet.
     internal sealed class ProgressWindow : Form

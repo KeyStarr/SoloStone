@@ -92,7 +92,9 @@ namespace SoloStone
                 return false;
             } finally { Marshal.FinalReleaseComObject(policy); }
         }
-        static void CheckOwnedRules(InstallRecord record) {
+        static InstallRecord CheckOwnedRules(InstallRecord record) {
+            var removal = FirewallPlan.RemovalRecord(record);
+            var history = FirewallPlan.History(record);
             dynamic policy=Policy();
             try {
                 foreach(dynamic rule in policy.Rules) {
@@ -100,8 +102,9 @@ namespace SoloStone
                     if(!name.StartsWith("SoloStone-"+record.InstallId+"-",StringComparison.Ordinal)) continue;
                     string program=Safety.Canonical((string)rule.ApplicationName);
                     string group=(string)rule.Grouping;
-                    FirewallPlan.CheckOwnedRule(record,name,program,group);
+                    FirewallPlan.IncludeOwnedRule(removal,history,name,program,group);
                 }
+                return removal;
             } finally { Marshal.FinalReleaseComObject(policy); }
         }
         internal static void VerifyFirewall(InstallRecord record,string[] executables) => FirewallProtection.Verify(record,executables);
@@ -111,7 +114,8 @@ namespace SoloStone
             string[] executables=FirewallPlan.Programs(record);
             if(apply && !new HashSet<string>(executables,StringComparer.OrdinalIgnoreCase).SetEquals(Executables(record)))
                 throw new InvalidOperationException("The copied executable list differs from the verified install record. "+InstallRecord.StartOver);
-            CheckOwnedRules(record);
+            var removal = CheckOwnedRules(record);
+            if (!apply) record = removal;
             // #236: many copied executables need one elevated command per batch, each within cmd's 8191-character limit.
             var starts=FirewallPlan.Elevation(record,apply,Environment.GetFolderPath(Environment.SpecialFolder.System));
             if(dryRun!=null) { foreach(var start in starts) dryRun(FirewallPlan.CommandLine(start)); return; }
@@ -130,11 +134,43 @@ namespace SoloStone
             if(apply) VerifyFirewall(record,executables);
             else if(HasRules(record)) throw new InvalidOperationException("Some SoloStone firewall rules remain. Uninstall was stopped.");
         }
+        // Under the same lease as setup, launch and updates. A denied prompt or
+        // failed container check must never leave a weaker mode selected.
+        internal static void SetProtection(InstallRecord record, bool appContainer) {
+            RequireIdle(record.Root);
+            Safety.Destinations(record, RegisteredFolders());
+            if (appContainer) {
+                WindowsSandbox.CheckHost(record.Root);
+                Hashes.Verify(record.Client, record.Files);
+                ClientIdentity.Verify(record.Client, record.IdentityFiles);
+                SandboxIdentity.CheckInstalledCopy(record, record.InstallId, Path.Combine(record.Client, "Hearthstone.exe"));
+                record.Payload.Verify(record.Client);
+                OfflineProtection.Change(record, true, () => WindowsSandbox.VerifyAvailable(record));
+                return;
+            }
+            OfflineProtection.Change(record, false, () => {
+                var programs = Executables(record);
+                if (!new HashSet<string>(FirewallPlan.Programs(record), StringComparer.OrdinalIgnoreCase).SetEquals(programs))
+                    throw new InvalidOperationException("The programs in your client copy changed. Move added programs out or refresh the client copy.");
+                try {
+                    VerifyFirewall(record, programs);
+                    FirewallRegistry.Verify(record, programs);
+                } catch (FirewallRulesException) {
+                    Firewall(record, true);
+                    FirewallRegistry.Verify(record, programs);
+                }
+            });
+        }
+
+        internal static bool NeedsFirewall(InstallRecord record, bool changed) =>
+            !OfflineProtection.Selected(record) && (changed || !HasRules(record));
+
         // No network from here on: every update request finishes before this method runs.
         internal static int Launch(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress,string sandbox=null) {
             RequireIdle(record.Root); Safety.Destinations(record,RegisteredFolders());
             engine.RequireReadableJournal(); // Its health report comes right after the plugin confirms. Refuse here, not with a game running.
-            return RunGame(record,bundle,engine,acceptWarning,progress,sandbox);
+            try { return RunGame(record,bundle,engine,acceptWarning,progress,sandbox); }
+            finally { if (sandbox == null) WindowsSandbox.Recover(record.Root); }
         }
         static int RunGame(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress,string sandbox) {
             string saves=sandbox==null?SaveRoot:Path.Combine(record.Root,PublicNames.SavesFolder);
@@ -145,6 +181,7 @@ namespace SoloStone
                 record=InstallRecord.Load(record.Root);
                 if(record.Sandbox!=sandbox) throw new InvalidOperationException("Use the matching launcher mode for this installation.");
                 if(sandbox!=null) SandboxIdentity.CheckCopy(record,sandbox,record.InstallId);
+                bool isolated = sandbox != null || OfflineProtection.Selected(record);
                 var facts=ClientFacts.Read(record.Client);
                 var verdict=ClientGate.Evaluate(facts,TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new ReleaseBindingCheck(),IdleFailures(record.Root));
                 var current=record;
@@ -157,7 +194,7 @@ namespace SoloStone
                 ConfigRepair.Apply(record.Client,bundle,record.Payload,shipped,record.Root,progress);
                 record.Payload.Verify(record.Client);
                 shipped.Verify(record.Client);
-                if(sandbox==null) {
+                if(!isolated) {
                     var programs=Executables(record);
                     if(!new HashSet<string>(FirewallPlan.Programs(record),StringComparer.OrdinalIgnoreCase).SetEquals(programs))
                         throw new InvalidOperationException("The programs in your client copy changed. Move added programs out or refresh the client copy.");
@@ -173,12 +210,12 @@ namespace SoloStone
                 // Only the exact "plugin-loaded.txt.<32-hex GUID>.tmp" shape is ours: a legacy plugin-loaded.txt.tmp or any
                 // other lookalike is left alone (MarkerTemps), so cleanup never deletes or chokes on a file it does not own.
                 MarkerTemps.RemoveStale(reports);
-                LaunchGrant.Write(reports,run,grant,facts.Version);
+                LaunchGrant.Write(reports,run,grant,facts.Version,isolated && sandbox == null ? saves : null);
                 var start=new ProcessStartInfo(Path.Combine(record.Client,"Hearthstone.exe")) {
                     UseShellExecute=false, WorkingDirectory=record.Client,
                     Arguments="-launch -force-d3d11 -uid "+ClientIdentity.GameUid+" -hs-native-ui-run "+run
                         +" -hs-installer-root "+FirewallPlan.Quote(record.Root)
-                        +(sandbox==null?"":" "+SandboxIdentity.Selector+" "+record.InstallId)
+                        +(!isolated?"":" "+SandboxIdentity.Selector+" "+record.InstallId)
                         +(previous==null?"":" -hs-profile-previous-run "+previous+" -hs-profile-relaunch-token "+token)
                         +" -logFile "+FirewallPlan.Quote(Path.Combine(reports,"Unity.log"))
                 };
@@ -187,7 +224,7 @@ namespace SoloStone
                 var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));
                 DateTime started=DateTime.UtcNow; progress("Starting SoloStone…");
                 Process game;
-                try { game=sandbox==null?Process.Start(start):WindowsSandbox.Start(record,start); }
+                try { game=isolated?WindowsSandbox.Start(record,start):Process.Start(start); }
                 catch { LaunchGrant.Remove(reports); throw; }
                 using(var client=game) {
                     string identity=WindowsIdentity.GetCurrent().Name;
@@ -199,10 +236,11 @@ namespace SoloStone
                         LaunchGrant.Remove(reports);
                         var outcome=Health.Classify(false,timedOut,timedOut?null:exitCode);
                         bool repairRules=false;
-                        string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run,record,()=>repairRules=true));
+                        string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run,record,isolated,()=>repairRules=true));
                         stop+=" Last stage: "+StartupStage.Last(reports,run)+".";
                         if((timedOut || exitCode==0 || exitCode==Health.ExitStartupError) && record.ClientVersion=="37.0.0")
                             stop+=" If this repeats, check for a newer Hearthstone build in Battle.net before updating your client copy.";
+                        if (sandbox == null && isolated) WindowsSandbox.Recover(record.Root);
                         var health=engine.ReportHealth(outcome,stop);
                         if(health.Restored) throw new UpdateRestoredException(health.Message);
                         if(repairRules) throw new FirewallRulesException(string.IsNullOrEmpty(health.Message)?stop:health.Message);
@@ -231,7 +269,7 @@ namespace SoloStone
                         if(!used.Add(token)) throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
                         previous=run; continue;
                     }
-                    if(client.ExitCode!=0) throw new InvalidOperationException(ExitMessage(client.ExitCode,reports,run,record));
+                    if(client.ExitCode!=0) throw new InvalidOperationException(ExitMessage(client.ExitCode,reports,run,record,isolated));
                     return 0;
                 }
             }
@@ -256,9 +294,9 @@ namespace SoloStone
             return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,Health.SlowQuietSeconds,
                 ()=>clock.ElapsedMilliseconds,ms=>Thread.Sleep(ms),out timedOut);
         }
-        static string ExitMessage(int code,string reports,string run,InstallRecord record,Action repairable=null) {
+        static string ExitMessage(int code,string reports,string run,InstallRecord record,bool isolated,Action repairable=null) {
             switch(code) {
-                case Health.ExitFirewallRefused: return record.Sandbox==null ? FirewallRefused(record,repairable) : "The game could not confirm the requested Windows sandbox.";
+                case Health.ExitFirewallRefused: return !isolated ? FirewallRefused(record,repairable) : "The game could not confirm the requested Windows sandbox.";
                 case 40: return "The plugin rejected this installation. Open SoloStone again.";
                 case 41: return "The game could not confirm offline isolation and stopped. Check VPNs and virtual network adapters before trying again.";
                 case 42: return Messages.ClientBlocked(ClientCheckFile.BlockDetail(reports,run));

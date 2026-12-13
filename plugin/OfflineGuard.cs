@@ -278,7 +278,7 @@ public static class OfflineGuard
 #endif
 #if SOLOSTONE_INSTALLER
         if (installedRoot != null && InstallerRuntime.SandboxRoot != null)
-            saves = Path.Combine(installedRoot, PublicNames.SavesFolder) + @"\";
+            saves = InstallerRuntime.SandboxSaves + @"\";
 #endif
         string profile = saves
             + (candidate ? @"tests\" + StandardSnapshot + @"\" : lane == 0 ? "" : @"lanes\" + lane + @"\") + "profile.xml";
@@ -348,7 +348,7 @@ public static class OfflineGuard
     {
 #if SOLOSTONE_INSTALLER
         if (InstallerRuntime.SandboxRoot != null) {
-            if (!Safety.Within(Path.GetFullPath(path), InstallerRuntime.SandboxRoot))
+            if (!Safety.Within(Path.GetFullPath(path), InstallerRuntime.SandboxSaves))
                 throw new InvalidOperationException("Save outside the sandbox.");
             Safety.NoLinks(path);
             return;

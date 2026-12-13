@@ -27,6 +27,10 @@ namespace SoloStone
         readonly WrapText copyHelp = new WrapText("target.help"), space = new WrapText("target.space"), targetProblem = new WrapText("target.problem");
         readonly Row targetRow = new Row("target.path", "target.browse", Texts.FolderBrowse);
         readonly WrapText reviewText = new WrapText("review.text") { MaxHeight = 600 }, reviewNote = new WrapText("review.updates-note");
+        readonly RadioButton firewall = new RadioButton { Name = "review.firewall", Text = Texts.Firewall, AutoSize = true, Checked = true };
+        readonly RadioButton sandbox = new RadioButton { Name = "review.appcontainer", Text = Texts.AppContainer, AutoSize = true };
+        readonly Button alternative = Ui.Button("run.protection", Texts.UseSandbox);
+        readonly WrapText alternativeHelp = new WrapText("run.protection-help");
         readonly CheckBox updates = Ui.Check("review.updates", Texts.ReviewUpdates);
         readonly Label[] rows = new Label[WizardModel.RowTexts.Length];
         readonly ProgressBar bar = new ProgressBar { Name = "run.progress", Height = 20 };
@@ -81,9 +85,13 @@ namespace SoloStone
             var reviewHeading = Ui.Line("review.heading", "When you click Install, SoloStone will:");
             reviewHeading.Font = new Font(Font, FontStyle.Bold);
             reviewNote.ForeColor = SystemColors.GrayText; reviewNote.Font = new Font(Font.FontFamily, Font.Size * 0.9f);
-            review.Controls.AddRange(new Control[] { reviewHeading, reviewText, updates, reviewNote });
+            var protection = Ui.Line("review.protection", "Offline protection");
+            protection.Font = new Font(Font, FontStyle.Bold);
+            var help = new WrapText("review.protection-help");
+            help.SetText(Texts.ProtectionHelp);
+            review.Controls.AddRange(new Control[] { reviewHeading, reviewText, protection, firewall, sandbox, help, updates, reviewNote });
             for (int i = 0; i < rows.Length; i++) { rows[i] = Ui.Line("run.step." + i, WizardModel.RowTexts[i]); run.Controls.Add(rows[i]); }
-            run.Controls.Add(bar); run.Controls.Add(runStatus);
+            run.Controls.AddRange(new Control[] { bar, runStatus, alternative, alternativeHelp });
             targetRow.Box.Text = model.Target;
         }
         void Wire() {
@@ -91,6 +99,12 @@ namespace SoloStone
             next.Click += (s, e) => { if (model.Next()) EnterPage(); };
             cancel.Click += (s, e) => CancelClicked();
             close.Click += (s, e) => { if (model.Close()) Close(); };
+            sandbox.CheckedChanged += (s, e) => { if (!updating) model.ChooseProtection(sandbox.Checked); };
+            alternative.Click += (s, e) => {
+                if (!model.CanChangeProtection) return;
+                model.ChooseProtection(!model.AppContainer);
+                StartRun();
+            };
             retry.Click += (s, e) => { if (model.CanRetry) StartRun(); };
             remove.Click += (s, e) => RemovePartialCopy();
             openLog.Click += (s, e) => OpenLog();
@@ -162,7 +176,7 @@ namespace SoloStone
         }
         // ---- Step 5 ----
         void StartRun() {
-            cts = new CancellationTokenSource();
+            cts?.Dispose(); cts = new CancellationTokenSource();
             var args = model.Args(); var token = cts.Token;
             model.RunStarted();
             Render();
@@ -245,12 +259,17 @@ namespace SoloStone
         void RefreshReview() {
             if (model.Page != WizardPage.Review) return;
             reviewText.SetText(Texts.ReviewBody(model.Source, model.Target, model.UpdatesConfigured));
+            sandbox.Checked = model.AppContainer;
+            firewall.Checked = !model.AppContainer;
             updates.Enabled = model.UpdatesConfigured; updates.Checked = model.CheckForUpdates;
             reviewNote.Visible = !model.UpdatesConfigured; reviewNote.SetText(Texts.ReviewUpdatesOff);
         }
         static string Marker(RowState state) => state == RowState.Done ? "Done: " : state == RowState.Active ? "Working: " : state == RowState.Failed ? "Stopped: " : "Waiting: ";
         void RefreshRun() {
-            for (int i = 0; i < rows.Length; i++) rows[i].Text = Marker(model.Rows[i].State) + WizardModel.RowTexts[i];
+            for (int i = 0; i < rows.Length; i++) rows[i].Text = Marker(model.Rows[i].State) + model.Rows[i].Text;
+            alternative.Visible = alternativeHelp.Visible = model.CanChangeProtection;
+            alternative.Text = model.AppContainer ? Texts.UseFirewall : Texts.UseSandbox;
+            alternativeHelp.SetText(model.AppContainer ? "Windows may ask for administrator approval." : Texts.SandboxHelp);
             bool running = model.Phase == RunPhase.Running;
             if (running && model.ProgressTotal == 0 && model.Rows[2].State != RowState.Active) { bar.Style = ProgressBarStyle.Marquee; }
             else {

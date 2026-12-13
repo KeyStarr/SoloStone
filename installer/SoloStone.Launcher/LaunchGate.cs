@@ -7,6 +7,66 @@ using System.Threading;
 
 namespace SoloStone
 {
+    // A missing choice is the pre-0.6.1 firewall workflow. Keep this outside both
+    // install.json (replaced on rollback) and the update preferences.
+    internal static class OfflineProtection
+    {
+        static string PathOf(InstallRecord record) => Path.Combine(record.Root, "state", "appcontainer.id");
+
+        internal static bool Selected(InstallRecord record) {
+            return ReadMarker(record, PathOf(record));
+        }
+
+        internal static bool ReadMarker(InstallRecord record, string path) {
+            Safety.NoLinks(path);
+            try {
+                using (var stream = File.OpenRead(path)) {
+                    if (stream.Length == 32 && Guid.TryParseExact(record.InstallId, "N", out _))
+                        using (var reader = new StreamReader(stream))
+                            if (reader.ReadToEnd() == record.InstallId) return true;
+                }
+            } catch (FileNotFoundException) { return false; }
+              catch (DirectoryNotFoundException) { return false; }
+            throw new InvalidOperationException("The saved offline protection choice is invalid. Choose protection again in the launcher.");
+        }
+
+        internal static void WriteMarker(InstallRecord record, string path) {
+            if (!Guid.TryParseExact(record.InstallId, "N", out _)) throw new InvalidOperationException("Invalid installation ID.");
+            Safety.NoLinks(path);
+            Safety.NoLinks(path + ".tmp");
+            if (File.Exists(path + ".tmp")) ConfigRepair.RequireSingleLink(path + ".tmp");
+            Atomic.Write(path, System.Text.Encoding.ASCII.GetBytes(record.InstallId));
+        }
+
+        internal static void CheckFolders(InstallRecord record, string saves, IEnumerable<string> registered) {
+            Safety.Destination(saves, registered);
+            var root = PhysicalPaths.Resolve(record.Root);
+            var client = PhysicalPaths.Resolve(record.Client);
+            // The original client may be on a drive that has been disconnected.
+            var source = string.IsNullOrEmpty(record.Source) ? null :
+                Directory.Exists(record.Source) ? PhysicalPaths.Resolve(record.Source) : record.Source;
+            saves = PhysicalPaths.Resolve(saves);
+            var problem = Safety.OverlapProblem(client, root, source, saves);
+            if (problem != null) throw new InvalidOperationException(problem);
+            if (Safety.Within(root, saves) || (Safety.Within(saves, root) && !Safety.Same(saves, Path.Combine(root, PublicNames.SavesFolder)))
+                || (source != null && (Safety.Within(source, saves) || Safety.Within(saves, source))))
+                throw new InvalidOperationException("Keep the save folder separate from launcher files and the original Hearthstone folder.");
+        }
+
+        // Called with the installation lease held. Never publish a mode until it
+        // has passed its own checks. An interrupted write leaves the old mode.
+        internal static void Change(InstallRecord record, bool sandbox, Action verify) {
+            if (record.Sandbox != null || !Guid.TryParseExact(record.InstallId, "N", out _))
+                throw new InvalidOperationException("Choose protection on a standard SoloStone installation.");
+            string path = PathOf(record);
+            Safety.NoLinks(path);
+            verify();
+            if (sandbox) WriteMarker(record, path);
+            else Atomic.Delete(path);
+            if (Selected(record) != sandbox) throw new IOException("Windows could not save the offline protection choice.");
+        }
+    }
+
     [DataContract] public sealed class AcceptedWarnings
     {
         [DataMember(Name="keys")] public List<string> Keys;
@@ -87,6 +147,8 @@ namespace SoloStone
     {
         [DataMember(Name="schema")] public int Schema=1;
         [DataMember(Name="installed")] public bool Installed;
+        [DataMember(Name="appContainer")] public bool AppContainer;
+        [DataMember(Name="protectionProblem")] public string ProtectionProblem;
         [DataMember(Name="installProblem")] public string InstallProblem;
         [DataMember(Name="clientPath")] public string ClientPath;
         [DataMember(Name="clientVersion")] public string ClientVersion;
@@ -113,6 +175,12 @@ namespace SoloStone
             try {
                 var record=InstallRecord.Load(root);
                 report.Installed=true; report.ClientPath=record.Client; report.ClientSourcePath=record.Source; report.ClientVersion=record.ClientVersion; report.ReleaseVersion=record.ReleaseVersion;
+                if (record.Sandbox == null) {
+                    try { report.AppContainer = OfflineProtection.Selected(record); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                        report.ProtectionProblem = ReadError(e);
+                    }
+                }
                 report.Verdict=CheckClient.Run(root,null,compiled,config,binding,safetyFailures);
                 report.TestedVersion=report.Verdict.TestedVersion??compiled.Version;
                 var clientBackup=ClientUpgrade.BackupInfo(root);

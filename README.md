@@ -32,7 +32,7 @@ You need Windows 10 or 11 (64-bit), Hearthstone installed through Battle.net, an
 2. Download **`SoloStone-Setup-0.6.0.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
 3. Run it. Windows shows a blue **"Windows protected your PC"** page, because the installer has no paid code-signing
    certificate. Click **More info**, then **Run anyway**.
-4. Follow the five setup steps. When Windows asks for permission (for the firewall rules), click **Yes**.
+4. Choose [Windows Firewall or AppContainer (Beta)](docs/INSTALL.md#choose-offline-protection) in setup. Always start the game through SoloStone.
 5. Start **SoloStone** from the desktop or Start menu shortcut and press **Play**.
 
 Something went wrong? Tell us on [Discord](https://discord.gg/e45QgKHmC2). The full guide is in [INSTALL.md](docs/INSTALL.md).
@@ -76,7 +76,7 @@ flowchart LR
     HS["Your Hearthstone<br/>(only read)"]
     GH["GitHub releases"]
     subgraph PC["Your PC"]
-        L["SoloStone launcher<br/>checks version and firewall"]
+        L["SoloStone launcher<br/>checks version and offline protection"]
         subgraph COPY["Separate game copy, blocked from the internet"]
             UI["Game screens"]
             P["SoloStone plugin"]
@@ -96,7 +96,7 @@ flowchart LR
 
 1. **Install.** The setup copies your Hearthstone into `%LOCALAPPDATA%\SoloStone\client`, adds the mod files and asks
    Windows to block every program in the copy from the internet.
-2. **Launch.** The launcher checks your client version and the firewall rules, then starts the copy.
+2. **Launch.** The launcher checks your client version and offline protection, then starts the copy.
 3. **Load.** A standard Unity mod loader ([BepInEx](https://github.com/BepInEx/BepInEx)) loads the SoloStone plugin
    inside the game. The plugin changes the game's code in memory only, each time the game starts. On disk, the copy
    gets the mod files and its own company name, so its settings stay apart from your Hearthstone.
@@ -109,19 +109,19 @@ flowchart LR
 5. **Save.** Your collection, decks, rank and rewards live in saves on your PC (`%LOCALAPPDATA%\SoloStone\saves`).
    Rewards are saved before they are shown, and the saves are backed up, so a crash does not lose or repeat them.
 
-**Safety checks.** The standard Windows launcher refuses to start if the firewall rules are missing, if it finds a network connection,
+**Safety checks.** The Windows launcher refuses to start if it cannot verify your chosen protection, if it finds a network connection,
 or if your game version is one it can't handle. Your own Hearthstone, your Battle.net
 app and your account are never touched.
 
-An experimental [Windows sandbox preview](docs/INSTALL.md#windows-sandbox-preview) uses a separate copy
-and saves. It still needs live Windows testing.
+Windows Firewall is the default. **AppContainer (Beta)** needs no administrator prompt and only protects games
+started through SoloStone. Switch in the launcher without moving your saves or copying the game again.
 
 ## What to expect
 
 - **This is an alpha.** It has rough edges and has been tested on few machines.
 - **Windows first**, tested with Hearthstone clients 37.2.0.258741 and 37.0.0.254477. Linux works through Wine. It is new, and we tested
   it on one machine: see [LINUX.md](docs/LINUX.md). Steam Deck is not supported yet.
-- **Windows asks for permission** to add the firewall rules: once for a typical install. A copy with unusually
+- **Firewall mode** asks for administrator approval during setup. A copy with unusually
   many programs needs one prompt per batch, each adding its share of the rules.
 - **Hearthstone updates:**
 
