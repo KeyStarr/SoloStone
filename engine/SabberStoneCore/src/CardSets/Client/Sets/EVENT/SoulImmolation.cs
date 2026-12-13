@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 } else {
                     new ReplaceHeroPower(Cards.FromId("JAIL_EVENT_101hp")).Process(g,c,s,null);
                     c.Hero.HeroPower[(GameTag)2] = 2;
-                    BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
                 }
             }) };
         }

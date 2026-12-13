@@ -294,13 +294,13 @@ internal static class DeckLibrarySuite
         Program.Require(problems.Count == 0, "wild-decks-v1 Validate: " + string.Join("; ", problems.Take(5)));
         Program.Require(wild.Admitted.Count() >= 18, "wild-decks-v1 admitted ranked decks");
         Program.Require(wild.Decks.Count(d => d.Admission == "casual") >= 6, "wild-decks-v1 casual meme decks");
-        Program.Require(wild.Admitted.Select(d => d.Class).Distinct().Count() == 9, "wild-decks-v1 covers all 9 classic classes");
+        Program.Require(wild.Admitted.Select(d => d.Class).Distinct().Count() == 11, "wild-decks-v1 covers all 11 classes");
         foreach (var entry in wild.Decks)
         {
             Program.Require(entry.IsWild && !entry.IsClassic, "wild deck prefix: " + entry.Id);
             Program.Require(entry.Cards.All(c => LocalDecks.IsLegalWildCard(c.Id)), "wild deck legal cards: " + entry.Id);
             var local = NpcDeckLibrary.ToLocalDeck(entry, entry.Name);
-            Program.Require(local.IsWild && local.Build().Count == 30, "wild deck builds 30 cards: " + entry.Id);
+            Program.Require(local.IsWild && local.Build().Count == LocalDecks.DeckSize(entry.ExpandedCardIds()), "wild deck builds expected card count: " + entry.Id);
             var plan = AutoDeckPlan.Derive(entry);
             Program.Require(plan != null && plan.DeckId == entry.Id, "wild deck derives AutoDeckPlan: " + entry.Id);
         }

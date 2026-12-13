@@ -30,6 +30,8 @@ namespace SabberStoneCore.Tasks
 {
 	internal static class SpecificTask
 	{
+		internal static readonly Dictionary<string, string> ExtraUpgradedHeroPowers = new Dictionary<string, string>(StringComparer.Ordinal);
+
 		public static ISimpleTask LivingMana
 			=> ComplexTask.Create(
 				new IncludeTask(EntityType.SOURCE),
@@ -134,6 +136,10 @@ namespace SabberStoneCore.Tasks
 							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_WARRIOR")) };
 						case "DS1h_292":
 							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_HUNTER")) };
+						default:
+							if (ExtraUpgradedHeroPowers.TryGetValue(controller.Hero.HeroPower.Card.Id, out var upgradedId))
+								return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId(upgradedId)) };
+							break;
 					}
 					return new List<IPlayable>();
 				}),
@@ -896,7 +902,7 @@ namespace SabberStoneCore.Tasks
 				c.SetasideZone.Add(currentPower);
 				HeroPower nextPower = (HeroPower)Entity.FromCard(in c, Cards.FromId(nextId));
 				c.Hero.HeroPower = nextPower;
-				nextPower.Power?.Trigger?.Activate(nextPower);
+				BasicHeroPowerRules.EnrollPowerAuras(c, nextPower);
 
 				return 0;
 			});
@@ -1224,6 +1230,7 @@ namespace SabberStoneCore.Tasks
 					});
 				controller.SetasideZone.Add(controller.Hero.HeroPower);
 				controller.Hero.HeroPower = heroPower;
+				BasicHeroPowerRules.EnrollPowerAuras(controller, heroPower);
 
 				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
 				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass && !p.IsQuest)

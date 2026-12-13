@@ -101,6 +101,20 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		public GenerationBans.Groups? GenerationUnlocksOverride { get; set; }
 
+		// A fair view retains only its owner's answer. Private controller tags already follow
+		// exact/simulation clones and snapshots without changing the saved field layout.
+		public const GameTag SingletonOverride = (GameTag)32605;
+		public bool StartedWithoutDuplicates => NativeTags.ContainsKey(SingletonOverride)
+			|| DeckCards.GroupBy(card => card.Identity).All(group => group.Count() == 1);
+
+		public void PrepareFairDeckView(bool owner)
+		{
+			GenerationUnlocksOverride = owner ? GenerationBans.Unlocked(this) : (GenerationBans.Groups?)null;
+			// Repeated unknowns already represent a non-singleton deck.
+			if (owner && StartedWithoutDuplicates) NativeTags[SingletonOverride] = 1;
+			else NativeTags.Remove(SingletonOverride);
+		}
+
 		/// <summary>
 		/// Base class of the controller.
 		/// </summary>

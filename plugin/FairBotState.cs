@@ -791,12 +791,7 @@ public sealed class FairBotState
 #endif
             }
 #if ENGINE_SOURCE
-            // Keep the acting player's conditional generation unlocks (the player knows their own submitted deck)
-            // before redacting DeckCards; the opponent's unlocks stay hidden.
-            if (player.PlayerId == owner)
-                player.GenerationUnlocksOverride = SabberStoneCore.Model.GenerationBans.Unlocked(player);
-            else
-                player.GenerationUnlocksOverride = null;
+            player.PrepareFairDeckView(player.PlayerId == owner);
 #endif
             int count = player.DeckCards.Count;
             player.DeckCards.Clear();
@@ -1387,7 +1382,8 @@ public sealed class FairBotState
     private static bool HasBoundaryState(IEntity entity) =>
         (entity.AppliedEnchantments?.Count ?? 0) != 0
         // Custom rule state lives in tags; unfamiliar state is never certified quiet.
-        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000)
+        // Starting deck eligibility is immutable across turn boundaries.
+        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000 && t.Key != EngineController.SingletonOverride)
         || entity[SabberStoneCore.Actions.TemporaryRules.Temporary] != 0;
 #endif
     internal double EndpointFailureValue(double value, DeckPlanEvaluator evaluator)

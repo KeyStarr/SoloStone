@@ -317,13 +317,13 @@ namespace SabberStoneCore.Actions
             hero.ZonePosition = -1;
             hero.BaseHealth = oldHero.BaseHealth;
             hero.Damage = oldHero.Damage;
+            hero.Fatigue = oldHero.Fatigue;
             hero[GameTag.ARMOR] = oldHero[GameTag.ARMOR] + hero.Card[GameTag.ARMOR];
             hero.CarryAttackStateFrom(oldHero);
             c.SetasideZone.Add(oldHero);
             c.SetasideZone.Add(oldHero.HeroPower);
-            hero.HeroPower = (HeroPower)Entity.FromCard(c, Cards.GetHeroPower(hero.Card[GameTag.HERO_POWER]),
+            hero.HeroPower = (HeroPower)Entity.FromCard(c, HeroSwapRules.InitialPower(hero),
                 new EntityData { [GameTag.CREATOR] = hero.Id });
-            HeroSwapRules.ActivateHeroPowerTrigger(hero);
             c.Hero = hero;
             hero.InheritWeapon(oldHero);
             c.HeroId = hero.Id;
@@ -498,6 +498,8 @@ namespace SabberStoneCore.Actions
                         }
                     }
 
+                    // Standalone Manathirst effects resolve once, after all Battlecry grants.
+                    ManathirstRules.Enqueue(minion, target);
 					OverloadBlock(EitherSideRules.Supports(minion.Card) ? minion.Controller : c, minion, game.History);
 
 					game.ProcessTasks();
