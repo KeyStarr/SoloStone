@@ -383,7 +383,7 @@ internal static partial class PoweredUpGlowTests
     }
 
     // Class inventory: every dbf card whose client builder resolves entities (tag 2/3 or CREATOR through
-    // GameState.GetEntity) and that this engine defines must be either declared a reference host (and then sends
+    // GameState.GetEntity) and that this engine implements must be either declared a reference host (and then sends
     // entity ids) or carry an explicit verdict below. A new such card cannot slip in unnoticed.
     // Entity-builder cards the engine defines that are neither declared reference hosts nor masked (PayloadRules.MaskedEntityBuilderCardIds).
     // Builder 18 reads the CREATOR tag (an entity id the transport already projects), not a script tag.
@@ -406,13 +406,17 @@ internal static partial class PoweredUpGlowTests
                 id + " is declared with its pinned dbf builder type");
             Check(Cards.FromId(id).Implemented, id + " declared reference host is implemented");
         }
-        var defined = new HashSet<string>(Cards.All.Select(c => c.Id), StringComparer.Ordinal);
+        // #468 pre-seeded Wild facts, including tokens and enchantments with no engine behaviour.
+        // Require classification as soon as a card gains a power, is implemented or enters the Wild catalog.
+        var defined = Cards.All.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var masked = PayloadRules.MaskedEntityBuilderCardIds;
-        var unclassified = rows.Where(r => defined.Contains(r.Key) && !declared.Contains(r.Key) && !masked.Contains(r.Key) && !EntityBuilderVerdicts.ContainsKey(r.Key))
+        var unclassified = rows.Where(r => defined.TryGetValue(r.Key, out var card)
+            && (card.Implemented || card.Power != null || LocalDecks.IsAdmittedWildCard(r.Key))
+            && !declared.Contains(r.Key) && !masked.Contains(r.Key) && !EntityBuilderVerdicts.ContainsKey(r.Key))
             .Select(r => r.Key + "(" + r.Value + ")").ToArray();
         Check(unclassified.Length == 0, "entity-builder cards neither declared, masked nor classified: " + string.Join(" ", unclassified));
         foreach (string id in masked)
-            Check(rows.TryGetValue(id, out int builder) && builder != 18 && defined.Contains(id) && !declared.Contains(id),
+            Check(rows.TryGetValue(id, out int builder) && builder != 18 && defined.ContainsKey(id) && !declared.Contains(id),
                 id + " masked card is a defined, undeclared entity-builder card");
         foreach (string id in EntityBuilderVerdicts.Keys)
             Check(rows.TryGetValue(id, out int builder) && builder == 18 && !declared.Contains(id), id + " verdict is stale");

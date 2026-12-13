@@ -790,6 +790,14 @@ public sealed class FairBotState
                         || c[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == player.PlayerId)).ToArray()) Mask(copy, player, card);
 #endif
             }
+#if ENGINE_SOURCE
+            // Keep the acting player's conditional generation unlocks (the player knows their own submitted deck)
+            // before redacting DeckCards; the opponent's unlocks stay hidden.
+            if (player.PlayerId == owner)
+                player.GenerationUnlocksOverride = SabberStoneCore.Model.GenerationBans.Unlocked(player);
+            else
+                player.GenerationUnlocksOverride = null;
+#endif
             int count = player.DeckCards.Count;
             player.DeckCards.Clear();
             player.DeckCards.AddRange(Enumerable.Repeat(EngineUnknown.UnknownCard, count));

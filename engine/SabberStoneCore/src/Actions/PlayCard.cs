@@ -172,7 +172,7 @@ namespace SabberStoneCore.Actions
             var game = c.Game;
             bool history = game.History;
             game.Facts.PlayCompleted(source);
-				if (echo && game.State != State.COMPLETE && !(source is Spell s && s.IsCountered))
+				if (echo && game.State != State.COMPLETE && !(source is Spell s && s.IsCountered) && !c.HandZone.IsFull)
 				{
 					var echoTags = new EntityData
 					{
@@ -261,34 +261,7 @@ namespace SabberStoneCore.Actions
 				game.Log(LogLevel.INFO, BlockType.ACTION, "PlayHero", !game.Logging? "":$"{c.Name} plays Hero {hero} {(target != null ? "with target " + target : "to board")}.");
 
 
-				Hero oldHero = c.Hero;
-                int[] playerbound = PlayerboundHeroTags.Take(oldHero);
-                if (hero.Card.Class == CardClass.NEUTRAL || hero.Card.Class == CardClass.INVALID) hero[GameTag.CLASS] = (int)c.HeroClass;
-				hero[GameTag.ZONE] = (int)Zone.PLAY;
-				// Native hero plays predict position 0, as spell plays do; retaining the hand slot leaves prediction history unmatched.
-				hero.ZonePosition = -1;
-				//hero[GameTag.LINKED_ENTITY] = c.Hero.Id;
-				//hero[GameTag.HEALTH] = oldHero[GameTag.HEALTH];
-				hero.BaseHealth = oldHero.BaseHealth;
-				//hero[GameTag.DAMAGE] = oldHero[GameTag.DAMAGE];
-				hero.Damage = oldHero.Damage;
-				hero[GameTag.ARMOR] = oldHero[GameTag.ARMOR] + hero.Card[GameTag.ARMOR];
-				hero.CarryAttackStateFrom(oldHero);
-
-				c.SetasideZone.Add(oldHero);
-				//oldHero[GameTag.REVEALED] = 1;
-				//c[GameTag.HERO_ENTITY] = hero.Id;
-				c.SetasideZone.Add(oldHero.HeroPower);
-				hero.HeroPower = (HeroPower) Entity.FromCard(c, Cards.GetHeroPower(hero.Card[GameTag.HERO_POWER]),
-                    new EntityData { [GameTag.CREATOR] = hero.Id });
-				HeroSwapRules.ActivateHeroPowerTrigger(hero);
-
-				c.Hero = hero;
-                hero.InheritWeapon(oldHero);
-                c.HeroId = hero.Id;
-                PlayerboundHeroTags.Give(hero, playerbound);
-                CorpseRules.CarryPlayerDeathrattle(oldHero, hero);
-                HeroSwapRules.RebindAuras(c, oldHero, hero);
+                InstallPlayedHero(c, hero);
 
 				// - OnPlay Phase --> OnPlay Trigger (Illidan)
 				//   (death processing, aura updates)
@@ -332,6 +305,32 @@ namespace SabberStoneCore.Actions
                 else FinishHeroPlay(c,game,hero);
                 return true;
             }
+
+        internal static void InstallPlayedHero(Controller c, Hero hero)
+        {
+            Hero oldHero = c.Hero;
+            int[] playerbound = PlayerboundHeroTags.Take(oldHero);
+            if (hero.Card.Class == CardClass.NEUTRAL || hero.Card.Class == CardClass.INVALID)
+                hero[GameTag.CLASS] = (int)c.HeroClass;
+            hero[GameTag.ZONE] = (int)Zone.PLAY;
+            // Native hero plays predict position 0, as spell plays do.
+            hero.ZonePosition = -1;
+            hero.BaseHealth = oldHero.BaseHealth;
+            hero.Damage = oldHero.Damage;
+            hero[GameTag.ARMOR] = oldHero[GameTag.ARMOR] + hero.Card[GameTag.ARMOR];
+            hero.CarryAttackStateFrom(oldHero);
+            c.SetasideZone.Add(oldHero);
+            c.SetasideZone.Add(oldHero.HeroPower);
+            hero.HeroPower = (HeroPower)Entity.FromCard(c, Cards.GetHeroPower(hero.Card[GameTag.HERO_POWER]),
+                new EntityData { [GameTag.CREATOR] = hero.Id });
+            HeroSwapRules.ActivateHeroPowerTrigger(hero);
+            c.Hero = hero;
+            hero.InheritWeapon(oldHero);
+            c.HeroId = hero.Id;
+            PlayerboundHeroTags.Give(hero, playerbound);
+            CorpseRules.CarryPlayerDeathrattle(oldHero, hero);
+            HeroSwapRules.RebindAuras(c, oldHero, hero);
+        }
 
         private static void FinishHeroPlay(Controller c,Game game,Hero hero)
         {

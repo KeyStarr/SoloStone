@@ -65,7 +65,13 @@ public sealed class MatchRecorder : IMatchRecorder
             text.Append(';').Append(Number(entity.Id)).Append(':').Append(entity.Card?.Id).Append(':').Append(Tags(entity.NativeTags));
         foreach (var player in new[] { game.Player1, game.Player2 })
         {
+#if ENGINE_SOURCE
+            // Preserves v1 journal fingerprints recorded before the Obsidian Shard hand-entry counter existed.
+            var playerTags = player.NativeTags.Where(pair => !SabberStoneCore.Actions.CardClassRules.IsInternalTag(pair.Key));
+            text.Append("|player:").Append(Number(player.PlayerId)).Append(':').Append(Tags(playerTags));
+#else
             text.Append("|player:").Append(Number(player.PlayerId)).Append(':').Append(Tags(player.NativeTags));
+#endif
             foreach (var zone in new IEnumerable<SabberStoneCore.Model.Entities.IPlayable>[] {
                 player.HandZone, player.DeckZone, player.BoardZone, player.SecretZone, player.GraveyardZone })
                 text.Append('/').Append(string.Join(",", zone.Select(c => Number(c.Id))));
@@ -79,7 +85,7 @@ public sealed class MatchRecorder : IMatchRecorder
         return text.ToString();
     }
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
-    private static string Tags(IDictionary<SabberStoneCore.Enums.GameTag, int> tags) =>
+    private static string Tags(IEnumerable<KeyValuePair<SabberStoneCore.Enums.GameTag, int>> tags) =>
         string.Join(",", tags.OrderBy(t => (int)t.Key).Select(t => Number((int)t.Key) + "=" + Number(t.Value)));
     public static string Hash(string text)
     {

@@ -51,6 +51,7 @@ internal static class ArenaDeckGenerator
     }
 
     // Match the quality distribution of the original 200 drafts, preserving each class/skill quota.
+    // Favor synergy at higher skills so diversity selection preserves the drafter's skill curve.
     // Take the strongest slots first, where matchmaking has the narrowest spread.
     private static List<Row> SelectCatalog(List<Row> pool)
     {
@@ -63,6 +64,7 @@ internal static class ArenaDeckGenerator
         {
             if (bucket.Count == DeckCount / 5) bucket.Clear();
             double Cost(Row row) => Math.Abs(row.Quality - target.Quality)
+                - 0.12 * (row.Skill - 0.5) * row.Synergy
                 + 0.045 * bucket.Count(other => other.Hero == row.Hero)
                 + (bucket.Any(other => other.Group.Legendary == row.Group.Legendary) ? 0.12 : 0)
                 + (seen.Contains(row.Group.Legendary) ? 0.025 : 0);
@@ -86,9 +88,8 @@ internal static class ArenaDeckGenerator
 
     private static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
-    internal static string Json()
+    internal static string Json(IReadOnlyList<Row> rows)
     {
-        var rows = Decks();
         var order = rows.OrderBy(row => row.Quality).ThenBy(row => row.Id, StringComparer.Ordinal).ToList();
         var text = new StringBuilder();
         text.Append("{\n \"schema\": 1,\n \"libraryVersion\": 1,\n \"activeMeta\": \"violet-hold\",\n");
@@ -116,5 +117,5 @@ internal static class ArenaDeckGenerator
         return text.ToString();
     }
 
-    internal static void Write(string path) => File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(Json()));
+    internal static void Write(string path) => File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(Json(Decks())));
 }

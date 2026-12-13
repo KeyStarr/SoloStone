@@ -252,7 +252,7 @@ internal static class DungeonRunBossAiProof
         if (task.PlayerTaskType == PlayerTaskType.HERO_POWER && boss.Id == "george-and-karl") tally.Note("power " + game.Player2.Hero.HeroPower.Card.Id);
     }
 
-    private static (PlayerTask Task, DriverTrace Trace) DecideBoss(Game game, IFrameSlicedGoldenPilot pilot,
+    internal static (PlayerTask Task, DriverTrace Trace) DecideBoss(Game game, IFrameSlicedGoldenPilot pilot,
         IGoldenPilotHost host, NpcProfile profile, ref int decision)
     {
         int next = decision + 1;

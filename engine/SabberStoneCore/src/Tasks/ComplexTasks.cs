@@ -43,6 +43,17 @@ namespace SabberStoneCore.Tasks
 			return StateTaskList.Chain(list);
 		}
 
+		internal static ISimpleTask DrawAfter(ISimpleTask effect)
+		{
+			var draw = new DrawTask();
+			return new CustomTask((game, controller, source, target, stack) =>
+			{
+				effect.Process(game, controller, source, target, stack);
+				// The replacement draw is independent of whether the drawn card could perform its effect.
+				draw.Process(game, controller, source, target, stack);
+			});
+		}
+
 		internal static ISimpleTask GetRandomEntourageCardToHand(bool opponent = false)
 			=> Create(
 				new RandomEntourageTask(),
@@ -242,11 +253,14 @@ namespace SabberStoneCore.Tasks
 				using var historyShuffle = game.Facts.Shuffle(controller.Id);
 				for (int i = 0; i < deaths.Length && !controller.BoardZone.IsFull; i++)
 				{
-					if (bodies[i] is IPlayable body)
+					var death = deaths[i];
+					if (death.HeraldFactor > 0)
+						SummonRecordedDeath(controller, source, death);
+					else if (bodies[i] is IPlayable body)
 						Generic.Copy(controller, source, body, Zone.PLAY);
 					else
 					{
-						var minion = (Minion)Entity.FromCard(controller, deaths[i].Definition.ReadDefinition(),
+						var minion = (Minion)Entity.FromCard(controller, death.Definition.ReadDefinition(),
 							new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
 						PayloadRules.MarkCopy(controller, minion);
 						Generic.SummonBlock(game, minion, -1, source);
@@ -270,7 +284,9 @@ namespace SabberStoneCore.Tasks
             var minion = (Minion)Entity.FromCard(owner, death.Definition.ReadDefinition(),
                 new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
             PayloadRules.MarkCopy(owner, minion);
-            if (body != null) PayloadRules.CopyState(body, minion, resummon: true);
+            if (body != null)
+                PayloadRules.CopyState(body, minion, resummon: true);
+            HeraldRules.PreserveTier(death, minion);
             Generic.SummonBlock(owner.Game, minion, position, source);
             return minion;
         }
@@ -339,6 +355,47 @@ namespace SabberStoneCore.Tasks
 				new DrawStackTask());
 		}
 
+		// A multi-keyword card can fill only one slot. Keep the choices that leave the most later slots fillable.
+		public static ISimpleTask DrawOneFromEachCategory(params SelfCondition[] categories)
+		{
+			return new CustomTask((game, controller, source, target, stack) =>
+			{
+				for (int slot = 0; slot < categories.Length; slot++)
+				{
+					var candidates = controller.DeckZone.Where(card => categories[slot].Eval(card)).ToArray();
+					if (candidates.Length == 0) continue;
+
+					if (candidates.Length > 1 && slot + 1 < categories.Length)
+					{
+						var later = categories.Skip(slot + 1)
+							.Select(condition => controller.DeckZone.Where(card => condition.Eval(card)).ToArray()).ToArray();
+						var ranked = candidates.Select(card => (Card: card, Slots: FillableSlots(later, 0, new HashSet<IPlayable> { card }))).ToArray();
+						int best = ranked.Max(pick => pick.Slots);
+						candidates = ranked.Where(pick => pick.Slots == best).Select(pick => pick.Card).ToArray();
+					}
+
+					var chosen = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
+					if (game.History) game.PowerHistory.SelectTargets(new[] { chosen });
+					if (candidates.Length > 1) game.OnRandomHappened(true);
+					Generic.Draw(controller, chosen);
+				}
+			});
+		}
+
+		private static int FillableSlots(IPlayable[][] categories, int slot, HashSet<IPlayable> reserved)
+		{
+			if (slot == categories.Length) return 0;
+			int best = FillableSlots(categories, slot + 1, reserved);
+			foreach (var card in categories[slot])
+			{
+				if (!reserved.Add(card)) continue;
+				best = Math.Max(best, 1 + FillableSlots(categories, slot + 1, reserved));
+				reserved.Remove(card);
+				if (best == categories.Length - slot) break;
+			}
+			return best;
+		}
+
 		public static ISimpleTask PutSecretFromDeck =>
 			Create(
 				new ConditionTask(EntityType.SOURCE, new SelfCondition(p => p.Controller.SecretZone.IsFull)),
@@ -368,11 +425,13 @@ namespace SabberStoneCore.Tasks
 						return null;
 					}))));
 
-		internal static void PlaceSecretFromDeck(Spell secret)
+		internal static void PlaceSecretFromDeck(Spell secret) => PlaceSecret(secret);
+
+		internal static void PlaceSecret(Spell secret)
 		{
 			Controller owner = secret.Controller;
 			if (owner.SecretZone.IsFull) return;
-			owner.DeckZone.Remove(secret);
+			if (secret.Zone == owner.DeckZone) owner.DeckZone.Remove(secret);
 			secret.Power.Trigger?.Activate(secret);
 			owner.SecretZone.Add(secret);
 			if (owner == owner.Game.CurrentPlayer)
@@ -510,7 +569,15 @@ namespace SabberStoneCore.Tasks
 				foreach (var death in deaths)
 				{
 					if (board.IsFull) return;
-					Entity.FromCard(c, death.Definition.ReadDefinition(), zone: board, creator: s);
+					var card = death.Definition.ReadDefinition();
+					if (HeraldRules.IsSoldier(card))
+					{
+						var minion = (Minion)Entity.FromCard(c, card);
+						HeraldRules.PreserveTier(death, minion);
+						Generic.SummonBlock(g, minion, -1, s);
+					}
+					else
+						Entity.FromCard(c, card, zone: board, creator: s);
 				}
 			});
 		}

@@ -226,7 +226,7 @@ internal static partial class NativeArena
     {
         replies.Enqueue(new Reply { Id = id, Accessor = accessor, Payload = payload, Frame = Time.frameCount, Born = Time.realtimeSinceStartup,
             Service = ArenaServiceRegistry.Current, Display = display,
-            Mutating = mutationPending && (id == BeginId || id == ChosenId || id == RetiredId || id == AckId) });
+            Mutating = mutationPending && (id == BeginId || id == ChosenId || id == RetiredId || id == AckId || id == PremiumsId) });
     }
     private static bool Result<T>(string accessor, ref T result)
     {
@@ -348,9 +348,17 @@ internal static partial class NativeArena
         var chosen = Choice(before, offers[__2 - 1], __2 - 1);
         ArenaView view = Mutate(service => service.Choose(before.Slot, __2 - 1));
         if (view != null)
+        {
+            if (before.Phase == ArenaPhase.Drafting)
+            {
+                int first = before.Deck.Count;
+                chosen.CardDef.Premium = (TAG_PREMIUM)PremiumAt(view.DeckPremiums, first);
+                for (int i = 0; i < chosen.PackageCardDefs.Count; i++)
+                    chosen.PackageCardDefs[i].Premium = (TAG_PREMIUM)PremiumAt(view.DeckPremiums, first + i + 1);
+            }
             Queue(ChosenId, "GetDraftChosen", new Network.DraftChosen {
-                ChosenCard = chosen,
-                SlotType = SlotType(view), NextChoices = Choices(view) });
+                ChosenCard = chosen, SlotType = SlotType(view), NextChoices = Choices(view) });
+        }
         return false;
     }
     // After adding the cards, retail OnChosen advances by the entire package size.
@@ -383,7 +391,8 @@ internal static partial class NativeArena
     {
         if (!Offline) return true;
         if (disabled) return Inert(false);
-        Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(Read()));
+        var view = Mutate(service => service.DisablePremiums());
+        if (view != null) Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(view));
         return false;
     }
     private static bool RatingRequest()
@@ -412,8 +421,8 @@ internal static partial class NativeArena
         // MVP decks are immutable: answer with the authoritative deck, never persist an editor's reconstruction.
         if (__0 != DeckId || __5) { Refuse("Arena deck is stale."); return false; }
         var deck = new PegasusUtil.DeckContents { DeckId = DeckId };
-        foreach (var group in Read().Deck.GroupBy(id => id))
-            deck.Cards.Add(new DeckCardData { Def = new PegasusShared.CardDef { Asset = GameUtils.TranslateCardIdToDbId(group.Key), Premium = 0 }, Qty = group.Count() });
+        foreach (var group in DeckRows(Read()))
+            deck.Cards.Add(new DeckCardData { Def = new PegasusShared.CardDef { Asset = GameUtils.TranslateCardIdToDbId(group.Key.Id), Premium = group.Key.Premium }, Qty = group.Count() });
         Queue(SaveId, "GetSaveArenaDeckResponse", new SaveArenaDeckResponse { Decks = deck });
         return false;
     }
@@ -453,9 +462,20 @@ internal static partial class NativeArena
     private static bool DraftPremium(string __0, ref TAG_PREMIUM __result)
     {
         if (!Offline) return true;
-        // Only base heroes have a Golden version. Favorite skins and draft cards render Normal.
-        __result = BaseHeroes.Contains(__0) ? DisplayHeroPremium(__0, DisplayHero(__0)) : TAG_PREMIUM.NORMAL;
+        __result = BaseHeroes.Contains(__0) ? DisplayHeroPremium(__0, DisplayHero(__0)) : DraftCardPremium(Read(), __0);
         return false;
+    }
+    private static TAG_PREMIUM DraftCardPremium(ArenaView view, string id)
+    {
+        int offer = view.Offers.IndexOf(id);
+        if (offer >= 0) return (TAG_PREMIUM)PremiumAt(view.OfferPremiums, offer);
+        for (int i = 0; i < view.OfferPackages.Count; i++)
+        {
+            int companion = view.OfferPackages[i].IndexOf(id);
+            if (companion >= 0) return (TAG_PREMIUM)PremiumAt(PackagePremiums(view, i), companion);
+        }
+        // A lookup by id alone can describe the most recent copy. Deck packets carry the premium of every copy.
+        return (TAG_PREMIUM)PremiumAt(view.DeckPremiums, view.Deck.LastIndexOf(id));
     }
     // The draft display and landing page also query hero premium by class.
     private static bool DraftHeroPremium(TAG_CLASS __0, ref TAG_PREMIUM __result)
@@ -516,7 +536,11 @@ internal static partial class NativeArena
             : view.Phase == ArenaPhase.RewardPending ? ArenaSessionState.REWARDS : ArenaSessionState.DRAFTING, Info = Season(view) };
     private static DraftSlotType SlotType(ArenaView view) => view.Phase == ArenaPhase.ChoosingHero ? DraftSlotType.DRAFT_SLOT_HERO : DraftSlotType.DRAFT_SLOT_CARD;
     private static List<DraftSlotType> SlotTypes() => new List<DraftSlotType> { DraftSlotType.DRAFT_SLOT_HERO, DraftSlotType.DRAFT_SLOT_CARD };
-    private static NetCache.CardDefinition Card(string id) => new NetCache.CardDefinition { Name = id ?? string.Empty, Premium = TAG_PREMIUM.NORMAL };
+    private static int PremiumAt(List<int> premiums, int index) => index >= 0 && premiums != null && index < premiums.Count ? premiums[index] : 0;
+    private static List<int> PackagePremiums(ArenaView view, int index) =>
+        index < view.OfferPackagePremiums.Count ? view.OfferPackagePremiums[index] : null;
+    private static NetCache.CardDefinition Card(string id, int premium) =>
+        new NetCache.CardDefinition { Name = id ?? string.Empty, Premium = (TAG_PREMIUM)premium };
     private static NetCache.CardDefinition HeroCard(string id)
     {
         string displayHero = DisplayHero(id);
@@ -524,13 +548,21 @@ internal static partial class NativeArena
     }
     private static Network.CardChoice Choice(ArenaView view, string id, int index)
     {
-        var choice = new Network.CardChoice { CardDef = view.Phase == ArenaPhase.ChoosingHero ? HeroCard(id) : Card(id) };
+        var choice = new Network.CardChoice {
+            CardDef = view.Phase == ArenaPhase.ChoosingHero ? HeroCard(id) : Card(id, PremiumAt(view.OfferPremiums, index)) };
         if (view.Phase == ArenaPhase.Drafting && index < view.OfferPackages.Count)
-            choice.PackageCardDefs.AddRange(view.OfferPackages[index].Select(Card));
+        {
+            var premiums = PackagePremiums(view, index);
+            choice.PackageCardDefs.AddRange(view.OfferPackages[index].Select((card, i) => Card(card, PremiumAt(premiums, i))));
+        }
         return choice;
     }
     private static List<Network.CardChoice> Choices(ArenaView view) =>
         (view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Select((id, i) => Choice(view, id, i)).ToList();
+    // One row per (card, premium), first-seen order: the client AddCards each into its draft deck slots. A premium list that
+    // is missing or short (a stub view, a run from before premiums) reads as Normal for the copies it does not cover.
+    private static List<IGrouping<(string Id, int Premium), (string Id, int Premium)>> DeckRows(ArenaView view) =>
+        view.Deck.Select((id, index) => (id, PremiumAt(view.DeckPremiums, index))).GroupBy(row => row).ToList();
     internal static Network.DraftChoicesAndContents BuildContents(ArenaView view)
     {
         var contents = new Network.DraftChoicesAndContents { Slot = NativeSlot(view), RedraftSlot = -1, MaxSlot = view.MaxSlot,
@@ -547,8 +579,8 @@ internal static partial class NativeArena
         contents.HeroPower.Premium = string.IsNullOrEmpty(heroPower) ? TAG_PREMIUM.NORMAL : contents.Hero.Premium;
         contents.Choices.AddRange(Choices(view));
         contents.UniqueSlotTypesForDraft.AddRange(SlotTypes());
-        foreach (var group in view.Deck.GroupBy(id => id)) contents.DeckInfo.Cards.Add(new Network.CardUserData {
-            DbId = GameUtils.TranslateCardIdToDbId(group.Key), Count = group.Count(), Premium = TAG_PREMIUM.NORMAL });
+        foreach (var group in DeckRows(view)) contents.DeckInfo.Cards.Add(new Network.CardUserData {
+            DbId = GameUtils.TranslateCardIdToDbId(group.Key.Id), Count = group.Count(), Premium = (TAG_PREMIUM)group.Key.Premium });
         return contents;
     }
     private static Network.RewardChest Chest(ArenaReward reward)

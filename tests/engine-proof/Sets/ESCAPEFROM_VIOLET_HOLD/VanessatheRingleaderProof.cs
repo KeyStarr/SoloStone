@@ -27,7 +27,11 @@ internal static class VanessatheRingleaderProof
         Resume(g, next => Play(next, next.Player1, "GAME_005"));
         var result = HandResults(g, source, 1, reduction: 2).Single();
         Core2026Proof.Check(result.Card.Id == expected.Id, "seeded Battlecry minion after spell");
-        Resume(g, next => Core2026Proof.Check(next.IdEntityDic[result.Id].Cost == Math.Max(0, result.Card.Cost - 2), "discount survives clone/snapshot"));
+        Resume(g, next => {
+            var restored = next.IdEntityDic[result.Id];
+            Core2026Proof.Check(restored.Cost == result.Cost && restored.Cost == ExpectedHandCost(restored, 2),
+                "discount survives clone/snapshot");
+        });
         EmptyHand(p); Play(g, p, "CS2_120"); HandResults(g, source, 1, reduction: 2);
         EmptyHand(p); End(g); Play(g, p.Opponent, "GAME_005");
         Core2026Proof.Check(!p.HandZone.Any(c => c[GameTag.DISPLAYED_CREATOR] == source.Id), "opponent card does not trigger Vanessa");
@@ -38,6 +42,17 @@ internal static class VanessatheRingleaderProof
             Play(g, p, "GAME_005"); HandResults(g, source, count, reduction: 2);
             Core2026Proof.Check(g.Random.DrawCount == before + count, "empty/singleton pool RNG");
         });
+        WithPool(g, id, 1, () => {
+            EmptyHand(p); Play(g, p, "GAME_005");
+            var picklock = HandResults(g, source, 1, reduction: 2).Single();
+            Resume(g, next => {
+                var held = next.IdEntityDic[picklock.Id];
+                int cost = held.Cost;
+                held.Controller.UsedMana += 3;
+                Core2026Proof.Check(held.Cost == cost - 3 && held.Cost == ExpectedHandCost(held, 2),
+                    "Picklock still tracks mana after Vanessa's discount");
+            });
+        }, onlyCard: "JAIL_501");
         foreach (int filled in new[] { 9, 10 })
         {
             EmptyHand(p); FillHand(p, filled);

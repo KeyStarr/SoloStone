@@ -470,6 +470,8 @@ namespace SabberStoneCore.Model.Entities
             // Hero health facts describe the capped tag delta; observers below still receive full resolved damage.
             long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat);
             visual?.Dispose();
+            if (hero != null && healthBefore > 10 && hero.Health > 0 && hero.Health <= 10)
+                CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.ReportWounded(hero);
 
 			// Damage dealt = armor lost + health lost, fixed before damage triggers can change either.
 			int dealt = Actions.DamageArithmetic.Add(Math.Max(0, amount), Math.Max(0, armor - (hero?.Armor ?? 0)));
@@ -823,6 +825,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			_damage = value;
 			if (value != 0) _data[GameTag.DAMAGE] = value;
+			else _data.Remove(GameTag.DAMAGE);
 		}
 
 		private void SetDamage(int value, bool destroyOnLethal = true)

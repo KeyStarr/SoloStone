@@ -18,6 +18,7 @@ using SabberStoneCore.Auras;
 
 internal static partial class ClientBridge
 {
+    private const string DogWhistleId = "GILA_400p";
     private static readonly string[] RequiredPaladinDefinitions = {
         "HERO_04", "HERO_04bp", "CS2_101t",
         "CS2_087", "CS2_088", "CS2_089", "CS2_091", "CS2_092", "CS2_093", "CS2_094", "CS2_097",
@@ -81,6 +82,27 @@ internal static partial class ClientBridge
         __result = __instance.GetEntity(choice.Source)?.HasHandTarget() == true;
     }
 
+    private static bool BeforeLocalPlaySpell(Card __0)
+    {
+        // The click normally starts this spell before the native POWER animation takes it over.
+        // We skip that animation below, so starting the spell here would leave it in BIRTH and the power's flip waiting forever.
+        return !OwnsLiveMatch || __0?.GetEntity()?.GetCardId() != DogWhistleId;
+    }
+
+    private static bool BeforeLocalPowerAnimation(PowerTaskList __1, ref bool __result)
+    {
+        if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER)
+            return true;
+        var source = __1.GetSourceEntity(false)?.GetCardId();
+        // Extra Powder's impact throws; Dog Whistle's missile callback throws when a passive/aura enchants
+        // the summoned Bloodhound (e.g. Companionship, Entrenchment); legacy Hunter missiles for On the Hunt,
+        // Deadly Shot, and Flanking Strike can hang after removing a minion. Keep these on the native task path.
+        if (source is not ("GILA_604" or DogWhistleId or "OG_061" or "EX1_617" or "CORE_EX1_617" or "LOOT_077"))
+            return true;
+        __result = false;
+        return false;
+    }
+
     private static string reports;
 
     public static void Initialize(Harmony harmony, ManualLogSource logger, OfflineLaunchContext launch)
@@ -94,8 +116,14 @@ internal static partial class ClientBridge
         InstallAssemblePicker(harmony);
         NativeBigCardWatchdog.Initialize(harmony);
         NativeBigCardLoadRecovery.Initialize(harmony, logger);
+        NativeVersusIntro.Initialize(logger);
         NativeSpellWatchdog.Initialize(harmony);
         NativeSpellStartupGuard.Initialize(harmony, logger);
+        Patch(harmony, typeof(InputManager), "ActivatePlaySpell", nameof(BeforeLocalPlaySpell), new[] { typeof(Card) });
+        var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
+            new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
+        if (powerAnimation?.ReturnType == typeof(bool))
+            harmony.Patch(powerAnimation, prefix: new HarmonyMethod(typeof(ClientBridge), nameof(BeforeLocalPowerAnimation)));
         NativeSigilGuard.Initialize(harmony, logger);
         NativeTurnBannerHold.Initialize(harmony, logger);
         ProfileStartupStatus.ClearBound(reports);
@@ -168,6 +196,19 @@ internal static partial class ClientBridge
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
         InstallTyphoonCleanup(harmony);
 #if ENGINE_SOURCE
+        NativeMatch.CthunRitualPrefab = () =>
+        {
+            try
+            {
+                using var card = DefLoader.Get()?.GetCardDef("OG_281");
+                return card?.CardDef?.m_SubSpellEffectDefs?.FirstOrDefault()?.m_SpellPath;
+            }
+            catch (Exception error)
+            {
+                log.LogWarning("C'Thun ritual effect unavailable: " + error.Message);
+                return null;
+            }
+        };
         harmony.Patch(AccessTools.Method(typeof(GameEntity), nameof(GameEntity.NotifyOfKeywordHelpPanelDisplay), new[] { typeof(Entity) }),
             postfix: new HarmonyMethod(typeof(ClientBridge), nameof(ShowFollowTooltip)));
 #endif
@@ -564,7 +605,7 @@ internal static partial class ClientBridge
             throw new InvalidOperationException("Arena deck is not staged.");
         if (!arena) NativeUIProjection.ValidateMatchDeckBinding(deck, player);
         var prepared = player == null
-            ? new NativeMatch(Send, deck, opponent, seed, stars)
+            ? new NativeMatch(Send, deck, opponent, seed, stars, premiumEntries)
             : new NativeMatch(Send, player, opponent, seed, stars, premiumEntries) { CosmeticDeckId = PersonalDeckId(deck) };
         prepared.PlainCards = NativePlainCardsOption.Enabled;
         var defs = DefLoader.Get().GetAllEntityDefs();
@@ -606,6 +647,7 @@ internal static partial class ClientBridge
         EnsureCanStart();
         if (prepared.Match.IsClassic != (record.Mode == CasualRules.ClassicMode || record.Mode == CasualRules.ClassicRanked))
             throw new InvalidOperationException("The selected deck and pending match formats differ.");
+        if (CasualRules.IsWild(record.Mode)) prepared.Match.IsWild = true;
         LocalDeck player = prepared.Player;
         match?.StopNpc();
         playtestRecord?.Dispose();
@@ -626,6 +668,10 @@ internal static partial class ClientBridge
                 match.DebugScenarioLog = line => log.LogInfo(line);
             }
 #endif
+            var formatLadder = CasualRules.IsClassic(record.Mode) ? LocalLadder.Profile?.ClassicLadder
+                : CasualRules.IsWild(record.Mode) ? LocalLadder.Profile?.WildLadder : LocalLadder.Profile?.Ladder;
+            int formatStarIndex = formatLadder?.StarIndex ?? 0;
+            double formatRating = formatLadder?.Rating ?? 0;
             // The NPC's own cosmetic pet (PROPOSED, docs/design/npc-pets.md): wire-only, never recorded or settled. Options > Show
             // Opponents' Pets off starts the match without it (NativeOpponentPetsOption.Gate).
             try
@@ -634,8 +680,7 @@ internal static partial class ClientBridge
 #if ENGINE_SOURCE
                 ownedPet = scenario?.NpcPet; // debug scenario npcPet: the NPC owns this pet this match
 #endif
-                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                    LocalLadder.Profile?.Ladder.Rating ?? 0)?.CardId;
+                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, formatStarIndex, formatRating)?.CardId;
                 match.OpponentPetCard = NativeOpponentPetsOption.Gate(ownedPet);
             }
             catch (Exception error) { match.OpponentPetCard = NativeOpponentPetsOption.Gate(null); log.LogWarning("NPC pet unavailable: " + error.Message); }
@@ -643,8 +688,7 @@ internal static partial class ClientBridge
             // Casual has no medal, so the player's ladder rank (NpcPremiums.SeatStarIndex).
             if (!string.IsNullOrEmpty(record.NpcId) && record.NpcRating is double npcRating)
                 match.OpponentPremiumSeat = new NpcPremiumSeat(record.NpcId, record.NpcDeckId ?? record.Opponent,
-                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                        LocalLadder.Profile?.Ladder.Rating ?? 0), LocalLadder.Profile?.Ladder.StarIndex ?? 0),
+                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, formatStarIndex, formatRating), formatStarIndex),
                     NpcWorldRuntime.World?.Find(record.NpcId)?.PersonalityId);
             if (playtest != null)
             {
@@ -669,11 +713,6 @@ internal static partial class ClientBridge
             {
                 log.LogInfo("NPC_REPLY_PRIOR match=" + record.Id + " prior=" + NativeDeckInferenceOption.ThisMatch + " nextMatch=" + NativeDeckInferenceOption.Enabled);
                 log.LogInfo("PLAIN_CARDS match=" + record.Id + " thisMatch=" + match.PlainCards + " nextMatch=" + NativePlainCardsOption.Enabled);
-#if ENGINE_SOURCE
-                // Which pool this match's random effects read (the Standard policy, whatever FormatType the client shows).
-                log.LogInfo("MATCH_RANDOM_POOL match=" + record.Id + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
-                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
-#endif
                 var npc = NpcCatalog.ForDeck(record.Opponent);
                 var humanDeck = player ?? LocalDecks.Get(record.Deck);
                 var encounterFacts = EncounterFacts(record.Opponent);
@@ -744,7 +783,14 @@ internal static partial class ClientBridge
     // Hands the staged match's entry points to the native transport and resets the stage state.
     private static void ArmStagedMatch()
     {
-        StartMatch = match.Start;
+        StartMatch = () => {
+            match.Start();
+#if ENGINE_SOURCE
+            if (match.Game != null)
+                log.LogInfo("MATCH_RANDOM_POOL match=" + matchId + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
+                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
+#endif
+        };
 #if STANDARD_PROOF
         match.TradeTrace = recordJson => File.AppendAllText(reports + @"\trade-proof.jsonl",
             StandardProofNative.Envelope(runId,matchId,NativeTestControl.AttributeTrace(recordJson))+"\n");
@@ -775,7 +821,8 @@ internal static partial class ClientBridge
         var manager = GameMgr.Get();
         Set(manager, "m_gameType", GameType.GT_VS_AI);
         Set(manager, "m_nextGameType", GameType.GT_VS_AI);
-        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC : PegasusShared.FormatType.FT_STANDARD);
+        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC
+            : match.IsWild ? PegasusShared.FormatType.FT_WILD : PegasusShared.FormatType.FT_STANDARD);
         // An encounter may name a mission (e.g. 2663, Dungeon Run): the client then builds that mission's game entity.
         Set(manager, "m_nextMissionId", match.ActiveEncounter?.MissionId ?? 0);
         if (nativeMatchmaking) NativeMatchmaking.Begin(match.IsClassic);
@@ -811,7 +858,9 @@ internal static partial class ClientBridge
         if (encounter == null || !encounter.ReplacesPlayerDeck || !encounter.ReplacesNpcDeck || encounter.PlayerHero == null || encounter.NpcHero == null)
             throw new ArgumentException("A run fight needs both heroes and both decks.");
         var cards = encounter.PlayerDeck.Concat(encounter.NpcDeck).Concat(encounter.PlayerLoadout ?? new string[0])
-            .Concat(encounter.NpcBoard ?? new string[0]).Concat(encounter.PlayerHand ?? new string[0])
+            .Concat(encounter.PlayerBoard ?? new string[0]).Concat(encounter.NpcBoard ?? new string[0])
+            .Concat(encounter.PlayerHand ?? new string[0])
+            .Concat(encounter.NpcStartingWeapon == null ? new string[0] : new[] { encounter.NpcStartingWeapon })
             .Concat(new[] { encounter.PlayerHero, encounter.NpcHero });
         string missing = cards.FirstOrDefault(id => !ClientKnowsCard(id));
         if (missing != null) throw new InvalidOperationException("Current card definition missing: " + missing);
@@ -1148,8 +1197,8 @@ internal static partial class ClientBridge
 
     private static void ClassicRawCardText(string __0, ref string __result)
     {
-        if (__0 == "VAN_EX1_320" && (staged || NativeUIProbe.Active) && __result != null)
-            __result = __result.Replace("$3", "$2");
+        if (staged || NativeUIProbe.Active)
+            __result = ClassicLocaleText.Correct(__0, LocalNativeText.ClientLocale(), __result);
     }
 
     private static bool LocalRawCardText(string __0, ref string __result)
@@ -1295,7 +1344,8 @@ internal static partial class ClientBridge
             // A mission plays on its own board: the encounter's, else its run definition's (the scenario table names none).
             EncounterSpec encounter = match.ActiveEncounter;
             int mission = encounter?.MissionId ?? 0;
-            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId : RunCatalog.ForScenario(mission)?.Client.Board ?? 0;
+            int wanted = encounter == null ? 0 : encounter.BoardId > 0 ? encounter.BoardId
+                : RunCatalog.ForScenario(mission)?.Client.Board ?? RunCatalog.ForBonusScenario(mission)?.BonusChallenge?.Board ?? 0;
             int missionBoard = BoardChoice.ForEncounter(wanted, present);
             if (missionBoard > 0)
             {

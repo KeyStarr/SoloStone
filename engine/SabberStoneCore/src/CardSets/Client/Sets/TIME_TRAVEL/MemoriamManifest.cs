@@ -18,13 +18,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
+                if (c.BoardZone.IsFull) return;
                 var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
-                var deaths = ctx.History.Deaths().Where(f => f.ControllerId == c.Id && (f.Races.Contains(Race.UNDEAD) || f.Races.Contains(Race.ALL))).ToArray();
-                if (deaths.Length == 0 || c.BoardZone.IsFull) return;
-                int cost = deaths.Max(f => f.Definition.ReadDefinition().Cost);
-                var chosen = ctx.SampleDistinct(deaths.Where(f => f.Definition.ReadDefinition().Cost == cost).ToArray(), 1)[0];
+                // #192: a dead Herald Soldier ranks by printed Cost scaled to its death tier.
+                var ranked = ctx.History.Deaths()
+                    .Where(f => f.ControllerId == c.Id && (f.Races.Contains(Race.UNDEAD) || f.Races.Contains(Race.ALL)))
+                    .Select(f => (death: f, cost: HeraldRules.TierCost(f))).ToArray();
+                if (ranked.Length == 0) return;
+                int cost = ranked.Max(x => x.cost);
+                var chosen = ctx.SampleDistinct(ranked.Where(x => x.cost == cost).Select(x => x.death).ToArray(), 1)[0];
                 var minion = (Minion)Entity.FromCard(c, chosen.Definition.Materialize());
                 minion[GameTag.DISPLAYED_CREATOR] = s.Id;
+                HeraldRules.PreserveTier(chosen, minion);
                 Generic.SummonBlock(g, minion, -1, s);
             }) };
         }

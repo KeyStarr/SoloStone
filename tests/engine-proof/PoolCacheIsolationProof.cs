@@ -32,11 +32,11 @@ internal static class PoolCacheIsolationProof
     }
 
     private static Game NewGame(Setting setting, CardClass p1, CardClass p2, int seed,
-        IEnumerable<Card> p2Deck = null)
+        IEnumerable<Card> p2Deck = null, GenerationFormat generationFormat = GenerationFormat.Standard)
     {
         var game = new Game(new GameConfig {
             RandomSeed = seed, StartPlayer = 1, Shuffle = false, SkipMulligan = true,
-            Logging = false, History = true, FormatType = setting.Format, UnversionedRandomPoolReplay = setting.Legacy,
+            Logging = false, History = true, FormatType = setting.Format, PoolFormat = generationFormat, UnversionedRandomPoolReplay = setting.Legacy,
             Player1HeroClass = p1, Player2HeroClass = p2,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_179"), 30).ToList(),
             Player2Deck = (p2Deck ?? Enumerable.Repeat(Cards.FromId("CS2_179"), 30)).ToList()
@@ -86,7 +86,7 @@ internal static class PoolCacheIsolationProof
 
     // Class-disjoint oracle: every result must come from this game's class pool, never the other's.
     private static void ByClass(string name, CardClass a, CardClass b, Func<Game, Card[]> run,
-        Func<Game, HashSet<Card>> pool, Func<Card, bool> classCard)
+        Func<Game, IEnumerable<Card>> pool, Func<Card, bool> classCard)
     {
         foreach (var setting in Settings)
         foreach (var order in new[] { new[] { a, b }, new[] { b, a } })
@@ -97,9 +97,10 @@ internal static class PoolCacheIsolationProof
             {
                 var game = NewGame(setting, cls, cls == a ? b : a, seed);
                 var offered = run(game);
-                var allowed = pool(game);
-                Check(offered.Length > 0 && offered.All(allowed.Contains),
-                    $"{name} {setting.Name} {cls} after {order[0]} seed={seed}: {Ids(offered.Where(c => !allowed.Contains(c)))} outside own pool");
+                // Historical replays can receive a different printing of the same pool identity.
+                var allowed = pool(game).Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
+                Check(offered.Length > 0 && offered.All(card => allowed.Contains(card.Id)),
+                    $"{name} {setting.Name} {cls} after {order[0]} seed={seed}: {Ids(offered.Where(card => !allowed.Contains(card.Id)))} outside own pool");
                 classHits += offered.Count(classCard);
                 _cases++;
             }
@@ -146,7 +147,7 @@ internal static class PoolCacheIsolationProof
             (DiscoverType.BATTLECRY, p => p[GameTag.BATTLECRY] == 1 && p.Type == CardType.MINION),
             (DiscoverType.DRAGON, p => p.IsRace(Race.DRAGON)) })
             ByClass("Discover " + type, CardClass.MAGE, CardClass.WARRIOR, g => Offer(g, new DiscoverTask(type)),
-                g => FilterSetsOf(g, g.Player1.BaseClass, filter).SelectMany(s => s).ToHashSet(),
+                g => FilterSetsOf(g, g.Player1.BaseClass, filter).SelectMany(s => s),
                 c => c.Class != CardClass.NEUTRAL);
         Exact("Discover SPELL", s => FilterSets(s, CardClass.MAGE, p => p.Type == CardType.SPELL),
             g => Offer(g, new DiscoverTask(DiscoverType.SPELL)), (sets, rng) => DiscoverTask.GetChoices(sets, 3, rng));
@@ -229,6 +230,16 @@ internal static class PoolCacheIsolationProof
 
     private static void ConcurrentSecrets()
     {
+        // Wild generation currently falls back to the pinned Standard policy.
+        var wild = NewGame(PinnedOld, CardClass.MAGE, CardClass.WARRIOR, 1, generationFormat: GenerationFormat.Wild);
+        var mageSecrets = Cards.RandomPool(wild, PoolDestination.Other).Secrets(CardClass.MAGE);
+        var keysmith = Entity.FromCard(wild.Player1, Cards.FromId("GIL_116"));
+        var choices = Offer(wild, SpecificTask.ArcaneKeysmith, keysmith);
+        Check(choices.Length > 0 && choices.All(mageSecrets.Contains), "Wild Keysmith offers come from the pinned manifest");
+        SpecificTask.PutRandomSecret(CardClass.MAGE).Process(wild, wild.Player1, keysmith, null, new TaskStack());
+        Check(wild.Player1.SecretZone.Count == 1 && mageSecrets.Contains(wild.Player1.SecretZone.Single().Card),
+            "Wild Secret placement comes from the pinned manifest");
+
         // Exercise the shared helper used by both Arcane Keysmith and CastRandomSecret, without casting effects.
         // The frozen memo (legacy records) is keyed by format and class; the match pool keeps its own per manifest.
         var getSecrets = typeof(SpecificTask).GetMethod("GetFormatTypeClassSecrets", BindingFlags.Static | BindingFlags.NonPublic)
@@ -324,7 +335,7 @@ internal static class PoolCacheIsolationProof
         ByClass("RandomMinion class legendary", CardClass.MAGE, CardClass.WARRIOR,
             g => Generated(g, new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY, classAndMultiOnlyFlag: true),
                 Entity.FromCard(g.Player1, Cards.FromId("KAR_096"))),
-            g => Cards.RandomPool(g, PoolDestination.Summon).ClassAndNeutral(g.Player1.HeroClass).Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY).ToHashSet(),
+            g => Cards.RandomPool(g, PoolDestination.Summon).ClassAndNeutral(g.Player1.HeroClass).Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY),
             c => c.Class != CardClass.NEUTRAL);
         // Jeweled Macaw-style race pool from one source in every setting. A summon never rolls its own source.
         var macaw = Cards.FromId("CORE_UNG_912");

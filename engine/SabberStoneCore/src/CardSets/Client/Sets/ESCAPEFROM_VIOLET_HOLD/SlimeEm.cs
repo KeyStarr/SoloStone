@@ -17,8 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                var friendly = c.BoardZone.GetAll().Select(m => m.Card).ToArray();
-                var enemy = c.Opponent.BoardZone.GetAll().Select(m => m.Card).ToArray();
+                var friendly = c.BoardZone.GetAll().Select(m => (m.Card, Factor: HeraldRules.SoldierFactor(m as Minion))).ToArray();
+                var enemy = c.Opponent.BoardZone.GetAll().Select(m => (m.Card, Factor: HeraldRules.SoldierFactor(m as Minion))).ToArray();
                 new DestroyTask(EntityType.ALLMINIONS).Process(g, c, s, t, stack);
                 g.DeathProcessingAndAuraUpdate();
                 GiveSpell(c, (IPlayable)s, friendly);
@@ -26,12 +26,16 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        private static void GiveSpell(Controller owner, IPlayable source, Card[] minions)
+        private static void GiveSpell(Controller owner, IPlayable source, (Card Card, int Factor)[] minions)
         {
             if (owner.HandZone.IsFull) return;
             var spell = Generic.DrawCard(owner, Cards.FromId("CAP_805t"));
             foreach (var minion in minions)
-                Enchantment.GetInstance(owner, source, spell, Cards.FromId("CAP_805e")).CapturedCard = minion;
+            {
+                var capture = Enchantment.GetInstance(owner, source, spell, Cards.FromId("CAP_805e"));
+                capture.CapturedCard = minion.Card;
+                HeraldRules.CaptureFactor(capture, minion.Factor);
+            }
         }
 
         internal static void ConfigureEctoplasm(Card card)
@@ -41,7 +45,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 foreach (var capture in ((IPlayable)s).AppliedEnchantments?.Where(e => e.Card.Id == "CAP_805e").ToArray() ?? Array.Empty<Enchantment>())
                 {
                     if (c.BoardZone.IsFull) break;
-                    new SummonTask(card: capture.CapturedCard).Process(g, c, s, t, stack);
+                    var summoned = (Minion)Entity.FromCard(c, capture.CapturedCard, new EntityData {
+                        [GameTag.ZONE] = (int)Zone.PLAY, [GameTag.DISPLAYED_CREATOR] = s.Id
+                    });
+                    HeraldRules.ApplyCapturedTier(capture, summoned);
+                    Generic.SummonBlock(g, summoned, -1, s);
                 }
             }) };
         }

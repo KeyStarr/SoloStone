@@ -82,6 +82,14 @@ internal static partial class Program
         foreach (string moved in new[] { "--rematch-only", "--canonical-privacy-assertions-only" })
             if (args.Contains(moved)) throw new ArgumentException(moved + " moved to the native-match-logic suite");
         ControllerAdmissionInvariant.Install();
+        if (args.Contains("--dungeon-run-presentation-only"))
+        {
+            NativeMatch.ClockFreeBot = true;
+            BarnesDoubledSummon(); DungeonRunPresentationHistory(); PoweredUpGlowTests.DungeonRunGlows();
+            return;
+        }
+        if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
+        if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
         if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
         if (args.Contains("--visuals-fx-only"))
@@ -100,6 +108,14 @@ internal static partial class Program
         }
         if (args.Length == 3 && args[0] == "--classic-fallback") { ClassicFallback(args[1], args[2]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
+        if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
+        {
+            // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
+            int sweepFailed = RunWildCandidateSweep(args[1], args.Length >= 3 ? args[2] : null);
+            if (sweepFailed > 0) { Console.WriteLine("TEST: " + sweepFailed + " Wild candidate(s) failed the sweep"); Environment.ExitCode = 1; }
+            return;
+        }
         if (args.Contains("--classic-match-only")) { ClassicMatchProof(); return; }
         if (args.Contains("--local-reconnect-only")) { NativeMatch.ClockFreeBot = true; RubySanctumLocalTimeout(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
@@ -199,6 +215,7 @@ internal static partial class Program
         CoinFlipTests();
         DebugScenarioTests();
         SandboxStageNative();
+        WildProfileProof();
         TrackerFacts();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");
@@ -893,7 +910,7 @@ internal static partial class Program
             Check(LocalNativeText.SupportedIds.Contains(id), "Dream card missing from native text scope: " + id);
 
         foreach (string id in new[] {
-            "CS2_024", "CS2_029", "CS2_032", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
+            "CS2_024", "CS2_029", "CS2_114", "EX1_400", "CS1_130", "CS1_112",
             "CS2_031", "CS2_028", "EX1_279", "EX1_410", "EX1_391", "CS2_093", "CS2_094"
         })
         {
@@ -4035,7 +4052,8 @@ internal static partial class Program
                 option.MainOption?.Id == sourceId);
         Check(index >= 0, "accepted-action fixture lacks option for " + sourceId + " target " + targetId);
         int cursor = capture.Packets.Count;
-        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion ? 1 : 0;
+        int position = match.Game.IdEntityDic[sourceId] is SabberStoneCore.Model.Entities.Minion minion &&
+            minion.Zone == minion.Controller.HandZone ? 1 : 0;
         match.SendOption(options.Id, index, targetId, -1, position);
         int historyPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 19);
         int optionsPacket = capture.Packets.FindIndex(cursor, packet => packet.Id == 14);
