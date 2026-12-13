@@ -105,7 +105,7 @@ namespace SabberStoneCore.Model.Entities
 		// exact/simulation clones and snapshots without changing the saved field layout.
 		public const GameTag SingletonOverride = (GameTag)32605;
 		public bool StartedWithoutDuplicates => NativeTags.ContainsKey(SingletonOverride)
-			|| DeckCards.Select(card => card.Identity).Distinct().Count() == DeckCards.Count;
+			|| DeckCards.GroupBy(card => card.Identity).All(group => group.Count() == 1);
 
 		public void PrepareFairDeckView(bool owner)
 		{
