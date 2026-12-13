@@ -1276,12 +1276,20 @@ namespace SabberStoneCore.Tasks
 		public class GetRandomPastLegendary : SimpleTask
 		{
             private static readonly Card[] PastLegendaryMinions = LegacyGenerationV1.Get("PastLegendary").ToArray();
+            private static readonly System.Collections.Concurrent.ConcurrentDictionary<GenerationBans.Groups, Card[]> FilteredByUnlock =
+                new System.Collections.Concurrent.ConcurrentDictionary<GenerationBans.Groups, Card[]>();
+
+            internal static Card[] Candidates(GenerationBans.Groups unlocked) =>
+                FilteredByUnlock.GetOrAdd(unlocked, u => PastLegendaryMinions.Where(c => !GenerationBans.Banned(c, u)).ToArray());
 
 			public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 				in IPlayable target,
 				in TaskStack stack = null)
 			{
-				Card pick = PastLegendaryMinions.Choose(game.Random);
+				bool legacy = Cards.RandomPool(game, PoolDestination.Hand, source, controller).Legacy;
+				Card[] pool = legacy ? PastLegendaryMinions : Candidates(GenerationBans.Unlocked(controller));
+				if (pool.Length == 0) return TaskState.COMPLETE;
+				Card pick = pool.Choose(game.Random);
 				Entity.FromCard(in controller, in pick, null, controller.HandZone);
 				return TaskState.COMPLETE;
 			}

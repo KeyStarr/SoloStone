@@ -62,10 +62,12 @@ internal static class B16AutoplayCardsProof
             Play(next, owner, "CORE_BT_035");
             var generated = owner.HandZone.Single(c => !prior.Contains(c.Id) && c[GameTag.DISPLAYED_CREATOR] == freed.Id);
             // #481 removed the Herald Naga from the pool, so the seeded pick can land on a Naga whose own adaptive
-            // cost text ("costs less for each Fel cast") keeps computing its live cost under the set-to-one cost.
-            bool adaptiveCost = generated.Card.Power?.Aura is SabberStoneCore.Auras.AdaptiveCostEffect;
-            Core2026Proof.Check(generated.Card.IsRace(Race.NAGA) && (generated.Cost == 1 || adaptiveCost) &&
-                (generated.Card.ColossalAppendageIds == null || generated.Card.ColossalAppendageIds.Count == 0), "freed Nespirah generates non-Colossal Naga costing one (or its own adaptive cost): " + generated.Card.Id + " cost=" + generated.Cost + " races=" + string.Join(",", generated.Card.Races));
+            // cost aura ("costs less for each Fel cast") applies on top of Nespirah's set-to-one cost.
+            int expectedCost = generated.OngoingEffect is SabberStoneCore.Auras.AdaptiveCostEffect adaptive
+                ? Math.Max(0, adaptive.Apply(1))
+                : 1;
+            Core2026Proof.Check(generated.Card.IsRace(Race.NAGA) && generated.Cost == expectedCost &&
+                (generated.Card.ColossalAppendageIds == null || generated.Card.ColossalAppendageIds.Count == 0), "freed Nespirah generates non-Colossal Naga at expected cost " + expectedCost + ": " + generated.Card.Id + " cost=" + generated.Cost + " races=" + string.Join(",", generated.Card.Races));
             freed.Silence(); prior = owner.HandZone.Select(c => c.Id).ToHashSet();
             Play(next, owner, "CORE_BT_035");
             Core2026Proof.Check(!owner.HandZone.Any(c => !prior.Contains(c.Id) && c[GameTag.DISPLAYED_CREATOR] == freed.Id), "silence removes Naga generation");

@@ -34,12 +34,16 @@ internal static class GenerationBansProof
 
     private static void AlwaysGroups()
     {
-        // Quests and questlines carry the printed QUEST tag.
-        foreach (string id in new[] { "TLC_229", "TLC_446", "TLC_460", "UNG_067" })
+        // Quests carry QUEST (462); Stormwind Questlines carry tag 1725 without QUEST. Both are always banned.
+        foreach (string id in new[] { "TLC_229", "TLC_446", "TLC_460", "UNG_067", "SW_028", "SW_031" })
         {
-            Check(GenerationBans.AlwaysBanned(Cards.FromId(id)), id + " (quest) is always banned");
-            Check(GenerationBans.Banned(Cards.FromId(id), AllGroups), id + " stays banned with every group unlocked");
+            var card = Cards.FromId(id);
+            if (card == null) continue;
+            Check(GenerationBans.AlwaysBanned(card), id + " (quest or questline) is always banned");
+            Check(GenerationBans.Banned(card, AllGroups), id + " stays banned with every group unlocked");
         }
+        Check(Cards.FromId("SW_028") != null && Cards.FromId("SW_028")[GameTag.QUEST] == 0 && Cards.FromId("SW_028")[(GameTag)1725] > 0,
+            "SW_028 verifies tag-1725 Questline coverage without QUEST");
         // Fabled cards and their companions.
         foreach (string id in new[] { "TIME_005", "TIME_009", "TIME_852", "TIME_890", "TIME_005t1" })
             Check(GenerationBans.Banned(Cards.FromId(id), AllGroups), id + " (Fabled) stays banned with every group unlocked");
@@ -140,6 +144,24 @@ internal static class GenerationBansProof
         Check(GenerationBans.Unlocked(questGame.Player1) == GenerationBans.Groups.None
             && GenerationBans.Banned(Cards.FromId("TLC_446"), GenerationBans.Unlocked(questGame.Player1)),
             "a quest deck unlocks no group and the quest stays banned");
+        // Fair-view simulations redact DeckCards to UnknownCard while preserving the acting controller's unlocks via GenerationUnlocksOverride.
+        var fairClone = game.CloneExact();
+        fairClone.Player1.GenerationUnlocksOverride = GenerationBans.Unlocked(fairClone.Player1);
+        fairClone.Player1.DeckCards.Clear();
+        Check(GenerationBans.Unlocked(fairClone.Player1) == (GenerationBans.Groups.Herald | GenerationBans.Groups.Imbue),
+            "GenerationUnlocksOverride preserves unlocks when DeckCards is redacted");
+        Check(GenerationBans.Unlocked(fairClone.CloneExact().Player1) == (GenerationBans.Groups.Herald | GenerationBans.Groups.Imbue),
+            "GenerationUnlocksOverride survives Controller cloning");
+        // Unrelated cards mentioning C'Thun only in their name (Mask of C'Thun) stay unbanned and unlock nothing.
+        var mask = Cards.FromId("DMF_103");
+        Check(mask != null && GenerationBans.Group(mask) == GenerationBans.Groups.None && !GenerationBans.Banned(mask),
+            "DMF_103 Mask of C'Thun is neither banned nor a C'Thun unlock");
+        // Toki's GetRandomPastLegendary filters C'Thun / Twin Emperor Vek'lor in modern matches unless C'Thun is unlocked.
+        var tokiLocked = SabberStoneCore.Tasks.SpecificTask.GetRandomPastLegendary.Candidates(GenerationBans.Groups.None);
+        var tokiUnlocked = SabberStoneCore.Tasks.SpecificTask.GetRandomPastLegendary.Candidates(GenerationBans.Groups.Cthun);
+        Check(tokiLocked.All(c => c.Id != "OG_280" && c.Id != "OG_131")
+            && tokiUnlocked.Any(c => c.Id == "OG_280") && tokiUnlocked.Any(c => c.Id == "OG_131"),
+            "Toki's past-legendary pool excludes C'Thun and Twin Emperor Vek'lor until C'Thun is unlocked");
     }
 
     private static void DraftAndLootPools()
@@ -173,6 +195,9 @@ internal static class GenerationBansProof
         var herald = OfflineCardPools.Candidates(manifest, CardClass.WARLOCK,
             OfflinePoolFilter.Random(keyword: (GameTag)4309), 0);
         Check(herald.All(c => c[(GameTag)4309] > 0) && herald.Any(c => c.Id == "CATA_722"), "a Herald-keyword pool still offers Herald cards");
+        var imbue = OfflineCardPools.Candidates(manifest, CardClass.MAGE,
+            OfflinePoolFilter.Random(keyword: GameTag.IMBUE), 0);
+        Check(imbue.Any(c => c.Id == "EDR_800"), "an Imbue-keyword pool matches Standard Imbue consumers even when locked");
         // A keyword for another group does not free a banned card.
         var mismatch = OfflineCardPools.Candidates(manifest, CardClass.WARLOCK,
             OfflinePoolFilter.Random(keyword: GameTag.TAUNT), 0);

@@ -22,6 +22,7 @@ namespace SabberStoneCore.Model
     public static class GenerationBans
     {
         internal const GameTag GalakrondHeroCard = (GameTag)1365;
+        internal const GameTag Questline = (GameTag)1725;
         internal const GameTag Invoke = (GameTag)3623;
         internal const GameTag HeraldGroup = (GameTag)4538;
         internal const GameTag OldGod = (GameTag)4754;
@@ -43,6 +44,8 @@ namespace SabberStoneCore.Model
 
         // Wiki ban pool 2. Kronx Dragonhoof (55907) and Dragon Soul, Shattered (123345) are in the current facts.
         private static readonly HashSet<int> HardCodedDbfIds = new HashSet<int> { 90606, 61503, 103354, 55907, 102983, 123345 };
+        // Direct C'Thun printings (OG_279=38856, OG_280=38857, BE_013=132339) whose own text may not name "C'Thun".
+        private static readonly HashSet<int> CthunDbfIds = new HashSet<int> { 38856, 38857, 132339 };
 
         /// <summary>Banned for every controller, starting deck or not: quests and questlines (never sidequests),
         /// Fabled cards and companions, Old Gods, Titans, three-rune Death Knight cards and the hard-coded wiki ids.</summary>
@@ -50,7 +53,8 @@ namespace SabberStoneCore.Model
         {
             if (card == null) return false;
             // The engine also uses IsQuest to run Storm the Gates, which is printed as a Sidequest.
-            if (card[GameTag.QUEST] > 0) return true;
+            // Stormwind Questlines carry tag 1725 without QUEST (462).
+            if (card[GameTag.QUEST] > 0 || card[Questline] > 0) return true;
             if (card[OldGod] > 0 || card[Titan] > 0) return true;
             if (FabledRules.IsFabled(card.Id) || FabledRules.IsCompanion(card.Id)) return true;
             if (card[GameTag.COST_BLOOD] + card[GameTag.COST_FROST] + card[GameTag.COST_UNHOLY] >= 3) return true;
@@ -77,7 +81,7 @@ namespace SabberStoneCore.Model
 
         /// <summary>The groups the controller's starting deck unlocks; null or an empty deck unlocks nothing.</summary>
         public static Groups Unlocked(Controller controller) =>
-            controller == null ? Groups.None : Unlocked(controller.DeckCards);
+            controller == null ? Groups.None : controller.GenerationUnlocksOverride ?? Unlocked(controller.DeckCards);
 
         /// <summary>The starting deck as dealt at setup (Game fills DeckCards from the config and the setup fill; mid-game
         /// deck additions never touch it), so the unlocked groups stay fixed for the whole match.</summary>
@@ -99,9 +103,10 @@ namespace SabberStoneCore.Model
         // Fabled cards come as bundles (FabledRules holds the canonical map); the 2936 tag marks deck-conditioned
         // legendaries in general, not only Fabled ones.
 
-        // C'Thun and its followers (no single tag spans the printings): either the card name or printed text names the god.
+        // C'Thun and its followers (no single tag spans the printings): explicit C'Thun DBF ids or printed text
+        // referencing C'Thun (never plain card names, so unrelated spells like Mask of C'Thun stay free).
         private static bool NamesCthun(Card card) =>
-            card != null && ((card.Name != null && card.Name.IndexOf("C'Thun", StringComparison.Ordinal) >= 0)
+            card != null && (CthunDbfIds.Contains(card.AssetId)
                 || (card.Text != null && card.Text.IndexOf("C'Thun", StringComparison.Ordinal) >= 0));
 
         /// <summary>May this filter or union branch pick this member? An id list or the group's keyword explicitly
@@ -120,6 +125,7 @@ namespace SabberStoneCore.Model
 
         private static bool MemberAlwaysBanned(OfflinePoolPolicy.Member member) =>
             member.Tags.TryGetValue((int)GameTag.QUEST, out int quest) && quest > 0 ||
+            member.Tags.TryGetValue((int)Questline, out int questline) && questline > 0 ||
             member.Tags.TryGetValue((int)OldGod, out int oldGod) && oldGod > 0 ||
             member.Tags.TryGetValue((int)Titan, out int titan) && titan > 0;
 
@@ -138,6 +144,8 @@ namespace SabberStoneCore.Model
         {
             if (card != null && card[GameTag.QUEST] > 0 || member.Tags.TryGetValue((int)GameTag.QUEST, out int quest) && quest > 0)
                 return GameTag.QUEST;
+            if (card != null && card[Questline] > 0 || member.Tags.TryGetValue((int)Questline, out int questline) && questline > 0)
+                return Questline;
             if (card != null && card[OldGod] > 0 || member.Tags.TryGetValue((int)OldGod, out int oldGod) && oldGod > 0)
                 return OldGod;
             if (card != null && card[Titan] > 0 || member.Tags.TryGetValue((int)Titan, out int titan) && titan > 0)

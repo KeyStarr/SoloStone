@@ -97,6 +97,11 @@ namespace SabberStoneCore.Model.Entities
 		public List<Card> DeckCards { get; internal set; } = new List<Card>();
 
 		/// <summary>
+		/// Optional override for conditional generation unlocks when <see cref="DeckCards"/> is redacted in a fair-view clone.
+		/// </summary>
+		public GenerationBans.Groups? GenerationUnlocksOverride { get; set; }
+
+		/// <summary>
 		/// Base class of the controller.
 		/// </summary>
 		public CardClass BaseClass { get; internal set; }
@@ -256,6 +261,7 @@ namespace SabberStoneCore.Model.Entities
 			controller.BoardZone.Stamp(BoardZone);
 
 			DeckCards = new List<Card>(controller.DeckCards);
+			GenerationUnlocksOverride = controller.GenerationUnlocksOverride;
 			BaseClass = controller.BaseClass;
 
 			ControlledZones = new ControlledZones(this);

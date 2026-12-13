@@ -105,11 +105,18 @@ namespace SabberStoneCore.Model
                 (!f.MultipleMinionTypes || m.Races.Count > 1 || m.Races.Contains("ALL")) &&
                 (!f.SpellSchool.HasValue || School(m.SpellSchool) == f.SpellSchool.Value) &&
                 (!f.Rarity.HasValue || m.Rarity == f.Rarity.Value.ToString()) &&
-                (!f.Keyword.HasValue || (m.Tags.TryGetValue((int)f.Keyword.Value, out int value) && value > 0));
+                (!f.Keyword.HasValue || HasKeyword(m, f.Keyword.Value));
             if (!matches) return false;
             // A union branch may bypass a generation ban only if the card matches that branch.
             admitted = admitted || GenerationBans.Allowed(f, m, unlocked);
             return f.AnyOf.Count == 0 ? admitted : f.AnyOf.Any(branch => Matches(m, heroClass, branch, unlocked, admitted));
+        }
+
+        private static bool HasKeyword(OfflinePoolPolicy.Member member, GameTag keyword)
+        {
+            if (member.Tags.TryGetValue((int)keyword, out int value) && value > 0) return true;
+            if (keyword == GameTag.IMBUE) return ImbueRules.IsConsumer(Cards.FromId(member.CardId));
+            return false;
         }
 
         // Native class 14 has no named value in the legacy engine enum.
