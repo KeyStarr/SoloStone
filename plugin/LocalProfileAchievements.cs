@@ -33,7 +33,7 @@ public sealed partial class LocalProfile
         var main = AchievementCards(deck.CardIds, premiumEntries);
         // Arena (owner 2026-11-15, owned cards only): the frozen deck lists only cards the player owned in the real collection (normal or
         // premium copies, no loaners) when the match started, so mastery never counts a drafted card the player does not own. Arena records
-        // feed mastery only (no achievement reads this list for Arena). Earlier Arena records froze the whole deck and stay valid (shape only).
+        // feed mastery only. Arena feats read the settled run instead. Earlier Arena records froze the whole deck and stay valid (shape only).
         if (ownedCardsOnly)
             main = main.Where(row => owned.Contains(LocalCardCatalog.CopyGroup(row.BaseCardId))).ToList();
         return new LocalAchievementPendingContext {
@@ -76,8 +76,12 @@ public sealed partial class LocalProfile
     private static void SettleAchievements(LocalProfileData next, LocalMatchRecord match, LocalAchievementMatchEvidence evidence)
     {
         var pending = match.AchievementContext;
-        // Arena (#6) earns no achievement or Feat: its frozen context only feeds card mastery, so the evidence is not evaluated.
-        if (ArenaRules.IsArena(match.Mode)) { match.AchievementEvidenceFingerprint = evidence?.Fingerprint; return; }
+        // Draft feats read the settled run. Ordinary constructed achievements never see a drafted deck.
+        if (ArenaRules.IsArena(match.Mode)) {
+            match.AchievementEvidenceFingerprint = evidence?.Fingerprint;
+            GrantArenaFeats(next, match);
+            return;
+        }
         if (pending == null) {
             if (evidence != null) throw new InvalidOperationException("Ineligible match supplied achievement evidence.");
             return;
@@ -129,6 +133,71 @@ public sealed partial class LocalProfile
             .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).Take(25).ToList();
     }
 
+    private static void GrantArenaFeats(LocalProfileData next, LocalMatchRecord match)
+    {
+        var run = next.FindArenaRun(match.ArenaRunId);
+        if (run == null || run.Mode != match.ArenaMode || run.Wins != match.ArenaWins || run.Losses != match.ArenaLosses
+            || match.AchievementContext == null || match.Result != "Won" || match.Conceded || match.DebugScenario) return;
+        void Earn(string id, string cardId = null) {
+            var witness = new LocalAchievementWitnessRecord { Kind = "Career", Value = match.ArenaWins, Identity = cardId };
+            if (EligibleArenaFeat(id, match, witness, run))
+                ApplyAchievementGrant(next, id, "Match", match, witness);
+        }
+        if (run.Mode == ArenaMode.Regular) {
+            if (match.ArenaWins == 3) {
+                string cardId = run.Deck.GroupBy(id => id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() >= 3)?.Key;
+                Earn("arena-regular-three-of-a-kind", cardId);
+            }
+            Earn("arena-regular-house-money");
+            Earn("arena-regular-big-game-hunter");
+        } else if (run.Mode == ArenaMode.Classic) {
+            if (match.ArenaWins == 7) {
+                // Preserve the draft's card identities after the chest clears the run. Mastery tracks only owned copies.
+                var witness = new LocalAchievementWitnessRecord { Kind = "Career", Value = 7, BaseCardIds = ClassicDraftIds(run) };
+                const string id = "arena-classic-old-school";
+                if (EligibleArenaFeat(id, match, witness, run))
+                    ApplyAchievementGrant(next, id, "Match", match, witness);
+            }
+            Earn("arena-classic-like-the-wind");
+            Earn("arena-classic-flawless");
+        }
+        if (match.AchievementGrants.Count != 0) next.PendingAchievementToastMatchIds.Add(match.Id);
+    }
+
+    private static List<string> ClassicDraftIds(ArenaRun run) =>
+        run.Deck.Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToList();
+
+    private static bool ValidClassicDraftWitness(LocalAchievementWitnessRecord witness) =>
+        witness.Value == 7 && witness.Identity == null && witness.BaseCardIds.Count > 0
+        && ValidSortedIds(witness.BaseCardIds, DraftRules.For(ArenaMode.Classic).DeckSize,
+            id => LocalDecks.ClassicLedger.Value.TryGetValue(id, out var card) && card.Rarity != Rarity.LEGENDARY);
+
+    private static bool EligibleArenaFeat(string id, LocalMatchRecord match, LocalAchievementWitnessRecord witness, ArenaRun run)
+    {
+        if (!ArenaRules.IsArena(match.Mode) || match.ArenaOrphaned
+            || match.AchievementContext == null || match.Result != "Won" || match.Conceded || match.DebugScenario
+            || witness.Value != match.ArenaWins) return false;
+        switch (id) {
+            case "arena-regular-three-of-a-kind":
+                // The witness preserves the qualifying card after the chest is claimed and the draft is removed.
+                return match.ArenaMode == ArenaMode.Regular && match.ArenaWins == 3 && ValidAchievementCardId(witness.Identity)
+                    && (run == null || run.Deck.Count(card => card == witness.Identity) >= 3);
+            case "arena-regular-house-money":
+                return match.ArenaMode == ArenaMode.Regular && match.ArenaWins == 5 && witness.Identity == null;
+            case "arena-regular-big-game-hunter":
+                return match.ArenaMode == ArenaMode.Regular && match.ArenaWins == 5 && match.ArenaLosses == 0 && witness.Identity == null;
+            case "arena-classic-old-school":
+                return match.ArenaMode == ArenaMode.Classic && ValidClassicDraftWitness(witness)
+                    && (run == null || ClassicDraftIds(run).SequenceEqual(witness.BaseCardIds));
+            case "arena-classic-like-the-wind":
+                return match.ArenaMode == ArenaMode.Classic && match.ArenaWins == 12 && witness.Identity == null;
+            case "arena-classic-flawless":
+                return match.ArenaMode == ArenaMode.Classic && match.ArenaWins == 12 && match.ArenaLosses == 0 && witness.Identity == null;
+            default:
+                return false;
+        }
+    }
+
     private static bool ApplyAchievementGrant(LocalProfileData next, string id, string provenance,
         LocalMatchRecord match, LocalAchievementWitnessRecord witness)
     {
@@ -141,7 +210,7 @@ public sealed partial class LocalProfile
         if (receipt.HeroSkinId != null) GrantHeroSkin(next, receipt.HeroSkinId);
         next.Achievements.Unlocks.Add(new LocalAchievementUnlock { Id = id, CatalogVersion = LocalAchievementCatalog.Version,
             UnlockedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), MatchId = match?.Id,
-            Provenance = provenance, Witness = witness });
+            Provenance = provenance, Witness = witness, Unclaimed = provenance != "Creation" });
         next.Achievements.Grants.Add(Copy(receipt));
         if (match != null) match.AchievementGrants.Add(Copy(receipt));
         return true;
@@ -169,7 +238,15 @@ public sealed partial class LocalProfile
         }
         // Sandbox All decks grants what buying the decks would (Purchase reconciles the collection achievement too); like
         // All cards, a satisfied collection achievement is granted silently at creation.
-        if (options.AllCards || options.AllDecks) { ReconcileCollectionAchievement(next); next.PendingNonMatchAchievementNoticeId = null; }
+        if (options.AllCards || options.AllDecks)
+        {
+            ReconcileCollectionAchievement(next);
+            if (next.PendingNonMatchAchievementNoticeId != null)
+            {
+                next.Achievements.Unlocks.Single(row => row.Id == next.PendingNonMatchAchievementNoticeId).Unclaimed = false;
+                next.PendingNonMatchAchievementNoticeId = null;
+            }
+        }
     }
 
     internal static void ReconcileCollectionAchievement(LocalProfileData next)
@@ -189,13 +266,16 @@ public sealed partial class LocalProfile
         }
     }
 
-    private void BackfillDungeonRunFeats()
+    private void BackfillRunFeats()
     {
-        var slot = data.Runs.FirstOrDefault(row => row.Definition == DungeonRunAchievements.Mode);
-        var ids = UnclaimedDungeonRunFeats(data, slot);
-        if (ids.Count == 0) return;
+        var dungeon = data.Runs.FirstOrDefault(row => row.Definition == DungeonRunAchievements.Mode);
+        var hunt = data.Runs.FirstOrDefault(row => row.Definition == MonsterHuntAchievements.Mode);
+        var dungeonIds = UnclaimedDungeonRunFeats(data, dungeon);
+        var huntIds = UnclaimedMonsterHuntFeats(data, hunt);
+        if (dungeonIds.Count == 0 && huntIds.Count == 0) return;
         var next = Snapshot();
-        GrantDungeonRunFeats(next, ids);
+        GrantDungeonRunFeats(next, dungeonIds);
+        GrantMonsterHuntFeats(next, huntIds);
         Commit(next);
     }
 
@@ -235,7 +315,59 @@ public sealed partial class LocalProfile
         if (ids.Count == 0) return;
         string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         foreach (string id in ids)
-            next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc });
+            next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+    }
+
+    private static List<string> UnclaimedMonsterHuntFeats(LocalProfileData profile, LocalRunSlot slot)
+    {
+        var ids = new List<string>();
+        if (slot == null) return ids;
+        var earned = new HashSet<string>(profile.MonsterHuntFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        var hunters = MonsterHuntAchievements.Hunters;
+        foreach (var hunter in hunters)
+            if (MonsterHuntAchievements.Clears(slot, hunter.Class) > 0) Add(MonsterHuntAchievements.HunterFeat(hunter.Class));
+        if (hunters.All(hunter => MonsterHuntAchievements.Clears(slot, hunter.Class) > 0)) Add(MonsterHuntAchievements.AllHeroes);
+        if (hunters.Any(hunter => MonsterHuntAchievements.Clears(slot, hunter.Class) >= 3)) Add(MonsterHuntAchievements.ThreeClears);
+        if (slot.BonusDefeated && !slot.BonusDebugWin) Add(MonsterHuntAchievements.Hagatha);
+
+        var run = slot.Run;
+        if (run == null || run.DebugRun || run.Status != "Won" || run.DefinitionVersion != 1 || run.Defeated.Count != 8
+            || !hunters.Any(hunter => hunter.Class == run.Class && MonsterHuntAchievements.Clears(slot, hunter.Class) > 0)) return ids;
+        int wins = 0;
+        foreach (string fought in run.BossesFought)
+            if (wins < run.Defeated.Count && fought == run.Defeated[wins]) wins++;
+        if (wins == run.Defeated.Count && run.BossesFought.Count > wins) Add(MonsterHuntAchievements.AfterTie);
+        return ids;
+    }
+
+    private static void GrantMonsterHuntFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+            next.MonsterHuntFeatUnlocks.Add(new LocalMonsterHuntFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+    }
+
+    internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
+        + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed)
+        + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed);
+
+    // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
+    internal bool ClaimFeat(string id)
+    {
+        if (data.PackRevealPending || data.Pending != null) return false;
+        var next = Snapshot();
+        var regular = next.Achievements.Unlocks.SingleOrDefault(row => row.Id == id);
+        var dungeon = next.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var hunt = next.MonsterHuntFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        if (regular?.Unclaimed == true) regular.Unclaimed = false;
+        else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
+        else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
+        else return false;
+        Commit(next);
+        return true;
     }
 
     // An absent optional queue adopts only an old still-pending receipt, never acknowledged history.
@@ -260,13 +392,25 @@ public sealed partial class LocalProfile
 
     internal bool HasPendingAchievementToast(string matchId) => AchievementToastIds(data).Contains(matchId);
 
-    internal bool AcknowledgeAchievementToast(string matchId)
+    // A match can award several feats. Resume at the first one whose own toast never finished.
+    internal LocalAchievementGrantReceipt NextAchievementToast(string matchId)
+    {
+        if (!HasPendingAchievementToast(matchId)) return null;
+        var unlock = data.Achievements.Unlocks.FirstOrDefault(row => row.MatchId == matchId && !row.ToastShown);
+        return unlock == null ? null : Copy(data.Achievements.Grants.Single(row => row.AchievementId == unlock.Id));
+    }
+
+    internal bool AcknowledgeAchievementToast(string matchId, string featId)
     {
         if (!data.Matches.Any(row => row.Id == matchId && row.AchievementGrants.Count > 0))
             throw new InvalidOperationException("Unknown match achievement acknowledgement.");
         if (!HasPendingAchievementToast(matchId)) return false;
         var next = Snapshot();
-        next.PendingAchievementToastMatchIds.Remove(matchId);
+        var unlock = next.Achievements.Unlocks.FirstOrDefault(row => row.MatchId == matchId && !row.ToastShown);
+        if (unlock == null || unlock.Id != featId) return false;
+        unlock.ToastShown = true;
+        if (!next.Achievements.Unlocks.Any(row => row.MatchId == matchId && !row.ToastShown))
+            next.PendingAchievementToastMatchIds.Remove(matchId);
         Commit(next);
         return true;
     }
@@ -284,16 +428,18 @@ public sealed partial class LocalProfile
     {
         bool collection = id == "the-complete-works" && data.Achievements.Unlocks.Any(row => row.Id == id && row.Provenance == "Collection");
         var unlock = data.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
-        if (!collection && unlock == null)
+        var huntUnlock = data.MonsterHuntFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        if (!collection && unlock == null && huntUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : unlock.Shown) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
             throw new InvalidOperationException("Finish the pending pack reveal before acknowledging an achievement.");
         var next = Snapshot();
         if (collection) next.PendingNonMatchAchievementNoticeId = null;
-        else next.DungeonRunFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (unlock != null) next.DungeonRunFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else next.MonsterHuntFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
     }
@@ -318,7 +464,7 @@ public sealed partial class LocalProfile
 #if ENGINE_SOURCE
         var all = LocalShop.StandardCollectionCards.Where(card => card != null && !LocalCardCatalog.IsCore(card.Id)).ToArray();
         var result = new SortedDictionary<string, EngineCard[]>(StringComparer.Ordinal);
-        foreach (string type in FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Standard && type != FairPackRules.Legacy))
+        foreach (string type in FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild && type != FairPackRules.Standard && type != FairPackRules.Legacy))
         {
             var sets = new HashSet<CardSet>(FairPackRules.Eligible(type, FairPackRules.RuleVersion).Select(card => card.Set));
             var roster = all.Where(card => sets.Contains(card.Set))
@@ -362,13 +508,19 @@ public sealed partial class LocalProfile
             || state.Unlocks.Count > LocalAchievementCatalog.All.Count || state.Grants.Count != state.Unlocks.Count)
             throw new InvalidOperationException("Invalid achievement state.");
         var known = new HashSet<string>(LocalAchievementCatalog.All.Select(row => row.Id)
-            .Where(id => !DungeonRunAchievements.IsFeat(id)), StringComparer.Ordinal);
+            .Where(id => !LocalAchievementCatalog.IsRunFeat(id)), StringComparer.Ordinal);
         var dungeonFeats = profile.DungeonRunFeatUnlocks;
         if (dungeonFeats == null || dungeonFeats.Count > DungeonRunAchievements.Feats().Count()
             || dungeonFeats.Any(row => row == null || !DungeonRunAchievements.IsFeat(row.Id)
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || dungeonFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != dungeonFeats.Count)
             throw new InvalidOperationException("Invalid Dungeon Run feat ledger.");
+        var huntFeats = profile.MonsterHuntFeatUnlocks;
+        if (huntFeats == null || huntFeats.Count > MonsterHuntAchievements.Feats().Count()
+            || huntFeats.Any(row => row == null || !MonsterHuntAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || huntFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != huntFeats.Count)
+            throw new InvalidOperationException("Invalid Monster Hunt feat ledger.");
         if (state.Unlocks.Any(row => row == null || !known.Contains(row.Id) || row.CatalogVersion != LocalAchievementCatalog.Version
                 || !ValidAchievementDate(row.UnlockedUtc) || !ValidAchievementWitness(row.Id, row.Witness))
             || state.Unlocks.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != state.Unlocks.Count
@@ -385,7 +537,8 @@ public sealed partial class LocalProfile
         if (toastIds.Length > LocalAchievementCatalog.All.Count
             || toastIds.Distinct(StringComparer.Ordinal).Count() != toastIds.Length
             || toastIds.Any(id => string.IsNullOrEmpty(id)
-                || !profile.Matches.Any(match => match.Id == id && match.AchievementGrants?.Count > 0)))
+                || !profile.Matches.Any(match => match.Id == id && match.AchievementGrants?.Count > 0)
+                || !state.Unlocks.Any(row => row.MatchId == id && !row.ToastShown)))
             throw new InvalidOperationException("Invalid pending achievement toast queue.");
         ValidateAchievementCareer(state.Career);
         foreach (var match in profile.Matches.Concat(profile.Pending == null ? Enumerable.Empty<LocalMatchRecord>() : new[] { profile.Pending }))
@@ -407,6 +560,9 @@ public sealed partial class LocalProfile
             var match = profile.Matches.SingleOrDefault(row => row.Id == unlock.MatchId);
             if (match == null || !match.AchievementGrants.Any(row => row.AchievementId == unlock.Id))
                 throw new InvalidOperationException("Achievement unlock lacks match receipt.");
+            if (LocalAchievementCatalog.IsArenaFeat(unlock.Id) && (unlock.Provenance != "Match"
+                || !EligibleArenaFeat(unlock.Id, match, unlock.Witness, profile.FindArenaRun(match.ArenaRunId))))
+                throw new InvalidOperationException("Invalid Arena achievement witness or result.");
             var definition = LocalAchievementCatalog.Get(unlock.Id);
             if (unlock.Provenance == "Ladder" && (definition.Reward.LinkedMilestoneId == null
                 || !(match.TierRewards ?? new List<LocalTierReward>()).Any(row => row.MilestoneId == definition.Reward.LinkedMilestoneId)))
@@ -466,6 +622,9 @@ public sealed partial class LocalProfile
         }
         if (match.AchievementContext != null) ValidateAchievementContext(match.AchievementContext, match, state.Career);
         foreach (var receipt in match.AchievementGrants) {
+            bool arena = ArenaRules.IsArena(match.Mode);
+            if (arena != LocalAchievementCatalog.IsArenaFeat(receipt.AchievementId))
+                throw new InvalidOperationException("Achievement does not belong to this match mode.");
             var unlock = state.Unlocks.SingleOrDefault(row => row.Id == receipt.AchievementId);
             if (unlock == null || unlock.MatchId != match.Id || (unlock.Provenance != "Match" && unlock.Provenance != "Ladder"))
                 throw new InvalidOperationException("Match achievement receipt lacks global unlock.");
@@ -518,7 +677,7 @@ public sealed partial class LocalProfile
             && receipt.HeroSkinId == expected.HeroSkinId && receipt.LinkedMilestoneId == expected.LinkedMilestoneId;
     }
 
-    private static bool ValidWitness(LocalAchievementWitnessRecord row)
+    private static bool ValidWitness(LocalAchievementWitnessRecord row, bool classicDraft)
     {
         if (row == null || row.Sequence < 0 || row.ResolutionId < 0 || row.CastId < 0 || row.AttackId < 0
             || row.EntityId < 0 || row.Incarnation < 0 || row.Turn < 0 || row.Value < 0 || row.EntityIds == null || row.BaseCardIds == null
@@ -541,7 +700,7 @@ public sealed partial class LocalProfile
                 && row.EntityId == 0 && row.Incarnation == 0 && row.Turn == 0 && row.Value == 0 && noText && noEntities
                 && row.BaseCardIds.Count > 0;
             case "Career": return row.Sequence == 0 && row.ResolutionId == 0 && row.CastId == 0 && row.AttackId == 0
-                && row.EntityId == 0 && row.Incarnation == 0 && row.Turn == 0 && row.Value > 0 && noEntities && noCards
+                && row.EntityId == 0 && row.Incarnation == 0 && row.Turn == 0 && row.Value > 0 && noEntities && (noCards || classicDraft)
                 && (row.Identity == null || ValidName(row.Identity, 128));
             case "Threshold": return row.Sequence > 0 && row.Value > 0 && row.ResolutionId == 0 && row.CastId == 0
                 && row.AttackId == 0 && row.EntityId == 0 && row.Incarnation == 0 && row.Turn == 0 && noText && noEntities && noCards;
@@ -551,7 +710,10 @@ public sealed partial class LocalProfile
 
     private static bool ValidAchievementWitness(string id, LocalAchievementWitnessRecord row)
     {
-        if (!ValidWitness(row) || row.Kind != ExpectedWitnessKind(id)) return false;
+        bool classicDraft = id == "arena-classic-old-school";
+        if (!ValidWitness(row, classicDraft) || row.Kind != ExpectedWitnessKind(id)) return false;
+        if (classicDraft) return ValidClassicDraftWitness(row);
+        if (id == "arena-regular-three-of-a-kind") return row.Value == 3 && ValidAchievementCardId(row.Identity);
         if (id == "the-complete-works") return row.Value == AchievementCollectionRosterVersion
             && AchievementExpansionRosterKeys.Contains(row.Identity, StringComparer.Ordinal);
         string milestone = LocalAchievementCatalog.Get(id).Reward.LinkedMilestoneId;
@@ -561,6 +723,7 @@ public sealed partial class LocalProfile
 
     private static string ExpectedWitnessKind(string id)
     {
+        if (LocalAchievementCatalog.IsArenaFeat(id)) return "Career";
         switch (id)
         {
             case "calculated": case "out-of-cards-not-ideas": case "untouchable": case "no-time-to-explain":
@@ -600,7 +763,7 @@ public sealed partial class LocalProfile
     };
     private static LocalAchievementUnlock Copy(LocalAchievementUnlock row) => row == null ? null : new LocalAchievementUnlock {
         Id = row.Id, CatalogVersion = row.CatalogVersion, UnlockedUtc = row.UnlockedUtc, MatchId = row.MatchId,
-        Provenance = row.Provenance, Witness = Copy(row.Witness)
+        Provenance = row.Provenance, Witness = Copy(row.Witness), Unclaimed = row.Unclaimed, ToastShown = row.ToastShown
     };
     private static LocalAchievementGrantReceipt Copy(LocalAchievementGrantReceipt row) => row == null ? null : new LocalAchievementGrantReceipt {
         AchievementId = row.AchievementId, CatalogVersion = row.CatalogVersion, Gold = row.Gold, Dust = row.Dust,

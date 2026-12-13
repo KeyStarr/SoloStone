@@ -23,7 +23,8 @@ profile_members.append("private void AddPaceLayout(GameObject wrapper, Mesh mesh
 form_kit = (Path(__file__).parents[2] / "plugin/ProfileFormKit.cs").read_text()
 rendered_bounds = re.search(r"^    internal static Bounds\? RenderedBounds\(.*?^    }", form_kit, re.M | re.S).group()
 Path(sys.argv[1]).write_text(
-    "static partial class DeckLayoutRuntimeHarness { private static void Bind() {\n" + placement_selection.group() + "\n}\n}\n"
+    "using Matrix4x4 = System.Numerics.Matrix4x4;\nusing Quaternion = System.Numerics.Quaternion;\n"
+    + "static partial class DeckLayoutRuntimeHarness { private static void Bind() {\n" + placement_selection.group() + "\n}\n}\n"
     + "static partial class ProfileMenuRuntimeHarness {\nprivate sealed partial class NativeProfileMenu : ButtonListMenu {\n"
     + "\n".join(profile_members) + "\n}\nprivate static partial class ProfileFormKit {\n" + rendered_bounds + "\n}\n}\n")
 
@@ -36,3 +37,14 @@ with Path(sys.argv[1]).open("a") as output:
     output.write("\nstatic class DifficultySelectionHarness { internal static readonly List<string> Logs = new();\n"
                  "internal static bool Choose(bool locked, string id, Action select) {\n" + selection + "\nreturn choose(); }\n"
                  "private static class NativeProfileSelector { internal static void Log(string text) => Logs.Add(text); }\n}\n")
+
+buttons = (Path(__file__).parents[2] / "plugin/NativeButtonKit.cs").read_text()
+fit = re.search(r"^    internal static FitResult FitOrThrow\(.*?^    }", buttons, re.M | re.S).group()
+phone_fit = re.search(r"^    internal static void FitPhonePlank\(.*?^    }", buttons, re.M | re.S).group()
+with Path(sys.argv[1]).open("a") as output:
+    output.write("\nstatic partial class ButtonFitHarness {\n" + fit + "\n" + phone_fit + "\n}\n")
+    placement = re.findall(r"^    (?:private sealed class PhonePlacement|internal static (?:bool PlacePhonePlank|void FaceLabel|Transform UniformParent)\().*?^    }", buttons, re.M | re.S)
+    if len(placement) != 4:
+        raise ValueError("Missing production Phone plank placement code")
+    output.write("\nstatic partial class PhonePlacementHarness {\n" + "\n".join(placement)
+                 .replace("Quaternion.identity", "Quaternion.Identity").replace("Matrix4x4.identity", "Matrix4x4.Identity") + "\n}\n")

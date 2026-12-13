@@ -163,7 +163,9 @@ internal static class LocalCardMastery
     // Older grants are historical facts; never apply today's thresholds or active-meta availability to them.
     private static bool ValidPoints(LocalMasteryGrant row)
     {
-        if (!Definitions.TryGetValue(row.CardId, out var card) || !Golden.TryGetValue(card.Rarity.ToString(), out int golden)) return false;
+        if (!Definitions.TryGetValue(row.CardId, out var card) && !LocalDecks.ClassicLedger.Value.TryGetValue(row.CardId, out card))
+            return false;
+        if (!Golden.TryGetValue(card.Rarity.ToString(), out int golden)) return false;
         int threshold = row.Premium == 1 ? golden : row.Premium == 3 ? Signature : Diamond;
         return row.Points >= threshold;
     }

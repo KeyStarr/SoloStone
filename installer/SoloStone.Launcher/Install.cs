@@ -319,8 +319,8 @@ namespace SoloStone
             }
             // Setup writes this before copying. Left behind, it blocks the next setup, recovery and Inno's checks.
             string marker=Path.Combine(root,"app",".solostone-app"); Safety.NoLinks(marker);
-            if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) File.Delete(marker);
-            File.Delete(pending);
+            if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) Atomic.DeleteWritable(marker);
+            Atomic.DeleteWritable(pending);
         }
         // A launcher can't delete the folder it runs from, and by then the journal may be gone. Null when this place is safe.
         public static string UninstallProblem(string root,string ownFolder) {
@@ -367,8 +367,10 @@ namespace SoloStone
             string marker=Path.Combine(record.Client,InstallRecord.Marker);
             foreach(string entry in Directory.GetFileSystemEntries(record.Client))
                 if(!Safety.Same(entry,marker)) FsOps.DeleteTree(entry);
-            File.Delete(marker); Directory.Delete(record.Client);
-            File.Delete(Path.Combine(root,"install.json"));
+            // #493: a read-only marker or record file (the same tools that lock client.config) must not stop the
+            // uninstall either; both are SoloStone's own files, so clear the attribute and delete.
+            Atomic.DeleteWritable(marker); Directory.Delete(record.Client);
+            Atomic.DeleteWritable(Path.Combine(root,"install.json"));
         }
         // Explicit "delete saves" only. Backups hold the same progress, so they go with it.
         public static void DeleteSaves(string root,string saveRoot) {

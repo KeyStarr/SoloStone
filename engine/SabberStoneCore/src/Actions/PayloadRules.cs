@@ -97,9 +97,11 @@ namespace SabberStoneCore.Actions
                 if (game.LegacyPoolReplay) continue;
                 var declaration = OfflinePoolDeclarations.Cards.FirstOrDefault(source => source.CardId == card.Id);
                 if (declaration == null) continue;
+                // Same over-approximating reachability walk as TheFinsBeyondTime.RequiresOpening: conditional ban
+                // groups count as unlocked (#481); the marker must exist whenever consumers could be admitted.
                 foreach (var pool in declaration.Pools)
                 foreach (var owner in new[] { game.Player1, game.Player2 })
-                foreach (var candidate in OfflineCardPools.Candidates(game, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card)))
+                foreach (var candidate in OfflineCardPools.Candidates(game.OfflinePools, owner.HeroClass, pool.Filter, card.AssetId, pool.Destination, OfflineCardPools.PrintedClassMask(card), GenerationBans.Groups.All))
                     if (!seen.Contains(candidate.Id)) pending.Push(candidate);
             }
             // No zero marker/history entry in matches without consumers (including pinned replays).
@@ -143,7 +145,8 @@ namespace SabberStoneCore.Actions
         private static readonly Dictionary<string, int> EntityReferenceCards = new Dictionary<string, int>(StringComparer.Ordinal)
             { ["MEND_046t"] = 23, ["TIME_704t"] = 23, ["BE_055t"] = 23, ["EDR_454t"] = 20,
               ["CATA_563e2"] = 23, ["CATA_897e3"] = 19, ["EDR_494e"] = 19, ["EDR_259e1"] = 19, ["TLC_841e"] = 19,
-              ["CATA_567e"] = 19, ["EDR_491e"] = 19, ["BE_731e"] = 19, ["BE_044e"] = 23 };
+              ["CATA_567e"] = 19, ["EDR_491e"] = 19, ["BE_731e"] = 19, ["BE_044e"] = 23,
+              ["GIL_614e2"] = 19, ["ICC_314t1e"] = 19 };
         /// <summary>
         /// Entity an enchantment's tag 2 projects to the client when its engine tag 2 means something else (Feed Me!'s
         /// tag 2 is the meal's Attack, Overcast's a dbfId the engine keeps). Set at creation so first snapshots carry it.
@@ -159,13 +162,12 @@ namespace SabberStoneCore.Actions
         // pool catalog (the native test fails when one appears there). tests/native-match/entity-text-builders.tsv
         // must list exactly these plus the declared hosts.
         private static readonly HashSet<string> MaskedEntityBuilderCards = new HashSet<string>(StringComparer.Ordinal) {
-            "BOT_243e", "DAL_431t", "DRG_031e", "DRG_308e", "GIL_614e2", "ICC_314t1e", "KAR_041e", "LOE_019e", "LOOT_161e",
+            "BOT_243e", "DAL_431t", "DRG_031e", "DRG_308e", "KAR_041e", "LOE_019e", "LOOT_161e",
             "LOOT_520e", "TRL_409e", "ULD_163e", "ULD_286t", "BOTA_231e", "DALA_BOSS_59t3", "GILA_411e" };
         /// <summary>
-        /// Grants that name a minion of the board rather than a stored copy (donor of a copied Deathrattle): the reference is
-        /// an entity every player has seen, so it needs no store, only the check that this viewer can see that entity.
+        /// References to public minions, with no stored copy: name them only while the viewer can see the entity.
         /// </summary>
-        public static bool NamesPublicEntity(Card card) => card != null && (card.Id == "EDR_491e" || card.Id == "BE_731e");
+        public static bool NamesPublicEntity(Card card) => card?.Id is "EDR_491e" or "BE_731e" or "GIL_614e2" or "ICC_314t1e";
         public static bool MasksReference(Card card) => card != null && MaskedEntityBuilderCards.Contains(card.Id);
         public static IReadOnlyCollection<string> MaskedEntityBuilderCardIds => MaskedEntityBuilderCards;
         public static bool ReferencesEntity(Card card, GameTag tag) =>
@@ -269,6 +271,8 @@ namespace SabberStoneCore.Actions
                 if (effectDefinition[tag] != 0) definition.Tags[tag] = effectDefinition[tag];
             var actor=Enchantment.GetInstance(recipient.Controller,recipient,recipient,definition,0,0,reference);
             actor.CapturedCard=original?.CapturedCard;
+            // A captured Herald Deathrattle (Ascendance's return) keeps the tier its resummon must restore (#192).
+            if(original != null) HeraldRules.CaptureFactor(actor, original[HeraldRules.CapturedFactor]);
             actor[CapturedEffect]=1;
             actor[GameTag.TAG_SCRIPT_DATA_NUM_1]=(frozenDefinition??donor.Card).AssetId;
             for(int i=0;i<Scripts.Length;i++)

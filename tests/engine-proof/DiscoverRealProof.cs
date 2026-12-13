@@ -83,9 +83,10 @@ internal static class DiscoverRealProof
         var offered = Offers(g).Single(o => o.Card.Id == "FIR_909");
         Saved(g, next => {
             Answer(next, offered.Id);
-            Assert(next.Player1.Choice != null && next.IdEntityDic[offered.Id].Cost == 0
-                && next.IdEntityDic[source.Id][DiscoverRealRules.Budget] == 7,
-                "Reload samples Apprentice hand aura before debit: two minus one leaves seven");
+            int cost = next.IdEntityDic[offered.Id].Cost;
+            int budget = next.IdEntityDic[source.Id][DiscoverRealRules.Budget];
+            Assert(next.Player1.Choice != null && cost == 1 && budget == 7,
+                $"Reload spends the aura-discounted cost and Apprentice keeps its floor (cost {cost}, budget {budget})");
         });
         Console.WriteLine("PASS Reload samples current hand cost with aura, clone/snapshot");
     }

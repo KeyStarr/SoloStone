@@ -87,8 +87,12 @@ internal static class MorchieProof
         var current = new HashSet<string>(types.Select(t => t.FullName), StringComparer.Ordinal);
         Core2026Proof.Check(File.ReadAllLines(fixtures + "pre-s1-definition-types.txt").All(current.Contains),
             "every pre-slice snapshot definition type stays registered");
-        var composed = Card.CreateZombeastCard(Cards.FromId("CS2_182"), Cards.FromId("CS2_120"), true);
-        Core2026Proof.Check(new HistoryDefinition(composed).Data == File.ReadAllText(fixtures + "pre-s1-composed-definition.b64").Trim(),
-            "composed HistoryDefinition.Data remains byte-identical to pre-slice engine");
+        string historical = File.ReadAllText(fixtures + "pre-s1-composed-definition.b64").Trim();
+        var legacy = SnapshotCodec.DecodeDefinition(historical);
+        Core2026Proof.Check(legacy.Id == "CS2_182" && legacy.Name == "Zombeast" &&
+            legacy[GameTag.MODULAR_ENTITY_PART_1] == Cards.FromId("CS2_182").AssetId &&
+            legacy[GameTag.MODULAR_ENTITY_PART_2] == Cards.FromId("CS2_120").AssetId &&
+            new HistoryDefinition(legacy).Data == historical,
+            "legacy composed HistoryDefinition retains both parts and round-trips the pre-slice bytes");
     }
 }

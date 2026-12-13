@@ -39,24 +39,28 @@ public sealed class LocalDeck
         var rows = (selections ?? Enumerable.Empty<LocalSideboard>()).ToArray();
         LocalDecks.ValidateNativeSave(cards, rows, complete);
         var next = rows.ToDictionary(row => row.Source, row => row.Cards.ToArray());
-        if (Id == "custom" && !allowInactive && next.SelectMany(row => row.Value).Any(id => !LocalCardCatalog.InActiveMeta(Cards.FromId(id))))
+        if (Id == "custom" && !allowInactive && !IsWild && next.SelectMany(row => row.Value).Any(id => !LocalCardCatalog.InActiveMeta(Cards.FromId(id))))
             throw new InvalidOperationException("Sideboard card is outside the active meta.");
         sideboards = next;
         return this;
     }
     public List<string> CardIds => cards.ToList();
     internal bool IsClassic { get; }
+    internal bool IsWild { get; }
+    internal bool Drafted { get; }
     internal LocalDeck(string id, string name, string hero, string opponent, string strategy, DeckStyle style,
-        string[] pairs, string[] singles = null, string source = null, bool classic = false)
+        string[] pairs, string[] singles = null, string source = null, bool classic = false, bool wild = false, bool drafted = false)
     {
         Id = id; Name = name; Hero = hero; Opponent = opponent; Strategy = strategy; Style = style; Source = source;
         IsClassic = classic;
+        IsWild = wild;
+        Drafted = drafted;
         cards = pairs.SelectMany(card => new[] { card, card }).Concat(singles ?? new string[0]).ToArray();
         LocalDecks.ValidateFabled(cards);
     }
-    internal LocalDeck(string name, string hero, string[] cardIds, bool classic = false)
+    internal LocalDeck(string name, string hero, string[] cardIds, bool classic = false, bool wild = false)
     {
-        IsClassic = classic; Id = "custom"; Name = name; Hero = hero; Opponent = "Custom deck"; Strategy = "Custom deck";
+        IsClassic = classic; IsWild = wild; Id = "custom"; Name = name; Hero = hero; Opponent = "Custom deck"; Strategy = "Custom deck";
         Style = DeckStyle.Value; Source = null; cards = cardIds.ToArray();
         LocalDecks.ValidateFabled(cards);
     }
@@ -69,7 +73,7 @@ public sealed class LocalDeck
         if (!IsClassic && result.Any(c => Cards.IsFormatLegal(c, SabberStoneCore.Enums.FormatType.FT_CLASSIC)))
             throw new InvalidOperationException("Mixed Classic deck: " + Id);
         SabberStoneCore.Actions.DeckbuildingRules.Validate(cards, sideboards,
-            IsClassic ? SabberStoneCore.Enums.FormatType.FT_CLASSIC : SabberStoneCore.Enums.FormatType.FT_WILD);
+            IsClassic ? SabberStoneCore.Enums.FormatType.FT_CLASSIC : SabberStoneCore.Enums.FormatType.FT_WILD, drafted: Drafted);
 #endif
         return result;
     }
@@ -92,7 +96,7 @@ public static class LocalDecks
 
     // The vendor engine has no definitions for these cards; source-engine proofs check this against tag 997.
     internal static readonly IReadOnlyDictionary<string, int> VendorDeckSizes = new Dictionary<string, int>(StringComparer.Ordinal) {
-        ["JAIL_430"] = 20, ["TIME_005"] = 40
+        ["JAIL_430"] = 20, ["REV_018"] = 40, ["TIME_005"] = 40
     };
 
     public static int DeckSize(IEnumerable<string> ids)
@@ -178,6 +182,47 @@ public static class LocalDecks
     internal static EngineCard StoredCard(string id) => id != null && id.StartsWith("VAN_", StringComparison.Ordinal)
         && ClassicLedger.Value.TryGetValue(id, out var card) ? card : Cards.FromId(id);
     public static bool IsLegalClassicCard(string id) => ClassicCompatibility.Enabled && id != null && classicIds.Value.Contains(id);
+    private static readonly Lazy<EngineCard[]> wildCards = new Lazy<EngineCard[]>(() =>
+#if ENGINE_SOURCE
+        SabberStoneCore.Loader.WildCatalog.AdmittedIds.Select(Cards.FromId).Where(c => c != null).ToArray()
+#else
+        Array.Empty<EngineCard>()
+#endif
+    );
+    private static readonly Lazy<HashSet<string>> wildIds = new Lazy<HashSet<string>>(() =>
+        new HashSet<string>(WildCards.Value.Select(c => c.Id), StringComparer.Ordinal));
+    internal static Lazy<EngineCard[]> WildCards => wildCards;
+    public static bool IsAdmittedWildCard(string id) => id != null && wildIds.Value.Contains(id);
+    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id) && (LocalCardCatalog.IsStandardId(id) || IsAdmittedWildCard(id));
+    internal static bool WildEnabled => WildCards.Value.Length != 0;
+    internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
+    {
+        if (ids == null) throw new ArgumentNullException(nameof(ids));
+        var rows = (boards ?? Enumerable.Empty<LocalSideboard>()).ToArray();
+        if (ids.Any(StoredClassicCard) || rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>()).Any(StoredClassicCard))
+            throw new InvalidOperationException("Classic cards require a Classic deck.");
+        var allIds = ids.Concat(rows.SelectMany(b => (IEnumerable<string>)b?.Cards ?? Array.Empty<string>())).ToArray();
+        if (stored)
+        {
+            if (string.IsNullOrEmpty(hero) || !LocalCoreProgression.Heroes.Contains(hero)) throw new InvalidOperationException("Unsupported local hero.");
+            Draft(name, "HERO_08", Array.Empty<string>());
+            if (ids.Length > DraftLimit(ids)) throw new InvalidOperationException("Local draft exceeds its deck-size limit.");
+            foreach (string id in allIds)
+            {
+                if (string.IsNullOrEmpty(id)) throw new InvalidOperationException("Unknown local card.");
+                try { if (Cards.FromId(id) == null) throw new InvalidOperationException("Unknown local card."); }
+                catch (KeyNotFoundException) { throw new InvalidOperationException("Unknown local card."); }
+            }
+            return new LocalDeck(name, hero, ids, classic: false, wild: true).WithSideboards(rows, complete, allowInactive: true);
+        }
+        if (allIds.Any(id => !IsLegalWildCard(id)))
+            throw new InvalidOperationException("Card is not admitted for Wild play.");
+        var allowed = allIds.Distinct(StringComparer.Ordinal).ToArray();
+        var deck = CreateCustom(name, hero, ids, PlayerHeroes, allowed, complete, classic: false, wild: true);
+        if (!LocalCardCatalog.WithinCopyLimits(ids))
+            throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
+        return deck.WithSideboards(rows, complete, allowInactive: true);
+    }
     public static IReadOnlyList<LocalDeck> ClassicStarters => ClassicCompatibility.Enabled ? classicStarters.Value : Array.Empty<LocalDeck>();
     private static readonly Lazy<LocalDeck[]> classicStarters = new Lazy<LocalDeck[]>(() =>
         ClassicCards.Value.Length == 0 ? Array.Empty<LocalDeck>() : ClassicHeroes.Select(hero => {
@@ -1259,8 +1304,8 @@ public static class LocalDecks
     // Arena (#6): the drafted deck of the run being played, served by its "arena:<run id>" key until the next Arena match replaces it.
     // It is a run-scoped snapshot, never a library, loaner or saved deck, so no ownership or copy-limit rule applies to it.
     internal static LocalDeck ArenaDeck;
-    internal static LocalDeck ArenaDeckFor(string deckKey, string hero, IEnumerable<string> cardIds) => new LocalDeck(deckKey,
-        "Arena Deck", hero, "Arena opponent", "Arena drafted deck", DeckStyle.Value, new string[0], cardIds.ToArray());
+    internal static LocalDeck ArenaDeckFor(string deckKey, string hero, IEnumerable<string> cardIds, bool classic = false) => new LocalDeck(deckKey,
+        "Arena Deck", hero, "Arena opponent", "Arena drafted deck", DeckStyle.Value, new string[0], cardIds.ToArray(), classic: classic, drafted: true);
     public static LocalDeck Get(string id) => ArenaDeck != null && ArenaDeck.Id == id ? ArenaDeck : ClassicStarters.Concat(All).Concat(TestLoaners).Concat(TestOpponents).Concat(PlayerStarterDecks).Concat(NpcDecks).SingleOrDefault(d => d.Id == id)
         ?? External(id) ?? throw new InvalidOperationException("Unknown local deck: " + id);
     // Stable identity wins; catalogue order retains ownership of ambiguous legacy display-name aliases.
@@ -1324,7 +1369,7 @@ public static class LocalDecks
         CreateCustom(name, hero, ids, heroes, knownCards.Select(card => card.Id), requireComplete);
 
     private static LocalDeck CreateCustom(string name, string hero, IEnumerable<string> ids,
-        IEnumerable<string> heroes, IEnumerable<string> knownIds, bool requireComplete, bool allowStoredCopyOverflow = false, bool classic = false)
+        IEnumerable<string> heroes, IEnumerable<string> knownIds, bool requireComplete, bool allowStoredCopyOverflow = false, bool classic = false, bool wild = false)
     {
         if (!ValidDeckName(name))
             throw new ArgumentException("Deck name must contain 1 to 32 visible characters.");
@@ -1346,7 +1391,7 @@ public static class LocalDecks
             throw new InvalidOperationException("Deck exceeds the playable copy limit.");
         if (!classic && !allowStoredCopyOverflow && !LocalCardCatalog.WithinCopyLimits(cardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
-        return new LocalDeck(name, hero, cardIds, classic);
+        return new LocalDeck(name, hero, cardIds, classic, wild);
     }
 
     // The vendor enum lacks Demon Hunter; stored heroes need no loaded definition.

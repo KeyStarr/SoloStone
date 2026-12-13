@@ -25,7 +25,7 @@ namespace SabberStoneCore.Actions
                 && card.MultiClassGroup == 0 && (mask == 0 || (mask & (mask - 1)) == 0);
         }
         public static void Validate(IEnumerable<string> main, IReadOnlyDictionary<string, string[]> sideboards,
-            FormatType format, bool complete = true)
+            FormatType format, bool complete = true, bool drafted = false)
         {
             var ids = main.ToArray();
             if (format == FormatType.FT_CLASSIC)
@@ -39,7 +39,7 @@ namespace SabberStoneCore.Actions
                     if (copies.Key == null || !copies.Key.StartsWith("VAN_", StringComparison.Ordinal))
                         throw new InvalidOperationException("Invalid Classic card: " + copies.Key);
                     var card = Cards.FromId(copies.Key);
-                    if (!Cards.IsFormatLegal(card, format) || copies.Count() > card.MaxAllowedInDeck)
+                    if (!Cards.IsFormatLegal(card, format) || (!drafted && copies.Count() > card.MaxAllowedInDeck))
                         throw new InvalidOperationException("Invalid Classic deck entry: " + copies.Key);
                 }
                 return;
@@ -59,9 +59,9 @@ namespace SabberStoneCore.Actions
                     if (sideboards == null || !sideboards.TryGetValue(source, out var slots) || slots.Length != SlotCount(source))
                         throw new InvalidOperationException("Missing sideboard selections for " + source);
         }
-        internal static void Bind(Controller owner, IReadOnlyDictionary<string, string[]> sideboards, FormatType format)
+        internal static void Bind(Controller owner, IReadOnlyDictionary<string, string[]> sideboards, FormatType format, bool drafted)
         {
-            Validate(owner.DeckCards.Select(c => c.Id), sideboards, format);
+            Validate(owner.DeckCards.Select(c => c.Id), sideboards, format, drafted: drafted);
             if (format == FormatType.FT_CLASSIC &&
                 (!Cards.HeroClasses.Contains(owner.BaseClass) ||
                  owner.DeckCards.Any(card => !CardClassRules.IsAllowedInDeck(card, owner.BaseClass))))

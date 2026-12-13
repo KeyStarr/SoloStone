@@ -120,7 +120,11 @@ internal static class OfflinePoolReplayProof
         Bad(r => r.ReplaySchema = 4, "replay.schema");
         Bad(r => r.ReplaySchema = 2); // Metadata cannot be downgraded into a legacy record.
 
-        var legacy = Copy(record);
+        // A legacy record was played with the historical rules. Removing metadata from a current-rules
+        // recording cannot reproduce its legal actions after a card printing changes.
+        var legacy = new GameRecord { Id = "legacy-pool-replay", Suite = record.Suite, Player = record.Player,
+            Opponent = record.Opponent, Seed = record.Seed };
+        Simulation.Finish(legacy, Simulation.Run(legacy, frozenRandomPools: true));
         legacy.ReplaySchema = 2; legacy.PoolPolicyVersion = null; legacy.PoolManifestHash = null;
         var legacyGame = Simulation.Create(legacy, replay: true);
         foreach (var game in new[] { legacyGame, legacyGame.CloneExact(), legacyGame.CloneForSimulation(91), Game.LoadSnapshot(legacyGame.SaveSnapshot()) })
@@ -137,8 +141,8 @@ internal static class OfflinePoolReplayProof
             }
         }
         var legacyPlayed = Simulation.Run(legacy, replay: true);
-        Check(Canonical.Sha(Canonical.RecordedState(legacyPlayed)) == record.StateSha &&
-            Canonical.Sha(Canonical.History(legacyPlayed)) == record.HistorySha, "legacy mode keeps canonical bytes");
+        Check(Canonical.Sha(Canonical.RecordedState(legacyPlayed)) == legacy.StateSha &&
+            Canonical.Sha(Canonical.History(legacyPlayed)) == legacy.HistorySha, "legacy mode keeps canonical bytes");
         Console.WriteLine("PASS offline pool replay: schema-3 JSON round trip/future draws; missing snapshot, complete XML checksum, manifest and malformed XML rejections before actions; schema-2 primitive blocked across clone/load");
     }
 }

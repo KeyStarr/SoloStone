@@ -42,8 +42,10 @@ internal static partial class Program
                     "owner receives retail CHANGE_ENTITY identity");
             InvokeProcess(match, PlayCardTask.Minion(owner, informant)); FlushFieldHistory(match);
             Check(owner.Choice != null && owner.Choice.Choices.Count == 3, "selected-class native Discover cannot stall");
+            // #520: played on the turn it became this card, the unset tag means the holder's own class.
+            int displayedClass = selected != 0 ? selected : (int)owner.HeroClass;
             int[] offers = owner.Choice.Choices.ToArray();
-            Check(offers.All(id => (int)game.IdEntityDic[id].Card.Class == selected), "native Discover matches displayed class");
+            Check(offers.All(id => (int)game.IdEntityDic[id].Card.Class == displayedClass), "native Discover matches displayed class");
             InvokeProcess(match, ChooseTask.Pick(owner, offers[0])); FlushFieldHistory(match);
             Check(owner.Choice == null && game.IdEntityDic[offers[0]].Zone == owner.HandZone, "native answer delivers selected spell");
             if (bot)

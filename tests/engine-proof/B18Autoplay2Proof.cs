@@ -286,6 +286,18 @@ internal static class B18Autoplay2Proof
         B16AutoplayProof.AssertSaved(rewind);
     }
 
+    // Seeded Sands oracles need stable Discover contents: the pinned manifest fixes admissions, and since #481 the
+    // starting deck also carries one card of every conditional group (Herald, Imbue, C'Thun, Galakrond/Invoke), so
+    // the retail ban pools keep the pinned class-spell offers at their full shape for these rewind scenarios.
+    private static Game SandsGame()
+    {
+        var config = new SabberStoneCore.Config.GameConfig { RandomSeed = 1, StartPlayer = 1, Shuffle = false,
+            SkipMulligan = true, History = true, Logging = false, FormatType = FormatType.FT_WILD,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_231"), 26).Concat(new[] { Cards.FromId("CATA_722"),
+                Cards.FromId("EDR_800"), Cards.FromId("OG_280"), Cards.FromId("DRG_019") }).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_231"), 30).ToList() };
+        var game = PinnedPoolFixture.Use(new Game(config)); game.StartGame(); return game;
+    }
     private static void DeferredDeathBeforeSandsRewind()
     {
         foreach (string lethal in new[] { "BOT_453", "CORE_CS2_076" }) DeferredDeathBeforeSandsRewind(lethal);
@@ -298,7 +310,7 @@ internal static class B18Autoplay2Proof
         foreach (bool retry in new[] { false, true })
         {
             // This death-evidence regression needs stable seeded Discover contents, not the expanding release pool.
-            var game = PinnedPoolFixture.Use(L.Game()); var owner = game.Player1; Stone(owner);
+            var game = SandsGame(); var owner = game.Player1; Stone(owner);
             var victim = L.Minion(owner.Opponent); victim.Damage = victim.Health - 1;
             var source = Entity.FromCard(owner, Cards.FromId("CS2_023"), zone: owner.SetasideZone);
             var offers = Offers(owner, source, true, "CS2_182", "BOT_453", "GAME_005");
@@ -339,8 +351,7 @@ internal static class B18Autoplay2Proof
     }
     private static void DeferredDeathBeforeSandsRewind(string lethal)
     {
-        // Keep the exact Stone-charge oracle independent of release pool admissions.
-        var game = PinnedPoolFixture.Use(L.Game()); var owner = game.Player1; Stone(owner);
+        var game = SandsGame(); var owner = game.Player1; Stone(owner);
         var victim = L.Minion(owner.Opponent); victim.Damage = victim.Health - 1;
         var source = Entity.FromCard(owner, Cards.FromId("CS2_023"), zone: owner.SetasideZone);
         var offers = Offers(owner, source, true, "CS2_182", lethal, "GAME_005");

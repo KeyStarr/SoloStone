@@ -136,9 +136,13 @@ internal static class HeraldChecks
     {
         var client = session.Client.Entities[minion.Id];
         factor = Math.Max(1, factor);
+        bool costOk = !HeraldRules.IsSoldier(minion.Card)
+            || (client.Def.GetValueOrDefault((int)GameTag.COST, minion.Card.Cost) == minion.Card.Cost * factor
+                && client.Get(GameTag.COST) == minion.Cost);
         return client.Def.GetValueOrDefault((int)GameTag.ATK, minion.Card.ATK) == minion.Card.ATK * factor
             && client.Def.GetValueOrDefault((int)GameTag.HEALTH, minion.Card.Health) == minion.Card.Health * factor
-            && client.Get(GameTag.ATK) == minion.AttackDamage && client.Get(GameTag.HEALTH) == minion.BaseHealth;
+            && client.Get(GameTag.ATK) == minion.AttackDamage && client.Get(GameTag.HEALTH) == minion.BaseHealth
+            && costOk;
     }
 
     // Contract: the entity carries its own source-aware class; the CONTROLLER (the only tag the native text builder reads)

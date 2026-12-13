@@ -127,10 +127,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
             Card upgraded = upgradeDbf != 0 ? Cards.FromAssetId(upgradeDbf)
                 : Upgrades.TryGetValue(power.Card.Id, out string id) ? Cards.FromId(id) : null;
             if (upgraded != null)
-            {
                 new ReplaceHeroPower(upgraded).Process(c.Game, c, source, null);
-                BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
-            }
             Generic.AddEnchantmentBlock(c.Game, Cards.FromId("LOOTA_802e"), source, c.Hero.HeroPower);
         }
 

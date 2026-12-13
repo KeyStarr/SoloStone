@@ -4,9 +4,10 @@ using Hearthstone.Core;
 using UnityEngine;
 using System;
 
-// Clone the tray's native Back button so PegUI and test control use the same release path.
+// The recipe guide uses a native plank so PegUI and test control use the same release path.
 internal sealed class NativeRecipeGuide : MonoBehaviour
 {
+    private const string PhoneLabel = "Guide";
     private CollectionManagerDisplay owner;
     private bool showing;
     private UIBButton button;
@@ -29,15 +30,22 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 var tray = CollectionDeckTray.Get();
                 source = tray?.m_doneButton;
                 if (source == null) return;
-                button = Instantiate(source, source.transform.parent);
+                bool phone = UniversalInputManager.UsePhoneUI;
+                button = phone ? NativeButtonKit.CloneTextPlank(source.transform.parent)
+                    : Instantiate(source, source.transform.parent);
                 button.name = "LocalRecipeGuideButton";
                 button.ClearEventListeners();
                 button.BubbleUpEvent = "";
-                button.SetText("Recipe guide");
-                camera = CameraUtils.FindFirstByLayerMask(1 << source.gameObject.layer)
+                camera = NativeUiTree.CameraOf(source.gameObject)
                     ?? throw new InvalidOperationException("Native guide button camera unavailable.");
-                // 1.4x the Done plate: the centre slices stretch and the end caps stay native (a root x-scale stretched the rivet caps 40%).
-                NativeButtonKit.FitOrThrow(button, 1.4f);
+                if (phone)
+                {
+                    button.transform.position = source.transform.position;
+                    button.gameObject.SetActive(true);
+                    NativeUiTree.MountInRenderPass(button.gameObject, source);
+                    NativeButtonKit.FitPhonePlank(button, camera, PhoneLabel);
+                }
+                else NativeButtonKit.FitOrThrow(button, "Recipe guide", 1.4f, "Guide");
                 button.SetEnabled(true);
                 button.AddEventListener(UIEventType.RELEASE, _ => {
                     var current = NativeUIProbe.CurrentRecipeGuide(owner);
@@ -46,19 +54,35 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
             }
             if (button != null)
             {
-                // Anchor above the page, clear of the tray's card counter and native Back.
-                var screen = camera.WorldToScreenPoint(source.transform.position);
-                screen.x = Screen.width * 0.5f;
-                screen.y = Screen.height * 0.965f;
-                button.transform.position = camera.ScreenToWorldPoint(screen);
-                button.gameObject.SetActive(recipe != null && !showing
-                    && UniversalInputManager.Get()?.IsDialogActive() != true);
+                // Desktop anchors above the page at the top centre, clear of the tray's card counter and native Back. The Phone collection's
+                // top bar owns the centre and left of the top strip (class header x133..415, filters x474..669, crafting x577..765 of 1280,
+                // live 2026-12-13) and the deck tray's header tooltip x997..1181, so the button anchors between them, right of the crafting
+                // button and left of the tray header.
+                bool show = recipe != null && !showing && UniversalInputManager.Get()?.IsDialogActive() != true;
+                if (UniversalInputManager.UsePhoneUI)
+                {
+                    if (button.gameObject.activeSelf != show) button.gameObject.SetActive(show);
+                    if (show)
+                    {
+                        var slot = new DeckRect(Screen.width * .625f, Screen.height * .8725f, Screen.width * .15f, Screen.height * .065f);
+                        Camera view = NativeUiTree.CameraOf(button.gameObject);
+                        if (view == null || !NativeButtonKit.PlacePhonePlank(button, view, source.transform, slot, PhoneLabel))
+                            button.gameObject.SetActive(false);
+                    }
+                }
+                else
+                {
+                    var screen = camera.WorldToScreenPoint(source.transform.position);
+                    screen.x = Screen.width * .5f; screen.y = Screen.height * .965f;
+                    button.transform.position = camera.ScreenToWorldPoint(screen);
+                    button.gameObject.SetActive(show);
+                }
             }
         }
         catch (Exception error)
         {
             NativeUIProbe.LogRecipeFailure(new InvalidOperationException("guide-button", error));
-            if (button != null) button.gameObject.SetActive(false);
+            if (button != null) { Destroy(button.gameObject); button = null; }
             enabled = false;
         }
     }

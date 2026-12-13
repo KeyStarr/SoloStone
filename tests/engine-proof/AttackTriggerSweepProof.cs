@@ -21,7 +21,7 @@ internal static class AttackTriggerSweepProof
 
     // Cards the trigger-member scan below cannot find, added by hand so the negative control still covers them.
     private static readonly string[] EventGuardCards = {
-        "EDR_487", "TLC_821", "TIME_217", "TIME_214", "TTN_737e", "TLC_229", "TLC_830", "TLC_EVENT_400", "END_026",
+        "EDR_487", "GIL_655", "TLC_821", "TIME_217", "TIME_214", "TTN_737e", "TLC_229", "TLC_830", "TLC_EVENT_400", "END_026",
         "TLC_435e", "TLC_442e", "TLC_824e", "TLC_900e", "TLC_836", "EDR_781", "TID_712"
     };
     internal static string[] Members() => OfflinePoolPolicy.Load().Members.Select(m => m.CardId)
@@ -76,7 +76,14 @@ internal static class AttackTriggerSweepProof
         // Keep Rehgar far from the unrelated attacker; non-Stealth/non-Mech controls cover Shaw/Slayer/Gaia.
         if (id == "CORE_CATA_004") Core2026Proof.Summon(p, "CS2_182");
         var attacker = id == "TLC_811" ? (Minion)source : Core2026Proof.Summon(p, "CS2_182");
-        var defender = Core2026Proof.Summon(p.Opponent, "CS2_182"); defender.BaseHealth = 100;
+        var defender = Core2026Proof.Summon(p.Opponent, "CS2_182");
+        if (id == "GIL_655")
+        {
+            // Festeroot Hulk listens to every friendly minion attack. An opposing attack is the negative control.
+            Core2026Proof.Check(g.Process(EndTurnTask.Any(p)), "the opposing minion gets its turn");
+            (attacker, defender) = (defender, attacker);
+        }
+        defender.BaseHealth = 100;
         attacker.BaseHealth = 100;
         string State() => string.Join("|", g.IdEntityDic.Values.OfType<IPlayable>()
             .Where(e => e.Id != attacker.Id && e.Id != defender.Id && e.Zone != null)

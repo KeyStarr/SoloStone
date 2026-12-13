@@ -364,7 +364,8 @@ namespace SabberStoneCore.Model.Entities
 					break;
 
 				case CardType.MINION:
-					result = new Minion(in controller, in card, in tags, in id);
+					Card minionDefinition = game.CardForHistoricalReplay(card);
+					result = new Minion(in controller, in minionDefinition, in tags, in id);
 					break;
 
 				case CardType.SPELL:
@@ -538,6 +539,9 @@ namespace SabberStoneCore.Model.Entities
 		}
 
 		private bool _toBeDestroyed;
+
+		// Record a completed destruction without scheduling removal or publishing a pending tag.
+		internal void MarkDestroyed() => _toBeDestroyed = true;
 
 		//public int NumTurnsInPlay
 		//{
