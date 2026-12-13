@@ -177,6 +177,7 @@ static partial class Program
         int backups=0; Action backup=()=>backups++;
         var warning=decide(FactsOf("37.1.0",other),null,null,none,null); var facts=FactsOf("37.1.0",other);
         Refuses(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup),"warning without acceptance refused");
+        RejectsBecause(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup,preview:true),"--accept-warning","preview launch explains how to accept a version warning");
         Check(backups==0,"unaccepted warning makes no backup");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"first acceptance backs up saves");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"second launch does not back up again");

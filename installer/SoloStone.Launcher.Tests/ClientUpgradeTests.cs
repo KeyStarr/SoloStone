@@ -143,6 +143,19 @@ static partial class Program
             Check(finish.Contains("SoloStone.exe launch "+flag) && !finish.Contains("--root"),
                 "preview recovery keeps the original launch switch");
             File.WriteAllText(Path.Combine(installed.Client,"client.config"),"damaged");
+            string completeRecord=Path.Combine(location,"install.json"), pendingRecord=Path.Combine(location,"install.pending.json");
+            File.Move(completeRecord,pendingRecord);
+            Directory.CreateDirectory(setup.SaveRoot);
+            string save=Path.Combine(setup.SaveRoot,"keep.txt");
+            File.WriteAllText(save,"progress");
+            var recover=Options.Parse(new[]{"recover",flag});
+            recover.Root=location;
+            recover.ValidatePreviewRoot();
+            RejectsBecause(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),
+                "Run SoloStone.exe setup "+flag,"damaged final copy with pending record avoids uninstall/recover loop");
+            Check(File.Exists(pendingRecord) && !File.Exists(completeRecord) && File.ReadAllText(save)=="progress"
+                && File.ReadAllText(Path.Combine(installed.Client,"client.config"))=="damaged","pending copy and saves stay untouched");
+            File.Move(pendingRecord,completeRecord);
             CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
             Installer.Uninstall(location,Array.Empty<string>());
             string interrupted=Path.Combine(location,"install.pending.json.tmp");

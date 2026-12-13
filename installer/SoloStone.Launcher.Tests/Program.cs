@@ -154,6 +154,13 @@ static partial class Program
             Check(!Directory.Exists(endToEnd),"setup block no destination");
             var otherHashes=new TestedClient { Schema=1, Version="37.1.0", Files=supported.Files.ToDictionary(r=>r.Key,r=>new string('A',64)) };
             Refuses(()=>Installer.Setup(SetupOf(source,endToEnd,bundle,otherHashes,saves)),"setup warning needs acceptance");
+            foreach(var flag in new[]{"--modded","--sandbox"}) {
+                var preview=SetupOf(source,endToEnd,bundle,otherHashes,saves);
+                preview.Sandbox=Options.Parse(new[]{"setup",flag}).Sandbox;
+                RejectsBecause(()=>Installer.Setup(preview),"--accept-warning",flag+" setup explains how to accept a version warning");
+                foreach(var command in new[]{"setup","launch"})
+                    Check(Options.Parse(new[]{command,flag,"--accept-warning"}).AcceptWarning,command+" "+flag+" accepts the suggested option");
+            }
             Check(!Directory.Exists(endToEnd),"setup unaccepted warning no destination");
             Directory.CreateDirectory(Path.Combine(source,"BepInEx","plugins")); File.WriteAllText(Path.Combine(source,"BepInEx","plugins","other.dll"),"unsafe source mod");
             File.WriteAllText(Path.Combine(source,"client.config"),"retail config");

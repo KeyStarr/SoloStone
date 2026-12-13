@@ -186,7 +186,7 @@ namespace SoloStone
             var facts=ClientFacts.Read(source);
             var verdict=o.Check(facts);
             if(verdict.Kind==VerdictKind.Block) throw new InvalidOperationException(verdict.Message);
-            if(verdict.Kind==VerdictKind.Warning && !o.AcceptedWarning) throw new InvalidOperationException(verdict.Message+" Confirm the warning to continue.");
+            if(verdict.Kind==VerdictKind.Warning && !o.AcceptedWarning) throw new InvalidOperationException(verdict.Message+(o.Sandbox!=null?LaunchGate.PreviewWarning:" Confirm the warning to continue."));
             var payload=BundlePayload(o.Bundle);
             // The copy gets its own company name in two data files. A source that doesn't hold exactly one old name in each is refused with nothing written.
             string identity=ClientIdentity.SourceProblem(source);
@@ -302,7 +302,11 @@ namespace SoloStone
                     Say(progress,SetupStep.Finish,done);
                     return record;
                 }
-                if(copy==record.Client || committed) {
+                // A crash can leave the final directory in place before install.json is published.
+                // Uninstall requires that record, so sending the player there would loop back to recovery.
+                if(!committed && copy==record.Client)
+                    throw new InvalidOperationException("The interrupted copy failed verification. No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
+                if(committed) {
                     string setup=record.Sandbox==null ? "Then rerun the installer." : "Then run SoloStone.exe setup "+InstallRecord.CommandTarget(root,record.Sandbox)+".";
                     throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall " + InstallRecord.CommandTarget(root,record.Sandbox) + ". Saves stay. "+setup);
                 }

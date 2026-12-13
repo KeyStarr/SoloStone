@@ -116,15 +116,16 @@ namespace SoloStone
     }
     public static class LaunchGate
     {
+        internal const string PreviewWarning = " If you accept this version warning, repeat the command with --accept-warning.";
         static string PathOf(string root) => Path.Combine(root,"state","accepted-warnings.json");
         public static bool Accepted(string root,ClientFacts facts,string release) => (Atomic.TryRead<AcceptedWarnings>(PathOf(root))?.Keys??new List<string>()).Contains(Key(facts,release));
         static string Key(ClientFacts facts,string release) => facts.HashSetId()+"|"+(release??"unknown");
         // Returns the grant's verdict word. A Warning needs explicit acceptance. Any client that is not exactly a tested one backs up saves once per client and release,
         // before the game starts: a block in the plugin comes later and leaves the save tree untouched, and only live play finds changed behaviour.
-        public static string Admit(string root,Verdict verdict,ClientFacts facts,string release,bool acceptedWarning,Action backup) {
+        public static string Admit(string root,Verdict verdict,ClientFacts facts,string release,bool acceptedWarning,Action backup,bool preview=false) {
             if(verdict.Kind==VerdictKind.Block) throw new InvalidOperationException(verdict.Message);
             if(verdict.Kind==VerdictKind.Allow && verdict.Exact) return "allow";
-            if(verdict.Kind==VerdictKind.Warning && !acceptedWarning) throw new InvalidOperationException(verdict.Message+" Confirm the warning to play.");
+            if(verdict.Kind==VerdictKind.Warning && !acceptedWarning) throw new InvalidOperationException(verdict.Message+(preview?PreviewWarning:" Confirm the warning to play."));
             if(!Accepted(root,facts,release)) {
                 backup();
                 var state=Atomic.TryRead<AcceptedWarnings>(PathOf(root))??new AcceptedWarnings();

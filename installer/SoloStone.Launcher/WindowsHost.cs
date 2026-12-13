@@ -189,7 +189,7 @@ namespace SoloStone
                 var facts=ClientFacts.Read(record.Client);
                 var verdict=ClientGate.Evaluate(facts,TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new ReleaseBindingCheck(),IdleFailures(record.Root));
                 var current=record;
-                string grant=LaunchGate.Admit(record.Root,verdict,facts,record.ReleaseVersion,acceptWarning,()=>engine.BackupNow(current));
+                string grant=LaunchGate.Admit(record.Root,verdict,facts,record.ReleaseVersion,acceptWarning,()=>engine.BackupNow(current),preview:sandbox!=null);
                 if(verdict.Kind==VerdictKind.Warning) progress(verdict.Message);
                 Hashes.Verify(record.Client,record.Files);
                 ClientIdentity.Verify(record.Client,record.IdentityFiles); // A copy without its own company name would write the key retail uses.
