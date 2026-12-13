@@ -129,10 +129,11 @@ internal static class NativeHelpUI
             DialogManager dialogs = DialogManager.Get();
             if (dialogs == null) return false;
             return dialogs.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = NativeHelpText.PopupId, m_headerText = NativeHelpText.Header, m_text = NativeHelpText.Body,
+                m_id = NativeHelpText.PopupId, m_headerText = LocalUiText.Get("help.title", NativeHelpText.Header),
+                m_text = LocalUiText.Format("help.body", NativeHelpText.BodyFormat, NativeHelpText.DiscordInvite),
                 m_showAlertIcon = false, m_iconSet = AlertPopup.PopupInfo.IconSet.None,
                 m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
-                m_confirmText = NativeHelpText.DiscordLabel, m_cancelText = NativeStrings.Get("GLOBAL_OKAY", NativeHelpText.CloseLabel), m_keyboardEscIsCancel = true,
+                m_confirmText = LocalUiText.Get("help.discord", NativeHelpText.DiscordLabel), m_cancelText = NativeStrings.Get("GLOBAL_OKAY", NativeHelpText.CloseLabel), m_keyboardEscIsCancel = true,
                 m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) OpenDiscord(); }
             });
         }
@@ -190,7 +191,7 @@ internal static class NativeHelpUI
             if (statsButton != null && statsButton.gameObject.activeSelf) statsButton.gameObject.SetActive(false);
             return;
         }
-        if (homeButton == null) homeButton = Create(bar, gear, "SoloStoneHelpButton", NativeHelpText.ButtonLabel, Show);
+        if (homeButton == null) homeButton = Create(bar, gear, "SoloStoneHelpButton", LocalUiText.Get("help.button", NativeHelpText.ButtonLabel), Show);
         if (!homeButton.gameObject.activeSelf) homeButton.gameObject.SetActive(true);
         Place(bar, gear, homeButton, 0);
         if (statsButton == null) statsButton = Create(bar, gear, NativeStatsScreen.ButtonObject, NativeStatsScreen.ButtonLabel, OpenStats);

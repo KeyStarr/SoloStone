@@ -77,9 +77,17 @@ internal static class NativeLanguageOption
 
     private static string Next() => GameLanguage.Next(settings.Locale, configLocale, installed);
 
+    private static string LanguageName(string locale) => LocalUiText.Get("language.name." + locale, GameLanguage.Name(locale));
+
     internal static void Sync()
     {
-        try { if (button != null && settings != null) button.SetText(GameLanguage.Label(Running, Next())); }
+        try
+        {
+            if (button == null || settings == null) return;
+            string next = Next();
+            string label = LocalUiText.Format(GameLanguage.Id, "Language: {0}", LanguageName(next));
+            button.SetText(next == Running ? label : LocalUiText.Format("options.restart", "{0} (restart)", label));
+        }
         catch (Exception error) { log?.LogWarning("GAME_LANGUAGE_OPTION sync: " + error.Message); }
     }
 
@@ -90,19 +98,22 @@ internal static class NativeLanguageOption
             if (settings == null) return;
             string running = Running, offer = GameLanguage.Offer(Next(), installed);
             var info = new AlertPopup.PopupInfo {
-                m_id = GameLanguage.PopupId, m_headerText = GameLanguage.Header, m_showAlertIcon = false, m_keyboardEscIsCancel = true
+                m_id = GameLanguage.PopupId, m_headerText = LocalUiText.Get("language.title", GameLanguage.Header), m_showAlertIcon = false, m_keyboardEscIsCancel = true
             };
             if (offer == null)
             {
-                info.m_text = GameLanguage.OnlyBody(installed);
+                string available = installed == null || installed.Count == 0
+                    ? LocalUiText.Get("language.none", GameLanguage.NoFiles)
+                    : LocalUiText.Format("language.only", GameLanguage.OnlyFormat, LanguageName(installed[0]));
+                info.m_text = LocalUiText.Format("language.install", GameLanguage.InstallFormat, available);
                 info.m_responseDisplay = AlertPopup.ResponseDisplay.OK;
                 info.m_okText = GameStrings.Get("GLOBAL_OKAY");
             }
             else
             {
-                info.m_text = GameLanguage.SwitchBody(running, offer);
+                info.m_text = LocalUiText.Format("language.offer", GameLanguage.SwitchFormat, LanguageName(offer), LanguageName(running));
                 info.m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL;
-                info.m_confirmText = GameLanguage.SwitchLabel; info.m_cancelText = NativeStrings.Get("GLOBAL_CANCEL", GameLanguage.CancelLabel).ToUpperInvariant();
+                info.m_confirmText = LocalUiText.Get("language.switch", GameLanguage.SwitchLabel); info.m_cancelText = NativeStrings.Get("GLOBAL_CANCEL", GameLanguage.CancelLabel).ToUpperInvariant();
                 info.m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) Choose(offer); };
             }
             DialogManager.Get()?.ShowUniquePopup(info);

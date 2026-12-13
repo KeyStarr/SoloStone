@@ -66,10 +66,24 @@ internal static class LocalUiTextChecks
                 && SaveMenuText.Unavailable("options unreadable").Contains("无法读取设置文件"), "localized unavailable rows");
             check(SaveMenuText.Notice("save-missing", name, false, "", "").Contains("存档文件缺失")
                 && SaveMenuText.Notice("save-missing", name, true, "", "").Contains("移除"), "missing and removed saves are distinct");
+            check(LocalUiText.Get("options.solostone", "") == "SoloStone 设置" && LocalUiText.Get("options.tracker", "") == "记牌器设置"
+                && LocalUiText.Get("options.deck-inference", "").Contains("\n") && LocalUiText.Get("options.countdown", "").Contains("\n"),
+                "Chinese options titles and two-line labels");
+            check(LocalUiText.Format("options.pace", "", LocalUiText.Get("pace.name.standard-2x", "")) == "成长速度：标准"
+                && LocalUiText.Format("options.difficulty", "", SaveMenuText.Level("hard")) == "对手难度：困难"
+                && LocalUiText.Format("options.language", "", LocalUiText.Get("language.name.zhCN", "")) == "语言：简体中文"
+                && LocalUiText.Format("options.restart", "", LocalUiText.Format("options.ui-mode", "", LocalUiText.Get("options.ui-mode.Phone", ""))) == "界面模式：手机（重启生效）",
+                "Chinese options values, including a pending restart");
+            check(LocalUiText.Get("options.tracker.enable-all", "") == "全部开启" && LocalUiText.Get("options.tracker.disable-all", "") == "全部关闭",
+                "Chinese tracker master switch");
+            check(LocalUiText.Get("help.discord", "") == "加入 Discord" && LocalUiText.Format("help.body", "", "invite").Contains("Discord：invite\n\n"),
+                "Chinese Help preserves the supplied invite");
             check(LocalUiText.Get("future.key", "fallback") == "fallback", "unknown key fallback");
             foreach (var id in new[] { "frFR", null, "enUS" })
             {
                 locale = id;
+                check(LocalUiText.Get("options.tracker", "") == "Tracker Options" && LocalUiText.Format("options.difficulty", "", SaveMenuText.Level("hard")) == "NPC Difficulty: Hard"
+                    && LocalUiText.Format("help.body", "", "invite").Contains("Discord: invite"), "English options and Help fallback");
                 check(LocalUiText.Get("menu.change-profile", "") == "Change Profile" && LocalUiText.Get("menu.report-issue", "") == "Report Issue",
                     "English game menu fallback");
                 check(LocalUiText.Get("save.cosmetics", "") == "All cosmetics" && SaveMenuText.Level("medium") == "Medium"

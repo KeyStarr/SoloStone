@@ -94,14 +94,17 @@ internal static class GameLanguage
     internal const string Header = "Language", SwitchLabel = "SWITCH", CancelLabel = "CANCEL";
     internal static string Label(string running, string next) => "Language: " + Name(next) + (next == running ? "" : " (restart)");
 
-    internal static string SwitchBody(string running, string offer) =>
-        "Play in " + Name(offer) + "? It applies the next time you start SoloStone; " + Name(running) + " stays until then. "
-        + "Menus only SoloStone has stay in English.";
+    internal const string SwitchFormat = "Play in {0}? It applies the next time you start SoloStone. Until then, the game stays in {1}. "
+        + "Some SoloStone menus may still appear in English.";
+    internal const string NoFiles = "This copy of the game has no language files SoloStone can check.";
+    internal const string OnlyFormat = "This copy of the game has {0} only.";
+    internal const string InstallFormat = "{0} To add a language, choose it as Hearthstone's text language in Battle.net and let it download, "
+        + "then uninstall SoloStone and install it again (your saves stay). Options then offers every language the new copy has.";
 
-    internal static string OnlyBody(IList<string> installed) =>
-        "This copy of the game has " + (installed == null || installed.Count == 0 ? "no language files SoloStone can check" : Name(installed[0]) + " only") + ". "
-        + "To add a language, choose it as Hearthstone's text language in Battle.net and let it download, then uninstall SoloStone "
-        + "and install it again (your saves stay). Options then offers every language the new copy has.";
+    internal static string SwitchBody(string running, string offer) => string.Format(SwitchFormat, Name(offer), Name(running));
+
+    internal static string OnlyBody(IList<string> installed) => string.Format(InstallFormat,
+        installed == null || installed.Count == 0 ? NoFiles : string.Format(OnlyFormat, Name(installed[0])));
 
     internal static string DialogButtonId(string popupId, string button) =>
         popupId != PopupId ? null : button == "confirm" ? ConfirmId : button == "cancel" ? CancelId : button == "okay" ? OkId : null;
