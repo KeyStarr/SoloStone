@@ -121,7 +121,9 @@ internal static partial class NativeArena
         Patch(harmony, typeof(DraftDisplay), "OnEditDeckButtonReleased", nameof(ConfirmDeckEdit));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
         Patch(harmony, typeof(DraftManager), "IsRedraftOnLossEnabled", nameof(RedraftEnabled));
+        Patch(harmony, typeof(DraftManager), "PromptToDisablePremium", nameof(BeforePremiumPrompt));
         Patch(harmony, typeof(DraftManager), "OnDraftRemovePremiumsResponse", nameof(RemoveEditingPremiums));
+        Patch(harmony, typeof(BnetBar), "HandleEscapeKey", nameof(BeforeArenaMenuEscape));
         foreach (var slot in new[] { "m_currentSlot", "m_currentUndergroundSlot" })
             if (AccessTools.Field(typeof(DraftManager), slot)?.FieldType != typeof(int))
                 throw new MissingFieldException(typeof(DraftManager).FullName, slot);
@@ -253,11 +255,11 @@ internal static partial class NativeArena
             finally { delivering = null; if (reply.Mutating) mutationPending = false; }
         }
     }
-    private static void Queue(int id, string accessor, object payload, bool display = true, bool completesEdit = false)
+    private static void Queue(int id, string accessor, object payload, bool display = true, bool completesMutation = false)
     {
         replies.Enqueue(new Reply { Id = id, Accessor = accessor, Payload = payload, Frame = Time.frameCount, Born = Time.realtimeSinceStartup,
             Service = ArenaServiceRegistry.Current, Display = display,
-            Mutating = mutationPending && (completesEdit || id == BeginId || id == ChosenId || id == RetiredId || id == AckId || id == PremiumsId) });
+            Mutating = mutationPending && (completesMutation || id == BeginId || id == ChosenId || id == RetiredId || id == AckId || id == PremiumsId) });
     }
     private static bool Result<T>(string accessor, ref T result)
     {
@@ -331,11 +333,11 @@ internal static partial class NativeArena
         Queue(SessionResponseId, "GetArenaSessionResponse", BuildSession(Read()), false);
         return false;
     }
-    private static void QueueContents(ArenaView view, bool completesEdit = false)
+    private static void QueueContents(ArenaView view, bool completesMutation = false)
     {
         if (view.Phase == ArenaPhase.None)
             Queue(ErrorId, "GetDraftError", new DraftError { ErrorCode_ = DraftError.ErrorCode.DE_NOT_IN_DRAFT });
-        else Queue(ContentsId, "GetDraftChoicesAndContents", BuildContents(view), completesEdit: completesEdit);
+        else Queue(ContentsId, "GetDraftChoicesAndContents", BuildContents(view), completesMutation: completesMutation);
     }
     private static bool ContentsRequest(bool __0)
     {
@@ -434,6 +436,18 @@ internal static partial class NativeArena
         if (view != null) Queue(AckId, "GetRewardsAckDraftID", DeckIdFor(before), false);
         return false;
     }
+    // The phone tray can prompt on the same release that DraftDisplay uses to remove a card.
+    private static bool BeforePremiumPrompt() => !InDraft || Read().Phase != ArenaPhase.Editing;
+
+    private static bool BeforeArenaMenuEscape(ref bool __result, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!NativeArenaMenu.IsOpen) return true;
+        NativeArenaMenu.Close();
+        __result = true;
+        return false;
+    }
+
     private static bool PremiumsRequest()
     {
         if (!Offline) return true;
@@ -441,8 +455,9 @@ internal static partial class NativeArena
         var view = Mutate(service => service.DisablePremiums(), refreshOnError: false);
         if (view != null)
         {
-            Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(view));
-            if (view.Phase == ArenaPhase.Redrafting) QueueContents(view);
+            // In 37.0 only the contents reply rebuilds both Underground decks and refreshes choices.
+            if (view.Phase == ArenaPhase.Redrafting) QueueContents(view, completesMutation: true);
+            else Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(view));
         }
         return false;
     }
@@ -543,7 +558,7 @@ internal static partial class NativeArena
         var deck = new PegasusUtil.DeckContents { DeckId = DeckIdFor(view) };
         foreach (var group in DeckRows(view.Deck, view.DeckPremiums))
             deck.Cards.Add(new DeckCardData { Def = new PegasusShared.CardDef { Asset = GameUtils.TranslateCardIdToDbId(group.Key.Id), Premium = group.Key.Premium }, Qty = group.Count() });
-        Queue(SaveId, "GetSaveArenaDeckResponse", new SaveArenaDeckResponse { Decks = deck }, completesEdit: completesEdit);
+        Queue(SaveId, "GetSaveArenaDeckResponse", new SaveArenaDeckResponse { Decks = deck }, completesMutation: completesEdit);
     }
 
     private static bool RedraftRequest(bool __0 = false)
@@ -552,7 +567,7 @@ internal static partial class NativeArena
         if (disabled) return Inert();
         if (!__0 || !IsUnderground || !(Service() is IArenaRedraft)) { Refuse("No redraft is due."); return false; }
         var view = Mutate(service => ((IArenaRedraft)service).BeginRedraft());
-        if (view != null) QueueContents(view, completesEdit: true);
+        if (view != null) QueueContents(view, completesMutation: true);
         return false;
     }
 

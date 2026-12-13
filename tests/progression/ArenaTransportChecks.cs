@@ -105,6 +105,7 @@ internal static partial class NativeArena
             Check(reserveId != 0 && reserveId != DeckId, "redraft deck has an independent id");
             for (int slot = 0; slot < 5; slot++) {
                 ChoiceRequest(reserveId, slot, 1, 1, true, true, new List<int>()); Tick();
+                if (slot == 0) CheckRedraftPremiumRefresh(profile);
             }
             var view = service.View();
             Check(choices == 5 && view.Phase == ArenaPhase.Editing && view.Reserve.Count == 5, "native editing phase");
@@ -114,9 +115,22 @@ internal static partial class NativeArena
                 "resumed tray has the Golden redraft copy");
             var deck = new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK,
                 Cards = view.Deck.Zip(view.DeckPremiums).Skip(1).Select(copy => new LocalDeckCard { Id = copy.First, Premium = copy.Second }).ToList() };
+            var goldenCopy = new LocalDeckCard { Id = golden, Premium = 1 };
+            deck.Cards.Add(goldenCopy);
+            // Mirror the two native tile-release listeners. Only the prompt is gated by our prefix.
+            int prompts = 0;
+            if (BeforePremiumPrompt()) prompts++;
+            Check(deck.Cards.Remove(goldenCopy), "the separate DraftDisplay listener removes the Golden copy");
             ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
-            Check(saves == 0 && service.View().Phase == ArenaPhase.Editing, "partial edits stay local");
-            deck.Cards.Add(new LocalDeckCard { Id = golden, Premium = 1 });
+            Check(prompts == 0 && deck.Cards.Count == 29 && saves == 0 && service.View().Phase == ArenaPhase.Editing,
+                "editing tile release removes the card without a premium prompt and keeps the partial edit local");
+            NativeUIProbe.Active = false;
+            Check(BeforePremiumPrompt(), "retail remains free to show the premium prompt");
+            NativeUIProbe.Active = true;
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            Check(BeforePremiumPrompt(), "a saved edit does not suppress prompts outside DRAFT");
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            deck.Cards.Add(goldenCopy);
             CheckRemoveEditingPremiums(profile, deck);
             DraftManager.EditedDeck = deck;
             Check(ConfirmDeckEdit(29, 30) && service.View().Phase == ArenaPhase.Editing,
@@ -145,6 +159,7 @@ internal static partial class NativeArena
                 && service.View().Reserve.Zip(service.View().ReservePremiums).Contains((golden, 1)),
                 "delta deletes the Golden copy and preserves cards absent from the payload");
             CheckUndergroundBack(ArenaPhase.Ready);
+            Check(BeforePremiumPrompt(), "the ready deck can still prompt to remove premiums");
             RatingRequest(); Tick();
         } finally {
             DraftManager.EditedDeck = null;
@@ -168,6 +183,44 @@ internal static partial class NativeArena
             "phone Back leaves " + phase + " in one tap and keeps the run for resuming");
         ArenaLandingPageManager.Current = null;
         NativeUIProbe.Navigated = null;
+    }
+
+    private static void CheckRedraftPremiumRefresh(LocalProfile profile)
+    {
+        string path = profile.FilePath + ".premium-redraft.xml";
+        File.Copy(profile.FilePath, path);
+        using var fork = new LocalProfile(path, new ProfileOptions { InfiniteGold = true });
+        var service = new ArenaService(fork, () => true, ArenaMode.Underground);
+        var previousService = ArenaServiceRegistry.Current;
+        var previousReceive = Network.Receive;
+        int delivered = 0;
+        try {
+            ArenaServiceRegistry.Current = service;
+            var before = service.View();
+            Check(BeforePremiumPrompt() && before.Phase == ArenaPhase.Redrafting
+                && before.CurrentRedraftPremiums.SequenceEqual(new[] { 1 }), "redrafting allows the premium prompt with a Golden reserve card");
+            Network.Receive = id => {
+                Network.DraftChoicesAndContents contents = null;
+                Check(id == ContentsId && !ContentsReply(ref contents) && delivering.Consumed && mutationPending
+                    && Options.PremiumsDisabled, "single contents reply handles the pending premium mutation");
+                Check(contents.DeckInfo.Cards.Sum(card => card.Count) == 30
+                    && contents.RedraftDeckInfo.Cards.Sum(card => card.Count) == 1
+                    && contents.DeckInfo.Cards.Concat(contents.RedraftDeckInfo.Cards).All(card => card.Premium == TAG_PREMIUM.NORMAL)
+                    && contents.Choices.Select(choice => choice.CardDef.Name).SequenceEqual(before.Offers)
+                    && contents.Choices.All(choice => choice.CardDef.Premium == TAG_PREMIUM.NORMAL),
+                    "contents refreshes both decks and keeps the current choices at Normal");
+                delivered++;
+            };
+            Check(!PremiumsRequest() && replies.Count == 1 && replies.Peek().Mutating && mutationPending,
+                "redraft premium opt-out queues exactly one mutating reply");
+            Time.frameCount++; Update();
+            Check(delivered == 1 && replies.Count == 0 && !mutationPending && service.View().PremiumsDisabled,
+                "delivery clears the mutation and persists the opt-out");
+        } finally {
+            Options.PremiumsDisabled = false;
+            Network.Receive = previousReceive;
+            ArenaServiceRegistry.Current = previousService;
+        }
     }
 
     private static void CheckRemoveEditingPremiums(LocalProfile profile, CollectionDeck liveDeck)

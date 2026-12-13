@@ -77,6 +77,7 @@ internal static partial class NativeArena
         var heroReply = (Network.DraftChosen)received.Last().Payload;
         Check(stub.View().HeroCardId == "HERO_08" && stub.View().Slot == 1 && heroReply.ChosenCard.CardDef.Premium == TAG_PREMIUM.NORMAL
             && heroReply.NextChoices.Count == 3 && heroReply.SlotType == DraftSlotType.DRAFT_SLOT_CARD, "one-based native hero index maps to zero-based service and normal premium");
+        Check(stub.View().Phase == ArenaPhase.Drafting && BeforePremiumPrompt(), "normal drafting can still prompt to remove premiums");
         ContentsRequest(false); Tick();
         var firstContents = (Network.DraftChoicesAndContents)received.Last().Payload;
         Check(firstContents.MaxSlot == 27 && firstContents.Slot == 1 && firstContents.Choices.Count == 3, "first pick uses 27 native slots");
@@ -195,7 +196,14 @@ internal static partial class NativeArena
             Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens + 1
                 && NativeArenaMenu.OpenedProfile == profile, "Switch Modes release opens the picker without animation");
             Check(!Underground() && NativeArenaMenu.Opens == opens + 1, "retail fallback cannot reopen the picker");
-            NativeArenaMenu.Close();
+            bool handled = true;
+            Check(!BeforeArenaMenuEscape(ref handled, false) && handled && NativeArenaMenu.IsOpen,
+                "Arena picker respects an Escape already consumed by another prefix");
+            handled = false;
+            Check(!BeforeArenaMenuEscape(ref handled, true) && handled && !NativeArenaMenu.IsOpen,
+                "Escape closes the Arena picker and skips BnetBar.HandleEscapeKey");
+            handled = false;
+            Check(BeforeArenaMenuEscape(ref handled, true) && !handled, "Escape passes through when the Arena picker is closed");
             toggle.Press();
             toggle.Active = false;
             toggle.Release();

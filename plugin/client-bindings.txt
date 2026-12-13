@@ -1541,6 +1541,8 @@ M	Assembly-CSharp	DraftManager	OnBegin	*
 M	Assembly-CSharp	DraftManager	OnDraftRemovePremiumsResponse	*
 M	Assembly-CSharp	DraftManager	OnLoggedIn	*
 M	Assembly-CSharp	DraftManager	OnLoggedIn	System.Void()
+M	Assembly-CSharp	DraftManager	PromptToDisablePremium	()
+M	Assembly-CSharp	DraftManager	PromptToDisablePremium	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	System.Void(System.Boolean)
 M	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*

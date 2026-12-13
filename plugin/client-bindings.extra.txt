@@ -185,6 +185,7 @@ row F DraftDisplay m_deckCount System.Int32 # Preserve the native revert prompt 
 row F DraftDisplay m_maxDeckCount System.Int32 # Preserve the native revert prompt for incomplete Arena edits
 row M DraftManager SetUndergroundState # Arena prefix target selected through the shared Patch helper
 row M DraftManager IsRedraftOnLossEnabled () # Offline Underground exposes redrafting after a loss
+row M DraftManager PromptToDisablePremium () # Keep the phone tray premium prompt out of Underground editing
 row F DraftManager m_baseUndergroundRedraftDeck CollectionDeck # Harmony-injected revert copy for the Underground editor
 row M DraftManager GetDraftPremium (System.String,System.Int32,System.Int32) # Arena prefix target selected through the shared Patch helper
 row M DraftManager HasAlreadySeenPhaseMessage # Arena prefix target selected through the shared Patch helper

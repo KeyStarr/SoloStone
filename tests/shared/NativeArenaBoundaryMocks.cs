@@ -34,6 +34,7 @@ internal static class NativeArenaMenu
 {
     internal static LocalProfile OpenedProfile;
     internal static int Opens;
+    internal static bool IsOpen => OpenedProfile != null;
     internal static void Open(LocalProfile profile) { OpenedProfile = profile; Opens++; }
     internal static void Close() => OpenedProfile = null;
     internal static IArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>

@@ -191,10 +191,11 @@ internal sealed class NativeArenaMenu : ButtonListMenu
     private readonly List<UIBButton> rows = new List<UIBButton>();
     private readonly Dictionary<PegUIElement, string> controls = new Dictionary<PegUIElement, string>();
     private bool shown;
+    internal static bool IsOpen => active != null && active.shown;
 
     internal static IEnumerable<KeyValuePair<PegUIElement, string>> Controls
     {
-        get { if (active != null && active.shown) foreach (var item in active.controls) yield return item; }
+        get { if (IsOpen) foreach (var item in active.controls) yield return item; }
     }
 
     protected override void Awake() { m_showAnimation = false; base.Awake(); Hide(); }
