@@ -63,7 +63,10 @@ namespace SabberStoneCore.Model.Snapshots
             .Concat(new[] { typeof(Kettle.PowerHistoryCthunRitual) })
             // The deck-reveal task is a SimpleTasks namespace type, so it must ride as an extension: a sorted-table
             // entry would renumber every published definition type ID after it.
-            .Concat(new[] { typeof(Tasks.SimpleTasks.RevealStackTask) }).ToArray();
+            .Concat(new[] { typeof(Tasks.SimpleTasks.RevealStackTask) })
+            // The #481 ban-pool helper lives in the discovered Model namespace: append it (and its Groups enum) so
+            // historical definition type IDs keep their numbers and pinned definitions keep decoding.
+            .Concat(new[] { typeof(GenerationBans), typeof(GenerationBans.Groups) }).ToArray();
         private static readonly string[] Namespaces = {
             "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
             "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",
