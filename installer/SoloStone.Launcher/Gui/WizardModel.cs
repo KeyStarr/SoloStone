@@ -70,7 +70,7 @@ namespace SoloStone
         public string Message { get; private set; } = "";
         public bool CopyMayExist { get; private set; }
         public bool AppContainer { get; private set; }
-        public bool CanChangeProtection => CanRetry && Rows[4].State == RowState.Failed && !CopyMayExist;
+        public bool CanChangeProtection => CanRetry && (CopyMayExist || Rows[4].State == RowState.Failed);
         public void ChooseProtection(bool appContainer) {
             if (Page != WizardPage.Review && !CanChangeProtection) return;
             AppContainer = appContainer;

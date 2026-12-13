@@ -59,7 +59,7 @@ namespace SoloStone
             AcceptButton = next; CancelButton = null;
             Wire();
             if (startState == InstallState.Pending)
-                model.StartRecovery("An earlier setup stopped before it finished. Try again to finish it, or remove the partial copy and start over.", startState);
+                model.StartRecovery("Setup was interrupted. Choose Try again for Windows Firewall or Use AppContainer (Beta) to finish without administrator approval.", startState);
             FormClosing += OnClosing;
             Shown += (s, e) => { TopMost = true; BringToFront(); Activate(); TopMost = false; AttachHooks(); Render(); };
             Render();

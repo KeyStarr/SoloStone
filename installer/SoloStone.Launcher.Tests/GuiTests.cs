@@ -396,6 +396,18 @@ static partial class Program
         Check(m.Message.Contains(longPath), "long messages are kept whole");
         m = Wizard(new FakeWizardOps()); m.StartRecovery("An earlier setup stopped half-way.", InstallState.Pending);
         Check(m.Page == WizardPage.Run && m.Phase == RunPhase.Failed && m.CanRetry && m.CanRemovePartial, "the launcher can open the wizard in recovery");
+        foreach (bool appContainer in new[] { false, true }) {
+            ops = new FakeWizardOps { Current = InstallState.Pending };
+            m = Wizard(ops);
+            m.StartRecovery("Setup stopped", InstallState.Pending);
+            Check(m.CanChangeProtection && !m.AppContainer, "reopened setup offers both modes before recovery");
+            if (appContainer) m.ChooseProtection(true);
+            Check(!ops.Writes.Any(), "selecting how to resume does not publish an unverified mode");
+            new WizardRunner(m, ops, Inline).Run(m.Args(), CancellationToken.None);
+            Check(m.Phase == RunPhase.Done && !m.CanChangeProtection && ops.Calls.Contains("Recover")
+                && !ops.Calls.Contains("Setup") && ops.Calls.Contains("ApplyAppContainer") == appContainer
+                && ops.Calls.Contains("ApplyFirewall") != appContainer, "recovery uses only the chosen protection");
+        }
         // Install record states pick the path.
         ops = new FakeWizardOps(); ops.Current = InstallState.Committed;
         m = AtReview(ops); m.Next(); new WizardRunner(m, ops, Inline).Run(m.Args(), CancellationToken.None);

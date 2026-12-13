@@ -158,6 +158,14 @@ static partial class Program
             File.Move(pendingRecord,completeRecord);
             CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
             Installer.Uninstall(location,Array.Empty<string>());
+            // Before a stage exists, changed source bytes cannot be fixed by retrying the same recovery.
+            installed.Files[installed.Files.Keys.First()]=new string('F',64);
+            Json.Save(pendingRecord,installed);
+            CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
+            RejectsBecause(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),
+                "setup "+flag+" --source "+FirewallPlan.Quote(installed.Source),"changed source gets a fresh setup command");
+            Installer.RemovePartial(location,Array.Empty<string>());
+            Check(!File.Exists(pendingRecord) && File.ReadAllText(save)=="progress","partial preview reset keeps saves");
             string interrupted=Path.Combine(location,"install.pending.json.tmp");
             File.WriteAllText(interrupted,"partial record");
             foreach(string command in new[]{"setup","recover","uninstall"}) {

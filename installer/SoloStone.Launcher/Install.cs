@@ -318,7 +318,13 @@ namespace SoloStone
                 Say(progress,SetupStep.Finish,done);
                 return result;
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
-                throw new InvalidOperationException("Recovery stopped; files and saves were preserved. " + RecoveryStep(root,record.Sandbox),error);
+                if(record.Sandbox!=null && !Exists(record.Client) && !Exists(stage)) {
+                    string mode=InstallRecord.CommandTarget(root,record.Sandbox);
+                    throw new InvalidOperationException("Recovery could not rebuild the preview. Check the original Hearthstone and launcher files. "
+                        + "If the originals changed, run SoloStone.exe uninstall "+mode+" to clear the partial setup. Saves stay. "
+                        + "Then run SoloStone.exe setup "+mode+" --source "+FirewallPlan.Quote(record.Source)+".",error);
+                }
+                throw new InvalidOperationException("Recovery stopped. Saves were preserved. " + RecoveryStep(root,record.Sandbox),error);
             }
         }
         // Wizard's "Remove partial copy": only an uncommitted record and a stage carrying its marker.

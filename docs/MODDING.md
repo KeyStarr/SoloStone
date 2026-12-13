@@ -47,6 +47,10 @@ If setup was interrupted, run `.\SoloStone.exe recover --modded`. If the launche
 the folder, first back up `saves` and `Custom` if present. Run setup again, then copy your saves back
 before playing. Keep the old folder until you have checked your progress.
 
+If Hearthstone updated during setup and recovery says it cannot rebuild the preview, run
+`.\SoloStone.exe uninstall --modded` to clear the partial setup, then repeat setup with the current
+Hearthstone folder. This keeps your saves.
+
 To remove the modded copy, close the game and move your plugins out of `Custom` first. Run
 `.\SoloStone.exe uninstall --modded`. This removes the game copy and keeps its saves and reports.
 

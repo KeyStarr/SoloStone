@@ -84,8 +84,9 @@ Run SoloStone without administrator privileges for AppContainer. It needs local 
 filtering services. SoloStone checks that Windows can start the game with no network permissions before saving the
 choice. If a check fails, you can retry or choose the other option. SoloStone never falls back to an unprotected launch.
 
-If setup stops, use **Try again** or **Open log**. If an incomplete copy remains, you may also see
-**Remove partial copy**. The setup log is in
+If setup stops, use **Try again** or **Open log**. When you reopen setup with an incomplete copy,
+choose **Try again** for Windows Firewall or **Use AppContainer (Beta)** to finish without an
+administrator prompt. To start over, choose **Remove partial copy**. The setup log is in
 `%LOCALAPPDATA%\SoloStone\reports\installer.log`.
 
 If a tracker changes or deletes the copy's `client.config`, the Windows launcher restores the verified file
