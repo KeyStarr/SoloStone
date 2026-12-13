@@ -53,6 +53,10 @@ static partial class Program
         Check(removed == 1 && !File.Exists(path) && OfflineProtection.Selected(record),
             "owner removes the grant once without changing the saved mode");
 
+        SandboxAccessReceipt.Begin(record, owner, saves);
+        Recover(owner, saves);
+        Check(removed == 2 && !File.Exists(path), "save switch can grant access again for the next game");
+
         var changed = InstallRecord.Load(root);
         changed.ClientPath += "-other";
         SandboxAccessReceipt.Begin(changed, owner, saves);
@@ -62,7 +66,7 @@ static partial class Program
         changed.InstallId = Guid.NewGuid().ToString("N");
         SandboxAccessReceipt.Begin(changed, owner, saves);
         Refuses(() => Recover(owner, saves), "different installation cannot clear access");
-        Check(removed == 1 && File.Exists(path), "wrong installation leaves access pending");
+        Check(removed == 2 && File.Exists(path), "wrong installation leaves access pending");
         File.Delete(path);
     }
 

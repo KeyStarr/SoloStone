@@ -267,6 +267,8 @@ namespace SoloStone
                         string request=Path.Combine(saves,"profile-switch.xml");
                         token=Relaunch.Read(request,run,started,out target);
                         if(!used.Add(token)) throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
+                        // The next game needs a fresh grant even for the same installation.
+                        if (sandbox == null && isolated) WindowsSandbox.Recover(record.Root);
                         previous=run; continue;
                     }
                     if(client.ExitCode!=0) throw new InvalidOperationException(ExitMessage(client.ExitCode,reports,run,record,isolated));

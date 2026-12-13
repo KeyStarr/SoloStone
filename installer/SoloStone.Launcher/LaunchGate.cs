@@ -85,8 +85,7 @@ namespace SoloStone
             var bytes = Fingerprint(record, accountSid, saves);
             string path = PathOf(record.Root);
             Safety.NoLinks(path);
-            // The installation lease lives in per-user temp. Publish without
-            // replacing another account's receipt, even on simultaneous starts.
+            // Never replace an unresolved grant, even after an interrupted launch.
             string temp = path + "." + Guid.NewGuid().ToString("N");
             Atomic.Write(temp, bytes);
             try { File.Move(temp, path); }
@@ -103,7 +102,7 @@ namespace SoloStone
             using (var reader = new BinaryReader(stream)) {
                 var record = InstallRecord.Load(root);
                 var expected = Fingerprint(record, accountSid, saves);
-                if (stream.Length != expected.Length || !reader.ReadBytes(expected.Length).SequenceEqual(expected))
+                if (stream.Length != expected.Length || !Enumerable.SequenceEqual(reader.ReadBytes(expected.Length), expected))
                     throw new InvalidOperationException("Reopen SoloStone with the original Windows account, game folder and save folder.");
                 remove(record);
             }

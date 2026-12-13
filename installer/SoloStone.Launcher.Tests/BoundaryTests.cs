@@ -71,6 +71,11 @@ static partial class Program
         Check(runtime.Contains("SandboxIdentity.VerifySelf(id)") && runtime.Contains("install.Sandbox!=null")
             && runtime.Contains("SandboxIdentity.CheckCopy("),"plugin checks the container and rejects ordinary launch of a preview");
         Check(launch.Contains("client.ExitCode==46") && launch.Contains("Relaunch.Read(request,run,started,out target)"),"exit-46 relaunch intact");
+        int switchExit=launch.IndexOf("client.ExitCode==46",StringComparison.Ordinal);
+        int nextGame=launch.IndexOf("continue;",switchExit,StringComparison.Ordinal);
+        Check(nextGame>switchExit && launch.Substring(switchExit,nextGame-switchExit)
+            .Contains("if (sandbox == null && isolated) WindowsSandbox.Recover(record.Root)"),
+            "save switch releases the standard AppContainer grant before relaunch");
         Check(launch.Contains("engine.ReportHealth(HealthOutcome.Confirmed,null)") && launch.Contains("Health.Classify(false,timedOut"),"launch reports update health");
         // Test hook cannot reach a release build.
         string client=Source("UpdateClient.cs"), clean=StripHooks(client);
