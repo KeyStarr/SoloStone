@@ -13,9 +13,11 @@ namespace SabberStoneCore.CardSets.Client.Core2026
         internal const int DbfId = 69545;
         internal static void Configure(Card card)
         {
-            // Rules: https://hearthstone.wiki.gg/wiki/Discover — discovering from deck draws the chosen card.
-            // Use real entities and the indexed draw primitive to retain buffs and fire on-draw effects.
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
+            card.Power = new Power { PowerTask = DiscoverFromDeck };
+        }
+
+        // Use the real deck actors to retain buffs and fire on-draw effects.
+        internal static readonly CustomTask DiscoverFromDeck = new CustomTask((g, c, s, t, stack) => {
                 var remaining = c.DeckZone.ToList();
                 var picks = new List<int>();
                 while (remaining.Count > 0 && picks.Count < 3)
@@ -27,10 +29,8 @@ namespace SabberStoneCore.CardSets.Client.Core2026
                 if (picks.Count > 0)
                 {
                     Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.STACK, picks);
-                    c.Choice.AfterChooseTask = new CustomTask((game, player, source, chosen, _) =>
-                        Generic.Draw(player, player.DeckZone.ToList().IndexOf(chosen)));
+                    c.Choice.AfterChooseTask = new DrawStackTask();
                 }
-            }) };
-        }
+        });
     }
 }

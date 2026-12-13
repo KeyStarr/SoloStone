@@ -56,7 +56,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 			controller.SetasideZone.Add(controller.Hero.HeroPower);
 			controller.Hero.HeroPower = power;
-            Actions.BasicHeroPowerRules.ActivatePassive(power);
+			Actions.BasicHeroPowerRules.EnrollPowerAuras(controller, power);
             CardSets.Client.Sets.MugZee.Refresh(controller);
 
 			return TaskState.COMPLETE;

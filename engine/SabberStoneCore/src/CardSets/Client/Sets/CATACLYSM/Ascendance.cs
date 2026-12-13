@@ -30,6 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 {
                     if (minion.Zone != c.BoardZone || minion.IsDead) continue;
                     var original = minion.Card;
+                    int originalFactor = HeraldRules.SoldierFactor(minion);
                     int cost = minion.Cost;
                     work.Number = cost >= 10 ? cost : cost + 1;
                     // D2: offline-empty exact tiers do nothing, never substitute a nearby tier.
@@ -44,6 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_567e"), (IPlayable)s, result, original.AssetId, entityId: stored.Id);
                     var ascended = result.AppliedEnchantments.Last(e => e.Card.Id == "CATA_567e");
                     ascended.CapturedCard = original;
+                    HeraldRules.CaptureFactor(ascended, originalFactor);
                     PayloadRules.Bind(ascended, 1, stored, PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowAll);
                 }
             }) };

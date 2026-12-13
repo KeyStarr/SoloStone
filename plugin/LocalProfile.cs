@@ -124,6 +124,9 @@ public sealed class LocalMatchRecord
     public bool ShouldSerializeArenaMode() => ArenaRunId != null && ArenaMode != ArenaMode.Legacy;
     public string ArenaRunId;
     public int ArenaWins, ArenaLosses;
+    public string ArenaPlayableRedraftCardId;
+    public bool ArenaOrphaned;
+    public bool ShouldSerializeArenaOrphaned() => ArenaOrphaned;
     public bool ShouldSerializeArenaRunId() => ArenaRunId != null;
     public bool ShouldSerializeArenaWins() => ArenaRunId != null && Result != null;
     public bool ShouldSerializeArenaLosses() => ArenaRunId != null && Result != null;
@@ -249,10 +252,10 @@ public sealed class LocalProfileData
     public bool ShouldSerializeClassicArenaRun() => ClassicArenaRun != null;
     public ArenaRun UndergroundArenaRun;
     public bool ShouldSerializeUndergroundArenaRun() => UndergroundArenaRun != null;
-    public double UndergroundArenaRating = 1250;
-    public bool ShouldSerializeUndergroundArenaRating() => UndergroundArenaRating != 1250;
-    public double RegularArenaRating = 1250;
-    public bool ShouldSerializeRegularArenaRating() => RegularArenaRating != 1250;
+    public double UndergroundArenaRating = ArenaRules.UndergroundStartingRating;
+    public bool ShouldSerializeUndergroundArenaRating() => UndergroundArenaRating != ArenaRules.UndergroundStartingRating;
+    public double RegularArenaRating = ArenaRules.RegularStartingRating;
+    public bool ShouldSerializeRegularArenaRating() => RegularArenaRating != ArenaRules.RegularStartingRating;
     public int RegularArenaLifetimeWins;
     public bool ShouldSerializeRegularArenaLifetimeWins() => RegularArenaLifetimeWins != 0;
 
@@ -357,6 +360,13 @@ public sealed class LocalProfileData
     public LocalLegendDeck ClassicLegendDeck;
     public double? ClassicCasualRating;
     [XmlIgnore] public bool ClassicCasualRatingSpecified { get => ClassicCasualRating.HasValue; set { } }
+    public LocalLadderState WildLadderState;
+    public int WildLadderRuleVersion;
+    public bool ShouldSerializeWildLadderRuleVersion() => WildLadderRuleVersion != 0;
+    public LocalLadderCalibration WildLadderCalibration;
+    public LocalLegendDeck WildLegendDeck;
+    public double? WildCasualRating;
+    [XmlIgnore] public bool WildCasualRatingSpecified { get => WildCasualRating.HasValue; set { } }
     public double? CasualRating;
     [XmlIgnore] public bool CasualRatingSpecified { get => CasualRating.HasValue; set { } }
     // Last play mode picked in the native format picker: "Casual", or absent for Standard ranked.
@@ -366,6 +376,8 @@ public sealed class LocalProfileData
     // Separate optional ledger keeps V18 saves readable by builds whose achievement catalog predates these feats.
     public List<LocalDungeonRunFeatUnlock> DungeonRunFeatUnlocks = new List<LocalDungeonRunFeatUnlock>();
     public bool ShouldSerializeDungeonRunFeatUnlocks() => DungeonRunFeatUnlocks?.Count > 0;
+    public List<LocalMonsterHuntFeatUnlock> MonsterHuntFeatUnlocks = new List<LocalMonsterHuntFeatUnlock>();
+    public bool ShouldSerializeMonsterHuntFeatUnlocks() => MonsterHuntFeatUnlocks?.Count > 0;
     public List<string> PendingAchievementToastMatchIds = new List<string>();
     [XmlIgnore] public bool PendingAchievementToastMatchIdsSpecified;
     public LocalCardTokens CardTokens = new LocalCardTokens();
@@ -461,6 +473,14 @@ public sealed class LocalRunSlot
     // clears the marker and leaves the run as it was (same boss, same Health, same deck).
     public string FightId;
     public bool ShouldSerializeFightId() => FightId != null;
+    public string BonusFightId;
+    public bool ShouldSerializeBonusFightId() => BonusFightId != null;
+    public bool BonusDefeated;
+    public bool ShouldSerializeBonusDefeated() => BonusDefeated;
+    public bool BonusDebugWin;
+    public bool ShouldSerializeBonusDebugWin() => BonusDebugWin;
+    public List<string> UnlockedTreasures = new List<string>();
+    public bool ShouldSerializeUnlockedTreasures() => UnlockedTreasures != null && UnlockedTreasures.Count != 0;
     public List<LocalRunClassWins> Wins = new List<LocalRunClassWins>();
     public List<LocalRunFlag> ClientFlags = new List<LocalRunFlag>();
     // End-of-run rewards this mode paid (#27): one immutable receipt per finished run that defeated at least one boss,
@@ -636,26 +656,36 @@ public sealed partial class LocalProfile : IDisposable
     private const int ClassicMigrationVersion = 16;
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
     // V19: Classic play preferences and match modes are unreadable by the V18 release.
-    // V21: Arena has separate mode slots and Regular lifetime wins.
-    private const int CurrentVersion = 21;
+    // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), which the V19 release rejects on load.
+    // V21: Arena v2/v3 runs and claimed receipts persist their rules version, which the V20 reader rejects on load.
+    // V22: Wild play preferences, ladder state, match modes and pack pools, plus per-mode Arena runs, ratings and feats.
+    // Includes Underground Arena and its redrafts.
+    // Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
+    private const int CurrentVersion = 22;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
+    internal const string WildFormat = "Wild";
     // Personal decks only; loaners (NativeUIProjection.PlayerLoanerCapacity) sit above this cap. Raising it never
     // invalidates a save: load accepts any library size up to MaximumRecords and only shows the first drafts.
-    public const int MaximumCustomDecks = 100;
+    public const int MaximumCustomDecks = 150;
     internal static string PersonalDeckLimitMessage => "The personal deck limit is " + MaximumCustomDecks + ".";
 
-    // Hideable: a Core starter loaner (LocalDecks.PlayerCoreStarterDecks); builds without the source engine list none, so
-    // they accept the starter id shape only and never lose a save that hid starters.
+    // Hideable: a Core or Classic starter loaner; builds without the source engine list none, so they accept the
+    // starter id shapes only and never lose a save that hid starters.
     internal const string StarterLoanerPrefix = "player-core-";
+    internal const string ClassicStarterLoanerPrefix = "classic-";
     internal static bool IsHideableLoaner(string key) => key != null && (LocalDecks.PlayerCoreStarterDecks.Count != 0
         ? LocalDecks.PlayerCoreStarterDecks.Any(deck => deck.Id == key)
+            || LocalDecks.ClassicStarters.Any(deck => deck.Id == key)
         : IsStarterLoanerShape(key));
-    // Stored hides keep the shape check only: a later build that renames or drops a starter must not make the save
-    // unloadable; an id with no current deck simply hides nothing.
+    // Stored hides keep the shape check only: a later build that renames or drops a starter (or runs with Classic
+    // disabled) must not make the save unloadable; an id with no current deck simply hides nothing.
     private static bool IsStarterLoanerShape(string key) =>
-        key != null && key.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal) && key.Length <= 64 && ValidName(key, 64);
+        key != null
+        && (key.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal)
+            || key.StartsWith(ClassicStarterLoanerPrefix, StringComparison.Ordinal))
+        && key.Length <= 64 && ValidName(key, 64);
     public IReadOnlyList<string> HiddenLoaners => data.HiddenLoaners.ToArray();
     public bool IsLoanerHidden(string key) => key != null && data.HiddenLoaners.Contains(key);
     // Match-derived XP always reads the receipt, including replay and history reconciliation.
@@ -686,7 +716,7 @@ public sealed partial class LocalProfile : IDisposable
         return true;
     }
 
-    // Native tray delete of a starter: hide it for this save. Idempotent; refuses anything but a Core starter.
+    // Native tray delete of a starter: hide it for this save. Idempotent; refuses anything but a Core or Classic starter.
     public bool HideLoaner(string key)
     {
         if (!IsHideableLoaner(key)) throw new InvalidOperationException("Only starter decks can be hidden.");
@@ -805,7 +835,9 @@ public sealed partial class LocalProfile : IDisposable
     public string Rank => RankName(Stars);
     public LocalAchievementState Achievements => Copy(data.Achievements);
     internal LocalProfileData FeatsSnapshot() => Snapshot();
-    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
+        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id
+        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -818,9 +850,8 @@ public sealed partial class LocalProfile : IDisposable
 #endif
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
-    // V20 belongs to the Classic hidden-loaner migration and requires that schema before it can be loaded.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -878,7 +909,7 @@ public sealed partial class LocalProfile : IDisposable
                 }
                 if (upgrade) loaded.Version = CurrentVersion;
                 var classicMigration = fromVersion < ClassicMigrationVersion ? MigrateClassicToV16(loaded) : Array.Empty<string>();
-                ValidateV14(loaded, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
+                ValidateV14(loaded, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
                 if (upgrade && !snapshot) {
                     EnsureBackup(File.ReadAllBytes(this.path), fromVersion);
                     Commit(loaded);
@@ -898,18 +929,22 @@ public sealed partial class LocalProfile : IDisposable
                 // The receipt and its cards have already been committed. Finish only the missing presentation.
                 if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Classic && !FairPackRules.IsKnown(FairPackRules.Classic))
                     CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
+                if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Wild && !FairPackRules.IsKnown(FairPackRules.Wild))
+                    CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
                 var reward = PendingRewardPresentation;
                 // A missing Classic catalog cannot render the Arena pack preview. Clear only the match
                 // presentation, leaving the paid run and its chest intact until Classic returns.
                 if (reward != null && (reward.Mode == CasualRules.ClassicRanked || reward.Mode == CasualRules.ClassicMode
                     || reward.ArenaMode == ArenaMode.Classic) && !FairPackRules.IsKnown(FairPackRules.Classic))
                     AcknowledgeRewardPresentation(reward.Id);
+                if (reward != null && CasualRules.IsWild(reward.Mode) && !FairPackRules.IsKnown(FairPackRules.Wild))
+                    AcknowledgeRewardPresentation(reward.Id);
                 if (data.Pending == null && data.LadderCalibration == null && LegacyPrefix(data) > 0) {
                     var next = Snapshot();
                     if (TryCalibrateLadder(next)) Commit(next);
                 }
                 ApplyMilestoneCatchUp();
-                BackfillDungeonRunFeats();
+                BackfillRunFeats();
             }
         }
         catch { lease.Dispose(); throw; }
@@ -968,7 +1003,7 @@ public sealed partial class LocalProfile : IDisposable
         if (npcDifficulty == NpcDifficultyIds.Hard || npcId == null) npcDifficulty = null;
         if (npcDifficulty != null && !NpcDifficultyIds.IsSelectable(npcDifficulty)) throw new ArgumentException("Invalid NPC difficulty.");
         if (!ValidNpcFields(npcId, npcDeckId, npcRating)) throw new ArgumentException("Invalid NPC encounter.");
-        if (mode != null && mode != CasualRules.ClassicRanked && !CasualRules.IsCasual(mode) && !ArenaRules.IsArena(mode)) throw new ArgumentException("Unknown match mode.");
+        if (mode != null && mode != CasualRules.ClassicRanked && mode != CasualRules.WildRanked && !CasualRules.IsCasual(mode) && !ArenaRules.IsArena(mode)) throw new ArgumentException("Unknown match mode.");
         if (data.Pending != null) throw new InvalidOperationException("A local match is already pending.");
         if (RunFightUnderway(data)) throw new InvalidOperationException("A run fight is under way.");
         if (data.PendingRewardPresentationId != null)
@@ -976,12 +1011,11 @@ public sealed partial class LocalProfile : IDisposable
         if (!ValidName(deck, 64) || !ValidName(opponent, 64) || seed < 0)
             throw new ArgumentException("Invalid match setup.");
         // Arena (#6): only the Ready run's own drafted deck plays in Arena mode, and an Arena deck key plays nowhere else.
-        string arenaRunId = null;
+        ArenaRun arenaRun = null;
         if (ArenaRules.IsArena(mode)) {
-            var run = data.FindArenaRunByDeckKey(deck);
-            if (run == null || run.Phase != ArenaPhase.Ready)
+            arenaRun = data.FindArenaRunByDeckKey(deck);
+            if (arenaRun?.Phase != ArenaPhase.Ready)
                 throw new InvalidOperationException("No Ready Arena run for this deck.");
-            arenaRunId = run.RunId;
         } else if (ArenaRules.IsDeckKey(deck)) throw new InvalidOperationException("An Arena deck plays only in an Arena match.");
         if (deck == "custom" || deck.StartsWith("custom:", StringComparison.Ordinal)) {
             LocalCustomDeck saved = deck == "custom" ? CustomDeck : data.CustomDecks.SingleOrDefault(d => "custom:" + d.Id == deck);
@@ -990,15 +1024,21 @@ public sealed partial class LocalProfile : IDisposable
         }
         bool classicDeck = deck == LocalDecks.ClassicProofId || LocalDecks.ClassicStarters.Any(d => d.Id == deck)
             || data.CustomDecks.Any(d => d.Format == ClassicFormat && ("custom:" + d.Id == deck || deck == "custom" && d.Id == CustomDeck?.Id));
+        bool wildDeck = data.CustomDecks.Any(d => d.Format == WildFormat && ("custom:" + d.Id == deck || deck == "custom" && d.Id == CustomDeck?.Id));
         if (classicDeck && LocalDecks.ClassicStarters.Count == 0) throw new InvalidOperationException("Classic is unavailable on this client.");
-        if (classicDeck != (mode == CasualRules.ClassicRanked || mode == CasualRules.ClassicMode))
+        if (wildDeck && !LocalDecks.WildEnabled) throw new InvalidOperationException("Wild is unavailable on this client.");
+        if (classicDeck != CasualRules.IsClassic(mode))
             throw new InvalidOperationException("Match mode must agree with the deck format.");
+        if (wildDeck && !CasualRules.IsWild(mode))
+            throw new InvalidOperationException("Wild decks require Wild mode.");
         var chosenPet = DeckPet(deck, seed);
         var next = Snapshot();
         next.Pending = new LocalMatchRecord {
             Id = Guid.NewGuid().ToString(), Deck = deck, DeckHero = ResolveDeckHero(deck, data), Opponent = opponent, Seed = seed, FirstPlayer = firstPlayer,
             StartedUtc = DateTime.UtcNow.ToString("o"), RewardVersion = LocalEconomy.RollRewardVersion, GrindTier = GrindTier.Id, RewardFacts = DefaultFacts(), Unstarted = unstarted, DebugScenario = debugScenario,
-            NpcId = npcId, NpcDeckId = npcDeckId, NpcRating = npcRating, NpcDifficulty = npcDifficulty, Mode = mode, ArenaRunId = arenaRunId, ArenaMode = data.FindArenaRun(arenaRunId)?.Mode ?? ArenaMode.Legacy,
+            NpcId = npcId, NpcDeckId = npcDeckId, NpcRating = npcRating, NpcDifficulty = npcDifficulty, Mode = mode,
+            ArenaRunId = arenaRun?.RunId, ArenaMode = arenaRun?.Mode ?? ArenaMode.Legacy,
+            ArenaPlayableRedraftCardId = arenaRun?.PlayableRedraftCard(),
             PlacementOpponent = Copy(placementOpponent),
             Pet = chosenPet, PetXpBefore = chosenPet != null && data.OwnedPets.Contains(LocalShop.Default.PetFamily(chosenPet))
                 ? (int?)PetXp(LocalShop.Default.PetFamily(chosenPet)) : null
@@ -1189,12 +1229,13 @@ public sealed partial class LocalProfile : IDisposable
         {
             // A run fight a quit or crash interrupted is fought again: only the marker clears; the run stays as it was.
             var replay = Snapshot();
-            foreach (var slot in replay.Runs) slot.FightId = null;
+            foreach (var slot in replay.Runs) { slot.FightId = null; slot.BonusFightId = null; }
             Commit(replay);
         }
         if (data.Pending == null) return;
-        if (data.Pending.DebugScenario || (!FairPackRules.IsKnown(FairPackRules.Classic) &&
-            (data.Pending.Mode == CasualRules.ClassicRanked || data.Pending.Mode == CasualRules.ClassicMode)))
+        if (data.Pending.DebugScenario
+            || (!FairPackRules.IsKnown(FairPackRules.Classic) && CasualRules.IsClassic(data.Pending.Mode))
+            || (!FairPackRules.IsKnown(FairPackRules.Wild) && CasualRules.IsWild(data.Pending.Mode)))
         {
             // Scenarios and interrupted matches in a retired format release the slot without recording a ladder loss.
             var dropped = Snapshot();
@@ -1256,12 +1297,18 @@ public sealed partial class LocalProfile : IDisposable
     private static void SettleArenaRun(LocalProfileData next, LocalMatchRecord match)
     {
         var run = next.FindArenaRun(match.ArenaRunId);
-        if (run == null || run.Phase != ArenaPhase.Ready) return;
-        run = SettleArenaMatch(next, run.RunId, match.Result);
-        if (run.Mode == ArenaMode.Regular)
-            next.RegularArenaRating = CasualRules.Apply(next.RegularArenaRating, match.Result, match.NpcRating ?? 1250);
+        if (run == null || run.Phase != ArenaPhase.Ready) {
+            if (match.ArenaMode == ArenaMode.Underground) ArenaRun.Invalid();
+            match.ArenaOrphaned = match.ArenaMode == ArenaMode.Regular || match.ArenaMode == ArenaMode.Classic;
+            return;
+        }
+        run = SettleArenaMatch(next, run, match.Result);
+        if (run.Mode == ArenaMode.Regular) {
+            next.RegularArenaRating = RateRegularArenaMatch(next.RegularArenaRating, match);
+            if (match.Result == "Won") next.RegularArenaLifetimeWins = checked(next.RegularArenaLifetimeWins + 1);
+        }
         if (run.Mode == ArenaMode.Underground)
-            next.UndergroundArenaRating = CasualRules.Apply(next.UndergroundArenaRating, match.Result, match.NpcRating ?? 1250);
+            next.UndergroundArenaRating = RateUndergroundArenaMatch(next.UndergroundArenaRating, match);
         match.ArenaWins = run.Wins; match.ArenaLosses = run.Losses;
     }
 
@@ -1354,7 +1401,7 @@ public sealed partial class LocalProfile : IDisposable
         LocalPackResult result;
         var progress = next.PackCounters.SingleOrDefault(entry => entry.PackType == packType);
         if (progress == null) {
-            if (packType != FairPackRules.Classic) throw new InvalidOperationException("Missing pack counters.");
+            if (packType != FairPackRules.Classic && packType != FairPackRules.Wild) throw new InvalidOperationException("Missing pack counters.");
             progress = new LocalPackProgress { PackType = packType };
             next.PackCounters.Add(progress);
         }
@@ -1369,9 +1416,10 @@ public sealed partial class LocalProfile : IDisposable
         } else {
             var acquired = next.Collection.Concat(next.PremiumCollection).GroupBy(card => card.Id)
                 .ToDictionary(group => group.Key, group => group.Sum(card => card.Acquired), StringComparer.Ordinal);
+            int poolVersion = packType == FairPackRules.Wild ? FairPackRules.CurrentWildPoolVersion : 0;
             var draw = FairPackRules.Generate(packType, FairPackRules.RuleVersion, (ulong)next.PackSeed, next.PackSequence,
-                before.Copy(), id => acquired.TryGetValue(id, out int count) ? count : 0);
-            result = new LocalPackResult { PackRuleVersion = FairPackRules.RuleVersion,
+                before.Copy(), id => acquired.TryGetValue(id, out int count) ? count : 0, poolVersion);
+            result = new LocalPackResult { PackRuleVersion = FairPackRules.RuleVersion, PoolVersion = poolVersion,
                 Cards = draw.CardIds.Select((id, slot) => new LocalPackCard { Id = id, Premium = draw.Premiums[slot] }).ToList() };
             foreach (var drawn in result.Cards) {
                 var card = GetCollectionCard(next, drawn.Id, drawn.Premium);
@@ -1386,7 +1434,7 @@ public sealed partial class LocalProfile : IDisposable
             var drawn = group.First();
             var card = GetCollectionCard(next, drawn.Id, drawn.Premium);
             int gained = group.Count(c => c.DuplicateGold == 0);
-            card.Acquired = Math.Min(card.Premium == 0 ? Playset(card.Id) : 2, checked(AcquiredBefore(group.Key) + gained));
+            card.Acquired = Math.Max(card.Acquired, Math.Min(card.Premium == 0 ? Playset(card.Id) : 2, checked(AcquiredBefore(group.Key) + gained)));
         }
         if (packType == FairPackRules.Legacy) progress.Counters = CountersAfter(before, result.Cards.Select(card => card.Id));
         next.PackSequence = checked(next.PackSequence + 1);
@@ -1421,7 +1469,7 @@ public sealed partial class LocalProfile : IDisposable
 
     public LocalCustomDeck CreateDraft(string name, string hero, string format = StandardFormat)
     {
-        if (format != ClassicFormat && format != StandardFormat) throw new ArgumentException("Unknown deck format.");
+        if (format != ClassicFormat && format != StandardFormat && format != WildFormat) throw new ArgumentException("Unknown deck format.");
         LocalDeck draft = LedgerDeck(name, hero, Array.Empty<string>(), null, false, format);
         if (CustomDecks.Count >= MaximumCustomDecks)
             throw new InvalidOperationException(PersonalDeckLimitMessage);
@@ -1441,7 +1489,7 @@ public sealed partial class LocalProfile : IDisposable
         if (!data.OwnedRecipes.Contains(recipeId)) throw new InvalidOperationException("Recipe is not owned.");
         var recipe = LocalShop.Default.Recipe(recipeId);
         if (deck == null) throw new ArgumentNullException(nameof(deck));
-        string format = recipe.IsClassic ? ClassicFormat : StandardFormat;
+        string format = recipe.IsClassic ? ClassicFormat : recipe.IsWild ? WildFormat : StandardFormat;
         LocalDeck draft = LedgerDeck(deck.Name, deck.Hero, deck.Cards, deck.Sideboards, false, format);
         if (!recipe.IsClassic && !LocalCardCatalog.WithinCopyLimits(draft.CardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
@@ -1466,11 +1514,15 @@ public sealed partial class LocalProfile : IDisposable
     }
 
     public void SaveDraft(long id, string name, string hero, IEnumerable<string> ids, long sortOrder, IEnumerable<LocalSideboard> sideboards = null,
-        LocalDeckCosmetics cosmetics = null)
+        LocalDeckCosmetics cosmetics = null, string format = null)
     {
         if (sortOrder < 0) throw new ArgumentOutOfRangeException(nameof(sortOrder));
-        var boards = (sideboards ?? GetDraft(id)?.Sideboards ?? Enumerable.Empty<LocalSideboard>()).Select(Copy).ToList();
-        LocalDeck draft = LedgerDeck(name, hero, ids, boards, false, GetDraft(id)?.Format);
+        var existing = GetDraft(id);
+        string targetFormat = format ?? existing?.Format ?? StandardFormat;
+        if (targetFormat != ClassicFormat && targetFormat != StandardFormat && targetFormat != WildFormat)
+            throw new ArgumentException("Unknown deck format.");
+        var boards = (sideboards ?? existing?.Sideboards ?? Enumerable.Empty<LocalSideboard>()).Select(Copy).ToList();
+        LocalDeck draft = LedgerDeck(name, hero, ids, boards, false, targetFormat);
         if (!LocalCardCatalog.WithinCopyLimits(draft.CardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
         var next = Snapshot();
@@ -1478,20 +1530,23 @@ public sealed partial class LocalProfile : IDisposable
             ?? throw new InvalidOperationException("Saved draft does not exist.");
         if (cosmetics != null) ApplyCosmetics(saved, ValidDeckCosmetics(next, draft.Hero, cosmetics, profileOptions.AllCosmetics));
         saved.Name = draft.Name; saved.Hero = draft.Hero; saved.Cards = draft.CardIds; saved.SortOrder = sortOrder;
-        saved.Sideboards = boards;
+        saved.Sideboards = boards; saved.Format = targetFormat;
         Commit(next);
     }
 
     // Name and per-deck cosmetics only (the editor changed no card): the saved cards, versions and sideboards stay
     // byte-for-byte as they are, so the projection's choice of versions can never rewrite or block them.
-    public void SaveDraftCosmetics(long id, string name, LocalDeckCosmetics cosmetics)
+    public void SaveDraftCosmetics(long id, string name, LocalDeckCosmetics cosmetics, string format = null)
     {
         var next = Snapshot();
         LocalCustomDeck saved = next.CustomDecks.SingleOrDefault(deck => deck.Id == id)
             ?? throw new InvalidOperationException("Saved draft does not exist.");
-        LocalDeck draft = LedgerDeck(name, saved.Hero, saved.Cards, saved.Sideboards, false, saved.Format);
+        string targetFormat = format ?? saved.Format ?? StandardFormat;
+        if (targetFormat != ClassicFormat && targetFormat != StandardFormat && targetFormat != WildFormat)
+            throw new ArgumentException("Unknown deck format.");
+        LocalDeck draft = LedgerDeck(name, saved.Hero, saved.Cards, saved.Sideboards, false, targetFormat);
         if (cosmetics != null) ApplyCosmetics(saved, ValidDeckCosmetics(next, draft.Hero, cosmetics, profileOptions.AllCosmetics));
-        saved.Name = draft.Name;
+        saved.Name = draft.Name; saved.Format = targetFormat;
         Commit(next);
     }
 
@@ -1630,7 +1685,7 @@ public sealed partial class LocalProfile : IDisposable
     public IReadOnlyList<string> WildCards(long id)
     {
         var deck = GetDraft(id);
-        if (deck == null || deck.Format == ClassicFormat) return Array.Empty<string>();
+        if (deck == null || deck.Format == ClassicFormat || deck.Format == WildFormat) return Array.Empty<string>();
         return LocalCardCatalog.NonStandardIds((deck.Cards ?? new LocalDeckCards()).Concat((deck.Sideboards ?? new List<LocalSideboard>())
             .SelectMany(board => (IEnumerable<string>)board?.Cards ?? Array.Empty<string>())));
     }
@@ -1642,7 +1697,8 @@ public sealed partial class LocalProfile : IDisposable
         if (deck == null) return "The saved deck no longer exists.";
         string format = deck.Format ?? StandardFormat;
         if (format == ClassicFormat) return "The Classic deck is incomplete or contains unowned cards.";
-        if (format != StandardFormat) return "The saved deck is a " + format + " deck; only Standard decks can be played.";
+        if (format == WildFormat) return "The Wild deck is incomplete or contains unowned or unadmitted cards.";
+        if (format != StandardFormat) return "The saved deck is a " + format + " deck; only Standard, Wild and Classic decks can be played.";
         var wild = WildCards(id);
         if (wild.Count != 0) return "The saved deck holds Wild cards (" + string.Join(", ", wild) + "); replace them to play Standard.";
         return "The saved deck is incomplete. Acquire missing cards before playing.";
@@ -1652,7 +1708,8 @@ public sealed partial class LocalProfile : IDisposable
     {
         var deck = GetDraft(id);
         if (deck == null) return false;
-        if ((deck.Format ?? StandardFormat) != StandardFormat && deck.Format != ClassicFormat || WildCards(id).Count != 0) return false;
+        string format = deck.Format ?? StandardFormat;
+        if (format != StandardFormat && format != ClassicFormat && format != WildFormat || WildCards(id).Count != 0) return false;
         try {
             PlayableDeck(deck.Name, deck.Hero, deck.Cards, deck.Sideboards, deck.Format);
             // Retail CollectionDeck.CanCardBeAddedAsOwned (254477): a sideboard copy is owned only beyond the main deck's
@@ -1719,15 +1776,19 @@ public sealed partial class LocalProfile : IDisposable
 
     /// <summary>Saves owned per-copy premium choices; Normal slots reconcile at the commit boundary.</summary>
     public void SavePremiumDraft(long id, string name, string hero, IEnumerable<LocalDeckCard> cards, long sortOrder,
-        IEnumerable<LocalSideboard> sideboards = null, LocalDeckCosmetics cosmetics = null)
+        IEnumerable<LocalSideboard> sideboards = null, LocalDeckCosmetics cosmetics = null, string format = null)
     {
         if (cards == null) throw new ArgumentNullException(nameof(cards));
         if (sortOrder < 0) throw new ArgumentOutOfRangeException(nameof(sortOrder));
         var entries = cards.Select(Copy).ToList();
         ValidateDeckEntries(entries, CurrentVersion);
-        var boards = (sideboards ?? GetDraft(id)?.Sideboards ?? new List<LocalSideboard>()).Select(Copy).ToList();
+        var existing = GetDraft(id);
+        string targetFormat = format ?? existing?.Format ?? StandardFormat;
+        if (targetFormat != ClassicFormat && targetFormat != StandardFormat && targetFormat != WildFormat)
+            throw new ArgumentException("Unknown deck format.");
+        var boards = (sideboards ?? existing?.Sideboards ?? new List<LocalSideboard>()).Select(Copy).ToList();
         foreach (var board in boards) ValidateDeckEntries(board?.CardEntries, CurrentVersion);
-        var draft = LedgerDeck(name, hero, entries.Select(card => card.Id), boards, false, GetDraft(id)?.Format);
+        var draft = LedgerDeck(name, hero, entries.Select(card => card.Id), boards, false, targetFormat);
         if (!LocalCardCatalog.WithinCopyLimits(draft.CardIds))
             throw new InvalidOperationException("Deck exceeds the playable copy limit across printings.");
         // Normal copies may be missing (drafts keep incomplete decks); only the premium versions must be owned.
@@ -1737,7 +1798,7 @@ public sealed partial class LocalProfile : IDisposable
             ?? throw new InvalidOperationException("Saved draft does not exist.");
         if (cosmetics != null) ApplyCosmetics(saved, ValidDeckCosmetics(next, draft.Hero, cosmetics, profileOptions.AllCosmetics));
         saved.Name = draft.Name; saved.Hero = draft.Hero; saved.SortOrder = sortOrder;
-        saved.CardEntries = entries; saved.Sideboards = boards;
+        saved.CardEntries = entries; saved.Sideboards = boards; saved.Format = targetFormat;
         Commit(next);
     }
 
@@ -1942,7 +2003,7 @@ public sealed partial class LocalProfile : IDisposable
             // #87: no Classic/Basic starter cards (they are Wild); a new save starts with every Core common (GrantCoreUnlocks).
             Collection = new List<LocalCardCount>(),
             NextCustomDeckId = FirstAllocatedCustomDeckId,
-            PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic))
+            PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild))
                 .Select(type => new LocalPackProgress { PackType = type }).ToList(),
             LadderRuleVersion = LadderRules.RuleVersion,
             LadderState = new LocalLadderState { StarIndex = freshLadder.StarIndex, BestStarIndex = freshLadder.BestStarIndex,
@@ -2194,13 +2255,19 @@ public sealed partial class LocalProfile : IDisposable
         ClassicLadderState = Copy(data.ClassicLadderState), ClassicLadderRuleVersion = data.ClassicLadderRuleVersion,
         ClassicLadderCalibration = data.ClassicLadderCalibration == null ? null : Clone(data.ClassicLadderCalibration),
         ClassicLegendDeck = data.ClassicLegendDeck == null ? null : Clone(data.ClassicLegendDeck),
-        ClassicCasualRating = data.ClassicCasualRating, CasualRating = data.CasualRating, PlayMode = data.PlayMode,
+        ClassicCasualRating = data.ClassicCasualRating,
+        WildLadderState = Copy(data.WildLadderState), WildLadderRuleVersion = data.WildLadderRuleVersion,
+        WildLadderCalibration = data.WildLadderCalibration == null ? null : Clone(data.WildLadderCalibration),
+        WildLegendDeck = data.WildLegendDeck == null ? null : Clone(data.WildLegendDeck),
+        WildCasualRating = data.WildCasualRating, CasualRating = data.CasualRating, PlayMode = data.PlayMode,
         LadderCalibration = data.LadderCalibration == null ? null : new LocalLadderCalibration {
             Version = data.LadderCalibration.Version, MatchCount = data.LadderCalibration.MatchCount
         },
         Achievements = Copy(data.Achievements), PendingNonMatchAchievementNoticeId = data.PendingNonMatchAchievementNoticeId,
         DungeonRunFeatUnlocks = data.DungeonRunFeatUnlocks.Select(row => new LocalDungeonRunFeatUnlock {
-            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        MonsterHuntFeatUnlocks = data.MonsterHuntFeatUnlocks.Select(row => new LocalMonsterHuntFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(data).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(data.CardTokens), DeckKits = data.DeckKits.Select(Copy).ToList(), Trophies = data.Trophies.Select(Copy).ToList(),
         LegendDeck = Copy(data.LegendDeck), MilestoneCatchUp = Copy(data.MilestoneCatchUp), Welcome = Copy(data.Welcome),
@@ -2246,7 +2313,7 @@ public sealed partial class LocalProfile : IDisposable
     {
         if (next.Version != CurrentVersion) throw new InvalidOperationException("Only V" + CurrentVersion + " profiles can be committed.");
         foreach (var deck in next.CustomDecks ?? new List<LocalCustomDeck>()) if (deck != null && deck.Format == null) deck.Format = StandardFormat;
-        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
+        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
         GrantCoreUnlocks(next);
         LogDeckRepairs(GrantClassicReprints(next));
         GrantClassRewards(next, null);
@@ -2255,7 +2322,7 @@ public sealed partial class LocalProfile : IDisposable
         var repaired = RepairDeckPremiums(next, profileOptions.AllCosmetics);
         TrackSeen(data, next);
         TryCalibrateLadder(next);
-        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
+        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
         string temporary = path + ".tmp";
         bool preserveTemporary = false;
         try
@@ -2373,14 +2440,15 @@ public sealed partial class LocalProfile : IDisposable
         ValidateSeen(profile);
     }
 
-    private static void ValidateV14(LocalProfileData profile, bool allCosmetics = false, double legendRating = 0, bool allDecks = false)
+    private static void ValidateV14(LocalProfileData profile, bool allCosmetics = false, double legendRating = 0, bool allDecks = false,
+        bool unlockUnderground = false)
     {
         GrindTiers.Find(profile?.GrindTier);
         if (profile?.NpcDifficulty != null && !NpcDifficultyIds.IsSelectable(profile.NpcDifficulty))
             throw new InvalidOperationException("Invalid NPC difficulty.");
         ValidateV8(profile, allCosmetics, legendRating, allDecks);
+        ValidateArena(profile, unlockUnderground);
         ValidateAchievements(profile);
-        ValidateArena(profile);
         if (profile.HiddenLoaners == null || profile.HiddenLoaners.Any(key => !IsStarterLoanerShape(key))
             || profile.HiddenLoaners.Distinct(StringComparer.Ordinal).Count() != profile.HiddenLoaners.Count)
             throw new InvalidOperationException("Invalid hidden starter decks.");
@@ -2390,7 +2458,7 @@ public sealed partial class LocalProfile : IDisposable
             throw new InvalidOperationException("Invalid deck format.");
     }
 
-    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null);
+    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null);
 
     private static readonly string[] RunStatuses = { "Active", "Won", "Lost", "Retired" };
     private static readonly string[] RunTerminalStatuses = { "Won", "Lost", "Retired" };
@@ -2412,19 +2480,22 @@ public sealed partial class LocalProfile : IDisposable
         Require(profile.Runs != null && profile.Runs.All(slot => slot != null), "slots");
         Require(profile.Runs.Select(slot => slot.Definition).Distinct(StringComparer.Ordinal).Count() == profile.Runs.Count, "one slot per run mode");
         Require(!(profile.Pending != null && RunFightUnderway(profile)), "a ladder match and a run fight at once");
-        Require(profile.Runs.Count(slot => slot.FightId != null) <= 1, "two run fights at once");
+        Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0)) <= 1, "two run fights at once");
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
+            Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
+            Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
+            Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
             Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0 && w.Runs <= w.Bosses
                     && w.DebugRuns >= 0 && w.DebugRuns <= w.Runs)
                 && slot.Wins.Select(w => w.Class).Distinct(StringComparer.Ordinal).Count() == slot.Wins.Count, slot.Definition + " wins");
             Require(slot.ClientFlags != null && slot.ClientFlags.All(f => f != null && f.Subkey > 0 && f.Values != null && f.Values.Count <= 512)
                 && slot.ClientFlags.Select(f => f.Subkey).Distinct().Count() == slot.ClientFlags.Count, slot.Definition + " client flags");
-            // A granted card back needs a won run behind it (which classes, the run definition says) and is owned.
+            // A granted card back needs a won run or defeated bonus challenge behind it and is owned.
             Require(slot.CardBacks != null && slot.UnshownCardBacks != null && slot.CardBacks.All(id => id > 0)
                 && slot.CardBacks.Distinct().Count() == slot.CardBacks.Count && slot.UnshownCardBacks.Distinct().Count() == slot.UnshownCardBacks.Count
-                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0))
+                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0) || slot.BonusDefeated)
                 && slot.CardBacks.All(profile.OwnedCardBacks.Contains), slot.Definition + " card backs");
             // Paid run rewards are receipts, like the Arena ones: shape and bounds only. Amounts, pack types, table version
             // and pace are the history of their day, so a retuned table, a changed pool or a changed pace never makes a
@@ -2581,6 +2652,7 @@ public sealed partial class LocalProfile : IDisposable
                 if (saved.Cards == null || saved.Cards.Count > LocalDecks.DraftLimit(saved.Cards))
                     throw new InvalidOperationException("Local draft exceeds its deck-size limit.");
                 if (saved.Format == ClassicFormat) LocalDecks.ClassicDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false, stored: true);
+                else if (saved.Format == WildFormat) LocalDecks.WildDraft(saved.Name, saved.Hero, saved.Cards.ToArray(), saved.Sideboards, false, stored: true);
                 else if (saved.Cards.Any(LocalDecks.StoredClassicCard)) throw new InvalidOperationException("Classic cards require a Classic deck.");
                 else if (profile.Version >= 10 && NeedsExpandedDeckCatalog(saved.Cards))
                     LocalShop.ValidateDeck(saved.Name, saved.Hero, saved.Cards.Where(id => !LocalCardCatalog.IsCore(id)), saved.Sideboards, false, true, standardOnly: false);
@@ -2776,7 +2848,7 @@ public sealed partial class LocalProfile : IDisposable
     internal static string RewardPackSet(LocalProfileData next, LocalMatchRecord match)
     {
         var acquired = next.Collection.ToDictionary(card => card.Id, card => card.Acquired, StringComparer.Ordinal);
-        var missing = FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Standard && type != FairPackRules.Legacy)
+        var missing = FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild && type != FairPackRules.Standard && type != FairPackRules.Legacy)
             .Select(type => new KeyValuePair<string, int>(type, FairPackRules.Eligible(type, FairPackRules.RuleVersion)
                 .Sum(card => Math.Max(0, Playset(card.Id) - (acquired.TryGetValue(card.Id, out int count) ? count : 0)))))
             .ToList();
@@ -2875,7 +2947,7 @@ public sealed partial class LocalProfile : IDisposable
         var acquired = (pack.PackRuleVersion == 1 ? before.Collection : before.Collection.Concat(before.PremiumCollection))
             .GroupBy(card => card.Id).ToDictionary(group => group.Key, group => group.Sum(card => card.Acquired));
         var expected = FairPackRules.Generate(pack.PackType, pack.PackRuleVersion, (ulong)profile.PackSeed,
-            profile.PackSequence - 1, pack.CountersBefore.Copy(), id => acquired.TryGetValue(id, out int count) ? count : 0);
+            profile.PackSequence - 1, pack.CountersBefore.Copy(), id => acquired.TryGetValue(id, out int count) ? count : 0, pack.PoolVersion);
         var current = profile.PackCounters.SingleOrDefault(p => p.PackType == pack.PackType);
         if (!expected.CardIds.SequenceEqual(pack.Cards.Select(c => c.Id)) || !expected.Premiums.SequenceEqual(pack.Cards.Select(c => c.Premium))
             || current == null || !SameCounters(current.Counters, expected.After))
@@ -2889,7 +2961,7 @@ public sealed partial class LocalProfile : IDisposable
         next.UnopenedPacks = new List<LocalPackCount>();
         if (old.LegacyUnopenedPacks > 0) AddPacks(next, FairPackRules.Legacy, old.LegacyUnopenedPacks);
         next.LegacyUnopenedPacks = 0;
-        next.PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic))
+        next.PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild))
             .Select(type => new LocalPackProgress { PackType = type }).ToList();
         foreach (var card in next.Collection) card.Acquired = Math.Min(card.Count, Playset(card.Id));
         foreach (var match in next.Matches) match.Packs = match.PackReward
@@ -2978,6 +3050,8 @@ public sealed partial class LocalProfile : IDisposable
     };
     private static LocalRunSlot Copy(LocalRunSlot slot) => slot == null ? null : new LocalRunSlot {
         Definition = slot.Definition, Run = Copy(slot.Run), FightId = slot.FightId,
+        BonusFightId = slot.BonusFightId, BonusDefeated = slot.BonusDefeated, BonusDebugWin = slot.BonusDebugWin,
+        UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList(),
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
         ClientFlags = (slot.ClientFlags ?? new List<LocalRunFlag>()).Select(f => f == null ? null : new LocalRunFlag { Subkey = f.Subkey, Values = f.Values?.ToList() }).ToList(),
         RunRewards = (slot.RunRewards ?? new List<LocalRunRewardReceipt>()).Select(Copy).ToList(),
@@ -3060,6 +3134,8 @@ public sealed partial class LocalProfile : IDisposable
         AchievementContext = Copy(match.AchievementContext), AchievementEvidenceFingerprint = match.AchievementEvidenceFingerprint,
         AchievementGrants = match.AchievementGrants?.Select(Copy).ToList(), Mode = match.Mode,
         ArenaMode = match.ArenaMode, ArenaRunId = match.ArenaRunId, ArenaWins = match.ArenaWins, ArenaLosses = match.ArenaLosses,
+        ArenaOrphaned = match.ArenaOrphaned,
+        ArenaPlayableRedraftCardId = match.ArenaPlayableRedraftCardId,
         Casual = match.Casual == null ? null : new LocalCasualReceipt { RatingBefore = match.Casual.RatingBefore,
             RatingAfter = match.Casual.RatingAfter, OpponentRating = match.Casual.OpponentRating },
         CardStats = LocalMatchCardStats.Clone(match.CardStats)

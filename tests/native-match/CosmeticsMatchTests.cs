@@ -4,6 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Xml.Serialization;
 using PegasusGame;
+using SabberStoneCore.Enums;
 
 internal static class CosmeticsMatchTests
 {
@@ -57,7 +58,7 @@ internal static class CosmeticsMatchTests
             using (var defaults = new LocalProfile(Path.Combine(directory, "defaults.xml")))
             {
                 var run = DraftArenaDeck(defaults);
-                CheckArenaOpening(defaults, run, run.Hero, 0, "no favorites");
+                CheckArenaOpening(defaults, run, run.Hero, 0, "unowned golden hero");
             }
 
             const int firstBack = 122, secondBack = 2;
@@ -74,9 +75,16 @@ internal static class CosmeticsMatchTests
                 secondSkin = skins[1].HeroSkin;
                 foreach (string product in new[] { skins[0].Id, skins[1].Id, "cardback-122", "cardback-2" })
                     profile.Purchase(product, 1, profile.PurchasePrice(product), "arena-cosmetics-" + product);
-                profile.SetFavoriteHeroSkin(originalRun.Hero, firstSkin);
+                profile.CommitChange(next => {
+                    next.PremiumCollection.Add(new LocalCardCount { Id = originalRun.Hero, Premium = 1, Count = 1, Acquired = 1 });
+                    return true;
+                });
+                profile.SetFavoriteHeroSkin(originalRun.Hero, originalRun.Hero);
                 profile.SelectCardBack(firstBack);
-                CheckArenaOpening(profile, originalRun, firstSkin, firstBack, "new run", result: "Won");
+                CheckArenaOpening(profile, originalRun, originalRun.Hero, firstBack, "owned golden vanilla hero", expectedPremium: 1);
+                CheckArenaOpening(profile, originalRun, originalRun.Hero, firstBack, "plain cards", plainCards: true);
+                profile.SetFavoriteHeroSkin(originalRun.Hero, firstSkin);
+                CheckArenaOpening(profile, originalRun, firstSkin, firstBack, "alternate skin with owned golden vanilla hero", result: "Won");
             }
 
             using var reopened = new LocalProfile(path);
@@ -89,7 +97,7 @@ internal static class CosmeticsMatchTests
             reopened.SetCardBackFavorite(secondBack, true);
             reopened.SetCardBackFavorite(firstBack, false);
             CheckArenaOpening(reopened, reopened.ArenaRun, secondSkin, secondBack, "favorites changed mid-run");
-            Console.WriteLine("PASS native Arena cosmetics: new and XML-resumed runs, mid-run changes, default portrait and card back");
+            Console.WriteLine("PASS native Arena cosmetics: hero and hero-power premium, Plain Cards, new and XML-resumed runs, mid-run favorites");
         }
         finally
         {
@@ -117,7 +125,7 @@ internal static class CosmeticsMatchTests
     }
 
     private static void CheckArenaOpening(LocalProfile profile, ArenaRun run, string expectedHero, int expectedBack, string scenario,
-        string result = "Tied")
+        string result = "Tied", int expectedPremium = 0, bool plainCards = false)
     {
         // Stage by Arena key, as StartArenaMatch and PrepareLocalMatch do on every launch.
         const string opponent = "warrior";
@@ -126,7 +134,8 @@ internal static class CosmeticsMatchTests
         LocalDecks.ArenaDeck = LocalDecks.ArenaDeckFor(deckKey, run.Hero, run.Deck);
         NativeMatch.CosmeticsProfile = () => profile;
         var packets = new List<PowerHistory>();
-        var match = new NativeMatch((_, packet) => { if (packet is PowerHistory history) packets.Add(history); }, deckKey, opponent, seed);
+        var match = new NativeMatch((_, packet) => { if (packet is PowerHistory history) packets.Add(history); }, deckKey, opponent, seed)
+            { PlainCards = plainCards };
         var record = profile.BeginLaunch(deckKey, opponent, seed, "npc.g.0001", opponent, 1300, null, ArenaRules.Mode, pending => {
             match.MatchId = pending.Id;
             match.StartingPlayer = pending.FirstPlayer;
@@ -144,6 +153,9 @@ internal static class CosmeticsMatchTests
             string expectedPower = HeroSkinData.All[expectedHero].Power;
             Check(hero.Name == expectedHero && wirePower.Name == expectedPower,
                 $"{scenario}: expected Arena portrait/power {expectedHero}/{expectedPower}, got {hero.Name}/{wirePower.Name}");
+            int Premium(PowerHistoryEntity entity) => entity.Tags.SingleOrDefault(tag => tag.Name == (int)GameTag.PREMIUM)?.Value ?? 0;
+            Check(Premium(hero) == expectedPremium && Premium(wirePower) == expectedPremium,
+                $"{scenario}: expected hero and hero power PREMIUM = {expectedPremium}, got {Premium(hero)} and {Premium(wirePower)}");
             Check(create.Players.Single(seat => seat.Id == player.PlayerId).CardBack == expectedBack, scenario + ": Arena opening uses the expected card back");
             Check(player.Hero.Card.Id == run.Hero && record.DeckHero == run.Hero && record.ArenaRunId == run.RunId,
                 scenario + ": the engine and match record preserve the drafted class");

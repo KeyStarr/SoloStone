@@ -63,10 +63,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         "HERO_10bp" => "HERO_10bp2", "HERO_11bp" => "HERO_11bp2", _ => null
                     };
                     if (upgraded != null)
-                    {
                         new ReplaceHeroPower(Cards.FromId(upgraded)).Process(g, c, s, null);
-                        BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
-                    }
                 }
                 // shortcut: current-power cost only; later replacement lifetime awaits a Genn trace.
                 Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_615e"), (IPlayable)s, c.Hero.HeroPower);

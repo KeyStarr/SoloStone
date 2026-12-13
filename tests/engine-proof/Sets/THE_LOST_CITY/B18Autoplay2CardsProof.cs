@@ -30,7 +30,7 @@ internal static class B18Autoplay2CardsProof
         }
         definitions.Add(Card.CreateAssembledCard(Cards.FromId("CORE_LOOT_413"), Cards.FromId("CORE_DMF_067"), Cards.FromId("CORE_LOOT_413")));
         var first = Cards.FromId("CS2_171"); var second = Cards.FromId("CS2_172");
-        definitions.Add(Card.CreateZombeastCard(in first, in second, true));
+        definitions.Add(Card.CreateZombeastCard(first, second));
         foreach (var definition in definitions)
         {
             var entity = Entity.FromCard(p, definition, zone: p.SetasideZone);
@@ -52,7 +52,7 @@ internal static class B18Autoplay2CardsProof
                     "instance parts, including zero, override definition");
             Core2026Proof.Check(parts.All(tag => created.Tags[tag] == definition[tag]), "old snapshot keeps original recipe");
         }
-        Console.WriteLine("PASS composed FULL/SHOW/reset parts: Elise all tiers/orders, Assemble, legacy Zombeast, instance overrides");
+        Console.WriteLine("PASS composed FULL/SHOW/reset parts: Elise all tiers/orders, Assemble, Zombeast, instance overrides");
     }
     private static void Unpinned_ForbiddenDiscoverProgress(Game game, Controller p, string id)
     {

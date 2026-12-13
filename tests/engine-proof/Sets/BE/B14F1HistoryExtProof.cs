@@ -15,7 +15,9 @@ internal static class B14F1BEProof
     private static void Unpinned_Ghuun(Game g, Controller p, string id)
     {
         var body = (Minion)Play(g,p,id);
-        Core2026Proof.Check(body.Health == 7 && p.Opponent.Hero.Health == 24, "first G'huun excludes own runes and steals six");
+        var boons = body.AppliedEnchantments?.Where(e => e.Card.Id == "BE_287e").ToArray() ?? System.Array.Empty<Enchantment>();
+        Core2026Proof.Check(body.Health == 7 && p.Opponent.Hero.Health == 24 && boons.Length == 1 && boons[0][GameTag.TAG_SCRIPT_DATA_NUM_1] == 6,
+            "first G'huun excludes own runes, steals six, and attaches one scaled BE_287e (+6)");
         var repeat=g.HistoryFacts.Query.CompletedPlays().Where(f=>f.ControllerId==p.Id).ToArray();
         Core2026Proof.Check(repeat.Sum(f=>f.Definition.Materialize()[GameTag.COST_BLOOD])==3,"own three runes enter after play finishes");
         body.ActivateTask(PowerActivation.POWER);g.ProcessTasks();g.DeathProcessingAndAuraUpdate();

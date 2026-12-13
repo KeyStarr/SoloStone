@@ -34,13 +34,9 @@ internal static partial class NativeArena
             var tickets = AccessTools.Field(typeof(ArenaLandingPageManager), "m_tavernTicketDisplay").GetValue(landing) as TavernTicketDisplay;
             HideOwnPart(tickets == null ? null : tickets.m_widget != null ? tickets.m_widget as Component : tickets, "tickets", screen);
             HideOwnPart(AccessTools.Field(typeof(ArenaLandingPage), "m_getMoreTicketsButtonWidget").GetValue(page) as Component, "moreTickets", screen);
-            SweepTexts(landing, root, activeRun, view, screen);
+            SweepTicketTexts(landing, root, activeRun, view);
         }
-        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(landing) is ArenaLandingPageDataModel model)
-        {
-            model.isUndergroundUnlocked = LocalLadder.Profile?.UndergroundUnlocked == true;
-        }
-        NoRating(landing);
+        LandingRatings(landing);
     }
     private static readonly HashSet<string> partsLogged = new HashSet<string>();
     private static readonly HashSet<int> hiddenOnce = new HashSet<int>();
@@ -75,9 +71,7 @@ internal static partial class NativeArena
         for (var at = node; at != null && at != root.parent; at = at.parent) if (Mentions(at.name, word)) return true;
         return false;
     }
-    // Landing page text the offline game has no meaning for: ticket counts and the rating. Leaf objects only, never clickable
-    // controls and never a container of the screen; every object is hidden at most once and its path logged for live review.
-    private static void SweepTexts(ArenaLandingPageManager landing, GameObject playNoRun, GameObject playActive, ArenaView view, List<Component> screen)
+    private static void SweepTicketTexts(ArenaLandingPageManager landing, GameObject playNoRun, GameObject playActive, ArenaView view)
     {
         foreach (var text in Texts(landing.transform))
         {
@@ -95,21 +89,6 @@ internal static partial class NativeArena
                     SetTextOf(text, replacement);
                 }
             }
-            else if (Mentions(value, "rating") && !inPlay && !HoldsScreen(text.transform, screen))
-            {
-                if (hiddenOnce.Add(text.GetInstanceID()))
-                    log.LogInfo("NATIVE_ARENA_PRESENTATION rating text path=" + PathOf(text.transform, null, 12) + " '" + value + "'");
-                SetTextOf(text, "");
-            }
-        }
-        // Rating plates: leaf objects named for a rating that hold no control and no text other than rating text.
-        foreach (var node in landing.GetComponentsInChildren<Transform>(false))
-        {
-            if (!Mentions(node.name, "rating") || HoldsScreen(node, screen) || node.GetComponentInChildren<PegUIElement>(true) != null) continue;
-            if (Texts(node, true).Any(text => !string.IsNullOrEmpty(TextOf(text)) && !Mentions(TextOf(text), "rating") && !int.TryParse(TextOf(text), out _))) continue;
-            if (hiddenOnce.Add(node.GetInstanceID()))
-                log.LogInfo("NATIVE_ARENA_PRESENTATION rating plate path=" + PathOf(node, null, 12) + " hidden");
-            node.gameObject.SetActive(false);
         }
     }
     // Retail's first-visit slides ("How to Play Arena", five wins, other players) do not describe this Arena. Mark them seen the way
@@ -133,17 +112,16 @@ internal static partial class NativeArena
     private static void LandingModels(ArenaLandingPageManager __instance)
     {
         if (!Offline || __instance == null) return;
-        if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model)
-            model.isUndergroundUnlocked = LocalLadder.Profile?.UndergroundUnlocked == true;
-        NoRating(__instance);
+        LandingRatings(__instance);
     }
-    private static bool NoRating(ArenaLandingPageManager __instance)
+    private static bool LandingRatings(ArenaLandingPageManager __instance)
     {
         if (!Offline) return true;
         var profile = LocalLadder.Profile;
         string regular = profile == null || Read().Mode == ArenaMode.Classic ? "" : Math.Round(profile.RegularArenaRating).ToString();
         string underground = profile == null ? "" : Math.Round(profile.UndergroundArenaRating).ToString();
         if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model) {
+            model.isUndergroundUnlocked = profile?.UndergroundUnlocked == true;
             model.rating = regular;
             model.undergroundRating = underground;
         }
@@ -159,6 +137,7 @@ internal static partial class NativeArena
 internal sealed class NativeArenaMenu : ButtonListMenu
 {
     private static NativeArenaMenu active;
+    private const float PlankWidthScale = 1.4f; // Fit the full "Classic · Unavailable" label on the same plank as the other rows.
     private readonly List<UIBButton> rows = new List<UIBButton>();
     private readonly Dictionary<PegUIElement, string> controls = new Dictionary<PegUIElement, string>();
     private bool shown;
@@ -190,7 +169,8 @@ internal sealed class NativeArenaMenu : ButtonListMenu
 
     internal static ArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>
         new ArenaService(profile, () => mode == ArenaMode.Classic
-            ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null, mode);
+            ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null,
+            mode == ArenaMode.Legacy ? ArenaMode.Regular : mode);
 
     private void ModeRow(LocalProfile profile, ArenaMode mode, bool available)
     {
@@ -213,7 +193,8 @@ internal sealed class NativeArenaMenu : ButtonListMenu
     private void Row(string id, string label, Action selected, bool enabled)
     {
         var button = CreateMenuButton(id, label, _ => { if (enabled && active == this) selected(); });
-        button.SetText(label);
+        button.name = id;
+        NativeButtonKit.FitOrThrow(button, label, PlankWidthScale, label);
         button.SetEnabled(enabled);
         if (!enabled) NativeButtonTint.Apply(button, NativeButtonTint.Tint.Grey);
         rows.Add(button);
@@ -222,7 +203,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
 
     protected override void LayoutMenu()
     {
-        // Native Show hides each cached plank. Lay out and fit them as the save picker does.
+        // Native Show hides each cached plank before layout.
         var container = m_menu.m_buttonContainer;
         container.ClearSlices();
         foreach (var row in rows) {
@@ -231,17 +212,16 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         }
         container.UpdateSlices();
         LayoutMenuBackground();
-        var camera = CameraUtils.FindFirstByLayerMask(1 << m_menu.gameObject.layer);
+        var camera = NativeUiTree.PhoneOrLayerCameraOf(m_menu.gameObject);
         if (camera == null || rows.Count == 0) return;
-        var bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
-        float unit = DeckLayout.ScreenRect(rows[0].gameObject, camera).height;
+        var pass = NativeUiTree.PhoneRenderPassOf(m_menu.gameObject);
+        var bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera, pass);
+        float unit = DeckLayout.ScreenRect(rows[0].gameObject, camera, pass).height;
         if (bounds.width <= 0 || bounds.height <= 0 || unit <= 0) return;
         var fit = ProfileMenuGeometry.Place(Screen.width, Screen.height, unit, bounds.width, bounds.height);
         m_menu.transform.localScale *= fit.Scale;
-        bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
-        float depth = camera.WorldToScreenPoint(m_menu.transform.position).z;
-        m_menu.transform.position += camera.ScreenToWorldPoint(new Vector3(fit.CenterX, fit.CenterY, depth))
-            - camera.ScreenToWorldPoint(new Vector3(bounds.center.x, bounds.center.y, depth));
+        bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera, pass);
+        NativeUiTree.MoveOnScreen(m_menu.transform, camera, pass, bounds.center, new Vector2(fit.CenterX, fit.CenterY));
     }
 
     public override void Show(bool playSound = true)

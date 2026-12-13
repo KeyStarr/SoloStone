@@ -37,7 +37,13 @@ internal sealed class DefLoader
 
 internal sealed class ManualLogSource { internal void LogInfo(string value) { } internal void LogWarning(string value) { } internal void LogError(string value) { } }
 internal static class Time { internal static int frameCount; internal static float realtimeSinceStartup { get; set; } }
-internal static class NativeUIProbe { internal static bool Active; internal static int Left; internal static string LeaveStuckScene(SceneMgr.Mode stuck, SceneMgr.Mode destination) { Left++; return null; } }
+internal static class NativeUIProbe
+{
+    internal static bool Active;
+    internal static int Left;
+    internal static string LeaveStuckScene(SceneMgr.Mode stuck, SceneMgr.Mode destination) { Left++; return null; }
+    internal static List<LocalDeckCard> DeckEntries(CollectionDeck deck) => deck.Cards.ToList();
+}
 internal sealed class SceneMgr
 {
     internal enum Mode { HUB, TOURNAMENT, DRAFT, GAMEPLAY }
@@ -52,9 +58,16 @@ internal sealed class DraftDisplay
     internal static DraftDisplay Get() => Current;
     internal bool IsRewardsFlowPending;
 }
-internal sealed class Widget { internal void TriggerEvent(string value) { } }
+internal sealed class Widget { internal static string LastEvent; internal void TriggerEvent(string value) { LastEvent = value; } }
 internal sealed class ArenaLandingPageManager { internal Widget GetWidget() => new Widget(); }
 internal sealed class ArenaModeToggleButton { internal T GetComponent<T>() where T : new() => new T(); }
+internal enum Option { HAS_DISABLED_PREMIUMS_THIS_DRAFT }
+internal sealed class Options
+{
+    internal static bool PremiumsDisabled;
+    internal static Options Get() => new Options();
+    internal void SetBool(Option option, bool value) { PremiumsDisabled = value; }
+}
 internal sealed class AlertPopup
 {
     internal enum ResponseDisplay { OK }
@@ -79,8 +92,17 @@ internal static class GameUtils
     internal static string GetHeroPowerCardIdFromHero(string hero) => HeroPowerForHero != null ? HeroPowerForHero(hero) : "POWER_" + hero;
 }
 internal enum DeckType { NORMAL_DECK, DRAFT_DECK }
-internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; internal List<string> Cards = new(); internal List<string> GetCardsWithCardID() => Cards.ToList(); }
-internal enum TAG_PREMIUM { NORMAL, GOLDEN }
+internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; internal List<LocalDeckCard> Cards = new(); }
+internal sealed class DraftManager
+{
+    internal static CollectionDeck EditedDeck;
+    internal static DraftManager Get() => new DraftManager();
+    internal CollectionDeck GetDraftDeck() => EditedDeck;
+}
+#if !ENGINE_SOURCE
+internal sealed class LocalDeckCard { internal string Id; internal int Premium; }
+#endif
+internal enum TAG_PREMIUM { NORMAL, GOLDEN, DIAMOND, SIGNATURE }
 internal enum TAG_CLASS { MAGE = 4, WARRIOR = 10, NEUTRAL = 12 }
 internal abstract class RewardData { }
 internal sealed class GoldRewardData(int amount) : RewardData { internal int Amount = amount; }

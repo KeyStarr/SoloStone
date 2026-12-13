@@ -39,6 +39,10 @@ internal static partial class NativeArena
                 { "phase", view.Phase.ToString() }, { "slot", view.Slot }, { "maxSlot", view.MaxSlot }, { "nativeSlot", NativeSlot(view) }, { "wins", view.Wins }, { "losses", view.Losses },
                 { "maxWins", view.MaxWins }, { "maxLosses", view.MaxLosses }, { "hero", view.HeroCardId }, { "runId", view.RunId },
                 { "offers", TestControlProtocol.List((view.Phase == ArenaPhase.ChoosingHero ? view.HeroOffers : view.Offers).Cast<object>()) },
+                // Premium (issue #520): what each current offer would be drafted as, and the drafted deck's non-Normal copies.
+                { "offerPremiums", TestControlProtocol.List(view.OfferPremiums.Cast<object>()) },
+                { "deckPremiumCards", TestControlProtocol.List(view.Deck.Zip(view.DeckPremiums, (id, premium) => premium == 0 ? null : id + ":" + premium)
+                    .Where(row => row != null).Cast<object>()) },
                 { "reward", view.Reward == null ? null : new JsonNode { { "runId", view.Reward.RunId }, { "wins", view.Reward.Wins }, { "gold", view.Reward.Gold },
                     { "dust", view.Reward.Dust }, { "packTypes", TestControlProtocol.List(view.Reward.PackTypes.Cast<object>()) } } },
                 { "deckCount", view.Deck.Count }, { "entryCost", view.EntryCost }, { "gold", view.GoldBalance },

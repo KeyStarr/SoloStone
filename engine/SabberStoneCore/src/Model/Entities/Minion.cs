@@ -158,7 +158,8 @@ namespace SabberStoneCore.Model.Entities
 			if (Actions.HeraldRules.IsSoldier(Card))
             {
                 // #275: Silence returns the Soldier to its printed self, so the text counter follows the printed card
-                // ("Deal 2 damage"), never a fabricated 0 ("Deal 0 damage"). The realized factor still drops (printed stats).
+                // ("Deal 2 damage"), never a fabricated 0 ("Deal 0 damage"). The realized factor resets here; the
+                // scaled Cost resets with the stat block below, after enchantment removal.
                 this[GameTag.TAG_SCRIPT_DATA_NUM_1] = Card[GameTag.TAG_SCRIPT_DATA_NUM_1];
                 this[Actions.HeraldRules.RealizedFactor] = 0;
             }
@@ -209,6 +210,11 @@ namespace SabberStoneCore.Model.Entities
 
 			// reset ATK and Health
 			AttackDamage = Card.ATK;
+
+			// #275: the Soldier's scaled Cost resets here, beside the ATK/HEALTH resets and after enchantment
+			// removal, so the ATK, HEALTH and COST tag changes stay contiguous for NativeMatch.AppendHeraldDefinitions.
+			if (Actions.HeraldRules.IsSoldier(Card))
+				ResetCost();
 
 			int cardBaseHealth = Card.Health;
 			if (Damage > 0 && (AuraEffects?.Health ?? 0) != 0)
@@ -276,7 +282,12 @@ namespace SabberStoneCore.Model.Entities
             _modifiedCantBeTargetedBySpells = null;
             if (_history && wasUntargetable != Card.CantBeTargetedBySpells)
                 Game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.TagChange(Id, GameTag.CANT_BE_TARGETED_BY_SPELLS, Card.CantBeTargetedBySpells ? 1 : 0));
-            bool resetCost = Actions.CostRules.RemoveNumericEnchantments(this) || Card.Id == "JAIL_453";
+            // A Herald-scaled Soldier leaves the board a fresh card: ConfigureSummon set its Cost with
+            // SetCostValue(persistent:false), which the numeric-enchantment removal never sees, so the printed-Cost reset
+            // Silence does (#275) is forced here too. ResetCost sends the printed COST on the wire; the definition follows
+            // (RealizedFactor is wiped with the tags, so the ChangeDef says printed).
+            bool resetCost = Actions.CostRules.RemoveNumericEnchantments(this) || Card.Id == "JAIL_453"
+                || Actions.HeraldRules.IsSoldier(Card);
             // Leaving the board or the deck makes a fresh copy: every enchantment goes (retail "Return to hand": damage,
             // enchantments and Silences are removed). Only ongoing-aura presentations stay; their aura owns them and
             // re-applies or drops them as the minion's location changes (Crystal Core keeps working in hand).

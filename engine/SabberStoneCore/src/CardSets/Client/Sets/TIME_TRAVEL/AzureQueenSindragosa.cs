@@ -33,9 +33,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.ConsumesHistory=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var deaths=g.HistoryFacts.Query.Deaths().Where(f=>f.ControllerId==c.Id && (f.Races.Contains(Race.DRAGON) || f.Races.Contains(Race.ALL))).ToArray();
-                var ctx=new EffectContext(g,c.Id,s.Id);
+                var ctx = new EffectContext(g, c.Id, s.Id);
                 foreach(var death in deaths.ChooseNElements(deaths.Length,g.Random))
-                { if(c.BoardZone.IsFull) break; ctx.Summon(death.Definition.ReadDefinition().Id); }
+                {
+                    if (c.BoardZone.IsFull) break;
+                    var definition = death.Definition.ReadDefinition();
+                    if (HeraldRules.IsSoldier(definition))
+                    {
+                        var minion = (Minion)Entity.FromCard(c, Cards.FromId(definition.Id), new EntityData {
+                            [GameTag.ZONE] = (int)Zone.PLAY, [GameTag.DISPLAYED_CREATOR] = s.Id });
+                        HeraldRules.PreserveTier(death, minion);
+                        Generic.SummonBlock(g, minion, -1, s);
+                    }
+                    else
+                        ctx.Summon(definition.Id);
+                }
             }) };
         }
     }

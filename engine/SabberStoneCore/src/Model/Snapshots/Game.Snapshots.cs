@@ -14,6 +14,8 @@ namespace SabberStoneCore.Model
     {
         private int _snapshotOperationDepth;
 
+        internal GameConfig SnapshotRunSetup => _gameConfig;
+
         internal void RestoreSnapshotCorpses(bool enabled)
         {
             EnableCorpses = enabled;

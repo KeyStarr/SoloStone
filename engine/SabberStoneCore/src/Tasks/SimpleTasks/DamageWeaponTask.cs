@@ -41,7 +41,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		{
 			Weapon weapon = _opponent ? source.Controller.Opponent.Hero.Weapon : source.Controller.Hero.Weapon;
 
-			if (weapon == null)
+			if (weapon == null || weapon.IsImmune)
 				return TaskState.COMPLETE;
 
 			weapon.Damage += System.Math.Min(weapon.Durability, _amount);

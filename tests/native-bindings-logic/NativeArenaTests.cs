@@ -13,9 +13,14 @@ internal static partial class NativeArena
         var stub = new ArenaStubService(_ => new[] { "CARD_A", "CARD_B", "CARD_C" }, _ => groups);
         ArenaServiceRegistry.Current = stub;
         NativeUIProbe.Active = false;
-        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest(), "inactive sends keep retail behavior");
+        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest() && ConfirmDeckEdit(30, 30),
+            "inactive sends and deck confirmation keep retail behavior");
         Check(stub.View().Phase == ArenaPhase.None, "inactive transport leaves service unchanged");
         NativeUIProbe.Active = true;
+        bool undergroundUnlocked = true;
+        Check(!ToggleStartingState(new ArenaModeToggleButton(), ref undergroundUnlocked) && !undergroundUnlocked && Widget.LastEvent == "START_LOCKED",
+            "a locked Underground slot projects the locked toggle");
+        Check(ConfirmDeckEdit(30, 30), "normal draft confirmation keeps its native path");
         var received = new List<(int Id, object Payload)>();
         int clientSlot = 0, undergroundSlot = 0;
         Network.Receive = id => {
@@ -34,7 +39,9 @@ internal static partial class NativeArena
                 case 288: long deck = 0; Check(!AckReply(ref deck), "ack accessor"); value = deck; break;
                 case 355: Network.DraftChoicesAndContents premiums = null; Check(!PremiumsReply(ref premiums), "premium accessor"); value = premiums; break;
                 case 719: ArenaRatingInfoResponse rating = null; Check(!RatingReply(ref rating), "rating accessor"); value = rating; break;
-                case 716: SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
+                case 716:
+                    Options.PremiumsDisabled = true; // Retail sets this on every save reply.
+                    SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
                 case 251: DraftError error = null; Check(!ErrorReply(ref error), "error accessor"); value = error; break;
                 default: throw new Exception("unexpected reply " + id);
             }
@@ -114,6 +121,7 @@ internal static partial class NativeArena
         SaveRequest(DeckId, new List<Network.CardUserData>(), 0, 0, Array.Empty<RuneType>(), false); Tick();
         Check(((SaveArenaDeckResponse)received.Last().Payload).Decks.Cards.Sum(card => card.Qty) == 30 && stub.View().Deck.Count == 30,
             "save cannot replace authoritative drafted deck with editor input");
+        Check(Options.PremiumsDisabled == stub.View().PremiumsDisabled, "save reply keeps the active run's premium toggle");
         Check(ArenaDeckChanges(new CollectionDeck { Type = DeckType.NORMAL_DECK }, CollectionDeck.ChangeSource.Arena), "constructed saves retain existing path");
         Check(!ArenaDeckChanges(new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK }, CollectionDeck.ChangeSource.Arena), "Arena editor save bypasses constructed validation and login gate");
         Tick(); Check(received.Last().Id == 716, "Arena editor save gets authoritative reply");

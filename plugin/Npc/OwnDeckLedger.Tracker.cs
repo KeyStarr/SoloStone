@@ -76,7 +76,7 @@ internal sealed partial class OwnDeckLedger
             if ((observed || moveDefinitions.ContainsKey(move.Sequence)) && departure != null
                 && (Remove(departure) || bag.Contains(druidSlot)
                     && (druidPool = druidPool ?? OfflineCardPools.Candidates(game, player.BaseClass,
-                        new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495)).Any(c => c.Id == departure)
+                        new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID), 116495, controller: player)).Any(c => c.Id == departure)
                     && Remove(druidSlot) || Remove(null))) continue;
             unseen++;
         }

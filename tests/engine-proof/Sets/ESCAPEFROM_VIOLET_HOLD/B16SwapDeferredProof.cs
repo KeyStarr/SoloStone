@@ -265,14 +265,14 @@ internal static class B16SwapDeferredJailProof
         foreach (var owner in new[] { p, p.Opponent })
             for (int i = 0; i < 3; i++)
             {
-                var card = Add(owner, "CS2_025");
+                var card = Add(owner, "CS2_026");
                 CostRules.AddModifier((Playable)card, EffectOperator.SUB, 1);
             }
         g.DeathProcessingAndAuraUpdate();
         DiscoverRealProof.Saved(g, next => {
             SwapRules.ShuffleHands(next.Player1);
             foreach (var card in next.Player1.HandZone.Concat(next.Player2.HandZone))
-                Core2026Proof.Check(card.Cost == (card.Controller == next.Player1 ? 0 : 1),
+                Core2026Proof.Check(card.Cost == (card.Controller == next.Player1 ? 1 : 2),
                     "persistent -1 retained; old Apprentice aura removed, new controller aura applied exactly once");
         });
     }

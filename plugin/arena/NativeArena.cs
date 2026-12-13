@@ -104,10 +104,11 @@ internal static partial class NativeArena
         Patch(harmony, typeof(ArenaLandingPageManager), "ToggleUndergroundState", nameof(Underground));
         Patch(harmony, typeof(ArenaLandingPageManager), "ShowArenaDisclaimer", nameof(Disclaimer));
         Patch(harmony, typeof(ArenaLandingPageManager), "CheckForFTUXPopup", nameof(NoFtue));
-        Patch(harmony, typeof(ArenaLandingPageManager), "UpdateArenaRatingValues", nameof(NoRating));
+        Patch(harmony, typeof(ArenaLandingPageManager), "UpdateArenaRatingValues", nameof(LandingRatings));
         Patch(harmony, typeof(ArenaLandingPageManager), "StartMatchmaking", nameof(FindGame));
         Patch(harmony, typeof(DraftManager), "FindGame", nameof(FindGame));
         Patch(harmony, typeof(DraftDisplay), "PlayButtonPress", nameof(PlayButtonPress));
+        Patch(harmony, typeof(DraftDisplay), "OnEditDeckButtonReleased", nameof(ConfirmDeckEdit));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
         Patch(harmony, typeof(DraftManager), "IsRedraftOnLossEnabled", nameof(RedraftEnabled));
         foreach (var slot in new[] { "m_currentSlot", "m_currentUndergroundSlot" })
@@ -213,7 +214,12 @@ internal static partial class NativeArena
             try
             {
                 delivering = reply;
+                if (reply.Id == ContentsId)
+                    Options.Get().SetBool(Option.HAS_DISABLED_PREMIUMS_THIS_DRAFT, Read().PremiumsDisabled);
                 Network.Get().FakeHandleType(reply.Id);
+                // Retail marks every save as a premium opt-out. The active offline run owns that flag.
+                if (reply.Id == SaveId || reply.Id == PremiumsId)
+                    Options.Get().SetBool(Option.HAS_DISABLED_PREMIUMS_THIS_DRAFT, Read().PremiumsDisabled);
                 // FakeHandleType reports success even with no handler; a handler that took the reply read its accessor.
                 if (!reply.Consumed) log.LogWarning("NATIVE_ARENA reply=" + reply.Id + " was not read by any handler");
                 lastReplies.Add(reply.Id);
@@ -228,7 +234,7 @@ internal static partial class NativeArena
     {
         replies.Enqueue(new Reply { Id = id, Accessor = accessor, Payload = payload, Frame = Time.frameCount, Born = Time.realtimeSinceStartup,
             Service = ArenaServiceRegistry.Current, Display = display,
-            Mutating = mutationPending && (completesEdit || id == BeginId || id == ChosenId || id == RetiredId || id == AckId) });
+            Mutating = mutationPending && (completesEdit || id == BeginId || id == ChosenId || id == RetiredId || id == AckId || id == PremiumsId) });
     }
     private static bool Result<T>(string accessor, ref T result)
     {
@@ -273,18 +279,27 @@ internal static partial class NativeArena
         Queue(ErrorId, "GetDraftError", new DraftError { ErrorCode_ = DraftError.ErrorCode.DE_NO_LICENSE });
         QueueContents(Read());
     }
-    private static ArenaView Mutate(Func<IArenaService, ArenaView> action)
+    private static ArenaView Mutate(Func<IArenaService, ArenaView> action, bool refreshOnError = true)
     {
         if (mutationPending) return null;
         try
         {
             ArenaView view = action(Service());
-            if (view == null || !string.IsNullOrEmpty(view.Error)) { Refuse(view?.Error ?? "Arena returned no state."); return null; }
+            if (view == null || !string.IsNullOrEmpty(view.Error))
+            {
+                string message = view?.Error ?? "Arena returned no state.";
+                if (refreshOnError) Refuse(message); else Fail(message);
+                return null;
+            }
             lastError = null;
             mutationPending = true;
             return view;
         }
-        catch (Exception error) { Refuse(error.GetBaseException().Message); return null; }
+        catch (Exception error)
+        {
+            if (refreshOnError) Refuse(error.GetBaseException().Message); else Fail(error.GetBaseException().Message);
+            return null;
+        }
     }
     private static bool SessionRequest()
     {
@@ -353,9 +368,19 @@ internal static partial class NativeArena
         ArenaView view = Mutate(service => redraft ? ((IArenaRedraft)service).Redraft(before.RedraftSlot, __2 - 1)
             : service.Choose(before.Slot, __2 - 1));
         if (view != null)
+        {
+            if (before.Phase == ArenaPhase.Drafting)
+            {
+                int first = before.Deck.Count;
+                chosen.CardDef.Premium = (TAG_PREMIUM)PremiumAt(view.DeckPremiums, first);
+                for (int i = 0; i < chosen.PackageCardDefs.Count; i++)
+                    chosen.PackageCardDefs[i].Premium = (TAG_PREMIUM)PremiumAt(view.DeckPremiums, first + i + 1);
+            }
+            else if (redraft)
+                chosen.CardDef.Premium = (TAG_PREMIUM)view.CurrentRedraftPremiums.Last();
             Queue(ChosenId, "GetDraftChosen", new Network.DraftChosen {
-                ChosenCard = chosen,
-                SlotType = SlotType(view), NextChoices = Choices(view) });
+                ChosenCard = chosen, SlotType = SlotType(view), NextChoices = Choices(view) });
+        }
         return false;
     }
     // After adding the cards, retail OnChosen advances by the entire package size.
@@ -390,7 +415,12 @@ internal static partial class NativeArena
     {
         if (!Offline) return true;
         if (disabled) return Inert(false);
-        Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(Read()));
+        var view = Mutate(service => service.DisablePremiums());
+        if (view != null)
+        {
+            Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(view));
+            if (view.Phase == ArenaPhase.Redrafting || view.Phase == ArenaPhase.Editing) QueueContents(view);
+        }
         return false;
     }
     private static bool RatingRequest()
@@ -412,44 +442,85 @@ internal static partial class NativeArena
         if (!Offline || __instance.Type != DeckType.DRAFT_DECK) return true;
         if (disabled) return Inert(false);
         // Arena autosaves never enter the constructed editor, its ownership validation, or the login-gated sender.
-        if (__0 == CollectionDeck.ChangeSource.Arena && __instance.ID == DeckId) {
-            var cards = IsUnderground ? __instance.GetCardsWithCardID() : null;
-            // Editing produces intermediate remove/add callbacks. Only a complete list can replace the playable deck.
-            if (cards == null || cards.Count == 30) SaveList(__instance.ID, cards, IsUnderground);
+        if (__0 == CollectionDeck.ChangeSource.Arena && __instance.ID == DeckId && !mutationPending) {
+            var view = Read();
+            if (CanEditDeck(view))
+            {
+                var cards = NativeUIProbe.DeckEntries(__instance);
+                if (cards.Count == 30) SaveEdit(view, cards);
+            }
+            else QueueSavedDeck(view);
         }
         return false;
     }
+
+    // Retail advances to MIDRUN in the same click. Persist the full editor deck before letting that click proceed.
+    private static bool ConfirmDeckEdit(int ___m_deckCount, int ___m_maxDeckCount)
+    {
+        if (!Offline || !IsUnderground || Read().Phase != ArenaPhase.Editing) return true;
+        if (disabled || mutationPending) return false;
+        if (___m_deckCount != ___m_maxDeckCount) return true; // Retail offers to revert the incomplete edit.
+        var deck = DraftManager.Get()?.GetDraftDeck();
+        if (deck == null || deck.ID != DeckId) { Fail("Arena deck is stale."); return false; }
+        var cards = NativeUIProbe.DeckEntries(deck);
+        return SaveEdit(Read(), cards);
+    }
+
+    private static bool CanEditDeck(ArenaView view) => view.Mode == ArenaMode.Underground
+        && (view.Phase == ArenaPhase.Editing || view.Phase == ArenaPhase.Ready && view.Reserve.Count > 0);
+
     private static bool SaveRequest(long __0, List<Network.CardUserData> __1, long __2, int __3, RuneType[] __4, bool __5)
     {
         if (!Offline) return true;
         if (disabled) return Inert(false);
-        List<string> cards = null;
-        if (__5 && __1 != null) {
-            var view = Read();
+        if (mutationPending) return false;
+        var view = Read();
+        if (__0 != DeckIdFor(view) || __5 != (view.Mode == ArenaMode.Underground)) { Refuse("Arena deck is stale."); return false; }
+        if (CanEditDeck(view)) {
+            if (__1 == null) { Fail("Missing Arena deck changes."); return false; }
             var known = view.Deck.Concat(view.Reserve).Distinct().ToLookup(id => GameUtils.TranslateCardIdToDbId(id));
-            cards = new List<string>();
+            var counts = DeckRows(view.Deck, view.DeckPremiums).ToDictionary(group => group.Key, group => group.Count());
+            var changed = new HashSet<(string Id, int Premium)>();
             foreach (var row in __1) {
-                if (row == null || row.Count < 1 || row.Count > 30 - cards.Count || known[row.DbId].Count() != 1)
-                { Refuse("Invalid Arena deck card."); return false; }
-                cards.AddRange(Enumerable.Repeat(known[row.DbId].First(), row.Count));
+                if (row == null || row.DbId <= 0 || row.Count < 0 || row.Count > 30 || (int)row.Premium < 0 || (int)row.Premium > 3
+                    || known[row.DbId].Count() != 1)
+                { Fail("Invalid Arena deck card."); return false; }
+                var key = (known[row.DbId].Single(), (int)row.Premium);
+                if (!changed.Add(key)) { Fail("Duplicate Arena deck change."); return false; }
+                counts[key] = row.Count;
             }
+            if (counts.Values.Sum() != 30) { Fail("Choose 30 cards from this run's draft pool."); return false; }
+            SaveEdit(view, counts.SelectMany(row => Enumerable.Range(0, row.Value)
+                .Select(_ => new LocalDeckCard { Id = row.Key.Id, Premium = row.Key.Premium })).ToList());
         }
-        SaveList(__0, cards, __5);
+        else QueueSavedDeck(view);
         return false;
     }
 
-    private static void SaveList(long id, List<string> cards, bool underground)
+    private static bool SaveEdit(ArenaView before, List<LocalDeckCard> cards)
     {
-        if (id != DeckId || underground != IsUnderground) { Refuse("Arena deck is stale."); return; }
-        var view = Read();
-        bool editing = underground && cards != null && (view.Phase == ArenaPhase.Editing || view.Phase == ArenaPhase.Ready && view.Reserve.Count > 0);
-        if (editing) {
-            if (Mutate(service => ((IArenaRedraft)service).SaveDeck(cards)) == null) return;
+        if (before.PremiumsDisabled && cards.Any(card => card.Premium != 0))
+        {
+            Fail("Arena premiums are disabled for this run.");
+            return false;
         }
-        var deck = new PegasusUtil.DeckContents { DeckId = DeckId };
-        foreach (var group in Read().Deck.GroupBy(id => id))
-            deck.Cards.Add(new DeckCardData { Def = new PegasusShared.CardDef { Asset = GameUtils.TranslateCardIdToDbId(group.Key), Premium = 0 }, Qty = group.Count() });
-        Queue(SaveId, "GetSaveArenaDeckResponse", new SaveArenaDeckResponse { Decks = deck }, completesEdit: editing);
+        var view = Mutate(service => ((IArenaRedraft)service).SaveDeck(cards.Select(card => card.Id).ToList(),
+            before.PremiumsDisabled ? null : cards.Select(card => card.Premium).ToList()), refreshOnError: false);
+        if (view?.Phase != ArenaPhase.Ready || view.RunId != before.RunId)
+        {
+            if (view != null) { mutationPending = false; Fail("Arena deck did not save."); }
+            return false;
+        }
+        QueueSavedDeck(view, completesEdit: true);
+        return true;
+    }
+
+    private static void QueueSavedDeck(ArenaView view, bool completesEdit = false)
+    {
+        var deck = new PegasusUtil.DeckContents { DeckId = DeckIdFor(view) };
+        foreach (var group in DeckRows(view.Deck, view.DeckPremiums))
+            deck.Cards.Add(new DeckCardData { Def = new PegasusShared.CardDef { Asset = GameUtils.TranslateCardIdToDbId(group.Key.Id), Premium = group.Key.Premium }, Qty = group.Count() });
+        Queue(SaveId, "GetSaveArenaDeckResponse", new SaveArenaDeckResponse { Decks = deck }, completesEdit: completesEdit);
     }
 
     private static bool RedraftRequest(bool __0 = false)
@@ -521,9 +592,22 @@ internal static partial class NativeArena
     private static bool DraftPremium(string __0, ref TAG_PREMIUM __result)
     {
         if (!Offline) return true;
-        // Only base heroes have a Golden version. Favorite skins and draft cards render Normal.
-        __result = BaseHeroes.Contains(__0) ? DisplayHeroPremium(__0, DisplayHero(__0)) : TAG_PREMIUM.NORMAL;
+        __result = BaseHeroes.Contains(__0) ? DisplayHeroPremium(__0, DisplayHero(__0)) : DraftCardPremium(Read(), __0);
         return false;
+    }
+    private static TAG_PREMIUM DraftCardPremium(ArenaView view, string id)
+    {
+        int offer = view.Offers.IndexOf(id);
+        if (offer >= 0) return (TAG_PREMIUM)PremiumAt(view.OfferPremiums, offer);
+        for (int i = 0; i < view.OfferPackages.Count; i++)
+        {
+            int companion = view.OfferPackages[i].IndexOf(id);
+            if (companion >= 0) return (TAG_PREMIUM)PremiumAt(PackagePremiums(view, i), companion);
+        }
+        // A lookup by id alone can describe the most recent copy. Deck packets carry the premium of every copy.
+        int redraft = view.CurrentRedraft.LastIndexOf(id);
+        return redraft >= 0 ? (TAG_PREMIUM)PremiumAt(view.CurrentRedraftPremiums, redraft)
+            : (TAG_PREMIUM)PremiumAt(view.DeckPremiums, view.Deck.LastIndexOf(id));
     }
     // The draft display and landing page also query hero premium by class.
     private static bool DraftHeroPremium(TAG_CLASS __0, ref TAG_PREMIUM __result)
@@ -538,10 +622,11 @@ internal static partial class NativeArena
     private static bool NoPresence() => !Offline || !InDraft && !MatchActive;
     private static bool AchievementsReady(ref bool __result) { if (!InDraft) return true; __result = true; return false; }
     private static bool NoStore() { if (!InDraft) return true; Notice("Entry costs " + Read().EntryCost + " gold. Use the play button."); return false; }
-    private static bool ToggleStartingState(ArenaModeToggleButton __instance)
+    private static bool ToggleStartingState(ArenaModeToggleButton __instance, ref bool ___m_undergroundUnlocked)
     {
         if (!Offline) return true;
-        __instance.GetComponent<Hearthstone.UI.Widget>()?.TriggerEvent("START_DEFAULT");
+        ___m_undergroundUnlocked = Read().UndergroundUnlocked;
+        __instance.GetComponent<Hearthstone.UI.Widget>()?.TriggerEvent(___m_undergroundUnlocked ? "START_DEFAULT" : "START_LOCKED");
         return false;
     }
 
@@ -590,7 +675,11 @@ internal static partial class NativeArena
             : view.Phase == ArenaPhase.RewardPending ? ArenaSessionState.REWARDS : ArenaSessionState.DRAFTING, Info = Season(view) };
     private static DraftSlotType SlotType(ArenaView view) => view.Phase == ArenaPhase.ChoosingHero ? DraftSlotType.DRAFT_SLOT_HERO : DraftSlotType.DRAFT_SLOT_CARD;
     private static List<DraftSlotType> SlotTypes() => new List<DraftSlotType> { DraftSlotType.DRAFT_SLOT_HERO, DraftSlotType.DRAFT_SLOT_CARD };
-    private static NetCache.CardDefinition Card(string id) => new NetCache.CardDefinition { Name = id ?? string.Empty, Premium = TAG_PREMIUM.NORMAL };
+    private static int PremiumAt(List<int> premiums, int index) => index >= 0 && premiums != null && index < premiums.Count ? premiums[index] : 0;
+    private static List<int> PackagePremiums(ArenaView view, int index) =>
+        index < view.OfferPackagePremiums.Count ? view.OfferPackagePremiums[index] : null;
+    private static NetCache.CardDefinition Card(string id, int premium) =>
+        new NetCache.CardDefinition { Name = id ?? string.Empty, Premium = (TAG_PREMIUM)premium };
     private static NetCache.CardDefinition HeroCard(string id)
     {
         string displayHero = DisplayHero(id);
@@ -598,9 +687,13 @@ internal static partial class NativeArena
     }
     private static Network.CardChoice Choice(ArenaView view, string id, int index)
     {
-        var choice = new Network.CardChoice { CardDef = view.Phase == ArenaPhase.ChoosingHero ? HeroCard(id) : Card(id) };
+        var choice = new Network.CardChoice {
+            CardDef = view.Phase == ArenaPhase.ChoosingHero ? HeroCard(id) : Card(id, PremiumAt(view.OfferPremiums, index)) };
         if (view.Phase == ArenaPhase.Drafting && index < view.OfferPackages.Count)
-            choice.PackageCardDefs.AddRange(view.OfferPackages[index].Select(Card));
+        {
+            var premiums = PackagePremiums(view, index);
+            choice.PackageCardDefs.AddRange(view.OfferPackages[index].Select((card, i) => Card(card, PremiumAt(premiums, i))));
+        }
         return choice;
     }
     private static List<Network.CardChoice> Choices(ArenaView view) =>
@@ -608,6 +701,10 @@ internal static partial class NativeArena
     // The redraft display adds one to both the current and last slot. The service numbers picks 1–5.
     private static int NativeRedraftSlot(ArenaView view) => view.Phase == ArenaPhase.Redrafting ? view.RedraftSlot - 1 : -1;
     private static long ReserveDeckId(long id) => id == long.MaxValue ? 1 : id + 1;
+    // One row per (card, premium), first-seen order: the client AddCards each into its draft deck slots. A premium list that
+    // is missing or short (a stub view, a run from before premiums) reads as Normal for the copies it does not cover.
+    private static IEnumerable<IGrouping<(string Id, int Premium), (string Id, int Premium)>> DeckRows(List<string> cards, List<int> premiums) =>
+        cards.Select((id, index) => (id, PremiumAt(premiums, index))).GroupBy(row => row);
     internal static Network.DraftChoicesAndContents BuildContents(ArenaView view)
     {
         var contents = new Network.DraftChoicesAndContents { Slot = NativeSlot(view), MaxSlot = view.MaxSlot,
@@ -621,8 +718,9 @@ internal static partial class NativeArena
             contents.RedraftDeckInfo.Deck = contents.RedraftDeckId = ReserveDeckId(contents.DeckInfo.Deck);
             // The editor appends this packet to the playable deck and has only five discard slots.
             // Replaying the previous discards here would strand the second edit at 35/30.
-            foreach (var group in view.CurrentRedraft.GroupBy(id => id)) contents.RedraftDeckInfo.Cards.Add(new Network.CardUserData {
-                DbId = GameUtils.TranslateCardIdToDbId(group.Key), Count = group.Count(), Premium = TAG_PREMIUM.NORMAL });
+            foreach (var group in DeckRows(view.CurrentRedraft, view.CurrentRedraftPremiums))
+                contents.RedraftDeckInfo.Cards.Add(new Network.CardUserData {
+                    DbId = GameUtils.TranslateCardIdToDbId(group.Key.Id), Count = group.Count(), Premium = (TAG_PREMIUM)group.Key.Premium });
         }
         string displayHero = DisplayHero(view.HeroCardId);
         contents.Hero.Name = displayHero;
@@ -634,8 +732,8 @@ internal static partial class NativeArena
         contents.HeroPower.Premium = string.IsNullOrEmpty(heroPower) ? TAG_PREMIUM.NORMAL : contents.Hero.Premium;
         contents.Choices.AddRange(Choices(view));
         contents.UniqueSlotTypesForDraft.AddRange(SlotTypes());
-        foreach (var group in view.Deck.GroupBy(id => id)) contents.DeckInfo.Cards.Add(new Network.CardUserData {
-            DbId = GameUtils.TranslateCardIdToDbId(group.Key), Count = group.Count(), Premium = TAG_PREMIUM.NORMAL });
+        foreach (var group in DeckRows(view.Deck, view.DeckPremiums)) contents.DeckInfo.Cards.Add(new Network.CardUserData {
+            DbId = GameUtils.TranslateCardIdToDbId(group.Key.Id), Count = group.Count(), Premium = (TAG_PREMIUM)group.Key.Premium });
         return contents;
     }
     private static Network.RewardChest Chest(ArenaReward reward)

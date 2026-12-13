@@ -27,6 +27,19 @@ internal static class NpcWorldIntegrationTests
             NpcWorldRuntime.InstallClassic(classic, arena);
             Check(NpcWorldRuntime.ClassicArena?.Catalog.Decks.Count == 200 && arena.Decks.All(deck => deck.IsClassic
                 && !deck.Admitted && deck.Cards.All(card => LocalDecks.IsLegalClassicCard(card.Id))), "Classic Arena catalog");
+            var seen = new List<string>();
+            for (int index = 0; index < arena.Decks.Count; index++) {
+                var encounter = NpcWorldRuntime.ClassicArena.Next(new ArenaRequest(617, index, 0, 0, seen, null, NpcDifficulties.Easy));
+                Check(!seen.Contains(encounter.Deck.Id), "Classic Arena chooses an unused draft");
+                seen.Add(encounter.Deck.Id);
+                var plan = NpcWorldRuntime.PlanForId(encounter.Profile.PlanId);
+                Check(plan?.DeckId == encounter.Deck.Id && plan.MulliganRules.Count > 0, "Classic Arena plan: " + encounter.Deck.Id);
+                Check(NpcPilots.Create(encounter.Profile) is GoldenPilot, "Classic Arena golden pilot: " + encounter.Deck.Id);
+                NpcWorldRuntime.Begin(encounter);
+                try {
+                    Check(NpcPilots.Create(encounter.Profile) is GuardedSkilledPilot, "Classic Arena skill decoration: " + encounter.Deck.Id);
+                } finally { NpcWorldRuntime.End(); }
+            }
             var draft = NpcWorldRuntime.ClassicArena.Next(new ArenaRequest(617, 0, 0, 0, null, null));
             NpcWorldRuntime.Begin(draft);
             var rival = LocalDecks.Get(draft.Deck.Id);
@@ -37,7 +50,8 @@ internal static class NpcWorldIntegrationTests
                 var game = new NativeMatch((id, packet) => { }, LocalDecks.ArenaDeck.Id, rival.Id, 617);
                 game.Start();
                 try {
-                    Check(game.IsClassic && rival.IsClassic && ((NpcProfile)NpcProfileField.GetValue(game))?.DeckId == rival.Id,
+                    Check(game.IsClassic && rival.IsClassic && ((NpcProfile)NpcProfileField.GetValue(game))?.DeckId == rival.Id
+                        && NpcPilotField.GetValue(game) is IFrameSlicedGoldenPilot,
                         "Classic Arena match uses a Classic pilot and format");
                     Check(DeckInference.Candidates().All(deck => !deck.Id.StartsWith("npc-arena-", StringComparison.Ordinal)),
                         "drafts cannot leak into constructed inference");
@@ -76,6 +90,7 @@ internal static class NpcWorldIntegrationTests
             Check(DeckInference.Candidates().All(d => !d.Id.StartsWith("npc-classic-", StringComparison.Ordinal))
                 && CardFrequencies.For(LocalDecks.HeroClass(opponent.Hero)).All(f => !LocalDecks.IsLegalClassicCard(f.CardId)),
                 "Standard candidate population and class prior restored");
+            Console.WriteLine("PASS Classic NPC queues, including GoldenPilot and skill decoration for all 200 Classic Arena drafts");
         } finally { NpcWorldRuntime.Uninstall(); }
     }
 

@@ -41,9 +41,11 @@ internal static class NativeGameplayRank
         try
         {
             bool classic = pending.Mode == CasualRules.ClassicRanked;
-            var format = classic ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
-            var playerLadder = classic ? profile.ClassicLadder : profile.Ladder;
-            var ranked = classic ? profile.ClassicRankedHistory : profile.RankedHistory;
+            bool wild = pending.Mode == CasualRules.WildRanked;
+            var format = classic ? FormatType.FT_CLASSIC : wild ? FormatType.FT_WILD : FormatType.FT_STANDARD;
+            string formatName = classic ? LocalProfile.ClassicFormat : wild ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+            var playerLadder = classic ? profile.ClassicLadder : wild ? profile.WildLadder : profile.Ladder;
+            var ranked = classic ? profile.ClassicRankedHistory : wild ? profile.WildRankedHistory : profile.RankedHistory;
             LadderPosition position;
             double rating;
             int wins;
@@ -54,7 +56,7 @@ internal static class NativeGameplayRank
                 position = playerLadder;
                 rating = position.Rating;
                 wins = ranked.Count(match => match.Result == "Won");
-                arrivedByWin = profile.ArrivedByWin(classic);
+                arrivedByWin = profile.ArrivedByWin(formatName);
             }
             else if (__instance.GetSide() == Player.Side.OPPOSING && pending.NpcRating.HasValue)
             {
@@ -67,12 +69,12 @@ internal static class NativeGameplayRank
             }
             else return;
 
-            var league = NativeUIProbe.ResolveMedalLeague(playerLadder, out _, classic);
+            var league = NativeUIProbe.ResolveMedalLeague(playerLadder, out _, formatName);
             int top = league.Ranks.Max(row => row.StarLevel);
             var medal = LadderRules.Medal(position, league.ID, league.Ranks.Select(row => new LadderRankRow {
                 StarLevel = row.StarLevel, Stars = row.Stars, Legend = row.StarLevel == top
             }), arrivedByWin, GrindTiers.Find(pending.GrindTier).Ladder);   // the match's stamp, not a later pace change
-            var packet = NativeUIProbe.ProjectMedal(medal, rating, ranked.Count, wins, playerLegendRating, classic);
+            var packet = NativeUIProbe.ProjectMedal(medal, rating, ranked.Count, wins, playerLegendRating, format: format);
             if (!NativeUIProbe.CompleteGameplayMedal(medal, packet, format)) return;
             var translated = new MedalInfoTranslator(packet);
             var current = translated.GetCurrentMedal(format);

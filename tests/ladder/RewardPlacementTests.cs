@@ -201,5 +201,100 @@ internal static class RewardPlacementTests
         var pending = LocalResultPanel.Rolled("Won", 9, false, facts, false, 0, 0, 0, false);
         Check(pending.Gate == "Victory roll pending" && pending.Pack == "Pack reward pending", "V3 unsaved panel");
         Console.WriteLine("PASS reward safety: viewport check, end-game camera pick, reveal watchdog, HUB gate reset, V3 boosters and panel");
+        RevealAll();
+    }
+
+    // Reveal All: the boxes' convenience button — the visibility gate, the staggered run through the native click path,
+    // and the fail-closed stall (feat/reward-reveal-all-and-phone-fps).
+    static void RevealAll()
+    {
+        // Visibility gate: Revealing, 2+ rewards, every box created, at least one unopened, no details popup.
+        Check(LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 3, true, 3, false), "three waiting boxes show Reveal All");
+        Check(!LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 1, true, 1, false), "a single box never shows Reveal All");
+        Check(LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 3, true, 1, false), "partial manual opens keep Reveal All while a box waits");
+        Check(!LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 3, true, 0, false), "all boxes opened hides Reveal All");
+        Check(!LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 3, false, 3, false), "boxes still creating hides Reveal All");
+        Check(!LocalRewardPresentation.RevealAllVisible(LocalRewardPhase.Revealing, 2, true, 2, true), "the details popup hides Reveal All");
+        foreach (LocalRewardPhase other in new[] { LocalRewardPhase.Idle, LocalRewardPhase.Summary, LocalRewardPhase.LoadingRewardBoxes,
+            LocalRewardPhase.DoneReady, LocalRewardPhase.Closing, LocalRewardPhase.Acknowledging, LocalRewardPhase.RouteChoice,
+            LocalRewardPhase.NativeFallback, LocalRewardPhase.SaveError })
+            Check(!LocalRewardPresentation.RevealAllVisible(other, 3, true, 3, false), "only Revealing shows Reveal All: " + other);
+
+        // Box readiness: opened or openable now, at least one waiting; a box still flying in holds the button.
+        Check(RewardRevealSequence.Landed(new List<RewardRevealBox> { new RewardRevealBox(true, false), new RewardRevealBox(false, true) })
+            && RewardRevealSequence.NextBox(new List<RewardRevealBox> { new RewardRevealBox(true, false), new RewardRevealBox(false, true) }) == 0,
+            "one waiting box beside an opened one is landed, the waiting one next");
+        Check(!RewardRevealSequence.Landed(new List<RewardRevealBox> { new RewardRevealBox(true, false), new RewardRevealBox(false, false) }),
+            "a box still flying in holds Reveal All");
+        Check(!RewardRevealSequence.Landed(new List<RewardRevealBox> { new RewardRevealBox(false, true), new RewardRevealBox(false, true) })
+            && RewardRevealSequence.NextBox(new List<RewardRevealBox> { new RewardRevealBox(false, true) }) == -1,
+            "all opened is not landed and has no next box");
+        Check(!RewardRevealSequence.Landed(null) && !RewardRevealSequence.Landed(new List<RewardRevealBox>()), "no boxes is not landed");
+
+        // The run: button hidden while going, one box per stagger leftmost first, a paused screen holds it. The driver
+        // steps the sequence (establishing ownership) before asking for the button, as NativePackFlip does.
+        var sequence = new RewardRevealSequence();
+        object display = new object();
+        var boxes = new List<RewardRevealBox> { new RewardRevealBox(true, false), new RewardRevealBox(true, false), new RewardRevealBox(true, false) };
+        Check(sequence.Step(display, boxes, 9f, false, out int index) == RewardRevealStep.Idle, "an idle sequence steps idle");
+        Check(sequence.ButtonVisible(display, boxes, false), "a waiting presentation shows the button");
+        Check(!sequence.ButtonVisible(null, boxes, false) && !sequence.ButtonVisible(display, boxes, true), "no display or a paused screen hides it");
+        Check(!sequence.ButtonVisible(new object(), boxes, false), "another display's sequence hides it");
+        Check(sequence.Start(display, boxes, 10f) && !sequence.ButtonVisible(display, boxes, false) && sequence.Running,
+            "a started run hides the button");
+        Check(!sequence.Start(display, boxes, 11f), "a running run cannot restart");
+        Check(sequence.Step(display, boxes, 10f, false, out index) == RewardRevealStep.Reveal && index == 0, "the run opens the leftmost box at once");
+        Check(sequence.Step(display, boxes, 10.2f, false, out index) == RewardRevealStep.Wait && index == -1, "the stagger waits between openings");
+        boxes[0] = new RewardRevealBox(false, true);
+        Check(sequence.Step(display, boxes, 10.44f, false, out index) == RewardRevealStep.Wait, "still waiting mid-stagger");
+        Check(sequence.Step(display, boxes, 10.46f, false, out index) == RewardRevealStep.Reveal && index == 1, "the next opening skips the opened box");
+        boxes[1] = new RewardRevealBox(false, true);
+        Check(sequence.Step(display, boxes, 10.5f, true, out index) == RewardRevealStep.Wait, "a paused screen holds the run");
+        Check(sequence.Step(display, boxes, 10.5f + RewardRevealSequence.StaggerSeconds + 0.01f, false, out index) == RewardRevealStep.Reveal && index == 2,
+            "the run resumes on the last waiting box after the pause");
+        boxes[2] = new RewardRevealBox(false, true);
+        Check(sequence.Step(display, boxes, 12f, false, out index) == RewardRevealStep.Idle && index == -1 && !sequence.Running,
+            "the run ends when no box waits");
+        Check(!sequence.ButtonVisible(display, boxes, false), "nothing left to reveal");
+
+        // A press that opens nothing stalls the run for this presentation: fail closed, the player clicks the box.
+        var stuck = new RewardRevealSequence();
+        var waiting = new List<RewardRevealBox> { new RewardRevealBox(true, false), new RewardRevealBox(true, false) };
+        Check(stuck.Start(display, waiting, 5f) && stuck.Step(display, waiting, 5f, false, out index) == RewardRevealStep.Reveal && index == 0,
+            "the stall run presses the first box");
+        Check(stuck.Step(display, waiting, 5f + RewardRevealSequence.StaggerSeconds, false, out index) == RewardRevealStep.Idle && index == -1
+            && stuck.Stalled && !stuck.ButtonVisible(display, waiting, false), "an unopened pressed box stalls the run and hides the button");
+        Check(!stuck.Start(display, waiting, 9f), "a stalled run cannot restart");
+        // A new presentation (retry or fallback makes a new display) clears the stall.
+        object fresh = new object();
+        Check(stuck.Step(fresh, waiting, 9f, false, out index) == RewardRevealStep.Idle && !stuck.Stalled, "a new presentation clears the stall");
+        Check(stuck.ButtonVisible(fresh, waiting, false), "the new presentation shows the button again");
+        Check(stuck.Start(fresh, waiting, 9f), "the new presentation can start a run");
+        // Reset drops the retained display owner and clears running/stalled state.
+        stuck.Reset();
+        Check(!stuck.Running && !stuck.Stalled && !stuck.ButtonVisible(fresh, waiting, false), "Reset clears owner and running/stalled flags");
+        // One live box of a single-reward presentation never shows the button, whatever the sequence state.
+        var single = new List<RewardRevealBox> { new RewardRevealBox(true, false) };
+        Check(!new RewardRevealSequence().ButtonVisible(display, single, false), "a single box never shows Reveal All");
+
+        // Phone reward scaling: Desktop keeps 1.0x/1.75/1.1; Phone boosts display + secondary buttons cleanly without overlap.
+        Check(LocalRewardPresentation.SecondaryButtonScale(false) == 1f
+            && LocalRewardPresentation.SecondaryButtonScale(true) > 1.3f
+            && Math.Abs(LocalRewardPresentation.UnderDoneHeightsFor(false) - LocalRewardPresentation.UnderDoneHeights) < 1e-6f
+            && LocalRewardPresentation.UnderDoneHeightsFor(true) > LocalRewardPresentation.UnderDoneHeightsFor(false),
+            "Phone secondary reward buttons scale up and increase drop clearance while Desktop stays exact");
+        float phoneGap = LocalRewardPresentation.UnderDoneColumn(1, 2, true) - LocalRewardPresentation.UnderDoneColumn(0, 2, true);
+        Check(phoneGap > LocalRewardPresentation.SecondaryButtonScale(true),
+            "Phone Rematch and Details columns clear each other's enlarged widths");
+        Check(LocalRewardPresentation.RevealAllScale(true) > LocalRewardPresentation.RevealAllScale(false)
+            && LocalRewardPresentation.RevealAllScale(false) > 1f,
+            "Reveal All scales prominently on both Desktop and Phone");
+        var desktopFit = LocalRewardPlacement.Fit(new[] { new LocalVec(0, 0, 1) }, new LocalVec(0, 0, 0), new LocalVec(0, 0, 0),
+            new LocalVec(0, 0, 0), new LocalVec(1, 0, 0), new LocalVec(0, 1, 0), new LocalVec(0, 0, 1), 10, 5, 1.0);
+        var phoneFit = LocalRewardPlacement.Fit(new[] { new LocalVec(0, 0, 1) }, new LocalVec(0, 0, 0), new LocalVec(0, 0, 0),
+            new LocalVec(0, 0, 0), new LocalVec(1, 0, 0), new LocalVec(0, 1, 0), new LocalVec(0, 0, 1), 10, 5, 1.6);
+        Check(Math.Abs(phoneFit.Scale - desktopFit.Scale * 1.6) < 1e-9,
+            "Phone reward display boost multiplies placement scale linearly");
+        Console.WriteLine("PASS reward reveal: gate on Revealing/2+/created/unopened, staggered leftmost-first run, pause holds, stall fails closed");
     }
 }

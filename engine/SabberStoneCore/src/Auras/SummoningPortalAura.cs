@@ -1,4 +1,5 @@
 ﻿using SabberStoneCore.Model.Entities;
+using System;
 using SabberStoneCore.Actions;
 
 namespace SabberStoneCore.Auras
@@ -71,37 +72,25 @@ namespace SabberStoneCore.Auras
 		{
 			if (!(playable is Minion m)) return;
 
-			// The effect of Summoning Portal is always applied before any other effects.
-
-			int cardValue = m.Card.Cost;
-			int cost = cardValue > 2 ? cardValue - 2 : 1;
-
-			int? eValue = m._modifiedCost;
-
-			CostRules.BeginScalarAura(m, cardValue - cost);
-            m.SetCostValue(eValue.HasValue ? cost - cardValue + eValue.Value : cost, false);
-
+			// Portals stack before other discounts and share a floor. A printed zero stays zero.
+			int reduction = PortalReduction(m, CostRules.ScalarAuraApplications(m) + 1) - CostRules.ScalarReduction(m);
+			CostRules.BeginScalarAura(m, reduction);
+			m.SetCostValue((m._modifiedCost ?? m.Card.Cost) - reduction, false);
 			m._costManager?.QueueUpdate();
 		}
 
 		private new static void DeApply(IPlayable playable)
 		{
-			Playable p = (Playable)playable;
-
-			if (p._modifiedCost == null) { CostRules.ClearScalarAuraMemory(p); return; }
-
-			int cardValue = p.Card.Cost;
-			int delta = cardValue > 2 ? 2 : cardValue > 1 ? 1 : 0;
-
-			p.SetCostValue(p._modifiedCost.Value + delta, false);
-            CostRules.EndScalarAura(p, delta);
-
-			p._costManager?.QueueUpdate();
-
-			//playable[GameTag.COST] += delta;
-			//playable.AuraEffects.ToBeUpdated = true;
+			if (!(playable is Minion m) || CostRules.ScalarAuraApplications(m) == 0) return;
+			int reduction = CostRules.ScalarReduction(m) - PortalReduction(m, CostRules.ScalarAuraApplications(m) - 1);
+			m.SetCostValue((m._modifiedCost ?? m.Card.Cost) + reduction, false);
+			CostRules.EndScalarAura(m, reduction);
+			m._costManager?.QueueUpdate();
 		}
-		
+
+		private static int PortalReduction(Minion minion, int portalCount) =>
+			Math.Min(2 * portalCount, Math.Max(0, minion.Card.Cost - 1));
+
 		public override void Clone(IPlayable clone)
 		{
 			Activate(clone, true);

@@ -159,6 +159,7 @@ internal static class WildSetsProof
             CoverageRefuses();
             Core2026Proof.Check(ProvenIds.Count > 0, "nonempty Wild card proofs");
             CheckCoverage(ProvenIds, ManifestIds());
+            WildLaunchFixesProof.Run();
         }
         Console.WriteLine($"wild-sets: cards={ProvenIds.Count}; seeds=3; PASS");
     }

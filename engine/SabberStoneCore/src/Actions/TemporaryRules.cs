@@ -61,6 +61,20 @@ namespace SabberStoneCore.Actions
             if (target.Zone == target.Controller.BoardZone && !target.ToBeDestroyed && target.Controller.Id != previous)
                 new ControlTask(EntityType.TARGET).Process(actor.Game, actor.Game.ControllerById(previous), actor, target);
         }
+
+        /// <summary>
+        /// A transform consumes a control lease instead of ending it (#520): retail strips the temporary-control
+        /// return with every other enchantment, so the transformed body stays with its current controller for good
+        /// (Blessing of the Wind on a Cursed-Chains minion keeps it). Only the ban and the scheduled return die here.
+        /// </summary>
+        internal static void Dissolve(Enchantment actor)
+        {
+            if (actor[PreviousOwner] == 0) return;
+            actor[PreviousOwner] = 0;
+            actor[AttackBanTurn] = 0;
+            if (actor.Target is IPlayable target) PublishAttack(target);
+        }
+
         private static void PublishAttack(IPlayable target)
         {
             if (target.Game.History) target.Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id,GameTag.CANT_ATTACK,target[GameTag.CANT_ATTACK]));

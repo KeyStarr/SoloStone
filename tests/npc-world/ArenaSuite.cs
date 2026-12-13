@@ -129,21 +129,25 @@ internal static class ArenaSuite
         int topGroups = top.Select(d => NpcWorldJson.Text(drafts[d.Id], "legendaryGroup")).Distinct().Count();
         int twoLargest = top.GroupBy(d => d.Class).Select(g => g.Count()).OrderByDescending(n => n).Take(2).Sum();
         Program.Require(topGroups >= 28 && twoLargest <= 16, "top Arena variety: " + topGroups + " groups, top two classes " + twoLargest);
-        Program.Require(usedGroups.Count >= 87, "broad legendary group coverage: " + usedGroups.Count);
+        Program.Require(usedGroups.Count >= 100, "broad legendary group coverage: " + usedGroups.Count);
         var skillGroups = drafts.Values.GroupBy(row => NpcWorldJson.Number(row, "skill")).OrderBy(g => g.Key).ToArray();
         Program.Require(skillGroups.Length == 5 && skillGroups.All(g => g.Count() == 40), "five equal drafter skill samples");
         double MeanSynergy(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "synergy"));
+        double MeanQuality(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "quality"));
         double BucketSynergy(int bucket) => MeanSynergy(arena.Buckets[bucket].Select(deck => drafts[deck.Id]));
+        for (int i = 1; i < skillGroups.Length; i++)
+            Program.Require(MeanQuality(skillGroups[i]) > MeanQuality(skillGroups[i - 1])
+                && MeanSynergy(skillGroups[i]) > MeanSynergy(skillGroups[i - 1]), "quality and synergy rise at skill " + skillGroups[i].Key);
         Program.Require(MeanSynergy(skillGroups[4]) > MeanSynergy(skillGroups[0]) + 0.15,
             "top-skill drafters make more synergistic regular picks");
         Program.Require(BucketSynergy(4) > BucketSynergy(0) + 0.15, "top quality bucket has more synergistic decks");
         string Number(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
         Console.WriteLine("Arena classes: " + string.Join(", ", classCounts.Select(g => g.Key + "=" + g.Count()))
-            + ". Distinct groups: " + usedGroups.Count);
+            + ". Distinct groups: " + usedGroups.Count + ", top 40: " + topGroups + ", two largest top-40 classes: " + twoLargest);
         Console.WriteLine("Arena bucket quality (low to high): " + string.Join(", ", arena.Buckets.Select(bucket =>
             Number(bucket.Min(deck => arena.Quality[deck.Id])) + "-" + Number(bucket.Max(deck => arena.Quality[deck.Id])))));
-        Console.WriteLine("Arena synergy by skill: " + string.Join(", ", skillGroups.Select(g =>
-            g.Key.ToString(CultureInfo.InvariantCulture) + "=" + Number(MeanSynergy(g)))));
+        Console.WriteLine("Arena quality/synergy by skill: " + string.Join(", ", skillGroups.Select(g =>
+            g.Key.ToString(CultureInfo.InvariantCulture) + "=" + Number(MeanQuality(g)) + "/" + Number(MeanSynergy(g)))));
     }
 
     // The merged library adds only non-admitted decks: generation, deck pools, skills, inference and both queues see the same world.

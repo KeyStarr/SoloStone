@@ -84,14 +84,18 @@ internal static partial class Program
             using (var profile = new LocalProfile(path))
             {
                 string id = profile.PendingAchievementToast.Id;
+                string feat = profile.NextAchievementToast(id).AchievementId;
                 Check(profile.PendingRewardPresentation == null && profile.HasPendingAchievementToast(id), "toast survives reward acknowledgement and restart");
                 byte[] before = File.ReadAllBytes(path);
                 LocalProfile.CommitFaultHook = phase => { if (phase == "replace") throw new IOException("toast ack fault"); };
-                try { profile.AcknowledgeAchievementToast(id); throw new Exception("Expected acknowledgement fault"); }
+                try { profile.AcknowledgeAchievementToast(id, feat); throw new Exception("Expected acknowledgement fault"); }
                 catch (IOException) { }
                 finally { LocalProfile.CommitFaultHook = null; }
                 Check(File.ReadAllBytes(path).SequenceEqual(before) && profile.HasPendingAchievementToast(id), "failed toast ack preserves pending queue");
-                Check(profile.AcknowledgeAchievementToast(id) && !profile.AcknowledgeAchievementToast(id), "toast acknowledgement is idempotent");
+                Check(profile.AcknowledgeAchievementToast(id, feat) && !profile.AcknowledgeAchievementToast(id, feat), "toast acknowledgement is idempotent");
+                while (profile.NextAchievementToast(id) is LocalAchievementGrantReceipt next)
+                    Check(profile.AcknowledgeAchievementToast(id, next.AchievementId), "each remaining toast completes once");
+                Check(profile.UnclaimedFeatCount == profile.Achievements.Grants.Count, "toasts leave claims untouched");
                 Check(profile.Achievements.Grants.Count(row => row.AchievementId == "death-knight-grave-expenditure") == 1,
                     "presentation never regrants cosmetic");
             }

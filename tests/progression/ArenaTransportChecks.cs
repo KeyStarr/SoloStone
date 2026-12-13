@@ -50,6 +50,7 @@ internal static partial class NativeArena
         LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
         int saves = 0, choices = 0;
+        string golden = null;
         long reserveId = 0;
         var previous = Network.Receive;
         Network.Receive = id => {
@@ -57,16 +58,22 @@ internal static partial class NativeArena
                 case 248:
                     Network.DraftChoicesAndContents contents = null;
                     Check(!ContentsReply(ref contents) && contents.IsUnderground && contents.RedraftSlot == 0
-                        && contents.MaxRedraftSlot == 4, "redraft display begins at 1/5");
+                        && contents.MaxRedraftSlot == 4 && contents.Choices[0].CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                        "redraft display begins at 1/5 with the offered premium");
                     reserveId = contents.RedraftDeckId;
                     break;
                 case 249:
                     Network.DraftChosen chosen = null;
                     Check(!ChoiceReply(ref chosen) && chosen.NextChoices.Count == (++choices == 5 ? 0 : 3), "redraft choices");
+                    if (choices == 1) Check(chosen.ChosenCard.CardDef.Name == golden && chosen.ChosenCard.CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                        "chosen redraft card retains its premium");
                     break;
                 case 716:
                     SaveArenaDeckResponse save = null;
                     Check(!SaveReply(ref save) && save.Decks.Cards.Sum(card => card.Qty) == 30, "Underground save reply");
+                    if (saves == 0)
+                        Check(save.Decks.Cards.Single(card => card.Def.Asset == GameUtils.TranslateCardIdToDbId(golden)
+                            && card.Def.Premium == 1).Qty == 1, "save reply keeps the edited Golden copy");
                     saves++;
                     break;
                 case 719:
@@ -80,7 +87,19 @@ internal static partial class NativeArena
         void Tick() { Time.frameCount++; Update(); }
         try {
             bool enabled = false;
+            bool unlocked = false;
+            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
+                "sandbox unlock projects to the native toggle");
             Check(!RedraftEnabled(ref enabled) && enabled && PlayButtonPress(), "Play starts a native redraft");
+            var first = service.View();
+            golden = DraftRules.For(ArenaMode.Underground).Pool.First(card => card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL
+                && card.Rarity == SabberStoneCore.Enums.Rarity.COMMON && !first.Deck.Contains(card.Id)
+                && !first.Offers.Contains(card.Id)).Id;
+            profile.CommitChange(next => {
+                next.PremiumCollection.Add(new LocalCardCount { Id = golden, Premium = 1, Count = 1, Acquired = 1 });
+                next.UndergroundArenaRun.PendingOffers[0] = golden;
+                return true;
+            });
             ContentsRequest(true); Tick();
             Check(reserveId != 0 && reserveId != DeckId, "redraft deck has an independent id");
             for (int slot = 0; slot < 5; slot++) {
@@ -88,19 +107,43 @@ internal static partial class NativeArena
             }
             var view = service.View();
             Check(choices == 5 && view.Phase == ArenaPhase.Editing && view.Reserve.Count == 5, "native editing phase");
-            var deck = new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK, Cards = view.Deck.Skip(1).ToList() };
+            int goldenDbId = GameUtils.TranslateCardIdToDbId(golden);
+            Check(BuildContents(view).RedraftDeckInfo.Cards.Any(card => card.DbId == goldenDbId && card.Premium == TAG_PREMIUM.GOLDEN),
+                "resumed tray has the Golden redraft copy");
+            var deck = new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK,
+                Cards = view.Deck.Zip(view.DeckPremiums).Skip(1).Select(copy => new LocalDeckCard { Id = copy.First, Premium = copy.Second }).ToList() };
             ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
             Check(saves == 0 && service.View().Phase == ArenaPhase.Editing, "partial edits stay local");
-            deck.Cards.Add(view.Reserve.First());
+            deck.Cards.Add(new LocalDeckCard { Id = golden, Premium = 1 });
+            DraftManager.EditedDeck = deck;
+            Check(ConfirmDeckEdit(29, 30) && service.View().Phase == ArenaPhase.Editing,
+                "an incomplete edit leaves retail's revert prompt available");
+            byte[] before = File.ReadAllBytes(profile.FilePath);
+            profile.CommitFailure = point => { if (point == "replace") throw new IOException("injected deck save failure"); };
+            try {
+                Check(!ConfirmDeckEdit(30, 30) && lastError == "injected deck save failure", "failed write blocks the native MIDRUN transition");
+                Tick();
+                Check(saves == 0 && service.View().Phase == ArenaPhase.Editing
+                    && before.SequenceEqual(File.ReadAllBytes(profile.FilePath)) && deck.Cards.Last().Premium == 1,
+                    "failed write leaves the edit and tray ready to retry");
+            } finally { profile.CommitFailure = null; }
+            Check(ConfirmDeckEdit(30, 30), "native editor can finish after the write succeeds");
             ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
-            Check(saves == 1 && service.View().Deck.SequenceEqual(deck.Cards), "swap saved with all copies");
-            var cards = view.Deck.GroupBy(id => id).Select(g => new Network.CardUserData {
-                DbId = GameUtils.TranslateCardIdToDbId(g.Key), Count = g.Count() }).ToList();
-            SaveRequest(DeckId, cards, 0, 0, Array.Empty<RuneType>(), true); Tick();
+            Check(saves == 1 && service.View().Deck.SequenceEqual(deck.Cards.Select(card => card.Id))
+                && service.View().DeckPremiums.Last() == 1 && !Options.PremiumsDisabled, "swap saved each exact copy once");
+            // CollectionDeck sends all four replacement counts for each changed ID. Untouched rows are absent.
+            var changes = new[] { golden, view.Deck[0] }.SelectMany(id => Enumerable.Range(0, 4)
+                .Select(premium => new Network.CardUserData { DbId = GameUtils.TranslateCardIdToDbId(id),
+                    Premium = (TAG_PREMIUM)premium, Count = view.Deck.Zip(view.DeckPremiums).Count(copy => copy.First == id && copy.Second == premium) })).ToList();
+            Check(changes.Any(row => row.DbId == goldenDbId && row.Count == 0), "delta includes zero-count deletions");
+            SaveRequest(DeckId, changes, 0, 0, Array.Empty<RuneType>(), true); Tick();
             Check(saves == 2 && service.View().Phase == ArenaPhase.Ready
-                && service.View().Deck.OrderBy(id => id).SequenceEqual(view.Deck.OrderBy(id => id)), "restore original draft by database id");
+                && service.View().Deck.OrderBy(id => id).SequenceEqual(view.Deck.OrderBy(id => id))
+                && service.View().Reserve.Zip(service.View().ReservePremiums).Contains((golden, 1)),
+                "delta deletes the Golden copy and preserves cards absent from the payload");
             RatingRequest(); Tick();
         } finally {
+            DraftManager.EditedDeck = null;
             Network.Receive = previous;
             LocalLadder.Profile = null;
             ArenaServiceRegistry.Current = null;
@@ -130,6 +173,8 @@ internal static partial class NativeArena
                 case 247: Network.DraftRetired retired = null; Check(!RetireReply(ref retired), "retire accessor"); value = retired; break;
                 case 288: long deck = 0; Check(!AckReply(ref deck), "ack accessor"); value = deck; break;
                 case 251: DraftError error = null; Check(!ErrorReply(ref error), "error accessor"); value = error; break;
+                case 355: Network.DraftChoicesAndContents premiums = null; Check(!PremiumsReply(ref premiums), "premiums accessor"); value = premiums; break;
+                case 716: SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
                 default: throw new Exception("unexpected reply " + id);
             }
             received.Add((id, value));
@@ -319,6 +364,129 @@ internal static partial class NativeArena
 
             resumed.SetFavoriteHeroSkin(baseHero, baseHero);
             CheckPortrait(baseHero, TAG_PREMIUM.GOLDEN, "resumed draft with base portrait selected");
+
+            LocalLadder.Profile = profile;
+            ArenaServiceRegistry.Current = service;
+
+            void Grant(string id, int premium, int count) => profile.CommitChange(next => {
+                var row = next.PremiumCollection.SingleOrDefault(entry => entry.Id == id && entry.Premium == premium);
+                if (row == null) { row = new LocalCardCount { Id = id, Premium = premium }; next.PremiumCollection.Add(row); }
+                row.Count = checked(row.Count + count); row.Acquired = Math.Min(2, row.Count); return true;
+            });
+            var packageView = service.View();
+            var packageIds = new[] { packageView.Offers[0] }.Concat(packageView.OfferPackages[0]).ToArray();
+            int[] packagePremiums = { 2, 1, 3, 2 }; // Diamond leader, Golden, Signature and Diamond companions.
+            for (int i = 0; i < packageIds.Length; i++) Grant(packageIds[i], packagePremiums[i], 1);
+            Grant(packageIds[0], 1, 1); // Diamond takes priority over an owned Golden leader.
+            Grant(packageIds[2], 1, 1); // Signature takes priority over an owned Golden companion.
+            bool MatchesPackage(Network.CardChoice choice, int[] premiums, bool checkLookup)
+            {
+                var cards = new[] { choice.CardDef }.Concat(choice.PackageCardDefs).ToArray();
+                return cards.Select(card => card.Name).SequenceEqual(packageIds)
+                    && cards.Select(card => (int)card.Premium).SequenceEqual(premiums)
+                    && (!checkLookup || cards.Zip(premiums, (card, premium) => RendersAs(card, (TAG_PREMIUM)premium)).All(ok => ok));
+            }
+            packageView = service.View();
+            Check(new[] { packageView.OfferPremiums[0] }.Concat(packageView.OfferPackagePremiums[0]).SequenceEqual(packagePremiums)
+                && MatchesPackage(RequestContents().Choices[0], packagePremiums, true), "package offers show each owned premium");
+
+            // Fork at Pick 1 to exercise disabled package offers and picks as well as removal from an already drafted deck.
+            string disabledPath = Path.Combine(root, "arena-transport-disabled-package.xml");
+            File.Copy(path, disabledPath);
+            using (var disabledProfile = new LocalProfile(disabledPath))
+            {
+                var disabledService = new ArenaService(disabledProfile, () => true);
+                ArenaServiceRegistry.Current = disabledService;
+                LocalLadder.Profile = disabledProfile;
+                PremiumsRequest(); Tick();
+                var plainPackage = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 355).Payload;
+                Check(MatchesPackage(plainPackage.Choices[0], new int[4], true), "disable response shows the pending package at Normal");
+                ChoiceRequest(DeckId, 1, 1, 1, false, false, new List<int>()); Tick();
+                var plainPick = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+                Check(MatchesPackage(plainPick.ChosenCard, new int[4], true)
+                    && disabledService.View().DeckPremiums.SequenceEqual(new int[4]), "disabled package drafts four Normal copies");
+            }
+            LocalLadder.Profile = profile;
+            ArenaServiceRegistry.Current = service;
+
+            ChoiceRequest(DeckId, 1, 1, 1, false, false, new List<int>()); Tick();
+            var pickedPackage = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+            var packageRows = RequestContents().DeckInfo.Cards;
+            var packagedRun = profile.ArenaRun;
+            Check(MatchesPackage(pickedPackage.ChosenCard, packagePremiums, false)
+                && packagedRun.Picks[0].PackageCards.SequenceEqual(packageIds.Skip(1))
+                && packagedRun.Deck.SequenceEqual(packageIds) && packagedRun.DeckPremiums.SequenceEqual(packagePremiums)
+                && packageRows.Select(card => (card.DbId, (int)card.Premium, card.Count)).SequenceEqual(
+                    packageIds.Zip(packagePremiums, (id, premium) => (GameUtils.TranslateCardIdToDbId(id), premium, 1))),
+                "chosen package, saved deck and deck tray agree on all four premiums");
+
+            // Retest the single-card budget after the package, including a companion whose budget was spent by Pick 1.
+            string Known(Func<SabberStoneCore.Model.Card, bool> where) => LocalCardCatalog.ActivePoolIds()
+                .Select(id => { try { return SabberStoneCore.Model.Cards.FromId(id); } catch (KeyNotFoundException) { return null; } })
+                .First(card => card != null && card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL
+                    && card.Rarity == SabberStoneCore.Enums.Rarity.COMMON && LocalClassRewards.IsAvailable(card.Id) && !packageIds.Contains(card.Id) && where(card)).Id;
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            string Fresh() { string id = Known(card => !used.Contains(card.Id)); used.Add(id); return id; }
+            string goldOne = Fresh(), goldFull = Fresh(), plain = Fresh();
+            Grant(goldOne, 1, 1);          // one golden copy: only the first drafted copy is golden
+            Grant(goldFull, 1, 2);         // golden playset: every drafted copy is golden
+            void ForceOffer(string id) => profile.CommitChange(next =>
+                { next.ArenaRun.PendingOffers = new List<string> { id, plain, goldFull }; return true; });
+            ForceOffer(goldOne);
+            ContentsRequest(false); Tick();
+            var offered = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 248).Payload;
+            Check(offered.Choices.Select(choice => (int)choice.CardDef.Premium).SequenceEqual(new[] { 1, 0, 1 }),
+                "offers carry the premium the next copy would be drafted as");
+            TAG_PREMIUM asked = TAG_PREMIUM.NORMAL;
+            DraftPremium(goldOne, ref asked);
+            Check(asked == TAG_PREMIUM.GOLDEN, "GetDraftPremium reads the run's offer premiums");
+            DraftPremium("NOT_AN_OFFER", ref asked);
+            Check(asked == TAG_PREMIUM.NORMAL, "GetDraftPremium of a card not offered stays Normal");
+            // Draft the same golden card twice: the deck tray and the autosave must hold one golden and one normal row.
+            ForceOffer(goldOne);
+            ChoiceRequest(DeckId, NativeSlot(service.View()), 1, 1, false, false, new List<int>()); Tick();
+            var picked = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+            Check(picked.ChosenCard.CardDef.Name == goldOne && picked.ChosenCard.CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                "the chosen card keeps the premium its offer showed");
+            ForceOffer(goldOne);
+            ChoiceRequest(DeckId, NativeSlot(service.View()), 1, 1, false, false, new List<int>()); Tick();
+            var again = (Network.DraftChosen)received.Last(row => row.Id == 249).Payload;
+            Check(again.ChosenCard.CardDef.Name == goldOne && again.ChosenCard.CardDef.Premium == TAG_PREMIUM.NORMAL,
+                "the second copy of the same card drafts Normal when only one golden copy is owned");
+            ContentsRequest(false); Tick();
+            var deckShown = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 248).Payload;
+            Check(deckShown.DeckInfo.Cards.Sum(card => card.Count) == 6 && deckShown.DeckInfo.Cards.Skip(4)
+                .Select(card => (card.DbId, card.Premium, card.Count)).SequenceEqual(new[] {
+                    (GameUtils.TranslateCardIdToDbId(goldOne), TAG_PREMIUM.GOLDEN, 1),
+                    (GameUtils.TranslateCardIdToDbId(goldOne), TAG_PREMIUM.NORMAL, 1) }),
+                "deck contents group by card and premium");
+            SaveRequest(DeckId, null, 0, 0, null, false); Tick();
+            var autosaved = (SaveArenaDeckResponse)received.Last(row => row.Id == 716).Payload;
+            Check(autosaved.Decks.Cards.Sum(card => card.Qty) == 6 && autosaved.Decks.Cards.Skip(4)
+                .Select(card => (card.Def.Premium, card.Qty)).SequenceEqual(new[] { (1, 1), (0, 1) }),
+                "the arena autosave answer carries per-premium rows");
+
+            profile.CommitChange(next => {
+                next.ArenaRun.PendingOffers = new List<string> { packageIds[1], plain, goldFull }; return true;
+            });
+            var afterPackage = RequestContents();
+            Check(RendersAs(afterPackage.Choices[0].CardDef, TAG_PREMIUM.NORMAL)
+                && RendersAs(afterPackage.Choices[2].CardDef, TAG_PREMIUM.GOLDEN)
+                && RendersAs(pickedPackage.ChosenCard.CardDef, TAG_PREMIUM.DIAMOND),
+                "package consumes companion budget and deck-only lookup uses the frozen premium");
+            PremiumsRequest(); Tick();
+            var removed = (Network.DraftChoicesAndContents)received.Last(row => row.Id == 355).Payload;
+            Check(removed.DeckInfo.Cards.Sum(card => card.Count) == 6
+                && removed.DeckInfo.Cards.All(card => card.Premium == TAG_PREMIUM.NORMAL)
+                && removed.Choices.All(choice => RendersAs(choice.CardDef, TAG_PREMIUM.NORMAL))
+                && DraftCardPremium(service.View(), packageIds[0]) == TAG_PREMIUM.NORMAL,
+                "disabling premiums makes existing deck rows and future offers Normal");
+            File.Copy(path, disabledPath, overwrite: true);
+            using var reopened = new LocalProfile(disabledPath);
+            var disabledRun = reopened.ArenaRun;
+            Check(disabledRun.PremiumsDisabled && disabledRun.DeckPremiums.Take(4).SequenceEqual(packagePremiums)
+                && ArenaService.PremiumEntries(disabledRun).All(card => card.Premium == 0),
+                "disable persists and match entries read Normal while preserving pick history");
         }
         finally
         {
@@ -329,7 +497,7 @@ internal static partial class NativeArena
             NativeUIProbe.Active = false;
         }
 
-        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 27 picks with packages, 30 cards, retire, ack, refusals, new and resumed draft cosmetics");
+        Console.WriteLine("PASS Arena transport over the real service: begin, hero, 27 picks with packages, 30 cards, retire, ack, refusals, hero cosmetics, owned and disabled premiums");
     }
 }
 }

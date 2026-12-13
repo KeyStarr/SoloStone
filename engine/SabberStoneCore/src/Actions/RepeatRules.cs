@@ -95,6 +95,7 @@ namespace SabberStoneCore.Actions
             game.TaskQueue.EndEvent();
             game.DeathProcessingAndAuraUpdate();
             BasicHeroPowerRules.AfterUse(power);
+            BasicHeroPowerRules.FinishRefresh(power);
             game.CurrentEventData = null;
         }
 
