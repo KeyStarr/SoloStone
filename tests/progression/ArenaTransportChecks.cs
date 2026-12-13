@@ -115,6 +115,7 @@ internal static partial class NativeArena
             ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
             Check(saves == 0 && service.View().Phase == ArenaPhase.Editing, "partial edits stay local");
             deck.Cards.Add(new LocalDeckCard { Id = golden, Premium = 1 });
+            CheckRemoveEditingPremiums(profile, deck);
             DraftManager.EditedDeck = deck;
             Check(ConfirmDeckEdit(29, 30) && service.View().Phase == ArenaPhase.Editing,
                 "an incomplete edit leaves retail's revert prompt available");
@@ -151,6 +152,108 @@ internal static partial class NativeArena
         }
     }
 
+    private static void CheckRemoveEditingPremiums(LocalProfile profile, CollectionDeck liveDeck)
+    {
+        string path = profile.FilePath + ".premium-edit.xml";
+        File.Copy(profile.FilePath, path);
+        using var fork = new LocalProfile(path, new ProfileOptions { UnlockUnderground = true, InfiniteGold = true });
+        var service = new ArenaService(fork, () => true, ArenaMode.Underground);
+        var previousService = ArenaServiceRegistry.Current;
+        var previousReceive = Network.Receive;
+        var previousDisplay = DraftDisplay.Current;
+        var deck = new CollectionDeck();
+        foreach (var group in liveDeck.Cards.GroupBy(card => card.Id))
+        {
+            var slot = new CollectionDeckSlot { Id = group.Key };
+            foreach (var premium in group.GroupBy(card => card.Premium))
+                slot.SetSlotCount(premium.Count(), (TAG_PREMIUM)premium.Key);
+            deck.Slots.Add(slot);
+        }
+        var manager = new DraftManager { RedraftDeck = new CollectionDeck(), BaseDraftDeck = new CollectionDeck() };
+        var baseRedraft = new CollectionDeck();
+        foreach (var copy in new[] { manager.RedraftDeck, manager.BaseDraftDeck, baseRedraft })
+        {
+            var slot = new CollectionDeckSlot();
+            slot.SetSlotCount(1, TAG_PREMIUM.GOLDEN);
+            copy.Slots.Add(slot);
+        }
+        var discard = new CardDataModel { Premium = TAG_PREMIUM.GOLDEN };
+        var tray = new DraftPhoneDeckTray();
+        var before = service.View();
+        int replies = 0;
+        try {
+            ArenaServiceRegistry.Current = service;
+            DraftManager.EditedDeck = deck;
+            DraftDisplay.Current = new DraftDisplay { m_redraftCardSlotWidgets = { new Widget { Card = discard }, new Widget() },
+                m_draftDeckTrays = { tray } };
+            Network.Receive = id => {
+                Check(id == 355 && !RemoveEditingPremiums(manager, ref baseRedraft) && delivering.Consumed,
+                    "editing consumes only the premium reply");
+                replies++;
+            };
+            PremiumsRequest(); Time.frameCount++; Update();
+            var after = service.View();
+            Check(replies == 1 && after.Phase == ArenaPhase.Editing && after.PremiumsDisabled && Options.PremiumsDisabled
+                && after.Deck.SequenceEqual(before.Deck) && after.CurrentRedraft.SequenceEqual(before.CurrentRedraft),
+                "premium change keeps saved redraft and editing phase");
+            Check(tray.UpdatedDeck == deck && discard.Premium == TAG_PREMIUM.NORMAL
+                && deck.Slots.ToDictionary(slot => slot.Id, slot => slot.SlotCount(TAG_PREMIUM.NORMAL))
+                    .OrderBy(row => row.Key).SequenceEqual(liveDeck.Cards.GroupBy(card => card.Id)
+                        .ToDictionary(group => group.Key, group => group.Count()).OrderBy(row => row.Key))
+                && new[] { manager.RedraftDeck, manager.BaseDraftDeck, baseRedraft }
+                    .All(copy => copy.Slots[0].SlotCount(TAG_PREMIUM.NORMAL) == 1 && copy.Slots[0].Count == 1),
+                "current swaps, discard widget and revert copies keep their cards at Normal");
+        } finally {
+            Options.PremiumsDisabled = false;
+            DraftManager.EditedDeck = null;
+            DraftDisplay.Current = previousDisplay;
+            Network.Receive = previousReceive;
+            ArenaServiceRegistry.Current = previousService;
+        }
+    }
+
+    internal static void CheckUnlockProgress(LocalProfile profile, ArenaService service, int wins)
+    {
+        LocalLadder.Profile = profile;
+        ArenaServiceRegistry.Current = service;
+        NativeUIProbe.Active = true;
+        try {
+            bool unlocked = false;
+            bool expectedUnlocked = wins >= ArenaRules.WinsToUnlockUnderground;
+            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked == expectedUnlocked
+                && NativeUIProbe.ArenaUnlockProgress == wins && Widget.LastEvent == (unlocked ? "START_DEFAULT" : "START_LOCKED"),
+                "native toggle refreshes progress for " + wins + " lifetime wins");
+        } finally {
+            NativeUIProbe.Active = false;
+            ArenaServiceRegistry.Current = null;
+            LocalLadder.Profile = null;
+        }
+    }
+
+    private static void CheckRatings(LocalProfile profile, ArenaMode slot, ArenaMode mode, int? expected)
+    {
+        var previousService = ArenaServiceRegistry.Current;
+        var previousProfile = LocalLadder.Profile;
+        var previousReceive = Network.Receive;
+        try {
+            ArenaServiceRegistry.Current = new ArenaService(profile, () => true, slot);
+            LocalLadder.Profile = profile;
+            Check(Read().Mode == mode, "rating test opens " + mode);
+            var landing = new ArenaLandingPageManager();
+            string display = expected?.ToString() ?? "";
+            Check(!LandingRatings(landing) && landing.m_arenaLandingPageDataModel.rating == display
+                && landing.m_arenaNormalLandingPageDataModel.rating == display, mode + " landing rating");
+            ArenaRatingInfoResponse response = null;
+            Network.Receive = id => Check(id == RatingId && !RatingReply(ref response), mode + " rating reply");
+            RatingRequest(); Time.frameCount++; Update();
+            Check(response?.PlayerInfo.Rating == (expected ?? 0), mode + " packet rating");
+        } finally {
+            Network.Receive = previousReceive;
+            LocalLadder.Profile = previousProfile;
+            ArenaServiceRegistry.Current = previousService;
+        }
+    }
+
     internal static void RunRealServiceTests(string root)
     {
         log = new ManualLogSource();
@@ -162,6 +265,12 @@ internal static partial class NativeArena
         ArenaServiceRegistry.Current = service;
         LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
+        CheckRatings(profile, ArenaMode.Regular, ArenaMode.Regular, (int)Math.Round(profile.RegularArenaRating));
+        CheckRatings(profile, ArenaMode.Classic, ArenaMode.Classic, null);
+        string legacyPath = Path.Combine(root, "arena-transport-legacy.xml");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "profile-fixtures", "v15-arena-566bc92.xml"), legacyPath);
+        using (var legacy = new LocalProfile(legacyPath))
+            CheckRatings(legacy, ArenaMode.Regular, ArenaMode.Legacy, null);
         var received = new List<(int Id, object Payload)>();
         Network.Receive = id => {
             object value = null;

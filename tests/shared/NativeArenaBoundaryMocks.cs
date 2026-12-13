@@ -27,6 +27,28 @@ internal static partial class NativeArena
 
 #if ENGINE_SOURCE
 internal static class LocalLadder { internal static LocalProfile Profile; }
+internal static class AccessTools
+{
+    internal static System.Reflection.FieldInfo Field(Type owner, string name) =>
+        owner.GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+}
+internal sealed class ArenaLandingPageDataModel { internal bool isUndergroundUnlocked; internal string rating, undergroundRating; }
+internal sealed class ArenaLandingPageModeDataModel { internal string rating; }
+internal sealed class CardDataModel { internal TAG_PREMIUM Premium; }
+internal sealed class DraftPhoneDeckTray
+{
+    internal CollectionDeck UpdatedDeck;
+    internal DraftPhoneDeckTray GetCardsContent() => this;
+    internal void UpdateCardList(string _, CollectionDeck deck) => UpdatedDeck = deck;
+}
+internal sealed class CollectionDeckSlot
+{
+    internal string Id;
+    private readonly int[] counts = new int[4];
+    internal int Count => counts.Sum();
+    internal int SlotCount(TAG_PREMIUM premium) => counts[(int)premium];
+    internal void SetSlotCount(int count, TAG_PREMIUM premium) => counts[(int)premium] = count;
+}
 internal sealed class DefLoader
 {
     internal static string MissingDefinition;
@@ -43,6 +65,12 @@ internal static class NativeUIProbe
     internal static int Left;
     internal static string LeaveStuckScene(SceneMgr.Mode stuck, SceneMgr.Mode destination) { Left++; return null; }
     internal static List<LocalDeckCard> DeckEntries(CollectionDeck deck) => deck.Cards.ToList();
+#if ENGINE_SOURCE
+    internal static int ArenaUnlockProgress;
+    internal static void RefreshArenaUnlockProgress() => ArenaUnlockProgress = LocalLadder.Profile.RegularArenaLifetimeWins;
+#else
+    internal static void RefreshArenaUnlockProgress() { }
+#endif
 }
 internal sealed class SceneMgr
 {
@@ -57,9 +85,29 @@ internal sealed class DraftDisplay
     internal static DraftDisplay Current = new DraftDisplay();
     internal static DraftDisplay Get() => Current;
     internal bool IsRewardsFlowPending;
+#if ENGINE_SOURCE
+    internal List<Widget> m_redraftCardSlotWidgets = new();
+    internal List<DraftPhoneDeckTray> m_draftDeckTrays = new();
+#endif
 }
-internal sealed class Widget { internal static string LastEvent; internal void TriggerEvent(string value) { LastEvent = value; } }
-internal sealed class ArenaLandingPageManager { internal Widget GetWidget() => new Widget(); }
+internal sealed class Widget
+{
+    internal static string LastEvent;
+    internal void TriggerEvent(string value) { LastEvent = value; }
+#if ENGINE_SOURCE
+    internal CardDataModel Card;
+    internal T GetDataModel<T>() where T : class => Card as T;
+#endif
+}
+internal sealed class ArenaLandingPageManager
+{
+    internal Widget GetWidget() => new Widget();
+#if ENGINE_SOURCE
+    internal readonly ArenaLandingPageDataModel m_arenaLandingPageDataModel = new();
+    internal readonly ArenaLandingPageModeDataModel m_arenaNormalLandingPageDataModel = new();
+    internal readonly ArenaLandingPageModeDataModel m_arenaUndergroundLandingPageDataModel = new();
+#endif
+}
 internal sealed class ArenaModeToggleButton { internal T GetComponent<T>() where T : new() => new T(); }
 internal enum Option { HAS_DISABLED_PREMIUMS_THIS_DRAFT }
 internal sealed class Options
@@ -92,12 +140,27 @@ internal static class GameUtils
     internal static string GetHeroPowerCardIdFromHero(string hero) => HeroPowerForHero != null ? HeroPowerForHero(hero) : "POWER_" + hero;
 }
 internal enum DeckType { NORMAL_DECK, DRAFT_DECK }
-internal sealed class CollectionDeck { internal enum ChangeSource { Arena } internal long ID; internal DeckType Type; internal List<LocalDeckCard> Cards = new(); }
+internal sealed class CollectionDeck
+{
+    internal enum ChangeSource { Arena }
+    internal long ID;
+    internal DeckType Type;
+    internal List<LocalDeckCard> Cards = new();
+#if ENGINE_SOURCE
+    internal List<CollectionDeckSlot> Slots = new();
+    internal IEnumerable<CollectionDeckSlot> GetSlotsIncludingSideboards() => Slots;
+#endif
+}
 internal sealed class DraftManager
 {
     internal static CollectionDeck EditedDeck;
     internal static DraftManager Get() => new DraftManager();
     internal CollectionDeck GetDraftDeck() => EditedDeck;
+#if ENGINE_SOURCE
+    internal CollectionDeck RedraftDeck, BaseDraftDeck;
+    internal CollectionDeck GetRedraftDeck() => RedraftDeck;
+    internal CollectionDeck GetBaseDraftDeck() => BaseDraftDeck;
+#endif
 }
 #if !ENGINE_SOURCE
 internal sealed class LocalDeckCard { internal string Id; internal int Premium; }

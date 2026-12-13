@@ -111,6 +111,7 @@ internal static partial class NativeArena
         Patch(harmony, typeof(DraftDisplay), "OnEditDeckButtonReleased", nameof(ConfirmDeckEdit));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
         Patch(harmony, typeof(DraftManager), "IsRedraftOnLossEnabled", nameof(RedraftEnabled));
+        Patch(harmony, typeof(DraftManager), "OnDraftRemovePremiumsResponse", nameof(RemoveEditingPremiums));
         foreach (var slot in new[] { "m_currentSlot", "m_currentUndergroundSlot" })
             if (AccessTools.Field(typeof(DraftManager), slot)?.FieldType != typeof(int))
                 throw new MissingFieldException(typeof(DraftManager).FullName, slot);
@@ -415,11 +416,11 @@ internal static partial class NativeArena
     {
         if (!Offline) return true;
         if (disabled) return Inert(false);
-        var view = Mutate(service => service.DisablePremiums());
+        var view = Mutate(service => service.DisablePremiums(), refreshOnError: false);
         if (view != null)
         {
             Queue(PremiumsId, "GetDraftRemovePremiumsResponse", BuildContents(view));
-            if (view.Phase == ArenaPhase.Redrafting || view.Phase == ArenaPhase.Editing) QueueContents(view);
+            if (view.Phase == ArenaPhase.Redrafting) QueueContents(view);
         }
         return false;
     }
@@ -429,7 +430,7 @@ internal static partial class NativeArena
         if (disabled) return Inert(false);
         var view = Read();
         Queue(RatingId, "GetArenaRatingInfoResponse", new ArenaRatingInfoResponse { PlayerInfo = new ArenaPlayerInfo {
-            Rating = IsUnderground ? 0 : (int)Math.Round(view.Rating ?? 0),
+            Rating = view.Mode == ArenaMode.Regular ? (int)Math.Round(view.Rating ?? 0) : 0,
             UndergroundRating = IsUnderground ? (int)Math.Round(view.Rating ?? 0) : 0,
             NormalWins = IsUnderground ? 0 : view.Wins, NormalLosses = IsUnderground ? 0 : view.Losses,
             UndergroundWins = IsUnderground ? view.Wins : 0, UndergroundLosses = IsUnderground ? view.Losses : 0,
@@ -625,6 +626,7 @@ internal static partial class NativeArena
     private static bool ToggleStartingState(ArenaModeToggleButton __instance, ref bool ___m_undergroundUnlocked)
     {
         if (!Offline) return true;
+        NativeUIProbe.RefreshArenaUnlockProgress();
         ___m_undergroundUnlocked = Read().UndergroundUnlocked;
         __instance.GetComponent<Hearthstone.UI.Widget>()?.TriggerEvent(___m_undergroundUnlocked ? "START_DEFAULT" : "START_LOCKED");
         return false;

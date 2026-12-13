@@ -15,6 +15,10 @@ source = source[:start] + source[end:]
 source = source.replace("    private static DraftManager loggedIn;\n", "")
 source = re.sub(r"^using (BepInEx.Logging|HarmonyLib|PegasusShared|PegasusUtil|UnityEngine);\n", "", source, flags=re.M)
 source = source.replace("Hearthstone.UI.Widget", "Widget")
-# Progression has the real LocalProfile and can exercise the production presentation resolver.
+# Progression has the real LocalProfile and can exercise the production presentation.
+presentation = (arena / "NativeArenaPresentation.cs").read_text()
+start = presentation.index("    private static bool LandingRatings(")
+end = presentation.index("\n}\n", start)
+source = source.rstrip().removesuffix("}") + "#if ENGINE_SOURCE\n" + presentation[start:end] + "\n#endif\n}\n"
 source += "\n#if ENGINE_SOURCE\n" + (arena / "NativeArenaMatch.cs").read_text() + "\n#endif\n"
 Path(sys.argv[1]).write_text("namespace NativeArenaBoundary {\nusing PegasusShared;\nusing PegasusUtil;\n" + source + "\n}\n")

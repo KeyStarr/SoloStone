@@ -235,6 +235,7 @@ public static class LadderRules
 // touch the ladder or the hidden Casual rating and pay no per-match gold, dust, pack, rival gold, achievement or Feat.
 public static class ArenaRules
 {
+    public const int WinsToUnlockUnderground = 7;
     public const double RegularStartingRating = 1250;
     public const double UndergroundStartingRating = 1250;
     public const string Mode = "Arena";

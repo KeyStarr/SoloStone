@@ -310,7 +310,7 @@ public sealed partial class LocalProfile
     public bool UndergroundUnlocked => CanEnterUnderground(data);
     internal bool CanEnterUnderground(LocalProfileData next) => UndergroundEligible(next, profileOptions.UnlockUnderground);
     private static bool UndergroundEligible(LocalProfileData next, bool unlockUnderground) =>
-        next.RegularArenaLifetimeWins >= 7 || unlockUnderground;
+        next.RegularArenaLifetimeWins >= ArenaRules.WinsToUnlockUnderground || unlockUnderground;
     public double RegularArenaRating => data.RegularArenaRating;
     public int RegularArenaLifetimeWins => data.RegularArenaLifetimeWins;
     internal bool ArenaRequestSeen(string id) => data.ArenaEntryRequestIds.Contains(id);

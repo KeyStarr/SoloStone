@@ -118,7 +118,7 @@ internal static partial class NativeArena
     {
         if (!Offline) return true;
         var profile = LocalLadder.Profile;
-        string regular = profile == null || Read().Mode == ArenaMode.Classic ? "" : Math.Round(profile.RegularArenaRating).ToString();
+        string regular = profile != null && Read().Mode == ArenaMode.Regular ? Math.Round(profile.RegularArenaRating).ToString() : "";
         string underground = profile == null ? "" : Math.Round(profile.UndergroundArenaRating).ToString();
         if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaLandingPageDataModel").GetValue(__instance) is ArenaLandingPageDataModel model) {
             model.isUndergroundUnlocked = profile?.UndergroundUnlocked == true;
@@ -130,6 +130,40 @@ internal static partial class NativeArena
         if (AccessTools.Field(typeof(ArenaLandingPageManager), "m_arenaUndergroundLandingPageDataModel").GetValue(__instance) is ArenaLandingPageModeDataModel deep)
             deep.rating = underground;
         return false;
+    }
+
+    private static bool RemoveEditingPremiums(DraftManager __instance, ref CollectionDeck ___m_baseUndergroundRedraftDeck)
+    {
+        if (!Offline || delivering?.Id != PremiumsId || Read().Phase != ArenaPhase.Editing) return true;
+        // The retail reply rebuilds the playable deck from saved contents. The editor also has live swaps and revert copies.
+        var deck = __instance.GetDraftDeck();
+        NormalizeDeckPremiums(deck);
+        NormalizeDeckPremiums(__instance.GetRedraftDeck());
+        NormalizeDeckPremiums(__instance.GetBaseDraftDeck());
+        NormalizeDeckPremiums(___m_baseUndergroundRedraftDeck);
+        var display = DraftDisplay.Get();
+        if (display.m_redraftCardSlotWidgets != null)
+            foreach (var widget in display.m_redraftCardSlotWidgets)
+                if (widget != null && widget.GetDataModel<CardDataModel>() is CardDataModel card)
+                    card.Premium = TAG_PREMIUM.NORMAL;
+        if (display.m_draftDeckTrays != null)
+            foreach (var tray in display.m_draftDeckTrays)
+                if (tray != null) tray.GetCardsContent().UpdateCardList(string.Empty, deck);
+        delivering.Consumed = true;
+        return false;
+    }
+
+    private static void NormalizeDeckPremiums(CollectionDeck deck)
+    {
+        if (deck == null) return;
+        foreach (var slot in deck.GetSlotsIncludingSideboards())
+        {
+            if (slot.SlotCount(TAG_PREMIUM.NORMAL) == slot.Count) continue;
+            slot.SetSlotCount(slot.Count, TAG_PREMIUM.NORMAL);
+            slot.SetSlotCount(0, TAG_PREMIUM.GOLDEN);
+            slot.SetSlotCount(0, TAG_PREMIUM.DIAMOND);
+            slot.SetSlotCount(0, TAG_PREMIUM.SIGNATURE);
+        }
     }
 }
 
@@ -177,7 +211,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         var run = profile.GetArenaRun(mode);
         var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
         string label = (run?.Mode ?? mode).ToString();
-        string status = !available && mode == ArenaMode.Underground ? profile.RegularArenaLifetimeWins + "/7 wins"
+        string status = !available && mode == ArenaMode.Underground ? profile.RegularArenaLifetimeWins + "/" + ArenaRules.WinsToUnlockUnderground + " wins"
             : !available ? "Unavailable" : run?.Phase == ArenaPhase.RedraftPending || run?.Phase == ArenaPhase.Redrafting ? "Redraft"
             : run?.Phase == ArenaPhase.Editing ? "Edit" : run == null ? rules.MaxWins + " wins"
             : run.Phase == ArenaPhase.RewardPending ? "Rewards" : run.Phase == ArenaPhase.Drafting || run.Phase == ArenaPhase.ChoosingHero

@@ -42,6 +42,7 @@ internal static class UndergroundArenaChecks
             var regular = new ArenaService(profile, () => true);
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
             profile.CommitChange(next => { next.GoldBalance = 5000; return true; });
+            NativeArena.CheckUnlockProgress(profile, regular, 0);
             for (int round = 0; round < 2; round++) {
                 Draft(regular, "regular-" + round);
                 for (int i = 0; i < (round == 0 ? 4 : 2); i++) Play(profile, regular, "Won");
@@ -50,8 +51,10 @@ internal static class UndergroundArenaChecks
             int balance = profile.Gold;
             Check(!profile.UndergroundUnlocked && service.Begin("underground").Error != null && balance == profile.Gold,
                 "six wins cannot start or spend");
+            NativeArena.CheckUnlockProgress(profile, regular, 6);
             Play(profile, regular, "Won");
             Check(profile.UndergroundUnlocked && profile.RegularArenaLifetimeWins == 7, "seventh win across two runs");
+            NativeArena.CheckUnlockProgress(profile, regular, 7);
             balance = profile.Gold;
             Draft(service, "underground");
             id = service.View().RunId;
