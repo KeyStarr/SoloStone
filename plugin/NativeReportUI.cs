@@ -418,7 +418,7 @@ internal sealed class NativeReportMenu : ButtonListMenu
         // Under the guidance, not low in the panel, where the native board darkens text.
         if (status.Length != 0) { Text(status, toggle, 5f); var line = slices[slices.Count - 1]; slices.RemoveAt(slices.Count - 1); slices.Insert(1, line); }
         if (NativeReportUI.CopyVisible) Row("report.copy-path", LocalUiText.Get("report.copy-path", "COPY PATH"), NativeReportUI.CopyPath);
-        Row("report.close", NativeStrings.Get("GLOBAL_BUTTON_CLOSE", LocalUiText.Get("report.close", "CLOSE")).ToUpperInvariant(), NativeReportUI.Close);
+        Row("report.close", NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "CLOSE").ToUpperInvariant(), NativeReportUI.Close);
     }
     public override void Show(bool playSound = true)
     {
