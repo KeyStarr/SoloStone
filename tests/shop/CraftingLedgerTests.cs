@@ -9,6 +9,8 @@ internal static class CraftingLedgerTests
     static LocalProfileData Read(string path) { using var file = File.OpenRead(path); return (LocalProfileData)Serializer.Deserialize(file)!; }
     static void Write(string path, LocalProfileData data) { using var file = File.Create(path); Serializer.Serialize(file, data); }
     static void Check(bool ok, string message) { assertions++; if (!ok) throw new Exception(message); }
+    // Hero-skin pool ids exist natively but not in the engine card table; their set (HERO_SKINS) is never unreleased.
+    static int EngineSet(string id) { try { return (int)SabberStoneCore.Model.Cards.FromId(id).Set; } catch (KeyNotFoundException) { return 0; } }
     static void Refused(CraftPlan plan) => Check(!plan.Ok && !string.IsNullOrEmpty(plan.Error)
         && plan.DustDelta == 0 && plan.Cards.Count == 0, "refusal exposes no partial changes");
     static string Xml<T>(T value) { using var text = new StringWriter(); new XmlSerializer(typeof(T)).Serialize(text, value); return text.ToString(); }
@@ -29,13 +31,19 @@ internal static class CraftingLedgerTests
             "the pool adds only cards the ledger crafts");
         foreach (string id in LocalWelcomeGift.HistoricalCardIds.Where(id => !NativeUIProjection.Supported.Contains(id)))
             Check(!set.Contains(id), "unowned grant-only card stays out of the native pool: " + id);
+        Check(set.All(id => !LocalCardCatalog.IsUnreleasedMetaSet(EngineSet(id))),
+            "the unowned native pool holds no card of an unreleased meta set (#517)");
         string giftDirectory = Path.Combine(root, "native-collection-welcome");
         Directory.CreateDirectory(giftDirectory);
         string giftPath = Path.Combine(giftDirectory, "profile.xml");
+        int unreleasedSet = (int)SabberStoneCore.Model.Cards.FromId("BE_152").Set;
         using (var profile = new LocalProfile(giftPath))
         {
             var unownedPool = NativeUIProjection.NativeCollectiblePool(LocalCrafting.CraftableCardIds, profile.OwnedCards);
             Check(!unownedPool.Contains("BE_036"), "unowned M.O.T.H.E.R. stays out of the native collection pool");
+            Check(LocalCardCatalog.IsUnreleasedMetaSet(unreleasedSet)
+                && NativeUIProjection.NativeGrantOnlyCardSet(true, profile, "BE_036", unreleasedSet) == null,
+                "an unowned grant keeps its unreleased set answer (#517)");
             // Deck-slot collectibility keeps its historical predicate: native EvaluateSlot checks it before ownership, so a
             // missing card must stay a blue MISSING ghost, not a red NOT_VALID slot.
             Check(LocalDecks.TestStandardCardIds.Where(id => profile.TotalOwnedCount(id) == 0).Take(50)
@@ -54,9 +62,21 @@ internal static class CraftingLedgerTests
             int motherSet = (int)SabberStoneCore.Model.Cards.FromId("BE_036").Set;
             int eventSet = (int)SabberStoneCore.Model.Cards.FromId("BE_EVENT_100").Set;
             var visible = NativeUIProjection.DisplayableSetIds(new[] { 2, eventSet, motherSet }, profile.OwnedCards).ToArray();
-            Check(motherSet != eventSet && !LocalCardCatalog.InActiveMetaSet(motherSet) && visible.Contains(motherSet)
+            Check(motherSet != eventSet && !LocalCardCatalog.InActiveMetaSet(motherSet) && !visible.Contains(motherSet)
                 && visible.Contains(eventSet) && visible.Distinct().Count() == visible.Length,
-                "owned window grant exposes its real BE set beside EVENT without admitting the expansion");
+                "owned window grant presents under EVENT without exposing the unreleased BE set (#517)");
+            Check(NativeUIProjection.NativeGrantOnlyCardSet(true, profile, "BE_036", motherSet) == eventSet
+                && NativeUIProjection.NativeGrantOnlyCardSet(true, profile, "BE_152", motherSet) == null
+                && NativeUIProjection.NativeGrantOnlyCardSet(true, profile, "BE_036", eventSet) == null
+                && NativeUIProjection.NativeGrantOnlyCardSet(false, profile, "BE_036", motherSet) == null,
+                "the set override answers EVENT only for an owned admitted grant of an unreleased set (#517)");
+            Check(NativeUIProjection.GrantPresentationSet(motherSet) == eventSet
+                && NativeUIProjection.GrantPresentationSet(2) == 2 && NativeUIProjection.GrantPresentationSet(0) == 0,
+                "grant presentation maps unreleased meta sets to EVENT and keeps released sets");
+            // No unreleased-set card beyond the owned admitted grant registers, so no crafting or normal view can list one.
+            Check(ownedPool.Where(id => LocalCardCatalog.IsUnreleasedMetaSet(EngineSet(id)))
+                .All(id => NativeUIProjection.NativeGrantOnlyCardSet(true, profile, id, motherSet).HasValue),
+                "every registered unreleased-set card presents as EVENT and none is unowned or unadmitted (#517)");
             var empty = new[] { new LocalCardCount { Id = "BE_036", Count = 0 } };
             Check(!NativeUIProjection.NativeCollectiblePool(Array.Empty<string>(), empty).Contains("BE_036")
                 && !NativeUIProjection.DisplayableSetIds(new[] { motherSet }, empty).Contains(motherSet), "zero-owned M.O.T.H.E.R. exposes neither card nor set");

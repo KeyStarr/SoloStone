@@ -18,7 +18,6 @@ internal static class NativeHelpUI
     internal const string MenuDefPrefab = "ButtonListMenuDef.prefab:1ab57b5c429373a4b8b4e0c0c706ca3e";
     // Screen-relative size and gap; tuned live at 1280x720 and 4K.
     internal const float HeightShare = 0.05f, GapShare = 0.012f;
-    private static readonly FieldInfo ButtonText = AccessTools.Field(typeof(UIBButton), "m_ButtonText");
     private static readonly FieldInfo Clock = AccessTools.Field(typeof(BnetBar), "m_currentTime");
     private static ManualLogSource log;
     // Launch lane (OfflineProbe sets it); -1 until known, which keeps the browser closed.
@@ -81,10 +80,11 @@ internal static class NativeHelpUI
 
     private static Rect HelpRect(AlertPopup popup, Camera view)
     {
-        Rect rect = DeckLayout.ScreenRect(popup.m_body.gameObject, view);
+        var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
+        Rect rect = DeckLayout.ScreenRect(popup.m_body.gameObject, view, pass);
         foreach (GameObject part in new[] { popup.m_header.m_container.gameObject, popup.m_buttonContainer.gameObject })
         {
-            Rect one = DeckLayout.ScreenRect(part, view);
+            Rect one = DeckLayout.ScreenRect(part, view, pass);
             if (one.width <= 0) continue;
             rect = rect.width <= 0 ? one : Rect.MinMaxRect(Mathf.Min(rect.xMin, one.xMin), Mathf.Min(rect.yMin, one.yMin),
                 Mathf.Max(rect.xMax, one.xMax), Mathf.Max(rect.yMax, one.yMax));
@@ -99,7 +99,7 @@ internal static class NativeHelpUI
         fitting = true;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << __instance.gameObject.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(__instance.gameObject);
             if (view == null || helpBaseWidth <= 0) return;
             HandheldPolicy.HelpFit(DeckExperience.LayoutEnabled, out float fitShare, out float fitMax);
             float best = 0, bestScale = 0; Rect bestRect = Rect.zero;
@@ -192,10 +192,10 @@ internal static class NativeHelpUI
         }
         if (homeButton == null) homeButton = Create(bar, gear, "SoloStoneHelpButton", NativeHelpText.ButtonLabel, Show);
         if (!homeButton.gameObject.activeSelf) homeButton.gameObject.SetActive(true);
-        Place(bar, gear, homeButton, 0);
+        Place(bar, gear, homeButton, NativeHelpText.ButtonLabel, 0);
         if (statsButton == null) statsButton = Create(bar, gear, NativeStatsScreen.ButtonObject, NativeStatsScreen.ButtonLabel, OpenStats);
         if (!statsButton.gameObject.activeSelf) statsButton.gameObject.SetActive(true);
-        Place(bar, gear, statsButton, 1);
+        Place(bar, gear, statsButton, NativeStatsScreen.ButtonLabel, 1);
     }
 
     private static bool OpenStats() { NativeStatsScreen.Open(); return NativeStatsScreen.IsOpen; }
@@ -206,25 +206,40 @@ internal static class NativeHelpUI
         UIBButton clone = null;
         try
         {
-            def = GameUtils.InstantiateGameObject(MenuDefPrefab) as GameObject;
-            UIBButton template = def != null ? def.GetComponent<ButtonListMenuDef>()?.m_templateButton : null;
-            if (template == null) throw new InvalidOperationException("native menu button template unavailable");
-            clone = UnityEngine.Object.Instantiate(template);
+            bool phone = UniversalInputManager.UsePhoneUI;
+            if (phone) clone = NativeButtonKit.CloneTextPlank(NativeButtonKit.UniformParent(gear.transform));
+            else
+            {
+                def = GameUtils.InstantiateGameObject(MenuDefPrefab) as GameObject;
+                UIBButton template = def != null ? def.GetComponent<ButtonListMenuDef>()?.m_templateButton : null;
+                if (template == null) throw new InvalidOperationException("native menu button template unavailable");
+                clone = UnityEngine.Object.Instantiate(template);
+            }
             clone.name = name;
             clone.ClearEventListeners();
-            clone.SetText(label);
             int layer = gear.gameObject.layer;
-            foreach (Transform part in clone.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = layer;
-            camera = CameraUtils.FindFirstByLayerMask(1 << layer) ?? throw new InvalidOperationException("bottom bar camera unavailable");
-            // Face the bar camera: turn the button so its label lies in the plane of the bar's own UberText (the clock).
-            var textComponent = ButtonText?.GetValue(clone) as Component;
-            var clock = Clock?.GetValue(bar) as Component;
-            Quaternion facing = clock != null ? clock.transform.rotation : gear.transform.rotation;
-            Quaternion labelInButton = textComponent != null ? Quaternion.Inverse(clone.transform.rotation) * textComponent.transform.rotation : Quaternion.identity;
-            clone.transform.rotation = facing * Quaternion.Inverse(labelInButton);
+            camera = NativeUiTree.PhoneOrLayerCameraOf(gear.gameObject) ?? throw new InvalidOperationException("bar camera unavailable");
             // Start on the gear's depth plane (inside the bar camera's clip range); Place then aligns it on screen.
             clone.transform.position = gear.transform.position;
-            clone.gameObject.SetActive(true);
+            if (phone)
+            {
+                clone.gameObject.SetActive(true);
+                clone.BubbleUpEvent = "";
+                NativeUiTree.MountInRenderPass(clone.gameObject, gear);
+                if (NativeUiTree.CameraOf(clone.gameObject) != camera)
+                    throw new InvalidOperationException("Phone HUB button camera differs from the gear camera");
+                NativeButtonKit.FitPhonePlank(clone, camera, label);
+            }
+            else
+            {
+                clone.SetText(label);
+                ProfileFormKit.SetLayer(clone.gameObject, layer);
+                // Desktop uses the bar's own UberText face (the clock).
+                var clock = Clock?.GetValue(bar) as Component;
+                if (clock != null) NativeButtonKit.FaceLabel(clone, clock.transform.rotation);
+                else NativeButtonKit.FaceCamera(clone, camera);
+                clone.gameObject.SetActive(true);
+            }
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => release());
             log?.LogInfo(name + " home button created layer=" + layer);
@@ -238,11 +253,26 @@ internal static class NativeHelpUI
         finally { if (def != null) UnityEngine.Object.Destroy(def); }
     }
 
-    // Right-aligned with the gear, stacked above the bar (row 0 = Help, row 1 = Stats): clear of the gold counter, drawer and box.
-    private static void Place(BnetBar bar, BnetBarMenuButton gear, UIBButton buttonObject, int row = 0)
+    // Help and Stats stack below the Phone gear or above the desktop bar.
+    private static void Place(BnetBar bar, BnetBarMenuButton gear, UIBButton buttonObject, string label, int row)
     {
-        if (camera == null) camera = CameraUtils.FindFirstByLayerMask(1 << gear.gameObject.layer)
-            ?? throw new InvalidOperationException("bottom bar camera unavailable");
+        if (UniversalInputManager.UsePhoneUI)
+        {
+            Camera view = NativeUiTree.CameraOf(gear.gameObject);
+            if (view == null) { buttonObject.gameObject.SetActive(false); return; }
+            Rect gearBounds = NativeRematchUI.ScreenRect(view, gear.gameObject);
+            if (gearBounds.width <= 0 || gearBounds.height <= 0)
+                gearBounds = DeckLayout.ScreenRect(gear.gameObject, view, NativeUiTree.PhoneRenderPassOf(gear.gameObject));
+            DeckRect slot = PhoneHubButtonLayout.BelowMenu(new DeckRect(gearBounds.x, gearBounds.y, gearBounds.width, gearBounds.height),
+                Screen.width, Screen.height, row);
+            if (gearBounds.width <= 0 || gearBounds.height <= 0 ||
+                !PhonePickerLayout.Contains(new DeckRect(0, 0, Screen.width, Screen.height), slot) ||
+                !NativeButtonKit.PlacePhonePlank(buttonObject, view, gear.transform, slot, label))
+                buttonObject.gameObject.SetActive(false);
+            return;
+        }
+        if (camera == null) camera = NativeUiTree.PhoneOrLayerCameraOf(gear.gameObject)
+            ?? throw new InvalidOperationException("bar camera unavailable");
         // Own button: renderer bounds (current this frame; collider bounds can lag a physics sync). Gear: its hit plate.
         Rect button = ScreenRect(buttonObject.gameObject, false), menu = ScreenRect(gear.gameObject, true);
         Renderer barMesh = bar.GetComponent<Renderer>();

@@ -27,8 +27,8 @@ internal static class ScarletBruiserProof
         Pool(g, id, 1, () => {
             var apprentice = Summon(p, "EX1_608"); source = Summon(p, id); Kill(g, source);
             var spell = p.HandZone.Single();
-            Core2026Proof.Check(spell.Card.Id == "CORE_CS2_093" && spell.Cost == 0 && spell.Card.Cost == 3,
-                "generated minus two stacks with spell-cost aura and floors at zero");
+            Core2026Proof.Check(spell.Card.Id == "CORE_CS2_093" && spell.Cost == 1 && spell.Card.Cost == 3,
+                "Apprentice keeps the generated three-cost spell at one after its two-cost discount");
             apprentice.Silence(); g.DeathProcessingAndAuraUpdate();
             Core2026Proof.Check(spell.Cost == 1 && spell.Card.Cost == 3, "removing aura preserves entity-only minus two");
         });

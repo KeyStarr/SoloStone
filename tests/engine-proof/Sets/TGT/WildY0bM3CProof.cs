@@ -584,8 +584,14 @@ internal static class WildY0bM3CProof
             Play(g, p, Frostbolt, foe);
             Check(p.HandZone.Count == 2, "two Lock and Loads give two cards per spell: " + p.HandZone.Count);
             ParkHand(p);
+            var lockAndLoads = p.AppliedEnchantments.Where(e => e.Card.Id == "AT_061e").Select(e => e.Id).Order().ToArray();
             Play(g, p, Freezing);
-            Check(p.HandZone.Count == 2, "casting a Secret is casting a spell too: " + p.HandZone.Count);
+            // A generated Shatter spell can occupy two hand slots. Count its original roll once.
+            var rolls = p.HandZone.Select(OriginalShatterCard).DistinctBy(c => c.Id).ToArray();
+            var hunterPool = Cards.RandomPool(g, PoolDestination.Hand, controller: p).ClassOnly(CardClass.HUNTER);
+            Check(rolls.Length == 2 && rolls.Select(c => c[GameTag.DISPLAYED_CREATOR]).Order().SequenceEqual(lockAndLoads)
+                && rolls.All(c => hunterPool.Contains(c.Card)),
+                "casting a Secret gives one Hunter card per Lock and Load: " + string.Join(", ", rolls.Select(c => c.Card.Id)));
             ParkHand(p);
             Play(g, p, Thalnos);
             Check(p.HandZone.Count == 0, "casting no spell (a minion) gives nothing");
@@ -970,6 +976,15 @@ internal static class WildY0bM3CProof
     }
 
     private static void ParkHand(Controller p) { foreach (var c in p.HandZone.ToArray()) { p.HandZone.Remove(c); p.SetasideZone.Add(c); } }
+
+    private static IPlayable OriginalShatterCard(IPlayable card)
+    {
+        while (card.Card.Shatter is { } family
+            && card.Game.IdEntityDic.TryGetValue(card[GameTag.DISPLAYED_CREATOR], out var creator)
+            && creator.Card.Shatter?.ParentId == family.ParentId)
+            card = creator;
+        return card;
+    }
 
     /// <summary>No card of <paramref name="hidden"/> identifies itself in the fair view of the opponent of <paramref name="owner"/>.</summary>
     private static void HiddenFrom(Game g, Controller owner, IEnumerable<IPlayable> hidden, string why) => HiddenSeat(g, owner.Opponent.PlayerId, hidden, why);

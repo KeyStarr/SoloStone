@@ -598,8 +598,8 @@ internal static partial class Program
     private static void SogNoSourceBaseline()
     {
         foreach (var picks in new[] { 0, 1, 3 }) {
-            var choiceCounter = typeof(EngineHistory.PowerEntityChoices).GetField("_index", BindingFlags.Static | BindingFlags.NonPublic);
-            var optionsCounter = typeof(EngineHistory.PowerAllOptions).GetField("_index", BindingFlags.Static | BindingFlags.NonPublic);
+            var choiceCounter = typeof(EngineHistory.PowerEntityChoices).GetField("_lastIndex", BindingFlags.Static | BindingFlags.NonPublic);
+            var optionsCounter = typeof(EngineHistory.PowerAllOptions).GetField("_lastIndex", BindingFlags.Static | BindingFlags.NonPublic);
             object choices = choiceCounter.GetValue(null), options = optionsCounter.GetValue(null);
             var (match, capture) = SogStart(Array.Empty<string>(), Array.Empty<string>());
             match.SendChoices(capture.Last<EntityChoices>(17).Id, capture.Last<EntityChoices>(17).Entities.Take(picks).ToList());

@@ -107,5 +107,9 @@ public static partial class DeckPlans
         new WeaponPreference("BE_558", 4), new WeaponPreference("BE_227", 1),
         new WeaponPreference("CORE_GVG_059", 6), new WeaponPreference("BE_349", 10),
         new WeaponPreference("BE_771", 2)
-        }.Where(weapon => LocalCardCatalog.InActiveMeta(SabberStoneCore.Model.Cards.FromId(weapon.CardId))).ToArray());
+        }.Where(weapon =>
+        {
+            var card = SabberStoneCore.Model.Cards.FromId(weapon.CardId);
+            return LocalCardCatalog.InActiveMeta(card) && !SabberStoneCore.Model.GenerationBans.Banned(card);
+        }).ToArray());
 }

@@ -153,6 +153,7 @@ internal static partial class NativeArena
 internal sealed class NativeArenaMenu : ButtonListMenu
 {
     private static NativeArenaMenu active;
+    private const float PlankWidthScale = 1.4f; // Fit the full "Classic · Unavailable" label on the same plank as the other rows.
     private readonly List<UIBButton> rows = new List<UIBButton>();
     private readonly Dictionary<PegUIElement, string> controls = new Dictionary<PegUIElement, string>();
     private bool shown;
@@ -181,6 +182,11 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         } catch { Close(); throw; }
     }
 
+    internal static ArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>
+        new ArenaService(profile, () => mode == ArenaMode.Classic
+            ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null,
+            mode == ArenaMode.Legacy ? ArenaMode.Regular : mode);
+
     private void ModeRow(LocalProfile profile, ArenaMode mode, bool available)
     {
         var run = profile.GetArenaRun(mode);
@@ -192,8 +198,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         Row("arena.mode." + mode.ToString().ToLowerInvariant(), label + " · " + status, () => {
             if (active != this || !ReferenceEquals(profile, LocalLadder.Profile)) return;
             Close();
-            ArenaServiceRegistry.Current = new ArenaService(profile, () => mode == ArenaMode.Classic
-                ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null, mode);
+            ArenaServiceRegistry.Current = ServiceFor(profile, mode);
             NativeUIProbe.Navigate(SceneMgr.Mode.DRAFT);
         }, available);
     }
@@ -201,7 +206,8 @@ internal sealed class NativeArenaMenu : ButtonListMenu
     private void Row(string id, string label, Action selected, bool enabled)
     {
         var button = CreateMenuButton(id, label, _ => { if (enabled && active == this) selected(); });
-        button.SetText(label);
+        button.name = id;
+        NativeButtonKit.FitOrThrow(button, label, PlankWidthScale, label);
         button.SetEnabled(enabled);
         if (!enabled) NativeButtonTint.Apply(button, NativeButtonTint.Tint.Grey);
         rows.Add(button);
@@ -210,7 +216,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
 
     protected override void LayoutMenu()
     {
-        // Native Show hides each cached plank. Lay out and fit them as the save picker does.
+        // Native Show hides each cached plank before layout.
         var container = m_menu.m_buttonContainer;
         container.ClearSlices();
         foreach (var row in rows) {
@@ -219,17 +225,16 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         }
         container.UpdateSlices();
         LayoutMenuBackground();
-        var camera = CameraUtils.FindFirstByLayerMask(1 << m_menu.gameObject.layer);
+        var camera = NativeUiTree.PhoneOrLayerCameraOf(m_menu.gameObject);
         if (camera == null || rows.Count == 0) return;
-        var bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
-        float unit = DeckLayout.ScreenRect(rows[0].gameObject, camera).height;
+        var pass = NativeUiTree.PhoneRenderPassOf(m_menu.gameObject);
+        var bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera, pass);
+        float unit = DeckLayout.ScreenRect(rows[0].gameObject, camera, pass).height;
         if (bounds.width <= 0 || bounds.height <= 0 || unit <= 0) return;
         var fit = ProfileMenuGeometry.Place(Screen.width, Screen.height, unit, bounds.width, bounds.height);
         m_menu.transform.localScale *= fit.Scale;
-        bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera);
-        float depth = camera.WorldToScreenPoint(m_menu.transform.position).z;
-        m_menu.transform.position += camera.ScreenToWorldPoint(new Vector3(fit.CenterX, fit.CenterY, depth))
-            - camera.ScreenToWorldPoint(new Vector3(bounds.center.x, bounds.center.y, depth));
+        bounds = DeckLayout.ScreenRect(m_menu.gameObject, camera, pass);
+        NativeUiTree.MoveOnScreen(m_menu.transform, camera, pass, bounds.center, new Vector2(fit.CenterX, fit.CenterY));
     }
 
     public override void Show(bool playSound = true)

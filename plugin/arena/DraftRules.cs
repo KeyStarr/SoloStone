@@ -92,6 +92,7 @@ public sealed class DraftRules
     private readonly int synergyEarly, synergyLate, beastCoverageChance;
     private readonly bool nudgeOn;
     private readonly ArenaMode mode;
+    private readonly bool focusedSupport;
     // Built on the first offer only: reading the rules (View with no run, validation) never touches the card pool.
     private readonly Lazy<EngineCard[]> pool;
     private readonly Lazy<IReadOnlyDictionary<string, LegendaryGroup>> staticGroups;
@@ -100,18 +101,21 @@ public sealed class DraftRules
     // Tests only: the same rules over a fixed card list (a tiny pool exercises the offer fallback). synergyNudge: false
     // gives the same rules with the nudge switched off, the controlled baseline the statistical tests compare against.
     internal static DraftRules WithPool(IEnumerable<EngineCard> cards, int version = 1, bool synergyNudge = true, ArenaMode mode = ArenaMode.Legacy) =>
-        new DraftRules(version, cards.ToArray(), synergyNudge, mode);
+        new DraftRules(version, cards.ToArray(), synergyNudge, mode: mode);
+    // Paired balance samples compare offer policies while holding the current curated groups fixed.
+    internal static DraftRules WithoutFocusedSupport() => new DraftRules(CurrentVersion, focusedSupport: false);
     // Called once with a message when an offer had to fall back (the plugin logs it); never throws.
     internal static Action<string> FallbackLog;
     internal static bool fallbackLogged;
     // Tests only: called with the offer position a fired synergy nudge placed its card at.
     internal static Action<int> NudgeTrace = null;
 
-    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true, ArenaMode mode = ArenaMode.Legacy)
+    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true, bool focusedSupport = true, ArenaMode mode = ArenaMode.Legacy)
     {
         Version = version;
         this.mode = mode;
         nudgeOn = version >= 2 && synergyNudge && mode != ArenaMode.Classic;
+        this.focusedSupport = version >= 3 && focusedSupport;
         using (var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.arena-rules-v1.json"))
         {
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
@@ -151,18 +155,18 @@ public sealed class DraftRules
             || beastCoverageChance < 0 || beastCoverageChance > 100 || synergyEarly < 0 || synergyEarly > 100 || synergyLate < 0 || synergyLate > synergyEarly
             || SynergyEmergentThreshold < 1 || SynergyCopyDecayPercent < 1 || SynergyCopyDecayPercent > 100)
             throw new InvalidOperationException("Invalid Arena rules.");
-        // Classic drafts from the installed Classic (VAN_) pool; an absent client pool leaves the table itself loadable
-        // (saved runs validate without touching the pool; only new offers need cards).
-        pool = new Lazy<EngineCard[]>(() => poolOverride ?? (mode == ArenaMode.Classic
-            ? LocalDecks.ClassicCards.Value.Where(Eligible)
-            : LocalCardCatalog.ActivePoolIds().Select(Cards.FromId).Where(LocalCardCatalog.IsStandard).Where(Eligible))
+        var activeCards = new Lazy<EngineCard[]>(() => poolOverride ?? (mode == ArenaMode.Classic
+            ? LocalDecks.ClassicCards.Value
+            : LocalCardCatalog.ActivePoolIds().Select(Cards.FromId).Where(LocalCardCatalog.IsStandard).ToArray()));
+        pool = new Lazy<EngineCard[]>(() => poolOverride ?? activeCards.Value.Where(Eligible)
             .OrderBy(card => card.Id, StringComparer.Ordinal).ToArray());
         staticGroups = new Lazy<IReadOnlyDictionary<string, LegendaryGroup>>(() => LegendaryPackageSize == 0
             ? new Dictionary<string, LegendaryGroup>() : LoadLegendaryGroups());
-        legendaryGroups = new Lazy<IReadOnlyDictionary<string, LegendaryGroup>>(EligibleGroups);
+        legendaryGroups = new Lazy<IReadOnlyDictionary<string, LegendaryGroup>>(() =>
+            EligibleGroups(Version >= 3 ? activeCards.Value : Array.Empty<EngineCard>()));
     }
 
-    // Versions 2 and 3 share this immutable table. Add a new resource for future companion changes.
+    // Keep the five original v2 groups available for saved packages and reproducible v2 offers.
     private IReadOnlyDictionary<string, LegendaryGroup> LoadLegendaryGroups()
     {
         using var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.legendary-groups-v1.json")
@@ -172,10 +176,16 @@ public sealed class DraftRules
             throw new InvalidOperationException("Invalid Arena legendary groups version or size.");
 
         var groups = new Dictionary<string, LegendaryGroup>(StringComparer.Ordinal);
+        var v2Replacements = Version == 2 ? EmbeddedJson.Object(root["v2Replacements"]) : null;
         foreach (var value in EmbeddedJson.Array(root["groups"]))
         {
             var row = EmbeddedJson.Object(value);
             string legendary = EmbeddedJson.Text(row, "legendary");
+            if (v2Replacements != null && v2Replacements.TryGetValue(legendary, out var replacement))
+            {
+                row = EmbeddedJson.Object(replacement);
+                legendary = EmbeddedJson.Text(row, "legendary");
+            }
             string hero = EmbeddedJson.Text(row, "hero");
             string theme = EmbeddedJson.Text(row, "theme");
             var supports = EmbeddedJson.Array(row["cards"]).Cast<string>().ToList();
@@ -197,16 +207,18 @@ public sealed class DraftRules
         return groups;
     }
 
-    private IReadOnlyDictionary<string, LegendaryGroup> EligibleGroups()
+    private IReadOnlyDictionary<string, LegendaryGroup> EligibleGroups(EngineCard[] activeCards)
     {
         var groups = new Dictionary<string, LegendaryGroup>(StringComparer.Ordinal);
         if (staticGroups.Value.Count == 0) return groups;
         var eligible = Pool.ToDictionary(card => card.Id, StringComparer.Ordinal);
+        var quests = activeCards.Where(EligiblePackageLeader).ToDictionary(card => card.Id, StringComparer.Ordinal);
         foreach (var group in staticGroups.Value.Values)
         {
             // A card can rotate or lose eligibility. Drop the whole group from new offers.
-            if (!eligible.TryGetValue(group.Legendary, out var leader) || leader.Rarity != Rarity.LEGENDARY
-                || group.Cards.Any(id => !eligible.TryGetValue(id, out var card) || card.Rarity == Rarity.LEGENDARY)) continue;
+            if ((!eligible.TryGetValue(group.Legendary, out var leader) && !quests.TryGetValue(group.Legendary, out leader))
+                || leader.Rarity != Rarity.LEGENDARY
+                || group.Cards.Any(id => !eligible.TryGetValue(id, out var card) || card.Rarity == Rarity.LEGENDARY || !Eligible(card))) continue;
             var cards = new[] { leader }.Concat(group.Cards.Select(id => eligible[id])).ToArray();
             if (group.Hero == null ? cards.Any(card => WeightFor(card) != 1) : !LegalGroup(cards, group.Hero)) continue;
             groups.Add(group.Legendary, group);
@@ -231,8 +243,18 @@ public sealed class DraftRules
 
     public bool Eligible(EngineCard card)
     {
+        // #481: random draft and loot pools exclude every banned group, including Quests.
+        if (SabberStoneCore.Model.GenerationBans.DraftExcluded(card)) return false;
         if (mode == ArenaMode.Classic)
             return card != null && card.Collectible && card.Id.StartsWith("VAN_", StringComparison.Ordinal) && !denyIds.Contains(card.Id);
+        return EligibleArenaCard(card);
+    }
+
+    private bool EligiblePackageLeader(EngineCard card) =>
+        GenerationBans.CuratedQuestAllowed(card) && EligibleArenaCard(card);
+
+    private bool EligibleArenaCard(EngineCard card)
+    {
         if (card == null || !card.Collectible || !card.Implemented || denyIds.Contains(card.Id)
             || LocalDecks.FabledBundle(card.Id).Count != 0 || LocalDecks.IsFabledCompanion(card.Id)
             || card[(GameTag)2931] > 0 || card[(GameTag)997] > 0 || card[(GameTag)1048] > 0) return false;
@@ -264,13 +286,37 @@ public sealed class DraftRules
         card.Races.Where(race => race != Race.INVALID && race != Race.ALL);
 
     // Shared keyword check for the offer nudge and the draft bot's scoring. The curated file splits "Choose One" into
-    // two tokens; engine tags cover the mechanics that have one, printed wording covers the rest.
+    // two tokens. Tags identify the mechanic and referenced tags identify effects that interact with it.
     internal static bool HasKeyword(EngineCard card, string cardText, string keyword)
     {
-        if (keyword == "One") return false;
-        if (keyword == "Choose") keyword = "Choose One";
-        if (Enum.TryParse(keyword.Replace(' ', '_'), true, out GameTag tag) && card[tag] > 0) return true;
-        return Regex.IsMatch(cardText, @"\b" + Regex.Escape(keyword) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        if (keyword.Equals("One", StringComparison.OrdinalIgnoreCase)) return false;
+        if (keyword.Equals("Choose", StringComparison.OrdinalIgnoreCase)) keyword = "Choose One";
+        string tagName = keyword.Equals("Spell Damage", StringComparison.OrdinalIgnoreCase)
+            ? nameof(GameTag.SPELLPOWER) : keyword.Replace(' ', '_');
+        if (Enum.TryParse(tagName, true, out GameTag tag)
+            && (card[tag] > 0 || card.RefTags.TryGetValue(tag, out int reference) && reference > 0)) return true;
+        if (string.IsNullOrWhiteSpace(cardText)) return false;
+
+        // Some cards reference Choose One in bold without a ref tag. Plain "choose one" is also an instruction.
+        if (tag == GameTag.CHOOSE_ONE)
+            return Regex.Matches(cardText, @"<b>(.*?)</b>", options | RegexOptions.Singleline).Cast<Match>()
+                .Any(match => Regex.IsMatch(PlainText(match.Groups[1].Value), @"\bChoose One\b", options));
+
+        string plural = keyword.ToUpperInvariant() switch
+        {
+            "BATTLECRY" => "Battlecries",
+            "COMBO" => "Combos",
+            "DEATHRATTLE" => "Deathrattles",
+            "DIVINE SHIELD" => "Divine Shields",
+            "SECRET" => "Secrets",
+            _ => null
+        };
+        string pattern = Regex.Escape(keyword);
+        if (plural != null) pattern = "(?:" + pattern + "|" + Regex.Escape(plural) + ")";
+        return Regex.IsMatch(PlainText(cardText), @"\b" + pattern + @"\b", options);
+
+        static string PlainText(string text) => Regex.Replace(Regex.Replace(text, "<[^>]+>", ""), @"[\s_]+", " ");
     }
 
     internal IReadOnlyList<EngineCard> Pool => pool.Value;
@@ -331,7 +377,7 @@ public sealed class DraftRules
             case "TLC_836":
                 return c => c.Cost == 1 && (c.Type == CardType.MINION || c.Type == CardType.SPELL) ? 3 : 0;
             case "CAP_106":
-                return c => (c.Text ?? "").Contains("Cannoneer") ? 3 : c.IsRace(Race.PIRATE) ? 1 : 0;
+                return c => (c.Text ?? "").Contains("Cannoneer") ? 3 : CardRaces(c).Contains(Race.PIRATE) ? 1 : 0;
             case "TLC_426":
                 return c => c.IsRace(Race.MURLOC) ? 3 : (c.Text ?? "").Contains("Murloc") ? 1 : 0;
             case "TLC_830":
@@ -369,7 +415,7 @@ public sealed class DraftRules
         var activeRaces = new List<Race>();
         var activeKeywords = new List<string>();
         CardType? activeCardType = null;
-        var support = Version >= 3 && ids.Length > 0
+        var support = focusedSupport && ids.Length > 0
             ? Support(ids[0], ids.Select(KnownCard).Where(c => c != null)) : null;
         // Pick-1 anchor: what the curated group of the deck's legendary builds around. Minions never pass as the card
         // type — a minion bias would drag every offer against the draft curve.
@@ -406,7 +452,7 @@ public sealed class DraftRules
         if (!esho && StableSeed.Index(nudgeSeed, 100) >= chance) return null;
         int best = ladder ? candidates.Max(support) : 0;
         var synergyCandidates = candidates.Where(card => esho ? FitsEsho(card) : ladder ? support(card) == best :
-            (support != null && support(card) > 0) || activeRaces.Any(card.IsRace)
+            (support != null && support(card) > 0) || CardRaces(card).Any(activeRaces.Contains)
             || activeKeywords.Any(keyword => HasKeyword(card, card.Text ?? "", keyword))
             || activeCardType.HasValue && card.Type == activeCardType.Value).ToList();
         if (synergyCandidates.Count == 0) return null;
@@ -590,7 +636,6 @@ public static class DraftBot
         double value = synergy.CardType == card.Type ? 0.35 : 0;
         if (synergy.Races.Any(card.IsRace)) value += 1.2;
         string cardText = card.Text ?? "";
-        // Some keywords have engine tags. The printed wording covers mechanics without a shared tag.
         if (synergy.Keywords.Any(keyword => DraftRules.HasKeyword(card, cardText, keyword))) value += 0.85;
         return value;
     }

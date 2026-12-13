@@ -395,6 +395,11 @@ internal static class NativeShopTilePrices
         return any;
     }
 
+    internal static void HideAll()
+    {
+        foreach (var entry in entries.Values) Hide(entry);
+    }
+
     private static void Hide(Entry entry)
     {
         if (entry.Copy != null && entry.Copy.activeSelf) entry.Copy.SetActive(false);

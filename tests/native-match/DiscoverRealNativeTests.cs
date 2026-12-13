@@ -15,6 +15,43 @@ using RealEngineEntity = SabberStoneCore.Model.Entities.Entity;
 
 internal static partial class Program
 {
+    [GroupProof("forefather-guess-costs", ProofKind.Native)]
+    private static void ForefatherGuessCosts()
+    {
+        var (match, capture) = AnimationMatch();
+        var player = match.Game.Player1;
+        var opponent = player.Opponent;
+        foreach (var card in opponent.HandZone.ToArray())
+            opponent.SetasideZone.Add(opponent.HandZone.Remove(card));
+        var hidden = Generic.DrawCard(opponent, Cards.FromId("AT_062"));
+        hidden.Cost = hidden.Card.Cost + 2;
+        var forefather = Generic.DrawCard(player, Cards.FromId("TIME_041"));
+        FlushFieldHistory(match);
+        Invoke0(match, "SendHumanOptions");
+        var options = capture.Last<AllOptions>(14);
+        int play = options.Options.FindIndex(option => option.MainOption?.Id == forefather.Id);
+        Check(play >= 0, "native play option for Forefather");
+        int cursor = capture.WirePackets.Count;
+        match.SendOption(options.Id, play, 0, -1, 1);
+
+        var offers = capture.Last<EntityChoices>(17).Entities;
+        Check(offers.Count == 3 && offers.Count(id => match.Game.IdEntityDic[id].Card.Id == "AT_062") == 1,
+            "Forefather shows Ball of Spiders among three candidates");
+        var snapshots = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List)
+            .SelectMany(row => new[] { row.FullEntity, row.ShowEntity }).Where(entity => entity != null).ToArray();
+        foreach (int id in offers)
+        {
+            var offer = snapshots.First(entity => entity.Entity == id);
+            int printed = match.Game.IdEntityDic[id].Card.Cost;
+            Check(offer.Tags.Single(tag => tag.Name == (int)GameTag.COST).Value == printed
+                && offer.DefTags?.SingleOrDefault(tag => tag.Name == (int)GameTag.COST)?.Value == printed,
+                "every guess has a matching printed and effective cost even if the hidden original costs more");
+            Check(!offer.Tags.Any(tag => DiscoverRealRules.IsInternalTag((GameTag)tag.Name)),
+                "the guess does not expose its saved answer");
+        }
+        Console.WriteLine("PASS Forefather sends matching printed and displayed costs for all guesses");
+    }
+
     private static void DiscoverRealNative()
     {
         var minimumIdWins = new int[2, 2];

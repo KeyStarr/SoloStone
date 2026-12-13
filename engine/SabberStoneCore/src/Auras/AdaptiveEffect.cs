@@ -20,6 +20,7 @@ namespace SabberStoneCore.Auras
 		private readonly Playable _owner;
 		private readonly GameTag _tag;
 		private readonly EffectOperator _operator;
+		private readonly bool _applyAttackToWeapon;
 
 		private bool _on = true;
 		private int _lastValue;
@@ -27,11 +28,12 @@ namespace SabberStoneCore.Auras
 		/// <summary>
 		/// Defines a kind of effects in which the given tag varies with the value from the given function. (e.g. giants)
 		/// </summary>
-		public AdaptiveEffect(GameTag tag, EffectOperator @operator, Func<Playable, int> valueFunc)
+		public AdaptiveEffect(GameTag tag, EffectOperator @operator, Func<Playable, int> valueFunc, bool applyAttackToWeapon = false)
 		{
 			_tag = tag;
 			_operator = @operator;
 			_valueFunction = valueFunc;
+			_applyAttackToWeapon = applyAttackToWeapon;
 		}
 
 		/// <summary>
@@ -52,6 +54,7 @@ namespace SabberStoneCore.Auras
 			_tag = prototype._tag;
 			_operator = prototype._operator;
 			_condition = prototype._condition;
+			_applyAttackToWeapon = prototype._applyAttackToWeapon;
 			_lastValue = prototype._lastValue;
 			_on = prototype._on;
 
@@ -69,7 +72,11 @@ namespace SabberStoneCore.Auras
 
 			if (!_isSwitching)
 			{
-				if (m is Weapon)
+				if (_applyAttackToWeapon)
+				{
+					m.AuraEffects ??= new AuraEffects(CardType.WEAPON);
+				}
+				else if (m is Weapon)
 				{
 					if (m.Controller.Hero.AuraEffects == null)
 						m.Controller.Hero.AuraEffects = new AuraEffects(CardType.HERO);
@@ -117,7 +124,11 @@ namespace SabberStoneCore.Auras
 				{
 					value = _valueFunction(_owner);
 
-					if (_tag == GameTag.ATK)
+					if (_applyAttackToWeapon)
+					{
+						UpdateWeaponAttack(value);
+					}
+					else if (_tag == GameTag.ATK)
 					{
 						if (!(_owner is Character c))
 						{
@@ -160,7 +171,9 @@ namespace SabberStoneCore.Auras
 				}
 				else
 				{
-                    if (_tag == GameTag.ATK && _operator != EffectOperator.SET)
+                    if (_applyAttackToWeapon)
+                        UpdateWeaponAttack(0);
+                    else if (_tag == GameTag.ATK && _operator != EffectOperator.SET)
                         ATK.Effect(_operator, _lastValue).RemoveAuraFrom(_owner is Weapon ? _owner.Controller.Hero : _owner);
                     else if (_tag == GameTag.ATK)
                         new Effect(_tag, _operator, _lastValue).RemoveAuraFrom(_owner is Weapon ? _owner.Controller.Hero : _owner, _owner.Id);
@@ -178,9 +191,20 @@ namespace SabberStoneCore.Auras
 			_on = false;
 		}
 
+		private void UpdateWeaponAttack(int value)
+		{
+			if (value == _lastValue) return;
+			var weapon = (Weapon)_owner;
+			int previous = weapon.AttackDamage;
+			ATK.Effect(EffectOperator.ADD, value - _lastValue).ApplyAuraTo(weapon);
+			if (weapon.Game.History && weapon.AttackDamage != previous && weapon.Controller.Hero.Weapon == weapon)
+				weapon.Game.PowerHistory.Add(Kettle.PowerHistoryBuilder.TagChange(weapon.Id, GameTag.ATK, weapon.AttackDamage));
+		}
+
         internal void RebindHero(Hero previous, Hero replacement)
         {
-            if (!(_owner is Weapon) || _owner.Controller != replacement.Controller || _isSwitching || _tag != GameTag.ATK) return;
+            if (!(_owner is Weapon) || _owner.Controller != replacement.Controller || _isSwitching || _tag != GameTag.ATK
+                || _applyAttackToWeapon) return;
             // Remove the accumulated weapon contribution before subsequent updates use the replacement hero.
             if (_operator == EffectOperator.SET)
                 new Effect(GameTag.ATK, _operator, _lastValue).RemoveAuraFrom(previous, _owner.Id);

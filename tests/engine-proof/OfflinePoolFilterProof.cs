@@ -238,7 +238,8 @@ internal static class OfflinePoolFilterProof
         var pilots = new (string Source, int DbfId, OfflinePoolFilter Filter, int Count)[] {
             ("CATA_484", 123398, OfflinePoolFilter.Random(type: CardType.SPELL, minCost: 1, maxCost: 1), 23),
             ("CATA_723", 122641, OfflinePoolFilter.Random(type: CardType.MINION, minCost: 4, maxCost: 4), 51),
-            ("BE_854", 129892, OfflinePoolFilter.Random(type: CardType.MINION, minCost: 3, maxCost: 3), 52),
+            // #481: CATA_525 (Armored Bloodletter, 3-Cost Herald minion) is now excluded by GenerationBans (52 -> 51).
+            ("BE_854", 129892, OfflinePoolFilter.Random(type: CardType.MINION, minCost: 3, maxCost: 3), 51),
             ("JAIL_125", 126356, OfflinePoolFilter.Random(type: CardType.SPELL, spellSchool: 3), 7),
             ("BE_220", 129256, OfflinePoolFilter.Random(type: CardType.SPELL, spellSchool: 6), 13),
             ("EDR_530", 115364, OfflinePoolFilter.Random(type: CardType.SPELL, spellSchool: 4), 19),
@@ -254,6 +255,6 @@ internal static class OfflinePoolFilterProof
         }
         var druidSpells = OfflineCardPools.Candidates(manifest, CardClass.MAGE, pilots[8].Filter, pilots[8].DbfId);
         OfflinePoolFixtures.Check(druidSpells.Any(c => manifest.Standard.Single(m => m.DbfId == c.AssetId).Classes.Count > 1), "M0 Druid spell includes multiclass");
-        Console.WriteLine("PASS offline pool M0 pilot counts: 1-Cost spell=23; 4-Cost minion=51; 3-Cost minion=52; Frost=7; Shadow=13; Nature=19; Past 5-Cost minion=3; Paladin=34; Druid spell=14; no deviations");
+        Console.WriteLine("PASS offline pool M0 pilot counts: 1-Cost spell=23; 4-Cost minion=51; 3-Cost minion=51; Frost=7; Shadow=13; Nature=19; Past 5-Cost minion=3; Paladin=34; Druid spell=14; no deviations");
     }
 }

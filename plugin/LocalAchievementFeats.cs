@@ -56,12 +56,12 @@ internal static class LocalAchievementFeatTable
                 R("among-the-hundred", 50, "Finish a ranked match at Legend 100 or better."),
                 R("there-can-be-only-one", 50, "Finish a ranked match at Legend 1.")),
             new Subcategory("arena-regular", "Regular Arena", "ARENA",
-                R("arena-regular-triplicate", 25, "Reach 3 wins in Regular Arena with three copies of the same card."),
+                R("arena-regular-three-of-a-kind", 25, "Reach 3 wins in Regular Arena with three copies of the same card."),
                 R("arena-regular-house-money", 25, "Win a Regular Arena run."),
-                R("arena-regular-big-game", 50, "Finish a Regular Arena run at 5–0.")),
+                R("arena-regular-big-game-hunter", 50, "Finish a Regular Arena run at 5–0.")),
             new Subcategory("arena-classic", "Classic Arena", "ARENA",
                 R("arena-classic-old-school", 25, "Reach 7 wins in Classic Arena without drafting a Legendary."),
-                R("arena-classic-windlord", 50, "Win a Classic Arena run."),
+                R("arena-classic-like-the-wind", 50, "Win a Classic Arena run."),
                 R("arena-classic-flawless", 50, "Finish a Classic Arena run at 12–0.")),
             new Subcategory("dungeon-run", "Dungeon Run", "GRYPHON",
                 DungeonRunAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray())),
@@ -97,7 +97,8 @@ internal static class LocalAchievementFeatTable
                 R("special-delivery", 25, "Burn three enemy cards in one turn, then win."),
                 R("borrowed-time", 25, "Win during an extra turn."),
                 R("return-to-sender", 25, "A spell taken from the opponent deals lethal."))),
-        new Category("classes", "Classes", "adventures",
+        // The native Journal has five category slots. Put deck construction alongside class challenges.
+        new Category("classes", "Classes & Decks", "adventures",
             new Subcategory("class-mastery", "Class Challenges", "BOH",
                 R("death-knight-grave-expenditure", 25, "Spend 30 Corpses in one match, then win."),
                 R("demon-hunter-face-value", 10, "Attack with your hero on five turns and deal lethal."),
@@ -109,8 +110,7 @@ internal static class LocalAchievementFeatTable
                 R("rogue-combo-meal", 25, "Activate four Combos in one turn, then win."),
                 R("shaman-the-whole-band", 50, "Control seven Totems including all four basics, then win."),
                 R("warlock-damage-is-a-resource", 25, "Take 30 self-damage, then win at 10+ Health."),
-                R("warrior-good-stats-for-the-cost", 50, "An awakened Petrified Ogre deals the winning attack."))),
-        new Category("deckbuilding", "Deckbuilding", "game_modes",
+                R("warrior-good-stats-for-the-cost", 50, "An awakened Petrified Ogre deals the winning attack.")),
             new Subcategory("deck-challenges", "Deck Challenges", "ARENA",
                 R("no-copies-no-problem", 10, "Beat a Diamond/Legend NPC with a singleton deck."),
                 R("creature-feature", 10, "Beat a Diamond/Legend NPC with only minion cards."),
@@ -130,7 +130,10 @@ internal static class LocalAchievementFeatTable
                 R("first-signature-mastery", 10, "Unlock your first Signature through card mastery."),
                 R("first-diamond-mastery", 25, "Unlock your first Diamond through card mastery."),
                 R("fifty-golden-masteries", 25, "Unlock 50 Golden cards through card mastery."),
-                R("all-premium-deck", 25, "Win with a personal deck containing only premium cards.")))
+                R("all-premium-deck", 25, "Win with a personal deck containing only premium cards."))),
+        new Category("modes", "Modes", "game_modes",
+            new Subcategory("monster-hunt", "Monster Hunt", "GRYPHON",
+                MonsterHuntAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
     };
 }
 
@@ -138,7 +141,7 @@ internal sealed class LocalFeat
 {
     internal string Id, Name, Summary, Condition, RewardText, CategoryId, SubcategoryId;
     internal int NativeId, Points, Progress, Quota, SortOrder;
-    internal bool Earned;
+    internal bool Earned, Unclaimed;
     internal long UnlockedUnixSeconds;
     internal LocalAchievementReward Reward;
     internal bool Generated;
@@ -154,13 +157,13 @@ internal sealed class LocalFeatCard
 
 internal sealed class LocalFeatStats
 {
-    internal int Points, AvailablePoints, Completed, Total;
+    internal int Points, AvailablePoints, Completed, Total, Unclaimed;
     internal int Percent => AvailablePoints <= 0 ? 0 : Points * 100 / AvailablePoints;
     internal static LocalFeatStats Of(IEnumerable<LocalFeat> feats)
     {
         var all = feats.Where(f => !f.Generated).ToArray();
         return new LocalFeatStats { Points = all.Where(f => f.Earned).Sum(f => f.Points), AvailablePoints = all.Sum(f => f.Points),
-            Completed = all.Count(f => f.Earned), Total = all.Length };
+            Completed = all.Count(f => f.Earned), Total = all.Length, Unclaimed = all.Count(f => f.Unclaimed) };
     }
 }
 
@@ -180,7 +183,7 @@ internal sealed class LocalFeatCategory
     internal LocalFeatStats Stats;
 }
 
-// Immutable, validated projection of one profile's achievements for the Feats screens. Never mutates profile state.
+// Validated UI projection of one profile's achievements for the Feats screens. Never mutates profile state.
 internal sealed class LocalAchievementFeats
 {
     // Synthetic ids far above retail DBF ids; stable by table position, never saved.
@@ -195,7 +198,7 @@ internal sealed class LocalAchievementFeats
     internal IReadOnlyList<LocalFeat> All { get; }
     internal LocalFeatStats Stats { get; }
     internal IReadOnlyList<LocalFeat> RecentlyCompleted => All.Where(f => f.Earned && !f.Generated)
-        .OrderByDescending(f => f.UnlockedUnixSeconds).ThenBy(f => f.SortOrder).ToArray();
+        .OrderByDescending(f => f.Unclaimed).ThenByDescending(f => f.UnlockedUnixSeconds).ThenBy(f => f.SortOrder).ToArray();
 
     internal const int LevelIdBase = 1_940_000_000, MasteryIdBase = 1_950_000_000,
         TrackSectionIdBase = 1_960_000_000, TrackSubcategoryIdBase = 1_970_000_000;
@@ -206,15 +209,34 @@ internal sealed class LocalAchievementFeats
     internal LocalFeat Find(int nativeId) => All.FirstOrDefault(f => f.NativeId == nativeId);
     internal LocalFeat Find(string id) => All.FirstOrDefault(f => f.Id == id);
 
+    // Keep the bound rows and their parent counters in sync after a successful save.
+    internal void MarkClaimed(LocalFeat feat)
+    {
+        if (!feat.Unclaimed) return;
+        var category = Categories.Single(c => c.Id == feat.CategoryId);
+        var sub = category.Subcategories.Single(s => s.Id == feat.SubcategoryId);
+        feat.Unclaimed = false;
+        Stats.Unclaimed--;
+        category.Stats.Unclaimed--;
+        sub.Stats.Unclaimed--;
+    }
+
     private LocalAchievementFeats(LocalAchievementState state, LocalProfileData profile = null)
     {
         ValidateTable();
         Validate(state);
         var unlocks = state.Unlocks.ToDictionary(row => row.Id, row => row.UnlockedUtc, StringComparer.Ordinal);
+        var unclaimed = new HashSet<string>(state.Unlocks.Where(row => row.Unclaimed).Select(row => row.Id), StringComparer.Ordinal);
         if (profile != null)
+        {
+            unclaimed.UnionWith(profile.DungeonRunFeatUnlocks.Where(row => row.Unclaimed).Select(row => row.Id));
+            unclaimed.UnionWith(profile.MonsterHuntFeatUnlocks.Where(row => row.Unclaimed).Select(row => row.Id));
             foreach (var row in profile.DungeonRunFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
+            foreach (var row in profile.MonsterHuntFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
+        }
         var catalog = LocalAchievementCatalog.All.ToDictionary(row => row.Id, StringComparer.Ordinal);
         var dungeon = profile?.Runs.FirstOrDefault(slot => slot.Definition == DungeonRunAchievements.Mode);
+        var hunt = profile?.Runs.FirstOrDefault(slot => slot.Definition == MonsterHuntAchievements.Mode);
         var all = new List<LocalFeat>();
         var categories = new List<LocalFeatCategory>();
         int subIndex = 0, order = 0;
@@ -235,8 +257,8 @@ internal sealed class LocalAchievementFeats
                         Points = row.Points, Reward = definition.Reward, CategoryId = category.Id, SubcategoryId = sub.Id,
                         RewardText = definition.Reward.GrantKindCount == 0 ? row.Points + " Feats points"
                             : LocalAchievementPresentation.SavedRewardText(LocalAchievementGrantReceipt.FromCatalog(row.Id)),
-                        NativeId = AchievementIdBase + CatalogIndex(row.Id), SortOrder = order++, Earned = earned, Quota = quota,
-                        Progress = earned ? quota : Math.Max(0, Math.Min(quota, RawProgress(row.Id, state.Career, dungeon, unlocks))),
+                        NativeId = AchievementIdBase + CatalogIndex(row.Id), SortOrder = order++, Earned = earned, Unclaimed = unclaimed.Contains(row.Id), Quota = quota,
+                        Progress = earned ? quota : Math.Max(0, Math.Min(quota, RawProgress(row.Id, state.Career, dungeon, hunt, unlocks))),
                         UnlockedUnixSeconds = earned ? UnixSeconds(unlockedUtc) : 0
                     };
                     feats.Add(feat); all.Add(feat);
@@ -469,11 +491,13 @@ internal sealed class LocalAchievementFeats
             case DungeonRunAchievements.AllClasses: return DungeonRunAchievements.Classes.Length;
             case DungeonRunAchievements.AllBosses: return DungeonRunAchievements.Bosses.Length;
             case DungeonRunAchievements.ThreeClears: return 3;
+            case MonsterHuntAchievements.AllHeroes: return MonsterHuntAchievements.Hunters.Length;
+            case MonsterHuntAchievements.ThreeClears: return 3;
             default: return 1;
         }
     }
 
-    private static int RawProgress(string id, LocalAchievementCareer career, LocalRunSlot dungeon,
+    private static int RawProgress(string id, LocalAchievementCareer career, LocalRunSlot dungeon, LocalRunSlot hunt,
         IReadOnlyDictionary<string, string> unlocks)
     {
         switch (id)
@@ -492,6 +516,10 @@ internal sealed class LocalAchievementFeats
                 return DungeonRunAchievements.Bosses.Count(boss => unlocks.ContainsKey(DungeonRunAchievements.BossFeat(boss.Id)));
             case DungeonRunAchievements.ThreeClears:
                 return DungeonRunAchievements.Classes.Max(name => DungeonRunAchievements.Clears(dungeon, name));
+            case MonsterHuntAchievements.AllHeroes:
+                return MonsterHuntAchievements.Hunters.Count(hunter => MonsterHuntAchievements.Clears(hunt, hunter.Class) > 0);
+            case MonsterHuntAchievements.ThreeClears:
+                return MonsterHuntAchievements.Hunters.Max(hunter => MonsterHuntAchievements.Clears(hunt, hunter.Class));
             // made-to-measure is a per-match condition (ten crafted cards in the winning deck): a 0/1 bar, not an owned count.
             default: return 0;
         }
@@ -515,6 +543,8 @@ internal sealed class LocalAchievementFeats
             return "Only wins in the specified Arena mode count. Debug games do not count.";
         if (DungeonRunAchievements.IsFeat(id))
             return "Completed Dungeon Runs count. Debug scenarios do not count.";
+        if (MonsterHuntAchievements.IsFeat(id))
+            return "Completed Monster Hunts and their Final Challenge count. Debug scenarios do not count.";
         if (id == "the-complete-works")
             return "Collection completion uses durable owned cards. Tokens and temporarily loaned cards do not count.";
         if (id == "welcome-to-legend" || id == "among-the-hundred" || id == "there-can-be-only-one")

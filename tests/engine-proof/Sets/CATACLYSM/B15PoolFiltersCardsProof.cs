@@ -47,7 +47,9 @@ internal static class B15PoolFiltersCATACLYSMProof
         foreach (var next in new[] { g.CloneExact(history: true), Game.LoadSnapshot(g.SaveSnapshot()) })
         {
             Kill(next, (Minion)next.IdEntityDic[result.Id]);
-            var returned = next.Player1.BoardZone.Last();
+            // The Ascended pick's own deathrattle can summon more minions after the return (TLC_468's tar blobs), so
+            // the returned original is the stored entity itself, addressed by id, never by board position.
+            var returned = (Minion)next.IdEntityDic[storedOriginal.Id];
             Core2026Proof.Check(returned.Card.Id == "CS2_182" && returned.AttackDamage == 4 && returned.Health == 5
                 && returned.Damage == 0 && !returned.IsSilenced && (returned.AppliedEnchantments?.Count ?? 0) == 0, "clone/snapshot return fresh full-health original without old buffs");
         }

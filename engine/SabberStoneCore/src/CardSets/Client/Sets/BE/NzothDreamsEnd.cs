@@ -38,10 +38,20 @@ namespace SabberStoneCore.CardSets.Client.Sets
             OldGodRules.Branch("engine/old-god/nzoth/army/v1",1,
                 OldGodRules.Power((g,c,s,t,stack) => {
                     var dead = g.HistoryFacts.Query.Deaths().Where(f => f.ControllerId == c.Id && f.Definition.ReadDefinition().Deathrattle)
-                        .GroupBy(f => CardIdentity.OfDbf(f.DbfId)).Select(group => group.First().Definition.Materialize()).OrderBy(card => card.AssetId).ToList();
+                        .GroupBy(f => CardIdentity.OfDbf(f.DbfId)).Select(group => group.First())
+                        .Select(death => (death, card: death.Definition.Materialize())).OrderBy(x => x.card.AssetId).ToList();
                     var ctx = new EffectContext(g,c.Id,stack.Number2);
                     for (int i = 0; i < 4 && dead.Count > 0 && !c.BoardZone.IsFull; i++) {
-                        int pick = g.Random.Next(dead.Count); var card = dead[pick]; dead.RemoveAt(pick); ctx.Summon(card.Id);
+                        int pick = g.Random.Next(dead.Count); var (death, card) = dead[pick]; dead.RemoveAt(pick);
+                        if (HeraldRules.IsSoldier(card))
+                        {
+                            var minion = (Minion)Entity.FromCard(c, Cards.FromId(card.Id), new EntityData {
+                                [GameTag.ZONE] = (int)Zone.PLAY, [GameTag.DISPLAYED_CREATOR] = stack.Number2 });
+                            HeraldRules.PreserveTier(death, minion);
+                            Generic.SummonBlock(g, minion, -1, g.IdEntityDic[stack.Number2]);
+                        }
+                        else
+                            ctx.Summon(card.Id);
                         g.DeathProcessingAndAuraUpdate();
                     }
                 })),

@@ -638,7 +638,15 @@ static partial class Program
         var busy = ClientPolicy.Blocked(ClientPolicy.GameRunning);
         Check(Texts.Headline(busy).Contains("Hearthstone") && Texts.Headline(busy).Contains("Quit"), "running game headline names it");
         Check(Texts.Headline(ClientPolicy.Blocked(ClientPolicy.AgentRunning)).Contains("still closing") && ClientPolicy.IsRunningFailure(ClientPolicy.AgentRunning), "the lingering updater says to wait, and the windows retry");
-        Check(Source("WindowsHost.cs").Contains("else if(Process.GetProcessesByName(\"Agent\")"), "the updater is named only when Battle.net itself is closed");
+        // #492: an unrelated Agent.exe must not read as Battle.net's updater, and the window names what it waits for.
+        string host = Source("WindowsHost.cs");
+        int idleStart = host.IndexOf("internal static string[] IdleFailures(", StringComparison.Ordinal);
+        string idleGate = idleStart < 0 ? "" : host.Substring(idleStart, host.IndexOf("static string BlockingProcess(", StringComparison.Ordinal) - idleStart);
+        Check(idleGate.Contains("BlockingProcess(\"Battle.net\",ClientPolicy.IsBattleNetClientPath") && idleGate.Contains("else")
+            && idleGate.Contains("BlockingProcess(\"Agent\",ClientPolicy.IsBattleNetAgentPath"), "the updater is named only when Battle.net itself is closed, and only Blizzard's own executables count");
+        Check(host.Contains("static string BlockingProcess(string name,Func<string,bool> isBattleNet,Func<string,string> message)")
+            && host.Contains("if(path!=null && !isBattleNet(path)) continue;")
+            && host.Contains("return message(path ?? name+\" (executable path unreadable)\");"), "IdleFailures asks each same-named process for its executable path and fails safe when it cannot be read");
         Check(Texts.VerdictColor(VerdictKind.Block) == VerdictTone.Block && Texts.VerdictColor(VerdictKind.Warning) == VerdictTone.Warning && Texts.VerdictColor(VerdictKind.Allow) == VerdictTone.Neutral, "verdict colours");
         Check(Texts.TestedLine(Texts.Version("37.0.0", "254477")).EndsWith("37.0.0.254477") && Texts.YourLine(Texts.Version("37.0.0", "255790")).EndsWith("37.0.0.255790"), "versions include available builds");
         var allowed = new Verdict { KindName="Allow", TestedBuild="254477", FoundBuild="255790" };

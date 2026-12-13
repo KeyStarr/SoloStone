@@ -235,6 +235,7 @@ public static class LadderRules
 // touch the ladder or the hidden Casual rating and pay no per-match gold, dust, pack, rival gold, achievement or Feat.
 public static class ArenaRules
 {
+    public const double RegularStartingRating = 1250;
     public const string Mode = "Arena";
     public static bool IsArena(string mode) => mode == Mode;
     // A match that moves the ladder: every mode except Casual and Arena (Ranked records carry no mode).
@@ -251,8 +252,12 @@ public static class CasualRules
     public const double K = 32, MinRating = 600, MaxRating = 2400;
     public const string ClassicRanked = "classic";
     public const string ClassicMode = "classic-casual";
+    public const string WildRanked = "wild";
+    public const string WildMode = "wild-casual";
     public static bool IsStandardCasual(string mode) => mode == Mode || mode == "casual";
-    public static bool IsCasual(string mode) => IsStandardCasual(mode) || mode == ClassicMode;
+    public static bool IsCasual(string mode) => IsStandardCasual(mode) || mode == ClassicMode || mode == WildMode;
+    public static bool IsClassic(string mode) => mode == ClassicRanked || mode == ClassicMode;
+    public static bool IsWild(string mode) => mode == WildRanked || mode == WildMode;
     public static bool ValidRating(double rating) => !double.IsNaN(rating) && rating >= MinRating && rating <= MaxRating;
     public static double Seed(double rankedRating) => Clamp(Math.Round(rankedRating, 3));
     public static double Apply(double before, string result, double opponentRating)
