@@ -143,6 +143,11 @@ Check(HandheldPolicy.SinkBehind(9f, 10f, .5f) == 1.5f && HandheldPolicy.SinkBehi
 Check(HandheldPolicy.RateToRestore(90, 30) == 90 && HandheldPolicy.RateToRestore(60, 30) == 60, "lowered rate restored");
 Check(HandheldPolicy.RateToRestore(90, 90) == 0 && HandheldPolicy.RateToRestore(30, 30) == 0 && HandheldPolicy.RateToRestore(0, 60) == 0, "kept, deliberate 30 and first run untouched");
 Check(HandheldPolicy.RateToRestore(90, 144) == 0, "a raised rate is not lowered");
+// Frame-rate protection scope: the Deck host and any Phone/Tablet UI layout protect the saved rate (the Deck also
+// spoofs battery to AC); Desktop on a regular host keeps the native battery throttle untouched.
+Check(HandheldPolicy.ProtectFrameRate(true, false) && HandheldPolicy.ProtectFrameRate(true, true), "Deck host protects the saved frame rate in every UI mode");
+Check(HandheldPolicy.ProtectFrameRate(false, true), "Phone/Tablet UI mode protects the saved frame rate on a non-Deck host");
+Check(!HandheldPolicy.ProtectFrameRate(false, false), "Desktop UI mode on a non-Deck host keeps the native battery throttle");
 // Game Menu rows: Achievements dropped, save selector relabelled, divider runs collapsed.
 var rows = new List<string> { "SoloStoneHelpButton", "SoloStoneAchievementsButton", "SoloStoneSaveSelection", null, "OptionsButton" };
 var relabelled = new List<string>();

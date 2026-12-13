@@ -33,6 +33,12 @@ internal static class NativeRewardUI
     private static bool cardRematch;
     // Clones of the native Done button: same PegUI release path and look, owned by this presentation only.
     private static NormalButton detailedButton, rematchButton;
+    // Reveal All: a Done clone in Done's still-hidden native spot that opens the waiting boxes through their own
+    // native click path, one per stagger (RewardRevealSequence); retired the moment Done is ready.
+    private static NormalButton revealButton;
+    private static bool revealButtonFailed;
+    private static readonly RewardRevealSequence revealSequence = new RewardRevealSequence();
+    private static readonly List<RewardRevealBox> revealStates = new List<RewardRevealBox>();
     // The no-reward card's own controls: REMATCH (red, when offered) beside CONTINUE and DETAILS (grey) under the card.
     private static UIBButton cardButton, cardDetails;
     private static bool cardStyled, cardFailed, cardConceded, cardDetailsFailed;
@@ -59,7 +65,8 @@ internal static class NativeRewardUI
     internal static bool OwnsInput(PegUIElement element)
     {
         if (element == null) return false;
-        if (ReferenceEquals(element, detailedButton) || ReferenceEquals(element, rematchButton)) return true;
+        if (ReferenceEquals(element, detailedButton) || ReferenceEquals(element, rematchButton)
+            || ReferenceEquals(element, revealButton)) return true;
         if (NativeWelcomeUI.OwnsInput(element)) return true;
         if (display != null && element.transform.IsChildOf(display.transform)) return true;
         return element.GetComponentInParent<DialogBase>() != null;
@@ -68,6 +75,7 @@ internal static class NativeRewardUI
         : cardDetails != null && cardDetails.gameObject.activeInHierarchy ? cardDetails : (PegUIElement)null;
     internal static PegUIElement RematchButton => rematchButton != null && rematchButton.gameObject.activeInHierarchy ? rematchButton
         : cardButton != null && cardButton.gameObject.activeInHierarchy ? cardButton : (PegUIElement)null;
+    internal static PegUIElement RevealButton => revealButton != null && revealButton.gameObject.activeInHierarchy ? revealButton : (PegUIElement)null;
     // HUB after a restart, otherwise the finished GAMEPLAY scene right after rank and class XP.
     private static bool PresentContext => NativeUIProbe.RewardContextReady || NativeResultsUI.PresentsInGameplay;
 
@@ -77,6 +85,7 @@ internal static class NativeRewardUI
         + ";done=" + (phase == LocalRewardPhase.DoneReady) + ";ack=" + ackState
         + ";fallback=" + fallbackReason + ";narrativeSuppressed=" + narrativeSuppressions
         + ";placement=" + placementFacts + ";detailedButton=" + (detailedButton != null) + ";rematchButton=" + (rematchButton != null)
+        + ";revealButton=" + (revealButton != null) + ";revealRun=" + revealSequence.Running + ";revealStalled=" + revealSequence.Stalled
         + ";cardRematch=" + cardRematch + ";details=" + detailsPopup + ";gameplay=" + NativeResultsUI.PresentsInGameplay;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
@@ -130,6 +139,7 @@ internal static class NativeRewardUI
         if (phase == LocalRewardPhase.LoadingRewardBoxes && Time.realtimeSinceStartup - loadBegan > 45f)
             Fallback("Native reward asset load timed out.");
         if (phase == LocalRewardPhase.Revealing || phase == LocalRewardPhase.DoneReady) Watch();
+        if (phase == LocalRewardPhase.Revealing) RevealTick();
         if (phase == LocalRewardPhase.Summary) { ShowNoItemsPopup(); StyleNoItemsCard(); return; }
         if (phase == LocalRewardPhase.NativeFallback && !fallbackPopup) { ShowFallbackPopup(); return; }
         if (phase == LocalRewardPhase.SaveError && !savePopup && ackRetryReason.Length != 0)
@@ -439,6 +449,124 @@ internal static class NativeRewardUI
     {
         NormalButton old = rematchButton;
         rematchButton = null;
+        if (old != null) UnityEngine.Object.Destroy(old.gameObject);
+    }
+
+    // Reveal All, once per frame while boxes wait: step the run, then keep the button at Done's hidden native spot.
+    private static void RevealTick()
+    {
+        bool read = ReadRevealStates();
+        bool paused = RevealPaused();
+        RewardRevealStep step = revealSequence.Step(read ? display : null, revealStates, Time.realtimeSinceStartup, paused, out int index);
+        if (step == RewardRevealStep.Reveal) PressRewardBox(index);
+        int unopened = 0;
+        foreach (RewardRevealBox box in revealStates) if (!box.Opened) unopened++;
+        bool show = read && LocalRewardPresentation.RevealAllVisible(phase, rewards.Count,
+            createdMask == (1 << rewards.Count) - 1, unopened, detailsPopup)
+            && revealSequence.ButtonVisible(display, revealStates, paused);
+        if (!show) { HideRevealButton(); return; }
+        if (revealButton == null && !revealButtonFailed) AttachRevealButton();
+        if (revealButton != null && !revealButton.gameObject.activeSelf) revealButton.gameObject.SetActive(true);
+    }
+
+    // The boxes as they are this frame, one state per requested reward; false when they could not be read (the run and
+    // the button stand down; the boxes keep their own native clicks).
+    private static bool ReadRevealStates()
+    {
+        revealStates.Clear();
+        if (display == null || phase != LocalRewardPhase.Revealing) return false;
+        List<GameObject> boxes;
+        try { boxes = PackageInstancesField?.GetValue(display) as List<GameObject>; }
+        catch (Exception error) { log?.LogWarning("NATIVE_RESULTS_REVEAL_READ " + error.Message); return false; }
+        for (int index = 0; index < rewards.Count; index++)
+        {
+            GameObject box = boxes != null && index < boxes.Count ? boxes[index] : null;
+            RewardPackage package = box != null ? box.GetComponent<RewardPackage>() : null;
+            bool opened = (openedMask & 1 << index) != 0;
+            // A click would open this box now: requested, unopened, live, and its hit plate enabled (the native fly-in
+            // enables colliders half a second after a box lands).
+            bool live = (createdMask & 1 << index) != 0 && !opened && box != null && box.activeInHierarchy
+                && package != null && package.enabled && package.IsEnabled()
+                && box.GetComponentsInChildren<Collider>(false).Any(collider => collider.enabled);
+            revealStates.Add(new RewardRevealBox(live, opened));
+        }
+        return true;
+    }
+
+    // A dialog, the Game Menu, Options or a scene change covers the boxes: no reveal and no button until it closes.
+    private static bool RevealPaused() =>
+        SceneMgr.Get()?.IsTransitioning() != false
+        || UniversalInputManager.Get()?.IsDialogActive() == true || DialogManager.Get()?.ShowingDialog() == true
+        || GameMenu.Get()?.GameMenuIsShown() == true || OptionsMenu.Get()?.IsShown() == true;
+
+    // Done's own clone in Done's still-hidden authored spot, at Done's native size: the native layout keeps the native
+    // gap to the box row, and the button is gone before Done appears there. Null (and logged) on failure, once per
+    // presentation: the boxes stay manually openable.
+    private static void AttachRevealButton()
+    {
+        RewardBoxesDisplay owner = display;
+        if (owner?.m_DoneButton == null) return;
+        string expectedMatch = matchId; int expectedGeneration = generation;
+        revealButton = CloneDone(owner.m_DoneButton, RewardRevealText.ButtonObject, RewardRevealText.ButtonLabel,
+            (camera, source) => source.transform.position, () => RevealAllPressed(expectedMatch, expectedGeneration),
+            "NATIVE_RESULTS_REVEAL_BUTTON");
+        if (revealButton == null) { revealButtonFailed = true; return; }
+        // Done's own hit plate stays live (though inert) while hidden: at this exact spot two colliders would make
+        // PegUI's pick arbitrary. Done only becomes clickable after OnDoneButtonShown, which re-enables its colliders
+        // itself, so the plate is parked while Reveal All holds the spot.
+        RenderUtils.EnableColliders(owner.m_DoneButton.gameObject, false);
+    }
+
+    private static void RevealAllPressed(string expectedMatch, int expectedGeneration)
+    {
+        if (matchId != expectedMatch || generation != expectedGeneration || phase != LocalRewardPhase.Revealing) return;
+        bool started = ReadRevealStates() && revealSequence.Start(display, revealStates, Time.realtimeSinceStartup);
+        HideRevealButton();
+        log?.LogInfo("NATIVE_RESULTS_REVEAL started=" + started + ";match=" + expectedMatch);
+    }
+
+    // One box through the native click path: Over and Press open it (OnPress: the FSM "Death" event, the display's
+    // OpenReward, self-disable); the release half of a real click follows and is a no-op on the already-disabled box.
+    private static void PressRewardBox(int index)
+    {
+        try
+        {
+            RewardPackage package = PackageAt(index);
+            if (package == null) return;   // not openable this frame; the run stalls on its next attempt
+            package.TriggerOver();
+            package.TriggerPress();
+            package.TriggerTap();
+            package.TriggerRelease();
+            package.TriggerReleaseAll(true);
+            package.TriggerOut();
+            log?.LogInfo("NATIVE_RESULTS_REVEAL box=" + index + ";opened=" + ((openedMask & 1 << index) != 0));
+        }
+        catch (Exception error)
+        {
+            // Fail closed: the button hides, the unopened box is re-attempted once and stalls the run; the player clicks it.
+            HideRevealButton();
+            log?.LogWarning("NATIVE_RESULTS_REVEAL press " + error.Message);
+        }
+    }
+
+    private static RewardPackage PackageAt(int index)
+    {
+        if (display == null || index < 0 || index >= rewards.Count) return null;
+        return PackageInstancesField?.GetValue(display) is List<GameObject> boxes
+            && index < boxes.Count && boxes[index] != null ? boxes[index].GetComponent<RewardPackage>() : null;
+    }
+
+    private static void HideRevealButton()
+    {
+        if (revealButton != null && revealButton.gameObject.activeSelf) revealButton.gameObject.SetActive(false);
+    }
+
+    private static void RetireRevealButton()
+    {
+        NormalButton old = revealButton;
+        revealButton = null;
+        revealButtonFailed = false;
+        revealStates.Clear();
         if (old != null) UnityEngine.Object.Destroy(old.gameObject);
     }
 
@@ -1011,6 +1139,8 @@ internal static class NativeRewardUI
         if (createdMask == complete && openedMask == complete)
         {
             phase = LocalRewardPhase.DoneReady;
+            // Reveal All lives in Done's spot: retire it the moment Done is ready to take that spot back.
+            RetireRevealButton();
             doneReadyAt = Time.realtimeSinceStartup;
             Camera camera = placedCamera;
             string offscreen = camera == null ? null : RevealedOffScreen(__instance, camera);
@@ -1043,6 +1173,8 @@ internal static class NativeRewardUI
     {
         if (__instance != display) return;
         bool unexpected = LocalRewardPresentation.UnexpectedDestroy(true, phase);
+        // The button clone dies with the display's hierarchy; drop the reference and stand the reveal run down.
+        RetireRevealButton();
         display = null;
         if (unexpected) Fallback("Native reward display closed before completion.", false);
         else if (phase == LocalRewardPhase.Closing && CurrentReceipt(matchId))
@@ -1141,6 +1273,7 @@ internal static class NativeRewardUI
         fallbackReason = reason;
         detailsPopup = false;
         RetireDetailedButton();
+        RetireRevealButton();
         RewardBoxesDisplay old = display;
         display = null;
         ReleaseInputCamera(); placedCamera = null;
@@ -1254,6 +1387,7 @@ internal static class NativeRewardUI
     private static void ResetFlow()
     {
         RetireDetailedButton();
+        RetireRevealButton();
         ReleaseInputCamera(); placedCamera = null;
         display = null; matchId = ""; rewards.Clear(); createdMask = openedMask = reachableMask = 0;
         fallbackPopup = savePopup = detailsPopup = cardRematch = cardStyled = cardFailed = cardConceded = cardDetailsFailed = false;

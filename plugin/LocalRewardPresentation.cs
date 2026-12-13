@@ -192,6 +192,11 @@ internal static class LocalRewardPresentation
     // The card's grey DETAILS sits this many CONTINUE heights below the button row's centre (#28).
     internal const float CardDetailsGapHeights = 1.5f;
 
+    // Reveal All (with RewardRevealSequence): a Revealing-phase convenience only — two or more rewards, every requested
+    // box created, at least one still unopened, no popup up. Done-ready, closing, fallback and cleanup all hide it.
+    internal static bool RevealAllVisible(LocalRewardPhase phase, int itemCount, bool boxesCreated, int unopened, bool detailsOpen) =>
+        phase == LocalRewardPhase.Revealing && itemCount >= 2 && boxesCreated && unopened >= 1 && !detailsOpen;
+
     // Semantic test-control ids for our own post-match AlertPopups; every other dialog keeps dialog.<button>.
     internal static string DialogButtonId(string popupId, string button)
     {

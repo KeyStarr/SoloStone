@@ -20,6 +20,7 @@
     <Compile Include="../../plugin/LocalTierRewardPlan.cs" />
     <Compile Include="../../plugin/LocalTierRewardCatchUp.cs" />
     <Compile Include="../../plugin/LocalRewardPresentation.cs" Link="LocalRewardPresentation.cs" />
+    <Compile Include="../../plugin/RewardRevealPolicy.cs" Link="RewardRevealPolicy.cs" />
     <Compile Include="../../plugin/LocalCardCatalog.cs" Link="LocalCardCatalog.cs" />
     <Compile Include="../../plugin/LocalDecks.cs" Link="LocalDecks.cs" />
     <Compile Include="../../plugin/LocalDeckCards.cs" Link="LocalDeckCards.cs" />

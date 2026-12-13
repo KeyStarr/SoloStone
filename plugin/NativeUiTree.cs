@@ -245,6 +245,8 @@ internal static class NativeUiTree
         var rewards = RewardBoxesDisplay.Get();
         if (rewards != null) Name(rewards.m_DoneButton, "rewards.done");
         Name(NativeRewardUI.DetailedButton, LocalRewardPresentation.DetailedResultsId);
+        // Reveal All only while boxes wait (NativeRewardUI hides it otherwise); it opens them like manual clicks.
+        Name(NativeRewardUI.RevealButton, RewardRevealText.ButtonId);
         foreach (var scrollControl in NativePetMoment.ScrollControls()) Name(scrollControl.Key, scrollControl.Value);
         Name(NativeRewardUI.RematchButton, LocalRewardPresentation.RematchId);
         // Done keeps an enabled collider while hidden behind unopened chests; it only works once shown (fails closed).
