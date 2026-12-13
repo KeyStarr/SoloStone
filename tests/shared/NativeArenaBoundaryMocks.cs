@@ -8,6 +8,7 @@ using PegasusUtil;
 internal static partial class NativeArena
 {
     private static void UpdatePresentation() { }
+    private static void ResetDraftLoadWatch() { }
 #if !ENGINE_SOURCE
     // The stub-service suite supplies presentation inputs. Progression compiles the profile-backed partial instead.
     private static readonly string[] BaseHeroes = { "HERO_01", "HERO_06", "HERO_08" };
@@ -25,8 +26,23 @@ internal static partial class NativeArena
     private static void Check(bool ok, string message) { if (!ok) throw new Exception("Arena: " + message); }
 }
 
-#if ENGINE_SOURCE
+#if !ENGINE_SOURCE
+internal sealed class LocalProfile { }
+#endif
 internal static class LocalLadder { internal static LocalProfile Profile; }
+internal static class NativeArenaMenu
+{
+    internal static LocalProfile OpenedProfile;
+    internal static void Open(LocalProfile profile) => OpenedProfile = profile;
+    internal static void Close() => OpenedProfile = null;
+    internal static IArenaService ServiceFor(LocalProfile profile, ArenaMode mode) =>
+#if ENGINE_SOURCE
+        new ArenaService(profile, () => true, mode == ArenaMode.Legacy ? ArenaMode.Regular : mode);
+#else
+        throw new NotSupportedException();
+#endif
+}
+#if ENGINE_SOURCE
 internal static class AccessTools
 {
     internal static System.Reflection.FieldInfo Field(Type owner, string name) =>
@@ -34,6 +50,16 @@ internal static class AccessTools
 }
 internal sealed class ArenaLandingPageDataModel { internal bool isUndergroundUnlocked; internal string rating, undergroundRating; }
 internal sealed class ArenaLandingPageModeDataModel { internal string rating; }
+internal sealed class GameObject
+{
+    internal bool activeSelf = true;
+    internal void SetActive(bool active) => activeSelf = active;
+}
+internal sealed class Transform
+{
+    internal string name;
+    internal readonly GameObject gameObject = new();
+}
 internal sealed class CardDataModel { internal TAG_PREMIUM Premium; }
 internal sealed class DraftPhoneDeckTray
 {
@@ -62,7 +88,10 @@ internal static class Time { internal static int frameCount; internal static flo
 internal static class NativeUIProbe
 {
     internal static bool Active;
+    internal static bool SceneSettled = true;
     internal static int Left;
+    internal static SceneMgr.Mode? Navigated;
+    internal static void Navigate(SceneMgr.Mode mode) => Navigated = mode;
     internal static string LeaveStuckScene(SceneMgr.Mode stuck, SceneMgr.Mode destination) { Left++; return null; }
     internal static List<LocalDeckCard> DeckEntries(CollectionDeck deck) => deck.Cards.ToList();
 }
@@ -70,9 +99,11 @@ internal sealed class SceneMgr
 {
     internal enum Mode { HUB, TOURNAMENT, DRAFT, GAMEPLAY }
     internal static Mode CurrentMode = Mode.DRAFT;
+    internal static int Reloads;
     internal static SceneMgr Get() => new SceneMgr();
     internal static bool IsInitialized() => true;
     internal Mode GetMode() => CurrentMode;
+    internal void ReloadMode() => Reloads++;
 }
 internal sealed class DraftDisplay
 {
@@ -97,6 +128,9 @@ internal sealed class ArenaLandingPageManager
 {
     internal Widget GetWidget() => new Widget();
 #if ENGINE_SOURCE
+    internal readonly Transform transform = new();
+    internal Transform[] Children = Array.Empty<Transform>();
+    internal T[] GetComponentsInChildren<T>(bool includeInactive) => Children.Cast<T>().ToArray();
     internal readonly ArenaLandingPageDataModel m_arenaLandingPageDataModel = new();
     internal readonly ArenaLandingPageModeDataModel m_arenaNormalLandingPageDataModel = new();
     internal readonly ArenaLandingPageModeDataModel m_arenaUndergroundLandingPageDataModel = new();

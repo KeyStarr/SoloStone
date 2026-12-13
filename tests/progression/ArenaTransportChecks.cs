@@ -252,6 +252,57 @@ internal static partial class NativeArena
         }
     }
 
+    private static void CheckModePicker(LocalProfile profile)
+    {
+        var originalService = ArenaServiceRegistry.Current;
+        int reloads = SceneMgr.Reloads;
+        try {
+            Underground();
+            SelectMode(profile, ArenaMode.Regular);
+            Check(NativeArenaMenu.OpenedProfile == null && SceneMgr.Reloads == reloads
+                && ReferenceEquals(ArenaServiceRegistry.Current, originalService), "same mode closes picker without reloading");
+
+            ContentsRequest(false);
+            foreach (var mode in new[] { ArenaMode.Classic, ArenaMode.Underground, ArenaMode.Regular }) {
+                SelectMode(profile, mode);
+                Check(Read().Mode == mode && SceneMgr.Reloads == ++reloads && replies.Count == 0,
+                    "switching to " + mode + " replaces service and reloads DRAFT with an empty reply queue");
+            }
+
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            SelectMode(profile, ArenaMode.Regular);
+            Check(SceneMgr.Reloads == reloads && NativeUIProbe.Navigated == SceneMgr.Mode.DRAFT,
+                "Home picker still navigates to DRAFT for the same selected mode");
+        } finally {
+            reloadingDraft = false;
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            ArenaServiceRegistry.Current = originalService;
+        }
+    }
+
+    private static void CheckCrowdsFavor(LocalProfile profile)
+    {
+        var previous = ArenaServiceRegistry.Current;
+        var banner = new Transform { name = "CrowdsFavorWidget" };
+        var play = new Transform { name = "PlayButton" };
+        var landing = new ArenaLandingPageManager { Children = new[] { null, banner, play } };
+        try {
+            HideCrowdsFavor(landing);
+            Check(banner.gameObject.activeSelf, "Regular leaves the banner alone");
+            ArenaServiceRegistry.Current = new ArenaService(profile, () => true, ArenaMode.Underground);
+            NativeUIProbe.Active = false;
+            HideCrowdsFavor(landing);
+            Check(banner.gameObject.activeSelf, "retail keeps Crowd's Favor");
+            NativeUIProbe.Active = true;
+            HideCrowdsFavor(null);
+            HideCrowdsFavor(landing);
+            Check(!banner.gameObject.activeSelf && play.gameObject.activeSelf, "only the offline Underground banner is hidden");
+        } finally {
+            NativeUIProbe.Active = true;
+            ArenaServiceRegistry.Current = previous;
+        }
+    }
+
     internal static void RunRealServiceTests(string root)
     {
         log = new ManualLogSource();
@@ -263,12 +314,22 @@ internal static partial class NativeArena
         ArenaServiceRegistry.Current = service;
         LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
+        CheckModePicker(profile);
+        CheckCrowdsFavor(profile);
         CheckRatings(profile, ArenaMode.Regular, ArenaMode.Regular, (int)Math.Round(profile.RegularArenaRating));
         CheckRatings(profile, ArenaMode.Classic, ArenaMode.Classic, null);
         string legacyPath = Path.Combine(root, "arena-transport-legacy.xml");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "profile-fixtures", "v15-arena-566bc92.xml"), legacyPath);
-        using (var legacy = new LocalProfile(legacyPath))
+        using (var legacy = new LocalProfile(legacyPath)) {
             CheckRatings(legacy, ArenaMode.Regular, ArenaMode.Legacy, null);
+            var legacyService = new ArenaService(legacy, () => true);
+            ArenaServiceRegistry.Current = legacyService;
+            int reloads = SceneMgr.Reloads;
+            SelectMode(legacy, ArenaMode.Regular);
+            Check(ReferenceEquals(ArenaServiceRegistry.Current, legacyService) && SceneMgr.Reloads == reloads,
+                "Regular is the same picker row as an active Legacy run");
+            ArenaServiceRegistry.Current = service;
+        }
         var received = new List<(int Id, object Payload)>();
         Network.Receive = id => {
             object value = null;

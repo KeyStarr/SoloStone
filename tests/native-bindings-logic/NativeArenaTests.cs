@@ -13,7 +13,7 @@ internal static partial class NativeArena
         var stub = new ArenaStubService(_ => new[] { "CARD_A", "CARD_B", "CARD_C" }, _ => groups);
         ArenaServiceRegistry.Current = stub;
         NativeUIProbe.Active = false;
-        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest() && ConfirmDeckEdit(30, 30),
+        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest() && ConfirmDeckEdit(30, 30) && Underground(),
             "inactive sends and deck confirmation keep retail behavior");
         Check(stub.View().Phase == ArenaPhase.None, "inactive transport leaves service unchanged");
         bool undergroundUnlocked = true;
@@ -126,7 +126,11 @@ internal static partial class NativeArena
         Check(!ArenaDeckChanges(new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK }, CollectionDeck.ChangeSource.Arena), "Arena editor save bypasses constructed validation and login gate");
         Tick(); Check(received.Last().Id == 716, "Arena editor save gets authoritative reply");
         RedraftRequest(); Tick(); Check(stub.View().Phase == ArenaPhase.Ready, "redraft refused");
-        Underground(); Check(DialogManager.Last.m_text.Contains("Return Home") && stub.View().Phase == ArenaPhase.Ready, "Underground explains and never switches");
+        Check(!Underground() && NativeArenaMenu.OpenedProfile == null, "Switch Modes consumes the click when no profile is bound");
+        var profile = LocalLadder.Profile = new LocalProfile();
+        Check(!Underground() && NativeArenaMenu.OpenedProfile == profile && ReferenceEquals(ArenaServiceRegistry.Current, stub)
+            && stub.View().Phase == ArenaPhase.Ready, "Switch Modes opens the picker and keeps the current run until a choice");
+        NativeArenaMenu.Close();
         bool underground = true; NormalMode(ref underground); Check(!underground, "retail preference cannot enable Underground");
         int errorsBefore = errorSeq; FindGame();
         Check(lastNotice == "stub" && errorSeq == errorsBefore && !MatchActive, "stub never launches a match; the notice is not an error");
@@ -146,9 +150,8 @@ internal static partial class NativeArena
             "post-reward picker navigation returns to Arena without changing other destinations");
         ArenaMatchOwned = false; mode = SceneMgr.Mode.TOURNAMENT; ReturnToDraft(ref mode); Check(mode == SceneMgr.Mode.TOURNAMENT, "other modes preserve route");
         // Informational notices never touch the error state; failures bump errorSeq.
-        errorsBefore = errorSeq; Underground(); Disclaimer(); NoStore();
+        errorsBefore = errorSeq; Disclaimer(); NoStore();
         Check(errorSeq == errorsBefore && lastNotice != null, "notices are not errors");
-        Underground(); Check(lastNotice == UndergroundNotice, "Underground notice text");
         Disclaimer(); string rules = DialogManager.Last.m_text;
         Check(rules.Contains("12 wins or 3 losses") && rules.Contains("NPC opponents") && rules.Contains("150 gold") && rules.Contains("Rewards grow")
             && rules.Contains("retire at any time") && !rules.Contains("Underground") && GoldCostText(150) == "150 Gold", "rules popup text");
@@ -161,14 +164,14 @@ internal static partial class NativeArena
             && !ChoiceRequest(DeckId, 0, 1, 1, false, false, new List<int>()) && !RetireRequest(DeckId, 0, 0, false) && !AckRequest(DeckId, 0, false)
             && !PremiumsRequest() && !RatingRequest() && !SaveRequest(DeckId, null, 0, 0, null, false) && !Underground() && !Disclaimer(),
             "disabled Arena refuses every send instead of falling through to retail");
-        Check(replies.Count == queued && !mutationPending, "disabled Arena queues and changes nothing");
+        Check(replies.Count == queued && !mutationPending && NativeArenaMenu.OpenedProfile == null, "disabled Arena queues and changes nothing");
         int tickets = 0; Check(!Tickets(ref tickets) && tickets == 1, "tickets are answered inside the DRAFT scene");
         errorsBefore = errorSeq; Unavailable();
         Check(errorSeq == errorsBefore && DialogManager.Last.m_text.Contains("unavailable"), "unavailable is a notice");
         disabled = false;
         RunFavoriteHeroSkinTests();
         RunHeroPremiumTests();
-        ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false;
+        ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false; LocalLadder.Profile = null;
         Console.WriteLine("PASS Arena transport: deferred/scoped replies, 27 picks with packages, 30 cards, no copy cap, errors, chest, claim, return, hero skins, hero premium");
     }
 

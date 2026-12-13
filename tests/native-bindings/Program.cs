@@ -46,7 +46,14 @@ string[] Variant(int position, params string[] old) => hasVariant
     ? old.Take(position).Concat(new[] { "Int32" }).Concat(old.Skip(position)).ToArray()
     : old;
 var pairSignatures = new TypeNames(qualified: true);
-var nativeAlternatives = File.ReadLines(Path.Combine(root, "plugin/client-bindings.txt"))
+string manifestPath = Path.Combine(root, "plugin/client-bindings.txt");
+var manifest = pluginMetadata.ManifestResources.Select(pluginMetadata.GetManifestResource)
+    .Single(resource => pluginMetadata.GetString(resource.Name) == "client-bindings.txt");
+var embedded = plugin.GetSectionData(plugin.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
+    .GetReader((int)manifest.Offset, plugin.PEHeaders.CorHeader.ResourcesDirectory.Size - (int)manifest.Offset);
+if (!embedded.ReadBytes(embedded.ReadInt32()).SequenceEqual(File.ReadAllBytes(manifestPath)))
+    throw new Exception("Embedded client-bindings.txt differs from the disk manifest");
+var nativeAlternatives = File.ReadLines(manifestPath)
     .Where(row => row.Contains(" | ", StringComparison.Ordinal)).ToArray();
 if (nativeAlternatives.Length == 0) throw new Exception("The binding manifest has no dual-client contracts");
 foreach (string pair in nativeAlternatives)
@@ -260,6 +267,19 @@ if (!arenaBootstrapCalls.Contains("NetCacheFeatures.set_ArenaRemovePremiumEnable
     throw new Exception("Arena bootstrap does not set premium removal and the Underground unlock threshold");
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Navigate")).Contains(("NativeArena", "NavigationTarget")))
     throw new Exception("Arena post-reward routing bypasses the shared navigation target");
+MethodSignature(gameMetadata, "SceneMgr", "ReloadMode", Array.Empty<string>(), "Void", signatures);
+MethodSignature(gameMetadata, "DraftManager", "ClearDeckInfo", Array.Empty<string>(), "Void", signatures);
+if (Field(gameMetadata, "DraftManager", "m_inRewards").DecodeSignature(signatures, (object)null) != "Boolean")
+    throw new Exception("DraftManager reward state changed");
+var switchModes = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "Underground")).ToArray();
+var chooseMode = Method(pluginMetadata, "NativeArena", "SelectMode");
+if (!switchModes.Contains(("NativeArenaMenu", "Open"))
+    || !IlCalls.Calls(plugin.GetMethodBody(chooseMode.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("SceneMgr.ReloadMode")
+    || !Calls(plugin, pluginMetadata, chooseMode).Contains(("NativeUIProbe", "Navigate")))
+    throw new Exception("Arena picker must open in DRAFT and support both reload and Home entry");
+var hideFavor = Method(pluginMetadata, "NativeArena", "HideCrowdsFavor");
+if (!IlCalls.Calls(plugin.GetMethodBody(hideFavor.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("GameObject.SetActive"))
+    throw new Exception("Offline Crowd's Favor must hide the banner object");
 var hooks = new[] {
     ("CollectionDeck", "SendChanges", "NativeArena", "ArenaDeckChanges"),
     ("CollectionManager", "GetHeroPremium", "NativeArena", "DraftHeroPremium"),
@@ -289,6 +309,7 @@ var hooks = new[] {
     ("Hub", "HandleAreanaButtonPressed", "NativeArena", "HomeArena"),
     ("ArenaLandingPageManager", "Awake", "NativeArena", "BeforeScene"),
     ("DraftDisplay", "Awake", "NativeArena", "BeforeScene"),
+    ("DraftDisplay", "Unload", "NativeArena", "DetachDraftScene"),
     ("ArenaLandingPageManager", "SpendTicket", "NativeArena", "Enter"),
     ("ArenaLandingPageManager", "ToggleUndergroundState", "NativeArena", "Underground"),
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", "NativeArena", "Disclaimer"),

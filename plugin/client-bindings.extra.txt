@@ -168,6 +168,7 @@ row M Network GetSaveArenaDeckResponse # Arena prefix target selected through th
 row M Network GetDraftError # Arena prefix target selected through the shared Patch helper
 row M ArenaLandingPageManager Awake # Arena prefix target selected through the shared Patch helper
 row M DraftDisplay Awake # Arena prefix target selected through the shared Patch helper
+row M DraftDisplay Unload # Detach the Arena scene listeners before the replacement Draft scene starts
 row M ArenaLandingPageManager SpendTicket # Arena prefix target selected through the shared Patch helper
 row M ArenaLandingPageManager ToggleUndergroundState # Arena prefix target selected through the shared Patch helper
 row M ArenaLandingPageManager ShowArenaDisclaimer # Arena prefix target selected through the shared Patch helper

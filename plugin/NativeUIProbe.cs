@@ -407,7 +407,7 @@ internal static partial class NativeUIProbe
             NativeArena.Update();
             NativeArena.WatchSceneLoad();
             if (AtHome()) NativeHomeUI.UpdateJournal(Box.Get(), message => log.LogInfo(message), NativeHiddenEntries.Active);
-            else NativeArenaMenu.Close();
+            else if (SceneMgr.Get().GetMode() != SceneMgr.Mode.DRAFT) NativeArenaMenu.Close();
             if (sceneWaiting && SplashScreen.Get() == null && !SceneMgr.Get().IsTransitioning() && SceneMgr.Get().GetMode() == target)
             {
                 sceneWaiting = false; State("SceneLoaded:" + target);

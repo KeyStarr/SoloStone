@@ -46,10 +46,10 @@ internal static partial class NativeArena
         RatingId = (int)ArenaRatingInfoResponse.PacketID.ID;
     private const float ReplyTimeoutSeconds = 30f;
     // lastError is sticky until a mutation succeeds; errorSeq counts every Fail so a driver can tell its own failure from an old one.
-    // Informational notices (Underground, Disclaimer, no store, match not started) go to lastNotice and never touch the error state.
+    // Informational notices (Disclaimer, no store, match not started) go to lastNotice and never touch the error state.
     private static string lastError, lastNotice;
     private static int errorSeq;
-    private static bool mutationPending, startingMatch, disabled, homePatched;
+    private static bool mutationPending, startingMatch, disabled, homePatched, reloadingDraft;
     // The Home Arena button is offered only when its prefix is installed and Arena is not disabled (else retail's online path runs).
     internal static bool HomeEntryAvailable => homePatched && !disabled;
     // Leaving DRAFT drops replies queued for that screen: a later visit is filled from the saved run, never from a stale reply.
@@ -100,6 +100,7 @@ internal static partial class NativeArena
         Patch(harmony, typeof(ArenaLandingPageManager), "Awake", nameof(BeforeScene));
         harmony.Patch(Required(typeof(ArenaLandingPageManager), "Awake"), postfix: new HarmonyMethod(typeof(NativeArena), nameof(LandingModels)));
         Patch(harmony, typeof(DraftDisplay), "Awake", nameof(BeforeScene));
+        Patch(harmony, typeof(DraftDisplay), "Unload", nameof(DetachDraftScene));
         Patch(harmony, typeof(ArenaLandingPageManager), "SpendTicket", nameof(Enter));
         Patch(harmony, typeof(ArenaLandingPageManager), "ToggleUndergroundState", nameof(Underground));
         Patch(harmony, typeof(ArenaLandingPageManager), "ShowArenaDisclaimer", nameof(Disclaimer));
@@ -170,8 +171,38 @@ internal static partial class NativeArena
     private static void BeforeScene()
     {
         if (!Offline) return;
-        try { Bootstrap(); }
+        try {
+            if (reloadingDraft)
+            {
+                reloadingDraft = false;
+                var manager = DraftManager.Get();
+                manager.SetUndergroundState(IsUnderground);
+                // Regular and Classic share the client's normal deck cache. DRAFT startup requests fresh contents.
+                Required(typeof(DraftManager), "ClearDeckInfo").Invoke(manager, null);
+                AccessTools.Field(typeof(DraftManager), "m_inRewards").SetValue(manager, false);
+            }
+            Bootstrap();
+        }
         catch (Exception error) { Disable("scene bootstrap failed", error); }
+    }
+
+    private static void DetachDraftScene(DraftDisplay __instance)
+    {
+        if (!Offline) return;
+        // The client registers these on each visit and does not remove them in DraftDisplay.OnDestroy.
+        var preUnload = Required(typeof(DraftDisplay), "OnScenePreUnload");
+        SceneMgr.Get().UnregisterScenePreUnloadEvent((SceneMgr.ScenePreUnloadCallback)
+            Delegate.CreateDelegate(typeof(SceneMgr.ScenePreUnloadCallback), __instance, preUnload));
+        var displayBack = Required(typeof(DraftDisplay), "OnNavigateBack");
+        Navigation.RemoveHandler((Navigation.NavigateBackHandler)
+            Delegate.CreateDelegate(typeof(Navigation.NavigateBackHandler), __instance, displayBack));
+        var landing = ArenaLandingPageManager.Get();
+        if (landing != null)
+        {
+            var landingBack = Required(typeof(ArenaLandingPageManager), "OnNavigateBack");
+            Navigation.RemoveHandler((Navigation.NavigateBackHandler)
+                Delegate.CreateDelegate(typeof(Navigation.NavigateBackHandler), landing, landingBack));
+        }
     }
     private static void SeedSession(DraftManager manager)
     {
@@ -572,7 +603,37 @@ internal static partial class NativeArena
     // Keep GT_VS_AI transport/presentation. Only post-game routing changes; retail's OnGameOver must not count a second result.
     internal static SceneMgr.Mode NavigationTarget(SceneMgr.Mode mode) => Live && MatchActive && mode == SceneMgr.Mode.TOURNAMENT ? SceneMgr.Mode.DRAFT : mode;
     private static void ReturnToDraft(ref SceneMgr.Mode __result) { if (Live && MatchActive && !EntryBlocked) __result = SceneMgr.Mode.DRAFT; }
-    private static bool Underground() { if (!Offline) return true; if (disabled) return Inert(); Notice(UndergroundNotice); return false; }
+    private static bool Underground()
+    {
+        if (!Offline) return true;
+        if (disabled) return Inert();
+        var profile = LocalLadder.Profile;
+        if (profile != null) NativeArenaMenu.Open(profile);
+        return false;
+    }
+
+    internal static void SelectMode(LocalProfile profile, ArenaMode mode)
+    {
+        NativeArenaMenu.Close();
+        bool inDraft = InDraft;
+        if (inDraft)
+        {
+            var current = ArenaServiceRegistry.Current?.View().Mode;
+            if ((current == ArenaMode.Legacy ? ArenaMode.Regular : current)
+                == (mode == ArenaMode.Legacy ? ArenaMode.Regular : mode)) return;
+            if (EntryBlocked || !NativeUIProbe.SceneSettled) return;
+        }
+
+        ArenaServiceRegistry.Current = NativeArenaMenu.ServiceFor(profile, mode);
+        if (inDraft)
+        {
+            LeftDraft();
+            ResetDraftLoadWatch();
+            reloadingDraft = true;
+            SceneMgr.Get().ReloadMode();
+        }
+        else NativeUIProbe.Navigate(SceneMgr.Mode.DRAFT);
+    }
     private static bool Disclaimer() { if (!Offline) return true; if (disabled) return Inert(); Notice(RulesText(Read())); return false; }
     private static bool IsUnderground => Read().Mode == ArenaMode.Underground;
     internal const string UndergroundNotice = "Return Home and choose your Arena mode there.";

@@ -10,7 +10,7 @@ internal static partial class NativeArena
     private static float nextPresentation;
     private static void UpdatePresentation()
     {
-        if (!InDraft || Time.realtimeSinceStartup < nextPresentation) return;
+        if (!InDraft || reloadingDraft || Time.realtimeSinceStartup < nextPresentation) return;
         nextPresentation = Time.realtimeSinceStartup + .5f;
         var landing = ArenaLandingPageManager.Get();
         var page = landing?.GetArenaLandingPage();
@@ -28,6 +28,7 @@ internal static partial class NativeArena
         // Never during loading either: SceneMgr waits for the first states to settle (DraftDisplay.NotifySceneLoadedWhenReady).
         if (SceneMgr.Get().IsSceneLoaded() && !SceneMgr.Get().IsTransitioning())
         {
+            HideCrowdsFavor(landing);
             var screen = new List<Component> { landing, page, DraftDisplay.Get() };
             var activeRun = AccessTools.Field(typeof(ArenaLandingPage), "m_playButtonActiveRun").GetValue(page) as GameObject;
             foreach (var play in new[] { root, activeRun }) if (play != null) screen.Add(play.transform);
@@ -132,6 +133,21 @@ internal static partial class NativeArena
         return false;
     }
 
+    // Crowd's Favor has reward rows but no visibility property on either landing model.
+    // Both layouts are loaded under the landing controller, including the rewards popup.
+    private static void HideCrowdsFavor(ArenaLandingPageManager landing)
+    {
+        if (!Offline || !IsUnderground || landing == null) return;
+        foreach (var child in landing.GetComponentsInChildren<Transform>(true))
+        {
+            if (child == null || child == landing.transform || !child.gameObject.activeSelf) continue;
+            string name = child.name?.Replace(" ", "").Replace("_", "").Replace("'", "").Replace("’", "");
+            if (name != null && (name.IndexOf("crowdsfavor", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("crowdfavor", StringComparison.OrdinalIgnoreCase) >= 0))
+                child.gameObject.SetActive(false);
+        }
+    }
+
     private static bool RemoveEditingPremiums(DraftManager __instance, ref CollectionDeck ___m_baseUndergroundRedraftDeck)
     {
         if (!Offline || delivering?.Id != PremiumsId || Read().Phase != ArenaPhase.Editing) return true;
@@ -167,7 +183,7 @@ internal static partial class NativeArena
     }
 }
 
-// Keep the normal draft scene and its reward routing. Only a fresh visit from Home chooses a slot.
+// Choose an Arena slot from Home or from the landing page.
 internal sealed class NativeArenaMenu : ButtonListMenu
 {
     private static NativeArenaMenu active;
@@ -217,9 +233,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
             ? "Draft" : run.Wins + "–" + run.Losses;
         Row("arena.mode." + mode.ToString().ToLowerInvariant(), label + " · " + status, () => {
             if (active != this || !ReferenceEquals(profile, LocalLadder.Profile)) return;
-            Close();
-            ArenaServiceRegistry.Current = ServiceFor(profile, mode);
-            NativeUIProbe.Navigate(SceneMgr.Mode.DRAFT);
+            NativeArena.SelectMode(profile, mode);
         }, available);
     }
 

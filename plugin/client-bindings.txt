@@ -469,6 +469,7 @@ F	Assembly-CSharp	DraftDisplay	m_redraftCardSlotWidgets	System.Collections.Gener
 F	Assembly-CSharp	DraftManager	m_baseUndergroundRedraftDeck	CollectionDeck
 F	Assembly-CSharp	DraftManager	m_currentSlot	*
 F	Assembly-CSharp	DraftManager	m_currentUndergroundSlot	*
+F	Assembly-CSharp	DraftManager	m_inRewards	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
@@ -942,6 +943,7 @@ M	Assembly-CSharp	ArenaLandingPageManager	GetArenaLandingPage	ArenaLandingPage()
 M	Assembly-CSharp	ArenaLandingPageManager	GetWidget	Hearthstone.UI.Widget()
 M	Assembly-CSharp	ArenaLandingPageManager	IsLoadingComplete	System.Boolean()
 M	Assembly-CSharp	ArenaLandingPageManager	NotifySceneLoadedWhenReady	*
+M	Assembly-CSharp	ArenaLandingPageManager	OnNavigateBack	*
 M	Assembly-CSharp	ArenaLandingPageManager	ShowArenaDisclaimer	*
 M	Assembly-CSharp	ArenaLandingPageManager	SpendTicket	*
 M	Assembly-CSharp	ArenaLandingPageManager	Start	*
@@ -1498,10 +1500,14 @@ M	Assembly-CSharp	DraftDisplay	InitializeDraftScreen	*
 M	Assembly-CSharp	DraftDisplay	IsLoadingComplete	System.Boolean()
 M	Assembly-CSharp	DraftDisplay	NotifySceneLoadedWhenReady	*
 M	Assembly-CSharp	DraftDisplay	OnEditDeckButtonReleased	*
+M	Assembly-CSharp	DraftDisplay	OnNavigateBack	*
+M	Assembly-CSharp	DraftDisplay	OnScenePreUnload	*
 M	Assembly-CSharp	DraftDisplay	PlayButtonPress	*
 M	Assembly-CSharp	DraftDisplay	Start	*
+M	Assembly-CSharp	DraftDisplay	Unload	*
 M	Assembly-CSharp	DraftDisplay	get_IsRewardsFlowPending	System.Boolean()
 M	Assembly-CSharp	DraftManager	AddCardAndPackageCardsToDeck	(CollectionDeck,Network+CardChoice)
+M	Assembly-CSharp	DraftManager	ClearDeckInfo	*
 M	Assembly-CSharp	DraftManager	FindGame	*
 M	Assembly-CSharp	DraftManager	Get	DraftManager()
 M	Assembly-CSharp	DraftManager	GetArenaState	PegasusShared.ArenaSessionState(System.Boolean)
@@ -2799,7 +2805,9 @@ M	Assembly-CSharp	SceneMgr	IsTransitionNowOrPending	System.Boolean()
 M	Assembly-CSharp	SceneMgr	IsTransitioning	System.Boolean()
 M	Assembly-CSharp	SceneMgr	NotifySceneLoaded	System.Void()
 M	Assembly-CSharp	SceneMgr	RegisterScenePreLoadEvent	System.Void(SceneMgr+ScenePreLoadCallback)
+M	Assembly-CSharp	SceneMgr	ReloadMode	System.Void()
 M	Assembly-CSharp	SceneMgr	SetNextMode	System.Void(SceneMgr+Mode,SceneMgr+TransitionHandlerType,SceneMgr+OnSceneLoadCompleteForSceneDrivenTransition,System.Object,System.Boolean)
+M	Assembly-CSharp	SceneMgr	UnregisterScenePreUnloadEvent	System.Boolean(SceneMgr+ScenePreUnloadCallback)
 M	Assembly-CSharp	SceneMgr	get_LoadingScreen	LoadingScreen()
 M	Assembly-CSharp	ScreenEffectsHandle	StartEffect	System.Void(ScreenEffectParameters,System.Action)
 M	Assembly-CSharp	ScreenEffectsHandle	StopEffect	System.Void(System.Action)
@@ -4166,6 +4174,7 @@ T	Assembly-CSharp	SceneMgr
 T	Assembly-CSharp	SceneMgr+Mode		
 T	Assembly-CSharp	SceneMgr+OnSceneLoadCompleteForSceneDrivenTransition		
 T	Assembly-CSharp	SceneMgr+ScenePreLoadCallback		
+T	Assembly-CSharp	SceneMgr+ScenePreUnloadCallback		
 T	Assembly-CSharp	SceneMgr+TransitionHandlerType		
 T	Assembly-CSharp	ScreenCategory		
 T	Assembly-CSharp	ScreenEffectParameters		
