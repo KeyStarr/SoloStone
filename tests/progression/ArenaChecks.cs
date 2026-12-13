@@ -472,8 +472,7 @@ internal static class ArenaChecks
     {
         string path = Path.Combine(root, "arena-mode-slots.xml");
         string classicId, undergroundId, regularId;
-        var options = new ProfileOptions { UnlockUnderground = true };
-        using (var profile = new LocalProfile(path, options)) {
+        using (var profile = new LocalProfile(path)) {
             Fund(profile);
             var regular = new ArenaService(profile, () => true);
             var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
@@ -539,7 +538,7 @@ internal static class ArenaChecks
             var match = profile.Begin(ArenaRules.DeckKey(undergroundId), "arena-npc", 41, null, null, null, ArenaRules.Mode);
             Check(match.ArenaRunId == undergroundId && match.DeckHero == run.Hero, "match uses the deck key's run and hero");
         }
-        using (var profile = new LocalProfile(path, options)) {
+        using (var profile = new LocalProfile(path)) {
             var regular = new ArenaService(profile, () => true);
             var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
             var underground = new ArenaService(profile, () => true, ArenaMode.Underground);

@@ -170,7 +170,7 @@ internal static class ClassicArenaChecks
             Check(profile.GetArenaRun(ArenaMode.Classic).Phase == ArenaPhase.RewardPending && profile.GetArenaRun(ArenaMode.Classic).Wins == 12,
                 "twelve wins end the Classic run");
             Check(profile.OwnedHeroSkins.Contains("HERO_02bu") && profile.RegularArenaLifetimeWins == 0,
-                "Classic earns the Windlord and does not unlock Underground");
+                "Classic earns the Windlord and adds no Regular lifetime wins");
             var reward = profile.GetArenaRun(ArenaMode.Classic).Reward;
             Check(reward.PackTypes.Count >= 1 && reward.PackTypes.All(pack => pack == FairPackRules.Classic)
                 && Packs(profile, FairPackRules.Classic) == classicPacks + reward.PackTypes.Count, "the Classic run pays Classic packs only");

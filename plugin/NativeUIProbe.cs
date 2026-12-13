@@ -540,7 +540,7 @@ internal static partial class NativeUIProbe
             DuelsCardDenylist = new List<int>(), TavernBrawlCardDenylist = new List<int>(), ArenaCardDenylist = new List<int>(),
             VFXDenylist = new List<string>(), PetSkinsDenylist = new List<int>(), PetEventDenylist = new List<int>(),
             PetSkinsHSEnabled = true,
-            ArenaRemovePremiumEnabled = true, WinsNeededToUnlockUndergroundArena = ArenaRules.WinsToUnlockUnderground,
+            ArenaRemovePremiumEnabled = true, WinsNeededToUnlockUndergroundArena = 0,
             // Retail's packet default is on: Arena's header (choose your hero / card) and phase messages. The popups are marked seen (NativeArena).
             EnableArenaPhaseMessages = true, EnableArenaPhaseMessageFTUXTracking = true,
             // Phone UI requires this to expand and play from the corner mini-hand. Desktop and Tablet keep it off.
@@ -588,7 +588,6 @@ internal static partial class NativeUIProbe
         }
         Publish(headers);
         EnsurePreference(GameSaveKeyId.COLLECTION_MANAGER); EnsurePreference(GameSaveKeyId.PLAYER_FLAGS);
-        RefreshArenaUnlockProgress();
         NativeArena.TryBootstrap();
         SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.PLAYER_FLAGS, GameSaveKeySubkeyId.PLAYER_FLAGS_HAS_UNLOCKED_ARENA, 1L));
         SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.PLAYER_FLAGS, GameSaveKeySubkeyId.PLAYER_FLAGS_UNLOCKED_WILD, 1L));
@@ -2232,12 +2231,6 @@ internal static partial class NativeUIProbe
         if (!manager.IsDataReady(key)) manager.ApplyGameSaveDataUpdate(new GameSaveDataUpdate { Tuple = new List<GameSaveKey> { new GameSaveKey { Id = (long)key } } });
     }
     private static void SaveLocal(GameSaveDataManager.SubkeySaveRequest request) => Invoke(GameSaveDataManager.Get(), "SaveSubkeyToLocalCache", request);
-    internal static void RefreshArenaUnlockProgress()
-    {
-        if (Profile is LocalProfile profile)
-            SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.PLAYER_FLAGS,
-                GameSaveKeySubkeyId.PLAYER_FLAGS_WINS_TOWARDS_UNLOCKING_UNDERGROUND_ARENA, profile.RegularArenaLifetimeWins));
-    }
     private static bool Preferences(List<GameSaveKeyId> __0, GameSaveDataManager.OnRequestDataResponseDelegate __1)
     {
         if (!active) return true;

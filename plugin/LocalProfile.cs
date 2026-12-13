@@ -909,7 +909,7 @@ public sealed partial class LocalProfile : IDisposable
                 }
                 if (upgrade) loaded.Version = CurrentVersion;
                 var classicMigration = fromVersion < ClassicMigrationVersion ? MigrateClassicToV16(loaded) : Array.Empty<string>();
-                ValidateV14(loaded, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
+                ValidateV14(loaded, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
                 if (upgrade && !snapshot) {
                     EnsureBackup(File.ReadAllBytes(this.path), fromVersion);
                     Commit(loaded);
@@ -2313,7 +2313,7 @@ public sealed partial class LocalProfile : IDisposable
     {
         if (next.Version != CurrentVersion) throw new InvalidOperationException("Only V" + CurrentVersion + " profiles can be committed.");
         foreach (var deck in next.CustomDecks ?? new List<LocalCustomDeck>()) if (deck != null && deck.Format == null) deck.Format = StandardFormat;
-        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
+        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
         GrantCoreUnlocks(next);
         LogDeckRepairs(GrantClassicReprints(next));
         GrantClassRewards(next, null);
@@ -2322,7 +2322,7 @@ public sealed partial class LocalProfile : IDisposable
         var repaired = RepairDeckPremiums(next, profileOptions.AllCosmetics);
         TrackSeen(data, next);
         TryCalibrateLadder(next);
-        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks, profileOptions.UnlockUnderground);
+        ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
         string temporary = path + ".tmp";
         bool preserveTemporary = false;
         try
@@ -2440,14 +2440,13 @@ public sealed partial class LocalProfile : IDisposable
         ValidateSeen(profile);
     }
 
-    private static void ValidateV14(LocalProfileData profile, bool allCosmetics = false, double legendRating = 0, bool allDecks = false,
-        bool unlockUnderground = false)
+    private static void ValidateV14(LocalProfileData profile, bool allCosmetics = false, double legendRating = 0, bool allDecks = false)
     {
         GrindTiers.Find(profile?.GrindTier);
         if (profile?.NpcDifficulty != null && !NpcDifficultyIds.IsSelectable(profile.NpcDifficulty))
             throw new InvalidOperationException("Invalid NPC difficulty.");
         ValidateV8(profile, allCosmetics, legendRating, allDecks);
-        ValidateArena(profile, unlockUnderground);
+        ValidateArena(profile);
         ValidateAchievements(profile);
         if (profile.HiddenLoaners == null || profile.HiddenLoaners.Any(key => !IsStarterLoanerShape(key))
             || profile.HiddenLoaners.Distinct(StringComparer.Ordinal).Count() != profile.HiddenLoaners.Count)

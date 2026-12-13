@@ -65,12 +65,6 @@ internal static class NativeUIProbe
     internal static int Left;
     internal static string LeaveStuckScene(SceneMgr.Mode stuck, SceneMgr.Mode destination) { Left++; return null; }
     internal static List<LocalDeckCard> DeckEntries(CollectionDeck deck) => deck.Cards.ToList();
-#if ENGINE_SOURCE
-    internal static int ArenaUnlockProgress;
-    internal static void RefreshArenaUnlockProgress() => ArenaUnlockProgress = LocalLadder.Profile.RegularArenaLifetimeWins;
-#else
-    internal static void RefreshArenaUnlockProgress() { }
-#endif
 }
 internal sealed class SceneMgr
 {

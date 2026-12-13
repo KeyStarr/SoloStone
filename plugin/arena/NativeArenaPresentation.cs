@@ -195,7 +195,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
             active.ModeRow(profile, ArenaMode.Regular, true);
             active.ModeRow(profile, ArenaMode.Classic, ArenaService.ClassicArenaAvailable
                 && (NpcWorldRuntime.ClassicArena != null || profile.GetArenaRun(ArenaMode.Classic) != null));
-            active.ModeRow(profile, ArenaMode.Underground, profile.UndergroundUnlocked);
+            active.ModeRow(profile, ArenaMode.Underground, true);
             active.Row("arena.mode.back", NativeStrings.Get("GLOBAL_BUTTON_BACK", "Back"), Close, true);
             active.Show();
         } catch { Close(); throw; }
@@ -211,8 +211,7 @@ internal sealed class NativeArenaMenu : ButtonListMenu
         var run = profile.GetArenaRun(mode);
         var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
         string label = (run?.Mode ?? mode).ToString();
-        string status = !available && mode == ArenaMode.Underground ? profile.RegularArenaLifetimeWins + "/" + ArenaRules.WinsToUnlockUnderground + " wins"
-            : !available ? "Unavailable" : run?.Phase == ArenaPhase.RedraftPending || run?.Phase == ArenaPhase.Redrafting ? "Redraft"
+        string status = !available ? "Unavailable" : run?.Phase == ArenaPhase.RedraftPending || run?.Phase == ArenaPhase.Redrafting ? "Redraft"
             : run?.Phase == ArenaPhase.Editing ? "Edit" : run == null ? rules.MaxWins + " wins"
             : run.Phase == ArenaPhase.RewardPending ? "Rewards" : run.Phase == ArenaPhase.Drafting || run.Phase == ArenaPhase.ChoosingHero
             ? "Draft" : run.Wins + "–" + run.Losses;

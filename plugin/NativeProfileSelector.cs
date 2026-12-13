@@ -654,7 +654,6 @@ internal sealed class NativeProfileMenu : ButtonListMenu
             Toggle(kit, "ProfileAllCosmetics", "save.cheat.all-cosmetics", "All cosmetics", () => options.AllCosmetics, value => options.AllCosmetics = value);
             Toggle(kit, "ProfileInfiniteGold", "save.cheat.infinite-gold", "Infinite gold", () => options.InfiniteGold, value => options.InfiniteGold = value);
             Toggle(kit, "ProfileInfiniteDust", "save.cheat.infinite-dust", "Infinite dust", () => options.InfiniteDust, value => options.InfiniteDust = value);
-            Toggle(kit, "ProfileUnderground", "save.cheat.underground", "Unlock Underground", () => options.UnlockUnderground, value => options.UnlockUnderground = value);
             Toggle(kit, "ProfileLegendOne", "save.cheat.legend-one", "Start at Legend #1", () => options.StartLegendOne, value => options.StartLegendOne = value);
         }
         Divider();

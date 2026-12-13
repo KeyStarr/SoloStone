@@ -255,14 +255,9 @@ foreach (var (typeName, fieldName, fieldType) in new[] {
 Console.WriteLine("PASS Arena boot watch reads the pinned client's scene-loaded waits");
 var arenaBootstrap = Method(pluginMetadata, "NativeUIProbe", "Bootstrap");
 var arenaBootstrapCalls = IlCalls.Calls(plugin.GetMethodBody(arenaBootstrap.RelativeVirtualAddress).GetILBytes(), pluginMetadata);
-var arenaProgressSubkey = gameMetadata.GetConstant(Field(gameMetadata, "GameSaveKeySubkeyId",
-    "PLAYER_FLAGS_WINS_TOWARDS_UNLOCKING_UNDERGROUND_ARENA").GetDefaultValue());
 if (!arenaBootstrapCalls.Contains("NetCacheFeatures.set_ArenaRemovePremiumEnabled")
-    || !arenaBootstrapCalls.Contains("NetCacheFeatures.set_WinsNeededToUnlockUndergroundArena")
-    || !arenaBootstrapCalls.Contains("NativeUIProbe.RefreshArenaUnlockProgress")
-    || gameMetadata.GetBlobReader(arenaProgressSubkey.Value).ReadInt32() != 1205
-    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "RefreshArenaUnlockProgress")).Contains(("NativeUIProbe", "SaveLocal")))
-    throw new Exception("Arena bootstrap does not seed premium removal and Underground unlock progress");
+    || !arenaBootstrapCalls.Contains("NetCacheFeatures.set_WinsNeededToUnlockUndergroundArena"))
+    throw new Exception("Arena bootstrap does not set premium removal and the Underground unlock threshold");
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Navigate")).Contains(("NativeArena", "NavigationTarget")))
     throw new Exception("Arena post-reward routing bypasses the shared navigation target");
 var hooks = new[] {

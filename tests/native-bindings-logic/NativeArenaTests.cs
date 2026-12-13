@@ -16,10 +16,10 @@ internal static partial class NativeArena
         Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest() && ConfirmDeckEdit(30, 30),
             "inactive sends and deck confirmation keep retail behavior");
         Check(stub.View().Phase == ArenaPhase.None, "inactive transport leaves service unchanged");
-        NativeUIProbe.Active = true;
         bool undergroundUnlocked = true;
-        Check(!ToggleStartingState(new ArenaModeToggleButton(), ref undergroundUnlocked) && !undergroundUnlocked && Widget.LastEvent == "START_LOCKED",
-            "a locked Underground slot projects the locked toggle");
+        Check(ToggleStartingState(new ArenaModeToggleButton(), ref undergroundUnlocked) && undergroundUnlocked,
+            "inactive transport leaves the native toggle alone");
+        NativeUIProbe.Active = true;
         Check(ConfirmDeckEdit(30, 30), "normal draft confirmation keeps its native path");
         var received = new List<(int Id, object Payload)>();
         int clientSlot = 0, undergroundSlot = 0;

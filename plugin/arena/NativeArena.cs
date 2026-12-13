@@ -626,7 +626,6 @@ internal static partial class NativeArena
     private static bool ToggleStartingState(ArenaModeToggleButton __instance, ref bool ___m_undergroundUnlocked)
     {
         if (!Offline) return true;
-        NativeUIProbe.RefreshArenaUnlockProgress();
         ___m_undergroundUnlocked = Read().UndergroundUnlocked;
         __instance.GetComponent<Hearthstone.UI.Widget>()?.TriggerEvent(___m_undergroundUnlocked ? "START_DEFAULT" : "START_LOCKED");
         return false;

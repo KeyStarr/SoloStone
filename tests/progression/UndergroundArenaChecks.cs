@@ -41,24 +41,27 @@ internal static class UndergroundArenaChecks
         using (var profile = new LocalProfile(path)) {
             var regular = new ArenaService(profile, () => true);
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
+            Check(profile.UndergroundUnlocked && service.View().UndergroundUnlocked && profile.RegularArenaLifetimeWins == 0,
+                "fresh profile starts with Underground unlocked");
+            NativeArena.CheckUnlockedToggle(profile, regular);
+            profile.CommitChange(next => { next.GoldBalance = 299; return true; });
+            Check(service.Begin("underground").Error?.Contains("300 gold") == true && profile.Gold == 299
+                && service.View().Phase == ArenaPhase.None, "299 gold cannot start an Underground run");
             profile.CommitChange(next => { next.GoldBalance = 5000; return true; });
-            NativeArena.CheckUnlockProgress(profile, regular, 0);
-            for (int round = 0; round < 2; round++) {
-                Draft(regular, "regular-" + round);
-                for (int i = 0; i < (round == 0 ? 4 : 2); i++) Play(profile, regular, "Won");
-                if (round == 0) Ok(regular.AcknowledgeReward(Ok(regular.Retire()).RunId));
-            }
             int balance = profile.Gold;
-            Check(!profile.UndergroundUnlocked && service.Begin("underground").Error != null && balance == profile.Gold,
-                "six wins cannot start or spend");
-            NativeArena.CheckUnlockProgress(profile, regular, 6);
-            Play(profile, regular, "Won");
-            Check(profile.UndergroundUnlocked && profile.RegularArenaLifetimeWins == 7, "seventh win across two runs");
-            NativeArena.CheckUnlockProgress(profile, regular, 7);
-            balance = profile.Gold;
             Draft(service, "underground");
             id = service.View().RunId;
-            Check(profile.Gold == balance - 300 && service.View().MaxWins == 12 && service.View().MaxLosses == 3, "entry");
+            Check(profile.Gold == balance - 300 && service.View().MaxWins == 12 && service.View().MaxLosses == 3,
+                "Underground entry costs 300 gold at zero Regular wins");
+            for (int round = 0; round < 2; round++) {
+                Draft(regular, "regular-" + round);
+                for (int i = 0; i < (round == 0 ? 4 : 3); i++) Play(profile, regular, "Won");
+                if (round == 0) {
+                    Ok(regular.AcknowledgeReward(Ok(regular.Retire()).RunId));
+                    Check(profile.RegularArenaLifetimeWins == 4, "lifetime wins survive retirement");
+                }
+            }
+            Check(profile.RegularArenaLifetimeWins == 7, "lifetime wins accumulate across Regular runs");
             var rating = profile.RegularArenaRating;
             Play(profile, service, "Lost", acknowledge: false);
             Check(profile.RegularArenaRating == rating && profile.UndergroundArenaRating < 1250
@@ -155,34 +158,40 @@ internal static class UndergroundArenaChecks
         RejectTamper(path, "match losses above cap", xml =>
             xml.Descendants("LocalMatchRecord").Last().Element("ArenaLosses").Value = "4");
         RejectTamper(path, "Underground rating forged", xml => xml.Root.Element("UndergroundArenaRating").Value = "1700");
-        RejectTamper(path, "Regular unlock wins forged", xml => xml.Root.Element("RegularArenaLifetimeWins").Value = "6");
+        RejectTamper(path, "Regular lifetime wins inconsistent with history", xml => xml.Root.Element("RegularArenaLifetimeWins").Value = "6");
         RejectTamper(path, "Second Wind witness forged after chest", xml =>
             Witness(xml, SecondWind).Element("Identity").Value = "CS2_231");
         RejectTamper(path, "Into the Deep witness value forged", xml => Witness(xml, Deep).Element("Value").Value = "11");
         RejectTamper(path, "Out of Reach witness value forged", xml => Witness(xml, Perfect).Element("Value").Value = "11");
-        using (var profile = new LocalProfile(Path.Combine(root, "unlock.xml"), new ProfileOptions { UnlockUnderground = true, InfiniteGold = true })) {
-            Check(profile.UndergroundUnlocked && profile.RegularArenaLifetimeWins == 0, "cheat grants access without fake wins");
+        string transportPath = Path.Combine(root, "underground-transport.xml");
+        using (var profile = new LocalProfile(transportPath)) {
+            profile.CommitChange(next => { next.GoldBalance = 300; return true; });
             var early = new ArenaService(profile, () => true, ArenaMode.Underground);
             NativeArena.DraftUnderground(profile, early);
+            Check(profile.Gold == 0, "native entry accepts exactly 300 gold");
+        }
+        using (var profile = new LocalProfile(transportPath)) {
+            Check(profile.UndergroundUnlocked && profile.RegularArenaLifetimeWins == 0, "Underground run reloads at zero Regular wins");
+            var early = new ArenaService(profile, () => true, ArenaMode.Underground);
             Play(profile, early, "Lost");
             NativeArena.CheckUndergroundTransport(profile, early);
         }
         CheckPremiumRedrafts(root);
         CheckRedraftNudge();
         CheckCosmeticFinish(root);
-        Console.WriteLine("PASS Underground: unlock, mode switching, restart, redrafts, edits, terminal losses and feats");
+        Console.WriteLine("PASS Underground: immediate access, entry fee, lifetime wins, mode switching, restart, redrafts, edits, terminal losses and feats");
     }
 
     private static XElement Witness(XDocument xml, string id) => xml.Descendants("LocalAchievementUnlock")
         .Single(row => (string)row.Element("Id") == id).Element("Witness");
 
-    private static void RejectTamper(string path, string reason, Action<XDocument> tamper, ProfileOptions options = null)
+    private static void RejectTamper(string path, string reason, Action<XDocument> tamper)
     {
         var xml = XDocument.Load(path);
         tamper(xml);
         string copy = Path.Combine(Path.GetDirectoryName(path), Guid.NewGuid() + ".xml");
         xml.Save(copy);
-        try { using var invalid = new LocalProfile(copy, options); }
+        try { using var invalid = new LocalProfile(copy); }
         catch (InvalidOperationException) { return; }
         throw new Exception("Underground: loaded tampered save (" + reason + ")");
     }
@@ -190,16 +199,13 @@ internal static class UndergroundArenaChecks
     private static void CheckPremiumRedrafts(string root)
     {
         string path = Path.Combine(root, "underground-premiums.xml");
-        var options = new ProfileOptions { UnlockUnderground = true };
         var rules = DraftRules.For(ArenaMode.Underground);
         var packageIds = rules.LegendaryGroups.SelectMany(group => group.Cards).ToHashSet();
         var cards = rules.Pool.Where(card => card.Class == CardClass.NEUTRAL && card.Rarity == Rarity.COMMON && !packageIds.Contains(card.Id))
             .Select(card => card.Id).Take(20).ToArray();
         string gold = cards[0], signature = cards[1], diamond = cards[2], filler = cards[3];
-        using (var profile = new LocalProfile(path, options)) {
+        using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
-            profile.CommitChange(next => { next.GoldBalance = 299; return true; });
-            Check(service.Begin("too-poor").Error != null && profile.Gold == 299, "sandbox unlock still costs 300 gold");
             profile.CommitChange(next => {
                 next.GoldBalance = 5000;
                 next.PremiumCollection.AddRange(new[] { (gold, 1), (signature, 3), (diamond, 2) }
@@ -234,7 +240,7 @@ internal static class UndergroundArenaChecks
                 .Error != null, "reject a submitted premium the run never drafted");
             Play(profile, service, "Lost");
         }
-        using (var profile = new LocalProfile(path, options)) {
+        using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
             Check(service.View().Reserve.Zip(service.View().ReservePremiums).Contains((gold, 1))
                 && service.View().Deck.Zip(service.View().DeckPremiums).Contains((gold, 0)), "XML preserves separate copies");
@@ -245,21 +251,20 @@ internal static class UndergroundArenaChecks
                 Ok(service.Redraft(index + 1, 0));
             }
         }
-        RejectTamper(path, "locked run without sandbox grant", _ => { });
-        RejectTamper(path, "entry fee forged", xml => xml.Root.Element("UndergroundArenaRun").Element("EntryGold").Value = "150", options);
-        RejectTamper(path, "active wins forged", xml => xml.Root.Element("UndergroundArenaRun").Element("Wins").Value = "1", options);
-        RejectTamper(path, "active losses forged", xml => xml.Root.Element("UndergroundArenaRun").Element("Losses").Value = "1", options);
+        RejectTamper(path, "entry fee forged", xml => xml.Root.Element("UndergroundArenaRun").Element("EntryGold").Value = "150");
+        RejectTamper(path, "active wins forged", xml => xml.Root.Element("UndergroundArenaRun").Element("Wins").Value = "1");
+        RejectTamper(path, "active losses forged", xml => xml.Root.Element("UndergroundArenaRun").Element("Losses").Value = "1");
         RejectTamper(path, "completed redraft forged", xml => {
             var run = xml.Root.Element("UndergroundArenaRun");
             run.Element("RedraftPicks").Elements().Last().Remove();
             run.Element("DraftedPremiums").Elements().Last().Remove();
-        }, options);
+        });
         RejectTamper(path, "active premium forged", xml => {
             var run = xml.Root.Element("UndergroundArenaRun");
             run.SetElementValue("DeckPremiums", null);
             run.Add(new XElement("DeckPremiums", Enumerable.Range(0, 30).Select(i => new XElement("int", i == 0 ? 1 : 0))));
-        }, options);
-        using (var profile = new LocalProfile(path, options)) {
+        });
+        using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
             var view = service.View();
             var edited = view.Deck.Zip(view.DeckPremiums).ToList();
@@ -328,7 +333,7 @@ internal static class UndergroundArenaChecks
     private static void CheckCosmeticFinish(string root)
     {
         string path = Path.Combine(root, "underground-cosmetic.xml");
-        var options = new ProfileOptions { UnlockUnderground = true, InfiniteGold = true };
+        var options = new ProfileOptions { InfiniteGold = true };
         using (var profile = new LocalProfile(path, options)) {
             var service = new ArenaService(profile, () => true, ArenaMode.Underground);
             Draft(service, "portrait");

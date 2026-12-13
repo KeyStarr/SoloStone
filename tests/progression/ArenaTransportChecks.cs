@@ -89,7 +89,7 @@ internal static partial class NativeArena
             bool enabled = false;
             bool unlocked = false;
             Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
-                "sandbox unlock projects to the native toggle");
+                "native toggle stays unlocked during redraft");
             Check(!RedraftEnabled(ref enabled) && enabled && PlayButtonPress(), "Play starts a native redraft");
             var first = service.View();
             golden = DraftRules.For(ArenaMode.Underground).Pool.First(card => card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL
@@ -156,7 +156,7 @@ internal static partial class NativeArena
     {
         string path = profile.FilePath + ".premium-edit.xml";
         File.Copy(profile.FilePath, path);
-        using var fork = new LocalProfile(path, new ProfileOptions { UnlockUnderground = true, InfiniteGold = true });
+        using var fork = new LocalProfile(path, new ProfileOptions { InfiniteGold = true });
         var service = new ArenaService(fork, () => true, ArenaMode.Underground);
         var previousService = ArenaServiceRegistry.Current;
         var previousReceive = Network.Receive;
@@ -212,17 +212,15 @@ internal static partial class NativeArena
         }
     }
 
-    internal static void CheckUnlockProgress(LocalProfile profile, ArenaService service, int wins)
+    internal static void CheckUnlockedToggle(LocalProfile profile, ArenaService service)
     {
         LocalLadder.Profile = profile;
         ArenaServiceRegistry.Current = service;
         NativeUIProbe.Active = true;
         try {
             bool unlocked = false;
-            bool expectedUnlocked = wins >= ArenaRules.WinsToUnlockUnderground;
-            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked == expectedUnlocked
-                && NativeUIProbe.ArenaUnlockProgress == wins && Widget.LastEvent == (unlocked ? "START_DEFAULT" : "START_LOCKED"),
-                "native toggle refreshes progress for " + wins + " lifetime wins");
+            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
+                "native toggle starts unlocked on a fresh profile");
         } finally {
             NativeUIProbe.Active = false;
             ArenaServiceRegistry.Current = null;

@@ -107,8 +107,6 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
             return current != null && current.EntryRequestId == requestId ? View() : Error("Entry request already used.");
         }
         if (Mode == ArenaMode.Legacy) return Error("This Arena mode is unavailable.");
-        if (Mode == ArenaMode.Underground && !profile.UndergroundUnlocked)
-            return Error("Win seven Regular Arena games to unlock Underground.");
         // Classic drafts need the installed Classic (VAN_) card pool; without it a saved Classic run stays loadable but no new one starts.
         if (Mode == ArenaMode.Classic && !ClassicArenaAvailable) return Error(ClassicAvailabilityError);
         if (profile.GetArenaRun(Mode) != null) return Error("An Arena run is already active.");
@@ -120,8 +118,6 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
         return Change(next => {
             if (next.ArenaEntryRequestIds.Contains(requestId)) throw new InvalidOperationException("Entry request already used.");
             if (next.GetArenaRun(Mode) != null) throw new InvalidOperationException("An Arena run is already active.");
-            if (Mode == ArenaMode.Underground && !profile.CanEnterUnderground(next))
-                throw new InvalidOperationException("Win seven Regular Arena games to unlock Underground.");
             if (!profile.InfiniteGold && next.GoldBalance < rules.EntryGold)
                 throw new InvalidOperationException("Arena costs " + rules.EntryGold + " gold.");
             if (next.ArenaEntryRequestIds.Count >= LocalProfile.MaximumArenaRequests) throw new InvalidOperationException("Arena entry receipt limit reached.");
@@ -307,10 +303,7 @@ public sealed partial class LocalProfile
     public ArenaRun FindArenaRun(string runId) => data.FindArenaRun(runId)?.Copy();
     internal ArenaRun FindArenaRunByDeckKey(string key) => data.FindArenaRunByDeckKey(key)?.Copy();
     public double UndergroundArenaRating => data.UndergroundArenaRating;
-    public bool UndergroundUnlocked => CanEnterUnderground(data);
-    internal bool CanEnterUnderground(LocalProfileData next) => UndergroundEligible(next, profileOptions.UnlockUnderground);
-    private static bool UndergroundEligible(LocalProfileData next, bool unlockUnderground) =>
-        next.RegularArenaLifetimeWins >= ArenaRules.WinsToUnlockUnderground || unlockUnderground;
+    public bool UndergroundUnlocked => true;
     public double RegularArenaRating => data.RegularArenaRating;
     public int RegularArenaLifetimeWins => data.RegularArenaLifetimeWins;
     internal bool ArenaRequestSeen(string id) => data.ArenaEntryRequestIds.Contains(id);
@@ -348,7 +341,7 @@ public sealed partial class LocalProfile
         }
     }
 
-    private static void ValidateArena(LocalProfileData next, bool unlockUnderground)
+    private static void ValidateArena(LocalProfileData next)
     {
         if (next.ArenaReceipts == null || next.ArenaEntryRequestIds == null || next.ArenaReceipts.Count > MaximumArenaReceipts
             || next.ArenaEntryRequestIds.Count > MaximumArenaRequests || next.ArenaEntryRequestIds.Any(id => !ArenaRun.ValidRequest(id))
@@ -386,7 +379,7 @@ public sealed partial class LocalProfile
             run.Validate();
             if (run.Mode == ArenaMode.Underground) {
                 var last = undergroundHistory[run.RunId].LastOrDefault();
-                if (!UndergroundEligible(next, unlockUnderground) || run.Wins != (last?.ArenaWins ?? 0)
+                if (run.Wins != (last?.ArenaWins ?? 0)
                     || run.Losses != (last?.ArenaLosses ?? 0)
                     || (run.Phase == ArenaPhase.RedraftPending || run.Phase == ArenaPhase.Redrafting || run.Phase == ArenaPhase.Editing)
                         && !ArenaRun.IsLoss(last?.Result)) ArenaRun.Invalid();
