@@ -76,9 +76,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (!(t is Minion minion) || minion.Zone != c.BoardZone
                     || !((HeroPower)s).IsValidPlayTarget(minion)) return;
-                // Lean_ imbue-10: printed Cost + current magnitude, no nearest-cost fallback.
+                // Lean_ imbue-10: printed Cost + current magnitude, no nearest-cost fallback. TierCost keeps hand
+                // discounts out (printed Cost) while a Herald Soldier evolves from its scaled 1/2/4 Cost (#192).
                 stack ??= new TaskStack();
-                stack.Number = minion.Card.Cost + s[GameTag.TAG_SCRIPT_DATA_NUM_1];
+                stack.Number = HeraldRules.TierCost(minion) + s[GameTag.TAG_SCRIPT_DATA_NUM_1];
                 var ctx = new EffectContext(g, c.Id, s.Id, minion.Id, stack);
                 var chosen = ctx.PickRandomCard(EmeraldDreamPools.Wind(), PoolCostBinding.StackNumber, 114059);
                 if (chosen == null) return;

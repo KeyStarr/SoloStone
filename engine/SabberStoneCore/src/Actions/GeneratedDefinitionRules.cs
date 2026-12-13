@@ -33,48 +33,66 @@ namespace SabberStoneCore.Actions
 
         public static Card Creation(Card dragon, Card undead)
         {
-            if (dragon == null || undead == null || dragon.Type != CardType.MINION || undead.Type != CardType.MINION)
-                throw new ArgumentException("Creation requires two minion definitions.");
             var template = Cards.FromId("CATA_470t1");
             var tags = new Dictionary<GameTag, int>(template.Tags);
-            tags[GameTag.COST] = checked(dragon.Cost + undead.Cost);
-            tags[GameTag.ATK] = checked(dragon.ATK + undead.ATK);
-            tags[GameTag.HEALTH] = checked(dragon.Health + undead.Health);
-            foreach (var tag in Keywords)
-                if (Math.Max(dragon[tag], undead[tag]) is int value && value != 0) tags[tag] = value;
-                else tags.Remove(tag); // Card's keyword parser tests presence, not value.
-            tags[GameTag.SPELLPOWER] = checked(dragon.SpellPower + undead.SpellPower);
-            if (dragon.IsRace(Race.ALL) || undead.IsRace(Race.ALL))
+            if (dragon?.IsRace(Race.ALL) == true || undead?.IsRace(Race.ALL) == true)
             {
                 tags[GameTag.CARDRACE] = (int)Race.ALL;
                 foreach (var tag in Card.AdditionalRaceTags.Keys) tags.Remove(tag);
             }
-            tags[GameTag.MODULAR_ENTITY_PART_1] = dragon.AssetId;
-            tags[GameTag.MODULAR_ENTITY_PART_2] = undead.AssetId;
+            return ComposeMinion(template, tags, dragon, undead);
+        }
+
+        internal static Card Zombeast(Card first, Card second, bool eventReward)
+        {
+            var template = Cards.FromId("ICC_828t");
+            var tags = new Dictionary<GameTag, int>(template.Tags) { [GameTag.OVERRIDECARDNAME] = template.AssetId };
+            if (eventReward)
+            {
+                tags[GameTag.CARDRACE] = (int)Race.UNDEAD;
+                tags[Card.AdditionalRaceTags.First(pair => pair.Value == Race.BEAST).Key] = 1;
+            }
+            return ComposeMinion(template, tags, first, second);
+        }
+
+        private static Card ComposeMinion(Card template, Dictionary<GameTag, int> tags, Card first, Card second)
+        {
+            if (first == null || second == null || first.Type != CardType.MINION || second.Type != CardType.MINION)
+                throw new ArgumentException("Composition requires two minion definitions.");
+            tags[GameTag.COST] = checked(first.Cost + second.Cost);
+            tags[GameTag.ATK] = checked(first.ATK + second.ATK);
+            tags[GameTag.HEALTH] = checked(first.Health + second.Health);
+            foreach (var tag in Keywords)
+                if (Math.Max(first[tag], second[tag]) is int value && value != 0) tags[tag] = value;
+                else tags.Remove(tag); // Card's keyword parser tests presence, not value.
+            tags[GameTag.SPELLPOWER] = checked(first.SpellPower + second.SpellPower);
+            tags[GameTag.MODULAR_ENTITY_PART_1] = first.AssetId;
+            tags[GameTag.MODULAR_ENTITY_PART_2] = second.AssetId;
             tags[TextBuilder] = 14; // Pinned Zombeast builder merges complete component text.
             var requirements = new Dictionary<PlayReq, int>();
-            if (dragon.TargetingType != TargetingType.None || undead.TargetingType != TargetingType.None)
-                requirements[dragon.MustHaveTargetToPlay || undead.MustHaveTargetToPlay
+            if (first.TargetingType != TargetingType.None || second.TargetingType != TargetingType.None)
+                requirements[first.MustHaveTargetToPlay || second.MustHaveTargetToPlay
                     ? PlayReq.REQ_TARGET_TO_PLAY : PlayReq.REQ_TARGET_IF_AVAILABLE] = 0;
-            var result = Build(template, tags, dragon.Text + "\n" + undead.Text, requirements);
-            result.ConsumesHistory = dragon.ConsumesHistory || undead.ConsumesHistory;
+            var result = Build(template, tags, first.Text + "\n" + second.Text, requirements);
+            result.ConsumesHistory = first.ConsumesHistory || second.ConsumesHistory;
             result.UseGeneratedTargeting();
-            result.Dormant = dragon.Dormant ?? undead.Dormant; // Unpinned (owner ruling 2026-11-18, #181): a Dormant part makes the creation Dormant.
-            result.Entourage = dragon.Entourage.Concat(undead.Entourage).Distinct().ToArray();
-            var first = dragon.Power ?? new Power(); var second = undead.Power ?? new Power();
-            var triggers = new[] { first.Trigger, second.Trigger }.Where(t => t != null).ToArray();
-            var auras = new[] { first.Aura, second.Aura }.Where(a => a != null).ToArray();
+            result.Dormant = first.Dormant ?? second.Dormant; // Unpinned (owner ruling 2026-11-18, #181): a Dormant part makes the composition Dormant.
+            result.Entourage = first.Entourage.Concat(second.Entourage).Distinct().ToArray();
+            var firstPower = first.Power ?? new Power();
+            var secondPower = second.Power ?? new Power();
+            var triggers = new[] { firstPower.Trigger, secondPower.Trigger }.Where(t => t != null).ToArray();
+            var auras = new[] { firstPower.Aura, secondPower.Aura }.Where(a => a != null).ToArray();
             result.Power = new Power {
-                PowerTask = first.PowerTask == null && second.PowerTask == null && !dragon.ChooseOne && !undead.ChooseOne ? null :
-                    new DecisionBattlecryTask(SuspendableTask.FromDefinitionKey(RecipePrefix + dragon.Id + "/" + undead.Id)),
-                DeathrattleTask = Chain(first.DeathrattleTask, second.DeathrattleTask),
-                ComboTask = Chain(first.ComboTask, second.ComboTask),
-                TopdeckTask = Chain(first.TopdeckTask, second.TopdeckTask),
-                HandEntryTask = Chain(first.HandEntryTask, second.HandEntryTask),
-                OverkillTask = Chain(first.OverkillTask, second.OverkillTask),
+                PowerTask = firstPower.PowerTask == null && secondPower.PowerTask == null && !first.ChooseOne && !second.ChooseOne ? null :
+                    new DecisionBattlecryTask(SuspendableTask.FromDefinitionKey(RecipePrefix + first.Id + "/" + second.Id)),
+                DeathrattleTask = Chain(firstPower.DeathrattleTask, secondPower.DeathrattleTask),
+                ComboTask = Chain(firstPower.ComboTask, secondPower.ComboTask),
+                TopdeckTask = Chain(firstPower.TopdeckTask, secondPower.TopdeckTask),
+                HandEntryTask = Chain(firstPower.HandEntryTask, secondPower.HandEntryTask),
+                OverkillTask = Chain(firstPower.OverkillTask, secondPower.OverkillTask),
                 Trigger = triggers.Length == 0 ? null : new MultiTrigger(triggers),
                 Aura = auras.Length == 0 ? null : auras.Length == 1 ? auras[0] : new MultiAura(auras),
-                RetainInHeldForm = first.RetainInHeldForm || second.RetainInHeldForm
+                RetainInHeldForm = firstPower.RetainInHeldForm || secondPower.RetainInHeldForm
             };
             return result;
         }

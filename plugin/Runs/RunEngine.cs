@@ -9,6 +9,7 @@ public sealed class RunEncounter
     public int Round, PlayerHealth, BossStartingMana;
     public string Class, Hero;
     public IReadOnlyList<string> Deck, Passives;
+    public IReadOnlyList<string> PlayerBoard = Array.Empty<string>();
 }
 
 // The rules of a run: pure transitions over RunState, driven by an admitted RunDefinition. Only admitted content is ever
@@ -22,7 +23,8 @@ public sealed class RunEngine
     public RunAdmission Admission { get; private set; }
     private readonly Action<string> report;
     // Developer builds only: a run starts before its content is complete, and a round without an admitted boss fights any
-    // admitted boss. Public builds never set it; there a run waits until every round and offer can be filled.
+    // admitted boss. A full-catalog run can preview its final boss while that encounter is still under development.
+    // Public builds never set it; there a run waits until every round and offer can be filled.
     public bool AllowIncomplete { get; private set; }
 
     public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null)
@@ -35,20 +37,23 @@ public sealed class RunEngine
 
     // The Round 1 boss a new run with this seed will face (identical to Start(cls, hero, seed).NextBoss), so the run screen
     // can preview the actual first opponent and its Health before the player picks a class.
-    public string PreviewFirstBoss(long seed)
+    public string PreviewFirstBoss(long seed, string cls = null)
     {
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
-        return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Seed = seed });
+        return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Seed = seed },
+            preview: true);
     }
 
-    public RunState Start(string cls, string hero, long seed)
+    public RunState Start(string cls, string hero, long seed, IReadOnlyList<string> unlockedTreasures = null)
     {
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
         RunClassStart start = Definition.ClassStart(cls) ?? throw new ArgumentException(Definition.Id + " has no class " + cls);
-        if (string.IsNullOrEmpty(hero)) throw new ArgumentException("A run needs a hero card.");
+        string resolvedHero = start.Hero ?? hero;
+        if (string.IsNullOrEmpty(resolvedHero)) throw new ArgumentException("A run needs a hero card.");
         var state = new RunState {
-            Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Hero = hero, Seed = seed,
+            Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Hero = resolvedHero, Seed = seed,
             Status = RunStatus.Active, Deck = start.Deck.ToList(),
+            UnlockedTreasures = unlockedTreasures?.ToList() ?? new List<string>(),
         };
         state.NextBoss = PickBoss(state);
         state.BossesFought.Add(state.NextBoss);
@@ -68,15 +73,28 @@ public sealed class RunEngine
         RequireBetweenFights(state);
         if (state.Offer != null) throw new InvalidOperationException("Choose the pending reward before the next fight.");
         RunBoss boss = Definition.Boss(state.NextBoss);
+        if (boss == null || !Admission.Bosses.Contains(boss.Id)
+            || IsFullCatalogFinal(state) && !boss.Rounds.Contains(state.Round))
+            throw new InvalidOperationException(Definition.Name + ": the Round " + state.Round + " encounter is not available in this build.");
+        if (boss.MirrorsPlayerDeck)
+            boss = new RunBoss {
+                Id = boss.Id, Family = boss.Family, Hero = boss.Hero, HeroPower = boss.HeroPower, Source = boss.Source,
+                Rounds = boss.Rounds, Weight = boss.Weight, Classes = boss.Classes, MirrorsPlayerDeck = true,
+                StartingWeapon = boss.StartingWeapon, TreasureDrop = boss.TreasureDrop,
+                Deck = state.Deck.ToList(), Board = boss.Board, PlayerHand = boss.PlayerHand,
+            };
         return new RunEncounter {
             Boss = boss, Round = state.Round, PlayerHealth = PlayerHealth(state),
             BossStartingMana = Definition.Round(state.Round).BossStartingMana,
             Class = state.Class, Hero = state.Hero, Deck = state.Deck.ToList(), Passives = state.Passives.ToList(),
+            PlayerBoard = Definition.ClassStart(state.Class)?.StartingBoard ?? Array.Empty<string>(),
         };
     }
 
     // deckAdditions: cards the fight added to the run deck ("Add it to your Dungeon Deck"), kept only with a win.
-    public void ResolveFight(RunState state, RunFightResult result, IReadOnlyList<string> deckAdditions = null)
+    // passiveRemovals: passive treasures consumed during the fight (kept removed only with a win).
+    public void ResolveFight(RunState state, RunFightResult result, IReadOnlyList<string> deckAdditions = null,
+        IReadOnlyList<string> passiveRemovals = null)
     {
         RequireBetweenFights(state);
         if (state.Offer != null) throw new InvalidOperationException("No fight is pending while a reward is offered.");
@@ -95,14 +113,21 @@ public sealed class RunEngine
                 state.NextBoss = null;
                 return;
             case RunFightResult.Won:
+                string defeatedId = state.NextBoss;
                 state.BossesDefeated++;
-                state.Defeated.Add(state.NextBoss);
+                state.Defeated.Add(defeatedId);
                 if (deckAdditions != null)
                     foreach (string id in deckAdditions)
                     {
                         if (Admission.CanPlay(id)) state.Deck.Add(id);
                         else report?.Invoke("Run deck addition refused: " + id);
                     }
+                if (passiveRemovals != null)
+                    foreach (string id in passiveRemovals)
+                        state.Passives.Remove(id);
+                RunBoss defeated = Definition.Boss(defeatedId);
+                if (defeated?.TreasureDrop != null && !state.UnlockedTreasures.Contains(defeated.TreasureDrop))
+                    state.UnlockedTreasures.Add(defeated.TreasureDrop);
                 state.NextBoss = null;
                 if (state.BossesDefeated == Definition.Rounds.Count)
                 {
@@ -216,9 +241,9 @@ public sealed class RunEngine
             return offer;
         }
         IEnumerable<string> pool = kind == RunRewardKind.PassiveTreasure
-            ? Definition.PassiveTreasures.Where(t => Admission.PassiveTreasures.Contains(t)
+            ? Definition.PassiveTreasuresFor(state.Class).Where(t => Admission.PassiveTreasures.Contains(t) && IsTreasureUnlocked(state, t)
                 && (Definition.RepeatablePassives.Contains(t) || !state.Passives.Contains(t)))
-            : Definition.ActiveTreasures.Where(t => Admission.ActiveTreasures.Contains(t) && !state.Deck.Contains(t));
+            : Definition.ActiveTreasuresFor(state.Class).Where(t => Admission.ActiveTreasures.Contains(t) && IsTreasureUnlocked(state, t) && !state.Deck.Contains(t));
         foreach (string treasure in Take(pool.ToList(), RunAdmission.OfferSize, random))
             offer.Options.Add(new RunOption { Cards = { treasure } });
         return offer;
@@ -242,17 +267,27 @@ public sealed class RunEngine
         return picked;
     }
 
+    private bool IsTreasureUnlocked(RunState state, string id) =>
+        !Definition.LockedTreasures.Contains(id) || state.UnlockedTreasures.Contains(id);
+
     // A boss of the current round whose family was not fought yet this run; if every family was, any boss of the round
     // but the one just faced (a tie in a round with one boss faces it again).
-    private string PickBoss(RunState state)
+    private string PickBoss(RunState state, bool preview = false)
     {
-        var round = Definition.Bosses.Where(b => b.Rounds.Contains(state.Round) && Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
-        if (round.Count == 0 && AllowIncomplete) round = Definition.Bosses.Where(b => Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
+        var round = Definition.Bosses.Where(b => b.Rounds.Contains(state.Round) && b.MatchesClass(state.Class) && Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
+        if (round.Count == 0 && AllowIncomplete)
+            round = Definition.Bosses.Where(b => b.MatchesClass(state.Class)
+                && (IsFullCatalogFinal(state) ? b.Rounds.Contains(state.Round) : Admission.Bosses.Contains(b.Id)))
+                .Select(b => b.Id).ToList();
         var foughtFamilies = new HashSet<string>(state.BossesFought.Select(id => Definition.Boss(id)?.Family ?? id), StringComparer.Ordinal);
         var fresh = round.Where(id => !foughtFamilies.Contains(Definition.Boss(id).Family)).ToList();
         var candidates = fresh.Count > 0 ? fresh : round.Where(id => id != state.NextBoss).ToList();
         if (candidates.Count == 0) candidates = round;
-        if (candidates.Count == 0) throw new InvalidOperationException(Definition.Id + ": round " + state.Round + " has no admitted boss.");
+        if (candidates.Count == 0)
+        {
+            if (preview) return null;
+            throw new InvalidOperationException(Definition.Id + ": round " + state.Round + " has no admitted boss.");
+        }
         var random = Draw(state, BossDraw);
         // Equal weights keep the plain uniform draw (the same picks as before weights existed).
         var weights = candidates.Select(id => Definition.Boss(id).Weight).ToList();
@@ -265,6 +300,8 @@ public sealed class RunEngine
         }
         return candidates[candidates.Count - 1];
     }
+
+    private bool IsFullCatalogFinal(RunState state) => Definition.RequiresFullAdmission && state.Round == Definition.Rounds.Count;
 
     private static Random Draw(RunState state, long purpose) => new Random(StableSeed.Derive(state.Seed, state.Step++, purpose));
 

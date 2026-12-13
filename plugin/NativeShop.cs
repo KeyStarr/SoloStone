@@ -548,21 +548,26 @@ internal static class NativeShopTabs
     }
 }
 
-// Binding parameter names use metadata spelling: "X", "X[]" (any depth) and one outermost by-ref "X&" / "X[]&".
+// Binding parameter names use metadata spelling, including one-argument generics, arrays and an outermost by-ref.
 // CLR has no by-ref of by-ref or array of by-ref, so "X&&" and "X&[]" are rejected.
 // Shared by runtime registration and the offline binding checks so both resolve names identically.
 internal static class NativeBindingTypeNames
 {
-    internal static T Resolve<T>(string name, Func<string, T> named, Func<T, T> byRef, Func<T, T> array)
+    internal static T Resolve<T>(string name, Func<string, T> named, Func<T, T> byRef, Func<T, T> array, Func<T, T, T> generic)
     {
         if (string.IsNullOrEmpty(name)) throw new TypeLoadException("Empty binding type name.");
         bool isByRef = name.EndsWith("&", StringComparison.Ordinal);
         string element = isByRef ? name.Substring(0, name.Length - 1) : name;
         int rank = 0;
         while (element.EndsWith("[]", StringComparison.Ordinal)) { element = element.Substring(0, element.Length - 2); rank++; }
-        if (element.Length == 0 || element.IndexOfAny(new[] { '&', '[', ']', '<', '>', '*', ',' }) >= 0)
+        int argument = element.IndexOf('<');
+        string typeName = argument >= 0 ? element.Substring(0, argument) : element;
+        if (typeName.Length == 0 || typeName.IndexOfAny(new[] { '&', '[', ']', '>', '*', ',' }) >= 0 ||
+            (argument >= 0 && !element.EndsWith(">", StringComparison.Ordinal)))
             throw new TypeLoadException("Unsupported binding type name: " + name);
-        T type = named(element);
+        T type = named(typeName);
+        if (argument >= 0)
+            type = generic(type, Resolve(element.Substring(argument + 1, element.Length - argument - 2), named, byRef, array, generic));
         for (int i = 0; i < rank; i++) type = array(type);
         return isByRef ? byRef(type) : type;
     }
@@ -946,6 +951,8 @@ internal static class NativeShop
 #if !SOLOSTONE_RELEASE
         new[] { "Field", "Box", "OnPressDisabledButtons", "*", "", "ui" },
 #endif
+        // The popup renderer interface lives outside references/game, so bind its closed HashSet by metadata name.
+        new[] { "Method", "Hearthstone.UI.PopupRoot", "ApplyPopupRendering", "UnityEngine.Transform;System.Collections.Generic.HashSet`1<Hearthstone.UI.Core.IPopupRendering>;System.Boolean;System.Int32;System.Boolean", "", "ui" },
         new[] { "Field", "AbsDeckPickerTrayDisplay", "m_playButton", "*", "", "ui" },
         new[] { "Field", "AbsDeckPickerTrayDisplay", "m_heroName", "*", "", "ui" },
         new[] { "Field", "AbsDeckPickerTrayDisplay", "m_heroPowerContainer", "*", "", "ui" },
@@ -991,7 +998,7 @@ internal static class NativeShop
         // Metadata spells out parameters as "X&"; TypeByName cannot, so suffixes become MakeByRefType/MakeArrayType.
         Type[] parameters = row[3] == "*" ? null : row[3].Length == 0 ? Type.EmptyTypes : row[3].Split(';').Select(name =>
             NativeBindingTypeNames.Resolve(name, named => GameTypes.ByName(named) ?? throw new TypeLoadException(named),
-                type => type.MakeByRefType(), type => type.MakeArrayType())).ToArray();
+                type => type.MakeByRefType(), type => type.MakeArrayType(), (type, argument) => type.MakeGenericType(argument))).ToArray();
         MemberInfo member;
         switch (row[0])
         {
@@ -1924,7 +1931,7 @@ internal static class NativeShop
                 begin(hero.Id, NativeStrings.ClassName(hero.Label));
                 foreach (var group in new[] { Tuple.Create("meta", "Meta"), Tuple.Create("fan", "Fan favourite") })
                     section("local-decks-" + hero.Hero.ToLowerInvariant() + "-" + group.Item1, group.Item2, NativeShopLayout.DeckRowStyle,
-                        NativeShopDecks.ShopOrder(shopRecipes.Where(r => !r.IsClassic && r.Hero == hero.Hero && r.Tag == group.Item1))
+                        RecipeLibrary.ShopOrder(shopRecipes.Where(r => !r.IsClassic && r.Hero == hero.Hero && r.Tag == group.Item1))
                             .SelectMany(r => offered.Where(p => p.RecipeId == r.Id && (p.Kind == "Deck" || p.Kind == "Recipe")
                                 && !NativeShopDecks.PageVariant(p))));
             }
@@ -1934,7 +1941,7 @@ internal static class NativeShop
         begin("classic_decks", "Classic Decks");
         foreach (var group in new[] { Tuple.Create("meta", "Meta"), Tuple.Create("fan", "Fan favourite") })
             section("local-decks-classic-" + group.Item1, group.Item2, NativeShopLayout.DeckRowStyle,
-                NativeShopDecks.ShopOrder(shopRecipes.Where(r => r.IsClassic && r.Tag == group.Item1))
+                RecipeLibrary.ShopOrder(shopRecipes.Where(r => r.IsClassic && r.Tag == group.Item1))
                     .SelectMany(r => offered.Where(p => p.RecipeId == r.Id && (p.Kind == "Deck" || p.Kind == "Recipe")
                         && !NativeShopDecks.PageVariant(p))));
         // Cosmetics: hero skins, card backs, coins, pets, game boards, main-menu themes (exact 6 sub-tabs).

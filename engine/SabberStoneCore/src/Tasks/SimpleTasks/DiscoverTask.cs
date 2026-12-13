@@ -244,6 +244,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			while (semanticChoice.NextChoice != null) semanticChoice = semanticChoice.NextChoice;
 			if (_discoverType == DiscoverType.OP_DECK || _discoverType == DiscoverType.OP_DECK_MINION)
 				foreach (int offer in semanticChoice.Choices) PayloadRules.MarkCopy(controller.Opponent, game.IdEntityDic[offer]);
+			if (_discoverType == DiscoverType.DIED_THIS_GAME)
+			{
+				var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id);
+				foreach (int offer in semanticChoice.Choices)
+				{
+					var offered = game.IdEntityDic[offer];
+					if (!HeraldRules.IsSoldier(offered.Card)) continue;
+					var death = deaths.First(f => f.Definition.ReadDefinition().IsSameCardAs(offered.Card));
+					HeraldRules.PreserveTier(death, offered);
+				}
+			}
 			if (IsDiscover) game.Facts.MarkDiscover(semanticChoice);
 			semanticChoice.HistoryOptionResolution = _discoverType == DiscoverType.BRANCHING_PATHS
 				|| _discoverType == DiscoverType.ELEMENTAL_INVOCATION;

@@ -376,6 +376,23 @@ internal static class ImbueProof
         Check(ordinary && rush && charge, "readiness corpus reaches ordinary, Rush and Charge");
     }
 
+    // #520: Cursed Chains lends an enemy minion until the end of its owner's following turn; Blessing of the
+    // Wind transforms it. The transform consumes the lease: the new body stays on the caster's board for good,
+    // the turn-long attack ban dies with the lease, and no later boundary returns the body.
+    private static void Lean_WindConsumesLease()
+    {
+        var g = Make(CardClass.SHAMAN); var p = g.Player1; Context(p).Imbue(2);
+        var victim = Summon(p.Opponent, "ULD_723");
+        Play(g, p, "CATA_496", victim);
+        Check(victim.Controller == p && TemporaryRules.BlocksAttack(victim), "Cursed Chains lends the enemy minion and it cannot attack this turn");
+        LostCityPoolProof.WithPool(g, "EDR_448p", new[] { "TLC_443" }, () =>
+            Check(g.Process(HeroPowerTask.Any(p, victim)), "Wind transforms the lent minion"));
+        Check(victim.Card.Id == "TLC_443" && victim.Controller == p && victim.Zone == p.BoardZone
+            && !TemporaryRules.BlocksAttack(victim), "the transformed body stays on the caster board and the ban lifts (#520)");
+        End(g); End(g); End(g);
+        Check(victim.Controller == p && victim.Zone == p.BoardZone, "no later boundary ever returns the transformed body");
+    }
+
     private static void Lean_InfiniteTrackerRequiresCurrentPower()
     {
         // F2: removing the current-power guard must fail without relying on frozen replay hashes.
@@ -543,6 +560,7 @@ internal static class ImbueProof
     internal static void Run()
     {
         Lean_WindRebornAndReadiness();
+        Lean_WindConsumesLease();
         Lean_InfiniteTrackerRequiresCurrentPower();
         ProfilesAndGates();
         foreach (var cls in new[] { CardClass.DRUID, CardClass.HUNTER, CardClass.MAGE, CardClass.SHAMAN, CardClass.DEATHKNIGHT, CardClass.ROGUE, CardClass.PRIEST }) Progression(cls);

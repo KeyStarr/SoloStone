@@ -61,8 +61,13 @@ public static class LocalCrafting
         if (LocalCardCatalog.IsCore(cardId)) return CraftIneligibility.CoreCard;
         if (!Definitions.TryGetValue(cardId, out var card)) return CraftIneligibility.UnknownCard;
         if (card[GameTag.PREMIUM] != 0) return CraftIneligibility.Premium;
+        // #490: collectible playable Hero cards (such as Deathwing, Worldbreaker CATA_190h) are normal craftable
+        // legendaries; only base hero portraits and HERO_SKINS remain uncraftable.
+        bool playableHeroCard = card.Type == CardType.HERO
+            && card.Set != CardSet.HERO_SKINS
+            && !LocalCoreProgression.Heroes.Contains(cardId);
         if (card.Type != CardType.MINION && card.Type != CardType.SPELL && card.Type != CardType.WEAPON
-            && card.Type != (CardType)39) return CraftIneligibility.HeroOrNonCard; // Location, absent from the legacy engine enum.
+            && card.Type != (CardType)39 && !playableHeroCard) return CraftIneligibility.HeroOrNonCard; // Location, absent from the legacy engine enum.
         if (!card.Collectible) return CraftIneligibility.NotCollectible;
         if (card.Rarity == Rarity.FREE || LocalEconomy.StarterCollection.ContainsKey(cardId)) return CraftIneligibility.FreeCard;
         if (LocalDecks.HiddenClassicCard(cardId) || !CraftableIds.Contains(cardId)) return CraftIneligibility.NotInCraftableSets;

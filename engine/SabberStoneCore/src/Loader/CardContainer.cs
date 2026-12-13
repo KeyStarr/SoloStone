@@ -74,7 +74,7 @@ namespace SabberStoneCore.Loader
 			}
 			CardSets.Client.Reprints.Apply(Cards);
             CardSets.Client.RebalancedCore2026.Apply(Cards);
-            LegacyPoweredUpRules.Apply(Cards);
+            CardSets.LegacyPoweredUpCards.Apply(Cards);
             ClassicMatchCatalog.Bind(Cards);
             CardIdentity.Build(Cards.Values, Cards);
 		}

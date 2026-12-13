@@ -26,6 +26,11 @@ internal static class HandheldPolicy
     // Native start-up (GraphicsManager.UpdateFramerateSettings) may lower a saved rate above 30; the rate to put back, or 0.
     internal static int RateToRestore(int saved, int current) => saved > 30 && current < saved ? saved : 0;
 
+    // The saved frame rate is protected on a Deck host (battery spoofed to AC plus the restore) and on any host running
+    // a Phone/Tablet layout (restore only: s_screen makes start-up clamp and persist the lower rate). Desktop layout on
+    // a regular host keeps the native battery throttle.
+    internal static bool ProtectFrameRate(bool deckHost, bool phoneOrTabletUi) => deckHost || phoneOrTabletUi;
+
     // Game Menu rows: drop the Achievements row, relabel the save selector, and never leave two dividers (null) in a row.
     internal static int TidyRows<T>(List<T> rows, Func<T, string> nameOf, string drop, string relabelName, Action<T> relabel) where T : class
     {

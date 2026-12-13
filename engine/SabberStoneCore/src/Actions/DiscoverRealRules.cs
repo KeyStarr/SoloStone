@@ -7,8 +7,8 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    public enum DiscoverEntitySource { Deck, EnemyDeckMinions, EnemyHand, EnemyHandGuess, EnemyDeck }
-    public enum DiscoverEntityAction { Select, Draw, PutOnTop }
+    public enum DiscoverEntitySource { Deck, EnemyDeckMinions, EnemyHand, EnemyHandGuess, EnemyDeck, DeckMinions }
+    public enum DiscoverEntityAction { Select, Draw, PutOnTop, CopyToHand }
     public enum RejectedOfferAction { Keep, Bottom, Destroy }
 
     /// <summary>Private display actors bind a saved choice to originals without revealing their identities.</summary>
@@ -189,14 +189,20 @@ namespace SabberStoneCore.Actions
                     ?? Array.Empty<Enchantment>()) watch.Remove();
         }
 
+        private static bool IsDeck(DiscoverEntitySource source) => source is DiscoverEntitySource.Deck or
+            DiscoverEntitySource.DeckMinions or DiscoverEntitySource.EnemyDeckMinions or DiscoverEntitySource.EnemyDeck;
+
         internal static IPlayable[] Sample(Controller chooser, DiscoverEntitySource source, int count)
         {
-            var cards = (source == DiscoverEntitySource.Deck ? chooser.DeckZone.AsEnumerable() :
-                source == DiscoverEntitySource.EnemyDeckMinions ? chooser.Opponent.DeckZone.Where(p => p is Minion) :
-                source == DiscoverEntitySource.EnemyDeck ? chooser.Opponent.DeckZone.AsEnumerable() :
-                chooser.Opponent.HandZone.AsEnumerable()).ToList();
-            bool distinct = source == DiscoverEntitySource.Deck || source == DiscoverEntitySource.EnemyDeckMinions || source == DiscoverEntitySource.EnemyDeck;
-            if (!distinct) return Take(cards, count, chooser.Game).ToArray();
+            IEnumerable<IPlayable> pool = source switch {
+                DiscoverEntitySource.Deck => chooser.DeckZone,
+                DiscoverEntitySource.DeckMinions => chooser.DeckZone.Where(p => p is Minion),
+                DiscoverEntitySource.EnemyDeckMinions => chooser.Opponent.DeckZone.Where(p => p is Minion),
+                DiscoverEntitySource.EnemyDeck => chooser.Opponent.DeckZone,
+                _ => chooser.Opponent.HandZone
+            };
+            var cards = pool.ToList();
+            if (!IsDeck(source)) return Take(cards, count, chooser.Game).ToArray();
             var groups = cards.GroupBy(p => p.Card.Identity).Select(g => g.ToList()).ToList();
             return Take(groups, count, chooser.Game).Select(g => g.Count == 1 ? g[0] : g[chooser.Game.Random.Next(g.Count)]).ToArray();
         }
@@ -247,7 +253,7 @@ namespace SabberStoneCore.Actions
             if (candidates.Count == 0) return false;
             var offers = candidates.Select(p => Proxy(chooser, source, p.Card, p.Bound, p.Correct, p.Display)).ToList();
             Generic.CreateChoice(chooser, source, ChoiceType.GENERAL, ChoiceAction.STACK, offers.Select(p => p.Id).ToList());
-            if (origin == DiscoverEntitySource.Deck || origin == DiscoverEntitySource.EnemyDeckMinions || origin == DiscoverEntitySource.EnemyDeck)
+            if (IsDeck(origin))
                 game.Facts.MarkDiscover(chooser.Choice);
             return true;
         }
@@ -286,10 +292,13 @@ namespace SabberStoneCore.Actions
                 || proxy.Zone != chooser.SetasideZone) return false;
             if (origin == DiscoverEntitySource.EnemyHandGuess) return true;
             if (!chooser.Game.IdEntityDic.TryGetValue(proxy[BoundEntity], out var real)) return false;
-            return origin == DiscoverEntitySource.Deck ? real.Zone == chooser.DeckZone :
-                origin == DiscoverEntitySource.EnemyDeck ? real.Zone == chooser.Opponent.DeckZone :
-                origin == DiscoverEntitySource.EnemyDeckMinions ? real.Zone == chooser.Opponent.DeckZone && real is Minion :
-                real.Zone == chooser.Opponent.HandZone;
+            return origin switch {
+                DiscoverEntitySource.Deck => real.Zone == chooser.DeckZone,
+                DiscoverEntitySource.DeckMinions => real.Zone == chooser.DeckZone && real is Minion,
+                DiscoverEntitySource.EnemyDeckMinions => real.Zone == chooser.Opponent.DeckZone && real is Minion,
+                DiscoverEntitySource.EnemyDeck => real.Zone == chooser.Opponent.DeckZone,
+                _ => real.Zone == chooser.Opponent.HandZone
+            };
         }
 
         internal static int Resolve(Controller chooser, IEntity source, Choice choice, int selected,
@@ -301,6 +310,7 @@ namespace SabberStoneCore.Actions
             var deck = origin == DiscoverEntitySource.EnemyDeckMinions || origin == DiscoverEntitySource.EnemyDeck ? chooser.Opponent.DeckZone : chooser.DeckZone;
             var others = choice.Choices.Where(id => id != selected).Select(id => game.IdEntityDic[game.IdEntityDic[id][BoundEntity]])
                 .Where(p => p.Zone == deck).ToList();
+            IPlayable delivered = real;
             if (action == DiscoverEntityAction.Draw)
             {
                 // Apply draw discounts before hand-state processing can retire the chosen entity.
@@ -310,6 +320,7 @@ namespace SabberStoneCore.Actions
                     Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, real);
             }
             else if (action == DiscoverEntityAction.PutOnTop) deck.PutOnTop(real);
+            else if (action == DiscoverEntityAction.CopyToHand) delivered = Generic.Copy(chooser, source, real, Zone.HAND);
             if (rejected == RejectedOfferAction.Bottom)
             {
                 if (others.Count > 1) others.Shuffle(game.Random);
@@ -320,8 +331,8 @@ namespace SabberStoneCore.Actions
                 {
                     if (!DrawReplacementRules.DestroyOffboard(other)) other.Controller.GraveyardZone.Add(deck.Remove(other));
                 }
-            RetainMap(source, choice, selected, real);
-            return real.Id;
+            RetainMap(source, choice, selected, delivered);
+            return delivered.Id;
         }
     }
 }

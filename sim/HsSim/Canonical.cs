@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using Type = System.Type;
 using System.Globalization;
 using System.Reflection;
@@ -18,7 +19,7 @@ using Game = SabberStoneCore.Model.Game;
 public static class Canonical
 {
     private sealed record StateEntity(int Id, string CardId, int Zone, int Controller, Dictionary<GameTag, int> Tags);
-    private static readonly Dictionary<Type, MemberInfo[]> Members = new();
+    private static readonly ConcurrentDictionary<Type, MemberInfo[]> Members = new();
     private sealed class Decisions
     {
         public readonly StringBuilder Text = new();
@@ -65,14 +66,11 @@ public static class Canonical
             return;
         }
         Type type = value.GetType();
-        if (!Members.TryGetValue(type, out MemberInfo[] members))
-        {
-            members = type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+        MemberInfo[] members = Members.GetOrAdd(type, static t =>
+            t.GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(property => property.CanRead && property.GetIndexParameters().Length == 0).Cast<MemberInfo>()
-                .Concat(type.GetFields(BindingFlags.Instance | BindingFlags.Public))
-                .OrderBy(member => member.Name, StringComparer.Ordinal).ToArray();
-            Members.Add(type, members);
-        }
+                .Concat(t.GetFields(BindingFlags.Instance | BindingFlags.Public))
+                .OrderBy(member => member.Name, StringComparer.Ordinal).ToArray());
         writer.WriteStartObject();
         writer.WriteString("type", type.Name);
         foreach (MemberInfo member in members)
@@ -166,7 +164,13 @@ public static class Canonical
         {
             // Enchantment.GetEnumerator is unimplemented; merge keys directly, read effective values for auras.
             // Missing tags read as zero; explicit zero storage is not a behavioral difference.
-            var tags = entity.Card.Tags.Keys.Concat(entity.NativeTags.Keys).Concat(AuraKeys(entity)).Distinct().OrderBy(tag => (int)tag)
+            var keys = entity.Card.Tags.Keys.Concat(entity.NativeTags.Keys).Concat(AuraKeys(entity)).Distinct();
+#if SOURCE_ENGINE
+            // Existing recorded fingerprints included this counter only in Monster Hunt.
+            if (!includeDeathrattle && entity is Controller && !game.MonsterHunt)
+                keys = keys.Where(tag => tag != SabberStoneCore.Actions.CardClassRules.NonRogueHandEntries);
+#endif
+            var tags = keys.OrderBy(tag => (int)tag)
                 .Select(tag => new KeyValuePair<GameTag, int>(tag, entity[tag])).Where(pair => pair.Value != 0)
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
             text.Append(Value(new StateEntity(entity.Id, entity.Card?.Id,

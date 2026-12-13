@@ -12,11 +12,13 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -90,8 +92,26 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("GVG_035", new CardDef(new Power
 			{
-				DeathrattleTask = new MoveToDeck(EntityType.SOURCE)
-			}));
+				DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
+					if (g.HistoricalCardReplay)
+					{
+						new MoveToDeck(EntityType.SOURCE).Process(g, c, s, t, stack);
+						return;
+					}
+					if (c.BoardZone.IsFull) return;
+					var dormant = (Minion)Entity.FromCard(c, Cards.FromId("GVG_035"));
+					DormantRules.PrepareConditionalEntry(dormant);
+					Generic.SummonEntry(g, dormant, ((Minion)s).LastBoardPosition, s);
+				})
+			}) {
+				Configure = card => {
+					card.ConsumesHistory = true;
+					card.Dormant = new DormantDefinition(new SelfCondition(source =>
+						source.Game.HistoryFacts.Query.Deaths().Where(f => f.Sequence > DormantRules.SleepCheckpoint(source)
+							&& f.ControllerId == source.Controller.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST))
+							.Take(2).Count() == 2));
+				}
+			});
 
 			// ----------------------------------------- MINION - DRUID
 			// [GVG_080] Druid of the Fang - COST:5 [ATK:4/HP:4]
@@ -492,7 +512,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new ConditionTask(EntityType.SOURCE, SelfCondition.IsControllingRace(Race.MECHANICAL)),
-					new FlagTask(true, ComplexTask.DamageRandomTargets(4, EntityType.ENEMIES, 1)))
+					new FlagTask(true, new EnqueueTask(4, ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1))))
 			}));
 
 			// ------------------------------------------ MINION - MAGE
@@ -1541,8 +1561,8 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("GVG_056", new CardDef(new Power
 			{
-				// TODO Test: Iron Juggernaut_GVG_056
-				PowerTask = new AddCardTo("GVG_056t", EntityType.OP_DECK)
+				PowerTask = new AddCardTo("GVG_056t", EntityType.OP_DECK),
+				DeathrattleTask = new AddCardTo("GVG_056t", EntityType.OP_DECK)
 			}));
 
 			// --------------------------------------- MINION - WARRIOR
@@ -2170,6 +2190,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
+					EitherTurn = true,
 					SingleTask = new AddEnchantmentTask("GVG_076a", EntityType.SOURCE)
 				}
 			}));

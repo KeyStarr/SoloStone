@@ -28,7 +28,8 @@ internal static class LocationCardSetProof
             Case($"LastBoardPosition mixed={mixed}", () => DeathPosition(mixed));
             Case($"death slot mixed={mixed}", () => DeathSlot(mixed));
             Case($"merge append mixed={mixed}", () => AncientOne(mixed));
-            Case($"left/right and FreeSpace mixed={mixed}", () => Alanna(mixed));
+            foreach (int expensiveSpells in new[] { 3, 5 })
+                Case($"left/right and FreeSpace mixed={mixed} spells={expensiveSpells}", () => Alanna(mixed, expensiveSpells));
             Case($"fill board mixed={mixed}", () => FillBoard(mixed));
             Case($"adjacency mixed={mixed}", () => Adjacency(mixed));
             Case($"Herald placement mixed={mixed}", () => HeraldPlacement(mixed));
@@ -174,17 +175,20 @@ internal static class LocationCardSetProof
         Order(p, prefix.Append(ancient).ToArray());
     }
 
-    private static void Alanna(bool mixed)
+    private static void Alanna(bool mixed, int expensiveSpells)
     {
         var g = L.Game(); var p = g.Player1;
-        // Three recorded expensive spells; no random targets or summoned entities.
-        for (int i = 0; i < 3; i++) Play(p, "CS2_032");
+        // Record expensive spells without adding random targets or summoned entities.
+        for (int i = 0; i < expensiveSpells; i++) Play(p, "CS2_032");
         var prefix = Prefix(p, mixed);
         int free = p.BoardZone.FreeSpace - 1;
         var source = Play(p, "LOOT_535");
         var dragons = p.BoardZone.Where(m => m.Card.Id == "LOOT_535t").OrderBy(m => m.Id).ToArray();
-        L.Check(free == (mixed ? 4 : 5) && dragons.Length == 4, "FreeSpace preserves legacy paired summons");
-        Order(p, prefix.Concat(new IPlayable[] { dragons[0], dragons[2], source, dragons[3], dragons[1] }).ToArray());
+        L.Check(free == (mixed ? 4 : 5) && dragons.Length == Math.Min(expensiveSpells, free),
+            "Alanna summons one Dragon per qualifying spell up to the physical free space");
+        var left = dragons.Where((_, index) => index % 2 == 0);
+        var right = dragons.Where((_, index) => index % 2 != 0).Reverse();
+        Order(p, prefix.Concat(left).Append(source).Concat(right).ToArray());
     }
 
     private static void FillBoard(bool mixed)

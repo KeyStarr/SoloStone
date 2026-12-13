@@ -445,7 +445,8 @@ namespace SabberStoneCore.Model.Entities
 			Card heroPowerCard = power.Card;
             int powerId = power == Hero.HeroPower ? 0 : power.Id;
 			if (!power.IsExhausted && Actions.CostRules.CanPay(this, Actions.CostRules.Quote(this, power)) &&
-			    !HeroPowerDisabled && !power.IsPassiveHeroPower && Actions.ImbueRules.CanPlay(this, heroPowerCard))
+			    !HeroPowerDisabled && !power.IsPassiveHeroPower && power.TemporalLoopAvailable &&
+			    Actions.ImbueRules.CanPlay(this, heroPowerCard))
 			{
 				if (heroPowerCard.ChooseOne)
 				{

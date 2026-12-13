@@ -13,6 +13,7 @@
 #endregion
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
@@ -344,9 +345,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_578", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new GetGameTagTask(GameTag.ATK, EntityType.HERO),
-					new DamageNumberTask(EntityType.TARGET))
+				PowerTask = new CustomTask((game, controller, source, target, stack) =>
+				{
+					int amount = SpellDamageRules.Amount((IPlayable)source, controller.Hero.AttackDamage);
+					new DamageTask(amount, EntityType.TARGET).Process(game, controller, source, target, stack);
+				})
 			}));
 
 			// ------------------------------------------ SPELL - DRUID
@@ -1051,7 +1054,10 @@ namespace SabberStoneCore.CardSets.Standard
 				Trigger = new Trigger(TriggerType.ATTACK)
 				{
 					Condition = SelfCondition.IsProposedDefender(CardType.MINION),
-					SingleTask = ComplexTask.Secret(new SummonTask("EX1_554t", 3))
+					SingleTask = ComplexTask.Create(
+						new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+						new FlagTask(true, ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
+							new SummonTask("EX1_554t", System.Math.Min(3, c.BoardZone.FreeSpace)).Process(g, c, s, t, stack)))))
 				}
 			}));
 
@@ -1059,7 +1065,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// [EX1_609] Snipe - COST:2
 			// - Fac: neutral, Set: expert1, Rarity: common
 			// --------------------------------------------------------
-			// Text: <b>Secret:</b> After your opponent plays a minion, deal $4 damage to it. @spelldmg
+			// Text: <b>Secret:</b> After your opponent plays a minion, deal $6 damage to it. @spelldmg
 			// --------------------------------------------------------
 			// GameTag:
 			// - SECRET = 1
@@ -1071,7 +1077,7 @@ namespace SabberStoneCore.CardSets.Standard
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
 						new FlagTask(true, ComplexTask.Secret(
-							new DamageTask(4, EntityType.TARGET, true))))
+							new DamageTask(6, EntityType.TARGET, true))))
 				}
 			}));
 
@@ -1313,7 +1319,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_608", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1))
+				Aura = new Aura(AuraType.HAND, Cost.Effect(EffectOperator.SUB_TO_ONE, 1))
 				{
 					Condition = SelfCondition.IsSpell
 				}
@@ -2161,12 +2167,15 @@ namespace SabberStoneCore.CardSets.Standard
 			// PlayReq:
 			// - REQ_NUM_MINION_SLOTS = 1
 			// --------------------------------------------------------
-			cards.Add("EX1_345", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
+		cards.Add("EX1_345", new CardDef(new[] { "EX1_345t" }, new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
-				// TODO: When No minions exist
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.OP_DECK),
 					new FilterStackTask(SelfCondition.IsMinion),
+					new CustomTask((game, owner, source, target, stack) => {
+						if (stack.Playables.Count == 0 && !owner.BoardZone.IsFull)
+							new SummonTask("EX1_345t").Process(game, owner, source, target, stack);
+					}),
 					new RandomTask(1, EntityType.STACK),
 					new CopyTask(EntityType.STACK, Zone.PLAY)),
 			}));
@@ -3191,7 +3200,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// [EX1_320] Bane of Doom - COST:5
 			// - Fac: neutral, Set: expert1, Rarity: epic
 			// --------------------------------------------------------
-			// Text: Deal $2 damage to_a character. If that kills it, summon a random Demon. @spelldmg
+			// Text: Deal $3 damage to_a character. If that kills it, summon a random Demon. @spelldmg
 			// --------------------------------------------------------
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
@@ -3199,7 +3208,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_320", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(2, EntityType.TARGET),
+					new DamageTask(3, EntityType.TARGET, true),
 					new ConditionTask(EntityType.TARGET, SelfCondition.IsDead),
 					new FlagTask(true, ComplexTask.SummonRandomMinion(GameTag.CARDRACE, (int)Race.DEMON)))
 			}));
@@ -3221,7 +3230,7 @@ namespace SabberStoneCore.CardSets.Standard
 						RelaCondition.IsFriendly,
 						RelaCondition.IsOther(SelfCondition.IsRace(Race.DEMON))),
 					new FlagTask(true, new AddEnchantmentTask("EX1_596e", EntityType.TARGET)),
-					new FlagTask(false, new DamageTask(2, EntityType.TARGET)))
+					new FlagTask(false, new DamageTask(2, EntityType.TARGET, true)))
 			}));
 
 		}
@@ -3531,7 +3540,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_607", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(1, EntityType.TARGET),
+					new DamageTask(1, EntityType.TARGET, true),
 					new AddEnchantmentTask("EX1_607e", EntityType.TARGET))
 			}));
 
@@ -4530,17 +4539,26 @@ namespace SabberStoneCore.CardSets.Standard
 			// GameTag:
 			// - BATTLECRY = 1
 			// --------------------------------------------------------
-			cards.Add("EX1_085", new CardDef(new Power
+			var legacyMindControlTech = ComplexTask.Create(
+				new IncludeTask(EntityType.OP_MINIONS),
+				new ConditionTask(EntityType.SOURCE, new SelfCondition(LegacyPoweredUpRules.FourEnemyMinions)),
+				new FlagTask(false, new FuncPlayablesTask(p => new List<IPlayable>())),
+				new RandomTask(1, EntityType.STACK),
+				new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardFull),
+				new FlagTask(false, new ControlTask(EntityType.STACK)),
+				new FlagTask(true, new DestroyTask(EntityType.STACK)));
+			var stealMinion = new ControlTask(EntityType.TARGET);
+			cards.Add("EX1_085", new CardDef(new Dictionary<PlayReq, int>() {
+				{ PlayReq.REQ_TARGET_IF_AVAILABLE, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 }
+			}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.OP_MINIONS),
-					new ConditionTask(EntityType.SOURCE, new SelfCondition(LegacyPoweredUpRules.FourEnemyMinions)),
-					new FlagTask(false, new FuncPlayablesTask(p => new List<IPlayable>())),
-					new RandomTask(1, EntityType.STACK),
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardFull),
-					new FlagTask(false, new ControlTask(EntityType.STACK)),
-					new FlagTask(true, new DestroyTask(EntityType.STACK)))
-			}));
+				PowerTask = new CustomTask((g, c, s, t, stack) => {
+					if (g.HistoricalCardReplay) legacyMindControlTech.Process(g, c, s, t, stack);
+					else if (t is Minion && !c.BoardZone.IsFull && c.Opponent.BoardZone.CountExceptUntouchables >= 4)
+						stealMinion.Process(g, c, s, t, stack);
+				})
+			}) { Configure = card => card.TargetingAvailabilityPredicate = (c, _) =>
+				!c.Game.HistoricalCardReplay && c.BoardZone.FreeSpace > 1 && c.Opponent.BoardZone.CountExceptUntouchables >= 4 });
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [EX1_089] Arcane Golem - COST:3 [ATK:4/HP:4]
@@ -4668,7 +4686,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_103", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.MINIONS),
+					new IncludeTask(EntityType.MINIONS_NOSOURCE),
 					new FilterStackTask(SelfCondition.IsRace(Race.MURLOC)),
 					new AddEnchantmentTask("EX1_103e", EntityType.STACK))
 			}));
@@ -5177,7 +5195,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_586", new CardDef(new Power
 			{
-				Aura = new AdaptiveCostEffect(p => p.Controller.BoardZone.Count + p.Controller.Opponent.BoardZone.Count)
+				Aura = new AdaptiveCostEffect(p => p.Controller.BoardZone.CountExceptUntouchables + p.Controller.Opponent.BoardZone.CountExceptUntouchables)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

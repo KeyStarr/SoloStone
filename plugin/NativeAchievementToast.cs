@@ -87,8 +87,8 @@ internal static class NativeAchievementToast
             step.PresentDeferred(profile, pending, () => { }, () => retryAt = Time.realtimeSinceStartup + 2f);
             return;
         }
-        if (!NativeUIProbe.AchievementToastContextReady
-            || !(profile?.PendingNonMatchAchievementNotice is LocalAchievementGrantReceipt notice)) return;
+        if (profile?.PendingNonMatchAchievementNoticeId == null || !NativeUIProbe.AchievementToastContextReady
+            || !(profile.PendingNonMatchAchievementNotice is LocalAchievementGrantReceipt notice)) return;
         string expectedId = notice.AchievementId;
         step.PresentNotice(profile, expectedId, notice, () => {
             try
@@ -170,7 +170,7 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
     private Action loadFailed;
     private Action completed, failed;
     private LocalProfile ownerProfile;
-    private string ownerMatch;
+    private string ownerMatch, ownerFeat;
     private bool notice;
     private string operation = "idle", components = "none", sound = "none";
     private float queuedAt, readyAt, shownAt, hiddenAt;
@@ -200,26 +200,32 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
     public void Present(LocalResultsReceipt receipt, Action done, Action failure)
     {
         if (receipt == null) throw new ArgumentNullException(nameof(receipt));
-        LocalProfile profile = NativeUIProbe.RewardProfile;
-        if (profile != null && !profile.HasPendingAchievementToast(receipt.MatchId)) { done(); return; }
-        Start("match:" + receipt.MatchId, receipt.AchievementGrants, done, failure,
-            profile, receipt.MatchId, false);
+        PresentNext(NativeUIProbe.RewardProfile, receipt.MatchId, false, done, failure);
     }
 
     internal void PresentDeferred(LocalProfile profile, LocalMatchRecord match, Action done, Action failure) =>
-        Start("deferred:" + match.Id, match.AchievementGrants, done, failure, profile, match.Id, true);
+        PresentNext(profile, match.Id, true, done, failure);
+
+    private void PresentNext(LocalProfile profile, string match, bool deferred, Action done, Action failure)
+    {
+        if (profile == null || !ReferenceEquals(profile, NativeUIProbe.RewardProfile)) { failure(); return; }
+        var grant = profile.NextAchievementToast(match);
+        if (grant == null) { done(); return; }
+        Start((deferred ? "deferred:" : "match:") + match + ":" + grant.AchievementId, grant,
+            () => PresentNext(profile, match, deferred, done, failure), failure, profile, match, deferred);
+    }
 
     internal void PresentNotice(LocalProfile profile, string id, LocalAchievementGrantReceipt grant, Action done, Action failure) =>
-        Start("notice:" + id, new[] { grant }, done, failure,
+        Start("notice:" + id, grant, done, failure,
             profile ?? throw new ArgumentNullException(nameof(profile)), null, true);
 
-    private void Start(string id, IEnumerable<LocalAchievementGrantReceipt> grants, Action done, Action failure,
+    private void Start(string id, LocalAchievementGrantReceipt grant, Action done, Action failure,
         LocalProfile owner, string match, bool isNotice)
     {
         if (done == null || failure == null) throw new ArgumentNullException(done == null ? nameof(done) : nameof(failure));
         if (Active) Retire();
-        var presentation = LocalAchievementPresentation.Build(grants);
-        if (presentation.Count == 0) { done(); return; }
+        var presentation = LocalAchievementPresentation.Build(new[] { grant });
+        ownerFeat = grant.AchievementId;
         operation = id; completed = done; failed = failure;
         ownerProfile = owner ?? throw new InvalidOperationException("Achievement toast profile missing.");
         ownerMatch = match; notice = isNotice;
@@ -258,7 +264,9 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
                 ?? throw new InvalidOperationException("Achievement toast caption missing.");
             var sentinel = toast.gameObject.AddComponent<NativeAchievementToastSentinel>();
             sentinel.Owner = this; sentinel.Token = expectedToken; sentinel.Expected = toast;
-            InspectOwnedSubtree(toast.gameObject);
+            // Optional audio diagnostics must never prevent an unlock from appearing.
+            try { InspectOwnedSubtree(toast.gameObject); }
+            catch (Exception error) { log?.LogWarning("NATIVE_ACHIEVEMENT_DIAGNOSTIC " + error.Message); }
             toast.Initialize(new AchievementDataModel {
                 Name = presentation.Caption, Tier = 1, NextTierID = 0,
                 Status = (AchievementManager.AchievementStatus)2,
@@ -305,7 +313,8 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
             {
                 if (!ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile))
                     throw new InvalidOperationException("Achievement toast profile changed before acknowledgement.");
-                ownerProfile.AcknowledgeAchievementToast(ownerMatch);
+                if (!ownerProfile.AcknowledgeAchievementToast(ownerMatch, ownerFeat))
+                    throw new InvalidOperationException("Achievement toast no longer matches the queued feat.");
                 log?.LogInfo("NATIVE_ACHIEVEMENT_ACK match=" + ownerMatch);
             }
             catch (Exception error)
@@ -356,7 +365,7 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
     // that callback never fired, so gating on it treated every toast as unseen and replayed it.
     private void ObserveCaptionHold()
     {
-        if (!CaptionReady()) { captionReadyAt = -1f; return; }
+        if (!Application.isFocused || Time.timeScale <= 0f || !CaptionReady()) { captionReadyAt = -1f; return; }
         if (captionReadyAt < 0) captionReadyAt = Time.realtimeSinceStartup;
         if (VisibleObserved || Time.realtimeSinceStartup - captionReadyAt < 0.5f) return;
         VisibleObserved = true;
@@ -492,7 +501,7 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
         try { if (ownedWidget != null && ready != null) ownedWidget.RemoveReadyListener(ready); } catch { }
         widget = null; toast = null; caption = null; captionRenderer = null; shown = false; ready = null; loadFailed = null;
         completed = failed = null;
-        ownerProfile = null; ownerMatch = null; notice = false;
+        ownerProfile = null; ownerMatch = ownerFeat = null; notice = false;
         ownedAudioSources.Clear(); ownedSpellAudio.Clear(); ownedVisualControllers.Clear();
         spellDepth = stateSoundDepth = 0; stateSoundCause = "none";
     }

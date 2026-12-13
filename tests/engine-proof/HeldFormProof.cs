@@ -111,13 +111,13 @@ internal static class HeldFormProof
             g = HeraldProof.New(CardClass.ROGUE); p = g.Player1;
             var mirrex = Generic.ChangeEntityBlock(p, Add(p, source), Cards.FromId("DINO_407"), removeEnchantments);
             var demise = Generic.ChangeEntityBlock(p, Add(p, source), Cards.FromId("CORE_RLK_567"), removeEnchantments);
-            var rng = g.Random.Clone(); rng.Next(11);
+            var rng = g.Random.Clone();
             var previous = Add(p, source);
             previous[GameTag.TAG_SCRIPT_DATA_NUM_1] = 15; previous[GameTag.TAG_SCRIPT_DATA_NUM_2] = 99;
             var informant = Generic.ChangeEntityBlock(p, previous, Cards.FromId("CATA_614"), removeEnchantments);
-            Core2026Proof.Check(informant[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0 && informant[GameTag.TAG_SCRIPT_DATA_NUM_2] == 0 &&
+            Core2026Proof.Check(informant[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0 && informant[GameTag.TAG_SCRIPT_DATA_NUM_2] == 0 &&
                 g.Random.CaptureState().Equals(rng.CaptureState()),
-                "ordinary same/cross-type transforms initialize selected class exactly once");
+                "ordinary same/cross-type transforms reset to the your-class state without rolling (#520)");
             Play(g, p, "GAME_005");
             Core2026Proof.Check(g.IdEntityDic[demise.Id].Card.Id == "GAME_005", "ordinary transforms initialize Shadow of Demise");
             End(g); Play(g, p.Opponent, "CS2_200");

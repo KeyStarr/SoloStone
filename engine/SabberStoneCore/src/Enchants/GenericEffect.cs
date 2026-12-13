@@ -335,6 +335,8 @@ namespace SabberStoneCore.Enchants
 
 		public override void ApplyAura(Playable entity, EffectOperator @operator, int value)
 		{
+			if (@operator == EffectOperator.SUB_TO_ONE && entity.Game.HistoricalCardReplay)
+				@operator = EffectOperator.SUB;
 			Playable.CostManager costManager = entity._costManager;
 			if (costManager == null)
 			{
@@ -356,6 +358,8 @@ namespace SabberStoneCore.Enchants
 
 		public override void RemoveAura(Playable entity, EffectOperator @operator, int value)
 		{
+			if (@operator == EffectOperator.SUB_TO_ONE && entity.Game.HistoricalCardReplay)
+				@operator = EffectOperator.SUB;
 			entity._costManager?.RemoveCostAura(@operator, value);
 		}
 	}

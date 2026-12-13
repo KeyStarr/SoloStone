@@ -316,6 +316,8 @@ public sealed class LocalProfileData
     // Separate optional ledger keeps V18 saves readable by builds whose achievement catalog predates these feats.
     public List<LocalDungeonRunFeatUnlock> DungeonRunFeatUnlocks = new List<LocalDungeonRunFeatUnlock>();
     public bool ShouldSerializeDungeonRunFeatUnlocks() => DungeonRunFeatUnlocks?.Count > 0;
+    public List<LocalMonsterHuntFeatUnlock> MonsterHuntFeatUnlocks = new List<LocalMonsterHuntFeatUnlock>();
+    public bool ShouldSerializeMonsterHuntFeatUnlocks() => MonsterHuntFeatUnlocks?.Count > 0;
     public List<string> PendingAchievementToastMatchIds = new List<string>();
     [XmlIgnore] public bool PendingAchievementToastMatchIdsSpecified;
     public LocalCardTokens CardTokens = new LocalCardTokens();
@@ -411,6 +413,14 @@ public sealed class LocalRunSlot
     // clears the marker and leaves the run as it was (same boss, same Health, same deck).
     public string FightId;
     public bool ShouldSerializeFightId() => FightId != null;
+    public string BonusFightId;
+    public bool ShouldSerializeBonusFightId() => BonusFightId != null;
+    public bool BonusDefeated;
+    public bool ShouldSerializeBonusDefeated() => BonusDefeated;
+    public bool BonusDebugWin;
+    public bool ShouldSerializeBonusDebugWin() => BonusDebugWin;
+    public List<string> UnlockedTreasures = new List<string>();
+    public bool ShouldSerializeUnlockedTreasures() => UnlockedTreasures != null && UnlockedTreasures.Count != 0;
     public List<LocalRunClassWins> Wins = new List<LocalRunClassWins>();
     public List<LocalRunFlag> ClientFlags = new List<LocalRunFlag>();
     // End-of-run rewards this mode paid (#27): one immutable receipt per finished run that defeated at least one boss,
@@ -586,7 +596,8 @@ public sealed partial class LocalProfile : IDisposable
     private const int ClassicMigrationVersion = 16;
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
     // V19: Classic play preferences and match modes are unreadable by the V18 release.
-    private const int CurrentVersion = 19;
+    // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), which the V19 release rejects on load.
+    private const int CurrentVersion = 20;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -595,16 +606,21 @@ public sealed partial class LocalProfile : IDisposable
     public const int MaximumCustomDecks = 100;
     internal static string PersonalDeckLimitMessage => "The personal deck limit is " + MaximumCustomDecks + ".";
 
-    // Hideable: a Core starter loaner (LocalDecks.PlayerCoreStarterDecks); builds without the source engine list none, so
-    // they accept the starter id shape only and never lose a save that hid starters.
+    // Hideable: a Core or Classic starter loaner; builds without the source engine list none, so they accept the
+    // starter id shapes only and never lose a save that hid starters.
     internal const string StarterLoanerPrefix = "player-core-";
+    internal const string ClassicStarterLoanerPrefix = "classic-";
     internal static bool IsHideableLoaner(string key) => key != null && (LocalDecks.PlayerCoreStarterDecks.Count != 0
         ? LocalDecks.PlayerCoreStarterDecks.Any(deck => deck.Id == key)
+            || LocalDecks.ClassicStarters.Any(deck => deck.Id == key)
         : IsStarterLoanerShape(key));
-    // Stored hides keep the shape check only: a later build that renames or drops a starter must not make the save
-    // unloadable; an id with no current deck simply hides nothing.
+    // Stored hides keep the shape check only: a later build that renames or drops a starter (or runs with Classic
+    // disabled) must not make the save unloadable; an id with no current deck simply hides nothing.
     private static bool IsStarterLoanerShape(string key) =>
-        key != null && key.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal) && key.Length <= 64 && ValidName(key, 64);
+        key != null
+        && (key.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal)
+            || key.StartsWith(ClassicStarterLoanerPrefix, StringComparison.Ordinal))
+        && key.Length <= 64 && ValidName(key, 64);
     public IReadOnlyList<string> HiddenLoaners => data.HiddenLoaners.ToArray();
     public bool IsLoanerHidden(string key) => key != null && data.HiddenLoaners.Contains(key);
     // Match-derived XP always reads the receipt, including replay and history reconciliation.
@@ -635,7 +651,7 @@ public sealed partial class LocalProfile : IDisposable
         return true;
     }
 
-    // Native tray delete of a starter: hide it for this save. Idempotent; refuses anything but a Core starter.
+    // Native tray delete of a starter: hide it for this save. Idempotent; refuses anything but a Core or Classic starter.
     public bool HideLoaner(string key)
     {
         if (!IsHideableLoaner(key)) throw new InvalidOperationException("Only starter decks can be hidden.");
@@ -754,7 +770,9 @@ public sealed partial class LocalProfile : IDisposable
     public string Rank => RankName(Stars);
     public LocalAchievementState Achievements => Copy(data.Achievements);
     internal LocalProfileData FeatsSnapshot() => Snapshot();
-    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+    public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
+        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id
+        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -768,7 +786,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -854,7 +872,7 @@ public sealed partial class LocalProfile : IDisposable
                     if (TryCalibrateLadder(next)) Commit(next);
                 }
                 ApplyMilestoneCatchUp();
-                BackfillDungeonRunFeats();
+                BackfillRunFeats();
             }
         }
         catch { lease.Dispose(); throw; }
@@ -1134,7 +1152,7 @@ public sealed partial class LocalProfile : IDisposable
         {
             // A run fight a quit or crash interrupted is fought again: only the marker clears; the run stays as it was.
             var replay = Snapshot();
-            foreach (var slot in replay.Runs) slot.FightId = null;
+            foreach (var slot in replay.Runs) { slot.FightId = null; slot.BonusFightId = null; }
             Commit(replay);
         }
         if (data.Pending == null) return;
@@ -2136,7 +2154,9 @@ public sealed partial class LocalProfile : IDisposable
         },
         Achievements = Copy(data.Achievements), PendingNonMatchAchievementNoticeId = data.PendingNonMatchAchievementNoticeId,
         DungeonRunFeatUnlocks = data.DungeonRunFeatUnlocks.Select(row => new LocalDungeonRunFeatUnlock {
-            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown }).ToList(),
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        MonsterHuntFeatUnlocks = data.MonsterHuntFeatUnlocks.Select(row => new LocalMonsterHuntFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(data).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(data.CardTokens), DeckKits = data.DeckKits.Select(Copy).ToList(), Trophies = data.Trophies.Select(Copy).ToList(),
         LegendDeck = Copy(data.LegendDeck), MilestoneCatchUp = Copy(data.MilestoneCatchUp), Welcome = Copy(data.Welcome),
@@ -2326,7 +2346,7 @@ public sealed partial class LocalProfile : IDisposable
             throw new InvalidOperationException("Invalid deck format.");
     }
 
-    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null);
+    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null);
 
     private static readonly string[] RunStatuses = { "Active", "Won", "Lost", "Retired" };
     private static readonly string[] RunTerminalStatuses = { "Won", "Lost", "Retired" };
@@ -2348,19 +2368,22 @@ public sealed partial class LocalProfile : IDisposable
         Require(profile.Runs != null && profile.Runs.All(slot => slot != null), "slots");
         Require(profile.Runs.Select(slot => slot.Definition).Distinct(StringComparer.Ordinal).Count() == profile.Runs.Count, "one slot per run mode");
         Require(!(profile.Pending != null && RunFightUnderway(profile)), "a ladder match and a run fight at once");
-        Require(profile.Runs.Count(slot => slot.FightId != null) <= 1, "two run fights at once");
+        Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0)) <= 1, "two run fights at once");
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
+            Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
+            Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
+            Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
             Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0 && w.Runs <= w.Bosses
                     && w.DebugRuns >= 0 && w.DebugRuns <= w.Runs)
                 && slot.Wins.Select(w => w.Class).Distinct(StringComparer.Ordinal).Count() == slot.Wins.Count, slot.Definition + " wins");
             Require(slot.ClientFlags != null && slot.ClientFlags.All(f => f != null && f.Subkey > 0 && f.Values != null && f.Values.Count <= 512)
                 && slot.ClientFlags.Select(f => f.Subkey).Distinct().Count() == slot.ClientFlags.Count, slot.Definition + " client flags");
-            // A granted card back needs a won run behind it (which classes, the run definition says) and is owned.
+            // A granted card back needs a won run or defeated bonus challenge behind it and is owned.
             Require(slot.CardBacks != null && slot.UnshownCardBacks != null && slot.CardBacks.All(id => id > 0)
                 && slot.CardBacks.Distinct().Count() == slot.CardBacks.Count && slot.UnshownCardBacks.Distinct().Count() == slot.UnshownCardBacks.Count
-                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0))
+                && slot.UnshownCardBacks.All(slot.CardBacks.Contains) && (slot.CardBacks.Count == 0 || slot.Wins.Any(w => w.Runs > 0) || slot.BonusDefeated)
                 && slot.CardBacks.All(profile.OwnedCardBacks.Contains), slot.Definition + " card backs");
             // Paid run rewards are receipts, like the Arena ones: shape and bounds only. Amounts, pack types, table version
             // and pace are the history of their day, so a retuned table, a changed pool or a changed pace never makes a
@@ -2914,6 +2937,8 @@ public sealed partial class LocalProfile : IDisposable
     };
     private static LocalRunSlot Copy(LocalRunSlot slot) => slot == null ? null : new LocalRunSlot {
         Definition = slot.Definition, Run = Copy(slot.Run), FightId = slot.FightId,
+        BonusFightId = slot.BonusFightId, BonusDefeated = slot.BonusDefeated, BonusDebugWin = slot.BonusDebugWin,
+        UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList(),
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
         ClientFlags = (slot.ClientFlags ?? new List<LocalRunFlag>()).Select(f => f == null ? null : new LocalRunFlag { Subkey = f.Subkey, Values = f.Values?.ToList() }).ToList(),
         RunRewards = (slot.RunRewards ?? new List<LocalRunRewardReceipt>()).Select(Copy).ToList(),
