@@ -13004,17 +13004,17 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Highlander Warrior packed with Rokara, Dr. Boom, both Renos, Zephrys, Ancient Shieldbearer, and endless Armor removal.",
+      "preview": "40-HP Highlander Warrior with both Renos, Shieldmaiden, and plenty of Armor and removal. Rokara and Dr. Boom close out long games.",
       "guide": {
-        "strategy": "Outlast aggro with Armor, Warpath, and Reno Jackson. Disrupt combo decks with Dirty Rat and Mutanus the Devourer, stack Armor with Ancient Shieldbearer, and close with Rokara or Dr. Boom.",
+        "strategy": "Outlast aggro with Armor, Warpath, and Reno Jackson. Disrupt combo decks with Dirty Rat and Mutanus the Devourer, gain 5 Armor with Shieldmaiden, and close with Rokara or Dr. Boom.",
         "strategyCards": [
           "AV_202",
           "BOT_238",
           "WW_0700",
-          "OG_301",
+          "GVG_053",
           "GIL_654"
         ],
-        "mulligan": "Keep Town Crier, Shield Block, Zephrys the Great the Great, and Death's Bite to control the early game.",
+        "mulligan": "Keep Town Crier, Shield Block, Zephrys the Great, and Death's Bite to control the early game.",
         "keepCards": [
           "GIL_580",
           "ULD_003",
@@ -13143,7 +13143,7 @@
           "count": 1
         },
         {
-          "id": "OG_301",
+          "id": "GVG_053",
           "count": 1
         },
         {

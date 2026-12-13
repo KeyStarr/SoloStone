@@ -45,14 +45,11 @@ namespace SabberStoneCore.Actions
             return power;
         }
 
-        internal static void ActivatePassive(HeroPower power)
+        private static void ActivatePowerTrigger(HeroPower power)
         {
-            if (power?.Card.Id == "JAIL_EVENT_101hp") {
-                if (power.ActivatedTrigger == null) power.Power?.Trigger?.Activate(power);
-                return;
-            }
-            if (power?.Card.Id != "BE_004p" || power.ActivatedTrigger != null || power.Power?.Trigger == null) return;
+            if (power.ActivatedTrigger != null || power.Power?.Trigger == null) return;
             power.Power.Trigger.Activate(power);
+            if (power.Card.Id != "BE_004p") return;
             var controller = power.Controller;
             var assembled = Cards.FromAssetId(power.Card[AssembleRules.FirstHalf]);
             if (assembled.CantBeTargetedBySpells || assembled.DivineShield) {
@@ -78,9 +75,8 @@ namespace SabberStoneCore.Actions
             // An inactive clone's zone assignment must not detach or refresh the live power.
             if (power == null || power.Controller.Hero?.HeroPower != power) return;
             power.RevokeExtraUse();
-            if (power.Card.Id == "JAIL_EVENT_101hp") { power.ActivatedTrigger?.Remove(); return; }
-            if (power.Card.Id != "BE_004p") return;
             power.ActivatedTrigger?.Remove();
+            if (power.Card.Id != "BE_004p") return;
             power.OngoingEffect?.Remove();
             foreach (var actor in power.Controller.Hero.AppliedEnchantments?.Where(e => e.Creator?.Id == power.Id
                 && e.Card.Id == "BE_044e").ToArray() ?? Array.Empty<Enchantment>()) {
@@ -119,7 +115,7 @@ namespace SabberStoneCore.Actions
 
         public static void EnrollPowerAuras(Controller c, HeroPower power)
         {
-            ActivatePassive(power);
+            ActivatePowerTrigger(power);
             foreach (var aura in c.Game.Auras.OfType<Aura>().Where(a =>
                 a.Type == AuraType.HEROPOWER && a.Owner.Controller == c ||
                 a.Type == AuraType.OP_HEROPOWER && a.Owner.Controller.Opponent == c).ToArray())

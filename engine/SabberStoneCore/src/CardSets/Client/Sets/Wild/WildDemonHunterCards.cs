@@ -198,10 +198,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 [GameTag.CREATOR] = source.Id,
                 [GameTag.TAG_SCRIPT_DATA_ENT_1] = originalId
             });
-            current.ActivatedTrigger?.Remove();
             c.SetasideZone.Add(current);
             c.Hero.HeroPower = blast;
-            blast.Power.Trigger.Activate(blast);
             BasicHeroPowerRules.EnrollPowerAuras(c, blast);
         }
 
@@ -234,15 +232,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             else if (game.IdEntityDic.TryGetValue(blast[GameTag.TAG_SCRIPT_DATA_ENT_1], out var saved)
                 && saved is HeroPower original && original.Zone == c.SetasideZone)
             {
-                blast.ActivatedTrigger?.Remove();
                 c.SetasideZone.Add(blast);
                 c.SetasideZone.Remove(original);
                 original[GameTag.ZONE] = (int)Zone.PLAY;
                 original.IsExhausted = false;
                 c.Hero.HeroPower = original;
-                original.ActivatedTrigger?.Remove();
                 BasicHeroPowerRules.EnrollPowerAuras(c, original);
-                if (original.ActivatedTrigger == null) HeroSwapRules.ActivateHeroPowerTrigger(c.Hero);
                 game.AuraUpdate();
             }
         }

@@ -902,7 +902,7 @@ namespace SabberStoneCore.Tasks
 				c.SetasideZone.Add(currentPower);
 				HeroPower nextPower = (HeroPower)Entity.FromCard(in c, Cards.FromId(nextId));
 				c.Hero.HeroPower = nextPower;
-				nextPower.Power?.Trigger?.Activate(nextPower);
+				BasicHeroPowerRules.EnrollPowerAuras(c, nextPower);
 
 				return 0;
 			});
@@ -1230,6 +1230,7 @@ namespace SabberStoneCore.Tasks
 					});
 				controller.SetasideZone.Add(controller.Hero.HeroPower);
 				controller.Hero.HeroPower = heroPower;
+				BasicHeroPowerRules.EnrollPowerAuras(controller, heroPower);
 
 				var renouncePool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
 				var cards = (renouncePool.Legacy ? Cards.FormatTypeClassCards(game.FormatType)[randClass].Where(p => p.Class == randClass && !p.IsQuest)

@@ -17,8 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 {
     internal static class WildModernIconsCards
     {
-        private const GameTag StartedWithoutDuplicates = (GameTag)32605;
-        private const GameTag Manathirst = (GameTag)2498;
         private const int ShadowSchool = 6;
 
         internal static readonly string[] CollectibleIds = new[]
@@ -85,9 +83,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(103471, "WW_0700", card =>
             {
                 card.PoweredUpWhen(IsHighlanderReady);
+                HeroSwapRules.DeclareInitialPower(card, g => Cards.FromId(Pick(g, RenoBullets)));
                 Hero(card, 103472, new CustomTask((g, c, s, t, stack) =>
                 {
-                    if (StartedHighlander(c))
+                    if (c.StartedWithoutDuplicates)
                         foreach (var minion in c.Opponent.BoardZone.Interactable)
                             Generic.RemoveMinionFromGame(minion);
                 }));
@@ -153,8 +152,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }
         }
 
-        private static bool IsHighlanderReady(IPlayable source) => StartedHighlander(source.Controller);
-        private static bool StartedHighlander(Controller controller) => !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+        private static bool IsHighlanderReady(IPlayable source) => source.Controller.StartedWithoutDuplicates;
 
         private static void Hero(Card card, int powerDbfId, ISimpleTask task)
         {
@@ -300,9 +298,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 return;
             }
             var next = Pick(g, RenoBullets.Where(id => !s.Card.IsSameCardAs(Cards.FromId(id))).ToArray());
-            ((HeroPower)s).ActivatedTrigger?.Remove();
             new ReplaceHeroPower(Cards.FromId(next)).Process(g, c, s, null, stack);
-            HeroSwapRules.ActivateHeroPowerTrigger(c.Hero);
         }
 
         private static readonly string[] RenoBullets = new[]
@@ -326,37 +322,28 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Generic.RemoveMinionFromGame(minion);
         }
 
-        private static bool HasManathirst(IPlayable source) => source.Controller.BaseMana >= source.Card[Manathirst];
-
         private static void AstalorBloodsworn(Card card)
         {
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { [PlayReq.REQ_TARGET_IF_AVAILABLE] = 0 });
-            card.TargetingAvailabilityPredicate += (controller, definition) => controller.BaseMana >= definition[Manathirst];
-            card.PoweredUpWhen(HasManathirst);
-            SetPower(card, ComplexTask.Create(
-                new AddCardTo("RLK_222t1", EntityType.HAND), new CustomTask((g, c, s, t, stack) =>
-                {
-                    if (HasManathirst((IPlayable)s) && t is ICharacter target)
-                        Generic.DamageCharFunc((IPlayable)s, target, 2, false);
-                })));
+            card.TargetingAvailabilityPredicate += ManathirstRules.Active;
+            card.PoweredUpWhen(ManathirstRules.Active);
+            SetPower(card, new AddCardTo("RLK_222t1", EntityType.HAND));
+            ManathirstRules.Declare(card, new DamageTask(2, EntityType.TARGET));
         }
 
         private static void AstalorProtector(Card card)
         {
-            card.PoweredUpWhen(HasManathirst);
-            SetPower(card, ComplexTask.Create(
-                new AddCardTo("RLK_222t2", EntityType.HAND), new CustomTask((g, c, s, t, stack) =>
-                {
-                    if (HasManathirst((IPlayable)s)) c.Hero.GainArmor((IPlayable)s, 5);
-                })));
+            card.PoweredUpWhen(ManathirstRules.Active);
+            SetPower(card, new AddCardTo("RLK_222t2", EntityType.HAND));
+            ManathirstRules.Declare(card, new ArmorTask(5));
         }
 
         private static void AstalorFlamebringer(Card card)
         {
             var hit = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1);
-            card.PoweredUpWhen(HasManathirst);
+            card.PoweredUpWhen(ManathirstRules.Active);
             SetPower(card, new CustomTask((g, c, s, t, stack) =>
-                SplitHits.Inline(g, c, s, HasManathirst((IPlayable)s) ? 14 : 7, hit, deathProcessing: false)));
+                SplitHits.Inline(g, c, s, ManathirstRules.Active((IPlayable)s) ? 14 : 7, hit, deathProcessing: false)));
         }
 
         private static void DevourMinion(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
@@ -411,8 +398,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         private static void Darkglare(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
         {
             var history = g.HistoryFacts.Query;
-            if (c.Hero.DamageTakenThisTurn > 0 ||
-                history.Damage(history.ThisTurn).Any(f => f.VictimId == c.Hero.Id && f.Amount > 0))
+            if (history.HeroTookDamage(c.Id, history.ThisTurn))
                 c.UsedMana = Math.Max(0, c.UsedMana - 3);
         }
 

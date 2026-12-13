@@ -15,6 +15,9 @@ internal static class WildGreatestHitsProof
         Guff();
         Benedictus();
         Astalor();
+        BrannAstalor();
+        Darkglare();
+        CopiedRenoPowers();
         DeathKnightCards();
         DemonHunterCards();
         HeroCardMechanics();
@@ -110,6 +113,30 @@ internal static class WildGreatestHitsProof
         dormant[GameTag.UNTOUCHABLE] = 1;
         Core2026Proof.Summon(player, "CS2_182");
         Check(egg.HasDeathrattle, "Reno's removal target has a Deathrattle");
+        // Even when both decks are singleton, a fair projection can retain only the actor's eligibility.
+        var both = game.CloneExact();
+        both.Player2.DeckCards.Clear();
+        both.Player2.DeckCards.AddRange(deck);
+        var view = FairBotState.Create(both, player.PlayerId, 73, DeckStyle.Control);
+        var masked = view.FingerprintGame;
+        Check(masked.Player1.DeckCards.Concat(masked.Player2.DeckCards).All(card => card == Unknown.UnknownCard)
+            && !masked.Player2.StartedWithoutDuplicates, "fair Reno masks both lists and opposing singleton status");
+        Check(masked.CloneForSimulation(42).Player1.StartedWithoutDuplicates,
+            "own singleton status survives simulation cloning");
+        var action = view.Actions.Single(a => a.Source == Held(player, "WW_0700").Id);
+        Check(view.Apply(action).FingerprintGame.Player2.BoardZone.Single().Id == dormant.Id,
+            "fair Reno simulation clears enemy minions despite redacted deck");
+        // Snapshots require catalog definitions, so round-trip the captured fact before masking.
+        both.Player1.PrepareFairDeckView(true);
+        var restored = Game.LoadSnapshot(both.SaveSnapshot());
+        restored.Player1.DeckCards[0] = restored.Player1.DeckCards[1];
+        Check(restored.Player1.StartedWithoutDuplicates, "snapshot retains captured starting deck eligibility");
+        both.Player1.PrepareFairDeckView(false);
+        both.Player1.DeckCards[0] = both.Player1.DeckCards[1];
+        var duplicates = FairBotState.Create(both, player.PlayerId, 73, DeckStyle.Control);
+        Check(duplicates.Apply(action).FingerprintGame.Player2.BoardZone.Count == 3,
+            "fair Reno simulation leaves the board intact for a duplicate starting deck");
+
         Replay(game, "highlander Reno", copy => {
             var p = copy.Player1;
             Play(copy, Held(p, "WW_0700"));
@@ -159,6 +186,14 @@ internal static class WildGreatestHitsProof
         var player = game.Player1;
         Check(player[GameTag.MAXRESOURCES] == 10, "starting mana cap is 10");
         player.BaseMana = 10;
+        var empty = game.CloneExact();
+        var druid = empty.Player1;
+        foreach (var card in druid.DeckZone.ToArray()) druid.SetasideZone.Add(druid.DeckZone.Remove(card));
+        druid.Hero.Fatigue = 3;
+        Play(empty, Core2026Proof.Add(druid, "AV_205"));
+        Check(druid.Hero.Fatigue == 4 && druid.Hero.Armor == 1 && druid.Hero.Health == 30,
+            "Guff's draw takes 4 fatigue damage from the new hero's 5 Armor");
+
         var guff = Core2026Proof.Add(player, "AV_205");
         int cost = guff.Cost, hand = player.HandZone.Count, deck = player.DeckZone.Count;
         Play(game, guff);
@@ -186,6 +221,27 @@ internal static class WildGreatestHitsProof
             Check(p.BaseMana == crystals && p.HandZone.Count == beforeHand + 1 && p.DeckZone.Count == beforeDraw - 1,
                 "Nurture draws one card without changing the Mana Crystal count");
         });
+    }
+
+    private static void Darkglare()
+    {
+        var game = NewGame(CardClass.WARLOCK);
+        var p = game.Player1;
+        Core2026Proof.End(game);
+        p.Hero.TakeDamage(p.Opponent.Hero, 2);
+        Core2026Proof.End(game);
+        p.BaseMana = 10;
+        Play(game, Core2026Proof.Add(p, "BT_307"));
+        Check(p.UsedMana == 3, "Darkglare ignores damage during the opponent's turn");
+
+        game = NewGame(CardClass.DRUID);
+        p = game.Player1;
+        p.BaseMana = 10;
+        p.Hero.TakeDamage(p.Hero, 2);
+        Play(game, Core2026Proof.Add(p, "AV_205"));
+        int mana = p.RemainingMana;
+        Play(game, Core2026Proof.Add(p, "BT_307"));
+        Check(p.RemainingMana == mana, "Darkglare refreshes 3 mana after damage to the previous hero this turn");
     }
 
     private static void Benedictus()
@@ -229,6 +285,26 @@ internal static class WildGreatestHitsProof
                     "Astalor the Flamebringer deals 7 damage, doubled at Manathirst (10)");
             });
         }
+    }
+
+    private static void BrannAstalor()
+    {
+        var game = NewGame(CardClass.MAGE);
+        var p = game.Player1;
+        p.BaseMana = 10;
+        Core2026Proof.Summon(p, "LOE_077");
+        Play(game, Core2026Proof.Add(p, "RLK_222"), p.Opponent.Hero);
+        var protectors = p.HandZone.Where(card => card.Card.Id == "RLK_222t1").ToArray();
+        Check(protectors.Length == 2 && p.Opponent.Hero.Damage == 2,
+            "Brann grants two Protectors but Bloodsworn deals 2 once");
+        Play(game, protectors[0]);
+        var finishers = p.HandZone.Where(card => card.Card.Id == "RLK_222t2").ToArray();
+        Check(finishers.Length == 2 && p.Hero.Armor == 5,
+            "Brann grants two Flamebringers but Protector gains 5 Armor once");
+        p.UsedMana = 0;
+        p.Opponent.Hero.Damage = 0;
+        Play(game, finishers[0]);
+        Check(p.Opponent.Hero.Damage == 28, "Brann repeats Flamebringer's upgraded 14-damage Battlecry");
     }
 
     private static void DeathKnightCards()
@@ -313,6 +389,34 @@ internal static class WildGreatestHitsProof
         });
     }
 
+    private static bool IsBullet(HeroPower power) => power.Card.Id is "WW_0700p1" or "WW_0700p2" or "WW_0700p3"
+        or "WW_0700p4" or "WW_0700p5" or "WW_0700p6" or "WW_0700p7";
+
+    private static void CopiedRenoPowers()
+    {
+        foreach (string hero in new[] { "YOD_009", "WW_0700" })
+        {
+            var game = NewGame(CardClass.MAGE);
+            game.Player1.BaseMana = 10;
+            Play(game, Core2026Proof.Add(game.Player1, hero));
+            Core2026Proof.End(game);
+            var p = game.Player2;
+            p.BaseMana = 10;
+            Play(game, Core2026Proof.Add(p, "AT_098"));
+            var copied = p.Hero.HeroPower;
+            Check(copied != p.Opponent.Hero.HeroPower && copied.Card.Id == p.Opponent.Hero.HeroPower.Card.Id
+                && copied.ActivatedTrigger != null, "Spelleater installs its own trigger for " + hero);
+            Core2026Proof.End(game);
+            Core2026Proof.End(game);
+            if (hero == "WW_0700")
+                Check(IsBullet(p.Hero.HeroPower) && p.Hero.HeroPower.Card.Id != copied.Card.Id
+                    && copied.ActivatedTrigger == null, "copied bullet rotates and detaches its old trigger");
+            else
+                Check(game.HistoryFacts.Query.Casts().Count(f => f.ControllerId == p.Id
+                    && f.Outcome == HistoryCastOutcome.Started) == 1, "copied Amazing Reno casts once on its owner's turn");
+        }
+    }
+
     private static void HeroCardMechanics()
     {
         // Lightforged Cariel's Immovable Object halves incoming damage BEFORE Armor absorption.
@@ -326,6 +430,13 @@ internal static class WildGreatestHitsProof
         opp.BaseMana = 10;
         Play(paladin, Core2026Proof.Add(opp, "CS2_029"), p.Hero); // Fireball: 6 -> halved to 3 before Armor
         Check(p.Hero.Armor == 2 && p.Hero.Damage == 0, "Immovable Object halves 6 damage to 3 before Armor");
+
+        var weapon = p.Hero.Weapon;
+        int durability = weapon.Durability;
+        Play(paladin, Core2026Proof.Add(opp, "NEW1_025"));
+        Check(p.Hero.Weapon == weapon && weapon.Durability == durability, "Corsair cannot wear down Immovable Object");
+        Play(paladin, Core2026Proof.Add(opp, "EX1_066"));
+        Check(p.Hero.Weapon == null, "Ooze can still destroy Immovable Object");
 
         // Rokara's Grand Slam Honorable Kill triggers on exact lethal (2 dmg -> 2 HP), not overkill (2 dmg -> 1 HP).
         var warrior = NewGame(CardClass.WARRIOR);
@@ -346,8 +457,17 @@ internal static class WildGreatestHitsProof
         var mage = NewGame(CardClass.MAGE);
         var mp = mage.Player1;
         mp.BaseMana = 10;
+        Core2026Proof.Summon(mp, "AT_085");
         Play(mage, Core2026Proof.Add(mp, "WW_0700"));
-        Check(mp.Hero.HeroPower.Card.Id.StartsWith("WW_0700p", StringComparison.Ordinal), "Reno equips a rotating bullet Hero Power");
+        var first = mp.Hero.HeroPower;
+        Check(IsBullet(first) && first.Cost == 1, "Reno equips a real bullet under Maiden of the Lake");
+        var shot = mage.CloneExact();
+        Check(shot.Process(HeroPowerTask.Any(shot.Player1, shot.Player2.Hero)) && shot.Player2.Hero.Damage == 2,
+            "Reno fires the initial bullet on the turn he is played");
+        Core2026Proof.End(mage);
+        Core2026Proof.End(mage);
+        Check(IsBullet(mp.Hero.HeroPower) && mp.Hero.HeroPower.Card.Id != first.Card.Id && mp.Hero.HeroPower.Cost == 1,
+            "Maiden of the Lake discounts the rotated bullet");
         mp.UsedMana = 0;
         Play(mage, Core2026Proof.Add(mp, "AV_200"));
         string dawngraspPower = mp.Hero.HeroPower.Card.Id;
@@ -361,7 +481,7 @@ internal static class WildGreatestHitsProof
         dp.BaseMana = 10;
         Play(dh, Core2026Proof.Add(dp, "WW_0700"));
         string savedBullet = dp.Hero.HeroPower.Card.Id;
-        Check(savedBullet.StartsWith("WW_0700p", StringComparison.Ordinal), "DH Reno equips a rotating bullet");
+        Check(IsBullet(dp.Hero.HeroPower), "DH Reno equips a rotating bullet");
         dp.UsedMana = 0;
         Play(dh, Core2026Proof.Add(dp, "BT_429"));
         Check(dp.Hero.HeroPower.Card.Id == "BT_429p", "Metamorphosis temporarily replaces Reno's bullet");
@@ -375,7 +495,7 @@ internal static class WildGreatestHitsProof
             Check(p.Hero.HeroPower.Card.Id == savedBullet, "Metamorphosis restores the saved Reno bullet");
             Core2026Proof.End(copy);
             Core2026Proof.End(copy);
-            Check(p.Hero.HeroPower.Card.Id.StartsWith("WW_0700p", StringComparison.Ordinal) && p.Hero.HeroPower.Card.Id != savedBullet,
+            Check(IsBullet(p.Hero.HeroPower) && p.Hero.HeroPower.Card.Id != savedBullet,
                 "Restored Reno bullet resumes rotating on the next turn");
         });
     }
