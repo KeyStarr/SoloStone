@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -16,12 +18,18 @@ namespace SabberStoneCore.Actions
         // The client mission script's events for a hero coming in (MISSION_EVENT on the game entity): its voice line, and the
         // name banner refreshed to the hero now in play.
         private static readonly Dictionary<string, (int TagIn, int TakeOver)> PartnerEvents = new Dictionary<string, (int, int)>();
+        private static readonly (string Card, int Count)[] BeastlyPeteDeck = {
+            ("GILA_BOSS_99t2", 2), ("OG_047", 2), ("GIL_637", 2), ("CS2_011", 2), ("CS2_012", 2),
+            ("EX1_570", 2), ("LOOT_054", 2), ("AT_039", 2), ("CFM_316", 3), ("CFM_333", 1),
+            ("EX1_534", 2), ("FP1_002", 2), ("ICC_812", 2), ("ICC_031", 2), ("ICC_905", 2)
+        };
 
         // Tag-team partners (George and Karl), on the controller: the partner off the board keeps his Damage and Armor here,
         // and PartnerDown is set once he has been defeated. Private: never sent to the client.
         private const GameTag PartnerDamage = (GameTag)34700, PartnerArmor = (GameTag)34701, PartnerDown = (GameTag)34702;
         // 34703: RunProgressRules.Progress (the run's defeated bosses, on the player).
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 34700 && (int)tag <= 34703;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 34700 && (int)tag <= 34703
+            || Model.Rewind.TimeResetRules.IsInternalTag(tag);
 
         // The hero plays no cards before its Nth turn (A. F. Kay: none before her sixth; Tad: never).
         internal static void HoldCardsUntilTurn(Card hero, int turn) => HoldUntilTurn[hero.AssetId] = turn;
@@ -102,5 +110,25 @@ namespace SabberStoneCore.Actions
 
         public static bool DrawsNothing(Controller controller) =>
             NoDraws.Count != 0 && controller.Hero != null && NoDraws.Contains(controller.Hero.Card.AssetId);
+
+        internal static void TransformCrookedPete(Controller owner)
+        {
+            var oldHero = owner.Hero;
+            if (oldHero.Card.Id != "GILA_BOSS_52h" || oldHero.Health > 25) return;
+            oldHero.HeroPower.ActivatedTrigger?.Remove();
+            owner.AddHeroAndPower(Cards.FromId("GILA_BOSS_52h2"), null, new EntityData {
+                [GameTag.ZONE] = (int)Zone.PLAY,
+                [GameTag.ARMOR] = 15
+            });
+            HeroSwapRules.RebindAuras(owner, oldHero, owner.Hero);
+            owner.Game[GameTag.MISSION_EVENT] = 101;
+            foreach (var card in owner.HandZone.ToArray()) owner.SetasideZone.Add(owner.HandZone.Remove(card));
+            foreach (var card in owner.DeckZone.ToArray()) owner.SetasideZone.Add(owner.DeckZone.Remove(card));
+            foreach (var (card, count) in BeastlyPeteDeck)
+                for (int copy = 0; copy < count; copy++)
+                    Entity.FromCard(owner, Cards.FromId(card), zone: owner.DeckZone);
+            owner.DeckZone.Shuffle();
+            for (int draw = 0; draw < 6; draw++) Generic.Draw(owner);
+        }
     }
 }

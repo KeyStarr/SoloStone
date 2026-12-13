@@ -207,6 +207,10 @@ public sealed class DraftRules
 #if ENGINE_SOURCE
         if (SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(card.Id)) return false;
 #endif
+        // #481: retail-banned groups (quests, Fabled, Old Gods, Titans, three-rune, the hard-coded wiki ids) and the
+        // conditional groups (Herald, Imbue, C'Thun, Galakrond/Invoke) never enter an Arena draft: no deck exists yet
+        // to unlock a conditional group. Standalone Colossal minions stay draftable.
+        if (SabberStoneCore.Model.GenerationBans.DraftExcluded(card)) return false;
         string text = card.Text ?? "";
         // Printed deck conditions have no single engine tag (highlander, parity, starting-deck replacements).
         string plain = System.Text.RegularExpressions.Regex.Replace(
@@ -232,13 +236,37 @@ public sealed class DraftRules
         card.Races.Where(race => race != Race.INVALID && race != Race.ALL);
 
     // Shared keyword check for the offer nudge and the draft bot's scoring. The curated file splits "Choose One" into
-    // two tokens; engine tags cover the mechanics that have one, printed wording covers the rest.
+    // two tokens. Tags identify the mechanic and referenced tags identify effects that interact with it.
     internal static bool HasKeyword(EngineCard card, string cardText, string keyword)
     {
-        if (keyword == "One") return false;
-        if (keyword == "Choose") keyword = "Choose One";
-        if (Enum.TryParse(keyword.Replace(' ', '_'), true, out GameTag tag) && card[tag] > 0) return true;
-        return Regex.IsMatch(cardText, @"\b" + Regex.Escape(keyword) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        if (keyword.Equals("One", StringComparison.OrdinalIgnoreCase)) return false;
+        if (keyword.Equals("Choose", StringComparison.OrdinalIgnoreCase)) keyword = "Choose One";
+        string tagName = keyword.Equals("Spell Damage", StringComparison.OrdinalIgnoreCase)
+            ? nameof(GameTag.SPELLPOWER) : keyword.Replace(' ', '_');
+        if (Enum.TryParse(tagName, true, out GameTag tag)
+            && (card[tag] > 0 || card.RefTags.TryGetValue(tag, out int reference) && reference > 0)) return true;
+        if (string.IsNullOrWhiteSpace(cardText)) return false;
+
+        // Some cards reference Choose One in bold without a ref tag. Plain "choose one" is also an instruction.
+        if (tag == GameTag.CHOOSE_ONE)
+            return Regex.Matches(cardText, @"<b>(.*?)</b>", options | RegexOptions.Singleline).Cast<Match>()
+                .Any(match => Regex.IsMatch(PlainText(match.Groups[1].Value), @"\bChoose One\b", options));
+
+        string plural = keyword.ToUpperInvariant() switch
+        {
+            "BATTLECRY" => "Battlecries",
+            "COMBO" => "Combos",
+            "DEATHRATTLE" => "Deathrattles",
+            "DIVINE SHIELD" => "Divine Shields",
+            "SECRET" => "Secrets",
+            _ => null
+        };
+        string pattern = Regex.Escape(keyword);
+        if (plural != null) pattern = "(?:" + pattern + "|" + Regex.Escape(plural) + ")";
+        return Regex.IsMatch(PlainText(cardText), @"\b" + pattern + @"\b", options);
+
+        static string PlainText(string text) => Regex.Replace(Regex.Replace(text, "<[^>]+>", ""), @"[\s_]+", " ");
     }
 
     internal IReadOnlyList<EngineCard> Pool => pool.Value;
@@ -326,7 +354,7 @@ public sealed class DraftRules
         int nudgeSeed = StableSeed.Derive(decision, 0x53594E /* SYN */);
         if (StableSeed.Index(nudgeSeed, 100) >= chance) return null;
         var synergyCandidates = candidates.Where(card =>
-            activeRaces.Any(card.IsRace)
+            CardRaces(card).Any(activeRaces.Contains)
             || activeKeywords.Any(keyword => HasKeyword(card, card.Text ?? "", keyword))
             || activeCardType.HasValue && card.Type == activeCardType.Value).ToList();
         if (synergyCandidates.Count == 0) return null;
@@ -490,7 +518,6 @@ public static class DraftBot
         double value = synergy.CardType == card.Type ? 0.35 : 0;
         if (synergy.Races.Any(card.IsRace)) value += 1.2;
         string cardText = card.Text ?? "";
-        // Some keywords have engine tags. The printed wording covers mechanics without a shared tag.
         if (synergy.Keywords.Any(keyword => DraftRules.HasKeyword(card, cardText, keyword))) value += 0.85;
         return value;
     }

@@ -119,12 +119,18 @@ internal static class B16FabledCardsProof
         foreach(var held in p.HandZone.ToArray()) p.SetasideZone.Add(p.HandZone.Remove(held));
         var well=(BoardObject)Play(g,p,"TIME_211t1t");
         g.SetRandomSeed(71);
-        var candidates=OfflineCardPools.Candidates(g,p.HeroClass,OfflinePoolFilter.Random(type:CardType.SPELL),well.Card.AssetId).ToArray();
+        var candidates=OfflineCardPools.Candidates(g,p.HeroClass,OfflinePoolFilter.Random(type:CardType.SPELL),
+            well.Card.AssetId,controller:p).ToArray();
         var expected=g.CloneExact(history:true);
         var ids=Enumerable.Range(0,10).Select(_=>candidates[expected.Random.Next(candidates.Length)].Id).ToArray();
         Core2026Proof.Check(LocationRules.Activate(p,well),"empowered Well usable");
-        Core2026Proof.Check(p.HandZone.Select(x=>x.Card.Id).SequenceEqual(ids),"seeded ordered Well picks, not first candidate");
-        Core2026Proof.Check(p.HandZone.All(x=>TemporaryRules.IsTemporary(x) && x.AppliedEnchantments.Any(e=>e.Card.Id=="TIME_211t1te")),"every generated spell temporary and locally marked");
+        // A rolled Shatter spell can split and change hand order. The original entities record the picks.
+        var generated=g.IdEntityDic.Values.OfType<Spell>().Where(x=>x[GameTag.CREATOR]==well.Id)
+            .OrderBy(x=>x.Id).Select(x=>x.Card.Id).ToArray();
+        Core2026Proof.Check(generated.SequenceEqual(ids) && g.Random.DrawCount==expected.Random.DrawCount,
+            "seeded ordered Well picks: expected "+string.Join(",",ids)+"; actual "+string.Join(",",generated));
+        Core2026Proof.Check(p.HandZone.IsFull && p.HandZone.All(x=>TemporaryRules.IsTemporary(x)
+            && x.AppliedEnchantments.Any(e=>e.Card.Id=="TIME_211t1te")),"every held spell temporary and locally marked");
         well.Destroy();g.DeathProcessingAndAuraUpdate();
         foreach(var next in new[]{g.CloneExact(history:true),Game.LoadSnapshotWithPools(g.SaveSnapshot(),g.OfflinePools)})
         {

@@ -13,7 +13,6 @@ using static Core2026Proof;
 //  - BLOCKED-STANDARD GVG_058, GVG_062 (data/pools/pool-eligibility-v1.json), GVG_059, GVG_061 (plugin/LocalCardCatalog.cs CoreUnlock rows
 //    and data/progression/core-2026-unlocks.json copyGroup), GVG_070 (data/pools/pool-eligibility-v1.json, plugin/Npc/TriggerMeasure.cs): Standard
 //    data uses them today. Their scripts are not changed here; GVG_061's script already matches the 37.0 text.
-// Forgetful is held until redirection can dispatch Secrets for each proposed defender.
 internal static class WildY0bM2CProof
 {
     [GroupProof("wild-y0b-m2c-cards", ProofKind.WildCards)]
@@ -22,14 +21,12 @@ internal static class WildY0bM2CProof
         WildSetsProof.Case("GVG_051", Warbot);
         WildSetsProof.Case("GVG_052", Crush);
         WildSetsProof.Case("GVG_053", Shieldmaiden);
-        WildSetsProof.Held("GVG_054", "held: Forgetful needs proposed attack Secret redirection", OgreWarmaul);
         WildSetsProof.Case("GVG_055", ScrewjankClunker);
         WildSetsProof.Held("GVG_056", "held: generated-shuffle FX scope", IronJuggernaut);
         WildSetsProof.Case("GVG_057", SealOfLight);
         WildSetsProof.Case("GVG_060", Quartermaster);
         WildSetsProof.Case("GVG_063", BolvarFordragon);
         WildSetsProof.Case("GVG_064", Puddlestomper);
-        WildSetsProof.Held("GVG_065", "held: Forgetful needs proposed attack Secret redirection", OgreBrute);
         WildSetsProof.Held("GVG_066", "held: Forgetful needs proposed attack Secret redirection", DunemaulShaman);
         WildSetsProof.Case("GVG_067", StonesplinterTrogg);
         WildSetsProof.Case("GVG_068", BurlyRockjawTrogg);
@@ -241,7 +238,7 @@ internal static class WildY0bM2CProof
 
     // ---- GVG_054 Ogre Warmaul ---------------------------------------------------------------------------------------
 
-    private static void OgreWarmaul(Game g, Controller p, string id)
+    internal static void OgreWarmaul(Game g, Controller p, string id)
     {
         var opp = p.Opponent;
         var weapon = (Weapon)Add(p, id);
@@ -501,7 +498,7 @@ internal static class WildY0bM2CProof
 
     // ---- GVG_065 Ogre Brute -----------------------------------------------------------------------------------------
 
-    private static void OgreBrute(Game g, Controller p, string id)
+    internal static void OgreBrute(Game g, Controller p, string id)
     {
         ForgetfulAttackSecrets(id);
         var opp = p.Opponent;
@@ -552,37 +549,42 @@ internal static class WildY0bM2CProof
 
     private static void ForgetfulAttackSecrets(string id)
     {
-        var failures = new List<string>();
         foreach (bool declaresHero in new[] { false, true })
         {
-            var game = Fresh(1);
-            var owner = game.Player1;
-            var defender = game.Player2;
-            End(game);
-            var explosive = Secret(game, defender, "EX1_610");
-            var snake = declaresHero ? Secret(game, defender, "EX1_554") : null;
-            End(game);
-            var brute = Summon(owner, id);
-            var yeti = Summon(defender, "CS2_182");
-            game.SetRandomSeed(1);
-            int cursor = game.PowerHistory.Full.Count;
-            Strike(game, brute, declaresHero ? defender.Hero : yeti);
+            bool redirected = false, stayed = false;
+            for (int seed = 0; seed < 32 && !(redirected && stayed); seed++)
+            {
+                var game = Fresh(1);
+                var owner = game.Player1;
+                var defender = game.Player2;
+                End(game);
+                var explosive = Secret(game, defender, "EX1_610");
+                var snake = declaresHero ? Secret(game, defender, "EX1_554") : null;
+                End(game);
+                var brute = Summon(owner, id);
+                var yeti = Summon(defender, "CS2_182");
+                game.SetRandomSeed(seed);
+                int cursor = game.PowerHistory.Full.Count;
+                Strike(game, brute, declaresHero ? defender.Hero : yeti);
 
-            var rows = game.PowerHistory.Full.Skip(cursor).ToArray();
-            int TriggerIndex(Spell secret) => Array.FindIndex(rows,
-                row => row is PowerHistoryBlockStart start && start.BlockType == BlockType.TRIGGER && start.Source == secret.Id);
-            int explosiveFrame = TriggerIndex(explosive);
-            int snakeFrame = snake == null ? -1 : TriggerIndex(snake);
-            int attackFrame = Array.FindIndex(rows,
-                row => row is PowerHistoryTagChange tag && tag.EntityId == brute.Id && tag.Tag == GameTag.ATTACKING && tag.Value == 1);
-            bool hitNewTarget = declaresHero ? yeti.Damage == 4 : defender.Hero.Damage == 4;
-            bool explosiveFired = explosive.Zone != defender.SecretZone && explosiveFrame >= 0 && explosiveFrame < attackFrame;
-            bool snakeFired = snake == null || snake.Zone != defender.SecretZone && snakeFrame >= 0 && snakeFrame < attackFrame;
-            if (!hitNewTarget || !explosiveFired || !snakeFired)
-                failures.Add((declaresHero ? "hero to minion" : "minion to hero")
-                    + $": redirected hit={hitNewTarget}, Explosive Trap frame={explosiveFrame}, Snake Trap frame={snakeFrame}, ATTACKING frame={attackFrame}");
+                var rows = game.PowerHistory.Full.Skip(cursor).ToArray();
+                int TriggerIndex(Spell secret) => Array.FindIndex(rows,
+                    row => row is PowerHistoryBlockStart start && start.BlockType == BlockType.TRIGGER && start.Source == secret.Id);
+                int explosiveFrame = TriggerIndex(explosive);
+                int snakeFrame = snake == null ? -1 : TriggerIndex(snake);
+                int attackFrame = Array.FindIndex(rows,
+                    row => row is PowerHistoryTagChange tag && tag.EntityId == brute.Id && tag.Tag == GameTag.ATTACKING && tag.Value == 1);
+                bool hitNewTarget = declaresHero ? yeti.Damage == 4 : defender.Hero.Damage == 4;
+                bool explosiveFired = explosive.Zone != defender.SecretZone && explosiveFrame >= 0 && explosiveFrame < attackFrame;
+                bool snakeFired = snake != null && snake.Zone != defender.SecretZone && snakeFrame >= 0 && snakeFrame < attackFrame;
+                Check(explosiveFired == (declaresHero || hitNewTarget) && snakeFired == (declaresHero && hitNewTarget),
+                    $"Forgetful rechecks Secrets before combat: hero={declaresHero}, seed={seed}, redirect={hitNewTarget}, " +
+                    $"Explosive Trap={explosiveFrame}, Snake Trap={snakeFrame}, ATTACKING={attackFrame}");
+                redirected |= hitNewTarget;
+                stayed |= !hitNewTarget;
+            }
+            Check(redirected && stayed, "Forgetful covers both targeting outcomes with Secrets in play");
         }
-        Check(failures.Count == 0, string.Join("; ", failures));
     }
 
     // ---- GVG_066 Dunemaul Shaman ------------------------------------------------------------------------------------

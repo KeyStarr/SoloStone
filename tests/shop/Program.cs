@@ -19,6 +19,10 @@ string Fresh(string name, int gold = 100000) {
     var data = Read(path); data.GoldBalance = gold; WelcomeGiftTests.OwnGrantOnly(data); Write(path, data); return path;
 }
 try {
+    var popupSet = NativeBindingTypeNames.Resolve("System.Collections.Generic.HashSet`1<System.String>",
+        name => GameTypes.ByName(name) ?? throw new TypeLoadException(name), type => type.MakeByRefType(), type => type.MakeArrayType(),
+        (type, argument) => type.MakeGenericType(argument));
+    Check(popupSet == typeof(HashSet<string>), "metadata names resolve the closed HashSet type used for popup registration");
     if (args.Contains("--crafting-only")) { CraftingLedgerTests.Run(root); return; }
     if (args.Contains("--perf-only")) { ProfilePerformanceTests.Run(root); return; }
     PetGrowthTests.Run(Check, Reject, Fresh, root);

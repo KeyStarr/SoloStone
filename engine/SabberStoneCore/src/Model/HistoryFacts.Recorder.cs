@@ -15,6 +15,7 @@ namespace SabberStoneCore.Model
 		{
 			if(ownerId!=Player1.PlayerId && ownerId!=Player2.PlayerId) throw new ArgumentOutOfRangeException(nameof(ownerId));
 			HistoryFacts=HistoryFacts.ProjectForFairView(this, ownerId, publiclyKnownHand);
+            Actions.CardClassRules.HideHandEntryCount(ownerId == Player1.PlayerId ? Player2 : Player1);
 		}
 	}
 	// The only gameplay writer. Scopes are invocation-local, never cloned or hydrated.
@@ -101,7 +102,7 @@ namespace SabberStoneCore.Model
 		internal void Died(Minion e, int costAtDeath)
 		{
 			var board=Store.Board(e.Id) ?? throw new InvalidOperationException($"Missing history board-entry annotation: {e.Card.Id} entity={e.Id} zone={e.Zone?.Type} turn={Turn}.");
-			Store.Append(new MinionDiedFact(Seq,Turn,e.Controller.Id,Active,e.Id,Store.Definition(e.Card),e.Card,Original(e),board.Incarnation,board.PlayId,board.PlayedTurn,e.Card.Name=="Treant",costAtDeath,e.HasDeathrattle,
+			Store.Append(new MinionDiedFact(Seq,Turn,e.Controller.Id,Active,e.Id,Store.Definition(e.Card),e.Card,Original(e),board.Incarnation,board.PlayId,board.PlayedTurn,e.Card.Name=="Treant",costAtDeath,e.HasDeathrattle,Actions.HeraldRules.SoldierFactor(e),
 				e.HistoryDeathSourceId,e.HistoryDeathSourceControllerId,e.PendingHistoryDeathCause,e.HistoryDeathCastId,e.HistoryDeathResolutionId,e.HistoryDeathDamageSequence));
 			Store.RemoveBoard(e.Id);e.ClearHistoryDeathCause();
 		}
@@ -117,6 +118,7 @@ namespace SabberStoneCore.Model
 				? HistoryHandEntryKind.Other : HistoryHandEntryKind.Generated;
 		internal void HandEntered(IPlayable e,Zone from=Zone.INVALID)
 		{
+            Actions.CardClassRules.RecordHandEntry(e);
             var kind = HandEntryKind(e);
 			Store.Append(new HandEnteredFact(Seq,Turn,e.Controller.Id,Active,e.Id,kind,_executingSource?.Id ?? 0,_handEntity==e.Id && _handFrom!=Zone.INVALID ? _handFrom : from));
 			RecordTransfer(e);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -47,6 +48,7 @@ internal static class NativeReportUI
     }
     private static ReportExport.Result result;
     private static string reportId, matchId, error, displayPath, revealMode;
+    private static Dictionary<string, object> heroPowerInput;
     private sealed class Completion { internal ReportExport.Result Result; internal string Error; }
     internal static bool Active => popup != null && popup.IsShown();
     internal static bool Exporting => exporting;
@@ -157,9 +159,48 @@ internal static class NativeReportUI
         DiscardPreview(); // a preview left behind by a form hidden some other way
         IncludeSave = false;
         matchId = ClientBridge.DiagnosticMatchId ?? LocalLadder.MatchId;
+        heroPowerInput = CaptureHeroPowerInput();
         reportId = NativeReportText.ReportId(DateTime.UtcNow, matchId);
         result = null; error = displayPath = revealMode = null;
         popup.Open();
+    }
+
+    // Sample before opening the report dialog, which can temporarily block input itself.
+    private static Dictionary<string, object> CaptureHeroPowerInput()
+    {
+        try
+        {
+            var match = ClientBridge.CurrentMatch;
+            if (!ClientBridge.OwnsLiveMatch || match?.ActiveEncounter == null) return null;
+            var player = match.Game.Player1;
+            var power = player.Hero?.HeroPower;
+            if (power == null) return null;
+            var front = GameState.Get();
+            var packet = front?.GetOptionsPacket();
+            var option = packet?.List.FirstOrDefault(row => row.Main?.ID == power.Id)?.Main;
+            var displayedCard = front?.GetFriendlySidePlayer()?.GetHeroPowerCard();
+            var entity = front?.GetEntity(power.Id);
+            var card = entity?.GetCard();
+            return new Dictionary<string, object> {
+                { "turn", match.Game.Turn }, { "playerTurn", match.Game.CurrentPlayer == player },
+                { "cardId", power.Card.Id }, { "entityId", power.Id }, { "mana", player.RemainingMana },
+                { "cost", power.Cost }, { "exhausted", power.IsExhausted },
+                { "sentOptionsId", match.HumanOptionsId }, { "sentOption", match.HasPublishedHumanOption(power.Id) },
+                { "clientOptionsId", packet?.ID }, { "clientOptionValid", option?.PlayErrorInfo?.IsValid() },
+                { "responseMode", front?.GetResponseMode().ToString() }, { "responseBlocked", front?.IsResponsePacketBlocked() },
+                { "displayedEntityId", displayedCard?.GetEntity()?.GetEntityId() },
+                { "clientExhausted", entity?.GetTag(GAME_TAG.EXHAUSTED) }, { "entityBusy", entity?.IsBusy() },
+                { "queuedEntityChange", entity?.HasQueuedChangeEntity() },
+                { "queuedControllerChange", entity?.HasQueuedControllerTagChange() },
+                { "entityInputEnabled", front?.IsEntityInputEnabled(entity) }, { "entityHasResponse", entity == null ? null : front.HasResponse(entity) },
+                { "cardInputEnabled", card?.IsInputEnabled() }, { "zoneInputEnabled", card?.GetZone()?.IsInputEnabled() },
+                { "colliderEnabled", card?.GetActor()?.GetCollider()?.enabled }
+            };
+        }
+        catch (Exception failure)
+        {
+            return new Dictionary<string, object> { { "captureError", failure.GetType().Name } };
+        }
     }
     // Before a preview it just flips; during a preview it discards that preview and builds a new one with the new setting.
     internal static bool CanToggleSave => !exporting && (result == null || result.Pending);
@@ -234,6 +275,7 @@ internal static class NativeReportUI
                 { "unityOs", SystemInfo.operatingSystem }, { "deck", launch.Deck }, { "lane", launch.LaneId }
             }
         };
+        if (heroPowerInput != null) request.Metadata["heroPowerInput"] = heroPowerInput;
         exporting = true;
         try
         {

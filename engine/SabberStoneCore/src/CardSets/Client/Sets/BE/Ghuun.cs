@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Budget);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
-                int budget=Budget((IPlayable)s);
+                int budget=Budget((IPlayable)s), stolen=0;
                 for(int i=0;i<budget;i++)
                 {
                     var enemies=c.Opponent.BoardZone.Interactable.Where(m=>!m.Untouchable).Cast<ICharacter>()
@@ -34,15 +34,17 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     var victim=tied[g.Random.Next(tied.Length)];
                     Generic.AddEnchantmentBlock(g,Cards.FromId("BE_287e2"),(IPlayable)s,victim);
                     HealthLossRules.MarkIfDepleted(victim);
-                    Generic.AddEnchantmentBlock(g,Cards.FromId("BE_287e"),(IPlayable)s,s);
+                    stolen++;
                 }
+                // Retail build 37.2 attaches one scaled BE_287e (+N Health) after draining instead of N +1 enchantments.
+                if(stolen>0) Generic.AddEnchantmentBlock(g,Cards.FromId("BE_287e"),(IPlayable)s,s,stolen);
             }) };
         }
         private static int Budget(IPlayable source)=>6+source.Game.HistoryFacts.Query.CompletedPlays()
             .Where(f=>f.ControllerId==source.Controller.Id && f.DefinitionKnown).Sum(f=>f.Definition.Materialize()[GameTag.COST_BLOOD]);
         [StandardCard("BE_287e",130637)]
         internal static void Boon(Card card)
-        { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Health_N(1)) }; }
+        { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Health.Effect(EffectOperator.ADD,0)) { UseScriptTag=true } }; }
         [StandardCard("BE_287e2",131129)]
         internal static void Curse(Card card)
         { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Health_N(-1)) }; }

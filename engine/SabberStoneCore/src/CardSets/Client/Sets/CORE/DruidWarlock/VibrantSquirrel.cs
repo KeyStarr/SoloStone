@@ -1,5 +1,6 @@
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
@@ -19,11 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new SummonTask("SW_439t2"),
-                TopdeckTask = new CustomTask((g, c, s, t, stack) => {
-                    new SummonTask("SW_439t2").Process(g, c, s, null, stack);
-                    // A full board stops the summon task, but must not stop the replacement draw.
-                    new DrawTask().Process(g, c, s, null, stack);
-                })
+                TopdeckTask = ComplexTask.DrawAfter(new SummonTask("SW_439t2"))
             };
         }
     }

@@ -328,6 +328,14 @@ internal static class BatchCardGameplayProof
 
     private static void ComposedHistoryEnrollment()
     {
+        foreach (string id in new[] { "GVG_035", "AT_041", "GIL_577" })
+        {
+            var fresh = QuestLifecycleProof.Fixture();
+            Core2026Proof.Check(!fresh.HistoryFacts.HasConsumers, "fresh game has no history consumers");
+            Entity.FromCard(fresh.Player1, Cards.FromId(id), zone: fresh.Player1.HandZone);
+            Core2026Proof.Check(fresh.HistoryFacts.HasConsumers, id + " enrolls history on admission");
+        }
+
         var ichor = Cards.FromId("CFM_621t37");
         var ingredient = Cards.FromId("CFM_621t10");
         var potionBase = Cards.FromId("CFM_621t11");
@@ -347,15 +355,15 @@ internal static class BatchCardGameplayProof
         {
             var game = QuestLifecycleProof.Fixture();
             var owner = game.Player1;
-            var malorne = Summon(owner, "GVG_035");
-            Kill(game, malorne);
+            var minion = Summon(owner, "CS2_182");
+            Kill(game, minion);
             Core2026Proof.Check(!game.HistoryFacts.HasConsumers && potion.ConsumesHistory,
                 "Ichor of Undeath marks either ingredient order as a history consumer");
             var spell = Entity.FromCard(owner, potion, zone: owner.HandZone);
             Core2026Proof.Check(game.HistoryFacts.HasConsumers, "admitting the composed potion enrolls history");
             PlayEntity(game, owner, spell);
-            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card == malorne.Card) == 1,
-                "the composed potion resurrects the departed Malorne");
+            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card == minion.Card) == 1,
+                "the composed potion resurrects the departed minion");
         }
     }
 

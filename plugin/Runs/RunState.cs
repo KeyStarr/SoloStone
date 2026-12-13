@@ -37,6 +37,7 @@ public sealed class RunState
     public List<string> Deck = new List<string>();
     public List<string> Passives = new List<string>();
     public List<string> ChosenBuckets = new List<string>();
+    public List<string> UnlockedTreasures = new List<string>();
     public List<string> BossesFought = new List<string>();
     // The bosses beaten, in order (a tie is fought but not beaten).
     public List<string> Defeated = new List<string>();
@@ -52,7 +53,8 @@ public sealed class RunState
 
     public RunState Clone() => new RunState {
         Definition = Definition, DefinitionVersion = DefinitionVersion, Class = Class, Hero = Hero, Seed = Seed, Step = Step,
-        Status = Status, Deck = Deck.ToList(), Passives = Passives.ToList(), BossesFought = BossesFought.ToList(), Defeated = Defeated.ToList(),
+        Status = Status, Deck = Deck.ToList(), Passives = Passives.ToList(), UnlockedTreasures = UnlockedTreasures.ToList(),
+        BossesFought = BossesFought.ToList(), Defeated = Defeated.ToList(),
         ChosenBuckets = ChosenBuckets.ToList(),
         BossesDefeated = BossesDefeated, NextBoss = NextBoss, LostTo = LostTo, PendingRewards = PendingRewards.ToList(),
         Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun,

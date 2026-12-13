@@ -124,6 +124,7 @@ internal static partial class NativeUIProbe
 
     private static bool AchievementToastHostReady(bool matchToast = false)
     {
+        if (!Application.isFocused || Time.timeScale <= 0f) return false;
         bool gameplay = matchToast && GameplayRewardContextReady;
         if ((!RewardContextReady && !gameplay) || Profile == null || Profile.Pending != null || Profile.PackRevealPending
             || replayArmed || replayRunning || armedPack != null || revealDirector != null
@@ -520,8 +521,10 @@ internal static partial class NativeUIProbe
             && NativeUIProjection.LoadTestLoanerGroup(NativeUIProjection.TestLoanerGroupPath, message => { }) != "11")
             log.LogWarning("TEST_LOANER_GROUP ignored: test decks need a Sandbox save.");
 #endif
-        foreach (string key in NativeUIProjection.VisibleLoanerKeys(NativeUIProjection.ProjectedLoanerKeys(decks.Count, testLoanerGroup), Profile.HiddenLoaners)
-            .Concat(LocalDecks.ClassicStarters.Select(deck => deck.Id)))
+        foreach (string key in NativeUIProjection.VisibleLoanerKeys(
+            NativeUIProjection.ProjectedLoanerKeys(decks.Count, testLoanerGroup)
+                .Concat(LocalDecks.ClassicStarters.Select(deck => deck.Id)),
+            Profile.HiddenLoaners))
             decks.Add(NativeUIProjection.DeckId(key), LocalDecks.Get(key));
 #if !SOLOSTONE_RELEASE
         AuditCards();

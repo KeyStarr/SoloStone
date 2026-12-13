@@ -104,7 +104,7 @@ internal static class NativeUiTree
             if (button.Mode != null) Name(button.Element, "picker.format." + button.Mode.ToLowerInvariant());
         foreach (var control in NativeProfileSelector.Controls) Name(control.Key, control.Value);
         foreach (var control in NativeReportUI.Controls) Name(control.Key, control.Value);
-        // #57: a Core starter's delete button (it hides the starter) and Options' Restore Starter Decks plank. Personal
+        // #57: a Core or Classic starter's delete button (it hides the starter) and Options' Restore Starter Decks plank. Personal
         // decks' delete buttons keep their path ids: deleting a personal deck is not a reviewed test-control action.
         foreach (var deckBox in UnityEngine.Object.FindObjectsByType<CollectionDeckBoxVisual>(FindObjectsSortMode.None))
             if (NativeUIProjection.HideableLoanerKey(deckBox.GetDeckID()) != null)
@@ -156,7 +156,7 @@ internal static class NativeUiTree
                 node.Add("text", alert.GetInfo()?.m_text);
                 // Post-match popups carry semantic ids (rewards.continue, results.detailed); others stay dialog.<button>.
                 string popupId = alert.GetInfo()?.m_id;
-                Name(alert.m_okayButton, NativeHelpText.DialogButtonId(popupId, "okay") ?? NativeWelcomeText.DialogButtonId(popupId, "okay")
+                Name(alert.m_okayButton, popupId == "LOCAL_FEAT_REWARD" ? "feats.reward.dismiss" : NativeHelpText.DialogButtonId(popupId, "okay") ?? NativeWelcomeText.DialogButtonId(popupId, "okay")
                     ?? NativeShopOpenText.DialogButtonId(popupId, "okay")
                     ?? GameLanguage.DialogButtonId(popupId, "okay") ?? LocalRewardPresentation.DialogButtonId(popupId, "okay"));
                 Name(alert.m_confirmButton, NativeHelpText.DialogButtonId(popupId, "confirm") ?? NativeStarterText.DialogButtonId(popupId, "confirm")
@@ -245,6 +245,8 @@ internal static class NativeUiTree
         var rewards = RewardBoxesDisplay.Get();
         if (rewards != null) Name(rewards.m_DoneButton, "rewards.done");
         Name(NativeRewardUI.DetailedButton, LocalRewardPresentation.DetailedResultsId);
+        // Reveal All only while boxes wait (NativeRewardUI hides it otherwise); it opens them like manual clicks.
+        Name(NativeRewardUI.RevealButton, RewardRevealText.ButtonId);
         foreach (var scrollControl in NativePetMoment.ScrollControls()) Name(scrollControl.Key, scrollControl.Value);
         Name(NativeRewardUI.RematchButton, LocalRewardPresentation.RematchId);
         // Done keeps an enabled collider while hidden behind unopened chests; it only works once shown (fails closed).
@@ -487,6 +489,39 @@ internal static class NativeUiTree
         }
         return camera;
     }
+
+    // The camera one control's screen rect must be read through: overlay ownership first, the layer's first camera otherwise. Under the Phone
+    // layout the first camera the UI layer mask finds is not the one that renders the phone canvas, so controls measured through it land outside
+    // the physical screen (live 2026-12-13, lane 0 Phone: the picker's Play collider read 3012..3534 px of a 2560 px screen this way).
+    internal static Camera CameraOf(GameObject gameObject) =>
+        gameObject == null ? null : ProjectionCamera(gameObject, new Dictionary<int, Camera>());
+
+    internal static Camera PhoneOrLayerCameraOf(GameObject gameObject) => UniversalInputManager.UsePhoneUI
+        ? CameraOf(gameObject) : CameraUtils.FindFirstByLayerMask(1 << gameObject.layer);
+
+    internal static CameraOverridePass PhoneRenderPassOf(GameObject gameObject) => UniversalInputManager.UsePhoneUI
+        ? gameObject.GetComponentInParent<PopupRoot>()?.PrimaryRenderPass : null;
+
+    internal static void MountInRenderPass(GameObject child, Component anchor)
+    {
+        int layer = anchor.gameObject.layer;
+        ProfileFormKit.SetLayer(child, layer);
+        var popup = anchor.GetComponentInParent<PopupRoot>();
+        if (popup != null && popup.IsEnabled)
+        {
+            var apply = (MethodInfo)NativeShop.UiBinding("Hearthstone.UI.PopupRoot", "ApplyPopupRendering")
+                ?? throw new MissingMethodException("PopupRoot", "ApplyPopupRendering");
+            // A null set registers the child with the root's own set and lifetime.
+            apply.Invoke(popup, new object[] { child.transform, null, true, layer, true });
+        }
+    }
+
+    internal static void MoveOnScreen(Transform node, Camera camera, CameraOverridePass pass, Vector2 from, Vector2 to)
+    {
+        Vector3 screen = ProjectPoint(node.position, camera, pass);
+        Vector2 offset = to - from;
+        node.position = UnprojectPoint(screen + new Vector3(offset.x, offset.y, 0), camera, pass);
+    }
 #if !SOLOSTONE_RELEASE
 
     private static void Project(UiElement item, List<Bounds> boxes, Camera camera, out Rect pixels, CameraOverridePass renderPass = null)
@@ -512,15 +547,12 @@ internal static class NativeUiTree
         item.W = (right - left) * 1280f / width; item.H = (top - bottom) * 720f / height;
     }
 
+#endif
+
     internal static Vector3 ProjectPoint(Vector3 world, Camera camera, CameraOverridePass renderPass)
     {
-        if (ReferenceEquals(renderPass, null) || (renderPass.toOverride & (CameraOverridePass.OverrideFlags.ProjectionMatrix
-            | CameraOverridePass.OverrideFlags.ViewMatrix)) == 0) return camera.WorldToScreenPoint(world);
+        if (!PopupMatrices(camera, renderPass, out var view, out var projection)) return camera.WorldToScreenPoint(world);
         // PopupRoot renders perspective pages with per-pass matrices; the shared UI camera stays orthographic.
-        var view = (renderPass.toOverride & CameraOverridePass.OverrideFlags.ViewMatrix) != 0
-            ? renderPass.viewMatrixOverride : camera.worldToCameraMatrix;
-        var projection = (renderPass.toOverride & CameraOverridePass.OverrideFlags.ProjectionMatrix) != 0
-            ? renderPass.projectionOverride : camera.projectionMatrix;
         Vector4 eye = view * new Vector4(world.x, world.y, world.z, 1);
         Vector4 clip = projection * eye;
         if (clip.w <= 0) return new Vector3(0, 0, -1);
@@ -529,6 +561,31 @@ internal static class NativeUiTree
             viewport.y + (clip.y / clip.w + 1) * .5f * viewport.height, -eye.z);
     }
 
+    // Invert the rendered viewport at the original eye depth, so moving a popup control in screen pixels preserves its depth.
+    internal static Vector3 UnprojectPoint(Vector3 screen, Camera camera, CameraOverridePass renderPass)
+    {
+        if (!PopupMatrices(camera, renderPass, out var view, out var projection)) return camera.ScreenToWorldPoint(screen);
+        Rect viewport = camera.pixelRect;
+        float x = 2 * (screen.x - viewport.x) / viewport.width - 1;
+        float y = 2 * (screen.y - viewport.y) / viewport.height - 1;
+        Matrix4x4 inverse = projection.inverse;
+        Vector4 a = inverse * new Vector4(x, y, -.5f, 1), b = inverse * new Vector4(x, y, .5f, 1);
+        Vector3 near = new Vector3(a.x, a.y, a.z) / a.w, far = new Vector3(b.x, b.y, b.z) / b.w;
+        Vector3 eye = Vector3.LerpUnclamped(near, far, (-screen.z - near.z) / (far.z - near.z));
+        return view.inverse.MultiplyPoint3x4(eye);
+    }
+
+    internal static bool PopupMatrices(Camera camera, CameraOverridePass pass, out Matrix4x4 view, out Matrix4x4 projection)
+    {
+        var overrides = ReferenceEquals(pass, null) ? (CameraOverridePass.OverrideFlags)0 : pass.toOverride;
+        bool customView = (overrides & CameraOverridePass.OverrideFlags.ViewMatrix) != 0;
+        bool customProjection = (overrides & CameraOverridePass.OverrideFlags.ProjectionMatrix) != 0;
+        view = customView ? pass.viewMatrixOverride : customProjection ? camera.worldToCameraMatrix : default;
+        projection = customProjection ? pass.projectionOverride : customView ? camera.projectionMatrix : default;
+        return customView || customProjection;
+    }
+
+#if !SOLOSTONE_RELEASE
     // Playwright's "receives events": the element must be what a click at one of these points would hit.
     private static void HitTest(UiElement item, PegUIElement element, Rect pixels, UniversalInputManager input, PegUI peg, Dictionary<PegUIElement, string> names)
     {

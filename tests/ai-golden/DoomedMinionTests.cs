@@ -74,11 +74,11 @@ public static class DoomedMinionTests
         Check(missed.Length == 0, "an enchantment the engine destroys its minion with is not detected: " + string.Join(",", missed));
         var wrong = detected.Except(died).ToArray();
         Check(wrong.Length == 0, "a detected enchantment that does not destroy its minion: " + string.Join(",", wrong));
-        foreach (var id in new[] { "EX1_316e", "UNG_831e", "DREAM_05e", "BOT_566e", "BOT_437e", "CS2_063e", "BE_553e", "DAL_607e", "DINO_417e" })
+        foreach (var id in new[] { "EX1_316e", "UNG_831e", "DREAM_05e", "BOT_566e", "BOT_437e", "CS2_063e", "BE_553e", "DAL_607e", "DINO_417e", "GILA_BOSS_48e" })
             Check(detected.Contains(id), "known delayed destroy not detected: " + id);
         if (enchantments.Any(c => c.Id == "VAN_DREAM_05e" && c.Power?.Trigger != null))
             Check(detected.Remove("VAN_DREAM_05e"), "Classic Nightmare delayed destroy");
-        Check(detected.Count == 9, "detected set: " + string.Join(",", detected.OrderBy(x => x)));
+        Check(detected.Count == 10, "detected set: " + string.Join(",", detected.OrderBy(x => x)));
         // Frail Ghoul and the optional Classic Force of Nature Treant both expire at end of turn.
         var own = Cards.All.Where(c => c.Type == CardType.MINION && DoomedMinions.Dooms(c.Power?.Trigger, false)).Select(c => c.Id).ToArray();
         var expected = ClassicAiValues.Available ? new[] { "HERO_11bpt", "VAN_EX1_tk9" } : new[] { "HERO_11bpt" };

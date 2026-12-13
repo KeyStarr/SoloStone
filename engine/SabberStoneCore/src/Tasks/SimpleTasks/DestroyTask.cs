@@ -11,6 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -32,7 +33,18 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in IPlayable target,
 			in TaskStack stack = null)
 		{
-			foreach (IPlayable p in IncludeTask.GetEntities(_type, in controller, source, target, stack?.Playables))
+            var targets = IncludeTask.GetEntities(_type, in controller, source, target, stack?.Playables);
+            // Deadly Shot's native missile reads the POWER block's initial target.
+            if (game.History && _type == EntityType.STACK && source is Spell &&
+                (source.Card.Id is "EX1_617" or "CORE_EX1_617") &&
+                game.PowerHistory.CurrentBlock is Kettle.PowerHistoryBlockStart power &&
+                power.BlockType == BlockType.POWER && power.Source == source.Id && power.Target == 0 &&
+                targets.Count == 1)
+            {
+                power.Target = targets[0].Id;
+                game.PowerHistory.TargetRange(targets, _type);
+            }
+			foreach (IPlayable p in targets)
             {
                 Actions.DeathContextRules.RecordDestroy(p, source);
                 p.Destroy();

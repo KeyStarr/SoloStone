@@ -104,5 +104,21 @@ internal static class RunSetupProof
             catch (ArgumentOutOfRangeException) { rejected = true; }
             Core2026Proof.Check(rejected, "out-of-range starting Health or mana is refused");
         }
+
+        // Starting board on Player 1 (e.g. Darius Crowley's Cannon) and starting weapon on Player 2 (e.g. Captain Shivers).
+        Game boardWeapon = Start(c => { c.Player1StartingBoard = new[] { "CS2_182" }; c.Player2StartingWeapon = "CS2_106"; });
+        Core2026Proof.Check(boardWeapon.Player1.BoardZone.Count == 1 && boardWeapon.Player1.BoardZone[0].Card.Id == "CS2_182",
+            "Player1StartingBoard places minion on board before turn 1");
+        Core2026Proof.Check(boardWeapon.Player2.Hero.Weapon != null && boardWeapon.Player2.Hero.Weapon.Card.Id == "CS2_106"
+            && boardWeapon.Player2.Hero.EquippedWeapon == boardWeapon.Player2.Hero.Weapon.Id,
+            "Player2StartingWeapon equips weapon on Player 2 hero before turn 1");
+        Game boardWeaponReloaded = Game.LoadSnapshot(boardWeapon.SaveSnapshot());
+        Core2026Proof.Check(boardWeaponReloaded.Player1.BoardZone.Count == 1 && boardWeaponReloaded.Player1.BoardZone[0].Card.Id == "CS2_182"
+            && boardWeaponReloaded.Player2.Hero.Weapon != null && boardWeaponReloaded.Player2.Hero.Weapon.Card.Id == "CS2_106",
+            "starting board and starting weapon survive snapshot reload");
+        bool badWeapon = false;
+        try { Start(c => c.Player2StartingWeapon = "CS2_182"); }
+        catch (ArgumentException) { badWeapon = true; }
+        Core2026Proof.Check(badWeapon, "non-weapon starting weapon card is refused");
     }
 }

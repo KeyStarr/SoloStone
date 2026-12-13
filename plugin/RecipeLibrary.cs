@@ -302,6 +302,11 @@ public sealed class RecipeLibrary
     internal static readonly string[] Styles = { "aggro", "tempo", "midrange", "control", "combo" };
     // Shop label, e.g. "Meta, Hard, Combo" or "Fan favourite, Medium, Midrange".
     public static string Label(DeckRecipe recipe) => (recipe.Tag == "meta" ? "Meta" : "Fan favourite") + ", " + Capital(recipe.Difficulty) + ", " + Capital(recipe.Style);
+
+    // The one display order for recipes anywhere a player sees a list — the shop's deck pages (owner 2026-10-29)
+    // and the deck template picker's slot budget: researched meta lists first, then fan favourites, each by name.
+    public static IOrderedEnumerable<DeckRecipe> ShopOrder(IEnumerable<DeckRecipe> recipes) =>
+        recipes.OrderBy(recipe => recipe.Tag == "meta" ? 0 : 1).ThenBy(recipe => recipe.Name, StringComparer.OrdinalIgnoreCase);
     private static string Capital(string text) => string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
     public RecipeDeckBuild BuildDeck(DeckRecipe recipe, Func<string, int> ownedCount)

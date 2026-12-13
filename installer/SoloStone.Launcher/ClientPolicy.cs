@@ -233,8 +233,23 @@ namespace SoloStone
         public const string AgentRunning="Battle.net is still closing. This usually takes a minute, then SoloStone continues by itself.";
         public const string GameRunning="Hearthstone is running. Quit Hearthstone before using SoloStone.";
         public const string CopyRunning="SoloStone's game is running. Quit it before using SoloStone.";
+        // #492: a process NAME alone is not evidence — EaseUS Partition Manager and other tools ship their own
+        // Agent.exe. The executable path tells them apart: Blizzard's updater runs from a Battle.net\Agent folder
+        // (it updates itself into versioned subfolders there), the client from the Battle.net folder itself.
+        // Pure string rules, so the tests cover them on any system.
+        public static bool IsBattleNetAgentPath(string path) => path!=null
+            && path.EndsWith("\\Agent.exe",StringComparison.OrdinalIgnoreCase)
+            && path.IndexOf("\\Battle.net\\Agent\\",StringComparison.OrdinalIgnoreCase)>=0;
+        public static bool IsBattleNetClientPath(string path) => path!=null
+            && path.EndsWith("\\Battle.net\\Battle.net.exe",StringComparison.OrdinalIgnoreCase);
+        // Name the exact process that blocks, so the window text says what is actually being waited for.
+        public static string BattleRunningFor(string evidence) => BattleRunning+" ("+evidence+")";
+        public static string AgentRunningFor(string evidence) => AgentRunning+" ("+evidence+")";
         public static string RunningGameFailure(string path,string copy) => path!=null && copy!=null && Safety.Same(path,copy) ? CopyRunning : GameRunning;
-        public static bool IsRunningFailure(string reason) => reason==BattleRunning || reason==AgentRunning || reason==GameRunning || reason==CopyRunning;
+        public static bool IsRunningFailure(string reason) => reason==GameRunning || reason==CopyRunning || IsBattleNetRunningFailure(reason);
+        // The two Battle.net sentences may carry the blocking process (#492); the retrying windows still recognize them.
+        public static bool IsBattleNetRunningFailure(string reason) => reason==BattleRunning || reason==AgentRunning
+            || reason!=null && (reason.StartsWith(BattleRunning,StringComparison.Ordinal) || reason.StartsWith(AgentRunning,StringComparison.Ordinal));
         static string TestedBuild(TestedClient compiled,TestedClient[] tested,string version) => version==compiled.Version ? compiled.Build : tested.FirstOrDefault(t=>t.Version==version)?.Build;
         static Verdict WithBuild(Verdict v,TestedClient compiled,TestedClient[] tested,ClientFacts facts) { v.TestedBuild=TestedBuild(compiled,tested,v.TestedVersion); v.FoundBuild=facts.Build ?? (facts.Version==compiled.Version && SameHashes(facts.Files,compiled.Files) ? compiled.Build : tested.FirstOrDefault(t=>t.Version==facts.Version && SameHashes(facts.Files,t.Files))?.Build); v.Message=v.Message.Replace(Sentence(v.TestedVersion,v.FoundVersion), Sentence(DisplayVersion(v.TestedVersion,v.TestedBuild),DisplayVersion(v.FoundVersion,v.FoundBuild))); return v; }
         static string DisplayVersion(string version,string build) => string.IsNullOrEmpty(version) || string.IsNullOrEmpty(build) ? version : (build.IndexOf('.')>=0 ? build : version+"."+build);

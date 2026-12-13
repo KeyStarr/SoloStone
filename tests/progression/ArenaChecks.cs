@@ -121,10 +121,10 @@ internal static class ArenaChecks
             Unchanged(profile, path, () => service.Begin("entry-1"), "pruned entry id stays spent");
         }
         RetireAfterPackage(root); PackageTamper(root);
-        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); LegacyDraft(root); Registry(root); Bot();
-        StoredHistory(root);
+        Gates(root); Settlement(root); Compatibility(root); SaveVersion(root); PreBumpFixture(root); V2SaveVersion(root); LegacyDraft(root); Registry(root); Bot();
+        StoredHistory(root); Premiums(root);
         ArenaMatchChecks.Run(root);
-        Console.WriteLine("PASS Arena: deterministic draft, rune/exclusion rules, restart/retries, atomic rewards, tamper rejection, current schema/V15 Arena upgrade, NPC drafter");
+        Console.WriteLine("PASS Arena: deterministic draft, restart/retries, atomic rewards, tamper rejection, V15/V20 upgrades, V21 Arena v2 saves, NPC drafter");
     }
 
     private static void RetireAfterPackage(string root)
@@ -251,6 +251,18 @@ internal static class ArenaChecks
             || SabberStoneCore.Actions.FabledRules.IsCompanion(card.Id) || SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(card.Id)
             || card[(GameTag)2931] > 0 || card[(GameTag)997] > 0 || card[(GameTag)1048] > 0))
             Check(!rules.Eligible(card), "excluded metadata " + card.Id);
+        // #481: the retail-banned groups (quests, Fabled, Old Gods, Titans, three-rune, hard-coded wiki ids) and the
+        // conditional groups (Imbue consumers, Herald including Herald-group Colossals, C'Thun, Galakrond, Invoke)
+        // never enter an Arena draft. Sidequests and standalone Colossal minions stay draftable.
+        Check(new[] { "EDR_800", "END_000", "CATA_722", "CATA_530", "CATA_190h", "CATA_150", "TIME_852", "TLC_446", "CATA_EVENT_110", "DRG_099" }
+            .All(id => !rules.Eligible(Cards.FromId(id))), "retail-banned groups and Herald Colossals are not draftable");
+        Check(!SabberStoneCore.Model.GenerationBans.DraftExcluded(Cards.FromId("DRG_008"))
+            && rules.Eligible(Cards.FromId("TLC_EVENT_400")), "sidequests are not banned from drafts");
+        Check(rules.Eligible(Cards.FromId("CATA_139")) && rules.Eligible(Cards.FromId("CATA_488")),
+            "standalone Colossal minions stay draftable");
+        Check(!rules.Pool.Any(card => SabberStoneCore.Model.GenerationBans.Banned(card)), "the Arena pool holds no banned-group card");
+        Check(rules.Eligible(Cards.FromId("EDR_001")) && rules.Eligible(Cards.FromId("CATA_452")),
+            "ordinary Standard minions and spells stay draftable");
         // denyIds that do not exist in this engine are dead entries (reported by name below, never silently passing as "excluded").
         var missing = new[] { "TLC_248", "ETC_080", "TOY_330", "REV_018", "BOT_914", "TOY_700", "DAL_800", "GIL_692", "GIL_826" }.Where(x => !Cards.All.Any(c => c.Id == x)).ToList();
         Console.WriteLine("ARENA denyIds not in the engine: " + string.Join(",", missing));
@@ -517,6 +529,49 @@ internal static class ArenaChecks
         Check(original.SequenceEqual(File.ReadAllBytes(path + ".v15.bak")), "byte-exact V15 backup for a rollback");
         Check(!File.ReadAllText(path).Contains("PackageCards") && !File.ReadAllText(path).Contains("PendingPackages"),
             "legacy picks do not serialize package fields");
+
+        string v20Path = Path.Combine(root, "arena-v20-upgrade.xml");
+        after.Version = 20;
+        Write(v20Path, after);
+        byte[] v20 = File.ReadAllBytes(v20Path);
+        using (var upgraded = new LocalProfile(v20Path)) {
+            var run = upgraded.ArenaRun;
+            var receipt = upgraded.FeatsSnapshot().ArenaReceipts.Single();
+            Check(run.RulesVersion == 1 && run.RunId == after.ArenaRun.RunId && run.Phase == ArenaPhase.Ready
+                && run.Deck.SequenceEqual(after.ArenaRun.Deck) && receipt.RulesVersion == 1
+                && receipt.RunId == after.ArenaReceipts.Single().RunId, "V20 upgrade keeps the legacy v1 run and receipt");
+        }
+        Check(Read(v20Path).Version == LocalProfile.SaveVersion && LocalProfile.SaveVersion == 21,
+            "opening a V20 Arena profile writes V21");
+        Check(v20.SequenceEqual(File.ReadAllBytes(v20Path + ".v20.bak")), "V20 Arena upgrade keeps a byte-exact rollback backup");
+    }
+
+    private static void V2SaveVersion(string root)
+    {
+        string path = Path.Combine(root, "arena-v21.xml");
+        using var profile = new LocalProfile(path);
+        Fund(profile);
+        var service = new ArenaService(profile, () => true);
+        Ok(service.Begin("v21")); Ok(service.Choose(0, 0));
+        string runId = service.View().RunId;
+
+        LocalProfileData ReadAboveV20(string state)
+        {
+            var saved = Read(path);
+            Check(saved.Version == LocalProfile.SaveVersion && saved.Version > 20, state + " is rejected by the V20 schema gate");
+            return saved;
+        }
+
+        var draft = ReadAboveV20("active draft");
+        Check(draft.ArenaRun.Phase == ArenaPhase.Drafting && draft.ArenaRun.RulesVersion == 2, "active draft persists Arena v2 rules");
+        Ok(service.Retire());
+        var chest = ReadAboveV20("pending chest");
+        Check(chest.ArenaRun.Phase == ArenaPhase.RewardPending && chest.ArenaRun.RulesVersion == 2
+            && chest.ArenaRun.Reward.RunId == runId, "pending chest persists Arena v2 rules");
+        Ok(service.AcknowledgeReward(runId));
+        var claimed = ReadAboveV20("claimed receipt");
+        var receipt = claimed.ArenaReceipts.Single();
+        Check(claimed.ArenaRun == null && receipt.RunId == runId && receipt.RulesVersion == 2, "claimed receipt persists Arena v2 rules");
     }
 
     private static void LegacyDraft(string root)
@@ -586,6 +641,140 @@ internal static class ArenaChecks
         }
     }
 
+    // Retail Arena card quality (#520): drafted copies use the best premium version owned, frozen at pick time.
+    // Tier budgets are per version (a Signature copy never spends a Golden one), a tier at the deck maximum (1 legendary,
+    // 2 otherwise) covers every drafted copy, a Diamond covers only the first, and Arena's lack of a copy limit is why the
+    // "full playset" case exists at all (own 2 golden, draft 5: all golden).
+    private static void Premiums(string root)
+    {
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 0, 1).SequenceEqual(new[] { 1, 0, 0 }), "one golden covers only the first copy");
+        Check(ArenaRun.PremiumPlan(5, 2, 0, 0, 2).SequenceEqual(new[] { 1, 1, 1, 1, 1 }), "a full golden playset covers every copy");
+        Check(ArenaRun.PremiumPlan(3, 2, 0, 1, 1).SequenceEqual(new[] { 3, 1, 0 }), "signature then golden then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 1, 1, 0).SequenceEqual(new[] { 2, 3 }), "diamond first copy, signature second");
+        Check(ArenaRun.PremiumPlan(3, 1, 0, 1, 0).SequenceEqual(new[] { 3, 3, 3 }), "one signature legendary covers every copy");
+        Check(ArenaRun.PremiumPlan(4, 2, 1, 0, 1).SequenceEqual(new[] { 2, 1, 0, 0 }), "diamond, golden, then normal");
+        Check(ArenaRun.PremiumPlan(2, 2, 0, 0, 0).SequenceEqual(new[] { 0, 0 }), "no premium copies owned drafts Normal");
+
+        string path = Path.Combine(root, "arena-premium.xml");
+        // Neutral collectible cards of the active meta, so IsAvailable (the premium ownership gate) is true for each.
+        var pool = LocalCardCatalog.ActivePoolIds().Select(Known).Where(card => card != null && card.Class == CardClass.NEUTRAL
+            && card.Type == CardType.MINION && LocalClassRewards.IsAvailable(card.Id)).ToList();
+        Check(pool.Count(card => card.Rarity == Rarity.COMMON) >= 8 && pool.Any(card => card.Rarity == Rarity.LEGENDARY), "premium test pool");
+        string legendary = pool.First(card => card.Rarity == Rarity.LEGENDARY).Id;
+        // One golden owned / a golden playset / signature+golden / diamond+golden / unowned during the draft.
+        var targets = pool.Where(card => card.Rarity == Rarity.COMMON && card.Id != legendary).Select(card => card.Id).Take(5).ToList();
+        // Three unowned fillers, so a wanted filler still leaves two distinct offer mates (offers must be three distinct ids).
+        string[] fillers = pool.Where(card => card.Rarity == Rarity.RARE && !targets.Contains(card.Id) && card.Id != legendary)
+            .Take(3).Select(card => card.Id).ToArray();
+        // These sequences exercise V1 single-card picks. The V2 package runs through the real transport checks.
+        void BeginLegacy(ArenaService service, LocalProfile profile, string requestId)
+        {
+            Ok(service.Begin(requestId));
+            profile.CommitChange(next => {
+                var run = next.ArenaRun;
+                run.RulesVersion = 1;
+                run.HeroOffers = DraftRules.Arena(1).HeroOffers(run.Seed).ToList();
+                return true;
+            });
+            Ok(service.Choose(0, 0));
+        }
+        void Grant(LocalProfile owner, string id, int premium, int copies) =>
+            owner.CommitChange(next => {
+                var row = next.PremiumCollection.SingleOrDefault(entry => entry.Id == id && entry.Premium == premium);
+                if (row == null) { row = new LocalCardCount { Id = id, Premium = premium }; next.PremiumCollection.Add(row); }
+                row.Count = checked(row.Count + copies); row.Acquired = Math.Min(2, row.Count); return true;
+            });
+
+        string runId; ArenaView view;
+        using (var profile = new LocalProfile(path)) {
+            Fund(profile);
+            Grant(profile, targets[0], 1, 1);                       // one golden
+            Grant(profile, targets[1], 1, 2);                       // golden playset
+            Grant(profile, targets[2], 3, 1); Grant(profile, targets[2], 1, 1);   // one signature + one golden
+            Grant(profile, targets[3], 2, 1); Grant(profile, targets[3], 1, 1);   // one diamond + one golden
+            Grant(profile, legendary, 1, 1);                       // one golden legendary (a full playset at maximum 1)
+            var service = new ArenaService(profile, () => true);
+            BeginLegacy(service, profile, "premium");
+            // Picks are driven, not hoped for: two copies of the legendary, the owned-premium targets, then unowned fillers.
+            void Offer(string wanted) => profile.CommitChange(next =>
+                { next.ArenaRun.PendingOffers = new[] { wanted }.Concat(fillers.Where(id => id != wanted)).Take(3).ToList(); return true; });
+            var order = new List<string> { legendary, legendary, targets[0], targets[0],
+                targets[1], targets[1], targets[1], targets[2], targets[2], targets[2],
+                targets[3], targets[3], targets[3], targets[4], targets[4] }
+                .Concat(Enumerable.Repeat(fillers[0], 8)).Concat(Enumerable.Repeat(fillers[1], 7)).ToList();
+            Check(order.Count == 30, "premium draft order fills the deck");
+            for (int slot = 1; slot <= 30; slot++) {
+                string wanted = order[slot - 1];
+                Offer(wanted);
+                view = service.View();
+                int copy = view.Deck.Count(id => id == wanted) + 1;
+                int expected = ArenaRun.PremiumPlan(copy, wanted == legendary ? 1 : 2,
+                    profile.OwnedCount(wanted, 2), profile.OwnedCount(wanted, 3), profile.OwnedCount(wanted, 1))[copy - 1];
+                Check(view.OfferPremiums.Count == 3 && view.OfferPremiums[0] == expected,
+                    "offer " + slot + " shows the premium the next copy would get (" + wanted + ":" + expected + ")");
+                Ok(service.Choose(slot, 0));
+            }
+            view = service.View();
+            Check(view.Phase == ArenaPhase.Ready, "premium run ready");
+            var deck = view.Deck; var premiums = view.DeckPremiums;
+            Check(premiums.Count == 30 && deck.Count == 30, "premium per deck copy");
+            void CheckCopies(string id, params int[] expectedPremiums) => Check(deck.Zip(premiums, (card, premium) => (card, premium))
+                .Where(row => row.card == id).Select(row => row.premium).SequenceEqual(expectedPremiums), id + " copies " + string.Join(",", expectedPremiums));
+            CheckCopies(legendary, 1, 1);
+            CheckCopies(targets[0], 1, 0);
+            CheckCopies(targets[1], 1, 1, 1);
+            CheckCopies(targets[2], 3, 1, 0);
+            CheckCopies(targets[3], 2, 1, 0);
+            CheckCopies(targets[4], 0, 0);
+            Check(deck.Zip(premiums, (card, premium) => (card, premium)).Where(row => row.card == fillers[0] || row.card == fillers[1])
+                .All(row => row.premium == 0), "unowned cards draft Normal");
+            runId = view.RunId;
+        }
+        using (var profile = new LocalProfile(path)) {
+            var run = profile.ArenaRun;
+            var reopened = ArenaService.PremiumEntries(run);
+            Check(run.RunId == runId && reopened.Count == 30 && reopened.Select(entry => entry.Id).SequenceEqual(run.Deck)
+                && reopened.Select(entry => entry.Premium).SequenceEqual(ArenaService.PaddedPremiums(run)), "premium entries reopen with the run");
+            // Frozen at pick time (retail): gaining a golden playset for an unowned drafted card changes nothing already drafted.
+            string draftedUnowned = run.Deck.First(id => id == fillers[0] || id == fillers[1]);
+            profile.CommitChange(next => { next.PremiumCollection.Add(new LocalCardCount { Id = draftedUnowned, Premium = 1, Count = 2, Acquired = 2 }); return true; });
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(run.DeckPremiums) && profile.ArenaRun.Deck.SequenceEqual(run.Deck),
+                "a later craft never rewrites drafted premiums");
+        }
+        // A run drafted before premiums (no DeckPremiums rows) keeps loading, its old picks stay Normal and new picks get premiums.
+        string legacy = Path.Combine(root, "arena-premium-legacy.xml");
+        using (var profile = new LocalProfile(legacy)) {
+            Fund(profile); var service = new ArenaService(profile, () => true);
+            BeginLegacy(service, profile, "legacy");
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(1, 0));
+            var data = Read(legacy); Check(data.ArenaRun.Deck.Count == 1 && data.ArenaRun.DeckPremiums.Count == 0, "legacy save has no premium rows");
+        }
+        using (var profile = new LocalProfile(legacy)) {
+            var service = new ArenaService(profile, () => true);
+            var view2 = service.View();
+            Check(view2.Deck.Count == 1 && view2.DeckPremiums.SequenceEqual(new[] { 0 }), "legacy pick reads as Normal");
+            Grant(profile, targets[0], 1, 1);   // the golden copy is gained between sessions, after the legacy pick
+            profile.CommitChange(next => { next.ArenaRun.PendingOffers = new List<string> { targets[0], fillers[0], fillers[1] }; return true; });
+            Ok(service.Choose(2, 0));
+            Check(service.View().DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the next pick of the same card takes the golden copy");
+            Check(profile.ArenaRun.DeckPremiums.SequenceEqual(new[] { 0, 1 }), "the run commit stored the padded premiums");
+        }
+        // Tampered premium rows refuse the save.
+        var saved = Read(path);
+        foreach (Action<LocalProfileData> mutate in new Action<LocalProfileData>[] {
+            next => next.ArenaRun.DeckPremiums[0] = 4,
+            next => next.ArenaRun.DeckPremiums[0] = -1,
+            next => next.ArenaRun.DeckPremiums = next.ArenaRun.DeckPremiums.Take(3).ToList(),
+        }) {
+            Write(path, saved); var tampered = Read(path); mutate(tampered); Write(path, tampered);
+            Reject(() => { using var bad = new LocalProfile(path); }, "tampered premium row");
+        }
+        Write(path, saved); using (new LocalProfile(path)) { }
+    }
+
+    private static Card Known(string id) { try { return Cards.FromId(id); } catch (KeyNotFoundException) { return null; } }
+
     private static void Registry(string root)
     {
         using var profile = new LocalProfile(Path.Combine(root, "arena-registry.xml"));
@@ -635,23 +824,29 @@ internal static class ArenaChecks
         } finally { DraftRules.NudgeTrace = null; }
         Check(legacyFires == 0, "legacy v1 never triggers synergy nudge");
 
-        // Helper: neutral filler card with no specific tribe and no emergent keywords so dummy late decks stay neutral.
-        var vanillaFiller = rules.Pool.First(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
-            && c.Type == CardType.MINION && !DraftRules.CardRaces(c).Any() && string.IsNullOrWhiteSpace(c.Text));
+        var vanillaFillers = new[] { "CS2_182", "CS2_186", "CS2_200" }.Select(Cards.FromId).ToArray();
+        Check(vanillaFillers.All(card => card.Class == CardClass.NEUTRAL && card.Races.Count == 0
+            && string.IsNullOrWhiteSpace(card.Text)), "controlled pool fillers are keyword-free and tribeless");
+        string filler = vanillaFillers[0].Id;
+        KeywordMatching(vanillaFillers[0]);
+        AmalgamNudge(rules, vanillaFillers);
 
-        bool MatchesGroup(Card card, LegendaryGroup group) =>
-            group.Synergy.Races.Any(card.IsRace)
-            || group.Synergy.Keywords.Any(k => DraftRules.HasKeyword(card, card.Text ?? "", k))
-            || (group.Synergy.CardType == CardType.SPELL || group.Synergy.CardType == CardType.WEAPON) && card.Type == group.Synergy.CardType;
-
-        // Pick-1 synergy lift, early->late taper, position symmetry, non-railroading, and determinism.
-        var narrowTribeGroup = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal)
-            .First(g => g.Hero != null && g.Synergy.Races.Any(r => r == Race.MURLOC || r == Race.PIRATE || r == Race.ELEMENTAL || r == Race.MECHANICAL || r == Race.DRAGON));
+        // Siamat's offer synergy is Elemental only. Minion is too broad to activate an offer nudge.
+        var narrowTribeGroup = rules.GroupFor("CORE_ULD_178");
+        Check(narrowTribeGroup != null && narrowTribeGroup.Synergy.Races.SequenceEqual(new[] { Race.ELEMENTAL })
+            && narrowTribeGroup.Synergy.Keywords.Count == 0 && narrowTribeGroup.Synergy.CardType == CardType.MINION,
+            "Siamat anchors a race-only offer nudge");
+        bool IsElemental(string id) => DraftRules.CardRaces(Cards.FromId(id)).Contains(Race.ELEMENTAL);
         var keywordGroup = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal)
             .First(g => g.Hero != null && g.Synergy.Races.Count == 0 && g.Synergy.Keywords.Count > 0);
+        bool MatchesKeywordGroup(string id)
+        {
+            var card = Cards.FromId(id);
+            return keywordGroup.Synergy.Keywords.Any(keyword => DraftRules.HasKeyword(card, card.Text, keyword));
+        }
 
         var tribeEarlyDeck = new[] { narrowTribeGroup.Legendary }.Concat(narrowTribeGroup.Cards).ToArray();
-        var tribeLateDeck = tribeEarlyDeck.Concat(Enumerable.Repeat(vanillaFiller.Id, 24)).ToArray();
+        var tribeLateDeck = tribeEarlyDeck.Concat(Enumerable.Repeat(filler, 25)).ToArray();
         var kwEarlyDeck = new[] { keywordGroup.Legendary }.Concat(keywordGroup.Cards).ToArray();
 
         // Determinism on v2 nudged offers.
@@ -670,20 +865,18 @@ internal static class ArenaChecks
             IReadOnlyList<string> offered;
             try { offered = rules.Offers(seed + 1000, 2, narrowTribeGroup.Hero, tribeEarlyDeck); }
             finally { DraftRules.NudgeTrace = null; }
-            tribeNudgeHits += offered.Count(id => MatchesGroup(Cards.FromId(id), narrowTribeGroup));
-            tribeBaseHits += baseline.Offers(seed + 1000, 2, narrowTribeGroup.Hero, tribeEarlyDeck)
-                .Count(id => MatchesGroup(Cards.FromId(id), narrowTribeGroup));
+            tribeNudgeHits += offered.Count(IsElemental);
+            tribeBaseHits += baseline.Offers(seed + 1000, 2, narrowTribeGroup.Hero, tribeEarlyDeck).Count(IsElemental);
 
             DraftRules.NudgeTrace = pos => { lateFires++; posCounts[pos]++; };
-            try { rules.Offers(seed + 2000, 26, narrowTribeGroup.Hero, tribeLateDeck); }
+            try { rules.Offers(seed + 2000, 27, narrowTribeGroup.Hero, tribeLateDeck); }
             finally { DraftRules.NudgeTrace = null; }
 
             DraftRules.NudgeTrace = pos => posCounts[pos]++;
             try { offered = rules.Offers(seed + 3000, 2, keywordGroup.Hero, kwEarlyDeck); }
             finally { DraftRules.NudgeTrace = null; }
-            kwNudgeHits += offered.Count(id => MatchesGroup(Cards.FromId(id), keywordGroup));
-            kwBaseHits += baseline.Offers(seed + 3000, 2, keywordGroup.Hero, kwEarlyDeck)
-                .Count(id => MatchesGroup(Cards.FromId(id), keywordGroup));
+            kwNudgeHits += offered.Count(MatchesKeywordGroup);
+            kwBaseHits += baseline.Offers(seed + 3000, 2, keywordGroup.Hero, kwEarlyDeck).Count(MatchesKeywordGroup);
         }
         int totalOfferCards = Samples * rules.OfferSize;
         Check(tribeNudgeHits > tribeBaseHits + 30, $"narrow tribe synergy lift ({tribeNudgeHits} vs {tribeBaseHits})");
@@ -708,8 +901,10 @@ internal static class ArenaChecks
         var heroClass = LocalDecks.HeroClass(minionOnlyGroup.Hero);
         var emergentSeedCard = rules.Pool.First(c => LocalDecks.IsAllowedInDeck(c, heroClass) && c.Rarity == Rarity.COMMON
             && DraftRules.CardRaces(c).Count() == 1
-            && rules.Pool.Count(other => LocalDecks.IsAllowedInDeck(other, heroClass) && other.Rarity == Rarity.COMMON && other.IsRace(DraftRules.CardRaces(c).First())) >= 5);
+            && rules.Pool.Count(other => LocalDecks.IsAllowedInDeck(other, heroClass) && other.Rarity == Rarity.COMMON
+                && DraftRules.CardRaces(other).Contains(DraftRules.CardRaces(c).First())) >= 5);
         var emergentRace = DraftRules.CardRaces(emergentSeedCard).First();
+        bool IsEmergentRace(string id) => DraftRules.CardRaces(Cards.FromId(id)).Contains(emergentRace);
         var oneTribeDeck = minionEarlyDeck.Concat(new[] { emergentSeedCard.Id }).ToArray();
         var twoTribeDeck = minionEarlyDeck.Concat(new[] { emergentSeedCard.Id, emergentSeedCard.Id }).ToArray();
         int oneFires = 0, twoFires = 0, twoNudgeHits = 0, twoBaseHits = 0;
@@ -721,51 +916,13 @@ internal static class ArenaChecks
             IReadOnlyList<string> offered;
             try { offered = rules.Offers(seed + 6000, 4, minionOnlyGroup.Hero, twoTribeDeck); }
             finally { DraftRules.NudgeTrace = null; }
-            twoNudgeHits += offered.Count(id => Cards.FromId(id).IsRace(emergentRace));
-            twoBaseHits += baseline.Offers(seed + 6000, 4, minionOnlyGroup.Hero, twoTribeDeck).Count(id => Cards.FromId(id).IsRace(emergentRace));
+            twoNudgeHits += offered.Count(IsEmergentRace);
+            twoBaseHits += baseline.Offers(seed + 6000, 4, minionOnlyGroup.Hero, twoTribeDeck).Count(IsEmergentRace);
         }
         Check(oneFires == 0, "1 stray tribe card stays below emergent threshold");
         Check(twoFires >= 35 && twoNudgeHits > twoBaseHits + 15, $"2 tribe cards activate emergent nudge (fires={twoFires}, hits={twoNudgeHits} vs {twoBaseHits})");
 
-        // Soft copy-count decay (no hard 2-copy cap): 2 existing copies reduce synergy selection share yet 3+ copies stay possible.
-        var decayGroup = narrowTribeGroup;
-        var decayHeroClass = LocalDecks.HeroClass(decayGroup.Hero);
-        var decayRace = decayGroup.Synergy.Races[0];
-        var matchingCommons = rules.Pool.Where(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
-            && c.IsRace(decayRace) && !decayGroup.Cards.Contains(c.Id)).Take(2).ToArray();
-        if (matchingCommons.Length < 2)
-            matchingCommons = rules.Pool.Where(c => LocalDecks.IsAllowedInDeck(c, decayHeroClass) && c.Class != CardClass.NEUTRAL
-                && c.Rarity == Rarity.COMMON && c.IsRace(decayRace) && !decayGroup.Cards.Contains(c.Id)).Take(2).ToArray();
-        var nonMatchingCommons = rules.Pool.Where(c => c.Class == CardClass.NEUTRAL && c.Rarity == Rarity.COMMON
-            && !MatchesGroup(c, decayGroup) && !DraftRules.CardRaces(c).Any() && !decayGroup.Cards.Contains(c.Id)).Take(4).ToArray();
-        Check(matchingCommons.Length == 2 && nonMatchingCommons.Length == 4, "controlled decay pool built");
-        var miniPool = new[] { Cards.FromId(decayGroup.Legendary) }.Concat(decayGroup.Cards.Select(Cards.FromId))
-            .Concat(matchingCommons).Concat(nonMatchingCommons).Distinct().ToArray();
-        var miniRules = DraftRules.WithPool(miniPool, DraftRules.CurrentVersion, synergyNudge: true);
-        string cardA = matchingCommons[0].Id, cardB = matchingCommons[1].Id, filler = nonMatchingCommons[0].Id;
-        var basePkg = new[] { decayGroup.Legendary }.Concat(decayGroup.Cards).ToArray();
-        var deckZero = basePkg.Concat(new[] { filler, filler }).ToArray();
-        var deckTwo = basePkg.Concat(new[] { cardA, cardA }).ToArray();
-        int hitsAZero = 0, hitsATwo = 0, hitsBTwo = 0;
-        for (int seed = 0; seed < 500; seed++) {
-            int pos = -1;
-            DraftRules.NudgeTrace = p => pos = p;
-            IReadOnlyList<string> offered;
-            try { offered = miniRules.Offers(seed + 7000, 4, decayGroup.Hero, deckZero); }
-            finally { DraftRules.NudgeTrace = null; }
-            if (pos >= 0 && offered[pos] == cardA) hitsAZero++;
-
-            pos = -1;
-            DraftRules.NudgeTrace = p => pos = p;
-            try { offered = miniRules.Offers(seed + 7000, 4, decayGroup.Hero, deckTwo); }
-            finally { DraftRules.NudgeTrace = null; }
-            if (pos >= 0) {
-                if (offered[pos] == cardA) hitsATwo++;
-                else if (offered[pos] == cardB) hitsBTwo++;
-            }
-        }
-        Check(hitsATwo < hitsAZero && hitsATwo < hitsBTwo, $"copy decay reduces repeat share (0-copy={hitsAZero}, 2-copy A={hitsATwo}, B={hitsBTwo})");
-        Check(hitsATwo >= 5, $"soft decay still allows 3+ copies (2-copy A={hitsATwo})");
+        SynergyCopyDecay(narrowTribeGroup.Hero, tribeEarlyDeck, vanillaFillers);
 
         // Rarity invariance: every 3-card offer stays within one rarity bucket (FREE counts as COMMON).
         Rarity Bucket(Rarity r) => r == Rarity.FREE ? Rarity.COMMON : r;
@@ -782,6 +939,102 @@ internal static class ArenaChecks
             }
         }
 
-        Console.WriteLine($"PASS Arena synergy nudge: tribe {tribeBaseHits}->{tribeNudgeHits}/{totalOfferCards}, keyword {kwBaseHits}->{kwNudgeHits}/{totalOfferCards}, taper {earlyFires}->{lateFires}/{Samples}, pos {string.Join("/", posCounts)}, emergent {oneFires}->{twoFires}, decay A(0)={hitsAZero} A(2)={hitsATwo} B(2)={hitsBTwo}");
+        Console.WriteLine($"PASS Arena synergy nudge: tribe {tribeBaseHits}->{tribeNudgeHits}/{totalOfferCards}, keyword {kwBaseHits}->{kwNudgeHits}/{totalOfferCards}, taper {earlyFires}->{lateFires}/{Samples}, pos {string.Join("/", posCounts)}, emergent {oneFires}->{twoFires}");
+    }
+
+    private static void KeywordMatching(Card vanilla)
+    {
+        var roamFree = Cards.FromId("MEND_307");
+        var alternateReality = Cards.FromId("TIME_707");
+        var archdruid = Cards.FromId("EDR_491");
+        var bribe = Cards.FromId("JAIL_861");
+        foreach (string keyword in new[] { "Choose One", "Choose" }) {
+            Check(!DraftRules.HasKeyword(roamFree, roamFree.Text, keyword), $"MEND_307 does not match {keyword}");
+            Check(DraftRules.HasKeyword(alternateReality, "", keyword), $"TIME_707 matches {keyword} through its ref tag");
+            Check(DraftRules.HasKeyword(alternateReality, alternateReality.Text, keyword), $"TIME_707 matches {keyword} with printed text");
+            Check(DraftRules.HasKeyword(bribe, bribe.Text, keyword), $"JAIL_861 matches the printed {keyword} keyword");
+        }
+        Check(DraftRules.HasKeyword(archdruid, archdruid.Text, "Deathrattle"), "EDR_491 matches Deathrattle");
+        Check(DraftRules.HasKeyword(vanilla, "<b>Choose\nOne</b>", "Choose"), "formatted Choose One fallback normalizes line breaks");
+        Check(DraftRules.HasKeyword(vanilla, "<b>Divine\nShields</b>", "Divine Shield"), "text fallback normalizes multiword plurals");
+        Check(DraftRules.HasKeyword(vanilla, "Trigger their <b>Deathrattles</b>.", "Deathrattle")
+            && DraftRules.HasKeyword(vanilla, "Repeat their <b>Battlecries</b>.", "Battlecry")
+            && DraftRules.HasKeyword(vanilla, "Draw two <b>Secrets</b>.", "Secret")
+            && !DraftRules.HasKeyword(vanilla, "Keep them secretly hidden.", "Secret"),
+            "text fallback matches whole singular or plural keywords");
+
+        var chooseSynergy = new LegendaryGroupSynergy(Array.Empty<Race>(), new[] { "Choose", "One" }, null, ArenaDraftCurve.Midrange);
+        Check(DraftBot.SynergyScore(roamFree, chooseSynergy) == 0 && DraftBot.SynergyScore(alternateReality, chooseSynergy) == 0.85,
+            "DraftBot scores Choose One refs and ignores prose-only mentions");
+    }
+
+    private static void AmalgamNudge(DraftRules rules, Card[] fillers)
+    {
+        var group = rules.GroupFor("CORE_DRG_256");
+        Check(group != null && group.Synergy.Races.SequenceEqual(new[] { Race.MECHANICAL })
+            && group.Synergy.Keywords.Count == 0 && group.Synergy.CardType == CardType.MINION,
+            "Dragonbane anchors a Mech-only offer nudge");
+        var amalgam = Cards.FromId("DINO_435");
+        Check(amalgam.IsRace(Race.MECHANICAL) && !DraftRules.CardRaces(amalgam).Any(), "DINO_435 has no specific draft tribe");
+        // A pool of exactly three cards keeps the Amalgam in the candidate bucket at every rolled rarity.
+        var pool = new[] { amalgam }.Concat(fillers.Take(rules.OfferSize - 1)).ToArray();
+        var miniRules = DraftRules.WithPool(pool, DraftRules.CurrentVersion);
+        var baseline = DraftRules.WithPool(pool, DraftRules.CurrentVersion, synergyNudge: false);
+        var package = new[] { group.Legendary }.Concat(group.Cards).ToArray();
+        // Both seeds pass the chance roll for their respective deck and slot.
+        var (offer, nudged) = TraceOffer(miniRules, 81, 2, group.Hero, package);
+        Check(nudged == null && offer.SequenceEqual(baseline.Offers(81, 2, group.Hero, package)),
+            "DINO_435 cannot nudge a Mech-only offer, and an empty subset uses the plain draw");
+        var kindredDeck = package.Concat(Enumerable.Repeat(amalgam.Id, 2)).ToArray();
+        Check(TraceOffer(miniRules, 10, 4, group.Hero, kindredDeck).Nudged == amalgam.Id,
+            "DINO_435 can still nudge an offer through emergent Kindred");
+    }
+
+    private static void SynergyCopyDecay(string hero, string[] package, Card[] fillers)
+    {
+        var vapor = Cards.FromId("CORE_WC_042");
+        var magma = Cards.FromId("TLC_224");
+        Check(package.Contains(vapor.Id) && !package.Contains(magma.Id), "Siamat package contains exactly one of the tested Elementals");
+        var miniRules = DraftRules.WithPool(new[] { vapor, magma }.Concat(fillers), DraftRules.CurrentVersion);
+        string filler = fillers[0].Id;
+        var noPackageCopy = package.Select(id => id == vapor.Id ? filler : id);
+        var deckZero = noPackageCopy.Concat(new[] { filler, filler }).ToArray();
+        var deckOne = package.Concat(new[] { filler, filler }).ToArray();
+        var deckTwo = package.Concat(new[] { vapor.Id, filler }).ToArray();
+
+        double VaporShare(string[] deck)
+        {
+            int vaporHits = 0, magmaHits = 0;
+            for (int seed = 7000; seed < 8000; seed++) {
+                var nudged = TraceOffer(miniRules, seed, 4, hero, deck).Nudged;
+                if (nudged == vapor.Id) vaporHits++;
+                if (nudged == magma.Id) magmaHits++;
+            }
+            Check(vaporHits + magmaHits > 250, "controlled decay pool has enough nudged samples");
+            return vaporHits / (double)(vaporHits + magmaHits);
+        }
+
+        double zero = VaporShare(deckZero), one = VaporShare(deckOne), two = VaporShare(deckTwo);
+        Check(zero > one + 0.08 && one > two + 0.06 && two > 0,
+            $"package and later copies decay selection share ({zero:P1}, {one:P1}, {two:P1})");
+
+        var floorRules = DraftRules.WithPool(new[] { vapor }.Concat(fillers), DraftRules.CurrentVersion);
+        var floorDeck = package.Concat(Enumerable.Repeat(vapor.Id, 25)).ToArray();
+        // With this deck at slot 27, seed 201 rolls 14 and seed 13 rolls 15.
+        Check(TraceOffer(floorRules, 201, 27, hero, floorDeck).Nudged == vapor.Id,
+            "slot 27 accepts roll 14 and the heavily repeated sole match keeps a positive weight");
+        Check(TraceOffer(floorRules, 13, 27, hero, floorDeck).Nudged == null, "slot 27 rejects roll 15");
+        Console.WriteLine($"PASS Arena synergy copy decay: 0 copies {zero:P1}, package copy {one:P1}, 2 copies {two:P1}");
+    }
+
+    private static (IReadOnlyList<string> Offer, string Nudged) TraceOffer(DraftRules rules, int seed, int slot, string hero, string[] deck)
+    {
+        int position = -1;
+        DraftRules.NudgeTrace = index => position = index;
+        try {
+            var offer = rules.Offers(seed, slot, hero, deck);
+            return (offer, position < 0 ? null : offer[position]);
+        }
+        finally { DraftRules.NudgeTrace = null; }
     }
 }

@@ -68,10 +68,6 @@ internal static class NativeShopDecks
     // "Ready-made deck — Fan favourite, Medium, Midrange" is the longest (49 characters).
     internal static string Header(LocalShopProduct product, DeckRecipe recipe) =>
         (product.Kind == "Recipe" ? "Recipe" : "Ready-made deck") + " — " + RecipeLibrary.Label(recipe);
-    // Shop order within a class (owner 2026-10-29): Meta before Fan favourite, then name.
-    internal static IEnumerable<DeckRecipe> ShopOrder(IEnumerable<DeckRecipe> recipes) =>
-        recipes.OrderBy(recipe => recipe.Tag == "meta" ? 0 : 1).ThenBy(recipe => recipe.Name, StringComparer.OrdinalIgnoreCase);
-
     // Owner 2026-10-25: the native SellableDeck card list cannot mark owned copies, so the deck page's text panel (the
     // product description) says it, from the same MissingCopies the deck quote uses. After the deck name and label, the owned summary comes first so
     // the small panel always shows it, then how the deck plays (recipe previews run 88-144 characters), then missing
