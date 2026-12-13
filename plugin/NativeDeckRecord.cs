@@ -358,8 +358,10 @@ internal static class NativeDeckRecord
         NativeUiTree.MoveOnScreen(clone.transform, camera, NativeUiTree.PhoneRenderPassOf(name.gameObject),
             new Vector2(mine.X + mine.Width / 2, mine.Y + mine.Height / 2), new Vector2(center, area.Y + area.Height / 2));
         lastRect = TextRect(cloneText);
+        bool sliding = NativePhonePicker.IsSliding(tray);
         if (!lastRect.HasValue || !PhonePickerLayout.Contains(area, lastRect.Value) ||
-            obstacles.Any(pair => OptionsPaceLayout.Overlap(lastRect.Value, pair.Value))) return false;
+            obstacles.Any(pair => (!sliding || (pair.Key != "back" && pair.Key != "collection"))
+                && OptionsPaceLayout.Overlap(lastRect.Value, pair.Value))) return false;
         slot = DeckRecordLayout.Below; placed = true;
         return true;
     }

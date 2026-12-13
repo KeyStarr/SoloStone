@@ -293,7 +293,12 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
         rematch.Width >= 195 && guide.Width >= 195,
         "measured gap leaves readable text and plate sizes at 720p");
     Check(!PhonePickerLayout.Slots(Box(1500, 413, 210, 22), play, 1280, 720, out _, out _, out _),
-        "a title still sliding offscreen does not mount picker extras");
+        "a title still sliding offscreen does not mount settled picker extras");
+    var slidingTitle = new DeckRect(title.X + 400, title.Y, title.Width, title.Height);
+    var slidingPlay = new DeckRect(play.X + 400, play.Y, play.Width, play.Height);
+    Check(PhonePickerLayout.Slots(slidingTitle, slidingPlay, 1280, 720, out var slideRec, out var slideRem, out var slideGuide, allowOffscreen: true)
+        && slideRec.Y > slideRem.Y + slideRem.Height && slideRem.X + slideRem.Width < slideGuide.X,
+        "while sliding in from the right, aligned title and Play mount extras smoothly with the tray");
     Check(!PhonePickerLayout.Slots(Box(904, 480, 210, 22), play, 1280, 720, out _, out _, out _),
         "a narrow gap leaves the picker clear");
     Check(!PhonePickerLayout.Slots(title, default, 1280, 720, out _, out _, out _),
