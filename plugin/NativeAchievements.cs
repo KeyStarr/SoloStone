@@ -173,29 +173,52 @@ internal static class NativeAchievements
     private static bool ClaimCell(AchievementCell __instance)
     {
         if (!Owns(__instance)) return true;
-        if (!shown || reveal != null || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)) return false;
+        var cell = __instance.GetComponent<WidgetTemplate>();
+        if (!shown || reveal != null || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile))
+        {
+            ReleaseCell(cell);
+            return false;
+        }
         try
         {
-            var cell = __instance.GetComponent<WidgetTemplate>();
             var model = cell?.GetDataModel<AchievementDataModel>();
-            if (model == null || !models.TryGetValue(model.ID, out var bound) || !ReferenceEquals(bound, model)) return false;
+            if (model == null || !models.TryGetValue(model.ID, out var bound) || !ReferenceEquals(bound, model))
+            {
+                ReleaseCell(cell);
+                return false;
+            }
             var feat = feats.Find(model.ID);
-            if (feat?.Unclaimed != true) return false;
+            if (feat?.Unclaimed != true)
+            {
+                ReleaseCell(cell);
+                return false;
+            }
             reveal = new FeatReveal(feat, cell, model);
             reveal.Show();
         }
         catch (Exception error)
         {
-            reveal?.Cancel();
+            if (reveal != null) reveal.Cancel();
+            else ReleaseCell(cell);
             log?.LogWarning("NATIVE_FEATS reveal failed: " + error.Message);
         }
         return false;
     }
 
+    private static void ReleaseCell(WidgetTemplate cell)
+    {
+        try
+        {
+            if (cell != null && (reveal == null || !ReferenceEquals(cell, reveal.Cell)))
+                cell.TriggerEvent("CODE_CLAIM_RESPONSE_RECEIVED");
+        }
+        catch (Exception error) { log?.LogWarning("NATIVE_FEATS cell refresh: " + error.Message); }
+    }
+
     private sealed class FeatReveal
     {
         internal readonly LocalFeat Feat;
-        private readonly WidgetTemplate cell;
+        internal readonly WidgetTemplate Cell;
         private readonly AchievementDataModel model;
         internal Widget Root;
         private RewardScroll scroll;
@@ -208,7 +231,7 @@ internal static class NativeAchievements
         internal FeatReveal(LocalFeat feat, WidgetTemplate source, AchievementDataModel achievement)
         {
             Feat = feat;
-            cell = source;
+            Cell = source;
             model = achievement;
         }
 
@@ -258,6 +281,7 @@ internal static class NativeAchievements
                 if (dismiss == null)
                 {
                     var template = scroll.GetComponent<WidgetTemplate>();
+                    if (template == null) return null;
                     dismiss = Root.GetComponentsInChildren<Clickable>(true)
                         .FirstOrDefault(c => ReferenceEquals(c.Owner, template) && c.isActiveAndEnabled && c.Active);
                 }
@@ -271,18 +295,24 @@ internal static class NativeAchievements
             if (dialog != null)
             {
                 var dialogs = DialogManager.Get();
-                if (dialogs != null && OwnsAlert(RevealDialog.GetValue(dialogs) as AlertPopup)) return;
+                if (dialogs != null && OwnsAlert(RevealDialog?.GetValue(dialogs) as AlertPopup)) { wait = 0; return; }
             }
             else if (scroll != null && scroll.gameObject.activeInHierarchy && DismissElement is PegUIElement element
-                && dismiss.isActiveAndEnabled && dismiss.Active && !dismiss.Owner.IsDesiredHiddenInHierarchy
+                && dismiss.isActiveAndEnabled && dismiss.Active
+                && dismiss.Owner != null && !dismiss.Owner.IsDesiredHiddenInHierarchy
                 && element.gameObject.activeInHierarchy && element.IsEnabled(UIEventType.RELEASE))
             {
                 scrollShown = true;
+                wait = 0;
                 return;
             }
             if (Application.isFocused && Time.timeScale > 0f)
                 wait += Math.Min(Time.unscaledDeltaTime, MaxCountedFrameSeconds);
-            if (dialog == null && (Root == null || wait > ReadyTimeoutSeconds)) ShowText();
+            if (dialog == null && (Root == null || wait > ReadyTimeoutSeconds))
+            {
+                if (scrollShown) Cancel();
+                else ShowText();
+            }
             else if (wait > ReadyTimeoutSeconds) Cancel();
         }
 
@@ -315,8 +345,8 @@ internal static class NativeAchievements
         {
             try
             {
-                if (cell != null && ReferenceEquals(cell.GetDataModel<AchievementDataModel>(), model))
-                    cell.TriggerEvent("CODE_CLAIM_RESPONSE_RECEIVED");
+                if (Cell != null && ReferenceEquals(Cell.GetDataModel<AchievementDataModel>(), model))
+                    Cell.TriggerEvent("CODE_CLAIM_RESPONSE_RECEIVED");
             }
             catch (Exception error) { log?.LogWarning("NATIVE_FEATS cell refresh: " + error.Message); }
         }
@@ -325,7 +355,13 @@ internal static class NativeAchievements
         {
             try { if (scroll != null) UIContext.GetRoot()?.DismissPopup(scroll.gameObject); }
             catch (Exception error) { log?.LogWarning("NATIVE_FEATS dismiss: " + error.Message); }
-            if (Root != null) UnityEngine.Object.Destroy(Root.gameObject);
+            var target = Root != null ? Root.gameObject : null;
+            if (target == null && scroll != null)
+            {
+                var instance = scroll.GetComponentInParent<WidgetInstance>();
+                target = instance != null ? instance.gameObject : scroll.gameObject;
+            }
+            if (target != null) UnityEngine.Object.Destroy(target);
             Root = null; scroll = null; dismiss = null;
         }
 
