@@ -124,16 +124,20 @@ internal static class DeckGuideLayout
 // the deck title and Play, in screen coordinates (bottom-left origin).
 internal static class PhonePickerLayout
 {
-    internal static bool Slots(DeckRect name, DeckRect play, float width, float height, out DeckRect record, out DeckRect rematch, out DeckRect guide)
+    internal static bool Slots(DeckRect name, DeckRect play, float width, float height, out DeckRect record, out DeckRect rematch, out DeckRect guide,
+        bool allowOffscreen = false)
     {
         record = rematch = guide = default;
         float margin = height * .008f, center = play.X + play.Width / 2;
         float bottom = play.Y + play.Height + margin, top = name.Y - margin;
-        float halfWidth = Math.Min(play.Width, Math.Min(center - margin, width - margin - center));
+        float halfWidth = allowOffscreen
+            ? Math.Min(play.Width, width * .45f)
+            : Math.Min(play.Width, Math.Min(center - margin, width - margin - center));
         // Aim for 43px at 720p while reserving a 20px record line and a gap above each row.
         float buttonHeight = Math.Min(height * .06f, top - bottom - margin - height * .028f);
-        if (name.Width <= 0 || name.Height <= 0 || play.Width <= 0 || play.Height <= 0 || bottom < margin ||
-            top > height - margin || buttonHeight < height * .043f || halfWidth < width * .08f ||
+        if (name.Width <= 0 || name.Height <= 0 || play.Width <= 0 || play.Height <= 0 ||
+            (!allowOffscreen && (bottom < margin || top > height - margin)) ||
+            buttonHeight < height * .043f || halfWidth < width * .08f ||
             Math.Abs(center - name.X - name.Width / 2) > halfWidth) return false;
         float recordBottom = bottom + buttonHeight + margin;
         record = new DeckRect(center - halfWidth, recordBottom, halfWidth * 2, top - recordBottom);
