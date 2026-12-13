@@ -163,7 +163,7 @@ namespace SoloStone
             string prefix=source+Path.DirectorySeparatorChar;
             return Safety.Tree(source).Where(p=>!Excluded(p.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/'))).ToArray();
         }
-        public static string RecoveryStep(string root) => InstallRecord.RecoveryStep(root);
+        public static string RecoveryStep(string root,string sandbox=null) => InstallRecord.RecoveryStep(root,sandbox);
         static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
         static void Say(Action<SetupProgress> progress,SetupStep step,string message,long done=0,long total=0)
             => progress(new SetupProgress { Step=step, Message=message, Done=done, Total=total });
@@ -180,8 +180,8 @@ namespace SoloStone
             var registered=o.Registered.ToArray();
             Safety.Pair(source,root,registered);
             if(new[]{"install.json","install.pending.json","install.pending.json.tmp"}.Any(name=>Exists(Path.Combine(root,name))))
-                throw new InvalidOperationException("SoloStone is already installed or a previous copy is incomplete. " + RecoveryStep(root));
-            if(Exists(Path.Combine(root,"app",".solostone-app"))) throw new InvalidOperationException("An app ownership marker already exists. " + RecoveryStep(root));
+                throw new InvalidOperationException("SoloStone is already installed or a previous copy is incomplete. " + RecoveryStep(root,o.Sandbox));
+            if(Exists(Path.Combine(root,"app",".solostone-app"))) throw new InvalidOperationException("An app ownership marker already exists. " + RecoveryStep(root,o.Sandbox));
             Say(o.Progress,SetupStep.CheckClient,"Checking your client…");
             var facts=ClientFacts.Read(source);
             var verdict=o.Check(facts);
@@ -203,7 +203,7 @@ namespace SoloStone
                 Json.Save(Path.Combine(root,"install.pending.json"),record);
                 return Complete(record,o.Bundle,registered,o.SaveRoot,o.Progress,o.Cancel);
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
-                throw new InvalidOperationException("Setup stopped; files and saves were preserved. " + RecoveryStep(root),error);
+                throw new InvalidOperationException("Setup stopped; files and saves were preserved. " + RecoveryStep(root,o.Sandbox),error);
             }
         }
         static void AppOwnership(InstallRecord record) {
@@ -229,9 +229,9 @@ namespace SoloStone
             if(identity!=null) throw new InvalidOperationException(identity+" Your own Hearthstone was not changed and no new copy was started.");
             string prefix=record.Source+Path.DirectorySeparatorChar, stage=record.Stage;
             Safety.NoLinks(stage);
-            if(Exists(stage)) throw new InvalidOperationException("A client copy already exists. " + RecoveryStep(record.Root));
+            if(Exists(stage)) throw new InvalidOperationException("A client copy already exists. " + RecoveryStep(record.Root,record.Sandbox));
             string problem=TargetCheck.Run(record.Client,record.Root,record.Source,registered,saveRoot);
-            if(problem!=null) throw new InvalidOperationException(problem+" Then " + RecoveryStep(record.Root));
+            if(problem!=null) throw new InvalidOperationException(problem+" Then " + RecoveryStep(record.Root,record.Sandbox));
             AppOwnership(record);
             var files=SourceFiles(record.Source);
             long total=files.Sum(p=>new FileInfo(p).Length), done=0;
@@ -244,8 +244,8 @@ namespace SoloStone
                 var before=new FileInfo(files[i]); long length=before.Length; DateTime written=before.LastWriteTimeUtc;
                 string hash=FsOps.CopyHashed(files[i],target,cancel,n=>done+=n);
                 before.Refresh();
-                if(before.Length!=length || before.LastWriteTimeUtc!=written || Hashes.FileHash(target)!=hash) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root));
-                if(record.Files.ContainsKey(relative) && !Safety.Same(record.Files[relative],hash)) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root));
+                if(before.Length!=length || before.LastWriteTimeUtc!=written || Hashes.FileHash(target)!=hash) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root,record.Sandbox));
+                if(record.Files.ContainsKey(relative) && !Safety.Same(record.Files[relative],hash)) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root,record.Sandbox));
                 if(relative.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) record.Files[relative]=hash;
             }
             Say(progress,SetupStep.VerifyCopy,"Verifying the copy…",total,total);
@@ -300,7 +300,7 @@ namespace SoloStone
                     Say(progress,SetupStep.Finish,done);
                     return record;
                 }
-                if(copy==record.Client || committed) throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall --root " + FirewallPlan.Quote(root) + "; saves stay. Then rerun the installer.");
+                if(copy==record.Client || committed) throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall " + InstallRecord.CommandTarget(root,record.Sandbox) + "; saves stay. Then rerun the installer.");
             }
             // An owned incomplete stage holds only recopyable bytes. Keeping it would strand 12 GB.
             if(Directory.Exists(stage)) FsOps.DeleteTree(stage);
@@ -309,7 +309,7 @@ namespace SoloStone
                 Say(progress,SetupStep.Finish,done);
                 return result;
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
-                throw new InvalidOperationException("Recovery stopped; files and saves were preserved. " + RecoveryStep(root),error);
+                throw new InvalidOperationException("Recovery stopped; files and saves were preserved. " + RecoveryStep(root,record.Sandbox),error);
             }
         }
         // Wizard's "Remove partial copy": only an uncommitted record and a stage carrying its marker.

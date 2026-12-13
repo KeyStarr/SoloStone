@@ -302,8 +302,7 @@ namespace SoloStone
                 return result;
             }
         }
-        // Unique side files never truncate a leftover or a link. Publish via a same-directory rename.
-        static void Publish(string target,byte[] data,bool clearReadOnly) {
+        static void Publish(string target,byte[] data,string backup) {
             string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             bool created = false, cleared = false;
             FileAttributes previous = 0;
@@ -311,17 +310,53 @@ namespace SoloStone
                 using (var stream = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                     created = true;
                     stream.Write(data,0,data.Length);
+                    stream.Flush(Atomic.FlushToDisk);
                 }
                 Safety.NoLinks(target);
-                if (clearReadOnly) {
-                    previous = File.GetAttributes(target);
-                    if ((previous & FileAttributes.ReadOnly) != 0) {
-                        File.SetAttributes(target,previous & ~FileAttributes.ReadOnly);
-                        cleared = true;
-                    }
+                if (backup == null) {
+                    // A tracker may have recreated the file since we checked. Never replace it here.
+                    Atomic.Transient(()=>{
+                        Atomic.PublishFault?.Invoke(target);
+                        try { File.Move(temp,target); }
+                        catch (IOException) when (File.Exists(target)) {
+                            throw new InvalidOperationException("Another tool recreated client.config. Close it and retry.");
+                        }
+                    });
+                    created = false;
+                    return;
                 }
-                Atomic.Publish(temp,target);
-                created = cleared = false;
+                RequireSingleLink(target);
+                previous = File.GetAttributes(target);
+                if ((previous & FileAttributes.ReadOnly) != 0) {
+                    File.SetAttributes(target,previous & ~FileAttributes.ReadOnly);
+                    cleared = true;
+                }
+                // File.Replace captures the file actually displaced. Reports can be on another drive.
+                string displaced = temp + ".previous";
+                string staged = backup + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                bool staging = false;
+                try {
+                    Safety.NoLinks(backup);
+                    using(var output = new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                        staging = true;
+                        Atomic.Transient(()=>{
+                            Atomic.PublishFault?.Invoke(target);
+                            if(File.Exists(displaced)) throw new InvalidOperationException("Replacement interrupted.");
+                            File.Replace(temp,target,displaced);
+                        });
+                        created = cleared = false;
+                        RequireSingleLink(displaced);
+                        byte[] replaced = ReadConfig(displaced);
+                        output.Write(replaced,0,replaced.Length);
+                    }
+                    Atomic.Publish(staged,backup);
+                    staging = false;
+                    Atomic.Delete(displaced);
+                } catch(Exception error) when(File.Exists(displaced)) {
+                    throw new InvalidOperationException("Could not finish the client.config backup. The previous file is at " + displaced + ".",error);
+                } finally {
+                    if(staging) Atomic.Delete(staged);
+                }
             } finally {
                 if (created) File.Delete(temp);
                 if (cleared && File.Exists(target)) File.SetAttributes(target,previous);
@@ -345,15 +380,14 @@ namespace SoloStone
                 if(!Safety.Same(Sha(bytes),expected))
                     throw new InvalidOperationException("The shipped "+FileName+" does not match its manifest. "+WayOut);
                 say?.Invoke(original==null ? "Restoring missing client.config…" : "Restoring changed client.config…");
+                string backup=null;
                 if(original!=null) {
-                    string backup=Safety.Child(root,"reports/"+BackupName);
+                    backup=Safety.Child(root,"reports/"+BackupName);
                     Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                    Publish(backup,original,false);
                     if (!Safety.Same(Hashes.FileHash(path),Sha(original)))
                         throw new InvalidOperationException("Another tool is still changing client.config. Close it and retry.");
-                    RequireSingleLink(path);
                 }
-                Publish(path,bytes,exists);
+                Publish(path,bytes,backup);
                 if(!Safety.Same(Hashes.FileHash(path),expected))
                     throw new InvalidOperationException("The restored client.config changed again. Close any deck trackers and retry.");
                 InstallerLog.Write(root,original==null ? "Restored missing client.config." : "Restored client.config. Previous contents in reports/"+BackupName);

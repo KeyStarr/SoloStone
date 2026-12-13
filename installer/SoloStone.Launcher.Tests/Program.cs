@@ -268,6 +268,40 @@ static partial class Program
         Check(ConfigRepair.Apply(client,bundle,both,both,root,null),"a missing client.config is restored");
         Check(File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="verified config"
             && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName)),"nothing was backed up because nothing was replaced");
+        // A tracker can recreate or rewrite the file after the launcher's last read.
+        foreach (bool missing in new[]{true,false}) {
+            hash=Setup(missing?"recreated":"rewritten",missing?null:"first edit",out client,out bundle,out root);
+            both=Of(hash);
+            config=Path.Combine(client,ConfigRepair.FileName);
+            string backup=Path.Combine(root,"reports",ConfigRepair.BackupName);
+            Atomic.PublishFault=target=>{ if(Safety.Same(target,config)) File.WriteAllText(config,"last edit"); };
+            try {
+                if(missing) {
+                    RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"retry","a reappearing file stops repair");
+                    Check(File.ReadAllText(config)=="last edit" && !File.Exists(backup),"a recreated config survives");
+                } else {
+                    Check(ConfigRepair.Apply(client,bundle,both,both,root,null) && File.ReadAllText(config)=="verified config"
+                        && File.ReadAllText(backup)=="last edit","the backup holds the bytes actually replaced");
+                }
+            } finally { Atomic.PublishFault=null; }
+            Check(Directory.GetFiles(client).Length==1,"no temporary client files after repair");
+        }
+        // If reports cannot accept the backup, name the retained file and keep the last good report.
+        hash=Setup("backup-failed","latest edit",out client,out bundle,out root); both=Of(hash);
+        string reports=Directory.CreateDirectory(Path.Combine(root,"reports")).FullName;
+        string prior=Path.Combine(reports,ConfigRepair.BackupName);
+        File.WriteAllText(prior,"prior report");
+        Atomic.PublishFault=target=>{ if(Safety.Same(target,prior)) throw new InvalidOperationException("reports unavailable"); };
+        try {
+            try { ConfigRepair.Apply(client,bundle,both,both,root,null); throw new Exception("Expected backup failure"); }
+            catch(InvalidOperationException e) {
+                string retained=Directory.GetFiles(client,"*.previous").Single();
+                Check(e.Message.Contains(retained) && File.ReadAllText(retained)=="latest edit"
+                    && File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="verified config"
+                    && File.ReadAllText(prior)=="prior report" && Directory.GetFiles(reports).Length==1,
+                    "the last edit is recoverable at the reported path and the prior report survives");
+            }
+        } finally { Atomic.PublishFault=null; }
         // An invalid bundle: the shipped bytes no longer hash to what both manifests name.
         hash=Setup("invalid-bundle","tracker config",out client,out bundle,out root); both=Of(hash);
         File.WriteAllText(Path.Combine(bundle,"payload",ConfigRepair.FileName),"tampered in the app folder");

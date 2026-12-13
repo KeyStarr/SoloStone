@@ -121,6 +121,27 @@ static partial class Program
         MakeUpgradeBundle(bundle370, "0.5.0");
         MakeUpgradeBundle(bundle372, "0.6.0");
 
+        foreach (var flag in new[]{"--sandbox","--modded"}) {
+            var preview=Options.Parse(new[]{"setup",flag});
+            string location=Path.Combine(dir,"recovery",preview.Sandbox);
+            var setup=SetupOf(src370,location,bundle370,tested370,Path.Combine(location,"saves"));
+            setup.Sandbox=preview.Sandbox;
+            var installed=Installer.Setup(setup);
+            void CheckAdvice(Action act,string command) {
+                try { act(); }
+                catch(InvalidOperationException e) {
+                    string expected=command+" "+flag;
+                    Check(e.Message.Contains("SoloStone.exe "+expected) && !e.Message.Contains("--root")
+                        && Options.Parse(expected.Split(' ')).Root==preview.Root,"preview command for "+expected+": "+e.Message);
+                    return;
+                }
+                throw new Exception("Expected preview guidance for "+command);
+            }
+            CheckAdvice(()=>Installer.Setup(setup),"recover");
+            File.WriteAllText(Path.Combine(installed.Client,"client.config"),"damaged");
+            CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
+            Installer.Uninstall(location,Array.Empty<string>());
+        }
         var previewRoot=Path.Combine(dir,SandboxIdentity.Mods);
         var previewOptions=SetupOf(src370,previewRoot,bundle370,tested370,Path.Combine(previewRoot,"saves"));
         previewOptions.Sandbox=SandboxIdentity.Mods;

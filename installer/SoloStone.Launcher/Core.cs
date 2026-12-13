@@ -463,12 +463,14 @@ namespace SoloStone
         // What a player can really do: setup refuses while an install record exists, so it is always uninstall first. Uninstall needs a readable install record.
         public const string StartOver="Uninstall SoloStone from Windows Settings, keeping your saves, then run setup again.";
         public const string DamagedStep=StartOver+" If it can't be uninstalled, close SoloStone, move its whole folder (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, and run setup again.";
-        public static string RecoveryStep(string root) => "Run SoloStone.exe recover --root " + FirewallPlan.Quote(root) + ". If no ownership record exists, close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md).";
+        internal static string CommandTarget(string root,string sandbox) =>
+            sandbox==SandboxIdentity.Trial ? "--sandbox" : sandbox==SandboxIdentity.Mods ? "--modded" : "--root "+FirewallPlan.Quote(root);
+        public static string RecoveryStep(string root,string sandbox=null) => "Run SoloStone.exe recover " + CommandTarget(root,sandbox) + ". If no ownership record exists, close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md).";
         public static InstallRecord Load(string root) {
             root=Safety.Canonical(root); Safety.NoLinks(root);
             var record=ReadRecord(root,"install.json");
             if (!OwnsCopy(record.Client,record.InstallId))
-                throw new InvalidOperationException("SoloStone copy marker is missing or does not match. No files were removed or launched. " + RecoveryStep(root));
+                throw new InvalidOperationException("SoloStone copy marker is missing or does not match. No files were removed or launched. " + RecoveryStep(root,record.Sandbox));
             return record;
         }
         public static bool OwnsCopy(string copy,string installId) {

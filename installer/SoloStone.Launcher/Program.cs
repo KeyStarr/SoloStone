@@ -116,7 +116,7 @@ namespace SoloStone
                         Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)), AcceptedWarning=o.AcceptWarning, Progress=step=>progress(step.Message) });
                     if (o.Sandbox != null) {
                         Installer.PreparePreviewFolders(installed);
-                        progress("Preview copy ready. Use SoloStone.exe launch "+(o.Sandbox==SandboxIdentity.Mods?"--modded":"--sandbox")+". Always start through SoloStone.");
+                        progress("Preview copy ready. Use SoloStone.exe launch "+InstallRecord.CommandTarget(o.Root,o.Sandbox)+". Always start through SoloStone.");
                         return 0;
                     }
                     progress("Windows will ask permission to block the copied game's outbound connections…");
@@ -136,7 +136,7 @@ namespace SoloStone
                     progress("Partial preview removed. Saves kept in "+o.SaveFolder+".");
                     return 0;
                 }
-                if(!File.Exists(Path.Combine(o.Root,"install.json"))) throw new InvalidOperationException("Installation is incomplete. " + Installer.RecoveryStep(o.Root));
+                if(!File.Exists(Path.Combine(o.Root,"install.json"))) throw new InvalidOperationException("Installation is incomplete. " + Installer.RecoveryStep(o.Root,o.Sandbox));
                 var record=InstallRecord.Load(o.Root);
                 Safety.Destinations(record,WindowsHost.RegisteredFolders());
                 if(o.Command=="firewall") {
