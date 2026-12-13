@@ -138,7 +138,7 @@ namespace SoloStone
             return result;
         }
         public long DeleteClientBackup() {
-            WindowsHost.RequireIdle(root);
+            WindowsHost.RequireIdle(root,maintenance:true);
             return ClientUpgrade.DeleteBackup(root, WindowsHost.RegisteredFolders());
         }
         // Goes through the same command as the command line, so every uninstall check still runs. Returns the Inno uninstaller to start after this window closes.

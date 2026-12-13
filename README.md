@@ -109,9 +109,12 @@ flowchart LR
 5. **Save.** Your collection, decks, rank and rewards live in saves on your PC (`%LOCALAPPDATA%\SoloStone\saves`).
    Rewards are saved before they are shown, and the saves are backed up, so a crash does not lose or repeat them.
 
-**Safety checks.** SoloStone refuses to start if the firewall rules are missing, if it finds a network connection,
+**Safety checks.** The standard Windows launcher refuses to start if the firewall rules are missing, if it finds a network connection,
 or if your game version is one it can't handle. Your own Hearthstone, your Battle.net
 app and your account are never touched.
+
+An experimental [Windows sandbox preview](docs/INSTALL.md#windows-sandbox-preview) uses a separate copy
+and saves. It still needs live Windows testing.
 
 ## What to expect
 

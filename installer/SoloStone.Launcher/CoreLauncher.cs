@@ -4,7 +4,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Xml;
+using Microsoft.Win32.SafeHandles;
 
 // Launcher-side companions to Core.cs. Not compiled into the plugin.
 namespace SoloStone
@@ -170,7 +173,7 @@ namespace SoloStone
     public static class LaunchStop
     {
         public const string TimeoutMessage="The game did not confirm the mod in time. SoloStone was stopped; your installation and saves were kept.";
-        public const string NoConfirmMessage="The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.";
+        public const string NoConfirmMessage="The game closed before the offline safety plugin confirmed startup. Check the startup stage and log.";
         public static string Message(bool timedOut,int? exitCode,Func<int,string> exitMessage) {
             if(timedOut) return TimeoutMessage;
             if(exitCode!=null && exitCode!=0) return exitMessage(exitCode.Value);
@@ -232,6 +235,118 @@ namespace SoloStone
                 || (target!="legacy" && !Guid.TryParseExact(target,"N",out id)))
                 throw new InvalidOperationException("Save-switch request does not match this game. Start SoloStone again.");
             return token;
+        }
+    }
+    // A tracker can rewrite the offline endpoint. Only repair the owned copy, never the source.
+    public static class ConfigRepair
+    {
+        public const string FileName="client.config";
+        public const string BackupName="client.config.replaced.txt";
+        const string WayOut="Nothing was changed. "+InstallRecord.StartOver;
+        // Pure: the one hash both manifests must name for the file to be repairable. A missing, malformed or disagreeing entry
+        // is a damaged installation, not a changed file, so it returns null and the launch refuses.
+        public static string Agreement(Payload installed,Payload shipped) {
+            string recorded=null, shippedHash=null;
+            installed?.Files?.TryGetValue(FileName,out recorded);
+            shipped?.Files?.TryGetValue(FileName,out shippedHash);
+            return recorded!=null && recorded.Length==64 && recorded.All(Uri.IsHexDigit) && Safety.Same(recorded,shippedHash) ? recorded : null;
+        }
+        static byte[] ReadConfig(string path) {
+            Safety.NoLinks(path);
+            using (var stream = File.OpenRead(path)) {
+                if (stream.Length > 1024 * 1024) throw new InvalidOperationException("Unexpectedly large client.config. Check the file before repairing it.");
+                byte[] result = new byte[(int)stream.Length];
+                int offset = 0;
+                while (offset < result.Length) {
+                    int n = stream.Read(result, offset, result.Length - offset);
+                    if (n == 0) throw new EndOfStreamException();
+                    offset += n;
+                }
+                return result;
+            }
+        }
+        // Unique side files never truncate a leftover or a link. Publish via a same-directory rename.
+        static void Publish(string target,byte[] data,bool clearReadOnly) {
+            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            bool created = false, cleared = false;
+            FileAttributes previous = 0;
+            try {
+                using (var stream = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    created = true;
+                    stream.Write(data,0,data.Length);
+                }
+                Safety.NoLinks(target);
+                if (clearReadOnly) {
+                    previous = File.GetAttributes(target);
+                    if ((previous & FileAttributes.ReadOnly) != 0) {
+                        File.SetAttributes(target,previous & ~FileAttributes.ReadOnly);
+                        cleared = true;
+                    }
+                }
+                Atomic.Publish(temp,target);
+                created = cleared = false;
+            } finally {
+                if (created) File.Delete(temp);
+                if (cleared && File.Exists(target)) File.SetAttributes(target,previous);
+            }
+        }
+        public static bool Apply(string client,string bundle,Payload installed,Payload shipped,string root,Action<string> say) {
+            string expected=Agreement(installed,shipped);
+            if(expected==null) throw new InvalidOperationException("The SoloStone payload record and the shipped manifest do not agree on "+FileName+". "+WayOut);
+            string path=Safety.Child(client,FileName);
+            try {
+                bool exists=File.Exists(path);
+                if(exists) RequireSingleLink(path);
+                byte[] original=exists ? ReadConfig(path) : null;
+                if(original!=null && Safety.Same(Sha(original),expected)) return false;
+                if(!Hashes.SameSet(installed.Files,shipped.Files))
+                    throw new InvalidOperationException("SoloStone versions differ. Use the launcher that installed this copy. "+WayOut);
+                string source=Safety.Child(bundle,"payload/"+FileName);
+                if(!File.Exists(source)) throw new InvalidOperationException("The bundled client.config is missing. "+WayOut);
+                RequireSingleLink(source);
+                byte[] bytes=ReadConfig(source);
+                if(!Safety.Same(Sha(bytes),expected))
+                    throw new InvalidOperationException("The shipped "+FileName+" does not match its manifest. "+WayOut);
+                say?.Invoke(original==null ? "Restoring missing client.config…" : "Restoring changed client.config…");
+                if(original!=null) {
+                    string backup=Safety.Child(root,"reports/"+BackupName);
+                    Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                    Publish(backup,original,false);
+                    if (!Safety.Same(Hashes.FileHash(path),Sha(original)))
+                        throw new InvalidOperationException("Another tool is still changing client.config. Close it and retry.");
+                    RequireSingleLink(path);
+                }
+                Publish(path,bytes,exists);
+                if(!Safety.Same(Hashes.FileHash(path),expected))
+                    throw new InvalidOperationException("The restored client.config changed again. Close any deck trackers and retry.");
+                InstallerLog.Write(root,original==null ? "Restored missing client.config." : "Restored client.config. Previous contents in reports/"+BackupName);
+                return true;
+            } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException) {
+                throw new InvalidOperationException("client.config could not be restored. Check disk space and folder permissions, close any deck trackers, then retry.",error);
+            }
+        }
+        static string Sha(byte[] bytes) { using(var sha=SHA256.Create()) return FsOps.Hex(sha.ComputeHash(bytes)); }
+
+        // Windows only. Check before changing attributes or applying any permission to an owned file.
+        internal static void RequireSingleLink(string path) {
+            if (Path.DirectorySeparatorChar == (char)92 && WindowsLinkCount(path) != 1)
+                throw new InvalidOperationException(Path.GetFileName(path)+" shares its bytes with another file. No change was made.");
+        }
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,EntryPoint="CreateFileW")]
+        static extern SafeFileHandle CreateFileMetadata(string path,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
+        [DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool GetFileInformationByHandle(SafeFileHandle handle,out ByHandleFileInformation information);
+        // DWORD-sized fields only, so the layout matches the native struct on every bitness without packing surprises.
+        [StructLayout(LayoutKind.Sequential)]
+        struct ByHandleFileInformation { public uint Attributes,CreationTimeLow,CreationTimeHigh,LastAccessLow,LastAccessHigh,LastWriteLow,LastWriteHigh,VolumeSerialNumber,FileSizeHigh,FileSizeLow,NumberOfLinks,FileIndexHigh,FileIndexLow; }
+        static int WindowsLinkCount(string path) {
+            // Metadata only, sharing everything, so the question never blocks or is blocked by the game or a scanner.
+            using(var handle=CreateFileMetadata(path,0,7,IntPtr.Zero,3,0,IntPtr.Zero)) {
+                ByHandleFileInformation information;
+                if(handle.IsInvalid || !GetFileInformationByHandle(handle,out information))
+                    throw new IOException("Could not check the link count for "+Path.GetFileName(path)+".");
+                return unchecked((int)information.NumberOfLinks);
+            }
         }
     }
 }

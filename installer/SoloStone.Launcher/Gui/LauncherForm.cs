@@ -133,6 +133,10 @@ namespace SoloStone
             upgradeCancel.Click += (s, e) => { if (model.UpgradeOpen) { model.CloseUpgrade(); Render(); } };
             upgradeGo.Click += (s, e) => {
                 if (!model.CanRunClientUpgrade) return;
+                if (model.UpgradePlan.SameBuild && MessageBox.Show(this,
+                    "The build is unchanged. Recopy the entire client for repair or language changes? Any previous rollback copy will be replaced."
+                    + (model.UpgradePlan.NeedsNoRollbackConfirmation ? "\r\nThe current copy cannot be kept for rollback." : ""),
+                    Texts.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 string source = upgradeRow.Box.Text;
                 bool acceptWarn = model.UpgradeWarningConfirmed, noRollback = model.UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly;
                 upgrading?.Dispose(); upgrading = new CancellationTokenSource();

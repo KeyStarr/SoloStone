@@ -11,7 +11,7 @@ namespace SoloStone
         public const string AppName = "SoloStone";
         public const string HowTitle = "How SoloStone works";
         public const string HowBody = "• Plays Hearthstone offline, on your PC.\r\n• Makes a separate copy of your Hearthstone. Your own install is only read, never changed.\r\n• Blocks the copy from the internet.";
-        public const string BeforeBody = "• Hearthstone is installed through Battle.net.\r\n• Battle.net and Hearthstone are closed.";
+        public const string BeforeBody = "• Hearthstone is installed through Battle.net.\r\n• Battle.net and Hearthstone are closed.\r\n• An administrator can approve the Windows Firewall prompt.";
         public const string LegalLine = "Includes no Hearthstone program files, art or sound. Card names and text belong to Blizzard (see NOTICE).";
         public const string FanNotice = "Unofficial fan project, not affiliated with Blizzard. Offline only; use at your own risk.";
         public const string FolderTitle = "Your Hearthstone folder";

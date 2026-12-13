@@ -74,7 +74,9 @@ namespace SoloStone
         public bool CanDeleteClientBackup => Idle && HasClientBackup && !UpdateBusy;
         public bool CanRunClientUpgrade => Idle && UpgradeOpen && !UpgradeChecking && UpgradePlan != null && UpgradePlan.Ready
             && (!UpgradePlan.NeedsWarningConfirmation || UpgradeWarningConfirmed);
-        public string UpgradeGoText => CoupledRelease != null ? "Update SoloStone and client copy" : UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly ? Texts.UpgradeClientNoRollback : Texts.UpgradeClientGo;
+        public string UpgradeGoText => UpgradePlan?.SameBuild == true
+            ? (UpgradePlan.Space == UpgradeSpaceKind.NoRollbackOnly ? "Recopy without rollback" : "Recopy same build…")
+            : CoupledRelease != null ? "Update SoloStone and client copy" : UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly ? Texts.UpgradeClientNoRollback : Texts.UpgradeClientGo;
         public string UpgradeStatusText {
             get {
                 if (UpgradeChecking) return "Checking Hearthstone folder and disk space…";
@@ -86,9 +88,13 @@ namespace SoloStone
                 string lead = UpgradePlan.NeedsWarningConfirmation
                     ? UpgradePlan.SourceVerdict.Message + " "
                     : "Ready to update your offline copy to Hearthstone " + found + ". ";
+                if (UpgradePlan.SameBuild)
+                    lead = "Both copies use Hearthstone " + Texts.Version(found, UpgradePlan.SourceVerdict.FoundBuild)
+                        + ". Update Hearthstone in Battle.net first for a newer version. Recopy only for repair or a language change. "
+                        + (UpgradePlan.NeedsWarningConfirmation ? UpgradePlan.SourceVerdict.Message + " " : "");
                 if (UpgradePlan.Space == UpgradeSpaceKind.NoRollbackOnly)
                     return lead + "Not enough free space to keep a rollback backup: free up " + ClientUpgrade.Gb(UpgradePlan.ExtraBytesForRollback)
-                        + " and click Check again to keep rollback available, or choose \"" + Texts.UpgradeClientNoRollback + "\".";
+                        + " and click Check again to keep rollback available, or choose \"" + UpgradeGoText + "\".";
                 return lead + "Your current " + (UpgradePlan.CurrentClientVersion ?? "client") + " copy will be kept as a rollback backup. Saves stay untouched.";
             }
         }
@@ -168,11 +174,11 @@ namespace SoloStone
             Say(message, false);
             if ((message ?? "").StartsWith("SoloStone is running", StringComparison.Ordinal)) Phase = LauncherPhase.Running;
         }
-        public void LaunchEnded(int code, string error) {
+        public void LaunchEnded(int code, string error, bool repairRules = false) {
             if (error == null && code == 0) { Phase = LauncherPhase.Closing; ExitCode = 0; return; }
             Phase = LauncherPhase.Ready; ExitCode = 1;
             Say(error ?? "The game stopped. Your installation and saves were kept.", true);
-            FirewallProblem = (error ?? "").IndexOf("firewall", StringComparison.OrdinalIgnoreCase) >= 0;
+            FirewallProblem = repairRules;
         }
         void Settle() { if (Phase == LauncherPhase.Working || Phase == LauncherPhase.Launching) Phase = LauncherPhase.Ready; }
         public void RolledBack(RollbackResult result) {
@@ -366,7 +372,7 @@ namespace SoloStone
             }
             catch (Exception e) {
                 string message = Messages.Friendly(e);
-                post(() => model.LaunchEnded(1, message));
+                post(() => model.LaunchEnded(1, message, e is FirewallRulesException));
                 try { var report = ops.Status(); post(() => model.ApplyReport(report)); } catch (Exception) { }
                 return 1;
             }

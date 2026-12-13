@@ -14,7 +14,7 @@ static partial class Program
     }
     static void BoundaryTests() {
         // CoreLauncher.cs and WindowsFirewall.cs hold what the plugin must never compile.
-        string[] launcherOnly={"CoreLauncher.cs","WindowsFirewall.cs","ClientPolicy.cs","Minisign.cs","ReleaseManifest.cs","UpdateClient.cs","UpdateEngine.cs","LaunchGate.cs","Install.cs","Fs.cs"};
+        string[] launcherOnly={"CoreLauncher.cs","WindowsSandbox.cs","WindowsFirewall.cs","ClientPolicy.cs","Minisign.cs","ReleaseManifest.cs","UpdateClient.cs","UpdateEngine.cs","LaunchGate.cs","Install.cs","Fs.cs"};
         string pluginProject=Source("OfflineProbe.csproj");
         var compiled=Regex.Matches(pluginProject,@"Include=""\.\./installer/[^""]+""").Select(m=>m.Value).ToArray();
         Check(compiled.Length==3 && compiled.Any(c=>c.EndsWith("/Core.cs\"")) && compiled.Any(c=>c.EndsWith("/RuntimeProtection.cs\"")) && compiled.Any(c=>c.EndsWith("/LabGuard.cs\"")),"plugin compiles exactly Core.cs, RuntimeProtection.cs and the hook-only LabGuard.cs from the launcher");
@@ -57,7 +57,19 @@ static partial class Program
         string launch=host.Substring(host.IndexOf("internal static int Launch(",StringComparison.Ordinal));
         launch=launch.Substring(0,launch.IndexOf("static bool WaitMarker(",StringComparison.Ordinal));
         Check(launch.IndexOf("Process.Start(start)",StringComparison.Ordinal)>launch.IndexOf("LaunchGrant.Write(",StringComparison.Ordinal) && launch.IndexOf("LaunchGrant.Write(",StringComparison.Ordinal)>launch.IndexOf("LaunchGate.Admit(",StringComparison.Ordinal),"verdict, then grant, then the game");
-        Check(launch.IndexOf("LaunchGrant.Remove(reports)",StringComparison.Ordinal)>launch.IndexOf("WaitMarker(client,Path.Combine(reports,\"plugin-loaded.txt\")",StringComparison.Ordinal),"launcher removes the grant after the plugin marker");
+        int wait = launch.IndexOf("if(!WaitMarker(client,Path.Combine(reports,\"plugin-loaded.txt\")",StringComparison.Ordinal);
+        Check(wait>0 && launch.IndexOf("LaunchGrant.Remove(reports)",wait,StringComparison.Ordinal)>wait && launch.Contains("catch { LaunchGrant.Remove(reports); throw; }"),"launcher removes grant on startup failure and after marker wait");
+        Check(program.Contains("if(o.Sandbox==null) return UninstallAppOnly(o,progress);")
+            && program.Contains("Installer.RemovePartial(o.Root,WindowsHost.RegisteredFolders());"),
+            "partial preview uninstall cannot run the standard uninstaller");
+        string sandbox = Source("WindowsSandbox.cs");
+        int create=sandbox.IndexOf("if (!CreateProcessW("), verify=sandbox.IndexOf("SandboxIdentity.Verify(child.Process, sid)");
+        Check(create>0 && verify>create && sandbox.IndexOf("ResumeThread(child.Thread)")>verify
+            && sandbox.Contains("ExtendedStartup | Suspended") && sandbox.Contains("TerminateProcess(child.Process")
+            && !sandbox.Contains("Process.Start(") && launch.Contains("sandbox==null?Process.Start(start):WindowsSandbox.Start(record,start)"),
+            "sandbox verifies the suspended child and has no ordinary launch fallback");
+        Check(runtime.Contains("SandboxIdentity.VerifySelf(id)") && runtime.Contains("install.Sandbox!=null")
+            && runtime.Contains("SandboxIdentity.CheckCopy("),"plugin checks the container and rejects ordinary launch of a preview");
         Check(launch.Contains("client.ExitCode==46") && launch.Contains("Relaunch.Read(request,run,started,out target)"),"exit-46 relaunch intact");
         Check(launch.Contains("engine.ReportHealth(HealthOutcome.Confirmed,null)") && launch.Contains("Health.Classify(false,timedOut"),"launch reports update health");
         // Test hook cannot reach a release build.

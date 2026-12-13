@@ -124,12 +124,14 @@ static partial class Program
         Installer.Uninstall(root,new string[0]);
         string probe=PluginSource("OfflineProbe.cs");
         Check(Regex.IsMatch(probe,@"#if SOLOSTONE_INSTALLER\s+if \(error is InstallerRefusal refusal\).*?Application\.Quit\(refusal\.ExitCode\);.*?#endif\s+Logger\.LogFatal\(""Offline probe initialization failed",RegexOptions.Singleline),"the plugin exits with the refusal's code, behind the symbol");
-        // The window: a firewall refusal offers Fix firewall.
+        // A rule repair only helps if the recheck found a broken rule.
         var model=new LauncherModel();
         string host=Source("WindowsHost.cs");
-        Check(host.Contains("case Health.ExitFirewallRefused: return FirewallRefused(record);") && host.Contains("return Messages.FirewallRefused("),"exit 47 is worded by Messages.FirewallRefused");
+        Check(host.Contains("case Health.ExitFirewallRefused: return record.Sandbox==null ? FirewallRefused(record,repairable)") && host.Contains("if(e is FirewallRulesException) repairable?.Invoke()"),"exit 47 distinguishes preview, policy and broken rules");
         model.LaunchEnded(1,Messages.FirewallRefused(null));
-        Check(model.FirewallProblem,"a firewall refusal leads to the Fix firewall button");
+        Check(!model.FirewallProblem,"a clean recheck offers retry");
+        model.LaunchEnded(1,Messages.FirewallRefused("Missing rule"),true);
+        Check(model.FirewallProblem,"a broken rule leads to the Fix firewall button");
         model=new LauncherModel(); model.LaunchEnded(1,Regex.Match(host,@"case 42: return ""([^""]+)""").Groups[1].Value);
         Check(!model.FirewallProblem,"a hook failure does not");
 #endif

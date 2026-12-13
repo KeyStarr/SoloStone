@@ -16,6 +16,7 @@ internal sealed class InstallerRefusal : InvalidOperationException
 // Explicit build mode: regular lab/candidate plugins retain their fixed account and path guard.
 internal static class InstallerRuntime
 {
+    internal static string SandboxRoot { get; private set; }
     internal const int ExitHooks = 42, ExitFirewallRefused = 47, ExitRefused = 48, ExitSetupFailed = 49, ExitStartupError = 50;
     // Startup work that is not a hook: a save problem or a full disk says nothing about the release.
     internal static T Prepare<T>(Func<T> step) {
@@ -77,7 +78,28 @@ internal static class InstallerRuntime
         if(candidate || OfflineGuard.LaunchLane(args)!=0 || index+1>=args.Length
             || args.Count(a=>a!=null && a.StartsWith("-hs-installer-root",StringComparison.OrdinalIgnoreCase))!=1)
             throw new InvalidOperationException("Installer launch selector rejected.");
-        try { return Admit(executable,localData,args,index,registered,firewall,cosmeticVersion); }
+        try {
+            int selector = Array.IndexOf(args, SandboxIdentity.Selector);
+            if (args.Any(a => a != null && a.StartsWith(SandboxIdentity.Selector, StringComparison.OrdinalIgnoreCase))) {
+                if (wine || selector < 0 || selector + 1 >= args.Length
+                    || args.Count(a => a != null && a.StartsWith(SandboxIdentity.Selector, StringComparison.OrdinalIgnoreCase)) != 1)
+                    throw new InvalidOperationException("Invalid sandbox launch.");
+                string id = args[selector+1];
+                SandboxIdentity.VerifySelf(id);
+                string root = args[index+1];
+                if (!Safety.Same(Path.GetFullPath(root), root) || !Safety.Same(Path.Combine(root,"client","Hearthstone.exe"), executable))
+                    throw new InvalidOperationException("Invalid sandbox path.");
+                SandboxRoot = root;
+                try {
+                    var copy = InstallRecord.Load(root);
+                    SandboxIdentity.CheckCopy(copy, Path.GetFileName(root), id);
+                    Safety.Tree(copy.Client).ToArray();
+                    Safety.Tree(Path.Combine(root,"reports")).ToArray();
+                    return CheckLaunch(copy, args, current => SandboxIdentity.VerifySelf(current.InstallId), cosmeticVersion);
+                } catch { SandboxRoot = null; throw; }
+            }
+            return Admit(executable,localData,args,index,registered,firewall,cosmeticVersion);
+        }
         catch(InstallerRefusal) { throw; }
         catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) { throw new InstallerRefusal(ExitRefused,e.Message); }
     }
@@ -93,10 +115,14 @@ internal static class InstallerRuntime
         Safety.Tree(install.Client).ToArray();
         if(!Safety.Same(PhysicalPaths.Long(Path.GetFullPath(executable)),Path.Combine(install.Client,"Hearthstone.exe"))
             || !Safety.Same(localData,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
-            || install.Payload==null)
+            || install.Sandbox!=null || install.Payload==null)
             throw new InvalidOperationException("Installer identity or copy path rejected.");
         // Never redirect LOCALAPPDATA/USERPROFILE. Current user's existing save location stays unchanged.
         Safety.Canonical(PublicNames.SaveRoot(localData));
+        return CheckLaunch(install, args, firewall, cosmeticVersion);
+    }
+    private static string CheckLaunch(InstallRecord install, string[] args, Action<InstallRecord> firewall, Func<string> cosmeticVersion) {
+        string root = install.Root;
         int runAt=Array.IndexOf(args,"-hs-native-ui-run");
         if(runAt<0 || runAt+1>=args.Length) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
         LaunchGrant.Check(Path.Combine(root,"reports"),args[runAt+1],install.ClientVersion);

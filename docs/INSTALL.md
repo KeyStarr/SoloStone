@@ -29,7 +29,8 @@ Blizzard service and never logs in anywhere.
 3. About 12.5 GB free for the copy.
 4. **Quit Battle.net and its update agent first.** Right-click the Battle.net icon in the tray and choose Quit.
    SoloStone refuses to install, update or run while they are open. Do the same every time before you play. If it
-   still says Battle.net is running, wait a minute, or end "Agent" in Task Manager.
+   still says Battle.net is running, give its updater a minute to finish. If SoloStone shows a process ID,
+   check the matching PID and file location in Task Manager. Leave unrelated programs running.
 
 ## Download
 
@@ -42,8 +43,8 @@ From the [Releases page](https://github.com/KeyStarr/SoloStone/releases), downlo
    with a paid Windows code-signing certificate, so Windows does not know who made it. Choose **More info**, then
    **Run anyway**. This is expected. Do not turn off your antivirus or SmartScreen to get past it. To check the file
    first, see "Optional: check your download" at the end.
-3. The setup needs no administrator rights. It installs only for your account, into `%LOCALAPPDATA%\SoloStone\app`.
-   It also works if your account runs everything as administrator (for example with UAC turned off).
+3. Setup installs the launcher for your account in `%LOCALAPPDATA%\SoloStone\app`. The standard setup
+   needs administrator approval for the firewall rules in step 5. A standard user may need an administrator's help.
 4. SoloStone's own setup window opens with five steps:
 
 | Step | What you see | Does it write anything? |
@@ -67,6 +68,41 @@ installed, and its shortcut opens setup again until a copy exists.
 
 If setup stops half-way, step 5 offers **Try again**, **Remove partial copy** and **Open log**
 (`%LOCALAPPDATA%\SoloStone\reports\installer.log`).
+
+If a tracker changes or deletes the copy's `client.config`, the Windows launcher restores the verified file
+at launch. It saves the last replaced copy in `%LOCALAPPDATA%\SoloStone\reports\client.config.replaced.txt`.
+If the tracker keeps the file locked, close it and try again. A startup error shows the last step reached by
+this launch. **Fix firewall** appears when SoloStone finds broken or missing rules it can repair.
+
+## Windows sandbox preview
+
+Experimental command-line test of [issue #459](https://github.com/KeyStarr/SoloStone/issues/459).
+**Windows gameplay and network isolation still need live verification. Use a disposable test account.**
+The usual shortcut keeps using the firewall. The preview creates a separate copy and separate saves.
+Budget another full client download's worth of disk space for each preview copy.
+
+From PowerShell in the folder containing the matching launcher and its `payload` folder, run these commands
+one at a time. Wait for setup to finish before launching. Substitute your own Hearthstone folder.
+
+```powershell
+.\SoloStone.exe setup --sandbox --source "C:\Program Files (x86)\Hearthstone"
+.\SoloStone.exe launch --sandbox
+```
+
+- Use a non-elevated account, a local NTFS drive and running Windows filtering services. The preview adds no
+  firewall rules. Windows starts the game paused in an AppContainer. The launcher checks its identity and
+  that it has no capabilities before resuming it. The plugin checks again and requires Windows to explicitly
+  deny both test connections. A timeout is insufficient. A failure stops launch.
+- **Always start through the launcher.** The preview adds no permanent block to the copied executable.
+  Running it directly loses the container protection, including before the plugin loads.
+- The copy lives in `%LOCALAPPDATA%\SoloStonePreview`. Saves live in its `saves` folder. There is no
+  migration or automatic update. Keep the matching launcher bundle available.
+- For trusted custom plugins, use `--modded` instead of `--sandbox` on both commands. Put extra plugins in
+  `%LOCALAPPDATA%\SoloStoneMods\client\BepInEx\plugins\Custom`. This copy has its own saves.
+  Core files still have to match. Plugins can change or damage saves in their copy.
+- For interrupted setup run `.\SoloStone.exe recover --sandbox`. To remove the copy run
+  `.\SoloStone.exe uninstall --sandbox`. Use the same switch you used for setup. Move custom plugins out
+  first. Removal keeps saves and reports.
 
 ## Your Hearthstone version
 
@@ -177,8 +213,8 @@ Your copy has the languages your Hearthstone had when you ran setup, usually jus
 
 1. In the Battle.net app, select Hearthstone, click the gear next to **Play** and choose **Game Settings**. Set the
    text language to the one you want and let Battle.net download it.
-2. Uninstall SoloStone and run the installer again, so setup makes a new copy. Don't tick "Also delete my saves".
-   SoloStone's settings in Options go back to their defaults, because they are stored in the copy.
+2. Quit Battle.net. In the launcher choose **Update client copy…**. If the build is unchanged, confirm the
+   full recopy to bring in the language files. This replaces any previous rollback copy.
 3. Start SoloStone, open **SoloStone Options** and press **Language: <name>**.
 
 The new copy has the languages Battle.net left installed. If Battle.net removed your old language, SoloStone starts
@@ -267,9 +303,8 @@ Close or Escape to leave.
   and not the key your own Hearthstone uses. The copy keeps its options in
   `%LOCALAPPDATA%\Blizzard\Hearthstone\SoloStone`, beside your own Hearthstone's data but separate from it, and may
   write to `%USERPROFILE%\AppData\LocalLow\SoloStone Offline Mods\Hearthstone`.
-- Your administrator rights. SoloStone doesn't need them and doesn't ask for them, though it also runs if your account
-  is always elevated (UAC turned off). Only Windows' own `cmd.exe` and `netsh.exe` are started with your permission, for
-  the firewall rules.
+- Your account permissions. Standard setup requests administrator approval for Windows' own `cmd.exe`
+  and `netsh.exe` to manage firewall rules.
 
 ## Uninstall
 

@@ -113,6 +113,12 @@ static partial class Program
         // (ProfileStartupStatus.WriteLaunchMarker). A legacy plugin-loaded.txt.tmp — plain or a symlink — is not ours:
         // it is left alone instead of deleted or aborting the launch, while genuine stale temps are cleaned.
         string markerFolder=Path.Combine(temp,"marker-temps"); Directory.CreateDirectory(markerFolder);
+        string stage=Path.Combine(markerFolder,StartupStage.FileName);
+        File.WriteAllLines(stage,new[]{"first",StartupStage.Network});
+        Check(StartupStage.Last(markerFolder,"first")==StartupStage.Network && StartupStage.Last(markerFolder,"next")!=StartupStage.Network,
+            "only the current run contributes startup diagnostics");
+        File.WriteAllLines(stage,new[]{"first","unrecognized"});
+        Check(!StartupStage.Last(markerFolder,"first").Contains("unrecognized"),"unknown diagnostics cannot add arbitrary UI text");
         string legacy=Path.Combine(markerFolder,"plugin-loaded.txt.tmp");
         File.WriteAllText(legacy,"left by an old version");
         string lookalike=Path.Combine(markerFolder,"plugin-loaded.txt.nothex.tmp");

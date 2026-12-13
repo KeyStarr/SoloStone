@@ -583,10 +583,12 @@ static partial class Program
         var starting = new LauncherModel(); starting.BeginStart();
         Throws<InvalidOperationException>(() => new LauncherRunner(starting, new FakeLauncherOps(), Inline).Play(false), "Play before the start finished");
         // Launch failures.
-        ops = new FakeLauncherOps { LaunchFails = new InvalidOperationException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.") };
+        ops = new FakeLauncherOps { LaunchFails = new FirewallRulesException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.") };
         m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
         Check(runner.Play(false) == 1 && m.Phase == LauncherPhase.Ready && m.NoticeIsProblem && m.FirewallProblem && m.CanFixFirewall && m.CanPlay, "a firewall refusal offers the fix");
         runner.RepairFirewall(); Check(!m.FirewallProblem && !m.CanFixFirewall && ops.Calls.Contains("RepairFirewall"), "fixing the firewall clears it");
+        ops.LaunchFails = new InvalidOperationException("Windows Firewall must be enabled for all network profiles.");
+        Check(runner.Play(false) == 1 && !m.CanFixFirewall, "a policy problem cannot be fixed by reapplying local rules");
         ops.FirewallFails = new FirewallCancelledException(); runner.RepairFirewall(); Check(m.NoticeIsProblem && m.Notice.Contains("cancelled"), "a cancelled prompt is reported");
         ops = new FakeLauncherOps { LaunchFails = new InvalidOperationException("SoloStone 0.2.0 failed its first start, so 0.1.0 was restored. Start SoloStone again.") };
         m = Started(ops); runner = new LauncherRunner(m, ops, Inline); runner.Play(false);
@@ -646,7 +648,7 @@ static partial class Program
             && idleGate.Contains("BlockingProcess(\"Agent\",ClientPolicy.IsBattleNetAgentPath"), "the updater is named only when Battle.net itself is closed, and only Blizzard's own executables count");
         Check(host.Contains("static string BlockingProcess(string name,Func<string,bool> isBattleNet,Func<string,string> message)")
             && host.Contains("if(path!=null && !isBattleNet(path)) continue;")
-            && host.Contains("return message(path ?? name+\" (executable path unreadable)\");"), "IdleFailures asks each same-named process for its executable path and fails safe when it cannot be read");
+            && host.Contains("QueryFullProcessImageName") && host.Contains("if(path==null) return \"Cannot identify \"") && host.Contains("return message(path);"), "IdleFailures asks each same-named process for its executable path and fails safe when it cannot be read");
         Check(Texts.VerdictColor(VerdictKind.Block) == VerdictTone.Block && Texts.VerdictColor(VerdictKind.Warning) == VerdictTone.Warning && Texts.VerdictColor(VerdictKind.Allow) == VerdictTone.Neutral, "verdict colours");
         Check(Texts.TestedLine(Texts.Version("37.0.0", "254477")).EndsWith("37.0.0.254477") && Texts.YourLine(Texts.Version("37.0.0", "255790")).EndsWith("37.0.0.255790"), "versions include available builds");
         var allowed = new Verdict { KindName="Allow", TestedBuild="254477", FoundBuild="255790" };

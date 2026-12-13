@@ -30,14 +30,14 @@ namespace SoloStone
                 if(!string.IsNullOrEmpty(folder)) paths.Add(Path.Combine(folder,"Hearthstone"));
             return Discovery.Find(paths);
         }
-        internal static string[] IdleFailures(string root=null) {
+        internal static string[] IdleFailures(string root=null,bool maintenance=false) {
             var failures=new List<string>();
             // The updater outlives Battle.net by a minute or two; while Battle.net itself runs, "quit Battle.net" is the one thing to say.
             // #492: only Blizzard's own Battle.net.exe / Agent.exe count, and the message names what is being waited for.
-            string battle=BlockingProcess("Battle.net",ClientPolicy.IsBattleNetClientPath,ClientPolicy.BattleRunningFor);
+            string battle=maintenance?null:BlockingProcess("Battle.net",ClientPolicy.IsBattleNetClientPath,ClientPolicy.BattleRunningFor);
             if(battle!=null) failures.Add(battle);
             else {
-                string agent=BlockingProcess("Agent",ClientPolicy.IsBattleNetAgentPath,ClientPolicy.AgentRunningFor);
+                string agent=maintenance?null:BlockingProcess("Agent",ClientPolicy.IsBattleNetAgentPath,ClientPolicy.AgentRunningFor);
                 if(agent!=null) failures.Add(agent);
             }
             string copy=null;
@@ -45,8 +45,7 @@ namespace SoloStone
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
             foreach(var process in Process.GetProcessesByName("Hearthstone")) {
                 using(process) {
-                    string path=null;
-                    try { path=process.MainModule?.FileName; } catch(Exception e) when(e is Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                    string path=ImagePath(process);
                     string failure=ClientPolicy.RunningGameFailure(path,copy);
                     if(!failures.Contains(failure)) failures.Add(failure);
                 }
@@ -61,15 +60,27 @@ namespace SoloStone
             var processes=Process.GetProcessesByName(name);
             foreach(var process in processes) {
                 using(process) {
-                    string path=null;
-                    try { path=process.MainModule?.FileName; } catch(Exception e) when(e is Win32Exception || e is InvalidOperationException || e is NotSupportedException) { }
+                    string path=ImagePath(process);
                     if(path!=null && !isBattleNet(path)) continue;
-                    return message(path ?? name+" (executable path unreadable)");
+                    if(path==null) return "Cannot identify "+name+".exe (PID "+process.Id+"). Check its location in Task Manager. Only close it if you confirm it belongs to Battle.net. Reopen SoloStone to retry.";
+                    return message(path);
                 }
             }
             return null;
         }
-        internal static void RequireIdle(string root=null) { foreach(string failure in IdleFailures(root)) throw new InvalidOperationException(failure); }
+        // MainModule may be inaccessible for a service. Ask only for image-name access.
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int rights,bool inherit,int id);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process,int flags,System.Text.StringBuilder path,ref int length);
+        static string ImagePath(Process process) {
+            var handle=OpenProcess(0x1000,false,process.Id); // PROCESS_QUERY_LIMITED_INFORMATION
+            if(handle==IntPtr.Zero) return null;
+            try {
+                int length=32768;
+                var path=new System.Text.StringBuilder(length);
+                return QueryFullProcessImageName(handle,0,path,ref length)?path.ToString():null;
+            } finally { SandboxIdentity.CloseHandle(handle); }
+        }
+        internal static void RequireIdle(string root=null,bool maintenance=false) { foreach(string failure in IdleFailures(root,maintenance)) throw new InvalidOperationException(failure); }
         internal static string[] Executables(InstallRecord record) => Safety.Tree(record.Client)
             .Where(p=>p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
         static dynamic Policy() => Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2",true));
@@ -120,17 +131,20 @@ namespace SoloStone
             else if(HasRules(record)) throw new InvalidOperationException("Some SoloStone firewall rules remain. Uninstall was stopped.");
         }
         // No network from here on: every update request finishes before this method runs.
-        internal static int Launch(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress) {
+        internal static int Launch(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress,string sandbox=null) {
             RequireIdle(record.Root); Safety.Destinations(record,RegisteredFolders());
             engine.RequireReadableJournal(); // Its health report comes right after the plugin confirms. Refuse here, not with a game running.
-            return RunGame(record,bundle,engine,acceptWarning,progress);
+            return RunGame(record,bundle,engine,acceptWarning,progress,sandbox);
         }
-        static int RunGame(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress) {
+        static int RunGame(InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress,string sandbox) {
+            string saves=sandbox==null?SaveRoot:Path.Combine(record.Root,PublicNames.SavesFolder);
             string reports=Path.Combine(record.Root,"reports"); Safety.NoLinks(reports); Directory.CreateDirectory(reports);
             string previous=null,token=null,target=null;
             var used=new HashSet<string>();
             for(;;) {
                 record=InstallRecord.Load(record.Root);
+                if(record.Sandbox!=sandbox) throw new InvalidOperationException("Use the matching launcher mode for this installation.");
+                if(sandbox!=null) SandboxIdentity.CheckCopy(record,sandbox,record.InstallId);
                 var facts=ClientFacts.Read(record.Client);
                 var verdict=ClientGate.Evaluate(facts,TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new ReleaseBindingCheck(),IdleFailures(record.Root));
                 var current=record;
@@ -139,12 +153,18 @@ namespace SoloStone
                 Hashes.Verify(record.Client,record.Files);
                 ClientIdentity.Verify(record.Client,record.IdentityFiles); // A copy without its own company name would write the key retail uses.
                 if(record.Payload==null) throw new InvalidOperationException("Missing installed payload record.");
+                var shipped=Json.Read<Payload>(Path.Combine(bundle,"payload.json"));
+                ConfigRepair.Apply(record.Client,bundle,record.Payload,shipped,record.Root,progress);
                 record.Payload.Verify(record.Client);
-                // The shipped manifest, not a user-edited install record, is authoritative.
-                var shipped=Json.Read<Payload>(Path.Combine(bundle,"payload.json")); shipped.Verify(record.Client);
-                VerifyFirewall(record,Executables(record));
-                // The plugin's own check. Run here too, so a refusal is a sentence on this window and not exit 40 from the game.
-                FirewallRegistry.Verify(record,Executables(record)); RequireIdle(record.Root);
+                shipped.Verify(record.Client);
+                if(sandbox==null) {
+                    var programs=Executables(record);
+                    if(!new HashSet<string>(FirewallPlan.Programs(record),StringComparer.OrdinalIgnoreCase).SetEquals(programs))
+                        throw new InvalidOperationException("The programs in your client copy changed. Move added programs out or refresh the client copy.");
+                    VerifyFirewall(record,programs);
+                    FirewallRegistry.Verify(record,programs);
+                }
+                RequireIdle(record.Root);
                 string run=Guid.NewGuid().ToString("D");
                 foreach(string name in new[]{"plugin-loaded.txt","save-bound.txt","save-bound.txt.tmp"}) {
                     string path=Path.Combine(reports,name); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path);
@@ -158,6 +178,7 @@ namespace SoloStone
                     UseShellExecute=false, WorkingDirectory=record.Client,
                     Arguments="-launch -force-d3d11 -uid "+ClientIdentity.GameUid+" -hs-native-ui-run "+run
                         +" -hs-installer-root "+FirewallPlan.Quote(record.Root)
+                        +(sandbox==null?"":" "+SandboxIdentity.Selector+" "+record.InstallId)
                         +(previous==null?"":" -hs-profile-previous-run "+previous+" -hs-profile-relaunch-token "+token)
                         +" -logFile "+FirewallPlan.Quote(Path.Combine(reports,"Unity.log"))
                 };
@@ -165,7 +186,10 @@ namespace SoloStone
                 // run never counts as progress during the slow-start extension below.
                 var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));
                 DateTime started=DateTime.UtcNow; progress("Starting SoloStone…");
-                using(var client=Process.Start(start)) {
+                Process game;
+                try { game=sandbox==null?Process.Start(start):WindowsSandbox.Start(record,start); }
+                catch { LaunchGrant.Remove(reports); throw; }
+                using(var client=game) {
                     string identity=WindowsIdentity.GetCurrent().Name;
                     bool timedOut;
                     if(!WaitMarker(client,Path.Combine(reports,"plugin-loaded.txt"),lines=>lines.Length>=2 && lines[0]==run && lines[1]==identity,engine.MarkerSeconds(),out timedOut,()=>ClientCheckFile.Holding(reports,run),bootLog)) {
@@ -174,9 +198,14 @@ namespace SoloStone
                         if(!client.HasExited) { client.Kill(); client.WaitForExit(); }
                         LaunchGrant.Remove(reports);
                         var outcome=Health.Classify(false,timedOut,timedOut?null:exitCode);
-                        string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run,record));
+                        bool repairRules=false;
+                        string stop=LaunchStop.Message(timedOut,exitCode,code=>ExitMessage(code,reports,run,record,()=>repairRules=true));
+                        stop+=" Last stage: "+StartupStage.Last(reports,run)+".";
+                        if((timedOut || exitCode==0 || exitCode==Health.ExitStartupError) && record.ClientVersion=="37.0.0")
+                            stop+=" If this repeats, check for a newer Hearthstone build in Battle.net before updating your client copy.";
                         var health=engine.ReportHealth(outcome,stop);
                         if(health.Restored) throw new UpdateRestoredException(health.Message);
+                        if(repairRules) throw new FirewallRulesException(string.IsNullOrEmpty(health.Message)?stop:health.Message);
                         if(!string.IsNullOrEmpty(health.Message)) throw new InvalidOperationException(health.Message);
                         throw new InvalidOperationException(stop);
                     }
@@ -186,8 +215,8 @@ namespace SoloStone
                     bool unused;
                     if(previous!=null && !WaitMarker(client,Path.Combine(reports,"save-bound.txt"),
                         lines=>lines.Contains("schema=1") && lines.Contains("runId="+run) && lines.Contains("slotId="+target)
-                            && lines.Any(line=>Safety.Same(line,"profilePath="+(target=="legacy" ? Path.Combine(SaveRoot,"profile.xml")
-                                : Path.Combine(SaveRoot,"profiles",target,"profile.xml")))),Health.FirstStartSeconds,out unused)) {
+                            && lines.Any(line=>Safety.Same(line,"profilePath="+(target=="legacy" ? Path.Combine(saves,"profile.xml")
+                                : Path.Combine(saves,"profiles",target,"profile.xml")))),Health.FirstStartSeconds,out unused)) {
                         if(!client.HasExited) { client.Kill(); client.WaitForExit(); }
                         throw new InvalidOperationException("The selected save was not confirmed. SoloStone was stopped; saves were preserved.");
                     }
@@ -197,7 +226,7 @@ namespace SoloStone
                     // (NativeProfileSelector). The launcher reads the switch request and starts the game again for that save instead of treating
                     // the exit as a failure.
                     if(client.ExitCode==46) {
-                        string request=Path.Combine(SaveRoot,"profile-switch.xml");
+                        string request=Path.Combine(saves,"profile-switch.xml");
                         token=Relaunch.Read(request,run,started,out target);
                         if(!used.Add(token)) throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
                         previous=run; continue;
@@ -227,11 +256,11 @@ namespace SoloStone
             return LaunchWait.Wait(poll,holding,progressing,seconds,Health.ChecksWaitSeconds,Health.SlowStartSeconds,Health.SlowQuietSeconds,
                 ()=>clock.ElapsedMilliseconds,ms=>Thread.Sleep(ms),out timedOut);
         }
-        static string ExitMessage(int code,string reports,string run,InstallRecord record) {
+        static string ExitMessage(int code,string reports,string run,InstallRecord record,Action repairable=null) {
             switch(code) {
-                case Health.ExitFirewallRefused: return FirewallRefused(record);
+                case Health.ExitFirewallRefused: return record.Sandbox==null ? FirewallRefused(record,repairable) : "The game could not confirm the requested Windows sandbox.";
                 case 40: return "The plugin rejected this installation. Open SoloStone again.";
-                case 41: return "The game detected an available network connection and stopped. Reapply SoloStone firewall protection.";
+                case 41: return "The game could not confirm offline isolation and stopped. Check VPNs and virtual network adapters before trying again.";
                 case 42: return Messages.ClientBlocked(ClientCheckFile.BlockDetail(reports,run));
                 case Health.ExitSetupFailed: return "The game could not prepare its files or saves and stopped. Check available space on this drive, then try again. Your saves were not changed.";
                 case Health.ExitStartupError: return "The game stopped while the offline plugin was starting. The log is in the client's BepInEx folder.";
@@ -241,22 +270,25 @@ namespace SoloStone
         }
         // The game ran the registry check the launcher ran just before it started, and refused (exit 47). Run it again for the reason:
         // it names the adapter or rule at fault, as the plugin's log does.
-        static string FirewallRefused(InstallRecord record) {
+        static string FirewallRefused(InstallRecord record,Action repairable) {
             try { FirewallRegistry.Verify(record,Executables(record)); return Messages.FirewallRefused(null); }
-            catch(InvalidOperationException e) { return Messages.FirewallRefused(e.Message); }
+            catch(InvalidOperationException e) {
+                if(e is FirewallRulesException) repairable?.Invoke();
+                return Messages.FirewallRefused(e.Message);
+            }
         }
     }
     // Windows side of the update engine. Runs only the staged launcher's offline check; it opens no network itself.
     internal sealed class WindowsUpdateHost : IUpdateHost
     {
-        public string SaveRoot => WindowsHost.SaveRoot;
+        public string SaveRoot { get; }
         public string IdleProblem() => WindowsHost.IdleFailures(installRoot).FirstOrDefault();
         public IEnumerable<string> RegisteredFolders() => WindowsHost.RegisteredFolders();
         internal static bool HandedOff;
         internal static string OwnFolder => AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         public bool RunningFrom(string folder) => PhysicalPaths.SameFolder(OwnFolder,folder);
         readonly string installRoot;
-        internal WindowsUpdateHost(string root) { installRoot=root; }
+        internal WindowsUpdateHost(string root,string saves=null) { installRoot=root; SaveRoot=saves??WindowsHost.SaveRoot; }
         void HandOff(string exe,string command,string version,string source=null,bool acceptWarning=false) {
             // It shows its own window and holds the instance, so a re-click while it runs does nothing but raise that window.
             var start=new ProcessStartInfo(exe,Options.HelperArguments(command,installRoot,version,Process.GetCurrentProcess().Id,source,acceptWarning)) { UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(exe) };

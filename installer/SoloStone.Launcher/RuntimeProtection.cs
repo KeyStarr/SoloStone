@@ -8,6 +8,62 @@ using Microsoft.Win32;
 
 namespace SoloStone
 {
+    // The launcher checks the suspended process before resuming it. The plugin checks its
+    // own token again. A command-line switch is never evidence of isolation.
+    internal static class SandboxIdentity
+    {
+        internal const string Selector = "-hs-appcontainer";
+        internal const string Trial = "SoloStonePreview", Mods = "SoloStoneMods";
+        internal static string Name(string installId) {
+            if (!Guid.TryParseExact(installId, "N", out _)) throw new InvalidOperationException("Invalid sandbox install identity.");
+            return "SoloStone.Offline." + installId;
+        }
+        internal static void CheckCopy(InstallRecord record, string expected, string id) {
+            if ((expected != Trial && expected != Mods) || expected != record.Sandbox || record.InstallId != id
+                || !Safety.Same(Path.GetFileName(record.Root), expected) || !Safety.Same(record.Client, Path.Combine(record.Root,"client"))
+                || record.Payload == null)
+                throw new InvalidOperationException("This copy does not match the requested sandbox.");
+        }
+        internal static bool Matches(bool isolated, int capabilities, bool sameSid) => isolated && capabilities == 0 && sameSid;
+
+        [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+        internal static extern int DeriveAppContainerSidFromAppContainerName(string name, out IntPtr sid);
+        [DllImport("advapi32.dll")] internal static extern IntPtr FreeSid(IntPtr sid);
+        [DllImport("advapi32.dll")] static extern bool EqualSid(IntPtr a, IntPtr b);
+        [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+        [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr buffer, int capacity, out int returned);
+        [DllImport("kernel32.dll")] internal static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+
+        internal static void VerifySelf(string installId) {
+            if (DeriveAppContainerSidFromAppContainerName(Name(installId), out var sid) != 0 || sid == IntPtr.Zero)
+                throw new InvalidOperationException("Cannot verify the SoloStone sandbox identity.");
+            try { Verify(GetCurrentProcess(), sid); }
+            finally { FreeSid(sid); }
+        }
+        internal static void Verify(IntPtr process, IntPtr expected) {
+            const int IsContainer = 29, Capabilities = 30, ContainerSid = 31, Capacity = 4096;
+            const string error = "Windows did not confirm the requested offline sandbox. Launch stopped.";
+            if (!OpenProcessToken(process, 8, out var token)) throw new InvalidOperationException(error);
+            try {
+                var data = Marshal.AllocHGlobal(Capacity);
+                try {
+                    int Scalar(int kind) {
+                        if (!GetTokenInformation(token, kind, data, Capacity, out var size) || size < 4)
+                            throw new InvalidOperationException(error);
+                        return Marshal.ReadInt32(data);
+                    }
+                    bool isolated = Scalar(IsContainer) == 1;
+                    int count = Scalar(Capabilities);
+                    if (!GetTokenInformation(token, ContainerSid, data, Capacity, out var length) || length < IntPtr.Size)
+                        throw new InvalidOperationException(error);
+                    var actual = Marshal.ReadIntPtr(data);
+                    if (!Matches(isolated, count, actual != IntPtr.Zero && EqualSid(actual, expected)))
+                        throw new InvalidOperationException(error);
+                } finally { Marshal.FreeHGlobal(data); }
+            } finally { CloseHandle(token); }
+        }
+    }
     public static class WindowsInstallPaths
     {
         public static string[] RegisteredFolders() {
@@ -111,6 +167,11 @@ namespace SoloStone
             return rule;
         }
         public string One(string key) { List<string> values; return Fields.TryGetValue(key,out values) && values.Count==1?values[0]:null; }
+    }
+    // Only missing or malformed SoloStone rules can be fixed by applying the rule plan.
+    public sealed class FirewallRulesException : InvalidOperationException
+    {
+        public FirewallRulesException(string message) : base(message) { }
     }
     public sealed class FirewallSnapshot
     {
@@ -231,7 +292,7 @@ namespace SoloStone
         const string AllProfiles="Domain|Private|Public";
         public static FirewallSnapshot Read() {
             var snapshot=new FirewallSnapshot();
-            snapshot.ServiceStopped=FirewallServiceRunning()==false;
+            snapshot.ServiceStopped=ServiceRunning("mpssvc")==false;
             snapshot.Rules.AddRange(RuleStrings(Policy+@"\FirewallRules"));
             for(int i=0;i<Profiles.Length;i++)
                 using(var key=Registry.LocalMachine.OpenSubKey(Policy+@"\"+Profiles[i])) {
@@ -297,11 +358,11 @@ namespace SoloStone
         [DllImport("advapi32.dll",SetLastError=true)] static extern bool QueryServiceStatus(IntPtr service,uint[] status);
         [DllImport("advapi32.dll")] static extern bool CloseServiceHandle(IntPtr handle);
         // Win32 constants: 1 = SC_MANAGER_CONNECT, 4 = SERVICE_QUERY_STATUS, and status[1] == 4 is dwCurrentState SERVICE_RUNNING.
-        static bool? FirewallServiceRunning() {
+        internal static bool? ServiceRunning(string serviceName) {
             IntPtr manager=OpenSCManager(null,null,1);
             if(manager==IntPtr.Zero) return null;
             try {
-                IntPtr service=OpenService(manager,"mpssvc",4);
+                IntPtr service=OpenService(manager,serviceName,4);
                 if(service==IntPtr.Zero) return null;
                 try { var status=new uint[7]; return QueryServiceStatus(service,status)?status[1]==4:(bool?)null; }
                 finally { CloseServiceHandle(service); }
@@ -324,8 +385,8 @@ namespace SoloStone
             foreach(string exe in executables) {
                 string name=FirewallPlan.Name(record,exe);
                 var matches=parsed.Where(rule=>rule.One("Name")==name).ToList();
-                if(matches.Count!=1) throw new InvalidOperationException("SoloStone firewall rules are missing or duplicated. Run SoloStone firewall --apply.");
-                if(!Blocks(matches[0],exe)) throw new InvalidOperationException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.");
+                if(matches.Count!=1) throw new FirewallRulesException("SoloStone firewall rules are missing or duplicated. Run SoloStone firewall --apply.");
+                if(!Blocks(matches[0],exe)) throw new FirewallRulesException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.");
             }
         }
         static bool Blocks(FirewallRuleText rule,string exe) {

@@ -31,7 +31,7 @@ namespace SoloStone
             + (string.IsNullOrEmpty(detail) ? "." : ": " + detail + ".") + " Your saves were not changed. SoloStone needs an update for this client.";
         // Exit 47: the game's firewall check refused. reason is that check's own sentence, run again by the launcher; null if it now passes.
         public static string FirewallRefused(string reason) => "The game could not verify SoloStone's firewall protection and stopped. "
-            + (string.IsNullOrEmpty(reason) ? "Fix the firewall protection, then play." : reason);
+            + (string.IsNullOrEmpty(reason) ? "The rules now look correct. Try launching again." : reason);
         // One place for what a player sees when something goes wrong. The command line and the windows share it.
         public static string Friendly(Exception e) {
             if (e is InvalidOperationException) return e.Message;

@@ -82,7 +82,7 @@ namespace SoloStone
     }
     public sealed class SetupOptions
     {
-        public string Source, Root, ClientPath, Bundle, SaveRoot;
+        public string Source, Root, ClientPath, Bundle, SaveRoot, Sandbox;
         public IEnumerable<string> Registered=new string[0];
         public Func<ClientFacts,Verdict> Check;
         public bool AcceptedWarning;
@@ -188,7 +188,7 @@ namespace SoloStone
             if(problem!=null) throw new InvalidOperationException(problem);
             o.Cancel.ThrowIfCancellationRequested();
             var record=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=root, Source=source, ClientPath=client,
-                ClientVersion=facts.Version, ReleaseVersion=ReleaseInfo.TryRead(o.Bundle)?.Version, Files=new Dictionary<string,string>(facts.Files), Payload=payload };
+                Sandbox=o.Sandbox, ClientVersion=facts.Version, ReleaseVersion=ReleaseInfo.TryRead(o.Bundle)?.Version, Files=new Dictionary<string,string>(facts.Files), Payload=payload };
             // Publish recovery ownership before creating a stage or copying any client bytes.
             Directory.CreateDirectory(root);
             try {
@@ -273,7 +273,7 @@ namespace SoloStone
             string copy=hasClient?record.Client:stage;
             if((committed && !Directory.Exists(record.Client)) || (Exists(copy) && !Directory.Exists(copy)))
                 throw new InvalidOperationException("Client directory ownership could not be verified. Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root. No files were changed.");
-            string done="Recovery complete. Run SoloStone.exe firewall --apply --root " + FirewallPlan.Quote(root) + ", then launch; or run uninstall with the same --root.";
+            string done=record.Sandbox!=null?"Sandbox copy recovered. Start the same preview mode.":"Recovery complete. Run SoloStone.exe firewall --apply --root " + FirewallPlan.Quote(root) + ", then launch; or run uninstall with the same --root.";
             if(Directory.Exists(copy)) {
                 Safety.Tree(copy).ToArray();
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId))

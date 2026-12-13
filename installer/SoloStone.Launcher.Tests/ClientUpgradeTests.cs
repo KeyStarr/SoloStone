@@ -42,6 +42,20 @@ static partial class Program
         Check(oDel.Command == "delete-client-backup" && oDel.Quiet, "options: delete-client-backup parses");
         Refuses(() => Options.Parse(new[] { "setup", "--no-rollback" }), "options: --no-rollback refused outside upgrade-client");
 
+        var trial = Options.Parse(new[]{"launch","--sandbox"});
+        var modded = Options.Parse(new[]{"setup","--modded","--source",temp});
+        Check(trial.Sandbox==SandboxIdentity.Trial && modded.Sandbox==SandboxIdentity.Mods
+            && trial.Root!=modded.Root && trial.SaveFolder!=modded.SaveFolder && trial.SaveFolder!=Options.Parse(new string[0]).SaveFolder
+            && Safety.Within(trial.SaveFolder,trial.Root) && Safety.Within(modded.SaveFolder,modded.Root),"separate copies and saves for both preview modes");
+        foreach(var args in new[]{ new[]{"--sandbox","--modded"},
+            new[]{"uninstall","--modded","--delete-saves"},new[]{"setup","--sandbox","--root",temp},
+            new[]{"setup","--modded","--client",temp},new[]{"update","--sandbox"},new[]{"firewall","--apply","--sandbox"} })
+            Refuses(()=>Options.Parse(args),"preview rejects "+string.Join(" ",args));
+        if (OperatingSystem.IsWindows()) Refuses(()=>Options.Parse(new[]{"launch","--root",trial.Root}),"normal launch cannot point into sandbox");
+        Check(SandboxIdentity.Matches(true,0,true) && !SandboxIdentity.Matches(false,0,true)
+            && !SandboxIdentity.Matches(true,1,true) && !SandboxIdentity.Matches(true,0,false),"only the expected container without capabilities qualifies");
+        Refuses(()=>SandboxIdentity.Name("invalid"),"profile name requires an install ID");
+
         // 3. Full 37.0.0 -> 37.2.0 client upgrade with rollback backup, restore, and delete
         string dir = Path.Combine(temp, "client-upgrade");
         string src370 = Path.Combine(dir, "retail-37.0");
@@ -59,12 +73,29 @@ static partial class Program
         MakeUpgradeBundle(bundle370, "0.5.0");
         MakeUpgradeBundle(bundle372, "0.6.0");
 
+        var previewRoot=Path.Combine(dir,SandboxIdentity.Mods);
+        var previewOptions=SetupOf(src370,previewRoot,bundle370,tested370,Path.Combine(previewRoot,"saves"));
+        previewOptions.Sandbox=SandboxIdentity.Mods;
+        var made=Installer.Setup(previewOptions);
+        var read=InstallRecord.Load(previewRoot);
+        SandboxIdentity.CheckCopy(read,SandboxIdentity.Mods,made.InstallId);
+        Check(read.Sandbox==SandboxIdentity.Mods && read.Client==Installer.DefaultClient(previewRoot),"preview record round trips");
+        Refuses(()=>SandboxIdentity.CheckCopy(read,SandboxIdentity.Trial,made.InstallId),"wrong preview mode refused");
+        Refuses(()=>SandboxIdentity.CheckCopy(read,SandboxIdentity.Mods,Guid.NewGuid().ToString("N")),"wrong preview ID refused");
+        read.ClientPath=src370;
+        Refuses(()=>SandboxIdentity.CheckCopy(read,SandboxIdentity.Mods,made.InstallId),"redirected client refused");
+        Installer.Uninstall(previewRoot,Array.Empty<string>());
         var initial = Installer.Setup(SetupOf(src370, root, bundle370, tested370, saves));
         Check(initial.ClientVersion == "37.0.0", "upgrade setup: initial 37.0.0 installed");
 
+        var same = ClientUpgrade.Plan(root, src370, tested370, null, new NoBindingManifest(), new string[0], saves, new string[0], freeBytesOverride: 40 * gb);
+        var window = new LauncherModel();
+        window.FinishUpgradeCheck(same);
+        Check(same.SameBuild && same.Ready && window.UpgradeStatusText.Contains("Both copies") && window.UpgradeGoText.Contains("Recopy"),
+            "same build offers an explicit full refresh for repair and language changes");
         // Plan against 37.2 with plenty of space -> WithRollback
         var planOk = ClientUpgrade.Plan(root, src372, tested372, null, new NoBindingManifest(), new string[0], saves, new string[0], freeBytesOverride: 40 * gb);
-        Check(planOk.Ready && planOk.Space == UpgradeSpaceKind.WithRollback && planOk.SourceVerdict.Kind == VerdictKind.Allow, "upgrade plan: 37.2 WithRollback ready");
+        Check(!planOk.SameBuild && planOk.Ready && planOk.Space == UpgradeSpaceKind.WithRollback && planOk.SourceVerdict.Kind == VerdictKind.Allow, "upgrade plan: 37.2 WithRollback ready");
 
         // Plan with Battle.net running -> blocked with RetryRunning
         var planBusy = ClientUpgrade.Plan(root, src372, tested372, null, new NoBindingManifest(), new string[0], saves, new[] { ClientPolicy.BattleRunning }, freeBytesOverride: 40 * gb);

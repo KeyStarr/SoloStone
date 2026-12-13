@@ -38,7 +38,7 @@ namespace SoloStone
         public Verdict SourceVerdict;
         public UpgradeSpaceKind Space;
         public long RequiredBytes, FreeBytes, CurrentClientBytes, ExistingBackupBytes, ExtraBytesForRollback, ShortfallBytes;
-        public bool RetryRunning;
+        public bool RetryRunning, SameBuild;
         public bool Ready => Problem == null && SourceVerdict != null && SourceVerdict.Kind != VerdictKind.Block && Space != UpgradeSpaceKind.Insufficient;
         public bool NeedsWarningConfirmation => Ready && SourceVerdict.Kind == VerdictKind.Warning;
         public bool NeedsNoRollbackConfirmation => Ready && Space == UpgradeSpaceKind.NoRollbackOnly;
@@ -202,6 +202,15 @@ namespace SoloStone
                 return plan;
             }
 
+            // The product version can stay the same across builds. Compare the four recorded
+            // client pins, leaving explicit refresh available for language packs and damaged files.
+            if (!coupled && record.ClientVersion == verdict.FoundVersion)
+            {
+                var sourceFiles = ClientFacts.Read(canonicalSource).Files;
+                plan.SameBuild = ClientFacts.PinnedFiles.All(key =>
+                    record.Files.TryGetValue(key, out var saved) && sourceFiles.TryGetValue(key, out var found)
+                    && Safety.Same(saved, found));
+            }
             var files = Installer.SourceFiles(canonicalSource);
             if (coupled && !SameExecutables(record, canonicalSource, files))
             {
