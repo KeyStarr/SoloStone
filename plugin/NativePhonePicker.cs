@@ -6,6 +6,10 @@ internal static class NativePhonePicker
 {
     private static readonly System.Reflection.FieldInfo PlayField =
         (System.Reflection.FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
+    private static GameObject cachedDetails;
+    private static int cachedWidth, cachedHeight;
+    private static float cachedTitleCenterX, cachedTitleY;
+    private static DeckRect cachedRecord, cachedRematch, cachedGuide;
 
     internal static bool IsSliding(DeckPickerTrayDisplay tray)
     {
@@ -13,6 +17,11 @@ internal static class NativePhonePicker
         var slider = details != null ? details.GetComponentInParent<SlidingTray>() : null;
         return slider != null && slider.TraySliderIsAnimating();
     }
+
+    internal static bool HasSettledLayout(DeckPickerTrayDisplay tray) =>
+        tray != null && tray.m_hierarchyDetails != null
+        && ReferenceEquals(cachedDetails, tray.m_hierarchyDetails)
+        && cachedWidth == Screen.width && cachedHeight == Screen.height;
 
     internal static Component ReadyName(DeckPickerTrayDisplay tray)
     {
@@ -47,29 +56,59 @@ internal static class NativePhonePicker
 
     internal static bool Slots(DeckPickerTrayDisplay tray, Component name,
         out DeckRect record, out DeckRect rematch, out DeckRect guide)
-        => Slots(PlayField?.GetValue(tray) as Component, name, IsSliding(tray), out record, out rematch, out guide);
+        => Slots(tray, PlayField?.GetValue(tray) as Component, name, IsSliding(tray), out record, out rematch, out guide);
 
-    private static bool Slots(Component play, Component name, bool sliding, out DeckRect record, out DeckRect rematch, out DeckRect guide)
+    private static bool Slots(DeckPickerTrayDisplay tray, Component play, Component name, bool sliding,
+        out DeckRect record, out DeckRect rematch, out DeckRect guide)
     {
         record = rematch = guide = default;
-        if (play == null || !play.gameObject.activeInHierarchy) return false;
         DeckRect? title = NativeDeckRecord.TextRect(name);
+        if (!title.HasValue) return false;
+        // Once measured at rest on this SlidingTray and screen size, shift rigidly with the deck title so
+        // Play-button press animations (which change Play's collider) and tray slides never hide or jitter extras.
+        if (HasSettledLayout(tray))
+        {
+            float dx = (title.Value.X + title.Value.Width / 2f) - cachedTitleCenterX;
+            float dy = title.Value.Y - cachedTitleY;
+            record = Shift(cachedRecord, dx, dy);
+            rematch = Shift(cachedRematch, dx, dy);
+            guide = Shift(cachedGuide, dx, dy);
+            return true;
+        }
+        if (play == null || !play.gameObject.activeInHierarchy) return false;
         Camera camera = NativeUiTree.CameraOf(play.gameObject);
-        return title.HasValue && camera != null && PhonePickerLayout.Slots(title.Value, Deck(NativeRematchUI.ScreenRect(camera, play.gameObject)),
-            Screen.width, Screen.height, out record, out rematch, out guide, allowOffscreen: sliding);
+        if (camera == null || !PhonePickerLayout.Slots(title.Value, Deck(NativeRematchUI.ScreenRect(camera, play.gameObject)),
+            Screen.width, Screen.height, out record, out rematch, out guide, allowOffscreen: sliding))
+            return false;
+        if (!sliding && tray?.m_hierarchyDetails != null)
+        {
+            cachedDetails = tray.m_hierarchyDetails;
+            cachedWidth = Screen.width;
+            cachedHeight = Screen.height;
+            cachedTitleCenterX = title.Value.X + title.Value.Width / 2f;
+            cachedTitleY = title.Value.Y;
+            cachedRecord = record;
+            cachedRematch = rematch;
+            cachedGuide = guide;
+        }
+        return true;
     }
+
+    private static DeckRect Shift(DeckRect rect, float dx, float dy) =>
+        new DeckRect(rect.X + dx, rect.Y + dy, rect.Width, rect.Height);
 
     internal static bool PlaceButton(DeckPickerTrayDisplay tray, Component name, UIBButton button, string label, bool isRematch)
     {
         var play = PlayField?.GetValue(tray) as Component;
         bool sliding = IsSliding(tray);
-        if (!Slots(play, name, sliding, out _, out DeckRect rematch, out DeckRect guide)) return false;
+        if (!Slots(tray, play, name, sliding, out _, out DeckRect rematch, out DeckRect guide)) return false;
         bool paired = isRematch ? NativeDeckPickerGuide.ShowsOnPhone(tray) : NativeRematchUI.ShowsOnPhone(tray);
         DeckRect slot = paired ? (isRematch ? rematch : guide) : PhonePickerLayout.Centered(rematch, guide);
         Camera camera = NativeUiTree.CameraOf(button.gameObject);
+        Transform depthAnchor = play != null ? play.transform : name.transform;
         // Use the Play control's depth plane, inside the popup's hit layer and in front of its OffClickCatcher.
         return camera != null && (sliding || (Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)))
-            && NativeButtonKit.PlacePhonePlank(button, camera, play.transform, slot, label);
+            && NativeButtonKit.PlacePhonePlank(button, camera, depthAnchor, slot, label);
     }
 
     private static bool Clears(UIBButton native, DeckRect slot)
