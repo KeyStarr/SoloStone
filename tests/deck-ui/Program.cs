@@ -278,7 +278,8 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
         "foreground slots clear the title, Play, Back and My Collection");
     Check(record.Y > rematch.Y + rematch.Height && record.Y > guide.Y + guide.Height &&
         rematch.X + rematch.Width < guide.X, "record sits below the title and both buttons fit beside each other above Play");
-    Check(record.Height >= 20 && rematch.Height >= 28 && rematch.Width >= 150 && guide.Width >= 150,
+    Check(record.Height >= 20 && Math.Min(rematch.Height, rematch.Width / 5) * .94f is >= 38 and <= 44 && rematch.Height == guide.Height &&
+        rematch.Width >= 195 && guide.Width >= 195,
         "measured gap leaves readable text and plate sizes at 720p");
     Check(!PhonePickerLayout.Slots(Box(1500, 413, 210, 22), play, 1280, 720, out _, out _, out _),
         "a title still sliding offscreen does not mount picker extras");
@@ -291,14 +292,40 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
         largerRecord.Equals(Double(record)) && largerRematch.Equals(Double(rematch)) && largerGuide.Equals(Double(guide)),
         "the foreground slots scale with the Phone viewport");
     var menu = Box(1140, -24, 191, 104);
-    var help = PhoneHubButtonLayout.BelowMenu(menu, 152, 36, 1280, 720, 9, 0);
-    var stats = PhoneHubButtonLayout.BelowMenu(menu, 152, 36, 1280, 720, 9, 1);
+    var help = PhoneHubButtonLayout.BelowMenu(menu, 1280, 720, 0);
+    var stats = PhoneHubButtonLayout.BelowMenu(menu, 1280, 720, 1);
     Check(PhonePickerLayout.Contains(screen, help) && PhonePickerLayout.Contains(screen, stats)
         && help.Y + help.Height < menu.Y && stats.Y + stats.Height < help.Y && help.X == stats.X,
         "Phone HUB buttons stay below the partly offscreen gear and inside the right edge");
+    Check(help.Height * .94f is >= 35 and <= 37 &&
+        PhoneHubButtonLayout.BelowMenu(Double(menu), 2560, 1440, 1).Equals(Double(stats)),
+        "HUB slots reserve about 36px for the fitted planks at 720p and scale at 1440p");
+}
+
+// Pack-opening samples are normalized by hslive to 1280x720, with y down and the fifth card past the right edge.
+foreach (int scale in new[] { 1, 2 })
+{
+    int width = 1280 * scale, height = 720 * scale;
+    float[] Box(float left, float top, float w, float h) => new[] { left * scale, height - (top + h) * scale,
+        (left + w) * scale, height - top * scale };
+    float[] Edges(DeckRect slot) => new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height };
+    var obstacles = new List<float[]> { Box(473, 96, 347, 477), Box(760, 125, 280, 390), Box(995, 157, 215, 287),
+        Box(1220, 205, 170, 230), Box(1425, 249, 130, 177), Box(10, 620, 150, 100) };
+    DeckRect? slot = PackFlipBounds.PhoneSlot(obstacles, width, height);
+    Check(slot.HasValue && slot.Value.X > width * .75f && slot.Value.Y + slot.Value.Height < obstacles[0][1] &&
+        PackFlipBounds.Clear(Edges(slot.Value), obstacles, width, height), "Flip All fits below the Phone card fan and clear of Back");
+    obstacles[5] = Box(1120, 632, 160, 88);
+    var shifted = PackFlipBounds.PhoneSlot(obstacles, width, height);
+    Check(shifted.HasValue && shifted.Value.X < slot.Value.X && PackFlipBounds.Clear(Edges(shifted.Value), obstacles, width, height),
+        "Flip All moves left when Back occupies the lower-right slot");
+    obstacles[1] = Box(0, 610, 1280, 110);
+    Check(!PackFlipBounds.PhoneSlot(obstacles, width, height).HasValue, "Flip All waits while the lower band is occupied");
+    obstacles[1] = null;
+    Check(!PackFlipBounds.PhoneSlot(obstacles, width, height).HasValue, "Flip All waits for unknown card bounds");
 }
 
 ButtonFitHarness.Run(Check);
+PhonePlacementHarness.Run(Check);
 
 // Native button chrome (ButtonChromeRules): the numbers are the retail Back button and the old Deck Guide clone as `hslive buttons` measured them at
 // 1920x1080 on 2026-11-05 (Back: plate 1541.2..1636.7, caps 20.5 and 20.8 px, "Back" 58.7 px wide; Deck Guide: root scaled 1.08 in x, label 90.6 px).

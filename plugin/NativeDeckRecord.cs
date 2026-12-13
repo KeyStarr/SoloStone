@@ -235,13 +235,6 @@ internal static class NativeDeckRecord
         return rect.height > 0 && rect.width > 0 ? new DeckRect(rect.x, rect.y, rect.width, rect.height) : (DeckRect?)null;
     }
 
-    // Particles, trails and lines are effects, not art: their bounds are huge and mostly empty. (The particle module is not referenced.)
-    private static bool IsEffect(Renderer renderer)
-    {
-        string type = renderer.GetType().Name;
-        return type.StartsWith("ParticleSystem", StringComparison.Ordinal) || type == "TrailRenderer" || type == "LineRenderer";
-    }
-
     // An animated hero skin draws its portrait on a render-texture quad much larger than the frame it sits in (live 2026-11-10, Turalyon
     // HERO_04bk: "Custom Frame/HERO_04bk_Turalyon_RTT(Clone)/Portrait_RTT" spans 684x675 px around a 419x442 frame and reaches below the
     // hero name, so no spot was free and the record line never showed). Its visible art stays inside that frame, and the frame is measured
@@ -269,7 +262,7 @@ internal static class NativeDeckRecord
         Bounds? union = null;
         foreach (var renderer in go.GetComponentsInChildren<Renderer>(false))
         {
-            if (renderer == null || !renderer.enabled || IsEffect(renderer) || InsideRenderTextureFrame(renderer, go)) continue;
+            if (renderer == null || !renderer.enabled || DeckLayout.IsEffect(renderer) || InsideRenderTextureFrame(renderer, go)) continue;
             if (clone != null && renderer.transform.IsChildOf(clone.transform)) continue;
             if (renderer.bounds.size.sqrMagnitude <= 0) continue;
             if (union.HasValue) { var b = union.Value; b.Encapsulate(renderer.bounds); union = b; } else union = renderer.bounds;

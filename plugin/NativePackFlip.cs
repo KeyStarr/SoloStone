@@ -118,14 +118,27 @@ internal static class NativePackFlip
         try
         {
             bool phone = UniversalInputManager.UsePhoneUI;
-            clone = phone ? NativeButtonKit.CloneTextPlank(null, back.transform.parent)
+            clone = phone ? NativeButtonKit.CloneTextPlank(back.transform.parent)
                 : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = PackFlipText.ButtonObject;
-            // PackOpeningDirector.OnDoneButtonLoadAttempted uses this layer recursively for its native button.
-            ProfileFormKit.SetLayer(clone.gameObject, 19);
             clone.ClearEventListeners();
-            if (phone) clone.BubbleUpEvent = "";
-            NativeButtonKit.FitOrThrow(clone, PackFlipText.ButtonLabel);
+            if (phone)
+            {
+                // Back owns the Phone camera and hit layer. Start on its depth plane.
+                clone.transform.position = back.transform.position;
+                clone.gameObject.SetActive(true);
+                clone.BubbleUpEvent = "";
+                NativeUiTree.MountInRenderPass(clone.gameObject, back);
+                Camera camera = NativeUiTree.CameraOf(back.gameObject)
+                    ?? throw new InvalidOperationException("Phone pack button camera unavailable");
+                NativeButtonKit.FitPhonePlank(clone, camera, PackFlipText.ButtonLabel);
+            }
+            else
+            {
+                // PackOpeningDirector uses layer 19 for its desktop Done button.
+                ProfileFormKit.SetLayer(clone.gameObject, 19);
+                NativeButtonKit.FitOrThrow(clone, PackFlipText.ButtonLabel);
+            }
             clone.gameObject.SetActive(false);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -142,19 +155,21 @@ internal static class NativePackFlip
     private static bool PlacePhone(PackOpening pack)
     {
         UIBButton back = pack.m_BackButton;
-        Camera camera = NativeUiTree.CameraOf(button.gameObject);
-        if (camera == null || camera.WorldToScreenPoint(back.transform.position).z <= 0) return false;
-        button.transform.rotation = back.transform.rotation;
-        var obstacles = cards.Select(card => ScreenBounds(card.gameObject)).ToList();
-        if (back.gameObject.activeInHierarchy) obstacles.Add(ScreenBounds(back.gameObject));
-        foreach (float center in new[] { .59f, .77f })
+        Camera camera = NativeUiTree.CameraOf(back.gameObject);
+        if (camera == null) return false;
+        // ScreenBounds and the slot use Unity's bottom-left origin, including for cards drawn by the scene camera.
+        var obstacles = cards.Select(card => ScreenBounds(card.gameObject, ignoreEffects: true)).ToList();
+        if (back.gameObject.activeInHierarchy)
         {
-            var slot = new DeckRect(Screen.width * (center - .08f), Screen.height * .065f, Screen.width * .16f, Screen.height * .07f);
-            if (NativeButtonKit.PlacePhonePlank(button, camera, back.transform.position, slot, out DeckRect plate)
-                && PackFlipBounds.Clear(new[] { plate.X, plate.Y, plate.X + plate.Width, plate.Y + plate.Height }, obstacles, Screen.width, Screen.height))
-                return true;
+            var pass = NativeUiTree.PhoneRenderPassOf(back.gameObject);
+            Rect backBounds = NativeButtonKit.PlankBounds(back, camera, pass);
+            if (backBounds.width <= 0 || backBounds.height <= 0)
+                backBounds = DeckLayout.ScreenRect(back.gameObject, camera, pass);
+            if (backBounds.width > 0 && backBounds.height > 0)
+                obstacles.Add(new[] { backBounds.xMin, backBounds.yMin, backBounds.xMax, backBounds.yMax });
         }
-        return false;
+        DeckRect? slot = PackFlipBounds.PhoneSlot(obstacles, Screen.width, Screen.height);
+        return slot.HasValue && NativeButtonKit.PlacePhonePlank(button, camera, back.transform, slot.Value, PackFlipText.ButtonLabel);
     }
 
     // Keep the card fan and central Done clear. Use the native button camera, not the cards' scene camera (overlay-aware: under the Phone
@@ -192,15 +207,18 @@ internal static class NativePackFlip
         clearanceWarning = warning;
     }
     private static string BoundsText(float[] bounds) => bounds == null ? "unknown" : string.Join(",", bounds.Select(value => Mathf.RoundToInt(value).ToString()));
-    private static float[] ScreenBounds(GameObject target)
+    private static float[] ScreenBounds(GameObject target, bool ignoreEffects = false)
     {
         var boxes = new List<KeyValuePair<GameObject, Bounds>>();
         foreach (var collider in target.GetComponentsInChildren<Collider>())
             if (collider.enabled && collider.bounds.size.sqrMagnitude > 0)
                 boxes.Add(new KeyValuePair<GameObject, Bounds>(collider.gameObject, collider.bounds));
         foreach (var renderer in target.GetComponentsInChildren<Renderer>())
+        {
+            if (ignoreEffects && DeckLayout.IsEffect(renderer)) continue;
             if (renderer.enabled && renderer.bounds.size.sqrMagnitude > 0)
                 boxes.Add(new KeyValuePair<GameObject, Bounds>(renderer.gameObject, renderer.bounds));
+        }
         if (boxes.Count == 0) return null;
         var cameras = new Dictionary<int, Camera>();
         float left = float.MaxValue, bottom = float.MaxValue, right = float.MinValue, top = float.MinValue;

@@ -63,6 +63,10 @@ foreach (string pair in nativeAlternatives)
 }
 Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
 
+MethodSignature(gameMetadata, "Hearthstone.UI.PopupRoot", "ApplyPopupRendering", new[] { "UnityEngine.Transform",
+    "System.Collections.Generic.HashSet`1<Hearthstone.UI.Core.IPopupRendering>", "System.Boolean", "System.Int32", "System.Boolean" },
+    "System.Void", pairSignatures);
+
 if (!Field(gameMetadata, "GameState", "m_queuedChoices").DecodeSignature(signatures, (object)null).StartsWith("Queue"))
     throw new Exception("Choice diagnostics queue contract changed");
 MethodSignature(gameMetadata, "MulliganManager", "IsCoinCard", new[] { "Card" }, "Boolean", signatures);

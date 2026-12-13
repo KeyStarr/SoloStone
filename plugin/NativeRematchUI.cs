@@ -80,15 +80,15 @@ internal static class NativeRematchUI
         Component name = phone ? NativePhonePicker.ReadyName(tray) : null;
         if (phone && name == null) { if (button != null) button.gameObject.SetActive(false); return; }
         string label = phone ? "REMATCH" : Label;
-        if (button == null || source != back)
+        if (button == null || source != back || (phone && button.transform.parent != tray.m_hierarchyDetails.transform))
         {
-            Retire(); button = Create(back, tray.m_collectionButton, name, tray.m_hierarchyDetails?.transform, label);
+            Retire(); button = Create(back, name, tray.m_hierarchyDetails?.transform, label);
             source = back; placed = false;
         }
         if (phone)
         {
             if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(label); }
-            if (!NativePhonePicker.PlaceButton(tray, name, button, isRematch: true))
+            if (!NativePhonePicker.PlaceButton(tray, name, button, label, isRematch: true))
             { button.gameObject.SetActive(false); return; }
         }
         else
@@ -152,17 +152,17 @@ internal static class NativeRematchUI
         return offer;
     }
 
-    private static UIBButton Create(UIBButton back, UIBButton collection, Component name, Transform details, string label)
+    private static UIBButton Create(UIBButton back, Component name, Transform details, string label)
     {
         UIBButton clone = null;
         try
         {
-            clone = name != null ? NativePhonePicker.CloneButton(collection, details, name)
+            clone = name != null ? NativePhonePicker.CloneButton(details, name, label)
                 : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = "SoloStoneRematchButton";
             clone.ClearEventListeners();
             if (name != null) clone.BubbleUpEvent = "";
-            NativeButtonKit.FitOrThrow(clone, label);
+            else NativeButtonKit.FitOrThrow(clone, label);
             NativeButtonTint.Apply(clone, NativeButtonTint.Tint.Red);
             clone.gameObject.SetActive(true);
             clone.SetEnabled(true);

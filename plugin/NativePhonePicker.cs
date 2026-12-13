@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 // The selected deck's SlidingTray owns both the foreground render pass and the click layer.
@@ -16,22 +17,23 @@ internal static class NativePhonePicker
             name != null && name.gameObject.activeInHierarchy && name.transform.IsChildOf(details.transform) ? name : null;
     }
 
-    internal static UIBButton CloneButton(UIBButton collection, Transform details, Component name)
+    internal static UIBButton CloneButton(Transform details, Component name, string label)
     {
-        UIBButton clone = NativeButtonKit.CloneTextPlank(collection, details);
+        UIBButton clone = NativeButtonKit.CloneTextPlank(details);
         try
         {
             clone.transform.position = name.transform.position;
-            if (collection != null && NativeButtonKit.LabelOf(collection) != null)
-                clone.transform.rotation = collection.transform.rotation;
             clone.gameObject.SetActive(true);
             clone.Flip(true, true);
             NativeUiTree.MountInRenderPass(clone.gameObject, name);
+            Camera camera = NativeUiTree.CameraOf(clone.gameObject)
+                ?? throw new InvalidOperationException("Phone picker button camera unavailable");
+            NativeButtonKit.FitPhonePlank(clone, camera, label);
             return clone;
         }
         catch
         {
-            Object.Destroy(clone.gameObject);
+            UnityEngine.Object.Destroy(clone.gameObject);
             throw;
         }
     }
@@ -50,23 +52,22 @@ internal static class NativePhonePicker
             Screen.width, Screen.height, out record, out rematch, out guide);
     }
 
-    internal static bool PlaceButton(DeckPickerTrayDisplay tray, Component name, UIBButton button, bool isRematch)
+    internal static bool PlaceButton(DeckPickerTrayDisplay tray, Component name, UIBButton button, string label, bool isRematch)
     {
         var play = PlayField?.GetValue(tray) as Component;
         if (!Slots(play, name, out _, out DeckRect rematch, out DeckRect guide)) return false;
         DeckRect slot = isRematch ? rematch : guide;
         Camera camera = NativeUiTree.CameraOf(button.gameObject);
-        if (camera == null) return false;
         // Use the Play control's depth plane, inside the popup's hit layer and in front of its OffClickCatcher.
-        return NativeButtonKit.PlacePhonePlank(button, camera, play.transform.position, slot, out DeckRect placed)
-            && Clears(tray.m_backButton, placed) && Clears(tray.m_collectionButton, placed);
+        return camera != null && Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)
+            && NativeButtonKit.PlacePhonePlank(button, camera, play.transform, slot, label);
     }
 
-    private static bool Clears(UIBButton native, DeckRect placed)
+    private static bool Clears(UIBButton native, DeckRect slot)
     {
         if (native == null || !native.gameObject.activeInHierarchy) return true;
         Camera camera = NativeUiTree.CameraOf(native.gameObject);
-        return camera != null && !OptionsPaceLayout.Overlap(placed, Deck(NativeButtonKit.PlankBounds(native, camera,
+        return camera != null && !OptionsPaceLayout.Overlap(slot, Deck(NativeButtonKit.PlankBounds(native, camera,
             NativeUiTree.PhoneRenderPassOf(native.gameObject))));
     }
 

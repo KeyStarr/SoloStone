@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // QuickOpen); many packs go through native mass opening, whose highlights screen has its own Reveal All. Nothing here
 // touches the save: the pack was committed before the animation (BeginNativePack) and native Done still acknowledges it
 // (CompleteNativePackReveal). Pure sequencing and text: no Unity or client types, so it needs no client references to
-// compile. No test suite compiles it yet.
+// compile.
 internal static class PackFlipText
 {
     internal const string ButtonLabel = "Flip All", ButtonObject = "SoloStoneFlipAllButton", ButtonId = "pack.flip-all";
@@ -96,6 +96,18 @@ internal sealed class PackFlipSequence
 // Pixel bounds are [left, bottom, right, top], in Unity's bottom-left screen coordinates.
 internal static class PackFlipBounds
 {
+    // Reserve room below the card fan, starting near the right edge and stepping left if Back or a card occupies it.
+    internal static DeckRect? PhoneSlot(IReadOnlyList<float[]> obstacles, float width, float height)
+    {
+        for (int step = 0; step < 3; step++)
+        {
+            var slot = new DeckRect(width * (.78f - step * .16f), height * .045f, width * .16f, height * .07f);
+            if (Clear(new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height }, obstacles, width, height))
+                return slot;
+        }
+        return null;
+    }
+
     internal static bool Clear(float[] button, IReadOnlyList<float[]> obstacles, float width, float height)
     {
         const float gap = 8f;

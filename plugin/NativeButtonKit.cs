@@ -20,11 +20,9 @@ internal static class NativeButtonKit
 
     internal static Component LabelOf(UIBButton button) => ButtonText?.GetValue(button) as Component;
 
-    // Phone Back/Done buttons can be icon-only. Use the screen's text plank when it has one, or the native game menu plank.
-    internal static UIBButton CloneTextPlank(UIBButton preferred, Transform parent)
+    // Phone Back/Done/Collection controls can be icon-only or unsliced. The game menu supplies a 3-slice text plank.
+    internal static UIBButton CloneTextPlank(Transform parent)
     {
-        if (preferred != null && LabelOf(preferred) != null)
-            return UnityEngine.Object.Instantiate(preferred, parent);
         GameObject definition = GameUtils.InstantiateGameObject(NativeHelpUI.MenuDefPrefab) as GameObject;
         try
         {
@@ -36,6 +34,25 @@ internal static class NativeButtonKit
         finally { if (definition != null) UnityEngine.Object.Destroy(definition); }
     }
 
+    internal static void FaceCamera(UIBButton button, Camera camera)
+        => FaceLabel(button, Quaternion.LookRotation(camera.transform.forward, camera.transform.up));
+
+    // The label's XY plane can be tilted relative to the plank root. Turn the whole plank with it.
+    internal static void FaceLabel(UIBButton button, Quaternion facing)
+    {
+        Transform pose = button.transform;
+        Component label = LabelOf(button);
+        Quaternion labelInButton = label != null ? Quaternion.Inverse(pose.rotation) * label.transform.rotation : Quaternion.identity;
+        pose.rotation = facing * Quaternion.Inverse(labelInButton);
+    }
+
+    internal static void FitPhonePlank(UIBButton button, Camera camera, string label)
+    {
+        FaceCamera(button, camera);
+        if (!FitOrThrow(button, label).Sliced)
+            throw new InvalidOperationException(button.name + " menu plank is not 3-sliced");
+    }
+
     internal static Rect PlankBounds(UIBButton button, Camera view, CameraOverridePass pass)
     {
         Rect art = DeckLayout.ScreenRect(button.gameObject, view, pass);
@@ -44,21 +61,49 @@ internal static class NativeButtonKit
         return Union(art, hit);
     }
 
-    // Fit a native plank to a Phone slot by uniform scaling and by moving its measured centre.
-    internal static bool PlacePhonePlank(UIBButton button, Camera view, Vector3 anchor, DeckRect slot, out DeckRect placed)
+    private sealed class PhonePlacement : MonoBehaviour
     {
-        placed = default;
+        internal Vector3 BaseScale;
+        internal bool Placed;
+        internal (Camera Camera, Rect Viewport, int Width, int Height, Matrix4x4 View, Matrix4x4 Projection,
+            Matrix4x4 Anchor, Matrix4x4 Parent, Rect Slot, string Label) Inputs;
+    }
+
+    // Fit a native plank by uniform scaling at the anchor's depth. Leave its transform untouched while the inputs are steady.
+    internal static bool PlacePhonePlank(UIBButton button, Camera view, Transform anchor, DeckRect slot, string label)
+    {
         var pass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
         Transform pose = button.transform;
-        pose.position = anchor;
+        if (!NativeUiTree.PopupMatrices(view, pass, out var viewMatrix, out var projection))
+        {
+            viewMatrix = view.worldToCameraMatrix;
+            projection = view.projectionMatrix;
+        }
+        var inputs = (view, view.pixelRect, Screen.width, Screen.height, viewMatrix, projection, anchor.localToWorldMatrix,
+            pose.parent != null ? pose.parent.localToWorldMatrix : Matrix4x4.identity, new Rect(slot.X, slot.Y, slot.Width, slot.Height), label);
+        var saved = button.GetComponent<PhonePlacement>();
+        if (saved == null)
+        {
+            saved = button.gameObject.AddComponent<PhonePlacement>();
+            saved.BaseScale = pose.localScale;
+        }
+        if (saved.Placed && saved.Inputs.Equals(inputs)) return true;
+        saved.Placed = false;
+
+        float depth = NativeUiTree.ProjectPoint(anchor.position, view, pass).z;
+        if (depth <= 0) return false;
+        var center = new Vector2(slot.X + slot.Width / 2, slot.Y + slot.Height / 2);
+        FaceCamera(button, view);
+        pose.localScale = saved.BaseScale;
+        pose.position = NativeUiTree.UnprojectPoint(new Vector3(center.x, center.y, depth), view, pass);
         Rect bounds = PlankBounds(button, view, pass);
         if (bounds.width <= 0 || bounds.height <= 0) return false;
         pose.localScale *= Mathf.Min(slot.Width / bounds.width, slot.Height / bounds.height) * .94f;
         bounds = PlankBounds(button, view, pass);
-        NativeUiTree.MoveOnScreen(pose, view, pass, bounds.center, new Vector2(slot.X + slot.Width / 2, slot.Y + slot.Height / 2));
+        NativeUiTree.MoveOnScreen(pose, view, pass, bounds.center, center);
         bounds = PlankBounds(button, view, pass);
-        placed = new DeckRect(bounds.x, bounds.y, bounds.width, bounds.height);
-        return PhonePickerLayout.Contains(slot, placed);
+        saved.Inputs = inputs;
+        return saved.Placed = PhonePickerLayout.Contains(slot, new DeckRect(bounds.x, bounds.y, bounds.width, bounds.height));
     }
 
     // Marks a button this kit has fitted (also names it custom for the audit). Never read for behaviour.

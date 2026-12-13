@@ -80,7 +80,8 @@ internal static class NativeDeckPickerGuide
         bool phone = UniversalInputManager.UsePhoneUI;
         Component name = phone ? NativePhonePicker.ReadyName(tray) : null;
         if (phone && name == null) { reason = "details closed"; Hide(); return; }
-        if (button == null || source != back) { Retire(); button = Create(tray, back, name); source = back; }
+        if (button == null || source != back || (phone && button.transform.parent != tray.m_hierarchyDetails.transform))
+        { Retire(); button = Create(tray, back, name); source = back; }
         if (!phone)
         {
             int step = Place(tray, back, guide);
@@ -92,7 +93,7 @@ internal static class NativeDeckPickerGuide
         else
         {
             if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(Label); }
-            placed = NativePhonePicker.PlaceButton(tray, name, button, isRematch: false);
+            placed = NativePhonePicker.PlaceButton(tray, name, button, Label, isRematch: false);
             slot = placed ? DeckGuideLayout.MaxSlots + 1 : 0;
             if (!placed) { reason = "no free details slot"; Hide(); return; }
         }
@@ -135,12 +136,12 @@ internal static class NativeDeckPickerGuide
         UIBButton clone = null;
         try
         {
-            clone = name != null ? NativePhonePicker.CloneButton(tray.m_collectionButton, tray.m_hierarchyDetails.transform, name)
+            clone = name != null ? NativePhonePicker.CloneButton(tray.m_hierarchyDetails.transform, name, Label)
                 : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = "SoloStoneDeckGuideButton";
             clone.ClearEventListeners();
             clone.BubbleUpEvent = "";
-            NativeButtonKit.FitOrThrow(clone, Label);
+            if (name == null) NativeButtonKit.FitOrThrow(clone, Label);
             clone.gameObject.SetActive(true);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());

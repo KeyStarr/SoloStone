@@ -11,8 +11,6 @@ using UnityEngine;
 // priority, full-screen effects and render passes decide occlusion exactly as they do for a real click.
 internal static class NativeUiTree
 {
-    private static readonly MethodInfo ApplyPopupRendering =
-        (MethodInfo)NativeShop.UiBinding("Hearthstone.UI.PopupRoot", "ApplyPopupRendering");
 #if !SOLOSTONE_RELEASE
     // Fixed private API adapters for the pinned client. Missing adapters fail closed (busy / unlabelled).
     private static readonly FieldInfo MousePosition = (FieldInfo)NativeShop.UiBinding("UniversalInputManager", "m_mousePosition");
@@ -509,8 +507,10 @@ internal static class NativeUiTree
         var popup = anchor.GetComponentInParent<PopupRoot>();
         if (popup != null && popup.IsEnabled)
         {
-            if (ApplyPopupRendering == null) throw new MissingMethodException("PopupRoot", "ApplyPopupRendering");
-            ApplyPopupRendering.Invoke(popup, new object[] { child.transform, null, true, layer, true });
+            var apply = (MethodInfo)NativeShop.UiBinding("Hearthstone.UI.PopupRoot", "ApplyPopupRendering")
+                ?? throw new MissingMethodException("PopupRoot", "ApplyPopupRendering");
+            // A null set registers the child with the root's own set and lifetime.
+            apply.Invoke(popup, new object[] { child.transform, null, true, layer, true });
         }
     }
 
@@ -573,7 +573,7 @@ internal static class NativeUiTree
         return view.inverse.MultiplyPoint3x4(eye);
     }
 
-    private static bool PopupMatrices(Camera camera, CameraOverridePass pass, out Matrix4x4 view, out Matrix4x4 projection)
+    internal static bool PopupMatrices(Camera camera, CameraOverridePass pass, out Matrix4x4 view, out Matrix4x4 projection)
     {
         var overrides = ReferenceEquals(pass, null) ? (CameraOverridePass.OverrideFlags)0 : pass.toOverride;
         bool customView = (overrides & CameraOverridePass.OverrideFlags.ViewMatrix) != 0;

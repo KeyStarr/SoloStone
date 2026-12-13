@@ -156,6 +156,12 @@ internal static class DeckLayout
         }
         return rect;
     }
+    // Effects have large, mostly empty bounds. The particle module is outside the plugin's references.
+    internal static bool IsEffect(Renderer renderer)
+    {
+        string type = renderer.GetType().Name;
+        return type.StartsWith("ParticleSystem", StringComparison.Ordinal) || type == "TrailRenderer" || type == "LineRenderer";
+    }
     internal static Rect FaceRect(Renderer face, Camera view)
     {
         var mesh = face.GetComponent<MeshFilter>()?.sharedMesh;

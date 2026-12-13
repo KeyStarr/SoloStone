@@ -127,14 +127,14 @@ internal static class PhonePickerLayout
     internal static bool Slots(DeckRect name, DeckRect play, float width, float height, out DeckRect record, out DeckRect rematch, out DeckRect guide)
     {
         record = rematch = guide = default;
-        float margin = height * .012f, center = play.X + play.Width / 2;
+        float margin = height * .008f, center = play.X + play.Width / 2;
         float bottom = play.Y + play.Height + margin, top = name.Y - margin;
-        float halfWidth = Math.Min(play.Width * .85f, Math.Min(center - margin, width - margin - center));
-        float gap = top - bottom;
+        float halfWidth = Math.Min(play.Width, Math.Min(center - margin, width - margin - center));
+        // Aim for 43px at 720p while reserving a 20px record line and a gap above each row.
+        float buttonHeight = Math.Min(height * .06f, top - bottom - margin - height * .028f);
         if (name.Width <= 0 || name.Height <= 0 || play.Width <= 0 || play.Height <= 0 || bottom < margin ||
-            top > height - margin || gap < height * .07f || halfWidth < width * .08f ||
+            top > height - margin || buttonHeight < height * .043f || halfWidth < width * .08f ||
             Math.Abs(center - name.X - name.Width / 2) > halfWidth) return false;
-        float buttonHeight = (gap - margin) * .55f;
         float recordBottom = bottom + buttonHeight + margin;
         record = new DeckRect(center - halfWidth, recordBottom, halfWidth * 2, top - recordBottom);
         rematch = new DeckRect(center - halfWidth, bottom, halfWidth - margin / 2, buttonHeight);
@@ -149,8 +149,9 @@ internal static class PhonePickerLayout
 
 internal static class PhoneHubButtonLayout
 {
-    internal static DeckRect BelowMenu(DeckRect menu, float buttonWidth, float buttonHeight, float width, float height, float gap, int row)
+    internal static DeckRect BelowMenu(DeckRect menu, float width, float height, int row)
     {
+        float buttonWidth = width * .18f, buttonHeight = height * .054f, gap = height * .012f;
         float right = Math.Min(menu.X + menu.Width, width - gap);
         float top = Math.Min(menu.Y, height - gap) - gap - row * (buttonHeight + gap);
         return new DeckRect(right - buttonWidth, top - buttonHeight, buttonWidth, buttonHeight);

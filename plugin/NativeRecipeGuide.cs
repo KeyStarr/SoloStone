@@ -7,6 +7,7 @@ using System;
 // The recipe guide uses a native plank so PegUI and test control use the same release path.
 internal sealed class NativeRecipeGuide : MonoBehaviour
 {
+    private const string PhoneLabel = "Guide";
     private CollectionManagerDisplay owner;
     private bool showing;
     private UIBButton button;
@@ -30,7 +31,7 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 source = tray?.m_doneButton;
                 if (source == null) return;
                 bool phone = UniversalInputManager.UsePhoneUI;
-                button = phone ? NativeButtonKit.CloneTextPlank(null, source.transform.parent)
+                button = phone ? NativeButtonKit.CloneTextPlank(source.transform.parent)
                     : Instantiate(source, source.transform.parent);
                 button.name = "LocalRecipeGuideButton";
                 button.ClearEventListeners();
@@ -39,9 +40,10 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                     ?? throw new InvalidOperationException("Native guide button camera unavailable.");
                 if (phone)
                 {
-                    button.transform.rotation = source.transform.rotation;
+                    button.transform.position = source.transform.position;
+                    button.gameObject.SetActive(true);
                     NativeUiTree.MountInRenderPass(button.gameObject, source);
-                    NativeButtonKit.FitOrThrow(button, "Guide");
+                    NativeButtonKit.FitPhonePlank(button, camera, PhoneLabel);
                 }
                 else NativeButtonKit.FitOrThrow(button, "Recipe guide", 1.4f, "Guide");
                 button.SetEnabled(true);
@@ -59,11 +61,12 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 bool show = recipe != null && !showing && UniversalInputManager.Get()?.IsDialogActive() != true;
                 if (UniversalInputManager.UsePhoneUI)
                 {
-                    button.gameObject.SetActive(show);
+                    if (button.gameObject.activeSelf != show) button.gameObject.SetActive(show);
                     if (show)
                     {
                         var slot = new DeckRect(Screen.width * .625f, Screen.height * .8725f, Screen.width * .15f, Screen.height * .065f);
-                        if (!NativeButtonKit.PlacePhonePlank(button, camera, source.transform.position, slot, out _))
+                        Camera view = NativeUiTree.CameraOf(button.gameObject);
+                        if (view == null || !NativeButtonKit.PlacePhonePlank(button, view, source.transform, slot, PhoneLabel))
                             button.gameObject.SetActive(false);
                     }
                 }
