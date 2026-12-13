@@ -62,6 +62,8 @@ internal sealed class ArenaStubService : IArenaService
         current.OfferPackages = groups?.Select(group => group.Cards.ToList()).ToList() ?? new List<List<string>>();
         return Copy();
     }
+    public ArenaView DisablePremiums() => Copy(current.Phase == ArenaPhase.None || current.Phase == ArenaPhase.RewardPending
+        ? "No active Arena draft or deck." : null);
     public ArenaView Retire()
     {
         if (current.Phase == ArenaPhase.None) return Copy("No active run.");
