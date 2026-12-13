@@ -197,9 +197,7 @@ internal static class NativeWelcomeUI
             return booster;
         }
         RewardItemType type = kind == NativeWelcomeText.ScrollItemKind.Gold ? RewardItemType.GOLD : RewardItemType.DUST;
-        return new RewardItemDataModel { ItemType = type, Quantity = quantity,
-            Currency = new PriceDataModel { Currency = RewardUtils.RewardItemTypeToCurrencyType(type), Amount = quantity,
-                DisplayText = quantity.ToString() } };
+        return NativeClientApi.CurrencyReward(type, quantity);
     }
 
     // RewardScroll.ShowFakeRewardWidget's ready callback, right before Initialize + Show (QuestToast/tutorial path).

@@ -41,12 +41,16 @@ internal static class NativeAchievements
 #if !SOLOSTONE_RELEASE
     private static readonly MethodInfo ScrollCenter = AccessTools.Method(typeof(UIBScrollable), "CenterObjectInView");
     private static readonly FieldInfo ScrollEase = AccessTools.Field(typeof(UIBScrollable), "m_ScrollEaseType");
-    private static readonly FieldInfo RevealDialog = AccessTools.Field(typeof(DialogManager), "m_currentDialog");
 #endif
+    private static readonly FieldInfo RevealDialog = AccessTools.Field(typeof(DialogManager), "m_currentDialog");
+    private static readonly FieldInfo ClickablePeg = AccessTools.Field(typeof(Clickable), "m_pegUiElement");
     private static readonly FieldInfo SubcategorySections = AccessTools.Field(typeof(AchievementSubcategory), "m_sections");
     private static readonly HashSet<string> loggedEvents = new HashSet<string>();
     private static ManualLogSource log;
     private static LocalAchievementFeats feats;
+    private static readonly Dictionary<LocalFeatStats, AchievementStatsDataModel> boundStats =
+        new Dictionary<LocalFeatStats, AchievementStatsDataModel>();
+    private static FeatReveal reveal;
     private static LocalProfile ownerProfile;
     private static WidgetInstance widget;
     private static JournalPopup popup;
@@ -72,6 +76,7 @@ internal static class NativeAchievements
         Patch(harmony, typeof(AchievementManager), "GetClaimedDate", prefix: nameof(LocalClaimedDate));
         Patch(harmony, typeof(AchievementManager), "GetAchievementDataModel", prefix: nameof(LocalAchievementModel));
         Patch(harmony, typeof(AchievementManager), "ClaimAchievementReward", prefix: nameof(RefuseLocalClaim));
+        Patch(harmony, typeof(AchievementCell), "HandleClaimAchievement", prefix: nameof(ClaimCell));
         Patch(harmony, typeof(Section), "LoadAchievements", prefix: nameof(KeepLocalSection));
         Patch(harmony, typeof(JournalPopup), "HandleEvent", prefix: nameof(PopupEvent));
         Patch(harmony, typeof(JournalPopup), "OnDestroy", postfix: nameof(PopupDestroyed));
@@ -143,7 +148,8 @@ internal static class NativeAchievements
     private static bool LocalClaimedDate(int achievementId, ref long __result)
     {
         if (!LocalAchievementFeats.IsNativeAchievementId(achievementId)) return true;
-        __result = feats?.Find(achievementId)?.UnlockedUnixSeconds ?? 0;
+        var feat = feats?.Find(achievementId);
+        __result = feat != null && !feat.Unclaimed ? feat.UnlockedUnixSeconds : 0;
         return false;
     }
 
@@ -160,6 +166,213 @@ internal static class NativeAchievements
         if (!LocalAchievementFeats.IsNativeAchievementId(achievementId) && !active) return true;
         __result = false;
         return false;
+    }
+
+    // The retail cell checks login before it asks the manager to claim. Own just this
+    // Journal's cells, leaving the server-facing manager entry point blocked.
+    private static bool ClaimCell(AchievementCell __instance)
+    {
+        if (!Owns(__instance)) return true;
+        var cell = __instance.GetComponent<WidgetTemplate>();
+        if (!shown || reveal != null || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile))
+        {
+            ReleaseCell(cell);
+            return false;
+        }
+        try
+        {
+            var model = cell?.GetDataModel<AchievementDataModel>();
+            if (model == null || !models.TryGetValue(model.ID, out var bound) || !ReferenceEquals(bound, model))
+            {
+                ReleaseCell(cell);
+                return false;
+            }
+            var feat = feats.Find(model.ID);
+            if (feat?.Unclaimed != true)
+            {
+                ReleaseCell(cell);
+                return false;
+            }
+            reveal = new FeatReveal(feat, cell, model);
+            reveal.Show();
+        }
+        catch (Exception error)
+        {
+            if (reveal != null) reveal.Cancel();
+            else ReleaseCell(cell);
+            log?.LogWarning("NATIVE_FEATS reveal failed: " + error.Message);
+        }
+        return false;
+    }
+
+    private static void ReleaseCell(WidgetTemplate cell)
+    {
+        try
+        {
+            if (cell != null && (reveal == null || !ReferenceEquals(cell, reveal.Cell)))
+                cell.TriggerEvent("CODE_CLAIM_RESPONSE_RECEIVED");
+        }
+        catch (Exception error) { log?.LogWarning("NATIVE_FEATS cell refresh: " + error.Message); }
+    }
+
+    private sealed class FeatReveal
+    {
+        internal readonly LocalFeat Feat;
+        internal readonly WidgetTemplate Cell;
+        private readonly AchievementDataModel model;
+        internal Widget Root;
+        private RewardScroll scroll;
+        private AlertPopup.PopupInfo dialog;
+        private string summary;
+        private Clickable dismiss;
+        private bool scrollShown;
+        private float wait;
+
+        internal FeatReveal(LocalFeat feat, WidgetTemplate source, AchievementDataModel achievement)
+        {
+            Feat = feat;
+            Cell = source;
+            model = achievement;
+        }
+
+        internal void Show()
+        {
+            // Points and linked milestones have no inventory item. Also cover missing cosmetic previews.
+            summary = "+" + Feat.Points + " Feats points";
+            if (Feat.Reward.GrantKindCount > 0) summary += "\n" + Feat.RewardText;
+            if (model.RewardList.Items.Count == 0) { ShowText(); return; }
+            try
+            {
+                Root = RewardScroll.ShowFakeRewardWidget(new RewardScrollDataModel {
+                    DisplayName = Feat.Name, Description = summary, RewardList = model.RewardList,
+                    WillFavoriteItem = false, AllowQuickEquip = false, AllowGoToCollection = false
+                }, () => { if (dialog == null && scrollShown) Dismissed(); }, ready => {
+                    if (reveal == this && dialog == null) scroll = ready;
+                    else if (ready != null) UnityEngine.Object.Destroy(ready.GetComponentInParent<WidgetInstance>()?.gameObject ?? ready.gameObject);
+                });
+            }
+            catch (Exception error)
+            {
+                log?.LogWarning("NATIVE_FEATS scroll failed: " + error.Message);
+                ShowText();
+            }
+        }
+
+        private void ShowText()
+        {
+            wait = 0;
+            dialog = new AlertPopup.PopupInfo {
+                m_id = "LOCAL_FEAT_REWARD", m_headerText = Feat.Name, m_text = summary,
+                m_showAlertIcon = false, m_iconSet = AlertPopup.PopupInfo.IconSet.None,
+                m_responseDisplay = AlertPopup.ResponseDisplay.OK, m_okText = NativeStrings.Get("GLOBAL_OKAY", "OK"),
+                m_responseCallback = (_, __) => Dismissed()
+            };
+            DestroyScroll();
+            if (DialogManager.Get()?.ShowUniquePopup(dialog) != true) { dialog = null; Cancel(); }
+        }
+
+        internal bool OwnsAlert(AlertPopup popup) => dialog != null && popup != null && ReferenceEquals(popup.GetInfo(), dialog);
+
+        internal PegUIElement DismissElement
+        {
+            get
+            {
+                if (scroll == null || Root == null) return null;
+                if (dismiss == null)
+                {
+                    var template = scroll.GetComponent<WidgetTemplate>();
+                    if (template == null) return null;
+                    dismiss = Root.GetComponentsInChildren<Clickable>(true)
+                        .FirstOrDefault(c => ReferenceEquals(c.Owner, template) && c.isActiveAndEnabled && c.Active);
+                }
+                return dismiss == null ? null : ClickablePeg?.GetValue(dismiss) as PegUIElement ?? dismiss.GetComponent<PegUIElement>();
+            }
+        }
+
+        internal void Tick()
+        {
+            // The ready callback runs before Initialize and Show. Wait for actual input.
+            if (dialog != null)
+            {
+                var dialogs = DialogManager.Get();
+                if (dialogs != null && OwnsAlert(RevealDialog?.GetValue(dialogs) as AlertPopup)) { wait = 0; return; }
+            }
+            else if (scroll != null && scroll.gameObject.activeInHierarchy && DismissElement is PegUIElement element
+                && dismiss.isActiveAndEnabled && dismiss.Active
+                && dismiss.Owner != null && !dismiss.Owner.IsDesiredHiddenInHierarchy
+                && element.gameObject.activeInHierarchy && element.IsEnabled(UIEventType.RELEASE))
+            {
+                scrollShown = true;
+                wait = 0;
+                return;
+            }
+            if (Application.isFocused && Time.timeScale > 0f)
+                wait += Math.Min(Time.unscaledDeltaTime, MaxCountedFrameSeconds);
+            if (dialog == null && (Root == null || wait > ReadyTimeoutSeconds))
+            {
+                if (scrollShown) Cancel();
+                else ShowText();
+            }
+            else if (wait > ReadyTimeoutSeconds) Cancel();
+        }
+
+        internal void Dismiss()
+        {
+            if (scrollShown && scroll != null) scroll.Hide(false);
+        }
+
+        private void Dismissed()
+        {
+            if (reveal != this) return;
+            reveal = null;
+            try
+            {
+                if (!active || !ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)
+                    || FatalErrorMgr.IsInitialized() && FatalErrorMgr.Get().HasError()) return;
+                if (!ownerProfile.ClaimFeat(Feat.Id)) return;
+                feats.MarkClaimed(Feat);
+                model.Name = Feat.Name;
+                model.Status = AchievementManager.AchievementStatus.REWARD_ACKED;
+                foreach (var pair in boundStats) pair.Value.Unclaimed = pair.Key.Unclaimed;
+                nextDrawerCheck = 0;
+                log?.LogInfo("NATIVE_FEATS claimed " + Feat.Id);
+            }
+            catch (Exception error) { log?.LogWarning("NATIVE_FEATS claim failed: " + error.Message); }
+            finally { RefreshCell(); }
+        }
+
+        private void RefreshCell()
+        {
+            try
+            {
+                if (Cell != null && ReferenceEquals(Cell.GetDataModel<AchievementDataModel>(), model))
+                    Cell.TriggerEvent("CODE_CLAIM_RESPONSE_RECEIVED");
+            }
+            catch (Exception error) { log?.LogWarning("NATIVE_FEATS cell refresh: " + error.Message); }
+        }
+
+        private void DestroyScroll()
+        {
+            try { if (scroll != null) UIContext.GetRoot()?.DismissPopup(scroll.gameObject); }
+            catch (Exception error) { log?.LogWarning("NATIVE_FEATS dismiss: " + error.Message); }
+            var target = Root != null ? Root.gameObject : null;
+            if (target == null && scroll != null)
+            {
+                var instance = scroll.GetComponentInParent<WidgetInstance>();
+                target = instance != null ? instance.gameObject : scroll.gameObject;
+            }
+            if (target != null) UnityEngine.Object.Destroy(target);
+            Root = null; scroll = null; dismiss = null;
+        }
+
+        internal void Cancel()
+        {
+            reveal = null;
+            DestroyScroll();
+            try { if (dialog != null) DialogManager.Get()?.DismissAlertOrRemoveFromQueue(dialog.m_id); }
+            catch (Exception error) { log?.LogWarning("NATIVE_FEATS alert cleanup: " + error.Message); }
+            RefreshCell();
+        }
     }
 
     private static bool KeepLocalSection(AchievementSectionDataModel source) =>
@@ -231,9 +444,10 @@ internal static class NativeAchievements
     private static AchievementStatsDataModel Stats(LocalFeatStats stats)
     {
         var model = new AchievementStatsDataModel { Points = stats.Points, AvailablePoints = stats.AvailablePoints,
-            Unclaimed = 0, CompletedAchievements = stats.Completed, TotalAchievements = stats.Total };
+            Unclaimed = stats.Unclaimed, CompletedAchievements = stats.Completed, TotalAchievements = stats.Total };
         if (stats.AvailablePoints > 0) model.UpdateCompletionPercentage();
         else model.CompletionPercentage = "0%";
+        boundStats[stats] = model;
         return model;
     }
 
@@ -241,10 +455,10 @@ internal static class NativeAchievements
     {
         RewardListDataModel rewards = Rewards(feat);
         var model = new AchievementDataModel {
-            Name = feat.Name, Description = feat.Summary, Progress = feat.Quota == 0 && feat.Earned ? 1 : feat.Progress,
+            Name = feat.Unclaimed ? "NEW  " + feat.Name : feat.Name, Description = feat.Summary, Progress = feat.Quota == 0 && feat.Earned ? 1 : feat.Progress,
             Quota = Math.Max(1, feat.Quota), Points = feat.Points,
-            // REWARD_ACKED: earned and already granted locally, so no native Claim button; ACTIVE otherwise.
-            Status = feat.Earned ? AchievementManager.AchievementStatus.REWARD_ACKED : AchievementManager.AchievementStatus.ACTIVE,
+            Status = feat.Unclaimed ? AchievementManager.AchievementStatus.COMPLETED
+                : feat.Earned ? AchievementManager.AchievementStatus.REWARD_ACKED : AchievementManager.AchievementStatus.ACTIVE,
             CompletionDate = feat.Earned && feat.UnlockedUnixSeconds > 0 ? ProgressUtils.FormatAchievementCompletionDate(feat.UnlockedUnixSeconds) : "",
             ID = feat.NativeId, NextTierID = 0, SortOrder = feat.SortOrder, AllowExceedQuota = false, Retired = false,
             RewardList = rewards, RewardSummary = ProgressUtils.FormatRewardsSummary(rewards, 0, feat.Points, false)
@@ -260,12 +474,12 @@ internal static class NativeAchievements
             AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.CARD, ItemId = card.DbfId, Quantity = card.Copies }, feat,
                 (TAG_PREMIUM)card.Premium);
         LocalAchievementReward reward = feat.Reward;
-        if (reward.Gold > 0) AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.GOLD, Quantity = reward.Gold }, feat);
-        if (reward.Dust > 0) AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.DUST, Quantity = reward.Dust }, feat);
+        if (reward.Gold > 0) list.Items.Add(NativeClientApi.CurrencyReward(RewardItemType.GOLD, reward.Gold));
+        if (reward.Dust > 0) list.Items.Add(NativeClientApi.CurrencyReward(RewardItemType.DUST, reward.Dust));
         if (reward.StandardPacks > 0)
             AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.BOOSTER, Quantity = reward.StandardPacks,
                 ItemId = FairPackRules.NativeBoosterId(FairPackRules.Standard) }, feat);
-        if (reward.CardBackId > 0) AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.CARD_BACK, ItemId = reward.CardBackId }, feat);
+        if (reward.CardBackId > 0) AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.CARD_BACK, ItemId = reward.CardBackId, Quantity = 1 }, feat);
         if (reward.HeroSkinId != null)
             AddReward(list, new RewardItemDataModel { ItemType = RewardItemType.HERO_SKIN, Quantity = 1,
                 ItemId = GameUtils.TranslateCardIdToDbId(reward.HeroSkinId) }, feat, (TAG_PREMIUM)feat.RewardPremium);
@@ -323,7 +537,7 @@ internal static class NativeAchievements
             var snapshot = LocalAchievementFeats.Create(profile.Achievements, profile.FeatsSnapshot());
             Install(manager, snapshot);
             JournalTrayDisplay.SetActiveTabForTrackType(Global.RewardTrackType.GLOBAL, JournalTrayDisplay.JournalTab.Achievment);
-            var meta = new JournalMetaDataModel { TabIndex = FeatsTab, DoneChangingTabs = false, HidingAllBadges = true,
+            var meta = new JournalMetaDataModel { TabIndex = FeatsTab, DoneChangingTabs = false, HidingAllBadges = false,
                 HasSeenWelcomeApprentice = true, HasPassedTavernGuideButtonIntro = true };
             var created = WidgetInstance.Create(JournalPrefab) ?? throw new InvalidOperationException("Journal widget missing");
             widget = created; popup = null; ownerProfile = profile; active = true; shown = false;
@@ -368,6 +582,7 @@ internal static class NativeAchievements
             if (!shown && readyWait > ReadyTimeoutSeconds) { TimeOut(); return; }
             if (shown) HideUnsupportedTabs();
             if (!ReferenceEquals(ownerProfile, NativeUIProbe.RewardProfile)) Close("profile-changed");
+            else reveal?.Tick();
         }
         catch (Exception error) { Fail(error); }
     }
@@ -376,7 +591,11 @@ internal static class NativeAchievements
     internal static bool CloseOnEscape()
     {
         if (!active) return false;
-        try { Close("escape"); }
+        try
+        {
+            if (reveal != null) reveal.Dismiss();
+            else Close("escape");
+        }
         catch (Exception error) { Fail(error); }
         return true;
     }
@@ -424,7 +643,8 @@ internal static class NativeAchievements
         if (active) log?.LogInfo("NATIVE_FEATS closed reason=" + reason);
         active = shown = false; generation++; widget = null; popup = null; ownerProfile = null;
         // Drop the snapshot: the points override and synthetic-id lookups fall back to retail until the next Open.
-        feats = null; models.Clear();
+        reveal?.Cancel();
+        feats = null; models.Clear(); boundStats.Clear();
         loggedEvents.Clear();
     }
 
@@ -507,7 +727,9 @@ internal static class NativeAchievements
     private static void ShowTooltip(JournalButton button)
     {
         var zone = button.GetComponent<TooltipZone>();
-        var panel = zone?.ShowTooltip(ButtonLabel, TooltipBody, TooltipPanel.BOX_SCALE);
+        int count = NativeUIProbe.RewardProfile?.UnclaimedFeatCount ?? 0;
+        string body = count == 0 ? TooltipBody : count + (count == 1 ? " new feat" : " new feats") + ". Tap to reveal rewards.";
+        var panel = zone?.ShowTooltip(ButtonLabel, body, TooltipPanel.BOX_SCALE);
         if (panel == null) return;
         var store = Box.Get()?.m_StoreButton?.GetComponent<TooltipZone>();
         Quaternion level = store?.tooltipDisplayLocation != null ? store.tooltipDisplayLocation.rotation
@@ -553,6 +775,26 @@ internal static class NativeAchievements
     private static Widget lastDrawerWidget;
     private static bool lastDrawerVisible;
 
+    // JournalButton binds its category list once, before the first Feats open. Its normal
+    // metadata job waits for an online reward track, so supply the offline badge inputs here.
+    private static void SyncDrawerBadge(Widget drawer)
+    {
+        if (!((drawer as WidgetInstance)?.Widget is WidgetTemplate template)) return;
+        var list = template.GetDataModel<AchievementCategoryListDataModel>();
+        if (list == null)
+        {
+            list = new AchievementCategoryListDataModel {
+                Categories = new DataModelList<AchievementCategoryDataModel>(), Stats = new AchievementStatsDataModel()
+            };
+            template.BindDataModel(list);
+        }
+        if (list.Stats == null) list.Stats = new AchievementStatsDataModel();
+        list.Stats.Unclaimed = NativeUIProbe.RewardProfile?.UnclaimedFeatCount ?? 0;
+        var meta = template.GetDataModel<JournalMetaDataModel>();
+        if (meta == null) template.BindDataModel(new JournalMetaDataModel { HidingAllBadges = false });
+        else meta.HidingAllBadges = false;
+    }
+
     private static void HideDrawerTooltip(Widget widget)
     {
         if (widget == null) return;
@@ -596,6 +838,7 @@ internal static class NativeAchievements
                     clickable.Active = true;
                     if (loggedEvents.Add("drawer-clickable")) log?.LogInfo("NATIVE_FEATS drawer Journal clickable enabled");
                 }
+            SyncDrawerBadge(widget);
         }
         catch (Exception error) { log?.LogWarning("NATIVE_FEATS drawer clickable: " + error.Message); }
     }
@@ -609,7 +852,9 @@ internal static class NativeAchievements
 
     // ---- Test-control and input ownership ----
 
-    internal static bool OwnsInput(PegUIElement element) => Owns(element);
+    internal static bool OwnsInput(PegUIElement element) => reveal == null ? Owns(element)
+        : element != null && (reveal.Root != null ? element.transform.IsChildOf(reveal.Root.transform)
+            : reveal.OwnsAlert(element.GetComponentInParent<AlertPopup>()));
 
     private static readonly Dictionary<AchievementTileTray, UIBScrollable> subcategoryScrollers = new Dictionary<AchievementTileTray, UIBScrollable>();
     private static int subcategoryScrollerFrame = -1;
@@ -728,15 +973,17 @@ internal static class NativeAchievements
         }
     }
 
-    internal static IEnumerable<PegUIElement> Controls => active && widget != null
-        ? widget.GetComponentsInChildren<PegUIElement>(true) : Enumerable.Empty<PegUIElement>();
+    private static Widget InputRoot => reveal?.Root ?? widget;
+    internal static IEnumerable<PegUIElement> Controls => active && InputRoot != null
+        ? InputRoot.GetComponentsInChildren<PegUIElement>(true) : Enumerable.Empty<PegUIElement>();
 
-    internal static IEnumerable<PegUIElementProxy> Proxies => active && widget != null
-        ? widget.GetComponentsInChildren<PegUIElementProxy>(true) : Enumerable.Empty<PegUIElementProxy>();
+    internal static IEnumerable<PegUIElementProxy> Proxies => active && InputRoot != null
+        ? InputRoot.GetComponentsInChildren<PegUIElementProxy>(true) : Enumerable.Empty<PegUIElementProxy>();
 
 #if !SOLOSTONE_RELEASE
     internal static string ControlId(PegUIElement element)
     {
+        if (reveal != null && ReferenceEquals(element, reveal.DismissElement)) return "feats.reward.dismiss";
         if (!Owns(element)) return null;
         // Live names: JournalPopup/Root/ClicktoDismiss closes Feats; JournalPopupManager/Root/DismissClickable closes an
         // inspection or reward preview; the inspection's See Rewards button carries the retail rewards-button key.
@@ -764,11 +1011,12 @@ internal static class NativeAchievements
         foreach (LocalFeatCategory category in feats?.Categories ?? new LocalFeatCategory[0])
             categories.Add(new JsonNode { { "id", category.Id }, { "name", category.Name }, { "points", category.Stats.Points },
                 { "available", category.Stats.AvailablePoints }, { "percent", category.Stats.Percent },
-                { "completed", category.Stats.Completed }, { "total", category.Stats.Total } });
+                { "unclaimed", category.Stats.Unclaimed }, { "completed", category.Stats.Completed }, { "total", category.Stats.Total } });
         return new JsonNode {
             { "open", active }, { "shown", shown && JournalPopup.s_isShowing },
             { "tab", tray == null ? "none" : tray.GetActiveJournalTab().ToString() },
             { "points", stats?.Points ?? 0 }, { "availablePoints", stats?.AvailablePoints ?? 0 },
+            { "unclaimed", NativeUIProbe.RewardProfile?.UnclaimedFeatCount ?? 0 }, { "revealing", reveal?.Feat.Id },
             { "earnedCount", stats?.Completed ?? 0 }, { "catalogCount", LocalAchievementCatalog.All.Count },
             { "categories", categories }
         };

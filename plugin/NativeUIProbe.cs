@@ -124,6 +124,7 @@ internal static partial class NativeUIProbe
 
     private static bool AchievementToastHostReady(bool matchToast = false)
     {
+        if (!Application.isFocused || Time.timeScale <= 0f) return false;
         bool gameplay = matchToast && GameplayRewardContextReady;
         if ((!RewardContextReady && !gameplay) || Profile == null || Profile.Pending != null || Profile.PackRevealPending
             || replayArmed || replayRunning || armedPack != null || revealDirector != null

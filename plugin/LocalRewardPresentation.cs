@@ -178,8 +178,16 @@ internal static class LocalRewardPresentation
         // Owner 2026-10-28: the reward boxes' small secondary button reads "Details" beside "Rematch" (title case like Done);
         // the breakdown it opens keeps the DETAILED RESULTS header.
         BoxesDetailsLabel = "Details";
-    // Done on the reward boxes, times the native size; Rematch and DETAILED RESULTS stay native (#28, owner 2026-10-28).
+    // Done on the reward boxes, times the native size; Rematch and Details stay native on Desktop (#28, owner 2026-10-28)
+    // and enlarge on Phone UI so touch/handheld targets stay bold and readable.
     internal const float DoneScale = 1.7f;
+    internal const float PhoneSecondaryButtonScale = 1.45f;
+    internal const float RevealAllDesktopScale = 1.35f, RevealAllPhoneScale = 1.55f;
+    // Phone post-match display scale candidates: try 1.6x first, stepping down cleanly if a wide multi-box layout would clip.
+    internal static readonly double[] PhoneDisplayScaleCandidates = { 1.6, 1.35, 1.0 };
+    internal static readonly double[] DesktopDisplayScaleCandidates = { 1.0 };
+    internal static float SecondaryButtonScale(bool phone) => phone ? PhoneSecondaryButtonScale : 1f;
+    internal static float RevealAllScale(bool phone) => phone ? RevealAllPhoneScale : RevealAllDesktopScale;
     // Before growing, Done drops this many native plate heights: its top edge stays where the native layout put it (under
     // the reward) plus a 0.3-height margin (live: grown in place it touched the reward).
     internal const float DoneDropHeights = (DoneScale - 1) * 0.5f + 0.3f;
@@ -187,10 +195,17 @@ internal static class LocalRewardPresentation
     // centred under it. The row sits this many native Done-plate heights below Done's centre (clears Done's enlarged half
     // and its own half with a small gap)...
     internal const float UnderDoneHeights = DoneScale * 0.5f + 0.9f;
+    internal static float UnderDoneHeightsFor(bool phone) => DoneScale * 0.5f + SecondaryButtonScale(phone) * 0.5f + 0.4f;
     // ...and the column-th of count buttons is this many native Done-plate widths off Done's centre (a 0.1-width gap).
-    internal static float UnderDoneColumn(int column, int count) => (column - (count - 1) * 0.5f) * 1.1f;
+    internal static float UnderDoneColumn(int column, int count, bool phone = false) =>
+        (column - (count - 1) * 0.5f) * (SecondaryButtonScale(phone) * 1.1f);
     // The card's grey DETAILS sits this many CONTINUE heights below the button row's centre (#28).
     internal const float CardDetailsGapHeights = 1.5f;
+
+    // Reveal All (with RewardRevealSequence): a Revealing-phase convenience only — two or more rewards, every requested
+    // box created, at least one still unopened, no popup up. Done-ready, closing, fallback and cleanup all hide it.
+    internal static bool RevealAllVisible(LocalRewardPhase phase, int itemCount, bool boxesCreated, int unopened, bool detailsOpen) =>
+        phase == LocalRewardPhase.Revealing && itemCount >= 2 && boxesCreated && unopened >= 1 && !detailsOpen;
 
     // Semantic test-control ids for our own post-match AlertPopups; every other dialog keeps dialog.<button>.
     internal static string DialogButtonId(string popupId, string button)
@@ -443,10 +458,12 @@ internal sealed class LocalRewardPlacement
     // depth: distance in front of the camera (> near plane); halfHeight: half the visible height at that depth
     // (perspective: depth * tan(fov / 2); orthographic: orthographicSize).
     internal static LocalRewardPlacement Fit(IReadOnlyList<LocalVec> targets, LocalVec done, LocalVec root,
-        LocalVec cameraPosition, LocalVec right, LocalVec up, LocalVec forward, double depth, double halfHeight)
+        LocalVec cameraPosition, LocalVec right, LocalVec up, LocalVec forward, double depth, double halfHeight,
+        double displayScale = 1.0)
     {
         if (targets == null || targets.Count == 0) throw new ArgumentException("A reward layout is required.", nameof(targets));
-        if (!(depth > 0) || !(halfHeight > 0) || double.IsInfinity(depth) || double.IsInfinity(halfHeight))
+        if (!(depth > 0) || !(halfHeight > 0) || double.IsInfinity(depth) || double.IsInfinity(halfHeight)
+            || !(displayScale > 0) || double.IsInfinity(displayScale))
             throw new ArgumentException("Invalid camera framing.");
         LocalVec boxes = new LocalVec();
         foreach (LocalVec target in targets) boxes += target;
@@ -457,7 +474,7 @@ internal sealed class LocalRewardPlacement
         right = Unit(right); up = Unit(up); forward = Unit(forward);
         if (Math.Abs(LocalVec.Dot(right, up)) > 1e-3 || Math.Abs(LocalVec.Dot(right, forward)) > 1e-3 || Math.Abs(LocalVec.Dot(up, forward)) > 1e-3)
             throw new ArgumentException("Camera axes are not orthogonal.");
-        var placement = new LocalRewardPlacement { Scale = BoxToDoneScreenShare * 2 * halfHeight / spacing };
+        var placement = new LocalRewardPlacement { Scale = BoxToDoneScreenShare * displayScale * 2 * halfHeight / spacing };
         // Rotation matrix columns: prefab X -> right, prefab Y -> -forward, prefab Z -> up.
         LocalVec c0 = right, c1 = forward * -1, c2 = up;
         double m00 = c0.X, m10 = c0.Y, m20 = c0.Z, m01 = c1.X, m11 = c1.Y, m21 = c1.Z, m02 = c2.X, m12 = c2.Y, m22 = c2.Z;

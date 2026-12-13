@@ -9,8 +9,8 @@ using UnityEngine;
 // Deck Guide on the deck picker (owner 2026-11-04): while the selected deck came from the shop (a ready-made deck purchase, or a deck built
 // from an owned recipe, kept through renames and edits: LocalCustomDeck.SourceRecipeId), a native "Guide" button (label NativeDeckGuideText.PickerLabel; Back's own plate size) opens the same two-page
 // guide dialog the deck builder's Recipe guide shows (NativeRecipeGuide.ShowPages). Starter, loaner and hand-built decks have no guide and no
-// button. The button is a clone of the picker's own Back button (a UIBButton, like NativeRematchUI): right-aligned with Back and stacked above it
-// at the first step that touches none of Play, My Collection or REMATCH (DeckGuideLayout). Every path fails closed and nothing throws into the
+// button. On desktop it stacks above Back at the first step that clears Play, My Collection and REMATCH (DeckGuideLayout).
+// On Phone it uses the selected deck's foreground panel. Every path fails closed and nothing throws into the
 // probe's Update: a failure retires the button until the picker is left, the third for the session. Per frame it reads the tray BindPicker found
 // and a cached guide lookup (re-resolved only when the tray or the selected deck changes); placement happens once per slot change.
 // It never changes the selection, never starts a match and never touches Play.
@@ -37,6 +37,10 @@ internal static class NativeDeckPickerGuide
     // True from the press until the last page is closed, including the short gap between pages when no dialog is up: Play does not start
     // and Escape does not open the Game Menu in it (NativeUIProbe.PickerCanStart, NativeRewardUI.BeforeRewardEscape).
     internal static bool Open => open;
+    internal static bool ShowsOnPhone(DeckPickerTrayDisplay tray) =>
+        !disabled && !blocked && tray != null && !SceneMgr.Get().IsTransitioning()
+        && NativeUIProbe.PickerCanStart && !NativeMatchmaking.Visible && !tray.IsModeSwitchShowing && !open
+        && UniversalInputManager.Get()?.IsDialogActive() != true && Resolve(tray, out _) != null;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
 
@@ -77,19 +81,25 @@ internal static class NativeDeckPickerGuide
             Log(reason == "no picker" || reason == "busy" ? "" : "none reason=" + reason);
             return;
         }
-        if (button == null || source != back) { Retire(); button = Create(back); source = back; }
-        // Decided from the live rects every frame, before the button may show: it is never active at a position Play's rect has not cleared.
-        int step = Place(tray, back, guide);
-        if (step < 0) { Hide(); return; }
-        if (!button.gameObject.activeSelf)
+        bool phone = UniversalInputManager.UsePhoneUI;
+        Component name = phone ? NativePhonePicker.ReadyName(tray) : null;
+        if (phone && name == null) { reason = "details closed"; Hide(); return; }
+        if (button == null || source != back || (phone && button.transform.parent != tray.m_hierarchyDetails.transform))
+        { Retire(); button = Create(tray, back, name); source = back; }
+        if (!phone)
         {
-            button.gameObject.SetActive(true);
-            button.SetText(Label);   // in case the cloned label re-localized while hidden
+            int step = Place(tray, back, guide);
+            if (step < 0) { Hide(); return; }
+            if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(Label); }
+            else if (Touches(tray))
+                throw new InvalidOperationException("Deck Guide button overlaps a picker control at slot " + step);
         }
-        else if (Touches(tray))
+        else
         {
-            // Pivot or scale off from the plan: fail closed rather than sit on a control.
-            throw new InvalidOperationException("Deck Guide button overlaps a picker control at slot " + step);
+            if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(Label); }
+            placed = NativePhonePicker.PlaceButton(tray, name, button, Label, isRematch: false);
+            slot = placed ? DeckGuideLayout.MaxSlots + 1 : 0;
+            if (!placed) { reason = "no free details slot"; Hide(); return; }
         }
         Log("shown recipe=" + guide.Id + ";deck=" + cachedDeck + ";slot=" + slot);
     }
@@ -125,19 +135,17 @@ internal static class NativeDeckPickerGuide
         if (state.Length != 0) log?.LogInfo("NATIVE_DECK_GUIDE " + state);
     }
 
-    private static UIBButton Create(UIBButton back)
+    private static UIBButton Create(DeckPickerTrayDisplay tray, UIBButton back, Component name)
     {
         UIBButton clone = null;
         try
         {
-            clone = UnityEngine.Object.Instantiate(back, back.transform.parent);
+            clone = name != null ? NativePhonePicker.CloneButton(tray.m_hierarchyDetails.transform, name, Label)
+                : UnityEngine.Object.Instantiate(back, back.transform.parent);
             clone.name = "SoloStoneDeckGuideButton";
             clone.ClearEventListeners();
             clone.BubbleUpEvent = "";
-            clone.SetText(Label);
-            // Back's own plate (never scaled), with a label box sized to its cream window; "Guide" is short enough to keep Back's letter size.
-            // Not a 3-slice plate, or a refused fit: throw, so no button is shown.
-            NativeButtonKit.FitOrThrow(clone);
+            if (name == null) NativeButtonKit.FitOrThrow(clone, Label);
             clone.gameObject.SetActive(true);
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -159,12 +167,16 @@ internal static class NativeDeckPickerGuide
         return rect.height > 0 && rect.width > 0 ? new DeckRect(rect.x, rect.y, rect.width, rect.height) : (DeckRect?)null;
     }
 
-    // The first free step above Back, right-aligned with it (DeckGuideLayout), recomputed each frame and moved as a sibling of Back by the
-    // plate centre's offset from Back's centre. -1, with the reason in `reason`, until Back and Play have on-screen rects, or when no step is
-    // free (a warning with the rects is logged once per deck, and there is no button).
+    // The camera that renders the picker's controls: overlay ownership first. Under the Phone layout the first camera the UI layer mask finds
+    // projects the tray outside the physical screen (live 2026-12-13: Play read 3012..3534 px of a 2560 px screen that way).
+    private static Camera CameraOf(Component control) => NativeUiTree.CameraOf(control.gameObject);
+
+    // The first free step above Back on desktop, right-aligned per plan (DeckGuideLayout),
+    // recomputed each frame and moved as a sibling of Back by the plate centre's offset from Back's centre. -1, with the reason in `reason`,
+    // until Back and Play have on-screen rects, or when no slot is free (a warning with the rects is logged once per deck, and there is no button).
     private static int Place(DeckPickerTrayDisplay tray, UIBButton back, DeckRecipe guide)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << back.gameObject.layer);
+        Camera camera = CameraOf(back);
         DeckRect? backRect = camera == null ? null : RectOf(camera, back);
         if (backRect == null) { slot = 0; reason = "back unknown"; return -1; }
         DeckRect? play = RectOf(camera, PlayField?.GetValue(tray) as Component);
@@ -207,7 +219,7 @@ internal static class NativeDeckPickerGuide
     // True when the shown clone's own bounds touch Play, My Collection or REMATCH (checked once it has been active a frame).
     private static bool Touches(DeckPickerTrayDisplay tray)
     {
-        Camera camera = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+        Camera camera = CameraOf(button);
         DeckRect? mine = camera == null ? null : RectOf(camera, button);
         if (mine == null) return false;
         foreach (var other in new Component[] { PlayField?.GetValue(tray) as Component, tray.m_collectionButton, NativeRematchUI.Button })
@@ -262,7 +274,7 @@ internal static class NativeDeckPickerGuide
             DeckRecipe guide = selected == null ? null : GuideFor(selected.ID);
             node["hasGuide"] = guide != null; node["guideId"] = guide?.Id; node["guideName"] = guide?.Name;
             if (Button == null || tray == null) return node;
-            Camera camera = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+            Camera camera = CameraOf(button);
             if (camera == null) return node;
             Rect mine = NativeRematchUI.ScreenRect(camera, button.gameObject);
             node["rect"] = TestControlProtocol.List(new object[] { mine.x, mine.y, mine.width, mine.height });
@@ -270,14 +282,16 @@ internal static class NativeDeckPickerGuide
             void Against(string name, Component other)
             {
                 if (other == null || !other.gameObject.activeInHierarchy) return;
-                Rect rect = NativeRematchUI.ScreenRect(camera, other.gameObject);
+                Camera otherCamera = UniversalInputManager.UsePhoneUI ? CameraOf(other) : camera;
+                Rect rect = otherCamera == null ? Rect.zero : NativeRematchUI.ScreenRect(otherCamera, other.gameObject);
                 if (rect.height > 0 && mine.Overlaps(rect)) overlaps.Add(name);
             }
             Against("play", PlayField?.GetValue(tray) as Component); Against("back", tray.m_backButton);
             Against("collection", tray.m_collectionButton); Against("rematch", NativeRematchUI.Button);
             Against("prev", PrevField?.GetValue(tray) as Component); Against("next", NextField?.GetValue(tray) as Component);
             Against("format", FormatField?.GetValue(tray) as Component);
-            foreach (var deckBox in UnityEngine.Object.FindObjectsByType<CollectionDeckBoxVisual>(FindObjectsSortMode.None)) Against("deck:" + deckBox.GetDeckID(), deckBox);
+            if (!UniversalInputManager.UsePhoneUI)
+                foreach (var deckBox in UnityEngine.Object.FindObjectsByType<CollectionDeckBoxVisual>(FindObjectsSortMode.None)) Against("deck:" + deckBox.GetDeckID(), deckBox);
             node["overlaps"] = overlaps;
         }
         catch (Exception error) { node["error"] = error.Message; }

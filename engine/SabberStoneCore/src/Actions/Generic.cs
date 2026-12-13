@@ -496,7 +496,12 @@ namespace SabberStoneCore.Actions
 					if (p.AppliedEnchantments != null)
 						for (int i = p.AppliedEnchantments.Count - 1; i >= 0; i--)
 							if (p.Zone is HandZone && (p.AppliedEnchantments[i].Card.Id == "GBL_999e" || p.AppliedEnchantments[i].Card.Id == "CATA_EVENT_001e")) continue;
-                            else p.AppliedEnchantments[i].Remove();
+                            else
+                            {
+                                // A transform consumes a control lease; the new body stays with its current controller (#520).
+                                TemporaryRules.Dissolve(p.AppliedEnchantments[i]);
+                                p.AppliedEnchantments[i].Remove();
+                            }
 
 					if (p is Minion m)
 					{
