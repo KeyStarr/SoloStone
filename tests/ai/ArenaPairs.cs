@@ -26,17 +26,18 @@ internal static class ArenaPairs
         var a = Read(candidate);
         var b = Read(reference);
         using var output = new StreamWriter(file) { AutoFlush = true };
-        output.WriteLine("pair,deck,reference,first,result,turn,leader,played,questRewarded,forcedEnds,eshoReady");
+        output.WriteLine("pair,deck,reference,candidateSeat,first,result,turn,leader,played,questRewarded,forcedEnds,eshoReady");
         int failed = 0;
         for (int i = start; i < start + pairs; i++)
         {
             var left = a[i % a.Length];
             var right = b[(i * 73 + 31 + i / a.Length) % b.Length];
-            foreach (bool first in new[] { true, false })
+            foreach (int candidateSeat in new[] { 1, 2 })
             {
-                var one = first ? left : right;
-                var two = first ? right : left;
+                var one = candidateSeat == 1 ? left : right;
+                var two = candidateSeat == 1 ? right : left;
                 int turn = 0, actions = 0, forcedEnds = 0;
+                int? first = null;
                 bool played = false, eshoReady = false;
                 Spell quest = null;
                 string result;
@@ -48,6 +49,8 @@ internal static class ArenaPairs
                         StartPlayer = 1, Shuffle = true, SkipMulligan = true, RandomSeed = 7139 + i,
                         History = true, Logging = false });
                     game.StartGame();
+                    first = game.FirstPlayer.PlayerId;
+                    var candidatePlayer = candidateSeat == 1 ? game.Player1 : game.Player2;
                     for (int step = 0; step < 1000 && game.State != State.COMPLETE; step++)
                     {
                         if (turn != game.Turn) actions = 0;
@@ -65,7 +68,7 @@ internal static class ArenaPairs
                         var action = actions++ >= 128 ? options.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null;
                         if (action != null) forcedEnds++;
                         else action = LocalBot.Choose(options);
-                        if (action.Controller == (first ? game.Player1 : game.Player2)
+                        if (action.Controller == candidatePlayer
                             && action.PlayerTaskType == PlayerTaskType.PLAY_CARD && action.Source?.Card.Id == left.Leader)
                         {
                             played = true;
@@ -76,15 +79,15 @@ internal static class ArenaPairs
                         if (!game.Process(action))
                             throw new InvalidOperationException("Rejected " + action.PlayerTaskType);
                     }
-                    result = game.State == State.COMPLETE ? (first ? game.Player1 : game.Player2).PlayState.ToString() : "LIMIT";
+                    result = game.State == State.COMPLETE ? candidatePlayer.PlayState.ToString() : "LIMIT";
                 }
                 catch (Exception ex)
                 {
-                    Console.Error.WriteLine($"pair {i} first={first} {ex}");
+                    Console.Error.WriteLine($"pair {i} candidateSeat={candidateSeat} first={first} {ex}");
                     result = "ERROR";
                 }
                 if (result == "LIMIT" || result == "ERROR") failed++;
-                output.WriteLine($"{i},{left.Id},{right.Id},{first},{result},{turn},{left.Leader},{played},{quest?.QuestState?.RewardedGeneration >= 0},{forcedEnds},{eshoReady}");
+                output.WriteLine($"{i},{left.Id},{right.Id},{candidateSeat},{first},{result},{turn},{left.Leader},{played},{quest?.QuestState?.RewardedGeneration >= 0},{forcedEnds},{eshoReady}");
             }
         }
         if (failed > 0) throw new InvalidOperationException($"{failed} incomplete games");

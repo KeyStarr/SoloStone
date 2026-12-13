@@ -40,7 +40,8 @@ internal static class ArenaMatchChecks
     {
         var run = profile.ArenaRun;
         string key = ArenaRules.DeckKey(run.RunId);
-        var frozen = context ? profile.AchievementContextFor(LocalDecks.ArenaDeckFor(key, run.Hero, run.Deck), true, Npc, 1300, "Gold", null, null, true) : null;   // as LocalLadder: owned cards only
+        // As LocalLadder: the frozen context carries the run's pick-time premiums, owned cards only.
+        var frozen = context ? profile.AchievementContextFor(LocalDecks.ArenaDeckFor(key, run.Hero, run.Deck), true, Npc, 1300, "Gold", ArenaService.PremiumEntries(run), null, true) : null;
         return profile.BeginLaunch(key, NpcDeck, seed, Npc, NpcDeck, 1300, frozen, ArenaRules.Mode, _ => { });
     }
 
@@ -164,40 +165,51 @@ internal static class ArenaMatchChecks
                 var service = new ArenaService(reopened, () => true);
                 Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Reward.RunId == runId && reopened.Gold == gold
                     && reopened.DustBalance == dust && Packs(reopened) == packs, row.Item3 + " restart shows the unclaimed reward with the same balances");
-                if (row.Item3 != "Abandoned") AcknowledgeFromHub(reopened, path);
+                if (row.Item3 != "Abandoned") AcknowledgeFromHub(reopened, path, arena: true);
                 Ok(service.AcknowledgeReward(runId));
                 Check(service.View().Phase == ArenaPhase.None && reopened.Gold == gold, row.Item3 + " claim pays nothing twice");
             }
         }
     }
 
-    private static void AcknowledgeFromHub(LocalProfile profile, string path)
+    private static void AcknowledgeFromHub(LocalProfile profile, string path, bool arena)
     {
         var match = profile.PendingRewardPresentation;
-        Check(match != null && ArenaRules.IsArena(match.Mode) && profile.ArenaRun.Phase == ArenaPhase.RewardPending,
-            "terminal Arena match receipt and its chest both survive a restart");
+        Check(match != null && ArenaRules.IsArena(match.Mode) == arena
+            && (!arena || profile.ArenaRun.Phase == ArenaPhase.RewardPending), "HUB resumes the pending match receipt");
         var receipt = LocalResultsReceipt.FromHistory(profile.History, match);
         var flow = new LocalResultsFlow();
         int token = flow.Begin(receipt, inHub: true);
-        Check(receipt.Arena && !receipt.HasItems && flow.Phase == LocalResultsPhase.Boxes && !flow.BoxesInGameplay
-            && flow.Complete(match.Id, token, LocalResultsPhase.Boxes) && flow.CanAcknowledge, "HUB resumes the Arena acknowledgement");
+        Check(receipt.Arena == arena && (!arena || !receipt.HasItems) && flow.Phase == LocalResultsPhase.Boxes && !flow.BoxesInGameplay
+            && flow.Complete(match.Id, token, LocalResultsPhase.Boxes) && flow.CanAcknowledge, "HUB boxes are ready to acknowledge");
 
         byte[] before = File.ReadAllBytes(path);
-        int refreshes = 0;
-        profile.CommitFailure = point => { if (point == "replace") throw new IOException("Arena acknowledgement injected"); };
-        try {
-            NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out _);
-            throw new Exception("expected acknowledgement save failure");
-        } catch (IOException) { } finally { profile.CommitFailure = null; }
-        Check(File.ReadAllBytes(path).SequenceEqual(before) && profile.PendingRewardPresentation?.Id == match.Id
-            && flow.CanAcknowledge && flow.Receipt.Arena && refreshes == 0, "save error preserves the pending HUB receipt and Arena route");
+        int attempts = 0, refreshes = 0;
+        var errors = new List<Exception>();
+        var routes = new List<bool>();
+        var saveError = new IOException("HUB acknowledgement injected");
+        bool AcknowledgeAndRoute(string matchId) => LocalRewardRoute.TryAcknowledgeAndRoute(flow, matchId, () => {
+            attempts++;
+            NativeUIProjection.AcknowledgeAndRefreshCore(profile, matchId, () => refreshes++, out _);
+        }, errors.Add, routeToArena => {
+            Check(profile.PendingRewardPresentation == null && flow.Phase == LocalResultsPhase.RouteChoice
+                && (!routeToArena || profile.ArenaRun.Phase == ArenaPhase.RewardPending), "navigation follows the saved acknowledgement");
+            routes.Add(routeToArena);
+            Check(flow.Complete(matchId, token, LocalResultsPhase.RouteChoice), "HUB route completes");
+        });
 
-        Check(NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out var refreshError)
-            && refreshError == null && refreshes == 1 && profile.PendingRewardPresentation == null,
-            "HUB retry acknowledges the match receipt");
-        Check(flow.Acknowledge(match.Id, token) && flow.Complete(match.Id, token, LocalResultsPhase.Acknowledged)
-            && flow.Phase == LocalResultsPhase.RouteChoice && flow.Receipt.Arena && profile.ArenaRun.Phase == ArenaPhase.RewardPending,
-            "the acknowledged Arena receipt can route to its still-unclaimed draft chest");
+        Check(!AcknowledgeAndRoute("stale-match") && attempts == 0 && errors.Count == 0 && routes.Count == 0,
+            "stale match never acknowledges or navigates");
+        profile.CommitFailure = point => { if (point == "replace") throw saveError; };
+        try { Check(AcknowledgeAndRoute(match.Id), "current receipt handles the save failure"); }
+        finally { profile.CommitFailure = null; }
+        Check(File.ReadAllBytes(path).SequenceEqual(before) && profile.PendingRewardPresentation?.Id == match.Id
+            && flow.CanAcknowledge && refreshes == 0 && errors.SequenceEqual(new[] { saveError }) && routes.Count == 0,
+            "failed save reports an error, preserves the pending receipt and skips navigation");
+
+        Check(AcknowledgeAndRoute(match.Id) && !AcknowledgeAndRoute(match.Id)
+            && attempts == 2 && refreshes == 1 && errors.Count == 1 && routes.SequenceEqual(new[] { arena }),
+            "HUB retry navigates exactly once to " + (arena ? "DRAFT" : "TOURNAMENT"));
     }
 
     private static void Recovery(string root)
@@ -252,6 +264,8 @@ internal static class ArenaMatchChecks
         string goldOnly = distinct.First(id => !ownedNow.Contains(LocalCardCatalog.CopyGroup(id)));
         profile.CommitChange(next => { next.PremiumCollection.Add(new LocalCardCount { Id = goldOnly, Premium = 1, Count = 1, Acquired = 1 }); return true; });
         ownedNow.Add(LocalCardCatalog.CopyGroup(goldOnly));
+        Check(run.Deck.Zip(profile.ArenaRun.DeckPremiums, (id, premium) => (id, premium)).Where(row => row.id == goldOnly).All(row => row.premium == 0),
+            "a golden copy gained after the draft stays out of the frozen run premiums");
         var unowned = distinct.Where(id => !ownedNow.Contains(LocalCardCatalog.CopyGroup(id))).ToList();
         Check(unowned.Count > 0 && mine.All(id => ownedNow.Contains(LocalCardCatalog.CopyGroup(id))), "test deck mixes owned and unowned cards");
         var pending = Start(profile);
@@ -300,7 +314,7 @@ internal static class ArenaMatchChecks
         var played = profile.Settle(casual.Id, "Won", 9, false);
         Check(played.Mode == CasualRules.Mode && played.Casual != null && played.Ladder == null && played.ArenaRunId == null
             && profile.ArenaRun.Wins == 0 && profile.RankedMatchCount == 1, "Casual settles as before");
-        profile.AcknowledgeRewardPresentation(played.Id);
+        AcknowledgeFromHub(profile, path, arena: false);
         // Arena history stays out of the ranked ledger even between ranked matches.
         var arena = Start(profile, true, 33);
         var lost = profile.Settle(arena.Id, "Lost", 9, false, new LocalRewardFacts { ActiveTurns = 5, PlayMilliseconds = 540000 });
@@ -400,24 +414,28 @@ internal static class ArenaMatchChecks
 
     private static void Decks()
     {
-        string json = ArenaDeckGenerator.Json();
-        Check(json == ArenaDeckGenerator.Json(), "generator is deterministic");
+        var rows = ArenaDeckGenerator.Decks();
+        string json = ArenaDeckGenerator.Json(rows);
+        Check(json == ArenaDeckGenerator.Json(ArenaDeckGenerator.Decks()), "generator is deterministic");
         string repo = RepoRoot.Find("data/npc/arena-decks-v1.json") ?? throw new Exception("ArenaMatch: data/npc/arena-decks-v1.json not found");
         Check(File.ReadAllBytes(Path.Combine(repo, "data/npc/arena-decks-v1.json")).SequenceEqual(new System.Text.UTF8Encoding(false).GetBytes(json)),
             "data/npc/arena-decks-v1.json is stale: regenerate with ProgressionTests --gen-arena-decks data/npc/arena-decks-v1.json");
-        var rows = ArenaDeckGenerator.Decks(); var rules = DraftRules.Arena();
+        var rules = DraftRules.Arena();
         Check(rows.Count == ArenaDeckGenerator.DeckCount && rows.Select(r => r.Id).Distinct().Count() == rows.Count && rows.Select(r => r.Seed).Distinct().Count() == rows.Count, "200 distinct decks");
         foreach (var row in rows) {
             var ids = row.Cards.SelectMany(card => Enumerable.Repeat(card.Key, card.Value)).ToList();
             var regularPicks = ids.ToList();
-            Check(row.RulesVersion == DraftRules.CurrentVersion && (row.Group.Hero == null || row.Group.Hero == row.Hero)
+            Check(row.RulesVersion == DraftRules.CurrentVersion && rules.GroupFor(row.Group.Legendary) == row.Group
+                && (row.Group.Hero == null || row.Group.Hero == row.Hero)
                 && new[] { row.Group.Legendary }.Concat(row.Group.Cards).All(regularPicks.Remove), "draft contains the entire curated group " + row.Id);
-            Check(regularPicks.Count == 26 && Math.Abs(regularPicks.Select(Cards.FromId)
+            var regularCards = regularPicks.Select(Cards.FromId).ToArray();
+            Check(regularCards.All(rules.Eligible), "regular picks exclude all banned cards " + row.Id);
+            Check(regularCards.Length == 26 && Math.Abs(regularCards
                 .Average(card => DraftBot.SynergyScore(card, row.Group.Synergy)) - row.Synergy) <= 0.00005,
                 "draft synergy score matches its regular picks " + row.Id);
             var deck = LocalDecks.ArenaDeckFor("arena:test", row.Hero, ids);
             var built = deck.Build();
-            Check(ids.Count == 30 && built.Count == 30 && LocalDecks.PlayerHeroes.Contains(row.Hero) && built.All(card => card != null && card.Implemented && rules.Eligible(card)
+            Check(ids.Count == 30 && built.Count == 30 && LocalDecks.PlayerHeroes.Contains(row.Hero) && built.All(card => card != null && card.Implemented
                 && LocalDecks.IsAllowedInDeck(card, LocalDecks.HeroClass(row.Hero))), "deck loads " + row.Id);
             LocalDecks.ValidateRunes(built, LocalDecks.HeroClass(row.Hero));
             Check(built.All(card => card.Collectible && LocalCardCatalog.IsStandard(card) && card.Id != "GIL_213" && card.Id != "CFM_305"),

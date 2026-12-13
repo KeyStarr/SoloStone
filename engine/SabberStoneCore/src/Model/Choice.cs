@@ -27,7 +27,7 @@ namespace SabberStoneCore.Model
 	public enum ChoiceAction
 	{
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-		ADAPT, HAND, SUMMON, HEROPOWER, KAZAKUS, TRACKING, INVALID, SPELL_RANDOM, GLIMMERROOT, BUILDABEAST, CAST, STACK, REWIND,
+		ADAPT, HAND, SUMMON, HEROPOWER, KAZAKUS, TRACKING, INVALID, SPELL_RANDOM, GLIMMERROOT, BUILDABEAST, CAST, STACK, REWIND, RUN_PASSIVE, PUT_SECRET,
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 	}
 
@@ -165,7 +165,10 @@ namespace SabberStoneCore.Model
 			nextChoice = NextChoice;
 			if (nextChoice == null)
 				return false;
-			nextChoice.LastChoice = lastChoice;
+			// A craft's second prompt gets its first ingredient. An unrelated answer cannot start a craft.
+			if (nextChoice.ChoiceAction != ChoiceAction.BUILDABEAST ||
+				ChoiceAction == ChoiceAction.BUILDABEAST && SourceId == nextChoice.SourceId && LastChoice == 0)
+				nextChoice.LastChoice = lastChoice;
 			nextChoice.TryPrepare();
 			nextChoice.EntityStack = EntityStack;
 			return true;

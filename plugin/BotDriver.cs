@@ -152,6 +152,10 @@ public static class BotDriver
 #endif
         // An adventure boss's autocast Hero Power (AI_MUST_PLAY, e.g. Dungeon Run's Bink the Burglar: Coin) is used whenever it
         // can be, before anything else. Only adventure and brawl Hero Powers carry the tag; class Hero Powers never do.
+        // Infinite Toki restarts at the first opportunity. Search copies suppress resets, so use her legal option directly.
+        var timeline = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD &&
+            t.Source?.Card.Id == "GILA_BOSS_48t" && t.Controller.Hero.Card.Id == "GILA_BOSS_48h");
+        if (timeline != null) { trace = DriverTrace.Forced("alternate timeline", timeline); return timeline; }
         var mustPlay = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER && t.Target == null
             && t.Controller.Hero.HeroPower.Card[GameTag.AI_MUST_PLAY] == 1);
         if (mustPlay != null) { trace = DriverTrace.Forced("must-play hero power", mustPlay); return mustPlay; }

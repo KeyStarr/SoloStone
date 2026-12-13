@@ -156,7 +156,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		{
 			Card[][] cardsToDiscover;
 			ChoiceAction choiceAction;
-			var pool = Cards.RandomPool(game, PoolDestination.Hand, source);
+			var pool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
 
 			// Sets of cards to discover.
 			if (_discoverType != DiscoverType.INVALID)
@@ -244,6 +244,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			while (semanticChoice.NextChoice != null) semanticChoice = semanticChoice.NextChoice;
 			if (_discoverType == DiscoverType.OP_DECK || _discoverType == DiscoverType.OP_DECK_MINION)
 				foreach (int offer in semanticChoice.Choices) PayloadRules.MarkCopy(controller.Opponent, game.IdEntityDic[offer]);
+			if (_discoverType == DiscoverType.DIED_THIS_GAME)
+			{
+				var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id);
+				foreach (int offer in semanticChoice.Choices)
+				{
+					var offered = game.IdEntityDic[offer];
+					if (!HeraldRules.IsSoldier(offered.Card)) continue;
+					var death = deaths.First(f => f.Definition.ReadDefinition().IsSameCardAs(offered.Card));
+					HeraldRules.PreserveTier(death, offered);
+				}
+			}
 			if (IsDiscover) game.Facts.MarkDiscover(semanticChoice);
 			semanticChoice.HistoryOptionResolution = _discoverType == DiscoverType.BRANCHING_PATHS
 				|| _discoverType == DiscoverType.ELEMENTAL_INVOCATION;
@@ -619,11 +630,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		// The class side of a class pool. Legacy replays keep the frozen predicate verbatim.
 		private static IEnumerable<Card> ClassPart(MatchRandomPool pool, CardClass heroClass) => pool.Legacy
 			? Cards.FormatTypeClassCards(pool.LegacyFormat)[heroClass].Where(p => (p.Class == heroClass || heroClass == CardClass.DEATHKNIGHT && p[GameTag.MULTIPLE_CLASSES] != 0) && !p.IsQuest)
-			: pool.ClassOnly(heroClass).Where(p => !p.IsQuest);
+			: pool.ClassOnly(heroClass);
 
 		private static IEnumerable<Card> TriClassPart(MatchRandomPool pool, CardClass cls) => pool.Legacy
 			? Cards.FormatTypeClassCards(pool.LegacyFormat)[cls].Where(p => (p.Class == cls || p.MultiClassGroup != 0) && !p.IsQuest)
-			: pool.ClassOnly(cls).Where(p => !p.IsQuest);
+			: pool.ClassOnly(cls);
 
 		private Card[][] GetTriClass(MatchRandomPool pool, CardClass class1, CardClass class2, CardClass class3)
 		{

@@ -446,10 +446,14 @@ internal static class WildY0bM1CProof
             var opp = p.Opponent; var card = Cards.FromId(id);
             Core2026Proof.Check(card.Type == CardType.SPELL && card.Class == CardClass.SHAMAN, "Reincarnate is a Shaman spell");
             var shield = Summon(p, "EX1_008"); var buddy = Summon(p, "CS2_182");
+            var legendary = Summon(p, "EX1_110");
             Play(g, p, "CS2_092", shield); shield.Damage = 2; shield.HasDivineShield = false;
             var spell = Add(p, id);
             var targets = p.Options().Where(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source.Id == spell.Id).Select(t => t.Target?.Id).ToList();
-            Core2026Proof.Check(targets.Count == 2 && targets.Contains(shield.Id) && targets.Contains(buddy.Id) && !targets.Contains(p.Hero.Id) && !targets.Contains(opp.Hero.Id), "only minions are targets");
+            Core2026Proof.Check(card.Cost == 1 && targets.Count == 2 && targets.Contains(shield.Id) && targets.Contains(buddy.Id) &&
+                !targets.Contains(legendary.Id) && !targets.Contains(p.Hero.Id) && !targets.Contains(opp.Hero.Id),
+                "the one-mana spell targets non-Legendary minions only");
+            p.SetasideZone.Add(p.BoardZone.Remove(legendary));
             Twin(g, p, spell, shield, "Reincarnate");
             var back = p.BoardZone.Single(m => m.Card.Id == "EX1_008");
             Core2026Proof.Check(back.Id != shield.Id && shield.Zone.Type == Zone.GRAVEYARD && back.AttackDamage == 1 && back.Health == 1 && back.HasDivineShield && back.Damage == 0 && p.BoardZone.Count == 2,

@@ -197,6 +197,7 @@ internal static class AchievementPersistenceChecks
         Write(basePath, eligible);
         using (var validated = new LocalProfile(basePath)) Check(validated.Achievements.Grants.Count == 0, "valid exclusive test fixture");
         HeroSkinGrants(root, basePath);
+        FeatClaims(root, basePath);
 
         foreach (var cosmetic in AchievementExclusiveCosmetics.All)
         {
@@ -270,6 +271,40 @@ internal static class AchievementPersistenceChecks
                 Check(profile.FavoriteHero(cosmetic.Class) == (choice ?? cosmetic.HeroSkinId), "skin favourite survives load");
         }
         Console.WriteLine("PASS achievement skin grants: auto-equip, explicit base/skin, atomic failure, retry, reload");
+    }
+
+    private static void FeatClaims(string root, string basePath)
+    {
+        string path = Path.Combine(root, "feat-claims.xml");
+        var save = Read(basePath);
+        var match = save.Matches.Single();
+        string[] ids = { "call-an-ambulance", "untouchable" };
+        var grant = typeof(LocalProfile).GetMethod("ApplyAchievementGrant",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        foreach (var id in ids)
+            Check((bool)grant.Invoke(null, new object[] { save, id, "Match", match, ValidWitness(id) })!, "Fixture grant");
+        save.PendingAchievementToastMatchIds.Add(match.Id);
+        var old = LocalProfile.Clone(save);
+        foreach (var row in old.Achievements.Unlocks) row.Unclaimed = false;
+        Write(path, old);
+        using (var legacy = new LocalProfile(path))
+            Check(legacy.UnclaimedFeatCount == 0 && !legacy.ClaimFeat(ids[0]), "Old rewards must not become new again.");
+        Write(path, save);
+        using (var profile = new LocalProfile(path))
+            Check(profile.NextAchievementToast(match.Id).AchievementId == ids[0]
+                && !profile.AcknowledgeAchievementToast(match.Id, ids[1])
+                && profile.AcknowledgeAchievementToast(match.Id, ids[0])
+                && !profile.AcknowledgeAchievementToast(match.Id, ids[0]), "Only the displayed feat advances its match queue.");
+        using (var profile = new LocalProfile(path))
+        {
+            Check(profile.NextAchievementToast(match.Id).AchievementId == ids[1]
+                && profile.AcknowledgeAchievementToast(match.Id, ids[1]) && profile.PendingAchievementToast == null
+                && profile.UnclaimedFeatCount == 2, "Interrupted batch resumes with the next name. Neither toast claims a feat.");
+            long gold = profile.Gold, dust = profile.DustBalance, packs = profile.UnopenedPacks;
+            Check(profile.ClaimFeat(ids[1]) && profile.ClaimFeat(ids[0]) && !profile.ClaimFeat(ids[1])
+                && profile.UnclaimedFeatCount == 0 && profile.Gold == gold && profile.DustBalance == dust
+                && profile.UnopenedPacks == packs && profile.Achievements.Grants.Count == 2, "Reveals never grant rewards twice.");
+        }
     }
 
     private static LocalAchievementWitnessRecord ValidWitness(string id)

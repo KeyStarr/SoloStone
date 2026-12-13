@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using EngineCard = SabberStoneCore.Model.Card;
 
 public sealed class ArenaService : IArenaService
 {
@@ -24,12 +27,49 @@ public sealed class ArenaService : IArenaService
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
             Offers = run?.Phase == ArenaPhase.Drafting ? run.PendingOffers.ToList() : new List<string>(),
             OfferPackages = run?.PendingPackages ?? new List<List<string>>(),
-            Deck = run?.Deck.ToList() ?? new List<string>(), Reward = ArenaRun.CopyReward(run?.Reward),
+            OfferPremiums = run?.Phase == ArenaPhase.Drafting
+                ? run.PendingOffers.Select(id => NextCopyPremium(run, id)).ToList() : new List<int>(),
+            OfferPackagePremiums = run?.PendingPackages.Select(package => package.Select(id => NextCopyPremium(run, id)).ToList()).ToList()
+                ?? new List<List<int>>(),
+            Deck = run?.Deck.ToList() ?? new List<string>(),
+            DeckPremiums = PaddedPremiums(run), Reward = ArenaRun.CopyReward(run?.Reward),
             EntryCost = rules.EntryGold, GoldBalance = profile.Gold,
             // Preview only: the generic Standard pack art. The paid set is chosen when the run ends (by missing copies), so no set is promised.
             RewardTable = rules.RewardTable(run?.GrindTier ?? profile.GrindTier.Id, DraftRules.PreviewPackType).Select(ArenaRun.CopyReward).ToList()
         };
     }
+
+    // A drafted copy's premium: the next copy of the card after the ones already in the deck. The tier budgets are spent by
+    // the deck's own premium slots of this card (as the client counts them), so a premium copy gained between picks still
+    // covers the next copy when no drafted copy used that tier.
+    private int NextCopyPremium(ArenaRun run, string id)
+    {
+        if (run.PremiumsDisabled) return 0;
+        int usedSignature = 0, usedGolden = 0;
+        bool first = true;
+        for (int index = 0; index < run.Deck.Count; index++)
+            if (run.Deck[index] == id)
+            {
+                first = false;
+                if (index >= run.DeckPremiums.Count) continue;
+                if (run.DeckPremiums[index] == 3) usedSignature++;
+                else if (run.DeckPremiums[index] == 1) usedGolden++;
+            }
+        var card = KnownCard(id);
+        return ArenaRun.NextPremium(first, usedSignature, usedGolden, card != null && card.Rarity == Rarity.LEGENDARY ? 1 : 2,
+            profile.OwnedCount(id, 2), profile.OwnedCount(id, 3), profile.OwnedCount(id, 1));
+    }
+
+    // Legacy copies and decks with disabled premiums show Normal. Keep the saved pick-time premiums intact.
+    internal static List<int> PaddedPremiums(ArenaRun run) => run == null ? new List<int>()
+        : Enumerable.Range(0, run.Deck.Count)
+            .Select(index => !run.PremiumsDisabled && index < run.DeckPremiums.Count ? run.DeckPremiums[index] : 0).ToList();
+
+    // Per-copy premium entries for the drafted deck (match entry and the frozen achievement context), pick order, legacy picks Normal.
+    internal static List<LocalDeckCard> PremiumEntries(ArenaRun run) => run == null ? new List<LocalDeckCard>()
+        : run.Deck.Zip(PaddedPremiums(run), (id, premium) => new LocalDeckCard { Id = id, Premium = premium }).ToList();
+
+    private static EngineCard KnownCard(string id) { try { return Cards.FromId(id); } catch (KeyNotFoundException) { return null; } }
 
     private ArenaView Error(string error) { var view = View(); view.Error = error; return view; }
     private ArenaView Change(Action<LocalProfileData> change)
@@ -88,13 +128,29 @@ public sealed class ArenaService : IArenaService
                 var packages = current.PendingPackages;
                 var pick = new ArenaPick { Offers = current.PendingOffers, Index = index,
                     PackageCards = packages.Count == 0 ? new List<string>() : packages[index] };
+                var cards = new[] { pick.Offers[index] }.Concat(pick.PackageCards).ToList();
+                // Packages contain distinct ids. Read each copy's premium before adding the pick to the deck.
+                var premiums = cards.Select(id => NextCopyPremium(current, id)).ToList();
+                while (current.DeckPremiums.Count < current.Deck.Count) current.DeckPremiums.Add(0);
                 current.Picks.Add(pick);
-                current.Deck.Add(pick.Offers[index]);
-                current.Deck.AddRange(pick.PackageCards);
+                current.Deck.AddRange(cards);
+                current.DeckPremiums.AddRange(premiums);
                 current.PendingPackages = new List<List<string>>();
                 if (current.Deck.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
                 else current.PendingOffers = rules.Offers(current.Seed, current.Picks.Count + 1, current.Hero, current.Deck).ToList();
             }
+        });
+    }
+
+    public ArenaView DisablePremiums()
+    {
+        var run = profile.ArenaRun;
+        if (run == null || run.Phase == ArenaPhase.RewardPending) return Error("No active Arena draft or deck.");
+        if (run.PremiumsDisabled) return View();
+        return Change(next => {
+            if (next.ArenaRun?.RunId != run.RunId || next.ArenaRun.Phase == ArenaPhase.RewardPending)
+                throw new InvalidOperationException("No active Arena draft or deck.");
+            next.ArenaRun.PremiumsDisabled = true;
         });
     }
 
@@ -143,6 +199,7 @@ public sealed partial class LocalProfile
 {
     internal const int MaximumArenaRequests = MaximumRecords;
     public ArenaRun ArenaRun => data.ArenaRun?.Copy();
+    internal bool ArenaPremiumsDisabled => data.ArenaRun?.PremiumsDisabled == true;
     internal bool ArenaRequestSeen(string id) => data.ArenaEntryRequestIds.Contains(id);
     internal bool ArenaReceiptSeen(string id) => data.ArenaReceipts.Any(row => row.RunId == id);
 

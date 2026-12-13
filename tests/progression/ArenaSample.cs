@@ -8,7 +8,7 @@ internal static class ArenaSample
         if (samples < 1) throw new ArgumentOutOfRangeException(nameof(samples));
         if (variant != "base" && variant != "offers" && variant != "bot" && variant != "both")
             throw new ArgumentException("Expected base, offers, bot or both.");
-        var rules = DraftRules.Arena(variant == "base" || variant == "bot" ? 2 : 3);
+        var rules = variant == "base" || variant == "bot" ? DraftRules.WithoutFocusedSupport() : DraftRules.Arena();
         var groups = rules.LegendaryGroups.OrderBy(g => g.Legendary, StringComparer.Ordinal).ToArray();
         using var output = new StreamWriter(file);
         output.WriteLine("group,hero,seed,replicate,skill,policy,offers,picks");
