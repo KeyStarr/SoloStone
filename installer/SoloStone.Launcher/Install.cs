@@ -266,12 +266,13 @@ namespace SoloStone
             File.Move(Path.Combine(record.Root,"install.pending.json"),Path.Combine(record.Root,"install.json"));
             return record;
         }
+        internal const string RecoveryComplete = "Recovery complete. Open the SoloStone launcher and select Play. The launcher will check your offline protection.";
         public static InstallRecord Recover(string root,string bundle,IEnumerable<string> registered,string saveRoot,Action<SetupProgress> progress,CancellationToken cancel=default(CancellationToken)) {
             root=Safety.Canonical(root); var folders=registered.ToArray(); Safety.Destination(root,folders);
             bool committed=File.Exists(Path.Combine(root,"install.json"));
             string pending=Path.Combine(root,"install.pending.json");
             if(committed && File.Exists(pending)) throw new InvalidOperationException("Conflicting installation records. Preserve this root and rerun the installer at a fresh root.");
-            if(!committed && !File.Exists(pending)) throw new InvalidOperationException("No ownership record exists. Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md). No files were changed.");
+            if(!committed && !File.Exists(pending)) throw new InvalidOperationException("No ownership record exists. No files were changed. " + InstallRecord.MoveAside(root));
             var record=InstallRecord.ReadRecord(root,committed?"install.json":"install.pending.json");
             Safety.Destinations(record,folders);
             Safety.Tree(root).ToArray();
@@ -280,12 +281,13 @@ namespace SoloStone
             if(Exists(stage) && hasClient) throw new InvalidOperationException("Both the client copy and its staging folder exist. Preserve this root and rerun the installer at a fresh root.");
             string copy=hasClient?record.Client:stage;
             if((committed && !Directory.Exists(record.Client)) || (Exists(copy) && !Directory.Exists(copy)))
-                throw new InvalidOperationException("Client directory ownership could not be verified. Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root. No files were changed.");
-            string done=record.Sandbox!=null?"Sandbox copy recovered. Start the same preview mode.":"Recovery complete. Run SoloStone.exe firewall --apply --root " + FirewallPlan.Quote(root) + ", then launch; or run uninstall with the same --root.";
+                throw new InvalidOperationException("Client directory ownership could not be verified. No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
+            string done=record.Sandbox==null ? RecoveryComplete
+                : "Preview recovered. Run SoloStone.exe launch " + InstallRecord.CommandTarget(root,record.Sandbox) + ".";
             if(Directory.Exists(copy)) {
                 Safety.Tree(copy).ToArray();
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId))
-                    throw new InvalidOperationException("Copy ownership could not be verified for "+copy+". Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root. No files were changed.");
+                    throw new InvalidOperationException("Copy ownership could not be verified for "+copy+". No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
                 bool complete=true;
                 try { Hashes.Verify(copy,record.Files); record.Payload.Verify(copy); ClientIdentity.Verify(copy,record.IdentityFiles); }
                 catch(InvalidOperationException) { complete=false; }
@@ -300,7 +302,10 @@ namespace SoloStone
                     Say(progress,SetupStep.Finish,done);
                     return record;
                 }
-                if(copy==record.Client || committed) throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall " + InstallRecord.CommandTarget(root,record.Sandbox) + "; saves stay. Then rerun the installer.");
+                if(copy==record.Client || committed) {
+                    string setup=record.Sandbox==null ? "Then rerun the installer." : "Then run SoloStone.exe setup "+InstallRecord.CommandTarget(root,record.Sandbox)+".";
+                    throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall " + InstallRecord.CommandTarget(root,record.Sandbox) + ". Saves stay. "+setup);
+                }
             }
             // An owned incomplete stage holds only recopyable bytes. Keeping it would strand 12 GB.
             if(Directory.Exists(stage)) FsOps.DeleteTree(stage);

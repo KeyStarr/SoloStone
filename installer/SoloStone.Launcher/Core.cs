@@ -465,7 +465,13 @@ namespace SoloStone
         public const string DamagedStep=StartOver+" If it can't be uninstalled, close SoloStone, move its whole folder (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, and run setup again.";
         internal static string CommandTarget(string root,string sandbox) =>
             sandbox==SandboxIdentity.Trial ? "--sandbox" : sandbox==SandboxIdentity.Mods ? "--modded" : "--root "+FirewallPlan.Quote(root);
-        public static string RecoveryStep(string root,string sandbox=null) => "Run SoloStone.exe recover " + CommandTarget(root,sandbox) + ". If no ownership record exists, close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md).";
+        internal const string RerunSetup = "Run setup again at the original location";
+        internal static string MoveAside(string root,string sandbox=null) {
+            string setup=sandbox==null ? RerunSetup : "Run SoloStone.exe setup "+CommandTarget(root,sandbox);
+            return "Close SoloStone and back up your saves folder. Rename "+FirewallPlan.Quote(root)+" to an unused name. "+setup+", then copy your saves back before playing.";
+        }
+        public static string RecoveryStep(string root,string sandbox=null) =>
+            "Run SoloStone.exe recover " + CommandTarget(root,sandbox) + ". If recovery reports a missing installation record, keep the folder and follow the instructions it shows.";
         public static InstallRecord Load(string root) {
             root=Safety.Canonical(root); Safety.NoLinks(root);
             var record=ReadRecord(root,"install.json");

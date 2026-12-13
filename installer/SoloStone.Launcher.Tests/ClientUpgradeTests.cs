@@ -138,6 +138,10 @@ static partial class Program
                 throw new Exception("Expected preview guidance for "+command);
             }
             CheckAdvice(()=>Installer.Setup(setup),"recover");
+            string finish=null;
+            Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,step=>finish=step.Message);
+            Check(finish.Contains("SoloStone.exe launch "+flag) && !finish.Contains("--root"),
+                "preview recovery keeps the original launch switch");
             File.WriteAllText(Path.Combine(installed.Client,"client.config"),"damaged");
             CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
             Installer.Uninstall(location,Array.Empty<string>());

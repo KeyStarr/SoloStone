@@ -91,10 +91,11 @@ static partial class Program
 
         // The shared install code names the Windows launcher's commands; the Linux launcher shows its own.
         string step=LinuxMessages.Adapt(InstallRecord.RecoveryStep("/x/prefix/drive_c/profiles/a/AppData/Local/SoloStone"));
-        Check(step.StartsWith("Run solostone recover. ") && step.Contains("run solostone setup again") && !step.Contains("SoloStone.exe") && !step.Contains("--root"),"recovery advice names solostone recover");
-        Check(LinuxMessages.Adapt("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall --root \"/r\"; saves stay. Then rerun the installer.")
-            =="Committed client integrity failed. No files were changed. Run solostone uninstall; saves stay. Then run solostone setup again.","uninstall advice names solostone uninstall");
-        Check(LinuxMessages.Adapt("Recovery complete. Run SoloStone.exe firewall --apply --root \"/r\", then launch; or run uninstall with the same --root.").EndsWith("solostone play"),"no firewall step on Linux");
+        Check(step.StartsWith("Run solostone recover. ") && !step.Contains("SoloStone.exe") && !step.Contains("--root"),"recovery advice names solostone recover");
+        Check(LinuxMessages.Adapt(InstallRecord.MoveAside("/test/SoloStone")).Contains("Run solostone setup again"),"Linux setup after moving an unowned copy");
+        Check(LinuxMessages.Adapt("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall --root \"/r\". Saves stay. Then rerun the installer.")
+            =="Committed client integrity failed. No files were changed. Run solostone uninstall. Saves stay. Then run solostone setup again.","uninstall advice names solostone uninstall");
+        Check(LinuxMessages.Adapt(Installer.RecoveryComplete).EndsWith("solostone play"),"recovery uses the Linux launch command");
         Check(LinuxMessages.Adapt(InstallRecord.StartOver)=="Run solostone uninstall (your saves stay), then run solostone setup again.","StartOver names solostone uninstall instead of Windows Settings");
         Check(!LinuxMessages.Adapt(Messages.Friendly(new UnauthorizedAccessException())).Contains("Windows") && LinuxMessages.Adapt("Copying files…")=="Copying files…","other messages pass through");
 

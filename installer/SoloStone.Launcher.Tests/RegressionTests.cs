@@ -343,7 +343,7 @@ static partial class Program
             }
             if(point=="app-marker" || point=="firewall") File.WriteAllText(Path.Combine(app,".solostone-app"),record.InstallId);
             if(manual) {
-                RejectsBecause(()=>Installer.Recover(root,app,new string[0],saves,_=>{}),"move the entire root","unowned interruption gives exact preservation step: "+point);
+                RejectsBecause(()=>Installer.Recover(root,app,new string[0],saves,_=>{}),"back up your saves folder","unowned interruption gives exact preservation step: "+point);
                 if(Directory.Exists(copy)) Check(File.ReadAllText(Path.Combine(copy,"interrupted-bytes"))=="preserve","unowned bytes kept: "+point);
                 string backup=root+"-preserved"; Directory.Move(root,backup);
                 Installer.Preflight(root,app,new string[0],false);
@@ -356,7 +356,14 @@ static partial class Program
             Installer.Preflight(root,app,new string[0],true);
             Check(File.ReadAllText(Path.Combine(app,".solostone-app"))==record.InstallId,"recovery passes app uninstall ownership: "+point);
             recovered.Payload.Verify(recovered.Client); Hashes.Verify(recovered.Client,recovered.Files); ClientIdentity.Verify(recovered.Client,recovered.IdentityFiles);
-            Check(messages.Last().Contains("firewall --apply --root") && messages.Last().Contains("uninstall"),"exact recovery next commands: "+point);
+            Check(messages.Last().Contains("select Play") && !messages.Last().Contains("firewall --apply"),
+                "recovery directs players to their chosen protection: "+point);
+            if(point=="published-record") {
+                OfflineProtection.Change(recovered,true,()=>{});
+                Installer.Recover(root,app,new string[0],saves,step=>messages.Add(step.Message));
+                Check(messages.Last()==Installer.RecoveryComplete && OfflineProtection.Selected(recovered),
+                    "recovery keeps AppContainer and uses the same launcher instructions");
+            }
             if(point=="copy" || point=="payload") {
                 Check(!File.Exists(Path.Combine(recovered.Client,"interrupted-bytes")) && !Directory.Exists(record.Stage),"owned partial stage deleted and recopied: "+point);
             }
