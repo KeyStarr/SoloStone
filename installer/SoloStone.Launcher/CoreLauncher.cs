@@ -326,6 +326,10 @@ namespace SoloStone
                 if(created) Atomic.Delete(staged);
             }
         }
+        // Finish a pending backup before moving or deleting the copy that still holds it.
+        internal static void ResumeBackup(InstallRecord record) {
+            ResumeBackup(Path.Combine(record.Client,FileName),Path.Combine(record.Root,"reports",BackupName));
+        }
         static void ResumeBackup(string target,string backup) {
             string pending=backup+".pending";
             Safety.NoLinks(pending);

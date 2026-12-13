@@ -321,6 +321,7 @@ namespace SoloStone
             if (ReleaseInfo.TryRead(o.Bundle)?.Version != record.ReleaseVersion || !Hashes.SameSet(payload.Files, record.Payload?.Files))
                 throw new InvalidOperationException("Open the installed SoloStone launcher to update its client copy.");
 
+            ConfigRepair.ResumeBackup(record);
             var files = Installer.SourceFiles(source);
             long requiredBytes = files.Sum(p => new FileInfo(p).Length) + TargetCheck.Headroom;
             int longest = files.Select(p => p.Length - source.Length - 1).DefaultIfEmpty(0).Max();
@@ -491,6 +492,7 @@ namespace SoloStone
             Hashes.Verify(backup.BackupPath, backup.Files);
             backup.Payload.Verify(backup.BackupPath);
             if (backup.IdentityFiles != null) ClientIdentity.Verify(backup.BackupPath, backup.IdentityFiles);
+            ConfigRepair.ResumeBackup(record);
 
             string[] currentPrograms = FirewallPlan.Programs(record);
             FirewallPlan.RememberPrograms(record);

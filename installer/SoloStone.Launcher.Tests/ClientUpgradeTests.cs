@@ -141,6 +141,15 @@ static partial class Program
             File.WriteAllText(Path.Combine(installed.Client,"client.config"),"damaged");
             CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
             Installer.Uninstall(location,Array.Empty<string>());
+            string interrupted=Path.Combine(location,"install.pending.json.tmp");
+            File.WriteAllText(interrupted,"partial record");
+            foreach(string command in new[]{"setup","recover","uninstall"}) {
+                var interruptedOptions=Options.Parse(new[]{command,flag});
+                interruptedOptions.Root=location;
+                RejectsBecause(interruptedOptions.ValidatePreviewRoot,"SoloStone.exe setup "+flag,
+                    "an interrupted preview tells "+command+" how to move the folder aside");
+            }
+            Check(File.ReadAllText(interrupted)=="partial record","uncommitted preview metadata stays untouched");
         }
         var previewRoot=Path.Combine(dir,SandboxIdentity.Mods);
         var previewOptions=SetupOf(src370,previewRoot,bundle370,tested370,Path.Combine(previewRoot,"saves"));
@@ -236,11 +245,25 @@ static partial class Program
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         }), "a standalone client upgrade must use the installed SoloStone release");
 
+        // An interrupted repair left the latest bytes in the copy about to be moved or removed.
+        void InterruptBackup(InstallRecord record,string edit) {
+            File.WriteAllText(Path.Combine(record.Client,ConfigRepair.FileName),edit);
+            Atomic.PublishFault=path=>{ if(Path.GetFileName(path)==ConfigRepair.BackupName) throw new InvalidOperationException("report busy"); };
+            try { Refuses(()=>ConfigRepair.RepairAndVerify(record,bundle370,null),"report busy before "+edit); }
+            finally { Atomic.PublishFault=null; }
+        }
+        void CheckBackup(InstallRecord record,string edit) {
+            string backup=Path.Combine(record.Root,"reports",ConfigRepair.BackupName);
+            Check(File.Exists(backup) && File.ReadAllText(backup)==edit && !File.Exists(backup+".pending"),
+                "pending config saved before "+edit);
+        }
+        InterruptBackup(initial,"client upgrade");
         // Execute 37.0 -> 37.2 upgrade with rollback backup
         var up = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
             Root = root, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         });
+        CheckBackup(initial,"client upgrade");
         Check(up.Record.ClientVersion == "37.2.0" && up.PreviousVersion == "37.0.0" && up.BackupCreated, "upgrade: 37.0 -> 37.2 succeeded with backup");
         Check(up.Record.InstallId == initial.InstallId, "upgrade: preserves installId");
         Check(OfflineProtection.Selected(up.Record), "client upgrade keeps the selected protection");
@@ -254,7 +277,9 @@ static partial class Program
         Check(backupInfo != null && backupInfo.ClientVersion == "37.0.0" && Directory.Exists(backupInfo.BackupPath), "upgrade: backup info reports 37.0.0 copy");
 
         // Roll back client copy from 37.2.0 back to 37.0.0
+        InterruptBackup(up.Record,"client rollback");
         var rb = ClientUpgrade.RestoreBackup(root, new string[0]);
+        CheckBackup(up.Record,"client rollback");
         Check(OfflineProtection.Selected(rb.Record), "rollback retains protection");
         OfflineProtection.Change(rb.Record,false,()=>{});
         Check(!OfflineProtection.Selected(InstallRecord.Load(root)), "firewall switch persists after reload");
@@ -285,10 +310,12 @@ static partial class Program
         }), "low-disk upgrade: refused when AllowNoRollback=false");
         Check(ClientVersion.Read(initialLow.Client) == "37.0.0", "low-disk refusal left 37.0.0 untouched");
 
+        InterruptBackup(initialLow,"low-space upgrade");
         var upLow = ClientUpgrade.Upgrade(new ClientUpgradeOptions {
             Root = rootLow, Source = src372, Bundle = bundle370, SaveRoot = saves,
             Check = Policy(tested372), AllowNoRollback = true, FreeBytesOverride = tightFree
         });
+        CheckBackup(initialLow,"low-space upgrade");
         Check(upLow.Record.ClientVersion == "37.2.0" && !upLow.BackupCreated && ClientUpgrade.BackupInfo(rootLow) == null, "low-disk upgrade: succeeded without backup");
         Check(ClientVersion.Read(upLow.Record.Client) == "37.2.0", "low-disk upgrade: live copy is 37.2.0");
         Check(File.ReadAllText(saveFile) == "<profile>keep-me</profile>", "low-disk upgrade: saves untouched");
@@ -301,7 +328,9 @@ static partial class Program
             Check = Policy(tested372), FreeBytesOverride = 40 * gb
         });
         Check(Directory.Exists(upUn.Record.Backup), "uninstall cleanup: backup exists before uninstall");
+        InterruptBackup(upUn.Record,"uninstall");
         Installer.Uninstall(rootUn, new string[0]);
+        CheckBackup(upUn.Record,"uninstall");
         Check(!Directory.Exists(upUn.Record.Backup), "uninstall cleanup: backup removed with uninstall");
 
         // 6. LauncherModel UI state for upgrade + delete backup + rollback

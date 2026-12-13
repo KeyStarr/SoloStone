@@ -363,6 +363,7 @@ namespace SoloStone
             if(!File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("SoloStone is not installed here. " + RecoveryStep(root));
             var record=InstallRecord.Load(root); Safety.Destinations(record,folders);
             Safety.Tree(record.Client).ToArray();
+            ConfigRepair.ResumeBackup(record);
             PrecheckAccountTraces(localData,registry,localLow);
             if(localData!=null) {
                 RemoveGameOptions(localData);

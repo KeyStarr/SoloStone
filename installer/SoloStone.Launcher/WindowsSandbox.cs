@@ -19,21 +19,6 @@ namespace SoloStone
         const int AlreadyExists = unchecked((int)0x800700B7);
         const int NotFound = unchecked((int)0x80070002);
 
-        internal static void ValidateRoot(Options options) {
-            var root = options.Root;
-            Safety.NoLinks(root);
-            string record = File.Exists(Path.Combine(root,"install.json")) ? "install.json" : "install.pending.json";
-            if (File.Exists(Path.Combine(root,record))) {
-                var copy = InstallRecord.ReadRecord(root,record);
-                SandboxIdentity.CheckCopy(copy, options.Sandbox, copy.InstallId);
-            } else if (options.Command != "setup") {
-                throw new InvalidOperationException("Run setup with the same preview switch first.");
-            } else if (Directory.Exists(root) && Directory.GetFileSystemEntries(root).Any(entry =>
-                !new[]{"reports","saves","backups"}.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase))) {
-                throw new InvalidOperationException("The preview location is already occupied. No files were removed.");
-            }
-        }
-
         internal static void CheckHost(string root) {
             if (WindowsHost.Elevated) throw new InvalidOperationException("Start SoloStone without Run as administrator to use AppContainer.");
             if (!Safety.Same(new DriveInfo(Path.GetPathRoot(root)).DriveFormat, "NTFS"))

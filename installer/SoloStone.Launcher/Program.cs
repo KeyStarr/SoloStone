@@ -91,7 +91,7 @@ namespace SoloStone
                 if (o.Sandbox != null) {
                     Safety.Destination(o.Root, WindowsHost.RegisteredFolders());
                     if (o.Command != "uninstall") WindowsSandbox.CheckHost(o.Root);
-                    WindowsSandbox.ValidateRoot(o);
+                    o.ValidatePreviewRoot();
                 }
                 // Status only reads. Setup has no journal, and uninstall removes whatever a journal names.
                 if(o.Sandbox==null && o.Command!="setup" && (o.Command!="uninstall" || engine.Journal?.ClientSwap!=null) && o.Command!="status" && o.Command!="settings") {
@@ -177,6 +177,7 @@ namespace SoloStone
                 if(o.Command=="restore-backup") { progress(engine.RestoreBackup(o.BackupId).Message); return 0; }
                 WindowsHost.RequireIdle(o.Root,maintenance:o.Command=="uninstall");
                 if(o.Command=="launch") return WindowsHost.Launch(record,bundle,engine,o.AcceptWarning,progress,o.Sandbox);
+                ConfigRepair.ResumeBackup(record); // Before uninstall removes either form of protection.
                 if (o.Sandbox != null) {
                     WindowsSandbox.Remove(record);
                     Installer.Uninstall(o.Root,WindowsHost.RegisteredFolders());

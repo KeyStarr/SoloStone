@@ -11,6 +11,25 @@ namespace SoloStone
             if (string.IsNullOrEmpty(local)) throw new InvalidOperationException("Windows could not locate your local application folder.");
             return Path.Combine(local,name);
         }
+        internal void ValidatePreviewRoot() {
+            var root = Root;
+            Safety.NoLinks(root);
+            string record = File.Exists(Path.Combine(root,"install.json")) ? "install.json" : "install.pending.json";
+            if (File.Exists(Path.Combine(root,record))) {
+                var copy = InstallRecord.ReadRecord(root,record);
+                SandboxIdentity.CheckCopy(copy, Sandbox, copy.InstallId);
+            } else if (File.Exists(Path.Combine(root,"install.pending.json.tmp"))) {
+                throw new InvalidOperationException("Preview setup stopped before saving its installation record. Close SoloStone, rename the folder "
+                    + FirewallPlan.Quote(root) + " to an unused name, then run SoloStone.exe setup " + InstallRecord.CommandTarget(root,Sandbox)
+                    + ". Copy your saves folder back from the renamed folder before playing. No files were removed.");
+            } else if (Command != "setup") {
+                throw new InvalidOperationException("Run setup with the same preview switch first.");
+            } else if (Directory.Exists(root) && Directory.GetFileSystemEntries(root).Any(entry =>
+                !new[]{"reports","saves","backups"}.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase))) {
+                throw new InvalidOperationException("The preview location is already occupied. No files were removed.");
+            }
+        }
+
         internal string Sandbox;
         internal string SaveFolder => Sandbox == null ? PublicNames.SaveRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
             : Path.Combine(Root, PublicNames.SavesFolder);
