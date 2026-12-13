@@ -62,7 +62,7 @@ namespace SoloStone
                 using(process) {
                     string path=ImagePath(process);
                     if(path!=null && !isBattleNet(path)) continue;
-                    if(path==null) return "Cannot identify "+name+".exe (PID "+process.Id+"). Check its location in Task Manager. Only close it if you confirm it belongs to Battle.net. Reopen SoloStone to retry.";
+                    if(path==null) return ClientPolicy.UnidentifiedProcess(name,process.Id);
                     return message(path);
                 }
             }

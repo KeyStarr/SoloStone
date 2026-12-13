@@ -68,6 +68,10 @@ static partial class Program
             && sandbox.Contains("ExtendedStartup | Suspended") && sandbox.Contains("TerminateProcess(child.Process")
             && !sandbox.Contains("Process.Start(") && launch.Contains("isolated?WindowsSandbox.Start(record,start):Process.Start(start)"),
             "sandbox verifies the suspended child and has no ordinary launch fallback");
+        int grantCheck = sandbox.IndexOf("CheckGrantAccess(record, saves);",StringComparison.Ordinal);
+        Check(grantCheck>=0 && grantCheck<sandbox.IndexOf("SandboxAccessReceipt.Begin(",StringComparison.Ordinal)
+            && Regex.Matches(sandbox,@"if \(!HasExplicitAccess\(acl, sid\)\) continue;").Count==2,
+            "shared installs check permissions before grants and skip unchanged files and directories on cleanup");
         int guard = sandbox.IndexOf("SetStartupGuard(job, true)",StringComparison.Ordinal);
         Check(guard>=0 && guard<create && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)<create
             && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)>guard

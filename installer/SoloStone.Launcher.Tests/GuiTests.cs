@@ -725,7 +725,7 @@ static partial class Program
             && idleGate.Contains("BlockingProcess(\"Agent\",ClientPolicy.IsBattleNetAgentPath"), "the updater is named only when Battle.net itself is closed, and only Blizzard's own executables count");
         Check(host.Contains("static string BlockingProcess(string name,Func<string,bool> isBattleNet,Func<string,string> message)")
             && host.Contains("if(path!=null && !isBattleNet(path)) continue;")
-            && host.Contains("QueryFullProcessImageName") && host.Contains("if(path==null) return \"Cannot identify \"") && host.Contains("return message(path);"), "IdleFailures asks each same-named process for its executable path and fails safe when it cannot be read");
+            && host.Contains("QueryFullProcessImageName") && host.Contains("if(path==null) return ClientPolicy.UnidentifiedProcess(name,process.Id)") && host.Contains("return message(path);"), "IdleFailures asks each same-named process for its executable path and fails safe when it cannot be read");
         Check(Texts.VerdictColor(VerdictKind.Block) == VerdictTone.Block && Texts.VerdictColor(VerdictKind.Warning) == VerdictTone.Warning && Texts.VerdictColor(VerdictKind.Allow) == VerdictTone.Neutral, "verdict colours");
         Check(Texts.TestedLine(Texts.Version("37.0.0", "254477")).EndsWith("37.0.0.254477") && Texts.YourLine(Texts.Version("37.0.0", "255790")).EndsWith("37.0.0.255790"), "versions include available builds");
         var allowed = new Verdict { KindName="Allow", TestedBuild="254477", FoundBuild="255790" };

@@ -71,8 +71,17 @@ namespace SoloStone
             acl.SetAccessRule(new FileSystemAccessRule(sid, rights, AccessControlType.Allow));
             File.SetAccessControl(path, acl);
         }
+        static bool HasExplicitAccess(CommonObjectSecurity acl, SecurityIdentifier sid) =>
+            acl.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<AccessRule>()
+                .Any(rule => sid.Equals(rule.IdentityReference));
+
         static void PreferencesAccess(SecurityIdentifier sid, bool remove) {
-            if (!remove) using (Registry.CurrentUser.CreateSubKey(Preferences)) { }
+            if (remove) {
+                using (var existing = Registry.CurrentUser.OpenSubKey(Preferences)) {
+                    if (existing == null || !HasExplicitAccess(existing.GetAccessControl(), sid)) return;
+                }
+            }
+            else using (Registry.CurrentUser.CreateSubKey(Preferences)) { }
             using (var key = Registry.CurrentUser.OpenSubKey(Preferences, RegistryKeyPermissionCheck.ReadWriteSubTree,
                 RegistryRights.ReadKey | RegistryRights.ChangePermissions)) {
                 if (key == null) {
@@ -114,6 +123,28 @@ namespace SoloStone
             ConfigRepair.RequireSingleLink(Safety.Child(record.Root, "install.json"));
         }
 
+        static string[] GrantFiles(InstallRecord record) => new[] {
+            Path.Combine(record.Root, "install.json"), Path.Combine(record.Client, @"BepInEx\LogOutput.log")
+        };
+        static System.Collections.Generic.IEnumerable<string> GrantFolders(InstallRecord record, string saves) =>
+            new[] { record.Root, saves, Path.Combine(record.Root, "reports"), record.Client }.Concat(WritableClientFolders(record));
+
+        // Being able to write files in a shared install does not mean this
+        // account can change their permissions. Check before recording a grant.
+        static void CheckGrantAccess(InstallRecord record, string saves) {
+            const uint ReadControl = 0x20000, WriteDac = 0x40000, OpenExisting = 3, DirectoryHandle = 0x02000000;
+            foreach (string path in GrantFiles(record).Concat(GrantFolders(record, saves))) {
+                Safety.NoLinks(path);
+                using (var handle = CreateFileW(path, ReadControl | WriteDac, 7, IntPtr.Zero, OpenExisting, DirectoryHandle, IntPtr.Zero)) {
+                    if (!handle.IsInvalid) continue;
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 2 || error == 3) continue; // Runtime folders and logs can be created on first play.
+                    throw new InvalidOperationException("AppContainer cannot change permissions on " + path +
+                        ". Use Windows Firewall or install in a folder you own.", new Win32Exception(error));
+                }
+            }
+        }
+
         static void Access(InstallRecord record, string saves, SecurityIdentifier sid) {
             string root = record.Root, client = record.Client;
             DirectoryAccess(root, sid, Read, false);
@@ -141,17 +172,18 @@ namespace SoloStone
             try {
                 var sid = new SecurityIdentifier(pointer);
                 PreferencesAccess(sid, true);
-                foreach (var file in new[] { Path.Combine(record.Root, "install.json"), Path.Combine(record.Client, @"BepInEx\LogOutput.log") }) {
+                foreach (var file in GrantFiles(record)) {
                     if (!File.Exists(file)) continue;
                     var acl = File.GetAccessControl(file);
+                    if (!HasExplicitAccess(acl, sid)) continue;
                     acl.PurgeAccessRules(sid);
                     File.SetAccessControl(file, acl);
                 }
-                foreach (string dir in new[] { record.Root, saves, Path.Combine(record.Root, "reports"), record.Client }
-                    .Concat(WritableClientFolders(record))) {
+                foreach (string dir in GrantFolders(record, saves)) {
                     Safety.NoLinks(dir);
                     if (!Directory.Exists(dir)) continue;
                     var acl = Directory.GetAccessControl(dir);
+                    if (!HasExplicitAccess(acl, sid)) continue;
                     acl.PurgeAccessRules(sid);
                     Directory.SetAccessControl(dir, acl);
                 }
@@ -201,7 +233,10 @@ namespace SoloStone
             string saves = Saves(record);
             CheckPaths(record, saves);
             Installer.PreparePreviewFolders(record);
-            if (record.Sandbox == null) SandboxAccessReceipt.Begin(record, CurrentUserSid(), saves);
+            if (record.Sandbox == null) {
+                CheckGrantAccess(record, saves);
+                SandboxAccessReceipt.Begin(record, CurrentUserSid(), saves);
+            }
             var sid = Profile(record);
             try {
                 Access(record, saves, new SecurityIdentifier(sid));
@@ -295,6 +330,9 @@ namespace SoloStone
             internal ulong Reads, Writes, Other, ReadBytes, WriteBytes, OtherBytes;
             internal UIntPtr ProcessMemory, JobMemory, PeakProcessMemory, PeakJobMemory;
         }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path, uint access, uint share,
+            IntPtr attributes, uint disposition, uint flags, IntPtr template);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
         static extern IntPtr CreateJobObjectW(IntPtr attributes, string name);
         [DllImport("kernel32.dll", SetLastError = true)]
