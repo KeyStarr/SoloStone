@@ -168,6 +168,7 @@ namespace SoloStone
                 cancel.ThrowIfCancellationRequested();
                 string profilePath = MacHost.WriteOfflineProfile(root);
                 MacHost.VerifySandboxBlocksNetwork(profilePath);
+                record.MacSourceExecutableSha256 = facts.Files[OuterExecutable];
                 record.Files = signedFiles;
                 record.IdentityFiles = identityHashes;
                 transaction.Commit(record);
@@ -395,6 +396,7 @@ namespace SoloStone
             var backupRecord = new ClientBackupRecord {
                 Schema = ClientBackupRecord.CurrentSchema, InstallId = record.InstallId,
                 ClientVersion = record.ClientVersion, ReleaseVersion = record.ReleaseVersion,
+                MacSourceExecutableSha256 = record.MacSourceExecutableSha256,
                 BackupPath = record.Backup, Bytes = plan.CurrentClientBytes, Files = record.Files,
                 IdentityFiles = record.IdentityFiles, Payload = record.Payload, Utc = DateTime.UtcNow.ToString("o") };
             var transaction = MacTransaction.Begin(record, "upgrade", backupRecord);
@@ -437,6 +439,7 @@ namespace SoloStone
                 record.Source = canonicalSource;
                 record.ClientVersion = facts.Build ?? facts.Version;
                 record.ReleaseVersion = releaseVersion;
+                record.MacSourceExecutableSha256 = facts.Files[OuterExecutable];
                 record.Files = signedFiles;
                 record.IdentityFiles = identityHashes;
                 record.Payload = payload;
@@ -468,9 +471,13 @@ namespace SoloStone
                 throw new InvalidOperationException("The client backup does not match this SoloStone installation.");
 
             MacTransaction.ValidateBackup(record, backup);
+            ClientIdentity.Verify(backup.BackupPath, backup.IdentityFiles);
+            Hashes.Verify(backup.BackupPath, backup.Files);
+            backup.Payload.Verify(backup.BackupPath);
             string replacedVersion = record.ClientVersion;
             var transaction = MacTransaction.Begin(record, "rollback", backup);
             record.ClientVersion = backup.ClientVersion;
+            record.MacSourceExecutableSha256 = backup.MacSourceExecutableSha256;
             record.Files = backup.Files;
             record.IdentityFiles = backup.IdentityFiles;
             record.Payload = backup.Payload;
@@ -509,15 +516,13 @@ namespace SoloStone
             var record = InstallRecord.Load(root);
 
             progress("Checking installation integrityâ€¦");
-            var verdict = EvaluateInstalled(record);
-            if (verdict.Kind == VerdictKind.Block)
-                throw new InvalidOperationException(verdict.Message);
-            if (verdict.Kind == VerdictKind.Warning && !acceptWarning)
-                throw new InvalidOperationException(verdict.Message);
-
+            var facts = InstalledFacts(record);
+            var verdict = EvaluateInstalled(record, facts, null);
             ClientIdentity.Verify(record.Client, record.IdentityFiles);
             Hashes.Verify(record.Client, record.Files);
             record.Payload.Verify(record.Client);
+            string verdictText = LaunchGate.Admit(root, verdict, facts, record.ReleaseVersion, acceptWarning,
+                () => new UpdateEngine(root, new MacUpdateHost()).BackupNow(record));
 
             string profilePath = MacHost.WriteOfflineProfile(root);
             string reports = Path.Combine(root, "reports");
@@ -531,7 +536,6 @@ namespace SoloStone
             for (;;)
             {
                 string runId = Guid.NewGuid().ToString("D");
-                string verdictText = verdict.Kind == VerdictKind.Warning ? "warning" : "allow";
                 LaunchGrant.Write(reports, runId, verdictText, record.ClientVersion);
 
                 string markerPath = Path.Combine(reports, "plugin-loaded.txt");
@@ -641,22 +645,26 @@ namespace SoloStone
             } catch (IOException) { return false; }
         }
 
-        public static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding = null)
+        const string OuterExecutable = "Hearthstone.app/Contents/MacOS/Hearthstone";
+
+        internal static ClientFacts InstalledFacts(InstallRecord record)
         {
             var facts = ClientFacts.Read(record.Client);
+            // Only reverse our own signing change. Older records keep the observed hash.
+            if (!string.IsNullOrEmpty(record.MacSourceExecutableSha256)
+                && facts.Files.TryGetValue(OuterExecutable, out string current)
+                && record.Files.TryGetValue(OuterExecutable, out string signed)
+                && Safety.Same(current, signed))
+                facts.Files[OuterExecutable] = record.MacSourceExecutableSha256;
+            return facts;
+        }
+
+        public static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding = null)
+            => EvaluateInstalled(record, InstalledFacts(record), binding);
+
+        static Verdict EvaluateInstalled(InstallRecord record, ClientFacts facts, IBindingCheck binding)
+        {
             var tested = TestedClient.Compiled();
-            // The outer Hearthstone binary is ad-hoc re-signed during setup; if it still matches record.Files,
-            // evaluate ClientGate using the tested outer hash so the launcher shows Allow instead of a false hash warning.
-            const string outerExe = "Hearthstone.app/Contents/MacOS/Hearthstone";
-            if (facts.Files.TryGetValue(outerExe, out string currentHash)
-                && record.Files != null
-                && record.Files.TryGetValue(outerExe, out string recordedHash)
-                && Safety.Same(currentHash, recordedHash)
-                && tested.Files != null
-                && tested.Files.TryGetValue(outerExe, out string testedHash))
-            {
-                facts.Files[outerExe] = testedHash;
-            }
             var manifest = new ManifestStore(record.Root, UpdateConfig.Compiled()).Current();
             return ClientGate.Evaluate(facts, tested, manifest, binding ?? new ReleaseBindingCheck(), MacHost.IdleFailures());
         }
@@ -670,7 +678,7 @@ namespace SoloStone
             {
                 var record = InstallRecord.Load(root);
                 if (Directory.Exists(record.Client))
-                    FsOps.DeleteTree(record.Client);
+                    MacTransaction.DeleteOwned(record.Client, record.InstallId);
                 File.Delete(installPath);
             }
             string sb = Path.Combine(root, "offline.sb");

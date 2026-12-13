@@ -13,6 +13,7 @@ namespace SoloStone
     [DataContract] public sealed class ClientBackupRecord
     {
         public const int CurrentSchema = 1;
+        [DataMember(Name="macSourceExecutableSha256", EmitDefaultValue=false)] public string MacSourceExecutableSha256;
         [DataMember(Name = "schema")] public int Schema;
         [DataMember(Name = "installId")] public string InstallId;
         [DataMember(Name = "clientVersion")] public string ClientVersion;

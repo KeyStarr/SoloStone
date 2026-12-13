@@ -43,7 +43,7 @@ namespace SoloStone
                     retryTimer.Stop();
                     return;
                 }
-                RefreshStatus(syncPayload: false, checkUpdates: false);
+                RefreshStatus(syncPayload: true, checkUpdates: false);
             };
 
             Closing += OnWindowClosing;

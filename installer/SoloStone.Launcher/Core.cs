@@ -443,6 +443,7 @@ namespace SoloStone
     [DataContract] public sealed class InstallRecord
     {
         public const string Marker=".solostone-client"; public const int CurrentSchema=2;
+        [DataMember(Name="macSourceExecutableSha256", EmitDefaultValue=false)] public string MacSourceExecutableSha256;
         [DataMember(Name="schema")] public int Schema;
         [DataMember(Name="installId")] public string InstallId;
         public string Root, Source, ClientPath;
@@ -483,6 +484,7 @@ namespace SoloStone
             if(payload!=null && !(payload is Dictionary<string,object>)) throw new InvalidOperationException("SoloStone installation record is invalid. No files were removed or launched.");
             return new InstallRecord { Schema=PlainJson.Int(map,"schema"), InstallId=PlainJson.Str(map,"installId"), Root=RecordPaths.Map(PlainJson.Str(map,"root"),RecordPaths.FromDisk),
                 Source=RecordPaths.Map(PlainJson.Str(map,"source"),RecordPaths.FromDisk), ClientPath=RecordPaths.Map(PlainJson.Str(map,"clientPath"),RecordPaths.FromDisk), ClientVersion=PlainJson.Str(map,"clientVersion"), ReleaseVersion=PlainJson.Str(map,"releaseVersion"),
+                MacSourceExecutableSha256=PlainJson.Str(map,"macSourceExecutableSha256"),
                 Files=PlainJson.Strings(map,"files"), IdentityFiles=PlainJson.Strings(map,"identityFiles"), Payload=payload==null?null:Payload.FromMap((Dictionary<string,object>)payload) };
         }
         // The copy is self-contained, so the source folder is compared by spelling only. Setup and recovery check that it really exists.

@@ -43,7 +43,7 @@ namespace SoloStone
             Safety.NoLinks(path);
             if (!Directory.Exists(path)) { if (File.Exists(path)) RequireAbsent(path); return; }
             RequireOwned(path, id);
-            FsOps.DeleteTree(path);
+            ClientUpgrade.DeleteOwnedCopy(path, id);
         }
 
         internal static void ValidateBackup(InstallRecord record, ClientBackupRecord backup)

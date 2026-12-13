@@ -159,12 +159,14 @@ namespace SoloStone
 
         static bool IsProcessRunning(string name)
         {
-            try
+            if (!OperatingSystem.IsMacOS()) return false;
+            var result = RunTool("/usr/bin/pgrep", new[] { "-x", name });
+            return result.ExitCode switch
             {
-                var result = RunTool("/usr/bin/pgrep", new[] { "-x", name });
-                return result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.StdOut);
-            }
-            catch { return false; }
+                0 => true,
+                1 => false,
+                _ => throw new InvalidOperationException("Could not check running applications: " + result.StdErr.Trim())
+            };
         }
 
         public static void CloneOrCopyDirectory(string source, string destination, Action<long, long> progress = null)
@@ -235,11 +237,22 @@ namespace SoloStone
 
         public static void VerifySandboxBlocksNetwork(string profilePath)
         {
-            // Verify sandbox-exec itself works and blocks outbound IPv4 connections.
-            var probe = RunTool("/usr/bin/sandbox-exec", new[] { "-f", profilePath, "/usr/bin/nc", "-G", "1", "-z", "1.1.1.1", "443" });
-            if (probe.ExitCode == 0)
-                throw new InvalidOperationException("macOS sandbox-exec did not block outbound network access.");
+            const string sandbox = "/usr/bin/sandbox-exec";
+            var control = RunTool(sandbox, new[] { "-f", profilePath, "/usr/bin/true" });
+            if (control.ExitCode != 0)
+                throw new InvalidOperationException("Could not run the macOS sandbox profile: " + control.StdErr.Trim());
+
+            // A closed port or an offline Mac is not evidence of a sandbox denial.
+            var probe = RunTool(sandbox, new[] { "-f", profilePath, "/usr/bin/nc", "-n", "-v", "-G", "1", "-z", "127.0.0.1", "1" });
+            if (!NetworkDenied(probe.ExitCode, probe.StdErr))
+                throw new InvalidOperationException("Could not verify macOS sandbox network isolation: " + probe.StdErr.Trim());
         }
+
+        internal static bool NetworkDenied(int exitCode, string error) =>
+            exitCode == 1 && error.Split('\n').Any(line =>
+                line.StartsWith("nc: connect", StringComparison.Ordinal)
+                && (line.TrimEnd().EndsWith(": Operation not permitted", StringComparison.Ordinal)
+                    || line.TrimEnd().EndsWith(": Permission denied", StringComparison.Ordinal)));
 
         public static void RemoveSoloStoneTraces()
         {
@@ -297,12 +310,13 @@ namespace SoloStone
                 RedirectStandardError = true,
                 CreateNoWindow = true,
             };
+            if (fileName == "/usr/bin/sandbox-exec") psi.Environment["LC_ALL"] = "C";
             foreach (string a in args) psi.ArgumentList.Add(a);
             using var proc = Process.Start(psi);
-            string stdout = proc.StandardOutput.ReadToEnd();
-            string stderr = proc.StandardError.ReadToEnd();
+            var stdout = proc.StandardOutput.ReadToEndAsync();
+            var stderr = proc.StandardError.ReadToEndAsync();
             proc.WaitForExit();
-            return (proc.ExitCode, stdout, stderr);
+            return (proc.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
         }
 
         static string QuoteArg(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";

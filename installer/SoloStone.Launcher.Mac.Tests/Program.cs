@@ -59,7 +59,7 @@ static class Program
             finally { MacTransaction.Checkpoint = null; }
             Check(crashed, "crash reached " + kind + " " + step);
             Check(File.Exists(MacTransaction.Journal(root)), "journal survives interruption");
-            MacInstaller.Recover(root);
+            new MacLauncherBackend(root).Recover();
             var loaded = InstallRecord.Load(root);
             Check(loaded.ClientVersion == "new", "metadata and copy committed together");
             Hashes.Verify(loaded.Client, loaded.Files);
@@ -156,6 +156,62 @@ static class Program
         Check(File.Exists(Path.Combine(saves, "profile-switch.xml")), "request preserved for successor");
         Refuses(() => MacInstaller.ReadSaveSwitch(46, saves, Guid.NewGuid().ToString("D"), DateTime.UtcNow, out _));
     }
+    static void RollbackIntegrity(string temp) {
+        var r = Fixture(Path.Combine(temp, "integrity"));
+        string exe = ClientFacts.MacPinnedFiles[0];
+        Check(MacInstaller.InstalledFacts(r).Files[exe] == r.Files[exe], "legacy record keeps actual hash");
+        Fill(r, r.Backup, "previous");
+        var backup = Backup(r);
+        backup.MacSourceExecutableSha256 = new string('a', 64);
+        Atomic.Save(ClientUpgrade.BackupRecordPath(r.Root), backup);
+        foreach (var file in new[] { exe, ClientIdentity.MacPaths[0], PublicNames.PluginPayloadPath }) {
+            string path = Path.Combine(r.Backup, file);
+            byte[] original = File.ReadAllBytes(path);
+            File.WriteAllText(path, "corrupt");
+            Refuses(() => MacInstaller.RollbackClient(r.Root, null));
+            Check(!File.Exists(MacTransaction.Journal(r.Root)) && !File.Exists(Path.Combine(r.Root, MacTransaction.Pending)),
+                "bad backup refused before transaction");
+            Check(File.ReadAllText(Path.Combine(r.Client, exe)) == "old", "active copy preserved");
+            File.WriteAllBytes(path, original);
+        }
+        var restored = MacInstaller.RollbackClient(r.Root, null).Record;
+        var facts = MacInstaller.InstalledFacts(restored);
+        Check(facts.Files[exe] == backup.MacSourceExecutableSha256, "rollback preserves original executable hash");
+        int backups = 0;
+        var warning = new Verdict { KindName = "Warning", Reasons = new[] { "untested" } };
+        string Admit(bool accepted) => LaunchGate.Admit(r.Root, warning, facts, restored.ReleaseVersion, accepted, () => backups++);
+        Refuses(() => Admit(false));
+        Check(backups == 0 && Admit(true) == "warning" && Admit(true) == "warning" && backups == 1, "one backup on acceptance");
+        Put(restored.Client, exe, "modified");
+        Check(MacInstaller.InstalledFacts(restored).Files[exe] == Hashes.FileHash(Path.Combine(restored.Client, exe)),
+            "changed executable keeps observed hash");
+    }
+    static void BusyClient(string temp) {
+        var r = Fixture(Path.Combine(temp, "busy"));
+        MacTransaction.Begin(r, "upgrade", Backup(r));
+        var backend = new MacLauncherBackend(r.Root) { IdleFailures = () => new[] { ClientPolicy.GameRunning } };
+        var status = backend.LoadStatus();
+        Check(status.Record != null && status.Verdict.RetryRunning, "busy status can retry");
+        Refuses(() => backend.Recover());
+        Refuses(() => backend.RollbackClient());
+        Refuses(() => backend.UpgradeClient(r.Source, true, true, null, default));
+        Refuses(() => backend.Uninstall(false));
+        Check(Directory.Exists(r.Stage) && Directory.Exists(r.Client), "busy operations leave pending and active copies untouched");
+    }
+    static void ToolChecks(string temp) {
+        const string denial = "nc: connectx to 127.0.0.1 port 1 (tcp) failed: Operation not permitted";
+        Check(MacHost.NetworkDenied(1, denial) && !MacHost.NetworkDenied(0, denial), "require failed network connection");
+        foreach (string error in new[] { "", "sandbox-exec: syntax error", "sandbox-exec: /usr/bin/nc: Permission denied",
+            "nc: connectx to 127.0.0.1 port 1 (tcp) failed: Connection refused" })
+            Check(!MacHost.NetworkDenied(1, error), "unrelated tool failure refused");
+        if (!OperatingSystem.IsMacOS()) return;
+        var result = MacHost.RunTool("/bin/sh", new[] { "-c", "head -c 1048576 /dev/zero >&2; echo done" });
+        Check(result.ExitCode == 0 && result.StdErr.Length == 1048576 && result.StdOut.Trim() == "done", "both pipes drained");
+        string profile = MacHost.WriteOfflineProfile(temp);
+        MacHost.VerifySandboxBlocksNetwork(profile);
+        File.WriteAllText(profile, "invalid profile");
+        Refuses(() => MacHost.VerifySandboxBlocksNetwork(profile));
+    }
     static void NativeCopy(string temp) {
         if (!OperatingSystem.IsMacOS()) { Console.WriteLine("Native APFS copy check runs on macOS only."); return; }
         var r = Fixture(Path.Combine(temp, "native-copy"));
@@ -170,7 +226,7 @@ static class Program
     static int Main() {
         string temp = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "solostone-mac-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        try { LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp); NativeCopy(temp); Console.WriteLine("PASS " + checks + " macOS launcher checks"); return 0; }
+        try { LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp); RollbackIntegrity(temp); BusyClient(temp); ToolChecks(temp); NativeCopy(temp); Console.WriteLine("PASS " + checks + " macOS launcher checks"); return 0; }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { MacTransaction.Checkpoint = null; Directory.Delete(temp, true); }
     }

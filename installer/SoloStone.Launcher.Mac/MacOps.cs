@@ -64,9 +64,21 @@ namespace SoloStone
             return Lease.Open(Root, busyMessage);
         }
 
+        internal Func<string[]> IdleFailures { get; init; } = MacHost.IdleFailures;
+
+        void RequireIdle()
+        {
+            var failures = IdleFailures();
+            if (failures.Length != 0) throw new InvalidOperationException(string.Join(" ", failures));
+        }
+
         public string Recover()
         {
-            using (AcquireLease()) return MacInstaller.Recover(Root);
+            using (AcquireLease())
+            {
+                RequireIdle();
+                return MacInstaller.Recover(Root);
+            }
         }
 
         public Verdict CheckSourceClient(string folder)
@@ -95,6 +107,7 @@ namespace SoloStone
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 return MacInstaller.Setup(Root, source, target, acceptedWarning, BundleDir, progress, cancel);
             }
@@ -112,6 +125,15 @@ namespace SoloStone
             try
             {
                 using var lease = AcquireLease();
+                var failures = IdleFailures();
+                if (failures.Length != 0)
+                {
+                    if (IsInstalled) status.Record = InstallRecord.Load(Root);
+                    status.Error = string.Join(" ", failures);
+                    status.Verdict = ClientPolicy.Blocked(status.Error);
+                    status.Verdict.RetryRunning = true;
+                    return status;
+                }
                 status.RecoveryNote = MacInstaller.Recover(Root);
                 if (!IsInstalled) return status;
                 if (syncPayload)
@@ -169,6 +191,7 @@ namespace SoloStone
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 return MacInstaller.UpgradeClient(Root, source, acceptWarning, allowNoRollback, BundleDir, progress, cancel, Bindings);
             }
@@ -178,6 +201,7 @@ namespace SoloStone
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 return MacInstaller.RollbackClient(Root, BundleDir);
             }
@@ -187,6 +211,7 @@ namespace SoloStone
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 return MacInstaller.DeleteClientBackup(Root);
             }
@@ -196,6 +221,7 @@ namespace SoloStone
         {
             using (AcquireLease("SoloStone is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
                 return MacInstaller.Launch(Root, acceptWarning, progress);
@@ -206,6 +232,7 @@ namespace SoloStone
         {
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
+                RequireIdle();
                 MacInstaller.Recover(Root);
                 MacInstaller.Uninstall(Root, deleteSaves);
             }
