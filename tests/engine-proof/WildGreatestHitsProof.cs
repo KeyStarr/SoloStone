@@ -498,5 +498,20 @@ internal static class WildGreatestHitsProof
             Check(IsBullet(p.Hero.HeroPower) && p.Hero.HeroPower.Card.Id != savedBullet,
                 "Restored Reno bullet resumes rotating on the next turn");
         });
+
+        // Nested MultiAura Hero Power cost discounts (e.g. Cult of the Wolf GILA_513e) also apply to replaced powers.
+        var wolf = NewGame(CardClass.MAGE);
+        var wfp = wolf.Player1;
+        wfp.BaseMana = 10;
+        Generic.AddEnchantmentBlock(wolf, Cards.FromId("GILA_513e"), wfp.Hero, wfp);
+        wolf.AuraUpdate();
+        Check(wfp.Hero.HeroPower.Cost == 1, "Cult of the Wolf MultiAura discounts the starting Hero Power");
+        Play(wolf, Core2026Proof.Add(wfp, "WW_0700"));
+        var wolfFirst = wfp.Hero.HeroPower;
+        Check(IsBullet(wolfFirst) && wolfFirst.Cost == 1, "Nested MultiAura discounts Reno's initial bullet");
+        Core2026Proof.End(wolf);
+        Core2026Proof.End(wolf);
+        Check(IsBullet(wfp.Hero.HeroPower) && wfp.Hero.HeroPower.Card.Id != wolfFirst.Card.Id && wfp.Hero.HeroPower.Cost == 1,
+            "Nested MultiAura discounts Reno's rotated bullet");
     }
 }

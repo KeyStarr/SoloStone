@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Kettle;
@@ -116,10 +117,20 @@ namespace SabberStoneCore.Actions
         public static void EnrollPowerAuras(Controller c, HeroPower power)
         {
             ActivatePowerTrigger(power);
-            foreach (var aura in c.Game.Auras.OfType<Aura>().Where(a =>
+            foreach (var aura in LeafAuras(c.Game.Auras).Where(a =>
                 a.Type == AuraType.HEROPOWER && a.Owner.Controller == c ||
                 a.Type == AuraType.OP_HEROPOWER && a.Owner.Controller.Opponent == c).ToArray())
                 if (!aura.AppliedEntities.Contains(power)) aura.EntityAdded(power);
+        }
+
+        private static IEnumerable<Aura> LeafAuras(IEnumerable<IAura> auras)
+        {
+            foreach (var item in auras)
+            {
+                if (item is Aura leaf) yield return leaf;
+                else if (item is MultiAura multi && multi.On)
+                    foreach (var child in LeafAuras(multi)) yield return child;
+            }
         }
 
         private static bool IsSulfuras(HeroPower power) => power.Card.Id == "TLC_632t" || power.Card.Id == "TLC_632t2";
