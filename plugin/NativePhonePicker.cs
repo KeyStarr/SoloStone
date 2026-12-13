@@ -7,10 +7,12 @@ internal static class NativePhonePicker
     private static readonly System.Reflection.FieldInfo PlayField =
         (System.Reflection.FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
     private static GameObject cachedDetails;
+    private static Component cachedPlay, cachedName;
     private static Transform cachedDepthAnchor;
     private static int cachedWidth, cachedHeight;
     private static float cachedTitleCenterX, cachedTitleY;
     private static DeckRect cachedRecord, cachedRematch, cachedGuide;
+    internal static bool UsedCachedSlots { get; private set; }
 
     internal static bool IsSliding(DeckPickerTrayDisplay tray)
     {
@@ -19,10 +21,18 @@ internal static class NativePhonePicker
         return slider != null && slider.TraySliderIsAnimating();
     }
 
-    internal static bool HasSettledLayout(DeckPickerTrayDisplay tray) =>
+    private static bool CacheMatches(DeckPickerTrayDisplay tray, Component play, Component name) =>
         tray != null && tray.m_hierarchyDetails != null
         && ReferenceEquals(cachedDetails, tray.m_hierarchyDetails)
+        && ReferenceEquals(cachedPlay, play) && ReferenceEquals(cachedName, name)
         && cachedWidth == Screen.width && cachedHeight == Screen.height;
+
+    private static void ClearCache()
+    {
+        cachedDetails = null;
+        cachedPlay = cachedName = null;
+        cachedWidth = cachedHeight = 0;
+    }
 
     internal static Component ReadyName(DeckPickerTrayDisplay tray)
     {
@@ -63,43 +73,80 @@ internal static class NativePhonePicker
         out DeckRect record, out DeckRect rematch, out DeckRect guide)
     {
         record = rematch = guide = default;
+        UsedCachedSlots = false;
         DeckRect? title = NativeDeckRecord.TextRect(name);
         if (!title.HasValue) return false;
-        // Once measured at rest on this SlidingTray and screen size, shift rigidly with the deck title so
-        // Play-button press animations (which change Play's collider) and tray slides never hide or jitter extras.
-        if (HasSettledLayout(tray))
+        float titleCenterX = title.Value.X + title.Value.Width / 2f, titleY = title.Value.Y;
+        bool hasCache = CacheMatches(tray, play, name);
+        bool titleStationary = hasCache
+            && Math.Abs(titleCenterX - cachedTitleCenterX) < 1f && Math.Abs(titleY - cachedTitleY) < 1f;
+
+        // While the SlidingTray slides rigidly, shift the settled slots with the deck title.
+        if (sliding && hasCache)
         {
-            float dx = (title.Value.X + title.Value.Width / 2f) - cachedTitleCenterX;
-            float dy = title.Value.Y - cachedTitleY;
+            float dx = titleCenterX - cachedTitleCenterX, dy = titleY - cachedTitleY;
             record = Shift(cachedRecord, dx, dy);
             rematch = Shift(cachedRematch, dx, dy);
             guide = Shift(cachedGuide, dx, dy);
+            UsedCachedSlots = true;
             return true;
         }
-        if (play == null || !play.gameObject.activeInHierarchy) return false;
-        Camera camera = NativeUiTree.CameraOf(play.gameObject);
-        if (camera == null || !PhonePickerLayout.Slots(title.Value, Deck(NativeRematchUI.ScreenRect(camera, play.gameObject)),
-            Screen.width, Screen.height, out record, out rematch, out guide, allowOffscreen: sliding))
-            return false;
-        if (!sliding && tray?.m_hierarchyDetails != null)
+
+        // At rest, always check live layout first so mode switches (e.g. Ranked/Casual moving title) re-verify Play clearance.
+        bool liveOk = false;
+        if (play != null && play.gameObject.activeInHierarchy)
         {
-            cachedDetails = tray.m_hierarchyDetails;
-            cachedWidth = Screen.width;
-            cachedHeight = Screen.height;
-            cachedTitleCenterX = title.Value.X + title.Value.Width / 2f;
-            cachedTitleY = title.Value.Y;
-            cachedRecord = record;
-            cachedRematch = rematch;
-            cachedGuide = guide;
-            if (cachedDepthAnchor == null || cachedDepthAnchor.parent != tray.m_hierarchyDetails.transform)
-            {
-                var anchor = new GameObject("SoloStonePhoneDepthAnchor");
-                anchor.transform.SetParent(tray.m_hierarchyDetails.transform, false);
-                cachedDepthAnchor = anchor.transform;
-            }
-            cachedDepthAnchor.position = play.transform.position;
+            Camera camera = NativeUiTree.CameraOf(play.gameObject);
+            liveOk = camera != null && PhonePickerLayout.Slots(title.Value, Deck(NativeRematchUI.ScreenRect(camera, play.gameObject)),
+                Screen.width, Screen.height, out record, out rematch, out guide, allowOffscreen: sliding);
         }
-        return true;
+
+        if (liveOk)
+        {
+            // If title did not move at all while Play jittered during a press, keep the settled slots and depth anchor steady.
+            if (!sliding && titleStationary)
+            {
+                record = cachedRecord;
+                rematch = cachedRematch;
+                guide = cachedGuide;
+                UsedCachedSlots = true;
+                return true;
+            }
+            if (!sliding && tray?.m_hierarchyDetails != null)
+            {
+                cachedDetails = tray.m_hierarchyDetails;
+                cachedPlay = play;
+                cachedName = name;
+                cachedWidth = Screen.width;
+                cachedHeight = Screen.height;
+                cachedTitleCenterX = titleCenterX;
+                cachedTitleY = titleY;
+                cachedRecord = record;
+                cachedRematch = rematch;
+                cachedGuide = guide;
+                if (cachedDepthAnchor == null || cachedDepthAnchor.parent != tray.m_hierarchyDetails.transform)
+                {
+                    var anchor = new GameObject("SoloStonePhoneDepthAnchor");
+                    anchor.transform.SetParent(tray.m_hierarchyDetails.transform, false);
+                    cachedDepthAnchor = anchor.transform;
+                }
+                cachedDepthAnchor.position = play.transform.position;
+            }
+            return true;
+        }
+
+        // Live layout failed while Play was held down (title stationary): keep the settled slots steady.
+        // If title moved (e.g. mode switch), invalidate cache so we never place buttons over Play.
+        if (!sliding && titleStationary)
+        {
+            record = cachedRecord;
+            rematch = cachedRematch;
+            guide = cachedGuide;
+            UsedCachedSlots = true;
+            return true;
+        }
+        if (!sliding && hasCache) ClearCache();
+        return false;
     }
 
     private static DeckRect Shift(DeckRect rect, float dx, float dy) =>
@@ -114,7 +161,7 @@ internal static class NativePhonePicker
         DeckRect slot = paired ? (isRematch ? rematch : guide) : PhonePickerLayout.Centered(rematch, guide);
         Camera camera = NativeUiTree.CameraOf(button.gameObject);
         // Use the resting Play depth plane (anchored to the sliding tray so Play's press-down Z dip never clips the frame).
-        Transform depthAnchor = HasSettledLayout(tray) && cachedDepthAnchor != null
+        Transform depthAnchor = CacheMatches(tray, play, name) && cachedDepthAnchor != null
             ? cachedDepthAnchor : (play != null ? play.transform : name.transform);
         return camera != null && (sliding || (Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)))
             && NativeButtonKit.PlacePhonePlank(button, camera, depthAnchor, slot, label);

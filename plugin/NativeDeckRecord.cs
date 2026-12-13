@@ -359,10 +359,10 @@ internal static class NativeDeckRecord
             new Vector2(mine.X + mine.Width / 2, mine.Y + mine.Height / 2), new Vector2(center, area.Y + area.Height / 2));
         lastRect = TextRect(cloneText);
         bool sliding = NativePhonePicker.IsSliding(tray);
-        bool settled = NativePhonePicker.HasSettledLayout(tray);
+        bool usedCache = NativePhonePicker.UsedCachedSlots;
         if (!lastRect.HasValue || !PhonePickerLayout.Contains(area, lastRect.Value) ||
             obstacles.Any(pair => (!sliding || (pair.Key != "back" && pair.Key != "collection"))
-                && (!settled || pair.Key != "play")
+                && (!usedCache || pair.Key != "play")
                 && OptionsPaceLayout.Overlap(lastRect.Value, pair.Value))) return false;
         slot = DeckRecordLayout.Below; placed = true;
         return true;
