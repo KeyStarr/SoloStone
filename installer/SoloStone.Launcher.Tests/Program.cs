@@ -298,10 +298,14 @@ static partial class Program
                 string retained=Directory.GetFiles(client,"*.previous").Single();
                 Check(e.Message.Contains(retained) && File.ReadAllText(retained)=="latest edit"
                     && File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="verified config"
-                    && File.ReadAllText(prior)=="prior report" && Directory.GetFiles(reports).Length==1,
+                    && File.ReadAllText(prior)=="prior report" && File.Exists(prior+".pending")
+                    && !Directory.GetFiles(reports,"*.tmp").Any(),
                     "the last edit is recoverable at the reported path and the prior report survives");
             }
         } finally { Atomic.PublishFault=null; }
+        Check(!ConfigRepair.Apply(client,bundle,both,both,root,null) && File.ReadAllText(prior)=="latest edit"
+            && !File.Exists(prior+".pending") && Directory.GetFiles(client).Length==1,
+            "retry finishes the interrupted backup even though the config already matches");
         // An invalid bundle: the shipped bytes no longer hash to what both manifests name.
         hash=Setup("invalid-bundle","tracker config",out client,out bundle,out root); both=Of(hash);
         File.WriteAllText(Path.Combine(bundle,"payload",ConfigRepair.FileName),"tampered in the app folder");
@@ -325,6 +329,10 @@ static partial class Program
         try { RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"could not be restored","a locked client.config fails safely"); }
         finally { Atomic.PublishFault=null; Atomic.RetryDelayMs=delay; }
         Check(File.ReadAllText(config)=="tracker config" && new FileInfo(config).IsReadOnly && !Directory.GetFiles(client,"*.tmp").Any(),"the locked file kept its bytes and no temp was left");
+        Check(ConfigRepair.Apply(client,bundle,both,both,root,null)
+            && File.ReadAllText(Path.Combine(root,"reports",ConfigRepair.BackupName))=="tracker config"
+            && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName+".pending")),
+            "a retry after a refused replacement safely restarts repair");
         // Linked paths: a symlink or a hard link is refused, and the link's target is never touched.
         hash=Setup("links","tracker config",out client,out bundle,out root); both=Of(hash);
         config=Path.Combine(client,ConfigRepair.FileName);

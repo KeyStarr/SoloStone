@@ -173,8 +173,25 @@ static partial class Program
         Refuses(()=>OfflineProtection.Change(initial,true,()=>throw new InvalidOperationException("failed check")),
             "failed sandbox verification stops opt-in");
         Check(!OfflineProtection.Selected(initial), "unverified mode is not published");
+        string editedConfig=Path.Combine(initial.Client,ConfigRepair.FileName);
+        string loader=Path.Combine(initial.Client,"doorstop_config.ini");
+        byte[] originalLoader=File.ReadAllBytes(loader);
+        File.Delete(editedConfig);
+        File.WriteAllText(loader,"changed");
+        Refuses(()=>OfflineProtection.Change(initial,true,()=>ConfigRepair.RepairAndVerify(initial,bundle370,null)),
+            "repairing a missing config cannot admit a modified loader");
+        Check(!OfflineProtection.Selected(initial) && Hashes.FileHash(editedConfig)==initial.Payload.Files[ConfigRepair.FileName],
+            "config restored without changing protection after failed payload verification");
+        File.WriteAllBytes(loader,originalLoader);
+        File.WriteAllText(editedConfig,"tracker before opt-in");
         bool checkedFirst = false;
-        OfflineProtection.Change(initial,true,()=>checkedFirst = !OfflineProtection.Selected(initial));
+        OfflineProtection.Change(initial,true,()=>{
+            ConfigRepair.RepairAndVerify(initial,bundle370,null);
+            checkedFirst = !OfflineProtection.Selected(initial);
+        });
+        Check(Hashes.FileHash(editedConfig)==initial.Payload.Files[ConfigRepair.FileName]
+            && File.ReadAllText(Path.Combine(root,"reports",ConfigRepair.BackupName))=="tracker before opt-in",
+            "switching protection repairs and backs up a tracker edit before the first launch");
         Check(checkedFirst && OfflineProtection.Selected(InstallRecord.Load(root)), "verified mode persists after reload");
         SandboxAccessTests(initial, saves);
         Settings.SaveChecks(root,false); Settings.SaveSkipped(root,"0.6.1");

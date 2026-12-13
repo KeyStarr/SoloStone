@@ -144,7 +144,7 @@ namespace SoloStone
                 Hashes.Verify(record.Client, record.Files);
                 ClientIdentity.Verify(record.Client, record.IdentityFiles);
                 SandboxIdentity.CheckInstalledCopy(record, record.InstallId, Path.Combine(record.Client, "Hearthstone.exe"));
-                record.Payload.Verify(record.Client);
+                ConfigRepair.RepairAndVerify(record, AppDomain.CurrentDomain.BaseDirectory, null);
                 OfflineProtection.Change(record, true, () => WindowsSandbox.VerifyAvailable(record));
                 return;
             }
@@ -156,6 +156,10 @@ namespace SoloStone
                     VerifyFirewall(record, programs);
                     FirewallRegistry.Verify(record, programs);
                 } catch (FirewallRulesException) {
+                    // Reapplying rules verifies the payload too. Repair a tracker edit before that check.
+                    Hashes.Verify(record.Client, record.Files);
+                    ClientIdentity.Verify(record.Client, record.IdentityFiles);
+                    ConfigRepair.RepairAndVerify(record, AppDomain.CurrentDomain.BaseDirectory, null);
                     Firewall(record, true);
                     FirewallRegistry.Verify(record, programs);
                 }
@@ -189,11 +193,7 @@ namespace SoloStone
                 if(verdict.Kind==VerdictKind.Warning) progress(verdict.Message);
                 Hashes.Verify(record.Client,record.Files);
                 ClientIdentity.Verify(record.Client,record.IdentityFiles); // A copy without its own company name would write the key retail uses.
-                if(record.Payload==null) throw new InvalidOperationException("Missing installed payload record.");
-                var shipped=Json.Read<Payload>(Path.Combine(bundle,"payload.json"));
-                ConfigRepair.Apply(record.Client,bundle,record.Payload,shipped,record.Root,progress);
-                record.Payload.Verify(record.Client);
-                shipped.Verify(record.Client);
+                ConfigRepair.RepairAndVerify(record,bundle,progress);
                 if(!isolated) {
                     var programs=Executables(record);
                     if(!new HashSet<string>(FirewallPlan.Programs(record),StringComparer.OrdinalIgnoreCase).SetEquals(programs))
