@@ -193,6 +193,15 @@ internal static class NativeRewardUI
         rewards = RewardItems(summary, match.RewardVersion);
         if (rewards.Count == 0)
         {
+            // Arena (#293): a run pays at its end, never per match, so every Arena summary is empty. Skip the compact
+            // "No Rewards" card and finish the receipt at once: the post-match route lands back on the draft screen (or
+            // its run-end reward chest). Non-Arena zero-item summaries (a conceded or too-short loss) still show the card.
+            if (ArenaRules.IsArena(match.Mode))
+            {
+                NativeResultsUI.BoxesCompleted();
+                AcknowledgeAndRoute(matchId);
+                return;
+            }
             generation++;
             phase = LocalRewardPhase.Summary;
             ShowNoItemsPopup();
@@ -1255,13 +1264,11 @@ internal static class NativeRewardUI
 
     private static void AcknowledgeAndRoute(string expectedMatchId)
     {
-        if (!NativeResultsUI.CanAcknowledge(expectedMatchId))
-        {
+        if (!NativeResultsUI.TryAcknowledgeAndRoute(expectedMatchId, Acknowledge, SaveFailed, arena => FinishRoute(expectedMatchId, arena)))
             // Nothing is up any more: the HUB gate no longer depends on phase, and a HUB with no receipt resets it.
             log?.LogWarning("NATIVE_REWARD_ACK_SKIPPED match=" + expectedMatchId + ";phase=" + phase + ";results=" + NativeResultsUI.Diagnostics);
-            return;
-        }
-        try
+
+        void Acknowledge()
         {
             bool acknowledged = NativeUIProjection.AcknowledgeAndRefreshCore(NativeUIProbe.RewardProfile,
                 expectedMatchId, NativeUIProbe.RefreshCoreProgression, out Exception refreshError);
@@ -1272,27 +1279,24 @@ internal static class NativeRewardUI
                 log.LogError("NATIVE_CORE_REFRESH " + refreshError);
             }
         }
-        catch (Exception error)
+        void SaveFailed(Exception error)
         {
             ackState = "failed:" + error.Message;
             ackRetryReason = error.Message;
             phase = LocalRewardPhase.SaveError;
             ShowAckRetry(expectedMatchId, error.Message);
-            return;
         }
-        NativeResultsUI.Acknowledged();
-        phase = LocalRewardPhase.RouteChoice;
-        FinishRoute(expectedMatchId);
     }
 
-    // Retail chaining: acknowledged rewards land on the deck picker with the played deck selected; no route popup.
-    private static void FinishRoute(string expectedMatch)
+    // Arena returns to the run or its chest. Constructed returns to the picker with the played deck selected.
+    private static void FinishRoute(string expectedMatch, bool arena)
     {
+        phase = LocalRewardPhase.RouteChoice;
         try { NativeUIProbe.RememberPlayedDeck(playedDeck); }
         catch (Exception error) { log?.LogWarning("NATIVE_RESULTS_PLAYED_DECK " + error.Message); }
         LocalLadder.RewardPresentationComplete();
         // A dropped request is retried by NativeUIProbe's finished-match route while GAMEPLAY remains.
-        NativeUIProbe.Navigate(SceneMgr.Mode.TOURNAMENT);
+        NativeUIProbe.Navigate(arena ? SceneMgr.Mode.DRAFT : SceneMgr.Mode.TOURNAMENT);
         NativeResultsUI.RouteCompleted(expectedMatch);
         ResetFlow();
     }

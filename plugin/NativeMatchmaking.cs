@@ -55,13 +55,17 @@ internal static partial class NativeMatchmaking
         if (preloadHooked || !available || !SceneMgr.IsInitialized()) return;
         preloadHooked = true;
         SceneMgr.Get().RegisterScenePreLoadEvent(OnScenePreLoad);
-        // Hooked while the picker is already loaded: preload now.
-        if (SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT) Preload("picker already loaded");
+        // Hooked while a queueing screen is already loaded (the picker, or the Arena draft screen): preload now.
+        var mode = SceneMgr.Get().GetMode();
+        if (mode == SceneMgr.Mode.TOURNAMENT) Preload("picker already loaded");
+        else if (mode == SceneMgr.Mode.DRAFT) Preload("arena screen already loaded");
     }
 
     private static void OnScenePreLoad(SceneMgr.Mode prevMode, SceneMgr.Mode mode, object userData)
     {
+        // TOURNAMENT is the deck picker; DRAFT is the Arena screen an Arena match queues from (#293).
         if (mode == SceneMgr.Mode.TOURNAMENT) Preload("picker load");
+        else if (mode == SceneMgr.Mode.DRAFT) Preload("arena screen load");
     }
 
     private static MatchingPopupDisplay Preload(string reason)
@@ -181,6 +185,11 @@ internal static partial class NativeMatchmaking
         if (!Owns(__instance)) return true;
         __result = true;
         return false;
+    }
+
+    internal static void Abort()
+    {
+        if (active) Fallback("match staging failed");
     }
 
     private static void Fallback(string reason)

@@ -19,15 +19,18 @@ public sealed class ArenaService : IArenaService
     public ArenaView View()
     {
         var run = profile.ArenaRun;
-        var rules = DraftRules.Arena(run?.RulesVersion ?? 1);
+        var rules = DraftRules.Arena(run?.RulesVersion ?? DraftRules.CurrentVersion);
         return new ArenaView {
             Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
-            MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.DeckSize,
+            MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.MaxSlot,
             Slot = run == null || run.Hero == null ? 0 : run.Picks.Count + (run.Phase == ArenaPhase.Drafting ? 1 : 0),
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
             Offers = run?.Phase == ArenaPhase.Drafting ? run.PendingOffers.ToList() : new List<string>(),
+            OfferPackages = run?.PendingPackages ?? new List<List<string>>(),
             OfferPremiums = run?.Phase == ArenaPhase.Drafting
                 ? run.PendingOffers.Select(id => NextCopyPremium(run, id)).ToList() : new List<int>(),
+            OfferPackagePremiums = run?.PendingPackages.Select(package => package.Select(id => NextCopyPremium(run, id)).ToList()).ToList()
+                ?? new List<List<int>>(),
             Deck = run?.Deck.ToList() ?? new List<string>(),
             DeckPremiums = PaddedPremiums(run), Reward = ArenaRun.CopyReward(run?.Reward),
             EntryCost = rules.EntryGold, GoldBalance = profile.Gold,
@@ -41,24 +44,26 @@ public sealed class ArenaService : IArenaService
     // covers the next copy when no drafted copy used that tier.
     private int NextCopyPremium(ArenaRun run, string id)
     {
-        var premiums = PaddedPremiums(run);
+        if (run.PremiumsDisabled) return 0;
         int usedSignature = 0, usedGolden = 0;
         bool first = true;
         for (int index = 0; index < run.Deck.Count; index++)
             if (run.Deck[index] == id)
             {
                 first = false;
-                if (premiums[index] == 3) usedSignature++;
-                else if (premiums[index] == 1) usedGolden++;
+                if (index >= run.DeckPremiums.Count) continue;
+                if (run.DeckPremiums[index] == 3) usedSignature++;
+                else if (run.DeckPremiums[index] == 1) usedGolden++;
             }
         var card = KnownCard(id);
         return ArenaRun.NextPremium(first, usedSignature, usedGolden, card != null && card.Rarity == Rarity.LEGENDARY ? 1 : 2,
             profile.OwnedCount(id, 2), profile.OwnedCount(id, 3), profile.OwnedCount(id, 1));
     }
 
-    // Runs drafted before premiums exist have no list: their copies are Normal (padded here, and by the next pick's commit).
+    // Legacy copies and decks with disabled premiums show Normal. Keep the saved pick-time premiums intact.
     internal static List<int> PaddedPremiums(ArenaRun run) => run == null ? new List<int>()
-        : Enumerable.Range(0, run.Deck.Count).Select(index => index < run.DeckPremiums.Count ? run.DeckPremiums[index] : 0).ToList();
+        : Enumerable.Range(0, run.Deck.Count)
+            .Select(index => !run.PremiumsDisabled && index < run.DeckPremiums.Count ? run.DeckPremiums[index] : 0).ToList();
 
     // Per-copy premium entries for the drafted deck (match entry and the frozen achievement context), pick order, legacy picks Normal.
     internal static List<LocalDeckCard> PremiumEntries(ArenaRun run) => run == null ? new List<LocalDeckCard>()
@@ -110,21 +115,42 @@ public sealed class ArenaService : IArenaService
             return Error("Invalid choice slot.");
         return Change(next => {
             var current = next.ArenaRun;
+            // The profile commit works from its current snapshot. A concurrent choice must never use a stale slot.
+            if (current?.RunId != run.RunId || current.Phase != run.Phase || current.Picks.Count != run.Picks.Count)
+                throw new InvalidOperationException("Invalid choice slot.");
             // The offer shown is the stored one; the rules generate an offer only when it is first created (next pick below).
             if (slot == 0) {
                 current.HeroIndex = index; current.Hero = current.HeroOffers[index]; current.Phase = ArenaPhase.Drafting;
                 current.PendingOffers = rules.Offers(current.Seed, 1, current.Hero, current.Deck).ToList();
+                if (rules.LegendaryPackageSize > 0)
+                    current.PendingPackages = current.PendingOffers.Select(id => rules.PackageFor(id).ToList()).ToList();
             } else {
-                var offers = current.PendingOffers.ToList();
-                // The premium is frozen here, from the collection of this moment (a later craft or dust never changes it);
-                // read before the pick lands so it is the premium of this next copy, not the one after it.
-                int premium = NextCopyPremium(current, offers[index]);
-                current.Picks.Add(new ArenaPick { Offers = offers, Index = index }); current.Deck.Add(offers[index]);
-                while (current.DeckPremiums.Count < current.Deck.Count - 1) current.DeckPremiums.Add(0);   // legacy picks: Normal
-                current.DeckPremiums.Add(premium);
-                if (current.Picks.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
+                var packages = current.PendingPackages;
+                var pick = new ArenaPick { Offers = current.PendingOffers, Index = index,
+                    PackageCards = packages.Count == 0 ? new List<string>() : packages[index] };
+                var cards = new[] { pick.Offers[index] }.Concat(pick.PackageCards).ToList();
+                // Packages contain distinct ids. Read each copy's premium before adding the pick to the deck.
+                var premiums = cards.Select(id => NextCopyPremium(current, id)).ToList();
+                while (current.DeckPremiums.Count < current.Deck.Count) current.DeckPremiums.Add(0);
+                current.Picks.Add(pick);
+                current.Deck.AddRange(cards);
+                current.DeckPremiums.AddRange(premiums);
+                current.PendingPackages = new List<List<string>>();
+                if (current.Deck.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
                 else current.PendingOffers = rules.Offers(current.Seed, current.Picks.Count + 1, current.Hero, current.Deck).ToList();
             }
+        });
+    }
+
+    public ArenaView DisablePremiums()
+    {
+        var run = profile.ArenaRun;
+        if (run == null || run.Phase == ArenaPhase.RewardPending) return Error("No active Arena draft or deck.");
+        if (run.PremiumsDisabled) return View();
+        return Change(next => {
+            if (next.ArenaRun?.RunId != run.RunId || next.ArenaRun.Phase == ArenaPhase.RewardPending)
+                throw new InvalidOperationException("No active Arena draft or deck.");
+            next.ArenaRun.PremiumsDisabled = true;
         });
     }
 
@@ -173,6 +199,7 @@ public sealed partial class LocalProfile
 {
     internal const int MaximumArenaRequests = MaximumRecords;
     public ArenaRun ArenaRun => data.ArenaRun?.Copy();
+    internal bool ArenaPremiumsDisabled => data.ArenaRun?.PremiumsDisabled == true;
     internal bool ArenaRequestSeen(string id) => data.ArenaEntryRequestIds.Contains(id);
     internal bool ArenaReceiptSeen(string id) => data.ArenaReceipts.Any(row => row.RunId == id);
 

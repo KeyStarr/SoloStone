@@ -604,10 +604,10 @@ public sealed partial class LocalProfile : IDisposable
     // V18: Dungeon Run pet XP changes the totals the V17 reader validates against match receipts.
     // V19: Classic play preferences and match modes are unreadable by the V18 release.
     // V20: HiddenLoaners may hold Classic starter keys ("classic-*"), which the V19 release rejects on load.
-    // V21: Wild play preferences, ladder state, match modes and versioned Wild pack pools, which the V20 release cannot
-    // read. The Wild branch once wrote those under V20 as well, so Wild takes a number of its own: every V20 save
-    // (from either line) upgrades with a backup, and the launcher will not roll back to V20 over a save this wrote.
-    private const int CurrentVersion = 21;
+    // V21: Arena v2 runs and claimed receipts persist RulesVersion = 2, which the V20 release rejects on load.
+    // V22: Wild play preferences, ladder state, match modes and versioned Wild pack pools, which the V21 release cannot
+    // read. Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
+    private const int CurrentVersion = 22;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -796,9 +796,8 @@ public sealed partial class LocalProfile : IDisposable
 #endif
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
-    // V20 is spelled out because it is no longer the current version: main's V20 and the Wild branch's own earlier V20 both upgrade.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 

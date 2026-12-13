@@ -201,6 +201,8 @@ foreach (var contract in new[] {
     ("DraftManager", "RegisterDisplayHandlers", Array.Empty<string>(), "Void"),
     ("DraftManager", "OnArenaSessionResponsePacket", new[] { "ArenaSessionResponse" }, "Void"),
     ("DraftManager", "FindGame", Array.Empty<string>(), "Void"),
+    ("DraftManager", "GetDraftPremium", new[] { "String", "Int32", "Int32" }, "TAG_PREMIUM"),
+    ("DraftManager", "AddCardAndPackageCardsToDeck", new[] { "CollectionDeck", "CardChoice" }, "Void"),
     ("ArenaLandingPageManager", "SpendTicket", Array.Empty<string>(), "Void"),
     ("ArenaLandingPageManager", "StartMatchmaking", Array.Empty<string>(), "Void"),
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", Array.Empty<string>(), "Void"),
@@ -211,6 +213,29 @@ foreach (var contract in new[] {
     ("PresenceMgr", "SetStatus", new[] { "Enum[]" }, "Boolean"),
     ("PresenceMgr", "SetPrevStatus", Array.Empty<string>(), "Boolean")
 }) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
+if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatures, (object)null) != "Int32"
+    || Field(gameMetadata, "CardChoice", "PackageCardDefs").DecodeSignature(signatures, (object)null) != "List`1<CardDefinition>")
+    throw new Exception("Arena package transport or draft slot field changed");
+{
+    // CountPackageAsOnePick adjusts m_currentSlot in the add-card prefix, before OnChosen advances it by 1 + package size.
+    EntityHandle addPackage = MethodHandleSignature(gameMetadata, "DraftManager", "AddCardAndPackageCardsToDeck",
+        new[] { "CollectionDeck", "CardChoice" }, "Void", signatures);
+    EntityHandle setSlot = MethodHandleSignature(gameMetadata, "DraftManager", "SetSlot", new[] { "Int32" }, "Void", signatures);
+    EntityHandle currentSlot = FieldHandle(gameMetadata, "DraftManager", "m_currentSlot");
+    EntityHandle packageCards = FieldHandle(gameMetadata, "CardChoice", "PackageCardDefs");
+    var chosen = Instructions(game, Method(gameMetadata, "DraftManager", "OnChosen")).ToList();
+    int add = chosen.FindIndex(instruction => instruction == (OpCodes.Call, addPackage));
+    int read = chosen.FindIndex(instruction => instruction == (OpCodes.Ldfld, currentSlot)
+        || instruction == (OpCodes.Ldflda, currentSlot));
+    int package = chosen.FindIndex(instruction => instruction == (OpCodes.Ldfld, packageCards));
+    int store = chosen.FindIndex(instruction => instruction == (OpCodes.Call, setSlot));
+    if (add < 0 || read <= add || package <= read || store <= package + 3
+        || chosen[package + 1].Op != OpCodes.Callvirt || chosen[package + 1].Target.Kind != HandleKind.MemberReference
+        || gameMetadata.GetString(gameMetadata.GetMemberReference((MemberReferenceHandle)chosen[package + 1].Target).Name) != "get_Count"
+        || chosen[package + 2].Op != OpCodes.Add || chosen[package + 3].Op != OpCodes.Add
+        || !Instructions(game, gameMetadata.GetMethodDefinition((MethodDefinitionHandle)setSlot)).Contains((OpCodes.Stfld, currentSlot)))
+        throw new Exception("Arena DraftManager.OnChosen must call AddCardAndPackageCardsToDeck before reading m_currentSlot and advancing it by 1 + PackageCardDefs.Count");
+}
 Console.WriteLine("PASS Arena native message, boot and return contracts");
 // The DRAFT boot watch (plugin/arena/NativeArenaLoad.cs) reads every wait of the scene-loaded coroutines by field name.
 foreach (var (typeName, fieldName, fieldType) in new[] {
@@ -230,6 +255,7 @@ if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Navi
 var hooks = new[] {
     ("CollectionDeck", "SendChanges", "NativeArena", "ArenaDeckChanges"),
     ("CollectionManager", "GetHeroPremium", "NativeArena", "DraftHeroPremium"),
+    ("DraftManager", "GetDraftPremium", "NativeArena", "DraftPremium"),
     ("Network", "SendArenaSessionRequest", "NativeArena", "SessionRequest"),
     ("Network", "RequestDraftChoicesAndContents", "NativeArena", "ContentsRequest"),
     ("Network", "DraftBegin", "NativeArena", "BeginRequest"),
@@ -261,6 +287,7 @@ var hooks = new[] {
     ("ArenaLandingPageManager", "UpdateArenaRatingValues", "NativeArena", "NoRating"),
     ("ArenaModeToggleButton", "DetermineStartingState", "NativeArena", "ToggleStartingState"),
     ("DraftManager", "FindGame", "NativeArena", "FindGame"),
+    ("DraftManager", "AddCardAndPackageCardsToDeck", "NativeArena", "CountPackageAsOnePick"),
     ("ArenaLandingPageManager", "StartMatchmaking", "NativeArena", "FindGame"),
     ("DraftDisplay", "PlayButtonPress", "NativeArena", "FindGame"),
     ("GameMgr", "GetPostGameSceneMode", "NativeArena", "ReturnToDraft"),
@@ -1906,7 +1933,11 @@ TouchUiTranspilerChecks.Run(gameReferences, (ok, message) => { if (!ok) failures
 if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
 Console.WriteLine("PASS native pack, deck, reward, crafting and onboarding hooks, scoped login sites, card audit APIs and reconcile contract against pinned metadata");
 
-static IEnumerable<MethodDefinitionHandle> CallHandles(PEReader pe, MethodDefinition method)
+static IEnumerable<MethodDefinitionHandle> CallHandles(PEReader pe, MethodDefinition method) =>
+    Instructions(pe, method).Where(instruction => (instruction.Op == OpCodes.Call || instruction.Op == OpCodes.Callvirt)
+        && instruction.Target.Kind == HandleKind.MethodDefinition).Select(instruction => (MethodDefinitionHandle)instruction.Target);
+
+static IEnumerable<(OpCode Op, EntityHandle Target)> Instructions(PEReader pe, MethodDefinition method)
 {
     var opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(field => field.FieldType == typeof(OpCode)).Select(field => (OpCode)field.GetValue(null))
@@ -1917,11 +1948,8 @@ static IEnumerable<MethodDefinitionHandle> CallHandles(PEReader pe, MethodDefini
         ushort code = il[offset++];
         if (code == 0xfe) code = (ushort)(0xfe00 | il[offset++]);
         OpCode opcode = opcodes[code];
-        if (opcode == OpCodes.Call || opcode == OpCodes.Callvirt)
-        {
-            EntityHandle handle = MetadataTokens.EntityHandle(BitConverter.ToInt32(il, offset));
-            if (handle.Kind == HandleKind.MethodDefinition) yield return (MethodDefinitionHandle)handle;
-        }
+        yield return (opcode, opcode.OperandType is OperandType.InlineMethod or OperandType.InlineField
+            ? MetadataTokens.EntityHandle(BitConverter.ToInt32(il, offset)) : default);
         offset += opcode.OperandType switch {
             OperandType.InlineNone => 0,
             OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
@@ -2074,10 +2102,13 @@ static int? TryEnumValue(MetadataReader reader, string typeName, string fieldNam
     var constant = reader.GetConstant(field.GetDefaultValue());
     return reader.GetBlobReader(constant.Value).ReadInt32();
 }
-static FieldDefinition Field(MetadataReader reader, string typeName, string fieldName)
+static FieldDefinition Field(MetadataReader reader, string typeName, string fieldName) =>
+    reader.GetFieldDefinition(FieldHandle(reader, typeName, fieldName));
+
+static FieldDefinitionHandle FieldHandle(MetadataReader reader, string typeName, string fieldName)
 {
     return reader.TypeDefinitions.Select(reader.GetTypeDefinition).Where(t => reader.GetString(t.Name) == typeName)
-        .SelectMany(type => type.GetFields()).Select(reader.GetFieldDefinition).Single(f => reader.GetString(f.Name) == fieldName);
+        .SelectMany(type => type.GetFields()).Single(field => reader.GetString(reader.GetFieldDefinition(field).Name) == fieldName);
 }
 static HashSet<string> UserStrings(MetadataReader reader)
 {

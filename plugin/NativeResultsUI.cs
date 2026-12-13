@@ -1,4 +1,5 @@
 using System;
+#if !SOLOSTONE_PROGRESSION_TESTS
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -52,7 +53,6 @@ internal static class NativeResultsUI
     internal static bool GameplayPresentation => (flow.BoxesInGameplay || flow.KeepsAchievementInGameplay) && ClientBridge.OwnsLocalPostMatch;
     internal static bool PresentsInGameplay => GameplayPresentation && NativeUIProbe.GameplayRewardContextReady
         && flow.Receipt?.MatchId == NativeUIProbe.RewardProfile?.PendingRewardPresentation?.Id;
-    internal static bool CanAcknowledge(string match) => flow.Receipt?.MatchId == match && flow.CanAcknowledge;
     internal static bool BlocksEscape => tierOnly.BlocksEscape(flow.BlocksEscape && flow.Receipt?.MatchId == NativeUIProbe.RewardProfile?.PendingRewardPresentation?.Id
         && (ClientBridge.OwnsLocalPostMatch || NativeUIProbe.RewardContextReady));
     internal static bool CanStart => tierOnly.CanStart(NativeUIProbe.RewardProfile?.PendingRewardPresentation != null);
@@ -512,11 +512,8 @@ internal static class NativeResultsUI
     internal static void BoxesCompleted()
     { if (flow.Receipt != null) flow.Complete(flow.Receipt.MatchId, flow.Generation, LocalResultsPhase.Boxes); }
     internal static void PresentNoItems(Func<Action, bool> showPopup, Action continued) => flow.PresentNoItems(showPopup, continued);
-    internal static void Acknowledged()
-    {
-        if (flow.Receipt == null || !flow.Acknowledge(flow.Receipt.MatchId, flow.Generation)) return;
-        flow.Complete(flow.Receipt.MatchId, flow.Generation, LocalResultsPhase.Acknowledged);
-    }
+    internal static bool TryAcknowledgeAndRoute(string match, Action acknowledge, Action<Exception> onSaveError, Action<bool> navigate) =>
+        LocalRewardRoute.TryAcknowledgeAndRoute(flow, match, acknowledge, onSaveError, navigate);
 
     internal static void RouteCompleted(string match)
     { flow.Complete(match, flow.Generation, LocalResultsPhase.RouteChoice); }
@@ -546,4 +543,26 @@ internal static class NativeResultsUI
         if (tier != null || element != null) UiRules.Finish(snapshot);
     }
 
+}
+#endif
+
+internal static class LocalRewardRoute
+{
+    // A save failure is handled by the retry UI and leaves this receipt ready for another attempt.
+    internal static bool TryAcknowledgeAndRoute(LocalResultsFlow flow, string match, Action acknowledge,
+        Action<Exception> onSaveError, Action<bool> navigate)
+    {
+        var receipt = flow.Receipt;
+        if (receipt == null || receipt.MatchId != match || !flow.CanAcknowledge) return false;
+        int generation = flow.Generation;
+        try { acknowledge(); }
+        catch (Exception error)
+        {
+            onSaveError(error);
+            return true;
+        }
+        if (flow.Acknowledge(match, generation) && flow.Complete(match, generation, LocalResultsPhase.Acknowledged))
+            navigate(receipt.Arena);
+        return true;
+    }
 }

@@ -35,12 +35,19 @@ internal static class MatchmakingTests
             "picker load preloads the native matchmaking prefab before any queue");
         SceneMgr.Get().FirePreLoad(SceneMgr.Mode.TOURNAMENT);
         Check(GameMgr.Get().LoadCalls == 1, "existing preloaded popup is reused");
+        // Arena (#293): a match queues from the draft screen too, so its popup preloads on DRAFT exactly like the picker's.
+        UnityEngine.Object.Destroy(GameMgr.Get().GetTransitionPopup().gameObject);
+        SceneMgr.Get().FirePreLoad(SceneMgr.Mode.DRAFT);
+        Check(GameMgr.Get().LoadCalls == 2 && GameMgr.Get().GetTransitionPopup() is MatchingPopupDisplay,
+            "draft screen load preloads the native matchmaking prefab");
+        SceneMgr.Get().FirePreLoad(SceneMgr.Mode.DRAFT);
+        Check(GameMgr.Get().LoadCalls == 2, "existing preloaded popup is reused on DRAFT");
         Time.realtimeSinceStartup = 10;
         Call("Begin", true);
         var popup = (MatchingPopupDisplay)GameMgr.Get().GetTransitionPopup();
         Call("ShowClassicTrim", popup);
         Check(popup.m_classicPewter.activeSelf && !popup.m_wildVines.activeSelf, "Classic queue shows pewter trim");
-        Check(GameMgr.Get().LoadCalls == 1, "Begin shows the popup preloaded at picker load");
+        Check(GameMgr.Get().LoadCalls == 2, "Begin shows the popup preloaded at scene load");
         var cancel = popup.m_cancelButton;
         Check(Visible && popup.Shows == 1, "show native prefab once, suppress fallback overlay");
         // Retail disabled look: the button object stays drawn, flipped face down onto its charcoal back plate, no input.
@@ -105,9 +112,14 @@ internal static class MatchmakingTests
         int loads = GameMgr.Get().LoadCalls;
         Time.realtimeSinceStartup = 100;
         Call("Begin", false);
-        Check(Visible && GameMgr.Get().LoadCalls == loads + 1 && ((MatchingPopupDisplay)GameMgr.Get().GetTransitionPopup()).Shows == 1,
+        var staging = (MatchingPopupDisplay)GameMgr.Get().GetTransitionPopup();
+        Check(Visible && GameMgr.Get().LoadCalls == loads + 1 && staging.Shows == 1,
             "missed preload loads the prefab before Show");
-        Call("Fallback", "test reset");
+        Call("Abort"); // Stage queueing threw after Begin, before gameplay can release the popup.
+        Check(!Visible && !staging.IsShown() && staging.Destroyed && GameMgr.Get().GetTransitionPopup() == null
+            && (bool)Call("BlockBack", staging, false) && (bool)Call("AllowCancelClick", staging)
+            && GameMgr.Get().QueueCalls == 0, "stage failure releases the popup and inputs immediately");
+        Call("Abort");
         GameMgr.Get().FailLoad = true;
         int shows = GameMgr.Get().ShowCalls;
         Call("Begin", false);
@@ -119,7 +131,16 @@ internal static class MatchmakingTests
         Call("Begin", false);
         Check(!Visible, "missing hooks use fallback rather than unsafe native Cancel");
         Harmony.FailPatch = false;
-        Console.WriteLine("PASS native matchmaking: hold/readiness/reveal, reuse, cancellation guards, watchdog and load/hook fallback");
+        // Hooked while the Arena screen is already up (a late boot straight into DRAFT): preload at registration.
+        Call("Initialize", new Harmony(), log);
+        SceneMgr.Get().ClearPreLoadListeners();
+        SceneMgr.Get().SetMode(SceneMgr.Mode.DRAFT);
+        int draftLoads = GameMgr.Get().LoadCalls;
+        Call("Update");
+        Check(SceneMgr.Get().PreLoadListeners == 1 && GameMgr.Get().LoadCalls == draftLoads + 1
+            && GameMgr.Get().GetTransitionPopup() is MatchingPopupDisplay,
+            "registering while the draft screen is already up preloads the native popup immediately");
+        Console.WriteLine("PASS native matchmaking: hold/readiness/reveal, reuse, draft preload, cancellation guards, stage failure rollback, watchdog and load/hook fallback");
     }
 }
 
@@ -221,7 +242,7 @@ internal sealed class GameMgr
 }
 internal sealed class SceneMgr
 {
-    internal enum Mode { HUB, TOURNAMENT, GAMEPLAY }
+    internal enum Mode { HUB, TOURNAMENT, GAMEPLAY, DRAFT }
     internal delegate void ScenePreLoadCallback(Mode prevMode, Mode mode, object userData);
     private static readonly SceneMgr instance = new();
     private readonly List<ScenePreLoadCallback> listeners = new();
@@ -231,6 +252,8 @@ internal sealed class SceneMgr
     public static SceneMgr Get() => instance;
     public Mode GetMode() => mode;
     public void RegisterScenePreLoadEvent(ScenePreLoadCallback callback) => listeners.Add(callback);
+    internal void SetMode(Mode next) => mode = next;
+    internal void ClearPreLoadListeners() => listeners.Clear();
     internal void FirePreLoad(Mode next)
     {
         Mode previous = mode;
