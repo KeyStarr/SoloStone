@@ -7,6 +7,7 @@
   "maxWins": 12,
   "maxLosses": 3,
   "classWeight": 3,
+  "synergyNudge": {"earlyChance": 35, "lateChance": 15, "emergentThreshold": 2, "copyDecayPercent": 50},
   "heroes": ["HERO_01", "HERO_02", "HERO_03", "HERO_04", "HERO_05", "HERO_06", "HERO_07", "HERO_08", "HERO_09", "HERO_10", "HERO_11"],
   "rarities": [{"rarity": "COMMON", "weight": 70}, {"rarity": "RARE", "weight": 20}, {"rarity": "EPIC", "weight": 10}],
   "denyIds": ["TLC_248", "ETC_080", "TOY_330", "REV_018", "BOT_914", "TOY_700", "DAL_800", "GIL_692", "GIL_826", "CORE_GIL_692", "CORE_GIL_826"],
