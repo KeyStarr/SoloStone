@@ -860,10 +860,10 @@ namespace SabberStoneCore.Model
 				PowerHistory.Add(opening = PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
 
 			// getting first player
-			var ordinaryFirst = _gameConfig.StartPlayer < 0
+			FirstPlayer = _gameConfig.StartPlayer < 0
 				? _players[Random.Next(0, 2)]
 				: _players[_gameConfig.StartPlayer - 1];
-			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, ordinaryFirst);
+			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, FirstPlayer);
 			CurrentPlayer = FirstPlayer;
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Starting Player is {CurrentPlayer.Name}.");

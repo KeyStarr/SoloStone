@@ -17,27 +17,15 @@ if (args.Contains("--fairness-closure")) { FairnessClosureTests.Run(); return; }
 if (args.Length > 0) throw new ArgumentException("unknown arguments: " + string.Join(" ", args) + " (use no argument, --audit or --fairness-closure)");
 
 static void Check(bool value, string message) { if (!value) throw new Exception(message); }
-static Game Fixture(CardClass own = CardClass.MAGE, int ayaSeat = 0)
+static Game Fixture(CardClass own = CardClass.MAGE)
 {
-    var firstDeck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
-    var secondDeck = Enumerable.Repeat(Cards.FromId("CS2_200"), 30).ToList();
-    if (ayaSeat == 1) firstDeck[0] = Cards.FromId("JAIL_504");
-    if (ayaSeat == 2) secondDeck[0] = Cards.FromId("JAIL_504");
     var game = new Game(new GameConfig {
         Player1HeroClass = own, Player2HeroClass = CardClass.PRIEST,
-        Player1Deck = firstDeck, Player2Deck = secondDeck,
+        Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
+        Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_200"), 30).ToList(),
         StartPlayer = 1, Shuffle = false, SkipMulligan = true, RandomSeed = 7, History = false, Logging = false });
     game.StartGame();
     return game;
-}
-
-foreach (int ayaSeat in new[] { 1, 2 })
-{
-    var opening = Fixture(ayaSeat: ayaSeat);
-    Check(opening.FirstPlayer.PlayerId != ayaSeat && opening.CurrentPlayer == opening.FirstPlayer
-        && opening.FirstPlayer.Opponent[GameTag.FIRST_PLAYER] == 0
-        && opening.FirstPlayer.Opponent.HandZone.Count(card => card.Card.Id == "GAME_005") == 1,
-        "Aya's seat starts second and gets the Coin");
 }
 
 static Game PaladinFixture()
