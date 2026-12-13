@@ -12,7 +12,9 @@ using EngineGame = SabberStoneCore.Model.Game;
 
 internal static partial class Program
 {
-    private static void RunWildCandidateSweep(string listPath, string outPath = null)
+    // Returns the number of failed candidates (a skipped candidate is not a failure), after the reports are written,
+    // so the caller can fail the process without losing them.
+    private static int RunWildCandidateSweep(string listPath, string outPath = null)
     {
         NativeMatch.ClockFreeBot = true;
         var ids = File.ReadAllLines(listPath).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
@@ -196,5 +198,6 @@ internal static partial class Program
             File.WriteAllLines(outPath + ".skip.txt", skipped.Select(x => x.Id + "\t" + x.Reason));
             File.WriteAllLines(outPath + ".fail.txt", failed.Select(x => x.Id + "\t" + x.Reason));
         }
+        return failed.Count;
     }
 }

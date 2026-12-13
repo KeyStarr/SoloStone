@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using EngineCard = SabberStoneCore.Model.Card;
 
 public sealed class ArenaService : IArenaService
 {
@@ -23,12 +26,45 @@ public sealed class ArenaService : IArenaService
             Slot = run == null || run.Hero == null ? 0 : run.Picks.Count + (run.Phase == ArenaPhase.Drafting ? 1 : 0),
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
             Offers = run?.Phase == ArenaPhase.Drafting ? run.PendingOffers.ToList() : new List<string>(),
-            Deck = run?.Deck.ToList() ?? new List<string>(), Reward = ArenaRun.CopyReward(run?.Reward),
+            OfferPremiums = run?.Phase == ArenaPhase.Drafting
+                ? run.PendingOffers.Select(id => NextCopyPremium(run, id)).ToList() : new List<int>(),
+            Deck = run?.Deck.ToList() ?? new List<string>(),
+            DeckPremiums = PaddedPremiums(run), Reward = ArenaRun.CopyReward(run?.Reward),
             EntryCost = rules.EntryGold, GoldBalance = profile.Gold,
             // Preview only: the generic Standard pack art. The paid set is chosen when the run ends (by missing copies), so no set is promised.
             RewardTable = rules.RewardTable(run?.GrindTier ?? profile.GrindTier.Id, DraftRules.PreviewPackType).Select(ArenaRun.CopyReward).ToList()
         };
     }
+
+    // A drafted copy's premium: the next copy of the card after the ones already in the deck. The tier budgets are spent by
+    // the deck's own premium slots of this card (as the client counts them), so a premium copy gained between picks still
+    // covers the next copy when no drafted copy used that tier.
+    private int NextCopyPremium(ArenaRun run, string id)
+    {
+        var premiums = PaddedPremiums(run);
+        int usedSignature = 0, usedGolden = 0;
+        bool first = true;
+        for (int index = 0; index < run.Deck.Count; index++)
+            if (run.Deck[index] == id)
+            {
+                first = false;
+                if (premiums[index] == 3) usedSignature++;
+                else if (premiums[index] == 1) usedGolden++;
+            }
+        var card = KnownCard(id);
+        return ArenaRun.NextPremium(first, usedSignature, usedGolden, card != null && card.Rarity == Rarity.LEGENDARY ? 1 : 2,
+            profile.OwnedCount(id, 2), profile.OwnedCount(id, 3), profile.OwnedCount(id, 1));
+    }
+
+    // Runs drafted before premiums exist have no list: their copies are Normal (padded here, and by the next pick's commit).
+    internal static List<int> PaddedPremiums(ArenaRun run) => run == null ? new List<int>()
+        : Enumerable.Range(0, run.Deck.Count).Select(index => index < run.DeckPremiums.Count ? run.DeckPremiums[index] : 0).ToList();
+
+    // Per-copy premium entries for the drafted deck (match entry and the frozen achievement context), pick order, legacy picks Normal.
+    internal static List<LocalDeckCard> PremiumEntries(ArenaRun run) => run == null ? new List<LocalDeckCard>()
+        : run.Deck.Zip(PaddedPremiums(run), (id, premium) => new LocalDeckCard { Id = id, Premium = premium }).ToList();
+
+    private static EngineCard KnownCard(string id) { try { return Cards.FromId(id); } catch (KeyNotFoundException) { return null; } }
 
     private ArenaView Error(string error) { var view = View(); view.Error = error; return view; }
     private ArenaView Change(Action<LocalProfileData> change)
@@ -80,7 +116,12 @@ public sealed class ArenaService : IArenaService
                 current.PendingOffers = rules.Offers(current.Seed, 1, current.Hero, current.Deck).ToList();
             } else {
                 var offers = current.PendingOffers.ToList();
+                // The premium is frozen here, from the collection of this moment (a later craft or dust never changes it);
+                // read before the pick lands so it is the premium of this next copy, not the one after it.
+                int premium = NextCopyPremium(current, offers[index]);
                 current.Picks.Add(new ArenaPick { Offers = offers, Index = index }); current.Deck.Add(offers[index]);
+                while (current.DeckPremiums.Count < current.Deck.Count - 1) current.DeckPremiums.Add(0);   // legacy picks: Normal
+                current.DeckPremiums.Add(premium);
                 if (current.Picks.Count == rules.DeckSize) { current.Phase = ArenaPhase.Ready; current.PendingOffers = new List<string>(); }
                 else current.PendingOffers = rules.Offers(current.Seed, current.Picks.Count + 1, current.Hero, current.Deck).ToList();
             }

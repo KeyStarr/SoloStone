@@ -536,7 +536,8 @@ public sealed class NativeMatch
         matchRecorder = new MatchRecorder(line => BotTrace?.Invoke(line));
     }
 
-    public NativeMatch(Action<int, IProtoBuf> send, string playerDeck, string opponentDeck, int seed, int startingStars = 0) : this(send)
+    public NativeMatch(Action<int, IProtoBuf> send, string playerDeck, string opponentDeck, int seed, int startingStars = 0,
+        IEnumerable<LocalDeckCard> cardEntries = null) : this(send)
     {
 #if STANDARD_PROOF
         if ((StandardProofNative.IsProof(playerDeck) || StandardProofNative.IsProof(opponentDeck))
@@ -547,6 +548,8 @@ public sealed class NativeMatch
         this.opponentDeck = LocalDecks.Get(opponentDeck);
         playerHero = ResolveHero(this.playerDeck.Hero);
         playerCards = this.playerDeck.Build();
+        // By-key decks are loaners and Arena decks: only Arena carries per-copy premiums (frozen at pick time).
+        premiumDeckCards = PremiumEntries(playerCards.Select(card => card.Id), cardEntries);
         this.seed = seed;
         this.startingStars = startingStars;
     }

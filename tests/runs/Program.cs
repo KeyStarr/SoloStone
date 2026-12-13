@@ -151,6 +151,30 @@ internal static class Program
             "Mage Unique includes historical, active Standard and active extra cards");
         foreach (var extra in new[] { "BE_036", "BE_EVENT_100", "BE_EVENT_101", "BE_EVENT_102" }.Select(EngineCards.FromId))
             Check(RunClassCards.ClassCards(extra.Class.ToString()).Contains(extra.Id), extra.Id + " remains eligible for its class");
+        // #481: class-pool buckets never offer the retail-banned groups (quests, Fabled, Old Gods, three-rune) nor
+        // the conditional groups (Imbue, Herald including Herald-group Colossals, C'Thun followers, Galakrond, Invoke):
+        // a bucket deck is not built around their mechanics. The sweep is the regression test; the named cards document
+        // each group (all implemented, so the checks never pass vacuously). Sidequests and standalone Colossals stay offered.
+        foreach (string heroClass in new[] { "MAGE", "PRIEST", "WARLOCK" })
+        {
+            var pool = RunClassCards.ClassCards(heroClass).ToList();
+            foreach (string id in new[] { "TIME_852", "TIME_890", "TIME_005", "EDR_449", "CATA_722", "CATA_530", "CATA_561",
+                    "CATA_785", "TLC_460", "TLC_446", "OG_303", "OG_096", "OG_302", "DRG_202", "DRG_246" }
+                .Where(id => EngineCards.FromId(id).Class.ToString() == heroClass && Playable(id)))
+                Check(!pool.Contains(id), heroClass + " class pool excludes " + id);
+            Check(!pool.Any(id => SabberStoneCore.Model.GenerationBans.Banned(EngineCards.FromId(id))),
+                heroClass + " class pool holds no banned-group card");
+        }
+        // Galakrond hero cards and Invoke cards are Wild class cards: every class pool leaves them out.
+        Check(new[] { "DRG_600", "DRG_610", "DRG_620", "DRG_650", "DRG_660" }.Select(EngineCards.FromId)
+            .Where(gal => Playable(gal.Id)).All(gal => !RunClassCards.ClassCards(gal.Class.ToString()).Contains(gal.Id)),
+            "Galakrond hero cards stay out of class pools");
+        Check(new[] { "DRG_019", "DRG_021", "DRG_218", "DRG_246", "DRG_248" }.Where(Playable).All(id =>
+            !RunClassCards.ClassCards(EngineCards.FromId(id).Class.ToString()).Contains(id)), "Invoke cards stay out of class pools");
+        // Standalone Colossal minions stay eligible in class pools (Herald-group Colossals stay excluded via Herald).
+        Check(new[] { "TSC_026", "TSC_937", "TSC_660" }.Where(Playable).All(id =>
+            RunClassCards.ClassCards(EngineCards.FromId(id).Class.ToString()).Contains(id)), "standalone Colossal bodies stay eligible in class pools");
+        Check(!RunClassCards.ClassCards("WARLOCK").Contains("CATA_726"), "Herald-group Colossal stays excluded from class pools");
         var zephrysBuckets = loot.Buckets.Where(b => b.Cards.Contains("ULD_003")).OrderBy(b => b.Id, StringComparer.Ordinal).ToList();
         Check(zephrysBuckets.Select(b => b.Id).SequenceEqual(new[] { "mage-unique", "priest-unique", "warlock-unique" })
             && zephrysBuckets.All(b => b.ClassPool && lootAdmission.Buckets.Contains(b.Id) && lootAdmission.Pool(b).Contains("ULD_003")),

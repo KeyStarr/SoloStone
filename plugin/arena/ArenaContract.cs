@@ -33,7 +33,9 @@ public sealed class ArenaView
     public string HeroCardId;        // chosen hero (e.g. "HERO_08"), null before the hero pick
     public List<string> HeroOffers = new List<string>();  // 3 hero card ids while ChoosingHero
     public List<string> Offers = new List<string>();      // 3 card ids for the current pick while Drafting
+    public List<int> OfferPremiums = new List<int>();     // per current offer: the premium it would be drafted as (best owned version; Drafting only)
     public List<string> Deck = new List<string>();        // drafted card ids in pick order
+    public List<int> DeckPremiums = new List<int>();      // per Deck copy: the premium frozen at pick time (0 for runs drafted before premiums)
     public ArenaReward Reward;       // set while RewardPending
     public List<ArenaReward> RewardTable = new List<ArenaReward>(); // reward per win count 0..MaxWins at the current pace (preview)
     public int EntryCost;            // 150

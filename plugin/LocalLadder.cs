@@ -208,9 +208,11 @@ internal static class LocalLadder
             if (arena && (resolved == null || !ReferenceEquals(resolved, LocalDecks.ArenaDeck) || selected != resolved.Id))
                 throw new InvalidOperationException("Arena deck is not staged.");
             IReadOnlyList<LocalDeckCard> entries = arena ? null : NativeUIProjection.ValidateStart(profile, selected, resolved, personal);
-            // Presentation only: a mismatch shows Normal cards, never refuses.
+            // Presentation only: a mismatch shows Normal cards, never refuses. An Arena deck keeps the premiums frozen at pick
+            // time (retail: a later craft or dust never changes a drafted deck), so its entries come from the run, not the live collection.
             IReadOnlyList<LocalDeckCard> premiumEntries = personal
-                ? NativeMatch.PremiumEntries(resolved.CardIds, entries, message => Debug.LogWarning(message)) : null;
+                ? NativeMatch.PremiumEntries(resolved.CardIds, entries, message => Debug.LogWarning(message))
+                : arena ? NativeMatch.PremiumEntries(resolved.CardIds, ArenaService.PremiumEntries(profile.ArenaRun), message => Debug.LogWarning(message)) : null;
             // A rematch names its opponent: the playtest knob stays queued for the next normal start.
             playtest = rematch || arena || classic ? null : PlaytestQueue.Read(log: message => Debug.LogWarning(message));
 #if STANDARD_PROOF
