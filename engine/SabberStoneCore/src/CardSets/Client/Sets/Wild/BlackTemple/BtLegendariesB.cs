@@ -184,19 +184,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // Otherwise: destroy the chosen minion (the optional target simply fizzles when none was given).
         private static void KelidanBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (IsKelidanDrawnThisTurn((IPlayable)source))
+            var victims = IsKelidanDrawnThisTurn((IPlayable)source)
+                ? c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
+                    .Where(m => m.Id != source.Id && !m.IsDead).ToArray()
+                : target is Minion victim && !victim.IsDead ? new[] { victim } : Array.Empty<Minion>();
+            if (victims.Length == 0) return;
+
+            // The death override needs all victims together, before the DEATHS block removes their actors.
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_196", source.Id, victims.Select(m => m.Id)) : null)
             {
-                var minions = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
-                    .Where(m => m.Id != source.Id).ToArray();
-                foreach (var m in minions)
-                    m.Destroy();
-                game.DeathProcessingAndAuraUpdate();
+                foreach (var minion in victims)
+                    minion.Destroy();
             }
-            else if (target is Minion victim && !victim.IsDead)
-            {
-                victim.Destroy();
-                game.DeathProcessingAndAuraUpdate();
-            }
+            game.DeathProcessingAndAuraUpdate();
         }
 
         // Teron's Battlecry records every other friendly minion as a Shadowy Construct enchantment on

@@ -92,7 +92,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 if (!controller.BoardZone.AnyInteractable(m => !m.IsDead) &&
                     !controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead)) break;
                 int deaths = game.HistoryFacts.Query.Deaths().Count();
-                damage.Process(game, controller, source, target, stack);
+                // Each wave owns a separate native effect and its damage tasks.
+                using (game.History ? game.PowerHistory.CardSubSpell("BT_117", controller.Hero.Id) : null)
+                    damage.Process(game, controller, source, target, stack);
                 game.DeathProcessingAndAuraUpdate();
                 if (game.HistoryFacts.Query.Deaths().Count() > deaths) break;
             }

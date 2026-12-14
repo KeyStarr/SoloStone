@@ -89,6 +89,7 @@ internal static partial class Program
             return;
         }
         if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
+        if (args.Contains("--outland-fx-only")) { NativeMatch.ClockFreeBot = true; OutlandFxHistory(); return; }
         if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
         if (args.Contains("--van-tracking-only")) { NativeMatch.ClockFreeBot = true; VanTrackingOffers(); return; }
@@ -307,6 +308,7 @@ internal static partial class Program
         OverdrawHistory();
         ChaosStrikeHistory();
         CthunNativeProof();
+        OutlandFxHistory();
         HolyBolaHistory();
         AdaptiveTagHistory();
         BladedGauntletHistory();

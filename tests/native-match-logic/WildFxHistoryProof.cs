@@ -192,6 +192,17 @@ internal static class WildFxHistoryProof
         var high = Summon(game.Player2, "CS2_182");
         var spell = Play(game, "BT_117");
         var power = Power(game, spell.Id);
+        var waves = power.OfType<PowerHistoryCardSubSpell>().ToArray();
+        Check(waves.Length == 2, "one native Bladestorm effect per pulse");
+        foreach (var wave in waves)
+        {
+            Check(wave.CardId == "BT_117" && wave.Source == game.Player1.Hero.Id && wave.Targets.Count == 0,
+                "Bladestorm plays the board-wide effect from the caster");
+            int start = power.IndexOf(wave);
+            int end = power.FindIndex(start, row => row is PowerHistorySubSpellEnd);
+            Check(end > start && power.Skip(start + 1).Take(end - start - 1).OfType<PowerHistoryMetaData>()
+                .Count(m => m.Type == MetaDataType.DAMAGE) == 2, "each visual encloses exactly one wave");
+        }
         var events = power.OfType<PowerHistoryMetaData>().Where(m => m.Type is MetaDataType.TARGET or MetaDataType.DAMAGE).ToArray();
         Check(events.Length == 6, "two waves of one range and two hits");
         for (int i = 0; i < events.Length; i += 3)
@@ -214,7 +225,9 @@ internal static class WildFxHistoryProof
         Check(heldTask != null && game.Process(heldTask) && enemy.Zone.Type == Zone.GRAVEYARD, "held Keli'dan targets and destroys one minion");
 
         Check(((PowerHistoryBlockStart)Power(game, held.Id)[0]).Target == enemy.Id, "held POWER targets the chosen minion");
+        CheckKelidanEffect(game, held, enemy);
         var drawGame = Fixture();
+        var friendly = Summon(drawGame.Player1, "CS2_182");
         var e1 = Summon(drawGame.Player2, "CS2_182");
         var e2 = Summon(drawGame.Player2, "CS2_120");
         var drawn = Entity.FromCard(drawGame.Player1, Cards.FromId("BT_196"), zone: drawGame.Player1.DeckZone);
@@ -222,8 +235,23 @@ internal static class WildFxHistoryProof
         var untargeted = drawGame.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == drawn.Id && t.Target == null);
         Check(untargeted != null && drawGame.Process(untargeted), "drawn-this-turn Keli'dan plays untargeted");
         Check(((PowerHistoryBlockStart)Power(drawGame, drawn.Id)[0]).Target == 0, "drawn POWER has no single target");
+        CheckKelidanEffect(drawGame, drawn, friendly, e1, e2);
         Check(e1.Zone.Type == Zone.GRAVEYARD && e2.Zone.Type == Zone.GRAVEYARD && drawn.Zone.Type == Zone.PLAY,
             "drawn-this-turn Keli'dan destroys all other minions");
+    }
+
+    private static void CheckKelidanEffect(Game game, IPlayable kelidan, params Minion[] victims)
+    {
+        var power = Power(game, kelidan.Id);
+        var effect = power.OfType<PowerHistoryCardSubSpell>().Single();
+        Check(effect.CardId == "BT_196" && effect.Source == kelidan.Id
+            && effect.Targets.SequenceEqual(victims.Select(m => m.Id)), "one Keli'dan effect binds every victim");
+        int start = power.IndexOf(effect);
+        int end = power.FindIndex(start, row => row is PowerHistorySubSpellEnd);
+        int deaths = power.FindIndex(row => row is PowerHistoryBlockStart block && block.BlockType == BlockType.DEATHS);
+        Check(start < end && end < deaths && power.Skip(start + 1).Take(end - start - 1).OfType<PowerHistoryTagChange>()
+            .Where(t => t.Tag == GameTag.TO_BE_DESTROYED && t.Value == 1).Select(t => t.EntityId).SequenceEqual(effect.Targets),
+            "Keli'dan marks the victims inside the effect before death processing");
     }
 
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }

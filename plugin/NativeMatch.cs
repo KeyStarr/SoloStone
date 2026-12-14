@@ -817,7 +817,8 @@ public sealed class NativeMatch
     // NativeMatch stays client-free (proof/transport builds compile it): ClientBridge installs the DBF lookup.
     internal static Func<int, string> NativeCoinCard = _ => null;
 #if ENGINE_SOURCE
-    internal static Func<string> CthunRitualPrefab;
+    internal static Func<string, string> FirstSubSpellPrefab;
+    internal static Func<string> CthunRitualPrefab = () => FirstSubSpellPrefab?.Invoke("OG_281");
 #endif
 
     private void IdentifyStartingCoin() => cosmeticCoinEntityId = StartingCoinId(Game);
@@ -6531,7 +6532,12 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (entry is SabberStoneCore.Kettle.PowerHistorySubSpellStart subSpell)
         {
-            string prefab = subSpell is PowerHistoryCthunRitual ? CthunRitualPrefab?.Invoke() : subSpell.SpellPrefabGuid;
+            string prefab = subSpell switch
+            {
+                PowerHistoryCthunRitual => CthunRitualPrefab?.Invoke(),
+                PowerHistoryCardSubSpell cardSpell => FirstSubSpellPrefab?.Invoke(cardSpell.CardId),
+                _ => subSpell.SpellPrefabGuid
+            };
             bool Known(int id) => revealedEntities.Contains(id) && !IsHiddenFromHuman(id, null);
             bool publicOrigin = visualBlockSources.Count > 0 && Known(visualBlockSources.Peek());
             bool visible = (subSpell.Source == 0 ? publicOrigin : Known(subSpell.Source)) && subSpell.Targets.All(Known);
@@ -6558,7 +6564,7 @@ public sealed class NativeMatch
                 visible = false;
             // SpawnToDeckSpell accepts anonymous DECK FULLs: INVALID definitions select Card_Hidden.
             // Keep the scope for both viewers; snapshot projection still owns identity privacy.
-            if (subSpell is PowerHistoryCthunRitual)
+            if (subSpell is PowerHistoryCthunRitual or PowerHistoryCardSubSpell)
                 visible &= !string.IsNullOrEmpty(prefab);
             visibleSubSpells.Push(visible);
             if (!visible) return null;

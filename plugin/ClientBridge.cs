@@ -196,16 +196,16 @@ internal static partial class ClientBridge
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
         InstallTyphoonCleanup(harmony);
 #if ENGINE_SOURCE
-        NativeMatch.CthunRitualPrefab = () =>
+        NativeMatch.FirstSubSpellPrefab = cardId =>
         {
             try
             {
-                using var card = DefLoader.Get()?.GetCardDef("OG_281");
+                using var card = DefLoader.Get()?.GetCardDef(cardId);
                 return card?.CardDef?.m_SubSpellEffectDefs?.FirstOrDefault()?.m_SpellPath;
             }
             catch (Exception error)
             {
-                log.LogWarning("C'Thun ritual effect unavailable: " + error.Message);
+                log.LogWarning("Sub-spell unavailable for " + cardId + ": " + error.Message);
                 return null;
             }
         };
