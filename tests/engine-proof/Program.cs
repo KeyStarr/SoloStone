@@ -32,6 +32,7 @@ if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
+if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--track3"))
 {
     foreach (var proof in new Action[] {
@@ -673,6 +674,7 @@ EnemyBoardCopyProof.Run();
 StandardSetsProof.Run();
 WildSetsProof.Run();
 WildGreatestHitsProof.Run();
+BlackTempleProof.Run();
 QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
 QuestSnapshotProof.Run();
