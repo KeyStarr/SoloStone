@@ -20,6 +20,43 @@ internal static partial class Program
                 var owner = match.Game.CurrentPlayer;
                 owner.BaseMana = 10;
                 owner.UsedMana = 0;
+                for (int i = 0; i < 2; i++)
+                    EngineEntity.FromCard(owner.Opponent, Cards.FromId("CS2_182"), zone: owner.Opponent.BoardZone);
+                var mirror = EngineEntity.FromCard(owner, Cards.FromId("BT_198"), zone: owner.HandZone);
+                FlushFieldHistory(match);
+                int cursor = capture.Packets.Count;
+                InvokeProcess(match, PlayCardTask.Any(owner, mirror));
+                FlushFieldHistory(match);
+                var history = History(capture, cursor);
+                var ids = owner.BoardZone.Where(m => m.Card.Id == "CS2_182").Select(m => m.Id).ToArray();
+                Check(ids.Length == 2, "Soul Mirror copies survive their attacks");
+                var effects = history.Where(r => r.HasSubSpellStart).ToArray();
+                Check(effects.Length == (available ? 2 : 0), "Soul Mirror board and summon effects");
+                if (available)
+                {
+                    Check(effects[0].SubSpellStart.SpellPrefabGuid == "test-BT_198-1"
+                        && effects[1].SubSpellStart.SpellPrefabGuid == "test-BT_198-0"
+                        && effects[1].SubSpellStart.TargetEntityIds.SequenceEqual(ids), "Soul Mirror glow targets the new copies");
+                    Check(history.TakeWhile(r => !ReferenceEquals(r, effects[1]))
+                        .Count(r => r.HasFullEntity && ids.Contains(r.FullEntity.Entity) && r.FullEntity.Name.Length > 0) == 2,
+                        "both copy actors exist before the glow");
+                    Check(history.SkipWhile(r => !ReferenceEquals(r, effects[1])).TakeWhile(r => !r.HasSubSpellEnd)
+                        .Count(r => r.HasTagChange && ids.Contains(r.TagChange.Entity)
+                            && r.TagChange.Tag == (int)SabberStoneCore.Enums.GameTag.ZONE
+                            && r.TagChange.Value == (int)SabberStoneCore.Enums.Zone.PLAY) == 2,
+                        "both copies enter play inside the glow");
+                }
+                Check(!NativeAdmission.Validate(History(capture, 0)).Any(f => f.Rule == "R7"),
+                    "Soul Mirror preserves native drop prediction");
+            }
+            foreach (bool bot in new[] { false, true })
+            foreach (bool available in new[] { true, false })
+            {
+                NativeMatch.CardSubSpellPrefab = (id, index) => available ? $"test-{id}-{index}" : null;
+                var (match, capture) = AnimationMatch(botTurn: bot);
+                var owner = match.Game.CurrentPlayer;
+                owner.BaseMana = 10;
+                owner.UsedMana = 0;
                 foreach (var old in owner.HandZone.ToArray())
                     owner.SetasideZone.Add(owner.HandZone.Remove(old));
                 var beasts = Enumerable.Range(0, 3).Select(_ =>

@@ -779,6 +779,48 @@ namespace SabberStoneCore.Kettle
             });
         }
 
+        // A spawn override needs live card actors as targets. FULL_ENTITY directly in
+        // PLAY creates the actor too late, so announce the copies in SETASIDE first
+        // and keep each board arrival at its original place among summon triggers.
+        internal IDisposable CopySummonEffect(string cardId, int actor, IEnumerable<int> copies)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            int full = Full.Count, last = Last.Count;
+            return new EffectSourceScope(() =>
+            {
+                var ids = copies.ToList();
+                if (ids.Count == 0 || !Full.Skip(full).SequenceEqual(Last.Skip(last))) return;
+                var reveals = Last.Skip(last).OfType<PowerHistoryFullEntity>()
+                    .Where(e => ids.Contains(e.Entity.Id)).ToList();
+                if (reveals.Count != ids.Count) return;
+                foreach (var reveal in reveals)
+                {
+                    int id = reveal.Entity.Id;
+                    var tags = reveal.Entity.Tags;
+                    int index = Last.IndexOf(reveal, last);
+                    Last.RemoveAt(index);
+                    Full.RemoveAt(full + index - last);
+                    if (tags.TryGetValue(GameTag.ZONE, out int zone) && zone == (int)Zone.PLAY)
+                    {
+                        var arrival = new IPowerHistoryEntry[] {
+                            PowerHistoryBuilder.TagChange(id, GameTag.ZONE, zone),
+                            PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, tags[GameTag.ZONE_POSITION])
+                        };
+                        Last.InsertRange(index, arrival);
+                        Full.InsertRange(full + index - last, arrival);
+                        tags[GameTag.ZONE_POSITION] = 0;
+                    }
+                    tags[GameTag.ZONE] = (int)Zone.SETASIDE;
+                }
+                var start = new PowerHistoryCardSubSpell { CardId = cardId, Source = actor,
+                    RequirePublicOrigin = true, Targets = ids };
+                var prefix = new List<IPowerHistoryEntry>(reveals) { start };
+                Full.InsertRange(full, prefix);
+                Last.InsertRange(last, prefix);
+                Add(new PowerHistorySubSpellEnd());
+            });
+        }
+
         internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null, int effectIndex = 0)
         {
             if (!_enabled || CurrentBlock == null) return null;

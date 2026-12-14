@@ -140,7 +140,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             var enemies = c.Opponent.BoardZone.Interactable;
             var pairs = new List<(Minion copy, Minion enemy)>();
             if (game.History) game.PowerHistory.CardSubSpell("BT_198", c.Hero.Id, effectIndex: 1)?.Dispose();
-            using (game.History ? game.PowerHistory.CardSubSpell("BT_198", c.Hero.Id) : null)
+            using (game.History ? game.PowerHistory.CopySummonEffect("BT_198", c.Hero.Id, pairs.Select(p => p.copy.Id)) : null)
             {
                 foreach (var enemy in enemies)
                 {
