@@ -111,8 +111,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         }
 
         // Boggspine Knuckles: the hero's attack transformed the whole friendly board.
-        private static void BoggspineEvolve(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
-            EvolveEach(game, c, source, c.BoardZone.Interactable.Where(m => !m.IsDead).ToArray());
+        private static void BoggspineEvolve(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            var minions = c.BoardZone.Interactable.Where(m => !m.IsDead).ToArray();
+            // Anchor the spirit impacts to the original board actors before replacement.
+            if (game.History) game.PowerHistory.TargetRange(minions.Select(m => m.Id), resolved: true);
+            EvolveEach(game, c, source, minions);
+        }
 
         // Bogstrok Clacker's Battlecry: only the minions adjacent to the Clacker evolve.
         private static void BogstrokBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)

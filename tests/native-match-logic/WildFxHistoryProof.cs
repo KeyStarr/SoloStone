@@ -19,6 +19,7 @@ internal static class WildFxHistoryProof
             ("Brawl survivor targets", Brawl),
             ("Magtheridon dormant & awaken block", MagtheridonAwaken),
             ("Soul Mirror copy attack blocks", SoulMirrorAttacks),
+            ("Boggspine Knuckles transform targets", BoggspineTargets),
             ("Leoroxx summons as a group", LeoroxxArrivals),
             ("Rocket readies Sporeling", RocketReadiness),
             ("Immolation pulses and Antaen beams", DemonHunterEffects),
@@ -179,6 +180,25 @@ internal static class WildFxHistoryProof
         int wipe = history.FindIndex(e => e is PowerHistoryTagChange t && t.EntityId == bystander.Id && t.Tag == GameTag.TO_BE_DESTROYED && t.Value == 1);
         Check(history.IndexOf(ticks.Last()) < history.IndexOf(awaken) && history.IndexOf(awaken) < wake && wake < wipe,
             "third Warder triggers awakening before destruction");
+    }
+
+    private static void BoggspineTargets()
+    {
+        var game = Fixture();
+        var knuckles = Play(game, "BT_102");
+        var left = Summon(game.Player1, "CS2_182");
+        var right = Summon(game.Player1, "CS2_120");
+        var enemy = Summon(game.Player2, "CS2_182");
+        game.Player1.Hero.IsExhausted = false;
+        int cursor = game.PowerHistory.Full.Count;
+        Check(game.Process(HeroAttackTask.Any(game.Player1, enemy)), "hero attacks with Knuckles");
+        var trigger = game.PowerHistory.Full.Skip(cursor).SkipWhile(e => !(e is PowerHistoryBlockStart b
+            && b.BlockType == BlockType.TRIGGER && b.Source == knuckles.Id)).TakeWhile(e => !(e is PowerHistoryBlockEnd)).ToList();
+        var targets = trigger.OfType<PowerHistoryMetaData>().Single(m => m.Type == MetaDataType.TARGET);
+        Check(targets.Data == knuckles.Id && targets.Info.SequenceEqual(new[] { left.Id, right.Id }),
+            "only original friendly minions receive spirit impacts");
+        Check(trigger.IndexOf(targets) < trigger.FindIndex(e => e is PowerHistoryFullEntity),
+            "impacts precede the evolved minions");
     }
 
     private static void SoulMirrorAttacks()
