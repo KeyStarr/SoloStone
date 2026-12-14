@@ -22,6 +22,7 @@ namespace SoloStone
         string offeredVersion;
         bool busy;
         bool gameRunning;
+        bool recoveryBlocked;
         bool upgradeChecking;
         bool updatingToggle;
         bool checkedUpdatesOnce;
@@ -77,13 +78,30 @@ namespace SoloStone
 
             Task.Run(() =>
             {
-                var status = backend.LoadStatus(syncPayload);
+                // Whatever LoadStatus raises, the posted callback always runs: the busy flag is always cleared,
+                // the error is shown and the buttons are re-enabled, so the window is never stuck.
+                Exception failure = null;
+                MacStatus status = null;
+                try { status = backend.LoadStatus(syncPayload); }
+                catch (Exception ex) { failure = ex; }
                 Dispatcher.UIThread.Post(() =>
                 {
                     busy = false;
+                    if (failure != null)
+                    {
+                        // An unexpected status error is an unknown state: it must never enable Run Setup.
+                        record = null;
+                        verdict = null;
+                        clientBackup = null;
+                        recoveryBlocked = true;
+                        ShowNotice(failure.Message, isError: true);
+                        UpdateButtonsEnabled();
+                        return;
+                    }
                     record = status.Record;
                     verdict = status.Verdict;
                     clientBackup = status.ClientBackup;
+                    recoveryBlocked = record == null && status.RecoveryBlocked;
 
                     if (!string.IsNullOrEmpty(status.RecoveryNote))
                         ShowNotice(status.RecoveryNote, isError: false);
@@ -92,15 +110,19 @@ namespace SoloStone
 
                     if (record == null)
                     {
-                        retryTimer.Stop();
-                        SetPill("Not set up", "#FF453A");
+                        // A missing record is "not set up" only when nothing waits on recovery: an interrupted
+                        // transaction or a copy recovery could not finish keeps setup closed (MacStatus.SetupOffered).
+                        bool blocked = recoveryBlocked || verdict?.RetryRunning == true;
+                        if (verdict?.RetryRunning == true) retryTimer.Start();
+                        else retryTimer.Stop();
+                        SetPill(blocked ? "Blocked" : "Not set up", "#FF453A");
                         VersionLine.Text = "SoloStone";
                         HeadlineText.Text = status.Error ?? Texts.NotInstalled;
                         DetailText.Text = "";
                         TestedLine.Text = "";
                         YourLine.Text = "";
                         WarningConfirm.IsVisible = false;
-                        PlayButton.Content = "Run Setup";
+                        PlayButton.Content = blocked ? (verdict?.RetryRunning == true ? "Waiting…" : "Blocked") : "Run Setup";
                         UninstallButton.IsVisible = false;
                         UpgradeClientButton.IsVisible = false;
                         RollbackButton.IsVisible = false;
@@ -245,7 +267,8 @@ namespace SoloStone
             }
             else if (record == null)
             {
-                PlayButton.IsEnabled = true;
+                // The window's one rule for a missing record: Run Setup is offered only when nothing waits on recovery.
+                PlayButton.IsEnabled = !recoveryBlocked && verdict?.RetryRunning != true;
             }
             else
             {
@@ -267,6 +290,8 @@ namespace SoloStone
         {
             if (record == null)
             {
+                // Blocked recovery never opens the wizard: recovery has to run first, not a second installation.
+                if (recoveryBlocked || verdict?.RetryRunning == true) return;
                 var wizard = new WizardWindow(backend);
                 wizard.Show();
                 Close();

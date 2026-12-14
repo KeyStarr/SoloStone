@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -142,23 +143,117 @@ def check_plugin_no_hooks(plugin_dll: Path):
     print(f"hook scan ok: {plugin_dll.name} has zero test-hook markers")
 
 
+HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+# Strict SemVer, matching the launcher's SemVer.Valid (ReleaseManifest.cs:12-13):
+# <=64 chars, no leading zeros, and at most 6 digits per numeric core component.
+SEMVER = re.compile(r"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$")
+SEMVER_MAX_LENGTH = 64
+
+
+def valid_semver(version: str) -> bool:
+    return isinstance(version, str) and len(version) <= SEMVER_MAX_LENGTH and bool(SEMVER.fullmatch(version))
+# The files the launcher's Payload.Verify (Core.cs) refuses to install without, mirrored here.
+MANDATORY_PAYLOAD_FILES = (
+    "client.config",
+    "libdoorstop.dylib",
+    "BepInEx/core/BepInEx.dll",
+    "BepInEx/core/BepInEx.Preloader.dll",
+    "BepInEx/core/0Harmony.dll",
+    "BepInEx/unstripped_corlib/mscorlib.dll",
+    "BepInEx/plugins/SoloStone.Plugin.dll",
+    "BepInEx/plugins/SabberStoneCore.dll",
+)
+# The pinned client files a real macOS Hearthstone install must have as regular files.
+REQUIRED_CLIENT_FILES = (
+    "Hearthstone.app/Contents/MacOS/Hearthstone",
+    "Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib",
+    "Hearthstone.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll",
+    "Hearthstone.app/Contents/Resources/Data/Managed/blizzard.bgsclient.dll",
+    "Data/OSX/dbf.unity3d",
+    "Data/OSX/asset_manifest.unity3d",
+)
+
+
+def safe_payload_rel(rel, payload_path: Path) -> Path:
+    """payload.json keys must be strictly relative POSIX paths inside the payload folder."""
+    unsafe = f"Staged payload.json has an unsafe file path in {payload_path.name}: {rel!r}"
+    if not isinstance(rel, str) or not rel or "\\" in rel or rel != rel.strip():
+        raise RuntimeError(unsafe)
+    if os.path.isabs(rel) or Path(rel).is_absolute() or rel.startswith("/"):
+        raise RuntimeError(unsafe)
+    parts = rel.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise RuntimeError(unsafe)
+    return Path(*parts)
+
+
+def iter_regular_files(root: Path):
+    """Every regular, non-symlink file under root. Symlinked folders are never descended into."""
+    def walk_error(error):
+        raise error
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=walk_error):
+        dirnames[:] = [name for name in dirnames if not os.path.islink(os.path.join(dirpath, name))]
+        for name in filenames:
+            item = Path(dirpath) / name
+            if not item.is_symlink() and item.is_file():
+                yield item
+
+
+def resolve_client_root(client_ref: Path) -> Path:
+    """The Hearthstone client root to compare against. An empty or unrecognized folder must never pass silently.
+
+    On macOS, Data/OSX is a sibling of Hearthstone.app (<client_root>/Data/OSX), not inside the bundle
+    (see MacHost.cs:106,138), so return the root holding both and scan all of it. Symlinks anywhere in
+    the checked layout are refused so recursive scanning cannot skip or rewrite its contents.
+    """
+    if client_ref.is_symlink() or not client_ref.is_dir():
+        raise RuntimeError(f"--client-reference folder not found (or a symlink): {client_ref}")
+
+    def looks_like_client(app: Path) -> bool:
+        item = app / "Contents" / "MacOS" / "Hearthstone"
+        return not item.is_symlink() and item.is_file()
+
+    if looks_like_client(client_ref):
+        client_root = client_ref.parent
+    elif looks_like_client(client_ref / "Hearthstone.app"):
+        if (client_ref / "Hearthstone.app").is_symlink():
+            raise RuntimeError(f"--client-reference Hearthstone.app must not be a symlink: {client_ref}")
+        client_root = client_ref
+    else:
+        raise RuntimeError(
+            f"--client-reference does not look like a macOS Hearthstone client "
+            f"(no Hearthstone executable at Contents/MacOS/Hearthstone): {client_ref}"
+        )
+
+    client_root = client_root.resolve()
+    data = client_root / "Data"
+    osx = data / "OSX"
+    for item, name in ((data, "Data"), (osx, "Data/OSX")):
+        if item.is_symlink() or not item.is_dir():
+            raise RuntimeError(f"--client-reference has no real {name} folder: {client_ref}")
+    for rel in REQUIRED_CLIENT_FILES:
+        item = client_root / rel
+        if item.is_symlink() or not item.is_file() or os.path.realpath(item) != str(item):
+            raise RuntimeError(f"--client-reference is missing the required regular client file {rel}: {client_ref}")
+    return client_root
+
+
 def check_no_client_files(payload_dir: Path, client_ref: Path):
     """Refuse the build if any payload file matches any file in the Hearthstone client by SHA-256."""
-    if not client_ref.is_dir():
-        raise RuntimeError(f"--client-reference folder not found: {client_ref}")
+    client_root = resolve_client_root(client_ref)
 
     payload_by_size = {}
     payload_count = 0
-    for item in payload_dir.rglob("*"):
-        if item.is_file():
-            payload_count += 1
-            size = item.stat().st_size
-            payload_by_size.setdefault(size, []).append((item, sha256(item)))
+    for item in iter_regular_files(payload_dir):
+        payload_count += 1
+        size = item.stat().st_size
+        payload_by_size.setdefault(size, []).append((item, sha256(item)))
 
     checked = 0
-    for client_file in client_ref.rglob("*"):
-        if not client_file.is_file() or client_file.is_symlink():
-            continue
+    client_count = 0
+    for client_file in iter_regular_files(client_root):
+        client_count += 1
         size = client_file.stat().st_size
         candidates = payload_by_size.get(size)
         if not candidates:
@@ -168,11 +263,114 @@ def check_no_client_files(payload_dir: Path, client_ref: Path):
         for payload_file, payload_hash in candidates:
             if client_hash == payload_hash:
                 rel_payload = payload_file.relative_to(payload_dir).as_posix()
-                rel_client = client_file.relative_to(client_ref).as_posix()
+                rel_client = client_file.relative_to(client_root).as_posix()
                 raise RuntimeError(
                     f"REFUSED: payload file {rel_payload} matches Hearthstone client file {rel_client} (SHA-256 {client_hash})"
                 )
+    if client_count == 0:
+        raise RuntimeError(f"--client-reference contains no scannable files: {client_ref}")
     print(f"client-reference check ok: {payload_count} payload files verified clean ({checked} size-matched client files hashed)")
+
+
+def verify_release_json(payload_dir: Path, expected_revision=None):
+    """release.json must match the schema installer/stage.py writes (stage_folder)."""
+    path = payload_dir / "release.json"
+    if not path.is_file():
+        raise RuntimeError(f"Staged app has no release.json: {path}")
+    try:
+        release = json.loads(path.read_text(encoding="ascii"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Staged release.json is not valid ASCII JSON: {path} ({error})")
+    schema = release.get("schema") if isinstance(release, dict) else None
+    if not isinstance(release, dict) or isinstance(schema, bool) or schema != 1:
+        raise RuntimeError(f"Staged release.json has an unexpected schema: {path}")
+    version = release.get("version")
+    if not isinstance(version, str) or not valid_semver(version):
+        raise RuntimeError(f"Staged release.json has no valid SemVer version: {path} ({version!r})")
+    save_schema = release.get("saveSchema")
+    if isinstance(save_schema, bool) or not isinstance(save_schema, int) or save_schema <= 0:
+        raise RuntimeError(f"Staged release.json has no valid saveSchema: {path}")
+    revision = release.get("sourceRevision")
+    if not isinstance(revision, str) or not revision.strip():
+        raise RuntimeError(f"Staged release.json has no sourceRevision: {path}")
+    if expected_revision is not None and revision != expected_revision:
+        raise RuntimeError(
+            f"Staged release.json sourceRevision {revision!r} does not match payload.json {expected_revision!r}: {path}"
+        )
+    version_file = payload_dir / "VERSION.txt"
+    if not version_file.is_file():
+        raise RuntimeError(f"Staged app has no VERSION.txt: {version_file}")
+    version_text = version_file.read_text(encoding="utf-8").strip()
+    if version_text != version:
+        raise RuntimeError(
+            f"Staged VERSION.txt {version_text!r} does not match release.json {version!r}"
+        )
+
+
+def verify_staged_payload(payload_dir: Path):
+    """Verify a staged app's payload before signing: payload.json hashes, the pinned loader files, and release.json."""
+    payload_path = payload_dir / "payload.json"
+    if not payload_path.is_file():
+        raise RuntimeError(f"Staged app has no payload.json: {payload_path}")
+    payload = json.loads(payload_path.read_text(encoding="utf-8"))
+    schema = payload.get("schema") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or isinstance(schema, bool) or schema != 1:
+        raise RuntimeError(f"Staged payload.json has an unexpected schema: {payload_path}")
+    for key in ("doorstopVersion", "bepInExVersion", "sourceRevision"):
+        value = payload.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError(f"Staged payload.json has no valid {key}: {payload_path}")
+
+    files_map = payload.get("files")
+    if not isinstance(files_map, dict) or not files_map:
+        raise RuntimeError(f"Staged payload.json lists no files: {payload_path}")
+    resolved_payload_dir = payload_dir.resolve()
+    for rel, expected in files_map.items():
+        safe = safe_payload_rel(rel, payload_path)
+        item = payload_dir / safe
+        if item.is_symlink() or not item.is_file():
+            raise RuntimeError(f"Staged payload file missing or is a symlink: {rel}")
+        try:
+            item.resolve().relative_to(resolved_payload_dir)
+        except ValueError:
+            raise RuntimeError(f"Staged payload.json has an unsafe file path: {rel!r}")
+        if not isinstance(expected, str) or not HEX64.fullmatch(expected):
+            raise RuntimeError(f"Staged payload.json has a non-SHA-256 hash for {rel}: {expected!r}")
+        actual = sha256(item)
+        if actual != expected:
+            raise RuntimeError(f"Staged payload file hash mismatch: {rel} ({actual} != {expected})")
+
+    for rel in MANDATORY_PAYLOAD_FILES:
+        if not files_map.get(rel):
+            raise RuntimeError(f"Staged payload.json does not list the mandatory file {rel}")
+
+    for key, rel in (("pluginSha256", "BepInEx/plugins/SoloStone.Plugin.dll"),
+                     ("engineSha256", "BepInEx/plugins/SabberStoneCore.dll")):
+        value = payload.get(key)
+        if not isinstance(value, str) or not HEX64.fullmatch(value):
+            raise RuntimeError(f"Staged payload.json {key} is not a 64-hex SHA-256: {value!r}")
+        if value != files_map.get(rel):
+            raise RuntimeError(f"Staged payload.json {key} does not match {rel}")
+
+    loader_meta = json.loads(MAC_LOADER_LIST.read_text(encoding="utf-8"))
+    for entry in loader_meta["files"]:
+        pinned = entry["path"]
+        safe_payload_rel(pinned, payload_path)
+        if files_map.get(pinned) != entry["sha256"]:
+            raise RuntimeError(
+                f"Staged payload.json does not pin the loader file {pinned} with its SHA-256"
+            )
+        item = payload_dir / pinned
+        if item.is_symlink() or not item.is_file():
+            raise RuntimeError(f"Staged app is missing the pinned loader file {pinned}")
+        actual = sha256(item)
+        if actual != entry["sha256"]:
+            raise RuntimeError(
+                f"Staged loader file hash mismatch: {pinned} ({actual} != {entry['sha256']})"
+            )
+
+    verify_release_json(payload_dir, expected_revision=payload.get("sourceRevision"))
+    print(f"staged payload ok: {len(files_map)} payload files and {len(loader_meta['files'])} loader files verified")
 
 
 def package_dmg(app_dir: Path, out_dir: Path, version: str, rid: str) -> Path:
@@ -237,8 +435,9 @@ def main():
             shutil.copytree(staged, app_dir)
         payload_dir = app_dir / "Contents" / "Resources" / "payload"
         check_plugin_no_hooks(payload_dir / "BepInEx" / "plugins" / "SoloStone.Plugin.dll")
+        verify_staged_payload(payload_dir)
         if args.client_reference:
-            check_no_client_files(payload_dir, Path(args.client_reference).resolve())
+            check_no_client_files(payload_dir, Path(args.client_reference))
     else:
         macos_dir = app_dir / "Contents" / "MacOS"
         resources_dir = app_dir / "Contents" / "Resources"
@@ -275,6 +474,7 @@ def main():
                 f"-p:GameReferences={refs / 'game'}",
                 f"-p:BepInExReferences={refs / 'bepinex'}",
                 "-p:NuGetAudit=false",
+                *stage.no_machine_paths(),
             ])
 
         plugin_out = ROOT / "plugin" / "bin" / "Debug" / "net48"
@@ -288,7 +488,7 @@ def main():
         shutil.copy2(ROOT / "client.config", payload_dir / "client.config")
 
         if args.client_reference:
-            check_no_client_files(payload_dir, Path(args.client_reference).resolve())
+            check_no_client_files(payload_dir, Path(args.client_reference))
 
         # 3. Write payload.json & VERSION.txt
         loader_meta = json.loads(MAC_LOADER_LIST.read_text(encoding="utf-8"))
@@ -309,6 +509,13 @@ def main():
         }
         (payload_dir / "payload.json").write_text(json.dumps(payload_json, indent=2) + "\n", encoding="utf-8")
         (payload_dir / "VERSION.txt").write_text(args.version + "\n", encoding="utf-8")
+        # Same schema as installer/stage.py (stage_folder). Written after files_map, so it is never listed in
+        # payload.json and never copied into the game folder by the installer, like payload.json and VERSION.txt.
+        release = {"schema": 1, "version": args.version, "saveSchema": stage.save_schema(), "sourceRevision": revision}
+        (payload_dir / "release.json").write_text(json.dumps(release, indent=1) + "\n", encoding="ascii")
+
+        # 3b. Verify the staged payload with the same checks as --staged-app mode, before signing.
+        verify_staged_payload(payload_dir)
 
         # 4. Publish macOS Avalonia launcher (strip .pdb debug symbols)
         if args.skip_launcher_build and args.published_launcher:
@@ -324,6 +531,7 @@ def main():
                 "-r", args.rid,
                 "--self-contained", "true",
                 "-p:NuGetAudit=false",
+                *stage.no_machine_paths(),
                 "-o", launcher_src,
             ])
 

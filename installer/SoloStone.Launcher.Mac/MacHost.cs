@@ -101,6 +101,10 @@ namespace SoloStone
 
         public const int MinMacDataBundles = 4500;
 
+        // The count SourceCompletenessProblem asks for. A release never changes it; the unit tests lower it and build
+        // small but complete clients, so the real check runs against them.
+        internal static int RequiredMacDataBundles = MinMacDataBundles;
+
         static readonly string[] RequiredMacClientFiles =
         {
             "Data/OSX/dbf.unity3d",
@@ -149,9 +153,9 @@ namespace SoloStone
                     bundleCount++;
             }
 
-            if (bundleCount < MinMacDataBundles)
+            if (bundleCount < RequiredMacDataBundles)
                 return "This Hearthstone folder looks incomplete (found " + bundleCount.ToString("N0")
-                    + " asset bundles in Data/OSX; expected at least " + MinMacDataBundles.ToString("N0")
+                    + " asset bundles in Data/OSX; expected at least " + RequiredMacDataBundles.ToString("N0")
                     + "). Wait for the download to finish or repair the client, then click Check again.";
 
             return null;

@@ -17,6 +17,12 @@ namespace SoloStone
         public string SyncedVersion;
         public string RecoveryNote;
         public string Error;
+        // True when a Record of null does not mean "not installed": an interrupted transaction or a copy that recovery
+        // could not finish yet. Setup must stay closed until recovery has run.
+        public bool RecoveryBlocked;
+
+        // The window's one rule for a missing record: setup is offered only when nothing waits on recovery.
+        public bool SetupOffered => Record == null && !RecoveryBlocked && Verdict?.RetryRunning != true;
     }
 
     // Read-only IUpdateHost for macOS UpdateService.Check (manifest verification + version check).
@@ -47,9 +53,19 @@ namespace SoloStone
 
         public MacLauncherBackend(string root = null, string bundleDir = null, IBindingCheck bindings = null)
         {
-            Root = string.IsNullOrWhiteSpace(root) ? MacHost.DefaultRoot : Path.GetFullPath(root);
-            BundleDir = string.IsNullOrWhiteSpace(bundleDir) ? MacHost.BundlePayloadDir : Path.GetFullPath(bundleDir);
+            // One spelling per folder. Safety.Canonical drops a trailing separator, which Path.GetFullPath keeps: the
+            // lease is keyed by the root's text, so two spellings used to open two leases on the same folder.
+            Root = Safety.Canonical(string.IsNullOrWhiteSpace(root) ? MacHost.DefaultRoot : Path.GetFullPath(root));
+            BundleDir = string.IsNullOrWhiteSpace(bundleDir) ? MacHost.BundlePayloadDir : CanonicalFolder(bundleDir);
             Bindings = bindings ?? new ReleaseBindingCheck();
+        }
+
+        // The payload folder is only ever joined with file names, so a path Safety.Canonical refuses keeps its full spelling.
+        static string CanonicalFolder(string path)
+        {
+            path = Path.GetFullPath(path);
+            try { return Safety.Canonical(path); }
+            catch (InvalidOperationException) { return path; }
         }
 
         public bool IsInstalled => File.Exists(Path.Combine(Root, "install.json"));
@@ -64,7 +80,7 @@ namespace SoloStone
             return Lease.Open(Root, busyMessage);
         }
 
-        internal Func<string[]> IdleFailures { get; init; } = MacHost.IdleFailures;
+        internal Func<string[]> IdleFailures { get; set; } = MacHost.IdleFailures;
 
         void RequireIdle()
         {
@@ -119,33 +135,55 @@ namespace SoloStone
             var status = new MacStatus
             {
                 UpdatesConfigured = config.Configured,
-                CheckForUpdates = Settings.Load(Root).CheckForUpdates,
+                CheckForUpdates = false,
             };
 
+            // The lease and the settings read are inside the check, so any failure they raise is a status,
+            // never an escape: the window always clears its busy state and shows what happened, and a damaged
+            // or linked settings.json blocks setup instead of throwing.
+            IDisposable lease = null;
             try
             {
-                using var lease = AcquireLease();
-                var failures = IdleFailures();
-                if (failures.Length != 0)
+                lease = AcquireLease();
+                using (lease)
                 {
-                    if (IsInstalled) status.Record = InstallRecord.Load(Root);
-                    status.Error = string.Join(" ", failures);
-                    status.Verdict = ClientPolicy.Blocked(status.Error);
-                    status.Verdict.RetryRunning = true;
+                    status.CheckForUpdates = Settings.Load(Root).CheckForUpdates;
+                    bool hasPending = MacTransaction.HasPending(Root);
+                    var failures = IdleFailures();
+                    if (failures.Length != 0)
+                    {
+                        // After an interrupted transaction the record's copy can be moved aside for the moment, so the record
+                        // is read best-effort: a copy that is missing must not hide that the game is running and recovery waits.
+                        if (IsInstalled) { try { status.Record = InstallRecord.Load(Root); } catch { } }
+                        status.RecoveryBlocked = hasPending || IsInstalled;
+                        status.Error = string.Join(" ", failures);
+                        status.Verdict = ClientPolicy.Blocked(status.Error);
+                        status.Verdict.RetryRunning = true;
+                        return status;
+                    }
+                    status.RecoveryNote = MacInstaller.Recover(Root);
+                    if (!IsInstalled) return status;
+                    if (syncPayload)
+                        status.SyncedVersion = MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
+                    status.Record = InstallRecord.Load(Root);
+                    status.Verdict = MacInstaller.EvaluateInstalled(status.Record, Bindings);
+                    status.ClientBackup = MacInstaller.ClientBackupStatus(Root);
                     return status;
                 }
-                status.RecoveryNote = MacInstaller.Recover(Root);
-                if (!IsInstalled) return status;
-                if (syncPayload)
-                    status.SyncedVersion = MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
-                status.Record = InstallRecord.Load(Root);
-                status.Verdict = MacInstaller.EvaluateInstalled(status.Record, Bindings);
-                status.ClientBackup = MacInstaller.ClientBackupStatus(Root);
-                return status;
             }
             catch (Exception ex)
             {
+                status.CheckForUpdates = false;
                 status.Error = ex.Message;
+                // Any unexpected status failure blocks setup: an unknown state must never read as "not set up".
+                status.RecoveryBlocked = true;
+                if (lease == null && ex is InvalidOperationException)
+                {
+                    // Another window or operation holds the lease. It ends by itself, so the window keeps asking.
+                    status.Verdict = ClientPolicy.Blocked(status.Error);
+                    status.Verdict.RetryRunning = true;
+                }
+                // Every other failure needs a person, not a retry loop, so the status carries the error and no verdict.
                 return status;
             }
         }

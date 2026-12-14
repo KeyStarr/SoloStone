@@ -19,7 +19,7 @@ namespace SoloStone
 #if SOLOSTONE_PLUGIN
     // The plugin never serializes these types. The marks compile to nothing, so no stub assembly is touched.
     [Conditional("SOLOSTONE_NEVER")] internal sealed class DataContractAttribute : Attribute { }
-    [Conditional("SOLOSTONE_NEVER")] internal sealed class DataMemberAttribute : Attribute { public string Name; }
+    [Conditional("SOLOSTONE_NEVER")] internal sealed class DataMemberAttribute : Attribute { public string Name; public bool EmitDefaultValue; }
 #endif
     // What a player's disk shows (I2b). The lab's names (HSNativeUIProbe.dll, HearthstoneOffline) stay in lab builds only.
     internal static class PublicNames

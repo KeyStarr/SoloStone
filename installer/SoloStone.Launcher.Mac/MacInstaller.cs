@@ -27,6 +27,17 @@ namespace SoloStone
             return typeof(MacInstaller).Assembly.GetName().Version?.ToString(3) ?? "0.5.0";
         }
 
+        // The strict read: a bundle without VERSION.txt cannot say what release it is, and is never accepted
+        // where it would replace a payload (compatibility checks, rollback). Unlike ReadReleaseVersion there is
+        // no assembly fallback to hide a broken bundle behind.
+        public static string BundledVersion(string bundleDir)
+        {
+            string versionFile = Path.Combine(bundleDir ?? "", "VERSION.txt");
+            if (!File.Exists(versionFile))
+                throw new InvalidOperationException("The app bundle is missing VERSION.txt. Rebuild the macOS app.");
+            return File.ReadAllText(versionFile).Trim();
+        }
+
         public static long DirectorySize(string folder)
         {
             long total = 0;
@@ -48,13 +59,7 @@ namespace SoloStone
                     required = DirectorySize(source) + 512L * 1024 * 1024;
 
                 long free = 0;
-                try
-                {
-                    string existing = canonical;
-                    while (!string.IsNullOrEmpty(existing) && !Directory.Exists(existing))
-                        existing = Path.GetDirectoryName(existing);
-                    free = new DriveInfo(existing ?? "/").AvailableFreeSpace;
-                }
+                try { free = FreeBytes(canonical); }
                 catch { }
 
                 if (problem == null)
@@ -182,7 +187,44 @@ namespace SoloStone
             }
         }
 
-        public static string SyncBundledPayloadIfNeeded(string root, string bundleDir)
+        // Whether the payload bundled in this app may replace the installed one. Strict on purpose, and in a
+        // fixed order: damaged or unreadable saves refuse every bundle before anything else is trusted; a
+        // bundle must then prove what it is (a valid VERSION.txt, a valid release.json that agrees with it —
+        // there is no assembly-version fallback); its save schema must cover the player's saves; and an
+        // installed release that cannot be verified, or is newer than the bundle, is never replaced. Returns
+        // null when the bundled payload may be installed, and the reason it may not otherwise.
+        internal static string CheckPayloadCompatibility(InstallRecord record, string bundleDir, string saveRoot)
+        {
+            var scan = Saves.Scan(saveRoot ?? MacHost.SaveRoot);
+            if (scan.Problem != null)
+                return scan.Problem;
+            string bundledVersion;
+            try { bundledVersion = BundledVersion(bundleDir); }
+            catch (InvalidOperationException e) { return e.Message; }
+            if (!SemVer.Valid(bundledVersion))
+                return "The app bundle's version number (" + bundledVersion + ") is not a valid release version. Rebuild the macOS app.";
+            var release = ReleaseInfo.TryRead(bundleDir);
+            if (release == null || string.IsNullOrEmpty(release.Version))
+                return "The app bundle's release.json is missing or invalid, so its payload cannot be checked against this installation. Rebuild the macOS app.";
+            if (!string.Equals(release.Version, bundledVersion, StringComparison.Ordinal))
+                return "The app bundle's VERSION.txt (" + bundledVersion + ") does not match its release.json ("
+                    + release.Version + "). Rebuild the macOS app.";
+            if (scan.MaxVersion > release.SaveSchema)
+                return "The app bundle's SoloStone reads saves up to version " + release.SaveSchema + ", and yours are version "
+                    + scan.MaxVersion + ". Keep the installed SoloStone.";
+            if (string.IsNullOrEmpty(record.ReleaseVersion) || !SemVer.Valid(record.ReleaseVersion))
+                return "The installed SoloStone version (" + (record.ReleaseVersion ?? "missing") + ") cannot be verified, so this app bundle's ("
+                    + bundledVersion + ") cannot be checked against it. Reinstall SoloStone.";
+            if (SemVer.Newer(record.ReleaseVersion, bundledVersion))
+                return "The installed SoloStone (" + record.ReleaseVersion + ") is newer than this app bundle's (" + bundledVersion + ").";
+            return null;
+        }
+
+        // Copies this app's payload into the installed copy when they differ. Every refusal writes nothing and
+        // leaves the installed payload working: an older app must not replace a newer payload, a payload for an
+        // older save schema must not be given saves a newer SoloStone wrote, and an unprovable bundle touches
+        // nothing at all.
+        public static string SyncBundledPayloadIfNeeded(string root, string bundleDir, string saveRoot = null)
         {
             root = Safety.Canonical(root);
             string installPath = Path.Combine(root, "install.json");
@@ -191,6 +233,8 @@ namespace SoloStone
 
             var record = InstallRecord.Load(root);
             if (!Directory.Exists(record.Client)) return null;
+
+            if (CheckPayloadCompatibility(record, bundleDir, saveRoot) != null) return null;
 
             var bundled = LoadBundledPayload(bundleDir);
             string bundledVersion = ReadReleaseVersion(bundleDir);
@@ -251,7 +295,7 @@ namespace SoloStone
             try
             {
                 var current = InstallRecord.Load(root);
-                MacTransaction.ValidateBackup(current, backup);
+                MacTransaction.ValidateBackupForRestore(current, backup);
                 canRestore = true;
             }
             catch { }
@@ -266,8 +310,20 @@ namespace SoloStone
             };
         }
 
-        internal static (UpgradeSpaceKind Kind, long ExtraForRollback, long Shortfall) EvaluateStagingSpace(long required, long free, long backupBytes)
-            => ClientUpgrade.EvaluateSpace(required, free, 0, backupBytes);
+        // Free space on the volume that holds a folder; a missing folder counts from its nearest existing parent.
+        internal static Func<string, long> FreeBytes = path =>
+        {
+            string existing = path;
+            while (!string.IsNullOrEmpty(existing) && !Directory.Exists(existing))
+                existing = Path.GetDirectoryName(existing);
+            return new DriveInfo(existing ?? "/").AvailableFreeSpace;
+        };
+
+        // An APFS clone shares extents with what it was cloned from, so deleting the existing backup frees an amount
+        // that cannot be known in advance. Staging is planned on the free space that is there, never on bytes a
+        // deletion might return: nothing is credited, for the backup or for the active client.
+        internal static (UpgradeSpaceKind Kind, long ExtraForRollback, long Shortfall) EvaluateStagingSpace(long required, long free)
+            => ClientUpgrade.EvaluateSpace(required, free, 0, 0);
 
         public static ClientUpgradePlan PlanClientUpgrade(string root, string source, IBindingCheck binding = null)
         {
@@ -326,21 +382,16 @@ namespace SoloStone
 
                 long required = DirectorySize(canonicalSource) + 512L * 1024 * 1024;
                 long currentBytes = Directory.Exists(record.Client) ? DirectorySize(record.Client) : 0;
+                // Reported for the window only. Its bytes are not counted as space below.
                 var existingBackup = ClientUpgrade.LoadBackup(root);
                 long backupBytes = 0;
                 if (existingBackup != null) {
-                    MacTransaction.ValidateBackup(record, existingBackup);
+                    MacTransaction.ValidateBackupPath(record, existingBackup);
                     if (Directory.Exists(existingBackup.BackupPath)) backupBytes = DirectorySize(existingBackup.BackupPath);
                 }
-                long free = 0;
-                try
-                {
-                    string parent = Path.GetDirectoryName(record.Client) ?? root;
-                    free = new DriveInfo(Directory.Exists(parent) ? parent : "/").AvailableFreeSpace;
-                }
-                catch { }
+                long free = FreeBytes(record.Client);
 
-                var (kind, extra, shortfall) = EvaluateStagingSpace(required, free, backupBytes);
+                var (kind, extra, shortfall) = EvaluateStagingSpace(required, free);
                 plan.RequiredBytes = required;
                 plan.FreeBytes = free;
                 plan.CurrentClientBytes = currentBytes;
@@ -367,10 +418,13 @@ namespace SoloStone
             string bundleDir,
             Action<string> progress,
             CancellationToken cancel,
-            IBindingCheck binding = null)
+            IBindingCheck binding = null,
+            string saveRoot = null)
         {
             root = Safety.Canonical(root);
             progress ??= _ => { };
+            // First of all, before anything on disk is read for a decision or touched: a cancelled upgrade leaves everything as it was.
+            cancel.ThrowIfCancellationRequested();
             var plan = PlanClientUpgrade(root, source, binding);
             if (!plan.Ready)
                 throw new InvalidOperationException(plan.Problem ?? "That Hearthstone folder cannot be used.");
@@ -384,15 +438,26 @@ namespace SoloStone
             var facts = ClientFacts.Read(canonicalSource);
             var payload = LoadBundledPayload(bundleDir);
             string releaseVersion = ReadReleaseVersion(bundleDir);
+            // Before anything is mutated: an upgrade is never also a silent plugin downgrade. The bundle has to
+            // be able to serve the installed release and the player's saves, or the upgrade is refused outright.
+            string payloadProblem = CheckPayloadCompatibility(record, bundleDir, saveRoot);
+            if (payloadProblem != null)
+                throw new InvalidOperationException("The app bundle cannot update this installation: " + payloadProblem
+                    + " Nothing was changed.");
             string target = record.Client;
             string stage = InstallRecord.StageOf(target);
 
-            // Preflight only credits the verified backup, never the active client.
             MacTransaction.RequireAbsent(stage);
+            // Read again, because the plan's figure is from a moment ago. The existing rollback backup is retired only
+            // once the free space covers the stage on its own: a refused upgrade must never have cost that backup.
+            long free = FreeBytes(target);
+            if (free < plan.RequiredBytes)
+                throw new InvalidOperationException("Not enough free disk space to stage the replacement client (need about "
+                    + ClientUpgrade.Gb(plan.RequiredBytes - free) + " more). The previous rollback backup was kept.");
+            // Re-checked immediately before the rollback backup is retired: a cancel that arrived during the
+            // space read must never cost the backup.
+            cancel.ThrowIfCancellationRequested();
             DeleteClientBackup(root);
-            // APFS clones can share extents: logical backup bytes need not equal reclaimed bytes.
-            if (new DriveInfo(Path.GetDirectoryName(target)).AvailableFreeSpace < plan.RequiredBytes)
-                throw new InvalidOperationException("Not enough free disk space to stage the replacement client after removing the previous backup.");
             var backupRecord = new ClientBackupRecord {
                 Schema = ClientBackupRecord.CurrentSchema, InstallId = record.InstallId,
                 ClientVersion = record.ClientVersion, ReleaseVersion = record.ReleaseVersion,
@@ -460,7 +525,7 @@ namespace SoloStone
             }
         }
 
-        public static ClientRollbackResult RollbackClient(string root, string bundleDir)
+        public static ClientRollbackResult RollbackClient(string root, string bundleDir, string saveRoot = null)
         {
             root = Safety.Canonical(root);
             var record = InstallRecord.Load(root);
@@ -470,22 +535,36 @@ namespace SoloStone
             if (!InstallRecord.OwnsCopy(backup.BackupPath, record.InstallId))
                 throw new InvalidOperationException("The client backup does not match this SoloStone installation.");
 
-            MacTransaction.ValidateBackup(record, backup);
+            MacTransaction.ValidateBackupForRestore(record, backup);
             ClientIdentity.Verify(backup.BackupPath, backup.IdentityFiles);
             Hashes.Verify(backup.BackupPath, backup.Files);
             backup.Payload.Verify(backup.BackupPath);
+            // Before the transaction opens, so a refusal leaves no journal and touches neither copy.
+            MacTransaction.RequireComplete(backup.BackupPath, "The previous client copy is incomplete, so it was not restored.");
+            // A rollback must not end with an older plugin that refuses the player's saves: the bundle follows
+            // the restored copy forward inside the transaction itself. It is compared against the ORIGINAL
+            // installed release — never the backup's — and a bundle that cannot prove it may take over (no
+            // payload, missing or invalid VERSION.txt or release.json, an older release, an older save schema)
+            // is refused here, before the transaction opens, so a corrupt bundle or a downgrade never deletes
+            // the previous client or starts a rollback at all.
+            string payloadProblem = CheckPayloadCompatibility(record, bundleDir, saveRoot);
+            if (payloadProblem != null)
+                throw new InvalidOperationException("The app bundle cannot follow the restored copy: " + payloadProblem
+                    + " Rollback was refused; nothing was changed.");
+            var bundled = LoadBundledPayload(bundleDir);
+            string bundledVersion = BundledVersion(bundleDir);
             string replacedVersion = record.ClientVersion;
-            var transaction = MacTransaction.Begin(record, "rollback", backup);
+            // The bundle travels with the transaction (BundleDir): recovery applies and verifies it on the
+            // restored copy before the previous client is retired, so there is no crash window where the
+            // restored copy is live but its payload was never brought forward.
+            var transaction = MacTransaction.Begin(record, "rollback", backup, bundleDir);
             record.ClientVersion = backup.ClientVersion;
             record.MacSourceExecutableSha256 = backup.MacSourceExecutableSha256;
             record.Files = backup.Files;
             record.IdentityFiles = backup.IdentityFiles;
-            record.Payload = backup.Payload;
-            if (!string.IsNullOrEmpty(backup.ReleaseVersion)) record.ReleaseVersion = backup.ReleaseVersion;
+            record.Payload = bundled;
+            record.ReleaseVersion = bundledVersion;
             transaction.Commit(record);
-
-            // Ensure current bundled payload is synced into the restored copy.
-            SyncBundledPayloadIfNeeded(root, bundleDir);
 
             return new ClientRollbackResult
             {
@@ -498,35 +577,33 @@ namespace SoloStone
         public static long DeleteClientBackup(string root)
         {
             root = Safety.Canonical(root);
-            var backup = ClientUpgrade.LoadBackup(root);
-            if (backup == null) return 0;
+            // Read the record file directly, not through LoadBackup: that returns null for partial metadata
+            // (a null payload, no file hashes), and such a record — an interrupted write, a partial crash —
+            // must still be retirable, so uninstall and upgrades are never stuck on it.
+            string bp = ClientUpgrade.BackupRecordPath(root);
+            Safety.NoLinks(bp);
+            if (!File.Exists(bp)) return 0;
+            var backup = Json.Read<ClientBackupRecord>(bp);
             var record = InstallRecord.ReadRecord(root, "install.json");
-            MacTransaction.ValidateBackup(record, backup);
+            // Deletion needs only the record's own metadata: an empty shell a crash left after the marker was
+            // deleted, or partial metadata, must still be retirable so uninstall and upgrades are never stuck.
+            MacTransaction.ValidateBackupPath(record, backup);
             long bytes = backup.Bytes;
             if (!string.IsNullOrEmpty(backup.BackupPath) && Directory.Exists(backup.BackupPath))
                 MacTransaction.DeleteOwned(backup.BackupPath, record.InstallId);
-            string bp = ClientUpgrade.BackupRecordPath(root);
             if (File.Exists(bp)) File.Delete(bp);
             return bytes;
         }
 
         public static int Launch(string root, bool acceptWarning, Action<string> progress)
+            => RunGame(root, acceptWarning, progress, new LaunchHost());
+
+        // Admission, integrity and the handshake run for every start. A save switch restarts the game, and Battle.net may
+        // have been opened in the meantime: the next start is checked exactly like the first.
+        internal static int RunGame(string root, bool acceptWarning, Action<string> progress, LaunchHost host)
         {
             root = Safety.Canonical(root);
-            var record = InstallRecord.Load(root);
-
-            progress("Checking installation integrityâ€¦");
-            var facts = InstalledFacts(record);
-            var verdict = EvaluateInstalled(record, facts, null);
-            ClientIdentity.Verify(record.Client, record.IdentityFiles);
-            Hashes.Verify(record.Client, record.Files);
-            record.Payload.Verify(record.Client);
-            string verdictText = LaunchGate.Admit(root, verdict, facts, record.ReleaseVersion, acceptWarning,
-                () => new UpdateEngine(root, new MacUpdateHost()).BackupNow(record));
-
-            string profilePath = MacHost.WriteOfflineProfile(root);
-            string reports = Path.Combine(root, "reports");
-            Directory.CreateDirectory(reports);
+            progress ??= _ => { };
 
             string previousRun = null;
             string relaunchToken = null;
@@ -535,95 +612,190 @@ namespace SoloStone
 
             for (;;)
             {
-                string runId = Guid.NewGuid().ToString("D");
-                LaunchGrant.Write(reports, runId, verdictText, record.ClientVersion);
+                var record = InstallRecord.Load(root);
 
+                progress("Checking installation integrity…");
+                var facts = InstalledFacts(record);
+                var verdict = EvaluateInstalled(record, facts, host.Binding, host.IdleFailures());
+                ClientIdentity.Verify(record.Client, record.IdentityFiles);
+                Hashes.Verify(record.Client, record.Files);
+                record.Payload.Verify(record.Client);
+                // Accepted once per client and release: a restart for a save switch never makes a second backup.
+                var current = record;
+                string verdictText = LaunchGate.Admit(root, verdict, facts, record.ReleaseVersion, acceptWarning,
+                    () => host.BackupSaves(current));
+
+                string profilePath = MacHost.WriteOfflineProfile(root);
+                string reports = Path.Combine(root, "reports");
+                Safety.NoLinks(reports);
+                Directory.CreateDirectory(reports);
+
+                string runId = Guid.NewGuid().ToString("D");
                 string markerPath = Path.Combine(reports, "plugin-loaded.txt");
                 string boundPath = Path.Combine(reports, "save-bound.txt");
-                try { if (File.Exists(markerPath)) File.Delete(markerPath); } catch { }
-                Safety.NoLinks(boundPath);
-                if (File.Exists(boundPath)) File.Delete(boundPath);
-
-                var gameArgs = new List<string>
-                {
-                    "-launch",
-                    "-uid", ClientIdentity.GameUid,
-                    "-hs-installer-root", root,
-                    "-hs-native-ui-run", runId,
-                    "-logFile", Path.Combine(reports, "Player.log"),
-                };
-                if (previousRun != null && relaunchToken != null)
-                {
-                    gameArgs.Add("-hs-profile-previous-run");
-                    gameArgs.Add(previousRun);
-                    gameArgs.Add("-hs-profile-relaunch-token");
-                    gameArgs.Add(relaunchToken);
-                }
-
-                // Export DYLD_INSERT_LIBRARIES inside the sandboxed subshell because /usr/bin/sandbox-exec is SIP-protected.
-                var script = new StringBuilder();
-                script.Append("export DOORSTOP_ENABLED=1; ");
-                script.Append("export DOORSTOP_TARGET_ASSEMBLY=").Append(ShellQuote(Path.Combine(record.Client, "BepInEx", "core", "BepInEx.Preloader.dll"))).Append("; ");
-                script.Append("export DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE=").Append(ShellQuote(Path.Combine(record.Client, "BepInEx", "unstripped_corlib"))).Append("; ");
-                script.Append("export DYLD_LIBRARY_PATH=").Append(ShellQuote(record.Client)).Append("; ");
-                script.Append("export DYLD_INSERT_LIBRARIES=").Append(ShellQuote(Path.Combine(record.Client, "libdoorstop.dylib"))).Append("; ");
-                script.Append("exec ").Append(ShellQuote(Path.Combine(record.Client, "Hearthstone.app", "Contents", "MacOS", "Hearthstone")));
-                foreach (string a in gameArgs) script.Append(' ').Append(ShellQuote(a));
-
-                progress(previousRun == null ? "Starting SoloStoneâ€¦" : "Switching saveâ€¦");
+                string logPath = Path.Combine(reports, "Player.log");
+                // Read before the game starts, so a log left by the previous run never reads as progress.
+                var bootLog = ClientLogProgress.Baseline(logPath);
                 DateTime launchedUtc = DateTime.UtcNow;
-
-                var psi = new ProcessStartInfo("/usr/bin/sandbox-exec")
+                try
                 {
-                    UseShellExecute = false,
-                    WorkingDirectory = record.Client,
-                };
-                psi.ArgumentList.Add("-f");
-                psi.ArgumentList.Add(profilePath);
-                psi.ArgumentList.Add("/bin/bash");
-                psi.ArgumentList.Add("-c");
-                psi.ArgumentList.Add(script.ToString());
+                    RemoveMarkers(reports);
+                    LaunchGrant.Write(reports, runId, verdictText, record.ClientVersion);
 
-                using var proc = Process.Start(psi);
-                bool grantCleared = false;
-                bool saveBound = previousRun == null;
-                var confirmationClock = new Stopwatch();
-                while (!proc.HasExited)
-                {
-                    if (!grantCleared && File.Exists(markerPath))
+                    progress(previousRun == null ? "Starting SoloStone…" : "Switching save…");
+                    using IGameProcess game = host.Start(new GameStart
                     {
-                        try { LaunchGrant.Remove(reports); } catch { }
-                        grantCleared = true;
-                        confirmationClock.Start();
+                        Info = GameCommand(record, root, profilePath, runId, logPath, previousRun, relaunchToken),
+                        RunId = runId,
+                        SaveSwitch = previousRun != null,
+                    });
+
+                    // The whole handshake is supervised: any exception inside it, from a marker that cannot be
+                    // read to a grant that cannot be removed, still removes the grant and kills a game that was
+                    // never confirmed, so an exceptional exit never leaves one running unsupervised.
+                    bool confirmed = false;
+                    try
+                    {
+                        // Nothing confirms this launch before plugin-loaded.txt, so the wait is bounded from the moment the process exists.
+                        // An exit before it, exit 0 included, is a launch that never loaded SoloStone.
+                        if (!WaitMarker(game, markerPath, lines => PluginLoaded(lines, runId, host.Identity), Health.FirstStartSeconds,
+                            out bool timedOut, () => ClientCheckFile.Holding(reports, runId), bootLog, host.Clock))
+                        {
+                            // Read before any kill: a killed client reports a meaningless code.
+                            int? exitCode = game.HasExited ? game.ExitCode : (int?)null;
+                            if (!game.HasExited) { game.Kill(); game.WaitForExit(); }
+                            throw new InvalidOperationException(LaunchStop.Message(timedOut, exitCode, StoppedMessage));
+                        }
+                        LaunchGrant.Remove(reports);
                         progress("SoloStone is running.");
-                    }
-                    if (!saveBound) {
-                        saveBound = SaveBound(boundPath, runId, targetSlot, MacHost.SaveRoot);
-                        if (!saveBound && confirmationClock.Elapsed.TotalSeconds >= Health.FirstStartSeconds) {
-                            proc.Kill(); proc.WaitForExit();
-                            LaunchGrant.Remove(reports);
+
+                        // A save switch's successor must bind the selected save before it is left alone.
+                        if (previousRun != null && !WaitMarker(game, boundPath, lines => SaveBoundLines(lines, runId, targetSlot, host.SaveRoot),
+                            Health.FirstStartSeconds, out _, null, null, host.Clock))
+                        {
+                            if (!game.HasExited) { game.Kill(); game.WaitForExit(); }
                             throw new InvalidOperationException("The selected save was not confirmed. SoloStone was stopped; saves were preserved.");
                         }
+                        confirmed = true;
                     }
-                    Thread.Sleep(250);
+                    finally
+                    {
+                        // Every handshake exit, exceptional or not: the grant never outlives the launch it
+                        // admitted, and a game that was never confirmed is stopped before the launcher turns away.
+                        try { LaunchGrant.Remove(reports); } catch { }
+                        if (!confirmed && !game.HasExited)
+                        {
+                            try { game.Kill(); game.WaitForExit(); } catch { }
+                        }
+                    }
+
+                    game.WaitForExit();
+                    relaunchToken = ReadSaveSwitch(game.ExitCode, host.SaveRoot, runId, launchedUtc, out targetSlot);
+                    if (relaunchToken != null)
+                    {
+                        if (!usedTokens.Add(relaunchToken))
+                            throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
+                        previousRun = runId;
+                        // The successor plugin consumes the request after binding the selected save.
+                        continue;
+                    }
+                    return game.ExitCode;
                 }
-
-                try { LaunchGrant.Remove(reports); } catch { }
-
-                if (!saveBound && !SaveBound(boundPath, runId, targetSlot, MacHost.SaveRoot))
-                    throw new InvalidOperationException("The selected save was not confirmed; saves were preserved.");
-                relaunchToken = ReadSaveSwitch(proc.ExitCode, MacHost.SaveRoot, runId, launchedUtc, out targetSlot);
-                if (relaunchToken != null)
+                finally
                 {
-                    if (!usedTokens.Add(relaunchToken))
-                        throw new InvalidOperationException("A save-switch token was reused. Start SoloStone again.");
-                    previousRun = runId;
-                    // The successor plugin consumes the request after binding the selected save.
-                    continue;
+                    // Every return and every failure: a grant never outlives the launch it admitted.
+                    try { LaunchGrant.Remove(reports); } catch { }
                 }
-
-                return proc.ExitCode;
             }
+        }
+
+        // A marker left by an earlier run must never confirm this one. Unlike the grant, which the finally block removes,
+        // a marker that cannot be removed stops the launch here, before any game starts.
+        internal static void RemoveMarkers(string reports)
+        {
+            foreach (string name in new[] { "plugin-loaded.txt", "save-bound.txt", "save-bound.txt.tmp" })
+            {
+                string path = Path.Combine(reports, name);
+                Safety.NoLinks(path);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            // The plugin's marker side files carry a unique name per write; a crash mid-write can still leave one behind.
+            // Only that exact shape is ours (MarkerTemps), so cleanup never deletes a file it does not own.
+            MarkerTemps.RemoveStale(reports);
+        }
+
+        // plugin/OfflineProbe.cs writes the run ID, the user it runs as, and a timestamp. The first two lines name this
+        // launch; any other file, whatever wrote it, is not a confirmation.
+        internal static bool PluginLoaded(string[] lines, string runId, string userName)
+            => lines != null && lines.Length >= 2 && lines[0] == runId && lines[1] == userName;
+
+        // One bounded wait for a plugin marker, on LaunchWait: the plain deadline, extended while the plugin's own check
+        // still holds and, where a boot log is given, while the client's log still advances. The process and the clock
+        // are the caller's, so the handshake runs on a fake process in virtual time.
+        static bool WaitMarker(IGameProcess game, string path, Func<string[], bool> validate, int seconds, out bool timedOut,
+            Func<bool> holding, ClientLogProgress log, ILaunchClock clock)
+        {
+            Func<LaunchWait.Poll> poll = () =>
+            {
+                if (game.HasExited) return LaunchWait.Poll.Exited;
+                Safety.NoLinks(path);
+                if (File.Exists(path))
+                {
+                    if (new FileInfo(path).Length > 8192) return LaunchWait.Poll.Bad;
+                    try { if (validate(File.ReadAllLines(path))) return LaunchWait.Poll.Ready; }
+                    catch (IOException) { }
+                }
+                return LaunchWait.Poll.Waiting;
+            };
+            // Monotonic time (the clock's Stopwatch), never the wall clock: a system clock jump cannot shorten or extend the wait.
+            return LaunchWait.Wait(poll, holding, log != null ? log.Advanced : (Func<bool>)null, seconds, Health.ChecksWaitSeconds, Health.SlowStartSeconds,
+                Health.SlowQuietSeconds, clock.Elapsed, clock.Sleep, out timedOut);
+        }
+
+        // An exit before the plugin confirmed. The code is the game's own; a save switch (46) cannot reach here, because it needs the plugin.
+        static string StoppedMessage(int code) => "The game stopped before SoloStone loaded (exit " + code + "). Your installation and saves were kept.";
+
+        // sandbox-exec -f <profile> /bin/bash -c <script>: the game with its doorstop and BepInEx environment.
+        static ProcessStartInfo GameCommand(InstallRecord record, string root, string profilePath, string runId, string logPath,
+            string previousRun, string relaunchToken)
+        {
+            var gameArgs = new List<string>
+            {
+                "-launch",
+                "-uid", ClientIdentity.GameUid,
+                "-hs-installer-root", root,
+                "-hs-native-ui-run", runId,
+                "-logFile", logPath,
+            };
+            if (previousRun != null && relaunchToken != null)
+            {
+                gameArgs.Add("-hs-profile-previous-run");
+                gameArgs.Add(previousRun);
+                gameArgs.Add("-hs-profile-relaunch-token");
+                gameArgs.Add(relaunchToken);
+            }
+
+            // Export DYLD_INSERT_LIBRARIES inside the sandboxed subshell because /usr/bin/sandbox-exec is SIP-protected.
+            var script = new StringBuilder();
+            script.Append("export DOORSTOP_ENABLED=1; ");
+            script.Append("export DOORSTOP_TARGET_ASSEMBLY=").Append(ShellQuote(Path.Combine(record.Client, "BepInEx", "core", "BepInEx.Preloader.dll"))).Append("; ");
+            script.Append("export DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE=").Append(ShellQuote(Path.Combine(record.Client, "BepInEx", "unstripped_corlib"))).Append("; ");
+            script.Append("export DYLD_LIBRARY_PATH=").Append(ShellQuote(record.Client)).Append("; ");
+            script.Append("export DYLD_INSERT_LIBRARIES=").Append(ShellQuote(Path.Combine(record.Client, "libdoorstop.dylib"))).Append("; ");
+            script.Append("exec ").Append(ShellQuote(Path.Combine(record.Client, "Hearthstone.app", "Contents", "MacOS", "Hearthstone")));
+            foreach (string a in gameArgs) script.Append(' ').Append(ShellQuote(a));
+
+            var psi = new ProcessStartInfo("/usr/bin/sandbox-exec")
+            {
+                UseShellExecute = false,
+                WorkingDirectory = record.Client,
+            };
+            psi.ArgumentList.Add("-f");
+            psi.ArgumentList.Add(profilePath);
+            psi.ArgumentList.Add("/bin/bash");
+            psi.ArgumentList.Add("-c");
+            psi.ArgumentList.Add(script.ToString());
+            return psi;
         }
 
         internal static string ReadSaveSwitch(int exitCode, string saveRoot, string run, DateTime started, out string slot)
@@ -633,16 +805,20 @@ namespace SoloStone
                 ? Relaunch.Read(Path.Combine(saveRoot, "profile-switch.xml"), run, started, out slot) : null;
         }
 
+        // The plugin's save-bound marker names this run, the selected slot and the profile it bound (ProfileStartupStatus.WriteBound).
+        internal static bool SaveBoundLines(string[] lines, string run, string slot, string saveRoot)
+        {
+            string profile = slot == "legacy" ? Path.Combine(saveRoot, "profile.xml") : Path.Combine(saveRoot, "profiles", slot, "profile.xml");
+            return lines != null && lines.Contains("schema=1") && lines.Contains("runId=" + run) && lines.Contains("slotId=" + slot)
+                && lines.Any(line => Safety.Same(line, "profilePath=" + profile));
+        }
+
         internal static bool SaveBound(string path, string run, string slot, string saveRoot)
         {
             Safety.NoLinks(path);
             if (!File.Exists(path) || new FileInfo(path).Length > 8192) return false;
-            try {
-                var lines = File.ReadAllLines(path);
-                string profile = slot == "legacy" ? Path.Combine(saveRoot, "profile.xml") : Path.Combine(saveRoot, "profiles", slot, "profile.xml");
-                return lines.Contains("schema=1") && lines.Contains("runId=" + run) && lines.Contains("slotId=" + slot)
-                    && lines.Any(line => Safety.Same(line, "profilePath=" + profile));
-            } catch (IOException) { return false; }
+            try { return SaveBoundLines(File.ReadAllLines(path), run, slot, saveRoot); }
+            catch (IOException) { return false; }
         }
 
         const string OuterExecutable = "Hearthstone.app/Contents/MacOS/Hearthstone";
@@ -660,36 +836,109 @@ namespace SoloStone
         }
 
         public static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding = null)
-            => EvaluateInstalled(record, InstalledFacts(record), binding);
+            => EvaluateInstalled(record, InstalledFacts(record), binding, MacHost.IdleFailures());
 
-        static Verdict EvaluateInstalled(InstallRecord record, ClientFacts facts, IBindingCheck binding)
+        static Verdict EvaluateInstalled(InstallRecord record, ClientFacts facts, IBindingCheck binding, string[] idle)
         {
             var tested = TestedClient.Compiled();
             var manifest = new ManifestStore(record.Root, UpdateConfig.Compiled()).Current();
-            return ClientGate.Evaluate(facts, tested, manifest, binding ?? new ReleaseBindingCheck(), MacHost.IdleFailures());
+            return ClientGate.Evaluate(facts, tested, manifest, binding ?? new ReleaseBindingCheck(), idle);
         }
 
-        public static void Uninstall(string root, bool deleteSaves)
+        public static void Uninstall(string root, bool deleteSaves, string saveRoot = null)
         {
             root = Safety.Canonical(root);
-            DeleteClientBackup(root);
             string installPath = Path.Combine(root, "install.json");
-            if (File.Exists(installPath))
+            // Launcher state and backups belong to an installation only: an arbitrary folder passed as --root
+            // must never lose its state, offline profile or backups. Refuse exactly as the Windows installer does.
+            if (!File.Exists(installPath))
+                throw new InvalidOperationException("SoloStone is not installed here.");
+            DeleteClientBackup(root);
+            // The record's paths, without the ownership check that needs the copy.
+            var written = InstallRecord.ReadRecord(root, "install.json");
+            if (Directory.Exists(written.Client) && Directory.EnumerateFileSystemEntries(written.Client).Any())
             {
-                var record = InstallRecord.Load(root);
-                if (Directory.Exists(record.Client))
-                    MacTransaction.DeleteOwned(record.Client, record.InstallId);
-                File.Delete(installPath);
+                // A copy with files in it is deleted only as the owned copy this installation made.
+                MacTransaction.DeleteOwned(InstallRecord.Load(root).Client, written.InstallId);
             }
+            else if (Directory.Exists(written.Client))
+            {
+                // A crash between deleting the copy and its record leaves an empty shell: nothing is left to verify or keep.
+                Safety.NoLinks(written.Client);
+                Directory.Delete(written.Client);
+            }
+            File.Delete(installPath);
+            // From here on the record was present and valid, so the rest belongs to this installation.
+            FsOps.DeleteTree(Path.Combine(root, "state"));
             string sb = Path.Combine(root, "offline.sb");
             if (File.Exists(sb)) File.Delete(sb);
 
-            MacHost.RemoveSoloStoneTraces();
+            RemoveTraces();
 
-            if (deleteSaves && Directory.Exists(MacHost.SaveRoot))
-                FsOps.DeleteTree(MacHost.SaveRoot);
+            // Explicit choice only. The backups hold the same progress as the saves, so they go too.
+            if (deleteSaves)
+                Installer.DeleteSaves(root, saveRoot ?? MacHost.SaveRoot);
         }
 
+        // The game's own settings and logs in the user's Library. Tests replace it, so they never touch the real ones.
+        internal static Action RemoveTraces = MacHost.RemoveSoloStoneTraces;
+
         static string ShellQuote(string s) => "'" + s.Replace("'", "'\\''") + "'";
+    }
+
+    // What the launch handshake needs from the game process. Production wraps Process; the tests answer from a script.
+    internal interface IGameProcess : IDisposable
+    {
+        bool HasExited { get; }
+        int ExitCode { get; }
+        void Kill();
+        void WaitForExit();
+    }
+
+    internal sealed class GameProcess : IGameProcess
+    {
+        readonly Process process;
+        internal GameProcess(Process process) { this.process = process; }
+        public bool HasExited => process.HasExited;
+        public int ExitCode => process.ExitCode;
+        public void Kill() => process.Kill();
+        public void WaitForExit() => process.WaitForExit();
+        public void Dispose() => process.Dispose();
+    }
+
+    // Monotonic time and the poll sleep of the handshake. Production sleeps for real; the tests advance a virtual clock.
+    internal interface ILaunchClock
+    {
+        long Elapsed();
+        void Sleep(int milliseconds);
+    }
+
+    internal sealed class LaunchClock : ILaunchClock
+    {
+        readonly Stopwatch watch = Stopwatch.StartNew();
+        public long Elapsed() => watch.ElapsedMilliseconds;
+        public void Sleep(int milliseconds) => Thread.Sleep(milliseconds);
+    }
+
+    // One start of the game, as the handshake sees it: the command, and the run whose markers the plugin will write.
+    internal sealed class GameStart
+    {
+        internal ProcessStartInfo Info;
+        internal string RunId;
+        internal bool SaveSwitch;
+    }
+
+    // What a launch takes from the machine. Production is the real game process, clock, process list and save root; the
+    // tests run the same loop on a fake process and a virtual clock.
+    internal sealed class LaunchHost
+    {
+        internal Func<string[]> IdleFailures = MacHost.IdleFailures;
+        internal IBindingCheck Binding = new ReleaseBindingCheck();
+        internal string SaveRoot = MacHost.SaveRoot;
+        // The second line of plugin-loaded.txt: the user the game runs as.
+        internal string Identity = Environment.UserName;
+        internal Func<InstallRecord, string> BackupSaves = record => new UpdateEngine(record.Root, new MacUpdateHost()).BackupNow(record);
+        internal Func<GameStart, IGameProcess> Start = start => new GameProcess(Process.Start(start.Info));
+        internal ILaunchClock Clock = new LaunchClock();
     }
 }
