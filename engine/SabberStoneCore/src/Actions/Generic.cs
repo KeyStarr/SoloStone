@@ -47,9 +47,7 @@ namespace SabberStoneCore.Actions
                 if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
                     amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
             }
-            return target is Character character && waveArtificers.HasValue
-                ? character.TakeDamage(source, amount, false, false, waveArtificers)
-                : target.TakeDamage(source, amount);
+            return target.TakeDamage(source, amount, waveArtificers: waveArtificers);
         }
 
 		public static Func<Controller, int, bool> AddTempMana
