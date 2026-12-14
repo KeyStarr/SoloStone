@@ -705,6 +705,8 @@ class BuildMacos(unittest.TestCase):
             ('distinct minisign key IDs', make_args(signing_key=same_id_key)),
             ('need each other', make_args(signing_key='')),
             ('--repo', make_args(repo='')),
+            ('--repo', make_args(repo='owner/repo..name')),
+            ('--repo', make_args(repo='not-a-repo')),
             ('--seq-floor', make_args(seq_floor=-1)),
             ('--staged-app', make_args(staged_app='/tmp/staged.app')),
             ('--skip-launcher-build', make_args(skip_launcher_build=True)),

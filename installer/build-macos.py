@@ -66,11 +66,16 @@ def decode_minisign_public_key(label: str, key: str) -> bytes:
     return raw
 
 
+REPO_SHAPE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+
+
 def validate_release_args(args):
     """Refuse a bad release build before anything runs: the version must be valid SemVer, the keys valid minisign
     Ed25519 public keys with distinct key IDs, and the output folder outside the checkout."""
     if not valid_semver(args.version):
         raise RuntimeError(f"--version must be a valid SemVer version: {args.version!r}")
+    if args.repo and (not REPO_SHAPE.fullmatch(args.repo) or ".." in args.repo):
+        raise RuntimeError(f"--repo must be owner/name without '..': {args.repo!r}")
     root_raw = decode_minisign_public_key("--root-key", args.root_key) if args.root_key else None
     sign_raw = decode_minisign_public_key("--signing-key", args.signing_key) if args.signing_key else None
     if (args.root_key or args.signing_key) and (
