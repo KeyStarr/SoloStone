@@ -5,7 +5,7 @@ You only need it to try custom plugins. For ordinary play, choose [offline prote
 
 ## Before you start
 
-- Use a launcher build that supports `--modded`. Version 0.6.0 does not include this option.
+- Requires SoloStone 0.7.0 or newer.
 - Allow space for another Hearthstone installation on the drive containing `%LOCALAPPDATA%`.
   The location is fixed at `%LOCALAPPDATA%\SoloStoneMods`.
 - This copy has its own `saves` folder. It does not import your normal progress or update automatically.

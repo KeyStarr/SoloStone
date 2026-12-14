@@ -166,6 +166,8 @@ python3 installer/build-macos.py \
     --dmg
 ```
 
+For release builds with signed update verification enabled, also pass `--root-key RW... --signing-key RW... --seq-floor <N>` alongside `--repo`.
+
 What it does:
 - Fetches and SHA-256-verifies every file in `installer/loader-inputs.macos.json` (pass `--loader-cache <dir>` to reuse
   downloaded archives).

@@ -50,10 +50,78 @@ def run(cmd, cwd=ROOT):
 
 def git_revision() -> str:
     try:
-        out = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=str(ROOT))
+        out = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(ROOT))
         return out.decode("ascii").strip()
     except Exception:
         return "unknown"
+
+
+def validate_release_args(args):
+    """Refuse a bad release build before anything runs: the version must be valid SemVer, the keys minisign public
+    keys, and the output folder outside the checkout. Returns the resolved output folder."""
+    if not valid_semver(args.version):
+        raise RuntimeError(f"--version must be a valid SemVer version: {args.version!r}")
+    for name, key in (("--root-key", args.root_key), ("--signing-key", args.signing_key)):
+        if not stage.KEY_SHAPE.match(key):
+            raise RuntimeError(f"{name} must be a minisign public key (RW...). Never pass a private key.")
+    if (args.root_key or args.signing_key) and (
+            not args.root_key or not args.signing_key or args.root_key == args.signing_key or not args.repo):
+        raise RuntimeError(
+            "--root-key and --signing-key need each other, must differ, and need --repo for SOURCE.txt"
+        )
+    if args.seq_floor < 0:
+        raise RuntimeError(f"--seq-floor must be >= 0: {args.seq_floor}")
+    try:
+        return stage.outside_checkout(args.out)
+    except SystemExit as error:
+        raise RuntimeError(f"--out must be outside the checkout: {args.out}") from error
+
+
+def plugin_build_command(dotnet, refs: Path, artifacts_path: Path):
+    """dotnet build for the release plugin, with every intermediate under --artifacts-path (outside ROOT), so the
+    git work tree stays 100% clean (release_build.py stage requires that)."""
+    return [
+        dotnet, "build", ROOT / "plugin" / "OfflineProbe.csproj",
+        "-c", "Debug",
+        "-p:EngineSource=true",
+        "-p:Installer=true",
+        "-p:MacClient=true",
+        f"-p:GameReferences={refs / 'game'}",
+        f"-p:BepInExReferences={refs / 'bepinex'}",
+        "-p:NuGetAudit=false",
+        "--artifacts-path", artifacts_path,
+        *stage.no_machine_paths(),
+    ]
+
+
+def launcher_publish_command(dotnet, rid, out_dir, root_key, signing_key, repo, seq_floor):
+    """dotnet publish for the macOS launcher with the update keys compiled in. Every intermediate goes under
+    out_dir/.launcher-build (dotnet publish takes no --no-incremental: wiping .launcher-build and .launcher-publish
+    before each run is what stops a variant reusing another's compiled values)."""
+    return [
+        dotnet, "publish",
+        INSTALLER / "SoloStone.Launcher.Mac" / "SoloStone.Launcher.Mac.csproj",
+        "-c", "Release",
+        "-r", rid,
+        "--self-contained", "true",
+        "-p:NuGetAudit=false",
+        f"-p:SoloStoneRootKey={root_key}",
+        f"-p:SoloStoneSigningKey={signing_key}",
+        f"-p:SoloStoneRepo={repo}",
+        f"-p:SoloStoneSeqFloor={seq_floor}",
+        "--artifacts-path", out_dir / ".launcher-build",
+        *stage.no_machine_paths(),
+        "-o", out_dir / ".launcher-publish",
+    ]
+
+
+def check_launcher_no_hooks(launcher_dll: Path):
+    if not launcher_dll.is_file():
+        raise RuntimeError(f"Published launcher has no managed DLL: {launcher_dll}")
+    found = stage.has_hook_traces(launcher_dll)
+    if found:
+        raise RuntimeError(f"Release launcher {launcher_dll.name} contains test-hook traces: {', '.join(found)}")
+    print(f"hook scan ok: {launcher_dll.name} has zero test-hook markers")
 
 
 def build_icns_from_ico(ico_path: Path, icns_path: Path):
@@ -405,9 +473,12 @@ def package_dmg(app_dir: Path, out_dir: Path, version: str, rid: str) -> Path:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="Output folder where SoloStone.app (and .dmg) will be created")
-    parser.add_argument("--version", default="0.6.0", help="SoloStone release version")
+    parser.add_argument("--version", default="0.7.0", help="SoloStone release version")
     parser.add_argument("--rid", default="osx-arm64", choices=("osx-arm64", "osx-x64"))
     parser.add_argument("--repo", default="", help="GitHub owner/name written into SOURCE.txt")
+    parser.add_argument("--root-key", default="", help="minisign public key (RW...) the launcher checks updates with")
+    parser.add_argument("--signing-key", default="", help="minisign public key (RW...) update signatures are checked against")
+    parser.add_argument("--seq-floor", type=int, default=0, help="lowest manifest seq the launcher accepts")
     parser.add_argument("--dotnet", default="dotnet")
     parser.add_argument("--references", default=str(ROOT / "references"), help="Folder containing game/ and bepinex/")
     parser.add_argument("--loader-cache", default=None, help="Optional cache dir for loader_inputs.py")
@@ -421,7 +492,7 @@ def main():
     parser.add_argument("--keychain", default=None, help="Optional macOS keychain path containing --sign-identity")
     args = parser.parse_args()
 
-    out_dir = Path(args.out).resolve()
+    out_dir = validate_release_args(args)
     out_dir.mkdir(parents=True, exist_ok=True)
     app_dir = out_dir / "SoloStone.app"
 
@@ -464,21 +535,20 @@ def main():
                 shutil.copy2(item, dst)
 
         # 2. Build release plugin (SoloStone.Plugin.dll + SabberStoneCore.dll)
+        plugin_artifacts = out_dir / ".plugin-build"
         if not args.skip_plugin_build:
-            run([
-                args.dotnet, "build", ROOT / "plugin" / "OfflineProbe.csproj",
-                "-c", "Debug",
-                "-p:EngineSource=true",
-                "-p:Installer=true",
-                "-p:MacClient=true",
-                f"-p:GameReferences={refs / 'game'}",
-                f"-p:BepInExReferences={refs / 'bepinex'}",
-                "-p:NuGetAudit=false",
-                *stage.no_machine_paths(),
-            ])
+            if plugin_artifacts.exists():
+                shutil.rmtree(plugin_artifacts)
+            run(plugin_build_command(args.dotnet, refs, plugin_artifacts))
+            plugins = list((plugin_artifacts / "bin" / "OfflineProbe").rglob("SoloStone.Plugin.dll"))
+            if len(plugins) != 1:
+                raise RuntimeError(f"Expected exactly one macOS installer plugin build, found {len(plugins)}")
+            plugin_dll = plugins[0]
+            plugin_out = plugin_dll.parent
+        else:
+            plugin_out = ROOT / "plugin" / "bin" / "Debug" / "net48"
+            plugin_dll = plugin_out / "SoloStone.Plugin.dll"
 
-        plugin_out = ROOT / "plugin" / "bin" / "Debug" / "net48"
-        plugin_dll = plugin_out / "SoloStone.Plugin.dll"
         check_plugin_no_hooks(plugin_dll)
 
         plugins_dst = payload_dir / "BepInEx" / "plugins"
@@ -486,6 +556,8 @@ def main():
         shutil.copy2(plugin_dll, plugins_dst / "SoloStone.Plugin.dll")
         shutil.copy2(plugin_out / "SabberStoneCore.dll", plugins_dst / "SabberStoneCore.dll")
         shutil.copy2(ROOT / "client.config", payload_dir / "client.config")
+        if not args.skip_plugin_build:
+            shutil.rmtree(plugin_artifacts, ignore_errors=True)
 
         if args.client_reference:
             check_no_client_files(payload_dir, Path(args.client_reference))
@@ -518,22 +590,25 @@ def main():
         verify_staged_payload(payload_dir)
 
         # 4. Publish macOS Avalonia launcher (strip .pdb debug symbols)
+        launcher_artifacts = out_dir / ".launcher-build"
+        launcher_temp_publish = None
         if args.skip_launcher_build and args.published_launcher:
             launcher_src = Path(args.published_launcher).resolve()
         else:
             launcher_src = out_dir / ".launcher-publish"
-            if launcher_src.exists():
-                shutil.rmtree(launcher_src)
-            run([
-                args.dotnet, "publish",
-                INSTALLER / "SoloStone.Launcher.Mac" / "SoloStone.Launcher.Mac.csproj",
-                "-c", "Release",
-                "-r", args.rid,
-                "--self-contained", "true",
-                "-p:NuGetAudit=false",
-                *stage.no_machine_paths(),
-                "-o", launcher_src,
-            ])
+            launcher_temp_publish = launcher_src
+            for tmp_dir in (launcher_artifacts, launcher_src):
+                if tmp_dir.exists():
+                    shutil.rmtree(tmp_dir)
+            run(launcher_publish_command(
+                args.dotnet,
+                args.rid,
+                out_dir,
+                args.root_key,
+                args.signing_key,
+                args.repo,
+                args.seq_floor,
+            ))
 
         for item in launcher_src.iterdir():
             if item.is_file() and item.suffix.lower() == ".pdb":
@@ -543,6 +618,10 @@ def main():
                 shutil.copytree(item, dst)
             else:
                 shutil.copy2(item, dst)
+        check_launcher_no_hooks(macos_dir / "SoloStone.dll")
+        shutil.rmtree(launcher_artifacts, ignore_errors=True)
+        if launcher_temp_publish is not None:
+            shutil.rmtree(launcher_temp_publish, ignore_errors=True)
 
         # 5. Bundle Info.plist, SoloStone.icns, SOURCE.txt, and legal files
         write_info_plist(app_dir, args.version)

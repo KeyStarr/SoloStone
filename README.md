@@ -32,13 +32,18 @@ You need Windows 10 or 11 (64-bit), Hearthstone installed through Battle.net, an
 2. Download **`SoloStone-Setup-<version>.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
 3. Run it. Windows shows a blue **"Windows protected your PC"** page, because the installer has no paid code-signing
    certificate. Click **More info**, then **Run anyway**.
-4. Follow the setup wizard. Version 0.6.0 uses Windows Firewall. If setup offers a [choice of offline protection](docs/INSTALL.md#choose-offline-protection), you can also select AppContainer (Beta).
+4. Follow the setup wizard and choose Windows Firewall (default) or AppContainer (Beta) for [offline protection](docs/INSTALL.md#choose-offline-protection).
 5. Start **SoloStone** from the desktop or Start menu shortcut and press **Play**.
 
 Something went wrong? Tell us on [Discord](https://discord.gg/e45QgKHmC2). The full guide is in [INSTALL.md](docs/INSTALL.md).
 
 **On Linux?** The game runs under Wine, started by a native Linux launcher that cuts the copy off from the network.
 Download **`SoloStone-linux-<version>.tar.gz`** and follow [LINUX.md](docs/LINUX.md).
+
+**On macOS?** Download **`SoloStone-<version>-macos-arm64.dmg`** (Apple Silicon) or **`SoloStone-<version>-macos-x64.dmg`**
+(Intel) from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest), drag `SoloStone.app` to
+Applications, and clear Gatekeeper quarantine for the unsigned build with
+`xattr -dr com.apple.quarantine /Applications/SoloStone.app`. See [BUILDING.md](docs/BUILDING.md#7-build-for-macos-solostoneapp-and-dmg) for details.
 
 ## What it is
 

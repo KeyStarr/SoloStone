@@ -7,10 +7,6 @@
 
 SoloStone is an unofficial offline single-player mod for Hearthstone®. It requires your own legally obtained Hearthstone client. Not affiliated with, endorsed by, or sponsored by Blizzard Entertainment. Hearthstone is a trademark or registered trademark of Blizzard Entertainment, Inc.
 
-This guide covers the launcher in this branch. **Using 0.6.0?** That release uses Windows Firewall and has no
-protection switch. Follow the [0.6.0 installation guide](https://github.com/KeyStarr/SoloStone/blob/v0.6.0/docs/INSTALL.md)
-for the buttons and prompts in that version.
-
 ## What SoloStone does to your PC
 
 SoloStone makes a separate copy of the Hearthstone you already have, adds its own files to the copy, and keeps it
