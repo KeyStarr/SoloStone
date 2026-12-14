@@ -187,8 +187,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 || victim.Zone != c.Opponent.BoardZone || victim.IsDead)
                 return;
 
-            // Capture physical neighbours before each death shifts the board. Dormant bodies
-            // and Locations occupy slots and stop the chain.
             // The installed stream has separate start, retarget and stop effects.
             void Stream(int index)
             {
@@ -204,7 +202,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     .Select(m => (Minion: m, Direction: m.ZonePosition - position)).ToArray();
                 using (game.History ? game.PowerHistory.CardSubSpell("BT_230", source.Id, new[] { victim.Id }, 1) : null)
                     Generic.DamageCharFunc((IPlayable)source, victim, 3, false);
-                game.DeathProcessingAndAuraUpdate();
                 if (OnEnemyBoard(c.Opponent, victim)) break;
                 var candidates = neighbours.Where(n => OnEnemyBoard(c.Opponent, n.Minion)).ToArray();
                 if (candidates.Length == 0) break;
@@ -214,6 +211,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 direction = next.Direction;
             }
             Stream(2);
+            // Lethal hits leave the victims in their slots until the stream stops.
+            // Resolve their deaths and Deathrattles together, after the last hit.
+            game.DeathProcessingAndAuraUpdate();
         }
 
         // A minion is still a living board presence on the enemy side only while it is on the opponent's board and not dead.

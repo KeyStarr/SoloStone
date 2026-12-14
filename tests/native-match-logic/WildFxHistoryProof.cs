@@ -195,6 +195,10 @@ internal static class WildFxHistoryProof
         var power = Power(game, source.Id);
         var stream = power.OfType<PowerHistoryCardSubSpell>().ToArray();
         Check(stream.Select(s => s.EffectIndex).SequenceEqual(new[] { 0, 1, 1, 1, 2 }), "one stream with three hits");
+        int stop = power.FindIndex(power.IndexOf(stream.Last()), row => row is PowerHistorySubSpellEnd);
+        var deaths = power.OfType<PowerHistoryBlockStart>().Where(b => b.BlockType == BlockType.DEATHS).ToArray();
+        Check(stop >= 0 && deaths.Length == 1 && power.IndexOf(deaths[0]) > stop,
+            "both lethal hits wait for one death batch after the stream ends");
         for (int i = 0; i < victims.Length; i++)
         {
             var hit = stream[i + 1];
