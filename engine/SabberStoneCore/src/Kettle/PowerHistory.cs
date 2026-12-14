@@ -601,12 +601,9 @@ namespace SabberStoneCore.Kettle
                 if (!generated.Game.IdEntityDic.TryGetValue(block.Source, out var entity)) return false;
                 source = entity.Card.Id;
             }
-            // Prime Deathrattles supply their own SpawnToDeckSpell. Keep the deck
-            // creation directly in the trigger so the client can attach it.
+            // Keep deck creation inside the trigger when it has its own spawn effect.
             if (block.BlockType == BlockType.TRIGGER && block.TriggerKeyword == (int)GameTag.DEATHRATTLE)
-                return (source is "BT_019" or "BT_028" or "BT_109" or "BT_123"
-                    or "BT_136" or "BT_197" or "BT_210" or "BT_309" or "BT_713")
-                    && generated.Card.IsSameCardAs(Cards.FromId(source + "t"));
+                return CardSets.Client.WildModules.HasDeckSpawnDeathrattle(source, generated.Card);
             return block.BlockType == BlockType.POWER && IsDeckSpawnPlaySpell(source);
         }
 

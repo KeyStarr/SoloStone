@@ -10,6 +10,12 @@ namespace SabberStoneCore.CardSets.Client
     /// </summary>
     internal static class WildModules
     {
+        // These Prime Deathrattles supply their own SpawnToDeckSpell for the matching token.
+        internal static bool HasDeckSpawnDeathrattle(string source, Card generated) =>
+            (source is "BT_019" or "BT_028" or "BT_109" or "BT_123"
+                or "BT_136" or "BT_197" or "BT_210" or "BT_309" or "BT_713")
+            && generated.IsSameCardAs(Cards.FromId(source + "t"));
+
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             register(Sets.ZephrysTheGreat.DbfId, "ULD_003", Sets.ZephrysTheGreat.Configure);
