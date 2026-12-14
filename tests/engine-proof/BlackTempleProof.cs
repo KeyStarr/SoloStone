@@ -18,6 +18,7 @@ internal static class BlackTempleProof
         BtRogueProof.Run();
         BtShamanProof.Run();
         BtWarlockProof.Run();
+        BtWarriorProof.Run();
         Console.WriteLine("PASS Black Temple & DHI Wild Wave 7 proofs");
     }
 

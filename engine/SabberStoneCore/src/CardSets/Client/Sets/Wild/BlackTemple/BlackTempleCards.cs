@@ -32,8 +32,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             BtRogueCards.Apply(Register);
             BtShamanCards.Apply(Register);
             BtWarlockCards.Apply(Register);
+            BtWarriorCards.Apply(Register);
             // Remaining per-class modules will be wired here as phases land:
-            // BtWarriorCards.Apply(Register);
             // BtNeutralCards.Apply(Register);
         }
 
