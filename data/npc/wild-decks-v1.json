@@ -5600,6 +5600,182 @@
      "count": 1
     }
    ]
+  },
+  {
+   "id": "npc-wild-bomb-warrior",
+   "version": 1,
+   "name": "Bomb Warrior",
+   "hero": "HERO_01",
+   "class": "WARRIOR",
+   "origin": "recipe:wild-bomb-warrior",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "control",
+    "powerTier": 1,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "bronze",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "EX1_410",
+     "count": 2
+    },
+    {
+     "id": "BT_124",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_108",
+     "count": 2
+    },
+    {
+     "id": "BT_117",
+     "count": 2
+    },
+    {
+     "id": "BT_120",
+     "count": 2
+    },
+    {
+     "id": "BT_781",
+     "count": 1
+    },
+    {
+     "id": "CORE_EX1_606",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_007",
+     "count": 2
+    },
+    {
+     "id": "DAL_060",
+     "count": 2
+    },
+    {
+     "id": "DAL_063",
+     "count": 2
+    },
+    {
+     "id": "BT_123",
+     "count": 1
+    },
+    {
+     "id": "EX1_407",
+     "count": 2
+    },
+    {
+     "id": "BOT_104",
+     "count": 2
+    },
+    {
+     "id": "BOT_218",
+     "count": 2
+    },
+    {
+     "id": "BT_138",
+     "count": 2
+    },
+    {
+     "id": "DAL_064",
+     "count": 1
+    },
+    {
+     "id": "BOT_238",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-outland-spell-mage",
+   "version": 1,
+   "name": "Outland Spell Mage",
+   "hero": "HERO_08",
+   "class": "MAGE",
+   "origin": "recipe:wild-outland-spell-mage",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "combo",
+    "powerTier": 2,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 5,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "BT_006",
+     "count": 1
+    },
+    {
+     "id": "BT_021",
+     "count": 2
+    },
+    {
+     "id": "DAL_577",
+     "count": 2
+    },
+    {
+     "id": "BT_002",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_024",
+     "count": 2
+    },
+    {
+     "id": "UNG_941",
+     "count": 2
+    },
+    {
+     "id": "BT_003",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_023",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_287",
+     "count": 2
+    },
+    {
+     "id": "CORE_LOOT_101",
+     "count": 2
+    },
+    {
+     "id": "EX1_295",
+     "count": 1
+    },
+    {
+     "id": "CORE_CS2_029",
+     "count": 2
+    },
+    {
+     "id": "BT_291",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_028",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_032",
+     "count": 2
+    },
+    {
+     "id": "BT_072",
+     "count": 2
+    }
+   ]
   }
  ]
 }

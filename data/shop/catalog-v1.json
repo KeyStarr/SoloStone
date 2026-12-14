@@ -5167,6 +5167,50 @@
       "RecipeId": "wild-hanar-secret-rogue",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Hanar Secret Tempo Rogue"
+    },
+    {
+      "Id": "recipe-wild-bomb-warrior",
+      "Kind": "Recipe",
+      "NativeId": 126,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-bomb-warrior",
+      "Format": "Wild",
+      "Description": "Shuffle explosive Bombs with Wrenchcalibur and Clockwork Goblin, tutor your weapon via Corsair Cache, survive with Bulwark and Bladestorm, and finish with Blastmaster Boom."
+    },
+    {
+      "Id": "deck-wild-bomb-warrior",
+      "Kind": "Deck",
+      "NativeId": 126,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-bomb-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Bomb Warrior"
+    },
+    {
+      "Id": "recipe-wild-outland-spell-mage",
+      "Kind": "Recipe",
+      "NativeId": 127,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-spell-mage",
+      "Format": "Wild",
+      "Description": "Zero-minion Ashes of Outland Spell Mage: discount your whole deck with Incanter's Flow, generate threats via Font of Power and Apexis Blast, and close with Deep Freeze."
+    },
+    {
+      "Id": "deck-wild-outland-spell-mage",
+      "Kind": "Deck",
+      "NativeId": 127,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-outland-spell-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Outland Spell Mage"
     }
   ],
   "CosmeticsSource": {

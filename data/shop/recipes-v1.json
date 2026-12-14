@@ -15034,6 +15034,220 @@
         "deckCode": "curated:npc-wild-hanar-secret-rogue",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-bomb-warrior",
+      "name": "Wild Bomb Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Bomb Warrior",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Shuffle explosive Bombs with Wrenchcalibur and Clockwork Goblin, tutor your weapon via Corsair Cache, survive with Bulwark and Bladestorm, and finish with Blastmaster Boom.",
+      "guide": {
+        "strategy": "Tutor Wrenchcalibur with Corsair Cache and shuffle Bombs with Clockwork Goblin. Control boards with Bladestorm and Brawl, then finish with Blastmaster Boom.",
+        "strategyCards": [
+          "DAL_063",
+          "BT_124",
+          "DAL_060",
+          "BT_117",
+          "DAL_064"
+        ],
+        "mulligan": "Keep Corsair Cache, Clockwork Goblin, and Wrenchcalibur.",
+        "keepCards": [
+          "BT_124",
+          "DAL_060",
+          "DAL_063"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_410",
+          "count": 2
+        },
+        {
+          "id": "BT_124",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_108",
+          "count": 2
+        },
+        {
+          "id": "BT_117",
+          "count": 2
+        },
+        {
+          "id": "BT_120",
+          "count": 2
+        },
+        {
+          "id": "BT_781",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_007",
+          "count": 2
+        },
+        {
+          "id": "DAL_060",
+          "count": 2
+        },
+        {
+          "id": "DAL_063",
+          "count": 2
+        },
+        {
+          "id": "BT_123",
+          "count": 1
+        },
+        {
+          "id": "EX1_407",
+          "count": 2
+        },
+        {
+          "id": "BOT_104",
+          "count": 2
+        },
+        {
+          "id": "BOT_218",
+          "count": 2
+        },
+        {
+          "id": "BT_138",
+          "count": 2
+        },
+        {
+          "id": "DAL_064",
+          "count": 1
+        },
+        {
+          "id": "BOT_238",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-bomb-warrior",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-outland-spell-mage",
+      "name": "Wild Outland Spell Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Outland Spell Mage",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Zero-minion Ashes of Outland Spell Mage: discount your whole deck with Incanter's Flow, generate threats via Font of Power and Apexis Blast, and close with Deep Freeze.",
+      "guide": {
+        "strategy": "Discount your spell deck with Incanter's Flow, generate minions via Font of Power and Apexis Blast, reload with Evocation, and lock boards with Deep Freeze.",
+        "strategyCards": [
+          "BT_002",
+          "BT_021",
+          "BT_291",
+          "BT_006",
+          "BT_072"
+        ],
+        "mulligan": "Keep Incanter's Flow, Font of Power, and Arcane Intellect.",
+        "keepCards": [
+          "BT_002",
+          "BT_021",
+          "CORE_CS2_023"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BT_006",
+          "count": 1
+        },
+        {
+          "id": "BT_021",
+          "count": 2
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "BT_002",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "UNG_941",
+          "count": 2
+        },
+        {
+          "id": "BT_003",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 2
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "BT_291",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 2
+        },
+        {
+          "id": "BT_072",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-14",
+        "patch": "37.2.0.258741 (Wild Wave 7 - Ashes of Outland)",
+        "deckCode": "curated:npc-wild-outland-spell-mage",
+        "changes": ""
+      }
     }
   ]
 }
