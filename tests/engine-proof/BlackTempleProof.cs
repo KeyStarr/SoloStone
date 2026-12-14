@@ -22,6 +22,7 @@ internal static class BlackTempleProof
         BtNeutralProofA.Run();
         BtNeutralProofB.Run();
         BtPrimesProof.Run();
+        BtLegendariesProofA.Run();
         Console.WriteLine("PASS Black Temple & DHI Wild Wave 7 proofs");
     }
 

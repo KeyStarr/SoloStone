@@ -36,8 +36,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             BtNeutralCardsA.Apply(Register);
             BtNeutralCardsB.Apply(Register);
             BtPrimesCards.Apply(Register);
-            // Standalone Legendaries will be wired here next:
-            // BtLegendariesA.Apply(Register);
+            BtLegendariesA.Apply(Register);
+            // Standalone Legendaries batch 2 will be wired here next:
             // BtLegendariesB.Apply(Register);
         }
 
