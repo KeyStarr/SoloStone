@@ -11,6 +11,7 @@ internal static class BlackTempleProof
     internal static void Run()
     {
         BtDhPaladinProof.Run();
+        BtDruidProof.Run();
         Console.WriteLine("PASS Black Temple & DHI Wild Wave 7 proofs");
     }
 
