@@ -13,6 +13,47 @@ internal static partial class Program
         try
         {
             foreach (bool bot in new[] { false, true })
+            foreach (bool available in new[] { true, false })
+            {
+                NativeMatch.CardSubSpellPrefab = (id, index) => available ? $"test-{id}-{index}" : null;
+                var (match, capture) = AnimationMatch(botTurn: bot);
+                var owner = match.Game.CurrentPlayer;
+                owner.BaseMana = 10;
+                owner.UsedMana = 0;
+                foreach (var old in owner.HandZone.ToArray())
+                    owner.SetasideZone.Add(owner.HandZone.Remove(old));
+                var beasts = Enumerable.Range(0, 3).Select(_ =>
+                    EngineEntity.FromCard(owner, Cards.FromId("CS2_120"), zone: owner.HandZone)).ToArray();
+                var source = EngineEntity.FromCard(owner, Cards.FromId("BT_214"), zone: owner.HandZone);
+                FlushFieldHistory(match);
+                int cursor = capture.Packets.Count;
+                InvokeProcess(match, PlayCardTask.Any(owner, source));
+                FlushFieldHistory(match);
+                var history = History(capture, cursor);
+                Check(beasts.All(b => b.Zone == owner.BoardZone), "Leoroxx puts all three Beasts in play");
+                var ids = beasts.Select(b => b.Id).ToArray();
+                var moves = history.Where(r => r.HasTagChange && ids.Contains(r.TagChange.Entity)
+                    && r.TagChange.Tag == (int)SabberStoneCore.Enums.GameTag.ZONE
+                    && r.TagChange.Value == (int)SabberStoneCore.Enums.Zone.PLAY).ToArray();
+                Check(moves.Length == 3 && history.TakeWhile(r => !ReferenceEquals(r, moves[0]))
+                    .Count(r => r.HasHideEntity && ids.Contains(r.HideEntity.Entity)) == 3,
+                    "all three hand actors retire before the first Beast appears");
+                Check(!history.SkipWhile(r => !ReferenceEquals(r, moves[0]))
+                    .TakeWhile(r => !ReferenceEquals(r, moves[2]))
+                    .Any(r => r.HasShowEntity && ids.Contains(r.ShowEntity.Entity)),
+                    "no reveal interrupts the board summons");
+                foreach (var beast in beasts)
+                {
+                    var slot = history.Last(r => r.HasTagChange && r.TagChange.Entity == beast.Id
+                        && r.TagChange.Tag == (int)SabberStoneCore.Enums.GameTag.ZONE_POSITION);
+                    Check(slot.TagChange.Value == beast.ZonePosition + 1, "Beast has its final board slot");
+                }
+                Check(history.Count(r => r.HasSubSpellStart && r.SubSpellStart.SpellPrefabGuid == "test-BT_214-0")
+                    == (available ? 1 : 0), "Leoroxx hand effect for either seat");
+                Check(!NativeAdmission.Validate(History(capture, 0)).Any(f => f.Rule == "R7"),
+                    "Leoroxx preserves native drop prediction");
+            }
+            foreach (bool bot in new[] { false, true })
             foreach (var (card, drawn) in new[] { ("BT_117", false), ("BT_196", true), ("BT_196", false), ("BT_230", false) })
             foreach (bool available in new[] { true, false })
             {

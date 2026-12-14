@@ -19,6 +19,11 @@ internal static class WildFxHistoryProof
             ("Brawl survivor targets", Brawl),
             ("Magtheridon dormant & awaken block", MagtheridonAwaken),
             ("Soul Mirror copy attack blocks", SoulMirrorAttacks),
+            ("Leoroxx summons as a group", LeoroxxArrivals),
+            ("Rocket readies Sporeling", RocketReadiness),
+            ("Immolation pulses and Antaen beams", DemonHunterEffects),
+            ("Rebirth, Totem and Libram effects", OtherOutlandEffects),
+            ("Prime shuffle effects", PrimeShuffles),
             ("Bladestorm wave damage metadata", BladestormDamage),
             ("Lurker stream damage order", LurkerStream),
             ("Keli'dan conditional targeting", KelidanConditional) })
@@ -153,6 +158,8 @@ internal static class WildFxHistoryProof
             "Magtheridon POWER block sets DORMANT=1");
         var warders = game.Player2.BoardZone.Where(m => m.Card.Id == "BT_850t").ToArray();
         Check(warders.Length == 3, "Magtheridon summons 3 Warders");
+        var helper = mag.AppliedEnchantments.Single(e => e.Card.Id == "BT_850e");
+        Check(helper[GameTag.SCORE_VALUE_1] == 3 && helper[GameTag.SCORE_VALUE_2] == 0, "progress starts at 0/3");
         int cursor = game.PowerHistory.Full.Count;
         foreach (var w in warders)
         {
@@ -162,6 +169,10 @@ internal static class WildFxHistoryProof
         Check(!mag.IsDormant && bystander.Zone.Type == Zone.GRAVEYARD, "Magtheridon awakens and wipes bystander");
         var history = game.PowerHistory.Full.Skip(cursor).ToList();
         var ticks = history.OfType<PowerHistoryTagChange>().Where(t => t.EntityId == mag.Id && t.Tag == GameTag.TAG_SCRIPT_DATA_NUM_1).ToArray();
+        Check(history.OfType<PowerHistoryTagChange>().Where(t => t.EntityId == helper.Id && t.Tag == GameTag.SCORE_VALUE_2)
+            .Select(t => t.Value).SequenceEqual(new[] { 1, 2, 3 }), "progress updates once per Warder");
+        Check(history.OfType<PowerHistoryCardSubSpell>().Any(s => s.CardId == "BT_850e" && s.Source == mag.Id),
+            "Magtheridon casts the wipe");
         Check(ticks.Select(t => t.Value).SequenceEqual(new[] { 2, 1, 0 }), "Warders count down to zero");
         var awaken = history.OfType<PowerHistoryBlockStart>().Single(b => b.BlockType == BlockType.TRIGGER && b.Source == mag.Id);
         int wake = history.FindIndex(e => e is PowerHistoryTagChange t && t.EntityId == mag.Id && t.Tag == GameTag.DORMANT && t.Value == 0);
@@ -177,12 +188,95 @@ internal static class WildFxHistoryProof
         var spell = Play(game, "BT_198");
         var power = Power(game, spell.Id);
         var attacks = power.OfType<PowerHistoryBlockStart>().Where(b => b.BlockType == BlockType.ATTACK).ToArray();
+        Check(power.OfType<PowerHistoryCardSubSpell>().Where(s => s.CardId == "BT_198")
+            .Select(s => s.EffectIndex).SequenceEqual(new[] { 1, 0 }), "Soul Mirror board and copy effects");
         Check(attacks.Length == originals.Length, "one attack per copy");
         for (int i = 0; i < attacks.Length; i++)
         {
             var copy = game.IdEntityDic[attacks[i].Source];
             Check(copy.Controller == game.Player1 && copy.Card.Id == originals[i].Card.Id && attacks[i].Target == originals[i].Id,
                 "each copy attacks its own original in board order");
+        }
+    }
+
+    private static void LeoroxxArrivals()
+    {
+        var game = Fixture();
+        for (int i = 0; i < 3; i++)
+            Entity.FromCard(game.Player1, Cards.FromId("CS2_120"), zone: game.Player1.HandZone);
+        var actor = Play(game, "BT_214");
+        var power = Power(game, actor.Id);
+        var group = power.OfType<PowerHistoryCardSubSpell>().Single(s => s.CardId == "BT_214");
+        int start = power.IndexOf(group);
+        int end = power.FindIndex(start, row => row is PowerHistorySubSpellEnd);
+        var departures = power.Skip(start + 1).Take(end - start - 1).OfType<PowerHistoryHideEntity>()
+            .Where(t => t.Zone == Zone.SETASIDE).Select(t => t.EntityID).ToArray();
+        Check(departures.Length == 3 && departures.SequenceEqual(power.Skip(end + 1).OfType<PowerHistoryTagChange>()
+            .Where(t => t.Tag == GameTag.ZONE && t.Value == (int)Zone.PLAY).Select(t => t.EntityId)),
+            "one hand impact before three matching board arrivals");
+    }
+
+    private static void RocketReadiness()
+    {
+        var game = Fixture();
+        var enemy = Summon(game.Player2, "CS2_182");
+        var spore = (Minion)Play(game, "BT_731");
+        spore.Health = 6;
+        var rocket = Entity.FromCard(game.Player1, Cards.FromId("BT_723"), zone: game.Player1.HandZone);
+        Check(game.Process(PlayCardTask.Any(game.Player1, rocket, spore)), "play Rocket");
+        Check(spore.IsRush && spore.CanAttack && spore.AttackableByRush, "new Sporeling can attack minions");
+        Check(game.Process(MinionAttackTask.Any(game.Player1, spore, enemy)), "rush attack accepted");
+        Check(game.Player2.BoardZone.Single().Card.Id == "BT_731", "Sporeling transforms the Yeti");
+    }
+
+    private static void DemonHunterEffects()
+    {
+        var game = Fixture();
+        var enemy = Summon(game.Player2, "CS2_182");
+        var aura = Play(game, "BT_514");
+        Check(Power(game, aura.Id).OfType<PowerHistoryCardSubSpell>().Count(s => s.CardId == "BT_514") == 2
+            && enemy.Damage == 2, "two Immolation waves");
+        var antaen = (Minion)Play(game, "BT_934");
+        Check(SabberStoneCore.Actions.DormantRules.Awaken(antaen), "awaken Antaen");
+        var effects = game.PowerHistory.Full.OfType<PowerHistoryCardSubSpell>().Where(s => s.CardId == "BT_934").ToArray();
+        Check(effects.Length == 11 && effects[0].EffectIndex == 1
+            && effects.Skip(1).All(s => s.EffectIndex == 0 && s.Source == antaen.Id && s.Targets.Count == 1),
+            "one awakening followed by ten targeted beams");
+    }
+
+    private static void OtherOutlandEffects()
+    {
+        var game = Fixture();
+        var ashes = Summon(game.Player1, "BT_735t");
+        Check(game.Process(EndTurnTask.Any(game.Player1)) && game.Process(EndTurnTask.Any(game.Player2)), "reach rebirth");
+        Check(game.PowerHistory.Full.OfType<PowerHistoryCardSubSpell>().Where(s => s.CardId == "BT_735" && s.Source == ashes.Id)
+            .Select(s => s.EffectIndex).SequenceEqual(new[] { 1, 0 }), "rebirth then post-delay");
+
+        var totem = Summon(game.Player1, "CS2_050");
+        var reflection = Entity.FromCard(game.Player1, Cards.FromId("BT_113"), zone: game.Player1.HandZone);
+        var wisdom = Entity.FromCard(game.Player1, Cards.FromId("BT_025"), zone: game.Player1.HandZone);
+        Check(game.Process(PlayCardTask.Any(game.Player1, reflection, totem)), "copy Totem");
+        Check(game.Process(PlayCardTask.Any(game.Player1, wisdom, totem)), "buff Totem");
+        totem.Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        Check(game.PowerHistory.Full.OfType<PowerHistoryCardSubSpell>().Where(s => s.Source == game.Player1.Hero.Id)
+            .Select(s => s.CardId).SequenceEqual(new[] { "BT_113", "BT_025" }), "copy and book return effects");
+    }
+
+    private static void PrimeShuffles()
+    {
+        foreach (string id in new[] { "BT_019", "BT_028", "BT_109", "BT_123", "BT_136", "BT_197", "BT_210", "BT_309", "BT_713" })
+        {
+            var game = Fixture();
+            var minion = Summon(game.Player1, id);
+            int cursor = game.PowerHistory.Full.Count;
+            minion.Destroy();
+            game.DeathProcessingAndAuraUpdate();
+            var rows = game.PowerHistory.Full.Skip(cursor).ToArray();
+            Check(game.Player1.DeckZone.Any(c => c.Card.Id == id + "t")
+                && rows.OfType<PowerHistoryBlockStart>().Any(b => b.Source == minion.Id && b.TriggerKeyword == (int)GameTag.DEATHRATTLE)
+                && !rows.OfType<PowerHistorySubSpellStart>().Any(s => s.SpellPrefabGuid == PowerHistory.GeneratedShufflePrefab),
+                id + " uses its own shuffle effect");
         }
     }
 

@@ -594,14 +594,19 @@ namespace SabberStoneCore.Kettle
         private bool InOwnDeckSpawnSpell(IPlayable generated)
         {
             var block = CurrentBlock;
-            if (block == null || block.BlockType != BlockType.POWER || block.EffectIndex.GetValueOrDefault() != 0) return false;
+            if (block == null || block.EffectIndex.GetValueOrDefault() != 0) return false;
             string source = block.EffectCardId;
             if (string.IsNullOrEmpty(source))
             {
                 if (!generated.Game.IdEntityDic.TryGetValue(block.Source, out var entity)) return false;
                 source = entity.Card.Id;
             }
-            return IsDeckSpawnPlaySpell(source);
+            // Prime Deathrattles supply their own SpawnToDeckSpell. Keep the deck
+            // creation directly in the trigger so the client can attach it.
+            if (block.BlockType == BlockType.TRIGGER && block.TriggerKeyword == (int)GameTag.DEATHRATTLE)
+                return generated.Card.Id == source + "t" && source is "BT_019" or "BT_028" or "BT_109" or "BT_123"
+                    or "BT_136" or "BT_197" or "BT_210" or "BT_309" or "BT_713";
+            return block.BlockType == BlockType.POWER && IsDeckSpawnPlaySpell(source);
         }
 
         internal bool GeneratedShuffle(IPlayable card, bool reveal)
@@ -725,6 +730,54 @@ namespace SabberStoneCore.Kettle
         /// keeps the recipe it has when it runs in its own block. Presentation only.
         /// </summary>
         internal int DelegatedPowerSource { get; set; }
+
+        // A hand impact must finish before the client creates the board actors. Project
+        // the selected cards out of hand together without reordering summons or RNG.
+        internal IDisposable HandSummonImpact(string cardId, int actor, List<int> arrivals)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            int full = Full.Count, last = Last.Count;
+            return new EffectSourceScope(() =>
+            {
+                if (arrivals.Count == 0 || !Full.Skip(full).SequenceEqual(Last.Skip(last))) return;
+                var impact = new List<IPowerHistoryEntry> {
+                    new PowerHistoryCardSubSpell { CardId = cardId, Source = actor, RequirePublicOrigin = true }
+                };
+                foreach (int id in arrivals)
+                {
+                    var shows = Last.Skip(last).OfType<PowerHistoryShowEntity>().Where(e => e.Entity.Id == id).Take(2).ToArray();
+                    if (shows.Length != 2 || shows[0].Entity.Tags[GameTag.ZONE] != (int)Zone.HAND
+                        || shows[1].Entity.Tags[GameTag.ZONE] != (int)Zone.PLAY) continue;
+                    // Finish the reveal in the hand effect. A second SHOW after each
+                    // PLAY makes the client wait for that spawn before starting the next.
+                    foreach (var show in shows)
+                    {
+                        Full.RemoveAt(Full.IndexOf(show, full));
+                        Last.RemoveAt(Last.IndexOf(show, last));
+                    }
+                    // The hand and board slot can have the same number. In that case
+                    // the engine emits no position delta, but the actor now starts at 0.
+                    int move = Last.FindIndex(last, e => e is PowerHistoryTagChange t && t.EntityId == id
+                        && t.Tag == GameTag.ZONE && t.Value == (int)Zone.PLAY);
+                    if (move >= 0 && !(Last.ElementAtOrDefault(move + 1) is PowerHistoryTagChange position
+                        && position.EntityId == id && position.Tag == GameTag.ZONE_POSITION))
+                    {
+                        var slot = PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, shows[1].Entity.Tags[GameTag.ZONE_POSITION]);
+                        Full.Insert(full + move - last + 1, slot);
+                        Last.Insert(move + 1, slot);
+                    }
+                    var reveal = shows[1];
+                    reveal.Entity.Tags[GameTag.ZONE] = (int)Zone.SETASIDE;
+                    reveal.Entity.Tags[GameTag.ZONE_POSITION] = 0;
+                    impact.Add(PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, 0));
+                    impact.Add(PowerHistoryBuilder.HideEntity(id, Zone.SETASIDE));
+                    impact.Add(reveal);
+                }
+                impact.Add(new PowerHistorySubSpellEnd());
+                Full.InsertRange(full, impact);
+                Last.InsertRange(last, impact);
+            });
+        }
 
         internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null, int effectIndex = 0)
         {

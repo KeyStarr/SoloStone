@@ -121,6 +121,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         private static void LeoroxxSummonBeasts(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             var beasts = c.HandZone.OfType<Minion>().Where(m => m.IsRace(Race.BEAST)).ToList();
+            var arrivals = game.History ? new List<int>(3) : null;
+            using var impact = game.History ? game.PowerHistory.HandSummonImpact("BT_214", source.Id, arrivals) : null;
             for (int i = 0; i < 3 && !c.BoardZone.IsFull && beasts.Count > 0; i++)
             {
                 int pick = beasts.Count == 1 ? 0 : game.Random.Next(beasts.Count);
@@ -128,6 +130,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 var beast = beasts[pick];
                 beasts.RemoveAt(pick);
                 if (beast.Zone != c.HandZone) continue;
+                arrivals?.Add(beast.Id);
                 Generic.RemoveFromZone.Invoke(c, beast);
                 Generic.SummonBlock(game, beast, -1, source);
             }
