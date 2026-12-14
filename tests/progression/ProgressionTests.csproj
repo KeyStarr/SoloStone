@@ -20,6 +20,8 @@
     <Compile Include="../shared/StandardBatchData.cs" Link="StandardBatchData.cs" />
     <Compile Include="../../plugin/LocalProfile.cs" />
     <Compile Include="../../plugin/NativeDeckCodeProfile.cs" />
+    <Compile Include="../../plugin/CardOverrides.cs" Link="CardOverrides.cs" />
+    <Compile Include="../../plugin/CardEditorModel.cs" Link="CardEditorModel.cs" />
     <Compile Include="../../plugin/DeckStats.cs" Link="DeckStats.cs" />
     <Compile Include="../../plugin/LocalDeckRecord.cs" />
     <Compile Include="../../plugin/LocalAchievements.cs" Link="LocalAchievements.cs" />
