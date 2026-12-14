@@ -136,7 +136,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             Register(59865, "BT_510", WrathspikeBrute.Configure);
 
             // Immolation Aura — deal 1 damage to all minions twice.
-            Register(59869, "BT_514", card => card.Power = new Power { PowerTask = ComplexTask.Repeat(new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true), 2) });
+            Register(59869, "BT_514", card => card.Power = new Power {
+                PowerTask = ComplexTask.Repeat(new CustomTask(ImmolationPulse), 2)
+            });
 
             // Blur — your hero can't take damage this turn. BT_752e's data tag 338 makes it a one-turn enchantment.
             Register(58607, "BT_752", card => card.Power = new Power { PowerTask = new AddEnchantmentTask("BT_752e", EntityType.HERO) });
@@ -159,7 +161,29 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
             // Imprisoned Antaen — Dormant for 2 turns; when this awakens, deal 10 damage randomly split among all enemies.
             Register(56649, "BT_934", card => card.Dormant = new DormantDefinition(2, null,
-                onAwaken: ComplexTask.Repeat(ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1), 10)));
+                onAwaken: ComplexTask.Create(
+                    new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (g.History) g.PowerHistory.CardSubSpell("BT_934", s.Id, new[] { s.Id }, 1)?.Dispose();
+                    }),
+                    ComplexTask.Repeat(ComplexTask.Create(
+                        new SplitTask(1, EntityType.ENEMIES),
+                        new FilterStackTask(SelfCondition.IsNotDead),
+                        new RandomTask(1, EntityType.STACK),
+                        new CustomTask(AntaenBeam)), 10))));
+        }
+
+        private static void ImmolationPulse(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_514", c.Hero.Id) : null)
+                new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true).Process(game, c, source, target, stack);
+        }
+
+        private static void AntaenBeam(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            if (stack.Playables.Count == 0) return;
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_934", source.Id, new[] { stack.Playables[0].Id }) : null)
+                new DamageTask(1, EntityType.STACK).Process(game, c, source, target, stack);
         }
 
         private static bool HeroAttackedThisTurn(IPlayable source) =>

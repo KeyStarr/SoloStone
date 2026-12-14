@@ -165,7 +165,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
         private static void RocketAugmerchant(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
             Augmerchant(game, c, source, target, stack,
-                (g, cc, s, t, st) => new SetGameTagTask(GameTag.RUSH, 1, EntityType.TARGET).Process(g, cc, s, t, st));
+                (g, cc, s, t, st) =>
+                {
+                    new SetGameTagTask(GameTag.RUSH, 1, EntityType.TARGET).Process(g, cc, s, t, st);
+                    ((Minion)t).UpdateAttackReadinessAfterKeywordGain();
+                });
 
         private static void EtherealAugmerchant(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
             Augmerchant(game, c, source, target, stack,
@@ -202,7 +206,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (source is not Minion sporeling || sporeling.IsDead || sporeling.Zone != c.BoardZone) return;
             if (game.CurrentEventData?.EventTarget is not Minion victim) return;
             if (victim.IsDead || victim.Health <= 0 || victim.Zone != victim.Controller.BoardZone || victim.Untouchable) return;
-            Generic.TransformBlock(victim.Controller, Cards.FromId("BT_731"), victim);
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_731", source.Id, new[] { victim.Id }) : null)
+                Generic.TransformBlock(victim.Controller, Cards.FromId("BT_731"), victim);
         }
     }
 }

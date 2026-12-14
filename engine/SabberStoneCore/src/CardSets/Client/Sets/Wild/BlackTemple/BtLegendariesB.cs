@@ -139,14 +139,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         {
             var enemies = c.Opponent.BoardZone.Interactable;
             var pairs = new List<(Minion copy, Minion enemy)>();
-            foreach (var enemy in enemies)
+            if (game.History) game.PowerHistory.CardSubSpell("BT_198", c.Hero.Id, effectIndex: 1)?.Dispose();
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_198", c.Hero.Id) : null)
             {
-                if (c.BoardZone.IsFull) break;
-                var copyStack = new TaskStack();
-                new SummonCopyTask(EntityType.TARGET, addToStack: true).Process(game, c, source, enemy, copyStack);
-                if (copyStack.Playables != null && copyStack.Playables.Count == 1
-                    && copyStack.Playables[0] is Minion copy)
-                    pairs.Add((copy, enemy));
+                foreach (var enemy in enemies)
+                {
+                    if (c.BoardZone.IsFull) break;
+                    var copyStack = new TaskStack();
+                    new SummonCopyTask(EntityType.TARGET, addToStack: true).Process(game, c, source, enemy, copyStack);
+                    if (copyStack.Playables != null && copyStack.Playables.Count == 1
+                        && copyStack.Playables[0] is Minion copy)
+                        pairs.Add((copy, enemy));
+                }
             }
             foreach (var (copy, enemy) in pairs)
             {
@@ -242,7 +246,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         private static void AshesTransform(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (source is not Minion ashes || ashes.Zone != c.BoardZone || ashes.IsDead) return;
-            new TransformTask(Cards.FromId("BT_735"), EntityType.SOURCE).Process(game, c, source, null);
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_735", ashes.Id, new[] { ashes.Id }, 1) : null)
+                new TransformTask(Cards.FromId("BT_735"), EntityType.SOURCE).Process(game, c, source, null);
+            if (game.History) game.PowerHistory.CardSubSpell("BT_735", ashes.Id)?.Dispose();
         }
 
         // Maiev puts the chosen minion (either side) Dormant for two of its controller's turns through the
@@ -272,7 +278,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (helper != null)
             {
                 helper[GameTag.TAG_SCRIPT_DATA_NUM_1] = 3;
-                helper[(GameTag)451] = 3;
+                helper[GameTag.SCORE_VALUE_1] = 3;
+                helper[GameTag.SCORE_VALUE_2] = 0;
                 mag[GameTag.TAG_SCRIPT_DATA_NUM_1] = 3;
             }
         }
@@ -287,7 +294,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (helper.Target is not Minion mag || !mag.IsDormant) return;
             int remaining = helper[GameTag.TAG_SCRIPT_DATA_NUM_1] - 1;
             helper[GameTag.TAG_SCRIPT_DATA_NUM_1] = remaining;
-            helper[(GameTag)451] = remaining;
+            helper[GameTag.SCORE_VALUE_2] = 3 - remaining;
             mag[GameTag.TAG_SCRIPT_DATA_NUM_1] = remaining;
             if (remaining <= 0)
                 DormantRules.Awaken(mag);
@@ -299,8 +306,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (source is not Minion mag || mag.Zone != mag.Controller.BoardZone || mag.IsDead) return;
             var minions = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
                 .Where(m => m.Id != mag.Id).ToArray();
-            foreach (var m in minions)
-                m.Destroy();
+            using (game.History ? game.PowerHistory.CardSubSpell("BT_850e", mag.Id, minions.Select(m => m.Id)) : null)
+                foreach (var m in minions)
+                    m.Destroy();
             game.DeathProcessingAndAuraUpdate();
         }
     }

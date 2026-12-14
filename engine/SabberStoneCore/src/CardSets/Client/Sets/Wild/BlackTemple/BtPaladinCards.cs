@@ -84,7 +84,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             });
             Register(57472, "BT_025e", card => card.Power = new Power {
                 Enchant = new Enchant(Effects.Attack_N(1), Effects.Health_N(1)),
-                DeathrattleTask = new AddCardTo("BT_025", EntityType.HAND)
+                DeathrattleTask = new CustomTask((game, c, source, target, stack) =>
+                {
+                    using (game.History ? game.PowerHistory.CardSubSpell("BT_025", c.Hero.Id) : null)
+                        new AddCardTo("BT_025", EntityType.HAND).Process(game, c, source, target, stack);
+                })
             });
 
             // Aldor Truthseeker — Taunt; Battlecry: reduce the Cost of your Librams by (2) this game.

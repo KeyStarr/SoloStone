@@ -151,7 +151,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (target is not Minion minion || minion.IsDead || minion.Zone != minion.Controller.BoardZone) return;
             Generic.AddEnchantmentBlock(game, Cards.FromId("BT_113e"), (IPlayable)source, minion);
             if (minion.IsRace(Race.TOTEM))
-                new SummonCopyTask(EntityType.TARGET).Process(game, c, source, target, stack);
+            {
+                using (game.History ? game.PowerHistory.CardSubSpell("BT_113", c.Hero.Id) : null)
+                    new SummonCopyTask(EntityType.TARGET).Process(game, c, source, target, stack);
+            }
         }
 
         // Shattered Rumbler's Battlecry: 2 damage to every minion except the Rumbler itself.
