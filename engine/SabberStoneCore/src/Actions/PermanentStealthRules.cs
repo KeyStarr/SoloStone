@@ -14,10 +14,10 @@ namespace SabberStoneCore.Actions
         private static readonly HashSet<int> MinionCards = new HashSet<int>();
 
         internal static void Mark(Card playerEnchantment) => PlayerEnchantments.Add(playerEnchantment.AssetId);
-        internal static void MarkMinion(Card minionCard) => MinionCards.Add(minionCard.AssetId);
+        internal static void MarkMinion(Card minionCard) => MinionCards.Add(minionCard.Identity);
 
         public static bool Keeps(Minion minion) =>
-            (MinionCards.Contains(minion.Card.AssetId) && !minion.IsSilenced)
+            (MinionCards.Contains(minion.Card.Identity) && !minion.IsSilenced)
             || (PlayerEnchantments.Count > 0
                 && minion.Controller.AppliedEnchantments?.Any(e => PlayerEnchantments.Contains(e.Card.AssetId)) == true);
     }

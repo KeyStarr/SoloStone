@@ -194,9 +194,7 @@ internal static class WildFxHistoryProof
         var e1 = Summon(drawGame.Player2, "CS2_182");
         var e2 = Summon(drawGame.Player2, "CS2_120");
         var drawn = Entity.FromCard(drawGame.Player1, Cards.FromId("BT_196"), zone: drawGame.Player1.DeckZone);
-        drawGame.Player1.DeckZone.Remove(drawn);
-        drawGame.Player1.DeckZone.Insert(0, drawn);
-        SabberStoneCore.Actions.Generic.DrawPhase.Invoke(drawGame.Player1);
+        SabberStoneCore.Actions.Generic.Draw(drawGame.Player1, drawn);
         var untargeted = drawGame.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == drawn.Id && t.Target == null);
         Check(untargeted != null && drawGame.Process(untargeted), "drawn-this-turn Keli'dan plays untargeted");
         Check(e1.Zone.Type == Zone.GRAVEYARD && e2.Zone.Type == Zone.GRAVEYARD && drawn.Zone.Type == Zone.PLAY,

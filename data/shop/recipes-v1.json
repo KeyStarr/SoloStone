@@ -14613,13 +14613,13 @@
       "research": null,
       "preview": "Aggressive Ashes of Outland Demon Hunter powered by Twin Slice, Altruis the Outcast, Skull of Gul'dan, Warglaives of Azzinoth, and Kayn Sunfury.",
       "guide": {
-        "strategy": "Push early board with Battlefiend, Crimson Sigil Runner, and Umberwing. Discount your hand with Skull of Gul'dan to unleash huge Altruis turns, then close through Taunts with Kayn Sunfury and Metamorphosis.",
+        "strategy": "Push early with Battlefiend and Umberwing, discount your hand via Skull of Gul'dan for Altruis the Outcast turns, and close with Kayn Sunfury.",
         "strategyCards": [
-          "BT_937",
-          "BT_187",
+          "BT_351",
+          "BT_922",
           "BT_601",
-          "BT_429",
-          "BT_430"
+          "BT_937",
+          "BT_187"
         ],
         "mulligan": "Keep Battlefiend, Twin Slice, Crimson Sigil Runner, and Umberwing.",
         "keepCards": [
@@ -14722,13 +14722,13 @@
       "research": null,
       "preview": "Discount Libram of Wisdom, Justice, and Hope with Aldor Attendant and Truthseeker, then refill your hand with Lady Liadrin and Murgurgle Prime.",
       "guide": {
-        "strategy": "Discount Librams early with Aldor Attendant and Aldor Truthseeker. Stick recurring Libram of Wisdom buffs on Divine Shield minions, stabilize with Libram of Justice and Libram of Hope, and reload with Lady Liadrin.",
+        "strategy": "Discount Librams with Aldor Attendant and Aldor Truthseeker, stick recurring Libram of Wisdom buffs, stabilize with Libram of Hope, and reload with Lady Liadrin.",
         "strategyCards": [
           "BT_020",
+          "BT_026",
           "BT_025",
           "BT_024",
-          "BT_334",
-          "BT_019"
+          "BT_334"
         ],
         "mulligan": "Keep Aldor Attendant, Hand of A'dal, and Murgur Murgurgle.",
         "keepCards": [
@@ -14775,7 +14775,7 @@
           "count": 2
         },
         {
-          "id": "BT_304",
+          "id": "BT_009",
           "count": 2
         },
         {
@@ -14819,11 +14819,11 @@
     },
     {
       "id": "wild-kaelthas-spell-druid",
-      "name": "Wild Kael'thas Spell & Glowfly Druid",
+      "name": "Wild Kael'thas Spell Druid",
       "format": "Wild",
       "class": "DRUID",
       "hero": "HERO_06",
-      "archetype": "Wild Kael'thas Spell & Glowfly Druid",
+      "archetype": "Wild Kael'thas Spell Druid",
       "role": "fun",
       "difficulty": "medium",
       "tag": "fan",
@@ -14831,7 +14831,7 @@
       "research": null,
       "preview": "Ramp with Overgrowth and Nourish, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain massive spells via Kael'thas Sunstrider and Ysiel Windsinger.",
       "guide": {
-        "strategy": "Ramp early with Overgrowth and Wild Growth effects while keeping your deck minion-light for Fungal Fortunes. Flood the board with Glowfly Swarm and Bogbeam/Ironbark, or pop off with Kael'thas Sunstrider and Ysiel Windsinger.",
+        "strategy": "Ramp with Overgrowth, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain huge spells with Kael'thas Sunstrider and Ysiel Windsinger.",
         "strategyCards": [
           "BT_255",
           "BT_130",
@@ -14940,13 +14940,13 @@
       "research": null,
       "preview": "Chain cross-class Secrets with Shadowjeweler Hanar, bounce threats with Blackjack Stunner, and close games with Akama Prime and Maiev Shadowsong.",
       "guide": {
-        "strategy": "Protect Shadowjeweler Hanar behind Bamboozle, Ambush, and Dirty Tricks to snowball cross-class Secrets. Use Blackjack Stunner and Maiev Shadowsong to swing tempo while Ashtongue Slayer and Akama press lethal.",
+        "strategy": "Protect Shadowjeweler Hanar behind Bamboozle, Ambush, and Dirty Tricks to snowball cross-class Secrets, then swing tempo with Blackjack Stunner.",
         "strategyCards": [
           "BT_188",
-          "BT_711",
+          "BT_042",
+          "BT_707",
           "BT_709",
-          "BT_713",
-          "BT_737"
+          "BT_711"
         ],
         "mulligan": "Keep Blackjack Stunner, Shadowjeweler Hanar, and Dirty Tricks.",
         "keepCards": [

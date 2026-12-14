@@ -220,6 +220,8 @@ namespace SabberStoneCore.Auras
 			_owner.OngoingEffect = null;
 			_owner.Game.Auras.Remove(this);
 			_owner._costManager?.DeactivateAdaptiveEffect();
+			if (_removedHandler != null)
+				_owner.Game.TriggerManager.EndTurnTrigger -= _removedHandler;
 
 			switch (_triggerType)
 			{

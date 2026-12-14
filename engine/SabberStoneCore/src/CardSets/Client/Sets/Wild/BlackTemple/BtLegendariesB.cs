@@ -150,6 +150,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             }
             foreach (var (copy, enemy) in pairs)
             {
+                // untouchable-ok: post-summon guard for forced Soul Mirror attack
                 if (copy.IsDead || enemy.IsDead || copy.IsDormant || enemy.IsDormant) continue;
                 if (copy.Zone != c.BoardZone || enemy.Zone != c.Opponent.BoardZone) continue;
                 if (copy.AttackDamage <= 0) continue;
@@ -248,6 +249,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // shared timed-dormant timer; it awakens with its buffs intact.
         private static void MaievBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
+            // untouchable-ok: Maiev rejects already-Dormant target
             if (target is not Minion victim || victim.IsDead || victim.IsDormant) return;
             DormantRules.Make(victim, 2, "BT_737e", source);
         }
@@ -281,6 +283,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         {
             if (source is not Enchantment helper) return;
             if (target is not Minion dead || dead.Card.Id != "BT_850t") return;
+            // untouchable-ok: Magtheridon Warder listener only ticks while sleeping
             if (helper.Target is not Minion mag || !mag.IsDormant) return;
             int remaining = helper[GameTag.TAG_SCRIPT_DATA_NUM_1] - 1;
             helper[GameTag.TAG_SCRIPT_DATA_NUM_1] = remaining;

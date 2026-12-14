@@ -189,10 +189,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (source is not Minion warden || warden.IsDead || warden.Zone != c.BoardZone) return;
             if (target is not Minion victim) return;
             var targets = new List<int> { victim.Id };
-            foreach (var board in new[] { c.BoardZone, c.Opponent.BoardZone })
-                targets.AddRange(board.Interactable
-                    .Where(m => m != victim && !m.IsDead && victim.Card.SharesRaceWith(m.Card))
-                    .Select(m => m.Id));
+            targets.AddRange(c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
+                .Where(m => m != victim && !m.IsDead && victim.Card.SharesRaceWith(m.Card))
+                .Select(m => m.Id));
             new EffectContext(game, c.Id, source.Id, stack: stack).DamageBatch(targets, 3);
         }
 
