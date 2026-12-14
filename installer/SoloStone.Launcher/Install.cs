@@ -282,8 +282,12 @@ namespace SoloStone
             string copy=hasClient?record.Client:stage;
             if((committed && !Directory.Exists(record.Client)) || (Exists(copy) && !Directory.Exists(copy)))
                 throw new InvalidOperationException("Client directory ownership could not be verified. No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
-            string done=record.Sandbox==null ? RecoveryComplete
-                : "Preview recovered. Run SoloStone.exe launch " + InstallRecord.CommandTarget(root,record.Sandbox) + ".";
+            InstallRecord FinishRecovery(InstallRecord recovered) {
+                if(recovered.Sandbox!=null) PreparePreviewFolders(recovered);
+                Say(progress,SetupStep.Finish,recovered.Sandbox==null ? RecoveryComplete
+                    : "Preview recovered. Run SoloStone.exe launch " + InstallRecord.CommandTarget(root,recovered.Sandbox) + ".");
+                return recovered;
+            }
             if(Directory.Exists(copy)) {
                 Safety.Tree(copy).ToArray();
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId))
@@ -299,8 +303,7 @@ namespace SoloStone
                     Json.Save(committed?Path.Combine(root,"install.json"):pending,record);
                     if(copy==stage) { if(Directory.Exists(record.Client)) Directory.Delete(record.Client); Directory.Move(stage,record.Client); }
                     if(!committed) File.Move(pending,Path.Combine(root,"install.json"));
-                    Say(progress,SetupStep.Finish,done);
-                    return record;
+                    return FinishRecovery(record);
                 }
                 // A crash can leave the final directory in place before install.json is published.
                 // Uninstall requires that record, so sending the player there would loop back to recovery.
@@ -314,9 +317,7 @@ namespace SoloStone
             // An owned incomplete stage holds only recopyable bytes. Keeping it would strand 12 GB.
             if(Directory.Exists(stage)) FsOps.DeleteTree(stage);
             try {
-                var result=Complete(record,bundle,folders,saveRoot,progress,cancel);
-                Say(progress,SetupStep.Finish,done);
-                return result;
+                return FinishRecovery(Complete(record,bundle,folders,saveRoot,progress,cancel));
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
                 if(record.Sandbox!=null && !Exists(record.Client) && !Exists(stage)) {
                     string mode=InstallRecord.CommandTarget(root,record.Sandbox);
@@ -334,6 +335,13 @@ namespace SoloStone
             if(File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("SoloStone is fully installed. Use uninstall instead.");
             if(!File.Exists(pending)) return;
             var record=InstallRecord.ReadRecord(root,"install.pending.json");
+            // Json.Save can leave its scratch file beside a valid pending record after a crash.
+            // A scratch file alone never establishes ownership.
+            string scratch=pending+".tmp";
+            if(record.Sandbox!=null) {
+                Safety.NoLinks(scratch);
+                if(Directory.Exists(scratch)) throw new InvalidOperationException(InstallRecord.MoveAside(root,record.Sandbox));
+            }
             string stage=record.Stage; Safety.NoLinks(stage);
             if(Exists(stage)) {
                 if(!Directory.Exists(stage) || !InstallRecord.OwnsCopy(stage,record.InstallId))
@@ -343,6 +351,7 @@ namespace SoloStone
             // Setup writes this before copying. Left behind, it blocks the next setup, recovery and Inno's checks.
             string marker=Path.Combine(root,"app",".solostone-app"); Safety.NoLinks(marker);
             if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) Atomic.DeleteWritable(marker);
+            if(record.Sandbox!=null) Atomic.DeleteWritable(scratch);
             Atomic.DeleteWritable(pending);
         }
         // A launcher can't delete the folder it runs from, and by then the journal may be gone. Null when this place is safe.

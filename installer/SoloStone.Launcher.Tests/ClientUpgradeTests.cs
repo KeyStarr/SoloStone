@@ -142,6 +142,9 @@ static partial class Program
             Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,step=>finish=step.Message);
             Check(finish.Contains("SoloStone.exe launch "+flag) && !finish.Contains("--root"),
                 "preview recovery keeps the original launch switch");
+            Check(Directory.Exists(Path.Combine(installed.Client,"BepInEx","patchers"))
+                && Directory.Exists(Path.Combine(installed.Client,"BepInEx","plugins","Custom"))==(flag=="--modded"),
+                "recovery prepares plugin folders before the first launch");
             File.WriteAllText(Path.Combine(installed.Client,"client.config"),"damaged");
             string completeRecord=Path.Combine(location,"install.json"), pendingRecord=Path.Combine(location,"install.pending.json");
             File.Move(completeRecord,pendingRecord);
@@ -164,10 +167,16 @@ static partial class Program
             CheckAdvice(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),"uninstall");
             RejectsBecause(()=>Installer.Recover(location,bundle370,Array.Empty<string>(),setup.SaveRoot,null),
                 "setup "+flag+" --source "+FirewallPlan.Quote(installed.Source),"changed source gets a fresh setup command");
-            Installer.RemovePartial(location,Array.Empty<string>());
-            Check(!File.Exists(pendingRecord) && File.ReadAllText(save)=="progress","partial preview reset keeps saves");
             string interrupted=Path.Combine(location,"install.pending.json.tmp");
+            File.WriteAllText(interrupted,"interrupted rewrite");
+            Installer.RemovePartial(location,Array.Empty<string>());
+            Check(!File.Exists(pendingRecord) && !File.Exists(interrupted) && File.ReadAllText(save)=="progress",
+                "partial preview reset clears interrupted metadata and keeps saves");
+            var fresh=Options.Parse(new[]{"setup",flag});
+            fresh.Root=location;
+            fresh.ValidatePreviewRoot();
             File.WriteAllText(interrupted,"partial record");
+            Installer.RemovePartial(location,Array.Empty<string>());
             foreach(string command in new[]{"setup","recover","uninstall"}) {
                 var interruptedOptions=Options.Parse(new[]{command,flag});
                 interruptedOptions.Root=location;
