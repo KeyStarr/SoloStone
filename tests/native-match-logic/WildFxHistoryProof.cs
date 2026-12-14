@@ -16,7 +16,11 @@ internal static class WildFxHistoryProof
         foreach (var proof in new (string Name, Action Run)[] {
             ("Inspire keyword", Inspire), ("Seeker self target", Seeker),
             ("Coliseum survivor targets", Coliseum), ("Confuse targets", Confuse),
-            ("Brawl survivor targets", Brawl) })
+            ("Brawl survivor targets", Brawl),
+            ("Magtheridon dormant & awaken block", MagtheridonAwaken),
+            ("Soul Mirror copy attack blocks", SoulMirrorAttacks),
+            ("Bladestorm wave damage metadata", BladestormDamage),
+            ("Keli'dan conditional targeting", KelidanConditional) })
         {
             try { proof.Run(); Console.WriteLine("PASS " + proof.Name); }
             catch (Exception error) { failures.Add(proof.Name + ": " + error.Message); Console.WriteLine("FAIL " + failures[^1]); }
@@ -136,6 +140,67 @@ internal static class WildFxHistoryProof
             "Brawl marks TO_BE_DESTROYED=1 only on losers so BrawlSpell.FindSurvivor() identifies the survivor");
         var foundSurvivor = targetMeta.Info.FirstOrDefault(id => !destroyed.Contains(id));
         Check(foundSurvivor == alive[0].Id, "BrawlSpell.FindSurvivor() resolves the exact surviving minion");
+    }
+
+    private static void MagtheridonAwaken()
+    {
+        var game = Fixture();
+        var bystander = Summon(game.Player2, "CS2_182");
+        var mag = (Minion)Play(game, "BT_850");
+        var playPower = Power(game, mag.Id);
+        Check(playPower.OfType<PowerHistoryTagChange>().Any(tc => tc.EntityId == mag.Id && tc.Tag == GameTag.DORMANT && tc.Value == 1),
+            "Magtheridon POWER block sets DORMANT=1");
+        var warders = game.Player2.BoardZone.Where(m => m.Card.Id == "BT_850t").ToArray();
+        Check(warders.Length == 3, "Magtheridon summons 3 Warders");
+        foreach (var w in warders) w.Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        Check(!mag.IsDormant && bystander.Zone.Type == Zone.GRAVEYARD, "Magtheridon awakens and wipes bystander");
+        Check(game.PowerHistory.Full.OfType<PowerHistoryBlockStart>().Any(b => b.BlockType == BlockType.TRIGGER && b.Source == mag.Id),
+            "Magtheridon awakening emits a TRIGGER block for the client awaken FX");
+    }
+
+    private static void SoulMirrorAttacks()
+    {
+        var game = Fixture();
+        Summon(game.Player2, "CS2_182");
+        Summon(game.Player2, "CS2_120");
+        var spell = Play(game, "BT_198");
+        var power = Power(game, spell.Id);
+        int attackBlocks = power.OfType<PowerHistoryBlockStart>().Count(b => b.BlockType == BlockType.ATTACK);
+        Check(attackBlocks == 2, "Soul Mirror emits 2 ATTACK sub-blocks, got " + attackBlocks);
+    }
+
+    private static void BladestormDamage()
+    {
+        var game = Fixture();
+        var low = Summon(game.Player2, "CS2_120"); low.Health = 2;
+        var high = Summon(game.Player2, "CS2_182");
+        var spell = Play(game, "BT_117");
+        var power = Power(game, spell.Id);
+        int dmgEntries = power.OfType<PowerHistoryMetaData>().Count(m => m.Type == MetaDataType.DAMAGE);
+        Check(dmgEntries >= 2 && low.Zone.Type == Zone.GRAVEYARD && high.Health == 3,
+            "Bladestorm emits damage metadata per wave and stops on first death");
+    }
+
+    private static void KelidanConditional()
+    {
+        var game = Fixture();
+        var enemy = Summon(game.Player2, "CS2_182");
+        var held = Entity.FromCard(game.Player1, Cards.FromId("BT_196"), zone: game.Player1.HandZone);
+        var heldTask = game.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == held.Id && t.Target?.Id == enemy.Id);
+        Check(heldTask != null && game.Process(heldTask) && enemy.Zone.Type == Zone.GRAVEYARD, "held Keli'dan targets and destroys one minion");
+
+        var drawGame = Fixture();
+        var e1 = Summon(drawGame.Player2, "CS2_182");
+        var e2 = Summon(drawGame.Player2, "CS2_120");
+        var drawn = Entity.FromCard(drawGame.Player1, Cards.FromId("BT_196"), zone: drawGame.Player1.DeckZone);
+        drawGame.Player1.DeckZone.Remove(drawn);
+        drawGame.Player1.DeckZone.Insert(0, drawn);
+        SabberStoneCore.Actions.Generic.DrawPhase.Invoke(drawGame.Player1);
+        var untargeted = drawGame.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == drawn.Id && t.Target == null);
+        Check(untargeted != null && drawGame.Process(untargeted), "drawn-this-turn Keli'dan plays untargeted");
+        Check(e1.Zone.Type == Zone.GRAVEYARD && e2.Zone.Type == Zone.GRAVEYARD && drawn.Zone.Type == Zone.PLAY,
+            "drawn-this-turn Keli'dan destroys all other minions");
     }
 
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
