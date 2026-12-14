@@ -726,10 +726,10 @@ namespace SabberStoneCore.Kettle
         /// </summary>
         internal int DelegatedPowerSource { get; set; }
 
-        internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null)
+        internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null, int effectIndex = 0)
         {
             if (!_enabled || CurrentBlock == null) return null;
-            var start = new PowerHistoryCardSubSpell { CardId = cardId, Source = actor, RequirePublicOrigin = true };
+            var start = new PowerHistoryCardSubSpell { CardId = cardId, EffectIndex = effectIndex, Source = actor, RequirePublicOrigin = true };
             if (targets != null) start.Targets.AddRange(targets);
             Add(start);
             return new EffectSourceScope(() => Add(new PowerHistorySubSpellEnd()));
@@ -1604,11 +1604,12 @@ namespace SabberStoneCore.Kettle
         public string Print() => $"{PowerType} SpellPrefabGUID={SpellPrefabGuid} Source={Source} TargetCount={Targets.Count} Targets={string.Join(",", Targets)}";
     }
 
-    // Resolve the first sub-spell from the installed card definition at presentation time.
+    // Resolve the indexed sub-spell from the installed card definition at presentation time.
     // The effect owner and the visible actor can differ (a spell cast from the hero).
     public sealed class PowerHistoryCardSubSpell : PowerHistorySubSpellStart
     {
         public string CardId { get; set; }
+        public int EffectIndex { get; set; }
     }
 
     // The native client resolves the ritual prefab from its own card definition, so the engine only

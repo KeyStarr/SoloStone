@@ -189,6 +189,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
             // Capture physical neighbours before each death shifts the board. Dormant bodies
             // and Locations occupy slots and stop the chain.
+            // The installed stream has separate start, retarget and stop effects.
+            void Stream(int index)
+            {
+                if (game.History) game.PowerHistory.CardSubSpell("BT_230", source.Id, effectIndex: index)?.Dispose();
+            }
+            Stream(0);
             int direction = 0;
             while (OnEnemyBoard(c.Opponent, victim))
             {
@@ -196,16 +202,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 var neighbours = victim.GetAdjacentMinions()
                     .Where(m => direction == 0 || m.ZonePosition == position + direction)
                     .Select(m => (Minion: m, Direction: m.ZonePosition - position)).ToArray();
-                Generic.DamageCharFunc((IPlayable)source, victim, 3, false);
+                using (game.History ? game.PowerHistory.CardSubSpell("BT_230", source.Id, new[] { victim.Id }, 1) : null)
+                    Generic.DamageCharFunc((IPlayable)source, victim, 3, false);
                 game.DeathProcessingAndAuraUpdate();
-                if (OnEnemyBoard(c.Opponent, victim)) return;
+                if (OnEnemyBoard(c.Opponent, victim)) break;
                 var candidates = neighbours.Where(n => OnEnemyBoard(c.Opponent, n.Minion)).ToArray();
-                if (candidates.Length == 0) return;
+                if (candidates.Length == 0) break;
                 var next = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
                 if (candidates.Length > 1) game.OnRandomHappened(true);
                 victim = next.Minion;
                 direction = next.Direction;
             }
+            Stream(2);
         }
 
         // A minion is still a living board presence on the enemy side only while it is on the opponent's board and not dead.

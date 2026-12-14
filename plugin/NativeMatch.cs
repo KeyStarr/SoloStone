@@ -817,8 +817,8 @@ public sealed class NativeMatch
     // NativeMatch stays client-free (proof/transport builds compile it): ClientBridge installs the DBF lookup.
     internal static Func<int, string> NativeCoinCard = _ => null;
 #if ENGINE_SOURCE
-    internal static Func<string, string> FirstSubSpellPrefab;
-    internal static Func<string> CthunRitualPrefab = () => FirstSubSpellPrefab?.Invoke("OG_281");
+    internal static Func<string, int, string> CardSubSpellPrefab;
+    internal static Func<string> CthunRitualPrefab = () => CardSubSpellPrefab?.Invoke("OG_281", 0);
 #endif
 
     private void IdentifyStartingCoin() => cosmeticCoinEntityId = StartingCoinId(Game);
@@ -6535,7 +6535,7 @@ public sealed class NativeMatch
             string prefab = subSpell switch
             {
                 PowerHistoryCthunRitual => CthunRitualPrefab?.Invoke(),
-                PowerHistoryCardSubSpell cardSpell => FirstSubSpellPrefab?.Invoke(cardSpell.CardId),
+                PowerHistoryCardSubSpell cardSpell => CardSubSpellPrefab?.Invoke(cardSpell.CardId, cardSpell.EffectIndex),
                 _ => subSpell.SpellPrefabGuid
             };
             bool Known(int id) => revealedEntities.Contains(id) && !IsHiddenFromHuman(id, null);

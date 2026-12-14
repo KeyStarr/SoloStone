@@ -20,6 +20,7 @@ internal static class WildFxHistoryProof
             ("Magtheridon dormant & awaken block", MagtheridonAwaken),
             ("Soul Mirror copy attack blocks", SoulMirrorAttacks),
             ("Bladestorm wave damage metadata", BladestormDamage),
+            ("Lurker stream damage order", LurkerStream),
             ("Keli'dan conditional targeting", KelidanConditional) })
         {
             try { proof.Run(); Console.WriteLine("PASS " + proof.Name); }
@@ -182,6 +183,26 @@ internal static class WildFxHistoryProof
             var copy = game.IdEntityDic[attacks[i].Source];
             Check(copy.Controller == game.Player1 && copy.Card.Id == originals[i].Card.Id && attacks[i].Target == originals[i].Id,
                 "each copy attacks its own original in board order");
+        }
+    }
+
+    private static void LurkerStream()
+    {
+        var game = Fixture();
+        var victims = new[] { Summon(game.Player2, "CS2_120"), Summon(game.Player2, "CS2_120"), Summon(game.Player2, "CS2_182") };
+        var source = Entity.FromCard(game.Player1, Cards.FromId("BT_230"), zone: game.Player1.HandZone);
+        Check(game.Process(PlayCardTask.Any(game.Player1, source, victims[0])), "play Lurker");
+        var power = Power(game, source.Id);
+        var stream = power.OfType<PowerHistoryCardSubSpell>().ToArray();
+        Check(stream.Select(s => s.EffectIndex).SequenceEqual(new[] { 0, 1, 1, 1, 2 }), "one stream with three hits");
+        for (int i = 0; i < victims.Length; i++)
+        {
+            var hit = stream[i + 1];
+            int start = power.IndexOf(hit);
+            int end = power.FindIndex(start, row => row is PowerHistorySubSpellEnd);
+            Check(hit.Targets.Single() == victims[i].Id && end > start && end < power.IndexOf(stream[i + 2])
+                && power.Skip(start + 1).Take(end - start - 1).OfType<PowerHistoryMetaData>()
+                    .Count(m => m.Type == MetaDataType.DAMAGE) == 1, "one hit per stream target in board order");
         }
     }
 

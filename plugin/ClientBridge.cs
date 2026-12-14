@@ -196,12 +196,17 @@ internal static partial class ClientBridge
         Patch(harmony, typeof(Card), "OnActorChanged", nameof(RepairNullToPlayActor), new[] { typeof(Actor) });
         InstallTyphoonCleanup(harmony);
 #if ENGINE_SOURCE
-        NativeMatch.FirstSubSpellPrefab = cardId =>
+        NativeMatch.CardSubSpellPrefab = (cardId, index) =>
         {
             try
             {
                 using var card = DefLoader.Get()?.GetCardDef(cardId);
-                return card?.CardDef?.m_SubSpellEffectDefs?.FirstOrDefault()?.m_SpellPath;
+                var effects = card?.CardDef?.m_SubSpellEffectDefs;
+                if (effects == null || index < 0 || index >= effects.Count) return null;
+                // A partial stream could leave a persistent beam on the board.
+                if (cardId == "BT_230" && (effects.Count < 3 || effects.Take(3).Any(e => string.IsNullOrEmpty(e?.m_SpellPath))))
+                    return null;
+                return effects[index]?.m_SpellPath;
             }
             catch (Exception error)
             {
