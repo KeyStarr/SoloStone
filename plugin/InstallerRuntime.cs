@@ -158,7 +158,7 @@ internal static class InstallerRuntime
             Safety.NoLinks(saves);
             // File.Exists can silently report an empty catalog on access denial.
             // Require a readable directory before opening the picker.
-            Directory.GetFileSystemEntries(saves);
+            Directory.GetFileSystemEntries(saves, "*");
         }
         CheckClientVersion(cosmeticVersion(),install.ClientVersion);
         try { firewall(install); }
