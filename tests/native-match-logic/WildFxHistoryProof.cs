@@ -152,22 +152,37 @@ internal static class WildFxHistoryProof
             "Magtheridon POWER block sets DORMANT=1");
         var warders = game.Player2.BoardZone.Where(m => m.Card.Id == "BT_850t").ToArray();
         Check(warders.Length == 3, "Magtheridon summons 3 Warders");
-        foreach (var w in warders) w.Destroy();
-        game.DeathProcessingAndAuraUpdate();
+        int cursor = game.PowerHistory.Full.Count;
+        foreach (var w in warders)
+        {
+            w.Destroy();
+            game.DeathProcessingAndAuraUpdate();
+        }
         Check(!mag.IsDormant && bystander.Zone.Type == Zone.GRAVEYARD, "Magtheridon awakens and wipes bystander");
-        Check(game.PowerHistory.Full.OfType<PowerHistoryBlockStart>().Any(b => b.BlockType == BlockType.TRIGGER && b.Source == mag.Id),
-            "Magtheridon awakening emits a TRIGGER block for the client awaken FX");
+        var history = game.PowerHistory.Full.Skip(cursor).ToList();
+        var ticks = history.OfType<PowerHistoryTagChange>().Where(t => t.EntityId == mag.Id && t.Tag == GameTag.TAG_SCRIPT_DATA_NUM_1).ToArray();
+        Check(ticks.Select(t => t.Value).SequenceEqual(new[] { 2, 1, 0 }), "Warders count down to zero");
+        var awaken = history.OfType<PowerHistoryBlockStart>().Single(b => b.BlockType == BlockType.TRIGGER && b.Source == mag.Id);
+        int wake = history.FindIndex(e => e is PowerHistoryTagChange t && t.EntityId == mag.Id && t.Tag == GameTag.DORMANT && t.Value == 0);
+        int wipe = history.FindIndex(e => e is PowerHistoryTagChange t && t.EntityId == bystander.Id && t.Tag == GameTag.TO_BE_DESTROYED && t.Value == 1);
+        Check(history.IndexOf(ticks.Last()) < history.IndexOf(awaken) && history.IndexOf(awaken) < wake && wake < wipe,
+            "third Warder triggers awakening before destruction");
     }
 
     private static void SoulMirrorAttacks()
     {
         var game = Fixture();
-        Summon(game.Player2, "CS2_182");
-        Summon(game.Player2, "CS2_120");
+        var originals = new[] { Summon(game.Player2, "CS2_182"), Summon(game.Player2, "CS2_120") };
         var spell = Play(game, "BT_198");
         var power = Power(game, spell.Id);
-        int attackBlocks = power.OfType<PowerHistoryBlockStart>().Count(b => b.BlockType == BlockType.ATTACK);
-        Check(attackBlocks == 2, "Soul Mirror emits 2 ATTACK sub-blocks, got " + attackBlocks);
+        var attacks = power.OfType<PowerHistoryBlockStart>().Where(b => b.BlockType == BlockType.ATTACK).ToArray();
+        Check(attacks.Length == originals.Length, "one attack per copy");
+        for (int i = 0; i < attacks.Length; i++)
+        {
+            var copy = game.IdEntityDic[attacks[i].Source];
+            Check(copy.Controller == game.Player1 && copy.Card.Id == originals[i].Card.Id && attacks[i].Target == originals[i].Id,
+                "each copy attacks its own original in board order");
+        }
     }
 
     private static void BladestormDamage()
@@ -177,8 +192,16 @@ internal static class WildFxHistoryProof
         var high = Summon(game.Player2, "CS2_182");
         var spell = Play(game, "BT_117");
         var power = Power(game, spell.Id);
-        int dmgEntries = power.OfType<PowerHistoryMetaData>().Count(m => m.Type == MetaDataType.DAMAGE);
-        Check(dmgEntries >= 2 && low.Zone.Type == Zone.GRAVEYARD && high.Health == 3,
+        var events = power.OfType<PowerHistoryMetaData>().Where(m => m.Type is MetaDataType.TARGET or MetaDataType.DAMAGE).ToArray();
+        Check(events.Length == 6, "two waves of one range and two hits");
+        for (int i = 0; i < events.Length; i += 3)
+        {
+            Check(events[i].Type == MetaDataType.TARGET && events[i].Data == spell.Id && events[i].Info.SequenceEqual(new[] { low.Id, high.Id })
+                && events[i + 1].Type == MetaDataType.DAMAGE && events[i + 1].Info.Single() == low.Id
+                && events[i + 2].Type == MetaDataType.DAMAGE && events[i + 2].Info.Single() == high.Id,
+                "each wave targets both minions before dealing damage in order");
+        }
+        Check(low.Zone.Type == Zone.GRAVEYARD && high.Health == 3,
             "Bladestorm emits damage metadata per wave and stops on first death");
     }
 
@@ -190,6 +213,7 @@ internal static class WildFxHistoryProof
         var heldTask = game.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == held.Id && t.Target?.Id == enemy.Id);
         Check(heldTask != null && game.Process(heldTask) && enemy.Zone.Type == Zone.GRAVEYARD, "held Keli'dan targets and destroys one minion");
 
+        Check(((PowerHistoryBlockStart)Power(game, held.Id)[0]).Target == enemy.Id, "held POWER targets the chosen minion");
         var drawGame = Fixture();
         var e1 = Summon(drawGame.Player2, "CS2_182");
         var e2 = Summon(drawGame.Player2, "CS2_120");
@@ -197,6 +221,7 @@ internal static class WildFxHistoryProof
         SabberStoneCore.Actions.Generic.Draw(drawGame.Player1, drawn);
         var untargeted = drawGame.Player1.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == drawn.Id && t.Target == null);
         Check(untargeted != null && drawGame.Process(untargeted), "drawn-this-turn Keli'dan plays untargeted");
+        Check(((PowerHistoryBlockStart)Power(drawGame, drawn.Id)[0]).Target == 0, "drawn POWER has no single target");
         Check(e1.Zone.Type == Zone.GRAVEYARD && e2.Zone.Type == Zone.GRAVEYARD && drawn.Zone.Type == Zone.PLAY,
             "drawn-this-turn Keli'dan destroys all other minions");
     }
