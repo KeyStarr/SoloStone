@@ -343,6 +343,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeCashInRank.Initialize(harmony, Logger);
         NativeTurnTimerOption.Initialize(harmony, Logger, Config);
         NativeFpsCounter.Initialize(Logger, Config);
+        CardOverrideHost.Initialize(Logger);
+        NativeCardEditor.Initialize(Logger);
         NativeDeckInferenceOption.Initialize(Logger, Config);
         NativePlainCardsOption.Initialize(Logger, Config);
         NativeOpponentPetsOption.Initialize(Logger, Config);
@@ -502,6 +504,9 @@ public sealed class OfflineProbe : BaseUnityPlugin
         stage = DeckExperience.TraceStage("profile-selector", stage);
         ClientBridge.Update();
         stage = DeckExperience.TraceStage("client-bridge", stage);
+        CardOverrideHost.Tick();
+        NativeCardEditor.Tick();
+        stage = DeckExperience.TraceStage("card-editor", stage);
         NativeTestControl.Update();
         stage = DeckExperience.TraceStage("test-control", stage);
         NativeFxTelemetry.Tick();
@@ -552,7 +557,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativeCardEditor.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         if (paused) NativeMatchTracker.EndDrag();
