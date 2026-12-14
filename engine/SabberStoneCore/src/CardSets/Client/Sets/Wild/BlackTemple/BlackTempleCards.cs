@@ -34,8 +34,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             BtWarlockCards.Apply(Register);
             BtWarriorCards.Apply(Register);
             BtNeutralCardsA.Apply(Register);
-            // Remaining modules will be wired here as phases land:
-            // BtNeutralCardsB.Apply(Register);
+            BtNeutralCardsB.Apply(Register);
+            // Legendaries (Primes + Standalone) will be wired here next:
+            // BtPrimesCards.Apply(Register);
+            // BtLegendariesCards.Apply(Register);
         }
 
         internal static void ConfigureEnchant(Card card, IEffect effect, bool oneTurn = false) =>

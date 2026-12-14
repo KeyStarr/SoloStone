@@ -354,6 +354,9 @@ namespace SabberStoneCore.Model.Entities
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            // Mo'arg Artificer (BT_733): minions take double damage from spells; heroes and every
+            // non-spell source keep the printed amount.
+            if (source is Spell && minion != null) damage = Actions.SpellDamageRules.DoubleForMoargArtificers(game, damage);
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
 			if (minion != null && (minion.Zone.Type != Enums.Zone.PLAY || minion.Untouchable))
