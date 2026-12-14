@@ -34,22 +34,23 @@ namespace SabberStoneCore.Actions
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
 		public static Func<IPlayable, ICharacter, int, bool, int> DamageCharFunc
-			=> (source, target, amount, applySpellDmg) =>
-			{
-				// Legacy hero powers can request spell scaling; their bonuses still belong to the hero-power branch.
-				if (applySpellDmg && source is Spell spell)
-				{
-                    amount = SpellDamageRules.Amount(source, amount);
-				}
-				else if (source is HeroPower)
-				{
-					// TODO: Consider this part only when TGT or Rumble is loaded
-					amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
-					if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
-						amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-				}
-				return target.TakeDamage(source, amount);
-			};
+			=> (source, target, amount, applySpellDmg) => DamageCharacter(source, target, amount, applySpellDmg, null);
+
+        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
+        {
+            // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
+            if (applySpellDmg && source is Spell)
+                amount = SpellDamageRules.Amount(source, amount);
+            else if (source is HeroPower)
+            {
+                amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
+                if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
+                    amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
+            }
+            return target is Character character && waveArtificers.HasValue
+                ? character.TakeDamage(source, amount, false, false, waveArtificers)
+                : target.TakeDamage(source, amount);
+        }
 
 		public static Func<Controller, int, bool> AddTempMana
 			=> delegate (Controller c, int amount)

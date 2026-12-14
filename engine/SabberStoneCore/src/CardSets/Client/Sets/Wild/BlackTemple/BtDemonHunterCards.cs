@@ -136,7 +136,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             Register(59865, "BT_510", WrathspikeBrute.Configure);
 
             // Immolation Aura — deal 1 damage to all minions twice.
-            Register(59869, "BT_514", card => card.Power = new Power { PowerTask = ComplexTask.Repeat(new DamageTask(1, EntityType.ALLMINIONS), 2) });
+            Register(59869, "BT_514", card => card.Power = new Power { PowerTask = ComplexTask.Repeat(new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true), 2) });
 
             // Blur — your hero can't take damage this turn. BT_752e's data tag 338 makes it a one-turn enchantment.
             Register(58607, "BT_752", card => card.Power = new Power { PowerTask = new AddEnchantmentTask("BT_752e", EntityType.HERO) });

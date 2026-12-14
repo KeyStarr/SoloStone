@@ -10,12 +10,9 @@ namespace SabberStoneCore.Actions
         // interactable Mo'arg Artificer on either board, after the Spell Damage bonus and before
         // Lifesteal (Character.TakeDamage calls this before the damage facts are recorded). Heroes are
         // unaffected; dead, dormant and silenced bodies never feed the count.
-        internal static int DoubleForMoargArtificers(Game game, int amount)
-        {
-            int artificers = game.Player1.BoardZone.CountInteractable(IsMoargArtificer)
-                + game.Player2.BoardZone.CountInteractable(IsMoargArtificer);
-            return artificers == 0 ? amount : DamageArithmetic.Double(amount, artificers);
-        }
+        internal static int CountMoargArtificers(Game game) =>
+            game.Player1.BoardZone.CountInteractable(IsMoargArtificer)
+            + game.Player2.BoardZone.CountInteractable(IsMoargArtificer);
 
         private static bool IsMoargArtificer(Minion minion) =>
             !minion.IsDead && !minion.IsSilenced && minion.Card.Id == "BT_733";

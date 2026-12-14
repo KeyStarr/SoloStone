@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
     /// splashes 3 damage through every minion that shares the target's printed type, Overconfident Orc
     /// swings +2 Attack only while undamaged, Infectious Sporeling transforms its living victims into
     /// more Sporelings, Scavenging Shivarra splits 6 damage across the other minions, Mo'arg Artificer
-    /// rides the shared spell-damage pipeline (SpellDamageRules.DoubleForMoargArtificers, called from
+    /// rides the shared spell-damage pipeline (SpellDamageRules.CountMoargArtificers, called from
     /// Character.TakeDamage), and Supreme Abyssal cannot attack heroes. Taunt (Overconfident Orc) comes
     /// from the card data.
     /// </summary>
@@ -119,7 +119,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             });
 
             // Mo'arg Artificer — All minions take double damage from spells. The doubling rides the
-            // shared spell-damage pipeline: SpellDamageRules.DoubleForMoargArtificers is called from
+            // shared spell-damage pipeline: SpellDamageRules.CountMoargArtificers is called from
             // Character.TakeDamage, one doubling per interactable Mo'arg Artificer on either board,
             // after the Spell Damage bonus and before Lifesteal; heroes keep the printed amount.
             Register(57193, "BT_733");

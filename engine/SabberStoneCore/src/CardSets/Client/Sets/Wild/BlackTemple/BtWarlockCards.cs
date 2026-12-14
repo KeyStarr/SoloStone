@@ -42,8 +42,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_ENEMY_TARGET, 0 }
                 });
                 card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(3, EntityType.TARGET),
-                    ComplexTask.DamageRandomTargets(1, EntityType.MINIONS, 3)) };
+                    new DamageTask(3, EntityType.TARGET, spellDmg: true),
+                    ComplexTask.DamageRandomTargets(1, EntityType.MINIONS, 3, spellDmg: true)) };
             });
 
             // Hand of Gul'dan — when you play or discard this, draw 3 cards (the AT_022 Fist of Jaraxxus

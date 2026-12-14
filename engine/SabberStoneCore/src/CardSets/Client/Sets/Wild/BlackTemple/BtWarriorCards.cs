@@ -69,7 +69,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
                 });
                 card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(2, EntityType.TARGET),
+                    new DamageTask(2, EntityType.TARGET, spellDmg: true),
                     new ArmorTask(2)) };
             });
 

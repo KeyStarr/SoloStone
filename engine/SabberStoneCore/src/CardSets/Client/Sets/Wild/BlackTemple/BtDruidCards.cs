@@ -86,7 +86,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 });
                 card.PoweredUpWhen(HasSevenMana);
                 card.Power = new Power {
-                    PowerTask = new DamageTask(3, EntityType.TARGET),
+                    PowerTask = new DamageTask(3, EntityType.TARGET, spellDmg: true),
                     Aura = new AdaptiveCostEffect(p => p.Controller.BaseMana >= 7 ? p.Card.Cost : 0)
                 };
             });

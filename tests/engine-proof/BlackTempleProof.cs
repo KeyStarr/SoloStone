@@ -10,6 +10,9 @@ internal static class BlackTempleProof
 {
     internal static void Run()
     {
+        SpellDamageAndWaves();
+        CounteredBuff();
+        LurkerDormantGap();
         BtDhPaladinProof.Run();
         BtDruidProof.Run();
         BtHunterProof.Run();
@@ -25,6 +28,69 @@ internal static class BlackTempleProof
         BtLegendariesProofA.Run();
         BtLegendariesProofB.Run();
         Console.WriteLine("PASS Black Temple & DHI Wild Wave 7 proofs");
+    }
+
+    private static void SpellDamageAndWaves()
+    {
+        foreach (var (id, damage) in new[] {
+            ("BT_291", 6), ("BT_100", 4), ("BT_110", 9), ("BT_134", 4),
+            ("BT_205", 4), ("BT_233", 3), ("BT_199", 4), ("BT_514", 4) })
+        {
+            var game = NewGame(CardClass.MAGE);
+            var kobold = Summon(game.Player1, "CS2_142");
+            kobold.Health = 12;
+            var target = Summon(game.Player2, "CS2_182");
+            target.Health = 12;
+            Play(game, AddToHand(game.Player1, id), id == "BT_514" ? null : target);
+            Check(target.Damage == damage, id + " scales with Spell Damage");
+            if (id == "BT_199") Check(kobold.Damage == 4, "Felbolt scales both hits");
+        }
+
+        foreach (bool first in new[] { true, false })
+        {
+            var game = NewGame(CardClass.MAGE);
+            if (first) Summon(game.Player2, "BT_733");
+            var target = Summon(game.Player2, "CS2_182");
+            target.Health = 12;
+            if (!first) Summon(game.Player2, "BT_733");
+            Play(game, AddToHand(game.Player1, "CS2_032"));
+            Check(target.Damage == 10, "Flamestrike doubles across the entire wave in either order");
+        }
+
+        var waves = NewGame(CardClass.DEMONHUNTER);
+        Summon(waves.Player2, "BT_733").Health = 2;
+        var survivor = Summon(waves.Player2, "CS2_182");
+        Play(waves, AddToHand(waves.Player1, "BT_514"));
+        Check(survivor.Damage == 3, "Immolation Aura recalculates after the Artificer dies");
+    }
+
+    private static void CounteredBuff()
+    {
+        var game = NewGame(CardClass.PALADIN);
+        var p = game.Player1;
+        var secret = (Spell)Entity.FromCard(p.Opponent, Cards.FromId("EX1_287"));
+        p.Opponent.SecretZone.Add(secret);
+        secret.Power.Trigger.Activate(secret);
+        Play(game, AddToHand(p, "BT_025"), Summon(p, "CS2_182"));
+        Check(!p.Opponent.SecretZone.Any() && !game.HistoryFacts.Query.PlayerCastsThisTurn(p.Id).Any(),
+            "Counterspell prevented the only spell");
+        Play(game, AddToHand(p, "BT_334"));
+        Check(!p.HandZone.Any(c => c.Card.Id == "BT_025"), "Liadrin skips countered buffs");
+        Core2026Proof.End(game);
+        Core2026Proof.End(game);
+        var torrent = AddToHand(p, "BT_110");
+        game.DeathProcessingAndAuraUpdate();
+        Check(torrent.Cost == 4, "countered spell does not discount Torrent");
+    }
+
+    private static void LurkerDormantGap()
+    {
+        var game = NewGame(CardClass.SHAMAN);
+        var victim = Summon(game.Player2, "CS2_120");
+        Summon(game.Player2, "BT_004")[GameTag.DORMANT] = 1;
+        var distant = Summon(game.Player2, "CS2_182");
+        Play(game, AddToHand(game.Player1, "BT_230"), victim);
+        Check(victim.Zone.Type == Zone.GRAVEYARD && distant.Damage == 0, "Lurker stops at a Dormant slot");
     }
 
     internal static void Check(bool condition, string message) =>

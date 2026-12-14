@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             Register(56411, "BT_100", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
                 card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(3, EntityType.TARGET),
+                    new DamageTask(3, EntityType.TARGET, spellDmg: true),
                     ComplexTask.SummonRandomMinion(GameTag.COST, 3)) };
             });
 
@@ -70,7 +70,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
                 });
                 card.Power = new Power {
-                    PowerTask = new DamageTask(8, EntityType.TARGET),
+                    PowerTask = new DamageTask(8, EntityType.TARGET, spellDmg: true),
                     Aura = new AdaptiveCostEffect(p => CastSpellLastTurn(p) ? 3 : 0)
                 };
             });
@@ -177,7 +177,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         {
             var q = source.Game.HistoryFacts.Query;
             return q.Casts(q.PreviousTurnOf(source.Controller.Id))
-                .Any(f => f.ControllerId == source.Controller.Id && f.CasterKind == HistoryCastKind.Player);
+                .Any(f => f.ControllerId == source.Controller.Id && f.CasterKind == HistoryCastKind.Player
+                    && f.Outcome == HistoryCastOutcome.Completed);
         }
     }
 }

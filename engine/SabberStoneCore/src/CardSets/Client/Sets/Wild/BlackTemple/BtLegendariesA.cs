@@ -57,7 +57,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             Register(56758, "BT_214", card => card.Power = new Power { PowerTask = new CustomTask(LeoroxxSummonBeasts) });
 
             // Lady Liadrin — Battlecry: add a copy of each spell you cast on friendly characters this game.
-            Register(57476, "BT_334", card => card.Power = new Power { PowerTask = new CustomTask(LadyLiadrinCopySpells) });
+            Register(57476, "BT_334", card => {
+                card.ConsumesHistory = true;
+                card.Power = new Power { PowerTask = new CustomTask(LadyLiadrinCopySpells) };
+            });
 
             // Shadowjeweler Hanar — After you play a Secret, Discover a Secret from a different class.
             Register(57979, "BT_188", card => card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
@@ -135,11 +138,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // ten-card hand cap so overflow is neither burnt nor crashing.
         private static void LadyLiadrinCopySpells(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
+            // PlayHistory captures the target before Counterspell resolves. Match each play to
+            // its terminal cast outcome, including repeated plays of the same entity.
+            var outcomes = game.HistoryFacts.Query.Casts()
+                .Where(f => f.ControllerId == c.Id && f.CasterKind == HistoryCastKind.Player
+                    && f.Outcome != HistoryCastOutcome.Started)
+                .GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => new Queue<SpellCastFact>(g));
             foreach (var entry in c.PlayHistory.ToArray())
             {
                 if (c.HandZone.Count >= 10) break;
-                if (entry.SourceController != c.PlayerId || entry.TargetController != c.PlayerId) continue;
-                if (entry.SourceCard == null || entry.SourceCard.Type != CardType.SPELL) continue;
+                if (entry.SourceController != c.PlayerId || entry.SourceCard?.Type != CardType.SPELL) continue;
+                if (!outcomes.TryGetValue(entry.SourceId, out var casts) || casts.Count == 0
+                    || casts.Dequeue().Outcome != HistoryCastOutcome.Completed) continue;
+                if (entry.TargetController != c.PlayerId || entry.TargetCard?.Type is not (CardType.MINION or CardType.HERO)) continue;
                 var copy = Entity.FromCard(c, entry.SourceCard, new EntityData {
                     [GameTag.DISPLAYED_CREATOR] = source.Id });
                 Generic.AddHandPhase.Invoke(c, copy);
@@ -166,8 +177,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             game.Facts.MarkDiscover(c);
         }
 
-        // The Lurker Below's Battlecry deals 3 to the chosen enemy minion. The enemy board's interactable order and
-        // the target's left/right neighbours are captured before any death; when the target dies, one living
+        // The Lurker Below's Battlecry deals 3 to the chosen enemy minion. The
+        // target's left/right neighbours are captured before any death; when the target dies, one living
         // neighbour is picked (randomly when both sides qualify) and the 3-damage pulse keeps rolling in that same
         // direction — one death phase per neighbour — until a neighbour survives or the direction runs out.
         private static void LurkerBelowBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
@@ -176,55 +187,29 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 || victim.Zone != c.Opponent.BoardZone || victim.IsDead)
                 return;
 
-            var board = c.Opponent.BoardZone.Interactable;
-            int idx = Array.IndexOf(board, victim);
-            Minion left = idx > 0 ? board[idx - 1] : null;
-            Minion right = idx >= 0 && idx < board.Length - 1 ? board[idx + 1] : null;
-
-            Generic.DamageCharFunc((IPlayable)source, victim, 3, false);
-            game.DeathProcessingAndAuraUpdate();
-            if (OnEnemyBoard(c.Opponent, victim))
-                return;
-
-            var candidates = new List<Minion>();
-            if (OnEnemyBoard(c.Opponent, left)) candidates.Add(left);
-            if (OnEnemyBoard(c.Opponent, right)) candidates.Add(right);
-            if (candidates.Count == 0)
-                return;
-
-            Minion pick;
-            int dir;
-            if (candidates.Count == 1)
+            // Capture physical neighbours before each death shifts the board. Dormant bodies
+            // and Locations occupy slots and stop the chain.
+            int direction = 0;
+            while (OnEnemyBoard(c.Opponent, victim))
             {
-                pick = candidates[0];
-                dir = ReferenceEquals(pick, left) ? -1 : 1;
-            }
-            else
-            {
-                pick = candidates[game.Random.Next(candidates.Count)];
-                game.OnRandomHappened(true);
-                dir = ReferenceEquals(pick, left) ? -1 : 1;
-            }
-
-            int step = idx + dir;
-            while (step >= 0 && step < board.Length)
-            {
-                var current = board[step];
-                if (!OnEnemyBoard(c.Opponent, current))
-                {
-                    step += dir;
-                    continue;
-                }
-                Generic.DamageCharFunc((IPlayable)source, current, 3, false);
+                int position = victim.ZonePosition;
+                var neighbours = victim.GetAdjacentMinions()
+                    .Where(m => direction == 0 || m.ZonePosition == position + direction)
+                    .Select(m => (Minion: m, Direction: m.ZonePosition - position)).ToArray();
+                Generic.DamageCharFunc((IPlayable)source, victim, 3, false);
                 game.DeathProcessingAndAuraUpdate();
-                if (OnEnemyBoard(c.Opponent, current))
-                    break;
-                step += dir;
+                if (OnEnemyBoard(c.Opponent, victim)) return;
+                var candidates = neighbours.Where(n => OnEnemyBoard(c.Opponent, n.Minion)).ToArray();
+                if (candidates.Length == 0) return;
+                var next = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
+                if (candidates.Length > 1) game.OnRandomHappened(true);
+                victim = next.Minion;
+                direction = next.Direction;
             }
         }
 
         // A minion is still a living board presence on the enemy side only while it is on the opponent's board and not dead.
         private static bool OnEnemyBoard(Controller opponent, Minion minion) =>
-            minion != null && !minion.IsDead && minion.Zone == opponent.BoardZone;
+            minion != null && !minion.IsDead && !minion.Untouchable && minion.Zone == opponent.BoardZone;
     }
 }

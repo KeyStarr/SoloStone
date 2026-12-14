@@ -63,7 +63,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
                 card.PoweredUpWhen(DeckHasNoMinions);
                 card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(5, EntityType.TARGET),
+                    new DamageTask(5, EntityType.TARGET, spellDmg: true),
                     ComplexTask.Conditional(SelfCondition.HasNoMinionInDeck,
                         ComplexTask.SummonRandomMinion(GameTag.COST, 5))) };
             });

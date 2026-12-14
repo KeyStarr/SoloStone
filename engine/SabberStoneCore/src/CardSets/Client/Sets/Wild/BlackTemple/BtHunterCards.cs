@@ -61,7 +61,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }
                 });
                 card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(3, EntityType.TARGET),
+                    new DamageTask(3, EntityType.TARGET, spellDmg: true),
                     new CustomTask(BuffThreeHandBeast)) };
             });
             Register(58915, "BT_205e", card => BlackTempleCards.ConfigureEnchant(card, false,
