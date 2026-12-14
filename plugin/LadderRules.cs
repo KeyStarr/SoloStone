@@ -236,6 +236,7 @@ public static class LadderRules
 public static class ArenaRules
 {
     public const double RegularStartingRating = 1250;
+    public const double UndergroundStartingRating = 1250;
     public const string Mode = "Arena";
     public static bool IsArena(string mode) => mode == Mode;
     // A match that moves the ladder: every mode except Casual and Arena (Ranked records carry no mode).

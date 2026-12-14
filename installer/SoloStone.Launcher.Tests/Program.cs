@@ -35,6 +35,8 @@ static partial class Program
         if (fileLinks==false) { Skip(what+": Windows creates file symlinks only in Developer Mode or from an elevated prompt"); return false; }
         File.CreateSymbolicLink(link,target); return true;
     }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool CreateHardLink(string link,string target,IntPtr security);
     static Func<ClientFacts,Verdict> Policy(TestedClient tested) => facts=>ClientPolicy.Decide(facts,tested,null,null,BindingResult.NotAvailable,null);
     static SetupOptions SetupOf(string source,string root,string bundle,TestedClient tested,string saves,string client=null,bool accept=false) => new SetupOptions {
         Source=source, Root=root, ClientPath=client, Bundle=bundle, SaveRoot=saves, Check=Policy(tested), AcceptedWarning=accept };
@@ -67,6 +69,7 @@ static partial class Program
             LinuxTests(temp);
             ElevationSourceRegressions();
             LaunchHandshakeTests(temp);
+            ConfigRepairTests(temp);
             PreflightRegressions(temp);
             AppOnlyPreflight(temp);
             PhysicalPathRegressions(temp);
@@ -151,6 +154,13 @@ static partial class Program
             Check(!Directory.Exists(endToEnd),"setup block no destination");
             var otherHashes=new TestedClient { Schema=1, Version="37.1.0", Files=supported.Files.ToDictionary(r=>r.Key,r=>new string('A',64)) };
             Refuses(()=>Installer.Setup(SetupOf(source,endToEnd,bundle,otherHashes,saves)),"setup warning needs acceptance");
+            foreach(var flag in new[]{"--modded","--sandbox"}) {
+                var preview=SetupOf(source,endToEnd,bundle,otherHashes,saves);
+                preview.Sandbox=Options.Parse(new[]{"setup",flag}).Sandbox;
+                RejectsBecause(()=>Installer.Setup(preview),"--accept-warning",flag+" setup explains how to accept a version warning");
+                foreach(var command in new[]{"setup","launch"})
+                    Check(Options.Parse(new[]{command,flag,"--accept-warning"}).AcceptWarning,command+" "+flag+" accepts the suggested option");
+            }
             Check(!Directory.Exists(endToEnd),"setup unaccepted warning no destination");
             Directory.CreateDirectory(Path.Combine(source,"BepInEx","plugins")); File.WriteAllText(Path.Combine(source,"BepInEx","plugins","other.dll"),"unsafe source mod");
             File.WriteAllText(Path.Combine(source,"client.config"),"retail config");
@@ -212,5 +222,144 @@ static partial class Program
         catch(Exception e) when(OperatingSystem.IsWindows() && (e is IOException || e is UnauthorizedAccessException)) {
             Console.WriteLine("NOTE "+temp+" is left behind: a library the checks loaded is still open ("+e.Message+")");
         }
+    }
+    // #186 follow-up: the launch repairs the one payload file another tool rewrites or deletes (ConfigRepair, which RunGame calls
+    // after the copy is proven ours and before the payload hash check). Every refusal must leave the client untouched, and a repair
+    // must put the bytes both manifests verified, atomically, keeping what it replaced in the reports folder.
+    static void ConfigRepairTests(string temp) {
+        Payload Of(string hash) => new Payload { Files=new Dictionary<string,string>{{ConfigRepair.FileName,hash}} };
+        // The agreement itself is pure: one well-formed hash, named by both manifests.
+        Payload agrees=Of(new string('a',64));
+        Check(ConfigRepair.Agreement(agrees,agrees)==new string('a',64),"the manifests agree on one hash");
+        Check(ConfigRepair.Agreement(agrees,Of(new string('A',64)))!=null,"hash agreement ignores case");
+        Check(ConfigRepair.Agreement(agrees,Of(new string('b',64)))==null && ConfigRepair.Agreement(agrees,null)==null
+            && ConfigRepair.Agreement(null,agrees)==null && ConfigRepair.Agreement(Of("short"),Of("short"))==null,
+            "a missing, disagreeing or malformed manifest entry is not repairable");
+        // A full install shape: client copy, shipped bundle, reports folder.
+        string Setup(string name,string installed,out string client,out string bundle,out string root) {
+            root=Path.Combine(temp,"config-repair-"+name);
+            client=Path.Combine(root,"client"); bundle=Path.Combine(root,"bundle");
+            Directory.CreateDirectory(client); Directory.CreateDirectory(Path.Combine(bundle,"payload"));
+            File.WriteAllText(Path.Combine(bundle,"payload",ConfigRepair.FileName),"verified config");
+            string hash=Hashes.FileHash(Path.Combine(bundle,"payload",ConfigRepair.FileName));
+            if(installed!=null) File.WriteAllText(Path.Combine(client,ConfigRepair.FileName),installed);
+            return hash;
+        }
+        var said=new List<string>();
+        // A changed file is repaired from the verified shipped bytes, and what the other tool wrote survives in reports.
+        string client,bundle,root,config,hash=Setup("changed","a deck tracker rewrote me",out client,out bundle,out root);
+        Payload both=Of(hash);
+        Check(ConfigRepair.Apply(client,bundle,both,both,root,said.Add),"a changed client.config is repaired");
+        config=Path.Combine(client,ConfigRepair.FileName);
+        Check(File.ReadAllText(config)=="verified config" && File.ReadAllText(Path.Combine(bundle,"payload",ConfigRepair.FileName))=="verified config",
+            "the verified shipped bytes are in place, and the shipped file itself is untouched");
+        Check(File.ReadAllText(Path.Combine(root,"reports",ConfigRepair.BackupName))=="a deck tracker rewrote me",
+            "what the other tool wrote is kept outside the client, in reports");
+        Check(said.Any(message=>message.Contains("changed client.config")),"the repair says what it is doing");
+        // A matching file is not touched at all: not its bytes, not its read-only flag, not its timestamp, and no backup appears.
+        hash=Setup("matching","verified config",out client,out bundle,out root); both=Of(hash);
+        config=Path.Combine(client,ConfigRepair.FileName);
+        File.SetAttributes(config,FileAttributes.ReadOnly); DateTime written=File.GetLastWriteTimeUtc(config);
+        said.Clear();
+        Check(!ConfigRepair.Apply(client,bundle,both,both,root,said.Add),"a matching client.config needs no repair");
+        Check(new FileInfo(config).IsReadOnly && File.GetLastWriteTimeUtc(config)==written && File.ReadAllText(config)=="verified config"
+            && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName)) && said.Count==0,
+            "a matching read-only client.config is left completely alone");
+        // A read-only changed file is replaced with writable verified bytes.
+        hash=Setup("read-only-changed","tracker config",out client,out bundle,out root); both=Of(hash);
+        config=Path.Combine(client,ConfigRepair.FileName); File.SetAttributes(config,FileAttributes.ReadOnly);
+        Check(ConfigRepair.Apply(client,bundle,both,both,root,null),"a read-only changed client.config is repaired");
+        Check(File.ReadAllText(config)=="verified config" && !new FileInfo(config).IsReadOnly,"and the repaired file is writable");
+        // A missing file is restored, with nothing to back up.
+        hash=Setup("missing",null,out client,out bundle,out root); both=Of(hash);
+        Check(ConfigRepair.Apply(client,bundle,both,both,root,null),"a missing client.config is restored");
+        Check(File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="verified config"
+            && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName)),"nothing was backed up because nothing was replaced");
+        // A tracker can recreate or rewrite the file after the launcher's last read.
+        foreach (bool missing in new[]{true,false}) {
+            hash=Setup(missing?"recreated":"rewritten",missing?null:"first edit",out client,out bundle,out root);
+            both=Of(hash);
+            config=Path.Combine(client,ConfigRepair.FileName);
+            string backup=Path.Combine(root,"reports",ConfigRepair.BackupName);
+            Atomic.PublishFault=target=>{ if(Safety.Same(target,config)) File.WriteAllText(config,"last edit"); };
+            try {
+                if(missing) {
+                    RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"retry","a reappearing file stops repair");
+                    Check(File.ReadAllText(config)=="last edit" && !File.Exists(backup),"a recreated config survives");
+                } else {
+                    Check(ConfigRepair.Apply(client,bundle,both,both,root,null) && File.ReadAllText(config)=="verified config"
+                        && File.ReadAllText(backup)=="last edit","the backup holds the bytes actually replaced");
+                }
+            } finally { Atomic.PublishFault=null; }
+            Check(Directory.GetFiles(client).Length==1,"no temporary client files after repair");
+        }
+        // If reports cannot accept the backup, name the retained file and keep the last good report.
+        hash=Setup("backup-failed","latest edit",out client,out bundle,out root); both=Of(hash);
+        string reports=Directory.CreateDirectory(Path.Combine(root,"reports")).FullName;
+        string prior=Path.Combine(reports,ConfigRepair.BackupName);
+        File.WriteAllText(prior,"prior report");
+        Atomic.PublishFault=target=>{ if(Safety.Same(target,prior)) throw new InvalidOperationException("reports unavailable"); };
+        try {
+            try { ConfigRepair.Apply(client,bundle,both,both,root,null); throw new Exception("Expected backup failure"); }
+            catch(InvalidOperationException e) {
+                string retained=Directory.GetFiles(client,"*.previous").Single();
+                Check(e.Message.Contains(retained) && File.ReadAllText(retained)=="latest edit"
+                    && File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="verified config"
+                    && File.ReadAllText(prior)=="prior report" && File.Exists(prior+".pending")
+                    && !Directory.GetFiles(reports,"*.tmp").Any(),
+                    "the last edit is recoverable at the reported path and the prior report survives");
+            }
+        } finally { Atomic.PublishFault=null; }
+        Check(!ConfigRepair.Apply(client,bundle,both,both,root,null) && File.ReadAllText(prior)=="latest edit"
+            && !File.Exists(prior+".pending") && Directory.GetFiles(client).Length==1,
+            "retry finishes the interrupted backup even though the config already matches");
+        // An invalid bundle: the shipped bytes no longer hash to what both manifests name.
+        hash=Setup("invalid-bundle","tracker config",out client,out bundle,out root); both=Of(hash);
+        File.WriteAllText(Path.Combine(bundle,"payload",ConfigRepair.FileName),"tampered in the app folder");
+        RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"does not match its manifest","a shipped client.config that fails its hash refuses");
+        Check(File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="tracker config"
+            && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName)),"the refusal changed nothing");
+        // Disagreeing manifests: the installed record and the shipped payload name different bytes.
+        hash=Setup("disagree","tracker config",out client,out bundle,out root);
+        RejectsBecause(()=>ConfigRepair.Apply(client,bundle,Of(hash),Of(new string('c',64)),root,null),"do not agree","disagreeing manifests refuse");
+        RejectsBecause(()=>ConfigRepair.Apply(client,bundle,new Payload { Files=new Dictionary<string,string>() },Of(hash),root,null),"do not agree","a record payload without the file refuses");
+        var otherBuild=Of(hash);
+        otherBuild.Files["winhttp.dll"]=new string('b',64);
+        RejectsBecause(()=>ConfigRepair.Apply(client,bundle,Of(hash),otherBuild,root,null),"versions differ","different loader versions cannot repair the copy");
+        Check(File.ReadAllText(Path.Combine(client,ConfigRepair.FileName))=="tracker config","and the file is untouched");
+        // A locked file: the atomic replace fails, and the refusal leaves the file's bytes and no temp behind.
+        hash=Setup("locked","tracker config",out client,out bundle,out root); both=Of(hash);
+        config=Path.Combine(client,ConfigRepair.FileName);
+        File.SetAttributes(config,FileAttributes.ReadOnly);
+        int delay=Atomic.RetryDelayMs; Atomic.RetryDelayMs=1;
+        Atomic.PublishFault=held=>{ if(Safety.Same(held,config)) throw new IOException("held by another process"); };
+        try { RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"could not be restored","a locked client.config fails safely"); }
+        finally { Atomic.PublishFault=null; Atomic.RetryDelayMs=delay; }
+        Check(File.ReadAllText(config)=="tracker config" && new FileInfo(config).IsReadOnly && !Directory.GetFiles(client,"*.tmp").Any(),"the locked file kept its bytes and no temp was left");
+        Check(ConfigRepair.Apply(client,bundle,both,both,root,null)
+            && File.ReadAllText(Path.Combine(root,"reports",ConfigRepair.BackupName))=="tracker config"
+            && !File.Exists(Path.Combine(root,"reports",ConfigRepair.BackupName+".pending")),
+            "a retry after a refused replacement safely restarts repair");
+        // Linked paths: a symlink or a hard link is refused, and the link's target is never touched.
+        hash=Setup("links","tracker config",out client,out bundle,out root); both=Of(hash);
+        config=Path.Combine(client,ConfigRepair.FileName);
+        string elsewhere=Path.Combine(root,"elsewhere.txt"); File.WriteAllText(elsewhere,"precious");
+        File.Delete(config);
+        if(LinkFile(config,elsewhere,"a symlinked client.config is refused")) {
+            RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"Linked","a symlinked client.config is refused");
+            Check(File.ReadAllText(elsewhere)=="precious","the symlink's target is untouched");
+            File.Delete(config);
+        }
+        File.WriteAllText(config,"tracker config");
+        if (OperatingSystem.IsWindows()) {
+            string alias=Path.Combine(root,"hard-link.txt");
+            Check(CreateHardLink(alias,config,IntPtr.Zero),"test hard link created");
+            RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"shares its bytes","a hard-linked client.config is refused");
+            Check(File.ReadAllText(alias)=="tracker config","the original bytes survive");
+            File.Delete(alias);
+        }
+        File.Delete(Path.Combine(bundle,"payload",ConfigRepair.FileName));
+        if(LinkFile(Path.Combine(bundle,"payload",ConfigRepair.FileName),elsewhere,"a symlinked shipped client.config is refused"))
+            RejectsBecause(()=>ConfigRepair.Apply(client,bundle,both,both,root,null),"Linked","a symlinked shipped client.config is refused");
     }
 }

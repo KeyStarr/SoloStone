@@ -29,11 +29,40 @@ namespace SoloStone
         static string PathOf(string root) {
             using(var sha=SHA256.Create()) return Path.Combine(Path.GetTempPath(),"SoloStone-"+FsOps.Hex(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(root.ToLowerInvariant())))+".lock");
         }
+        // A shared Windows installation has one set of reports and launch grants
+        // across all sessions. Keep the per-user file too for older update helpers.
+        sealed class WindowsLease : IDisposable {
+            readonly Mutex shared;
+            readonly FileStream local;
+            public WindowsLease(Mutex shared, FileStream local) { this.shared=shared; this.local=local; }
+            public void Dispose() {
+                try { local.Dispose(); }
+                finally { shared.Dispose(); }
+            }
+        }
         public static IDisposable Open(string root,string busy=null) {
             string name=PathOf(root);
-            if(Path.DirectorySeparatorChar=='\\') Safety.NoLinks(name); // Elsewhere the temp folder itself may be a link: macOS's is.
-            try { return new FileStream(name,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
-            catch(IOException) { throw new InvalidOperationException(busy??"Another SoloStone operation is running. Wait for it to finish."); }
+            bool windows=Path.DirectorySeparatorChar=='\\';
+            if(windows) Safety.NoLinks(name); // Elsewhere the temp folder itself may be a link: macOS's is.
+            string message=busy??"Another SoloStone operation is running. Wait for it to finish.";
+            Mutex shared=null;
+            try {
+                if(windows) {
+                    // Hold the name by handle lifetime. GUI operations may finish on
+                    // a different thread, so never acquire thread ownership.
+                    bool created;
+                    try { shared=new Mutex(false,@"Global\"+Path.GetFileName(name),out created); }
+                    catch(UnauthorizedAccessException) { throw new InvalidOperationException(message); }
+                    if(!created) throw new InvalidOperationException(message);
+                }
+                var local=new FileStream(name,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+                if(!windows) return local;
+                var lease=new WindowsLease(shared,local);
+                shared=null;
+                return lease;
+            }
+            catch(IOException) { throw new InvalidOperationException(message); }
+            finally { shared?.Dispose(); }
         }
         public static IDisposable Wait(string root,TimeSpan wait) {
             DateTime until=DateTime.UtcNow+wait;

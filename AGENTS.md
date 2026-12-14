@@ -19,6 +19,7 @@ For people and coding agents alike. Be direct and brief.
   is already written out in several cards, add one helper and move them onto it, and fix a bug in such a check
   there, not card by card. Copies drift: before #216, skipping Untouchable minions was written into some cards and
   missing from others.
+- **Single-player saves:** Profile and save validation is only for catching corruption, schema bugs, and impossible client crashes — do not add anti-cheat or anti-tampering checks against players editing their own local saves.
 
 ## Branches, commits and pull requests
 

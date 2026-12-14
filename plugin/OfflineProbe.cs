@@ -90,6 +90,17 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeUIProjection.TestLoanerGroupPath = Path.Combine(root, "client", "reports", "test-loaner-group.txt");
 #endif
 
+#if SOLOSTONE_INSTALLER
+    private static void ReportStage(OfflineLaunchContext launch, string stage)
+    {
+        try {
+            string path = SoloStone.Safety.Child(launch.Reports, SoloStone.StartupStage.FileName);
+            ProfileStartupStatus.WriteLaunchMarker(path, launch.RunId + "\n" + stage);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+    }
+#endif
+
     private void InitializeProbe()
     {
 #if !STANDARD_PROOF
@@ -152,6 +163,9 @@ public sealed class OfflineProbe : BaseUnityPlugin
         StartupTiming.Mark("isolation-guard");
         Root = launch.Root;
         Reports = launch.Reports;
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Client);
+#endif
 #if !STANDARD_PROOF
         // V1, on any version, before the first hook. A client that lost a target stops here: no patch applied, no save touched.
         string bindingFailure = ClientChecks.CheckBindings(Reports, launch.RunId, Logger);
@@ -196,27 +210,46 @@ public sealed class OfflineProbe : BaseUnityPlugin
         Application.wantsToQuit += () => { TraceExit(); try { ClientBridge.ConfirmStartupOnQuit(); } catch (Exception) { } return true; };
         StartupTiming.Mark("login-guard-patches");
         Network.SetShouldBeConnectedToAurora(false);
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Network);
+#endif
         foreach (string address in new[] { "1.1.1.1", "192.168.1.1" })
         {
-            using (var socket = new TcpClient())
+            SocketError result = SocketError.TimedOut;
+            bool connected = false;
+            try {
+                using (var socket = new TcpClient()) {
+                    try {
+                        var attempt = socket.BeginConnect(address, 443, null, null);
+                        if (attempt.AsyncWaitHandle.WaitOne(1500)) {
+                            socket.EndConnect(attempt);
+                            result = SocketError.Success;
+                        }
+                    } catch (SocketException e) { result = e.SocketErrorCode; }
+                    connected = socket.Connected || result == SocketError.Success;
+                }
+            } catch (SocketException) {
+                Logger.LogFatal("NETWORK CANARY could not create a test socket.");
+                Application.Quit(41);
+                return;
+            }
+            // Wine's isolated network has no route. The Windows preview requires an explicit denial.
+            bool unexpected = wine && result != SocketError.NetworkUnreachable;
+#if SOLOSTONE_INSTALLER
+            if (InstallerRuntime.SandboxRoot != null && result != SocketError.AccessDenied) unexpected = true;
+#endif
+            if (connected || unexpected)
             {
-                var attempt = socket.BeginConnect(address, 443, null, null);
-                SocketError result = SocketError.TimedOut;
-                if (attempt.AsyncWaitHandle.WaitOne(1500))
-                {
-                    try { socket.EndConnect(attempt); result = SocketError.Success; } catch (SocketException e) { result = e.SocketErrorCode; }
-                }
-                // Under Wine (Linux) there is no firewall to block the copy: the launcher's network namespace has no route at all, and only that passes.
-                if (socket.Connected || (wine && result != SocketError.NetworkUnreachable))
-                {
-                    Logger.LogFatal("NETWORK CANARY " + (socket.Connected ? "CONNECTED " : "NOT UNREACHABLE (" + result + ") ") + address);
-                    Application.Quit(41);
-                    return;
-                }
+                Logger.LogFatal("NETWORK CANARY " + (connected ? "CONNECTED " : "UNEXPECTED RESULT (" + result + ") ") + address);
+                Application.Quit(41);
+                return;
             }
         }
         Logger.LogInfo("NETWORK_CANARIES_BLOCKED; login token fetching disabled");
         StartupTiming.Mark("network-canaries");
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Cards);
+#endif
 #if ENGINE_SOURCE
         if (ClassicCompatibility.Enabled) {
             try { harmony.Patch(AccessTools.Method(typeof(CardDbfRecord), nameof(CardDbfRecord.StripUnusedLocales)),
@@ -379,6 +412,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             SaveHold.Release();
             OfflineLaunchContext launch = launchContext;
 #if SOLOSTONE_INSTALLER
+            ReportStage(launch, SoloStone.StartupStage.Save);
             InstallerRuntime.Prepare(launch.ResolveSaves);
             InstallerRuntime.Prepare(() => OfflineGuard.SeedProfileIfMissing(launch, Path.Combine(Root, "fixture.xml")));
 #else

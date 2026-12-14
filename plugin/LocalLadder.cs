@@ -207,12 +207,15 @@ internal static class LocalLadder
             if (arena && (rematch || casual || personal)) throw new InvalidOperationException("Arena has no rematch, Casual or saved-deck start.");
             if (arena && (resolved == null || !ReferenceEquals(resolved, LocalDecks.ArenaDeck) || selected != resolved.Id))
                 throw new InvalidOperationException("Arena deck is not staged.");
+            var arenaRun = arena ? profile.FindArenaRunByDeckKey(selected) : null;
+            if (arena && arenaRun?.Phase != ArenaPhase.Ready)
+                throw new InvalidOperationException("No Ready Arena run for this deck.");
             IReadOnlyList<LocalDeckCard> entries = arena ? null : NativeUIProjection.ValidateStart(profile, selected, resolved, personal);
             // Presentation only: a mismatch shows Normal cards, never refuses. An Arena deck keeps the premiums frozen at pick
             // time (retail: a later craft or dust never changes a drafted deck), so its entries come from the run, not the live collection.
             IReadOnlyList<LocalDeckCard> premiumEntries = personal
                 ? NativeMatch.PremiumEntries(resolved.CardIds, entries, message => Debug.LogWarning(message))
-                : arena ? NativeMatch.PremiumEntries(resolved.CardIds, ArenaService.PremiumEntries(profile.FindArenaRunByDeckKey(selected)), message => Debug.LogWarning(message)) : null;
+                : arena ? NativeMatch.PremiumEntries(resolved.CardIds, ArenaService.PremiumEntries(arenaRun), message => Debug.LogWarning(message)) : null;
             // A rematch names its opponent: the playtest knob stays queued for the next normal start.
             playtest = rematch || arena || classic ? null : PlaytestQueue.Read(log: message => Debug.LogWarning(message));
 #if STANDARD_PROOF
@@ -248,7 +251,7 @@ internal static class LocalLadder
                 opponent = playtest.Opponent(false);
             }
             else if (rematch) encounter = RematchEncounter(selected, out worldDeck);
-            else if (arena) encounter = ArenaEncounter(selected, out worldDeck);
+            else if (arena) encounter = ArenaEncounter(arenaRun, out worldDeck);
             else
             {
 #if STANDARD_PROOF
@@ -445,18 +448,18 @@ internal static class LocalLadder
     // Arena (#6): the Arena NPC of the run's next match. No fallback to a ladder or legacy opponent (an Arena start that cannot
     // find its drafted-deck opponent refuses). Inputs: the run's own record, its earlier opponents and the save's NPC difficulty
     // (#305), never the player's deck.
-    private static NpcEncounter ArenaEncounter(string deckKey, out LocalDeck deck)
+    private static NpcEncounter ArenaEncounter(ArenaRun run, out LocalDeck deck)
     {
         deck = null;
-        var run = profile.FindArenaRunByDeckKey(deckKey);
         // A Classic run meets the Classic queue: VAN_ decks drafted under the Classic rules, never the modern Arena catalog.
-        var matchmaker = (run?.Mode == ArenaMode.Classic ? NpcWorldRuntime.ClassicArena : NpcWorldRuntime.Arena)
+        var matchmaker = (run.Mode == ArenaMode.Classic ? NpcWorldRuntime.ClassicArena : NpcWorldRuntime.Arena)
             ?? throw new InvalidOperationException("Arena opponents are unavailable.");
-        if (run?.Phase != ArenaPhase.Ready) throw new InvalidOperationException("No Ready Arena run for this deck.");
         var played = profile.History.Where(match => match.ArenaRunId == run.RunId && match.Result != null).ToList();
         var request = new ArenaRequest(run.Seed, played.Count, run.Wins, run.Losses,
             played.Where(match => match.NpcDeckId != null).Select(match => match.NpcDeckId), played.Where(match => match.NpcId != null).Select(match => match.NpcId),
-            NpcDifficulties.Find(profile.NpcDifficulty), run.Mode == ArenaMode.Regular ? profile.RegularArenaRating : (double?)null);   // read at each match start: an Options change applies from the next match
+            NpcDifficulties.Find(profile.NpcDifficulty), run.Mode == ArenaMode.Regular ? profile.RegularArenaRating
+                : run.Mode == ArenaMode.Underground ? profile.UndergroundArenaRating : (double?)null,
+            redraftOnLoss: run.Mode == ArenaMode.Underground);   // read at each match start: an Options change applies from the next match
         NpcEncounter encounter = matchmaker.Next(request);
         string deckId = encounter.Deck.Id;
         if (string.IsNullOrWhiteSpace(deckId) || deckId.Length > 64 || deckId.Any(char.IsControl))

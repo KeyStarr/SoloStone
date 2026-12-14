@@ -7,6 +7,434 @@ using PegasusUtil;
 // The stub-service run lives in native-bindings-logic; this one proves the contract numbering and the money/state rules end to end.
 internal static partial class NativeArena
 {
+    internal static void DraftUnderground(LocalProfile profile, ArenaService service)
+    {
+        log = new ManualLogSource();
+        ArenaServiceRegistry.Current = service;
+        LocalLadder.Profile = profile;
+        NativeUIProbe.Active = true; disabled = false;
+        int regular = 0, underground = 0;
+        var previous = Network.Receive;
+        Network.Receive = id => {
+            if (id == 246) {
+                Network.BeginDraft begin = null;
+                Check(!BeginReply(ref begin) && begin.MaxSlot == 27, "Underground entry");
+                return;
+            }
+            Network.DraftChosen chosen = null;
+            Check(id == 249 && !ChoiceReply(ref chosen), "Underground native pick");
+            CountPackageAsOnePick(chosen.ChosenCard, ref regular, ref underground);
+            underground += 1 + chosen.ChosenCard.PackageCardDefs.Count;
+        };
+        try {
+            BeginRequest(true); Time.frameCount++; Update();
+            for (int slot = 0; slot <= 27; slot++) {
+                Check(underground == slot && regular == 0, "package advances only the Underground counter by one");
+                ChoiceRequest(DeckId, underground, 1, 1, false, true, new List<int>());
+                Time.frameCount++; Update();
+            }
+            Check(underground == 28 && service.View().Phase == ArenaPhase.Ready && service.View().Deck.Count == 30,
+                "Underground draft completed with a package and 26 cards");
+        } finally {
+            Network.Receive = previous;
+            LocalLadder.Profile = null;
+            ArenaServiceRegistry.Current = null;
+            NativeUIProbe.Active = false;
+        }
+    }
+
+    internal static void CheckUndergroundTransport(LocalProfile profile, ArenaService service)
+    {
+        log = new ManualLogSource();
+        ArenaServiceRegistry.Current = service;
+        LocalLadder.Profile = profile;
+        NativeUIProbe.Active = true; disabled = false;
+        int saves = 0, choices = 0;
+        string golden = null;
+        long reserveId = 0;
+        var previous = Network.Receive;
+        Network.Receive = id => {
+            switch (id) {
+                case 248:
+                    Network.DraftChoicesAndContents contents = null;
+                    Check(!ContentsReply(ref contents) && contents.IsUnderground && contents.RedraftSlot == 0
+                        && contents.MaxRedraftSlot == 4 && contents.Choices[0].CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                        "redraft display begins at 1/5 with the offered premium");
+                    reserveId = contents.RedraftDeckId;
+                    break;
+                case 249:
+                    Network.DraftChosen chosen = null;
+                    Check(!ChoiceReply(ref chosen) && chosen.NextChoices.Count == (++choices == 5 ? 0 : 3), "redraft choices");
+                    if (choices == 1) Check(chosen.ChosenCard.CardDef.Name == golden && chosen.ChosenCard.CardDef.Premium == TAG_PREMIUM.GOLDEN,
+                        "chosen redraft card retains its premium");
+                    break;
+                case 716:
+                    SaveArenaDeckResponse save = null;
+                    Check(!SaveReply(ref save) && save.Decks.Cards.Sum(card => card.Qty) == 30, "Underground save reply");
+                    if (saves == 0)
+                        Check(save.Decks.Cards.Single(card => card.Def.Asset == GameUtils.TranslateCardIdToDbId(golden)
+                            && card.Def.Premium == 1).Qty == 1, "save reply keeps the edited Golden copy");
+                    saves++;
+                    break;
+                case 719:
+                    ArenaRatingInfoResponse info = null;
+                    Check(!RatingReply(ref info) && info.PlayerInfo.UndergroundLosses == 1
+                        && info.PlayerInfo.UndergroundRating == (int)Math.Round(profile.UndergroundArenaRating), "Underground rating reply");
+                    break;
+                default: throw new Exception("unexpected Underground reply " + id);
+            }
+        };
+        void Tick() { Time.frameCount++; Update(); }
+        try {
+            CheckUndergroundBack(ArenaPhase.RedraftPending);
+            bool enabled = false;
+            bool unlocked = false;
+            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
+                "native toggle stays unlocked during redraft");
+            Check(!RedraftEnabled(ref enabled) && enabled && PlayButtonPress(), "Play starts a native redraft");
+            var first = service.View();
+            golden = DraftRules.For(ArenaMode.Underground).Pool.First(card => card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL
+                && card.Rarity == SabberStoneCore.Enums.Rarity.COMMON && !first.Deck.Contains(card.Id)
+                && !first.Offers.Contains(card.Id)).Id;
+            profile.CommitChange(next => {
+                next.PremiumCollection.Add(new LocalCardCount { Id = golden, Premium = 1, Count = 1, Acquired = 1 });
+                next.UndergroundArenaRun.PendingOffers[0] = golden;
+                return true;
+            });
+            ContentsRequest(true); Tick();
+            Check(reserveId != 0 && reserveId != DeckId, "redraft deck has an independent id");
+            for (int slot = 0; slot < 5; slot++) {
+                ChoiceRequest(reserveId, slot, 1, 1, true, true, new List<int>()); Tick();
+                if (slot == 0) CheckRedraftPremiumRefresh(profile);
+            }
+            var view = service.View();
+            Check(choices == 5 && view.Phase == ArenaPhase.Editing && view.Reserve.Count == 5, "native editing phase");
+            CheckUndergroundBack(ArenaPhase.Editing);
+            int goldenDbId = GameUtils.TranslateCardIdToDbId(golden);
+            Check(BuildContents(view).RedraftDeckInfo.Cards.Any(card => card.DbId == goldenDbId && card.Premium == TAG_PREMIUM.GOLDEN),
+                "resumed tray has the Golden redraft copy");
+            var deck = new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK,
+                Cards = view.Deck.Zip(view.DeckPremiums).Skip(1).Select(copy => new LocalDeckCard { Id = copy.First, Premium = copy.Second }).ToList() };
+            var goldenCopy = new LocalDeckCard { Id = golden, Premium = 1 };
+            deck.Cards.Add(goldenCopy);
+            // Mirror the two native tile-release listeners. Only the prompt is gated by our prefix.
+            int prompts = 0;
+            if (BeforePremiumPrompt()) prompts++;
+            Check(deck.Cards.Remove(goldenCopy), "the separate DraftDisplay listener removes the Golden copy");
+            ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
+            Check(prompts == 0 && deck.Cards.Count == 29 && saves == 0 && service.View().Phase == ArenaPhase.Editing,
+                "editing tile release removes the card without a premium prompt and keeps the partial edit local");
+            NativeUIProbe.Active = false;
+            Check(BeforePremiumPrompt(), "retail remains free to show the premium prompt");
+            NativeUIProbe.Active = true;
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            Check(BeforePremiumPrompt(), "a saved edit does not suppress prompts outside DRAFT");
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            deck.Cards.Add(goldenCopy);
+            CheckRemoveEditingPremiums(profile, deck);
+            DraftManager.EditedDeck = deck;
+            Check(ConfirmDeckEdit(29, 30) && service.View().Phase == ArenaPhase.Editing,
+                "an incomplete edit leaves retail's revert prompt available");
+            byte[] before = File.ReadAllBytes(profile.FilePath);
+            profile.CommitFailure = point => { if (point == "replace") throw new IOException("injected deck save failure"); };
+            try {
+                Check(!ConfirmDeckEdit(30, 30) && lastError == "injected deck save failure", "failed write blocks the native MIDRUN transition");
+                Tick();
+                Check(saves == 0 && service.View().Phase == ArenaPhase.Editing
+                    && before.SequenceEqual(File.ReadAllBytes(profile.FilePath)) && deck.Cards.Last().Premium == 1,
+                    "failed write leaves the edit and tray ready to retry");
+            } finally { profile.CommitFailure = null; }
+            Check(ConfirmDeckEdit(30, 30), "native editor can finish after the write succeeds");
+            ArenaDeckChanges(deck, CollectionDeck.ChangeSource.Arena); Tick();
+            Check(saves == 1 && service.View().Deck.SequenceEqual(deck.Cards.Select(card => card.Id))
+                && service.View().DeckPremiums.Last() == 1 && !Options.PremiumsDisabled, "swap saved each exact copy once");
+            // CollectionDeck sends all four replacement counts for each changed ID. Untouched rows are absent.
+            var changes = new[] { golden, view.Deck[0] }.SelectMany(id => Enumerable.Range(0, 4)
+                .Select(premium => new Network.CardUserData { DbId = GameUtils.TranslateCardIdToDbId(id),
+                    Premium = (TAG_PREMIUM)premium, Count = view.Deck.Zip(view.DeckPremiums).Count(copy => copy.First == id && copy.Second == premium) })).ToList();
+            Check(changes.Any(row => row.DbId == goldenDbId && row.Count == 0), "delta includes zero-count deletions");
+            SaveRequest(DeckId, changes, 0, 0, Array.Empty<RuneType>(), true); Tick();
+            Check(saves == 2 && service.View().Phase == ArenaPhase.Ready
+                && service.View().Deck.OrderBy(id => id).SequenceEqual(view.Deck.OrderBy(id => id))
+                && service.View().Reserve.Zip(service.View().ReservePremiums).Contains((golden, 1)),
+                "delta deletes the Golden copy and preserves cards absent from the payload");
+            CheckUndergroundBack(ArenaPhase.Ready);
+            Check(BeforePremiumPrompt(), "the ready deck can still prompt to remove premiums");
+            RatingRequest(); Tick();
+        } finally {
+            DraftManager.EditedDeck = null;
+            Network.Receive = previous;
+            LocalLadder.Profile = null;
+            ArenaServiceRegistry.Current = null;
+            NativeUIProbe.Active = false;
+        }
+    }
+
+    private static void CheckUndergroundBack(ArenaPhase phase)
+    {
+        var display = DraftDisplay.Get();
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager(phone: true);
+        Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display) });
+        NativeUIProbe.Navigated = null;
+        var before = Read();
+        Check(before.Phase == phase && !BackFromDraftWidget(display)
+            && NativeUIProbe.Navigated == SceneMgr.Mode.HUB && Navigation.History.Count == 0
+            && Read().Phase == phase && Read().RunId == before.RunId,
+            "phone Back leaves " + phase + " in one tap and keeps the run for resuming");
+        ArenaLandingPageManager.Current = null;
+        NativeUIProbe.Navigated = null;
+    }
+
+    private static void CheckRedraftPremiumRefresh(LocalProfile profile)
+    {
+        string path = profile.FilePath + ".premium-redraft.xml";
+        File.Copy(profile.FilePath, path);
+        using var fork = new LocalProfile(path, new ProfileOptions { InfiniteGold = true });
+        var service = new ArenaService(fork, () => true, ArenaMode.Underground);
+        var previousService = ArenaServiceRegistry.Current;
+        var previousReceive = Network.Receive;
+        int delivered = 0;
+        try {
+            ArenaServiceRegistry.Current = service;
+            var before = service.View();
+            Check(BeforePremiumPrompt() && before.Phase == ArenaPhase.Redrafting
+                && before.CurrentRedraftPremiums.SequenceEqual(new[] { 1 }), "redrafting allows the premium prompt with a Golden reserve card");
+            Network.Receive = id => {
+                Network.DraftChoicesAndContents contents = null;
+                Check(id == ContentsId && !ContentsReply(ref contents) && delivering.Consumed && mutationPending
+                    && Options.PremiumsDisabled, "single contents reply handles the pending premium mutation");
+                Check(contents.DeckInfo.Cards.Sum(card => card.Count) == 30
+                    && contents.RedraftDeckInfo.Cards.Sum(card => card.Count) == 1
+                    && contents.DeckInfo.Cards.Concat(contents.RedraftDeckInfo.Cards).All(card => card.Premium == TAG_PREMIUM.NORMAL)
+                    && contents.Choices.Select(choice => choice.CardDef.Name).SequenceEqual(before.Offers)
+                    && contents.Choices.All(choice => choice.CardDef.Premium == TAG_PREMIUM.NORMAL),
+                    "contents refreshes both decks and keeps the current choices at Normal");
+                delivered++;
+            };
+            Check(!PremiumsRequest() && replies.Count == 1 && replies.Peek().Mutating && mutationPending,
+                "redraft premium opt-out queues exactly one mutating reply");
+            Time.frameCount++; Update();
+            Check(delivered == 1 && replies.Count == 0 && !mutationPending && service.View().PremiumsDisabled,
+                "delivery clears the mutation and persists the opt-out");
+        } finally {
+            Options.PremiumsDisabled = false;
+            Network.Receive = previousReceive;
+            ArenaServiceRegistry.Current = previousService;
+        }
+    }
+
+    private static void CheckRemoveEditingPremiums(LocalProfile profile, CollectionDeck liveDeck)
+    {
+        string path = profile.FilePath + ".premium-edit.xml";
+        File.Copy(profile.FilePath, path);
+        using var fork = new LocalProfile(path, new ProfileOptions { InfiniteGold = true });
+        var service = new ArenaService(fork, () => true, ArenaMode.Underground);
+        var previousService = ArenaServiceRegistry.Current;
+        var previousReceive = Network.Receive;
+        var previousDisplay = DraftDisplay.Current;
+        var deck = new CollectionDeck();
+        foreach (var group in liveDeck.Cards.GroupBy(card => card.Id))
+        {
+            var slot = new CollectionDeckSlot { Id = group.Key };
+            foreach (var premium in group.GroupBy(card => card.Premium))
+                slot.SetSlotCount(premium.Count(), (TAG_PREMIUM)premium.Key);
+            deck.Slots.Add(slot);
+        }
+        var manager = new DraftManager { RedraftDeck = new CollectionDeck(), BaseDraftDeck = new CollectionDeck() };
+        var baseRedraft = new CollectionDeck();
+        foreach (var copy in new[] { manager.RedraftDeck, manager.BaseDraftDeck, baseRedraft })
+        {
+            var slot = new CollectionDeckSlot();
+            slot.SetSlotCount(1, TAG_PREMIUM.GOLDEN);
+            copy.Slots.Add(slot);
+        }
+        var discard = new CardDataModel { Premium = TAG_PREMIUM.GOLDEN };
+        var tray = new DraftPhoneDeckTray();
+        var before = service.View();
+        int replies = 0;
+        try {
+            ArenaServiceRegistry.Current = service;
+            DraftManager.EditedDeck = deck;
+            DraftDisplay.Current = new DraftDisplay { m_redraftCardSlotWidgets = { new Widget { Card = discard }, new Widget() },
+                m_draftDeckTrays = { tray } };
+            Network.Receive = id => {
+                Check(id == 355 && !RemoveEditingPremiums(manager, ref baseRedraft) && delivering.Consumed,
+                    "editing consumes only the premium reply");
+                replies++;
+            };
+            PremiumsRequest(); Time.frameCount++; Update();
+            var after = service.View();
+            Check(replies == 1 && after.Phase == ArenaPhase.Editing && after.PremiumsDisabled && Options.PremiumsDisabled
+                && after.Deck.SequenceEqual(before.Deck) && after.CurrentRedraft.SequenceEqual(before.CurrentRedraft),
+                "premium change keeps saved redraft and editing phase");
+            Check(tray.UpdatedDeck == deck && discard.Premium == TAG_PREMIUM.NORMAL
+                && deck.Slots.ToDictionary(slot => slot.Id, slot => slot.SlotCount(TAG_PREMIUM.NORMAL))
+                    .OrderBy(row => row.Key).SequenceEqual(liveDeck.Cards.GroupBy(card => card.Id)
+                        .ToDictionary(group => group.Key, group => group.Count()).OrderBy(row => row.Key))
+                && new[] { manager.RedraftDeck, manager.BaseDraftDeck, baseRedraft }
+                    .All(copy => copy.Slots[0].SlotCount(TAG_PREMIUM.NORMAL) == 1 && copy.Slots[0].Count == 1),
+                "current swaps, discard widget and revert copies keep their cards at Normal");
+        } finally {
+            Options.PremiumsDisabled = false;
+            DraftManager.EditedDeck = null;
+            DraftDisplay.Current = previousDisplay;
+            Network.Receive = previousReceive;
+            ArenaServiceRegistry.Current = previousService;
+        }
+    }
+
+    internal static void CheckUnlockedToggle(LocalProfile profile, ArenaService service)
+    {
+        LocalLadder.Profile = profile;
+        ArenaServiceRegistry.Current = service;
+        NativeUIProbe.Active = true;
+        try {
+            bool unlocked = false;
+            Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
+                "native toggle starts unlocked on a fresh profile");
+        } finally {
+            NativeUIProbe.Active = false;
+            ArenaServiceRegistry.Current = null;
+            LocalLadder.Profile = null;
+        }
+    }
+
+    private static void CheckRatings(LocalProfile profile, ArenaMode slot, ArenaMode mode, int? expected)
+    {
+        var previousService = ArenaServiceRegistry.Current;
+        var previousProfile = LocalLadder.Profile;
+        var previousReceive = Network.Receive;
+        try {
+            ArenaServiceRegistry.Current = new ArenaService(profile, () => true, slot);
+            LocalLadder.Profile = profile;
+            Check(Read().Mode == mode, "rating test opens " + mode);
+            var landing = new ArenaLandingPageManager();
+            string display = expected?.ToString() ?? "";
+            Check(!LandingRatings(landing) && landing.m_arenaLandingPageDataModel.rating == display
+                && landing.m_arenaNormalLandingPageDataModel.rating == display, mode + " landing rating");
+            ArenaRatingInfoResponse response = null;
+            Network.Receive = id => Check(id == RatingId && !RatingReply(ref response), mode + " rating reply");
+            RatingRequest(); Time.frameCount++; Update();
+            Check(response?.PlayerInfo.Rating == (expected ?? 0), mode + " packet rating");
+        } finally {
+            Network.Receive = previousReceive;
+            LocalLadder.Profile = previousProfile;
+            ArenaServiceRegistry.Current = previousService;
+        }
+    }
+
+    private static void CheckModePicker(LocalProfile profile)
+    {
+        var originalService = ArenaServiceRegistry.Current;
+        int reloads = SceneMgr.Reloads;
+        var display = DraftDisplay.Get();
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
+        try {
+            landing.Desktop.Clickable.Press();
+            landing.Desktop.Clickable.Release();
+            Check(NativeArenaMenu.OpenedProfile == profile, "release opens the real profile's mode picker");
+            SelectMode(profile, ArenaMode.Regular);
+            Check(NativeArenaMenu.OpenedProfile == null && SceneMgr.Reloads == reloads
+                && ReferenceEquals(ArenaServiceRegistry.Current, originalService), "same mode closes picker without reloading");
+
+            ContentsRequest(false);
+            foreach (var mode in new[] { ArenaMode.Classic, ArenaMode.Underground, ArenaMode.Regular }) {
+                Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display), ArenaBack(display) });
+                SelectMode(profile, mode);
+                Check(Read().Mode == mode && SceneMgr.Reloads == ++reloads && replies.Count == 0 && Navigation.History.Count == 0,
+                    "switching to " + mode + " replaces service and reloads DRAFT with no old replies or Back handlers");
+                landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
+            }
+
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            SelectMode(profile, ArenaMode.Regular);
+            Check(SceneMgr.Reloads == reloads && NativeUIProbe.Navigated == SceneMgr.Mode.DRAFT,
+                "Home picker still navigates to DRAFT for the same selected mode");
+        } finally {
+            reloadingDraft = false;
+            ArenaLandingPageManager.Current = null;
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            ArenaServiceRegistry.Current = originalService;
+        }
+    }
+
+    private static void CheckLandingHeadlines(ArenaView legacy, ArenaView regular)
+    {
+        foreach (bool phone in new[] { false, true })
+        {
+            var landing = new ArenaLandingPageManager(phone);
+            var title = new Transform("Title", landing.transform).AddText(" The Arena ");
+            var welcome = new Transform("Welcome", landing.transform).AddText(" Welcome to The Arena! ");
+            var undergroundTitle = new Transform("UndergroundTitle", landing.transform).AddText("The Underground");
+            var undergroundWelcome = new Transform("UndergroundWelcome", landing.transform).AddText("Welcome to The Underground!");
+            var playNoRun = new Transform("PlayNoRun", landing.transform).AddText("Legacy Arena");
+            var playActive = new Transform("PlayActive", landing.transform).AddText("Regular Arena");
+            var toggle = new Transform("SwitchModes", (phone ? landing.Phone : landing.Desktop).transform).AddText("The Arena");
+
+            void Rewrite(ArenaView view) => RewriteLandingHeadlines(landing, playNoRun.gameObject, playActive.gameObject, view);
+            Rewrite(new ArenaView { Mode = ArenaMode.Underground });
+            Check(title.Text == " The Arena " && welcome.Text == " Welcome to The Arena! ", "Underground skips headline rewrites");
+            foreach (var view in new[] { new ArenaView { Mode = ArenaMode.Classic }, legacy, regular })
+            {
+                Rewrite(view);
+                Check(title.Text == view.Mode + " Arena" && welcome.Text == "Welcome to " + view.Mode + " Arena!",
+                    view.Mode + " updates the existing landing headlines on " + (phone ? "Phone" : "Desktop"));
+            }
+            Check(undergroundTitle.Text == "The Underground" && undergroundWelcome.Text == "Welcome to The Underground!",
+                "normal Arena leaves Underground headlines alone");
+            Check(playNoRun.Text == "Legacy Arena" && playActive.Text == "Regular Arena" && toggle.Text == "The Arena",
+                "play and switch mode labels are excluded");
+        }
+    }
+
+    private static void CheckCrowdsFavor(LocalProfile profile)
+    {
+        var previous = ArenaServiceRegistry.Current;
+        var landing = new ArenaLandingPageManager(phone: true);
+        var screenHolder = new Transform("CrowdsFavorScreenRoot", landing.transform);
+        var play = new Transform("PlayButton", screenHolder);
+        var screen = new List<Component> { new Component(landing.transform), play };
+        var rewards = new Transform("Rewards", screenHolder);
+        var topRewards = new Transform("TopRewards", rewards).AddText("Top Rewards");
+        var chestGroup = new Transform("ChestGroup", rewards);
+        var chest = new Transform("rewardsChest", chestGroup);
+        chest.gameObject.SetActive(false);
+        var rating = new Transform("Rating", screenHolder).AddText("Your Rating");
+        var banner = new Transform("SpecialRewardBanner", chestGroup);
+        var burst = new Transform("LightBurst", banner);
+        new Transform("Label", banner).AddText("Crowd's Favor");
+        var named = new Transform("Crowd_Favor_Glow", rewards);
+        var shared = screenHolder.AddText("Crowd’s Favor");
+        var sharedRibbon = new Transform("CrowdsFavorRibbon", rewards);
+        var sharedArt = sharedRibbon.AddRenderer();
+        var sharedTextNode = new Transform("Labels", sharedRibbon);
+        var sharedRibbonLabel = sharedTextNode.AddText("CROWD_FAVOR");
+        var otherLabel = sharedTextNode.AddText("Rewards Info");
+        try {
+            HideCrowdsFavor(landing, screen);
+            Check(banner.gameObject.activeSelf && named.gameObject.activeSelf, "Regular leaves the banner alone");
+            ArenaServiceRegistry.Current = new ArenaService(profile, () => true, ArenaMode.Underground);
+            NativeUIProbe.Active = false;
+            HideCrowdsFavor(landing, screen);
+            Check(banner.gameObject.activeSelf, "retail keeps Crowd's Favor");
+            NativeUIProbe.Active = true;
+            HideCrowdsFavor(null, screen);
+            HideCrowdsFavor(landing, screen);
+            Check(!banner.gameObject.activeSelf && !burst.gameObject.activeInHierarchy && !named.gameObject.activeSelf,
+                "offline Underground hides the text-matched ribbon and burst plus name-matched art");
+            chest.gameObject.SetActive(true);
+            Check(topRewards.gameObject.activeInHierarchy && chest.gameObject.activeInHierarchy && rating.gameObject.activeInHierarchy,
+                "Crowd's Favor suppression preserves neighboring rewards and rating");
+            Check(screenHolder.gameObject.activeInHierarchy && play.gameObject.activeInHierarchy && shared.Text == "",
+                "shared Crowd's Favor label is blanked while the screen-holding ancestor stays active");
+            Check(!sharedArt.enabled && sharedRibbonLabel.Text == "" && otherLabel.gameObject.activeInHierarchy && otherLabel.Text == "Rewards Info",
+                "shared ribbon loses its own renderer and label while preserving the other label");
+        } finally {
+            NativeUIProbe.Active = true;
+            ArenaServiceRegistry.Current = previous;
+        }
+    }
+
     internal static void RunRealServiceTests(string root)
     {
         log = new ManualLogSource();
@@ -18,6 +446,28 @@ internal static partial class NativeArena
         ArenaServiceRegistry.Current = service;
         LocalLadder.Profile = profile;
         NativeUIProbe.Active = true; disabled = false;
+        CheckModePicker(profile);
+        CheckCrowdsFavor(profile);
+        CheckRatings(profile, ArenaMode.Regular, ArenaMode.Regular, (int)Math.Round(profile.RegularArenaRating));
+        CheckRatings(profile, ArenaMode.Classic, ArenaMode.Classic, null);
+        string legacyPath = Path.Combine(root, "arena-transport-legacy.xml");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "profile-fixtures", "v15-arena-566bc92.xml"), legacyPath);
+        using (var legacy = new LocalProfile(legacyPath)) {
+            CheckRatings(legacy, ArenaMode.Regular, ArenaMode.Legacy, null);
+            var legacyService = new ArenaService(legacy, () => true);
+            ArenaServiceRegistry.Current = legacyService;
+            int reloads = SceneMgr.Reloads;
+            SelectMode(legacy, ArenaMode.Regular);
+            Check(ReferenceEquals(ArenaServiceRegistry.Current, legacyService) && SceneMgr.Reloads == reloads,
+                "Regular is the same picker row as an active Legacy run");
+            ArenaView legacyHeadlines = legacyService.View();
+            ArenaView retired = legacyService.Retire();
+            ArenaView regularHeadlines = legacyService.AcknowledgeReward(retired.RunId);
+            Check(legacyHeadlines.Mode == ArenaMode.Legacy && regularHeadlines.Mode == ArenaMode.Regular,
+                "claiming the retired Legacy run returns to Regular");
+            CheckLandingHeadlines(legacyHeadlines, regularHeadlines);
+            ArenaServiceRegistry.Current = service;
+        }
         var received = new List<(int Id, object Payload)>();
         Network.Receive = id => {
             object value = null;

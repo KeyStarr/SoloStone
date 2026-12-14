@@ -23,6 +23,51 @@ public sealed class ArenaRun
     public List<string> HeroOffers = new List<string>();
     public string Hero;
     public int HeroIndex = -1;
+    public const int ExtraPicks = ArenaView.ExtraPicks;
+    public List<ArenaPick> RedraftPicks = new List<ArenaPick>();
+    public bool ShouldSerializeRedraftPicks() => RedraftPicks.Count != 0;
+    private IEnumerable<string> InitialDraft() => Picks.SelectMany(pick => new[] { pick.Offers[pick.Index] }.Concat(pick.PackageCards));
+    internal IEnumerable<string> DraftPool() => InitialDraft()
+        .Concat(RedraftPicks.Select(pick => pick.Offers[pick.Index]));
+
+    // Underground needs the whole pick ledger, since Deck is editable. Missing premiums are Normal.
+    public List<int> DraftedPremiums = new List<int>();
+    public bool ShouldSerializeDraftedPremiums() => DraftedPremiums.Any(premium => premium != 0);
+
+    internal IEnumerable<(string Id, int Premium)> DraftedCopies() => Mode == ArenaMode.Underground
+        ? Copies(DraftPool(), DraftedPremiums) : DeckCopies();
+
+    internal IEnumerable<(string Id, int Premium)> DeckCopies() => Copies(Deck, DeckPremiums);
+
+    private static IEnumerable<(string Id, int Premium)> Copies(IEnumerable<string> ids, List<int> premiums) =>
+        ids.Select((id, index) => (id, index < premiums.Count ? premiums[index] : 0));
+
+    internal void RecordDraftPremiums(IEnumerable<int> premiums)
+    {
+        int drafted = Deck.Count + RedraftPicks.Count;
+        while (DraftedPremiums.Count < drafted) DraftedPremiums.Add(0);
+        DraftedPremiums.AddRange(premiums);
+    }
+
+    internal IEnumerable<(string Id, int Premium)> CurrentRedraft() =>
+        DraftedCopies().Skip(Deck.Count + (Losses - 1) * ExtraPicks);
+
+    internal string PlayableRedraftCard()
+    {
+        if (RedraftPicks.Count == 0) return null;
+        var initial = DraftedCopies().Take(Deck.Count).ToList();
+        return DeckCopies().FirstOrDefault(copy => !initial.Remove(copy)).Id;
+    }
+
+    internal List<(string Id, int Premium)> Reserve()
+    {
+        var pool = DraftedCopies().ToList();
+        foreach (var copy in DeckCopies()) pool.Remove(copy);
+        return pool;
+    }
+
+    internal static int PremiumRank(int premium) => premium == 2 ? 3 : premium == 3 ? 2 : premium;
+
     public List<ArenaPick> Picks = new List<ArenaPick>();
     public List<string> Deck = new List<string>();
     // One premium per Deck copy, frozen at pick time (retail: gaining or dusting premium copies later never changes a drafted
@@ -45,6 +90,7 @@ public sealed class ArenaRun
     public ArenaRun Copy() => new ArenaRun {
         RunId = RunId, Mode = Mode, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
         HeroOffers = HeroOffers.ToList(), Hero = Hero, HeroIndex = HeroIndex,
+        RedraftPicks = RedraftPicks.Select(pick => pick.Copy()).ToList(), DraftedPremiums = DraftedPremiums.ToList(),
         Picks = Picks.Select(pick => pick.Copy()).ToList(), Deck = Deck.ToList(), DeckPremiums = DeckPremiums?.ToList() ?? new List<int>(),
         PremiumsDisabled = PremiumsDisabled, PendingOffers = PendingOffers?.ToList() ?? new List<string>(),
         PendingPackages = PendingPackages.Select(package => package.ToList()).ToList(), Wins = Wins, Losses = Losses,
@@ -62,13 +108,16 @@ public sealed class ArenaRun
         if (Phase != ArenaPhase.Ready) throw new InvalidOperationException("Arena run is not ready.");
         var next = Copy();
         if (result == "Won") next.Wins++;
-        else if (result == "Lost" || result == "Conceded" || result == "Abandoned") next.Losses++;
+        else if (IsLoss(result)) next.Losses++;
         else if (result != "Tied") throw new InvalidOperationException("Invalid Arena match result.");
         var rules = DraftRules.For(Mode, RulesVersion);
         if (next.Wins == rules.MaxWins || next.Losses == rules.MaxLosses) next.End(false, packType);
+        else if (Mode == ArenaMode.Underground && next.Losses > Losses) next.Phase = ArenaPhase.RedraftPending;
         next.Validate();
         return next;
     }
+
+    internal static bool IsLoss(string result) => result == "Lost" || result == "Conceded" || result == "Abandoned";
 
     internal void End(bool retired, string packType)
     {
@@ -104,7 +153,26 @@ public sealed class ArenaRun
             drafted.Add(chosen);
             drafted.AddRange(pick.PackageCards);
         }
-        if (!Deck.SequenceEqual(drafted)) Invalid();
+        if (RedraftPicks == null || RedraftPicks.Count > 2 * ExtraPicks || DraftedPremiums == null
+            || DraftedPremiums.Count != 0 && (Mode != ArenaMode.Underground
+                || DraftedPremiums.Count != drafted.Count + RedraftPicks.Count
+                || DraftedPremiums.Any(premium => premium < 0 || premium > 3))) Invalid();
+        bool redraft = Phase == ArenaPhase.RedraftPending || Phase == ArenaPhase.Redrafting || Phase == ArenaPhase.Editing;
+        if (redraft || RedraftPicks.Count != 0) {
+            if (Mode != ArenaMode.Underground || Losses == 0 || drafted.Count != rules.DeckSize || Deck.Count != rules.DeckSize) Invalid();
+            foreach (var pick in RedraftPicks)
+                if (pick == null || pick.Index < 0 || pick.Index >= rules.OfferSize || !ValidOffer(pick.Offers, rules.OfferSize)
+                    || pick.PackageCards?.Count != 0) Invalid();
+        } else if (!Deck.SequenceEqual(drafted)) Invalid();
+        if (Mode == ArenaMode.Underground) {
+            if (EntryGold != rules.EntryGold || Reserve().Count != RedraftPicks.Count) Invalid();
+            int due = Math.Min(Losses, rules.MaxLosses - 1) * ExtraPicks;
+            int missing = due - RedraftPicks.Count;
+            if (missing < 0 || missing > ExtraPicks || Phase == ArenaPhase.RedraftPending && missing != ExtraPicks
+                || Phase == ArenaPhase.Redrafting && missing == 0 || Phase == ArenaPhase.Editing && RedraftPicks.Count == 0
+                || !Retired && Phase != ArenaPhase.Redrafting
+                    && Phase != ArenaPhase.RedraftPending && missing != 0) Invalid();
+        }
         bool complete = Deck.Count == rules.DeckSize;
         if (Phase == ArenaPhase.Drafting) {
             if (Hero == null || complete || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
@@ -112,6 +180,8 @@ public sealed class ArenaRun
             if (PendingPackages.Count != (packageSize == 0 ? 0 : rules.OfferSize)) Invalid();
             for (int i = 0; i < PendingPackages.Count; i++)
                 if (!rules.MatchesStaticPackage(PendingOffers[i], Hero, PendingPackages[i])) Invalid();
+        } else if (Phase == ArenaPhase.Redrafting) {
+            if (PendingPackages.Count != 0 || !ValidOffer(PendingOffers, rules.OfferSize)) Invalid();
         } else if (PendingOffers.Count != 0 || PendingPackages.Count != 0) Invalid();
         if ((Phase == ArenaPhase.Ready || Phase == ArenaPhase.RewardPending && !Retired) && !complete
             || Phase != ArenaPhase.RewardPending && (Reward != null || Retired || Wins == rules.MaxWins || Losses == rules.MaxLosses)

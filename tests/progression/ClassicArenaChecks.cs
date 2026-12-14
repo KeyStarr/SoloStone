@@ -63,6 +63,21 @@ internal static class ClassicArenaChecks
         return profile.BeginLaunch(key, NpcDeck, seed, Npc, NpcDeck, 1300, context, ArenaRules.Mode, _ => { });
     }
 
+    internal static void StageInterruptedResult(LocalProfile profile)
+    {
+        Fund(profile);
+        Ok(new ArenaService(profile, () => true).Begin("keep-regular"));
+        var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
+        Ok(classic.Begin("recover-classic"));
+        Ok(classic.Choose(0, 0));
+        for (int slot = 1; slot <= 30; slot++) Ok(classic.Choose(slot, 0));
+        Play(profile, "Lost");
+        Play(profile, "Lost");
+        Play(profile, "Lost", acknowledge: false);
+        Check(profile.ArenaModeOnStartup == ArenaMode.Classic && classic.View().Phase == ArenaPhase.RewardPending,
+            "a terminal result should resume its Classic chest when supported");
+    }
+
     private static ArenaView DraftWithoutLegendary(LocalProfile profile, ArenaService service, bool goldenOpening = false)
     {
         var rules = DraftRules.For(ArenaMode.Classic);
@@ -155,7 +170,7 @@ internal static class ClassicArenaChecks
             Check(profile.GetArenaRun(ArenaMode.Classic).Phase == ArenaPhase.RewardPending && profile.GetArenaRun(ArenaMode.Classic).Wins == 12,
                 "twelve wins end the Classic run");
             Check(profile.OwnedHeroSkins.Contains("HERO_02bu") && profile.RegularArenaLifetimeWins == 0,
-                "Classic earns the Windlord and does not unlock Underground");
+                "Classic earns the Windlord and adds no Regular lifetime wins");
             var reward = profile.GetArenaRun(ArenaMode.Classic).Reward;
             Check(reward.PackTypes.Count >= 1 && reward.PackTypes.All(pack => pack == FairPackRules.Classic)
                 && Packs(profile, FairPackRules.Classic) == classicPacks + reward.PackTypes.Count, "the Classic run pays Classic packs only");

@@ -25,10 +25,11 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-HERO_07e", "HeroSkin", "Felheart Gul'dan", 0, "HERO_07e", "HERO_07"),
             ("heroskin-HERO_05k", "HeroSkin", "Tavish Stormpike", 0, "HERO_05k", "HERO_05"),
             ("heroskin-HERO_02bu", "HeroSkin", "Al'Akir", 0, "HERO_02bu", "HERO_02"),
+            ("heroskin-HERO_10cb", "HeroSkin", "Il'gynoth", 0, "HERO_10cb", "HERO_10"),
             ("heroskin-HERO_01ap_Boulderfist_h", "HeroSkin", "Boulderfist the Ogre", 0, "HERO_01ap_Boulderfist_h", "HERO_01")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
-        check(all.Length == 19 && all.Count(row => row.Kind == "CardBack") == 6 && all.Count(row => row.Kind == "HeroSkin") == 13,
+        check(all.Length == 20 && all.Count(row => row.Kind == "CardBack") == 6 && all.Count(row => row.Kind == "HeroSkin") == 14,
             "closed achievement cosmetic dimensions");
         check(all.Select(row => (row.Id, row.Kind, row.Name, row.CardBackId, row.HeroSkinId, row.Class)).SequenceEqual(expected),
             "closed achievement cosmetic metadata");

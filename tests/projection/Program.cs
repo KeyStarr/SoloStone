@@ -752,6 +752,8 @@ Check(NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_LAS
 Check(NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_SHOULD_START_UNDERGROUND_ARENA", new long[] { 0 }), "normal Arena mode preference accepted");
 Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_SHOULD_START_UNDERGROUND_ARENA", new long[] { 1 }), "Underground preference cannot enable another mode");
 Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_HAS_UNLOCKED_ARENA", new long[] { 1 }), "bootstrap unlock is not a user preference write");
+Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_WINS_TOWARDS_UNLOCKING_UNDERGROUND_ARENA", new long[] { 6 }),
+    "obsolete Underground unlock progress writes stay denied");
 Check(type!.GetMethod("ResolvePublisher", BindingFlags.Static|BindingFlags.NonPublic) != null, "publisher resolver is implemented");
 Check(((MethodInfo)Call("ResolvePublisher",typeof(Publisher))).Name == "OnNetCacheObjReceived", "exact generic publisher resolved");
 try { Call("ResolvePublisher",typeof(NoPublisher)); throw new Exception("missing publisher accepted"); }

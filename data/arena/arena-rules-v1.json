@@ -6,6 +6,26 @@
   "offerSize": 3,
   "maxWins": 12,
   "maxLosses": 3,
+  "underground": {
+    "entryGold": 300,
+    "maxWins": 12,
+    "maxLosses": 3,
+    "rewards": [
+      {"wins": 0, "packs": 2, "gold": 0, "dust": 0},
+      {"wins": 1, "packs": 2, "gold": 150, "dust": 56},
+      {"wins": 2, "packs": 2, "gold": 300, "dust": 112},
+      {"wins": 3, "packs": 3, "gold": 450, "dust": 168},
+      {"wins": 4, "packs": 3, "gold": 600, "dust": 224},
+      {"wins": 5, "packs": 3, "gold": 750, "dust": 280},
+      {"wins": 6, "packs": 3, "gold": 900, "dust": 336},
+      {"wins": 7, "packs": 4, "gold": 1050, "dust": 392},
+      {"wins": 8, "packs": 4, "gold": 1200, "dust": 448},
+      {"wins": 9, "packs": 4, "gold": 1350, "dust": 504},
+      {"wins": 10, "packs": 5, "gold": 1500, "dust": 560},
+      {"wins": 11, "packs": 5, "gold": 1650, "dust": 616},
+      {"wins": 12, "packs": 6, "gold": 2200, "dust": 672}
+    ]
+  },
   "regular": {
     "entryGold": 150,
     "maxWins": 5,

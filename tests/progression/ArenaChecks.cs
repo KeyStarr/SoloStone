@@ -477,28 +477,40 @@ internal static class ArenaChecks
             var regular = new ArenaService(profile, () => true);
             var classic = new ArenaService(profile, () => true, ArenaMode.Classic);
             var underground = new ArenaService(profile, () => true, ArenaMode.Underground);
-            Check(classic.View().Mode == ArenaMode.Classic && underground.View().Mode == ArenaMode.Underground
-                && underground.Begin("unsupported").Error != null && profile.Gold == 1000,
-                "inactive mode views never admit an entry");
+            Check(classic.View().Mode == ArenaMode.Classic && underground.View().Mode == ArenaMode.Underground,
+                "inactive slots expose their selected mode");
             Ok(regular.Begin("mode-template"));
             var template = profile.ArenaRun;
             Ok(regular.Retire());
             Ok(regular.AcknowledgeReward(template.RunId));
             var classicRun = template.Copy();
-            var undergroundRun = template.Copy();
             classicRun.RunId = classicId = Guid.NewGuid().ToString("D");
             classicRun.EntryRequestId = "mode-classic";
             classicRun.Mode = ArenaMode.Classic;
-            undergroundRun.RunId = undergroundId = Guid.NewGuid().ToString("D");
-            undergroundRun.EntryRequestId = "mode-underground";
-            undergroundRun.Mode = ArenaMode.Underground;
+            Ok(underground.Begin("mode-underground"));
+            undergroundId = underground.View().RunId;
             profile.CommitChange(next => {
                 next.SetArenaRun(classicRun.Mode, classicRun);
-                next.SetArenaRun(undergroundRun.Mode, undergroundRun);
                 next.ArenaEntryRequestIds.Add(classicRun.EntryRequestId);
-                next.ArenaEntryRequestIds.Add(undergroundRun.EntryRequestId);
                 return true;
             });
+            Draft(underground);
+            Ok(regular.Begin("premium-isolation"));
+            profile.CommitChange(next => {
+                next.UndergroundArenaRun.DeckPremiums[0] = 1;
+                next.UndergroundArenaRun.DraftedPremiums[0] = 1;
+                return true;
+            });
+            string key = ArenaRules.DeckKey(undergroundId);
+            Check(ArenaService.PremiumEntries(profile.FindArenaRunByDeckKey(key)).First().Premium == 1,
+                "match deck key resolves its own pick-time premiums");
+            Ok(underground.DisablePremiums());
+            Check(profile.FindArenaRun(undergroundId).PremiumsDisabled && !profile.ArenaRun.PremiumsDisabled
+                && !profile.FindArenaRun(classicId).PremiumsDisabled
+                && ArenaService.PremiumEntries(profile.FindArenaRunByDeckKey(key)).All(card => card.Premium == 0),
+                "disabling Underground premiums only affects its deck");
+            Ok(regular.Retire());
+            Ok(regular.AcknowledgeReward(regular.View().RunId));
             // Simulate a historical paid receipt even on a headless client without Classic packs.
             profile.CommitChange(next => {
                 var old = next.ClassicArenaRun;
@@ -522,21 +534,6 @@ internal static class ArenaChecks
             Check(profile.FeatsSnapshot().ArenaReceipts.Count == 20
                 && profile.FeatsSnapshot().ArenaReceipts.Any(row => row.RunId == classicId && row.Mode == ArenaMode.Classic),
                 "pruning preserves a different mode's pending receipt");
-            Draft(underground);
-            Ok(regular.Begin("premium-isolation"));
-            profile.CommitChange(next => {
-                next.UndergroundArenaRun.DeckPremiums[0] = 1;
-                return true;
-            });
-            string key = ArenaRules.DeckKey(undergroundId);
-            Check(ArenaService.PremiumEntries(profile.FindArenaRunByDeckKey(key)).First().Premium == 1,
-                "match deck key resolves its own pick-time premiums");
-            Ok(underground.DisablePremiums());
-            Check(profile.FindArenaRun(undergroundId).PremiumsDisabled && !profile.ArenaRun.PremiumsDisabled
-                && ArenaService.PremiumEntries(profile.FindArenaRunByDeckKey(key)).All(card => card.Premium == 0),
-                "disabling Underground premiums only affects its deck");
-            Ok(regular.Retire());
-            Ok(regular.AcknowledgeReward(regular.View().RunId));
             var run = profile.FindArenaRun(undergroundId);
             var match = profile.Begin(ArenaRules.DeckKey(undergroundId), "arena-npc", 41, null, null, null, ArenaRules.Mode);
             Check(match.ArenaRunId == undergroundId && match.DeckHero == run.Hero, "match uses the deck key's run and hero");

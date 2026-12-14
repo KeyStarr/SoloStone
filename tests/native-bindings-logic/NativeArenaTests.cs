@@ -13,11 +13,16 @@ internal static partial class NativeArena
         var stub = new ArenaStubService(_ => new[] { "CARD_A", "CARD_B", "CARD_C" }, _ => groups);
         ArenaServiceRegistry.Current = stub;
         NativeUIProbe.Active = false;
-        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest(), "inactive sends keep retail behavior");
+        Check(SessionRequest() && BeginRequest(false) && ContentsRequest(false) && RedraftRequest() && ConfirmDeckEdit(30, 30) && Underground(),
+            "inactive sends and deck confirmation keep retail behavior");
         Check(stub.View().Phase == ArenaPhase.None, "inactive transport leaves service unchanged");
+        bool undergroundUnlocked = true;
+        Check(ToggleStartingState(new ArenaModeToggleButton(), ref undergroundUnlocked) && undergroundUnlocked,
+            "inactive transport leaves the native toggle alone");
         NativeUIProbe.Active = true;
+        Check(ConfirmDeckEdit(30, 30), "normal draft confirmation keeps its native path");
         var received = new List<(int Id, object Payload)>();
-        int clientSlot = 0;
+        int clientSlot = 0, undergroundSlot = 0;
         Network.Receive = id => {
             object value = null;
             switch (id)
@@ -27,14 +32,16 @@ internal static partial class NativeArena
                 case 248: Network.DraftChoicesAndContents contents = null; Check(!ContentsReply(ref contents), "contents accessor"); value = contents; break;
                 case 249:
                     Network.DraftChosen chosen = null; Check(!ChoiceReply(ref chosen), "chosen accessor"); value = chosen;
-                    CountPackageAsOnePick(chosen.ChosenCard, ref clientSlot);
+                    CountPackageAsOnePick(chosen.ChosenCard, ref clientSlot, ref undergroundSlot);
                     clientSlot += 1 + chosen.ChosenCard.PackageCardDefs.Count;
                     break;
                 case 247: Network.DraftRetired retired = null; Check(!RetireReply(ref retired), "retire accessor"); value = retired; break;
                 case 288: long deck = 0; Check(!AckReply(ref deck), "ack accessor"); value = deck; break;
                 case 355: Network.DraftChoicesAndContents premiums = null; Check(!PremiumsReply(ref premiums), "premium accessor"); value = premiums; break;
                 case 719: ArenaRatingInfoResponse rating = null; Check(!RatingReply(ref rating), "rating accessor"); value = rating; break;
-                case 716: SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
+                case 716:
+                    Options.PremiumsDisabled = true; // Retail sets this on every save reply.
+                    SaveArenaDeckResponse save = null; Check(!SaveReply(ref save), "save accessor"); value = save; break;
                 case 251: DraftError error = null; Check(!ErrorReply(ref error), "error accessor"); value = error; break;
                 default: throw new Exception("unexpected reply " + id);
             }
@@ -70,6 +77,7 @@ internal static partial class NativeArena
         var heroReply = (Network.DraftChosen)received.Last().Payload;
         Check(stub.View().HeroCardId == "HERO_08" && stub.View().Slot == 1 && heroReply.ChosenCard.CardDef.Premium == TAG_PREMIUM.NORMAL
             && heroReply.NextChoices.Count == 3 && heroReply.SlotType == DraftSlotType.DRAFT_SLOT_CARD, "one-based native hero index maps to zero-based service and normal premium");
+        Check(stub.View().Phase == ArenaPhase.Drafting && BeforePremiumPrompt(), "normal drafting can still prompt to remove premiums");
         ContentsRequest(false); Tick();
         var firstContents = (Network.DraftChoicesAndContents)received.Last().Payload;
         Check(firstContents.MaxSlot == 27 && firstContents.Slot == 1 && firstContents.Choices.Count == 3, "first pick uses 27 native slots");
@@ -98,8 +106,8 @@ internal static partial class NativeArena
         Check(stub.View().Phase == ArenaPhase.Ready && stub.View().Slot == 27 && stub.View().Deck.Count == 30 && clientSlot == 28,
             "twenty-seven picks finish the native and service drafts together");
         int unrelatedSlot = 1;
-        CountPackageAsOnePick(firstContents.Choices[0], ref unrelatedSlot);
-        Check(unrelatedSlot == 1, "slot correction only runs in the offline chosen reply");
+        CountPackageAsOnePick(firstContents.Choices[0], ref unrelatedSlot, ref undergroundSlot);
+        Check(unrelatedSlot == 1 && undergroundSlot == 0, "slot correction only runs in the offline chosen reply");
         long firstDeckId = DeckId;
         Check(firstDeckId != DeckIdFor(new ArenaView { RunId = "another-run" }), "deck ids distinguish successive runs");
         ContentsRequest(false); Tick();
@@ -114,11 +122,17 @@ internal static partial class NativeArena
         SaveRequest(DeckId, new List<Network.CardUserData>(), 0, 0, Array.Empty<RuneType>(), false); Tick();
         Check(((SaveArenaDeckResponse)received.Last().Payload).Decks.Cards.Sum(card => card.Qty) == 30 && stub.View().Deck.Count == 30,
             "save cannot replace authoritative drafted deck with editor input");
+        Check(Options.PremiumsDisabled == stub.View().PremiumsDisabled, "save reply keeps the active run's premium toggle");
         Check(ArenaDeckChanges(new CollectionDeck { Type = DeckType.NORMAL_DECK }, CollectionDeck.ChangeSource.Arena), "constructed saves retain existing path");
         Check(!ArenaDeckChanges(new CollectionDeck { ID = DeckId, Type = DeckType.DRAFT_DECK }, CollectionDeck.ChangeSource.Arena), "Arena editor save bypasses constructed validation and login gate");
         Tick(); Check(received.Last().Id == 716, "Arena editor save gets authoritative reply");
         RedraftRequest(); Tick(); Check(stub.View().Phase == ArenaPhase.Ready, "redraft refused");
-        Underground(); Check(DialogManager.Last.m_text.Contains("coming in a later SoloStone update") && stub.View().Phase == ArenaPhase.Ready, "Underground explains and never switches");
+        Check(!Underground() && NativeArenaMenu.OpenedProfile == null, "retail toggle is blocked when no profile is bound");
+        var profile = LocalLadder.Profile = new LocalProfile();
+        CheckSwitchModes(profile);
+        Check(ReferenceEquals(ArenaServiceRegistry.Current, stub) && stub.View().Phase == ArenaPhase.Ready,
+            "opening the picker keeps the current run until a choice");
+        CheckArenaBack();
         bool underground = true; NormalMode(ref underground); Check(!underground, "retail preference cannot enable Underground");
         int errorsBefore = errorSeq; FindGame();
         Check(lastNotice == "stub" && errorSeq == errorsBefore && !MatchActive, "stub never launches a match; the notice is not an error");
@@ -138,9 +152,8 @@ internal static partial class NativeArena
             "post-reward picker navigation returns to Arena without changing other destinations");
         ArenaMatchOwned = false; mode = SceneMgr.Mode.TOURNAMENT; ReturnToDraft(ref mode); Check(mode == SceneMgr.Mode.TOURNAMENT, "other modes preserve route");
         // Informational notices never touch the error state; failures bump errorSeq.
-        errorsBefore = errorSeq; Underground(); Disclaimer(); NoStore();
+        errorsBefore = errorSeq; Disclaimer(); NoStore();
         Check(errorSeq == errorsBefore && lastNotice != null, "notices are not errors");
-        Underground(); Check(lastNotice == "This Arena mode is coming in a later SoloStone update.", "Underground notice text");
         Disclaimer(); string rules = DialogManager.Last.m_text;
         Check(rules.Contains("12 wins or 3 losses") && rules.Contains("NPC opponents") && rules.Contains("150 gold") && rules.Contains("Rewards grow")
             && rules.Contains("retire at any time") && !rules.Contains("Underground") && GoldCostText(150) == "150 Gold", "rules popup text");
@@ -153,15 +166,108 @@ internal static partial class NativeArena
             && !ChoiceRequest(DeckId, 0, 1, 1, false, false, new List<int>()) && !RetireRequest(DeckId, 0, 0, false) && !AckRequest(DeckId, 0, false)
             && !PremiumsRequest() && !RatingRequest() && !SaveRequest(DeckId, null, 0, 0, null, false) && !Underground() && !Disclaimer(),
             "disabled Arena refuses every send instead of falling through to retail");
-        Check(replies.Count == queued && !mutationPending, "disabled Arena queues and changes nothing");
+        Check(replies.Count == queued && !mutationPending && NativeArenaMenu.OpenedProfile == null, "disabled Arena queues and changes nothing");
         int tickets = 0; Check(!Tickets(ref tickets) && tickets == 1, "tickets are answered inside the DRAFT scene");
         errorsBefore = errorSeq; Unavailable();
         Check(errorSeq == errorsBefore && DialogManager.Last.m_text.Contains("unavailable"), "unavailable is a notice");
         disabled = false;
         RunFavoriteHeroSkinTests();
         RunHeroPremiumTests();
-        ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false;
+        ArenaServiceRegistry.Current = null; NativeUIProbe.Active = false; LocalLadder.Profile = null;
         Console.WriteLine("PASS Arena transport: deferred/scoped replies, 27 picks with packages, 30 cards, no copy cap, errors, chest, claim, return, hero skins, hero premium");
+    }
+
+    private static void CheckSwitchModes(LocalProfile profile)
+    {
+        foreach (bool phone in new[] { false, true })
+        {
+            var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager(phone);
+            var toggle = (phone ? landing.Phone : landing.Desktop).Clickable;
+            var other = (phone ? landing.Desktop : landing.Phone).Clickable;
+            int opens = NativeArenaMenu.Opens;
+
+            toggle.Press();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens, "Switch Modes press has no animation or menu");
+            toggle.ReleaseOutside();
+            toggle.Release();
+            Check(NativeArenaMenu.Opens == opens, "release outside cancels Switch Modes");
+            toggle.Press();
+            toggle.Release();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens + 1
+                && NativeArenaMenu.OpenedProfile == profile, "Switch Modes release opens the picker without animation");
+            Check(!Underground() && NativeArenaMenu.Opens == opens + 1, "retail fallback cannot reopen the picker");
+            bool handled = true;
+            Check(!BeforeArenaMenuEscape(ref handled, false) && handled && NativeArenaMenu.IsOpen,
+                "Arena picker respects an Escape already consumed by another prefix");
+            handled = false;
+            Check(!BeforeArenaMenuEscape(ref handled, true) && handled && !NativeArenaMenu.IsOpen,
+                "Escape closes the Arena picker and skips BnetBar.HandleEscapeKey");
+            handled = false;
+            Check(BeforeArenaMenuEscape(ref handled, true) && !handled, "Escape passes through when the Arena picker is closed");
+            toggle.Press();
+            toggle.Active = false;
+            toggle.Release();
+            toggle.Active = true;
+            toggle.Press();
+            toggle.isActiveAndEnabled = false;
+            toggle.Release();
+            Check(toggle.Visuals.Count == 0 && NativeArenaMenu.Opens == opens + 1, "disabled release cannot open the picker");
+            toggle.isActiveAndEnabled = true;
+            toggle.Apply(Clickable.VisualState.MouseOver);
+            other.Press();
+            other.Release();
+            Check(toggle.Visuals.SequenceEqual(new[] { Clickable.VisualState.MouseOver })
+                && other.Visuals.SequenceEqual(new[] { Clickable.VisualState.Clicked, Clickable.VisualState.Released }),
+                "hover and other Clickables keep native states");
+
+            NativeUIProbe.Active = false;
+            toggle.Press();
+            toggle.Release();
+            NativeUIProbe.Active = true;
+            SceneMgr.CurrentMode = SceneMgr.Mode.HUB;
+            toggle.Press();
+            toggle.Release();
+            SceneMgr.CurrentMode = SceneMgr.Mode.DRAFT;
+            Check(toggle.Visuals.Count == 5 && NativeArenaMenu.Opens == opens + 1,
+                "picker intercept is scoped to offline DRAFT");
+        }
+        ArenaLandingPageManager.Current = null;
+    }
+
+    private static void CheckArenaBack()
+    {
+        var display = DraftDisplay.Current;
+        var landing = ArenaLandingPageManager.Current = new ArenaLandingPageManager();
+        Navigation.NavigateBackHandler other = () => true;
+        Navigation.History.AddRange(new[] { other, ArenaBack(landing), ArenaBack(display), ArenaBack(display), ArenaBack(landing) });
+        display.RegisterPreUnload();
+
+        display.HeroZoomed = true;
+        NativeUIProbe.Navigated = null;
+        Check(!BackFromLandingWidget() && display.HeroCancels == 1 && NativeUIProbe.Navigated == null
+            && Navigation.History.Count == 5, "EXIT_ARENA cancels hero zoom without leaving");
+        Check(!BackFromDraftWidget(display) && NativeUIProbe.Navigated == SceneMgr.Mode.HUB
+            && Navigation.History.SequenceEqual(new[] { other }), "MOVETO_LANDING goes Home and removes both Arena handlers");
+        Check(!BackFromLandingWidget() && Navigation.History.SequenceEqual(new[] { other }),
+            "a second widget event during exit leaves the underlying history alone");
+
+        Navigation.History.AddRange(new[] { ArenaBack(landing), ArenaBack(display) });
+        DetachDraftScene(display);
+        Check(SceneMgr.PreUnload.Count == 0 && Navigation.History.SequenceEqual(new[] { other }),
+            "unload clears both Arena handlers and the pre-unload callback");
+        Navigation.History.Add(ArenaBack(landing));
+        DetachLanding(landing);
+        Check(Navigation.History.SequenceEqual(new[] { other }), "landing teardown without a display removes its handler");
+
+        DraftDisplay.Current = null;
+        NativeUIProbe.Navigated = null;
+        Navigation.History.Add(ArenaBack(landing));
+        Check(!BackFromLandingWidget() && NativeUIProbe.Navigated == SceneMgr.Mode.HUB
+            && Navigation.History.SequenceEqual(new[] { other }), "landing-only Back goes Home in one tap");
+        DraftDisplay.Current = display;
+        Navigation.History.Clear();
+        ArenaLandingPageManager.Current = null;
+        NativeUIProbe.Navigated = null;
     }
 
     private static void RunFavoriteHeroSkinTests()

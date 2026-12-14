@@ -325,6 +325,10 @@ public static class OfflineGuard
         if (installedRoot != null && !mac) saves = MacHost.IsMacOS ? PublicNames.SaveRoot(localData) + "/" : PublicNames.SaveRoot(localData) + @"\";
 #endif
 #endif
+#if SOLOSTONE_INSTALLER
+        if (installedRoot != null && InstallerRuntime.SandboxRoot != null)
+            saves = InstallerRuntime.SandboxSaves + (MacHost.IsMacOS ? "/" : @"\");
+#endif
         string profile = MacHost.IsMacOS
             ? (candidate ? Path.Combine(saves, "tests", StandardSnapshot, "profile.xml")
                 : lane == 0 ? Path.Combine(saves, "profile.xml")
@@ -394,6 +398,14 @@ public static class OfflineGuard
 
     internal static void RejectReparsePoints(string path)
     {
+#if SOLOSTONE_INSTALLER
+        if (InstallerRuntime.SandboxRoot != null) {
+            if (!Safety.Within(Path.GetFullPath(path), InstallerRuntime.SandboxSaves))
+                throw new InvalidOperationException("Save outside the sandbox.");
+            Safety.NoLinks(path);
+            return;
+        }
+#endif
         string full = Path.GetFullPath(path), current = Path.GetPathRoot(full);
         CheckComponent(current);
         foreach (string component in full.Substring(current.Length).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))

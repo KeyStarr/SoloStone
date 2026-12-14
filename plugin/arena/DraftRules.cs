@@ -54,6 +54,7 @@ public sealed class DraftRules
         : throw new InvalidOperationException("Unknown Arena rules version.");
     private static readonly Lazy<DraftRules> arena = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion));
     private static readonly Lazy<DraftRules> legacy = new Lazy<DraftRules>(() => new DraftRules(1));
+    private static readonly Lazy<DraftRules> underground = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Underground));
     private static readonly Lazy<DraftRules> regular = new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Regular));
     // Classic 2014 Arena: its own table (the "classic" section), VAN_ pool, no packages and no nudge. One table serves every
     // rules version: the versioned v1-v3 differences (package size, nudge) are all Regular/Legacy-only.
@@ -65,8 +66,8 @@ public sealed class DraftRules
         {
             case ArenaMode.Regular when version == CurrentVersion: return regular.Value;
             case ArenaMode.Classic when version >= 1 && version <= CurrentVersion: return classicRules.Value;
-            case ArenaMode.Legacy:
-            case ArenaMode.Underground: return Arena(version);
+            case ArenaMode.Legacy: return Arena(version);
+            case ArenaMode.Underground when version == CurrentVersion: return underground.Value;
             default: throw new InvalidOperationException("Unknown Arena mode or rules version.");
         }
     }
@@ -121,7 +122,7 @@ public sealed class DraftRules
             var root = EmbeddedJson.Object(EmbeddedJson.Read(stream));
             if (Required(root, "version") != CurrentVersion) throw new InvalidOperationException("Invalid Arena rules version.");
             // Regular and Classic carry their own section; Legacy reads the root table (which holds every key it needs).
-            var run = mode == ArenaMode.Regular ? EmbeddedJson.Object(root["regular"]) : mode == ArenaMode.Classic ? EmbeddedJson.Object(root["classic"]) : root;
+            var run = mode == ArenaMode.Legacy ? root : EmbeddedJson.Object(root[mode.ToString().ToLowerInvariant()]);
             EntryGold = Required(run, "entryGold");
             DeckSize = Required(root, "deckSize"); OfferSize = Required(root, "offerSize");
             MaxWins = Required(run, "maxWins"); MaxLosses = Required(run, "maxLosses");
@@ -330,11 +331,28 @@ public sealed class DraftRules
         var ids = deck.ToArray();
         if (!heroes.Contains(hero) || slot < 1 || slot > MaxSlot || ids.Length != (slot == 1 ? 0 : slot - 1 + LegendaryPackageSize))
             throw new InvalidOperationException("Invalid draft slot or hero.");
+        return DrawOffers(seed, slot, hero, ids, ids, ids.FirstOrDefault(), ids.Skip(1 + LegendaryPackageSize));
+    }
+
+    // Use all picks to keep every combination of the reserve and active deck rune-compatible.
+    internal IReadOnlyList<string> RedraftOffers(ArenaRun run)
+    {
+        if (mode != ArenaMode.Underground || run.Phase != ArenaPhase.Redrafting)
+            throw new InvalidOperationException("No redraft is in progress.");
+        var playable = run.Deck.Concat(run.CurrentRedraft().Select(copy => copy.Id)).ToArray();
+        string leader = run.Picks[0].Offers[run.Picks[0].Index];
+        long stream = StableSeed.Derive(run.Seed, 701, run.RedraftPicks.Count);
+        return DrawOffers(stream, MaxSlot, run.Hero, run.DraftPool(), playable, playable.Contains(leader) ? leader : null, playable);
+    }
+
+    private IReadOnlyList<string> DrawOffers(long seed, int slot, string hero, IEnumerable<string> runePool,
+        string[] ids, string leader, IEnumerable<string> emergent)
+    {
         int decision = StableSeed.Derive(seed, SeedVersion, slot, Hash(hero), Hash(string.Join("|", ids)));
         if (slot == 1 && LegendaryPackageSize > 0) return GroupOffers(hero, decision);
         var heroClass = LocalDecks.HeroClass(hero);
         // Runes matter for Death Knight only; a drafted card a later card-data update no longer knows adds none instead of throwing.
-        var runes = hero == "HERO_11" ? LocalDecks.RuneCounts(ids.Select(KnownCard).Where(card => card != null)) : new int[3];
+        var runes = hero == "HERO_11" ? LocalDecks.RuneCounts(runePool.Select(KnownCard).Where(card => card != null)) : new int[3];
         var allowed = pool.Value.Where(card => LocalDecks.IsAllowedInDeck(card, heroClass)
             && (LegendaryPackageSize == 0 || card.Rarity != Rarity.LEGENDARY)
             && (hero != "HERO_11" || Enumerable.Range(0, 3).Sum(i => Math.Max(runes[i], card[(GameTag)(2196 + i)])) <= 3)).ToArray();
@@ -347,7 +365,7 @@ public sealed class DraftRules
         var candidates = allowed.Where(card => card.Rarity == rarity || rarity == Rarity.COMMON && card.Rarity == Rarity.FREE).ToList();
         if (candidates.Count < OfferSize) candidates = Fallback(allowed, rarity, slot);
         var result = new List<string>();
-        var nudged = SynergyPick(decision, slot, ids, candidates, out int nudgePosition);
+        var nudged = SynergyPick(decision, slot, ids, leader, emergent, candidates, out int nudgePosition);
         for (int i = 0; i < OfferSize - (nudged == null ? 0 : 1); i++)
         {
             int roll = StableSeed.Index(StableSeed.Derive(decision, i), candidates.Sum(WeightFor));
@@ -389,7 +407,10 @@ public sealed class DraftRules
                     : counts.TryGetValue(c.ATK, out int copies) ? Math.Max(1, 3 - copies) : 0;
             case "TLC_110":
                 // If the player pivots, stop reserving a compatible choice.
-                if (deck.Skip(1).Any(c => !FitsEsho(c))) return c => 0;
+                var otherCards = deck.ToList();
+                int eshoIndex = otherCards.FindIndex(c => c.Id == leader);
+                if (eshoIndex >= 0) otherCards.RemoveAt(eshoIndex);
+                if (otherCards.Any(c => !FitsEsho(c))) return c => 0;
                 return c => c.IsRace(Race.ELEMENTAL) ? 3 : FitsEsho(c) ? 1 : 0;
             case "TLC_229":
                 var seen = new HashSet<Race>(deck.Where(c => c.Type == CardType.MINION).SelectMany(CardRaces));
@@ -408,18 +429,19 @@ public sealed class DraftRules
     // build-around keywords the post-package picks have already stacked. It fires with a chance decaying from
     // SynergyEarlyChance at slot 2 to SynergyLateChance at MaxSlot; on a fire it removes its pick from candidates and
     // reports the offer position to insert it at, otherwise it returns null and the offer draws as before.
-    private EngineCard SynergyPick(int decision, int slot, string[] ids, List<EngineCard> candidates, out int position)
+    private EngineCard SynergyPick(int decision, int slot, string[] ids, string leader, IEnumerable<string> emergent,
+        List<EngineCard> candidates, out int position)
     {
         position = -1;
         if (slot < 2 || LegendaryPackageSize <= 0 || SynergyEarlyChance <= 0) return null;
         var activeRaces = new List<Race>();
         var activeKeywords = new List<string>();
         CardType? activeCardType = null;
-        var support = focusedSupport && ids.Length > 0
-            ? Support(ids[0], ids.Select(KnownCard).Where(c => c != null)) : null;
+        var support = focusedSupport && leader != null
+            ? Support(leader, ids.Select(KnownCard).Where(c => c != null)) : null;
         // Pick-1 anchor: what the curated group of the deck's legendary builds around. Minions never pass as the card
         // type — a minion bias would drag every offer against the draft curve.
-        if (support == null && ids.Length > 0 && staticGroups.Value.TryGetValue(ids[0], out var group))
+        if (support == null && leader != null && staticGroups.Value.TryGetValue(leader, out var group))
         {
             activeRaces.AddRange(group.Synergy.Races.Where(race => race != Race.INVALID && race != Race.ALL));
             activeKeywords.AddRange(group.Synergy.Keywords.Where(keyword => keyword != "One"));
@@ -429,7 +451,7 @@ public sealed class DraftRules
         // times joins the profile too.
         var raceCounts = new Dictionary<Race, int>();
         var keywordCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var card in ids.Skip(1 + LegendaryPackageSize).Select(KnownCard).Where(card => card != null))
+        foreach (var card in emergent.Select(KnownCard).Where(card => card != null))
         {
             foreach (var race in CardRaces(card)) raceCounts[race] = raceCounts.TryGetValue(race, out int races) ? races + 1 : 1;
             string cardText = card.Text ?? "";
@@ -446,8 +468,8 @@ public sealed class DraftRules
         int nudgeSeed = StableSeed.Derive(decision, 0x53594E /* SYN */);
         // Preserve the rarity roll and two ordinary slots. While the Esho package is intact,
         // always leave a legal way to keep it intact. The other slots still allow a pivot.
-        bool esho = support != null && ids[0] == "TLC_110" && candidates.Any(c => support(c) > 0);
-        bool ladder = support != null && ids[0] == "TLC_830" && candidates.Any(c => support(c) >= 2);
+        bool esho = support != null && leader == "TLC_110" && candidates.Any(c => support(c) > 0);
+        bool ladder = support != null && leader == "TLC_830" && candidates.Any(c => support(c) >= 2);
         if (ladder) chance = Math.Max(chance, beastCoverageChance);
         if (!esho && StableSeed.Index(nudgeSeed, 100) >= chance) return null;
         int best = ladder ? candidates.Max(support) : 0;

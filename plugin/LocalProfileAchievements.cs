@@ -160,6 +160,10 @@ public sealed partial class LocalProfile
             }
             Earn("arena-classic-like-the-wind");
             Earn("arena-classic-flawless");
+        } else if (run.Mode == ArenaMode.Underground) {
+            Earn("arena-underground-second-wind", match.ArenaPlayableRedraftCardId);
+            Earn("arena-underground-into-the-deep");
+            Earn("arena-underground-out-of-reach");
         }
         if (match.AchievementGrants.Count != 0) next.PendingAchievementToastMatchIds.Add(match.Id);
     }
@@ -193,6 +197,16 @@ public sealed partial class LocalProfile
                 return match.ArenaMode == ArenaMode.Classic && match.ArenaWins == 12 && witness.Identity == null;
             case "arena-classic-flawless":
                 return match.ArenaMode == ArenaMode.Classic && match.ArenaWins == 12 && match.ArenaLosses == 0 && witness.Identity == null;
+            case "arena-underground-second-wind":
+                // Later edits can replace this card, and the mastery deck contains only owned cards.
+                return match.ArenaMode == ArenaMode.Underground && match.ArenaLosses > 0 && ValidAchievementCardId(witness.Identity)
+                    && match.ArenaPlayableRedraftCardId == witness.Identity
+                    && (run == null || run.RedraftPicks.Take(match.ArenaLosses * ArenaRun.ExtraPicks)
+                        .Any(pick => pick.Offers[pick.Index] == witness.Identity));
+            case "arena-underground-into-the-deep":
+                return match.ArenaMode == ArenaMode.Underground && match.ArenaWins == 12 && witness.Identity == null;
+            case "arena-underground-out-of-reach":
+                return match.ArenaMode == ArenaMode.Underground && match.ArenaWins == 12 && match.ArenaLosses == 0 && witness.Identity == null;
             default:
                 return false;
         }
@@ -714,6 +728,7 @@ public sealed partial class LocalProfile
         if (!ValidWitness(row, classicDraft) || row.Kind != ExpectedWitnessKind(id)) return false;
         if (classicDraft) return ValidClassicDraftWitness(row);
         if (id == "arena-regular-three-of-a-kind") return row.Value == 3 && ValidAchievementCardId(row.Identity);
+        if (id == "arena-underground-second-wind") return ValidAchievementCardId(row.Identity);
         if (id == "the-complete-works") return row.Value == AchievementCollectionRosterVersion
             && AchievementExpansionRosterKeys.Contains(row.Identity, StringComparer.Ordinal);
         string milestone = LocalAchievementCatalog.Get(id).Reward.LinkedMilestoneId;

@@ -16,6 +16,15 @@ internal sealed class InstallerRefusal : InvalidOperationException
 // Explicit build mode: regular lab/candidate plugins retain their fixed account and path guard.
 internal static class InstallerRuntime
 {
+    internal static string SandboxRoot { get; private set; }
+    internal static string SandboxSaves { get; private set; }
+    static string sandboxClient;
+    internal static bool SandboxPath(string path, bool exact = false) {
+        if (SandboxRoot == null) return false;
+        foreach (var allowed in new[] { SandboxRoot, sandboxClient, SandboxSaves })
+            if (allowed != null && (exact ? Safety.Same(path, allowed) : Safety.Within(path, allowed))) return true;
+        return false;
+    }
     internal const int ExitHooks = 42, ExitFirewallRefused = 47, ExitRefused = 48, ExitSetupFailed = 49, ExitStartupError = 50;
     // Startup work that is not a hook: a save problem or a full disk says nothing about the release.
     internal static T Prepare<T>(Func<T> step) {
@@ -79,7 +88,38 @@ internal static class InstallerRuntime
         if(candidate || OfflineGuard.LaunchLane(args)!=0 || index+1>=args.Length
             || args.Count(a=>a!=null && a.StartsWith("-hs-installer-root",StringComparison.OrdinalIgnoreCase))!=1)
             throw new InvalidOperationException("Installer launch selector rejected.");
-        try { return Admit(executable,localData,args,index,registered,firewall,cosmeticVersion); }
+        try {
+            int selector = Array.IndexOf(args, SandboxIdentity.Selector);
+            if (args.Any(a => a != null && a.StartsWith(SandboxIdentity.Selector, StringComparison.OrdinalIgnoreCase))) {
+                if (wine || selector < 0 || selector + 1 >= args.Length
+                    || args.Count(a => a != null && a.StartsWith(SandboxIdentity.Selector, StringComparison.OrdinalIgnoreCase)) != 1)
+                    throw new InvalidOperationException("Invalid sandbox launch.");
+                string id = args[selector+1];
+                SandboxIdentity.VerifySelf(id);
+                string root = args[index+1];
+                if (!Safety.Same(Path.GetFullPath(root), root) || !Safety.Same(Path.GetFullPath(executable), executable))
+                    throw new InvalidOperationException("Invalid sandbox path.");
+                // Only the verified process may use these boundaries. The client
+                // directory comes from the running image, never from install.json.
+                SandboxRoot = root;
+                sandboxClient = Path.GetDirectoryName(executable);
+                try {
+                    var copy = InstallRecord.Load(root);
+                    if (copy.Sandbox != null) {
+                        SandboxIdentity.CheckCopy(copy, Path.GetFileName(root), id);
+                        if (!Safety.Same(Path.Combine(copy.Client, "Hearthstone.exe"), executable))
+                            throw new InvalidOperationException("Invalid preview executable.");
+                        SandboxSaves = Path.Combine(root, PublicNames.SavesFolder);
+                    } else {
+                        SandboxIdentity.CheckInstalledCopy(copy, id, executable);
+                    }
+                    Safety.Tree(copy.Client).ToArray();
+                    Safety.Tree(Path.Combine(root,"reports")).ToArray();
+                    return CheckLaunch(copy, args, current => SandboxIdentity.VerifySelf(current.InstallId), cosmeticVersion);
+                } catch { SandboxRoot = sandboxClient = SandboxSaves = null; throw; }
+            }
+            return Admit(executable,localData,args,index,registered,firewall,cosmeticVersion);
+        }
         catch(InstallerRefusal) { throw; }
         catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) { throw new InstallerRefusal(ExitRefused,e.Message); }
     }
@@ -101,13 +141,25 @@ internal static class InstallerRuntime
             : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if(!Safety.Same(PhysicalPaths.Long(Path.GetFullPath(executable)),expectedExe)
             || !Safety.Same(localData,expectedLocalData)
-            || install.Payload==null)
+            || install.Sandbox!=null || install.Payload==null)
             throw new InvalidOperationException("Installer identity or copy path rejected.");
         // Never redirect LOCALAPPDATA/USERPROFILE. Current user's existing save location stays unchanged.
         Safety.Canonical(PublicNames.SaveRoot(localData));
+        return CheckLaunch(install, args, firewall, cosmeticVersion);
+    }
+    private static string CheckLaunch(InstallRecord install, string[] args, Action<InstallRecord> firewall, Func<string> cosmeticVersion) {
+        string root = install.Root;
         int runAt=Array.IndexOf(args,"-hs-native-ui-run");
         if(runAt<0 || runAt+1>=args.Length) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
-        LaunchGrant.Check(Path.Combine(root,"reports"),args[runAt+1],install.ClientVersion);
+        string saves = LaunchGrant.Check(Path.Combine(root,"reports"),args[runAt+1],install.ClientVersion,
+            SandboxRoot != null && install.Sandbox == null);
+        if (saves != null) {
+            SandboxSaves = saves;
+            Safety.NoLinks(saves);
+            // File.Exists can silently report an empty catalog on access denial.
+            // Require a readable directory before opening the picker.
+            Directory.GetFileSystemEntries(saves);
+        }
         CheckClientVersion(cosmeticVersion(),install.ClientVersion);
         try { firewall(install); }
         catch(InvalidOperationException e) { throw new InstallerRefusal(ExitFirewallRefused,e.Message); }

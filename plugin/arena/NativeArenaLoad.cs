@@ -99,6 +99,13 @@ internal static partial class NativeArena
         return __exception;
     }
 
+    private static void ResetDraftLoadWatch()
+    {
+        draftLoadBegan = -1;
+        visitUsable = false;
+        hiddenSince = -1;
+    }
+
     // Called every frame by NativeUIProbe.Update. Never throws: a diagnostic must not block the native UI.
     internal static void WatchSceneLoad()
     {
@@ -111,10 +118,11 @@ internal static partial class NativeArena
             {
                 if (draftLoadBegan >= 0)
                     log.LogInfo("NATIVE_ARENA_LOAD left t=" + (now - draftLoadBegan).ToString("0.0") + " usable=false " + RoutineSummary());
-                draftLoadBegan = -1; visitUsable = false; hiddenSince = -1;
+                ResetDraftLoadWatch();
                 LeftDraft();
                 return;
             }
+            if (reloadingDraft && !SceneMgr.Get().IsTransitioning()) return;
             if (visitUsable) { WatchScreenStaysActive(now); return; }
             if (draftLoadBegan < 0)
             {

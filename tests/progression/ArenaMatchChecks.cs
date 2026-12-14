@@ -31,15 +31,18 @@ internal static class ArenaMatchChecks
     {
         var service = new ArenaService(profile, () => true);
         Ok(service.Begin(request)); Ok(service.Choose(0, 0));
-        for (int slot = 1; slot <= service.View().MaxSlot; slot++) {
-            if (repeatedCard != null && slot >= 2 && slot <= 4) {
+        for (int slot = 1, maxSlot = service.View().MaxSlot; slot <= maxSlot; slot++) {
+            var view = service.View();
+            int choice = repeatedCard == null || slot <= 4 ? slot % 3 : Enumerable.Range(0, view.Offers.Count).FirstOrDefault(i =>
+                !view.Deck.Take(4).Contains(view.Offers[i]) || view.Deck.Count(id => id == view.Offers[i]) < 2, -1);
+            if (repeatedCard != null && (slot >= 2 && slot <= 4 || choice < 0)) {
                 profile.CommitChange(next => {
                     var run = next.ArenaRun;
                     run.PendingOffers = new[] { repeatedCard }.Concat(run.PendingOffers.Where(id => id != repeatedCard).Take(2)).ToList();
                     return true;
                 });
                 Ok(service.Choose(slot, 0));
-            } else Ok(service.Choose(slot, slot % 3));
+            } else Ok(service.Choose(slot, choice));
         }
         Check(service.View().Phase == ArenaPhase.Ready, "run ready");
         return service;

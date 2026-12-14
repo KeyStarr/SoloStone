@@ -98,7 +98,12 @@ static partial class Program
             && ClientPolicy.AgentRunningFor(blizzardAgent).Contains(blizzardAgent), "the updater sentence names the exact blocking executable");
         Check(ClientPolicy.BattleRunningFor(blizzardClient).StartsWith(ClientPolicy.BattleRunning,StringComparison.Ordinal)
             && ClientPolicy.BattleRunningFor(blizzardClient).Contains(blizzardClient), "the Battle.net sentence names the exact blocking executable");
-        Check(ClientPolicy.AgentRunningFor("Agent (executable path unreadable)").Contains("path unreadable"), "an unreadable executable is named as such");
+        foreach (var name in new[] { "Agent", "Battle.net" }) {
+            string reason=ClientPolicy.UnidentifiedProcess(name,123);
+            var blocked=decide(FactsOf("37.2.0",pins),null,null,none,new[]{reason});
+            Check(blocked.RetryRunning && blocked.Kind==VerdictKind.Block && !ClientPolicy.IsBattleNetRunningFailure(reason)
+                && reason.Contains(name+".exe (PID 123)") && reason.Contains("Task Manager"), "unreadable paths block and retry without claiming identity");
+        }
         Check(ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.BattleRunning) && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.AgentRunning)
             && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.AgentRunningFor(blizzardAgent))
             && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.BattleRunningFor(blizzardClient))
@@ -172,6 +177,7 @@ static partial class Program
         int backups=0; Action backup=()=>backups++;
         var warning=decide(FactsOf("37.1.0",other),null,null,none,null); var facts=FactsOf("37.1.0",other);
         Refuses(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup),"warning without acceptance refused");
+        RejectsBecause(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup,preview:true),"--accept-warning","preview launch explains how to accept a version warning");
         Check(backups==0,"unaccepted warning makes no backup");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"first acceptance backs up saves");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"second launch does not back up again");

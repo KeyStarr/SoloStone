@@ -19,7 +19,7 @@
 </p>
 
 > [!WARNING]
-> **Alpha 0.6.0.** Bugs can block progress. Report problems on [Discord](https://discord.gg/e45QgKHmC2) or
+> **Alpha.** Bugs can block progress. Report problems on [Discord](https://discord.gg/e45QgKHmC2) or
 > [open an issue](https://github.com/KeyStarr/SoloStone/issues).
 
 SoloStone is an unofficial offline single-player mod for Hearthstone®. It requires your own legally obtained Hearthstone client. Not affiliated with, endorsed by, or sponsored by Blizzard Entertainment. Hearthstone is a trademark or registered trademark of Blizzard Entertainment, Inc.
@@ -29,10 +29,10 @@ SoloStone is an unofficial offline single-player mod for Hearthstone®. It requi
 You need Windows 10 or 11 (64-bit), Hearthstone installed through Battle.net, and about 12.5 GB free.
 
 1. **Quit Battle.net**: right-click its icon in the tray, choose **Quit**. Do this every time before you play.
-2. Download **`SoloStone-Setup-0.6.0.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
+2. Download **`SoloStone-Setup-<version>.exe`** from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest).
 3. Run it. Windows shows a blue **"Windows protected your PC"** page, because the installer has no paid code-signing
    certificate. Click **More info**, then **Run anyway**.
-4. Follow the five setup steps. When Windows asks for permission (for the firewall rules), click **Yes**.
+4. Follow the setup wizard. Version 0.6.0 uses Windows Firewall. If setup offers a [choice of offline protection](docs/INSTALL.md#choose-offline-protection), you can also select AppContainer (Beta).
 5. Start **SoloStone** from the desktop or Start menu shortcut and press **Play**.
 
 Something went wrong? Tell us on [Discord](https://discord.gg/e45QgKHmC2). The full guide is in [INSTALL.md](docs/INSTALL.md).
@@ -76,8 +76,8 @@ flowchart LR
     HS["Your Hearthstone<br/>(only read)"]
     GH["GitHub releases"]
     subgraph PC["Your PC"]
-        L["SoloStone launcher<br/>checks version and firewall"]
-        subgraph COPY["Separate game copy, blocked from the internet"]
+        L["SoloStone launcher<br/>checks version and offline protection"]
+        subgraph COPY["Separate game copy, offline when launched through SoloStone"]
             UI["Game screens"]
             P["SoloStone plugin"]
             E["Rules engine<br/>(based on SabberStone)"]
@@ -94,9 +94,9 @@ flowchart LR
     P --> S
 ```
 
-1. **Install.** The setup copies your Hearthstone into `%LOCALAPPDATA%\SoloStone\client`, adds the mod files and asks
-   Windows to block every program in the copy from the internet.
-2. **Launch.** The launcher checks your client version and the firewall rules, then starts the copy.
+1. **Install.** Setup copies Hearthstone to the folder you choose (by default `%LOCALAPPDATA%\SoloStone\client`),
+   adds the mod files and checks offline protection. Only Firewall mode adds permanent rules for the copied programs.
+2. **Launch.** The launcher checks your client version and offline protection, then starts the copy.
 3. **Load.** A standard Unity mod loader ([BepInEx](https://github.com/BepInEx/BepInEx)) loads the SoloStone plugin
    inside the game. The plugin changes the game's code in memory only, each time the game starts. On disk, the copy
    gets the mod files and its own company name, so its settings stay apart from your Hearthstone.
@@ -109,16 +109,20 @@ flowchart LR
 5. **Save.** Your collection, decks, rank and rewards live in saves on your PC (`%LOCALAPPDATA%\SoloStone\saves`).
    Rewards are saved before they are shown, and the saves are backed up, so a crash does not lose or repeat them.
 
-**Safety checks.** SoloStone refuses to start if the firewall rules are missing, if it finds a network connection,
+**Safety checks.** The Windows launcher refuses to start if it cannot verify your chosen protection, if it finds a network connection,
 or if your game version is one it can't handle. Your own Hearthstone, your Battle.net
 app and your account are never touched.
+
+Windows Firewall is the default. In launchers that offer **AppContainer (Beta)**, you can switch without
+an administrator prompt, moving saves or copying the game again. AppContainer protects only games started
+through SoloStone. Always use the launcher.
 
 ## What to expect
 
 - **This is an alpha.** It has rough edges and has been tested on few machines.
 - **Windows first**, tested with Hearthstone clients 37.2.0.258741 and 37.0.0.254477. Linux works through Wine. It is new, and we tested
   it on one machine: see [LINUX.md](docs/LINUX.md). Steam Deck is not supported yet.
-- **Windows asks for permission** to add the firewall rules: once for a typical install. A copy with unusually
+- **Firewall mode** asks for administrator approval during setup. A copy with unusually
   many programs needs one prompt per batch, each adding its share of the rules.
 - **Hearthstone updates:**
 

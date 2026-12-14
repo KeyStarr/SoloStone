@@ -3,25 +3,129 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 
 namespace SoloStone
 {
+    // A missing choice is the pre-0.6.1 firewall workflow. Keep this outside both
+    // install.json (replaced on rollback) and the update preferences.
+    internal static class OfflineProtection
+    {
+        static string PathOf(InstallRecord record) => Path.Combine(record.Root, "state", "appcontainer.id");
+
+        internal static bool Selected(InstallRecord record) {
+            string path = PathOf(record);
+            Safety.NoLinks(path);
+            try {
+                using (var stream = File.OpenRead(path)) {
+                    if (stream.Length == 32 && Guid.TryParseExact(record.InstallId, "N", out _))
+                        using (var reader = new StreamReader(stream))
+                            if (reader.ReadToEnd() == record.InstallId) return true;
+                }
+            } catch (FileNotFoundException) { return false; }
+              catch (DirectoryNotFoundException) { return false; }
+            throw new InvalidOperationException("The saved offline protection choice is invalid. Choose protection again in the launcher.");
+        }
+
+        static void WriteMarker(InstallRecord record, string path) {
+            if (!Guid.TryParseExact(record.InstallId, "N", out _)) throw new InvalidOperationException("Invalid installation ID.");
+            Safety.NoLinks(path);
+            Safety.NoLinks(path + ".tmp");
+            if (File.Exists(path + ".tmp")) ConfigRepair.RequireSingleLink(path + ".tmp");
+            Atomic.Write(path, System.Text.Encoding.ASCII.GetBytes(record.InstallId));
+        }
+
+        internal static void CheckFolders(InstallRecord record, string saves, IEnumerable<string> registered) {
+            Safety.Destination(saves, registered);
+            var root = PhysicalPaths.Resolve(record.Root);
+            var client = PhysicalPaths.Resolve(record.Client);
+            // The original client may be on a drive that has been disconnected.
+            var source = string.IsNullOrEmpty(record.Source) ? null :
+                Directory.Exists(record.Source) ? PhysicalPaths.Resolve(record.Source) : record.Source;
+            saves = PhysicalPaths.Resolve(saves);
+            var problem = Safety.OverlapProblem(client, root, source, saves);
+            if (problem != null) throw new InvalidOperationException(problem);
+            if (Safety.Within(root, saves) || (Safety.Within(saves, root) && !Safety.Same(saves, Path.Combine(root, PublicNames.SavesFolder)))
+                || (source != null && (Safety.Within(source, saves) || Safety.Within(saves, source))))
+                throw new InvalidOperationException("Keep the save folder separate from launcher files and the original Hearthstone folder.");
+        }
+
+        // Called with the installation lease held. Never publish a mode until it
+        // has passed its own checks. An interrupted write leaves the old mode.
+        internal static void Change(InstallRecord record, bool sandbox, Action verify) {
+            if (record.Sandbox != null || !Guid.TryParseExact(record.InstallId, "N", out _))
+                throw new InvalidOperationException("Choose protection on a standard SoloStone installation.");
+            string path = PathOf(record);
+            Safety.NoLinks(path);
+            verify();
+            if (sandbox) WriteMarker(record, path);
+            else Atomic.Delete(path);
+            if (Selected(record) != sandbox) throw new IOException("Windows could not save the offline protection choice.");
+        }
+    }
+
+    // A standard install can be shared, but the profile, preferences and saves
+    // belong to the launching user. Never take a cleanup path from shared state.
+    internal static class SandboxAccessReceipt
+    {
+        static string PathOf(string root) => Path.Combine(root, "state", "appcontainer.access");
+
+        static byte[] Fingerprint(InstallRecord record, string accountSid, string saves) {
+            if (record.Sandbox != null || !Guid.TryParseExact(record.InstallId, "N", out _) || string.IsNullOrWhiteSpace(accountSid))
+                throw new InvalidOperationException("Cannot verify the installation or Windows account for AppContainer.");
+            string scope = string.Join("\n", "SoloStone.AppContainer.1", record.InstallId, accountSid,
+                Safety.Canonical(record.Root), Safety.Canonical(record.Client), Safety.Canonical(saves));
+            using (var sha = SHA256.Create())
+                return Encoding.ASCII.GetBytes(FsOps.Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(scope))));
+        }
+
+        internal static void Begin(InstallRecord record, string accountSid, string saves) {
+            var bytes = Fingerprint(record, accountSid, saves);
+            string path = PathOf(record.Root);
+            Safety.NoLinks(path);
+            // Never replace an unresolved grant, even after an interrupted launch.
+            string temp = path + "." + Guid.NewGuid().ToString("N");
+            Atomic.Write(temp, bytes);
+            try { File.Move(temp, path); }
+            finally { Atomic.Delete(temp); }
+        }
+
+        internal static void Recover(string root, string accountSid, string saves, Action<InstallRecord> remove) {
+            string path = PathOf(root);
+            Safety.NoLinks(path);
+            FileStream stream;
+            try { stream = File.OpenRead(path); }
+            catch (FileNotFoundException) { return; }
+            catch (DirectoryNotFoundException) { return; }
+            using (var reader = new BinaryReader(stream)) {
+                var record = InstallRecord.Load(root);
+                var expected = Fingerprint(record, accountSid, saves);
+                if (stream.Length != expected.Length || !Enumerable.SequenceEqual(reader.ReadBytes(expected.Length), expected))
+                    throw new InvalidOperationException("Reopen SoloStone with the original Windows account, game folder and save folder.");
+                remove(record);
+            }
+            File.Delete(path);
+        }
+    }
+
     [DataContract] public sealed class AcceptedWarnings
     {
         [DataMember(Name="keys")] public List<string> Keys;
     }
     public static class LaunchGate
     {
+        internal const string PreviewWarning = " If you accept this version warning, repeat the command with --accept-warning.";
         static string PathOf(string root) => Path.Combine(root,"state","accepted-warnings.json");
         public static bool Accepted(string root,ClientFacts facts,string release) => (Atomic.TryRead<AcceptedWarnings>(PathOf(root))?.Keys??new List<string>()).Contains(Key(facts,release));
         static string Key(ClientFacts facts,string release) => facts.HashSetId()+"|"+(release??"unknown");
         // Returns the grant's verdict word. A Warning needs explicit acceptance. Any client that is not exactly a tested one backs up saves once per client and release,
         // before the game starts: a block in the plugin comes later and leaves the save tree untouched, and only live play finds changed behaviour.
-        public static string Admit(string root,Verdict verdict,ClientFacts facts,string release,bool acceptedWarning,Action backup) {
+        public static string Admit(string root,Verdict verdict,ClientFacts facts,string release,bool acceptedWarning,Action backup,bool preview=false) {
             if(verdict.Kind==VerdictKind.Block) throw new InvalidOperationException(verdict.Message);
             if(verdict.Kind==VerdictKind.Allow && verdict.Exact) return "allow";
-            if(verdict.Kind==VerdictKind.Warning && !acceptedWarning) throw new InvalidOperationException(verdict.Message+" Confirm the warning to play.");
+            if(verdict.Kind==VerdictKind.Warning && !acceptedWarning) throw new InvalidOperationException(verdict.Message+(preview?PreviewWarning:" Confirm the warning to play."));
             if(!Accepted(root,facts,release)) {
                 backup();
                 var state=Atomic.TryRead<AcceptedWarnings>(PathOf(root))??new AcceptedWarnings();
@@ -87,6 +191,8 @@ namespace SoloStone
     {
         [DataMember(Name="schema")] public int Schema=1;
         [DataMember(Name="installed")] public bool Installed;
+        [DataMember(Name="appContainer")] public bool AppContainer;
+        [DataMember(Name="protectionProblem")] public string ProtectionProblem;
         [DataMember(Name="installProblem")] public string InstallProblem;
         [DataMember(Name="clientPath")] public string ClientPath;
         [DataMember(Name="clientVersion")] public string ClientVersion;
@@ -113,6 +219,12 @@ namespace SoloStone
             try {
                 var record=InstallRecord.Load(root);
                 report.Installed=true; report.ClientPath=record.Client; report.ClientSourcePath=record.Source; report.ClientVersion=record.ClientVersion; report.ReleaseVersion=record.ReleaseVersion;
+                if (record.Sandbox == null) {
+                    try { report.AppContainer = OfflineProtection.Selected(record); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                        report.ProtectionProblem = ReadError(e);
+                    }
+                }
                 report.Verdict=CheckClient.Run(root,null,compiled,config,binding,safetyFailures);
                 report.TestedVersion=report.Verdict.TestedVersion??compiled.Version;
                 var clientBackup=ClientUpgrade.BackupInfo(root);

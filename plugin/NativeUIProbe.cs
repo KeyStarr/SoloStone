@@ -330,7 +330,7 @@ internal static partial class NativeUIProbe
         BindSave(null);
     }
 
-    // The crafting ledger and the Arena service act on the bound save: both are set and cleared together, here only.
+    // Bind both to the same save before a pending results screen can resume in the Hub.
     private static void BindSave(LocalProfile selectedProfile)
     {
         NativeArenaMenu.Close();
@@ -407,7 +407,7 @@ internal static partial class NativeUIProbe
             NativeArena.Update();
             NativeArena.WatchSceneLoad();
             if (AtHome()) NativeHomeUI.UpdateJournal(Box.Get(), message => log.LogInfo(message), NativeHiddenEntries.Active);
-            else NativeArenaMenu.Close();
+            else if (SceneMgr.Get().GetMode() != SceneMgr.Mode.DRAFT) NativeArenaMenu.Close();
             if (sceneWaiting && SplashScreen.Get() == null && !SceneMgr.Get().IsTransitioning() && SceneMgr.Get().GetMode() == target)
             {
                 sceneWaiting = false; State("SceneLoaded:" + target);
@@ -540,6 +540,7 @@ internal static partial class NativeUIProbe
             DuelsCardDenylist = new List<int>(), TavernBrawlCardDenylist = new List<int>(), ArenaCardDenylist = new List<int>(),
             VFXDenylist = new List<string>(), PetSkinsDenylist = new List<int>(), PetEventDenylist = new List<int>(),
             PetSkinsHSEnabled = true,
+            ArenaRemovePremiumEnabled = true, WinsNeededToUnlockUndergroundArena = 0,
             // Retail's packet default is on: Arena's header (choose your hero / card) and phase messages. The popups are marked seen (NativeArena).
             EnableArenaPhaseMessages = true, EnableArenaPhaseMessageFTUXTracking = true,
             // Phone UI requires this to expand and play from the corner mini-hand. Desktop and Tablet keep it off.

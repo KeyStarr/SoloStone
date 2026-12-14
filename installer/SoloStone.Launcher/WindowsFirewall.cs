@@ -47,7 +47,7 @@ namespace SoloStone
                 var matches=new List<object>();
                 foreach(dynamic rule in policy.Rules)
                     if((string)rule.Name==FirewallPlan.Name(record,exe)) matches.Add(rule);
-                if(matches.Count!=1) throw new InvalidOperationException("SoloStone firewall rules are missing or duplicated. Run SoloStone firewall --apply.");
+                if(matches.Count!=1) throw new FirewallRulesException("SoloStone firewall rules are missing or duplicated. Run SoloStone firewall --apply.");
                 dynamic r=matches[0];
                 // netsh-created rules have no group; retain compatibility with the previous SoloStone group.
                 string group=(string)r.Grouping;
@@ -59,7 +59,7 @@ namespace SoloStone
                     || !Safety.Same((string)r.ApplicationName,exe) || (int)r.Protocol!=256
                     || (string)r.LocalAddresses!="*" || (string)r.RemoteAddresses!="*" || (string)r.InterfaceTypes!="All"
                     || !string.IsNullOrEmpty((string)r.ServiceName) || HasInterfaces(r.Interfaces))
-                    throw new InvalidOperationException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.");
+                    throw new FirewallRulesException("SoloStone firewall protection is incomplete. Run SoloStone firewall --apply.");
             }
         }
         static bool HasInterfaces(object value) => value!=null && (!(value is Array) || ((Array)value).Length!=0);

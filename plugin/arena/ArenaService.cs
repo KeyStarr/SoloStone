@@ -5,7 +5,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using EngineCard = SabberStoneCore.Model.Card;
 
-public sealed class ArenaService : IArenaService
+public sealed class ArenaService : IArenaService, IArenaRedraft
 {
     private readonly LocalProfile profile;
     private readonly Func<bool> opponentsAvailable;
@@ -30,15 +30,27 @@ public sealed class ArenaService : IArenaService
         var run = profile.GetArenaRun(Mode);
         var mode = run?.Mode ?? Mode;
         var rules = DraftRules.For(mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
+        bool drafting = run?.Phase == ArenaPhase.Drafting || run?.Phase == ArenaPhase.Redrafting;
+        var reserve = mode == ArenaMode.Underground ? run?.Reserve() : null;
+        var currentRedraft = run?.Phase == ArenaPhase.Redrafting || run?.Phase == ArenaPhase.Editing
+            ? run.CurrentRedraft().ToList() : null;
         return new ArenaView {
-            Rating = mode == ArenaMode.Regular ? profile.RegularArenaRating : (double?)null,
+            UndergroundUnlocked = profile.UndergroundUnlocked,
+            PremiumsDisabled = run?.PremiumsDisabled == true,
+            Rating = mode == ArenaMode.Regular ? profile.RegularArenaRating :
+                mode == ArenaMode.Underground ? profile.UndergroundArenaRating : (double?)null,
+            Reserve = reserve?.Select(copy => copy.Id).ToList() ?? new List<string>(),
+            ReservePremiums = reserve?.Select(copy => run.PremiumsDisabled ? 0 : copy.Premium).ToList() ?? new List<int>(),
+            CurrentRedraft = currentRedraft?.Select(copy => copy.Id).ToList() ?? new List<string>(),
+            CurrentRedraftPremiums = currentRedraft?.Select(copy => run.PremiumsDisabled ? 0 : copy.Premium).ToList() ?? new List<int>(),
+            RedraftSlot = run?.Phase == ArenaPhase.Redrafting ? run.RedraftPicks.Count % ArenaRun.ExtraPicks + 1 : 0,
             Mode = mode, Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
             MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.MaxSlot,
             Slot = run == null || run.Hero == null ? 0 : run.Picks.Count + (run.Phase == ArenaPhase.Drafting ? 1 : 0),
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
-            Offers = run?.Phase == ArenaPhase.Drafting ? run.PendingOffers.ToList() : new List<string>(),
+            Offers = drafting ? run.PendingOffers.ToList() : new List<string>(),
             OfferPackages = run?.PendingPackages ?? new List<List<string>>(),
-            OfferPremiums = run?.Phase == ArenaPhase.Drafting
+            OfferPremiums = drafting
                 ? run.PendingOffers.Select(id => NextCopyPremium(run, id)).ToList() : new List<int>(),
             OfferPackagePremiums = run?.PendingPackages.Select(package => package.Select(id => NextCopyPremium(run, id)).ToList()).ToList()
                 ?? new List<List<int>>(),
@@ -51,21 +63,18 @@ public sealed class ArenaService : IArenaService
         };
     }
 
-    // A drafted copy's premium: the next copy of the card after the ones already in the deck. The tier budgets are spent by
-    // the deck's own premium slots of this card (as the client counts them), so a premium copy gained between picks still
-    // covers the next copy when no drafted copy used that tier.
+    // Discarded picks still spend their original tier budgets. Collection changes affect only future picks.
     private int NextCopyPremium(ArenaRun run, string id)
     {
         if (run.PremiumsDisabled) return 0;
         int usedSignature = 0, usedGolden = 0;
         bool first = true;
-        for (int index = 0; index < run.Deck.Count; index++)
-            if (run.Deck[index] == id)
+        foreach (var copy in run.DraftedCopies())
+            if (copy.Id == id)
             {
                 first = false;
-                if (index >= run.DeckPremiums.Count) continue;
-                if (run.DeckPremiums[index] == 3) usedSignature++;
-                else if (run.DeckPremiums[index] == 1) usedGolden++;
+                if (copy.Premium == 3) usedSignature++;
+                else if (copy.Premium == 1) usedGolden++;
             }
         var card = KnownCard(id);
         return ArenaRun.NextPremium(first, usedSignature, usedGolden, card != null && card.Rarity == Rarity.LEGENDARY ? 1 : 2,
@@ -74,8 +83,7 @@ public sealed class ArenaService : IArenaService
 
     // Legacy copies and decks with disabled premiums show Normal. Keep the saved pick-time premiums intact.
     internal static List<int> PaddedPremiums(ArenaRun run) => run == null ? new List<int>()
-        : Enumerable.Range(0, run.Deck.Count)
-            .Select(index => !run.PremiumsDisabled && index < run.DeckPremiums.Count ? run.DeckPremiums[index] : 0).ToList();
+        : run.DeckCopies().Select(copy => run.PremiumsDisabled ? 0 : copy.Premium).ToList();
 
     // Per-copy premium entries for the drafted deck (match entry and the frozen achievement context), pick order, legacy picks Normal.
     internal static List<LocalDeckCard> PremiumEntries(ArenaRun run) => run == null ? new List<LocalDeckCard>()
@@ -98,7 +106,7 @@ public sealed class ArenaService : IArenaService
             var current = profile.GetArenaRun(Mode);
             return current != null && current.EntryRequestId == requestId ? View() : Error("Entry request already used.");
         }
-        if (Mode != ArenaMode.Regular && Mode != ArenaMode.Classic) return Error("This Arena mode is unavailable.");
+        if (Mode == ArenaMode.Legacy) return Error("This Arena mode is unavailable.");
         // Classic drafts need the installed Classic (VAN_) card pool; without it a saved Classic run stays loadable but no new one starts.
         if (Mode == ArenaMode.Classic && !ClassicArenaAvailable) return Error(ClassicAvailabilityError);
         if (profile.GetArenaRun(Mode) != null) return Error("An Arena run is already active.");
@@ -110,6 +118,8 @@ public sealed class ArenaService : IArenaService
         return Change(next => {
             if (next.ArenaEntryRequestIds.Contains(requestId)) throw new InvalidOperationException("Entry request already used.");
             if (next.GetArenaRun(Mode) != null) throw new InvalidOperationException("An Arena run is already active.");
+            if (!profile.InfiniteGold && next.GoldBalance < rules.EntryGold)
+                throw new InvalidOperationException("Arena costs " + rules.EntryGold + " gold.");
             if (next.ArenaEntryRequestIds.Count >= LocalProfile.MaximumArenaRequests) throw new InvalidOperationException("Arena entry receipt limit reached.");
             string id = Guid.NewGuid().ToString("D");
             long seed = BitConverter.ToInt64(Guid.NewGuid().ToByteArray(), 0);
@@ -148,6 +158,7 @@ public sealed class ArenaService : IArenaService
                 var cards = new[] { pick.Offers[index] }.Concat(pick.PackageCards).ToList();
                 // Packages contain distinct ids. Read each copy's premium before adding the pick to the deck.
                 var premiums = cards.Select(id => NextCopyPremium(current, id)).ToList();
+                if (Mode == ArenaMode.Underground) current.RecordDraftPremiums(premiums);
                 while (current.DeckPremiums.Count < current.Deck.Count) current.DeckPremiums.Add(0);
                 current.Picks.Add(pick);
                 current.Deck.AddRange(cards);
@@ -159,6 +170,60 @@ public sealed class ArenaService : IArenaService
         });
     }
 
+    public ArenaView BeginRedraft()
+    {
+        if (Mode != ArenaMode.Underground) return Error("Redrafting requires Underground.");
+        return Change(next => {
+            var run = next.UndergroundArenaRun;
+            if (run?.Phase != ArenaPhase.RedraftPending || next.Pending != null)
+                throw new InvalidOperationException("No redraft is due.");
+            run.Phase = ArenaPhase.Redrafting;
+            run.PendingOffers = DraftRules.For(Mode, run.RulesVersion).RedraftOffers(run).ToList();
+        });
+    }
+
+    public ArenaView Redraft(int slot, int index)
+    {
+        if (Mode != ArenaMode.Underground) return Error("Redrafting requires Underground.");
+        return Change(next => {
+            var run = next.UndergroundArenaRun;
+            if (run?.Phase != ArenaPhase.Redrafting || slot != run.RedraftPicks.Count % ArenaRun.ExtraPicks + 1
+                || index < 0 || index >= run.PendingOffers.Count || next.Pending != null)
+                throw new InvalidOperationException("Invalid redraft choice.");
+            int premium = NextCopyPremium(run, run.PendingOffers[index]);
+            run.RecordDraftPremiums(new[] { premium });
+            run.RedraftPicks.Add(new ArenaPick { Offers = run.PendingOffers, Index = index });
+            if (slot == ArenaRun.ExtraPicks) {
+                run.Phase = ArenaPhase.Editing;
+                run.PendingOffers = new List<string>();
+            } else run.PendingOffers = DraftRules.For(Mode, run.RulesVersion).RedraftOffers(run).ToList();
+        });
+    }
+
+    public ArenaView SaveDeck(IReadOnlyList<string> cards, IReadOnlyList<int> premiums = null)
+    {
+        if (Mode != ArenaMode.Underground) return Error("Editing requires Underground.");
+        return Change(next => {
+            var run = next.UndergroundArenaRun;
+            if (run == null || run.Phase != ArenaPhase.Editing && run.Phase != ArenaPhase.Ready
+                || run.RedraftPicks.Count == 0 || cards == null || cards.Count != DraftRules.For(Mode, run.RulesVersion).DeckSize
+                || premiums != null && premiums.Count != cards.Count || next.Pending != null)
+                throw new InvalidOperationException("Choose 30 cards from this run's draft pool.");
+            var pool = run.DraftedCopies().OrderByDescending(copy => ArenaRun.PremiumRank(copy.Premium)).ToList();
+            var chosen = new List<int>(cards.Count);
+            for (int i = 0; i < cards.Count; i++) {
+                int index = pool.FindIndex(copy => copy.Id == cards[i]
+                    && (premiums == null || copy.Premium == premiums[i]));
+                if (index < 0) throw new InvalidOperationException("Choose 30 cards from this run's draft pool.");
+                chosen.Add(pool[index].Premium);
+                pool.RemoveAt(index);
+            }
+            run.Deck = cards.ToList();
+            run.DeckPremiums = chosen;
+            run.Phase = ArenaPhase.Ready;
+        });
+    }
+
     public ArenaView DisablePremiums()
     {
         var run = profile.GetArenaRun(Mode);
@@ -166,8 +231,8 @@ public sealed class ArenaService : IArenaService
         if (run.PremiumsDisabled) return View();
         return Change(next => {
             var current = next.FindArenaRun(run.RunId);
-            if (current == null || current.Phase == ArenaPhase.RewardPending)
-                throw new InvalidOperationException("No active Arena draft or deck.");
+            if (current == null || current.Phase == ArenaPhase.RewardPending || next.Pending?.ArenaRunId == current.RunId)
+                throw new InvalidOperationException("No editable Arena draft or deck.");
             current.PremiumsDisabled = true;
         });
     }
@@ -224,13 +289,21 @@ public sealed partial class LocalProfile
 {
     internal const int MaximumArenaRequests = MaximumRecords;
     private const int MaximumArenaReceipts = 20;
-    // Resumed results return directly to DRAFT, without visiting the mode picker.
-    internal ArenaMode ArenaModeOnStartup => data.FindArenaRun(PendingRewardPresentation?.ArenaRunId)?.Mode ?? ArenaMode.Regular;
+    // A resumed results screen returns directly to DRAFT, without visiting the mode picker.
+    internal ArenaMode ArenaModeOnStartup
+    {
+        get {
+            var mode = data.FindArenaRun(PendingRewardPresentation?.ArenaRunId)?.Mode;
+            return mode == null || mode == ArenaMode.Legacy ? ArenaMode.Regular : mode.Value;
+        }
+    }
 
     public ArenaRun ArenaRun => GetArenaRun(ArenaMode.Regular);
     public ArenaRun GetArenaRun(ArenaMode mode) => data.GetArenaRun(mode)?.Copy();
     public ArenaRun FindArenaRun(string runId) => data.FindArenaRun(runId)?.Copy();
     internal ArenaRun FindArenaRunByDeckKey(string key) => data.FindArenaRunByDeckKey(key)?.Copy();
+    public double UndergroundArenaRating => data.UndergroundArenaRating;
+    public bool UndergroundUnlocked => true;
     public double RegularArenaRating => data.RegularArenaRating;
     public int RegularArenaLifetimeWins => data.RegularArenaLifetimeWins;
     internal bool ArenaRequestSeen(string id) => data.ArenaEntryRequestIds.Contains(id);
@@ -288,10 +361,31 @@ public sealed partial class LocalProfile
                 || !row.Retired && row.Wins != rules.MaxWins && row.Losses != rules.MaxLosses) ArenaRun.Invalid();
             ArenaRun.ValidateReward(row.Reward, row.RunId, row.Wins, rules);
         }
+        var undergroundHistory = next.Matches.Where(match => match.ArenaMode == ArenaMode.Underground && ArenaRules.IsArena(match.Mode))
+            .ToLookup(match => match.ArenaRunId, StringComparer.Ordinal);
+        var undergroundRules = DraftRules.For(ArenaMode.Underground);
+        foreach (var history in undergroundHistory) {
+            int wins = 0, losses = 0;
+            foreach (var match in history) {
+                if (wins == undergroundRules.MaxWins || losses == undergroundRules.MaxLosses) ArenaRun.Invalid();
+                if (match.Result == "Won") wins++;
+                if (ArenaRun.IsLoss(match.Result)) losses++;
+                if (match.ArenaWins != wins || match.ArenaLosses != losses) ArenaRun.Invalid();
+            }
+        }
         var runIds = new HashSet<string>(StringComparer.Ordinal);
         var entryIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var run in next.ActiveArenaRuns()) {
             run.Validate();
+            if (run.Mode == ArenaMode.Underground) {
+                var last = undergroundHistory[run.RunId].LastOrDefault();
+                if (run.Wins != (last?.ArenaWins ?? 0)
+                    || run.Losses != (last?.ArenaLosses ?? 0)
+                    || (run.Phase == ArenaPhase.RedraftPending || run.Phase == ArenaPhase.Redrafting || run.Phase == ArenaPhase.Editing)
+                        && !ArenaRun.IsLoss(last?.Result)) ArenaRun.Invalid();
+                if (next.Pending?.ArenaRunId == run.RunId && next.Pending.ArenaPlayableRedraftCardId != null
+                    && next.Pending.ArenaPlayableRedraftCardId != run.PlayableRedraftCard()) ArenaRun.Invalid();
+            }
             if (!runIds.Add(run.RunId) || !entryIds.Add(run.EntryRequestId)
                 || !next.ArenaEntryRequestIds.Contains(run.EntryRequestId)) ArenaRun.Invalid();
             var receipt = next.ArenaReceipts.SingleOrDefault(row => row.RunId == run.RunId || row.EntryRequestId == run.EntryRequestId);

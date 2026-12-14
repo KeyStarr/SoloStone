@@ -46,7 +46,14 @@ string[] Variant(int position, params string[] old) => hasVariant
     ? old.Take(position).Concat(new[] { "Int32" }).Concat(old.Skip(position)).ToArray()
     : old;
 var pairSignatures = new TypeNames(qualified: true);
-var nativeAlternatives = File.ReadLines(Path.Combine(root, "plugin/client-bindings.txt"))
+string manifestPath = Path.Combine(root, "plugin/client-bindings.txt");
+var manifest = pluginMetadata.ManifestResources.Select(pluginMetadata.GetManifestResource)
+    .Single(resource => pluginMetadata.GetString(resource.Name) == "client-bindings.txt");
+var embedded = plugin.GetSectionData(plugin.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
+    .GetReader((int)manifest.Offset, plugin.PEHeaders.CorHeader.ResourcesDirectory.Size - (int)manifest.Offset);
+if (!embedded.ReadBytes(embedded.ReadInt32()).SequenceEqual(File.ReadAllBytes(manifestPath)))
+    throw new Exception("Embedded client-bindings.txt differs from the disk manifest");
+var nativeAlternatives = File.ReadLines(manifestPath)
     .Where(row => row.Contains(" | ", StringComparison.Ordinal)).ToArray();
 if (nativeAlternatives.Length == 0) throw new Exception("The binding manifest has no dual-client contracts");
 foreach (string pair in nativeAlternatives)
@@ -201,6 +208,7 @@ foreach (var contract in new[] {
     ("DraftManager", "RegisterDisplayHandlers", Array.Empty<string>(), "Void"),
     ("DraftManager", "OnArenaSessionResponsePacket", new[] { "ArenaSessionResponse" }, "Void"),
     ("DraftManager", "FindGame", Array.Empty<string>(), "Void"),
+    ("DraftManager", "GetDraftDeck", Array.Empty<string>(), "CollectionDeck"),
     ("DraftManager", "GetDraftPremium", new[] { "String", "Int32", "Int32" }, "TAG_PREMIUM"),
     ("DraftManager", "AddCardAndPackageCardsToDeck", new[] { "CollectionDeck", "CardChoice" }, "Void"),
     ("ArenaLandingPageManager", "SpendTicket", Array.Empty<string>(), "Void"),
@@ -208,12 +216,14 @@ foreach (var contract in new[] {
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", Array.Empty<string>(), "Void"),
     ("ArenaLandingPageManager", "CheckForFTUXPopup", Array.Empty<string>(), "IEnumerator"),
     ("ArenaLandingPageManager", "UpdateArenaRatingValues", new[] { "Int32", "Int32" }, "Void"),
+    ("DraftDisplay", "OnEditDeckButtonReleased", Array.Empty<string>(), "Void"),
     ("GameMgr", "GetPostGameSceneMode", Array.Empty<string>(), "Mode"),
     ("BnetPresenceMgr", "SetGameFieldBlob", new[] { "UInt32", "IProtoBuf" }, "Boolean"),
     ("PresenceMgr", "SetStatus", new[] { "Enum[]" }, "Boolean"),
     ("PresenceMgr", "SetPrevStatus", Array.Empty<string>(), "Boolean")
 }) MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures);
 if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatures, (object)null) != "Int32"
+    || Field(gameMetadata, "DraftManager", "m_currentUndergroundSlot").DecodeSignature(signatures, (object)null) != "Int32"
     || Field(gameMetadata, "CardChoice", "PackageCardDefs").DecodeSignature(signatures, (object)null) != "List`1<CardDefinition>")
     throw new Exception("Arena package transport or draft slot field changed");
 {
@@ -237,6 +247,31 @@ if (Field(gameMetadata, "DraftManager", "m_currentSlot").DecodeSignature(signatu
         throw new Exception("Arena DraftManager.OnChosen must call AddCardAndPackageCardsToDeck before reading m_currentSlot and advancing it by 1 + PackageCardDefs.Count");
 }
 Console.WriteLine("PASS Arena native message, boot and return contracts");
+if (new[] { "m_modeToggleButtonPC", "m_modeToggleButtonPhone", "m_modeToggleButtonWidget" }
+    .Any(field => Field(gameMetadata, "ArenaLandingPageManager", field).DecodeSignature(signatures, (object)null) != "WidgetInstance"))
+    throw new Exception("Arena desktop/phone toggle widget contract changed");
+var landingAwake = Instructions(game, Method(gameMetadata, "ArenaLandingPageManager", "Awake")).ToArray();
+if (!landingAwake.Contains((OpCodes.Ldfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonPhone")))
+    || !landingAwake.Contains((OpCodes.Ldfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonPC")))
+    || !landingAwake.Contains((OpCodes.Stfld, FieldHandle(gameMetadata, "ArenaLandingPageManager", "m_modeToggleButtonWidget"))))
+    throw new Exception("Arena Awake no longer selects the desktop or phone toggle");
+foreach (var (owner, caller, target, called) in new[] {
+    ("Hearthstone.UI.Clickable", "OnClick", "Clickable", "SetVisualState"),
+    ("Hearthstone.UI.Clickable", "OnRelease", "Clickable", "SetVisualState"),
+    ("DraftDisplay", "HandleArenaDraftScreenEvent", "DraftDisplay", "OnMovedToLanding"),
+    ("DraftDisplay", "OnNavigateBack", "DraftDisplay", "DoHeroCancelAnimation"),
+    ("DraftDisplay", "OnNavigateBack", "DraftDisplay", "ExitDraftScene"),
+    ("DraftDisplay", "OnEditDeckButtonReleased", "DialogManager", "ShowPopup"),
+    ("DraftPhoneDeckTray", "OnCardTileRelease", "DraftManager", "PromptToDisablePremium"),
+    ("DraftDisplay", "OnCardTileRelease", "DraftDisplay", "RemoveCardFromArenaDeck"),
+    ("DraftManager", "PromptToDisablePremium", "DialogManager", "ShowPopup"),
+    ("ArenaLandingPageManager", "HandleArenaLandingPageEvent", "ArenaLandingPageManager", "BackButtonPress"),
+    ("ArenaLandingPageManager", "OnNavigateBack", "ArenaLandingPageManager", "ExitDraftScene"),
+    ("DraftScene", "Unload", "DraftDisplay", "Unload")
+})
+    if (!Calls(game, gameMetadata, Method(gameMetadata, owner, caller)).Contains((target, called)))
+        throw new Exception("Arena UI call path changed: " + owner + "." + caller + " -> " + target + "." + called);
+Console.WriteLine("PASS Arena Switch Modes and Back call paths");
 // The DRAFT boot watch (plugin/arena/NativeArenaLoad.cs) reads every wait of the scene-loaded coroutines by field name.
 foreach (var (typeName, fieldName, fieldType) in new[] {
     ("DraftDisplay", "m_confirmButton", "NormalButton"), ("DraftDisplay", "m_heroPower", "Actor"),
@@ -250,12 +285,37 @@ foreach (var (typeName, fieldName, fieldType) in new[] {
     if (Field(gameMetadata, typeName, fieldName).DecodeSignature(signatures, (object)null) != fieldType)
         throw new Exception("Arena boot watch field changed: " + typeName + "." + fieldName);
 Console.WriteLine("PASS Arena boot watch reads the pinned client's scene-loaded waits");
+var arenaBootstrap = Method(pluginMetadata, "NativeUIProbe", "Bootstrap");
+var arenaBootstrapCalls = IlCalls.Calls(plugin.GetMethodBody(arenaBootstrap.RelativeVirtualAddress).GetILBytes(), pluginMetadata);
+if (!arenaBootstrapCalls.Contains("NetCacheFeatures.set_ArenaRemovePremiumEnabled")
+    || !arenaBootstrapCalls.Contains("NetCacheFeatures.set_WinsNeededToUnlockUndergroundArena"))
+    throw new Exception("Arena bootstrap does not set premium removal and the Underground unlock threshold");
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "Navigate")).Contains(("NativeArena", "NavigationTarget")))
     throw new Exception("Arena post-reward routing bypasses the shared navigation target");
+MethodSignature(gameMetadata, "SceneMgr", "ReloadMode", Array.Empty<string>(), "Void", signatures);
+MethodSignature(gameMetadata, "DraftManager", "ClearDeckInfo", Array.Empty<string>(), "Void", signatures);
+if (Field(gameMetadata, "DraftManager", "m_inRewards").DecodeSignature(signatures, (object)null) != "Boolean")
+    throw new Exception("DraftManager reward state changed");
+var switchModes = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "SwitchModeVisualState")).ToArray();
+var toggleFallback = Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeArena", "Underground")).ToArray();
+var chooseMode = Method(pluginMetadata, "NativeArena", "SelectMode");
+var chooseModeCalls = Calls(plugin, pluginMetadata, chooseMode).ToArray();
+if (!switchModes.Contains(("NativeArenaMenu", "Open"))
+    || toggleFallback.Contains(("NativeArenaMenu", "Open"))
+    || !IlCalls.Calls(plugin.GetMethodBody(chooseMode.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("SceneMgr.ReloadMode")
+    || !chooseModeCalls.Contains(("NativeArena", "DetachArenaBack"))
+    || !chooseModeCalls.Contains(("NativeUIProbe", "Navigate")))
+    throw new Exception("Arena picker must open from the visual-state intercept and detach Back handlers on reload");
+var hideFavor = Method(pluginMetadata, "NativeArena", "HideCrowdsFavor");
+if (!IlCalls.Calls(plugin.GetMethodBody(hideFavor.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("GameObject.SetActive"))
+    throw new Exception("Offline Crowd's Favor must hide the banner object");
 var hooks = new[] {
     ("CollectionDeck", "SendChanges", "NativeArena", "ArenaDeckChanges"),
     ("CollectionManager", "GetHeroPremium", "NativeArena", "DraftHeroPremium"),
     ("DraftManager", "GetDraftPremium", "NativeArena", "DraftPremium"),
+    ("DraftManager", "PromptToDisablePremium", "NativeArena", "BeforePremiumPrompt"),
+    ("DraftManager", "OnDraftRemovePremiumsResponse", "NativeArena", "RemoveEditingPremiums"),
+    ("BnetBar", "HandleEscapeKey", "NativeArena", "BeforeArenaMenuEscape"),
     ("Network", "SendArenaSessionRequest", "NativeArena", "SessionRequest"),
     ("Network", "RequestDraftChoicesAndContents", "NativeArena", "ContentsRequest"),
     ("Network", "DraftBegin", "NativeArena", "BeginRequest"),
@@ -280,16 +340,27 @@ var hooks = new[] {
     ("Hub", "HandleAreanaButtonPressed", "NativeArena", "HomeArena"),
     ("ArenaLandingPageManager", "Awake", "NativeArena", "BeforeScene"),
     ("DraftDisplay", "Awake", "NativeArena", "BeforeScene"),
+    ("DraftDisplay", "Unload", "NativeArena", "DetachDraftScene"),
+    ("DraftDisplay", "OnDestroy", "NativeArena", "DetachDraftDisplay"),
+    ("ArenaLandingPageManager", "OnDestroy", "NativeArena", "DetachLanding"),
+    ("DraftDisplay", "OnMovedToLanding", "NativeArena", "BackFromDraftWidget"),
+    ("ArenaLandingPageManager", "BackButtonPress", "NativeArena", "BackFromLandingWidget"),
+    ("ArenaLandingPageManager", "OnNavigateBack", "NativeArena", "BackFromLandingHandler"),
+    ("DraftDisplay", "ExitDraftScene", "NativeArena", "BeforeExitDraftScene"),
+    ("ArenaLandingPageManager", "ExitDraftScene", "NativeArena", "BeforeExitDraftScene"),
+    ("Hearthstone.UI.Clickable", "SetVisualState", "NativeArena", "SwitchModeVisualState"),
     ("ArenaLandingPageManager", "SpendTicket", "NativeArena", "Enter"),
     ("ArenaLandingPageManager", "ToggleUndergroundState", "NativeArena", "Underground"),
     ("ArenaLandingPageManager", "ShowArenaDisclaimer", "NativeArena", "Disclaimer"),
     ("ArenaLandingPageManager", "CheckForFTUXPopup", "NativeArena", "NoFtue"),
-    ("ArenaLandingPageManager", "UpdateArenaRatingValues", "NativeArena", "NoRating"),
+    ("ArenaLandingPageManager", "UpdateArenaRatingValues", "NativeArena", "LandingRatings"),
     ("ArenaModeToggleButton", "DetermineStartingState", "NativeArena", "ToggleStartingState"),
     ("DraftManager", "FindGame", "NativeArena", "FindGame"),
     ("DraftManager", "AddCardAndPackageCardsToDeck", "NativeArena", "CountPackageAsOnePick"),
     ("ArenaLandingPageManager", "StartMatchmaking", "NativeArena", "FindGame"),
-    ("DraftDisplay", "PlayButtonPress", "NativeArena", "FindGame"),
+    ("DraftDisplay", "PlayButtonPress", "NativeArena", "PlayButtonPress"),
+    ("DraftDisplay", "OnEditDeckButtonReleased", "NativeArena", "ConfirmDeckEdit"),
+    ("DraftManager", "IsRedraftOnLossEnabled", "NativeArena", "RedraftEnabled"),
     ("GameMgr", "GetPostGameSceneMode", "NativeArena", "ReturnToDraft"),
     ("GameMenu", "Awake", "NativeReportUI", "AddRow"),
     ("GameMenu", "GetButtons", "NativeReportUI", "ListRow"),
@@ -581,6 +652,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         // check names, not a silent patch onto whatever still matches the bare name.
         ("InactivePlayerKicker", "CheckInactivity") => MethodSignature(gameMetadata, typeName, methodName,
             Array.Empty<string>(), "Void", signatures),
+        ("Hearthstone.UI.Clickable", "SetVisualState") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Hearthstone.UI.Clickable+VisualState" }, "System.Boolean", qualifiedSignatures),
         ("UnopenedPack", "CanOpenPack") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "String&" }, "Boolean", signatures),
         ("RewardUtils", "ShowReward") => MethodSignature(gameMetadata, typeName, methodName,
@@ -639,7 +712,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         {
             var field = Field(gameMetadata, typeName, name.Substring(3));
             bool readOnlyField = patchName == "ClassicHeroIcon" || patchName == "RestoreBadge" || patchName == "UpdateBadge"
-                || patchName == "AfterMiniHandPress" || (patchName == "BeforeExpandedHandHold" && name == "___m_dragging");
+                || patchName == "AfterMiniHandPress" || patchName == "ConfirmDeckEdit"
+                || (patchName == "BeforeExpandedHandHold" && name == "___m_dragging");
             expected = field.DecodeSignature(signatures, (object)null) + (readOnlyField ? "" : "&");
         }
         else
