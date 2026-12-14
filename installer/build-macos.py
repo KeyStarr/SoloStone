@@ -15,6 +15,7 @@ Release safety checks (matching installer/stage.py and installer/build.ps1):
   - On macOS, ad-hoc signs SoloStone.app and (with --dmg) packages SoloStone-<version>-macos-<arch>.dmg via hdiutil
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -49,28 +50,44 @@ def run(cmd, cwd=ROOT):
 
 
 def git_revision() -> str:
+    return stage.source_revision()
+
+
+def decode_minisign_public_key(label: str, key: str) -> bytes:
+    """Decode and validate a minisign Ed25519 public key (42 bytes: b'Ed' + 8-byte key ID + 32-byte pubkey)."""
+    if not stage.KEY_SHAPE.match(key):
+        raise RuntimeError(f"{label} must be a minisign public key (RW...). Never pass a private key.")
     try:
-        out = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(ROOT))
-        return out.decode("ascii").strip()
-    except Exception:
-        return "unknown"
+        raw = base64.b64decode(key.encode("ascii"), validate=True)
+    except Exception as error:
+        raise RuntimeError(f"{label} is not valid base64: {error}") from error
+    if len(raw) != 42 or raw[:2] != b"Ed":
+        raise RuntimeError(f"{label} must decode to a 42-byte minisign Ed25519 public key (prefix 'Ed').")
+    return raw
 
 
 def validate_release_args(args):
-    """Refuse a bad release build before anything runs: the version must be valid SemVer, the keys minisign public
-    keys, and the output folder outside the checkout. Returns the resolved output folder."""
+    """Refuse a bad release build before anything runs: the version must be valid SemVer, the keys valid minisign
+    Ed25519 public keys with distinct key IDs, and the output folder outside the checkout."""
     if not valid_semver(args.version):
         raise RuntimeError(f"--version must be a valid SemVer version: {args.version!r}")
-    for name, key in (("--root-key", args.root_key), ("--signing-key", args.signing_key)):
-        if not stage.KEY_SHAPE.match(key):
-            raise RuntimeError(f"{name} must be a minisign public key (RW...). Never pass a private key.")
+    root_raw = decode_minisign_public_key("--root-key", args.root_key) if args.root_key else None
+    sign_raw = decode_minisign_public_key("--signing-key", args.signing_key) if args.signing_key else None
     if (args.root_key or args.signing_key) and (
             not args.root_key or not args.signing_key or args.root_key == args.signing_key or not args.repo):
         raise RuntimeError(
             "--root-key and --signing-key need each other, must differ, and need --repo for SOURCE.txt"
         )
-    if args.seq_floor < 0:
+    if root_raw and sign_raw and root_raw[2:10] == sign_raw[2:10]:
+        raise RuntimeError("--root-key and --signing-key must have distinct minisign key IDs")
+    if isinstance(args.seq_floor, bool) or args.seq_floor < 0:
         raise RuntimeError(f"--seq-floor must be >= 0: {args.seq_floor}")
+    if (getattr(args, "staged_app", None) or getattr(args, "skip_launcher_build", False)) and (
+            args.root_key or args.signing_key or args.seq_floor > 0):
+        raise RuntimeError(
+            "--root-key, --signing-key, and --seq-floor compile into SoloStone.Launcher.Mac and cannot be combined "
+            "with --staged-app or --skip-launcher-build"
+        )
     try:
         return stage.outside_checkout(args.out)
     except SystemExit as error:
@@ -506,7 +523,13 @@ def main():
             shutil.copytree(staged, app_dir)
         payload_dir = app_dir / "Contents" / "Resources" / "payload"
         check_plugin_no_hooks(payload_dir / "BepInEx" / "plugins" / "SoloStone.Plugin.dll")
+        check_launcher_no_hooks(app_dir / "Contents" / "MacOS" / "SoloStone.dll")
         verify_staged_payload(payload_dir)
+        staged_release = json.loads((payload_dir / "release.json").read_text(encoding="ascii"))
+        if staged_release.get("version") != args.version:
+            raise RuntimeError(
+                f"Staged app release.json version {staged_release.get('version')!r} does not match --version {args.version!r}"
+            )
         if args.client_reference:
             check_no_client_files(payload_dir, Path(args.client_reference))
     else:
@@ -619,8 +642,8 @@ def main():
             else:
                 shutil.copy2(item, dst)
         check_launcher_no_hooks(macos_dir / "SoloStone.dll")
-        shutil.rmtree(launcher_artifacts, ignore_errors=True)
         if launcher_temp_publish is not None:
+            shutil.rmtree(launcher_artifacts, ignore_errors=True)
             shutil.rmtree(launcher_temp_publish, ignore_errors=True)
 
         # 5. Bundle Info.plist, SoloStone.icns, SOURCE.txt, and legal files

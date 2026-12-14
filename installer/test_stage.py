@@ -672,8 +672,11 @@ class BuildMacos(unittest.TestCase):
             del files[rel]
 
     def test_validate_release_args_enforces_semver_keys_seq_floor_and_outside_out(self):
-        root_key = 'RW' + 'A' * 54
-        sign_key = 'RW' + 'B' * 54
+        import base64
+        root_key = base64.b64encode(b'Ed' + b'\x01' * 8 + b'\x11' * 32).decode('ascii')
+        sign_key = base64.b64encode(b'Ed' + b'\x02' * 8 + b'\x22' * 32).decode('ascii')
+        same_id_key = base64.b64encode(b'Ed' + b'\x01' * 8 + b'\x33' * 32).decode('ascii')
+        bad_prefix_key = 'RW' + 'A' * 54  # decodes to E\x60, not Ed
 
         def make_args(**overrides):
             values = dict(
@@ -683,6 +686,8 @@ class BuildMacos(unittest.TestCase):
                 signing_key=sign_key,
                 seq_floor=2,
                 out=str(self.dir / 'out'),
+                staged_app=None,
+                skip_launcher_build=False,
             )
             values.update(overrides)
             return type('Args', (), values)()
@@ -694,19 +699,24 @@ class BuildMacos(unittest.TestCase):
         for label, bad in (
             ('SemVer', make_args(version='0.7')),
             ('--root-key', make_args(root_key='not-a-key')),
+            ("prefix 'Ed'", make_args(root_key=bad_prefix_key)),
             ('--signing-key', make_args(signing_key='not-a-key')),
             ('differ', make_args(signing_key=root_key)),
+            ('distinct minisign key IDs', make_args(signing_key=same_id_key)),
             ('need each other', make_args(signing_key='')),
             ('--repo', make_args(repo='')),
             ('--seq-floor', make_args(seq_floor=-1)),
+            ('--staged-app', make_args(staged_app='/tmp/staged.app')),
+            ('--skip-launcher-build', make_args(skip_launcher_build=True)),
             ('outside the checkout', make_args(out=str(PRODUCT / 'tmp-out'))),
         ):
             with self.assertRaisesRegex(RuntimeError, label):
                 self.build_macos.validate_release_args(bad)
 
     def test_plugin_and_launcher_commands_keep_artifacts_outside_checkout_and_pass_update_keys(self):
-        root_key = 'RW' + 'A' * 54
-        sign_key = 'RW' + 'B' * 54
+        import base64
+        root_key = base64.b64encode(b'Ed' + b'\x01' * 8 + b'\x11' * 32).decode('ascii')
+        sign_key = base64.b64encode(b'Ed' + b'\x02' * 8 + b'\x22' * 32).decode('ascii')
         plugin_cmd = [str(part) for part in self.build_macos.plugin_build_command('dotnet', self.dir / 'refs', self.dir / '.plugin-build')]
         self.assertIn('--artifacts-path', plugin_cmd)
         self.assertIn(str(self.dir / '.plugin-build'), plugin_cmd)
