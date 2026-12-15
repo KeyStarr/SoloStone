@@ -68,7 +68,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 "HERO_10bp2", "HERO_11bp2" }.Select(id => Cards.FromId(id))
                 .Where(power => power != null && !power.IsSameCardAs(c.Hero.HeroPower.Card)).ToArray();
             var picks = DiscoverTask.GetChoices(new[] { options }, 3, g.Random);
-            Generic.CreateChoiceCards(c, s, null, ChoiceType.GENERAL, ChoiceAction.HEROPOWER, picks, null);
+            // The native Discover panel owns the offered entity. Moving it straight to PLAY
+            // leaves the enlarged offer on screen instead of animating the new hero power.
+            Generic.CreateChoiceCards(c, s, null, ChoiceType.GENERAL, ChoiceAction.STACK, picks,
+                new CustomTask((game, owner, source, selected, _) =>
+                    new ReplaceHeroPower(selected.Card).Process(game, owner, source, null)));
         }
     }
 }

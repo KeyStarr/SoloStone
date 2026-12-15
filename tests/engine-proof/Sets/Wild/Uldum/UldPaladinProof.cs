@@ -48,7 +48,9 @@ internal static class UldPaladinProof
             Expect(p.Choice.Choices.Count == 3, "powers");
             var chosen = p.Choice.Choices.First();
             CoreCostProof.Answer(g, chosen);
-            Expect(p.Hero.HeroPower.Id == chosen, "equipped selected power");
+            Expect(p.Hero.HeroPower.Id != chosen && p.Hero.HeroPower.Card.Id == g.IdEntityDic[chosen].Card.Id,
+                "equip the selected power without reusing the Discover actor");
+            Expect(p.SetasideZone.Any(x => x.Id == chosen) && p.Choice == null, "retire Finley's offer");
         });
         UldumProof.Case("ULD_716", (g, p, id) =>
         {
