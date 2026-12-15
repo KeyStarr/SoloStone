@@ -82,7 +82,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 PayloadRules.Store(shadow, 1, t);
                 // The client knows the original target. The snapshot for the summon stays private.
                 shadow[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
-                if (!Generic.ShuffleIntoDeck(c, s, shadow)) c.GraveyardZone.Add(shadow);
+                if (!Generic.ShuffleIntoDeck(c, s, shadow, revealGenerated: true)) c.GraveyardZone.Add(shadow);
             }
         }
     }

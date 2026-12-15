@@ -93,9 +93,12 @@ internal static partial class Program
             owner.Hero.Damage = 5;
             owner.BoardZone[0].Damage = 1;
             var source = EngineEntity.FromCard(owner, card, zone: owner.HandZone);
+            if (bot && card.Id == "ULD_286")
+                Generic.AddEnchantmentBlock(match.Game, Cards.FromId("CS2_009e"), source, owner.Opponent.BoardZone[0]);
             FlushFieldHistory(match);
             int cursor = capture.Packets.Count;
-            var action = owner.Options().FirstOrDefault(t => t.Source == source);
+            var action = owner.Options().FirstOrDefault(t => t.Source == source
+                && (card.Id != "ULD_286" || t.Target == owner.Opponent.BoardZone[0]));
             string label = $"{card.Id} opponent={bot}";
             Check(action != null, label + " legal play");
             InvokeProcess(match, action);
@@ -103,6 +106,23 @@ internal static partial class Program
             var h = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToArray();
             Check(h.Any(e => e.HasPowerStart && e.PowerStart.Source == source.Id
                 && (int)e.PowerStart.Type == (int)BlockType.PLAY), label + " PLAY block");
+            if (card.Id == "ULD_286")
+            {
+                var shadows = owner.DeckZone.Where(c => c.Card.Id == "ULD_286t").ToArray();
+                Check(shadows.Length == 3, label + " three Shadows");
+                var entries = WireHistory(capture, cursor);
+                AssertBatchedShuffle(entries, shadows, owner, source.Id, BlockType.POWER, label, revealed: true);
+                foreach (var shadow in shadows)
+                {
+                    if (!bot)
+                        Check(entries.Any(e => e.HasShowEntity && e.ShowEntity.Entity == shadow.Id
+                            && TagValue(e.ShowEntity.Tags, GameTag.TAG_SCRIPT_DATA_NUM_1) == action.Target.Id),
+                            label + " face-up Shadow references the selected minion");
+                    int stored = PayloadRules.Entries(shadow, 1).Single().Id;
+                    Check(!entries.Any(e => SnapshotEntity(e) == stored && !string.IsNullOrEmpty(SnapshotName(e))),
+                        label + " stored summon remains private");
+                }
+            }
             if (bot && card.IsSecret)
                 Check(!h.Any(e => e.HasShowEntity && e.ShowEntity.Name == card.Id
                     || e.HasFullEntity && e.FullEntity.Name == card.Id
