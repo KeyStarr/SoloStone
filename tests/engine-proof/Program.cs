@@ -30,6 +30,7 @@ if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); retu
 if (args.Contains("--wrathspike-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { WrathspikeBruteProof.Run }); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
+if (args.Contains("--uldum")) { UldumProof.Run(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--track3"))
@@ -671,6 +672,7 @@ ForcedAttackBudgetProof.Run();
 BonusEffectsProof.Run();
 EnemyBoardCopyProof.Run();
 StandardSetsProof.Run();
+UldumProof.Run();
 WildSetsProof.Run();
 WildGreatestHitsProof.Run();
 QuestLifecycleProof.Run();

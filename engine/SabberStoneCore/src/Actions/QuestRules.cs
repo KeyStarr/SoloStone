@@ -383,6 +383,9 @@ namespace SabberStoneCore.Actions
                 case QuestRewardKind.CardToHand:
                     GrantCardReward(controller, card.Id, spell.Id);
                     break;
+                case QuestRewardKind.HeroPower:
+                    new Tasks.SimpleTasks.ReplaceHeroPower(card).Process(spell.Game, controller, spell, null);
+                    break;
                 case QuestRewardKind.PlayerEffect:
                     AddPlayerEffect(controller, spell, card.Id);
                     break;

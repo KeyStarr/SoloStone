@@ -4,7 +4,7 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Model
 {
-    public enum QuestRewardKind { CardToHand, PlayerEffect }
+    public enum QuestRewardKind { CardToHand, PlayerEffect, HeroPower }
 
     /// <summary>Immutable card-module recipe. Unregistered quests use the legacy path.</summary>
     public sealed class QuestDefinition

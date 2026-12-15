@@ -1,0 +1,93 @@
+using HsSim;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Model.Entities;
+using static Core2026Proof;
+
+internal static class UldumProof
+{
+    private static void VerifyEvent(string id)
+    {
+        var g = QuestLifecycleProof.Fixture();
+        var p = g.Player1;
+        var quest = (Spell)Play(g, p, id);
+        Core2026Proof.Check(quest.QuestProgress == 0, id + " initial progress");
+        if (id == "ULD_431") Summon(p, "ULD_217");
+        if (id == "ULD_326") Add(p, "CS2_182");
+        if (id == "ULD_155") Summon(p.Opponent, "CS2_182");
+        if (id == "ULD_291") Play(g, p, "CS2_182");
+        Core2026Proof.Check(quest.QuestProgress == 0, id + " unrelated event");
+        QuestRules.Advance(quest, quest.QuestTotalProgress - 1);
+        var bytes = g.SaveSnapshot();
+        var clone = g.CloneExact(history: true);
+        var restored = Game.LoadSnapshot(bytes);
+        Core2026Proof.Check(bytes.SequenceEqual(restored.SaveSnapshot()), id + " pending snapshot");
+        foreach (var game in new[] { g, clone, restored })
+        {
+            var owner = game.Player1;
+            switch (id)
+            {
+                case "ULD_131": End(game); End(game); break;
+                case "ULD_155": Play(game, owner, "CS2_182"); break;
+                case "ULD_433": Play(game, owner, "CS2_029", owner.Opponent.Hero); break;
+                case "ULD_431": Play(game, owner, "ULD_217"); break;
+                case "ULD_724": owner.Hero.Damage = 2; Play(game, owner, "CS2_007", owner.Hero); break;
+                case "ULD_326": Add(owner, "CS2_029"); game.DeathProcessingAndAuraUpdate(); break;
+                case "ULD_291": Play(game, owner, "EX1_015"); break;
+                case "ULD_140": Play(game, owner, "CS2_023"); break;
+                case "ULD_711":
+                    Play(game, owner, "CS2_106");
+                    Core2026Proof.Check(game.Process(HeroAttackTask.Any(owner, owner.Opponent.Hero)), "swing");
+                    break;
+            }
+            Core2026Proof.Check(owner.Hero.HeroPower.Card.Id == id + (id == "ULD_711" ? "p3" : "p"), id + " event completion");
+            owner.UsedMana = 0;
+            if (id == "ULD_131") Core2026Proof.Check(owner.ChooseBoth && owner.Hero.HeroPower.IsPassiveHeroPower, "passive reward");
+            else
+            {
+                var target = id == "ULD_431" || id == "ULD_724" ? Summon(owner, "CS2_182") : null;
+                Core2026Proof.Check(game.Process(HeroPowerTask.Any(owner, target)), id + " activate reward");
+                switch (id)
+                {
+                    case "ULD_155": Core2026Proof.Check(owner.BoardZone.First().AttackDamage == 6, "Roar"); break;
+                    case "ULD_433": Core2026Proof.Check(owner.HandZone.Count == 1, "Scroll"); break;
+                    case "ULD_431": Core2026Proof.Check(owner.BoardZone.Last().AttackDamage == 2 && owner.BoardZone.Last().Health == 2, "Wraps"); break;
+                    case "ULD_724": Core2026Proof.Check(target.AttackDamage == 7, "Eye"); break;
+                    case "ULD_326": Core2026Proof.Check(owner.Hero.Weapon?.Card.Id == "ULD_326t", "Blade"); break;
+                    case "ULD_291":
+                        int count = owner.HandZone.Count;
+                        Play(game, owner, "EX1_015");
+                        Core2026Proof.Check(owner.HandZone.Count == count + 2, "double draw");
+                        End(game);
+                        Core2026Proof.Check(!owner.ExtraBattlecry, "Heart expires");
+                        break;
+                    case "ULD_140": Core2026Proof.Check(owner.HandZone.Last().Cost == 0, "Tome"); break;
+                    case "ULD_711": Core2026Proof.Check(owner.BoardZone.Single().Card.Id == "ULD_711t", "Golem"); break;
+                }
+            }
+        }
+        Core2026Proof.Check(Canonical.State(g) == Canonical.State(clone) && Canonical.State(g) == Canonical.State(restored), id + " continuation");
+    }
+
+    internal static void Run()
+    {
+        foreach (var id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724", "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
+        {
+            VerifyEvent(id);
+            var game = QuestLifecycleProof.Fixture();
+            var owner = game.Player1;
+            var old = owner.Hero.HeroPower;
+            var quest = (Spell)Play(game, owner, id);
+            if (quest.QuestProgress != 0 || quest.QuestTotalProgress < 4) throw new Exception(id + " opening");
+            QuestRules.Advance(quest, quest.QuestTotalProgress - 1);
+            if (owner.Hero.HeroPower != old) throw new Exception(id + " premature completion");
+            QuestRules.Advance(quest, 2);
+            var reward = owner.Hero.HeroPower;
+            if (reward.Card.Id != id + (id == "ULD_711" ? "p3" : "p") || QuestRules.Advance(quest) ||
+                owner.Hero.HeroPower != reward || owner.ChooseBoth != (id == "ULD_131"))
+                throw new Exception(id + " replacement");
+        }
+        Console.WriteLine("Uldum quest replacements passed");
+    }
+}
