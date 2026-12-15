@@ -107,6 +107,9 @@ internal static class UldumProof
         }
         Console.WriteLine("Uldum quest replacements passed");
         UldHunterProof.Run();
+        UldWarriorProof.Run();
+        UldPaladinProof.Run();
+        UldPriestProof.Run();
         UldNeutralProof.Run();
         Console.WriteLine("Uldum card scenarios passed");
     }
