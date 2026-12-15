@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -70,13 +71,16 @@ namespace SabberStoneCore.Actions
             AutoPlayRules.ReserveDiscoverCharge(c, source.Id);
         }
 
+        private static readonly HashSet<Card> CompletionListeners = new HashSet<Card>(CardIdentity.Comparer);
+        internal static void RegisterCompletionListener(Card card) => CompletionListeners.Add(card);
+
         internal static void Completed(Controller c, IPlayable chosen)
         {
             AutoPlayRules.AdvanceDiscoverQuest(c);
             if (chosen[BoundEntity] != 0) chosen = c.Game.IdEntityDic[chosen[BoundEntity]];
-            foreach (var vault in c.BoardZone.Interactable.Where(m => (m.Card.Id == "TLC_483" || m.Card.Id == "ULD_309")
+            foreach (var listener in c.BoardZone.Interactable.Where(m => CompletionListeners.Contains(m.Card)
                 && !m.IsSilenced && !m.IsDormant).OrderBy(m => m.OrderOfPlay).ToArray())
-                vault.Power.PowerTask.Process(c.Game, c, vault, chosen);
+                listener.Power.PowerTask.Process(c.Game, c, listener, chosen);
         }
 
         private static bool IsMap(Enchantment e) => e.Card.Id == "TLC_515e" || e.Card.Id == "TLC_464e";
