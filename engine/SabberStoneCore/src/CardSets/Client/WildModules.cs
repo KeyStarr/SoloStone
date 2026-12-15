@@ -23,6 +23,8 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.UldMageCards.Apply(register);
             Sets.Wild.UldRogueCards.Apply(register);
             Sets.Wild.UldWarlockCards.Apply(register);
+            Sets.Wild.UldNeutralSpecialCards.Apply(register);
+            Sets.Wild.UldNeutralMoreCards.Apply(register);
             register(Sets.ZephrysTheGreat.DbfId, "ULD_003", Sets.ZephrysTheGreat.Configure);
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
