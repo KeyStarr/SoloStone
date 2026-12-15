@@ -5191,26 +5191,48 @@
       "Description": "Recipe plus missing Wild cards: Wild Uldum Battlecry Shaman"
     },
     {
-      "Id": "recipe-wild-uldum-warrior",
+      "Id": "recipe-wild-uldum-warlock",
       "Kind": "Recipe",
       "NativeId": 127,
       "Price": 100,
       "MinQuantity": 1,
       "MaxQuantity": 1,
-      "RecipeId": "wild-uldum-warrior",
+      "RecipeId": "wild-uldum-warlock",
       "Format": "Wild",
-      "Description": "Use Frightened Flunky to find another Taunt minion before playing Into the Fray."
+      "Description": "Flood the board with Lackeys and eggs, then swing with EVIL Recruiter and Dark Pharaoh Tekahn."
     },
     {
-      "Id": "deck-wild-uldum-warrior",
+      "Id": "deck-wild-uldum-warlock",
       "Kind": "Deck",
       "NativeId": 127,
       "Price": 0,
       "MinQuantity": 1,
       "MaxQuantity": 1,
-      "RecipeId": "wild-uldum-warrior",
+      "RecipeId": "wild-uldum-warlock",
       "Format": "Wild",
-      "Description": "Recipe plus missing Wild cards: Wild Uldum Taunt Warrior"
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Lackey Zoo Warlock"
+    },
+    {
+      "Id": "recipe-wild-uldum-mage",
+      "Kind": "Recipe",
+      "NativeId": 128,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-mage",
+      "Format": "Wild",
+      "Description": "Stabilize with Zephrys the Great and Reno the Relicologist, then take over with Tortollan Pilgrim and Puzzle Box of Yogg-Saron."
+    },
+    {
+      "Id": "deck-wild-uldum-mage",
+      "Kind": "Deck",
+      "NativeId": 128,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Highlander Mage"
     }
   ],
   "CosmeticsSource": {

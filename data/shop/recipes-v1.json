@@ -15177,96 +15177,96 @@
       }
     },
     {
-      "id": "wild-uldum-warrior",
-      "name": "Wild Uldum Taunt Warrior",
+      "id": "wild-uldum-warlock",
+      "name": "Wild Uldum Lackey Zoo Warlock",
       "format": "Wild",
-      "class": "WARRIOR",
-      "hero": "HERO_01",
-      "archetype": "Wild Uldum Taunt Warrior",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Uldum Lackey Zoo Warlock",
       "role": "fun",
       "difficulty": "medium",
       "tag": "fan",
-      "style": "midrange",
+      "style": "aggro",
       "research": null,
-      "preview": "Use Frightened Flunky to find another Taunt minion before playing Into the Fray.",
+      "preview": "Flood the board with Lackeys and eggs, then swing with EVIL Recruiter and Dark Pharaoh Tekahn.",
       "guide": {
-        "strategy": "Use Frightened Flunky to find another Taunt minion before playing Into the Fray. Hold Tomb Warden for a hand buff so its copy also benefits. Armagedillo rewards a full hand.",
+        "strategy": "Generate Lackeys with Sinister Deal and EVIL Genius, then turn them into threats with EVIL Recruiter and Dark Pharaoh Tekahn.",
         "strategyCards": [
-          "ULD_195",
-          "ULD_256",
-          "ULD_253",
-          "ULD_258"
+          "ULD_160",
+          "DAL_606",
+          "ULD_162",
+          "ULD_168"
         ],
-        "mulligan": "Keep Into the Fray, Frightened Flunky and Livewire Lance.",
+        "mulligan": "Keep Flame Imp, Sinister Deal and EVIL Genius.",
         "keepCards": [
-          "ULD_256",
-          "ULD_195",
-          "ULD_708"
+          "CORE_EX1_319",
+          "ULD_160",
+          "DAL_606"
         ]
       },
       "cards": [
         {
-          "id": "ULD_258",
+          "id": "ULD_168",
           "count": 1
         },
         {
-          "id": "BOT_548",
+          "id": "ULD_165",
           "count": 1
         },
         {
-          "id": "ULD_195",
+          "id": "ULD_160",
           "count": 2
         },
         {
-          "id": "ULD_206",
+          "id": "ULD_717",
           "count": 2
         },
         {
-          "id": "ULD_253",
+          "id": "ULD_163",
           "count": 2
         },
         {
-          "id": "ULD_256",
+          "id": "ULD_162",
           "count": 2
         },
         {
-          "id": "ULD_707",
+          "id": "ULD_161",
           "count": 2
         },
         {
-          "id": "ULD_708",
+          "id": "ULD_167",
           "count": 2
         },
         {
-          "id": "ULD_720",
+          "id": "ULD_191",
           "count": 2
         },
         {
-          "id": "ULD_208",
+          "id": "ULD_174",
           "count": 2
         },
         {
-          "id": "ULD_271",
+          "id": "DAL_606",
           "count": 2
         },
         {
-          "id": "ULD_275",
+          "id": "DAL_400",
           "count": 2
         },
         {
-          "id": "CORE_EX1_606",
+          "id": "CORE_EX1_319",
           "count": 2
         },
         {
-          "id": "CORE_OG_218",
+          "id": "LOOT_014",
           "count": 2
         },
         {
-          "id": "CFM_756",
+          "id": "FP1_007",
           "count": 2
         },
         {
-          "id": "FP1_012",
+          "id": "CORE_EX1_310",
           "count": 2
         }
       ],
@@ -15276,7 +15276,167 @@
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
         "accessed": "2026-12-15",
         "patch": "37.0.0.254477 (Saviors of Uldum)",
-        "deckCode": "curated:npc-wild-uldum-warrior",
+        "deckCode": "curated:npc-wild-uldum-warlock",
+        "changes": ""
+      }
+    },
+    {
+      "id": "wild-uldum-mage",
+      "name": "Wild Uldum Highlander Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Uldum Highlander Mage",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Stabilize with Zephrys the Great and Reno the Relicologist, then take over with Tortollan Pilgrim and Puzzle Box of Yogg-Saron.",
+      "guide": {
+        "strategy": "Stabilize with Zephrys the Great and Reno the Relicologist, then overwhelm slower decks with Tortollan Pilgrim and Puzzle Box of Yogg-Saron.",
+        "strategyCards": [
+          "ULD_003",
+          "ULD_238",
+          "ULD_236",
+          "ULD_216"
+        ],
+        "mulligan": "Keep Zephrys the Great, Ancient Mysteries and Flame Ward.",
+        "keepCards": [
+          "ULD_003",
+          "ULD_726",
+          "ULD_239"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "ULD_238",
+          "count": 1
+        },
+        {
+          "id": "ULD_216",
+          "count": 1
+        },
+        {
+          "id": "ULD_236",
+          "count": 1
+        },
+        {
+          "id": "ULD_239",
+          "count": 1
+        },
+        {
+          "id": "ULD_240",
+          "count": 1
+        },
+        {
+          "id": "ULD_293",
+          "count": 1
+        },
+        {
+          "id": "ULD_329",
+          "count": 1
+        },
+        {
+          "id": "ULD_435",
+          "count": 1
+        },
+        {
+          "id": "ULD_726",
+          "count": 1
+        },
+        {
+          "id": "ULD_178",
+          "count": 1
+        },
+        {
+          "id": "ULD_209",
+          "count": 1
+        },
+        {
+          "id": "ULD_208",
+          "count": 1
+        },
+        {
+          "id": "ULD_271",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 1
+        },
+        {
+          "id": "CORE_NEW1_021",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 1
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "BOT_257",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 1
+        },
+        {
+          "id": "DAL_609",
+          "count": 1
+        },
+        {
+          "id": "ICC_833",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Wild Curated",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
+        "accessed": "2026-12-15",
+        "patch": "37.0.0.254477 (Saviors of Uldum)",
+        "deckCode": "curated:npc-wild-uldum-mage",
         "changes": ""
       }
     }

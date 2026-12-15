@@ -5732,15 +5732,15 @@
    ]
   },
   {
-   "id": "npc-wild-uldum-warrior",
+   "id": "npc-wild-uldum-warlock",
    "version": 1,
-   "name": "Uldum Taunt Warrior",
-   "hero": "HERO_01",
-   "class": "WARRIOR",
-   "origin": "recipe:wild-uldum-warrior",
+   "name": "Uldum Lackey Zoo Warlock",
+   "hero": "HERO_07",
+   "class": "WARLOCK",
+   "origin": "recipe:wild-uldum-warlock",
    "admission": "admitted",
    "tags": {
-    "archetype": "midrange",
+    "archetype": "aggro",
     "powerTier": 2,
     "pilotDifficulty": 2,
     "annoyance": 2,
@@ -5752,7 +5752,177 @@
    },
    "cards": [
     {
-     "id": "ULD_258",
+     "id": "ULD_168",
+     "count": 1
+    },
+    {
+     "id": "ULD_165",
+     "count": 1
+    },
+    {
+     "id": "ULD_160",
+     "count": 2
+    },
+    {
+     "id": "ULD_717",
+     "count": 2
+    },
+    {
+     "id": "ULD_163",
+     "count": 2
+    },
+    {
+     "id": "ULD_162",
+     "count": 2
+    },
+    {
+     "id": "ULD_161",
+     "count": 2
+    },
+    {
+     "id": "ULD_167",
+     "count": 2
+    },
+    {
+     "id": "ULD_191",
+     "count": 2
+    },
+    {
+     "id": "ULD_174",
+     "count": 2
+    },
+    {
+     "id": "DAL_606",
+     "count": 2
+    },
+    {
+     "id": "DAL_400",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_319",
+     "count": 2
+    },
+    {
+     "id": "LOOT_014",
+     "count": 2
+    },
+    {
+     "id": "FP1_007",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_310",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-uldum-mage",
+   "version": 1,
+   "name": "Uldum Highlander Mage",
+   "hero": "HERO_08",
+   "class": "MAGE",
+   "origin": "recipe:wild-uldum-mage",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "control",
+    "powerTier": 2,
+    "pilotDifficulty": 3,
+    "annoyance": 2,
+    "fun": 4,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "ULD_003",
+     "count": 1
+    },
+    {
+     "id": "ULD_238",
+     "count": 1
+    },
+    {
+     "id": "ULD_216",
+     "count": 1
+    },
+    {
+     "id": "ULD_236",
+     "count": 1
+    },
+    {
+     "id": "ULD_239",
+     "count": 1
+    },
+    {
+     "id": "ULD_240",
+     "count": 1
+    },
+    {
+     "id": "ULD_293",
+     "count": 1
+    },
+    {
+     "id": "ULD_329",
+     "count": 1
+    },
+    {
+     "id": "ULD_435",
+     "count": 1
+    },
+    {
+     "id": "ULD_726",
+     "count": 1
+    },
+    {
+     "id": "ULD_178",
+     "count": 1
+    },
+    {
+     "id": "ULD_209",
+     "count": 1
+    },
+    {
+     "id": "ULD_208",
+     "count": 1
+    },
+    {
+     "id": "ULD_271",
+     "count": 1
+    },
+    {
+     "id": "DAL_577",
+     "count": 1
+    },
+    {
+     "id": "CORE_CS2_024",
+     "count": 1
+    },
+    {
+     "id": "CORE_NEW1_021",
+     "count": 1
+    },
+    {
+     "id": "CORE_CS2_023",
+     "count": 1
+    },
+    {
+     "id": "CORE_EX1_287",
+     "count": 1
+    },
+    {
+     "id": "CORE_LOOT_101",
+     "count": 1
+    },
+    {
+     "id": "EX1_295",
+     "count": 1
+    },
+    {
+     "id": "CORE_CS2_029",
      "count": 1
     },
     {
@@ -5760,60 +5930,32 @@
      "count": 1
     },
     {
-     "id": "ULD_195",
-     "count": 2
+     "id": "FP1_030",
+     "count": 1
     },
     {
-     "id": "ULD_206",
-     "count": 2
+     "id": "CORE_CS2_028",
+     "count": 1
     },
     {
-     "id": "ULD_253",
-     "count": 2
+     "id": "LOE_011",
+     "count": 1
     },
     {
-     "id": "ULD_256",
-     "count": 2
+     "id": "BOT_257",
+     "count": 1
     },
     {
-     "id": "ULD_707",
-     "count": 2
+     "id": "CORE_CS2_032",
+     "count": 1
     },
     {
-     "id": "ULD_708",
-     "count": 2
+     "id": "DAL_609",
+     "count": 1
     },
     {
-     "id": "ULD_720",
-     "count": 2
-    },
-    {
-     "id": "ULD_208",
-     "count": 2
-    },
-    {
-     "id": "ULD_271",
-     "count": 2
-    },
-    {
-     "id": "ULD_275",
-     "count": 2
-    },
-    {
-     "id": "CORE_EX1_606",
-     "count": 2
-    },
-    {
-     "id": "CORE_OG_218",
-     "count": 2
-    },
-    {
-     "id": "CFM_756",
-     "count": 2
-    },
-    {
-     "id": "FP1_012",
-     "count": 2
+     "id": "ICC_833",
+     "count": 1
     }
    ]
   }

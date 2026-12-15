@@ -85,7 +85,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             var pulled = chosen;
             Generic.SummonBlock(g, pulled, -1, s);
             g.DeathProcessingAndAuraUpdate();
-            if (pulled.Zone != c.Opponent.BoardZone || pulled.IsDead || pulled.Untouchable || pulled.IsDormant ||
+            if (pulled.Zone != c.Opponent.BoardZone || pulled.IsDead || pulled.Untouchable ||
                 ((Minion)s).IsDead) return;
             new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g, c, s, pulled);
         }
