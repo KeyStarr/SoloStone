@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
@@ -57,7 +58,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = new SummonTask("ULD_430t") } });
             Register(53921, "ULD_430t");
-            Register(54424, "ULD_713", card => card.Power = new Power { PowerTask = new SummonTask("ULD_430t", 7) });
+            Register(54424, "ULD_713", card =>
+            {
+                card.Power = new Power { PowerTask = new SummonTask("ULD_430t", 7) };
+                card.SetPlayRequirements(new Dictionary<PlayReq, int> { [PlayReq.REQ_NUM_MINION_SLOTS] = 1 });
+            });
         }
 
         private static void CopyRandomBeast(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
@@ -80,7 +85,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             var pulled = chosen;
             Generic.SummonBlock(g, pulled, -1, s);
             g.DeathProcessingAndAuraUpdate();
-            if (pulled.Zone != c.Opponent.BoardZone || pulled.IsDead || ((Minion)s).IsDead) return;
+            if (pulled.Zone != c.Opponent.BoardZone || pulled.IsDead || pulled.Untouchable || pulled.IsDormant ||
+                ((Minion)s).IsDead) return;
             new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g, c, s, pulled);
         }
 

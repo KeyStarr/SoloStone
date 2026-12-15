@@ -46,7 +46,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     if (pick.Card.Id == "ULD_209t")
                     {
                         var pool = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass);
-                        if (pool.Count != 0) Generic.DrawCard(c, pool[g.Random.Next(pool.Count)]);
+                        if (pool.Count != 0)
+                        {
+                            g.OnRandomHappened(true);
+                            Generic.DrawCard(c, pool[g.Random.Next(pool.Count)]);
+                        }
                     }
                     else if (Generic.RemoveFromZone(c, pick)) Generic.AddHandPhase(c, pick);
                 })) });
@@ -99,18 +103,24 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Add(54292, "ULD_705t", new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 TriggerSource = TriggerSource.FRIENDLY, SingleTask = new DamageTask(20, EntityType.ENEMIES)
             } });
-            Add(54783, "ULD_727", new Power { PowerTask = new DecisionBattlecryTask("client/ULD_727/v1",
-                new DiscoverThenContinueTask((g, c, s, stack) =>
-                {
-                    var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Select(x => x.Definition.ReadDefinition())
-                        .GroupBy(card => card.Identity).Select(group => group.First()).ToArray();
-                    return dead.Length <= 3 ? dead : DiscoverTask.GetChoices(new[] { dead }, 3, g.Random);
-                }), new CustomTask((g, c, s, t, stack) =>
-                {
-                    var chosen = stack.Playables.FirstOrDefault();
-                    if (chosen == null || c.DeckZone.IsFull || !Generic.RemoveFromZone(c, chosen)) return;
-                    Generic.ShuffleIntoDeck(c, s, chosen);
-                })) });
+            register(54783, "ULD_727", card =>
+            {
+                card.Implemented = true;
+                card.ExcludeFromLegacyRandomPools = true;
+                card.ConsumesHistory = true;
+                card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/ULD_727/v1",
+                    new DiscoverThenContinueTask((g, c, s, stack) =>
+                    {
+                        var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Select(x => x.Definition.ReadDefinition())
+                            .GroupBy(card => card.Identity).Select(group => group.First()).ToArray();
+                        return dead.Length <= 3 ? dead : DiscoverTask.GetChoices(new[] { dead }, 3, g.Random);
+                    }), new CustomTask((g, c, s, t, stack) =>
+                    {
+                        var chosen = stack.Playables.FirstOrDefault();
+                        if (chosen == null || c.DeckZone.IsFull || !Generic.RemoveFromZone(c, chosen)) return;
+                        Generic.ShuffleIntoDeck(c, s, chosen);
+                    })) };
+            });
         }
     }
 }

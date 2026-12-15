@@ -33,6 +33,7 @@ internal static class UldPriestProof
         });
         UldumProof.Case("ULD_268", (g, p, id) =>
         {
+            Expect(Cards.FromId(id).ConsumesHistory, "enrolls history consumer");
             Play(g, p, id);
             Expect(p.BoardZone.Count == 1, "empty history");
             Kill(g, Summon(p, "CS2_182"));

@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
             register(53545, "ULD_133", CrystalMerchant.Configure);
             Add(53551, "ULD_134", new Power { PowerTask = new CustomTask(Bees) },
-                PlayReq.REQ_TARGET_TO_PLAY, PlayReq.REQ_MINION_TARGET);
+                PlayReq.REQ_TARGET_TO_PLAY, PlayReq.REQ_MINION_TARGET, PlayReq.REQ_NUM_MINION_SLOTS);
             Add(55329, "ULD_134t");
             Add(53576, "ULD_135", new Power(), PlayReq.REQ_TARGET_TO_PLAY);
             Add(53578, "ULD_135a", new Power { PowerTask = new SummonTask("ULD_135at") }, PlayReq.REQ_NUM_MINION_SLOTS);

@@ -21,6 +21,11 @@ internal static class UldDruidProof
             var enemy = Summon(p.Opponent, "CS2_171");
             Play(g, p, id, enemy);
             Expect(enemy.Zone == p.Opponent.GraveyardZone && p.BoardZone.Count == 3, "stop after lethal");
+            while (!p.BoardZone.IsFull) Summon(p, "CS2_120");
+            Summon(p.Opponent, "CS2_182");
+            p.UsedMana = 0;
+            var blocked = Add(p, id);
+            Expect(!p.Options().Any(t => t.Source == blocked), "blocked on full board");
         });
         UldumProof.Case("ULD_135", (g, p, id) =>
         {

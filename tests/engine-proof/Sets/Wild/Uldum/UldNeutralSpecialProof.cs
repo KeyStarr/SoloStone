@@ -52,6 +52,7 @@ internal static class UldNeutralSpecialProof
         });
         UldumProof.Case("ULD_727", (g, p, id) =>
         {
+            Expect(Cards.FromId(id).ConsumesHistory, "enrolls history consumer");
             Kill(g, Summon(p, "CS2_120"));
             Play(g, p, id);
             if (p.Choice != null) CoreCostProof.Answer(g, p.Choice.Choices.First());

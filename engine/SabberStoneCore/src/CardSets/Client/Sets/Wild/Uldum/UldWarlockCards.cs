@@ -146,7 +146,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     DeathContextRules.RecordDestroy(target, s);
                     target.Destroy();
                     g.DeathProcessingAndAuraUpdate();
-                    for (int i = 0; i < 3; i++)
+                    for (int i = 0; i < 3 && !c.DeckZone.IsFull; i++)
                         Generic.ShuffleIntoDeck(c, s, Entity.FromCard(c, Cards.FromId("ULD_324t")));
                 })
             }, card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
@@ -169,7 +169,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                         DeathContextRules.RecordDestroy(m, s);
                         m.Destroy();
                     }
-                    g.DeathProcessingAndAuraUpdate();
                     var enemies = new List<Minion>(c.Opponent.BoardZone.Interactable.Where(m => !m.ToBeDestroyed));
                     g.OnRandomHappened(true);
                     for (int i = 0; i < friendly.Length && enemies.Count > 0; i++)

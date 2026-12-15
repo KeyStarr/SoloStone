@@ -80,6 +80,9 @@ internal static class UldHunterProof
             Play(g, p, id);
             Core2026Proof.Check(p.BoardZone.Count == 7 && p.BoardZone.Skip(1).All(m =>
                 m.Card.Id == "ULD_430t" && m[GameTag.RUSH] == 1), "fill remaining spaces");
+            p.UsedMana = 0;
+            var blocked = Add(p, id);
+            Core2026Proof.Check(!p.Options().Any(t => t.Source == blocked), "blocked on full board");
         });
     }
 }

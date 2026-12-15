@@ -91,7 +91,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     if (m.Zone?.Type == Zone.PLAY)
                         m[GameTag.REBORN] = 1;
                 })
-            });
+            }, card => card.ConsumesHistory = true);
 
             // ULD_269 Wretched Reclaimer - Battlecry: destroy a friendly minion,
             // then return it to life with full Health.
