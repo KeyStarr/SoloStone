@@ -70,6 +70,23 @@ internal static class UldumProof
         Core2026Proof.Check(Canonical.State(g) == Canonical.State(clone) && Canonical.State(g) == Canonical.State(restored), id + " continuation");
     }
 
+    internal static void Case(string id, Action<Game, Controller, string> scenario)
+    {
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var game = WildSetsProof.CreateGame(seed, SabberStoneCore.Config.GenerationFormat.Wild);
+            try
+            {
+                scenario(game, game.Player1, id);
+                var state = Canonical.State(game);
+                Core2026Proof.Check(state == Canonical.State(game.CloneExact(history: true)), "clone");
+                var restored = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
+                Core2026Proof.Check(state == Canonical.State(restored), "snapshot");
+            }
+            catch (Exception error) { throw new Exception($"{id} seed {seed}", error); }
+        }
+    }
+
     internal static void Run()
     {
         foreach (var id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724", "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
@@ -89,5 +106,8 @@ internal static class UldumProof
                 throw new Exception(id + " replacement");
         }
         Console.WriteLine("Uldum quest replacements passed");
+        UldHunterProof.Run();
+        UldNeutralProof.Run();
+        Console.WriteLine("Uldum card scenarios passed");
     }
 }
