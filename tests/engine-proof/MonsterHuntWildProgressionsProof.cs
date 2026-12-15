@@ -46,9 +46,19 @@ internal static partial class MonsterHuntHeroesProof
             var hand = player.HandZone.Select(card => card.Id).ToHashSet();
             PlayCard(game, player, Spellstone());
             var created = player.HandZone.Where(card => !hand.Contains(card.Id)).ToArray();
-            Check(created.Length == level + 1 && created.All(card => card.Card.Type == CardType.SPELL &&
+            // A generated Arcane Flow can split on entering the hand. Count the parent once and
+            // require both complementary halves from that same parent in this uncapped hand.
+            var halves = created.Where(c => c.Card.Shatter is { } family && c.Card.Id != family.ParentId)
+                .GroupBy(c => c[GameTag.DISPLAYED_CREATOR]).ToArray();
+            foreach (var pair in halves)
+            {
+                var family = game.IdEntityDic[pair.Key].Card.Shatter;
+                Check(family != null && pair.Count() == 2 && pair.Any(c => c.Card.Id == family.FirstHalfId)
+                    && pair.Any(c => c.Card.Id == family.SecondHalfId), "Ruby generated complementary Shatter halves");
+            }
+            Check(created.Length - halves.Length == level + 1 && created.All(card => card.Card.Type == CardType.SPELL &&
                 (card.Card.Class == CardClass.MAGE || card.Card[GameTag.MULTIPLE_CLASSES] != 0)),
-                "each Ruby level adds the correct number of Mage spells");
+                $"Ruby level {level} expected {level + 1} Mage spells, got " + string.Join(", ", created.Select(c => c.Card.Id)));
         }
         Console.WriteLine("PASS M7 mechanic LOOT_103 LOOT_103t1 LOOT_103t2: two friendly Elemental plays per rank, opposing control, retained actor and spell counts");
     }
