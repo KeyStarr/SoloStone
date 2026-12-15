@@ -5079,6 +5079,138 @@
       "RecipeId": "wild-cagehead-deathrattle-dk",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Cage Head Deathrattle DK"
+    },
+    {
+      "Id": "recipe-wild-uldum-druid",
+      "Kind": "Recipe",
+      "NativeId": 122,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-druid",
+      "Format": "Wild",
+      "Description": "Leave one mana unspent on four turns for Untapped Potential."
+    },
+    {
+      "Id": "deck-wild-uldum-druid",
+      "Kind": "Deck",
+      "NativeId": 122,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Quest Druid"
+    },
+    {
+      "Id": "recipe-wild-uldum-hunter",
+      "Kind": "Recipe",
+      "NativeId": 123,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-hunter",
+      "Format": "Wild",
+      "Description": "Use Desert Spear to set up trades and Pressure Plate to protect your lead."
+    },
+    {
+      "Id": "deck-wild-uldum-hunter",
+      "Kind": "Deck",
+      "NativeId": 123,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Highlander Hunter"
+    },
+    {
+      "Id": "recipe-wild-uldum-paladin",
+      "Kind": "Recipe",
+      "NativeId": 124,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-paladin",
+      "Format": "Wild",
+      "Description": "Play five Reborn minions for Making Mummies."
+    },
+    {
+      "Id": "deck-wild-uldum-paladin",
+      "Kind": "Deck",
+      "NativeId": 124,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-paladin",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Reborn Paladin"
+    },
+    {
+      "Id": "recipe-wild-uldum-priest",
+      "Kind": "Recipe",
+      "NativeId": 125,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-priest",
+      "Format": "Wild",
+      "Description": "Injured Tol'vir gives you a healing target for Activate the Obelisk."
+    },
+    {
+      "Id": "deck-wild-uldum-priest",
+      "Kind": "Deck",
+      "NativeId": 125,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-priest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Obelisk Priest"
+    },
+    {
+      "Id": "recipe-wild-uldum-shaman",
+      "Kind": "Recipe",
+      "NativeId": 126,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-shaman",
+      "Format": "Wild",
+      "Description": "Play cheap Battlecry cards for Corrupt the Waters."
+    },
+    {
+      "Id": "deck-wild-uldum-shaman",
+      "Kind": "Deck",
+      "NativeId": 126,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-shaman",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Battlecry Shaman"
+    },
+    {
+      "Id": "recipe-wild-uldum-warrior",
+      "Kind": "Recipe",
+      "NativeId": 127,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-warrior",
+      "Format": "Wild",
+      "Description": "Use Frightened Flunky to find another Taunt minion before playing Into the Fray."
+    },
+    {
+      "Id": "deck-wild-uldum-warrior",
+      "Kind": "Deck",
+      "NativeId": 127,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-uldum-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Uldum Taunt Warrior"
     }
   ],
   "CosmeticsSource": {
