@@ -143,6 +143,7 @@ internal static partial class Program
         if (args.Contains("--gauntlet-only")) { NativeMatch.ClockFreeBot = true; BladedGauntletHistory(); return; }
         if (args.Contains("--adaptive-tag-only")) { NativeMatch.ClockFreeBot = true; AdaptiveTagHistory(); return; }
         if (args.Contains("--shuffle-only")) { NativeMatch.ClockFreeBot = true; GeneratedShuffleHistory(); return; }
+        if (args.Contains("--shuffle-fx-only")) { NativeMatch.ClockFreeBot = true; ShuffleFxHistory(); return; }
         if (args.Contains("--shuffle-batch-only")) { NativeMatch.ClockFreeBot = true; ShuffleBatchHistory(); return; }
         if (args.Contains("--hero-skin-only")) { HeroSkinPresentationTests(); return; }
         if (args.Contains("--arena-cosmetics-only")) { CosmeticsMatchTests.RunArena(); return; }
