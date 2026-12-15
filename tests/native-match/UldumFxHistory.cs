@@ -24,7 +24,7 @@ internal static partial class Program
                 int cursor = capture.Packets.Count;
                 QuestRules.Advance(quest);
                 FlushFieldHistory(match);
-                var history = History(capture, cursor);
+                var history = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToList();
                 string label = $"{id} opponent={bot}";
                 int complete = history.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == quest.Id
                     && e.PowerStart.TriggerKeyword == (int)GameTag.QUEST && e.PowerStart.ShowInHistory);
@@ -45,7 +45,7 @@ internal static partial class Program
                 int cursor = capture.Packets.Count;
                 InvokeProcess(match, p.Options().First(t => t.Source == spell && t.Target == victim));
                 FlushFieldHistory(match);
-                var h = History(capture, cursor);
+                var h = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List);
                 var attacks = h.Where(e => e.HasPowerStart && (int)e.PowerStart.Type == (int)BlockType.ATTACK)
                     .Select(e => e.PowerStart).ToArray();
                 Check(attacks.Length == target.Item2 && attacks.All(a => a.Target == victim.Id)
@@ -79,10 +79,15 @@ internal static partial class Program
             Check(action != null, label + " legal play");
             InvokeProcess(match, action);
             FlushFieldHistory(match);
-            var h = History(capture, cursor);
+            var h = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToArray();
             Check(h.Any(e => e.HasPowerStart && e.PowerStart.Source == source.Id
                 && (int)e.PowerStart.Type == (int)BlockType.PLAY), label + " PLAY block");
-            if (bot && !card.IsSecret)
+            if (bot && card.IsSecret)
+                Check(!h.Any(e => e.HasShowEntity && e.ShowEntity.Name == card.Id
+                    || e.HasFullEntity && e.FullEntity.Name == card.Id
+                    || e.HasChangeEntity && e.ChangeEntity.Name == card.Id),
+                    label + " opposing secret remains anonymous until triggered");
+            else if (bot)
                 Check(h.Any(e => e.HasShowEntity && e.ShowEntity.Entity == source.Id && e.ShowEntity.Name == card.Id),
                     label + " opponent reveals played card");
             count++;
