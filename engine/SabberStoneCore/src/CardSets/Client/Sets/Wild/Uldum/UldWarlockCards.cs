@@ -98,6 +98,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     g.OnRandomHappened(true);
                     PayloadRules.Store(s, 1, chosen, PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowAll);
                     Generic.DiscardBlock(c, chosen);
+                    Enchantment.GetInstance(c, (IPlayable)s, s, Cards.FromId("ULD_163e"), chosen.Id);
                 }),
                 DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
                 {

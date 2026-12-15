@@ -80,6 +80,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 var shadow = Entity.FromCard(c, Cards.FromId("ULD_286t"));
                 PayloadRules.Store(shadow, 1, t);
+                // The client knows the original target. The snapshot for the summon stays private.
+                shadow[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
                 if (!Generic.ShuffleIntoDeck(c, s, shadow)) c.GraveyardZone.Add(shadow);
             }
         }

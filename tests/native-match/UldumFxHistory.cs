@@ -15,6 +15,7 @@ internal static partial class Program
         foreach (bool bot in new[] { false, true })
         {
             UldumPlayHistory(bot);
+            PoweredUpGlowTests.UldumReferences(bot);
             foreach (string id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724",
                 "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
             {
@@ -52,7 +53,7 @@ internal static partial class Program
                     $"BEEEES opponent={bot} distinct attackers stop on lethal against {target.Item1}");
             }
         }
-        Console.WriteLine("PASS Uldum quest rewards and forced attack history from both seats");
+        Console.WriteLine("PASS 135 Uldum plays, card text references, quest rewards and forced attacks from both seats");
     }
 
     private static void UldumPlayHistory(bool bot)
