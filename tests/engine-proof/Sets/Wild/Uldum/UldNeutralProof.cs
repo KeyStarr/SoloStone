@@ -1,4 +1,5 @@
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using static Core2026Proof;
 
@@ -30,11 +31,34 @@ internal static class UldNeutralProof
         UldumProof.Case("ULD_178", (g, p, id) =>
         {
             var body = Play(g, p, id);
-            var first = p.Choice.Choices.First();
-            CoreCostProof.Answer(g, first);
-            Expect(p.Choice.Choices.Count == 3 && !p.Choice.Choices.Contains(first), "remaining choices");
+            var tags = new Dictionary<string, GameTag>
+            {
+                ["ULD_178a"] = GameTag.WINDFURY, ["ULD_178a2"] = GameTag.DIVINE_SHIELD,
+                ["ULD_178a3"] = GameTag.TAUNT, ["ULD_178a4"] = GameTag.RUSH
+            };
+            Expect(p.Choice.Choices.Count == 4, "four keyword choices");
+            foreach (int first in p.Choice.Choices.ToArray())
+            {
+                var branch = g.CloneExact(history: true);
+                var firstName = branch.IdEntityDic[first].Card.Id;
+                CoreCostProof.Answer(branch, first);
+                var remaining = branch.Player1.Choice.Choices;
+                Expect(remaining.Count == 3 && remaining.All(i => branch.IdEntityDic[i].Card.Id != firstName),
+                    "second prompt excludes the first keyword");
+                var pending = branch.SaveSnapshot();
+                foreach (int second in remaining)
+                {
+                    var restored = Game.LoadSnapshotWithPools(pending, g.OfflinePools);
+                    var secondName = restored.IdEntityDic[second].Card.Id;
+                    CoreCostProof.Answer(restored, second);
+                    var result = restored.IdEntityDic[body.Id];
+                    Expect(restored.Player1.Choice == null && tags.All(kv =>
+                        (result[kv.Value] > 0) == (kv.Key == firstName || kv.Key == secondName)),
+                        $"Siamat grants exactly {firstName} and {secondName}");
+                }
+            }
             CoreCostProof.Answer(g, p.Choice.Choices.First());
-            Expect(body[GameTag.WINDFURY] == 1 && body[GameTag.DIVINE_SHIELD] == 1, "two grants");
+            CoreCostProof.Answer(g, p.Choice.Choices.First());
         });
         UldumProof.Case("ULD_179", (g, p, id) =>
         {

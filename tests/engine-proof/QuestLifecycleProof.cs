@@ -15,9 +15,9 @@ using static Core2026Proof;
 
 internal static class QuestLifecycleProof
 {
-    internal static Game Fixture(bool history = true, int seed = 19)
+    internal static Game Fixture(bool history = true)
     {
-        var game = new Game(new GameConfig { RandomSeed = seed, StartPlayer = 1, Shuffle = false,
+        var game = new Game(new GameConfig { RandomSeed = 19, StartPlayer = 1, Shuffle = false,
             SkipMulligan = true, History = history, Logging = false, FormatType = FormatType.FT_WILD,
             // These cases are about secret and quest capacity, driven by Paladin/Mage legacy secrets; the Standard pool
             // holds no Paladin secret, so keep the frozen lists they were written against.

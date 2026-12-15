@@ -11,7 +11,7 @@ internal static class UldumProof
 
     private static void VerifyEvent(string id, int seed)
     {
-        var g = QuestLifecycleProof.Fixture(seed: seed);
+        var g = WildSetsProof.CreateGame(seed, SabberStoneCore.Config.GenerationFormat.Wild);
         var p = g.Player1;
         var quest = (Spell)Play(g, p, id);
         Core2026Proof.Check(quest.QuestProgress == 0, id + " initial progress");
@@ -23,7 +23,7 @@ internal static class UldumProof
         QuestRules.Advance(quest, quest.QuestTotalProgress - 1);
         var bytes = g.SaveSnapshot();
         var clone = g.CloneExact(history: true);
-        var restored = Game.LoadSnapshot(bytes);
+        var restored = Game.LoadSnapshotWithPools(bytes, g.OfflinePools);
         Core2026Proof.Check(bytes.SequenceEqual(restored.SaveSnapshot()), id + " pending snapshot");
         foreach (var game in new[] { g, clone, restored })
         {
@@ -110,6 +110,7 @@ internal static class UldumProof
                 owner.Hero.HeroPower != reward || owner.ChooseBoth != (id == "ULD_131"))
                 throw new Exception(id + " replacement");
         }
+        QuestBoundaries();
         Console.WriteLine("Uldum quest replacements passed");
         UldHunterProof.Run();
         UldWarriorProof.Run();
@@ -129,5 +130,89 @@ internal static class UldumProof
             throw new Exception("Uldum coverage missing " + string.Join(", ", expected.Except(Covered))
                 + " extra " + string.Join(", ", Covered.Except(expected)));
         Console.WriteLine("Uldum card scenarios passed for 131 new printings across three seeds");
+    }
+
+    private static void QuestBoundaries()
+    {
+        foreach (var id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724",
+            "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
+        {
+            var g = WildSetsProof.CreateGame(19, SabberStoneCore.Config.GenerationFormat.Wild);
+            var p = g.Player1;
+            var quest = (Spell)Play(g, p, id);
+            void Progress(int n) => Core2026Proof.Check(quest.QuestProgress == n,
+                $"{id} expected progress {n}, got {quest.QuestProgress}");
+            switch (id)
+            {
+                case "ULD_131":
+                    p.OverloadLocked = 2;
+                    p.UsedMana = 8;
+                    End(g); End(g);
+                    Progress(0);
+                    for (int i = 0; i < 4; i++) { End(g); End(g); }
+                    p.Hero.Damage = 15;
+                    Play(g, p, "ULD_135", p.Hero);
+                    Core2026Proof.Check(p.Hero.Damage == 3 && p.BoardZone.Single().Card.Id == "ULD_135at",
+                        "Ossirian Tear combines both Hidden Oasis modes");
+                    break;
+                case "ULD_155":
+                    for (int i = 0; i < 5; i++) Summon(p, "CS2_182");
+                    Progress(5);
+                    Play(g, p, "ULD_713");
+                    Progress(7);
+                    break;
+                case "ULD_433":
+                    Play(g, p, "CS2_023");
+                    Progress(1);
+                    End(g);
+                    Play(g, p.Opponent, "CS2_023");
+                    Progress(1);
+                    break;
+                case "ULD_431":
+                    Kill(g, (Minion)Play(g, p, "ULD_217"));
+                    Progress(1);
+                    QuestRules.Advance(quest, 4);
+                    while (!p.BoardZone.IsFull) Summon(p, "CS2_182");
+                    p.UsedMana = 0;
+                    Core2026Proof.Check(!p.Options().Any(t => t is HeroPowerTask), "Wraps blocked on a full board");
+                    break;
+                case "ULD_724":
+                    Play(g, p, "CS2_007", p.Hero);
+                    Progress(0);
+                    p.Hero.Damage = 1;
+                    Play(g, p, "CS2_007", p.Hero);
+                    Progress(1);
+                    break;
+                case "ULD_326":
+                    Add(p, "CS2_182");
+                    Add(p, "ULD_285");
+                    g.DeathProcessingAndAuraUpdate();
+                    Progress(0);
+                    Play(g, p, "ULD_328");
+                    Progress(2);
+                    break;
+                case "ULD_291":
+                    Summon(p, "EX1_015");
+                    Progress(0);
+                    Play(g, p, "EX1_015");
+                    Progress(1);
+                    break;
+                case "ULD_140":
+                    Add(p, "CS2_182");
+                    Progress(0);
+                    Play(g, p, "CS2_023");
+                    Progress(2);
+                    break;
+                case "ULD_711":
+                    Play(g, p, "CS2_106");
+                    Progress(0);
+                    QuestRules.Advance(quest, 5);
+                    Core2026Proof.Check(g.Process(HeroPowerTask.Any(p)) && p.Hero.HeroPower.IsExhausted, "first golem");
+                    Core2026Proof.Check(g.Process(HeroAttackTask.Any(p, p.Opponent.Hero)) && !p.Hero.HeroPower.IsExhausted,
+                        "hero attack refreshes the reward");
+                    Core2026Proof.Check(g.Process(HeroPowerTask.Any(p)) && p.BoardZone.Count == 2, "second golem");
+                    break;
+            }
+        }
     }
 }

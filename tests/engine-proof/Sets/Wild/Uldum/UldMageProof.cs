@@ -13,9 +13,13 @@ internal static class UldMageProof
     {
         UldumProof.Case("ULD_216", (g, p, id) =>
         {
+            var replay = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
             Play(g, p, id);
+            Play(replay, replay.Player1, id);
             var casts = g.HistoryFacts.Query.Casts().Where(f => f.CasterKind == HistoryCastKind.Effect).ToArray();
             Expect(p.Choice == null && (casts.Length >= 10 || g.State == State.COMPLETE), "child casts without pending decisions");
+            Expect(HsSim.Canonical.State(g) == HsSim.Canonical.State(replay)
+                && g.SaveSnapshot().SequenceEqual(replay.SaveSnapshot()), "Puzzle Box replay including RNG and cast history");
         });
         UldumProof.Case("ULD_236", (g, p, id) =>
         {
