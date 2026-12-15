@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (target == null && targets.Count > 0) target = targets[g.Random.Next(targets.Count)];
                     if (target == null && spell.Card.MustHaveTargetToPlay) return;
                     ctx.CastSpell(spell.Id, HistoryCastKind.Repeat, target?.Id);
-                    while (c.Choice != null) Generic.ChoicePick(c, g, c.Choice.Choices.Choose(g.Random));
+                    Generic.ResolveRandomChoices(c, g);
                 })
             } };
         }

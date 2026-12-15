@@ -65,7 +65,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             ICharacter randTarget;
             if (spellToCast.ChooseOne)
             {
-                randChooseOne = rnd.Next(1, spellToCast.ChooseOnePlayables.Length + 1);
+                randChooseOne = Generic.UsesChooseBoth(spellToCast, c)
+                    ? 0
+                    : rnd.Next(1, spellToCast.ChooseOnePlayables.Length + 1);
                 var profile = Generic.SpellTargetingProfile(spellToCast, randChooseOne);
                 var legal = profile.ValidPlayTargets.Where(profile.IsValidPlayTarget).ToArray();
                 randTarget = legal.Length == 0 ? null : legal[rnd.Next(legal.Length)];
@@ -92,14 +94,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			//game.TaskQueue.Execute(spellToCast.Power.PowerTask, source.Controller, spellToCast, randTarget, randChooseOne);
 			//game.DeathProcessingAndAuraUpdate();
 
-			while (c.Choice != null)
-			{
-				game.TaskQueue.StartEvent();
-				Generic.ChoicePick.Invoke(c, game, c.Choice.Choices.Choose(game.Random));
-				game.ProcessTasks();
-				game.TaskQueue.EndEvent();
-				game.DeathProcessingAndAuraUpdate();
-			}
+			Generic.ResolveRandomChoices(c, game);
 
 			c.Choice = choiceTemp;
 

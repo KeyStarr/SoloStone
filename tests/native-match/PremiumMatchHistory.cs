@@ -171,8 +171,37 @@ internal static partial class Program
         Console.WriteLine("PASS Reborn premium: Signature Sol'etos, human & NPC Diamond Umbra, Signature/Golden/Normal Whelp");
     }
 
+    private static void BeatrixPremiumCopies()
+    {
+        var deck = LocalDecks.Get("npc-pure-paladin");
+        var sideboards = new[] {
+            new LocalSideboard {
+                Source = DeckbuildingRules.Beatrix,
+                CardEntries = new List<LocalDeckCard> { new LocalDeckCard { Id = "JAIL_328", Premium = 1 } }
+            }
+        };
+        Check(NativeMatch.PremiumSideboards(deck.Sideboards, sideboards)?.Single()
+            .CardEntries.Single().Premium == 1, "matching premium sideboard entry was dropped");
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, deck, "mage", 1, 0, null, sideboards);
+        match.Start();
+        var beatrix = match.Game.IdEntityDic.Values.Where(entity =>
+            entity.Controller == match.Game.Player1 && entity.Card.Id == DeckbuildingRules.Beatrix).Single();
+        var copies = match.Game.IdEntityDic.Values.Where(entity =>
+            entity.Controller == match.Game.Player1 && entity.Card.Id == "JAIL_328"
+            && entity[GameTag.CREATOR] == beatrix.Id).ToArray();
+        var premiums = (Dictionary<int, int>)typeof(NativeMatch).GetField("entityPremiums",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
+        Check(copies.Length == 10 && copies.All(copy => premiums.TryGetValue(copy.Id, out int premium) && premium == 1),
+            "Beatrix copies did not inherit the selected Golden card");
+        Check(NativeHistory(capture).Where(entry => copies.Any(copy => copy.Id == SnapshotEntity(entry))
+                && SnapshotName(entry).Length > 0).All(entry => SnapshotTag(entry, GameTag.PREMIUM) == 1),
+            "Beatrix Golden copies were published as Normal");
+    }
+
     private static void PremiumDeckAndGoldenHeroHistory()
     {
+        BeatrixPremiumCopies();
         LocalDeck source = LocalDecks.Get("mage");
         LocalDeck deck = LocalDecks.Custom("Premium", source.Hero, source.CardIds);
         // Pick a seed whose starting hand has a minion plus two more distinct card IDs.

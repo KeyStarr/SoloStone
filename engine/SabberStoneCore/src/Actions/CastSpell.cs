@@ -127,6 +127,24 @@ namespace SabberStoneCore.Actions
                 finally { c[AutomaticDecisionTag] = previous; }
             }
 
+            internal static void ResolveRandomChoices(Controller c, Game game)
+            {
+                while (c.Choice != null && game.State != State.COMPLETE)
+                {
+                    Choice choice = c.Choice;
+                    int selected = choice.Choices.Count == 1
+                        ? choice.Choices[0]
+                        : choice.Choices[game.Random.Next(choice.Choices.Count)];
+                    game.OnRandomHappened(true);
+
+                    game.TaskQueue.StartEvent();
+                    ChoicePick.Invoke(c, game, selected);
+                    game.ProcessTasks();
+                    game.TaskQueue.EndEvent();
+                    game.DeathProcessingAndAuraUpdate();
+                }
+            }
+
 		internal static void ResolveSpellOption(Controller c, Game game, Spell spell)
 			=> ResolveSpell(c, game, spell, null, 0, false);
 

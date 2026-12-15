@@ -25,12 +25,10 @@ internal static class LocalAchievementCollector
             : game.Player2.Id == humanControllerId ? game.Player2
             : throw new ArgumentOutOfRangeException(nameof(humanControllerId));
         var opponent = human.Opponent;
+        string settled = SettledResult(human.PlayState);
         if (!game.HistoryFacts.EvidenceValid)
         {
             // Live validation already rejected this ledger: settle the match, earn no achievements from it.
-            var played = human.PlayState;
-            string settled = played == PlayState.WON ? "Won" : played == PlayState.LOST ? "Lost"
-                : played == PlayState.TIED ? "Tied" : throw new InvalidOperationException("Terminal game has no player result.");
             return new LocalAchievementMatchEvidence(pending.MatchId, settled, pending.StartingHero,
                 pending.QueuedNpcId, pending.QueuedNpcBand, false, false, false,
                 LocalAchievementContextBinding.Create(pending),
@@ -39,10 +37,17 @@ internal static class LocalAchievementCollector
                 .Invalidated(game.HistoryFacts.EvidenceFailure);
         }
         var facts = game.HistoryFacts.Records.ToArray();
-        var terminal = facts.OfType<MatchTerminalFact>().Single();
+        var terminals = facts.OfType<MatchTerminalFact>().ToArray();
+        if (terminals.Length != 1)
+            return new LocalAchievementMatchEvidence(pending.MatchId, settled, pending.StartingHero,
+                pending.QueuedNpcId, pending.QueuedNpcBand, false, false, false,
+                LocalAchievementContextBinding.Create(pending),
+                LocalAchievementFingerprint.Hash("invalid-evidence\nmissing-or-ambiguous-terminal\n" + game.HistoryFacts.CanonicalText()), true,
+                human.Id, opponent.Id, human.Hero.Id, opponent.Hero.Id, Array.Empty<HistoryFact>())
+                .Invalidated("missing or ambiguous terminal fact");
+        var terminal = terminals[0];
         var state = terminal.Player1Id == humanControllerId ? terminal.Player1State : terminal.Player2State;
-        string result = state == PlayState.WON ? "Won" : state == PlayState.LOST ? "Lost"
-            : state == PlayState.TIED ? "Tied" : throw new InvalidOperationException("Terminal game has no player result.");
+        string result = SettledResult(state);
         var heroFatals = facts.OfType<HeroFatalFact>().Where(x => x.ResolutionId > 0).ToArray();
         var humanFatal = heroFatals.LastOrDefault(x => x.HeroId == human.Hero.Id);
         var opponentFatal = heroFatals.LastOrDefault(x => x.HeroId == opponent.Hero.Id);
@@ -60,4 +65,17 @@ internal static class LocalAchievementCollector
             humanControllerId, 0, 0, 0);
 #endif
     }
+
+#if ENGINE_SOURCE
+    private static string SettledResult(PlayState state)
+    {
+        switch (state)
+        {
+            case PlayState.WON: return "Won";
+            case PlayState.LOST: return "Lost";
+            case PlayState.TIED: return "Tied";
+            default: throw new InvalidOperationException("Terminal game has no player result.");
+        }
+    }
+#endif
 }

@@ -606,8 +606,7 @@ namespace SabberStoneCore.Tasks
 						Generic.CastSpell(c, g, (Spell)spell, (ICharacter)p, spellCards[i].SubOption);
 						historyCast.Complete();
 					}
-					while (c.Choice != null)
-						Generic.ChoicePick(c, g, c.Choice.Choices.Choose(g.Random));
+					Generic.ResolveRandomChoices(c, g);
 					if (p.Zone?.Type != Zone.PLAY || p.Card.AssetId != original)
 						break;
 				}
@@ -719,14 +718,7 @@ namespace SabberStoneCore.Tasks
 
 					g.TaskQueue.EndEvent();
 
-					while (c.Choice != null)
-					{
-						g.TaskQueue.StartEvent();
-						Generic.ChoicePick.Invoke(c, g, c.Choice.Choices.Choose(g.Random));
-						g.ProcessTasks();
-						g.TaskQueue.EndEvent();
-						g.DeathProcessingAndAuraUpdate();
-					}
+					Generic.ResolveRandomChoices(c, g);
 				}
 				return 0;
 			});
@@ -759,14 +751,7 @@ namespace SabberStoneCore.Tasks
 					game.TaskQueue.EndEvent();
 					game.DeathProcessingAndAuraUpdate();
 
-					while (c.Choice != null)
-					{
-						game.TaskQueue.StartEvent();
-						Generic.ChoicePick.Invoke(c, game, c.Choice.Choices.Choose(game.Random));
-						game.ProcessTasks();
-						game.TaskQueue.EndEvent();
-						game.DeathProcessingAndAuraUpdate();
-					}
+					Generic.ResolveRandomChoices(c, game);
 
 					if (++count == 30) break;
 
@@ -1119,8 +1104,7 @@ namespace SabberStoneCore.Tasks
 					historyCast.Complete();
 				}
 
-				while (c.Choice != null)
-					Generic.ChoicePick(c, g, c.Choice.Choices[rnd.Next(c.Choice.Choices.Count)]);
+				Generic.ResolveRandomChoices(c, g);
 			});
 
 		public static readonly ISimpleTask ImmortalPrelate =

@@ -206,6 +206,9 @@ internal static partial class Program
         if (args.Contains("--achievement-evidence-only")) { AchievementEvidenceIsTerminalAndRetryStable(); return; }
         if (args.Contains("--coin-skins-only")) { CoinSkinTests.Run(); return; }
         if (args.Contains("--deck-cosmetics-only")) { DeckCosmeticsSaveTests.Run(); return; }
+        if (args.Contains("--beatrix-premium-only")) { BeatrixPremiumCopies(); return; }
+        if (args.Contains("--premium-only")) { PremiumDeckAndGoldenHeroHistory(); NpcPremiumTests(); return; }
+        if (args.Contains("--npc-premium-only")) { NpcPremiumTests(); return; }
         NativeMatch.ClockFreeBot = true;
         if (args.Contains("--pet-reactions-only")) { PetReactions(); return; }
         if (args.Contains("--npc-pets-only")) { NpcPets_(); return; }

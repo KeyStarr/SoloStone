@@ -560,7 +560,7 @@ public sealed class NativeMatch
     }
 
     public NativeMatch(Action<int, IProtoBuf> send, LocalDeck player, string opponent, int seed, int startingStars = 0,
-        IEnumerable<LocalDeckCard> cardEntries = null) : this(send)
+        IEnumerable<LocalDeckCard> cardEntries = null, IEnumerable<LocalSideboard> sideboardEntries = null) : this(send)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         playerDeck = LocalProfile.PlayableDeck(player.Name, player.Hero, player.CardIds,
@@ -569,6 +569,7 @@ public sealed class NativeMatch
         playerHero = ResolveHero(playerDeck.Hero);
         playerCards = playerDeck.Build();
         premiumDeckCards = PremiumEntries(playerCards.Select(card => card.Id), cardEntries);
+        premiumSideboards = PremiumSideboards(playerDeck.Sideboards, sideboardEntries);
         this.seed = seed;
         this.startingStars = startingStars;
     }
@@ -860,6 +861,7 @@ public sealed class NativeMatch
     // Transfer is permanent presentation history, including transfers on an abandoned Rewind timeline.
     private readonly HashSet<int> transferredPowers = new HashSet<int>();
     private readonly LocalDeckCard[] premiumDeckCards;
+    private readonly LocalSideboard[] premiumSideboards;
     // The NPC whose deck copies show premium finishes for its displayed rank; null = all Normal (legacy, fixtures).
     internal NpcPremiumSeat OpponentPremiumSeat { get; set; }
     // Presentation belongs to original entity IDs, never shared definitions or engine copy state.
@@ -1043,6 +1045,7 @@ public sealed class NativeMatch
         sandboxNpcDifficulty = npcDifficulty;
 #endif
 #endif
+        ApplyStartingSideboardPremiums();
         IdentifyStartingCoin();
         ResetNpcPresentation();
         CaptureCosmeticPowerCards();
@@ -4496,6 +4499,59 @@ expire:
         {
             warn?.Invoke("Premium entries unavailable; showing Normal cards: " + error.Message);
             return null;
+        }
+    }
+
+    internal static LocalSideboard[] PremiumSideboards(IReadOnlyDictionary<string, string[]> sideboards,
+        IEnumerable<LocalSideboard> entries, Action<string> warn = null)
+    {
+        if (entries == null) return null;
+        try
+        {
+            var expected = sideboards ?? new Dictionary<string, string[]>(StringComparer.Ordinal);
+            var copies = entries.Select(row => row == null ? null : new LocalSideboard {
+                Source = row.Source,
+                CardEntries = row.CardEntries?.Select(card => card == null ? null : new LocalDeckCard {
+                    Id = card.Id, Premium = card.Premium
+                }).ToList()
+            }).ToArray();
+            if (copies.Length != expected.Count || copies.Any(row => row == null || row.Source == null || row.CardEntries == null
+                    || !expected.TryGetValue(row.Source, out string[] ids)
+                    || !row.CardEntries.Select(card => card?.Id).OrderBy(id => id, StringComparer.Ordinal)
+                        .SequenceEqual(ids.OrderBy(id => id, StringComparer.Ordinal))
+                    || row.CardEntries.Any(card => card == null || card.Id == null || card.Premium < 0 || card.Premium > 3))
+                || copies.GroupBy(row => row.Source, StringComparer.Ordinal).Any(group => group.Count() != 1))
+            {
+                warn?.Invoke("Premium sideboards do not match the selected deck; showing Normal cards.");
+                return null;
+            }
+            return copies.Any(row => row.CardEntries.Any(card => card.Premium != 0)) ? copies : null;
+        }
+        catch (Exception error)
+        {
+            warn?.Invoke("Premium sideboards unavailable; showing Normal cards: " + error.Message);
+            return null;
+        }
+    }
+
+    private void ApplyStartingSideboardPremiums()
+    {
+        if (premiumSideboards == null) return;
+        var entities = Game.IdEntityDic.Values.Where(entity => entity.Controller == Game.Player1).ToArray();
+        foreach (var board in premiumSideboards)
+        {
+            var sources = new HashSet<int>(entities.Where(entity => entity.Card.Id == board.Source)
+                .Select(entity => entity.Id));
+            if (sources.Count == 0) continue;
+            var versions = board.CardEntries.GroupBy(card => card.Id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.OrderByDescending(card => PremiumRank(card.Premium))
+                    .First().Premium, StringComparer.Ordinal);
+            foreach (var copy in entities.Where(entity => versions.TryGetValue(entity.Card.Id, out int unused)
+                && sources.Contains(entity[GameTag.CREATOR])))
+            {
+                int premium = ResolvePremium(versions[copy.Card.Id], copy.Card);
+                if (premium != 0) entityPremiums[copy.Id] = premium;
+            }
         }
     }
 

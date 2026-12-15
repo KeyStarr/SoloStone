@@ -167,7 +167,7 @@ namespace SabberStoneCore.Actions
                     }
                 }
                 game.ProcessTasks();
-                while (c.Choice != null) Generic.ChoicePick(c, game, c.Choice.Choices.Choose(game.Random));
+                Generic.ResolveRandomChoices(c, game);
                 effectPlay?.Dispose();
                 game.DeathProcessingAndAuraUpdate();
                 return true;
