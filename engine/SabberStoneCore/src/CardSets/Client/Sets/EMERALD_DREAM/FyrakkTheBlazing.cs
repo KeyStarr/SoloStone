@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (defender!=null) spell.CardTarget=defender.Id;
                     // An unlocked automatic cast preserves required-target fizzle semantics.
                     Generic.CastAutomaticSpell(c,g,spell,defender,mode);
-                    while (c.Choice!=null) Generic.ChoicePick(c,g,c.Choice.Choices[g.Random.Next(c.Choice.Choices.Count)]);
+                    Generic.ResolveRandomChoices(c,g);
                     g.DeathProcessingAndAuraUpdate();
                 }
             }) };

@@ -215,7 +215,12 @@ internal static class LocalLadder
             // time (retail: a later craft or dust never changes a drafted deck), so its entries come from the run, not the live collection.
             IReadOnlyList<LocalDeckCard> premiumEntries = personal
                 ? NativeMatch.PremiumEntries(resolved.CardIds, entries, message => Debug.LogWarning(message))
-                : arena ? NativeMatch.PremiumEntries(resolved.CardIds, ArenaService.PremiumEntries(arenaRun), message => Debug.LogWarning(message)) : null;
+                : arena ? NativeMatch.PremiumEntries(resolved.CardIds, ArenaService.PremiumEntries(arenaRun),
+                    message => Debug.LogWarning(message)) : null;
+            IReadOnlyList<LocalSideboard> premiumSideboards = personal
+                ? NativeMatch.PremiumSideboards(resolved.Sideboards, profile.GetDraft(long.Parse(selected.Substring("custom:".Length),
+                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture)).Sideboards,
+                    message => Debug.LogWarning(message)) : null;
             // A rematch names its opponent: the playtest knob stays queued for the next normal start.
             playtest = rematch || arena || classic ? null : PlaytestQueue.Read(log: message => Debug.LogWarning(message));
 #if STANDARD_PROOF
@@ -267,7 +272,8 @@ internal static class LocalLadder
                 if (!arena) NpcWorldRuntime.Begin(encounter);   // ArenaEncounter already began it (before it resolved the deck)
             }
             int starIndex = classic ? profile.ClassicLadder.StarIndex : isWild ? profile.WildLadder.StarIndex : profile.Stars;
-            var prepared = ClientBridge.PrepareLocalMatch(selected, opponent.Id, seed, starIndex, personal ? resolved : null, premiumEntries);   // arena: the deck is served by key
+            var prepared = ClientBridge.PrepareLocalMatch(selected, opponent.Id, seed, starIndex, personal ? resolved : null,
+                premiumEntries, premiumSideboards);   // arena: the deck is served by key
             if (isWild) prepared.Match.IsWild = true;
             // Rivals-lite: the NPC's memory from SETTLED history only (no Pending exists yet: refused above). Every world
             // encounter, ladder or a playtest knob naming a world NPC id; fixed-deck playtests have no encounter and no memory.

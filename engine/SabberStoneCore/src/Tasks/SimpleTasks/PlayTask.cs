@@ -133,8 +133,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                             Generic.CastAutomaticSpell(c, game, spell, cardTarget, mode, lockedTarget: _targetType != EntityType.INVALID);
                             repeat?.Complete();
 
-							while (c.Choice != null)
-								Generic.ChoicePick(c, game, c.Choice.Choices.Choose(game.Random));
+							Generic.ResolveRandomChoices(c, game);
                         }
                         finally { c.Choice = pendingChoice; if (game.History) game.PowerHistory.ClearAutoChoice(); }
 					}

@@ -14,7 +14,8 @@ internal static class ClientBridge
         internal NativeMatch Match => throw new System.NotSupportedException();
     }
     internal static PreparedLocalMatch PrepareLocalMatch(string deck, string opponent, int seed, int stars, LocalDeck player = null,
-        System.Collections.Generic.IReadOnlyList<LocalDeckCard> premiumEntries = null) => throw new System.NotSupportedException();
+        System.Collections.Generic.IReadOnlyList<LocalDeckCard> premiumEntries = null,
+        System.Collections.Generic.IReadOnlyList<LocalSideboard> premiumSideboards = null) => throw new System.NotSupportedException();
     internal static void StartLocalMatch(LocalMatchRecord match, PreparedLocalMatch prepared, PlaytestQueue playtest = null,
         bool nativeMatchmaking = false, DebugScenario scenario = null)
         => throw new System.NotSupportedException();

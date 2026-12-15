@@ -2,6 +2,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Actions;
 using static Core2026Proof;
 
 internal static class AutomaticCastRepeatProof
@@ -9,7 +10,7 @@ internal static class AutomaticCastRepeatProof
     internal static void Run()
     {
         var failures = new List<string>();
-        foreach (var test in new Action[] { Unpinned_LockedTargetKeepsIndependentDraw, ChooseOneKeepsSelectedBranch, SecretAndQuestWithHandProgress })
+        foreach (var test in new Action[] { Unpinned_LockedTargetKeepsIndependentDraw, ChooseOneKeepsSelectedBranch, SecretAndQuestWithHandProgress, RandomChoiceIsResolved })
         {
             try { test(); Console.WriteLine("PASS automatic repeat " + test.Method.Name); }
             catch (Exception e) { failures.Add(test.Method.Name + ": " + e); }
@@ -97,5 +98,19 @@ internal static class AutomaticCastRepeatProof
                 Core2026Proof.Check(next.Random.CaptureState().Equals(random), "selected repeat branch consumes no mode RNG");
             });
         }
+    }
+
+    private static void RandomChoiceIsResolved()
+    {
+        var g = HistoryFactsProof.Fixture();
+        var p = g.Player1;
+
+        Generic.CreateChoiceCards.Invoke(p, p.Hero, null, ChoiceType.GENERAL, ChoiceAction.HAND,
+            new[] { Cards.FromId("CS2_120") }, null);
+        int hand = p.HandZone.Count;
+        Generic.ResolveRandomChoices(p, g);
+        Core2026Proof.Check(p.Choice == null && p.HandZone.Count == hand + 1,
+            "automatic random resolution randomly picks and resolves a pending choice");
+
     }
 }

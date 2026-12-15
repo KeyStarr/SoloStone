@@ -108,6 +108,8 @@ internal static partial class Program
             }
             // Live-invalidated achievement evidence (e.g. a Rewind validation failure) settles the win with no achievement progress.
             var evidenceFailure = typeof(HistoryFacts).GetField("_evidenceFailure", BindingFlags.Instance | BindingFlags.NonPublic);
+            var tail = typeof(HistoryFacts).GetField("_tail", BindingFlags.Instance | BindingFlags.NonPublic);
+            var tailCount = typeof(HistoryFacts).GetField("_tailCount", BindingFlags.Instance | BindingFlags.NonPublic);
             foreach (bool invalid in new[] { false, true })
             {
                 string evidencePath = Path.Combine(root, (invalid ? "invalid" : "valid") + "-evidence.xml");
@@ -135,7 +137,34 @@ internal static partial class Program
                 using (var reload = new LocalProfile(evidencePath))
                     Check(reload.Pending == null && reload.History.Count == 1 && reload.History[0].Result == "Won", "evidence receipt survives reload");
             }
-            Console.WriteLine("PASS interrupted concession, truthful evidence, atomic save retry, reload and normal outcomes, invalid evidence settles without achievements");
+            string terminalPath = Path.Combine(root, "terminal-fact-missing.xml");
+            using (var profile = new LocalProfile(terminalPath))
+            {
+                var (won, _) = AnimationMatch();
+                var context = profile.AchievementContextFor(LocalDecks.Get("mage"), false, "npc-proof", 2500, "Diamond");
+                var record = profile.BeginLaunch("mage", "priest", 74, "npc-proof", "priest", 2500, context, queued => won.MatchId = queued.Id);
+                profile.MarkStarted(record.Id);
+                Check(won.Game.Process(ConcedeTask.Any(won.Game.Player2)) && won.Game.Player1.PlayState == PlayState.WON,
+                    "opponent concession wins for terminal-missing evidence");
+                var facts = won.Game.HistoryFacts;
+                var tailRows = (HistoryFact[])tail.GetValue(facts);
+                int tailRowsCount = (int)tailCount.GetValue(facts);
+                Check(tailRowsCount > 0 && tailRows[tailRowsCount - 1] is MatchTerminalFact,
+                    "terminal fact stays as the tail record before the synthetic fault");
+                tailCount.SetValue(facts, tailRowsCount - 1);
+                Check(!facts.Query.Events<MatchTerminalFact>().Any(), "synthetic fault removed terminal fact from the evidence snapshot");
+                var evidence = won.AchievementEvidence(profile.Pending.AchievementContext);
+                Check(evidence.Available && evidence.EvidenceInvalid && evidence.Result == "Won"
+                    && evidence.InvalidReason == "missing or ambiguous terminal fact",
+                    "collector degrades missing terminal evidence instead of blocking settlement");
+                bool? npcConceded = won.OpponentConceded ? true : (bool?)null;
+                var settled = profile.Settle(record.Id, "Won", won.Game.Turn, false, won.RewardFacts, 2500, npcConceded, evidence);
+                Check(settled.Result == "Won" && settled.AchievementEvidenceFingerprint == evidence.Fingerprint
+                    && profile.Achievements.Career.EligibleWins == 0
+                    && settled.AchievementGrants.Count == 0 && profile.Achievements.Unlocks.Count == 0,
+                    "missing terminal evidence settles with no achievement progress");
+            }
+            Console.WriteLine("PASS interrupted concession, truthful evidence, atomic save retry, reload and normal outcomes, invalid/missing-terminal evidence settles without achievements");
         }
         finally
         {
