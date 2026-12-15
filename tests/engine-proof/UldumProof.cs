@@ -110,6 +110,8 @@ internal static class UldumProof
         UldWarriorProof.Run();
         UldPaladinProof.Run();
         UldPriestProof.Run();
+        UldDruidProof.Run();
+        UldShamanProof.Run();
         UldNeutralProof.Run();
         Console.WriteLine("Uldum card scenarios passed");
     }
