@@ -22,13 +22,34 @@ internal static partial class Program
                 var (match, capture) = AnimationMatch(bot);
                 var quest = InstallHistoryQuest(match, id);
                 int cursor = capture.Packets.Count;
-                QuestRules.Advance(quest);
+                var owner = quest.Controller;
+                if (id == "ULD_131")
+                    InvokeProcess(match, owner.Options().Single(t => t.PlayerTaskType == PlayerTaskType.END_TURN));
+                else if (id == "ULD_433")
+                {
+                    var coin = EngineEntity.FromCard(owner, Cards.FromId("GAME_005"), zone: owner.HandZone);
+                    FlushFieldHistory(match);
+                    InvokeProcess(match, owner.Options().First(t => t.Source == coin));
+                }
+                else if (id == "ULD_711")
+                {
+                    owner.Hero[GameTag.ATK] = 2;
+                    owner.Hero.IsExhausted = false;
+                    FlushFieldHistory(match);
+                    InvokeProcess(match, HeroAttackTask.Any(owner, owner.Opponent.Hero));
+                }
+                else QuestRules.Advance(quest);
                 FlushFieldHistory(match);
                 var history = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToList();
                 string label = $"{id} opponent={bot}";
                 int complete = history.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == quest.Id
                     && e.PowerStart.TriggerKeyword == (int)GameTag.QUEST && e.PowerStart.ShowInHistory);
                 Check(complete > 0 && history[complete - 1].HasPowerEnd, label + " separate quest completion tile");
+                int progress = history.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == quest.Id
+                    && (int)e.PowerStart.Type == (int)BlockType.TRIGGER && !e.PowerStart.HasTriggerKeyword);
+                int finishIndex = id is "ULD_131" or "ULD_433" or "ULD_711" ? 1 : 0;
+                Check(progress >= 0 && progress < complete && history[progress].PowerStart.EffectIndex == 1 - finishIndex
+                    && history[complete].PowerStart.EffectIndex == finishIndex, label + " progress and reward effects");
                 var reward = quest.Controller.Hero.HeroPower;
                 var full = history.Skip(complete + 1).TakeWhile(e => !e.HasPowerEnd).FirstOrDefault(e => e.HasFullEntity);
                 Check(full != null && full.FullEntity.Entity == reward.Id && full.FullEntity.Name == reward.Card.Id,

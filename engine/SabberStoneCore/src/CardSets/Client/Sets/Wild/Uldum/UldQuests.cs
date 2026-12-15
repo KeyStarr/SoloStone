@@ -35,13 +35,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }
 
             void Quest(int dbf, string id, int goal, TriggerType type, Func<IPlayable, bool> condition = null,
-                TriggerSource who = TriggerSource.FRIENDLY, string suffix = "p")
+                TriggerSource who = TriggerSource.FRIENDLY, string suffix = "p", bool progressEffectFirst = false)
             {
                 register(dbf, id, card =>
                 {
                     card.Implemented = true;
                     card.ExcludeFromLegacyRandomPools = true;
-                    QuestDefinition.Register(new QuestDefinition(dbf, goal, QuestRewardKind.HeroPower, id + suffix));
+                    QuestDefinition.Register(new QuestDefinition(dbf, goal, QuestRewardKind.HeroPower, id + suffix,
+                        progressEffectFirst: progressEffectFirst));
                     card.Power = new Power { Trigger = new Trigger(type) {
                         TriggerSource = who,
                         Condition = condition == null ? null : new SelfCondition(p => condition(p)),
@@ -51,14 +52,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 });
             }
 
-            Quest(53496, "ULD_131", 4, TriggerType.TURN_END, p => p.Controller.RemainingMana > 0);
+            Quest(53496, "ULD_131", 4, TriggerType.TURN_END, p => p.Controller.RemainingMana > 0, progressEffectFirst: true);
             Register(OssirianTear, "ULD_131p", new Power());
 
             Quest(53924, "ULD_155", 20, TriggerType.SUMMON);
             Register(53925, "ULD_155p", new Power { PowerTask = new AddEnchantmentTask("ULD_155e", EntityType.MINIONS) });
             Register(54622, "ULD_155e", new Power { Enchant = new Enchant(Effects.Attack_N(2)) });
 
-            Quest(53945, "ULD_433", 10, TriggerType.AFTER_CAST, p => p.Card.AssetId != 53945);
+            Quest(53945, "ULD_433", 10, TriggerType.AFTER_CAST, p => p.Card.AssetId != 53945, progressEffectFirst: true);
             Register(53946, "ULD_433p", new Power { PowerTask = ComplexTask.Create(
                 new RandomCardTask(CardType.SPELL, CardClass.MAGE),
                 new AddEnchantmentTask("ULD_433e", EntityType.STACK), new AddStackTo(EntityType.HAND)) });
@@ -97,7 +98,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 new DrawTask(toStack: true), new AddEnchantmentTask("ULD_140e", EntityType.STACK)) });
             Register(54432, "ULD_140e", new Power { Enchant = new Enchant(Effects.SetCost(0)) });
 
-            Quest(54391, "ULD_711", 5, TriggerType.AFTER_ATTACK, who: TriggerSource.HERO, suffix: "p3");
+            Quest(54391, "ULD_711", 5, TriggerType.AFTER_ATTACK, who: TriggerSource.HERO, suffix: "p3", progressEffectFirst: true);
             Register(54416, "ULD_711p3", new Power {
                 PowerTask = new SummonTask("ULD_711t"),
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
