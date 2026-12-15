@@ -1,0 +1,91 @@
+using System;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
+using EngineEntity = SabberStoneCore.Model.Entities.Entity;
+
+internal static partial class Program
+{
+    private static void UldumFxHistory()
+    {
+        foreach (bool bot in new[] { false, true })
+        {
+            UldumPlayHistory(bot);
+            foreach (string id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724",
+                "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
+            {
+                var (match, capture) = AnimationMatch(bot);
+                var quest = InstallHistoryQuest(match, id);
+                int cursor = capture.Packets.Count;
+                QuestRules.Advance(quest);
+                FlushFieldHistory(match);
+                var history = History(capture, cursor);
+                string label = $"{id} opponent={bot}";
+                int complete = history.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == quest.Id
+                    && e.PowerStart.TriggerKeyword == (int)GameTag.QUEST && e.PowerStart.ShowInHistory);
+                Check(complete > 0 && history[complete - 1].HasPowerEnd, label + " separate quest completion tile");
+                var reward = quest.Controller.Hero.HeroPower;
+                var full = history.Skip(complete + 1).TakeWhile(e => !e.HasPowerEnd).FirstOrDefault(e => e.HasFullEntity);
+                Check(full != null && full.FullEntity.Entity == reward.Id && full.FullEntity.Name == reward.Card.Id,
+                    label + " visible replacement power in completion block");
+            }
+            foreach (var target in new[] { ("CS2_182", 4), ("CS2_231", 1) })
+            {
+                var (match, capture) = AnimationMatch(bot);
+                var p = match.Game.CurrentPlayer;
+                var victim = (Minion)EngineEntity.FromCard(p.Opponent, Cards.FromId(target.Item1));
+                Generic.SummonBlock.Invoke(match.Game, victim, 0, null);
+                var spell = EngineEntity.FromCard(p, Cards.FromId("ULD_134"), zone: p.HandZone);
+                FlushFieldHistory(match);
+                int cursor = capture.Packets.Count;
+                InvokeProcess(match, p.Options().First(t => t.Source == spell && t.Target == victim));
+                FlushFieldHistory(match);
+                var h = History(capture, cursor);
+                var attacks = h.Where(e => e.HasPowerStart && (int)e.PowerStart.Type == (int)BlockType.ATTACK)
+                    .Select(e => e.PowerStart).ToArray();
+                Check(attacks.Length == target.Item2 && attacks.All(a => a.Target == victim.Id)
+                    && attacks.Select(a => a.Source).Distinct().Count() == attacks.Length,
+                    $"BEEEES opponent={bot} distinct attackers stop on lethal against {target.Item1}");
+            }
+        }
+        Console.WriteLine("PASS Uldum quest rewards and forced attack history from both seats");
+    }
+
+    private static void UldumPlayHistory(bool bot)
+    {
+        int count = 0;
+        foreach (var card in Cards.All.Where(c => c.Collectible && c.Id.StartsWith("ULD_", StringComparison.Ordinal)))
+        {
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "mage", "warrior", 777) { IsWild = true,
+                DebugScenario = DebugScenario.Parse("humanSeat=first\nhumanBoard=CS2_182,CS2_120\nnpcBoard=CS2_182,CS2_120") };
+            match.Start();
+            match.SendChoices(capture.Last<PegasusGame.EntityChoices>(17).Id, new System.Collections.Generic.List<int>());
+            if (bot) InvokeProcess(match, match.Game.Player1.Options().Single(t => t.PlayerTaskType == PlayerTaskType.END_TURN));
+            var owner = match.Game.CurrentPlayer;
+            owner.BaseMana = 10;
+            owner.Hero.Damage = 5;
+            owner.BoardZone[0].Damage = 1;
+            var source = EngineEntity.FromCard(owner, card, zone: owner.HandZone);
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            var action = owner.Options().FirstOrDefault(t => t.Source == source);
+            string label = $"{card.Id} opponent={bot}";
+            Check(action != null, label + " legal play");
+            InvokeProcess(match, action);
+            FlushFieldHistory(match);
+            var h = History(capture, cursor);
+            Check(h.Any(e => e.HasPowerStart && e.PowerStart.Source == source.Id
+                && (int)e.PowerStart.Type == (int)BlockType.PLAY), label + " PLAY block");
+            if (bot && !card.IsSecret)
+                Check(h.Any(e => e.HasShowEntity && e.ShowEntity.Entity == source.Id && e.ShowEntity.Name == card.Id),
+                    label + " opponent reveals played card");
+            count++;
+        }
+        Check(count == 135, "all Uldum printings including earlier waves");
+    }
+}

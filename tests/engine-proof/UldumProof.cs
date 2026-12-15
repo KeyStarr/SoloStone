@@ -7,9 +7,11 @@ using static Core2026Proof;
 
 internal static class UldumProof
 {
-    private static void VerifyEvent(string id)
+    private static readonly HashSet<string> Covered = new();
+
+    private static void VerifyEvent(string id, int seed)
     {
-        var g = QuestLifecycleProof.Fixture();
+        var g = QuestLifecycleProof.Fixture(seed: seed);
         var p = g.Player1;
         var quest = (Spell)Play(g, p, id);
         Core2026Proof.Check(quest.QuestProgress == 0, id + " initial progress");
@@ -72,6 +74,7 @@ internal static class UldumProof
 
     internal static void Case(string id, Action<Game, Controller, string> scenario)
     {
+        Covered.Add(id);
         for (int seed = 1; seed <= 3; seed++)
         {
             var game = WildSetsProof.CreateGame(seed, SabberStoneCore.Config.GenerationFormat.Wild);
@@ -89,9 +92,11 @@ internal static class UldumProof
 
     internal static void Run()
     {
+        Covered.Clear();
         foreach (var id in new[] { "ULD_131", "ULD_155", "ULD_433", "ULD_431", "ULD_724", "ULD_326", "ULD_291", "ULD_140", "ULD_711" })
         {
-            VerifyEvent(id);
+            Covered.Add(id);
+            for (int seed = 1; seed <= 3; seed++) VerifyEvent(id, seed);
             var game = QuestLifecycleProof.Fixture();
             var owner = game.Player1;
             var old = owner.Hero.HeroPower;
@@ -118,6 +123,11 @@ internal static class UldumProof
         UldNeutralSpecialProof.Run();
         UldNeutralMoreProof.Run();
         UldNeutralProof.Run();
-        Console.WriteLine("Uldum card scenarios passed");
+        var expected = Cards.All.Where(c => c.Collectible && c.Id.StartsWith("ULD_", StringComparison.Ordinal))
+            .Select(c => c.Id).Except(new[] { "ULD_003", "ULD_181", "ULD_217", "ULD_273" }).ToHashSet();
+        if (Covered.Count != 131 || !Covered.SetEquals(expected))
+            throw new Exception("Uldum coverage missing " + string.Join(", ", expected.Except(Covered))
+                + " extra " + string.Join(", ", Covered.Except(expected)));
+        Console.WriteLine("Uldum card scenarios passed for 131 new printings across three seeds");
     }
 }

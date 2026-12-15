@@ -110,6 +110,7 @@ internal static partial class Program
         if (args.Length == 2 && args[0] == "--classic-mastery-fallback") { ClassicMasteryFallback(args[1]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Contains("--uldum-fx")) { NativeMatch.ClockFreeBot = true; UldumFxHistory(); return; }
         if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
         {
             // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
@@ -304,6 +305,7 @@ internal static partial class Program
         TriggerVisualKeywordHistory();
         DrawSpellHistory();
         QuestCompleteHistory();
+        UldumFxHistory();
         OverdrawHistory();
         ChaosStrikeHistory();
         CthunNativeProof();
