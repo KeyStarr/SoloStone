@@ -112,6 +112,9 @@ internal static class UldumProof
         UldPriestProof.Run();
         UldDruidProof.Run();
         UldShamanProof.Run();
+        UldMageProof.Run();
+        UldRogueProof.Run();
+        UldWarlockProof.Run();
         UldNeutralProof.Run();
         Console.WriteLine("Uldum card scenarios passed");
     }
