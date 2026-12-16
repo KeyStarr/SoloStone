@@ -21,7 +21,7 @@ that is closed or crashes is simply over.
   **not**, so the active player attacks him, and his Taunt keeps the two of you from attacking each other.
 - At the end of every turn he moves to the side of the player who just ended it (a full side has all its minions destroyed
   first) and casts a spell for that player: Bamboozle (the players swap hands), Cleave, Flame Missiles, Immolate or an
-  Explosive Rune. A Rune explodes for 9 at the start of its owner's next turn, so the teammate has to destroy it first.
+  Explosive Rune. A Rune explodes for 9 at the start of its owner's next turn, giving the teammate a turn to destroy the outgoing player's Rune. In the late phase the second Rune lands on the incoming player's side and explodes as that turn begins, before either player can act.
   Some turns he casts nothing.
 - At 160 and at 60 Health a hit stops at the threshold and he is Immune for the rest of the turn. At 160 he gains 5 Attack
   and casts Elemental Eruption; at 60 he gains 5 more, casts Twisted Light (heals himself 30, 30 damage to every other
