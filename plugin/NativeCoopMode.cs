@@ -23,6 +23,9 @@ internal static class NativeCoopMode
     {
         get
         {
+#if !ENGINE_SOURCE
+            return false;
+#else
             if (Current == null) return false;
 #if SOLOSTONE_RELEASE
             if (ready == null)
@@ -33,6 +36,7 @@ internal static class NativeCoopMode
             return ready.Value;
 #else
             return true;
+#endif
 #endif
         }
     }
@@ -95,7 +99,7 @@ internal static class NativeCoopMode
 
     private static void SwapCoverFromRewind(ResetGameSpellController __result)
     {
-        if (__result == null || ClientBridge.ActiveMatch?.HotSeat != true) return;
+        if (__result == null || ClientBridge.CurrentMatch?.HotSeat != true) return;
         try
         {
             var template = RewindTemplate();
@@ -133,7 +137,7 @@ internal static class NativeCoopMode
     private static readonly System.Reflection.FieldInfo RewindLoop = AccessTools.Field(typeof(ResetGameSpellController), "m_RewindHideScreenLoop");
     private static void SwapLooksLikeRewind(ResetGameSpellController __instance, ref bool __result)
     {
-        if (!__result && __instance is SwapGameStateSpellController && ClientBridge.ActiveMatch?.HotSeat == true
+        if (!__result && __instance is SwapGameStateSpellController && ClientBridge.CurrentMatch?.HotSeat == true
             && RewindLoop?.GetValue(__instance) is UnityEngine.Object loop && loop != null) __result = true;
     }
 
@@ -150,17 +154,18 @@ internal static class NativeCoopMode
     {
         try
         {
-            if (keptPlaying != null || ClientBridge.ActiveMatch?.HotSeat != true || AudioSourceType == null || AudioListenerType == null) return;
-            keptPlaying = new System.Collections.Generic.List<UnityEngine.Object>();
+            if (keptPlaying != null || ClientBridge.CurrentMatch?.HotSeat != true || AudioSourceType == null || AudioListenerType == null) return;
+            var playing = new System.Collections.Generic.List<UnityEngine.Object>();
             resetPaused = false;
             var isPlaying = AudioSourceType.GetProperty("isPlaying");
             var ignorePause = AudioSourceType.GetProperty("ignoreListenerPause");
             foreach (var source in UnityEngine.Object.FindObjectsOfType(AudioSourceType))
                 if ((bool)isPlaying.GetValue(source, null) && !(bool)ignorePause.GetValue(source, null))
                 {
-                    ignorePause.SetValue(source, true, null);
-                    keptPlaying.Add(source);
+                    playing.Add(source);
                 }
+            keptPlaying = playing;
+            foreach (var source in playing) ignorePause.SetValue(source, true, null);
             log?.LogInfo("COOP swap: " + keptPlaying.Count + " playing sound(s) kept through the reset's audio pause");
         }
         catch (Exception error) { log?.LogWarning("COOP swap sound keep failed: " + error.GetBaseException().Message); }
@@ -169,12 +174,18 @@ internal static class NativeCoopMode
     private static void ResetStepDone(bool __result)
     {
         // The reset rebuilt the name banners with the old seat's names; the swap's own refresh can come before that.
-        if (!__result && ClientBridge.ActiveMatch?.HotSeat == true && seats != null) Processor.ScheduleCallback(0.1f, false, _ => RefreshBanners());
+        if (!__result && ClientBridge.CurrentMatch?.HotSeat == true) Processor.ScheduleCallback(0.1f, false, _ => RefreshBanners());
+        if (keptPlaying == null) return;
+        bool paused = (bool)AudioListenerType.GetProperty("pause").GetValue(null, null);
+        if (paused) resetPaused = true;
+        if (!__result || resetPaused && !paused) RestoreAudio();
+    }
+
+    private static void RestoreAudio()
+    {
         if (keptPlaying == null) return;
         try
         {
-            if ((bool)AudioListenerType.GetProperty("pause").GetValue(null, null)) { resetPaused = true; return; }
-            if (!resetPaused && __result) return;
             var ignorePause = AudioSourceType.GetProperty("ignoreListenerPause");
             foreach (var source in keptPlaying)
                 if (source != null) ignorePause.SetValue(source, false, null);
@@ -212,6 +223,9 @@ internal static class NativeCoopMode
     // Starts a match: the two seats are dealt at random to the engine's Player 1 (who starts) and Player 2 (the boss's side).
     internal static void Start(CoopDefinition definition)
     {
+        if (!Enabled) return;
+        RestoreAudio();
+        departingScreen = null;
         try
         {
             bool swapped = random.Next(2) == 1;
@@ -231,7 +245,8 @@ internal static class NativeCoopMode
             match.SeatSwapped = () => Processor.ScheduleCallback(0.6f, false, _ => RefreshBanners(early: true));
             string id = "coop:" + definition.Id + ":" + Guid.NewGuid().ToString("N");
             log?.LogInfo("COOP start " + definition.Id + " id=" + id + " seed=" + seed + " player1=" + first.Name + " player2=" + second.Name);
-            ended = false;
+            owner = match;
+            match.DismissHandover = CancelPopup;
             // Developer builds may stage the opening with the debug scenario file, as a run fight does (human = Player 1,
             // npc = Player 2); the brawl's encounter stays.
             DebugScenario scenario = null;
@@ -245,7 +260,25 @@ internal static class NativeCoopMode
 
     // The seats of the match under way: [0] = Player 1, [1] = Player 2.
     private static CoopSeat[] seats;
-    private static bool ended, leaving;
+    private static NativeMatch owner;
+    private static EndGameScreen resultScreen, departingScreen;
+
+    private static void CancelPopup()
+    {
+        pendingProceed = null;
+        DismissHandoverPopup(0);
+    }
+
+    internal static void Leave(NativeMatch match)
+    {
+        if (match?.HotSeat != true) return;
+        match.CancelHandover();
+        RestoreAudio();
+        if (!ReferenceEquals(owner, match)) return;
+        owner = null;
+        resultScreen = null;
+        seats = null;
+    }
 
     private static string SeatName(int seat) => seats != null && seat >= 1 && seat <= 2 ? seats[seat - 1].Name : "Player " + seat;
 
@@ -317,7 +350,7 @@ internal static class NativeCoopMode
         catch (Exception error) { if (!early) log?.LogWarning("COOP name banners not refreshed: " + error.GetBaseException().Message); }
     }
 
-    private static bool InCoopMatch => ClientBridge.ActiveMatch?.HotSeat == true && ClientBridge.ActiveMatch.ActiveEncounter?.Coop == true;
+    private static bool InCoopMatch => owner != null && ReferenceEquals(owner, ClientBridge.CurrentMatch);
 
     // In any mission the bottom name banner keeps room for a game-mode icon on its left, and this match shows none (the
     // client's Tavern Brawl icon needs its own brawl game type): the name sat further right on a longer banner than the top
@@ -364,30 +397,29 @@ internal static class NativeCoopMode
     private static void EndScreenShown(EndGameScreen __instance)
     {
         if (!InCoopMatch || __instance?.m_hitbox == null) return;
-        ended = true; leaving = false;
+        resultScreen = __instance;
         float shownAt = UnityEngine.Time.realtimeSinceStartup;
         var bannerShown = AccessTools.Field(typeof(EndGameScreen), "m_haveShownTwoScoop");
         __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
             bool banner = bannerShown == null || (bool)bannerShown.GetValue(__instance);
-            if (banner || UnityEngine.Time.realtimeSinceStartup - shownAt > EndScreenBannerWait) EndScreenContinue();
+            if (banner || UnityEngine.Time.realtimeSinceStartup - shownAt > EndScreenBannerWait) EndScreenContinue(__instance);
         });
         log?.LogInfo("COOP end screen shown");
     }
 
     private const float EndScreenBannerWait = 8f;
 
-    private static bool EndScreenContinue()
+    private static bool EndScreenContinue(EndGameScreen __instance)
     {
-        if (!ended) return true;
-        if (!leaving)
-        {
-            leaving = true; ended = false; seats = null;
-            log?.LogInfo("COOP end screen continued: modes");
-            // No ladder result to present: the match is done (as a run fight's end, NativeRunModes). Back to the Modes
-            // screen the match was started from.
-            LocalLadder.RewardPresentationComplete();
-            NativeModesMenu.Open();
-        }
+        if (ReferenceEquals(departingScreen, __instance)) return false;
+        if (!InCoopMatch || !ReferenceEquals(resultScreen, __instance)) return true;
+        departingScreen = __instance;
+        ClientBridge.LeaveHotSeat(owner);
+        log?.LogInfo("COOP end screen continued: modes");
+        // No ladder result to present: the match is done (as a run fight's end, NativeRunModes). Back to the Modes
+        // screen the match was started from.
+        LocalLadder.RewardPresentationComplete();
+        NativeModesMenu.Open();
         return false;
     }
 }
