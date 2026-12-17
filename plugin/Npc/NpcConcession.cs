@@ -328,68 +328,16 @@ public static class NpcConcession
     {
         int handCount = human.HandZone.Count;
         if (handCount == 0 || human.Hero.IsImmune) return 0;
-        // Chameleos in human's hand can transform in place into a Cursed! still held in the bot's own hand.
+        // Once Curse of Rafaam / Cursed! enters a match, copy/transform/shuffle/transfer effects (Chameleos,
+        // Shadow of Demise, Azalina, Finley, Dead Man's Hand, Soulwarden, Cho) can populate any human hand slot
+        // without revealing hand identities. Conservatively bound turn-start curse damage by 2 * handCount.
         if (bot.HandZone.Any(card => card.Card.Id == "LOE_007t")) return 2L * handCount;
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
-        // A completed cast may have filled a hand slot. Public plays and discards resolve that possibility,
-        // while any later non-draw hand entry after a discard (e.g. Soulwarden), a bot-played Cursed!
-        // (e.g. Lorewalker Cho), or a human-cast Curse of Rafaam (e.g. Togwaggle) could add Cursed! to human hand.
-        int unresolved = 0;
-        bool possibleCopy = false;
-        bool deckCouldHoldCurse = false;
-        bool countedHandEntry = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
-        {
-            if (fact is CardTransferredFact transfer)
-            {
-                if (possibleCopy && !countedHandEntry && transfer.ControllerId == human.Id) unresolved++;
-                countedHandEntry = false;
-                continue;
-            }
-            countedHandEntry = false;
-            if (fact is SpellCastFact cast && cast.DefinitionKnown)
-            {
-                if (cast.ControllerId == bot.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
-                {
-                    if (!possibleCopy) unresolved++;
-                    possibleCopy = true;
-                }
-                else if (cast.ControllerId == human.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam
-                    || cast.DbfId == cursed)
-                {
-                    // Chameleos (GIL_142) or Shadow of Demise (CORE_RLK_567) can transform in place into Cursed!
-                    // whenever either player casts Cursed! or human casts Curse of Rafaam into bot's hand.
-                    return 2L * handCount;
-                }
-            }
-            else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
-            {
+            if (fact is HistoryCardFact card && card.DefinitionKnown && (card.DbfId == rafaam || card.DbfId == cursed))
                 return 2L * handCount;
-            }
-            else if (fact is CardDiscardedFact disc && disc.DefinitionKnown && disc.DbfId == cursed)
-            {
-                // Bot discarding a Cursed! proves bot held it earlier (Chameleos exposure).
-                if (disc.ControllerId == bot.Id) return 2L * handCount;
-                if (disc.ControllerId == human.Id)
-                {
-                    if (unresolved > 0) unresolved--;
-                    possibleCopy = true;
-                }
-            }
-            else if (possibleCopy && (fact is ShuffleOperationFact shuffle && shuffle.DestinationControllerId == human.Id
-                || fact is ResidenceChangedFact entry && entry.Zone == EngineZone.DECK && entry.Entered && entry.ControllerId == human.Id))
-            {
-                deckCouldHoldCurse = true;
-            }
-            else if (possibleCopy && fact is HandEnteredFact entered && entered.ControllerId == human.Id
-                && (deckCouldHoldCurse || entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw))
-            {
-                unresolved++;
-                countedHandEntry = true;
-            }
-        }
-        return 2L * Math.Min(unresolved, handCount);
+        return 0;
     }
 
     private static bool HasBasicHeroPower(Hero hero)

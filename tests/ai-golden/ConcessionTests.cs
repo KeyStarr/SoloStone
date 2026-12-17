@@ -484,6 +484,8 @@ public static class ConcessionTests
         var game = Dead();
         var human = game.Player1;
         var bot = game.Player2;
+        foreach (var card in human.HandZone.ToArray())
+            human.SetasideZone.Add(human.HandZone.Remove(card));
         SetHealth(human.Hero, 2);
         Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "low-health control should have lethal");
 
@@ -491,7 +493,7 @@ public static class ConcessionTests
         var spell = Entity.FromCard(bot, Cards.FromId("LOE_007"), zone: bot.HandZone);
         Check(game.Process(PlayCardTask.Spell(bot, spell)), "Curse of Rafaam cast failed");
         var cursed = human.HandZone.Last();
-        Check(cursed.Card.Id == "LOE_007t" && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+        Check(cursed.Card.Id == "LOE_007t" && human.HandZone.Count == 1 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
             "Cursed! damage should kill the human before attacking");
         var fair = game.CloneExact();
         fair.ProjectHistoryForFairView(2);
@@ -501,156 +503,38 @@ public static class ConcessionTests
         cursed.Card = Cards.FromId("LOE_007t");
 
         SetHealth(human.Hero, 3);
-        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human should survive one Cursed! hit at three health");
-        // A non-draw hand entry after bot cast Curse of Rafaam (e.g. Deja Vu + transfer back) can add a second Cursed!
-        var extraCopy = Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
-        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "second possible Cursed! copy should threaten 4 damage at 3 HP");
-        human.SetasideZone.Add(human.HandZone.Remove(extraCopy));
-        SetHealth(human.Hero, 5);
-        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human should survive two possible Cursed! hits at five health");
-        EmptyDeck(human);
-        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "two possible curses and fatigue damage should combine");
-        SetHealth(human.Hero, 3);
-        Check(Generic.DiscardBlock(human, cursed) && !NpcConcession.ProvesPublicBoardLethal(game, 2),
-            "discarding one curse leaves the possible extra copy + fatigue threatening 3 HP");
-        SetHealth(human.Hero, 4);
-        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "4 HP survives one remaining possible curse + 1 fatigue");
-        // Another non-draw hand entry after discarding Cursed! (e.g. Soulwarden) can recover the discarded curse.
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human with 1 card in hand survives 2 curse damage at 3 HP");
         Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
-        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
-            "discard recovery hand entry should re-arm public curse guard");
+        Check(human.HandZone.Count == 2 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "2 cards in hand after Rafaam conservatively threaten 4 curse damage (Chameleos/Shadow/Azalina/Finley/copies)");
+        SetHealth(human.Hero, 5);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "5 HP survives 2 * 2 curse damage");
+        EmptyDeck(human);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "4 curse damage plus 1 fatigue kills at 5 HP");
+        foreach (var card in human.HandZone.ToArray())
+            human.SetasideZone.Add(human.HandZone.Remove(card));
+        SetHealth(human.Hero, 2);
+        Check(human.HandZone.Count == 0 && NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "empty human hand cannot take Cursed! damage even after Rafaam");
 
-        // Bot playing Cursed! (e.g. copied via Deja Vu) exposes prior bot-held Cursed! to Chameleos and Cho:
-        // conservatively bound by 2 * handCount even after bot empties its hand, on both live and fair-projected history.
-        var choGame = Dead();
-        SetHealth(choGame.Player1.Hero, 3);
-        choGame.Player2.BaseMana = 10;
-        var choRafaam = Entity.FromCard(choGame.Player2, Cards.FromId("LOE_007"), zone: choGame.Player2.HandZone);
-        Check(choGame.Process(PlayCardTask.Spell(choGame.Player2, choRafaam)), "bot Rafaam cast failed");
-        var botCurse = Entity.FromCard(choGame.Player2, Cards.FromId("LOE_007t"), zone: choGame.Player2.HandZone);
-        Check(choGame.Process(PlayCardTask.Spell(choGame.Player2, botCurse)), "bot Cursed! cast failed");
-        foreach (var card in choGame.Player2.HandZone.ToArray())
-            choGame.Player2.SetasideZone.Add(choGame.Player2.HandZone.Remove(card));
-        Check(choGame.Player2.HandZone.Count == 0 && choGame.Player1.HandZone.Count >= 2
-            && !NpcConcession.ProvesPublicBoardLethal(choGame, 2),
-            "prior bot-held Cursed! cast must guard Chameleos + original Cursed! (4+ dmg) at 3 HP");
-        var fairCho = choGame.CloneExact();
-        fairCho.ProjectHistoryForFairView(2);
-        Check(!NpcConcession.ProvesPublicBoardLethal(fairCho, 2),
-            "fair-projected history must preserve prior bot-held Cursed! exposure guard");
-
-        // Human casting Curse of Rafaam puts Cursed! into bot's hand: Chameleos (GIL_142) in human's hand can
-        // transform in place into Cursed! and stay Cursed! even after bot's hand becomes empty (empty-hand early return).
-        var chameleosGame = Dead();
-        SetHealth(chameleosGame.Player1.Hero, 2);
-        chameleosGame.CurrentPlayer = chameleosGame.Player1;
-        chameleosGame.Player1.BaseMana = 10;
-        var humanRafaam = Entity.FromCard(chameleosGame.Player1, Cards.FromId("LOE_007"), zone: chameleosGame.Player1.HandZone);
-        Check(chameleosGame.Process(PlayCardTask.Spell(chameleosGame.Player1, humanRafaam)), "human Curse of Rafaam cast failed");
-        chameleosGame.CurrentPlayer = chameleosGame.Player2;
-        Check(!NpcConcession.ProvesPublicBoardLethal(chameleosGame, 2),
-            "bot holding Cursed! must guard in-place Chameleos transformation in human hand");
-        foreach (var card in chameleosGame.Player2.HandZone.ToArray())
-            chameleosGame.Player2.SetasideZone.Add(chameleosGame.Player2.HandZone.Remove(card));
-        Check(chameleosGame.Player2.HandZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(chameleosGame, 2),
-            "empty bot hand must still guard Chameleos retaining an earlier Cursed! transformation");
-        var fairChameleos = chameleosGame.CloneExact();
-        fairChameleos.ProjectHistoryForFairView(2);
-        Check(!NpcConcession.ProvesPublicBoardLethal(fairChameleos, 2),
-            "fair-projected history must preserve human Rafaam Chameleos guard");
-
-        // Draw-style cross-deck transfer (e.g. Chronogor via Generic.DrawFrom) after discarding Cursed! must arm the guard.
-        var drawTransfer = Dead();
-        SetHealth(drawTransfer.Player1.Hero, 2);
-        drawTransfer.Player2.BaseMana = 10;
-        var castRafaam = Entity.FromCard(drawTransfer.Player2, Cards.FromId("LOE_007"), zone: drawTransfer.Player2.HandZone);
-        Check(drawTransfer.Process(PlayCardTask.Spell(drawTransfer.Player2, castRafaam)), "bot Rafaam cast failed");
-        Check(Generic.DiscardBlock(drawTransfer.Player1, drawTransfer.Player1.HandZone.Last())
-            && NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2), "control before cross-deck draw transfer should qualify");
-        var botDeckCard = drawTransfer.Player2.DeckZone.TopCard;
-        Generic.DrawFrom(drawTransfer.Player1, drawTransfer.Player2, botDeckCard);
-        Check(!NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2),
-            "cross-deck draw transfer (CardTransferredFact) after discard must block lethal");
-        var fairTransfer = drawTransfer.CloneExact();
-        fairTransfer.ProjectHistoryForFairView(2);
-        Check(!NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2),
-            "fair-projected history must preserve CardTransferredFact curse guard");
-
-        // Real hand-to-hand transfer (Dark Bribe JAIL_206) emits both HandEnteredFact (Other, non-draw) and
-        // CardTransferredFact; deduplication must count one curse (2 damage), not two (4 damage).
-        var handTransfer = Dead();
-        SetHealth(handTransfer.Player1.Hero, 3);
-        handTransfer.Player2.BaseMana = 10;
-        var rafaamPlay = Entity.FromCard(handTransfer.Player2, Cards.FromId("LOE_007"), zone: handTransfer.Player2.HandZone);
-        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player2, rafaamPlay)), "bot Rafaam cast failed");
-        Check(Generic.DiscardBlock(handTransfer.Player1, handTransfer.Player1.HandZone.Last()), "discarding Cursed! failed");
-        var bribe = Entity.FromCard(handTransfer.Player2, Cards.FromId("JAIL_206"), zone: handTransfer.Player2.HandZone);
-        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player2, bribe)) && handTransfer.Player2.Choice != null,
-            "Dark Bribe cast should offer a card to give");
-        Check(handTransfer.TryAnswer(handTransfer.GetSelectorAnswer(), out _),
-            "Dark Bribe choice failed");
-        Check(handTransfer.HistoryFacts.Records.OfType<CardTransferredFact>().Any(f => f.ControllerId == handTransfer.Player1.Id)
-            && handTransfer.HistoryFacts.Records.OfType<HandEnteredFact>().Any(f => f.ControllerId == handTransfer.Player1.Id
-                && f.EntryKind == HistoryHandEntryKind.Other)
-            && NpcConcession.ProvesPublicBoardLethal(handTransfer, 2),
-            "paired hand-to-hand transfer should count as 1 curse (2 dmg), allowing lethal at 3 HP");
-        SetHealth(handTransfer.Player1.Hero, 2);
-        Check(!NpcConcession.ProvesPublicBoardLethal(handTransfer, 2),
-            "paired hand-to-hand transfer must still block lethal at 2 HP");
-
-        // Second bot Curse of Rafaam cast must count 2 curses (4 dmg), not 3 (6 dmg).
-        var doubleRafaam = Dead();
-        doubleRafaam.Player2.BaseMana = 10;
-        for (int i = 0; i < 2; i++)
-        {
-            var rafaamSpell = Entity.FromCard(doubleRafaam.Player2, Cards.FromId("LOE_007"), zone: doubleRafaam.Player2.HandZone);
-            Check(doubleRafaam.Process(PlayCardTask.Spell(doubleRafaam.Player2, rafaamSpell)), "bot Rafaam cast " + i + " failed");
-        }
-        SetHealth(doubleRafaam.Player1.Hero, 4);
-        Check(!NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts should threaten 4 damage");
-        SetHealth(doubleRafaam.Player1.Hero, 5);
-        Check(NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts must not double-count to 6 damage");
-
-        // Playing Cursed! can transform Shadow of Demise (CORE_RLK_567) in human's hand into Cursed! in place,
-        // and shuffling a copy into human's deck (e.g. Dead Man's Hand) can draw it back: conservatively bound by 2 * handCount.
-        var dmh = Dead();
-        EmptyDeck(dmh.Player1);
-        foreach (var card in dmh.Player1.HandZone.ToArray())
-            dmh.Player1.SetasideZone.Add(dmh.Player1.HandZone.Remove(card));
-        Entity.FromCard(dmh.Player1, Cards.FromId("CS2_182"), zone: dmh.Player1.HandZone); // e.g. hidden Shadow of Demise
-        dmh.Player2.BaseMana = 10;
-        var dmhRafaam = Entity.FromCard(dmh.Player2, Cards.FromId("LOE_007"), zone: dmh.Player2.HandZone);
-        Check(dmh.Process(PlayCardTask.Spell(dmh.Player2, dmhRafaam)), "DMH Rafaam cast failed");
-        var originalCurse = dmh.Player1.HandZone.Last();
-        dmh.CurrentPlayer = dmh.Player1;
-        dmh.Player1.BaseMana = 10;
-        Check(dmh.Process(PlayCardTask.Spell(dmh.Player1, originalCurse)), "playing original Cursed! failed");
-        dmh.CurrentPlayer = dmh.Player2;
-        SetHealth(dmh.Player1.Hero, 3); // 1 fatigue + 2 (1 card in hand could be Shadow of Demise -> Cursed!) = 3 lethal.
-        Check(dmh.Player1.HandZone.Count == 1 && !NpcConcession.ProvesPublicBoardLethal(dmh, 2),
-            "human playing Cursed! with remaining hand card must guard in-place Shadow of Demise transformation");
-        var fairShadow = dmh.CloneExact();
-        fairShadow.ProjectHistoryForFairView(2);
-        Check(!NpcConcession.ProvesPublicBoardLethal(fairShadow, 2),
-            "fair-projected history must preserve Shadow of Demise Cursed! guard");
-        SetHealth(dmh.Player1.Hero, 4);
-        Check(NpcConcession.ProvesPublicBoardLethal(dmh, 2), "4 HP survives 1 fatigue + 1 possible Shadow of Demise curse");
-
-        // Shuffling a copy of Cursed! into human's deck after a discard and drawing the last card also arms the guard.
-        var shuffleDraw = Dead();
-        EmptyDeck(shuffleDraw.Player1);
-        SetHealth(shuffleDraw.Player1.Hero, 3);
-        shuffleDraw.Player2.BaseMana = 10;
-        var shuffleRafaam = Entity.FromCard(shuffleDraw.Player2, Cards.FromId("LOE_007"), zone: shuffleDraw.Player2.HandZone);
-        Check(shuffleDraw.Process(PlayCardTask.Spell(shuffleDraw.Player2, shuffleRafaam)), "shuffle Rafaam cast failed");
-        var shuffleCurse = shuffleDraw.Player1.HandZone.Last();
-        shuffleDraw.Player1.DeckZone.AddGenerated(Cards.FromId("LOE_007t"), shuffleDraw.Player1.Hero, shuffle: true);
-        Check(Generic.DiscardBlock(shuffleDraw.Player1, shuffleCurse), "discarding Cursed! failed");
-        Generic.Draw(shuffleDraw.Player1);
-        Check(shuffleDraw.Player1.DeckZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(shuffleDraw, 2),
-            "drawn shuffled Cursed! copy plus fatigue must block lethal at 3 HP");
-        SetHealth(shuffleDraw.Player1.Hero, 4);
-        Check(NpcConcession.ProvesPublicBoardLethal(shuffleDraw, 2), "4 HP survives drawn shuffled Cursed! copy plus 1 fatigue");
+        // Human casting Curse of Rafaam / bot holding Cursed! / Azalina+Finley shuffling bot's hand away:
+        // once LOE_007 appears in public history, 2 * handCount holds across both live and fair-projected history.
+        var exposed = Dead();
+        SetHealth(exposed.Player1.Hero, 3);
+        exposed.CurrentPlayer = exposed.Player1;
+        exposed.Player1.BaseMana = 10;
+        var humanRafaam = Entity.FromCard(exposed.Player1, Cards.FromId("LOE_007"), zone: exposed.Player1.HandZone);
+        Check(exposed.Process(PlayCardTask.Spell(exposed.Player1, humanRafaam)), "human Rafaam cast failed");
+        exposed.CurrentPlayer = exposed.Player2;
+        foreach (var card in exposed.Player2.HandZone.ToArray())
+            exposed.Player2.DeckZone.Add(exposed.Player2.HandZone.Remove(card));
+        Check(exposed.Player2.HandZone.Count == 0 && exposed.Player1.HandZone.Count >= 2
+            && !NpcConcession.ProvesPublicBoardLethal(exposed, 2),
+            "prior curse exposure must remain bounded by 2 * handCount even after bot hand is shuffled away");
+        var fairExposed = exposed.CloneExact();
+        fairExposed.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fairExposed, 2),
+            "fair-projected history must preserve conservative 2 * handCount curse bound");
     }
 
     public static void TestFullBoardTauntRejectsPendingDeferredSummon()
