@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             Register(55438, "DRG_090", card =>
             {
                 card.ConsumesHistory = true;
+                Power.RegisterEffectIndex(card.AssetId, 1);
                 card.Power = new Power { PowerTask = new CustomTask(MurozondReplay) };
             });
 
@@ -115,6 +116,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var plays = history.Plays(history.PreviousTurnOf(c.Opponent.Id))
                 .Where(f => f.ControllerId == c.Opponent.Id && f.DefinitionKnown)
                 .ToArray();
+            if (plays.Length > 0)
+            {
+                using (DragonsModules.SubSpell(game, source.Id, source.Id,
+                    "Murozond_YoggSaron_Intro_FX:8538a641470e384488c40c657a5d99eb")) { }
+            }
             foreach (var fact in plays)
             {
                 if (game.State != State.RUNNING) break;

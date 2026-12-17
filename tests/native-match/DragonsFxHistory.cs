@@ -16,6 +16,10 @@ internal static partial class Program
         GalakrondWireUpgradeAndPlay();
         RollingFireballWire();
         FlikSkyshivWire();
+        RammingSpeedAndAwakenWire();
+        TwinTyrantAndSathrovarrWire();
+        MurozondWire();
+        KronxDevastationsWire();
         SharpshooterSteadyShotWire();
         ChromaticEggAndChaosGazerWire();
         Console.WriteLine("PASS Dragons & Galakrond's Awakening native wire FX history");
@@ -224,13 +228,189 @@ internal static partial class Program
         match.SendChoices(choices.Id, new List<int> { choices.Entities[0] });
 
         var gazer = human.HandZone.First(e => e.Card.Id == "YOD_027");
+        int gazerCursor = capture.Packets.Count;
         opts = capture.Last<AllOptions>(14);
         int gazerIdx = opts.Options.FindIndex(o => o.MainOption?.Id == gazer.Id);
         Check(gazerIdx >= 0, "Chaos Gazer playable");
         match.SendOption(opts.Id, gazerIdx, 0, -1, 1);
 
+        var gazerRows = capture.HistorySnapshots(gazerCursor).SelectMany(p => p.List).ToArray();
+        Check(gazerRows.Any(r => r.HasMetaData && r.MetaData.Type == HistoryMeta.Type.TARGET
+            && r.MetaData.Data == gazer.Id && r.MetaData.Info.Count == 1),
+            "Chaos Gazer wire emits TARGET metadata to opponent hand card");
         Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
             .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Egg and Chaos Gazer wire passes R1-R7 admission");
         if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+    }
+
+    private static void RammingSpeedAndAwakenWire()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_01"), DragonsDeckForHero("HERO_08"), 776)
+        {
+            IsWild = true,
+            DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanHand=DRG_022,DRG_249,DRG_650\nnpcBoard=CS2_182,CS2_182"),
+            BotTrace = _ => { },
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var human = match.Game.Player1;
+        var left = match.Game.Player2.BoardZone[0];
+        var ram = human.HandZone.First(e => e.Card.Id == "DRG_022");
+
+        int cursor = capture.Packets.Count;
+        var opts = capture.Last<AllOptions>(14);
+        int idx = opts.Options.FindIndex(o => o.MainOption?.Id == ram.Id);
+        Check(idx >= 0, "Ramming Speed playable");
+        match.SendOption(opts.Id, idx, left.Id, -1, 0);
+        var ramRows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
+        Check(ramRows.Any(r => r.HasMetaData && r.MetaData.Type == HistoryMeta.Type.EFFECT_SELECTION
+            && r.MetaData.Data == 0 && r.MetaData.Info.Contains(left.Id)),
+            "Ramming Speed wire emits EFFECT_SELECTION metadata");
+
+        human.UsedMana = 0;
+        typeof(NativeMatch).GetMethod("SendHumanOptions", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(match, null);
+        var awaken = human.HandZone.First(e => e.Card.Id == "DRG_249");
+        cursor = capture.Packets.Count;
+        opts = capture.Last<AllOptions>(14);
+        idx = opts.Options.FindIndex(o => o.MainOption?.Id == awaken.Id);
+        Check(idx >= 0, "Awaken! playable");
+        match.SendOption(opts.Id, idx, 0, -1, 0);
+        var awakenSubs = capture.HistorySnapshots(cursor).SelectMany(p => p.List)
+            .Where(r => r.HasSubSpellStart).Select(r => r.SubSpellStart).ToArray();
+        Check(awakenSubs.Any(s => s.SpellPrefabGuid.Contains("f1722cde2625d9c4daa22eb757ed698d")
+            && s.SourceEntityId == human.Hero.Id && s.TargetEntityIds.Count == 0),
+            "Awaken! wire emits BothSides whirlwind sub-spell");
+        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Ramming Speed & Awaken wire passes R1-R7 admission");
+        if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+    }
+
+    private static void TwinTyrantAndSathrovarrWire()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_07"), DragonsDeckForHero("HERO_08"), 777)
+        {
+            IsWild = true,
+            DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanHand=DRG_213,DRG_402\nhumanBoard=CS2_182\nnpcBoard=CS2_182,CS2_182"),
+            BotTrace = _ => { },
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var human = match.Game.Player1;
+        var ally = human.BoardZone[0];
+
+        var tyrant = human.HandZone.First(e => e.Card.Id == "DRG_213");
+        int cursor = capture.Packets.Count;
+        var opts = capture.Last<AllOptions>(14);
+        int idx = opts.Options.FindIndex(o => o.MainOption?.Id == tyrant.Id);
+        Check(idx >= 0, "Twin Tyrant playable");
+        match.SendOption(opts.Id, idx, 0, -1, 2);
+        var tyrantSubs = capture.HistorySnapshots(cursor).SelectMany(p => p.List)
+            .Where(r => r.HasSubSpellStart).Select(r => r.SubSpellStart).ToArray();
+        Check(tyrantSubs.Length == 1 && tyrantSubs[0].SpellPrefabGuid.Contains("d5fad6e8b721b1c4981a52b26f546955")
+            && tyrantSubs[0].TargetEntityIds.Count == 2,
+            "Twin Tyrant wire emits snowball sub-spell with 2 targets");
+
+        human.UsedMana = 0;
+        typeof(NativeMatch).GetMethod("SendHumanOptions", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(match, null);
+        var sath = human.HandZone.First(e => e.Card.Id == "DRG_402");
+        cursor = capture.Packets.Count;
+        opts = capture.Last<AllOptions>(14);
+        idx = opts.Options.FindIndex(o => o.MainOption?.Id == sath.Id);
+        Check(idx >= 0, "Sathrovarr playable");
+        match.SendOption(opts.Id, idx, ally.Id, -1, 3);
+        var sathSubs = capture.HistorySnapshots(cursor).SelectMany(p => p.List)
+            .Where(r => r.HasSubSpellStart).Select(r => r.SubSpellStart).ToArray();
+        Check(sathSubs.Length == 4
+            && sathSubs[0].SpellPrefabGuid.Contains("51cbf380097c75a47add6cf1c139b541")
+            && sathSubs[1].SpellPrefabGuid.Contains("b70c4cf4d8055d84681117165357bb5e")
+            && sathSubs[2].SpellPrefabGuid.Contains("7a6bb1b985a5fab438e3cc65be215cfa")
+            && sathSubs[3].SpellPrefabGuid.Contains("9d08d8eb711ca2c4cbf78ff26e04446f"),
+            "Sathrovarr wire emits missile + hand + deck + board sub-spells, got " + sathSubs.Length);
+        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Twin Tyrant & Sathrovarr wire passes R1-R7 admission");
+        if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+    }
+
+    private static void MurozondWire()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_09"), DragonsDeckForHero("HERO_08"), 778)
+        {
+            IsWild = true,
+            DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanHand=DRG_090\nnpcMana=5\nnpcHand=CS2_231,CS2_120\nnpcPlayNext=CS2_231,CS2_120"),
+            BotTrace = _ => { },
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var endOpts = capture.Last<AllOptions>(14);
+        int endIdx = endOpts.Options.FindIndex(o => o.Type_ == PegasusGame.Option.Type.END_TURN);
+        Check(endIdx >= 0, "end turn 1 option present");
+        match.SendOption(endOpts.Id, endIdx, 0, -1, 0);
+
+        var human = match.Game.Player1;
+        var muro = human.HandZone.First(e => e.Card.Id == "DRG_090");
+        int cursor = capture.Packets.Count;
+        var opts = capture.Last<AllOptions>(14);
+        int idx = opts.Options.FindIndex(o => o.MainOption?.Id == muro.Id);
+        Check(idx >= 0, "Murozond playable on turn 2");
+        match.SendOption(opts.Id, idx, 0, -1, 1);
+
+        var rows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
+        Check(rows.Any(r => r.HasPowerStart && r.PowerStart.Type == HistoryBlock.Type.POWER
+            && r.PowerStart.Source == muro.Id && r.PowerStart.EffectIndex == 1),
+            "Murozond wire emits POWER block with EffectIndex=1 (YoggSaronSpell)");
+        int introCount = rows.Count(r => r.HasSubSpellStart && r.SubSpellStart.SpellPrefabGuid.Contains("8538a641470e384488c40c657a5d99eb"));
+        Check(introCount == 1, "Murozond wire emits Murozond_YoggSaron_Intro_FX once, got " + introCount);
+        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Murozond wire passes R1-R7 admission");
+        if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+    }
+
+    private static void KronxDevastationsWire()
+    {
+        var choicesAndGuids = new[] {
+            ("DRG_099t1", new[] { "4addfbc638e7214418fb9487f6962363", "3a808d952a32c00498f36c041f42e798" }),
+            ("DRG_099t2", new[] { "c58125b61431f974aadff07ac2eada4d" }),
+            ("DRG_099t3", new[] { "e869d49a23d66e040925280509303402" }),
+            ("DRG_099t4", new[] { "805d3d771e0f834479d640f41c4290ae" }),
+        };
+        for (int i = 0; i < choicesAndGuids.Length; i++)
+        {
+            var (choiceId, guids) = choicesAndGuids[i];
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_01"), DragonsDeckForHero("HERO_08"), 780 + i)
+            {
+                IsWild = true,
+                DebugScenario = DebugScenario.Parse("humanMana=10\nhumanSeat=first\nhumanHand=DRG_650,DRG_099\nhumanBoard=CS2_120\nnpcBoard=CS2_182"),
+                BotTrace = _ => { },
+            };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var human = match.Game.Player1;
+            var gala = human.HandZone.First(e => e.Card.Id == "DRG_650");
+            var opts = capture.Last<AllOptions>(14);
+            match.SendOption(opts.Id, opts.Options.FindIndex(o => o.MainOption?.Id == gala.Id), 0, -1, 0);
+
+            human.UsedMana = 0;
+            typeof(NativeMatch).GetMethod("SendHumanOptions", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(match, null);
+            var kronx = human.HandZone.First(e => e.Card.Id == "DRG_099");
+            int cursor = capture.Packets.Count;
+            opts = capture.Last<AllOptions>(14);
+            match.SendOption(opts.Id, opts.Options.FindIndex(o => o.MainOption?.Id == kronx.Id), 0, -1, 2);
+            var ec = capture.Last<EntityChoices>(17);
+            int pickId = ec.Entities.First(id => match.Game.IdEntityDic[id].Card.Id == choiceId);
+            match.SendChoices(ec.Id, new List<int> { pickId });
+
+            var subs = capture.HistorySnapshots(cursor).SelectMany(p => p.List)
+                .Where(r => r.HasSubSpellStart).Select(r => r.SubSpellStart).ToArray();
+            foreach (var guid in guids)
+                Check(subs.Any(s => s.SpellPrefabGuid.Contains(guid)),
+                    "Kronx wire " + choiceId + " emits sub-spell containing " + guid);
+            Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+                .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Kronx " + choiceId + " wire passes R1-R7 admission");
+            if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+        }
     }
 }

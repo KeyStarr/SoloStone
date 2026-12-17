@@ -6,6 +6,7 @@ using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -464,6 +465,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             if (candidates.Length == 0) return;
             var victim = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
             if (candidates.Length > 1) game.OnRandomHappened(true);
+            if (game.History)
+            {
+                game.PowerHistory.Add(new PowerHistoryMetaData
+                {
+                    Type = MetaDataType.TARGET,
+                    Data = source.Id,
+                    Info = new List<int> { victim.Id }
+                });
+            }
             Generic.AddEnchantmentBlock(game, Cards.FromId("YOD_027e"), (IPlayable)source, victim);
         }
 

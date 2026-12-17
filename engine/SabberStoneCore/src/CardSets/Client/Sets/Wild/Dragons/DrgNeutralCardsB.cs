@@ -295,13 +295,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void TwinTyrant(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             var candidates = c.Opponent.BoardZone.Interactable.Where(m => !m.IsDead && !m.ToBeDestroyed).ToList();
+            var victims = new List<Minion>(2);
             for (int i = 0; i < 2 && candidates.Count > 0; i++)
             {
                 int idx = candidates.Count == 1 ? 0 : game.Random.Next(candidates.Count);
                 if (candidates.Count > 1) game.OnRandomHappened(true);
-                var victim = candidates[idx];
+                victims.Add(candidates[idx]);
                 candidates.RemoveAt(idx);
-                Generic.DamageCharFunc((IPlayable)source, victim, 4, false);
+            }
+            if (victims.Count == 0) return;
+            using (DragonsModules.SubSpell(game, source.Id, victims.Select(v => v.Id).ToList(),
+                "ReuseFX_Missile_Ice_Snowball_Medium_Super:d5fad6e8b721b1c4981a52b26f546955"))
+            {
+                foreach (var victim in victims)
+                    Generic.DamageCharFunc((IPlayable)source, victim, 4, false);
             }
         }
 
@@ -346,15 +353,27 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void SathrovarrBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (!(target is Minion friendly) || friendly == source) return;
-            DragonsModules.AddCardToHand(c, source, friendly.Card);
+            using (DragonsModules.SubSpell(game, source.Id, friendly.Id,
+                "Sathrovarr_Initial_Missile_FX:51cbf380097c75a47add6cf1c139b541")) { }
+            if (!c.HandZone.IsFull)
+            {
+                using (DragonsModules.SubSpell(game, friendly.Id, new List<int>(),
+                    "Sathrovarr_SpawnToHand:b70c4cf4d8055d84681117165357bb5e"))
+                    DragonsModules.AddCardToHand(c, source, friendly.Card);
+            }
             if (!c.DeckZone.IsFull)
             {
                 var deckCopy = Entity.FromCard(c, friendly.Card, new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
-                c.DeckZone.Add(deckCopy);
-                c.DeckZone.Shuffle();
+                Generic.ShuffleIntoDeck(c, source, deckCopy, revealGenerated: true,
+                    shufflePrefab: "Sathrovarr_SpawnToDeck_FX:7a6bb1b985a5fab438e3cc65be215cfa",
+                    shuffleSourceId: friendly.Id);
             }
             if (!c.BoardZone.IsFull)
-                DragonsModules.SummonExactCopy(game, c, source, friendly);
+            {
+                using (DragonsModules.SubSpell(game, friendly.Id, new List<int>(),
+                    "Sathrovarr_OverrideSpawn:9d08d8eb711ca2c4cbf78ff26e04446f"))
+                    DragonsModules.SummonExactCopy(game, c, source, friendly);
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -81,7 +82,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             {
                 PowerTask = ComplexTask.Create(
                     new CustomTask(InvokeOnce),
-                    new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true))
+                    new CustomTask(AwakenWhirlwind))
             });
 
             // Molten Breath — Deal $5 damage to a minion. If you're holding a Dragon, gain 5 Armor.
@@ -98,6 +99,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void InvokeOnce(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
             GalakrondRules.Invoke(game, c, source, 1);
+
+        private static void AwakenWhirlwind(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            using (DragonsModules.SubSpell(game, c.Hero.Id, new List<int>(),
+                "ReuseFX_AE_Physical_Whirlwind_Small_BothSides:f1722cde2625d9c4daa22eb757ed698d"))
+            {
+                new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true).Process(game, c, source, target, stack);
+            }
+        }
 
         private static void SkybargeShot(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
@@ -130,6 +140,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             if (neighbors.Count == 0) return;
             var defender = neighbors.Count == 1 ? neighbors[0] : neighbors[game.Random.Next(neighbors.Count)];
             if (neighbors.Count > 1) game.OnRandomHappened(true);
+            if (game.History)
+            {
+                game.PowerHistory.Add(new PowerHistoryMetaData
+                {
+                    Type = MetaDataType.EFFECT_SELECTION,
+                    Data = defender.ZonePosition < attacker.ZonePosition ? 1 : 0,
+                    Info = new List<int> { attacker.Id }
+                });
+            }
             new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(game, attacker.Controller, attacker, defender);
         }
 

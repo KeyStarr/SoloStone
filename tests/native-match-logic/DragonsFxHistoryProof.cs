@@ -6,6 +6,7 @@ using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -21,6 +22,11 @@ internal static class DragonsFxHistoryProof
             ("Flik Skyshiv primary and secondary battlecry sub-spells", FlikSkyshivSubSpells),
             ("Sidequest TRIGGER keyword 1192 and parallel Sidequests", SidequestTriggerAndParallel),
             ("Deathwing Mad Aspect and Ramming Speed ATTACK sub-blocks", ForcedAttackSubBlocks),
+            ("Chaos Gazer TARGET metadata and Twin Tyrant snowball sub-spell", ChaosGazerAndTwinTyrant),
+            ("Murozond EffectIndex=1 continuous spell and single Intro sub-spell", MurozondContinuousSpell),
+            ("Sathrovarr missile, hand, deck and board copy sub-spells", SathrovarrSubSpells),
+            ("Kronx Dragonhoof Devastation sub-spells", KronxDevastationSubSpells),
+            ("Awaken! Invoke and BothSides whirlwind sub-spell", AwakenWhirlwindSubSpell),
             ("Ysera Dream Portal and Waxadred Candle shuffle histories", ShuffleAndCastWhenDrawn),
             ("Dwarven Sharpshooter STEADY_SHOT_CAN_TARGET tag changes", SharpshooterSteadyShotTag),
         })
@@ -198,12 +204,148 @@ internal static class DragonsFxHistoryProof
 
         p.UsedMana = 0;
         var left = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
-        Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
+        var right = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
         cursor = game.PowerHistory.Full.Count;
-        Play(game, "DRG_022", left); // Ramming Speed
+        Play(game, "DRG_022", left); // Ramming Speed -> attacks right (Data=0)
         slice = game.PowerHistory.Full.Skip(cursor).ToArray();
         Check(slice.OfType<PowerHistoryBlockStart>().Any(b => b.BlockType == BlockType.ATTACK),
             "Ramming Speed emits ATTACK sub-block");
+        Check(slice.OfType<PowerHistoryMetaData>().Any(m => m.Type == MetaDataType.EFFECT_SELECTION
+            && m.Data == 0 && m.Info != null && m.Info.Contains(left.Id)),
+            "Ramming Speed attacking right emits EFFECT_SELECTION Data=0");
+
+        p.UsedMana = 0;
+        cursor = game.PowerHistory.Full.Count;
+        Play(game, "DRG_022", right); // Ramming Speed -> attacks left (Data=1)
+        slice = game.PowerHistory.Full.Skip(cursor).ToArray();
+        Check(slice.OfType<PowerHistoryMetaData>().Any(m => m.Type == MetaDataType.EFFECT_SELECTION
+            && m.Data == 1 && m.Info != null && m.Info.Contains(right.Id)),
+            "Ramming Speed attacking left emits EFFECT_SELECTION Data=1");
+    }
+
+    private static void ChaosGazerAndTwinTyrant()
+    {
+        var game = Fixture(CardClass.WARLOCK);
+        var p = game.Player1;
+        foreach (var h in p.Opponent.HandZone.ToArray()) p.Opponent.SetasideZone.Add(p.Opponent.HandZone.Remove(h));
+        var oppCard = Entity.FromCard(p.Opponent, Cards.FromId("CS2_120"), zone: p.Opponent.HandZone);
+        p.Opponent.BaseMana = 5;
+
+        int cursor = game.PowerHistory.Full.Count;
+        var gazer = Play(game, "YOD_027");
+        var slice = game.PowerHistory.Full.Skip(cursor).ToArray();
+        Check(slice.OfType<PowerHistoryMetaData>().Any(m => m.Type == MetaDataType.TARGET
+            && m.Data == gazer.Id && m.Info != null && m.Info.Contains(oppCard.Id)),
+            "Chaos Gazer emits TARGET metadata pointing at the cursed opponent hand card");
+
+        p.UsedMana = 0;
+        var e1 = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
+        var e2 = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
+        cursor = game.PowerHistory.Full.Count;
+        var tyrant = Play(game, "DRG_213");
+        var subs = game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellStart>().ToArray();
+        Check(subs.Length == 1 && subs[0].SpellPrefabGuid.Contains("d5fad6e8b721b1c4981a52b26f546955")
+            && subs[0].Source == tyrant.Id && subs[0].Targets.Count == 2
+            && subs[0].Targets.Contains(e1.Id) && subs[0].Targets.Contains(e2.Id),
+            "Twin Tyrant emits ReuseFX_Missile_Ice_Snowball_Medium_Super targeting both enemy minions");
+    }
+
+    private static void MurozondContinuousSpell()
+    {
+        var game = Fixture(CardClass.PRIEST, CardClass.MAGE);
+        var p1 = game.Player1;
+        var p2 = game.Player2;
+        game.Process(EndTurnTask.Any(p1));
+        p2.BaseMana = 10;
+        p2.UsedMana = 0;
+        var c1 = Entity.FromCard(p2, Cards.FromId("CS2_231"), zone: p2.HandZone);
+        var c2 = Entity.FromCard(p2, Cards.FromId("CS2_120"), zone: p2.HandZone);
+        Check(game.Process(PlayCardTask.Any(p2, c1)), "opponent plays Wisp");
+        Check(game.Process(PlayCardTask.Any(p2, c2)), "opponent plays River Crocolisk");
+        game.Process(EndTurnTask.Any(p2));
+
+        p1.BaseMana = 10;
+        p1.UsedMana = 0;
+        int cursor = game.PowerHistory.Full.Count;
+        var murozond = Play(game, "DRG_090");
+        var slice = game.PowerHistory.Full.Skip(cursor).ToArray();
+        var powerStarts = slice.OfType<PowerHistoryBlockStart>()
+            .Where(b => b.BlockType == BlockType.POWER && b.Source == murozond.Id).ToArray();
+        Check(powerStarts.Length == 1 && powerStarts[0].EffectIndex == 1,
+            "Murozond POWER block sets EffectIndex=1 (YoggSaronSpell continuous mist)");
+        var introSubs = slice.OfType<PowerHistorySubSpellStart>()
+            .Where(s => s.SpellPrefabGuid.Contains("8538a641470e384488c40c657a5d99eb")).ToArray();
+        Check(introSubs.Length == 1 && introSubs[0].Source == murozond.Id,
+            "Murozond emits Murozond_YoggSaron_Intro_FX exactly once across 2 replayed cards, got " + introSubs.Length);
+    }
+
+    private static void SathrovarrSubSpells()
+    {
+        var game = Fixture(CardClass.WARLOCK);
+        var p = game.Player1;
+        var ally = (Minion)Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.BoardZone);
+
+        int cursor = game.PowerHistory.Full.Count;
+        var sath = Play(game, "DRG_402", ally);
+        var slice = game.PowerHistory.Full.Skip(cursor).ToArray();
+        var subs = slice.OfType<PowerHistorySubSpellStart>().ToArray();
+        Check(subs.Length == 4, "Sathrovarr emits 4 sub-spells (missile, hand, deck, board), got " + subs.Length);
+        Check(subs[0].SpellPrefabGuid.Contains("51cbf380097c75a47add6cf1c139b541")
+            && subs[0].Source == sath.Id && subs[0].Targets.SequenceEqual(new[] { ally.Id }),
+            "Sathrovarr sub-spell 0 is Initial_Missile_FX from Sathrovarr to ally");
+        Check(subs[1].SpellPrefabGuid.Contains("b70c4cf4d8055d84681117165357bb5e")
+            && subs[1].Source == ally.Id && subs[1].Targets.Count == 0,
+            "Sathrovarr sub-spell 1 is SpawnToHand from ally");
+        Check(subs[2].SpellPrefabGuid.Contains("7a6bb1b985a5fab438e3cc65be215cfa")
+            && subs[2].Source == ally.Id && subs[2].Targets.Count == 0,
+            "Sathrovarr sub-spell 2 is SpawnToDeck_FX from ally");
+        Check(subs[3].SpellPrefabGuid.Contains("9d08d8eb711ca2c4cbf78ff26e04446f")
+            && subs[3].Source == ally.Id && subs[3].Targets.Count == 0,
+            "Sathrovarr sub-spell 3 is OverrideSpawn from ally");
+        Check(slice.OfType<PowerHistorySubSpellEnd>().Count() == 4, "All 4 Sathrovarr sub-spells close");
+    }
+
+    private static void KronxDevastationSubSpells()
+    {
+        var expected = new[] {
+            ("DRG_099t1", new[] { "4addfbc638e7214418fb9487f6962363", "3a808d952a32c00498f36c041f42e798" }),
+            ("DRG_099t2", new[] { "c58125b61431f974aadff07ac2eada4d" }),
+            ("DRG_099t3", new[] { "e869d49a23d66e040925280509303402" }),
+            ("DRG_099t4", new[] { "805d3d771e0f834479d640f41c4290ae" }),
+        };
+        foreach (var (choiceId, guids) in expected)
+        {
+            var game = Fixture(CardClass.WARRIOR);
+            var p = game.Player1;
+            Play(game, "DRG_650");
+            p.UsedMana = 0;
+            Entity.FromCard(p, Cards.FromId("CS2_120"), zone: p.BoardZone);
+            Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
+            int cursor = game.PowerHistory.Full.Count;
+            Play(game, "DRG_099");
+            var pick = p.Choice.Choices.First(id => game.IdEntityDic[id].Card.Id == choiceId);
+            var view = game.GetPendingDecisions().Single();
+            Check(game.TryAnswer(new DecisionAnswer(view.Id, view.ControllerId, new[] { pick }), out var err),
+                "choose Kronx Devastation " + choiceId + ": " + err);
+            var subs = game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellStart>().ToArray();
+            foreach (var guid in guids)
+                Check(subs.Any(s => s.SpellPrefabGuid.Contains(guid)),
+                    "Kronx " + choiceId + " emits sub-spell containing " + guid);
+        }
+    }
+
+    private static void AwakenWhirlwindSubSpell()
+    {
+        var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 29).Append(Cards.FromId("DRG_650")).ToList();
+        var game = Fixture(CardClass.WARRIOR, p1Deck: deck);
+        var p = game.Player1;
+        Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone);
+        int cursor = game.PowerHistory.Full.Count;
+        Play(game, "DRG_249");
+        var subs = game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellStart>().ToArray();
+        Check(subs.Any(s => s.SpellPrefabGuid.Contains("f1722cde2625d9c4daa22eb757ed698d")
+            && s.Source == p.Hero.Id && s.Targets.Count == 0),
+            "Awaken! emits ReuseFX_AE_Physical_Whirlwind_Small_BothSides from friendly hero");
     }
 
     private static void ShuffleAndCastWhenDrawn()

@@ -102,7 +102,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var tokenCard = Cards.FromId(cardId);
             for (int i = 0; i < count && !controller.BoardZone.IsFull; i++)
             {
-                var minion = (Minion)Entity.FromCard(controller, tokenCard);
+                var minion = (Minion)Entity.FromCard(controller, tokenCard, new EntityData
+                {
+                    [GameTag.ZONE] = (int)Zone.PLAY,
+                    [GameTag.DISPLAYED_CREATOR] = source?.Id ?? controller.Hero.Id
+                });
                 Generic.SummonBlock(game, minion, -1, source);
             }
         }

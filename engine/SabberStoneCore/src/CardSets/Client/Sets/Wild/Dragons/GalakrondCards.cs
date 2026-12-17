@@ -99,13 +99,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                         new CustomTask(KronxResolve))
                 };
             });
-            Register(57689, "DRG_099t1", card => card.Power = new Power
-            {
-                PowerTask = ComplexTask.Create(
-                    new DamageTask(5, EntityType.OP_HERO),
-                    new HealTask(5, EntityType.HERO))
-            });
-            Register(57690, "DRG_099t2", card => DragonsModules.ConfigureSummonSpell(card, new SummonTask("DRG_099t2t")));
+            Register(57689, "DRG_099t1", card => card.Power = new Power { PowerTask = new CustomTask(KronxDecimation) });
+            Register(57690, "DRG_099t2", card => DragonsModules.ConfigureSummonSpell(card, new CustomTask(KronxReanimation)));
             Register(57691, "DRG_099t2t");
             Register(57693, "DRG_099t3", card => card.Power = new Power { PowerTask = new CustomTask(KronxDomination) });
             Register(57719, "DRG_099t3e", card => DragonsModules.ConfigureEnchant(card, false, Effects.AttackHealth_N(2)));
@@ -216,11 +211,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             switch (chosen.Card.Id)
             {
                 case "DRG_099t1":
-                    new DamageTask(5, EntityType.OP_HERO).Process(game, c, source, null);
-                    new HealTask(5, EntityType.HERO).Process(game, c, source, null);
+                    KronxDecimation(game, c, source, null, stack);
                     break;
                 case "DRG_099t2":
-                    DragonsModules.SummonMinion(game, c, source, "DRG_099t2t", 1);
+                    KronxReanimation(game, c, source, null, stack);
                     break;
                 case "DRG_099t3":
                     KronxDomination(game, c, source, null, stack);
@@ -231,12 +225,32 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             }
         }
 
+        private static void KronxDecimation(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            using (DragonsModules.SubSpell(game, source.Id, c.Opponent.Hero.Id,
+                "Decimation_Primary_Slash_FX:4addfbc638e7214418fb9487f6962363"))
+                new DamageTask(5, EntityType.OP_HERO).Process(game, c, source, null);
+            using (DragonsModules.SubSpell(game, c.Opponent.Hero.Id, c.Hero.Id,
+                "Decimation_Secondary_Heal_FX:3a808d952a32c00498f36c041f42e798"))
+                new HealTask(5, EntityType.HERO).Process(game, c, source, null);
+        }
+
+        private static void KronxReanimation(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            using (DragonsModules.SubSpell(game, source.Id, new List<int>(),
+                "Reanimation_OverrideSpawn_FX:c58125b61431f974aadff07ac2eada4d"))
+                DragonsModules.SummonMinion(game, c, source, "DRG_099t2t", 1);
+        }
+
         private static void KronxDomination(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             var buff = Cards.FromId("DRG_099t3e");
-            foreach (var minion in c.BoardZone.Interactable)
+            var minions = c.BoardZone.Interactable.Where(m => m != source && !m.IsDead).ToArray();
+            var fxTargets = minions.Length > 0 ? minions.Select(m => m.Id).ToList() : new List<int> { source.Id };
+            using (DragonsModules.SubSpell(game, source.Id, fxTargets,
+                "Domination_FX:e869d49a23d66e040925280509303402"))
             {
-                if (minion != source && !minion.IsDead)
+                foreach (var minion in minions)
                     Generic.AddEnchantmentBlock(game, buff, source as IPlayable ?? c.Hero, minion);
             }
         }
@@ -246,8 +260,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var targets = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
                 .Where(m => m != source && !m.IsDead)
                 .ToArray();
-            foreach (var minion in targets)
-                Generic.DamageCharFunc(source as IPlayable ?? c.Hero, minion, 5, false);
+            if (targets.Length == 0)
+            {
+                using (DragonsModules.SubSpell(game, source.Id, source.Id,
+                    "Annihilation_AE_NoTargets_FX:2f5c2eae5132d0341bca62d0252b2257")) { }
+                return;
+            }
+            using (DragonsModules.SubSpell(game, source.Id, targets.Select(m => m.Id).ToList(),
+                "Annihilation_AE_FX:805d3d771e0f834479d640f41c4290ae"))
+            {
+                foreach (var minion in targets)
+                    Generic.DamageCharFunc(source as IPlayable ?? c.Hero, minion, 5, false);
+            }
         }
     }
 }
