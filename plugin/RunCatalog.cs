@@ -40,34 +40,54 @@ internal static class RunCatalog
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;
         var assembly = Assembly.GetExecutingAssembly();
-        var definitions = new List<RunDefinition>();
-        var saveKeys = new HashSet<int>();
-        var scenarios = new HashSet<int>();
-        foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal))
-        {
-            using (Stream stream = assembly.GetManifestResourceStream(name))
-            using (var reader = new StreamReader(stream))
+        // Parsed lazily, one resource at a time, so a resource is checked against the ones before it as it is read.
+        IReadOnlyList<RunDefinition> definitions = CheckDefinitions(assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal)
+            .Select(name =>
             {
-                RunDefinition definition = RunDefinition.Parse(reader.ReadToEnd());
-                if (definition.ResourceName != name) throw new InvalidDataException(name + " holds " + definition.ResourceName);
-                if (definitions.Any(d => d.Id == definition.Id || d.Client.Adventure == definition.Client.Adventure))
-                    throw new InvalidDataException(name + ": duplicate adventure or run id.");
-                foreach (int scenario in definition.Scenarios())
-                    if (!scenarios.Add(scenario))
-                        throw new InvalidDataException(name + ": scenario " + scenario + " belongs to two run modes");
-                if (definition.BonusChallenge != null && !scenarios.Add(definition.BonusChallenge.Scenario))
-                    throw new InvalidDataException(name + ": bonus scenario " + definition.BonusChallenge.Scenario + " belongs to two run modes");
-                foreach (int key in new[] { definition.Client.ServerKey, definition.Client.ClientKey })
-                    if (!saveKeys.Add(key)) throw new InvalidDataException(name + ": duplicate run save key " + key);
-                definitions.Add(definition);
-            }
-        }
+                using (Stream stream = assembly.GetManifestResourceStream(name))
+                using (var reader = new StreamReader(stream))
+                    return (name, RunDefinition.Parse(reader.ReadToEnd()));
+            }));
         // The reward table loads with the definitions it pays (#27): every shipped round has a row, and no row — paid under
         // any pace a save can carry — exceeds the receipt amount cap a paid receipt must fit (LocalProfile's validation).
         RunRewardTable rewards = RunRewardTable.Rewards();
         rewards.CheckPayoutBounds(GrindTiers.All, LocalProfile.MaximumRunRewardAmount);
         foreach (RunDefinition definition in definitions)
             rewards.CheckCoverage(definition.Rounds.Count);
+        return definitions;
+    }
+
+    // The checks between a catalog's definitions, apart from where they are read (Load: the embedded resources; the suites:
+    // definitions of their own). Each resource must hold the definition it is named for, and no two definitions may share
+    // a run id, an adventure, a scenario (chapters and bonus mission included), a save key or a client wing: the client asks
+    // about wings one at a time (OwnsWing, IsWingEventActive), so a shared wing would answer for both adventures. The main
+    // wing, the extra wings and the bonus mission's wing all count; a definition's bonus wing may be one of its own wings
+    // (Monster Hunt's bonus mission is on 1650, one of its extra wings).
+    internal static IReadOnlyList<RunDefinition> CheckDefinitions(IEnumerable<(string Name, RunDefinition Definition)> entries)
+    {
+        var definitions = new List<RunDefinition>();
+        var saveKeys = new HashSet<int>();
+        var scenarios = new HashSet<int>();
+        var wings = new HashSet<int>();
+        foreach ((string name, RunDefinition definition) in entries)
+        {
+            if (definition.ResourceName != name) throw new InvalidDataException(name + " holds " + definition.ResourceName);
+            if (definitions.Any(d => d.Id == definition.Id || d.Client.Adventure == definition.Client.Adventure))
+                throw new InvalidDataException(name + ": duplicate adventure or run id.");
+            foreach (int scenario in definition.Scenarios())
+                if (!scenarios.Add(scenario))
+                    throw new InvalidDataException(name + ": scenario " + scenario + " belongs to two run modes");
+            if (definition.BonusChallenge != null && !scenarios.Add(definition.BonusChallenge.Scenario))
+                throw new InvalidDataException(name + ": bonus scenario " + definition.BonusChallenge.Scenario + " belongs to two run modes");
+            foreach (int key in new[] { definition.Client.ServerKey, definition.Client.ClientKey })
+                if (!saveKeys.Add(key)) throw new InvalidDataException(name + ": duplicate run save key " + key);
+            IEnumerable<int> own = definition.Client.AllWings();
+            if (definition.BonusChallenge != null) own = own.Append(definition.BonusChallenge.Wing);
+            foreach (int wing in own.Distinct())
+                if (!wings.Add(wing)) throw new InvalidDataException(name + ": wing " + wing + " belongs to two run modes");
+            definitions.Add(definition);
+        }
         return definitions;
     }
 }
