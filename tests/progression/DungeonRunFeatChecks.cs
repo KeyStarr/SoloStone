@@ -197,7 +197,7 @@ internal static class DungeonRunFeatChecks
                 "Only the paused run mode reads as paused.");
             action();
         }
-        finally { RunCatalog.TestOverride = null; }
+        finally { RunCatalog.TestOverride = shipped; }
     }
 
     // A paused Dungeon Run is hidden and inert: no backfill, no feats, counts, notices or claims, and its rows stay in the

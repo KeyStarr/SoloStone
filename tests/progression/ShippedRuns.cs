@@ -11,6 +11,15 @@ internal static class ShippedRuns
 
     internal static RunDefinition Enabled(RunDefinition definition) => Switched(definition, true);
 
+    // The whole shipped catalog (as RunCatalog loads it, with its cross-definition checks) with every adventure switched on.
+    internal static IReadOnlyList<RunDefinition> EnabledCatalog()
+    {
+        var current = RunCatalog.TestOverride;
+        RunCatalog.TestOverride = null;
+        try { return RunCatalog.All.Select(definition => Switched(definition, true)).ToList(); }
+        finally { RunCatalog.TestOverride = current; }
+    }
+
     internal static RunDefinition Paused(RunDefinition definition) => Switched(definition, false);
 
     // Re-reads the definition's own embedded file and overrides only the switch.

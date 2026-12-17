@@ -206,7 +206,7 @@ internal static class RunProfileChecks
             Check(Refused(24) && Refused(43) && !Refused(1, 2) && !Refused(0) && !Refused(9821, 9822),
                 "with both adventures paused their keys are refused and other keys are not");
         }
-        finally { RunCatalog.TestOverride = null; }
+        finally { RunCatalog.TestOverride = shipped; }
         Check(!Refused(24) && !Refused(43) && RunCatalog.ForSaveKey(24) == dungeon, "the shipped catalog is restored after the test override");
     }
 
@@ -355,7 +355,7 @@ internal static class RunProfileChecks
                 RunCatalog.TestOverride = catalog;
                 return RunCatalog.UsesChooser(RunCatalog.All.Where(definition => definition.Enabled));
             }
-            finally { RunCatalog.TestOverride = null; }
+            finally { RunCatalog.TestOverride = shipped; }
         }
         Check(OpensChooser(dungeon, hunt), "both adventures visible open the chooser");
         Check(OpensChooser(Paused(dungeon), hunt), "Dungeon Run paused still opens the chooser for Monster Hunt's bonus challenge");
@@ -373,6 +373,16 @@ internal static class RunProfileChecks
     internal static void Run(string root)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
+        // Review #534 item 9: every check below runs on the shipped catalog with each adventure switched on, so a maintainer
+        // pausing a shipped adventure ("enabled": false) leaves this suite green. Checks that pause one restore this catalog.
+        var authored = RunCatalog.TestOverride;
+        RunCatalog.TestOverride = ShippedRuns.EnabledCatalog();
+        try { RunAll(root); }
+        finally { RunCatalog.TestOverride = authored; }
+    }
+
+    private static void RunAll(string root)
+    {
         RunDefinition definition = RunDefinition.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "runs", "complete-run.json")));
         var engine = new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled));
         string dir = Path.Combine(root, "runs"); Directory.CreateDirectory(dir);
