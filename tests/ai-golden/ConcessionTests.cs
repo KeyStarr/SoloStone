@@ -502,11 +502,20 @@ public static class ConcessionTests
 
         SetHealth(human.Hero, 3);
         Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human should survive one Cursed! hit at three health");
+        // A non-draw hand entry after bot cast Curse of Rafaam (e.g. Deja Vu + transfer back) can add a second Cursed!
+        var extraCopy = Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "second possible Cursed! copy should threaten 4 damage at 3 HP");
+        human.SetasideZone.Add(human.HandZone.Remove(extraCopy));
+        SetHealth(human.Hero, 5);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human should survive two possible Cursed! hits at five health");
         EmptyDeck(human);
-        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "curse and fatigue damage should combine");
-        Check(Generic.DiscardBlock(human, cursed) && NpcConcession.ProvesPublicBoardLethal(game, 2),
-            "public discard should resolve the curse");
-        // Non-draw hand entry after discarding Cursed! (e.g. Soulwarden) can recover the curse.
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "two possible curses and fatigue damage should combine");
+        SetHealth(human.Hero, 3);
+        Check(Generic.DiscardBlock(human, cursed) && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "discarding one curse leaves the possible extra copy + fatigue threatening 3 HP");
+        SetHealth(human.Hero, 4);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "4 HP survives one remaining possible curse + 1 fatigue");
+        // Another non-draw hand entry after discarding Cursed! (e.g. Soulwarden) can recover the discarded curse.
         Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
             "discard recovery hand entry should re-arm public curse guard");
@@ -553,13 +562,33 @@ public static class ConcessionTests
             var tilt = Blowout();
             foreach (var g in new[] { lethal, tilt })
             {
+                while (g.Player2.HandZone.Count > 1)
+                    g.Player2.SetasideZone.Add(g.Player2.HandZone.Remove(0));
                 var card = Entity.FromCard(g.Player2, Cards.FromId("JAIL_398"), zone: g.Player2.HandZone);
+                Check(g == lethal ? NpcConcession.ProvesPublicBoardLethal(g, 2) : NpcConcession.IsTiltBlowout(g, 2),
+                    "unmarked bot hand card within hand cap should still qualify before marking");
                 if (burning) HandTimelineRules.Ignite(g.Player2.Hero, card);
                 else TemporaryRules.Make(card);
             }
             Check(!NpcConcession.ProvesPublicBoardLethal(lethal, 2) && !NpcConcession.IsTiltBlowout(tilt, 2),
                 (burning ? "burning" : "temporary") + " bot hand card must block concession before turn-end discard");
         }
+    }
+
+    public static void TestControllerResurrectionGrantBlocksAllProofs()
+    {
+        var lethal = Dead();
+        var exhausted = Exhausted();
+        var tilt = Blowout();
+        Check(NpcConcession.ProvesPublicBoardLethal(lethal, 2) && NpcConcession.ProvesExhaustedLoss(exhausted, 2)
+            && NpcConcession.IsTiltBlowout(tilt, 2), "resurrection control fixtures should qualify");
+        foreach (var g in new[] { lethal, exhausted, tilt })
+        {
+            var grant = Enchantment.GetInstance(g.Player2, g.Player2.Hero, g.Player2, Cards.FromId("TIME_618e"));
+            Check(g.Player2.AppliedEnchantments.Contains(grant), "Husk resurrection grant missing");
+        }
+        Check(!NpcConcession.ProvesPublicBoardLethal(lethal, 2) && !NpcConcession.ProvesExhaustedLoss(exhausted, 2)
+            && !NpcConcession.IsTiltBlowout(tilt, 2), "Husk TIME_618e resurrection grant must block all three proofs");
     }
 
     public static void TestRebornTauntRejectsKhadgarColossalAndEntrySetters()

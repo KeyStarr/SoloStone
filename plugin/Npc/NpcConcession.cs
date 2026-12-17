@@ -334,7 +334,10 @@ public static class NpcConcession
             if (fact is SpellCastFact cast && cast.DefinitionKnown)
             {
                 if (cast.ControllerId == bot.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                {
                     unresolved++;
+                    possibleCopy = true;
+                }
                 else if (cast.DbfId == cursed || cast.ControllerId == human.Id
                     && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
                     possibleCopy = true;
@@ -401,10 +404,10 @@ public static class NpcConcession
         || !minion.IsSilenced && (minion.Card.Id == "TID_712" || minion.Card.Id == "JAIL_443");
 
     private static bool HasUnsafeSideEffects(Controller player) =>
-        HasUnsafeEntityEffects(player, true) || HasUnsafeEntityEffects(player.Hero, true)
-        // The engine delivers these saved cards outside the enchantments' own powers.
-        || player.AppliedEnchantments?.Any(e => e.Card.Id == "TIME_EVENT_998e1" || e.Card.Id == "TIME_706e3"
-            || e.Card.Id == "JAIL_509e" && e[GameTag.TAG_SCRIPT_DATA_NUM_2] > 0) == true
+        // Persistent controller enchantments carry rest-of-game rules (resurrection, scheduled returns, entry setters)
+        // often outside their Card.Power; only an empty JAIL_509e draw backlog is inert.
+        player.AppliedEnchantments?.Any(e => e.Card.Id != "JAIL_509e" || e[GameTag.TAG_SCRIPT_DATA_NUM_2] > 0) == true
+        || HasUnsafeEntityEffects(player, true) || HasUnsafeEntityEffects(player.Hero, true)
         || player.SecondaryHeroPower != null
         || player.Hero.HeroPower != null && HasUnsafeEntityEffects(player.Hero.HeroPower, true);
 
