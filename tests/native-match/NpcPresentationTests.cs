@@ -175,6 +175,14 @@ internal static class NpcPresentationTests
             using (var bytes = new MemoryStream()) ui.Last().Serialize(bytes);
         }
         Check(NpcCatalog.All.SelectMany(p => p.Personality.Emotes.Rules).All(r => values.ContainsKey(r.Emote)), "profile has unmapped emote");
+        // #575: the NPC's own Sorry sends through the pinned mapping once the player unlocked the emote.
+        match.Game.Player2[SabberStoneCore.Actions.NativeTailRules.SorryEnabled] = 1;
+        match.NativeNpcSorrySupported = () => true;
+        Check(match.SendNpcPresentation(new NpcPresentationEvent(2, "Sorry")) && ui.Last().Emote == (int)EmoteType.SORRY,
+            "NPC Sorry packet mapping");
+        match.NativeNpcSorrySupported = null;
+        Check(!match.SendNpcPresentation(new NpcPresentationEvent(2, "Sorry")) && ui.Last().Emote == (int)EmoteType.SORRY,
+            "locked Sorry never sends");
         int count = ui.Count;
         Check(!match.SendNpcPresentation(new NpcPresentationEvent(2, "invalid")) && ui.Count == count, "invalid emote sent");
         Console.WriteLine("PASS pinned emote values " + string.Join(",", values.Select(p => p.Key + "=" + p.Value)));

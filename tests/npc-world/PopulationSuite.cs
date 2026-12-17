@@ -101,7 +101,7 @@ internal static class PopulationSuite
             Program.Require(!a.Warm || !a.Emotes.Rules.Any(r => r.Mock || r.Emote == "Threaten"), "warm archetype never mocks or Threatens: " + a.Id);
             Program.Require(a.Emotes.Rules.Where(r => r.Mock).All(r => r.Trigger == NpcReaction.HumanMisplay || r.Trigger == NpcReaction.HumanBigTurn),
                 "mocks answer public human play only: " + a.Id);
-            Program.Require(a.Emotes.Rules.All(r => PersonalityCatalog.BotEmotes.Contains(r.Emote)), "native bot emotes only: " + a.Id);
+            Program.Require(a.Emotes.Rules.All(r => PersonalityCatalog.BotEmotes.Contains(r.Emote) || r.Emote == "Sorry"), "native bot emotes only: " + a.Id);
             Program.Require(a.Emotes.Budget >= 1 && a.Emotes.Budget <= 6, "emote budget 1-6: " + a.Id);
             Program.Require(a.BandWeights.Count == 6 && a.BandWeights.Any(w => w > 0), "band weights: " + a.Id);
         }
@@ -126,8 +126,35 @@ internal static class PopulationSuite
         foreach (string bad in new[] { "[1,1,1,1,1,\"x\"]", "[1,1,1,1,1,null]", "[1,1,1,1,1,true]", "[1,1,1,1,1,-1]", "[1,1,1]" })
             RequireThrows(() => PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Wow\",\"chance\":1}")
                 .Replace("\"warm\":false", "\"warm\":false,\"bandWeights\":" + bad)), "bad bandWeights " + bad + " is InvalidDataException");
-        RequireThrows(() => PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Sorry\",\"chance\":1}")),
+        RequireThrows(() => PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Chicken\",\"chance\":1}")),
             "unqualified bot emote fails to load");
+        // #575: Sorry is a qualified bot emote; replyCap/replyGapSeconds parse with bounded defaults.
+        var sorryLoaded = PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"ReplyToHumanEmote\",\"emote\":\"Sorry\",\"chance\":1,\"humanEmote\":\"Sorry\"}"));
+        Program.Require(sorryLoaded.Archetypes[0].Emotes.Rules.Single().Emote == "Sorry", "Sorry reply rule loads");
+        var replyDefaults = PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Greetings\",\"chance\":1}")).Archetypes[0].Emotes;
+        Program.Require(replyDefaults.ReplyCap == 0, "no reply rules defaults replyCap to 0");
+        Program.Require(replyDefaults.ReplyGapMilliseconds == 2500, "replyGapSeconds defaults to 2.5 s");
+        var withReplies = PersonalityCatalog.Parse(OneArchetype("false",
+            "{\"trigger\":\"MatchStart\",\"emote\":\"Greetings\",\"chance\":1},{\"trigger\":\"ReplyToHumanEmote\",\"emote\":\"Thanks\",\"chance\":1,\"humanEmote\":\"WellPlayed\"}")).Archetypes[0].Emotes;
+        Program.Require(withReplies.ReplyCap == 4, "reply rules default replyCap to 4");
+        RequireThrows(() => PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Greetings\",\"chance\":1}")
+            .Replace("\"gapSeconds\":10", "\"gapSeconds\":10,\"replyCap\":9")), "replyCap out of range fails to load");
+        // Every non-silent archetype answers all seven human emotes; silent stays at replyCap 0 with no reply rules.
+        foreach (var a in catalog.Archetypes)
+        {
+            var replyRules = a.Emotes.Rules.Where(r => r.Trigger == NpcReaction.ReplyToHumanEmote).ToList();
+            if (a.Id == "silent")
+                Program.Require(a.Emotes.ReplyCap == 0 && replyRules.Count == 0, "silent never replies: " + a.Id);
+            else
+                Program.Require(PersonalityCatalog.HumanEmotes.All(h => replyRules.Any(r => r.HumanEmote == h)),
+                    "archetype answers every human emote: " + a.Id);
+            Program.Require(replyRules.All(r => r.MaxUses >= 1 && r.MaxUses <= 2), "reply rules use maxUses 1-2: " + a.Id);
+        }
+        var expectedCaps = new Dictionary<string, int> { { "pro", 3 }, { "professor", 3 }, { "grinder", 3 }, { "speedster", 3 },
+            { "veteran", 4 }, { "friendly", 4 }, { "gambler", 5 }, { "showboat", 5 }, { "chaotic", 5 }, { "silent", 0 } };
+        foreach (var a in catalog.Archetypes)
+            Program.Require(a.Emotes.ReplyCap == expectedCaps[a.Id] && a.Emotes.ReplyGapMilliseconds >= 1500
+                && a.Emotes.ReplyGapMilliseconds <= 2500, "reply cap/gap per archetype: " + a.Id);
         RequireThrows(() => PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"MatchStart\",\"emote\":\"Wow\",\"chance\":1,\"mock\":true}")),
             "mock outside public human-play triggers fails to load");
         Program.Require(PersonalityCatalog.Parse(OneArchetype("false", "{\"trigger\":\"HumanMisplay\",\"emote\":\"Oops\",\"chance\":1,\"mock\":true}"))
