@@ -50,7 +50,7 @@ public static class NpcConcession
 #if ENGINE_SOURCE
         var bot = CurrentBot(game, botPlayerId, maxNodes);
         if (bot == null || bot.SecretZone.OccupiedSecretSlots != 0 || bot.BoardZone.SlotCount != 0
-            || bot.Hero.Weapon != null || bot.HandZone.Count > 2
+            || bot.Hero.Weapon != null || bot.HandZone.Count > 2 || HasPendingBotHandDiscard(bot)
             || HasStealth(bot.Hero) || bot.Hero.IsImmune || HasDivineShield(bot.Hero)
             || bot.Hero[GameTag.HEALTH_MINIMUM] > 0 || bot.Hero[GameTag.CANT_BE_ATTACKED] != 0
             || HasIncomingDamageModifier(bot.Hero) || HasUnsafeSideEffects(bot)) return false;
@@ -96,7 +96,7 @@ public static class NpcConcession
         if (bot == null) return false;
         var human = bot == game.Player1 ? game.Player2 : game.Player1;
         if (bot.SecretZone.OccupiedSecretSlots != 0 || human.SecretZone.OccupiedSecretSlots != 0
-            || HasPossibleDrawHazards(human)) return false;
+            || HasPossibleDrawHazards(human) || HasPendingBotHandDiscard(bot)) return false;
         long curseDamage = PossibleCurseDamage(bot, human);
         long fatigueDamage = human.DeckZone.Count == 0 ? (long)human.Hero.Fatigue + 1 : 0;
         if (!human.Hero.IsImmune && (curseDamage > 0 || fatigueDamage > 0)
@@ -292,9 +292,14 @@ public static class NpcConcession
         return bot;
     }
 
+    private static bool HasPendingBotHandDiscard(Controller bot) => bot.HandZone.Any(card =>
+        TemporaryRules.IsTemporary(card) || HandTimelineRules.IsBurning(card));
+
     private static bool HasPossibleDrawHazards(Controller human)
     {
         if (human.DeckZone.Count == 0) return false;
+        // Overdrawing an unknown card from a nonempty deck can burn IMPFERNAL! (3 damage to all characters).
+        if (human.HandZone.IsFull) return true;
         // The fair history projection retains deck destinations and zone entries without hidden identities.
         // Ignore pre-turn setup/Start-of-Game shuffles (e.g. Chainbreaker Hogger); treat any in-game
         // insertion into the human deck as unresolved while cards remain. Records avoids initializing the query index.
@@ -320,16 +325,19 @@ public static class NpcConcession
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
         // A completed cast may have filled a hand slot. Public plays and discards resolve that possibility,
-        // while any later non-draw hand entry after a discard (e.g. Soulwarden) or after the bot plays/casts
-        // Cursed! (e.g. Lorewalker Cho) could add Cursed! to the human hand.
+        // while any later non-draw hand entry after a discard (e.g. Soulwarden), a bot-played Cursed!
+        // (e.g. Lorewalker Cho), or a human-cast Curse of Rafaam (e.g. Togwaggle) could add Cursed! to human hand.
         int unresolved = 0;
         bool possibleCopy = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
-            if (fact is SpellCastFact cast && cast.ControllerId == bot.Id && cast.DefinitionKnown)
+            if (fact is SpellCastFact cast && cast.DefinitionKnown)
             {
-                if (cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam) unresolved++;
-                else if (cast.DbfId == cursed) possibleCopy = true;
+                if (cast.ControllerId == bot.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                    unresolved++;
+                else if (cast.DbfId == cursed || cast.ControllerId == human.Id
+                    && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                    possibleCopy = true;
             }
             else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
             {

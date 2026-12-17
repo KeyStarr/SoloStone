@@ -520,6 +520,46 @@ public static class ConcessionTests
         Entity.FromCard(choGame.Player1, Cards.FromId("CS2_182"), zone: choGame.Player1.HandZone);
         Check(!NpcConcession.ProvesPublicBoardLethal(choGame, 2),
             "bot-played Cursed! followed by human hand entry should guard Cho copies");
+
+        // Human casting Curse of Rafaam then receiving a hand transfer (e.g. Togwaggle) can put Cursed! back in human hand.
+        var togGame = Dead();
+        SetHealth(togGame.Player1.Hero, 2);
+        togGame.CurrentPlayer = togGame.Player1;
+        togGame.Player1.BaseMana = 10;
+        var humanRafaam = Entity.FromCard(togGame.Player1, Cards.FromId("LOE_007"), zone: togGame.Player1.HandZone);
+        Check(togGame.Process(PlayCardTask.Spell(togGame.Player1, humanRafaam)), "human Curse of Rafaam cast failed");
+        togGame.CurrentPlayer = togGame.Player2;
+        Check(NpcConcession.ProvesPublicBoardLethal(togGame, 2), "human casting Curse of Rafaam alone should not block lethal");
+        Entity.FromCard(togGame.Player1, Cards.FromId("CS2_182"), zone: togGame.Player1.HandZone);
+        Check(!NpcConcession.ProvesPublicBoardLethal(togGame, 2),
+            "hand entry after human Curse of Rafaam should guard transfer-back");
+    }
+
+    public static void TestFullHumanHandOverdrawAndPendingBotHandDiscards()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        while (!human.HandZone.IsFull)
+            Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
+        Check(human.HandZone.IsFull && human.DeckZone.Count > 0 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "full human hand overdraw could burn IMPFERNAL! and must block lethal");
+        EmptyDeck(human);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "full human hand with empty deck cannot overdraw");
+
+        foreach (bool burning in new[] { false, true })
+        {
+            var lethal = Dead();
+            var tilt = Blowout();
+            foreach (var g in new[] { lethal, tilt })
+            {
+                var card = Entity.FromCard(g.Player2, Cards.FromId("JAIL_398"), zone: g.Player2.HandZone);
+                if (burning) HandTimelineRules.Ignite(g.Player2.Hero, card);
+                else TemporaryRules.Make(card);
+            }
+            Check(!NpcConcession.ProvesPublicBoardLethal(lethal, 2) && !NpcConcession.IsTiltBlowout(tilt, 2),
+                (burning ? "burning" : "temporary") + " bot hand card must block concession before turn-end discard");
+        }
     }
 
     public static void TestRebornTauntRejectsKhadgarColossalAndEntrySetters()
