@@ -199,6 +199,17 @@ public sealed class RunDefinition
             && Chapters.Any(c => c.Id == saved.ChapterId) ? RunTarget.DungeonCrawl : RunTarget.ChapterBook;
     }
 
+    // The client's own step into the selected adventure (AdventureConfig.ChangeSubSceneToSelectedAdventure, which the
+    // Adventure Chooser takes) picks a subscene from client data and never reads the save. Null: that subscene is where
+    // Entry goes (a chapter book, the bonus challenge, an ordinary crawl, a mode this definition does not own). Otherwise
+    // SoloStone goes itself: DungeonCrawl for a chapter run on display, None for an adventure that cannot be opened.
+    internal RunTarget? ClientEntryOverride(int selectedMode, bool bonusChallengeMode, RunState saved)
+    {
+        if (!Enabled) return RunTarget.None;
+        if (bonusChallengeMode ? BonusChallenge == null : selectedMode != Client.Mode) return null;
+        return Chapters.Count > 0 && Entry(saved, bonusChallengeMode) == RunTarget.DungeonCrawl ? RunTarget.DungeonCrawl : (RunTarget?)null;
+    }
+
     internal bool CanPlay(int scenario, RunState saved, IReadOnlyCollection<string> cleared)
     {
         if (!Enabled) return false;

@@ -48,6 +48,7 @@ internal static class Program
         BossWeights();
         MonsterHuntFrameworkRules();
         ChapterRouting(shipped);
+        ChooserRouting(shipped);
         ParserRejects();
         Console.WriteLine("PASS runs (" + checks + " checks)");
         return 0;
@@ -1070,6 +1071,47 @@ internal static class Program
         Throws<InvalidDataException>(() => RunDefinition.Parse(json.Replace("\"first\", \"scenario\": 9801", "\"first\", \"scenario\": 9803")),
             "a book cannot orphan its default mission");
         Throws<InvalidDataException>(() => RunDefinition.Parse(json.Replace("\"enabled\": true", "\"enabled\": 1")), "non-boolean switch");
+    }
+
+    // Review #534: the Adventure Chooser enters through the client's own step (ChangeSubSceneToSelectedAdventure), which
+    // must go where Entry goes. Null leaves the step to the client; the plugin's prefix acts on any other answer.
+    private static void ChooserRouting(List<RunDefinition> shipped)
+    {
+        string json = Read("fixtures", "chapter-test-v1.json");
+        var book = RunDefinition.Parse(json);
+        int mode = book.Client.Mode;
+        Check(book.ClientEntryOverride(mode, false, null) == null, "chooser: a book without a run opens on the client's chapter list");
+        var engine = new RunEngine(RunAdmission.Evaluate(book, Playable, Labelled));
+        var active = engine.Start("MAGE", "HERO_08", 17, chapterId: "second").Clone();
+        Check(book.Entry(active) == RunTarget.DungeonCrawl && book.ClientEntryOverride(mode, false, active) == RunTarget.DungeonCrawl,
+            "chooser: a book with chapter two under way opens on the run, as Entry does");
+        Check(book.ClientEntryOverride(mode + 1, false, active) == null && book.ClientEntryOverride(mode, true, active) == null,
+            "chooser: a mode the book does not own stays the client's");
+        var unseen = active.Clone();
+        unseen.Status = RunStatus.Lost;
+        unseen.RunEndSeen = false;
+        Check(book.ClientEntryOverride(mode, false, unseen) == RunTarget.DungeonCrawl, "chooser: an unseen end banner opens on its run");
+        var seen = unseen.Clone();
+        seen.RunEndSeen = true;
+        Check(book.ClientEntryOverride(mode, false, seen) == null, "chooser: a seen end banner leaves the chapter list");
+        var retired = active.Clone();
+        engine.Retire(retired);
+        Check(book.ClientEntryOverride(mode, false, retired) == null, "chooser: a retired run leaves the chapter list");
+        var foreign = active.Clone();
+        foreign.Definition = "loot";
+        Check(book.ClientEntryOverride(mode, false, foreign) == null, "chooser: another adventure's run never opens this book's crawl");
+        var off = RunDefinition.Parse(json.Replace("\"enabled\": true", "\"enabled\": false"));
+        Check(off.ClientEntryOverride(mode, false, null) == RunTarget.None && off.ClientEntryOverride(mode, false, active) == RunTarget.None
+            && off.ClientEntryOverride(mode, true, null) == RunTarget.None, "chooser: a paused adventure cannot be entered");
+        // Shipped crawls (Dungeon Run, Monster Hunt and its bonus challenge) keep the client's own step; a paused one is refused.
+        Check(shipped.Any(d => d.BonusChallenge != null && d.Chapters.Count == 0)
+            && shipped.Where(d => d.Chapters.Count == 0).All(d => d.ClientEntryOverride(d.Client.Mode, false, null) == (d.Enabled ? (RunTarget?)null : RunTarget.None)
+                && d.ClientEntryOverride(d.Client.Mode, true, null) == (d.Enabled ? (RunTarget?)null : RunTarget.None)),
+            "chooser: ordinary crawls and the bonus challenge keep the client's own step");
+        // The client may still show the book; the mission checks refuse every chapter but the run's own.
+        Check(book.CanPlay(9802, active, new[] { "first" }) && !book.CanPlay(9801, active, new[] { "first" })
+            && !book.CanPlay(9801, unseen, new[] { "first" }) && !book.CanPlay(9802, unseen, new[] { "first" }),
+            "chooser: a chapter other than the run's own cannot start while the run is on display");
     }
 
     private static void ParserRejects()

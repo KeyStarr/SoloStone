@@ -269,6 +269,23 @@ internal static class PluginSourcePins
             || awake.IndexOf("RunTarget.ChapterBook", StringComparison.Ordinal) < reset
             || !awake.Contains("__instance.ChangeSubSceneToSelectedAdventure()", StringComparison.Ordinal))
             failures.Add("Solo Adventures: resolve re-entry from the profile and reset the subscene before opening a chapter book");
+        // Review #534: the Adventure Chooser enters through the client's own step into the selected adventure, which never
+        // reads the save. Its prefix routes by the tested RunDefinition.ClientEntryOverride: the crawl for a chapter run on
+        // display, the Modes screen for an adventure that cannot be opened, and the client's own step otherwise.
+        string choose = Body(runs, "private static bool ChooseSelectedAdventure(");
+        int chooseVisible = choose.IndexOf("IsVisible(definition)", StringComparison.Ordinal);
+        int chooseRoute = choose.IndexOf("definition.ClientEntryOverride((int)mode, mode == AdventureModeDbId.BONUS_CHALLENGE, LocalLadder.Profile?.RunOf(definition))", StringComparison.Ordinal);
+        int chooseClient = choose.IndexOf("if (target == null) return true;", StringComparison.Ordinal);
+        if (!runs.Contains("harmony.Patch(AccessTools.Method(typeof(AdventureConfig), \"ChangeSubSceneToSelectedAdventure\"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ChooseSelectedAdventure)));", StringComparison.Ordinal)
+            || !choose.Contains("if (!Enabled || choosingAdventure) return true;", StringComparison.Ordinal)
+            || !choose.Contains("RunCatalog.ForAdventure((int)__instance.GetSelectedAdventure())", StringComparison.Ordinal)
+            || chooseVisible < 0 || chooseRoute < chooseVisible || chooseClient < chooseRoute
+            || !choose.Contains(": RunTarget.None;", StringComparison.Ordinal)
+            || !choose.Contains("__instance.ChangeSubScene(Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL);", StringComparison.Ordinal)
+            || !choose.Contains("NativeModesMenu.Open();", StringComparison.Ordinal)
+            || !choose.Contains("finally { choosingAdventure = false; }", StringComparison.Ordinal)
+            || choose.Contains("ChangeSubSceneToSelectedAdventure", StringComparison.Ordinal))
+            failures.Add("Solo Adventures: the Adventure Chooser's step into an adventure must follow RunDefinition.ClientEntryOverride, without re-entering itself");
         // The client's own Back answers only for a display that is up, is the current subscene, and is not changing over.
         string back = Body(runs, "private static bool NavigateBack(");
         int showing = back.IndexOf("CurrentSubScene != Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL", StringComparison.Ordinal);

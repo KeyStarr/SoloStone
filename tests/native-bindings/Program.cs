@@ -538,6 +538,7 @@ var hooks = new[] {
     ("EndGameScreen", "ContinueButtonPress_Common", "NativeRunModes", "EndScreenContinue"),
     ("GameState", "HasPetEndgame", "NativeRunModes", "NoPetEndgame"),
     ("AdventureConfig", "OnAdventureSceneAwake", "NativeRunModes", "AdventureSceneAwake"),
+    ("AdventureConfig", "ChangeSubSceneToSelectedAdventure", "NativeRunModes", "ChooseSelectedAdventure"),
     ("AdventureConfig", "ShouldDisplayAdventure", "NativeRunModes", "ShouldDisplayAdventure"),
     ("AdventureConfig", "CanPlayMode", "NativeRunModes", "CanPlayMode"),
     ("AdventureConfig", "GetAdventurePlayerShouldSee", "NativeRunModes", "AdventurePlayerShouldSee"),

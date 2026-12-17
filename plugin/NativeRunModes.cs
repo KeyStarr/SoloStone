@@ -84,6 +84,7 @@ internal static class NativeRunModes
             harmony.Patch(AccessTools.Method(typeof(EndGameScreen), handler), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(EndScreenContinue)));
         harmony.Patch(AccessTools.Method(typeof(GameState), nameof(GameState.HasPetEndgame)), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(NoPetEndgame)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "OnAdventureSceneAwake"), postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(AdventureSceneAwake)));
+        harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "ChangeSubSceneToSelectedAdventure"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ChooseSelectedAdventure)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "ShouldDisplayAdventure"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ShouldDisplayAdventure)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "CanPlayMode"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(CanPlayMode)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "GetAdventurePlayerShouldSee", Type.EmptyTypes),
@@ -887,6 +888,39 @@ internal static class NativeRunModes
         if (openTarget == RunTarget.ChapterBook) __instance.ChangeSubSceneToSelectedAdventure();
         else __instance.ChangeSubScene(Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL);
         Trace("adventure scene awake: selected " + target.Id);
+    }
+
+    // The Adventure Chooser's Choose (and the chapter book and single-mode fallback here) go through the client's own step into the selected adventure,
+    // which never reads the save. Every entry into a run adventure goes where SoloStone's Entry goes instead: a chapter run
+    // on display opens on its run (by ChangeSubScene, as AdventureSceneAwake does), and an adventure SoloStone cannot open
+    // goes back to the Modes screen. Anything else is the client's own step.
+    private static bool choosingAdventure;
+    private static bool ChooseSelectedAdventure(AdventureConfig __instance)
+    {
+        if (!Enabled || choosingAdventure) return true;
+        RunDefinition definition = RunCatalog.ForAdventure((int)__instance.GetSelectedAdventure());
+        if (definition == null) return true;
+        AdventureModeDbId mode = __instance.GetSelectedMode();
+        RunTarget? target = IsVisible(definition)
+            ? definition.ClientEntryOverride((int)mode, mode == AdventureModeDbId.BONUS_CHALLENGE, LocalLadder.Profile?.RunOf(definition))
+            : RunTarget.None;
+        if (target == null) return true;
+        choosingAdventure = true;
+        try
+        {
+            if (target == RunTarget.DungeonCrawl)
+            {
+                Trace("chosen " + definition.Id + ": run on display");
+                __instance.ChangeSubScene(Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL);
+            }
+            else
+            {
+                Trace("chosen " + definition.Id + ": unavailable");
+                NativeModesMenu.Open();
+            }
+        }
+        finally { choosingAdventure = false; }
+        return false;
     }
 
     internal static void SceneLoaded()
