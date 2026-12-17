@@ -227,12 +227,9 @@ namespace SabberStoneCore.Model
                 if (handler.Method.Module.Assembly != typeof(TriggerManager).Assembly &&
                     handler.Target?.GetType().Assembly != typeof(TriggerManager).Assembly)
                     continue;
+                owned++;
                 if (handler.Target == null && handler.Method.IsStatic)
-                {
-                    owned++;
                     result += handler;
-                    rebound++;
-                }
                 else
                 {
                     if (handler.Target == null)
@@ -245,16 +242,19 @@ namespace SabberStoneCore.Model
                         else if (handler.Target is AdaptiveCostEffect effect)
                         {
                             target = effect.CloneDetached(game);
-                            if (target == null) continue;
+                            if (target == null)
+                            {
+                                rebound++;
+                                continue;
+                            }
                         }
                         else
                             throw new InvalidOperationException($"Cannot clone engine handler {handler.Method.DeclaringType}.{handler.Method.Name}: missing target mapping.");
                         copies.Add(handler.Target, target);
                     }
-                    owned++;
                     result += (TriggerHandler)Delegate.CreateDelegate(typeof(TriggerHandler), target, handler.Method);
-                    rebound++;
                 }
+                rebound++;
             }
             System.Diagnostics.Debug.Assert(owned == rebound, "Every engine-owned handler in this channel must be rebound.");
             return result;
