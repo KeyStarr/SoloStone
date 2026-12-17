@@ -11,7 +11,11 @@ internal static class RunCatalog
     private const string Prefix = "SoloStone.Runs.";
     private static readonly Lazy<IReadOnlyList<RunDefinition>> all = new Lazy<IReadOnlyList<RunDefinition>>(Load);
 
-    internal static IReadOnlyList<RunDefinition> All => all.Value;
+    // Test seam (CI suites only): stands in for the shipped catalog, for example with a shipped adventure paused. Null
+    // restores the embedded catalog.
+    internal static IReadOnlyList<RunDefinition> TestOverride;
+
+    internal static IReadOnlyList<RunDefinition> All => TestOverride ?? all.Value;
 
     // The run mode whose client scenario this is (Dungeon Run: 2663), or null.
     internal static RunDefinition ForScenario(int scenario) =>
