@@ -230,6 +230,7 @@ internal sealed class ControlRequest
         || Command == "clipboard-set" || Command == "collection-paste-check"
 #if !SOLOSTONE_RELEASE
         || Command == "sandbox-stage"
+        || Command == "bugreport-open" || Command == "bugreport-set" || Command == "bugreport-submit" || Command == "bugreport-close"
 #endif
         ;
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.
@@ -305,6 +306,15 @@ internal sealed class ControlRequest
             // scenario is DebugScenario key=value lines (plugin/Npc/DebugScenario.cs); the full grammar is parsed on the
             // main thread against the live card db, so the wire check only bounds shape and size.
             case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
+            // Lab builds only: drive the Settings bug report form (NativeTestControlBugReport). The three note
+            // fields are free text the form writes into the report, so only bound length here, like the handler reads.
+            case "bugreport-open": case "bugreport-submit": case "bugreport-close": extras = ""; break;
+            case "bugreport-set":
+                extras = "doing expected actual";
+                if (Has("doing")) Text("doing", 2000);
+                if (Has("expected")) Text("expected", 2000);
+                if (Has("actual")) Text("actual", 2000);
+                break;
 #endif
             case "entity-drag":
                 extras = "matchId optionsId entityId target position click"; Text("matchId"); Integer("optionsId", 0); Integer("entityId", 1);

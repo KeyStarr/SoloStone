@@ -15,7 +15,8 @@ internal static class OptionsPanelText
         AttackCounterId = "options.attack-counter", CardArtId = "options.card-art", DeckStatsId = "options.deck-stats",
         MulliganGuideId = "options.mulligan-guide", OpponentTrackerId = "options.opponent-tracker", CardChipsId = "options.card-chips",
         SecretHelperId = "options.secret-helper", CounterChipsId = "options.counter-chips", CardHistoryId = "options.card-history",
-        ToggleAllId = "options.tracker.toggle-all", ToggleAllObject = "SoloStoneTrackerToggleAllButton";
+        ToggleAllId = "options.tracker.toggle-all", ToggleAllObject = "SoloStoneTrackerToggleAllButton",
+        ReportProblemId = "options.report-problem", ReportProblemObject = "SoloStoneReportProblemButton", ReportProblemLabel = "Report problem";
     // The countdown only runs while the Turn Timer does (NativeTurnClock), so its label says so.
     internal const string CountdownLabel = "Countdown\n(with Turn Timer)", DeckTrackerLabel = "Deck Tracker", AttackCounterLabel = "Attack Counter";
     internal const string CardArtLabel = "Card Art", DeckStatsLabel = "Deck Stats", MulliganGuideLabel = "Mulligan Guide";

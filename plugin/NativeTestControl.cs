@@ -530,6 +530,7 @@ internal sealed partial class NativeTestControl
                         view.State["deckGuideCards"] = NativeGuideCards.State();
                         view.State["deckRecord"] = NativeDeckRecord.State();
                         view.State["deckImport"] = DeckImportState();
+                        view.State["bugReport"] = NativeBugReportFormUI.State();
                         view.State["deckExport"] = DeckExportState();
                         var settledMatch = LocalLadder.Profile?.LastSettledMatch;
                         view.State["settledMatch"] = settledMatch == null ? null : new JsonNode {
@@ -565,6 +566,9 @@ internal sealed partial class NativeTestControl
             if (request.Command == "open-packs") { HandleOpenPacks(envelope); return; }
             if (request.Command == "craft-token-grant" || request.Command == "collection-jump" || request.Command == "gold-grant" || request.Command == "shop-quantity-type") { HandleCraftingTest(envelope); return; }
             if (request.Command == "clipboard-set" || request.Command == "collection-paste-check") { HandleDeckImportTest(envelope); return; }
+#if !SOLOSTONE_RELEASE
+            if (request.Command == "bugreport-open" || request.Command == "bugreport-set" || request.Command == "bugreport-submit" || request.Command == "bugreport-close") { HandleBugReport(envelope); return; }
+#endif
             if (request.Command == "squelch" || request.Command == "unsquelch" || request.Command == "emote" || request.Command == "npc-emote" || request.Command == "npc-concede"
                 || request.Command == "human-defeat" || request.Command == "premium-unlock-prepare" || request.Command == "achievement-prime" || request.Command == "turn-timer-debug" || request.Command == "spell-stall-arm" || request.Command == "cancel-target")
             { HandlePresence(envelope, view); return; }

@@ -250,6 +250,21 @@ internal static class NativeOptionsPanels
 
     // ---- Opening, closing, returning.
 
+    // Options > SoloStone Options > "Report problem": Options and the panel go away cleanly (Options stays alive, like a
+    // panel open), then the bug report form (NativeBugReportFormUI) draws over the game. Every path fails closed.
+    private static void OpenBugReport()
+    {
+        try
+        {
+            foreach (var panel in new[] { solo, tracker }) if (panel != null && panel.Shown) Hide(panel);
+            var options = OptionsMenu.Get();
+            if (options != null && options.IsShown()) options.Hide(false); // No hide handler: that would destroy Options.
+            NativeBugReportFormUI.Open();
+            if (!NativeBugReportFormUI.Active) ShowOptions();
+        }
+        catch (Exception error) { log?.LogWarning("OPTIONS_PANELS report problem: " + error.Message); ShowOptions(); }
+    }
+
     private static void Open(string key)
     {
         try
@@ -331,6 +346,9 @@ internal static class NativeOptionsPanels
         if (!__runOriginal) return false;
         try
         {
+            // The bug report form (NativeBugReportFormUI) owns Escape while it is up: close it (Close is idempotent,
+            // so this sits safely next to the form's own OnGUI KeyCode.Escape handling for the TextArea-focused case).
+            if (NativeBugReportFormUI.Active) { NativeBugReportFormUI.Close(); __result = true; return false; }
             foreach (var panel in new[] { solo, tracker })
                 if (panel != null && panel.Shown && panel.Root != null && panel.Root.activeInHierarchy) { GoBack(panel); __result = true; return false; }
         }
@@ -421,6 +439,11 @@ internal static class NativeOptionsPanels
                 if (NativeTouchUiOption.Available)
                     AddPlank(panel, reset, 1, "uiMode", TouchUiMode.Id, TouchUiMode.ObjectName, NativeTouchUiOption.Attach, NativeTouchUiOption.Sync, null);
                 AddPlank(panel, reset, 1, "restoreStarters", NativeStarterText.OptionsId, NativeStarterText.OptionsObject, NativeStarterDecks.Attach, null, NativeStarterDecks.Wanted);
+                AddPlank(panel, reset, 1, "reportProblem", OptionsPanelText.ReportProblemId, OptionsPanelText.ReportProblemObject,
+                    reportProblem => {
+                        reportProblem.SetText(LocalUiText.Get(OptionsPanelText.ReportProblemId, OptionsPanelText.ReportProblemLabel));
+                        reportProblem.AddEventListener(UIEventType.RELEASE, _ => OpenBugReport());
+                    }, null, null);
             }
             else
             {
