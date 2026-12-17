@@ -317,11 +317,13 @@ namespace SabberStoneCore.Model
             var historyParent = CurrentQueue.Peek().HistoryParent;
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
-			if (_game.History)
+            bool parentHadEntries = false;
+		if (_game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
+                parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
 				historyStart = PowerHistoryBuilder.BlockStart(CurrentQueue.Peek().HistoryTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", CurrentQueue.Peek().HistoryTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
-                    triggerKeyword: CurrentQueue.Peek().TriggerKeyword);
+                    triggerKeyword: CurrentQueue.Peek().TriggerKeyword, sourceCardId: source?.Card.Id);
 				_game.PowerHistory.Add(historyStart);
                 if (!CurrentQueue.Peek().HistoryTrigger) _game.PowerHistory.TargetHeader(source, target);
             }
@@ -353,7 +355,7 @@ namespace SabberStoneCore.Model
 			historyCast?.Complete();
             // A human choice suspends this activation's history, not the invocation-local task queue.
             if (_game.History && !(spellBody && Actions.Generic.SpellBodyPending(_game))
-                && !DiscardUnfiredSecret(historyTrigger, source, historyStart, parentHadEffects))
+                && !DiscardUnfiredSecret(historyTrigger, source, historyStart, parentHadEffects, parentHadEntries))
             {
                 _game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
                 if (historyParent != null)
@@ -384,11 +386,13 @@ namespace SabberStoneCore.Model
 			// power block
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
-			if (controller.Game.History)
+            bool parentHadEntries = false;
+		if (controller.Game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
+                parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
 				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger || task.IsTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger || task.IsTrigger ? -1 : subOption, target?.Id ?? 0,
-                    triggerKeyword: triggerKeyword);
+                    triggerKeyword: triggerKeyword, sourceCardId: source?.Card.Id);
 				controller.Game.PowerHistory.Add(historyStart);
                 if (!historyTrigger && !task.IsTrigger) _game.PowerHistory.TargetHeader(source, target);
             }
@@ -402,7 +406,7 @@ namespace SabberStoneCore.Model
 			finally { _executionDepth--; }
             _game.Resolution.Resolved(observation);
 
-			if (controller.Game.History && !DiscardUnfiredSecret(historyTrigger || task.IsTrigger, source, historyStart, parentHadEffects))
+			if (controller.Game.History && !DiscardUnfiredSecret(historyTrigger || task.IsTrigger, source, historyStart, parentHadEffects, parentHadEntries))
 				controller.Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
 			//_game.TaskStack.Reset();
@@ -412,9 +416,10 @@ namespace SabberStoneCore.Model
         // full board, Mirror Entity on a mortally wounded minion) simply stays in place, unrevealed. The engine already
         // keeps such a Secret; its queued activation must not publish a TRIGGER block either, because the native client
         // plays the Secret reveal for any TRIGGER sourced by a Secret. History-only: no state, RNG or HistoryFacts change.
-        private bool DiscardUnfiredSecret(bool historyTrigger, IEntity source, PowerHistoryBlockStart start, bool parentHadEffects) =>
+        private bool DiscardUnfiredSecret(bool historyTrigger, IEntity source, PowerHistoryBlockStart start,
+            bool parentHadEffects, bool parentHadEntries) =>
             historyTrigger && source is Spell secret && secret.IsSecret && secret.Zone?.Type == Zone.SECRET
-            && _game.PowerHistory.DiscardEmptyBlock(start, parentHadEffects);
+            && _game.PowerHistory.DiscardEmptyBlock(start, parentHadEffects, parentHadEntries);
 
 		public void ClearCurrentEvent()
 		{
