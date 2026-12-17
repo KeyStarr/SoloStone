@@ -93,16 +93,18 @@ internal static class RunProfileChecks
             Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 3, 9801), "an unknown chapter cannot be overwritten");
             Check(original.SequenceEqual(File.ReadAllBytes(future)), "the unrecognized slot survives intact");
         }
-        // Simulate an older profile envelope around the optional fields, then reopen with the book off.
+        // V23 is the first version that stores chapters: a V22 reader would drop them. Simulate the V22 envelope around the
+        // fields, then reopen with the book off: the upgrade keeps them and backs the V22 bytes up exactly.
+        Check(LocalProfile.SaveVersion == 23 && LocalProfile.IsSupportedVersion(22), "chapter saves are V23 and V22 saves still load");
         var older = System.Xml.Linq.XDocument.Load(path);
-        older.Root.Element("Version").Value = "19";
+        older.Root.Element("Version").Value = "22";
         older.Save(path);
-        byte[] v19 = File.ReadAllBytes(path);
+        byte[] v22 = File.ReadAllBytes(path);
         using (var profile = new LocalProfile(path))
         {
-            Check(File.ReadAllBytes(path + ".v19.bak").SequenceEqual(v19)
+            Check(File.ReadAllBytes(path + ".v22.bak").SequenceEqual(v22)
                 && File.ReadAllText(path).Contains($"<Version>{LocalProfile.SaveVersion}</Version>"),
-                "a paused chapter survives profile migration with an exact backup");
+                "a paused chapter survives the V22 to V23 upgrade with an exact backup");
             byte[] before = File.ReadAllBytes(path);
             Check(off.Entry(null) == RunTarget.None && profile.RunOf(off) == null && !profile.CanPlayRunScenario(off, 9802)
                 && profile.NextRunReward(new[] { off }, off, true, false, _ => true) == null

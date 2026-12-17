@@ -665,8 +665,10 @@ public sealed partial class LocalProfile : IDisposable
     // V21: Arena v2/v3 runs and claimed receipts persist their rules version, which the V20 reader rejects on load.
     // V22: Wild play preferences, ladder state, match modes and pack pools, plus per-mode Arena runs, ratings and feats.
     // Includes Underground Arena and its redrafts.
-    // Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
-    private const int CurrentVersion = 22;
+    // V23: chapter-based run modes store each run's chapter id and each mode's cleared chapters. The V22 reader would drop
+    // both silently and could then replace a chapter run or lose its clears, so every V22 save upgrades with a .v22.bak
+    // backup, and the launcher will not roll back to V22 over a V23 save.
+    private const int CurrentVersion = 23;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -856,7 +858,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
