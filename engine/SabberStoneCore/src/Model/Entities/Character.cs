@@ -63,8 +63,9 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		/// <param name="source"></param>
 		/// <param name="damage"></param>
+		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false);
+		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, bool fatigue = false);
 
 		/// <summary>
 		/// This character gets healed by a certain other entity.
@@ -344,8 +345,9 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="damage"></param>
 		/// <param name="combat">Only the two direct hits resolved by Attack.</param>
 		/// <param name="outgoingApplied">Redirected damage already passed the source modifiers.</param>
+		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false)
+		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, bool fatigue = false)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
@@ -353,7 +355,7 @@ namespace SabberStoneCore.Model.Entities
             bool lightcaller = combat && source is Hero attackingHero && attackingHero.Weapon?.Card.Id == "BE_000"
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
-            if (!outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
 			if (minion != null && (minion.Zone.Type != Enums.Zone.PLAY || minion.Untouchable))
@@ -392,7 +394,7 @@ namespace SabberStoneCore.Model.Entities
 			// place event related data
 			game.TaskQueue.StartEvent();
 			EventMetaData temp = game.CurrentEventData;
-			game.CurrentEventData = new EventMetaData(source, this, amount);
+			game.CurrentEventData = new EventMetaData(source, this, amount) { IsFatigue = fatigue };
 
 			// added pre damage
 			if (_history)
@@ -468,7 +470,7 @@ namespace SabberStoneCore.Model.Entities
             if (!healthReplaced)
                 using (game.Facts.SuppressHealth()) SetDamage(Actions.DamageArithmetic.Add(Damage, amount), poisonSource == null);
             // Hero health facts describe the capped tag delta; observers below still receive full resolved damage.
-            long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat);
+            long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat,fatigue);
             visual?.Dispose();
             if (hero != null && healthBefore > 10 && hero.Health > 0 && hero.Health <= 10)
                 CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.ReportWounded(hero);
@@ -506,7 +508,7 @@ namespace SabberStoneCore.Model.Entities
 			game.TriggerManager.OnDealDamageTrigger(source);
 
 			// Check if the source is Overkill
-			if (source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
+			if (!fatigue && source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
 			{
 				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Overkill is triggered.");
 
@@ -518,7 +520,7 @@ namespace SabberStoneCore.Model.Entities
 			game.TaskQueue.EndEvent();
 			game.CurrentEventData = temp;
 
-            if (source.HasLifeSteal || lightcaller)
+            if (!fatigue && (source.HasLifeSteal || lightcaller))
                 Actions.HealingRules.Lifesteal(source, dealt, lightcaller);
 
 			if (hero != null)
