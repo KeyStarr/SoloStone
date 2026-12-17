@@ -12,10 +12,10 @@ using SabberStoneCore.Tasks.PlayerTasks;
 public static class ConcessionTests
 {
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
-    private static Game Dead(int turn = 12)
+    private static Game Dead(int turn = 12, CardClass botClass = CardClass.WARRIOR)
     {
         var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
-        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.WARRIOR,
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = botClass,
             Player1Deck = deck, Player2Deck = deck.ToList(), StartPlayer = 2, Shuffle = false,
             SkipMulligan = true, History = true, Logging = false, RandomSeed = 8 });
         game.StartGame(); game.Turn = turn;
@@ -310,9 +310,9 @@ public static class ConcessionTests
             player.SetasideZone.Add(player.DeckZone.Remove(card));
     }
 
-    private static Game Exhausted(int health = 1, int fatigue = 0)
+    private static Game Exhausted(int health = 1, int fatigue = 0, CardClass botClass = CardClass.WARRIOR)
     {
-        var game = Dead();
+        var game = Dead(botClass: botClass);
         var bot = game.Player2;
         var human = game.Player1;
         foreach (var minion in human.BoardZone.ToArray())
@@ -394,6 +394,19 @@ public static class ConcessionTests
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2, 1), "combat proof exceeded state budget");
     }
 
+    public static void TestIllusionCannotTradeAndThenAttackAfterTakingDamage()
+    {
+        var game = Exhausted(4);
+        var harpy = OnBoard(game.Player1, "EX1_033");
+        OnBoard(game.Player2, "CS2_179").Damage = 1;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "ordinary Harpy should survive the trade");
+
+        Enchantment.GetInstance(game.Player1, harpy, harpy, Cards.FromId("EDR_780e1"));
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "possible Illusion survived positive retaliation");
+        harpy.HasDivineShield = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "shielded Illusion should survive the trade");
+    }
+
     public static void TestTauntRetaliationCanFreezeOrHeal()
     {
         var game = Dead();
@@ -464,6 +477,35 @@ public static class ConcessionTests
         human.Hero.NativeTags.Remove(GameTag.INCOMING_DAMAGE_ADJUSTMENT);
         bot.Hero.NativeTags[GameTag.INCOMING_COMBAT_DAMAGE_MULTIPLIER] = 2;
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "combat damage multiplier ignored");
+    }
+
+    public static void TestPublicCurseOfRafaamBlocksLethalWithoutReadingHand()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        SetHealth(human.Hero, 2);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "low-health control should have lethal");
+
+        bot.BaseMana = 10;
+        var spell = Entity.FromCard(bot, Cards.FromId("LOE_007"), zone: bot.HandZone);
+        Check(game.Process(PlayCardTask.Spell(bot, spell)), "Curse of Rafaam cast failed");
+        var cursed = human.HandZone.Last();
+        Check(cursed.Card.Id == "LOE_007t" && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "Cursed! damage should kill the human before attacking");
+        var fair = game.CloneExact();
+        fair.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fair, 2), "fair history lost the public curse cast");
+        cursed.Card = Cards.FromId("CS2_182");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "proof read the hidden replacement identity");
+        cursed.Card = Cards.FromId("LOE_007t");
+
+        SetHealth(human.Hero, 3);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "human should survive one Cursed! hit at three health");
+        EmptyDeck(human);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "curse and fatigue damage should combine");
+        Check(Generic.DiscardBlock(human, cursed) && NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "public discard should resolve the curse");
     }
 
     public static void TestOldGodAndLivingPlagueFaceDamage()
@@ -558,6 +600,31 @@ public static class ConcessionTests
             && NpcConcession.ProvesExhaustedLoss(game, 2, 3), "bounded race failed to prove bot dies on third draw");
     }
 
+    public static void TestShortHumanDeckCanLoseFatigueRaceAgainstFireblast()
+    {
+        var game = Exhausted(15, botClass: CardClass.MAGE);
+        var human = game.Player1;
+        while (human.DeckZone.Count > 1)
+            human.SetasideZone.Add(human.DeckZone.Remove(0));
+        human.Hero.Fatigue = 4;
+        SetHealth(human.Hero, 10);
+        var yeti = OnBoard(human, "CS2_182");
+        yeti.AttackDamage = 6;
+        yeti.Damage = 4;
+        Check(!NpcConcession.IsClearLoss(game, 2), "one safe draw concealed a losing fatigue race");
+
+        game.Player2.Hero.Fatigue = 6;
+        Check(NpcConcession.ProvesExhaustedLoss(game, 2), "one safe draw should buy time for the bot to fatigue first");
+
+        human.SetasideZone.Add(human.BoardZone.Remove(yeti));
+        SetHealth(human.Hero, 20);
+        human.Hero.Fatigue = 15;
+        SetHealth(game.Player2.Hero, 12);
+        game.Player2.Hero.Fatigue = 4;
+        Check(human.HandZone.Count >= 3 && !NpcConcession.ProvesExhaustedLoss(game, 2),
+            "card lead should not conceal a losing fatigue race");
+    }
+
     public static void TestPublicShuffleDefersConcessionWithoutReadingDeckIdentities()
     {
         foreach (string id in new[] { "BOT_511t", "GVG_056t", "JAIL_443t" })
@@ -577,6 +644,83 @@ public static class ConcessionTests
             EmptyDeck(human);
             Check(NpcConcession.ProvesPublicBoardLethal(game, 2) && NpcConcession.ProvesExhaustedLoss(game, 2),
                 "old shuffle prevented proof with no deck remaining");
+        }
+    }
+
+    public static void TestPublicFixedDeckInsertionDefersConcession()
+    {
+        var game = Exhausted(4, 3);
+        var human = game.Player1;
+        OnBoard(human, "CS2_182");
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2) && NpcConcession.ProvesExhaustedLoss(game, 2),
+            "control loss rejected before insertion");
+        var inserted = human.DeckZone.AddGenerated(Cards.FromId("BOT_511t"), game.Player2.Hero);
+        Check(inserted != null && !game.HistoryFacts.Records.OfType<ShuffleOperationFact>().Any(),
+            "fixed insertion fixture unexpectedly shuffled");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2) && !NpcConcession.ProvesExhaustedLoss(game, 2),
+            "deck entry without a shuffle should block both proofs");
+        inserted.Card = Cards.FromId("CS2_182");
+        Check(!NpcConcession.IsClearLoss(game, 2), "deck entry guard read the hidden replacement identity");
+    }
+
+    public static void TestAurasAndQuestsOccupySecretSlotsForAllProofs()
+    {
+        foreach (string id in new[] { "TIME_700", "UNG_116" })
+        foreach (int seat in new[] { 1, 2 })
+        {
+            var lethal = Dead();
+            var exhausted = Exhausted();
+            var tilt = Blowout();
+            Check(NpcConcession.ProvesPublicBoardLethal(lethal, 2) && NpcConcession.ProvesExhaustedLoss(exhausted, 2)
+                && NpcConcession.IsTiltBlowout(tilt, 2), "secret-slot control fixtures should qualify");
+            foreach (var game in new[] { lethal, exhausted, tilt })
+            {
+                var owner = seat == 1 ? game.Player1 : game.Player2;
+                Entity.FromCard(owner, Cards.FromId(id), zone: owner.SecretZone);
+                Check(owner.SecretZone.Count == 0 && owner.SecretZone.OccupiedSecretSlots == 1,
+                    id + " should occupy a slot outside the ordinary secret count");
+            }
+            Check(!NpcConcession.ProvesPublicBoardLethal(lethal, 2) && !NpcConcession.ProvesExhaustedLoss(exhausted, 2)
+                && !NpcConcession.IsTiltBlowout(tilt, 2), id + " should block proofs for seat " + seat);
+        }
+    }
+
+    public static void TestScheduledHandReturnsBlockExhaustedAndTiltConcessions()
+    {
+        foreach (bool runi in new[] { true, false })
+        foreach (var game in new[] { Exhausted(), Blowout() })
+        {
+            var bot = game.Player2;
+            bool exhausted = bot.DeckZone.Count == 0;
+            Check(exhausted ? NpcConcession.ProvesExhaustedLoss(game, 2) : NpcConcession.IsTiltBlowout(game, 2),
+                "scheduled return control should qualify");
+            Entity.FromCard(bot, Cards.FromId("CS2_182"), zone: bot.HandZone);
+            var source = Entity.FromCard(bot, Cards.FromId(runi ? "TIME_EVENT_998" : "TIME_706"));
+            if (runi) HandTimelineRules.SendMinions(source);
+            else TemporaryRules.SwapStartingHand(source);
+            foreach (var card in bot.HandZone.ToArray())
+                bot.SetasideZone.Add(bot.HandZone.Remove(card));
+            string marker = runi ? "TIME_EVENT_998e1" : "TIME_706e3";
+            Check(bot.HandZone.Count == 0 && bot.AppliedEnchantments.Any(e => e.Card.Id == marker),
+                marker + " schedule fixture should have an empty hand");
+            Check(exhausted ? !NpcConcession.ProvesExhaustedLoss(game, 2) : !NpcConcession.IsTiltBlowout(game, 2),
+                marker + " scheduled return should block concession");
+        }
+    }
+
+    public static void TestPendingDrawBacklogBlocksExhaustedAndTiltConcessions()
+    {
+        foreach (var game in new[] { Exhausted(), Blowout() })
+        {
+            var bot = game.Player2;
+            var source = Entity.FromCard(bot, Cards.FromId("JAIL_509"));
+            var backlog = Enchantment.GetInstance(bot, source, bot, Cards.FromId("JAIL_509e"));
+            bool exhausted = bot.DeckZone.Count == 0;
+            Check(exhausted ? NpcConcession.ProvesExhaustedLoss(game, 2) : NpcConcession.IsTiltBlowout(game, 2),
+                "empty draw backlog should allow concession");
+            backlog[GameTag.TAG_SCRIPT_DATA_NUM_2] = 1;
+            Check(exhausted ? !NpcConcession.ProvesExhaustedLoss(game, 2) : !NpcConcession.IsTiltBlowout(game, 2),
+                "retained card should block concession");
         }
     }
 
@@ -608,18 +752,25 @@ public static class ConcessionTests
         OnBoard(lethal.Player2, "CS2_179");
         var exhausted = Exhausted(4, 3);
         OnBoard(exhausted.Player1, "CS2_189");
+        var tilt = Blowout();
         var caches = new[] { "_modifiedATK", "_modifiedHealth", "_modifiedStealth" }
             .Select(name => typeof(Character).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)).ToArray();
-        foreach (var game in new[] { lethal, exhausted })
+        var opponentCache = typeof(Controller).GetField("_opponent", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (var game in new[] { lethal, exhausted, tilt })
         {
             var characters = game.Player1.BoardZone.Concat(game.Player2.BoardZone).Cast<Character>()
                 .Concat(new[] { game.Player1.Hero, game.Player2.Hero }).ToArray();
             foreach (var character in characters)
                 foreach (var cache in caches)
                     cache.SetValue(character, null);
+            opponentCache.SetValue(game.Player1, null);
+            opponentCache.SetValue(game.Player2, null);
             Check(NpcConcession.ProvesPublicBoardLethal(game, 2) == (game == lethal)
                 && NpcConcession.ProvesExhaustedLoss(game, 2) == (game == exhausted)
-                && NpcConcession.IsClearLoss(game, 2), "cold caches changed proof outcome");
+                && NpcConcession.IsClearLoss(game, 2) == (game != tilt)
+                && NpcConcession.IsTiltBlowout(game, 2) == (game == tilt), "cold caches changed proof outcome");
+            Check(opponentCache.GetValue(game.Player1) == null && opponentCache.GetValue(game.Player2) == null,
+                "proof initialized opponent cache");
             foreach (var character in characters)
                 foreach (var cache in caches)
                     Check(cache.GetValue(character) == null, "proof initialized " + cache.Name);

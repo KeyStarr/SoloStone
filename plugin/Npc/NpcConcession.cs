@@ -11,6 +11,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
 using EngineEntity = SabberStoneCore.Model.Entities.Entity;
 using EngineGame = SabberStoneCore.Model.Game;
+using EngineZone = SabberStoneCore.Enums.Zone;
 
 public static class NpcConcession
 {
@@ -48,18 +49,21 @@ public static class NpcConcession
     {
 #if ENGINE_SOURCE
         var bot = CurrentBot(game, botPlayerId, maxNodes);
-        if (bot == null || bot.SecretZone.Count != 0 || bot.BoardZone.SlotCount != 0
+        if (bot == null || bot.SecretZone.OccupiedSecretSlots != 0 || bot.BoardZone.SlotCount != 0
             || bot.Hero.Weapon != null || bot.HandZone.Count > 2
             || HasStealth(bot.Hero) || bot.Hero.IsImmune || HasDivineShield(bot.Hero)
             || bot.Hero[GameTag.HEALTH_MINIMUM] > 0 || bot.Hero[GameTag.CANT_BE_ATTACKED] != 0
             || HasIncomingDamageModifier(bot.Hero) || HasUnsafeSideEffects(bot)) return false;
 
-        var human = bot.Opponent;
+        var human = bot == game.Player1 ? game.Player2 : game.Player1;
         long botHp = EffectiveHealth(bot.Hero);
         long humanHp = EffectiveHealth(human.Hero);
-        if (humanHp < 15 || HasPossibleDrawHazards(human) || HasUnsafeSideEffects(human)
+        if (humanHp < 15 || human.SecretZone.OccupiedSecretSlots != 0
+            || HasPossibleDrawHazards(human) || HasUnsafeSideEffects(human)
             || human.Hero.Weapon is Weapon weapon && HasUnsafeEntityEffects(weapon, false)
             || human.BoardZone.SlotCount > maxNodes) return false;
+        humanHp -= PossibleCurseDamage(bot, human);
+        if (humanHp < 15) return false;
         if (human.DeckZone.Count == 0 && (HasIncomingDamageModifier(human.Hero) || HasOutgoingDamageModifier(human.Hero)
             || humanHp < ((long)human.Hero.Fatigue + 1) * 3 + 6)) return false;
 
@@ -90,11 +94,14 @@ public static class NpcConcession
 #if ENGINE_SOURCE
         var bot = CurrentBot(game, botPlayerId, maxNodes);
         if (bot == null) return false;
-        var human = bot.Opponent;
-        if (bot.SecretZone.Count != 0 || human.SecretZone.Count != 0 || HasPossibleDrawHazards(human)) return false;
-        if (human.DeckZone.Count == 0 && !human.Hero.IsImmune
+        var human = bot == game.Player1 ? game.Player2 : game.Player1;
+        if (bot.SecretZone.OccupiedSecretSlots != 0 || human.SecretZone.OccupiedSecretSlots != 0
+            || HasPossibleDrawHazards(human)) return false;
+        long curseDamage = PossibleCurseDamage(bot, human);
+        long fatigueDamage = human.DeckZone.Count == 0 ? (long)human.Hero.Fatigue + 1 : 0;
+        if (!human.Hero.IsImmune && (curseDamage > 0 || fatigueDamage > 0)
             && (HasIncomingDamageModifier(human.Hero) || HasOutgoingDamageModifier(human.Hero)
-                || EffectiveHealth(human.Hero) <= (long)human.Hero.Fatigue + 1)) return false;
+                || EffectiveHealth(human.Hero) <= curseDamage + fatigueDamage)) return false;
         if (HasUnsafeSideEffects(bot) || HasUnsafeSideEffects(human)) return false;
 
         // The weapon contributes attack now and is sheathed on the human turn. Other hero attack can retaliate.
@@ -164,6 +171,8 @@ public static class NpcConcession
             {
                 Attack = attack, Health = health, DivineShield = minion.HasDivineShield,
                 Poisonous = minion.Poisonous,
+                // Both copies carry the marker. Which copy dies on damage is private.
+                DiesOnDamage = minion.AppliedEnchantments?.Any(e => e.Card.Id == "EDR_780e1") == true,
                 Immune = minion.IsImmune || minion[GameTag.IMMUNE_WHILE_ATTACKING] > 0,
                 Attacks = AttackCount(minion), CanHitHero = CanHitHero(minion),
                 CanTrade = !HasDeathrattle(minion) && !HasIncomingDamageModifier(minion) && minion[GameTag.HEALTH_MINIMUM] <= 0
@@ -184,7 +193,7 @@ public static class NpcConcession
     {
 #if ENGINE_SOURCE
         var bot = CurrentBot(game, botPlayerId, maxNodes);
-        if (bot == null || bot.HandZone.Count != 0 || bot.DeckZone.Count != 0 || bot.SecretZone.Count != 0
+        if (bot == null || bot.HandZone.Count != 0 || bot.DeckZone.Count != 0 || bot.SecretZone.OccupiedSecretSlots != 0
             || bot.BoardZone.Count != 0 || bot.Hero.Weapon != null) return false;
         if (bot.BoardZone.GetLocations().Length != 0
             || BossRules.DrawsNothing(bot)) return false;
@@ -192,19 +201,23 @@ public static class NpcConcession
         if (hero.Card.Id.Length != 7 || !hero.Card.Id.StartsWith("HERO_", StringComparison.Ordinal)
             || !HasBasicHeroPower(hero)
             || hero.IsImmune || HasDivineShield(hero) || hero[GameTag.HEALTH_MINIMUM] > 0
-            || HasIncomingDamageModifier(hero) || HasOutgoingDamageModifier(hero) || HasUnsafeSideEffects(bot)) return false;
+            || HasIncomingDamageModifier(hero) || HasOutgoingDamageModifier(hero)
+            || HasOutgoingDamageModifier(hero.HeroPower) || HasUnsafeSideEffects(bot)) return false;
 
-        var human = bot.Opponent;
+        var human = bot == game.Player1 ? game.Player2 : game.Player1;
         long humanHp = EffectiveHealth(human.Hero);
         long botHp = EffectiveHealth(hero);
         long nextBotFatigue = (long)hero.Fatigue + 1;
         long nextHumanFatigue = (long)human.Hero.Fatigue + 1;
-        bool humanDeckEmpty = human.DeckZone.Count == 0;
-        if (humanHp < 10 || human.SecretZone.Count != 0 || HasPossibleDrawHazards(human) || HasUnsafeSideEffects(human)
+        int humanDeckRemaining = human.DeckZone.Count;
+        bool humanDeckWasEmpty = humanDeckRemaining == 0;
+        if (humanHp < 10 || human.SecretZone.OccupiedSecretSlots != 0
+            || HasPossibleDrawHazards(human) || HasUnsafeSideEffects(human)
             || human.Hero.Weapon is Weapon weapon && (HasWeaponTurnEffects(weapon) || HasUnsafeWeaponEffects(weapon))
-            || humanDeckEmpty
-            && (HasIncomingDamageModifier(human.Hero) || HasOutgoingDamageModifier(human.Hero)
-                || humanHp < nextHumanFatigue * 3 + 6)) return false;
+            || HasIncomingDamageModifier(human.Hero) || HasOutgoingDamageModifier(human.Hero)) return false;
+        long curseDamage = PossibleCurseDamage(bot, human);
+        if (humanHp <= curseDamage || humanDeckWasEmpty && humanHp - curseDamage < nextHumanFatigue * 3 + 6)
+            return false;
 
         int nodes = 0;
         foreach (var location in human.BoardZone.GetLocations())
@@ -220,33 +233,38 @@ public static class NpcConcession
         }
         if (botHp <= nextBotFatigue) return true;
 
-        if (humanDeckEmpty)
-        {
-            // Only count board damage on the first turn. Later powers can remove attackers or create blockers.
-            hero.PeekStats(out int unarmedAttack, out _, out _);
-            if (unarmedAttack > 0 || HasStealth(hero) || hero[GameTag.CANT_BE_ATTACKED] != 0)
-                humanPublicAttack = 0;
-            bool warrior = hero.Card.Class == CardClass.WARRIOR;
-            bool priestCanHeal = hero.Card.Class == CardClass.PRIEST && !bot.RestoreToDamage
-                && bot.AppliedEnchantments?.Any(e => e.Card.Id == "CATA_301e") != true;
-            int recovery = priestCanHeal ? HealingRules.Amount(hero.HeroPower, 2) : 2;
-            for (; nodes < maxNodes; nodes++)
-            {
-                if ((humanHp -= nextHumanFatigue++) <= 0) return false;
-                botHp -= humanPublicAttack;
-                if (botHp <= 0 || (botHp -= nextBotFatigue++) <= 0) return true;
-                // Other powers can race human fatigue or change the board. Stop at the first unmodelled bot action.
-                if (unarmedAttack > 0 || !warrior && !priestCanHeal) return false;
-                botHp += recovery;
-                humanPublicAttack = 0;
-            }
-            return false;
-        }
+        bool boardPressure = humanPublicAttack >= 6 && (botHp <= 15 || humanHp >= botHp);
+        bool cardLead = (long)humanDeckRemaining + human.HandZone.Count >= 4
+            && botHp <= nextBotFatigue * 2 + 2 && humanHp >= botHp + 8;
+        if (!humanDeckWasEmpty && !boardPressure && !cardLead) return false;
 
-        // Board pressure or a large resource lead can decide a game before the last fatigue draw.
-        return humanPublicAttack >= 6 && (botHp <= 15 || humanHp >= botHp)
-            || (long)human.DeckZone.Count + human.HandZone.Count >= 4
-                && botHp <= nextBotFatigue * 2 + 2 && humanHp >= botHp + 8;
+        hero.PeekStats(out int unarmedAttack, out _, out _);
+        // Verify resource leads without relying on board damage. An empty-deck proof can use the first swing.
+        if (!humanDeckWasEmpty || unarmedAttack > 0 || HasStealth(hero) || hero[GameTag.CANT_BE_ATTACKED] != 0)
+            humanPublicAttack = 0;
+        var heroClass = hero.Card.Class;
+        bool priestCanHeal = heroClass == CardClass.PRIEST && !bot.RestoreToDamage
+            && bot.AppliedEnchantments?.Any(e => e.Card.Id == "CATA_301e") != true;
+        bool recoveryOnly = heroClass == CardClass.WARRIOR || priestCanHeal;
+        int recovery = priestCanHeal ? HealingRules.Amount(hero.HeroPower, 2)
+            : heroClass == CardClass.WARRIOR ? 2 : heroClass == CardClass.DRUID ? 1 : 0;
+        int powerDamage = recoveryOnly ? 0
+            : heroClass == CardClass.PRIEST ? Math.Max(2, HealingRules.Amount(hero.HeroPower, 2)) : 2;
+        for (int botTurns = 0; nodes < maxNodes; nodes++, botTurns++)
+        {
+            humanHp -= curseDamage;
+            if (humanDeckRemaining > 0) humanDeckRemaining--;
+            else humanHp -= nextHumanFatigue++;
+            if (humanHp <= 0) return false;
+            botHp -= humanPublicAttack;
+            if (botHp <= 0 || (botHp -= nextBotFatigue++) <= 0) return true;
+            if (unarmedAttack > 0 || humanDeckWasEmpty && !recoveryOnly) return false;
+            botHp += recovery;
+            // Reinforce can accumulate one attacker per prior bot turn, up to a full board.
+            humanHp -= heroClass == CardClass.PALADIN ? Math.Max(powerDamage, Math.Min(botTurns, 7)) : powerDamage;
+            humanPublicAttack = 0;
+        }
+        return false;
 #else
         return false;
 #endif
@@ -262,30 +280,53 @@ public static class NpcConcession
         if (game == null || game.State == State.COMPLETE || game.Step != Step.MAIN_ACTION || maxNodes <= 0
             || ModifiedStealth == null) return null;
         var bot = game.Player1.PlayerId == botPlayerId ? game.Player1 : game.Player2.PlayerId == botPlayerId ? game.Player2 : null;
-        if (bot == null || game.CurrentPlayer != bot || bot.Choice != null || bot.Opponent.Choice != null
-            || ReadHealth(bot.Hero) <= 0 || ReadHealth(bot.Opponent.Hero) <= 0 || bot.NumTurnsLeft > 1) return null;
-        if (TurnQueueRules.Active(game) || BossRules.CanSwapPartner(bot) || BossRules.CanSwapPartner(bot.Opponent)) return null;
+        if (bot == null || game.CurrentPlayer != bot) return null;
+        var human = bot == game.Player1 ? game.Player2 : game.Player1;
+        if (bot.Choice != null || human.Choice != null
+            || ReadHealth(bot.Hero) <= 0 || ReadHealth(human.Hero) <= 0 || bot.NumTurnsLeft > 1) return null;
+        if (TurnQueueRules.Active(game) || BossRules.CanSwapPartner(bot) || BossRules.CanSwapPartner(human)) return null;
         return bot;
     }
 
     private static bool HasPossibleDrawHazards(Controller human)
     {
         if (human.DeckZone.Count == 0) return false;
-        // The fair history projection retains shuffle destinations but strips the shuffled entity ID.
+        // The fair history projection retains deck destinations and zone entries without hidden identities.
         // Ignore pre-turn setup/Start-of-Game shuffles (e.g. Chainbreaker Hogger); treat any in-game
         // insertion into the human deck as unresolved while cards remain. Records avoids initializing the query index.
-        long firstTurn = 0;
+        bool turnStarted = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
-            if (firstTurn == 0)
+            if (!turnStarted)
             {
-                if (fact is TurnStartedFact) firstTurn = fact.Sequence;
+                turnStarted = fact is TurnStartedFact;
                 continue;
             }
-            if (fact is ShuffleOperationFact shuffle && shuffle.DestinationControllerId == human.Id)
+            if (fact is ShuffleOperationFact shuffle && shuffle.DestinationControllerId == human.Id
+                || fact is ResidenceChangedFact entry && entry.Zone == EngineZone.DECK && entry.Entered && entry.ControllerId == human.Id)
                 return true;
         }
         return false;
+    }
+
+    private static long PossibleCurseDamage(Controller bot, Controller human)
+    {
+        int handCount = human.HandZone.Count;
+        if (handCount == 0 || human.Hero.IsImmune) return 0;
+        int rafaam = Cards.FromId("LOE_007").AssetId;
+        int cursed = Cards.FromId("LOE_007t").AssetId;
+        // A completed cast may have filled a hand slot. Only public plays and discards resolve that possibility.
+        int unresolved = 0;
+        foreach (var fact in human.Game.HistoryFacts.Records)
+        {
+            if (fact is SpellCastFact cast && cast.ControllerId == bot.Id && cast.DefinitionKnown
+                && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                unresolved++;
+            else if (unresolved > 0 && fact.ControllerId == human.Id && (fact is CardPlayedFact || fact is CardDiscardedFact)
+                && fact is HistoryCardFact card && card.DefinitionKnown && card.DbfId == cursed)
+                unresolved--;
+        }
+        return 2L * Math.Min(unresolved, handCount);
     }
 
     private static bool HasBasicHeroPower(Hero hero)
@@ -333,6 +374,9 @@ public static class NpcConcession
 
     private static bool HasUnsafeSideEffects(Controller player) =>
         HasUnsafeEntityEffects(player, true) || HasUnsafeEntityEffects(player.Hero, true)
+        // The engine delivers these saved cards outside the enchantments' own powers.
+        || player.AppliedEnchantments?.Any(e => e.Card.Id == "TIME_EVENT_998e1" || e.Card.Id == "TIME_706e3"
+            || e.Card.Id == "JAIL_509e" && e[GameTag.TAG_SCRIPT_DATA_NUM_2] > 0) == true
         || player.SecondaryHeroPower != null
         || player.Hero.HeroPower != null && HasUnsafeEntityEffects(player.Hero.HeroPower, true);
 
@@ -409,7 +453,7 @@ public static class NpcConcession
     private struct Attacker
     {
         public int Attack, Health, Attacks;
-        public bool DivineShield, Poisonous, Immune, CanHitHero, CanTrade;
+        public bool DivineShield, Poisonous, Immune, CanHitHero, CanTrade, DiesOnDamage;
         public long FaceDamage => CanHitHero ? (long)Attack * Attacks : 0;
     }
 
@@ -464,7 +508,8 @@ public static class NpcConcession
             else
             {
                 afterAttack.Health -= defender.Attack;
-                if (defender.Poisonous || defender.Freezes || afterAttack.Health <= 0) afterAttack.Attacks = 0;
+                if (defender.Poisonous || defender.Freezes || attacker.DiesOnDamage || afterAttack.Health <= 0)
+                    afterAttack.Attacks = 0;
             }
         }
 
