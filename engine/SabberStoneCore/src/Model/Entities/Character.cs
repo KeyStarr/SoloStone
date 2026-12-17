@@ -993,6 +993,8 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (value)
 				{
+					if (this[GameTag.CANT_BE_FROZEN] != 0 || (AuraEffects?.SetValue(GameTag.CANT_BE_FROZEN) ?? 0) > 0)
+						return;
 					Game.TriggerManager.OnFreezeTrigger(this);
 					base[GameTag.FROZEN] = 1;
 				}

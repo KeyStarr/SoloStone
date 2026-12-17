@@ -32,6 +32,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             }
 
             GalakrondCards.Apply(Register);
+            DrgWarriorCards.Apply(Register);
+            DrgRogueCards.Apply(Register);
+            DrgWarlockCards.Apply(Register);
+            DrgShamanCards.Apply(Register);
+            DrgPriestCards.Apply(Register);
+            DrgDruidCards.Apply(Register);
+            DrgHunterCards.Apply(Register);
+            DrgMageCards.Apply(Register);
+            DrgPaladinCards.Apply(Register);
+            DrgNeutralCardsA.Apply(Register);
+            DrgNeutralCardsB.Apply(Register);
+            YodClassCards.Apply(Register);
+            YodNeutralCards.Apply(Register);
         }
 
         internal static void ConfigureEnchant(Card card, IEffect effect, bool oneTurn = false) =>
@@ -92,6 +105,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                 var minion = (Minion)Entity.FromCard(controller, tokenCard);
                 Generic.SummonBlock(game, minion, -1, source);
             }
+        }
+
+        internal static void SummonExactCopy(Game game, Controller controller, IEntity source, Minion original)
+        {
+            if (original == null || controller.BoardZone.IsFull) return;
+            new SummonCopyTask(EntityType.TARGET).Process(game, controller, source, original);
         }
 
         internal static IPlayable AddCardToHand(Controller controller, IEntity source, Card card)

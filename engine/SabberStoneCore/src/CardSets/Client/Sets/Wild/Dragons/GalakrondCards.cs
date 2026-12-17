@@ -23,6 +23,22 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         {
             void Register(int dbfId, string id, Action<Card> configure = null) => register(dbfId, id, configure);
 
+            GalakrondRules.RegisterProfile(new GalakrondRules.GalakrondInfo(
+                CardClass.WARLOCK, "DRG_600", "DRG_600t2", "DRG_600t3", "DRG_238p3", 55807,
+                (g, c, s) => GalakrondRules.SummonToken(g, c, s, "DRG_238t12t2", 2)));
+            GalakrondRules.RegisterProfile(new GalakrondRules.GalakrondInfo(
+                CardClass.ROGUE, "DRG_610", "DRG_610t2", "DRG_610t3", "DRG_238p2", 55806,
+                (g, c, s) => new AddLackeyTask(1).Process(g, c, s, null)));
+            GalakrondRules.RegisterProfile(new GalakrondRules.GalakrondInfo(
+                CardClass.SHAMAN, "DRG_620", "DRG_620t2", "DRG_620t3", "DRG_238p4", 55808,
+                (g, c, s) => GalakrondRules.SummonToken(g, c, s, "DRG_238t14t3", 1)));
+            GalakrondRules.RegisterProfile(new GalakrondRules.GalakrondInfo(
+                CardClass.WARRIOR, "DRG_650", "DRG_650t2", "DRG_650t3", "DRG_238p", 55805,
+                (g, c, s) => Generic.AddEnchantmentBlock(g, Cards.FromId("DRG_238t10e"), s as IPlayable ?? c.Hero, c.Hero)));
+            GalakrondRules.RegisterProfile(new GalakrondRules.GalakrondInfo(
+                CardClass.PRIEST, "DRG_660", "DRG_660t2", "DRG_660t3", "DRG_238p5", 55810,
+                GalakrondRules.AddRandomPriestMinion));
+
             // Shared Galakrond weapon & Hero Power tokens/enchantments.
             Register(55819, "DRG_238ht");
             Register(55556, "DRG_238t10e", card => DragonsModules.ConfigureEnchant(card, Effects.Attack_N(3), oneTurn: true));

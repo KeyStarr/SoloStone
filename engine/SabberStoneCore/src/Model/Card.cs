@@ -315,6 +315,10 @@ namespace SabberStoneCore.Model
 						needsTarget = true;
 						TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
 						break;
+					case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
+						needsTarget = true;
+						TargetingAvailabilityPredicate += TargetingPredicates.HasOverloadedMana;
+						break;
 					case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_MINIONS:
 						needsTarget = true;
 						TargetingAvailabilityPredicate += TargetingPredicates.MinimumFriendlyMinions(requirement.Value);
@@ -363,8 +367,13 @@ namespace SabberStoneCore.Model
 					case PlayReq.REQ_MUST_PLAY_OTHER_CARD_FIRST:
 						PlayAvailabilityPredicate += (c, card) => false;
 						break;
-					//	REQ_STEADY_SHOT
-					//	REQ_MINION_OR_ENEMY_HERO	//	Steady Shot
+					case PlayReq.REQ_STEADY_SHOT:
+						needsTarget = true;
+						TargetingAvailabilityPredicate += TargetingPredicates.SteadyShotCanTarget;
+						break;
+					case PlayReq.REQ_MINION_OR_ENEMY_HERO:
+						AddTargetingPredicate(TargetingPredicates.ReqMinionOrEnemyHero);
+						break;
 					//	REQ_MINION_SLOT_OR_MANA_CRYSTAL_SLOT	//	Jade Blossom
 					case PlayReq.REQ_SECRET_ZONE_CAP_FOR_NON_SECRET:
 						PlayAvailabilityPredicate += TargetingPredicates.ReqSecretZoneCapForNonSecret;
@@ -538,6 +547,10 @@ namespace SabberStoneCore.Model
 					needsTarget = true;
 					TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
 					break;
+				case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
+					needsTarget = true;
+					TargetingAvailabilityPredicate += TargetingPredicates.HasOverloadedMana;
+					break;
 				case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_MINIMUM_FRIENDLY_MINIONS:
 					needsTarget = true;
 					TargetingAvailabilityPredicate += TargetingPredicates.MinimumFriendlyMinions(requirement.Value);
@@ -586,8 +599,13 @@ namespace SabberStoneCore.Model
 				case PlayReq.REQ_MUST_PLAY_OTHER_CARD_FIRST:
 					PlayAvailabilityPredicate += (c, card) => false;
 					break;
-				//	REQ_STEADY_SHOT
-				//	REQ_MINION_OR_ENEMY_HERO	//	Steady Shot
+				case PlayReq.REQ_STEADY_SHOT:
+					needsTarget = true;
+					TargetingAvailabilityPredicate += TargetingPredicates.SteadyShotCanTarget;
+					break;
+				case PlayReq.REQ_MINION_OR_ENEMY_HERO:
+					AddTargetingPredicate(TargetingPredicates.ReqMinionOrEnemyHero);
+					break;
 				//	REQ_MINION_SLOT_OR_MANA_CRYSTAL_SLOT	//	Jade Blossom
 				case PlayReq.REQ_SECRET_ZONE_CAP_FOR_NON_SECRET:
 					PlayAvailabilityPredicate += TargetingPredicates.ReqSecretZoneCapForNonSecret;

@@ -15,7 +15,7 @@ namespace SabberStoneCore.Actions
     /// </summary>
     public static class GalakrondRules
     {
-        internal sealed class GalakrondInfo
+        public sealed class GalakrondInfo
         {
             public readonly CardClass Class;
             public readonly string BaseId;
@@ -23,9 +23,10 @@ namespace SabberStoneCore.Actions
             public readonly string Tier3Id;
             public readonly string HeroPowerId;
             public readonly int HeroPowerDbfId;
+            public readonly Action<Game, Controller, IEntity> InvokeEffect;
 
             public GalakrondInfo(CardClass cardClass, string baseId, string tier2Id, string tier3Id,
-                string heroPowerId, int heroPowerDbfId)
+                string heroPowerId, int heroPowerDbfId, Action<Game, Controller, IEntity> invokeEffect)
             {
                 Class = cardClass;
                 BaseId = baseId;
@@ -33,30 +34,19 @@ namespace SabberStoneCore.Actions
                 Tier3Id = tier3Id;
                 HeroPowerId = heroPowerId;
                 HeroPowerDbfId = heroPowerDbfId;
+                InvokeEffect = invokeEffect;
             }
         }
 
-        private static readonly GalakrondInfo[] Infos =
-        {
-            new GalakrondInfo(CardClass.WARLOCK, "DRG_600", "DRG_600t2", "DRG_600t3", "DRG_238p3", 55807),
-            new GalakrondInfo(CardClass.ROGUE,   "DRG_610", "DRG_610t2", "DRG_610t3", "DRG_238p2", 55806),
-            new GalakrondInfo(CardClass.SHAMAN,  "DRG_620", "DRG_620t2", "DRG_620t3", "DRG_238p4", 55808),
-            new GalakrondInfo(CardClass.WARRIOR, "DRG_650", "DRG_650t2", "DRG_650t3", "DRG_238p",  55805),
-            new GalakrondInfo(CardClass.PRIEST,  "DRG_660", "DRG_660t2", "DRG_660t3", "DRG_238p5", 55810),
-        };
+        private static readonly Dictionary<string, GalakrondInfo> ByCardId =
+            new Dictionary<string, GalakrondInfo>(StringComparer.Ordinal);
 
-        private static readonly Dictionary<string, GalakrondInfo> ByCardId = BuildByCardId();
-
-        private static Dictionary<string, GalakrondInfo> BuildByCardId()
+        public static void RegisterProfile(GalakrondInfo info)
         {
-            var map = new Dictionary<string, GalakrondInfo>(StringComparer.Ordinal);
-            foreach (var info in Infos)
-            {
-                map[info.BaseId] = info;
-                map[info.Tier2Id] = info;
-                map[info.Tier3Id] = info;
-            }
-            return map;
+            if (info == null) return;
+            ByCardId[info.BaseId] = info;
+            ByCardId[info.Tier2Id] = info;
+            ByCardId[info.Tier3Id] = info;
         }
 
         public static bool IsGalakrondCard(Card card) =>
@@ -180,24 +170,7 @@ namespace SabberStoneCore.Actions
 
         internal static void ExecuteInvokeHeroPower(Game game, Controller controller, IEntity source, GalakrondInfo info)
         {
-            switch (info.Class)
-            {
-                case CardClass.WARLOCK:
-                    SummonToken(game, controller, source, "DRG_238t12t2", 2);
-                    break;
-                case CardClass.ROGUE:
-                    new AddLackeyTask(1).Process(game, controller, source, null);
-                    break;
-                case CardClass.SHAMAN:
-                    SummonToken(game, controller, source, "DRG_238t14t3", 1);
-                    break;
-                case CardClass.WARRIOR:
-                    Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_238t10e"), source as IPlayable ?? controller.Hero, controller.Hero);
-                    break;
-                case CardClass.PRIEST:
-                    AddRandomPriestMinion(game, controller, source);
-                    break;
-            }
+            info?.InvokeEffect?.Invoke(game, controller, source);
         }
 
         internal static void SummonToken(Game game, Controller controller, IEntity source, string cardId, int count)

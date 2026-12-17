@@ -12,6 +12,19 @@ internal static class DragonsProof
     internal static void Run()
     {
         GalakrondProof.Run();
+        DrgWarriorProof.Run();
+        DrgRogueProof.Run();
+        DrgWarlockProof.Run();
+        DrgShamanProof.Run();
+        DrgPriestProof.Run();
+        DrgDruidProof.Run();
+        DrgHunterProof.Run();
+        DrgMageProof.Run();
+        DrgPaladinProof.Run();
+        DrgNeutralProofA.Run();
+        DrgNeutralProofB.Run();
+        YodClassProof.Run();
+        YodNeutralProof.Run();
         Console.WriteLine("PASS Descent of Dragons & Galakrond's Awakening Wild wave proofs");
     }
 
