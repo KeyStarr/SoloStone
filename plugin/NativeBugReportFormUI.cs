@@ -75,6 +75,7 @@ internal static class NativeBugReportFormUI
         }
         catch (Exception error)
         {
+            GUI.enabled = true;
             Close();
             failed = true;
             log?.LogWarning("BUG_REPORT form disabled for the session: " + error.Message);
@@ -84,13 +85,13 @@ internal static class NativeBugReportFormUI
     private static void Body(int id)
     {
         if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Close(); return; }
-        GUI.enabled = !submitted; // After submit the answers are frozen: the report shown is the report composed.
         for (int i = 0; i < prompts.Length; i++)
         {
             GUILayout.Label(prompts[i]);
-            answers[i] = GUILayout.TextArea(answers[i] ?? "", GUILayout.MinHeight(52f));
+            // After submit keep the TextArea selectable (for manual copy on clipboard failure) while freezing its text.
+            string drawn = GUILayout.TextArea(answers[i] ?? "", GUILayout.MinHeight(52f));
+            if (!submitted) answers[i] = drawn;
         }
-        GUI.enabled = true;
         GUILayout.FlexibleSpace();
         if (submitted)
         {
@@ -124,13 +125,14 @@ internal static class NativeBugReportFormUI
         submitted = true;
     }
 
-    // The installed Discord client: a shell launch of the discord:// deeplink. Wait briefly so an immediate shell
-    // error (missing handler on macOS/Linux) returns false and falls back to the web URL.
+    // The installed Discord client: a shell launch of the discord:// deeplink. On Windows ShellExecute returns null
+    // when delegating to an existing protocol handler instance; treat null as launched to avoid double-opening the browser.
+    // A missing handler throws Win32Exception (caught by caller -> web fallback), or exits non-zero on macOS/Linux.
     private static bool TryOpenApp(string url)
     {
         using (var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }))
         {
-            if (process == null) return false;
+            if (process == null) return true;
             if (process.WaitForExit(250)) return process.ExitCode == 0;
             return true;
         }

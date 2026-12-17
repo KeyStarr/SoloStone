@@ -260,6 +260,7 @@ internal static class NativeOptionsPanels
             var options = OptionsMenu.Get();
             if (options != null && options.IsShown()) options.Hide(false); // No hide handler: that would destroy Options.
             NativeBugReportFormUI.Open();
+            if (!NativeBugReportFormUI.Active) ShowOptions();
         }
         catch (Exception error) { log?.LogWarning("OPTIONS_PANELS report problem: " + error.Message); ShowOptions(); }
     }
