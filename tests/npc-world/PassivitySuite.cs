@@ -41,8 +41,144 @@ internal static class PassivitySuite
         turn.Nodes, turn.Line.Count, turn.Stop.ToString(), null, sparse
             ? new[] { Pair(turn.Line[0], turn.Value) } : turn.Candidates);
     private static KeyValuePair<BotAction, double> Pair(BotAction action, double value) => new KeyValuePair<BotAction, double>(action, value);
+    // #596. Use the bundled base printings for the Classic decks so this runs without a client catalog.
+    // At four life the Hunter dies to Leper Gnome + Hellfire whether or not it takes the free hit.
+    // The bounded Warlock reply used to find that sequence only after the hit, making a pass look safer.
+    private static void FreeFaceAttacks()
+    {
+        // A narrow own beam sees two higher-ordered spell families before the only attack.
+        // Neither draw can justify leaving that point of damage on the table.
+        var narrow = Fixture(3, "CS2_023", "CS2_023");
+        var ready = RoundTwoSuite.Body(narrow, true, 1, 2);
+        var root = View(narrow);
+        var face = root.Actions.Single(a => a.Source == ready.Id && a.Target == narrow.Player2.Hero.Id);
+        Program.Require(!root.OrderedActions.Take(2).Contains(face), "attack outside normal family limit");
+        var beam = new TurnBeam(root, s => -s.Facts.Opponent.Hero.Health, 100, 1, false, attackAllocation: true);
+        while (!beam.IsDone) beam.StepNode();
+        Program.Require(TurnLine.Rank(beam.ScoredLeaves).First().Actions.FirstOrDefault()?.Equals(face) == true,
+            "narrow search retains free face attacks on an empty board");
+
+        var library = NpcDeckLibrary.Parse(Program.Data("classic-decks-v1.json").Replace("VAN_", ""));
+        var deck = library.Find("npc-classic-beast-tracker");
+        var plan = AutoDeckPlan.Derive(deck);
+        var skill = SkillCatalog.Parse(Program.Data("skills-v1.json")).Find("skilled");
+        var profile = new NpcProfile(deck.Id, 1, deck.Name, deck.Id, null, 0, NpcCatalog.All[0].Personality,
+            skill.Budget, deck.EffectivePlanId, fixes: new AiFixes().ForSoftmax(skill.Temperature));
+        var population = library.Decks.Where(d => d.Class == "WARLOCK")
+            .Select(d => new PopulationDeck(d.Id, CardClass.WARLOCK, d.ExpandedCardIds())).ToArray();
+        var previous = NpcWorldHooks.ClassicPopulation;
+        NpcWorldHooks.ClassicPopulation = () => population;
+        try {
+            foreach (bool charge in new[] { true, false }) {
+                var cards = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
+                var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARLOCK, Player2HeroClass = CardClass.HUNTER,
+                    Player1Deck = cards, Player2Deck = cards.ToList(), StartPlayer = 2, Shuffle = false, SkipMulligan = true,
+                    History = true, Logging = false, RandomSeed = 3 });
+                game.StartGame();
+                var hunter = game.Player2; var warlock = game.Player1;
+                foreach (var card in hunter.HandZone.ToArray()) { hunter.HandZone.Remove(card); hunter.SetasideZone.Add(card); }
+                game.Turn = 6; hunter.BaseMana = warlock.BaseMana = 6;
+                hunter.Hero.Damage = 26; warlock.Hero.Damage = 15;
+                if (charge) {
+                    hunter.UsedMana = 3;
+                    var spell = Entity.FromCard(hunter, Cards.FromId("NEW1_031"), zone: hunter.HandZone);
+                    Program.Require(game.Process(PlayCardTask.Any(hunter, spell)), "play Animal Companion");
+                    var huffer = hunter.BoardZone.Single();
+                    Program.Require(huffer.Card.Id == "NEW1_034" && huffer.HasCharge && huffer.Health == 2, "seed summons Huffer");
+                } else {
+                    hunter.UsedMana = 6;
+                    var yeti = (Minion)Entity.FromCard(hunter, Cards.FromId("CS2_182"), zone: hunter.BoardZone);
+                    yeti.Damage = 3; yeti.IsExhausted = false;
+                }
+                var attacker = hunter.BoardZone.Single();
+                var pilot = SkilledPilot.Wrap(profile, skill, 3, plan);
+                const int seed = 6850;
+                var view = pilot.Options.FairViewFactory(game, 2, seed, DeckStyle.Tempo);
+                var hit = view.Actions.Single(a => a.Type == PlayerTaskType.MINION_ATTACK && a.Source == attacker.Id && a.Target == warlock.Hero.Id);
+                Program.Require(attacker.CanAttack && warlock.BoardZone.Count == 0 && view.Apply(hit).Facts.Opponent.Hero.Health == 11,
+                    "free four damage in fair simulation");
+                var decision = pilot.Decide(view, new GoldenContext(game.Turn, 28, seed, profile));
+                var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out _);
+                Program.Require(hit.Equals(decision.Action), attacker.Card.Id + " must attack before passing: " + decision.Action);
+                Program.Require(hit.Equals(fallback), attacker.Card.Id + " must attack when turn nodes run out");
+                Program.Require(game.Process(decision.Action.Resolve(hunter.Options())) && warlock.Hero.Health == 11
+                    && !hunter.Options().Any(a => a.PlayerTaskType == PlayerTaskType.MINION_ATTACK), "one legal attack lands");
+            }
+        } finally { NpcWorldHooks.ClassicPopulation = previous; }
+        Console.WriteLine("PASS #596 free face attacks: narrow beam, Animal Companion, ready minion, exhausted turn budget");
+    }
+    private static void RiskyFaceAttacks()
+    {
+        foreach (string risk in new[] { "Stealth", "Secret", "self-harm" }) {
+            bool selfHarm = risk == "self-harm";
+            var game = selfHarm ? Fixture(4, "EX1_591") : Fixture(0);
+            if (selfHarm)
+                Program.Require(game.Process(PlayCardTask.Any(game.Player1, game.Player1.HandZone.Single())), "play Auchenai Soulpriest");
+            var attacker = RoundTwoSuite.Body(game, true, 3, 3);
+            if (selfHarm) attacker[GameTag.LIFESTEAL] = 1;
+            if (risk == "Stealth") attacker[GameTag.STEALTH] = 1;
+            if (risk == "Secret") Entity.FromCard(game.Player2, Cards.FromId("EX1_287"), zone: game.Player2.SecretZone);
+            var view = View(game);
+            var face = view.Actions.Single(a => a.Source == attacker.Id && a.Target == game.Player2.Hero.Id);
+            Program.Require(risk != "Secret" || view.Facts.OpponentSecretCount == 1, "hidden Secret in fair view");
+            Program.Require(risk != "Stealth" || view.Facts.Own.Board.Single().Stealth, "Stealth in fair view");
+            Program.Require(!selfHarm || view.Apply(face).Facts.Own.Hero.Health == 27, "converted Lifesteal damages own hero");
+            var beam = new TurnBeam(view, s => -s.Facts.Opponent.Hero.Health, 100, 4, false, attackAllocation: true);
+            while (!beam.IsDone) beam.StepNode();
+            var hits = beam.ScoredLeaves.Where(n => n.Actions.Count == 1 && n.Actions[0].Equals(face)).ToArray();
+            Program.Require(hits.Length > 0 && hits.All(n => n.FreeFaceParent == null),
+                risk + " must keep the beam's pass option");
+            var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+            Program.Require(fallback.Type == PlayerTaskType.END_TURN && kind == FastFinish.None,
+                risk + " must keep the budget fallback from attacking");
+        }
+        Console.WriteLine("PASS #596 risky face hits: Stealth, Secret, self-harm");
+    }
+
+    private static void FreeFaceCandidates()
+    {
+        var parent = new TurnLine { Value = 10 };
+        var hit = new TurnLine { Value = 9, FreeFaceParent = parent };
+        var other = new TurnLine { Value = 9.5 };
+        var candidates = new[] { parent, hit, other };
+        Program.Require(TurnPlannerJob.SelectBest(candidates) == parent, "early finish must compare settled endpoints");
+
+        parent.ValueBeforeReply = 10;
+        hit.ValueBeforeReply = 11;
+        hit.Survival = 0;
+        Program.Require(TurnPlannerJob.SelectBest(candidates) == hit,
+            "a viable free hit with a stronger settled value beats its parent despite an asymmetric lethal reply");
+        hit.UnverifiedWin = true;
+        Program.Require(TurnPlannerJob.SelectBest(candidates) == parent, "an unverified hit must keep its parent in contention");
+        hit.UnverifiedWin = false;
+        Program.Require(TurnPlannerJob.SelectBest(new[] { parent, other }) == parent,
+            "a reply excluded from the final comparison must keep its parent in contention");
+
+        var game = Fixture(0);
+        var attacker = RoundTwoSuite.Body(game, true, 4, 5);
+        var view = View(game);
+        var job = TurnPlanner.Job(view, NpcCatalog.All[0], Plan(), 71, 10000);
+        TurnLine rejected = null;
+        job.ObserveLeaf = (line, phase) => {
+            if (phase != "reply" || line.Actions.FirstOrDefault()?.Source != attacker.Id) return;
+            // Force an asymmetric reply loss, then let Candidates choose the unchecked safe pass.
+            line.Value = -1000000;
+            line.Survival = 0;
+            rejected = line;
+        };
+        while (!job.IsDone && rejected == null) job.StepNode();
+        Program.Require(rejected?.FreeFaceParent?.PublicBoardSafe == true, "fixture: losing hit with a safe pass still available");
+        var stopped = job.StopSearch();
+        Program.Require(stopped.Line.Single().Type == PlayerTaskType.END_TURN
+            && stopped.Candidates.Single().Key.Type == PlayerTaskType.END_TURN, "reply-screened hit cannot suppress the safe pass");
+        Console.WriteLine("PASS #596 final comparison: early finish, asymmetric reply, unverified and excluded hits");
+    }
+
     internal static void Run()
     {
+        FreeFaceAttacks();
+        RiskyFaceAttacks();
+        FreeFaceCandidates();
         RoundThreeSuite.Run();
         RoundTwo();
         var plan = Plan(); var skills = SkillCatalog.Parse(Program.Data("skills-v1.json"));
