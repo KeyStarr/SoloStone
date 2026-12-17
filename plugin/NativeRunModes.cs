@@ -1156,8 +1156,7 @@ internal static class NativeRunModes
     // adventure's save key, which is none (0). Answered empty; nothing to serve.
     internal static bool IgnoresKey(GameSaveKeyId key) => Enabled && (int)key == 0;
 
-    private static RunDefinition DefinitionFor(GameSaveKeyId key) =>
-        RunCatalog.All.FirstOrDefault(definition => definition.Client.ServerKey == (int)key || definition.Client.ClientKey == (int)key);
+    private static RunDefinition DefinitionFor(GameSaveKeyId key) => RunCatalog.ForSaveKey((int)key);
 
     private static int Dbf(string id) => SabberStoneCore.Model.Cards.FromId(id).AssetId;
     private static int ClassId(string cls) => (int)Enum.Parse(typeof(SabberStoneCore.Enums.CardClass), cls);

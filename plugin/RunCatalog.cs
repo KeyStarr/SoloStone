@@ -27,6 +27,15 @@ internal static class RunCatalog
     internal static RunDefinition ForAdventure(int adventure) =>
         adventure == 0 ? null : All.FirstOrDefault(definition => definition.Client.Adventure == adventure);
 
+    // The run mode that owns this client save key (its server or its client key), or null. Key 0 is no key.
+    internal static RunDefinition ForSaveKey(int key) =>
+        key == 0 ? null : All.FirstOrDefault(definition => definition.Client.ServerKey == key || definition.Client.ClientKey == key);
+
+    // A client save batch that writes any key of a paused run mode is refused whole, before anything in it is written: the
+    // client is told the batch failed, so writing its other requests first would commit part of a refused batch.
+    internal static bool WritesPausedRun(IEnumerable<int> keys) =>
+        keys != null && keys.Any(key => ForSaveKey(key) is { } definition && !definition.Enabled);
+
     private static IReadOnlyList<RunDefinition> Load()
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;

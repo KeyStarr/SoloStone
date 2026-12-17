@@ -186,6 +186,42 @@ internal static class RunProfileChecks
             "won chapter missing from cleared chapters");
     }
 
+    // A client save batch with a paused adventure's key is refused whole before anything is written (#534 review): the
+    // plugin's SavePreferences asks the catalog first. Shipped keys: Dungeon Run 24/42, Monster Hunt 31/43.
+    private static void PausedSaveBatch()
+    {
+        var shipped = RunCatalog.All;
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        bool Refused(params int[] keys) => RunCatalog.WritesPausedRun(keys);
+        try
+        {
+            Check(RunCatalog.ForSaveKey(24) == dungeon && RunCatalog.ForSaveKey(42) == dungeon
+                && RunCatalog.ForSaveKey(31) == hunt && RunCatalog.ForSaveKey(43) == hunt
+                && RunCatalog.ForSaveKey(0) == null && RunCatalog.ForSaveKey(1) == null,
+                "each shipped run save key names its adventure; key 0 and an unrelated key name none");
+            Check(!Refused(24, 42, 31, 43, 9821, 9822) && !Refused(1, 24, 2) && !Refused(0) && !Refused(1) && !Refused()
+                && !RunCatalog.WritesPausedRun(null),
+                "with every adventure enabled no batch is refused for a paused key");
+            RunDefinition pausedDungeon = Paused(dungeon), pausedHunt = Paused(hunt);
+            IReadOnlyList<RunDefinition> With(params RunDefinition[] paused) =>
+                shipped.Select(definition => paused.FirstOrDefault(p => p.Id == definition.Id) ?? definition).ToList();
+
+            RunCatalog.TestOverride = With(pausedDungeon);
+            Check(Refused(24) && Refused(42) && Refused(1, 24, 2) && Refused(31, 42) && Refused(43, 0, 24)
+                && !Refused(31, 43) && !Refused(1, 31, 2) && !Refused(0) && !Refused(1),
+                "with Dungeon Run paused a batch is refused whole when any request writes its server or client key");
+            RunCatalog.TestOverride = With(pausedHunt);
+            Check(Refused(31) && Refused(43) && Refused(24, 1, 43) && !Refused(24, 42) && !Refused(1, 24, 2) && !Refused(0),
+                "with Monster Hunt paused only batches that write its keys are refused");
+            RunCatalog.TestOverride = With(pausedDungeon, pausedHunt);
+            Check(Refused(24) && Refused(43) && !Refused(1, 2) && !Refused(0) && !Refused(9821, 9822),
+                "with both adventures paused their keys are refused and other keys are not");
+        }
+        finally { RunCatalog.TestOverride = null; }
+        Check(!Refused(24) && !Refused(43) && RunCatalog.ForSaveKey(24) == dungeon, "the shipped catalog is restored after the test override");
+    }
+
     private static void ChooserRewards(string dir)
     {
         const string catalog = "data/runs";
@@ -254,6 +290,7 @@ internal static class RunProfileChecks
         MonsterHuntProfileChecks(dir);
         ChooserRewards(dir);
         ChapterProgress(dir);
+        PausedSaveBatch();
         DungeonRunFeatChecks.Run(dir);
         MonsterHuntFeatChecks.Run(dir);
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);

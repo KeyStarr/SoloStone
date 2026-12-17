@@ -342,6 +342,18 @@ internal static class PluginSourcePins
             || !Body(probe, "private static bool SavePreferences(").Contains("NativeRunModes.TryWrite(request)", StringComparison.Ordinal))
             failures.Add("Dungeon Run: every match start and every scene change must roll back a refused run fight marker first (FlushFailedStart), and a refused run write is answered as a failed save (TryWrite)");
 
+        // A batch that writes a paused adventure's key is refused whole before its first write (#534 review): no preference
+        // or run write in it is committed, and it is answered as a failed save.
+        string savePreferences = Body(probe, "private static bool SavePreferences(");
+        int pausedBatch = savePreferences.IndexOf("if (valid && RunCatalog.WritesPausedRun(__0.Select(r => (int)r.Key)))", StringComparison.Ordinal);
+        int writeLoop = savePreferences.IndexOf("else if (valid) foreach (var request in __0)", StringComparison.Ordinal);
+        int refused = pausedBatch < 0 ? -1 : savePreferences.IndexOf("valid = false;", pausedBatch, StringComparison.Ordinal);
+        if (pausedBatch < 0 || refused < pausedBatch || writeLoop < refused
+            || savePreferences.IndexOf("SaveLocal(request);", StringComparison.Ordinal) < writeLoop
+            || savePreferences.IndexOf("NativeRunModes.TryWrite(request)", StringComparison.Ordinal) < writeLoop
+            || savePreferences.IndexOf("EnsurePreference(request.Key);", StringComparison.Ordinal) < writeLoop)
+            failures.Add("Solo Adventures: a save batch that writes a paused adventure's key must be refused whole before any request in it is written");
+
         string scoop = Body(results, "private static void BeforeScoopShow(");
         string presentXp = Body(runs, "internal static bool PresentFightXp(");
         string settle = Body(runs, "private static bool TrySettleFight(");
