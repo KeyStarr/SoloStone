@@ -510,6 +510,48 @@ public static class ConcessionTests
         Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
             "discard recovery hand entry should re-arm public curse guard");
+
+        // Bot playing Cursed! while Cho is active can copy it into human's hand even after Cho leaves play.
+        var choGame = Dead();
+        SetHealth(choGame.Player1.Hero, 2);
+        choGame.Player2.BaseMana = 10;
+        var botCurse = Entity.FromCard(choGame.Player2, Cards.FromId("LOE_007t"), zone: choGame.Player2.HandZone);
+        Check(choGame.Process(PlayCardTask.Spell(choGame.Player2, botCurse)), "bot Cursed! cast failed");
+        Entity.FromCard(choGame.Player1, Cards.FromId("CS2_182"), zone: choGame.Player1.HandZone);
+        Check(!NpcConcession.ProvesPublicBoardLethal(choGame, 2),
+            "bot-played Cursed! followed by human hand entry should guard Cho copies");
+    }
+
+    public static void TestRebornTauntRejectsKhadgarColossalAndEntrySetters()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        var helper1 = OnBoard(human, "CS2_182");
+        var helper2 = OnBoard(human, "CS2_182");
+        var taunt = OnBoard(bot, "CS2_179");
+        taunt[GameTag.REBORN] = 1;
+        taunt.Damage = 4; // 3/1 Reborn Taunt: 2 hits clear it, leaving 4 face damage = lethal.
+        Check(helper1 != null && helper2 != null && NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "plain Reborn Taunt control should prove lethal");
+
+        var khadgar = OnBoard(bot, "DAL_575");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "Khadgar doubling Reborn should block lethal");
+        bot.SetasideZone.Add(bot.BoardZone.Remove(khadgar));
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "removing Khadgar should restore lethal");
+
+        var entryBuff = Enchantment.GetInstance(bot, bot.Hero, bot, Cards.FromId("CS2_087e"));
+        Check(bot.AppliedEnchantments.Contains(entryBuff) && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "controller enchantment alongside Reborn Taunt should block lethal");
+        bot.AppliedEnchantments.Remove(entryBuff);
+
+        bot.SetasideZone.Add(bot.BoardZone.Remove(taunt));
+        var colossal = OnBoard(bot, "CATA_153");
+        colossal.HasTaunt = true;
+        colossal[GameTag.REBORN] = 1;
+        colossal.Damage = colossal.BaseHealth - 1;
+        Check(colossal.Card.ColossalAppendageIds?.Count > 0 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "Reborn Colossal summoning appendages should block lethal");
     }
 
     public static void TestDamageReplacementHumanWeaponAndTemporusFlag()

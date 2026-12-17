@@ -145,6 +145,9 @@ public static class NpcConcession
                 // Reborn uses the original card at one health, including its original keywords.
                 var card = minion.Card;
                 if (HasUnsafePower(card.Power, true) || card[GameTag.LIFESTEAL] != 0 || card.Id == "CAP_800"
+                    || card.ColossalAppendageIds?.Count > 0
+                    || bot.AppliedEnchantments?.Count > 0
+                    || bot.BoardZone.Any(m => !m.IsSilenced && (m.Card.Id == "CORE_DAL_575" || m.Card.Id == "DAL_575"))
                     || minion.AppliedEnchantments?.Any(e => e.Card.Id == "CAP_800e" || e.Card.Id == "EDR_100t9e") == true)
                     return false;
                 if (card.Taunt && !card.Stealth && !card.Untouchable)
@@ -317,24 +320,29 @@ public static class NpcConcession
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
         // A completed cast may have filled a hand slot. Public plays and discards resolve that possibility,
-        // while any later non-draw hand entry after a discard could recover the discarded curse (e.g. Soulwarden).
+        // while any later non-draw hand entry after a discard (e.g. Soulwarden) or after the bot plays/casts
+        // Cursed! (e.g. Lorewalker Cho) could add Cursed! to the human hand.
         int unresolved = 0;
-        bool discarded = false;
+        bool possibleCopy = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
-            if (fact is SpellCastFact cast && cast.ControllerId == bot.Id && cast.DefinitionKnown
-                && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
-                unresolved++;
-            else if (fact.ControllerId == human.Id && fact is CardPlayedFact played
-                && played.DefinitionKnown && played.DbfId == cursed)
-            { if (unresolved > 0) unresolved--; }
+            if (fact is SpellCastFact cast && cast.ControllerId == bot.Id && cast.DefinitionKnown)
+            {
+                if (cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam) unresolved++;
+                else if (cast.DbfId == cursed) possibleCopy = true;
+            }
+            else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
+            {
+                if (played.ControllerId == bot.Id) possibleCopy = true;
+                else if (played.ControllerId == human.Id && unresolved > 0) unresolved--;
+            }
             else if (fact.ControllerId == human.Id && fact is CardDiscardedFact disc
                 && disc.DefinitionKnown && disc.DbfId == cursed)
             {
                 if (unresolved > 0) unresolved--;
-                discarded = true;
+                possibleCopy = true;
             }
-            else if (discarded && fact is HandEnteredFact entered && entered.ControllerId == human.Id
+            else if (possibleCopy && fact is HandEnteredFact entered && entered.ControllerId == human.Id
                 && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw)
                 unresolved++;
         }
