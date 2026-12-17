@@ -1,0 +1,9 @@
+engine/
+vendor/
+private/
+references/
+evidence/
+**/bin/
+**/obj/
+**/*.g.cs
+**/*.Designer.cs

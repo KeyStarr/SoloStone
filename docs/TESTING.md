@@ -104,6 +104,7 @@ minutes on a fast Mac (`engine-proof`, 5 to 6 minutes, and `launcher`, about 5 i
 | `--suite NAME` | Runs only that suite. Repeat the option for more |
 | `--no-build --artifacts DIR` | Runs again without building. `DIR` is the folder of an earlier run with `--artifacts DIR` |
 | `--artifacts DIR` | Keeps the build output and one log per suite in `DIR` (the default is a temporary folder) |
+| `--coverage DIR` | Writes Cobertura reports for .NET suites and HsSim commands in `DIR` |
 | `--dotnet PATH` | Uses this `dotnet` program (the default is `DOTNET`, then `PATH`) |
 | `-v` | Shows each suite's output while it runs |
 
@@ -485,6 +486,28 @@ HsSim.dll goldens record tests/goldens/offline-standard-pools-v1.json --suite of
 
 `HsSim.dll` is the file built above. Recording also saves the card pool it used in `tests/goldens/pools/` (the `.xml`
 and its `.xml.sha256`); commit both with the golden. `rerecord` never adds a pool.
+
+## Code quality, formatting and coverage
+
+Run `dotnet tool restore` from the repository root to install the pinned tools. Use `dotnet csharpier format path/to/File.cs`
+to format a changed file. The quality workflow checks changed C# outside `engine/` and `vendor/` on pull requests.
+A few launcher and plugin tests assert literal source text (for example `installer/SoloStone.Launcher.Tests/HookTests.cs`),
+so update those assertions to be whitespace-tolerant or guard the pinned lines with `// csharpier-ignore` before formatting
+those files. Roslyn analyzers run during builds (warnings only). Pass `-p:SoloStoneEnableAnalyzers=false` to `dotnet build`
+to opt out. Nullable Reference Types are deferred.
+
+```sh
+python3 tests/run.py --suite classic-cards --suite fair-packs --coverage /tmp/solostone-coverage
+dotnet reportgenerator "-reports:/tmp/solostone-coverage/*.cobertura.xml" "-targetdir:/tmp/solostone-coverage-report" \
+  "-reporttypes:MarkdownSummaryGithub;SonarQube;Cobertura" \
+  "-filefilters:-*/engine/*;-*\engine\*;-*/tests/*;-*\tests\*;-*/SoloStone.Launcher.Tests/*;-*\SoloStone.Launcher.Tests\*;-*/SoloStone.Launcher.Mac.Tests/*;-*\SoloStone.Launcher.Mac.Tests\*"
+```
+
+Use a fresh coverage directory for each run. Coverage instruments the built .NET suite and HsSim DLLs in place.
+The [quality workflow](../.github/workflows/quality.yml) collects coverage across four CI shards, publishes a GitHub job
+summary, and uploads merged reports. To activate SonarCloud, connect the repository in SonarCloud, disable Automatic Analysis
+(Project Administration -> Analysis Method -> CI-based analysis), and add its analysis token as the repository's `SONAR_TOKEN`
+Actions secret.
 
 ## Not here yet
 
