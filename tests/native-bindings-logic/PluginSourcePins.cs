@@ -286,6 +286,16 @@ internal static class PluginSourcePins
             || !choose.Contains("finally { choosingAdventure = false; }", StringComparison.Ordinal)
             || choose.Contains("ChangeSubSceneToSelectedAdventure", StringComparison.Ordinal))
             failures.Add("Solo Adventures: the Adventure Chooser's step into an adventure must follow RunDefinition.ClientEntryOverride, without re-entering itself");
+        // Review of #534: the chooser opens whenever the visible adventures offer more than one way in, a bonus challenge
+        // counting as one (RunCatalog.UsesChooser, tested in tests/progression), so pausing Dungeon Run leaves Monster Hunt's
+        // bonus challenge reachable. Opening, the scene fallback and every Back follow that one rule.
+        if (!runs.Contains("private static bool UseChooser => RunCatalog.UsesChooser(VisibleDefinitions());", StringComparison.Ordinal)
+            || !Body(runs, "internal static void Open(").Contains("if (UseChooser)", StringComparison.Ordinal)
+            || !Body(runs, "internal static void SceneLoaded(").Contains("if (!UseChooser && Current is { } single", StringComparison.Ordinal)
+            || !Body(runs, "private static bool DisplayBack(").Contains("if (UseChooser)", StringComparison.Ordinal)
+            || !Body(runs, "private static bool NavigateBack(").Contains("if (UseChooser)", StringComparison.Ordinal)
+            || !Body(runs, "private static bool RetireAnswered(").Contains("if (UseChooser)", StringComparison.Ordinal))
+            failures.Add("Solo Adventures: open the chooser by RunCatalog.UsesChooser, so a lone adventure's bonus challenge stays reachable");
         // The client's own Back answers only for a display that is up, is the current subscene, and is not changing over.
         string back = Body(runs, "private static bool NavigateBack(");
         int showing = back.IndexOf("CurrentSubScene != Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL", StringComparison.Ordinal);

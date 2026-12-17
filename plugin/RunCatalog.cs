@@ -36,6 +36,14 @@ internal static class RunCatalog
     internal static bool WritesPausedRun(IEnumerable<int> keys) =>
         keys != null && keys.Any(key => ForSaveKey(key) is { } definition && !definition.Enabled);
 
+    // Whether the Modes screen opens the adventure chooser (true) or the one visible run mode's own screen. It counts the
+    // ways in, not the adventures: a mode's bonus challenge is a mode of its own that only the chooser offers (shown
+    // locked there until earned; the client asks CanPlayMode). One adventure with a bonus challenge still needs the
+    // chooser, or pausing every other adventure would leave its bonus challenge with no way in. visible: the run modes
+    // the player can see.
+    internal static bool UsesChooser(IEnumerable<RunDefinition> visible) =>
+        visible.Where(definition => definition?.Enabled == true).Sum(definition => definition.BonusChallenge == null ? 1 : 2) > 1;
+
     private static IReadOnlyList<RunDefinition> Load()
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;

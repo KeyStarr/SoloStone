@@ -17,7 +17,8 @@ internal static class NativeRunModes
     // for every class, both treasure pools); developer and test-hook builds show every shipped run mode. Decided per mode
     // once the client's cards have loaded.
     internal static bool Enabled => VisibleDefinitions().Count > 0;
-    private static bool UseChooser => VisibleDefinitions().Count > 1;
+    // The chooser opens whenever there is more than one way in: two adventures, or one with a bonus challenge.
+    private static bool UseChooser => RunCatalog.UsesChooser(VisibleDefinitions());
 
     internal static bool IsVisible(RunDefinition definition)
     {
@@ -65,10 +66,12 @@ internal static class NativeRunModes
     internal static void Install(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        // Single ready mode opens straight onto its screen ("Dungeon Run"); multiple ready modes open the chooser ("Solo Adventures").
+        // The entry is named for the adventures it holds: one ready mode by its own name ("Dungeon Run"), several as "Solo
+        // Adventures". Whether it opens the chooser or the mode's screen is UseChooser's (a lone mode's bonus challenge
+        // needs the chooser too).
         NativeModesMenu.Add(new NativeModesMenu.Entry("ADVENTURE",
-            () => UseChooser ? "Solo Adventures" : (VisibleDefinitions().FirstOrDefault()?.Name ?? "Dungeon Run"),
-            () => UseChooser
+            () => VisibleDefinitions().Count > 1 ? "Solo Adventures" : (VisibleDefinitions().FirstOrDefault()?.Name ?? "Dungeon Run"),
+            () => VisibleDefinitions().Count > 1
                 ? "Play Dungeon Run, Monster Hunt, and more offline solo adventures."
                 : "Pick a class and defeat eight bosses in a row. Grow your deck with loot and treasures after every win.",
             () => Enabled, Open));

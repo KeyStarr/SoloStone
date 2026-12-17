@@ -344,6 +344,38 @@ internal static class RunProfileChecks
         }
     }
 
+    // Review of #534: the Modes screen opens the chooser whenever the visible adventures offer more than one way in,
+    // counting a bonus challenge (only the chooser reaches it). Pausing Dungeon Run must not hide Monster Hunt's.
+    private static void ChooserEntries()
+    {
+        var shipped = RunCatalog.All;
+        var dungeon = RunCatalog.ForScenario(2663);
+        var hunt = RunCatalog.ForScenario(2706);
+        var book = RunCatalog.ForAdventure(9800);
+        Check(hunt.BonusChallenge != null && dungeon.BonusChallenge == null && book.BonusChallenge == null,
+            "only Monster Hunt has a bonus challenge among the catalog's adventures");
+        bool OpensChooser(params RunDefinition[] catalog)
+        {
+            try
+            {
+                RunCatalog.TestOverride = catalog;
+                return RunCatalog.UsesChooser(RunCatalog.All.Where(definition => definition.Enabled));
+            }
+            finally { RunCatalog.TestOverride = null; }
+        }
+        Check(OpensChooser(dungeon, hunt), "both adventures visible open the chooser");
+        Check(OpensChooser(Paused(dungeon), hunt), "Dungeon Run paused still opens the chooser for Monster Hunt's bonus challenge");
+        Check(!OpensChooser(dungeon, Paused(hunt)), "Monster Hunt paused opens Dungeon Run directly");
+        Check(!OpensChooser(Paused(dungeon), Paused(hunt)) && !RunCatalog.UsesChooser(Array.Empty<RunDefinition>()),
+            "no visible adventure opens no chooser");
+        Check(!OpensChooser(book) && !OpensChooser(Paused(dungeon), Paused(hunt), book),
+            "a lone adventure without a bonus challenge opens directly, chapters or not");
+        Check(OpensChooser(book, dungeon) && OpensChooser(book, Paused(dungeon), hunt)
+            && !RunCatalog.UsesChooser(new[] { dungeon, Paused(hunt) }),
+            "the rule counts only visible adventures and their bonus challenges");
+        Check(RunCatalog.All == shipped, "the test catalog is restored");
+    }
+
     internal static void Run(string root)
     {
         if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
@@ -364,6 +396,7 @@ internal static class RunProfileChecks
         FightXpChecks(dir, engine);
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
+        ChooserEntries();
         ChooserRewards(dir);
         ChapterProgress(dir);
         PausedSaveBatch();
