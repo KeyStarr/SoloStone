@@ -2660,12 +2660,14 @@ public sealed class NativeMatch
         npcRunner?.Cancel(); npcTurn = Game.Turn;
         ResetNpcConcession(aborted: true);
         long value = NpcPublicPosition().Value;
-        long humanEndValue = npcHumanTurnEndValue ?? value;
+        long? humanEndValue = npcHumanTurnEndValue;
         npcHumanTurnEndValue = null;
         if (NpcConcession.ProvesPublicBoardLethal(Game, BotPlayerId))
             npcPresentation?.Queue(NpcReaction.BotDoomed, publicEventIndex);
-        npcHumanBigTurn = npcLastPublicValue.HasValue
-            && humanEndValue - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold;
+        // Require a confirmed pre-NPC-turn snapshot so forced turn ends (e.g. Slice and Dice)
+        // never fold NPC turn-start fatigue damage into the human's turn swing.
+        npcHumanBigTurn = npcLastPublicValue.HasValue && humanEndValue.HasValue
+            && humanEndValue.Value - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold;
         if (npcHumanBigTurn)
             npcPresentation?.Queue(NpcReaction.HumanBigTurn, publicEventIndex);
         npcLastPublicValue = value;
