@@ -687,7 +687,7 @@ internal static class NpcPresentationTests
     private static void NpcFatigueDoesNotQualifyAsHumanBigTurn()
     {
         var profile = NpcCatalog.All[2];
-        NativeMatch Setup(string id, bool sliceAndDice, List<object> packets, List<UserUI> ui)
+        NativeMatch Setup(string id, string mode, List<object> packets, List<UserUI> ui)
         {
             var match = Match(profile, packets, ui, true, id);
             double now = 0;
@@ -707,17 +707,28 @@ internal static class NpcPresentationTests
                 bot.SetasideZone.Add(bot.HandZone.Remove(card));
             for (int i = 0; i < 2; i++)
                 EngineEntity.FromCard(human, SabberStoneCore.Model.Cards.FromId("CS2_200"), zone: human.BoardZone);
-            // Establish baseline with human's existing board BEFORE the human passes without a swing.
-            EndHuman(match, packets);
-            match.ActNpc(End(match));
-            match.TickNpc();
-            ui.Clear();
+            if (mode == "extra-turn-slice")
+            {
+                // Consecutive human turns: turn 1 ends normally with a big board swing, turn 2 ends via Slice and Dice.
+                human.NumTurnsLeft = 2;
+                EndHuman(match, packets);
+                Check(match.Game.CurrentPlayer == human, "extra turn fixture did not stay on human turn");
+                ui.Clear();
+            }
+            else
+            {
+                // Establish baseline with human's existing board BEFORE the human passes without a swing.
+                EndHuman(match, packets);
+                match.ActNpc(End(match));
+                match.TickNpc();
+                ui.Clear();
+            }
 
             // Bot takes 8 fatigue damage (22 -> 14 HP) on its own turn-start draw, whether human passed or played Slice and Dice.
             while (bot.DeckZone.Count > 0)
                 bot.SetasideZone.Add(bot.DeckZone.Remove(0));
             bot.Hero.Fatigue = 7;
-            if (sliceAndDice)
+            if (mode != "end-turn")
             {
                 human.BaseMana = 10;
                 human.UsedMana = 0;
@@ -733,25 +744,25 @@ internal static class NpcPresentationTests
             return match;
         }
 
-        foreach (bool sliceAndDice in new[] { false, true })
+        foreach (string mode in new[] { "end-turn", "slice", "extra-turn-slice" })
         {
-            var probe = Setup("fatigue-probe-" + sliceAndDice, sliceAndDice, new List<object>(), new List<UserUI>());
+            var probe = Setup("fatigue-probe-" + mode, mode, new List<object>(), new List<UserUI>());
             int index = probe.NpcPublicEventIndex;
             probe.StopNpc();
-            string willingId = Enumerable.Range(0, 1000).Select(i => "fatigue-tilt-" + sliceAndDice + "-" + i).First(id =>
+            string willingId = Enumerable.Range(0, 1000).Select(i => "fatigue-tilt-" + mode + "-" + i).First(id =>
                 MatchRecorder.PersonalityRoll(profile.Version, id, index, "tilt-concede") < .06);
             var packets = new List<object>();
             var ui = new List<UserUI>();
-            var match = Setup(willingId, sliceAndDice, packets, ui);
+            var match = Setup(willingId, mode, packets, ui);
             Check(match.Game.CurrentPlayer == match.Game.Player2
                 && match.Game.Player2.Hero.Health == 14 && NpcConcession.IsTiltBlowout(match.Game, 2),
-                "fatigue fixture should drop bot to 14 HP in a blowout position (" + sliceAndDice + ")");
+                "fatigue fixture should drop bot to 14 HP in a blowout position (" + mode + ")");
             Check(!ui.Any(p => p.HasEmote && p.Emote == (int)EmoteType.WOW),
-                "NPC turn-start fatigue falsely triggered HumanBigTurn Wow (" + sliceAndDice + ")");
+                "NPC turn-start fatigue falsely triggered HumanBigTurn Wow (" + mode + ")");
             match.ActNpc(End(match));
             match.TickNpc();
             Check(!match.OpponentConceded && match.Game.State != State.COMPLETE && match.Game.CurrentPlayer == match.Game.Player1,
-                "NPC turn-start fatigue falsely qualified for tilt concession (" + sliceAndDice + ")");
+                "NPC turn-start fatigue falsely qualified for tilt concession (" + mode + ")");
             match.StopNpc();
         }
     }

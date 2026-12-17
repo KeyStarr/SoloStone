@@ -468,6 +468,7 @@ public sealed class NativeMatch
     private double npcConcessionQueuedAt;
     private long? npcLastPublicValue;
     private long? npcHumanTurnEndValue;
+    private int npcHumanTurnEndTurn = -1;
     private long npcTurnStartValue;
     private bool npcBigTurnSeen;
     private bool npcHumanBigTurn;
@@ -696,7 +697,7 @@ public sealed class NativeMatch
         // deliberately NOT cleared here: AppendRewindReset consumes them while converting the reset block, retiring the old
         // timeline against the new snapshot.
         npcStopped = false; npcTurn = -1; npcRunner = null;
-        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null; npcHumanTurnEndValue = null;
+        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null; npcHumanTurnEndValue = null; npcHumanTurnEndTurn = -1;
         publicEventIndex = 0; npcHumanTurn = new NpcPublicTurn();
         ResetNpcPresentation();
         timedTurn = -1; npcClockPausedAt = -1; humanAfk = false;
@@ -2145,7 +2146,10 @@ public sealed class NativeMatch
             && Game.Step == Step.MAIN_ACTION && !(task is ChooseTask);
         var publicBefore = observeHuman ? NpcPublicPosition() : null;
         if (npcProfile != null && task.Controller == Game.Player1 && task is EndTurnTask && Game.Step == Step.MAIN_ACTION)
+        {
             npcHumanTurnEndValue = publicBefore?.Value ?? NpcPublicPosition().Value;
+            npcHumanTurnEndTurn = Game.Turn;
+        }
         int publicTurn = Game.Turn;
         var publicAction = task is EndTurnTask ? NpcPublicAction.EndTurn
             : task.PlayerTaskType == PlayerTaskType.MINION_ATTACK ? NpcPublicAction.Attack
@@ -2211,6 +2215,12 @@ public sealed class NativeMatch
         if (Game.Rewind == null) rewindRewards = null;
 #endif
         RecordedAction();
+        if (npcProfile != null && Game.State != State.COMPLETE && Game.CurrentPlayer == Game.Player1 && Game.Turn > publicTurn)
+        {
+            npcLastPublicValue = NpcPublicPosition().Value;
+            npcHumanTurnEndValue = null;
+            npcHumanTurnEndTurn = -1;
+        }
         if (observeHuman && Game.State != State.COMPLETE)
             foreach (string blunder in npcHumanTurn.Observe(publicTurn, publicAction, publicBefore,
                 NpcPublicPosition(), publicSource, publicTarget))
@@ -2660,8 +2670,9 @@ public sealed class NativeMatch
         npcRunner?.Cancel(); npcTurn = Game.Turn;
         ResetNpcConcession(aborted: true);
         long value = NpcPublicPosition().Value;
-        long? humanEndValue = npcHumanTurnEndValue;
+        long? humanEndValue = npcHumanTurnEndTurn == Game.Turn - 1 ? npcHumanTurnEndValue : null;
         npcHumanTurnEndValue = null;
+        npcHumanTurnEndTurn = -1;
         if (NpcConcession.ProvesPublicBoardLethal(Game, BotPlayerId))
             npcPresentation?.Queue(NpcReaction.BotDoomed, publicEventIndex);
         // Require a confirmed pre-NPC-turn snapshot so forced turn ends (e.g. Slice and Dice)
