@@ -283,7 +283,8 @@ public static class NpcConcession
         if (bot == null || game.CurrentPlayer != bot) return null;
         var human = bot == game.Player1 ? game.Player2 : game.Player1;
         if (bot.Choice != null || human.Choice != null
-            || ReadHealth(bot.Hero) <= 0 || ReadHealth(human.Hero) <= 0 || bot.NumTurnsLeft > 1) return null;
+            || ReadHealth(bot.Hero) <= 0 || ReadHealth(human.Hero) <= 0
+            || bot.NumTurnsLeft > 1 || bot.TemporusFlag || human.TemporusFlag) return null;
         if (TurnQueueRules.Active(game) || BossRules.CanSwapPartner(bot) || BossRules.CanSwapPartner(human)) return null;
         return bot;
     }
@@ -315,16 +316,27 @@ public static class NpcConcession
         if (handCount == 0 || human.Hero.IsImmune) return 0;
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
-        // A completed cast may have filled a hand slot. Only public plays and discards resolve that possibility.
+        // A completed cast may have filled a hand slot. Public plays and discards resolve that possibility,
+        // while any later non-draw hand entry after a discard could recover the discarded curse (e.g. Soulwarden).
         int unresolved = 0;
+        bool discarded = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
             if (fact is SpellCastFact cast && cast.ControllerId == bot.Id && cast.DefinitionKnown
                 && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
                 unresolved++;
-            else if (unresolved > 0 && fact.ControllerId == human.Id && (fact is CardPlayedFact || fact is CardDiscardedFact)
-                && fact is HistoryCardFact card && card.DefinitionKnown && card.DbfId == cursed)
-                unresolved--;
+            else if (fact.ControllerId == human.Id && fact is CardPlayedFact played
+                && played.DefinitionKnown && played.DbfId == cursed)
+            { if (unresolved > 0) unresolved--; }
+            else if (fact.ControllerId == human.Id && fact is CardDiscardedFact disc
+                && disc.DefinitionKnown && disc.DbfId == cursed)
+            {
+                if (unresolved > 0) unresolved--;
+                discarded = true;
+            }
+            else if (discarded && fact is HandEnteredFact entered && entered.ControllerId == human.Id
+                && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw)
+                unresolved++;
         }
         return 2L * Math.Min(unresolved, handCount);
     }
@@ -400,7 +412,8 @@ public static class NpcConcession
         trigger == TriggerType.TURN_START || trigger == TriggerType.TURN_END || trigger == TriggerType.MULTITRIGGER;
 
     private static bool HasUnsafeWeaponEffects(Weapon weapon) =>
-        weapon.Card.Id == "BE_000" || HasUnsafeEntityEffects(weapon, true);
+        weapon.Card.Id == "BE_000" || weapon[CombatRules.HalveHeroDamage] != 0 || weapon[CombatRules.ReplaceHeroDamage] != 0
+        || HasUnsafeEntityEffects(weapon, true);
 
     private static bool HasWeaponTurnEffects(Weapon weapon)
     {

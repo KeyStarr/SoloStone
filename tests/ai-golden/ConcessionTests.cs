@@ -506,6 +506,36 @@ public static class ConcessionTests
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "curse and fatigue damage should combine");
         Check(Generic.DiscardBlock(human, cursed) && NpcConcession.ProvesPublicBoardLethal(game, 2),
             "public discard should resolve the curse");
+        // Non-draw hand entry after discarding Cursed! (e.g. Soulwarden) can recover the curse.
+        Entity.FromCard(human, Cards.FromId("CS2_182"), zone: human.HandZone);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "discard recovery hand entry should re-arm public curse guard");
+    }
+
+    public static void TestDamageReplacementHumanWeaponAndTemporusFlag()
+    {
+        var game = Dead();
+        SetHealth(game.Player2.Hero, 5);
+        var weapon = Equip(game.Player1);
+        weapon.AttackDamage = 1;
+        weapon.Durability = 1;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "plain human weapon should supply 5th lethal damage");
+        weapon[CombatRules.ReplaceHeroDamage] = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "damage-replacement human weapon should not project face attack");
+        weapon[CombatRules.ReplaceHeroDamage] = 0;
+        weapon[CombatRules.HalveHeroDamage] = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "damage-halving human weapon should not project face attack");
+
+        foreach (bool botSeat in new[] { true, false })
+        {
+            var exhausted = Exhausted();
+            var lethal = Dead();
+            var tilt = Blowout();
+            foreach (var g in new[] { exhausted, lethal, tilt })
+                (botSeat ? g.Player2 : g.Player1).TemporusFlag = true;
+            Check(!NpcConcession.ProvesExhaustedLoss(exhausted, 2) && !NpcConcession.ProvesPublicBoardLethal(lethal, 2)
+                && !NpcConcession.IsTiltBlowout(tilt, 2), "pending TemporusFlag must block all concession proofs");
+        }
     }
 
     public static void TestOldGodAndLivingPlagueFaceDamage()
