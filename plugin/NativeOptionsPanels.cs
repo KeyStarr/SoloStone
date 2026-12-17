@@ -421,6 +421,7 @@ internal static class NativeOptionsPanels
                 if (NativeTouchUiOption.Available)
                     AddPlank(panel, reset, 1, "uiMode", TouchUiMode.Id, TouchUiMode.ObjectName, NativeTouchUiOption.Attach, NativeTouchUiOption.Sync, null);
                 AddPlank(panel, reset, 1, "restoreStarters", NativeStarterText.OptionsId, NativeStarterText.OptionsObject, NativeStarterDecks.Attach, null, NativeStarterDecks.Wanted);
+                AddPlank(panel, reset, 1, "cashInRank", NativeCashInRank.OptionsId, NativeCashInRank.OptionsObject, NativeCashInRank.Attach, null, NativeCashInRank.Wanted);
             }
             else
             {

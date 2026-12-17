@@ -447,6 +447,34 @@ internal sealed partial class NativeTestControl
         };
         connection?.Reply(Reply(request, operation.Phase, data));
     }
+    // #608 cash in rank: per-format season state for live checks on Windows Lab.
+    private static JsonNode LadderSeasonStatus()
+    {
+        var profile = LocalLadder.Profile ?? throw new InvalidOperationException("Local profile unavailable.");
+        var formats = new[] { LocalProfile.StandardFormat, LocalProfile.ClassicFormat, LocalProfile.WildFormat };
+        var list = new JsonList();
+        foreach (string format in formats)
+        {
+            var chest = LadderRules.SeasonCashInReward(profile.LadderStars(format),
+                profile.LadderStars(format) >= LadderRules.LegendIndex);
+            list.Add(new JsonNode {
+                { "format", format }, { "season", profile.LadderSeason(format) },
+                { "stars", profile.LadderStars(format) }, { "rank", profile.LadderRank(format) },
+                { "canCashIn", profile.CanCashInRank(format) },
+                { "chest", chest == null ? null : new JsonNode {
+                    { "tier", chest.Tier }, { "packs", chest.Packs },
+                    { "packType", LocalProfile.SeasonChestPackType(format) },
+                    { "gold", chest.Gold }, { "dust", chest.Dust } } }
+            });
+        }
+        var receipts = TestControlProtocol.List(profile.SeasonCashIns.Select(receipt => (object)new JsonNode {
+            { "season", receipt.Season }, { "format", receipt.Format }, { "rank", receipt.RankLabel },
+            { "stars", receipt.Stars }, { "gold", receipt.Gold }, { "dust", receipt.Dust },
+            { "packType", receipt.PackType }, { "packCount", receipt.PackCount }, { "utc", receipt.Utc } }));
+        return new JsonNode { { "gold", profile.Gold }, { "dust", profile.DustBalance },
+            { "packs", profile.UnopenedPacks }, { "formats", TestControlProtocol.List(list) }, { "cashIns", receipts } };
+    }
+
     private static JsonNode NpcCardBacks()
     {
         var records = GameDbf.CardBack?.GetRecords();
@@ -485,6 +513,7 @@ internal sealed partial class NativeTestControl
                     case "cosmetics-state":
                         connection.Reply(Reply(request, "settled", NativeCosmeticsState.Read(LocalLadder.Profile))); return;
                     case "save-catalog": AssertMainThread(); connection.Reply(Reply(request, "settled", NativeProfileSelector.CatalogState())); return;
+                    case "ladder-season-status": AssertMainThread(); connection.Reply(Reply(request, "settled", LadderSeasonStatus())); return;
                     case "npc-queue": AssertMainThread(); connection.Reply(Reply(request, "settled", NpcQueue(request.Has("mode") ? request.Text("mode") : "ranked", request.Integer("count")))); return;
                     case "buttons": AssertMainThread(); connection.Reply(Reply(request, "settled", NativeButtonKit.State(request.Has("dump") && request.Integer("dump") == 1))); return;
                     case "achievements-state":
@@ -570,6 +599,7 @@ internal sealed partial class NativeTestControl
             { HandlePresence(envelope, view); return; }
 #if !SOLOSTONE_RELEASE
             if (request.Command == "sandbox-stage") { HandleSandboxStage(envelope, view); return; }
+            if (request.Command == "cash-in-rank") { HandleCashInRank(envelope); return; }
 #endif
             // Lookup before busy/stale checks: a retry must return prior status even after the board changed.
             var prior = ledger.Find(request.Id);

@@ -226,6 +226,28 @@ public static class LadderRules
     }
 
     private static int Clamp(int value, int min, int max) => Math.Max(min, Math.Min(max, value));
+
+    // #608 Cash in rank: the end-of-season chest for the rank reached, paid once per cash-in. Bronze 10 (index 0) has
+    // nothing to cash in and returns null. Tiers follow the real league boundaries (30 stars per league, 3 per rank).
+    public static SeasonChest SeasonCashInReward(int starIndex, bool legend = false)
+    {
+        if (starIndex < 0 || starIndex > LegendIndex) throw new ArgumentException("Invalid star index.");
+        if (starIndex <= 0 && !legend) return null;
+        if (legend || starIndex >= LegendIndex) return new SeasonChest { Tier = "Legend", Packs = 6, Gold = 500, Dust = 400 };
+        if (starIndex >= DiamondFiveIndex) return new SeasonChest { Tier = "Diamond 5-1", Packs = 5, Gold = 350, Dust = 250 };
+        if (starIndex >= 120) return new SeasonChest { Tier = "Diamond 10-6", Packs = 5, Gold = 250, Dust = 150 };
+        if (starIndex >= 90) return new SeasonChest { Tier = "Platinum 10-1", Packs = 4, Gold = 200, Dust = 100 };
+        if (starIndex >= SilverTenIndex * 2) return new SeasonChest { Tier = "Gold 10-1", Packs = 3, Gold = 150, Dust = 50 };
+        if (starIndex >= SilverTenIndex) return new SeasonChest { Tier = "Silver 10-1", Packs = 2, Gold = 100, Dust = 0 };
+        if (starIndex >= 13) return new SeasonChest { Tier = "Bronze 5-1", Packs = 1, Gold = 50, Dust = 0 };
+        return new SeasonChest { Tier = "Bronze 9-6", Packs = 0, Gold = 50, Dust = 0 };
+    }
+
+    public sealed class SeasonChest
+    {
+        public string Tier;
+        public int Packs, Gold, Dust;
+    }
 }
 
 // #37 Standard Casual (owner 2026-10-28): a hidden matchmaking rating, never shown and never read by the ladder. Seeded from

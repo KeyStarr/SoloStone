@@ -27,6 +27,11 @@ public sealed class LocalCraftReceipt {
     public long DustDelta; public LocalTokenRarity? TokenRarity; public int TokenDelta; public bool Undoable;
 }
 public sealed class LocalLadderCalibration { public int Version; public int MatchCount; }
+// #608 cash in rank: what one season cash-in paid and reset. Immutable history like the run reward receipts.
+public sealed class LocalSeasonCashIn {
+    public int Season; public string Format; public string RankLabel; public int Stars; public int ResetMatchCount;
+    public int Gold; public long Dust; public string PackType; public int PackCount; public string Utc;
+}
 public sealed class LocalLadderState {
     public int StarIndex; public int Multiplier; public int StreakWins; public double? HiddenRating;
     public int PlacementGames; public int BestStarIndex; public bool LegendReached;

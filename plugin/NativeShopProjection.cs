@@ -3,6 +3,16 @@ using System.Linq;
 
 internal static partial class NativeUIProbe
 {
+    // #608 cash in rank: the ladder reset to Bronze 10 and the chest paid packs/gold/dust. Re-publish the projected
+    // medal (back to the bottom rank), the pack stacks and the dust balance; the hub gold reads the ledger directly.
+    internal static void RefreshSeasonCashIn()
+    {
+        NativeTestControl.AssertMainThread();
+        Publish(new NetCache.NetCacheArcaneDustBalance { Balance = Profile.DustBalance });
+        PublishBoosters();
+        PublishMedal();
+    }
+
     internal static void RefreshShopPurchase(LocalPurchaseReceipt receipt)
     {
         NativeTestControl.AssertMainThread();

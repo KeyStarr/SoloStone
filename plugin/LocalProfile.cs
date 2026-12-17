@@ -369,6 +369,23 @@ public sealed class LocalProfileData
     [XmlIgnore] public bool WildCasualRatingSpecified { get => WildCasualRating.HasValue; set { } }
     public double? CasualRating;
     [XmlIgnore] public bool CasualRatingSpecified { get => CasualRating.HasValue; set { } }
+    // #608 cash in rank: the current ladder season per format (absent = 1; written only once above 1) and, per format,
+    // the ranked match count the last cash-in reset the ladder after (0 = none), so ValidateLadderCore can restart the
+    // receipt replay from a fresh ladder at that point. Season cash-ins keep their own receipt list.
+    public int StandardSeason;
+    public bool ShouldSerializeStandardSeason() => StandardSeason != 0;
+    public int ClassicSeason;
+    public bool ShouldSerializeClassicSeason() => ClassicSeason != 0;
+    public int WildSeason;
+    public bool ShouldSerializeWildSeason() => WildSeason != 0;
+    public int StandardSeasonResetMatch;
+    public bool ShouldSerializeStandardSeasonResetMatch() => StandardSeasonResetMatch != 0;
+    public int ClassicSeasonResetMatch;
+    public bool ShouldSerializeClassicSeasonResetMatch() => ClassicSeasonResetMatch != 0;
+    public int WildSeasonResetMatch;
+    public bool ShouldSerializeWildSeasonResetMatch() => WildSeasonResetMatch != 0;
+    public List<LocalSeasonCashIn> SeasonCashIns = new List<LocalSeasonCashIn>();
+    public bool ShouldSerializeSeasonCashIns() => SeasonCashIns != null && SeasonCashIns.Count != 0;
     // Last play mode picked in the native format picker: "Casual", or absent for Standard ranked.
     public string PlayMode;
     public LocalAchievementState Achievements = new LocalAchievementState();
@@ -2260,6 +2277,10 @@ public sealed partial class LocalProfile : IDisposable
         WildLadderCalibration = data.WildLadderCalibration == null ? null : Clone(data.WildLadderCalibration),
         WildLegendDeck = data.WildLegendDeck == null ? null : Clone(data.WildLegendDeck),
         WildCasualRating = data.WildCasualRating, CasualRating = data.CasualRating, PlayMode = data.PlayMode,
+        StandardSeason = data.StandardSeason, ClassicSeason = data.ClassicSeason, WildSeason = data.WildSeason,
+        StandardSeasonResetMatch = data.StandardSeasonResetMatch, ClassicSeasonResetMatch = data.ClassicSeasonResetMatch,
+        WildSeasonResetMatch = data.WildSeasonResetMatch,
+        SeasonCashIns = data.SeasonCashIns.Select(SeasonCopy).ToList(),
         LadderCalibration = data.LadderCalibration == null ? null : new LocalLadderCalibration {
             Version = data.LadderCalibration.Version, MatchCount = data.LadderCalibration.MatchCount
         },
