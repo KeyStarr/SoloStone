@@ -560,6 +560,28 @@ public static class ConcessionTests
         fairTransfer.ProjectHistoryForFairView(2);
         Check(!NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2),
             "fair-projected history must preserve CardTransferredFact curse guard");
+        // One paired non-draw transfer (HandEnteredFact + CardTransferredFact) must count as only one curse (2 damage), not two.
+        SetHealth(drawTransfer.Player1.Hero, 3);
+        Check(NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2),
+            "single cross-deck transfer should threaten 2 damage, allowing lethal at 3 HP");
+    }
+
+    public static void TestFullBoardTauntRejectsPendingDeferredSummon()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        OnBoard(human, "CS2_182");
+        OnBoard(human, "CS2_182");
+        var taunt = OnBoard(bot, "CS2_179");
+        taunt.Damage = 1; // 3/4 Taunt cleared by one 4/5 Yeti, leaving 8 face damage >= 4 HP.
+        for (int i = 0; i < 6; i++) OnBoard(bot, "CS2_182");
+        Check(bot.BoardZone.IsFull && NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "full bot board without deferred summons should still prove lethal");
+        var deferred = Entity.FromCard(bot, Cards.FromId("CS2_179"), zone: bot.HandZone);
+        deferred[SwapRules.PendingSummon] = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "full-board Taunt trade releasing a PendingSummon minion must block lethal");
     }
 
     public static void TestFullHumanHandOverdrawAndPendingBotHandDiscards()

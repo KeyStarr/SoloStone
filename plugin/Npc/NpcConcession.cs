@@ -121,6 +121,7 @@ public static class NpcConcession
         {
             if (HasUnsafeEntityEffects(minion, true) || HasUnmodelledCombat(minion) || ProvidesBoardDamageModifier(minion)
                 || !minion.IsSilenced && (minion.Card.Id == "LOE_119" || minion.Card.Id == "AT_124"
+                    || minion.Card.ColossalAppendageIds?.Count > 0
                     || minion[GameTag.DEATHRATTLE] != 0)) return false;
         }
         if (bot.BoardZone.GetLocations().Any(location => HasUnsafeEntityEffects(location, true))
@@ -184,6 +185,8 @@ public static class NpcConcession
 
         long targetDamage = EffectiveHealth(bot.Hero) - weaponFaceDamage;
         if (defenders.Count == 0) return attackers.Sum(attacker => attacker.FaceDamage) >= targetDamage;
+        // Killing a Taunt on a full bot board frees a slot that can release a deferred summon (e.g. Warptooth).
+        if (bot.BoardZone.IsFull && HasPendingBotSummon(bot)) return false;
 
         long combatBudget = (long)maxNodes * 4;
         return CanClearTaunts(attackers.ToArray(), defenders.ToArray(), targetDamage, ref combatBudget);
@@ -295,6 +298,10 @@ public static class NpcConcession
     private static bool HasPendingBotHandDiscard(Controller bot) => bot.HandZone.Any(card =>
         TemporaryRules.IsTemporary(card) || HandTimelineRules.IsBurning(card));
 
+    private static bool HasPendingBotSummon(Controller bot) =>
+        bot.HandZone.Any(card => card[SwapRules.PendingSummon] != 0)
+        || bot.DeckZone.Any(card => card[SwapRules.PendingSummon] != 0);
+
     private static bool HasPossibleDrawHazards(Controller human)
     {
         if (human.DeckZone.Count == 0) return false;
@@ -329,8 +336,16 @@ public static class NpcConcession
         // (e.g. Lorewalker Cho), or a human-cast Curse of Rafaam (e.g. Togwaggle) could add Cursed! to human hand.
         int unresolved = 0;
         bool possibleCopy = false;
+        bool countedHandEntry = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
+            if (fact is CardTransferredFact transfer)
+            {
+                if (possibleCopy && !countedHandEntry && transfer.ControllerId == human.Id) unresolved++;
+                countedHandEntry = false;
+                continue;
+            }
+            countedHandEntry = false;
             if (fact is SpellCastFact cast && cast.DefinitionKnown)
             {
                 if (cast.ControllerId == bot.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
@@ -353,10 +368,12 @@ public static class NpcConcession
                 if (unresolved > 0) unresolved--;
                 possibleCopy = true;
             }
-            else if (possibleCopy && (fact is HandEnteredFact entered && entered.ControllerId == human.Id
-                    && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw
-                || fact is CardTransferredFact transfer && transfer.ControllerId == human.Id))
+            else if (possibleCopy && fact is HandEnteredFact entered && entered.ControllerId == human.Id
+                && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw)
+            {
                 unresolved++;
+                countedHandEntry = true;
+            }
         }
         return 2L * Math.Min(unresolved, handCount);
     }
