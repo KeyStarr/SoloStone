@@ -83,16 +83,7 @@ internal static class RunProfileChecks
             gold = profile.StoredGoldBalance;
             dust = profile.DustBalance;
         }
-        // A definition that no longer knows the saved chapter must not silently replace its run.
-        string future = Path.Combine(dir, "unknown-chapter.xml");
-        File.WriteAllText(future, File.ReadAllText(path).Replace("<ChapterId>second</ChapterId>", "<ChapterId>future</ChapterId>"));
-        using (var profile = new LocalProfile(future))
-        {
-            byte[] original = File.ReadAllBytes(future);
-            Check(profile.RunOf(book) == null && !profile.CanPlayRunScenario(book, 9801), "unknown chapters stay dormant");
-            Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 3, 9801), "an unknown chapter cannot be overwritten");
-            Check(original.SequenceEqual(File.ReadAllBytes(future)), "the unrecognized slot survives intact");
-        }
+        ReplaceableChapterRuns(dir, path, book, engine, paused);
         // A clear comes only with the won run counted in Wins, so a slot listing more cleared chapters than won runs (or a
         // won chapter run missing from its clears) was edited or corrupted: it is refused at load and the file left as it was.
         var serializer = new XmlSerializer(typeof(LocalProfileData));
@@ -220,6 +211,91 @@ internal static class RunProfileChecks
         }
         finally { RunCatalog.TestOverride = null; }
         Check(!Refused(24) && !Refused(43) && RunCatalog.ForSaveKey(24) == dungeon, "the shipped catalog is restored after the test override");
+    }
+
+    // Review #534 item 1: a stored run this build cannot continue never locks its adventure. Whether it is stale (another
+    // definition version), finished, or names a chapter this build does not know, a new start replaces it, exactly like an
+    // ordinary run saved by another version, and the slot keeps everything else. A refused start still writes nothing.
+    private static void ReplaceableChapterRuns(string dir, string path, RunDefinition book, RunEngine engine, RunEngine paused)
+    {
+        RunEngine Engine(RunDefinition d) => new RunEngine(RunAdmission.Evaluate(d, Playable, Labelled));
+        string Copy(string name, Func<string, string> edit = null)
+        {
+            string file = Path.Combine(dir, name);
+            string xml = File.ReadAllText(path);
+            File.WriteAllText(file, edit == null ? xml : edit(xml));
+            return file;
+        }
+        string Chapter(string file, string chapter)
+        {
+            File.WriteAllText(file, File.ReadAllText(file).Replace("<ChapterId>second</ChapterId>", chapter == null ? "" : "<ChapterId>" + chapter + "</ChapterId>"));
+            return file;
+        }
+        // Everything of the slot but its run, plus the balances a start must not touch.
+        string Kept(LocalProfile profile, RunDefinition definition) => string.Join("|",
+            profile.ChapterCleared(definition, "first"), profile.ChapterCleared(definition, "second"),
+            string.Join(",", profile.RunWins(definition).Select(w => w.Class + ":" + w.Bosses + "/" + w.Runs)),
+            string.Join(",", profile.RunClientFlags(definition).Select(f => f.Subkey + "=" + string.Join(";", f.Values))),
+            string.Join(",", profile.UnshownRunRewards(definition).Select(r => r.Id)),
+            string.Join(",", profile.UnshownRunCardBacks(definition)), string.Join(",", profile.UnlockedRunTreasures(definition)),
+            profile.StoredGoldBalance, profile.DustBalance, string.Join(",", profile.OwnedCardBacks));
+        // One start that replaces the dormant run: the adventure is open again, the new run is fresh, and the slot is kept.
+        void Replaces(string file, RunDefinition definition, int scenario, string chapter, string what)
+        {
+            using (var profile = new LocalProfile(file))
+            {
+                RunEngine starter = Engine(definition);
+                Check(profile.RunOf(definition) == null && profile.CanPlayRunScenario(definition, scenario)
+                    && (definition.Chapters.Count == 0 || definition.Entry(profile.RunOf(definition)) == RunTarget.ChapterBook),
+                    what + ": the stored run is dormant and does not lock the adventure");
+                byte[] before = File.ReadAllBytes(file);
+                Reject(() => profile.StartRun(starter, "MAGE", "HERO_08", 7, 9899), what + ": an unknown mission still cannot start");
+                Reject(() => profile.StartRun(paused, "MAGE", "HERO_08", 7, 9801), what + ": a paused adventure still cannot start");
+                Check(before.SequenceEqual(File.ReadAllBytes(file)), what + ": a refused start leaves the save byte-identical");
+                string kept = Kept(profile, definition);
+                var fresh = profile.StartRun(starter, "MAGE", "HERO_08", 7, scenario);
+                Check(fresh.ChapterId == chapter && fresh.Status == RunStatus.Active && fresh.Seed == 7 && fresh.BossesDefeated == 0
+                    && fresh.Offer == null && Kept(profile, definition) == kept, what + ": a new start replaces it and keeps the slot");
+                Check(profile.BeginRunFight(starter).Encounter.ToSpec(definition).MissionId == scenario, what + ": the new run stages its own mission");
+            }
+            using (var profile = new LocalProfile(file))
+                Check(profile.RunOf(definition)?.Seed == 7 && profile.RunOf(definition).ChapterId == chapter, what + ": the replacement is committed");
+        }
+
+        // Same definition version, unknown chapter, still active: only data edited without a version bump can write this,
+        // like an ordinary run whose boss was removed. It cannot be continued here, so it is replaced, not kept forever.
+        Replaces(Chapter(Copy("unknown-chapter.xml"), "future"), book, 9802, "second", "an active run of an unknown chapter");
+        // Saved by another version (a newer build, then a downgrade): stale, like an ordinary run of another version.
+        Replaces(Copy("stale-chapter.xml", xml => xml.Replace("<DefinitionVersion>1</DefinitionVersion>", "<DefinitionVersion>2</DefinitionVersion>")),
+            book, 9801, "first", "a chapter run of another definition version");
+        // Finished runs of a chapter this build does not know: lost with its end banner unseen, and retired.
+        string lost = Copy("lost-unknown-chapter.xml"), retired = Copy("retired-unknown-chapter.xml");
+        using (var profile = new LocalProfile(lost))
+        {
+            profile.ChooseRunReward(engine, 0);
+            Check(profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost) is { Status: RunStatus.Lost, RunEndSeen: false }
+                && !profile.CanPlayRunScenario(book, 9801), "a known lost chapter keeps its end banner first");
+        }
+        using (var profile = new LocalProfile(retired))
+        {
+            profile.ChooseRunReward(engine, 0);
+            Check(profile.RetireRun(engine).Status == RunStatus.Retired, "a known chapter run can retire");
+        }
+        Replaces(Chapter(lost, "future"), book, 9801, "first", "a lost run of an unknown chapter with its banner unseen");
+        Replaces(Chapter(retired, "future"), book, 9802, "second", "a retired run of an unknown chapter");
+        // The chapter list changed shape without a version bump, both ways.
+        Replaces(Chapter(Copy("ordinary-in-book.xml"), null), book, 9801, "first", "an ordinary run under a chapter definition");
+        var flat = Reauthored(book, json => ((System.Text.Json.Nodes.JsonObject)json).Remove("chapters"));
+        Check(flat.Chapters.Count == 0 && flat.Version == book.Version && Engine(flat).Admission.IsReady, "the book without chapters parses");
+        Replaces(Copy("chapter-in-flat.xml"), flat, 9801, null, "a chapter run under a definition without chapters");
+    }
+
+    private static RunDefinition Reauthored(RunDefinition definition, Action<System.Text.Json.Nodes.JsonNode> edit)
+    {
+        using var resource = typeof(RunCatalog).Assembly.GetManifestResourceStream(definition.ResourceName);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(resource);
+        edit(json);
+        return RunDefinition.Parse(json.ToJsonString());
     }
 
     private static void ChooserRewards(string dir)

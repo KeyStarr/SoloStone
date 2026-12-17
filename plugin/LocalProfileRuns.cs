@@ -50,15 +50,16 @@ public sealed partial class LocalProfile
     internal bool CanPlayRunScenario(RunDefinition definition, int scenario) =>
         CanPlayRunScenario(definition, scenario, VisibleSlot(definition), RunOf(definition));
 
-    private static bool CanPlayRunScenario(RunDefinition definition, int scenario, LocalRunSlot slot, RunState run)
-    {
-        // Never replace an unrecognized chapter with a fresh run. Ordinary runs keep their version fallback.
-        if (slot?.Run != null && run == null && (definition.Chapters.Count != 0 || slot.Run.ChapterId != null)) return false;
-        return definition.CanPlay(scenario, run, slot?.ClearedChapters);
-    }
+    // run is RunOf's answer: a stored run this definition cannot continue counts as no run, exactly like an ordinary run
+    // saved by another version. Whether it is stale (another version), finished, or names a chapter this build does not
+    // know, it is never continued here, so keeping it would lock the adventure for good: a new start replaces it and the
+    // slot's cleared chapters, wins, treasures, receipts, card backs and client flags stay. A change that leaves a stored
+    // run unable to continue (a chapter or boss removed, ordinary turned into chapters) bumps the definition version.
+    private static bool CanPlayRunScenario(RunDefinition definition, int scenario, LocalRunSlot slot, RunState run) =>
+        definition.CanPlay(scenario, run, slot?.ClearedChapters);
 
-    // The stored run of this mode, when it belongs to this definition (same version, every boss and the class still in
-    // it); else null. A run saved by an older definition cannot be continued.
+    // The stored run of this mode, when it belongs to this definition (same version, every boss, the class and the chapter
+    // still in it); else null. A run saved by another definition cannot be continued, and a new start replaces it.
     internal RunState RunOf(RunDefinition definition)
     {
         var slot = VisibleSlot(definition);
