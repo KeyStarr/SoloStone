@@ -26,6 +26,23 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 configure?.Invoke(card);
             });
 
+            // Sinister Deal, EVIL Totem and Livewire Lance share the seven Lackeys.
+            Add(53160, "DAL_613", new Power
+            {
+                PowerTask = ComplexTask.Create(new RandomMinionTask(GameTag.COST, 2), new SummonTask())
+            });
+            Add(53163, "ULD_616", new Power
+            {
+                PowerTask = new AddEnchantmentTask("ULD_616e", EntityType.TARGET)
+            }, card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+            {
+                [PlayReq.REQ_TARGET_IF_AVAILABLE] = 0,
+                [PlayReq.REQ_MINION_TARGET] = 0,
+                [PlayReq.REQ_FRIENDLY_TARGET] = 0
+            }));
+            Add(55642, "ULD_616e", new Power { Enchant = new Enchant(Effects.Health_N(2), Effects.TauntEff) });
+            Add(55378, "DRG_052", new Power { PowerTask = new DiscoverTask(DiscoverType.DRAGON) });
+
             // ULD_160 Sinister Deal - Discover a Lackey. The offers are drawn at cast
             // time from the current Lackey pool, not a fixed list of token ids.
             Add(53882, "ULD_160", new Power
@@ -42,7 +59,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     }
                     g.OnRandomHappened(true);
                     return offers.ToArray();
-                }),
+                }, DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g, c, s, t, k) =>
                 {
                     var chosen = k.Playables.FirstOrDefault();

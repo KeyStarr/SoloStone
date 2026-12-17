@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                             CardClassRules.IsClassCard(x, c.HeroClass))).ToArray();
                     var offers = spells.Length <= 3 ? spells : DiscoverTask.GetChoices(new[] { spells }, 3, g.Random);
                     return offers.Append(Cards.FromId("ULD_209t")).ToArray();
-                }), new CustomTask((g, c, s, t, stack) =>
+                }, DiscoverRealRules.PrepareDiscover), new CustomTask((g, c, s, t, stack) =>
                 {
                     var pick = stack.Playables.FirstOrDefault();
                     if (pick == null) return;
@@ -114,7 +114,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                         var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Select(x => x.Definition.ReadDefinition())
                             .GroupBy(card => card.Identity).Select(group => group.First()).ToArray();
                         return dead.Length <= 3 ? dead : DiscoverTask.GetChoices(new[] { dead }, 3, g.Random);
-                    }), new CustomTask((g, c, s, t, stack) =>
+                    }, DiscoverRealRules.PrepareDiscover), new CustomTask((g, c, s, t, stack) =>
                     {
                         var chosen = stack.Playables.FirstOrDefault();
                         if (chosen == null || c.DeckZone.IsFull || !Generic.RemoveFromZone(c, chosen)) return;

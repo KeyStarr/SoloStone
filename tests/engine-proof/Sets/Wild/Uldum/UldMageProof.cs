@@ -24,10 +24,12 @@ internal static class UldMageProof
         UldumProof.Case("ULD_236", (g, p, id) =>
         {
             var enemy = Summon(p.Opponent, "CS2_182");
+            var quest = (Spell)Play(g, p, "TLC_460");
             var original = Entity.FromCard(p, Cards.FromId("CS2_025"));
             p.DeckZone.Add(original);
             Play(g, p, id);
             if (p.Choice != null) CoreCostProof.Answer(g, p.Choice.Choices.First());
+            Expect(quest.QuestProgress == 1 && g.HistoryFacts.Query.Discoveries().Count() == 1, "Pilgrim discovers once");
             Expect(original.Zone == p.DeckZone && enemy.Damage == 1, $"copy original={original.Zone?.Type} damage={enemy.Damage}");
         });
         UldumProof.Case("ULD_238", (g, p, id) =>

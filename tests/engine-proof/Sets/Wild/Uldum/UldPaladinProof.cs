@@ -47,10 +47,19 @@ internal static class UldPaladinProof
             Play(g, p, id);
             Expect(p.Choice.Choices.Count == 3, "powers");
             var chosen = p.Choice.Choices.First();
-            CoreCostProof.Answer(g, chosen);
-            Expect(p.Hero.HeroPower.Id != chosen && p.Hero.HeroPower.Card.Id == g.IdEntityDic[chosen].Card.Id,
-                "equip the selected power without reusing the Discover actor");
-            Expect(p.SetasideZone.Any(x => x.Id == chosen) && p.Choice == null, "retire Finley's offer");
+            var restored = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
+            var clone = g.CloneExact(history: true);
+            foreach (var game in new[] { g, clone, restored })
+            {
+                var owner = game.Player1;
+                CoreCostProof.Answer(game, chosen);
+                Expect(owner.Hero.HeroPower.Id != chosen && owner.Hero.HeroPower.Card.Id == g.IdEntityDic[chosen].Card.Id,
+                    "equip the selected power without reusing the Discover actor");
+                Expect(owner.SetasideZone.Any(x => x.Id == chosen) && owner.Choice == null, "retire Finley's offer");
+                Expect(game.HistoryFacts.Query.Discoveries().Count() == 1, "only active Finley discovers");
+            }
+            Expect(HsSim.Canonical.State(g) == HsSim.Canonical.State(restored)
+                && HsSim.Canonical.State(g) == HsSim.Canonical.State(clone), "Finley resumes the same choice");
         });
         UldumProof.Case("ULD_716", (g, p, id) =>
         {

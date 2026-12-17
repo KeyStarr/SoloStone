@@ -49,7 +49,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 card.Implemented = true;
                 card.ExcludeFromLegacyRandomPools = true;
                 card.PoweredUpWhen(Highlander);
-                card.Power = new Power { PowerTask = new CustomTask(Finley) };
+                card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/ULD_500/v1",
+                    new DiscoverThenContinueTask(FinleyOffers, DiscoverRealRules.PrepareDiscover),
+                    new CustomTask((g, c, s, t, stack) =>
+                    {
+                        // The native panel owns the offered entity. Equip a fresh power so
+                        // the enlarged Discover actor can retire when the panel closes.
+                        var chosen = stack.Playables.FirstOrDefault();
+                        if (chosen != null) new ReplaceHeroPower(chosen.Card).Process(g, c, s, null);
+                    })) };
             });
             Add(54427, "ULD_716", new Power { PowerTask = new RecruitTask(7, SelfCondition.IsRace(Race.MURLOC)) },
                 PlayReq.REQ_NUM_MINION_SLOTS);
@@ -60,19 +68,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
         private static bool Highlander(IPlayable source) => SelfCondition.IsNoDupeInDeck.Eval(source);
 
-        private static void Finley(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
+        private static Card[] FinleyOffers(Game g, Controller c, IEntity s, TaskStack stack)
         {
-            if (!Highlander((IPlayable)s)) return;
+            if (!Highlander((IPlayable)s)) return Array.Empty<Card>();
             var options = new[] { "AT_132_DRUID", "AT_132_HUNTER", "AT_132_MAGE", "AT_132_PALADIN",
                 "AT_132_PRIEST", "AT_132_SHAMAN", "AT_132_ROGUE", "AT_132_WARLOCK", "AT_132_WARRIOR",
                 "HERO_10bp2", "HERO_11bp2" }.Select(id => Cards.FromId(id))
                 .Where(power => power != null && !power.IsSameCardAs(c.Hero.HeroPower.Card)).ToArray();
-            var picks = DiscoverTask.GetChoices(new[] { options }, 3, g.Random);
-            // The native Discover panel owns the offered entity. Moving it straight to PLAY
-            // leaves the enlarged offer on screen instead of animating the new hero power.
-            Generic.CreateChoiceCards(c, s, null, ChoiceType.GENERAL, ChoiceAction.STACK, picks,
-                new CustomTask((game, owner, source, selected, _) =>
-                    new ReplaceHeroPower(selected.Card).Process(game, owner, source, null)));
+            return DiscoverTask.GetChoices(new[] { options }, 3, g.Random);
         }
     }
 }

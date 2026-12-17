@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     var spells = c.DeckZone.OfType<Spell>().Select(x => x.Card).GroupBy(x => x.Identity)
                         .Select(group => group.First()).ToArray();
                     return spells.Length <= 3 ? spells : DiscoverTask.GetChoices(new[] { spells }, 3, g.Random);
-                }), new CustomTask((g, c, s, t, stack) =>
+                }, DiscoverRealRules.PrepareDiscover), new CustomTask((g, c, s, t, stack) =>
                 {
                     var choice = stack.Playables.FirstOrDefault();
                     if (choice != null) AutoPlayRules.Play(Entity.FromCard(c, choice.Card), s);
