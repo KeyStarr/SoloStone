@@ -104,8 +104,6 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, Minion minion)
 			{
                 var fromZone = minion.Zone?.Type ?? Zone.INVALID;
-                if (fromZone == Zone.GRAVEYARD)
-                    return false;
                 if (fromZone == Zone.PLAY && c.HandZone.IsFull)
                 {
                     minion.Destroy();
