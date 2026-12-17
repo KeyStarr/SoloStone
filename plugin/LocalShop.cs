@@ -1059,7 +1059,15 @@ public sealed partial class LocalProfile
         if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
         if (data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId) == favorite) return;
         var next = Snapshot();
-        if (favorite) next.FavoriteHeroSkins.Add(new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId });
+        if (favorite) {
+            var rows = next.FavoriteHeroSkins;
+            var lone = rows.Find(f => f.Class == heroClass);
+            // A lone pre-#188 base-hero row yields to the newly starred skin: starring X must not leave vanilla
+            // in the rotation unless the player explicitly stars vanilla too.
+            if (heroCardId != heroClass && lone != null && lone.HeroCardId == heroClass
+                && rows.Count(f => f.Class == heroClass) == 1) rows.Remove(lone);
+            rows.Add(new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId });
+        }
         else next.FavoriteHeroSkins.RemoveAll(f => f.Class == heroClass && f.HeroCardId == heroCardId);
         if (HeroesOf(next.FavoriteHeroSkins, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
         Commit(next);
@@ -1068,13 +1076,37 @@ public sealed partial class LocalProfile
     // primary favourite (the portrait single-favourite readers and FavoritePremium show).
     public void PromoteFavoriteHero(string heroClass, string heroCardId) {
         if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
+        if (heroCardId != heroClass && !data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId))
+            throw new InvalidOperationException("Hero skin is not a favourite of that class.");
         if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
         var next = Snapshot();
-        var moved = next.FavoriteHeroSkins.Find(f => f.Class == heroClass && f.HeroCardId == heroCardId);
-        if (moved == null) throw new InvalidOperationException("Hero skin is not a favourite of that class.");
-        next.FavoriteHeroSkins.Remove(moved);
-        next.FavoriteHeroSkins.Insert(next.FavoriteHeroSkins.FindIndex(f => f.Class == heroClass), moved);
+        MoveFavoriteInSnapshot(next.FavoriteHeroSkins, heroClass, heroCardId);
+        if (HeroesOf(next.FavoriteHeroSkins, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
         Commit(next);
+    }
+    // Star the portrait and front it in the class's favourites in one ledger write: the version picker's
+    // equip-and-promote, so a fresh selection never needs two Commits (#188).
+    public void EquipFavoriteHero(string heroClass, string heroCardId) {
+        if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
+        if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
+        var next = Snapshot();
+        var rows = next.FavoriteHeroSkins;
+        rows.RemoveAll(f => f.Class == heroClass && f.HeroCardId == heroCardId);
+        var lone = rows.Find(f => f.Class == heroClass);
+        if (heroCardId != heroClass && lone != null && lone.HeroCardId == heroClass
+            && rows.Count(f => f.Class == heroClass) == 1) rows.Remove(lone);
+        MoveFavoriteInSnapshot(rows, heroClass, heroCardId);
+        if (HeroesOf(rows, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
+        Commit(next);
+    }
+    // Front the portrait in the class's favourites; the always-owned base hero of a class with no rows yet is
+    // seeded at the class's first slot, and a no-op reorder leaves the snapshot untouched.
+    private void MoveFavoriteInSnapshot(List<LocalHeroFavorite> rows, string heroClass, string heroCardId) {
+        var moved = rows.Find(f => f.Class == heroClass && f.HeroCardId == heroCardId);
+        rows.Remove(moved);
+        if (moved == null) moved = new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId };
+        var index = rows.FindIndex(f => f.Class == heroClass);
+        rows.Insert(index < 0 ? rows.Count : index, moved);
     }
     private static bool ValidFavorite(LocalProfileData profile, string heroClass, string heroCardId, bool allCosmetics = false) =>
         LocalCoreProgression.Heroes.Contains(heroClass) && (heroClass == heroCardId || (profile.OwnedHeroSkins.Contains(heroCardId)

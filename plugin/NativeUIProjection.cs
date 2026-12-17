@@ -70,10 +70,11 @@ internal static class NativeUIProjection
     {
         if (premium != 0 && (premium != 1 || id != heroClass || profile.OwnedCount(id, 1) == 0))
             throw new InvalidOperationException("Hero version is not owned for this class.");
-        SelectHeroSkin(profile, heroClass, id, favorite);
-        // Picking a version equips that portrait: it becomes the primary favourite, so FavoritePremium
-        // derives the golden version back from ownership for the portrait the readers show (#188).
-        if (favorite) profile.PromoteFavoriteHero(heroClass, id);
+        // Picking a version equips that portrait: it is starred and promoted to the primary favourite in a
+        // single ledger write, so FavoritePremium derives the golden version back from ownership for the
+        // portrait the readers show (#188).
+        if (favorite) profile.EquipFavoriteHero(heroClass, id);
+        else profile.ToggleFavoriteHeroSkin(heroClass, id, false);
     }
 
     internal static void SelectHeroSkin(LocalProfile profile, string heroClass, string id, bool favorite)

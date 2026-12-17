@@ -126,6 +126,13 @@ internal static class PremiumProjectionTests
                 try { select.Invoke(null, new object[] { profile, heroClass, id, favorite, premium }); }
                 catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException) { throw error.InnerException; }
             }
+            // A class with zero ledger rows: picking the golden vanilla hero seeds its favourite row and
+            // keeps the golden premium (#188 review).
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11" }), "rowless class falls back to the base hero");
+            Select("HERO_11", "HERO_11", true, 1);
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11" })
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", "HERO_11") == 1,
+                "golden vanilla pick on a rowless class seeds its row and keeps its premium");
             Select("HERO_11", "HERO_11a", true, 0);
             Check(NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 0,
                 "honored skin favorite keeps Normal");

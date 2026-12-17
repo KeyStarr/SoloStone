@@ -60,6 +60,33 @@ internal static class FavoriteHeroSkinsTests
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08b", true);
             profile.SetFavoriteHeroSkin("HERO_08", "HERO_08e");
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08e" }), "SetFavoriteHeroSkin replaces the class's favourite set");
+            // #188 review: a middle favourite promotes to primary, no-op promotes commit nothing, and a
+            // non-favourite is refused.
+            profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", true);
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08e", "HERO_08a" }), "second favourite appended after the primary");
+            profile.PromoteFavoriteHero("HERO_08", "HERO_08a");
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08e" }), "promote moves the portrait to primary");
+            profile.CommitFailure = _ => throw new IOException("unexpected write");
+            profile.PromoteFavoriteHero("HERO_08", "HERO_08a");
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08e" }), "no-op promote writes nothing");
+            reject(() => profile.PromoteFavoriteHero("HERO_08", "HERO_08b"), "promote of a non-favourite rejected");
+            profile.CommitFailure = null;
+            // A class with zero ledger rows promotes the always-owned base hero by seeding its row.
+            profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", false);
+            profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08e", false);
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }), "cleared class falls back to the base hero");
+            profile.PromoteFavoriteHero("HERO_08", "HERO_08");
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }), "promoting the base hero of a rowless class seeds its row");
+            // Pre-#188 saves hold a lone explicit base-hero row; starring a skin replaces it, so vanilla
+            // does not stay in the rotation unless the player explicitly stars vanilla too.
+            profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01", true);
+            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01" }), "explicit lone base-hero row (pre-#188 save shape)");
+            profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01a", true);
+            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01a" }), "starring a skin replaces the lone base-hero row");
+            profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01a", false);
+            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01" }), "unfavouriting the replacement restores the fallback");
+            // Leave one committed skin row behind for the XML round-trip below.
+            profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", true);
         }
         // Ledger validation: several favourites per class are fine, the same (class, portrait) pair is not.
         var validate = typeof(LocalProfile).GetMethod("ValidatePurchases", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -81,12 +108,12 @@ internal static class FavoriteHeroSkinsTests
         // A duplicated pair is refused on load too, not only on commit.
         var saved = XDocument.Load(path);
         var favorites = saved.Root!.Element("FavoriteHeroSkins")!;
-        favorites.Add(new XElement("LocalHeroFavorite", new XElement("Class", "HERO_08"), new XElement("HeroCardId", "HERO_08e")));
+        favorites.Add(new XElement("LocalHeroFavorite", new XElement("Class", "HERO_08"), new XElement("HeroCardId", "HERO_08a")));
         saved.Save(path);
         reject(() => { using var probe = new LocalProfile(path); }, "duplicated favourite pair rejected on load");
         favorites.LastNode!.Remove(); saved.Save(path);
         using (var profile = new LocalProfile(path))
-            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08e" }), "cleaned save reloads");
+            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a" }), "cleaned save reloads");
         Console.WriteLine("PASS multiple favourite hero skins: auto-equip, toggle, primary order, base-hero fallback, atomic commits, ownership, validation and XML round-trip");
     }
 }
