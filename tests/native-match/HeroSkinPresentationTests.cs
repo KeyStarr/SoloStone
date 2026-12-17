@@ -6,12 +6,54 @@ using SabberStoneCore.Kettle;
 
 internal static partial class Program
 {
+    private static void RandomOpponentSkins()
+    {
+        const string hero = "HERO_01";
+        string Pick(int seed) => NativeMatch.PickOpponentSkin(hero, seed, _ => true);
+        Check(Pick(12) == Pick(12), "same seed keeps a portrait on replay");
+        var rolls = Enumerable.Range(0, 32).Select(Pick).Distinct().ToArray();
+        Check(rolls.Length > 1 && rolls.All(id => id != hero && HeroSkinData.All[id].BaseHero == hero),
+            "opponent portraits vary within one class");
+        Check(NativeMatch.PickOpponentSkin(hero, 42, null) == null
+            && NativeMatch.PickOpponentSkin(hero, 42, _ => false) == null
+            && NativeMatch.PickOpponentSkin("unknown", 42, _ => true) == null, "use the existing presentation on fallback");
+        const string selected = "HERO_01bb";
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "mage", "warrior", 4242) {
+            PresentationSettings = new NpcPresentationSettings { Ladder = true },
+            OpponentSkinAvailable = s => s.Id == selected
+        };
+        try
+        {
+            match.Start();
+            var bot = match.Game.Player2.Hero;
+            Check(bot.Card.Id == hero, "the engine keeps the base hero");
+            CheckSkinAuditIdentity(match, capture, bot, selected, "random NPC skin");
+            CheckSkinAuditIdentity(match, capture, bot.HeroPower, HeroSkinData.All[selected].Power, "random NPC power");
+        }
+        finally { match.StopNpc(); }
+        var scenarioCapture = new Capture();
+        var scenario = new NativeMatch(scenarioCapture.Send, "mage", "warrior", 4242) {
+            PresentationSettings = new NpcPresentationSettings { Ladder = true },
+            DebugScenario = DebugScenario.Parse("npcSkin=HERO_01"),
+            OpponentSkinAvailable = _ => throw new InvalidOperationException("scenario consulted the random pool")
+        };
+        try
+        {
+            scenario.Start();
+            CheckSkinAuditIdentity(scenario, scenarioCapture, scenario.Game.Player2.Hero, hero, "explicit scenario");
+        }
+        finally { scenario.StopNpc(); }
+        Console.WriteLine("PASS seeded opponent skins, availability, engine identity, power and scenario priority");
+    }
+
     // A match with the Ragnaros skin (HERO_01bb) froze in a playtest (fixed 2026-11-01). Transport swapped the hero's
     // card id to the skin but kept Garrosh's presentation tags, so the client's attack spell took the moving-hero path
     // and waited forever for a static-attack spell. Skin heroes must project their own 3211 / 3564 tags and power ids
     // while the engine hero is unchanged.
     private static void HeroSkinPresentationTests()
     {
+        RandomOpponentSkins();
         var capture = new Capture();
         var match = new NativeMatch(capture.Send, "warrior", "mage", 4242) { DebugScenario = DebugScenario.Parse("humanSkin=HERO_01bb") };
         match.Start();

@@ -27,6 +27,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
 #endif
     private static BepInEx.Logging.ManualLogSource diagnosticLog;
     internal static ConfigEntry<bool> IdleThinkEmotes;
+    internal static ConfigEntry<bool> RandomOpponentSkins;
 #if SOLOSTONE_RELEASE
     // No ForceBoardId in a public build (I2c): nothing is bound in the player's config and the board is always the player's own.
     internal sealed class NoBoardOverride { internal int Value => 0; }
@@ -263,6 +264,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
         OptionDataTables.s_typeMap[Option.SPECTATOR_OPEN_JOIN] = typeof(bool);
         Options.Get().GetClientOptions()[Option.SPECTATOR_OPEN_JOIN] = "spectatoropenjoin";
         Logger.LogInfo("LOCAL_SETTINGS_REGISTERED before native options load");
+        RandomOpponentSkins = Config.Bind("Gameplay", "RandomOpponentSkins", false,
+            "Choose a matching opponent portrait per ladder match. Leave off to use the NPC's usual portrait.");
         IdleThinkEmotes = Config.Bind("Gameplay", "IdleThinkEmotes", false,
             "Native idle 'thinking' voice lines are off by default: SoloStone is play-at-your-own-pace. Enable to restore native behaviour.");
 #if !SOLOSTONE_RELEASE

@@ -707,6 +707,14 @@ internal static partial class ClientBridge
                 match.PresentationSettings = NpcPresentationSettings.LadderDefaults(encounter.Profile,
                     id => NativeCardKnown(id) && NpcPresentationSettings.IsHeroSkin(NativeCardType(id), NativeCardClass(id), baseHeroClass),
                     NativeCardBackKnown, id => NativeCardKnown(id) && NpcPresentationSettings.IsHeroPower(NativeCardType(id)));
+                if (OfflineProbe.RandomOpponentSkins?.Value == true)
+                {
+                    bool KnownPower(string id) => string.IsNullOrEmpty(id) ||
+                        (NativeCardKnown(id) && NpcPresentationSettings.IsHeroPower(NativeCardType(id)));
+                    match.OpponentSkinAvailable = skin => NativeCardKnown(skin.Id)
+                        && NpcPresentationSettings.IsHeroSkin(NativeCardType(skin.Id), NativeCardClass(skin.Id), baseHeroClass)
+                        && KnownPower(skin.Power) && KnownPower(skin.UpgradedPower);
+                }
             }
             WireNativeMatch();
             // Every live match, including legacy/casual opponents without a catalog profile. Diagnostics are fail-open.

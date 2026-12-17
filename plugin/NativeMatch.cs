@@ -583,6 +583,8 @@ public sealed class NativeMatch
 
     // One-shot debug scenario: opening overrides before offers; remaining settings after both mulligans.
     internal DebugScenario DebugScenario { get; set; }
+    internal Func<HeroSkinData.Definition, bool> OpponentSkinAvailable { get; set; }
+    private string randomizedOpponentSkin;
     // A run mode's boss fight (set before Start). A debug scenario's boss keys stage the same thing when this is null.
     internal EncounterSpec Encounter { get; set; }
     private EncounterSpec activeEncounter;
@@ -1040,6 +1042,8 @@ public sealed class NativeMatch
 #endif
         IdentifyStartingCoin();
         ResetNpcPresentation();
+        randomizedOpponentSkin = activeEncounter == null && DebugScenario == null && PresentationSettings.Ladder
+            ? PickOpponentSkin(Game.Player2.Hero.Card.Id, seed, OpponentSkinAvailable) : null;
         CaptureCosmeticPowerCards();
         EngineStartHero = Game.Player1.Hero.Card.Id;
         EngineStartOpponentHero = Game.Player2.Hero.Card.Id;
@@ -7507,12 +7511,30 @@ public sealed class NativeMatch
     }
 #endif
 
+    // Pick once before projecting the opening hero and power. Use a separate random
+    // stream so toggling portraits cannot affect shuffles, decisions or other cosmetics.
+    internal static string PickOpponentSkin(string hero, int matchSeed, Func<HeroSkinData.Definition, bool> available)
+    {
+        if (available == null || string.IsNullOrEmpty(hero)) return null;
+        var candidates = HeroSkinData.All.Values.Where(s => s.BaseHero == hero && s.Id != hero)
+            .OrderBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        var random = new Random(StableSeed.Derive(matchSeed, 0x534B494E /* SKIN */));
+        for (int left = candidates.Length; left > 0; left--)
+        {
+            int index = random.Next(left);
+            var candidate = candidates[index];
+            if (available(candidate)) return candidate.Id;
+            candidates[index] = candidates[left - 1];
+        }
+        return null;
+    }
+
     private string PresentedHero(int id, string cardId)
     {
         if (id == Game.Player1.Hero.Id && cardId == (cosmeticBaseHero ?? playerDeck?.Hero ?? playerHero?.Id))
             return DebugScenario?.HumanSkin ?? cosmeticHero ?? cardId;
         if (id == Game.Player2.Hero.Id && cardId == (DebugScenario?.NpcSkin != null ? HeroSkinData.All[DebugScenario.NpcSkin].BaseHero : opponentDeck?.Hero))
-            return DebugScenario?.NpcSkin ?? npcPresentation?.HeroCardId(id, Game.Player2.Hero.Id, cardId) ?? cardId;
+            return DebugScenario?.NpcSkin ?? randomizedOpponentSkin ?? npcPresentation?.HeroCardId(id, Game.Player2.Hero.Id, cardId) ?? cardId;
         return cardId;
     }
 
