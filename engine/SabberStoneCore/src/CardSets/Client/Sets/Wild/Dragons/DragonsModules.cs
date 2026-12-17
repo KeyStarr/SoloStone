@@ -124,5 +124,27 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             Generic.AddHandPhase(controller, created);
             return created;
         }
+
+        internal static IDisposable SubSpell(Game game, int sourceId, int targetId, string prefab) =>
+            SubSpell(game, sourceId, new List<int> { targetId }, prefab);
+
+        internal static IDisposable SubSpell(Game game, int sourceId, List<int> targets, string prefab)
+        {
+            if (game == null || !game.History || string.IsNullOrEmpty(prefab)) return null;
+            game.PowerHistory.Add(new Kettle.PowerHistorySubSpellStart
+            {
+                Source = sourceId,
+                SpellPrefabGuid = prefab,
+                Targets = targets ?? new List<int>()
+            });
+            return new SubSpellEnd(game);
+        }
+
+        private sealed class SubSpellEnd : IDisposable
+        {
+            private readonly Game _game;
+            internal SubSpellEnd(Game game) { _game = game; }
+            public void Dispose() => _game.PowerHistory.Add(new Kettle.PowerHistorySubSpellEnd());
+        }
     }
 }

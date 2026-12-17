@@ -17,6 +17,8 @@ internal static class DragonsFxHistoryProof
         var failures = new List<string>();
         foreach (var proof in new (string Name, Action Run)[] {
             ("Galakrond invoke, tier upgrade and play history", GalakrondInvokeAndUpgrade),
+            ("Rolling Fireball intro and roll sub-spells", RollingFireballSubSpells),
+            ("Flik Skyshiv primary and secondary battlecry sub-spells", FlikSkyshivSubSpells),
             ("Sidequest TRIGGER keyword 1192 and parallel Sidequests", SidequestTriggerAndParallel),
             ("Deathwing Mad Aspect and Ramming Speed ATTACK sub-blocks", ForcedAttackSubBlocks),
             ("Ysera Dream Portal and Waxadred Candle shuffle histories", ShuffleAndCastWhenDrawn),
@@ -63,11 +65,23 @@ internal static class DragonsFxHistoryProof
         Generic.Draw(p, gala);
         int galaId = gala.Id;
 
-        Play(game, "DRG_242");
+        int firstCursor = game.PowerHistory.Full.Count;
+        var firstInvoke = Play(game, "DRG_242");
         Check(p[GameTag.INVOKE_COUNTER] == 1, "INVOKE_COUNTER == 1 after first Invoke");
         Check(gala[GameTag.TAG_SCRIPT_DATA_NUM_1] == 1, "Galakrond TAG_SCRIPT_DATA_NUM_1 == 1 after 1 Invoke");
+        int proxyId = p[GameTag.PROXY_GALAKROND];
+        IPlayable proxy = null;
+        Check(proxyId > 0 && game.IdEntityDic.TryGetValue(proxyId, out proxy) && proxy.Card.Id == "DRG_650",
+            "PROXY_GALAKROND created on first Invoke pointing to DRG_650 proxy");
+        Check(proxy[GameTag.TAG_SCRIPT_DATA_NUM_1] == 1, "Proxy Galakrond TAG_SCRIPT_DATA_NUM_1 == 1 after 1 Invoke");
+        var firstSlice = game.PowerHistory.Full.Skip(firstCursor).ToList();
+        int proxyTagIdx = firstSlice.FindIndex(e => e is PowerHistoryTagChange tc && tc.EntityId == p.Id && tc.Tag == GameTag.PROXY_GALAKROND && tc.Value == proxyId);
+        int powerBlockIdx = firstSlice.FindIndex(e => e is PowerHistoryBlockStart b && b.BlockType == BlockType.POWER && b.Source == firstInvoke.Id);
+        Check(proxyTagIdx >= 0 && powerBlockIdx > proxyTagIdx,
+            "PROXY_GALAKROND tag is published before the Invoke card's POWER block opens");
 
         p.UsedMana = 0;
+        int secondCursor = game.PowerHistory.Full.Count;
         Play(game, "DRG_242");
         Check(p[GameTag.INVOKE_COUNTER] == 2, "INVOKE_COUNTER == 2 after second Invoke");
         var tier2 = game.IdEntityDic[galaId];
@@ -76,6 +90,11 @@ internal static class DragonsFxHistoryProof
         Check(game.PowerHistory.Full.OfType<PowerHistoryChangeEntity>()
             .Any(e => e.Entity.Id == galaId && e.CardId == "DRG_650t2"),
             "PowerHistory emits CHANGE_ENTITY to DRG_650t2");
+        var secondSlice = game.PowerHistory.Full.Skip(secondCursor).ToList();
+        Check(secondSlice.OfType<PowerHistoryBlockStart>().Any(b => b.BlockType == BlockType.TRIGGER && b.Source == proxyId && b.EffectIndex == 0),
+            "Proxy upgrade emits TRIGGER block sourced from PROXY_GALAKROND with EffectIndex=0");
+        Check(secondSlice.OfType<PowerHistoryChangeEntity>().Any(e => e.Entity.Id == proxyId && e.CardId == "DRG_650t2"),
+            "Proxy upgrade emits CHANGE_ENTITY upgrading proxy to DRG_650t2");
 
         p.UsedMana = 0;
         Play(game, "DRG_242");
@@ -90,6 +109,56 @@ internal static class DragonsFxHistoryProof
         Check(p.Hero.HeroPower.Card.Id == "DRG_238p", "Hero Power becomes Galakrond's Might (DRG_238p)");
         Check(p.Hero.Weapon?.Card.Id == "DRG_238ht", "Tier-3 Galakrond equips 5/2 Dragon Claw");
         Check(p[GameTag.GALAKROND_IN_PLAY] == 1, "GALAKROND_IN_PLAY set to 1");
+    }
+
+    private static void RollingFireballSubSpells()
+    {
+        var game = Fixture(CardClass.MAGE);
+        var p = game.Player1;
+        var m1 = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_120"), zone: p.Opponent.BoardZone); // 2/3
+        var m2 = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_120"), zone: p.Opponent.BoardZone); // 2/3
+        var m3 = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_182"), zone: p.Opponent.BoardZone); // 4/5
+
+        int cursor = game.PowerHistory.Full.Count;
+        Play(game, "DRG_321", m1); // 8 damage: 3 to m1, 3 to m2, 2 to m3
+        var subs = game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellStart>().ToArray();
+        Check(subs.Length == 3, "Rolling Fireball emits 1 intro + 2 roll sub-spells, got " + subs.Length);
+        Check(subs[0].SpellPrefabGuid.Contains("e356cb4871f4bc1408c3106661e79b65")
+            && subs[0].Source == p.Hero.Id && subs[0].Targets.SequenceEqual(new[] { m1.Id }),
+            "First hit emits RollingFireball_Intro_FX from caster hero to first target");
+        Check(subs[1].SpellPrefabGuid.Contains("161d5760bd9de1e41baf4c5611e61eed")
+            && subs[1].Source == m1.Id && subs[1].Targets.SequenceEqual(new[] { m2.Id }),
+            "Second hit emits Fireball_NoIdle_FX rolling from m1 to m2");
+        Check(subs[2].SpellPrefabGuid.Contains("161d5760bd9de1e41baf4c5611e61eed")
+            && subs[2].Source == m2.Id && subs[2].Targets.SequenceEqual(new[] { m3.Id }),
+            "Third hit emits Fireball_NoIdle_FX rolling from m2 to m3");
+        Check(game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellEnd>().Count() == 3,
+            "Every Rolling Fireball sub-spell closes with SUB_SPELL_END");
+    }
+
+    private static void FlikSkyshivSubSpells()
+    {
+        var game = Fixture(CardClass.ROGUE);
+        var p = game.Player1;
+        var primary = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_120"), zone: p.Opponent.BoardZone);
+        var copyBoard = (Minion)Entity.FromCard(p.Opponent, Cards.FromId("CS2_120"), zone: p.Opponent.BoardZone);
+        var copyHand = Entity.FromCard(p, Cards.FromId("CS2_120"), zone: p.HandZone);
+
+        int cursor = game.PowerHistory.Full.Count;
+        var flik = Play(game, "DRG_037", primary);
+        var subs = game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellStart>().ToArray();
+        Check(subs.Length >= 3, "Flik Skyshiv emits primary + board secondary + hand secondary sub-spells, got " + subs.Length);
+        Check(subs[0].SpellPrefabGuid.Contains("de2d29bd758679f40ad4e4fdab58f9eb")
+            && subs[0].Source == flik.Id && subs[0].Targets.SequenceEqual(new[] { primary.Id }),
+            "Primary battlecry sub-spell uses FlikSkyshiv_Battlecry_Primary_FX from Flik to primary target");
+        Check(subs[1].SpellPrefabGuid.Contains("5a7a446b3bd89494cae17a13e21630fe")
+            && subs[1].Source == primary.Id && subs[1].Targets.SequenceEqual(new[] { copyBoard.Id }),
+            "Board secondary sub-spell uses FlikSkyshiv_Battlecry_Secondary_FX from primary to board copy");
+        Check(subs[2].SpellPrefabGuid.Contains("5a7a446b3bd89494cae17a13e21630fe")
+            && subs[2].Source == primary.Id && subs[2].Targets.SequenceEqual(new[] { copyHand.Id }),
+            "Hand secondary sub-spell uses FlikSkyshiv_Battlecry_Secondary_FX from primary to hand copy");
+        Check(game.PowerHistory.Full.Skip(cursor).OfType<PowerHistorySubSpellEnd>().Count() == subs.Length,
+            "Every Flik Skyshiv sub-spell closes with SUB_SPELL_END");
     }
 
     private static void SidequestTriggerAndParallel()

@@ -202,13 +202,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             }
         }
 
+        internal const string RollingFireballIntroPrefab = "RollingFireball_Intro_FX:e356cb4871f4bc1408c3106661e79b65";
+        internal const string RollingFireballRollPrefab = "Fireball_NoIdle_FX:161d5760bd9de1e41baf4c5611e61eed";
+
         private static void RollingFireball(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (!(target is Minion first) || first.IsDead || first.Untouchable) return;
 
             var neighbors = first.Controller.BoardZone.Interactable.Where(m => !m.IsDead).ToDictionary(m => m.ZonePosition);
             int position = first.ZonePosition;
-            int remaining = Hit(first, SpellDamageRules.Amount((IPlayable)source, 8), game, c, source, stack);
+            int remaining;
+            using (DragonsModules.SubSpell(game, c.Hero.Id, first.Id, RollingFireballIntroPrefab))
+                remaining = Hit(first, SpellDamageRules.Amount((IPlayable)source, 8), game, c, source, stack);
             if (remaining <= 0) return;
 
             bool left = neighbors.ContainsKey(position - 1);
@@ -221,10 +226,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                 game.OnRandomHappened(true);
             }
 
+            Minion previous = first;
             while (remaining > 0 && neighbors.TryGetValue(position += direction, out var next))
             {
                 if (next.Zone?.Type != Zone.PLAY || next.IsDead || next.Untouchable) break;
-                remaining = Hit(next, remaining, game, c, source, stack);
+                using (DragonsModules.SubSpell(game, previous.Id, next.Id, RollingFireballRollPrefab))
+                    remaining = Hit(next, remaining, game, c, source, stack);
+                previous = next;
             }
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -15,6 +16,7 @@ namespace SabberStoneCore.Actions
     /// </summary>
     public static class GalakrondRules
     {
+        private const GameTag InvokeKeywordTag = (GameTag)1263;
         public sealed class GalakrondInfo
         {
             public readonly CardClass Class;
@@ -93,39 +95,77 @@ namespace SabberStoneCore.Actions
                 controller[GameTag.MAIN_GALAKROND] = hero.Id;
         }
 
-        internal static GalakrondInfo ResolveMainInfo(Controller controller)
+        internal static IPlayable ResolveMainEntity(Controller controller)
         {
             if (controller == null) return null;
             int mainId = controller[GameTag.MAIN_GALAKROND];
             if (mainId > 0 && controller.Game.IdEntityDic.TryGetValue(mainId, out var existing)
-                && ByCardId.TryGetValue(existing.Card.Id, out var existingInfo))
-                return existingInfo;
+                && ByCardId.ContainsKey(existing.Card.Id))
+                return existing;
 
-            if (controller.Hero != null && ByCardId.TryGetValue(controller.Hero.Card.Id, out var heroInfo))
+            if (controller.Hero != null && ByCardId.ContainsKey(controller.Hero.Card.Id))
             {
                 controller[GameTag.MAIN_GALAKROND] = controller.Hero.Id;
-                return heroInfo;
+                return controller.Hero;
             }
 
             foreach (var entity in controller.HandZone)
             {
-                if (ByCardId.TryGetValue(entity.Card.Id, out var handInfo))
+                if (ByCardId.ContainsKey(entity.Card.Id))
                 {
                     controller[GameTag.MAIN_GALAKROND] = entity.Id;
-                    return handInfo;
+                    return entity;
                 }
             }
 
             foreach (var entity in controller.DeckZone)
             {
-                if (ByCardId.TryGetValue(entity.Card.Id, out var deckInfo))
+                if (ByCardId.ContainsKey(entity.Card.Id))
                 {
                     controller[GameTag.MAIN_GALAKROND] = entity.Id;
-                    return deckInfo;
+                    return entity;
                 }
             }
 
             return null;
+        }
+
+        internal static GalakrondInfo ResolveMainInfo(Controller controller)
+        {
+            var main = ResolveMainEntity(controller);
+            return main != null && ByCardId.TryGetValue(main.Card.Id, out var info) ? info : null;
+        }
+
+        // Retail RitualActivateSpell reads Controller[PROXY_GALAKROND] during AddPowerTargets (before
+        // the Invoke card's POWER tasks run), so materialize the revealed SETASIDE proxy in its own
+        // child TRIGGER block right before the POWER block opens (keeps predicted PLAY lists clean for R7).
+        internal static void PrepareInvokeProxy(Game game, Controller controller, IEntity source)
+        {
+            if (source == null || source.Card[InvokeKeywordTag] == 0) return;
+            EnsureProxy(game, controller, wrapInTriggerBlock: true);
+        }
+
+        internal static IPlayable EnsureProxy(Game game, Controller controller, bool wrapInTriggerBlock)
+        {
+            if (game == null || controller == null) return null;
+            int existingId = controller[GameTag.PROXY_GALAKROND];
+            if (existingId > 0 && game.IdEntityDic.TryGetValue(existingId, out var existing))
+                return existing;
+
+            var main = ResolveMainEntity(controller);
+            if (main == null) return null;
+
+            bool openedBlock = wrapInTriggerBlock && game.History && controller.Hero != null;
+            if (openedBlock)
+                game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, controller.Hero.Id, "", -1, 0, effectIndex: -1));
+            var tags = new EntityData { [GameTag.REVEALED] = 1 };
+            int scriptProgress = main[GameTag.TAG_SCRIPT_DATA_NUM_1];
+            if (scriptProgress != 0) tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = scriptProgress;
+            var proxy = Entity.FromCard(controller, main.Card, tags, zone: controller.SetasideZone);
+            controller[GameTag.PROXY_GALAKROND] = proxy.Id;
+            if (openedBlock)
+                game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+            return proxy;
         }
 
         public static void Invoke(Game game, Controller controller, IEntity source, int times = 1)
@@ -133,12 +173,40 @@ namespace SabberStoneCore.Actions
             if (game == null || controller == null || times <= 0) return;
             var mainInfo = ResolveMainInfo(controller);
             if (mainInfo == null) return;
+            EnsureProxy(game, controller, wrapInTriggerBlock: false);
 
             for (int i = 0; i < times && game.State == State.RUNNING; i++)
             {
                 controller[GameTag.INVOKE_COUNTER] = controller[GameTag.INVOKE_COUNTER] + 1;
                 UpgradeOwnedGalakronds(controller);
+                UpgradeProxyGalakrond(game, controller);
                 ExecuteInvokeHeroPower(game, controller, source, mainInfo);
+            }
+        }
+
+        private static void UpgradeProxyGalakrond(Game game, Controller controller)
+        {
+            int proxyId = controller[GameTag.PROXY_GALAKROND];
+            if (proxyId <= 0 || !game.IdEntityDic.TryGetValue(proxyId, out var proxy)) return;
+            if (!NextTierByCardId.TryGetValue(proxy.Card.Id, out var nextId)) return;
+
+            int progress = proxy[GameTag.TAG_SCRIPT_DATA_NUM_1] + 1;
+            if (progress >= 2)
+            {
+                // RitualTriggerSpell (TriggerEffects[0] on DRG_6xx / t2) activates on a TRIGGER block
+                // sourced by the proxy containing CHANGE_ENTITY for that proxy, displaying the portal
+                // and class-specific upgrade transformation on the left side of the board.
+                if (game.History)
+                    game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, proxy.Id, "", -1, 0, effectIndex: 0));
+                var upgraded = Generic.ChangeEntityBlock(controller, proxy, Cards.FromId(nextId), false);
+                if (upgraded != null)
+                    upgraded[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
+                if (game.History)
+                    game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+            }
+            else
+            {
+                proxy[GameTag.TAG_SCRIPT_DATA_NUM_1] = progress;
             }
         }
 

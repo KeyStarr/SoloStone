@@ -315,6 +315,7 @@ namespace SabberStoneCore.Model
                 && Actions.Generic.IsTrackedSpellBody(_game, source) && !_game.PowerHistory.HasPowerAncestor(source.Id);
             bool historyTrigger = CurrentQueue.Peek().HistoryTrigger;
             var historyParent = CurrentQueue.Peek().HistoryParent;
+            if (!historyTrigger) Actions.GalakrondRules.PrepareInvokeProxy(_game, controller, source);
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
 			if (_game.History)

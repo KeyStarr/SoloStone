@@ -137,19 +137,38 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             Generic.Draw(c);
         }
 
+        internal const string FlikPrimaryPrefab = "FlikSkyshiv_Battlecry_Primary_FX:de2d29bd758679f40ad4e4fdab58f9eb";
+        internal const string FlikSecondaryPrefab = "FlikSkyshiv_Battlecry_Secondary_FX:5a7a446b3bd89494cae17a13e21630fe";
+
         private static void DestroyCopies(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (!(target is Minion)) return;
+            if (!(target is Minion primary)) return;
 
-            var definition = target.Card;
+            var definition = primary.Card;
+            using (DragonsModules.SubSpell(game, source.Id, primary.Id, FlikPrimaryPrefab))
+                primary.ToBeDestroyed = true;
+
+            var otherBoard = new List<Minion>();
+            foreach (var owner in new[] { c, c.Opponent })
+                foreach (var minion in owner.BoardZone.Interactable.Where(m => m.Id != primary.Id && m.Card.IsSameCardAs(definition)))
+                    otherBoard.Add(minion);
+            if (otherBoard.Count > 0)
+            {
+                using (DragonsModules.SubSpell(game, primary.Id, otherBoard.Select(m => m.Id).ToList(), FlikSecondaryPrefab))
+                    foreach (var minion in otherBoard)
+                        minion.ToBeDestroyed = true;
+            }
+
             foreach (var owner in new[] { c, c.Opponent })
             {
-                foreach (var minion in owner.BoardZone.Interactable.Where(m => m.Card.IsSameCardAs(definition)).ToArray())
-                    minion.ToBeDestroyed = true;
-
-                foreach (var card in owner.HandZone.Where(e => e.Card.IsSameCardAs(definition)).ToArray())
-                    if (card.Zone == owner.HandZone)
-                        owner.GraveyardZone.Add(owner.HandZone.Remove(card));
+                var handCopies = owner.HandZone.Where(e => e.Card.IsSameCardAs(definition)).ToArray();
+                if (handCopies.Length > 0)
+                {
+                    using (DragonsModules.SubSpell(game, primary.Id, handCopies.Select(e => e.Id).ToList(), FlikSecondaryPrefab))
+                        foreach (var card in handCopies)
+                            if (card.Zone == owner.HandZone)
+                                owner.GraveyardZone.Add(owner.HandZone.Remove(card));
+                }
 
                 foreach (var card in owner.DeckZone.Where(e => e.Card.IsSameCardAs(definition)).ToArray())
                     owner.GraveyardZone.Add(owner.DeckZone.Remove(card));
