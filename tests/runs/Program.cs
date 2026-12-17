@@ -33,6 +33,18 @@ internal static class Program
         catch (KeyNotFoundException) { return null; }
     }
 
+    // A shipped definition as the behaviour checks need it. "enabled" is the authored pause switch: a maintainer sets it to
+    // false to pause a shipped adventure in a release, so checks of what an adventure does force it on rather than
+    // depend on the file's value. The file still has to parse as it is.
+    private static RunDefinition Shipped(params string[] parts)
+    {
+        string text = Read(parts);
+        RunDefinition.Parse(text);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(text);
+        json["enabled"] = true;
+        return RunDefinition.Parse(json.ToJsonString());
+    }
+
     private static bool Playable(string id) { EngineCard card = Find(id); return card != null && card.Implemented; }
     private static bool Labelled(string id) => Find(id) != null;
 
@@ -64,7 +76,7 @@ internal static class Program
         var definitions = new List<RunDefinition>();
         foreach (string file in files)
         {
-            RunDefinition definition = RunDefinition.Parse(File.ReadAllText(file));
+            RunDefinition definition = Shipped("data", "runs", Path.GetFileName(file));
             definitions.Add(definition);
             Check(Path.GetFileName(file) == definition.Id + "-v" + definition.Version + ".json", file + ": file name is <id>-v<version>.json");
             if (definition.Id == "loot") Check(definition.Client.BossCardBack == 119, "loot: bosses use the Candle King card back (119)");
@@ -118,7 +130,7 @@ internal static class Program
                     definition.Id + ": a run that is not ready cannot start");
         }
 
-        RunDefinition loot = RunDefinition.Parse(Read("data", "runs", "loot-v1.json"));
+        RunDefinition loot = Shipped("data", "runs", "loot-v1.json");
         Check(loot.Client.Scenario == 2663 && loot.Client.ServerKey == 24 && loot.Client.ClientKey == 42, "loot: client ids");
         Check(loot.Classes.Count == 9 && loot.Classes.All(c => c.Deck.Count == 10), "loot: nine classes with ten-card start decks");
         Check(loot.Rounds.Count == 8 && loot.Round(8).BossStartingMana == 2, "loot: eight rounds, the final boss starts with 2 mana");
@@ -237,7 +249,7 @@ internal static class Program
             Check(devRun.Status == RunStatus.Active && devRun.BossesDefeated == 3, "an incomplete run keeps going in developer builds");
         }
 
-        RunDefinition gil = RunDefinition.Parse(Read("data", "runs", "gil-v1.json"));
+        RunDefinition gil = Shipped("data", "runs", "gil-v1.json");
         Check(gil.Client.Adventure == 423 && gil.Client.Scenario == 2706 && gil.Client.ServerKey == 31 && gil.Client.ClientKey == 43
             && gil.Client.Board == 64 && gil.Client.BossCardBack == 131
             && gil.Client.AllWings().SequenceEqual(new[] { 1646, 1647, 1648, 1649, 1650 }), "gil: client ids and wings");

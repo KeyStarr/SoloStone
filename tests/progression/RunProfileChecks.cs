@@ -25,13 +25,7 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
-    internal static RunDefinition Paused(RunDefinition definition)
-    {
-        using var resource = typeof(RunCatalog).Assembly.GetManifestResourceStream(definition.ResourceName);
-        var json = System.Text.Json.Nodes.JsonNode.Parse(resource);
-        json["enabled"] = false;
-        return RunDefinition.Parse(json.ToJsonString());
-    }
+    internal static RunDefinition Paused(RunDefinition definition) => ShippedRuns.Paused(definition);
 
     // Exercise the plugin catalog and real save transactions. Only this test assembly embeds the book.
     private static void ChapterProgress(string dir)
@@ -43,6 +37,9 @@ internal static class RunProfileChecks
             && RunCatalog.ForScenario(0) == null && RunCatalog.ForScenario(9899) == null
             && dungeon.Id == "loot" && hunt.Id == "gil" && RunCatalog.ForBonusScenario(hunt.BonusChallenge.Scenario) == hunt,
             "one catalog routes both chapters, both ordinary adventures and the bonus mission");
+        // Play the ordinary adventures switched on, whatever their shipped pause switch says.
+        dungeon = ShippedRuns.Enabled(dungeon);
+        hunt = ShippedRuns.Enabled(hunt);
         RunEngine Engine(RunDefinition d) => new RunEngine(RunAdmission.Evaluate(d, Playable, Labelled));
         var engine = Engine(book);
         var off = Paused(book);
@@ -300,11 +297,8 @@ internal static class RunProfileChecks
 
     private static void ChooserRewards(string dir)
     {
-        const string catalog = "data/runs";
-        string root = RepoRoot.Find(catalog + "/gil-v1.json");
-        RunDefinition Load(string id) => RunDefinition.Parse(File.ReadAllText(Path.Combine(root, catalog, id + "-v1.json")));
-        var hunt = Load("gil");
-        var dungeon = Load("loot");
+        var hunt = ShippedRuns.Enabled("gil");
+        var dungeon = ShippedRuns.Enabled("loot");
         var visible = new[] { hunt, dungeon };
         string path = Path.Combine(dir, "chooser-rewards.xml");
         void EarnReward(LocalProfile profile, RunDefinition definition, bool retire)

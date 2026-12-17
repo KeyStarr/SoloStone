@@ -7,8 +7,7 @@ internal static class MonsterHuntFeatChecks
 
     internal static void Run(string root)
     {
-        const string relative = "data/runs/gil-v1.json";
-        var definition = RunDefinition.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find(relative), relative)));
+        var definition = ShippedRuns.Enabled("gil");
         var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
         Check(definition.Classes.Select(hunter => hunter.Class).ToHashSet().SetEquals(
             MonsterHuntAchievements.Hunters.Select(hunter => hunter.Class)), "Monster Hunt feats cover the shipped hunters");

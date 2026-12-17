@@ -16,9 +16,7 @@ internal static class DungeonRunFeatChecks
 
     internal static void Run(string root)
     {
-        const string relative = "data/runs/loot-v1.json";
-        string text = File.ReadAllText(Path.Combine(RepoRoot.Find(relative), relative));
-        var definition = RunDefinition.Parse(text);
+        var definition = ShippedRuns.Enabled("loot");
         // This exercises settlement with the shipped roster. The runs suite checks actual card admission.
         var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
         Check(definition.Classes.Select(row => row.Class).SequenceEqual(DungeonRunAchievements.Classes.Select(name => name.ToUpperInvariant()))
