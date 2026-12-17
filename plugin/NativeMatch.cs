@@ -467,6 +467,7 @@ public sealed class NativeMatch
     internal const double ConcessionFarewellHoldMilliseconds = 3000;
     private double npcConcessionQueuedAt;
     private long? npcLastPublicValue;
+    private long? npcHumanTurnEndValue;
     private long npcTurnStartValue;
     private bool npcBigTurnSeen;
     private bool npcHumanBigTurn;
@@ -695,7 +696,7 @@ public sealed class NativeMatch
         // deliberately NOT cleared here: AppendRewindReset consumes them while converting the reset block, retiring the old
         // timeline against the new snapshot.
         npcStopped = false; npcTurn = -1; npcRunner = null;
-        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null;
+        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null; npcHumanTurnEndValue = null;
         publicEventIndex = 0; npcHumanTurn = new NpcPublicTurn();
         ResetNpcPresentation();
         timedTurn = -1; npcClockPausedAt = -1; humanAfk = false;
@@ -2143,6 +2144,8 @@ public sealed class NativeMatch
         bool observeHuman = npcPresentation != null && task.Controller == Game.Player1
             && Game.Step == Step.MAIN_ACTION && !(task is ChooseTask);
         var publicBefore = observeHuman ? NpcPublicPosition() : null;
+        if (npcProfile != null && task.Controller == Game.Player1 && task is EndTurnTask && Game.Step == Step.MAIN_ACTION)
+            npcHumanTurnEndValue = publicBefore?.Value ?? NpcPublicPosition().Value;
         int publicTurn = Game.Turn;
         var publicAction = task is EndTurnTask ? NpcPublicAction.EndTurn
             : task.PlayerTaskType == PlayerTaskType.MINION_ATTACK ? NpcPublicAction.Attack
@@ -2657,10 +2660,12 @@ public sealed class NativeMatch
         npcRunner?.Cancel(); npcTurn = Game.Turn;
         ResetNpcConcession(aborted: true);
         long value = NpcPublicPosition().Value;
+        long humanEndValue = npcHumanTurnEndValue ?? value;
+        npcHumanTurnEndValue = null;
         if (NpcConcession.ProvesPublicBoardLethal(Game, BotPlayerId))
             npcPresentation?.Queue(NpcReaction.BotDoomed, publicEventIndex);
         npcHumanBigTurn = npcLastPublicValue.HasValue
-            && value - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold;
+            && humanEndValue - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold;
         if (npcHumanBigTurn)
             npcPresentation?.Queue(NpcReaction.HumanBigTurn, publicEventIndex);
         npcLastPublicValue = value;
@@ -2764,7 +2769,11 @@ public sealed class NativeMatch
             BotTrace?.Invoke("npc=" + npcProfile.Id + " resolve-fallback=" + decision.FallbackReason);
         }
         if (!BossDeck && task.PlayerTaskType == PlayerTaskType.END_TURN && decision.DriverKind == "search"
-            && string.IsNullOrEmpty(decision.FallbackReason) && decision.Stop != "Clock" && npcRunner?.ClockCut != true)
+            && string.IsNullOrEmpty(decision.FallbackReason)
+            && string.IsNullOrEmpty(decision.SearchInfo?.FallbackWhy)
+            && decision.SearchInfo?.ValidationFallback != true
+            && string.IsNullOrEmpty(decision.SearchInfo?.FastFinish)
+            && decision.Stop != "Clock" && npcRunner?.ClockCut != true)
         {
             bool clearLoss = NpcConcession.ShouldConcede(Game, BotPlayerId, npcProfile, MatchId, publicEventIndex, true);
             bool tiltLoss = !clearLoss && NpcConcession.ShouldTiltConcede(Game, BotPlayerId, npcProfile, MatchId,

@@ -280,11 +280,13 @@ public static class NpcConcession
     private const GameTag ShieldAura = (GameTag)31414;
     private static readonly FieldInfo ModifiedStealth = typeof(Character).GetField("_modifiedStealth",
         BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo EnchantmentTargetId = typeof(Enchantment).GetField("_targetId",
+        BindingFlags.Instance | BindingFlags.NonPublic);
 
     private static Controller CurrentBot(EngineGame game, int botPlayerId, int maxNodes)
     {
         if (game == null || game.State == State.COMPLETE || game.Step != Step.MAIN_ACTION || maxNodes <= 0
-            || ModifiedStealth == null) return null;
+            || ModifiedStealth == null || EnchantmentTargetId == null) return null;
         var bot = game.Player1.PlayerId == botPlayerId ? game.Player1 : game.Player2.PlayerId == botPlayerId ? game.Player2 : null;
         if (bot == null || game.CurrentPlayer != bot) return null;
         var human = bot == game.Player1 ? game.Player2 : game.Player1;
@@ -304,6 +306,8 @@ public static class NpcConcession
     private static bool HasPossibleDrawHazards(Controller human)
     {
         if (human.DeckZone.Count == 0) return false;
+        // Assumes starting decks contain no unannounced on-draw self-damage cards (e.g. GVG_007/AT_130, outside the
+        // admitted pools); overdraws (IMPFERNAL!) and post-turn-start insertions into the human deck are guarded below.
         // Overdrawing an unknown card from a nonempty deck can burn IMPFERNAL! (3 damage to all characters).
         if (human.HandZone.IsFull) return true;
         // The fair history projection retains deck destinations and zone entries without hidden identities.
@@ -334,8 +338,13 @@ public static class NpcConcession
         if (bot.HandZone.Any(card => card.Card.Id == "LOE_007t")) return 2L * handCount;
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
+        // Only inspect publicly observable facts (plus bot-received Cursed! transfers) so live and fair-projected
+        // histories stay identical and unrevealed transfers to the human never leak deck/hand identities.
         foreach (var fact in human.Game.HistoryFacts.Records)
-            if (fact is HistoryCardFact card && card.DefinitionKnown && (card.DbfId == rafaam || card.DbfId == cursed))
+            if (fact is HistoryCardFact card && card.DefinitionKnown
+                && (card is CardPlayedFact || card is SpellCastFact || card is CardDiscardedFact
+                    || card is CardTransferredFact && card.ControllerId == bot.Id && card.DbfId == cursed)
+                && (card.DbfId == rafaam || card.DbfId == cursed))
                 return 2L * handCount;
         return 0;
     }
@@ -395,9 +404,9 @@ public static class NpcConcession
     {
         if (entity.AppliedEnchantments?.Any(e => e.ActivatedTrigger != null || e.OngoingEffect != null
             || HasUnsafePower(e.Card?.Power, includeDeathrattle)) == true) return true;
-        // End-of-turn expiry can change stats or keywords before the first attack.
+        // End-of-turn expiry can change stats or keywords before the first attack. Read _targetId without hydrating _target.
         if (entity.Game.OneTurnEffects.Any(effect => effect.entityId == entity.Id)
-            || entity.Game.OneTurnEffectEnchantments.Any(e => e.Target == entity)) return true;
+            || entity.Game.OneTurnEffectEnchantments.Any(e => (int)EnchantmentTargetId.GetValue(e) == entity.Id)) return true;
         if (entity is Character character && character.IsSilenced) return false;
         return HasUnsafePower(entity.Card?.Power, includeDeathrattle)
             || entity is IPlayable playable && (playable.ActivatedTrigger != null || playable.OngoingEffect != null);

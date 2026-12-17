@@ -535,6 +535,37 @@ public static class ConcessionTests
         fairExposed.ProjectHistoryForFairView(2);
         Check(!NpcConcession.ProvesPublicBoardLethal(fairExposed, 2),
             "fair-projected history must preserve conservative 2 * handCount curse bound");
+
+        // Private CardTransferredFact to the human (e.g. Chronogor) must not leak hidden card identities.
+        var profile = NpcCatalog.All[0];
+        string willing = Willing(profile);
+        foreach (string transferredId in new[] { "LOE_007", "EX1_058" })
+        {
+            var transferGame = Dead();
+            var transferHuman = transferGame.Player1;
+            var transferBot = transferGame.Player2;
+            foreach (var card in transferHuman.HandZone.ToArray())
+                transferHuman.SetasideZone.Add(transferHuman.HandZone.Remove(card));
+            EmptyDeck(transferBot);
+            Entity.FromCard(transferBot, Cards.FromId("CS2_200"), zone: transferBot.DeckZone);
+            Entity.FromCard(transferBot, Cards.FromId("CS2_200"), zone: transferBot.DeckZone);
+            Entity.FromCard(transferBot, Cards.FromId(transferredId), zone: transferBot.DeckZone);
+            Entity.FromCard(transferBot, Cards.FromId("CS2_172"), zone: transferBot.DeckZone);
+            SetHealth(transferHuman.Hero, 2);
+            transferBot.BaseMana = 10;
+            var chronogor = Entity.FromCard(transferBot, Cards.FromId("TIME_032"), zone: transferBot.HandZone);
+            Check(transferGame.Process(PlayCardTask.Minion(transferBot, chronogor, 0)), "Chronogor play failed");
+            Check(transferGame.HistoryFacts.Records.OfType<CardTransferredFact>()
+                .Any(f => f.ControllerId == transferHuman.Id && f.DefinitionKnown && f.DbfId == Cards.FromId(transferredId).AssetId),
+                "expected hidden CardTransferredFact for " + transferredId);
+            var fairTransfer = transferGame.CloneExact();
+            fairTransfer.ProjectHistoryForFairView(2);
+            Check(NpcConcession.ProvesPublicBoardLethal(transferGame, 2)
+                && NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2)
+                && NpcConcession.ShouldConcede(transferGame, 2, profile, willing, 17, true)
+                && NpcConcession.ShouldConcede(fairTransfer, 2, profile, willing, 17, true),
+                "hidden transfer parity broken for " + transferredId);
+        }
     }
 
     public static void TestFullBoardTauntRejectsPendingDeferredSummon()
@@ -911,8 +942,13 @@ public static class ConcessionTests
         var caches = new[] { "_modifiedATK", "_modifiedHealth", "_modifiedStealth" }
             .Select(name => typeof(Character).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)).ToArray();
         var opponentCache = typeof(Controller).GetField("_opponent", BindingFlags.Instance | BindingFlags.NonPublic);
+        var enchantmentTarget = typeof(Enchantment).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic);
         foreach (var game in new[] { lethal, exhausted, tilt })
         {
+            var dummy = Entity.FromCard(game.Player1, Cards.FromId("CS2_231"), zone: game.Player1.SetasideZone);
+            var coldEnchant = Enchantment.GetInstance(game.Player1, dummy, dummy, Cards.FromId("CS2_087e"));
+            game.OneTurnEffectEnchantments.Add(coldEnchant);
+            enchantmentTarget.SetValue(coldEnchant, null);
             var characters = game.Player1.BoardZone.Concat(game.Player2.BoardZone).Cast<Character>()
                 .Concat(new[] { game.Player1.Hero, game.Player2.Hero }).ToArray();
             foreach (var character in characters)
@@ -926,10 +962,20 @@ public static class ConcessionTests
                 && NpcConcession.IsTiltBlowout(game, 2) == (game == tilt), "cold caches changed proof outcome");
             Check(opponentCache.GetValue(game.Player1) == null && opponentCache.GetValue(game.Player2) == null,
                 "proof initialized opponent cache");
+            Check(enchantmentTarget.GetValue(coldEnchant) == null, "proof initialized enchantment target cache");
             foreach (var character in characters)
                 foreach (var cache in caches)
                     Check(cache.GetValue(character) == null, "proof initialized " + cache.Name);
         }
+
+        // Also verify a matching one-turn enchantment blocks lethal without hydrating _target.
+        var oneTurn = Dead();
+        var attacker = oneTurn.Player1.BoardZone[0];
+        var activeEnchant = Enchantment.GetInstance(oneTurn.Player1, attacker, attacker, Cards.FromId("CS2_087e"));
+        oneTurn.OneTurnEffectEnchantments.Add(activeEnchant);
+        enchantmentTarget.SetValue(activeEnchant, null);
+        Check(!NpcConcession.ProvesPublicBoardLethal(oneTurn, 2), "matching cold one-turn enchantment did not block lethal");
+        Check(enchantmentTarget.GetValue(activeEnchant) == null, "matching one-turn check hydrated enchantment target cache");
     }
 
     public static void TestExhaustedLossFatigueBoardPressureAndCardLead()

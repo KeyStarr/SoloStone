@@ -113,14 +113,22 @@ internal static class NpcPresentationTests
         new GoldenDecision(BotAction.From(EndTurnTask.Any(match.Game.Player2)), 0, 1, 1, stop, reason, null, kind);
     private static void UnsafeDecisionsCannotConcede(NpcProfile profile)
     {
-        foreach (string cause in new[] { "timeout", "fallback", "clock-cut", "turn-nodes" })
+        foreach (string cause in new[] { "timeout", "fallback", "clock-cut", "turn-nodes",
+            "search-fallback-why", "validation-fallback", "fast-finish" })
         {
             var match = DeadMatch(profile, new List<object>(), new List<UserUI>());
-            match.ActNpc(End(match, cause == "clock-cut" || cause == "turn-nodes" ? "search" : cause,
-                cause == "clock-cut" ? "Clock" : "Forced", cause == "turn-nodes" ? cause : null));
+            var decision = cause == "search-fallback-why" || cause == "validation-fallback" || cause == "fast-finish"
+                ? End(match, "search", "Nodes", null)
+                : End(match, cause == "clock-cut" || cause == "turn-nodes" ? "search" : cause,
+                    cause == "clock-cut" ? "Clock" : "Forced", cause == "turn-nodes" ? cause : null);
+            if (cause == "search-fallback-why") decision.SearchInfo.FallbackWhy = "first-legal:Nodes:no-planner";
+            if (cause == "validation-fallback") decision.SearchInfo.ValidationFallback = true;
+            if (cause == "fast-finish") decision.SearchInfo.FastFinish = "none";
+            match.ActNpc(decision);
             match.TickNpc();
             Check(!match.OpponentConceded && match.Game.State != State.COMPLETE && match.Game.CurrentPlayer == match.Game.Player1,
                 "unsafe decision conceded: " + cause);
+            match.StopNpc();
         }
     }
     private static void PendingConcessionInterrupts()
@@ -651,8 +659,88 @@ internal static class NpcPresentationTests
             else AssertConcessionOutcome(profile, match, packets, cursor);
         }
         Console.WriteLine("PASS NPC tilt cue, blowout recheck, concession history and normal win rewards");
+        TiltUnsafeDecisionsCannotConcede(matchId);
+        NpcFatigueDoesNotQualifyAsHumanBigTurn();
         TiltEmoteGates(matchId);
         TiltConcessionInterrupts(matchId);
+    }
+
+    private static void TiltUnsafeDecisionsCannotConcede(string matchId)
+    {
+        foreach (string cause in new[] { "search-fallback-why", "validation-fallback", "fast-finish" })
+        {
+            var packets = new List<object>();
+            var ui = new List<UserUI>();
+            var match = TiltMatch(matchId, packets, ui);
+            var decision = End(match, "search", "Nodes", null);
+            if (cause == "search-fallback-why") decision.SearchInfo.FallbackWhy = "first-legal:Nodes:no-planner";
+            if (cause == "validation-fallback") decision.SearchInfo.ValidationFallback = true;
+            if (cause == "fast-finish") decision.SearchInfo.FastFinish = "none";
+            match.ActNpc(decision);
+            match.TickNpc();
+            Check(!match.OpponentConceded && match.Game.State != State.COMPLETE && match.Game.CurrentPlayer == match.Game.Player1,
+                "unsafe search decision tilt-conceded: " + cause);
+            match.StopNpc();
+        }
+    }
+
+    private static void NpcFatigueDoesNotQualifyAsHumanBigTurn()
+    {
+        var profile = NpcCatalog.All[2];
+        NativeMatch Setup(string id, List<object> packets, List<UserUI> ui)
+        {
+            var match = Match(profile, packets, ui, true, id);
+            double now = 0;
+            match.NpcClock = () => now;
+            match.SendChoices(packets.OfType<EntityChoices>().Last(p => p.PlayerId == 1).Id, new List<int>());
+            match.TickNpc();
+            now = 1001;
+            match.TickNpc();
+            ui.Clear();
+            now = 20000;
+
+            var human = match.Game.Player1;
+            var bot = match.Game.Player2;
+            match.Game.Turn = 11;
+            bot.Hero.Damage = bot.Hero.BaseHealth - 22;
+            foreach (var card in bot.HandZone.Skip(1).ToArray())
+                bot.SetasideZone.Add(bot.HandZone.Remove(card));
+            for (int i = 0; i < 2; i++)
+                EngineEntity.FromCard(human, SabberStoneCore.Model.Cards.FromId("CS2_200"), zone: human.BoardZone);
+            // Establish baseline with human's existing board BEFORE the human passes without taking any actions.
+            EndHuman(match, packets);
+            match.ActNpc(End(match));
+            match.TickNpc();
+            ui.Clear();
+
+            // Human takes zero actions and passes; bot takes 8 fatigue damage (22 -> 14 HP) on its own turn-start draw.
+            while (bot.DeckZone.Count > 0)
+                bot.SetasideZone.Add(bot.DeckZone.Remove(0));
+            bot.Hero.Fatigue = 7;
+            EndHuman(match, packets);
+            match.TickNpc();
+            now += 1201;
+            match.TickNpc();
+            return match;
+        }
+
+        var probe = Setup("fatigue-probe", new List<object>(), new List<UserUI>());
+        int index = probe.NpcPublicEventIndex;
+        probe.StopNpc();
+        string willingId = Enumerable.Range(0, 1000).Select(i => "fatigue-tilt-" + i).First(id =>
+            MatchRecorder.PersonalityRoll(profile.Version, id, index, "tilt-concede") < .06);
+        var packets = new List<object>();
+        var ui = new List<UserUI>();
+        var match = Setup(willingId, packets, ui);
+        Check(match.Game.Player2.Hero.Health == 14 && NpcConcession.IsTiltBlowout(match.Game, 2),
+            "fatigue fixture should drop bot to 14 HP in a blowout position");
+        Check(!ui.Any(p => p.HasEmote && p.Emote == (int)EmoteType.WOW),
+            "NPC turn-start fatigue falsely triggered HumanBigTurn Wow");
+        match.ActNpc(End(match));
+        match.TickNpc();
+        Check(!match.OpponentConceded && match.Game.State != State.COMPLETE && match.Game.CurrentPlayer == match.Game.Player1,
+            "NPC turn-start fatigue falsely qualified for tilt concession");
+        match.StopNpc();
     }
 
     private static NpcPresentation TiltPresentation(NativeMatch match, int budget)
