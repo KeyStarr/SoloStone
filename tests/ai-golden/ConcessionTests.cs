@@ -1,6 +1,9 @@
 using System;
 using System.Linq;
+using System.Reflection;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -22,6 +25,171 @@ public static class ConcessionTests
     }
     private static string Willing(NpcProfile profile) => Enumerable.Range(0, 1000).Select(i => "concede-" + i)
         .First(id => MatchRecorder.PersonalityRoll(profile.Version, id, 17, "concede") < profile.Personality.ConcessionWillingness);
+
+    private static Game Blowout()
+    {
+        var game = Dead();
+        SetHealth(game.Player2.Hero, 14);
+        SetHealth(game.Player1.Hero, 23);
+        // A public Deathrattle does not make the human's board less threatening.
+        OnBoard(game.Player1, "EX1_383");
+        foreach (var card in game.Player2.HandZone.Skip(2).ToArray())
+            game.Player2.SetasideZone.Add(game.Player2.HandZone.Remove(card));
+        return game;
+    }
+
+    public static void TestTiltChanceRequiresThreatenMockAndWillingness()
+    {
+        foreach (var profile in NpcCatalog.All)
+            Check(NpcConcession.TiltConcessionChance(profile.Personality) == (profile.DisplayName == "ZeeCashh" ? .06 : 0),
+                "wrong tilt chance for " + profile.DisplayName);
+        var gambler = NpcCatalog.All[2].Personality;
+        Check(NpcConcession.TiltConcessionChance(new Personality(0, 0, 0, 0, gambler.Emotes, 0, 0, 12)) == 0,
+            "zero willingness still tilted");
+        Check(NpcConcession.TiltConcessionChance(null) == 0
+            && NpcConcession.TiltConcessionChance(new Personality(0, 0, 0, 0, null, 0, 1, 12)) == 0,
+            "missing personality or emote rules enabled tilt");
+    }
+
+    public static void TestTiltDecisionRequiresIndependentRollAndCompletedTurn()
+    {
+        const int index = 17;
+        var profile = NpcCatalog.All[2];
+        var game = Blowout();
+        var ids = Enumerable.Range(0, 1000).Select(i => "tilt-" + i);
+        string willing = ids.First(id => MatchRecorder.PersonalityRoll(profile.Version, id, index, "tilt-concede") < .06
+            && MatchRecorder.PersonalityRoll(profile.Version, id, index, "concede") >= profile.Personality.ConcessionWillingness);
+        string unwilling = ids.First(id => MatchRecorder.PersonalityRoll(profile.Version, id, index, "tilt-concede") >= .06
+            && MatchRecorder.PersonalityRoll(profile.Version, id, index, "concede") < profile.Personality.ConcessionWillingness);
+        Check(!NpcConcession.IsClearLoss(game, 2) && NpcConcession.IsTiltBlowout(game, 2, 2), "nonlethal blowout fixture");
+        Check(NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, true, true, false)
+            && NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, true, true, false), "qualifying roll was not stable");
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, profile, unwilling, index, true, true, false), "tilt roll ignored");
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, true, false, false), "tilted without a human swing");
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, true, true, true), "tilted with lethal found");
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, false, true, false), "tilted before useful sequence ended");
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, profile, willing, index, true, true, false, 0)
+            && !NpcConcession.IsTiltBlowout(game, 2, 1), "tilt exceeded node budget");
+        game.Turn = 11;
+        var p = profile.Personality;
+        var early = new NpcProfile(profile.Id, profile.Version, profile.DisplayName, profile.DeckId, profile.HeroSkin,
+            profile.CardBack, new Personality(0, 0, 0, 0, p.Emotes, 0, p.ConcessionWillingness, 8), profile.Budget, profile.PlanId);
+        Check(!NpcConcession.ShouldTiltConcede(game, 2, early, willing, index, true, true, false), "tilted before turn 12");
+    }
+
+    public static void TestTiltBlowoutNeedsPublicPressureAndNoDefenses()
+    {
+        var cases = new (string Name, Action<Game> Change)[]
+        {
+            ("third bot card", g => Entity.FromCard(g.Player2, Cards.FromId("CS2_182"), zone: g.Player2.HandZone)),
+            ("bot minion", g => OnBoard(g.Player2, "CS2_182")),
+            ("bot location", g => Entity.FromCard(g.Player2, Cards.FromId("JAIL_877"), zone: g.Player2.BoardZone)),
+            ("bot weapon", g => Equip(g.Player2)),
+            ("bot secret", g => Entity.FromCard(g.Player2, Cards.FromId("EX1_287"), zone: g.Player2.SecretZone)),
+            ("bot immunity", g => g.Player2.Hero.IsImmune = true),
+            ("bot stealth", g => g.Player2.Hero.HasStealth = true),
+            ("bot Divine Shield", g => g.Player2.Hero.HasDivineShield = true),
+            ("unattackable bot hero", g => g.Player2.Hero[GameTag.CANT_BE_ATTACKED] = 1),
+            ("bot health floor", g => g.Player2.Hero[GameTag.HEALTH_MINIMUM] = 1),
+            ("bot damage modifier", g => g.Player2.Hero[GameTag.INCOMING_DAMAGE_CAP] = 1),
+            ("low human health", g => SetHealth(g.Player1.Hero, 14)),
+            ("one big minion", g =>
+            {
+                var human = g.Player1;
+                human.SetasideZone.Add(human.BoardZone.Remove(human.BoardZone[1]));
+                human.BoardZone[0].AttackDamage = 12;
+            }),
+            ("nine attack", g => g.Player1.BoardZone[0].AttackDamage = 3),
+            ("frozen attacker", g => g.Player1.BoardZone[0].IsFrozen = true),
+            ("face blocked", g => g.Player1.BoardZone[0].CantAttackHeroes = true),
+            ("outgoing combat modifier", g => g.Player1.BoardZone[0][GameTag.OUTGOING_DAMAGE_ADJUSTMENT] = -1),
+            ("insufficient deficit", g => g.Player2.Hero.Armor = 1),
+            ("fatigue danger", g => { EmptyDeck(g.Player1); g.Player1.Hero.Fatigue = 5; }),
+            ("public shuffle", g => g.Player1.DeckZone.AddGenerated(Cards.FromId("BOT_511t"), g.Player2.Hero, shuffle: true))
+        };
+        foreach (var scenario in cases)
+        {
+            var game = Blowout();
+            scenario.Change(game);
+            Check(!NpcConcession.IsTiltBlowout(game, 2), "tilt accepted " + scenario.Name);
+        }
+
+        var dormant = Blowout();
+        foreach (string id in new[] { "CS2_182", "EX1_556" })
+        {
+            var bot = dormant.Player2;
+            var minion = OnBoard(bot, id);
+            minion[GameTag.DORMANT] = 1;
+            Check(bot.BoardZone.Count == 1 && bot.BoardZone.CountInteractable() == 0
+                && !NpcConcession.IsTiltBlowout(dormant, 2), "tilt accepted Dormant " + id);
+            bot.SetasideZone.Add(bot.BoardZone.Remove(minion));
+        }
+
+        var lead = Blowout();
+        SetHealth(lead.Player1.Hero, 28);
+        SetHealth(lead.Player2.Hero, 18);
+        lead.Player1.BoardZone[0].AttackDamage = 6;
+        EmptyDeck(lead.Player1);
+        Check(NpcConcession.IsTiltBlowout(lead, 2), "twelve attack with ten health lead and safe fatigue rejected");
+        lead.Player1.BoardZone[0].AttackDamage--;
+        Check(!NpcConcession.IsTiltBlowout(lead, 2), "health lead accepted with eleven attack");
+    }
+
+    public static void TestTiltChecksHumanTurnBoundaryEffects()
+    {
+        foreach (string id in new[] { "NEW1_021", "Mekka1" })
+        {
+            var game = Blowout();
+            var human = game.Player1;
+            if (id == "Mekka1")
+            {
+                EmptyDeck(human);
+                human.Hero.Fatigue = 4;
+            }
+            Check(NpcConcession.IsTiltBlowout(game, 2), "turn-trigger fixture did not qualify: " + id);
+            OnBoard(human, id);
+            Check(!NpcConcession.IsTiltBlowout(game, 2), "tilt ignored human turn trigger: " + id);
+        }
+
+        var buffed = Blowout();
+        var player = buffed.Player1;
+        var archer = OnBoard(player, "CS2_189");
+        OnBoard(player, "CS2_179");
+        Generic.AddEnchantmentBlock(buffed, Cards.FromId("CS2_087e"), archer, archer);
+        Check(NpcConcession.IsTiltBlowout(buffed, 2), "tilt rejected Battlecry, keyword, permanent buff or Deathrattle");
+        new Effect(GameTag.ATK, EffectOperator.ADD, 1).ApplyTo(archer, oneTurnEffect: true);
+        Check(!NpcConcession.IsTiltBlowout(buffed, 2), "tilt counted a board with an expiring buff");
+
+        var armed = Blowout();
+        Equip(armed.Player1, "LOOT_108");
+        Check(!NpcConcession.IsTiltBlowout(armed, 2), "tilt ignored human weapon turn trigger");
+
+        var located = Blowout();
+        var location = Cards.FromId("JAIL_877").Clone();
+        location.Power = Cards.FromId("NEW1_021").Power;
+        Entity.FromCard(located.Player1, location, zone: located.Player1.BoardZone);
+        Check(!NpcConcession.IsTiltBlowout(located, 2), "tilt ignored human location turn trigger");
+    }
+
+    public static void TestTiltIgnoresHiddenIdentitiesAndLeavesCachesCold()
+    {
+        var game = Blowout();
+        var human = game.Player1;
+        var characters = human.BoardZone.Cast<Character>().Concat(new[] { human.Hero, game.Player2.Hero }).ToArray();
+        var caches = new[] { "_modifiedATK", "_modifiedHealth", "_modifiedStealth" }
+            .Select(name => typeof(Character).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)).ToArray();
+        foreach (var character in characters)
+            foreach (var cache in caches)
+                cache.SetValue(character, null);
+        Check(NpcConcession.IsTiltBlowout(game, 2), "cold caches changed tilt result");
+        Check(human.HandZone.Count > 0 && human.DeckZone.Count > 0, "missing hidden cards");
+        foreach (var card in human.HandZone) card.Card = Cards.FromId("CS2_029");
+        foreach (var card in human.DeckZone) card.Card = Cards.FromId("BOT_511t");
+        Check(NpcConcession.IsTiltBlowout(game, 2), "tilt read hidden hand or deck identities");
+        foreach (var character in characters)
+            foreach (var cache in caches)
+                Check(cache.GetValue(character) == null, "tilt initialized " + cache.Name);
+    }
 
     public static void TestAllPersonalityFloorsWillingnessAndUsefulSequence()
     {
@@ -123,4 +291,435 @@ public static class ConcessionTests
         legacy = Dead(); legacy.Process(ConcedeTask.Any(legacy.Player1));
         Check(MatchOutcome.From(legacy, true).Result == "Lost" && MatchOutcome.From(legacy, true).Conceded, "human concession changed");
     }
+
+    private static Minion OnBoard(Controller player, string id) =>
+        (Minion)Entity.FromCard(player, Cards.FromId(id), zone: player.BoardZone);
+
+    private static Weapon Equip(Controller player, string id = "CS2_106")
+    {
+        var weapon = (Weapon)Entity.FromCard(player, Cards.FromId(id));
+        player.Hero.AddWeapon(weapon);
+        return weapon;
+    }
+
+    private static void SetHealth(Hero hero, int health) => hero.Damage = hero.BaseHealth - health;
+
+    private static void EmptyDeck(Controller player)
+    {
+        foreach (var card in player.DeckZone.ToArray())
+            player.SetasideZone.Add(player.DeckZone.Remove(card));
+    }
+
+    private static Game Exhausted(int health = 1, int fatigue = 0)
+    {
+        var game = Dead();
+        var bot = game.Player2;
+        var human = game.Player1;
+        foreach (var minion in human.BoardZone.ToArray())
+            human.SetasideZone.Add(human.BoardZone.Remove(minion));
+        foreach (var card in bot.HandZone.ToArray())
+            bot.SetasideZone.Add(bot.HandZone.Remove(card));
+        EmptyDeck(bot);
+        SetHealth(bot.Hero, health);
+        bot.Hero.Fatigue = fatigue;
+        return game;
+    }
+
+    public static void TestRealCardTextBuffsAndPlainNonTaunt()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var archer = OnBoard(human, "CS2_189");
+        var taunt = OnBoard(human, "CS2_179");
+        var harpy = OnBoard(human, "EX1_033");
+        OnBoard(game.Player2, "CS2_182");
+        SabberStoneCore.Actions.Generic.AddEnchantmentBlock(game, Cards.FromId("CS2_087e"), archer, archer);
+        Check(new[] { archer, taunt, harpy }.All(m => !string.IsNullOrWhiteSpace(m.Card.Text))
+            && archer.AttackDamage == 4 && archer.AppliedEnchantments.Count == 1, "real buff/text fixture broken");
+        SetHealth(game.Player2.Hero, 19);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "buffed Battlecry, keyword and Windfury lethal rejected");
+        game.Player2.Hero.Armor = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "Windfury/buff near miss accepted");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2, 2), "human board scan exceeded budget");
+    }
+
+    public static void TestTauntTradesUseShieldPoisonRebornAndTradeOnlyHelpers()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        var shieldmasta = OnBoard(bot, "CS2_179");
+        var helper = OnBoard(human, "CS2_189");
+        helper.CantAttackHeroes = true;
+        helper.Poisonous = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "poison trade-only helper could not clear Taunt");
+
+        shieldmasta.HasDivineShield = true;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "poison bypassed Divine Shield");
+        var shieldBreaker = OnBoard(human, "CS2_179");
+        shieldBreaker.CantAttackHeroes = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "solver missed shield breaker before poison");
+        shieldmasta[GameTag.REBORN] = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "reborn Taunt ignored");
+        shieldBreaker.HasWindfury = true;
+        shieldBreaker.HasDivineShield = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "surviving shield breaker could not clear reborn Taunt");
+        shieldBreaker.HasDivineShield = false;
+        shieldmasta.Poisonous = true;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "poisonous retaliation left a dead helper's swing");
+        shieldBreaker[GameTag.IMMUNE_WHILE_ATTACKING] = 1;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "immune helper lost its second swing");
+    }
+
+    public static void TestWindfuryTradeMustSurviveAndSearchHasBudget()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        human.SetasideZone.Add(human.BoardZone.Remove(human.BoardZone[0]));
+        var harpy = OnBoard(human, "EX1_033");
+        var taunt = OnBoard(bot, "CS2_179");
+        taunt.Damage = 1;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "surviving Harpy could not trade and go face");
+        taunt.AttackDamage = harpy.Health;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "dead Harpy attacked again");
+        harpy[GameTag.MEGA_WINDFURY] = 1;
+        harpy[GameTag.IMMUNE_WHILE_ATTACKING] = 1;
+        taunt.HasDivineShield = true;
+        taunt[GameTag.REBORN] = 1;
+        taunt.Damage = 0;
+        SetHealth(bot.Hero, 3);
+        Equip(human);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "four swings could not open face for weapon");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2, 1), "combat proof exceeded state budget");
+    }
+
+    public static void TestTauntRetaliationCanFreezeOrHeal()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        human.SetasideZone.Add(human.BoardZone.Remove(human.BoardZone[0]));
+        var harpy = OnBoard(human, "EX1_033");
+        var elemental = OnBoard(bot, "CS2_033");
+        elemental.HasTaunt = true;
+        elemental.Damage = 2;
+        Check(elemental.Freeze && !NpcConcession.ProvesPublicBoardLethal(game, 2), "freezing Taunt let Harpy attack again");
+        harpy.HasDivineShield = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "shielded Harpy wrongly frozen");
+        elemental.HasLifeSteal = true;
+        harpy.HasDivineShield = false;
+        harpy.AttackDamage = 8;
+        var yeti = OnBoard(human, "CS2_182");
+        yeti.CantAttackHeroes = true;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "unmodelled lifesteal Taunt accepted");
+    }
+
+    public static void TestWeaponsAndDefensiveBoardEffects()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        var axe = Equip(human);
+        var sheathed = Equip(bot);
+        SetHealth(bot.Hero, 7);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "plain weapon lethal with sheathed bot weapon rejected");
+        human.Hero.IsFrozen = true;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "frozen hero swung weapon");
+        human.Hero.IsFrozen = false;
+        axe.IsWindfury = true;
+        SetHealth(bot.Hero, 10);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "two weapon swings rejected");
+        axe.Damage = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "weapon attacked beyond its durability");
+        SetHealth(bot.Hero, 7);
+        foreach (var tag in new[] { (GameTag)31370, (GameTag)31367 })
+        {
+            sheathed[tag] = 1;
+            Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "defensive weapon tag accepted: " + tag);
+            sheathed[tag] = 0;
+        }
+        foreach (string id in new[] { "EX1_402", "EX1_162", "EX1_556", "LOE_119", "AT_124" })
+        {
+            var defender = OnBoard(bot, id);
+            Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "defensive card accepted: " + id);
+            bot.SetasideZone.Add(bot.BoardZone.Remove(defender));
+        }
+    }
+
+    public static void TestHumanFatigueSurvivalAndIncomingModifiers()
+    {
+        var game = Dead();
+        var human = game.Player1;
+        var bot = game.Player2;
+        EmptyDeck(human);
+        human.Hero.Fatigue = 1;
+        SetHealth(human.Hero, 20);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "safe empty human deck prevented lethal proof");
+        SetHealth(human.Hero, 1);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "human died to fatigue before lethal");
+        SetHealth(human.Hero, 20);
+        human.Hero.NativeTags[GameTag.INCOMING_DAMAGE_ADJUSTMENT] = 30;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "signed fatigue modifier ignored");
+        human.Hero.NativeTags.Remove(GameTag.INCOMING_DAMAGE_ADJUSTMENT);
+        bot.Hero.NativeTags[GameTag.INCOMING_COMBAT_DAMAGE_MULTIPLIER] = 2;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "combat damage multiplier ignored");
+    }
+
+    public static void TestOldGodAndLivingPlagueFaceDamage()
+    {
+        var game = Dead();
+        SetHealth(game.Player2.Hero, 12);
+        var cthun = OnBoard(game.Player1, "BE_013");
+        Check(OldGodRules.BlocksAttack(cthun) && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "C'Thun attacked with unused abilities");
+        cthun[(GameTag)32700] = 15;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "C'Thun with all abilities spent could not attack");
+        game.Player1.SetasideZone.Add(game.Player1.BoardZone.Remove(cthun));
+
+        var plague = OnBoard(game.Player1, "JAIL_443");
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "Living Plague's Blights counted as face damage");
+        plague.IsSilenced = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "silenced Living Plague could not deal face damage");
+    }
+
+    public static void TestLightcallerContributesNoLethalDamage()
+    {
+        var game = Dead();
+        SetHealth(game.Player2.Hero, 8);
+        var weapon = Equip(game.Player1, "BE_000");
+        Check(weapon.AttackDamage == 4 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "Lightcaller dealt lethal despite healing the defender");
+        SetHealth(game.Player2.Hero, 4);
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "minion could not go face without Lightcaller");
+    }
+
+    public static void TestBoardDamageProvidersAndUnattackableTaunt()
+    {
+        var game = Exhausted(4);
+        var harpy = OnBoard(game.Player1, "EX1_033");
+        harpy.Damage = 2;
+        var taunt = OnBoard(game.Player2, "UNG_208t");
+        taunt.HasTaunt = true;
+        Check(NpcConcession.ProvesPublicBoardLethal(game, 2), "Harpy should survive a plain Rock Elemental");
+        foreach (var owner in new[] { game.Player2, game.Player1 })
+        {
+            var bralma = OnBoard(owner, "TLC_228");
+            Check(!bralma.HasTaunt && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+                "non-Taunt Bralma's board-wide damage modifier ignored");
+            owner.SetasideZone.Add(owner.BoardZone.Remove(bralma));
+        }
+        taunt[GameTag.CANT_BE_ATTACKED] = 1;
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2), "unattackable Taunt let Harpy go face");
+    }
+
+    public static void TestImminentFatigueStillChecksPublicEffectsAndBudget()
+    {
+        var game = Exhausted();
+        var human = game.Player1;
+        foreach (string id in new[] { "NEW1_021", "CFM_120", "Mekka1" })
+        {
+            var minion = OnBoard(human, id);
+            Check(!NpcConcession.ProvesExhaustedLoss(game, 2), id + " skipped before fatigue shortcut");
+            human.SetasideZone.Add(human.BoardZone.Remove(minion));
+        }
+        var secret = (Spell)Entity.FromCard(human, Cards.FromId("EX1_287"), zone: human.SecretZone);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "secret skipped before fatigue shortcut");
+        human.SetasideZone.Add(human.SecretZone.Remove(secret));
+
+        var location = Cards.FromId("JAIL_877").Clone();
+        location.Power = Cards.FromId("NEW1_021").Power;
+        var actor = (BoardObject)Entity.FromCard(human, location, zone: human.BoardZone);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "location trigger skipped before fatigue shortcut");
+        human.SetasideZone.Add(human.BoardZone.Remove(actor));
+
+        OnBoard(human, "CS2_182");
+        OnBoard(human, "CS2_182");
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2, 1)
+            && NpcConcession.ProvesExhaustedLoss(game, 2, 2), "fatigue shortcut ignored scan budget or safe board");
+        Equip(human, "EX1_536");
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "weapon trigger skipped before fatigue shortcut");
+    }
+
+    public static void TestEmptyDeckFatigueRaceModelsTurnOrderAndArmor()
+    {
+        var game = Exhausted(30);
+        EmptyDeck(game.Player1);
+        game.Player1.Hero.Fatigue = 7;
+        OnBoard(game.Player1, "CS2_182").AttackDamage = 6;
+        Check(!NpcConcession.IsClearLoss(game, 2), "board pressure conceded a winning fatigue race");
+
+        game = Exhausted(4);
+        EmptyDeck(game.Player1);
+        SetHealth(game.Player1.Hero, 10);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "future Armor Up! or human-first draw ignored");
+        SetHealth(game.Player2.Hero, 2);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2, 2)
+            && NpcConcession.ProvesExhaustedLoss(game, 2, 3), "bounded race failed to prove bot dies on third draw");
+    }
+
+    public static void TestPublicShuffleDefersConcessionWithoutReadingDeckIdentities()
+    {
+        foreach (string id in new[] { "BOT_511t", "GVG_056t", "JAIL_443t" })
+        {
+            var game = Exhausted();
+            var human = game.Player1;
+            SetHealth(game.Player2.Hero, 4);
+            game.Player2.Hero.Fatigue = 3;
+            OnBoard(human, "CS2_182");
+            Check(NpcConcession.ProvesPublicBoardLethal(game, 2) && NpcConcession.ProvesExhaustedLoss(game, 2),
+                "control loss rejected before public shuffle");
+            var shuffled = human.DeckZone.AddGenerated(Cards.FromId(id), game.Player2.Hero, shuffle: true);
+            Check(shuffled != null && !NpcConcession.ProvesPublicBoardLethal(game, 2)
+                && !NpcConcession.ProvesExhaustedLoss(game, 2), "public shuffle failed to block proof for " + id);
+            shuffled.Card = Cards.FromId("CS2_182");
+            Check(!NpcConcession.IsClearLoss(game, 2), "shuffle guard read the hidden replacement identity");
+            EmptyDeck(human);
+            Check(NpcConcession.ProvesPublicBoardLethal(game, 2) && NpcConcession.ProvesExhaustedLoss(game, 2),
+                "old shuffle prevented proof with no deck remaining");
+        }
+    }
+
+    public static void TestOnlyBaseHeroPowerAndNoPartner()
+    {
+        var game = Exhausted();
+        var bot = game.Player2;
+        bot.Hero.HeroPower.Card = Cards.FromId("HERO_01bp");
+        Check(NpcConcession.ProvesExhaustedLoss(game, 2), "exact base hero power rejected");
+        var upgraded = Cards.FromId("AT_132_WARRIOR").Clone();
+        typeof(Card).GetProperty(nameof(Card.Id)).SetValue(upgraded, "HERO_01bp2");
+        bot.Hero.HeroPower.Card = upgraded;
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "upgraded HERO_ power passed as base power");
+        bot.Hero.HeroPower.Card = Cards.FromId("HERO_01bp");
+        var extra = BasicHeroPowerRules.InstallSecondary(bot, bot.Hero, "CS2_034");
+        Check(extra != null && bot.SecondaryHeroPower == extra && !NpcConcession.ProvesExhaustedLoss(game, 2),
+            "second hero power ignored");
+
+        game = Dead();
+        game.Player2.Hero.Card = Cards.FromId("LOOTA_BOSS_15h");
+        Check(BossRules.CanSwapPartner(game.Player2) && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "standalone proof ignored a boss partner");
+    }
+
+    public static void TestProofsDoNotFillLiveCharacterCaches()
+    {
+        var lethal = Dead();
+        OnBoard(lethal.Player1, "EX1_033");
+        OnBoard(lethal.Player2, "CS2_179");
+        var exhausted = Exhausted(4, 3);
+        OnBoard(exhausted.Player1, "CS2_189");
+        var caches = new[] { "_modifiedATK", "_modifiedHealth", "_modifiedStealth" }
+            .Select(name => typeof(Character).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)).ToArray();
+        foreach (var game in new[] { lethal, exhausted })
+        {
+            var characters = game.Player1.BoardZone.Concat(game.Player2.BoardZone).Cast<Character>()
+                .Concat(new[] { game.Player1.Hero, game.Player2.Hero }).ToArray();
+            foreach (var character in characters)
+                foreach (var cache in caches)
+                    cache.SetValue(character, null);
+            Check(NpcConcession.ProvesPublicBoardLethal(game, 2) == (game == lethal)
+                && NpcConcession.ProvesExhaustedLoss(game, 2) == (game == exhausted)
+                && NpcConcession.IsClearLoss(game, 2), "cold caches changed proof outcome");
+            foreach (var character in characters)
+                foreach (var cache in caches)
+                    Check(cache.GetValue(character) == null, "proof initialized " + cache.Name);
+        }
+    }
+
+    public static void TestExhaustedLossFatigueBoardPressureAndCardLead()
+    {
+        var game = Exhausted(4, 3);
+        Check(!NpcConcession.ProvesPublicBoardLethal(game, 2) && NpcConcession.IsClearLoss(game, 2)
+            && NpcConcession.ProvesExhaustedLoss(game, 2), "imminent fatigue loss rejected");
+        game.Player2.Hero.Armor = 1;
+        SetHealth(game.Player1.Hero, 10);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "armor and small health lead still yielded exhausted loss");
+
+        game = Exhausted(15);
+        var harpy = OnBoard(game.Player1, "EX1_033");
+        Check(NpcConcession.ProvesExhaustedLoss(game, 2), "public Windfury pressure rejected");
+        harpy.IsFrozen = true;
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "frozen minion counted as pressure");
+        harpy.IsFrozen = false;
+        var archer = OnBoard(game.Player1, "CS2_189");
+        archer.CantAttackHeroes = true;
+        SetHealth(game.Player2.Hero, 16);
+        SetHealth(game.Player1.Hero, 15);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "pressure accepted without a health margin");
+        SetHealth(game.Player1.Hero, 16);
+        Check(NpcConcession.ProvesExhaustedLoss(game, 2), "equal health exhausted under pressure rejected");
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2, 1), "exhausted proof exceeded scan budget");
+
+        game = Exhausted(8, 2);
+        SetHealth(game.Player1.Hero, 16);
+        Check(NpcConcession.ProvesExhaustedLoss(game, 2), "card and fatigue lead rejected");
+        SetHealth(game.Player1.Hero, 15);
+        Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "card lead with insufficient health margin accepted");
+    }
+
+    public static void TestExhaustedLossRequiresNoBotResourcesAndSafeHuman()
+    {
+        foreach (string resource in new[] { "hand", "deck", "minion", "weapon", "secret" })
+        {
+            var game = Exhausted();
+            var bot = game.Player2;
+            switch (resource)
+            {
+                case "hand": Entity.FromCard(bot, Cards.FromId("CS2_182"), zone: bot.HandZone); break;
+                case "deck": Entity.FromCard(bot, Cards.FromId("CS2_182"), zone: bot.DeckZone); break;
+                case "minion": OnBoard(bot, "CS2_182"); break;
+                case "weapon": Equip(bot); break;
+                case "secret": Entity.FromCard(bot, Cards.FromId("EX1_287"), zone: bot.SecretZone); break;
+            }
+            Check(!NpcConcession.ProvesExhaustedLoss(game, 2), "bot still had resource: " + resource);
+        }
+
+        var mirror = Exhausted(10, 9);
+        EmptyDeck(mirror.Player1);
+        mirror.Player1.Hero.Fatigue = 9;
+        SetHealth(mirror.Player1.Hero, 10);
+        Check(!NpcConcession.ProvesExhaustedLoss(mirror, 2), "close fatigue mirror conceded");
+        SetHealth(mirror.Player1.Hero, 30);
+        Check(!NpcConcession.ProvesExhaustedLoss(mirror, 2), "human fatigue danger ignored");
+
+        var low = Exhausted();
+        SetHealth(low.Player1.Hero, 9);
+        Check(!NpcConcession.ProvesExhaustedLoss(low, 2), "low human health ignored");
+        SetHealth(low.Player1.Hero, 10);
+        low.Player2.Hero[GameTag.DIVINE_SHIELD] = 1;
+        Check(!NpcConcession.ProvesExhaustedLoss(low, 2), "bot fatigue shield ignored");
+        low.Player2.Hero[GameTag.DIVINE_SHIELD] = 0;
+        Check(!NpcConcession.IsClearLoss(low, 2, 0), "zero budget accepted");
+        var original = low.Player2.Hero.Card;
+        low.Player2.Hero.HeroPower.Card = Cards.FromId("EX1_tk33");
+        Check(!NpcConcession.ProvesExhaustedLoss(low, 2), "transformed hero power accepted");
+        low.Player2.Hero.HeroPower.Card = Cards.FromId("HERO_01bp");
+        low.Player2.Hero.Card = Cards.FromId("EX1_323h");
+        Check(original.Id == "HERO_01" && !NpcConcession.ProvesExhaustedLoss(low, 2), "Jaraxxus conceded from fatigue");
+    }
+
+    public static void TestProofsIgnoreHiddenIdentitiesAndDoNotMutate()
+    {
+        var nearMiss = Dead();
+        nearMiss.Player2.Hero.Armor = 1;
+        foreach (var game in new[] { Dead(), Exhausted(), nearMiss })
+        {
+            var human = game.Player1;
+            Check(human.HandZone.Count > 0 && human.DeckZone.Count > 0, "missing hidden cards");
+            var expected = ReadProofs(game);
+            foreach (var card in human.HandZone) card.Card = Cards.FromId("CS2_029");
+            foreach (var card in human.DeckZone) card.Card = Cards.FromId("EX1_287");
+            Check(ReadProofs(game) == expected, "proof inferred hidden hand or deck identities");
+        }
+    }
+
+    private static (bool clear, bool lethal, bool exhausted) ReadProofs(Game game)
+    {
+        string fingerprint = MatchRecorder.Fingerprint(game);
+        var result = (NpcConcession.IsClearLoss(game, 2), NpcConcession.ProvesPublicBoardLethal(game, 2),
+            NpcConcession.ProvesExhaustedLoss(game, 2));
+        Check(fingerprint == MatchRecorder.Fingerprint(game), "proof mutated game");
+        return result;
+    }
+
 }
