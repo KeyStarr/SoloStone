@@ -281,6 +281,7 @@ internal static class PluginSourcePins
             || !choose.Contains("RunCatalog.ForAdventure((int)__instance.GetSelectedAdventure())", StringComparison.Ordinal)
             || chooseVisible < 0 || chooseRoute < chooseVisible || chooseClient < chooseRoute
             || !choose.Contains(": RunTarget.None;", StringComparison.Ordinal)
+            || !choose.Contains("if (target == RunTarget.None && __instance.CurrentSubScene != Assets.AdventureData.Adventuresubscene.CHOOSER) return true;", StringComparison.Ordinal)
             || !choose.Contains("__instance.ChangeSubScene(Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL);", StringComparison.Ordinal)
             || !choose.Contains("NativeModesMenu.Open();", StringComparison.Ordinal)
             || !choose.Contains("finally { choosingAdventure = false; }", StringComparison.Ordinal)

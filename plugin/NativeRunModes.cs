@@ -908,6 +908,9 @@ internal static class NativeRunModes
             ? definition.ClientEntryOverride((int)mode, mode == AdventureModeDbId.BONUS_CHALLENGE, LocalLadder.Profile?.RunOf(definition))
             : RunTarget.None;
         if (target == null) return true;
+        // Only the chooser's own Choose is turned back to Modes. Any other caller (a scene restoring a remembered pick while it
+        // loads) keeps the client's step rather than navigating away in the middle of it.
+        if (target == RunTarget.None && __instance.CurrentSubScene != Assets.AdventureData.Adventuresubscene.CHOOSER) return true;
         choosingAdventure = true;
         try
         {
