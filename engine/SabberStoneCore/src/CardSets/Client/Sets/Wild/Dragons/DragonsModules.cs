@@ -88,7 +88,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             source != null && source.Controller.HandZone.Any(e => e != source && e is Spell && e.Cost >= 5);
 
         internal static bool IsHighlanderDeck(IPlayable source) =>
-            source != null && source.Controller.DeckZone.GroupBy(e => e.Card.Id).All(g => g.Count() == 1);
+            source != null && source.Controller.DeckZone.GroupBy(e => e.Card.Identity).All(g => g.Count() == 1);
 
         internal static bool IsTreant(Minion minion) =>
             minion != null && (minion.Card.Name == "Treant" || minion.Card.Id.EndsWith("t", StringComparison.Ordinal) && minion.Card.Name.Contains("Treant"));

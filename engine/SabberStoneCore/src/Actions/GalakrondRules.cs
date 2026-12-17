@@ -40,6 +40,8 @@ namespace SabberStoneCore.Actions
 
         private static readonly Dictionary<string, GalakrondInfo> ByCardId =
             new Dictionary<string, GalakrondInfo>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> NextTierByCardId =
+            new Dictionary<string, string>(StringComparer.Ordinal);
 
         public static void RegisterProfile(GalakrondInfo info)
         {
@@ -47,6 +49,8 @@ namespace SabberStoneCore.Actions
             ByCardId[info.BaseId] = info;
             ByCardId[info.Tier2Id] = info;
             ByCardId[info.Tier3Id] = info;
+            NextTierByCardId[info.BaseId] = info.Tier2Id;
+            NextTierByCardId[info.Tier2Id] = info.Tier3Id;
         }
 
         public static bool IsGalakrondCard(Card card) =>
@@ -148,11 +152,7 @@ namespace SabberStoneCore.Actions
         {
             foreach (var entity in snapshot)
             {
-                if (!ByCardId.TryGetValue(entity.Card.Id, out var info)) continue;
-                string nextId = entity.Card.Id == info.BaseId ? info.Tier2Id
-                    : entity.Card.Id == info.Tier2Id ? info.Tier3Id
-                    : null;
-                if (nextId == null) continue;
+                if (!NextTierByCardId.TryGetValue(entity.Card.Id, out var nextId)) continue;
 
                 int progress = entity[GameTag.TAG_SCRIPT_DATA_NUM_1] + 1;
                 if (progress >= 2)

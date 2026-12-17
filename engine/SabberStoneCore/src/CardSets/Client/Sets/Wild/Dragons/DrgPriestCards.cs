@@ -147,10 +147,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var realCard = real.Card;
 
             var pool = Cards.RandomPool(game, PoolDestination.Hand, source, c).ClassAndNeutral(c.Opponent.HeroClass)
-                .Where(x => x.Id != realCard.Id)
+                .Where(x => !x.IsSameCardAs(realCard))
                 .ToList();
-            var handIds = new HashSet<string>(hand.Select(h => h.Card.Id), StringComparer.Ordinal);
-            var preferred = pool.Where(x => !handIds.Contains(x.Id)).ToList();
+            var handIdentities = new HashSet<int>(hand.Select(h => h.Card.Identity));
+            var preferred = pool.Where(x => !handIdentities.Contains(x.Identity)).ToList();
             if (preferred.Count >= 2) pool = preferred;
             var decoys = new List<Card>(2);
             while (decoys.Count < 2 && pool.Count > 0)

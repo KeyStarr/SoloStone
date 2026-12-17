@@ -311,7 +311,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static Card[] ClericOfScalesOffers(Game game, Controller c, IEntity s, TaskStack stack)
         {
             if (!LegacyPoweredUpRules.HoldingDragon((IPlayable)s)) return Array.Empty<Card>();
-            var spells = c.DeckZone.OfType<Spell>().GroupBy(sp => sp.Card.Id).Select(g => g.First().Card).ToArray();
+            var spells = c.DeckZone.OfType<Spell>().GroupBy(sp => sp.Card.Identity).Select(g => g.First().Card).ToArray();
             if (spells.Length == 0) return Array.Empty<Card>();
             if (spells.Length > 3) game.OnRandomHappened(true);
             return spells.ChooseNElements(Math.Min(3, spells.Length), game.Random).ToArray();
@@ -321,7 +321,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         {
             var chosen = stack?.Playables?.FirstOrDefault();
             if (chosen == null) return;
-            var deckMatch = c.DeckZone.OfType<Spell>().FirstOrDefault(sp => sp.Card.Id == chosen.Card.Id);
+            var deckMatch = c.DeckZone.OfType<Spell>().FirstOrDefault(sp => sp.Card.IsSameCardAs(chosen.Card));
             if (deckMatch != null) Generic.Draw(c, deckMatch);
         }
 
