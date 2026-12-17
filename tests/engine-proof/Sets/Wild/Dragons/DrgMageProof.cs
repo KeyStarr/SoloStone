@@ -104,12 +104,11 @@ internal static class DrgMageProof
         MageCase("DRG_321", (game, p, card) =>
         {
             var first = Summon(p.Opponent, "CS2_231");
-            var shielded = Summon(p.Opponent, "CS2_231");
-            var last = Summon(p.Opponent, "CS2_182");
-            shielded.HasDivineShield = true;
+            var shielded = Summon(p.Opponent, "EX1_008");
+            var last = Summon(p.Opponent, "DRG_109");
             Play(game, card, first);
-            DragonsProof.Check(first.Zone.Type == Zone.GRAVEYARD && !shielded.HasDivineShield && shielded.Damage == 0 && last.Damage == 0,
-                "Divine Shield absorbs the entire remaining Rolling Fireball hit");
+            DragonsProof.Check(first.Zone.Type == Zone.GRAVEYARD && !shielded.HasDivineShield && shielded.Damage == 0 && last.Damage == 6,
+                "Rolling Fireball spends one damage breaking Argent Squire's shield and rolls six into Mana Giant");
         });
         MageCase("DRG_321", (game, p, card) =>
         {

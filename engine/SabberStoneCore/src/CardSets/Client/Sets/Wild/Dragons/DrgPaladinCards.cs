@@ -87,7 +87,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             });
             Register(57723, "DRG_258t");
 
-            Register(54919, "DRG_309", card => card.Power = new Power { PowerTask = new CustomTask(Nozdormu) });
+            Register(54919, "DRG_309", card => card.Power = new Power { PowerTask = new ManaCrystalSetTask(10) });
         }
 
         private static void RighteousCause(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
@@ -148,11 +148,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void SanctuaryReward(Spell quest) =>
             DragonsModules.SummonMinion(quest.Game, quest.Controller, quest, "DRG_258t");
-
-        private static void Nozdormu(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
-        {
-            c.BaseMana = 10;
-            c.Opponent.BaseMana = 10;
-        }
     }
 }

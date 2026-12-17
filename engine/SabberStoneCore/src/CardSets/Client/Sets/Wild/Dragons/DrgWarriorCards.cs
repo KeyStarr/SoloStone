@@ -164,18 +164,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void DeathwingMadAspect(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (!(source is Minion dw)) return;
-            var attacked = new HashSet<int>();
-            const int maxAttacks = 30;
-            for (int step = 0; step < maxAttacks && game.State == State.RUNNING; step++)
+            // Deathrattles can add new minions between attacks. Only the original board is eligible.
+            var candidates = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
+                .Where(m => m != dw && !m.IsDead && !m.ToBeDestroyed).ToList();
+            while (game.State == State.RUNNING && !dw.IsDead && dw.Zone == c.BoardZone && !dw.Untouchable)
             {
-                if (dw.IsDead || dw.Zone != c.BoardZone || dw.Untouchable) break;
-                var candidates = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
-                    .Where(m => m != dw && !m.IsDead && !m.ToBeDestroyed && !attacked.Contains(m.Id))
-                    .ToArray();
-                if (candidates.Length == 0) break;
-                var victim = candidates.Length == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Length)];
-                if (candidates.Length > 1) game.OnRandomHappened(true);
-                attacked.Add(victim.Id);
+                candidates.RemoveAll(m => m.Zone != m.Controller.BoardZone || m.Untouchable || m.IsDead || m.ToBeDestroyed);
+                if (candidates.Count == 0) break;
+                int index = candidates.Count == 1 ? 0 : game.Random.Next(candidates.Count);
+                if (candidates.Count > 1) game.OnRandomHappened(true);
+                var victim = candidates[index];
+                candidates.RemoveAt(index);
                 new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(game, c, dw, victim);
                 game.DeathProcessingAndAuraUpdate();
             }

@@ -82,6 +82,13 @@ internal static class DrgWarriorProof
             var dw = p.BoardZone.First(m => m.Card.Id == "DRG_026");
             DragonsProof.Check(dw.Damage == 10, "Deathwing took combined retaliation damage (4+4+2=10)");
         });
+        DragonsProof.Case("DRG_026", CardClass.WARRIOR, (game, p, card) =>
+        {
+            var egg = DragonsProof.Summon(p.Opponent, "FP1_007");
+            DragonsProof.Play(game, card);
+            DragonsProof.Check(egg.Zone == p.Opponent.GraveyardZone && p.Opponent.BoardZone.Single().Card.Id == "FP1_007t"
+                && ((Minion)card).Damage == 0, "Deathwing leaves the newly hatched Nerubian alive");
+        });
 
         // DRG_249 Awaken!
         DragonsProof.Case("DRG_249", CardClass.WARRIOR, (game, p, card) =>

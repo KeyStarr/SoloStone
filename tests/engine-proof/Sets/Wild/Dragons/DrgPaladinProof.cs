@@ -114,11 +114,21 @@ internal static class DrgPaladinProof
 
         PaladinCase("DRG_309", (game, p, card) =>
         {
-            p.BaseMana = 5;
+            p.BaseMana = 4;
             p.Opponent.BaseMana = 3;
             Play(game, card);
-            DragonsProof.Check(p.BaseMana == 10 && p.Opponent.BaseMana == 10 && p.RemainingMana == 6,
-                "Nozdormu sets both players to ten crystals and preserves mana already spent");
+            DragonsProof.Check(p.BaseMana == 10 && p.Opponent.BaseMana == 10 && p.RemainingMana == 0
+                && p.Opponent.RemainingMana == 3, "Nozdormu grants empty crystals on both sides");
+            Core2026Proof.End(game);
+            DragonsProof.Check(p.Opponent.RemainingMana == 10, "Opponent refills to ten on their turn");
+        });
+        PaladinCase("DRG_309", (game, p, card) =>
+        {
+            p.BaseMana = 7;
+            p.OverloadLocked = 2;
+            Play(game, card);
+            DragonsProof.Check(p.BaseMana == 10 && p.RemainingMana == 1 && p.OverloadLocked == 2,
+                "Nozdormu preserves unspent mana and counts locked crystals only once");
         });
 
         Console.WriteLine("PASS DRG Paladin proofs (9 cards)");

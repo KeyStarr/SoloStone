@@ -239,9 +239,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static int Hit(Minion minion, int damage, Game game, Controller c, IEntity source, TaskStack stack)
         {
             int health = minion.Health;
-            bool absorbs = minion.HasDivineShield || minion.IsImmune;
+            // Divine Shield prevents the hit, but only the minion's Health is spent from the roll.
+            bool immune = minion.IsImmune;
             new DamageTask(damage, EntityType.TARGET).Process(game, c, source, minion, stack);
-            return absorbs ? 0 : damage - health;
+            return immune ? 0 : damage - health;
         }
 
         private static void Dragoncaster(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
