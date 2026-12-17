@@ -74,13 +74,15 @@ internal static partial class Program
                     $"BEEEES opponent={bot} distinct attackers stop on lethal against {target.Item1}");
             }
         }
-        Console.WriteLine("PASS 135 Uldum plays, card text references, quest rewards and forced attacks from both seats");
+        Console.WriteLine("PASS 135 Uldum plays and three Lackeys (R7), card text references, quest rewards and forced attacks from both seats");
     }
 
     private static void UldumPlayHistory(bool bot)
     {
         int count = 0;
-        foreach (var card in Cards.All.Where(c => c.Collectible && c.Id.StartsWith("ULD_", StringComparison.Ordinal)))
+        var printings = Cards.All.Where(c => c.Collectible && c.Id.StartsWith("ULD_", StringComparison.Ordinal));
+        var lackeys = new[] { "DAL_613", "ULD_616", "DRG_052" }.Select(id => Cards.FromId(id));
+        foreach (var card in printings.Concat(lackeys))
         {
             var capture = new Capture();
             var match = new NativeMatch(capture.Send, "mage", "warrior", 777) { IsWild = true,
@@ -92,6 +94,15 @@ internal static partial class Program
             owner.BaseMana = 10;
             owner.Hero.Damage = 5;
             owner.BoardZone[0].Damage = 1;
+            if (card.Id == "ULD_500")
+                while (owner.DeckZone.Count > 1) owner.SetasideZone.Add(owner.DeckZone.Remove(0));
+            if (card.Id == "ULD_236")
+                owner.DeckZone.Add(EngineEntity.FromCard(owner, Cards.FromId("CS2_025")));
+            if (card.Id == "ULD_727")
+            {
+                owner.BoardZone[0].ToBeDestroyed = true;
+                match.Game.DeathProcessingAndAuraUpdate();
+            }
             var source = EngineEntity.FromCard(owner, card, zone: owner.HandZone);
             if (bot && card.Id == "ULD_286")
                 Generic.AddEnchantmentBlock(match.Game, Cards.FromId("CS2_009e"), source, owner.Opponent.BoardZone[0]);
@@ -103,6 +114,16 @@ internal static partial class Program
             Check(action != null, label + " legal play");
             InvokeProcess(match, action);
             FlushFieldHistory(match);
+            if (card.Id is "ULD_500" or "ULD_160" or "ULD_209" or "ULD_236" or "ULD_727" or "DRG_052")
+            {
+                Check(owner.Choice != null, label + " opens Discover");
+                InvokeProcess(match, ChooseTask.Pick(owner, owner.Choice.Choices.First()));
+                FlushFieldHistory(match);
+                Check(owner.Choice == null && match.Game.HistoryFacts.Query.Discoveries().Count() == 1,
+                    label + " completes a single Discover");
+            }
+            Check(!NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(packet => packet.List))
+                .Any(fault => fault.Rule == "R7"), label + " passes native PLAY admission rule R7");
             var h = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToArray();
             Check(h.Any(e => e.HasPowerStart && e.PowerStart.Source == source.Id
                 && (int)e.PowerStart.Type == (int)BlockType.PLAY), label + " PLAY block");
@@ -131,7 +152,7 @@ internal static partial class Program
             else if (bot)
                 Check(h.Any(e => e.HasShowEntity && e.ShowEntity.Entity == source.Id && e.ShowEntity.Name == card.Id),
                     label + " opponent reveals played card");
-            count++;
+            if (card.Collectible) count++;
         }
         Check(count == 135, "all Uldum printings including earlier waves");
     }
