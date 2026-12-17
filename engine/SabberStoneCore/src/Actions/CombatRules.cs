@@ -18,10 +18,14 @@ namespace SabberStoneCore.Actions
         internal const GameTag DeathPasses = (GameTag)31368;
         internal const GameTag PreparationDepth = (GameTag)31369;
         public const GameTag HalveHeroDamage = (GameTag)31370;
+        // The step an attack block was accepted in, and how many attack blocks are nested on it. AttackPhase
+        // forces MAIN_COMBAT, so the rewind guard needs the entry step captured before that.
+        internal const GameTag AttackEntryStep = (GameTag)31371;
+        internal const GameTag AttackEntryDepth = (GameTag)31372;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31370;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31372;
 
         private static bool Active(Minion minion) => !minion.IsSilenced && !minion.Untouchable;
         public static bool IgnoresTaunt(ICharacter source) => IgnoresTaunt(source.Controller);

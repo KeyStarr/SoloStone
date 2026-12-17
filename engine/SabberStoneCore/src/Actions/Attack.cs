@@ -25,13 +25,39 @@ namespace SabberStoneCore.Actions
 	public static partial class Generic
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
-		public static Func<Controller, ICharacter, ICharacter, bool, bool, bool> AttackBlock
-			=> delegate (Controller c, ICharacter source, ICharacter target, bool skipPrePhase, bool skipDeathPhase)
-			{
-				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
-				Game g = c.Game;
+			public static Func<Controller, ICharacter, ICharacter, bool, bool, bool> AttackBlock
+				=> delegate (Controller c, ICharacter source, ICharacter target, bool skipPrePhase, bool skipDeathPhase)
+				{
+					using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
+					Game g = c.Game;
 
-				if (skipPrePhase)
+					// AttackPhase forces Step.MAIN_COMBAT before combat runs, so the rewind guards below must read
+					// the step this attack was accepted in, captured here. A nested attack (after-attack triggers,
+					// redirects) inherits the outermost entry step and only the outermost block writes NextStep, so
+					// a chain launched in MAIN_END cannot rewind MAIN_END into MAIN_ACTION through an inner block.
+					bool outermost = g[CombatRules.AttackEntryDepth] == 0;
+					if (outermost)
+						g[CombatRules.AttackEntryStep] = (int)g.Step;
+					g[CombatRules.AttackEntryDepth] = g[CombatRules.AttackEntryDepth] + 1;
+					try
+					{
+						return RunAttackBlock();
+					}
+					finally
+					{
+						if (g[CombatRules.AttackEntryDepth] <= 1)
+						{
+							g.NativeTags.Remove(CombatRules.AttackEntryDepth);
+							g.NativeTags.Remove(CombatRules.AttackEntryStep);
+						}
+						else
+							g[CombatRules.AttackEntryDepth] = g[CombatRules.AttackEntryDepth] - 1;
+					}
+
+					bool RunAttackBlock()
+					{
+
+					if (skipPrePhase)
 				{
 					if (g.History)
 					{
@@ -89,7 +115,15 @@ namespace SabberStoneCore.Actions
                     if (g.History) EndAttackHistory(g);
                     if (!skipDeathPhase) g.DeathProcessingAndAuraUpdate();
                     g.CurrentEventData = null;
-                    g.NextStep = Step.MAIN_ACTION;
+                    // MAIN_END must not be rewound into MAIN_ACTION by a forced end-of-turn attack, and the outermost
+                    // attack accepted there must put STEP back to MAIN_END: AttackPhase left it at MAIN_COMBAT, so a
+                    // second consecutive end-turn attack would otherwise capture the wrong entry step and then
+                    // rewrite NEXT_STEP=MAIN_ACTION over the pending MAIN_CLEANUP.
+                    if (outermost)
+                    {
+                        if ((Step)g[CombatRules.AttackEntryStep] == Step.MAIN_END) g.Step = Step.MAIN_END;
+                        else g.NextStep = Step.MAIN_ACTION;
+                    }
                     return true;
                 }
 				Trigger.ValidateTriggers(g, source, SequenceType.Target);
@@ -124,12 +158,25 @@ namespace SabberStoneCore.Actions
 				if (!skipDeathPhase)
 					g.DeathProcessingAndAuraUpdate();
 				g.CurrentEventData = null;
-				g.NextStep = Step.MAIN_ACTION;
+				// MAIN_END must not be rewound into MAIN_ACTION by a forced end-of-turn attack, and the outermost
+				// attack accepted there must put STEP back to MAIN_END: AttackPhase left it at MAIN_COMBAT, so a
+				// second consecutive end-turn attack would otherwise capture the wrong entry step and then
+				// rewrite NEXT_STEP=MAIN_ACTION over the pending MAIN_CLEANUP.
+				if (outermost)
+				{
+					if ((Step)g[CombatRules.AttackEntryStep] == Step.MAIN_END) g.Step = Step.MAIN_END;
+					else g.NextStep = Step.MAIN_ACTION;
+				}
 				CthunRules.AfterAttack(g, c);
                 AfterAttackRules.Flush(g);
 
 				return true;
-			};
+			}
+		};
+
+		private static bool HeroLost(Hero hero) =>
+			hero == null || hero.Health <= 0 || hero.ToBeDestroyed
+			|| hero.Zone != null && hero.Zone.Type != Zone.PLAY;
 
 		private static void EndAttackHistory(Game game)
 		{
@@ -203,9 +250,12 @@ namespace SabberStoneCore.Actions
                     g.TaskQueue.EndEvent();
 
                     var actual = g.CurrentEventData.ForgetfulRedirected ? (ICharacter)g.CurrentEventData.EventTarget : defending;
+                    // A Secret can kill a Hero while it resolves; combat damage must not run into a game whose
+                    // attacker or defender seat already lost (or is losing) its Hero.
                     if (DeathContextRules.ConsumeAttackCancellation(source) || source.ToBeDestroyed || actual.ToBeDestroyed
                         || source.Zone != null && source.Zone.Type != Zone.PLAY
-                        || actual.Zone != null && actual.Zone.Type != Zone.PLAY)
+                        || actual.Zone != null && actual.Zone.Type != Zone.PLAY
+                        || HeroLost(source.Controller.Hero) || HeroLost(source.Controller.Opponent.Hero))
                     {
                         source.NativeTags[GameTag.ATTACKING] = 0;
                         defending.NativeTags[GameTag.DEFENDING] = 0;

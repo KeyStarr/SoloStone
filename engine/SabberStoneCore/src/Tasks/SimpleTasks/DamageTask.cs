@@ -62,9 +62,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             bool collectLifesteal = HealingRules.BeginDamage(source as IPlayable);
             try
             {
-            using var wave = game.History ? game.PowerHistory.DamageWave(entities.Count) : null;
+            // AoE lists can carry Locations and other BoardObjects that are not characters; damage has no meaning
+            // for them. Filter before sizing the history wave and rolling random amounts, so a skipped entry
+            // consumes neither a damage-wave slot nor a random roll.
+            List<ICharacter> characters = new List<ICharacter>(entities.Count);
+            for (int i = 0; i < entities.Count; i++)
+                if (entities[i] is ICharacter character)
+                    characters.Add(character);
 
-			for (int i = 0; i < entities.Count; i++)
+            using var wave = game.History ? game.PowerHistory.DamageWave(characters.Count) : null;
+
+			for (int i = 0; i < characters.Count; i++)
 			{
 				int randAmount = 0;
 				if (RandAmount > 0)
@@ -78,7 +86,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				game.Log(LogLevel.WARNING, BlockType.ACTION, "DamageTask",
 					!game.Logging ? "" : $"Amount is {amount} damage of {source}.");
 
-				Generic.DamageCharFunc.Invoke(source as IPlayable, entities[i] as ICharacter, amount, SpellDmg);
+				Generic.DamageCharFunc.Invoke(source as IPlayable, characters[i], amount, SpellDmg);
 			}
             }
             finally { if (collectLifesteal) HealingRules.EndDamage(source as IPlayable); }
