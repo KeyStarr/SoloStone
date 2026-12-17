@@ -1,4 +1,5 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Sets.Wild;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -37,6 +38,10 @@ internal static class UldWarlockProof
 
     internal static void Run()
     {
+        // An expansion may already supply one of the shared tokens.
+        var existing = new Dictionary<int, string> { [55378] = "DRG_052" };
+        SharedLackeys.Apply((dbf, id, _) => existing.Add(dbf, id), existing);
+        Expect(existing.Count == 4 && existing[55378] == "DRG_052", "preserve the expansion's Draconic Lackey");
         PlayDiscoveredLackey(1, "ULD_616");
         PlayDiscoveredLackey(1, "DAL_613");
         PlayDiscoveredLackey(2, "DRG_052");
