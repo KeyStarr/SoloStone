@@ -14,6 +14,8 @@
     <Compile Include="../../plugin/TurnBannerHoldRules.cs" Link="TurnBannerHoldRules.cs" />
     <Compile Include="../../plugin/BoardCornerLists.cs" Link="BoardCornerLists.cs" />
     <Compile Include="../../plugin/NativeVisualOwnership.cs" Link="NativeVisualOwnership.cs" />
+    <Compile Include="../../plugin/NativeHelpText.cs" Link="NativeHelpText.cs" />
+    <Compile Include="../../plugin/BugReportFormLogic.cs" Link="BugReportFormLogic.cs" />
   </ItemGroup>
   <Target Name="ExtractCraftingBatch" BeforeTargets="CoreCompile">
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_arena.py&quot; &quot;$(IntermediateOutputPath)Arena.g.cs&quot;" />

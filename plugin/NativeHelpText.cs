@@ -6,6 +6,12 @@ internal static class NativeHelpText
     internal const string DiscordInvite = "discord.gg/e45QgKHmC2";
     internal const string DiscordUrl = "https://" + DiscordInvite;
 
+    // The #bug-reports channel, for the one-click bug report form (NativeBugReportFormUI, #463). Same deal as the invite:
+    // edit only these lines. The app deeplink opens the installed Discord client; the web URL is the fallback (BugReportFormLogic).
+    internal const string DiscordGuildId = "1563953693739458660", BugReportsChannelId = "1563956580641411113";
+    internal const string DiscordBugReportsAppUrl = "discord://discord.com/channels/" + DiscordGuildId + "/" + BugReportsChannelId;
+    internal const string DiscordBugReportsWebUrl = "https://discord.com/channels/" + DiscordGuildId + "/" + BugReportsChannelId;
+
     internal const string PopupId = "LOCAL_SOLOSTONE_HELP";
     internal const string HomeId = "home.help", DiscordId = "help.discord", CloseId = "help.close";
     internal const string ButtonLabel = "Help", Header = "ABOUT SOLOSTONE", DiscordLabel = "JOIN DISCORD", CloseLabel = "OK";

@@ -348,6 +348,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         // SoloStone Options and Tracker Options: the two Options planks and the panels holding the controls above.
         NativeOptionsPanels.Initialize(harmony, Logger);
         NativeReportUI.Initialize(harmony, Logger, launch);
+        NativeBugReportFormUI.Initialize(Logger, launch);
 #if !SOLOSTONE_RELEASE
         NativeUiGestures.Initialize(new Harmony(ClientBindings.LabOwner), Logger);
 #endif
@@ -542,7 +543,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativeBugReportFormUI.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         NativeSpellWatchdog.ApplicationPause(paused);
