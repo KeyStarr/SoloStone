@@ -477,6 +477,11 @@ public sealed class OfflineProbe : BaseUnityPlugin
     private static bool Disconnected(ref bool __result) { __result = false; return false; }
     private static void TraceExit() { diagnosticLog.LogWarning("EXIT_REQUEST " + Environment.StackTrace); }
 
+    private void LateUpdate()
+    {
+        if (ClientBridge.OwnsLiveMatch) NativeSpellWatchdog.ProtectBoardScale();
+    }
+
     private void Update()
     {
 #if !STANDARD_PROOF

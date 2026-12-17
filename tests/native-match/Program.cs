@@ -143,6 +143,7 @@ internal static partial class Program
         if (args.Contains("--adaptive-tag-only")) { NativeMatch.ClockFreeBot = true; AdaptiveTagHistory(); return; }
         if (args.Contains("--shuffle-only")) { NativeMatch.ClockFreeBot = true; GeneratedShuffleHistory(); return; }
         if (args.Contains("--shuffle-batch-only")) { NativeMatch.ClockFreeBot = true; ShuffleBatchHistory(); return; }
+        if (args.Contains("--copy-scale-only")) { CopyScaleChecks(); return; }
         if (args.Contains("--hero-skin-only")) { HeroSkinPresentationTests(); return; }
         if (args.Contains("--arena-cosmetics-only")) { CosmeticsMatchTests.RunArena(); return; }
         if (args.Contains("--board-identity-only")) { NativeMatch.ClockFreeBot = true; BoardIdentityHistory(); return; }
@@ -220,6 +221,7 @@ internal static partial class Program
         TrackerFacts();
         RunTreasureAdmission();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");
+        CopyScaleChecks();
         HeroSkinPresentationTests();
         BoardIdentityHistory();
         CosmeticsRuntimeTests.Run();

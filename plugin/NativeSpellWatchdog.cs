@@ -125,6 +125,7 @@ internal static partial class NativeSpellWatchdog
             double now = Time.realtimeSinceStartup;
             if (!ownsMatch)
             {
+                scaleSamples.Reset();
                 armedMatch = null; injected = null; nextSample = 0; generalClock = new NativeStallClock();
                 clock.Observe(false, null, null, null, null, now); return;
             }
@@ -132,6 +133,12 @@ internal static partial class NativeSpellWatchdog
             if (now < nextSample && now >= nextSample - 1) return;
             nextSample = now + .5;
             var front = GameState.Get();
+            try { CheckSettledScales(front, matchId, now, log); }
+            catch (Exception error)
+            {
+                scaleSamples.Reset();
+                if (!scaleWarned) { scaleWarned = true; log?.LogWarning("MINION_SCALE_CHECK_FAILED " + error); }
+            }
             try { UpdateGeneral(front, matchId, now, log); }
             catch (Exception error)
             {

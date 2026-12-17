@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="../shared/ClientTestInputs.cs" />
     <Compile Include="../progression/ClassicArenaChecks.cs" />
+    <Compile Include="../../plugin/SettledScaleRules.cs" Link="SettledScaleRules.cs" />
     <Compile Include="../../plugin/NativeStallClock.cs" Link="NativeStallClock.cs" />
     <Compile Include="../../plugin/ClientBridge.Reconnect.cs" />
     <Compile Include="../../plugin/BlockingDiagnostics.cs" />
