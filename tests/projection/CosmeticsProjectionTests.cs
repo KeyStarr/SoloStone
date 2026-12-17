@@ -55,6 +55,30 @@ internal static class CosmeticsProjectionTests
                 Call("SelectCardBack", profile, 122, false);
                 Check(profile.FavoriteCardBacks.Single() == 0, "Unfavorite default still selects default");
             }
+            using (var profile = new LocalProfile(path)) {
+                // #188: the projection's toggle keeps several favourites per class instead of replacing one.
+                var second = LocalShop.Default.Products.Single(p => p.HeroSkin == "HERO_08b");
+                profile.Purchase(second.Id, 1, profile.PurchasePrice(second.Id), "cosmetic-2");
+                Check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08b" }), "Grant of a class's first skin auto-equips it");
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08b", false);
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08a", true);
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08b", true);
+                Check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }), "Projection toggle keeps several favourites per class");
+                Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08a", "Second favourite leaves the primary portrait first");
+                byte[] before = File.ReadAllBytes(path);
+                profile.CommitFailure = _ => throw new IOException("selection write failure");
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08b", true);
+                Call("SelectHeroSkin", profile, "HERO_01", "HERO_01", false);
+                profile.CommitFailure = null;
+                Check(File.ReadAllBytes(path).SequenceEqual(before), "Redundant toggles write nothing");
+            }
+            using (var profile = new LocalProfile(path)) {
+                Check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }), "Several favourites survive restart in order");
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08a", false);
+                Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08b", "Unfavouriting the primary promotes the next favourite");
+                Call("SelectHeroSkin", profile, "HERO_08", "HERO_08b", false);
+                Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08", "Unfavouriting the last favourite restores the base hero");
+            }
             Console.WriteLine("PASS cosmetics ownership, purchase refresh, selection persistence and refusal");
         } finally { foreach (string file in Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + "*")) File.Delete(file); }
     }

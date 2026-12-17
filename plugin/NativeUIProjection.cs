@@ -71,6 +71,9 @@ internal static class NativeUIProjection
         if (premium != 0 && (premium != 1 || id != heroClass || profile.OwnedCount(id, 1) == 0))
             throw new InvalidOperationException("Hero version is not owned for this class.");
         SelectHeroSkin(profile, heroClass, id, favorite);
+        // Picking a version equips that portrait: it becomes the primary favourite, so FavoritePremium
+        // derives the golden version back from ownership for the portrait the readers show (#188).
+        if (favorite) profile.PromoteFavoriteHero(heroClass, id);
     }
 
     internal static void SelectHeroSkin(LocalProfile profile, string heroClass, string id, bool favorite)
@@ -78,8 +81,9 @@ internal static class NativeUIProjection
         if (!LocalDecks.PlayerHeroes.Contains(heroClass) || (id != heroClass
             && (!profile.OwnedHeroSkins.Contains(id) || !LocalShop.Default.IsHeroSkinForClass(heroClass, id))))
             throw new InvalidOperationException("Hero skin is not owned for this class.");
-        if (favorite || FavoriteHero(profile, heroClass) == id)
-            profile.SetFavoriteHeroSkin(heroClass, favorite ? id : heroClass);
+        // #188: the native star toggles one portrait in or out of the class's favourite set; ToggleFavoriteHeroSkin
+        // is idempotent, so a redundant unfavourite never rewrites the ledger.
+        profile.ToggleFavoriteHeroSkin(heroClass, id, favorite);
     }
 
     // InActiveMetaSet includes historical Wild sets and excludes unreleased expansions.

@@ -192,12 +192,12 @@ internal static partial class NativeUIProbe
     private static NetCache.NetCacheFavoriteHeroes CosmeticFavorites()
     {
         var favorites = new NetCache.NetCacheFavoriteHeroes();
+        // #188: every favourite portrait of a class (FavoriteHeroes includes the base-hero fallback), so retail's
+        // GetFavoriteHeroesForClass star set and GetRandomFavoriteHero pool match the ledger exactly.
         foreach (string hero in Heroes)
-        {
-            string skin = Profile.FavoriteHero(hero);
-            favorites.FavoriteHeroes.Add(((TAG_CLASS)(int)LocalDecks.HeroClass(hero),
-                new NetCache.CardDefinition { Name = skin, Premium = (TAG_PREMIUM)NativeUIProjection.FavoritePremium(Profile, hero, skin) }));
-        }
+            foreach (string skin in Profile.FavoriteHeroes(hero))
+                favorites.FavoriteHeroes.Add(((TAG_CLASS)(int)LocalDecks.HeroClass(hero),
+                    new NetCache.CardDefinition { Name = skin, Premium = (TAG_PREMIUM)NativeUIProjection.FavoritePremium(Profile, hero, skin) }));
         return favorites;
     }
 
