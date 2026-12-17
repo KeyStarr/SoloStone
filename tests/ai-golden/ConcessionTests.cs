@@ -542,6 +542,24 @@ public static class ConcessionTests
         Entity.FromCard(togGame.Player1, Cards.FromId("CS2_182"), zone: togGame.Player1.HandZone);
         Check(!NpcConcession.ProvesPublicBoardLethal(togGame, 2),
             "hand entry after human Curse of Rafaam should guard transfer-back");
+
+        // Draw-style cross-deck transfer (e.g. Chronogor via Generic.DrawFrom) after Curse of Rafaam must also arm the guard.
+        var drawTransfer = Dead();
+        SetHealth(drawTransfer.Player1.Hero, 2);
+        drawTransfer.CurrentPlayer = drawTransfer.Player1;
+        drawTransfer.Player1.BaseMana = 10;
+        var castRafaam = Entity.FromCard(drawTransfer.Player1, Cards.FromId("LOE_007"), zone: drawTransfer.Player1.HandZone);
+        Check(drawTransfer.Process(PlayCardTask.Spell(drawTransfer.Player1, castRafaam)), "human Rafaam cast failed");
+        drawTransfer.CurrentPlayer = drawTransfer.Player2;
+        Check(NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2), "control before cross-deck draw transfer should qualify");
+        var botDeckCard = drawTransfer.Player2.DeckZone.TopCard;
+        Generic.DrawFrom(drawTransfer.Player1, drawTransfer.Player2, botDeckCard);
+        Check(!NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2),
+            "cross-deck draw transfer (CardTransferredFact) after Rafaam must block lethal");
+        var fairTransfer = drawTransfer.CloneExact();
+        fairTransfer.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2),
+            "fair-projected history must preserve CardTransferredFact curse guard");
     }
 
     public static void TestFullHumanHandOverdrawAndPendingBotHandDiscards()

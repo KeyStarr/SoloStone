@@ -353,8 +353,9 @@ public static class NpcConcession
                 if (unresolved > 0) unresolved--;
                 possibleCopy = true;
             }
-            else if (possibleCopy && fact is HandEnteredFact entered && entered.ControllerId == human.Id
-                && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw)
+            else if (possibleCopy && (fact is HandEnteredFact entered && entered.ControllerId == human.Id
+                    && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw
+                || fact is CardTransferredFact transfer && transfer.ControllerId == human.Id))
                 unresolved++;
         }
         return 2L * Math.Min(unresolved, handCount);
