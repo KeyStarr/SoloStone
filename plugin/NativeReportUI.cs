@@ -27,7 +27,9 @@ internal static class NativeReportUI
     private static ReportRedaction Redaction => redaction ?? (redaction = BuildRedaction());
     private static ReportRedaction BuildRedaction()
     {
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localAppData = MacHost.IsMacOS
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var built = ReportRedaction.FromEnvironment(Environment.UserName, Environment.MachineName, localAppData, Environment.GetEnvironmentVariable);
 #if SOLOSTONE_INSTALLER
         // The install root, the saves folder and the player's own Hearthstone folder can sit outside the profile (any drive, any folder name).
@@ -59,10 +61,11 @@ internal static class NativeReportUI
     internal static bool PreviewPending => result != null && result.Pending;
     internal static bool IncludeSave { get; private set; }
     internal static string Body => NativeReportText.Guidance; // The report id travels inside the zip (report.json).
-    internal static string Status => exporting ? "Preparing the preview..." : error != null ? "Export failed: " + error
+    internal static string Status => exporting ? LocalUiText.Get("report.preparing-preview", "Preparing the preview...")
+        : error != null ? LocalUiText.Format("report.error", "Export failed: {0}", error)
         : result == null ? ""
         : result.Pending ? NativeReportText.Preview(PreviewFiles(result), result.IncludeSave, result.Replaced)
-        : "Exported. Attach this zip:\n" + NativeReportText.WrapPath(displayPath);
+        : LocalUiText.Format("report.exported", "Exported. Attach this zip:\n{0}", NativeReportText.WrapPath(displayPath));
     private static List<KeyValuePair<string, long>> PreviewFiles(ReportExport.Result preview)
     {
         var files = new List<KeyValuePair<string, long>>();
@@ -115,19 +118,20 @@ internal static class NativeReportUI
     }
     private static void AddRow(GameMenu __instance) => Guard(() => {
         menuButton = null;
-        menuButton = __instance.CreateMenuButton(RowName, "Report Issue", _ => Guard(() => {
+        menuButton = __instance.CreateMenuButton(RowName, NativeReportText.MenuLabel, _ => Guard(() => {
             // Native menu hide and form show do not consult GameState or engine work.
             var bar = BnetBar.Get();
             if (bar != null) bar.HideGameMenu(); else __instance.GameMenuHide();
             Open();
         }));
-        menuButton.SetText("Report Issue");
+        menuButton.SetText(NativeReportText.MenuLabel);
     });
     private static void ListRow(GameMenu __instance, ref List<UIBButton> __result)
     {
         try
         {
             if (menuButton == null || __result == null || __result.Contains(menuButton) || !menuButton.transform.IsChildOf(__instance.transform.root)) return;
+            menuButton.SetText(NativeReportText.MenuLabel);
             int quit = __result.IndexOf(AccessTools.Field(typeof(GameMenu), "m_quitButton").GetValue(__instance) as UIBButton);
             __result.Insert(quit < 0 ? __result.Count : quit, menuButton);
         }
@@ -222,16 +226,19 @@ internal static class NativeReportUI
         if (!PreviewPending || exporting) return;
         try { ReportExport.Commit(result); }
         catch (Exception failure) { error = Safe(failure.GetType().Name + ": " + failure.Message); Failed(failure); popup.Refresh(); return; }
-        bool wine = Wine.IsWine, dryRun = NativeReportText.DryRun(launch.LaneId);
+        bool wine = !MacHost.IsMacOS && Wine.IsWine, dryRun = NativeReportText.DryRun(launch.LaneId);
         displayPath = wine ? Wine.UnixPath(result.ZipPath) : result.ZipPath;
-        revealMode = wine ? "copy-path" : dryRun ? "dry-run" : "explorer";
+        revealMode = wine ? "copy-path" : dryRun ? "dry-run" : MacHost.IsMacOS ? "finder" : "explorer";
         if (!wine && dryRun) log?.LogInfo("REPORT_ISSUE dry-run reveal " + result.ZipPath);
         if (!wine && !dryRun)
         {
             try
             {
+                var startInfo = MacHost.IsMacOS
+                    ? new ProcessStartInfo("/usr/bin/open", "-R \"" + result.ZipPath.Replace("\"", "\\\"") + "\"") { UseShellExecute = false }
+                    : new ProcessStartInfo("explorer.exe", "/select,\"" + result.ZipPath + "\"") { UseShellExecute = true };
                 // explorer.exe /select normally exits 1 even on success: only an exception or no process means fallback.
-                using (var process = Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + result.ZipPath + "\"") { UseShellExecute = true }))
+                using (var process = Process.Start(startInfo))
                     if (process == null) revealMode = "copy-path";
             }
             catch { revealMode = "copy-path"; }
@@ -258,7 +265,7 @@ internal static class NativeReportUI
     private static void BeginExport()
     {
         if (!CanExport) return;
-        string profile = Environment.GetEnvironmentVariable("USERPROFILE");
+        string profile = MacHost.IsMacOS ? Environment.GetEnvironmentVariable("HOME") : Environment.GetEnvironmentVariable("USERPROFILE");
         var request = new ReportExport.Request {
             Reports = launch.Reports, ProfilePath = ClientBridge.DiagnosticProfilePath ?? launch.ProfilePath,
             BepInExLog = Path.Combine(BepInEx.Paths.BepInExRootPath, "LogOutput.log"),
@@ -285,9 +292,9 @@ internal static class NativeReportUI
                 var done = new Completion();
                 try
                 {
-                    bool wine = Wine.IsWine;
-                    request.Metadata["wine"] = wine; request.Metadata["wineVersion"] = Wine.Version();
-                    request.Metadata["wineHost"] = Wine.HostVersion();
+                    bool wine = !MacHost.IsMacOS && Wine.IsWine;
+                    request.Metadata["wine"] = wine; request.Metadata["wineVersion"] = wine ? Wine.Version() : null;
+                    request.Metadata["wineHost"] = wine ? Wine.HostVersion() : null;
                     done.Result = ReportExport.Export(request);
                 }
                 catch (Exception failure) { done.Error = Safe(failure.GetType().Name + ": " + failure.Message); }
@@ -316,7 +323,10 @@ internal static class NativeReportUI
         string[] args = Environment.GetCommandLineArgs();
         for (int i = 0; i + 1 < args.Length; i++) if (string.Equals(args[i], "-logFile", StringComparison.OrdinalIgnoreCase)) return args[i + 1];
         // companyName is also absent in the reference subset; this pinned client's native company is fixed.
-        return string.IsNullOrEmpty(profile) ? null : Path.Combine(profile, "AppData", "LocalLow", "Blizzard Entertainment", product, "Player.log");
+        if (string.IsNullOrEmpty(profile)) return null;
+        return MacHost.IsMacOS
+            ? Path.Combine(profile, "Library", "Logs", "Blizzard Entertainment", product, "Player.log")
+            : Path.Combine(profile, "AppData", "LocalLow", "Blizzard Entertainment", product, "Player.log");
     }
     private static class Wine
     {
@@ -409,13 +419,13 @@ internal sealed class NativeReportMenu : ButtonListMenu
         if (NativeReportUI.PreviewPending)
             Row("report.save", NativeReportText.SaveLabel, NativeReportUI.Save);
         else if (NativeReportUI.CanExport || NativeReportUI.Exporting)
-            Row("report.export", NativeReportUI.Exporting ? "Preparing..." : NativeReportText.PreviewLabel, NativeReportUI.Export,
+            Row("report.export", NativeReportUI.Exporting ? LocalUiText.Get("report.preparing", "Preparing...") : NativeReportText.PreviewLabel, NativeReportUI.Export,
                 NativeReportUI.CanExport);
         Row("report.discord", NativeReportText.DiscordLabel, NativeReportUI.Discord, NativeReportText.DiscordEnabled);
         string status = NativeReportUI.Status;
         // Under the guidance, not low in the panel, where the native board darkens text.
         if (status.Length != 0) { Text(status, toggle, 5f); var line = slices[slices.Count - 1]; slices.RemoveAt(slices.Count - 1); slices.Insert(1, line); }
-        if (NativeReportUI.CopyVisible) Row("report.copy-path", "COPY PATH", NativeReportUI.CopyPath);
+        if (NativeReportUI.CopyVisible) Row("report.copy-path", LocalUiText.Get("report.copy-path", "COPY PATH"), NativeReportUI.CopyPath);
         Row("report.close", NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "CLOSE").ToUpperInvariant(), NativeReportUI.Close);
     }
     public override void Show(bool playSound = true)

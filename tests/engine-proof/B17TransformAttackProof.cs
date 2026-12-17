@@ -279,7 +279,11 @@ internal static class B17TransformAttackProof
             if (!full && form == "JAIL_458t3")
                 Core2026Proof.Check(p.BoardZone.Last().Card.Id == expected.Id && p.BoardZone.Last().HasTaunt, "Earth seeded exact-cost summon with Taunt");
             if (!full && form == "JAIL_458t4")
-                Core2026Proof.Check(p.HandZone.Last().Card.Id == expected.Id && p.HandZone.Last().Cost == Math.Max(0, expected.Cost - 2), "Air seeded Battlecry and actual discount");
+            {
+                var generated = p.HandZone.Last();
+                Core2026Proof.Check(generated.Card.Id == expected.Id && generated.Cost == VioletHoldPoolProof.ExpectedHandCost(generated, 2),
+                    "Air seeded Battlecry and actual discount");
+            }
             if (full) Core2026Proof.Check(p.HandZone.Count == hand && p.BoardZone.Count == board, "full capacities burn/block ammo output");
             CthunRulesProof.Pick(g, "JAIL_458t1");
             End(g); var enemy = Summon(p.Opponent, "CS2_231"); enemy.IsExhausted = false;

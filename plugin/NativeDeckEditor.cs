@@ -23,7 +23,8 @@ internal static partial class NativeUIProbe
     private static bool LocalDeckCopyCount(string __0, CollectionDeck __1, ref int __result)
     {
         if (!active || __1 == null || __1.HasSideboardCards || !NativeUIProjection.IsPersonalId(__1.ID)
-            || Profile.GetDraft(__1.ID) == null || !LocalDecks.CustomCards.Any(card => card.Id == __0)) return true;
+            || Profile.GetDraft(__1.ID) == null
+            || !(LocalDecks.CustomCards.Any(card => card.Id == __0) || LocalDecks.IsLegalWildCard(__0))) return true;
         __result = NativeUIProjection.DeckCopyCount(__1.GetCardsWithCardID(), __0);
         return false;
     }
@@ -62,11 +63,14 @@ internal static partial class NativeUIProbe
             ? TakePendingImport() : null;
         var collectionFormat = Options.GetFormatType();
         bool classic = import?.IsClassic ?? collectionFormat == FormatType.FT_CLASSIC;
+        bool wild = import?.IsWild ?? (collectionFormat == FormatType.FT_WILD && LocalDecks.WildEnabled);
+        string deckFormat = classic ? LocalProfile.ClassicFormat : wild ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
         bool allowed = NativeUIProjection.CanCreateDraft(deckType == DeckType.NORMAL_DECK,
             NativeUIProjection.OwnsCreateSource(deckSourceType == DeckSourceType.DECK_SOURCE_TYPE_NORMAL,
                 deckSourceType == DeckSourceType.DECK_SOURCE_TYPE_PASTED_DECK, pastedDeckHashString != null, import != null),
             hero != null && (classic ? LocalDecks.ClassicHeroes.Contains(hero) : Heroes.Contains(hero)),
-            import != null || collectionFormat == FormatType.FT_CLASSIC || collectionFormat == FormatType.FT_STANDARD,
+            import != null || collectionFormat == FormatType.FT_CLASSIC || collectionFormat == FormatType.FT_STANDARD
+                || (collectionFormat == FormatType.FT_WILD && LocalDecks.WildEnabled),
             Profile.CustomDecks.Count, SessionLoanerKeys().Count());
         // The import never switches the format: the client's own format change on paste is coerced back by NativeFormatLock.
         if (import != null && hero != null && hero != import.Hero) allowed = false;
@@ -80,8 +84,8 @@ internal static partial class NativeUIProbe
             throw new InvalidOperationException("Unsupported local deck creation request.");
 
         // The import's draft, cards and sideboards land in the one commit; a refusal or failure leaves no deck behind.
-        if (!NativeUIProjection.TryCreateDraft(() => import == null ? Profile.CreateDraft(name, hero, classic ? LocalProfile.ClassicFormat : LocalProfile.StandardFormat)
-                : Profile.CreateDraftFromCode(ImportDeckName(name, hero, import), hero, import.Cards, import.Sideboards, import.IsClassic),
+        if (!NativeUIProjection.TryCreateDraft(() => import == null ? Profile.CreateDraft(name, hero, deckFormat)
+                : Profile.CreateDraftFromCode(ImportDeckName(name, hero, import), hero, import.Cards, import.Sideboards, deckFormat),
             error => { if (import != null) { LastImportStage = "commit-failed"; LastImportError = Unwrap(error).Message; } ReportDeckError(import == null ? "create" : "import", candidateId, error); },
             out LocalCustomDeck saved)) return false;
         if (import != null) importCreated = true;
@@ -462,7 +466,9 @@ internal static partial class NativeUIProbe
 
     private static bool HidePersonalDeckConvert(DeckOptionsMenu __instance, ref bool __result)
     {
-        if (!OwnsPersonalDeckEditor(Field(__instance, "m_deck") as CollectionDeck, __instance)) return true;
+        var deck = Field(__instance, "m_deck") as CollectionDeck;
+        if (!OwnsPersonalDeckEditor(deck, __instance)) return true;
+        if (LocalDecks.WildEnabled && deck.FormatType != FormatType.FT_CLASSIC) return true;
         __result = false;
         return false;
     }

@@ -14,6 +14,11 @@ namespace SoloStone
         public BindingResult Check(string clientFolder) {
             try {
                 string managed=Safety.Child(clientFolder,"Hearthstone_Data/Managed");
+                bool macClient=false;
+                if(!Directory.Exists(managed)) {
+                    string macManaged=Safety.Child(clientFolder,"Hearthstone.app/Contents/Resources/Data/Managed");
+                    if(Directory.Exists(macManaged)) { managed=macManaged; macClient=true; }
+                }
                 if(!Directory.Exists(managed)) throw new InvalidDataException("Client libraries are missing.");
                 var required=ReadRows("client-bindings.txt");
                 // Classic feature failures disable that feature in the plugin. Every other row gates launch.
@@ -21,6 +26,7 @@ namespace SoloStone
                 using(var client=new BindingScan.Client(new[]{managed},fullClient:true)) {
                     foreach(string row in required) {
                         if(optional.Contains(row)) continue;
+                        if(macClient && (row.Contains("\tUnityTouchScreenService\t") || row.Contains("\tPowerSource\t"))) continue;
                         string problem=client.Problem(row);
                         if(problem!=null) return BindingResult.Failed(problem);
                     }

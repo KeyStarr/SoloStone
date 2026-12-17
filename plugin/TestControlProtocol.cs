@@ -224,7 +224,7 @@ internal sealed class ControlRequest
     internal readonly string Id, Command, Hash;
     internal readonly JsonNode Fields;
     internal readonly DateTime ReceivedUtc = DateTime.UtcNow;
-    internal bool Mutation => Command == "cancel-target" || Command == "recover-choice" || Command == "act" || Command == "end-turn" || Command == "mulligan-confirm" || Command == "concede" || Command == "choose" || Command == "press" || Command == "shop-purchase"
+    internal bool Mutation => Command == "handover-continue" || Command == "cancel-target" || Command == "recover-choice" || Command == "act" || Command == "end-turn" || Command == "mulligan-confirm" || Command == "concede" || Command == "choose" || Command == "press" || Command == "shop-purchase"
         || Command == "squelch" || Command == "unsquelch" || Command == "emote" || Command == "npc-emote" || Command == "npc-concede" || Command == "human-defeat" || Command == "premium-unlock-prepare" || Command == "ui-hover" || Command == "ui-unhover" || Command == "ui-escape" || Command == "choice-click" || Command == "entity-drag" || Command == "ui-drag" || Command == "ui-scroll" || Command == "open-packs" || Command == "achievement-prime" || Command == "turn-timer-debug" || Command == "spell-stall-arm"
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
         || Command == "clipboard-set" || Command == "collection-paste-check"
@@ -334,6 +334,7 @@ internal sealed class ControlRequest
                 extras = "matchId achievementId"; Text("matchId");
                 if (Text("achievementId") != "death-knight-grave-expenditure") throw new FormatException("Unsupported achievement fixture.");
                 break;
+            case "handover-continue": extras = "matchId"; Text("matchId"); break;
             case "npc-concede": case "human-defeat": case "premium-unlock-prepare": case "spell-stall-arm": case "cancel-target": extras = "matchId"; Text("matchId"); break;
             case "emote": case "npc-emote":
                 extras = "matchId emote"; Text("matchId");
@@ -840,9 +841,10 @@ internal static class UiRules
         "home.store", "shop.buy", "shop.ack", "shop.back", "shop.page.close", "shop.quantity.cancel", "dialog.confirm", "dialog.cancel",
         "shop.kit.use", "shop.kit.full", // #57 deck kit question (NativeShopKitText)
         "shop.amount.more", "shop.amount.less", "shop.amount.type", // Pack quantity stepper and its count (NativeShopAmountText)
-        "shop.tab.cards", "shop.tab.decks_1", "shop.tab.decks_2", "shop.tab.classic", "shop.tab.cosmetics", // Categories (NativeShopTabs.Ids), then their sub-tabs.
-        "shop.tab.packs", "shop.tab.deck_deathknight", "shop.tab.deck_demonhunter", "shop.tab.deck_druid", "shop.tab.deck_hunter", "shop.tab.deck_mage", "shop.tab.deck_paladin",
-        "shop.tab.deck_priest", "shop.tab.deck_rogue", "shop.tab.deck_shaman", "shop.tab.deck_warlock", "shop.tab.deck_warrior", "shop.tab.classic_decks", "shop.tab.hero_skins", "shop.tab.card_backs",
+        "shop.tab.standard", "shop.tab.wild", "shop.tab.classic", "shop.tab.cosmetics", // Categories (NativeShopTabs.Ids), then their sub-tabs.
+        "shop.tab.standard_packs", "shop.tab.standard_aggro", "shop.tab.standard_tempo", "shop.tab.standard_midrange", "shop.tab.standard_control", "shop.tab.standard_combo",
+        "shop.tab.wild_packs", "shop.tab.wild_aggro", "shop.tab.wild_tempo", "shop.tab.wild_midrange", "shop.tab.wild_control", "shop.tab.wild_combo",
+        "shop.tab.classic_packs", "shop.tab.classic_decks", "shop.tab.hero_skins", "shop.tab.card_backs",
         "shop.tab.coin_list", "shop.tab.pet_list", "shop.tab.board_list", "shop.tab.theme_list"
     };
     // Products: exactly the reserved local PMT ranges (packs, card backs, hero skins, recipes, decks) in canonical form.

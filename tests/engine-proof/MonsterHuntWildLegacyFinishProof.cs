@@ -170,8 +170,11 @@ internal static partial class MonsterHuntHeroesProof
         var malkorok = PlayToHand(owner, "OG_220");
         PlayCard(game, owner, malkorok);
         var weapon = owner.Hero.Weapon;
+        // The Battlecry equips Sword of Justice before Malkorok's own after-summon trigger.
+        bool justice = weapon.Card.Id == "EX1_366";
         Check(old.Zone == owner.GraveyardZone && weapon.Id != old.Id && weapon.Card.Type == CardType.WEAPON && weapon.Card.Collectible &&
-            weapon.Durability == weapon.Card[GameTag.DURABILITY], "Malkorok equips a fresh eligible weapon in place of the old one");
+            weapon.Durability == weapon.Card[GameTag.DURABILITY] - (justice ? 1 : 0) && HasAttachment(malkorok, "EX1_366e") == justice,
+            "Malkorok replaces the old weapon and Sword of Justice spends one durability buffing him");
         var faceless = PlayToHand(owner, "OG_207");
         PlayCard(game, owner, faceless);
         var result = owner.BoardZone.Interactable.Single(m => m.Id != malkorok.Id && m.Id != faceless.Id);

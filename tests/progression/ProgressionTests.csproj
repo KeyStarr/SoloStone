@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../data/packs/FairPackResources.props" />
-  <PropertyGroup><DefineConstants>$(DefineConstants);ENGINE_SOURCE</DefineConstants></PropertyGroup>
+  <PropertyGroup><DefineConstants>$(DefineConstants);ENGINE_SOURCE;SOLOSTONE_PROGRESSION_TESTS</DefineConstants></PropertyGroup>
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <Compile Include="../shared/MiniJSON.cs" Link="MiniJSON.cs" />
@@ -71,6 +71,7 @@
     <EmbeddedResource Include="../../data/progression/card-mastery.json" LogicalName="SoloStone.Progression.card-mastery.json" />
     <Compile Include="../../plugin/LocalAchievementFeats.cs" />
     <Compile Include="../../plugin/LocalResultsFlow.cs" Link="LocalResultsFlow.cs" />
+    <Compile Include="../../plugin/NativeResultsUI.cs" Link="NativeResultsUI.cs" />
     <Compile Include="../../plugin/LocalCardMastery.cs" Link="LocalCardMastery.cs" />
   </ItemGroup>
 <ItemGroup><Compile Include="../../plugin/GrindTiers.cs" Link="GrindTiers.cs" /><Compile Include="../../plugin/NpcDifficultyIds.cs" Link="NpcDifficultyIds.cs" /></ItemGroup>
@@ -81,6 +82,7 @@
     <Compile Include="../../plugin/arena/ArenaRun.cs" />
     <Compile Include="../../plugin/arena/ArenaService.cs" />
     <EmbeddedResource Include="../../data/arena/arena-rules-v1.json" LogicalName="SoloStone.Arena.arena-rules-v1.json" />
+    <EmbeddedResource Include="../../data/arena/legendary-groups-v1.json" LogicalName="SoloStone.Arena.legendary-groups-v1.json" />
     <Compile Include="../shared/NativeArenaBoundaryMocks.cs" Link="NativeArenaBoundaryMocks.cs" />
   </ItemGroup>
   <Target Name="ExtractArenaTransport" BeforeTargets="CoreCompile">

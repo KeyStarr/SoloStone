@@ -86,12 +86,15 @@ internal static class NativeFormatLock
     private static FormatType? switchingFormat;
     internal static void Restore(LocalProfile profile)
     {
-        NativeUIProbe.LocalDeckFormat = !profile.PrefersCasual && profile.IsClassicPreferred && ClassicPlayAvailable ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+        NativeUIProbe.LocalDeckFormat = !profile.PrefersCasual && profile.IsClassicPreferred && ClassicPlayAvailable ? FormatType.FT_CLASSIC
+            : !profile.PrefersCasual && profile.IsWildPreferred && WildPlayAvailable ? FormatType.FT_WILD
+            : FormatType.FT_STANDARD;
         Options.SetFormatType(NativeUIProbe.LocalDeckFormat);
     }
 
     internal static bool ClassicPlayAvailable => NpcWorldRuntime.HasClassicOpponents && LocalDecks.ClassicStarters.Count != 0;
     private static bool ClassicAvailable => PlayScreen ? ClassicPlayAvailable : LocalDecks.ClassicStarters.Count != 0;
+    internal static bool WildPlayAvailable => LocalDecks.WildEnabled;
 
     // Retail rewrites Classic to Standard in both accessors. Use the same native option
     // slot for Classic, so the deck tray, header and selection all read the same value.
@@ -99,6 +102,8 @@ internal static class NativeFormatLock
     {
         if (!NativeUIProbe.IsolatedLaunch) return true;
         if (!ClassicAvailable && NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC)
+            NativeUIProbe.LocalDeckFormat = FormatType.FT_STANDARD;
+        if (!WildPlayAvailable && NativeUIProbe.LocalDeckFormat == FormatType.FT_WILD)
             NativeUIProbe.LocalDeckFormat = FormatType.FT_STANDARD;
         __result = NativeUIProbe.LocalDeckFormat;
         return false;
@@ -108,8 +113,10 @@ internal static class NativeFormatLock
     {
         if (!NativeUIProbe.IsolatedLaunch) return true;
         if (switchingFormat.HasValue) __0 = switchingFormat.Value;
-        else if (__0 != FormatType.FT_UNKNOWN) __0 = NativeUIProbe.LocalDeckFormat;
+        else if (__0 != FormatType.FT_UNKNOWN && !(__0 == FormatType.FT_WILD && WildPlayAvailable && !PlayScreen))
+            __0 = NativeUIProbe.LocalDeckFormat;
         if (__0 == FormatType.FT_CLASSIC && !ClassicCompatibility.Enabled) __0 = FormatType.FT_STANDARD;
+        if (__0 == FormatType.FT_WILD && !WildPlayAvailable) __0 = FormatType.FT_STANDARD;
         if (__0 == FormatType.FT_UNKNOWN) return true;
         NativeUIProbe.LocalDeckFormat = __0;
         if (__0 != FormatType.FT_CLASSIC) return true;
@@ -124,16 +131,19 @@ internal static class NativeFormatLock
     {
         if (!NativeUIProbe.IsolatedLaunch) return;
         if (__0 != VisualsFormatType.VFT_CASUAL && __0 != VisualsFormatType.VFT_STANDARD
-            && (__0 != VisualsFormatType.VFT_CLASSIC || !ClassicAvailable))
+            && (__0 != VisualsFormatType.VFT_CLASSIC || !ClassicAvailable)
+            && (__0 != VisualsFormatType.VFT_WILD || !WildPlayAvailable))
             __0 = VisualsFormatType.VFT_STANDARD;
+        FormatType mapped = __0 == VisualsFormatType.VFT_CLASSIC ? FormatType.FT_CLASSIC
+            : __0 == VisualsFormatType.VFT_WILD ? FormatType.FT_WILD : FormatType.FT_STANDARD;
         if (!PlayScreen)
         {
             if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.COLLECTIONMANAGER)
-                switchingFormat = __0 == VisualsFormatType.VFT_CLASSIC ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+                switchingFormat = mapped;
             return;
         }
         NativeUIProjection.PickerSwitchActive = true;
-        switchingFormat = __0 == VisualsFormatType.VFT_CLASSIC ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD;
+        switchingFormat = mapped;
     }
 
     private static bool PlayScreen => SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT;
@@ -168,7 +178,11 @@ internal static class NativeFormatLock
             try
             {
                 var profile = LocalLadder.Profile;
-                profile.SetPreferredPlayMode(casual, !casual && target == FormatType.FT_CLASSIC);
+                string format = casual ? LocalProfile.StandardFormat
+                    : target == FormatType.FT_CLASSIC ? LocalProfile.ClassicFormat
+                    : target == FormatType.FT_WILD ? LocalProfile.WildFormat
+                    : LocalProfile.StandardFormat;
+                profile.SetPreferredPlayMode(casual, format);
             }
             catch (Exception error) { log?.LogWarning("NATIVE_FORMAT " + error.Message); }
         }

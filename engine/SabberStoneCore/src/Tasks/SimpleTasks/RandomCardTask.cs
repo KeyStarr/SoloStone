@@ -111,7 +111,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 
 			IReadOnlyList<Card> cardsList =
-				GetCardList(source, _cardType, cardClass, _cardSet, _race, _rarity, _gameTagFilter);
+				GetCardList(source, _cardType, cardClass, _cardSet, _race, _rarity, _gameTagFilter, controller);
 
 			// The match pool can hold no card for a filter (the frozen lists never did, except for DH/DK): nothing to generate.
 			if (cardsList.Count == 0)
@@ -131,9 +131,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 		public static IReadOnlyList<Card> GetCardList(IEntity source, CardType cardType = CardType.INVALID,
 			CardClass cardClass = CardClass.INVALID, CardSet cardSet = CardSet.INVALID, Race race = Race.INVALID,
-			Rarity rarity = Rarity.INVALID, GameTag[] gameTagFilter = null)
+			Rarity rarity = Rarity.INVALID, GameTag[] gameTagFilter = null, Controller controller = null)
 		{
-			var pool = Cards.RandomPool(source.Game, PoolDestination.Hand, source);
+			var pool = Cards.RandomPool(source.Game, PoolDestination.Hand, source, controller);
 			if (!pool.Legacy)
 			{
 				// The match's pool: a multi-class card counts for every class it lists, a dual-type minion for both
@@ -143,8 +143,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					(cardSet == CardSet.INVALID || p.Set == cardSet) &&
 					(race == Race.INVALID || p.IsRace(race)) &&
 					(rarity == Rarity.INVALID || p.Rarity == rarity) &&
-					(gameTagFilter == null || Array.TrueForAll(gameTagFilter, gameTag => p.Tags.ContainsKey(gameTag))) &&
-					!p.IsQuest && p[GameTag.QUEST] == 0).ToArray();
+					(gameTagFilter == null || Array.TrueForAll(gameTagFilter, gameTag => p.Tags.ContainsKey(gameTag)))).ToArray();
 				return pool.WithoutSource(matches, source);
 			}
 

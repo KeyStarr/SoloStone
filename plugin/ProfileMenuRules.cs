@@ -15,7 +15,8 @@ internal static class ProfileMenuRules
     // folder: disabled, unmarked. So is the save open right now, under its own id save.current:<id>.
     internal static ManageRowPlan ManageRow(string id, string label, bool root, bool open) => new ManageRowPlan {
         Id = open ? NativeSaveDeleteText.CurrentRowId(id) : NativeSaveDeleteText.RowId(id),
-        Label = open ? NativeSaveDeleteText.CurrentLabel(label) : root ? label + " (cannot delete)" : NativeSaveDeleteText.MarkedLabel(label),
+        Label = open ? NativeSaveDeleteText.CurrentLabel(label)
+            : root ? LocalUiText.Format("save.locked", "{0} (cannot delete)", label) : NativeSaveDeleteText.MarkedLabel(label),
         Locked = root || open, Marked = !root && !open
     };
 

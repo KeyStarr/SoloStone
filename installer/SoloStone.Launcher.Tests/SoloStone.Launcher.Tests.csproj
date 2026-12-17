@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants);SOLOSTONE_TEST_HOOKS</DefineConstants></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants);SOLOSTONE_TEST_HOOKS;SOLOSTONE_WINDOWS_CLIENT</DefineConstants></PropertyGroup>
   <PropertyGroup Condition="'$(Installer)' != 'false'"><DefineConstants>$(DefineConstants);SOLOSTONE_INSTALLER</DefineConstants></PropertyGroup>
+  <PropertyGroup><TestedClientFile>$(MSBuildThisFileDirectory)../tested-client.json</TestedClientFile></PropertyGroup>
   <Import Project="../BuildInputs.targets" />
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="[2.6.2]" />

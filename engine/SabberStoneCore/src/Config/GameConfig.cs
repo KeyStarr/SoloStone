@@ -120,6 +120,9 @@ namespace SabberStoneCore.Config
 		/// </summary>
 		/// <value><see cref="FormatType"/></value>
 		public FormatType FormatType { get; set; } = FormatType.FT_STANDARD;
+        // An Arena match uses drafted lists. Classic format and class restrictions still apply.
+        public bool DraftedDecks { get; set; }
+
 
 		/// <summary>
 		/// Gets or sets the deck of the player with index 1.</summary>
@@ -310,6 +313,11 @@ namespace SabberStoneCore.Config
 		/// Run's "for each Boss you've defeated this run").</summary>
 		[field: NonSerialized]
 		public int Player1RunBossesDefeated { get; set; }
+
+		/// <summary>A co-op boss game (Nefarian Rises!): both players are one team against a boss minion and share one result
+		/// (CoopRules). Setup-only like the run knobs: the mark lives on the game entity.</summary>
+		[field: NonSerialized]
+		public bool Coop { get; set; }
 
 		/// <summary>
 		/// Clones this instance.

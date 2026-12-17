@@ -128,6 +128,16 @@ internal static partial class Program
 
     private static void VerifyClassicProfile(string path)
     {
+        ClassicArenaChecks.RunAll(Path.GetDirectoryName(path));
+        var fallback = new System.Diagnostics.ProcessStartInfo("dotnet") { UseShellExecute = false };
+        fallback.ArgumentList.Add(typeof(Program).Assembly.Location);
+        fallback.ArgumentList.Add("--classic-mastery-fallback");
+        fallback.ArgumentList.Add(Path.Combine(Path.GetDirectoryName(path), ClassicArenaChecks.SweepSave));
+        fallback.Environment.Remove("SOLOSTONE_CLASSIC_MATCH_CACHE");
+        using (var child = System.Diagnostics.Process.Start(fallback)) {
+            child.WaitForExit();
+            Check(child.ExitCode == 0, "Classic Arena mastery reloads in a fresh process without Classic definitions");
+        }
         ClassicRulesAcrossLocales();
         ClassicJaraxxusHistory();
         NpcWorldIntegrationTests.ClassicQueues();
@@ -155,7 +165,7 @@ internal static partial class Program
         var combined = NativeUIProjection.PlayerLoanerKeys.Concat(starters.Select(d => d.Id)).ToList();
         var ordered = NativeUIProjection.ExpectedNativeSortOrders(Array.Empty<System.Collections.Generic.KeyValuePair<long,long>>(), combined);
         Check(ordered.Values.Distinct().Count() == combined.Count && !NativeUIProjection.IsDisabledFormatMode("CLASSIC")
-            && NativeUIProjection.IsDisabledFormatMode("WILD"), "Classic picker availability and distinct tray slots");
+            && !NativeUIProjection.IsDisabledFormatMode("WILD"), "Classic and Wild remain available alongside distinct Classic starter slots");
         foreach (var deck in starters) {
             long id = NativeUIProjection.DeckId(deck.Id);
             Check(NativeUIProjection.IsLoanerId(id) && NativeUIProjection.IsExactLoaner(id, deck.Hero, deck.CardIds)
@@ -382,19 +392,20 @@ internal static partial class Program
                 "V18 upgrades with Classic preference and decks intact");
         Check(File.ReadAllBytes(v18Path + ".v18.bak").SequenceEqual(v18Bytes), "V18 migration saves a byte-exact backup");
 
-        foreach (var cause in new[] { "catalog", "ui" }) {
+        foreach (var cause in new[] { "catalog", "ui", "arena" }) {
             string copy = Path.Combine(Path.GetDirectoryName(path), cause + ".xml");
             File.Copy(path, copy);
             int packs;
             using (var p = new LocalProfile(copy, options)) {
                 if (cause == "catalog") p.BeginNativePack(FairPackRules.Classic);
+                else if (cause == "arena") ClassicArenaChecks.StageInterruptedResult(p);
                 else p.Begin(starter.Id, starters[0].Id, 17, null, null, null, CasualRules.ClassicRanked);
                 packs = p.PackInventory.Where(row => row.PackType == FairPackRules.Classic).Sum(row => row.Count);
             }
             var before = XDocument.Load(copy);
             var command = new System.Diagnostics.ProcessStartInfo("dotnet") { UseShellExecute = false };
             foreach (string arg in new[] { typeof(Program).Assembly.Location, "--classic-fallback", copy, cause }) command.ArgumentList.Add(arg);
-            if (cause == "catalog") command.Environment.Remove("SOLOSTONE_CLASSIC_MATCH_CACHE");
+            if (cause != "ui") command.Environment.Remove("SOLOSTONE_CLASSIC_MATCH_CACHE");
             using var child = System.Diagnostics.Process.Start(command);
             child.WaitForExit();
             Check(child.ExitCode == 0, "Standard fallback in a fresh process: " + cause);
@@ -406,6 +417,9 @@ internal static partial class Program
                 "Classic and new Standard progress coexist after support returns");
             Check(restored.UnseenCards.Any(row => row.Id == unseenClassic && row.Premium == 1),
                 "Standard fallback preserves the Classic Golden NEW marker");
+            if (cause == "arena")
+                Check(restored.GetArenaRun(ArenaMode.Classic)?.Phase == ArenaPhase.RewardPending && !restored.HasPendingRewardPresentation,
+                    "restoring Classic restores access to the already paid chest");
             var after = XDocument.Load(copy);
             foreach (string field in new[] { "Collection", "CustomDecks", "ClassicLadderState", "ClassicLegendDeck", "PackCounters", "Purchases" })
                 Check(before.Root.Element(field) != null && XNode.DeepEquals(before.Root.Element(field), after.Root.Element(field)),
@@ -426,9 +440,24 @@ internal static partial class Program
         Console.WriteLine("PASS Classic decks, ladder, milestones, packs, crafting and reload");
     }
 
+    private static void ClassicMasteryFallback(string path)
+    {
+        ClassicCompatibility.Disable("test: Classic catalog missing");
+        string cardId = XDocument.Load(path).Descendants("LocalMasteryGrant").Select(row => (string)row.Element("CardId"))
+            .Distinct(StringComparer.Ordinal).Single(id => LocalDecks.StoredClassicCard(id));
+        Check(!Cards.All.Any(card => card.Id == cardId) && LocalDecks.ClassicCards.Value.Length == 0,
+            "mastered card's live definition is absent before profile validation");
+        byte[] before = File.ReadAllBytes(path);
+        using var profile = new LocalProfile(path);
+        var grant = profile.FeatsSnapshot().MasteryGrants.Single(row => row.Premium == 1 && row.CardId == cardId);
+        Check(grant.Wins >= 1 && profile.History.Any(match => match.Id == grant.MatchId && match.ArenaMode == ArenaMode.Classic)
+            && before.SequenceEqual(File.ReadAllBytes(path)), "historical Classic mastery and receipt survive reload");
+        Console.WriteLine("PASS Classic Arena mastery reload with Classic definitions unavailable");
+    }
+
     private static void ClassicFallback(string path, string cause)
     {
-        if (cause == "catalog") {
+        if (cause != "ui") {
             var partial = new SabberStoneCore.Loader.InstalledClassicDefinitions();
             partial.AddCard(42, "VAN_fixture", "fixture", "");
             ClassicCompatibility.CheckCatalog(partial.Install);
@@ -445,6 +474,10 @@ internal static partial class Program
             "Classic is unavailable before engine and profile initialization");
         using var p = new LocalProfile(path, new ProfileOptions { InfiniteDust = true });
         p.RecoverInterrupted();
+        if (cause == "arena")
+            Check(!p.HasPendingRewardPresentation && p.ArenaModeOnStartup == ArenaMode.Regular
+                && p.ArenaRun?.Phase == ArenaPhase.ChoosingHero && p.GetArenaRun(ArenaMode.Classic)?.Phase == ArenaPhase.RewardPending,
+                "missing Classic catalog keeps the paid chest dormant and leaves Regular available");
         p.SetPreferredPlayMode(false, false);
         Check(!p.HasPendingMatch && !p.PackRevealPending && !p.CustomDecks.Any(d => d.Format == LocalProfile.ClassicFormat)
             && !p.OwnedCards.Any(c => c.Id.StartsWith("VAN_")) && !p.PackInventory.Any(row => row.PackType == FairPackRules.Classic)

@@ -538,7 +538,11 @@ internal static class NativeTouchUiOption
         try
         {
             if (button != null && settings != null)
-                button.SetText(TouchUiMode.Label(running, settings.Mode));
+            {
+                string next = TouchUiMode.Parse(settings.Mode);
+                string label = LocalUiText.Format(TouchUiMode.Id, "UI Mode: {0}", LocalUiText.Get("options.ui-mode." + next, next));
+                button.SetText(next == TouchUiMode.Parse(running) ? label : LocalUiText.Format("options.restart", "{0} (restart)", label));
+            }
         }
         catch (Exception error)
         {

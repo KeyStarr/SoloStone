@@ -24,6 +24,10 @@ namespace SabberStoneCore.Actions
         internal static bool IsFromAnotherClass(Card card, CardClass heroClass) =>
             card.Class != CardClass.INVALID && !IsAllowedInDeck(card, heroClass);
 
+        /// <summary>True when <paramref name="card"/> belongs to <paramref name="heroClass"/> (single-class or multi-class), never Neutral.</summary>
+        public static bool IsClassCard(Card card, CardClass heroClass) =>
+            card != null && card.Class != CardClass.NEUTRAL && IsAllowedInDeck(card, heroClass);
+
         public static bool IsAllowedInDeck(Card card, CardClass heroClass)
         {
             if (card == null) return false;

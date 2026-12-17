@@ -4,6 +4,12 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
+if ((args.Length == 5 || args.Length == 6) && args[0] == "--arena-pairs")
+{
+    ArenaPairs.Run(args[1], args[2], args[3], int.Parse(args[4]), args.Length == 6 ? int.Parse(args[5]) : 0);
+    return;
+}
+
 // --audit: the dated one-off audit reproductions (tests/run.py runs them as the `ai-audit` suite); the rest are name filters.
 if (args.Length > 0 && args[0] == "--audit") { Environment.ExitCode = AuditReproTests.Run(args.Skip(1).ToArray()); return; }
 
@@ -21,6 +27,7 @@ static Game Fixture(CardClass own = CardClass.MAGE)
     game.StartGame();
     return game;
 }
+
 static Game PaladinFixture()
 {
     var game = Fixture(CardClass.PALADIN);
@@ -31,6 +38,53 @@ static Game PaladinFixture()
 static List<PlayerTask> CardOrEnd(Game game, IPlayable card) => game.Player1.Options().Where(task =>
     task.PlayerTaskType == PlayerTaskType.END_TURN || task.Source?.Id == card.Id).ToList();
 static PlayerTask ChooseCard(Game game, IPlayable card) => LocalBot.Choose(CardOrEnd(game, card));
+
+// The fallback pilot used to alternate Bloodpetal and Seedling until the turn budget expired.
+static (Game Game, Minion Brewer, Minion Seedling) StormbrewerFixture()
+{
+    var loop = DriverTests.Fixture();
+    var owner = loop.Player1;
+    var brewer = (Minion)Entity.FromCard(owner, Cards.FromId("TLC_107"), zone:owner.BoardZone);
+    brewer.IsExhausted = false;
+    var flower = Entity.FromCard(loop.Player2, Cards.FromId("TLC_234"), zone:loop.Player2.BoardZone);
+    var attack = owner.Options().Single(t => t.Source == brewer && t.Target == flower);
+    Check(loop.Process(attack), "Stormbrewer attacks Bloodpetal");
+    var seedling = loop.Player2.BoardZone.GetAll().Single(m => m.Card.Id == "TLC_234t");
+    Check(brewer.NumAttacksThisTurn == 0, "pre-hit on Bloodpetal leaves Stormbrewer's attack available");
+    return (loop, brewer, seedling);
+}
+{
+    PlayerTask ChooseAttack(Game loop, Minion brewer, Minion seedling) =>
+        LocalBot.Choose(loop.Player1.Options().Where(t =>
+            (t.Source == brewer && t.Target == seedling) || t.PlayerTaskType == PlayerTaskType.END_TURN).ToList());
+
+    var (loop, brewer, seedling) = StormbrewerFixture();
+    Check(ChooseAttack(loop, brewer, seedling).PlayerTaskType == PlayerTaskType.END_TURN,
+        "avoid restoring Bloodpetal with a free pre-hit");
+
+    seedling.HasTaunt = true;
+    loop.Player2.Hero.Damage = loop.Player2.Hero.BaseHealth - brewer.AttackDamage;
+    var clearTaunt = LocalBot.Choose(loop.Player1.Options());
+    Check(clearTaunt.Source == brewer && clearTaunt.Target == seedling && loop.Process(clearTaunt),
+        "Stormbrewer clears the Taunted Seedling");
+    var flower = loop.Player2.BoardZone.GetAll().Single();
+    Check(flower.Card.Id == "TLC_234" && !flower.HasTaunt && brewer.NumAttacksThisTurn == 0,
+        "the free pre-hit restores untaunted Bloodpetal and preserves the attack");
+    var lethal = LocalBot.Choose(loop.Player1.Options());
+    Check(lethal.Source == brewer && lethal.Target == loop.Player2.Hero && loop.Process(lethal)
+        && loop.Player1.PlayState == PlayState.WON, "Stormbrewer attacks face for lethal after clearing Taunt");
+
+    foreach (var (label, setup) in new (string, Action<Minion, Minion>)[] {
+        ("silenced Seedling", (_, s) => s.Silence()),
+        ("silenced Stormbrewer", (b, _) => b.Silence()),
+        ("Divine Shield Seedling", (_, s) => s.HasDivineShield = true),
+        ("4-HP Seedling", (_, s) => s.BaseHealth = 4),
+    }) {
+        var (fixture, attacker, target) = StormbrewerFixture();
+        setup(attacker, target);
+        Check(ChooseAttack(fixture, attacker, target).Target == target, "attack " + label);
+    }
+}
 
 var live = Fixture();
 int count = live.Player1.DeckCards.Count;

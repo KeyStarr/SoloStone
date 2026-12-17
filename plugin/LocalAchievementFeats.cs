@@ -55,6 +55,18 @@ internal static class LocalAchievementFeatTable
                 R("welcome-to-legend", 25, "Reach Legend for the first time."),
                 R("among-the-hundred", 50, "Finish a ranked match at Legend 100 or better."),
                 R("there-can-be-only-one", 50, "Finish a ranked match at Legend 1.")),
+            new Subcategory("arena-regular", "Regular Arena", "ARENA",
+                R("arena-regular-three-of-a-kind", 25, "Reach 3 wins in Regular Arena with three copies of the same card."),
+                R("arena-regular-house-money", 25, "Win a Regular Arena run."),
+                R("arena-regular-big-game-hunter", 50, "Finish a Regular Arena run at 5–0.")),
+            new Subcategory("arena-classic", "Classic Arena", "ARENA",
+                R("arena-classic-old-school", 25, "Reach 7 wins in Classic Arena without drafting a Legendary."),
+                R("arena-classic-like-the-wind", 50, "Win a Classic Arena run."),
+                R("arena-classic-flawless", 50, "Finish a Classic Arena run at 12–0.")),
+            new Subcategory("arena-underground", "Underground Arena", "ARENA",
+                R("arena-underground-second-wind", 25, "Win an Underground game with a card from a redraft in your deck."),
+                R("arena-underground-into-the-deep", 50, "Win an Underground Arena run."),
+                R("arena-underground-out-of-reach", 50, "Finish an Underground Arena run at 12–0.")),
             new Subcategory("dungeon-run", "Dungeon Run", "GRYPHON",
                 DungeonRunAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray())),
         new Category("gameplay", "Gameplay", "gameplay",
@@ -133,7 +145,7 @@ internal sealed class LocalFeat
 {
     internal string Id, Name, Summary, Condition, RewardText, CategoryId, SubcategoryId;
     internal int NativeId, Points, Progress, Quota, SortOrder;
-    internal bool Earned;
+    internal bool Earned, Unclaimed;
     internal long UnlockedUnixSeconds;
     internal LocalAchievementReward Reward;
     internal bool Generated;
@@ -149,13 +161,13 @@ internal sealed class LocalFeatCard
 
 internal sealed class LocalFeatStats
 {
-    internal int Points, AvailablePoints, Completed, Total;
+    internal int Points, AvailablePoints, Completed, Total, Unclaimed;
     internal int Percent => AvailablePoints <= 0 ? 0 : Points * 100 / AvailablePoints;
     internal static LocalFeatStats Of(IEnumerable<LocalFeat> feats)
     {
         var all = feats.Where(f => !f.Generated).ToArray();
         return new LocalFeatStats { Points = all.Where(f => f.Earned).Sum(f => f.Points), AvailablePoints = all.Sum(f => f.Points),
-            Completed = all.Count(f => f.Earned), Total = all.Length };
+            Completed = all.Count(f => f.Earned), Total = all.Length, Unclaimed = all.Count(f => f.Unclaimed) };
     }
 }
 
@@ -175,7 +187,7 @@ internal sealed class LocalFeatCategory
     internal LocalFeatStats Stats;
 }
 
-// Immutable, validated projection of one profile's achievements for the Feats screens. Never mutates profile state.
+// Validated UI projection of one profile's achievements for the Feats screens. Never mutates profile state.
 internal sealed class LocalAchievementFeats
 {
     // Synthetic ids far above retail DBF ids; stable by table position, never saved.
@@ -190,7 +202,7 @@ internal sealed class LocalAchievementFeats
     internal IReadOnlyList<LocalFeat> All { get; }
     internal LocalFeatStats Stats { get; }
     internal IReadOnlyList<LocalFeat> RecentlyCompleted => All.Where(f => f.Earned && !f.Generated)
-        .OrderByDescending(f => f.UnlockedUnixSeconds).ThenBy(f => f.SortOrder).ToArray();
+        .OrderByDescending(f => f.Unclaimed).ThenByDescending(f => f.UnlockedUnixSeconds).ThenBy(f => f.SortOrder).ToArray();
 
     internal const int LevelIdBase = 1_940_000_000, MasteryIdBase = 1_950_000_000,
         TrackSectionIdBase = 1_960_000_000, TrackSubcategoryIdBase = 1_970_000_000;
@@ -201,13 +213,28 @@ internal sealed class LocalAchievementFeats
     internal LocalFeat Find(int nativeId) => All.FirstOrDefault(f => f.NativeId == nativeId);
     internal LocalFeat Find(string id) => All.FirstOrDefault(f => f.Id == id);
 
+    // Keep the bound rows and their parent counters in sync after a successful save.
+    internal void MarkClaimed(LocalFeat feat)
+    {
+        if (!feat.Unclaimed) return;
+        var category = Categories.Single(c => c.Id == feat.CategoryId);
+        var sub = category.Subcategories.Single(s => s.Id == feat.SubcategoryId);
+        feat.Unclaimed = false;
+        Stats.Unclaimed--;
+        category.Stats.Unclaimed--;
+        sub.Stats.Unclaimed--;
+    }
+
     private LocalAchievementFeats(LocalAchievementState state, LocalProfileData profile = null)
     {
         ValidateTable();
         Validate(state);
         var unlocks = state.Unlocks.ToDictionary(row => row.Id, row => row.UnlockedUtc, StringComparer.Ordinal);
+        var unclaimed = new HashSet<string>(state.Unlocks.Where(row => row.Unclaimed).Select(row => row.Id), StringComparer.Ordinal);
         if (profile != null)
         {
+            unclaimed.UnionWith(profile.DungeonRunFeatUnlocks.Where(row => row.Unclaimed).Select(row => row.Id));
+            unclaimed.UnionWith(profile.MonsterHuntFeatUnlocks.Where(row => row.Unclaimed).Select(row => row.Id));
             foreach (var row in profile.DungeonRunFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
             foreach (var row in profile.MonsterHuntFeatUnlocks) unlocks.Add(row.Id, row.UnlockedUtc);
         }
@@ -234,7 +261,7 @@ internal sealed class LocalAchievementFeats
                         Points = row.Points, Reward = definition.Reward, CategoryId = category.Id, SubcategoryId = sub.Id,
                         RewardText = definition.Reward.GrantKindCount == 0 ? row.Points + " Feats points"
                             : LocalAchievementPresentation.SavedRewardText(LocalAchievementGrantReceipt.FromCatalog(row.Id)),
-                        NativeId = AchievementIdBase + CatalogIndex(row.Id), SortOrder = order++, Earned = earned, Quota = quota,
+                        NativeId = AchievementIdBase + CatalogIndex(row.Id), SortOrder = order++, Earned = earned, Unclaimed = unclaimed.Contains(row.Id), Quota = quota,
                         Progress = earned ? quota : Math.Max(0, Math.Min(quota, RawProgress(row.Id, state.Career, dungeon, hunt, unlocks))),
                         UnlockedUnixSeconds = earned ? UnixSeconds(unlockedUtc) : 0
                     };
@@ -516,6 +543,8 @@ internal sealed class LocalAchievementFeats
 
     internal static string Eligibility(string id)
     {
+        if (LocalAchievementCatalog.IsArenaFeat(id))
+            return "Only wins in the specified Arena mode count. Debug games do not count.";
         if (DungeonRunAchievements.IsFeat(id))
             return "Completed Dungeon Runs count. Debug scenarios do not count.";
         if (MonsterHuntAchievements.IsFeat(id))

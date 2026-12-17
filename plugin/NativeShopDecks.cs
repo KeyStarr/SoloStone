@@ -32,6 +32,9 @@ internal static class NativeShopDecks
         string description = recipe.IsClassic
             ? (product.Kind == "Recipe" ? "Recipe only — cards not included; build this Classic deck in Collection"
                 : "Recipe plus missing Classic cards; saved as a ready-to-play Classic deck")
+            : recipe.IsWild
+            ? (product.Kind == "Recipe" ? "Recipe only — cards not included; build this Wild deck in Collection"
+                : "Recipe plus missing Wild cards; saved as a ready-to-play Wild deck")
             : (product.Kind == "Recipe" ? "Recipe only — cards not included; build it in the deck builder"
                 : "Recipe plus missing cards, Core included; saved as a ready-to-play deck");
         // ALT_DESCRIPTION names what is sold and the deck's label. The native page's header line is the selected
@@ -57,7 +60,7 @@ internal static class NativeShopDecks
         add("DeckTemplate", id, new Dictionary<string, object> {
             ["CLASS_ID"] = heroClass, ["HERO_CARD_ID"] = hero, ["DECK_ID"] = id,
             ["SORT_ORDER"] = product.NativeId, ["DISPLAY_CARD_ID"] = hero, ["DISPLAY_TEXTURE"] = "",
-            ["FORMAT_TYPE"] = recipe.IsClassic ? 3 : 2, ["SOURCE_TYPE"] = 0, ["IS_FREE_REWARD"] = false, ["IS_STARTER_DECK"] = false });
+            ["FORMAT_TYPE"] = recipe.IsClassic ? 3 : recipe.IsWild ? 1 : 2, ["SOURCE_TYPE"] = 0, ["IS_FREE_REWARD"] = false, ["IS_STARTER_DECK"] = false });
         add("SellableDeck", id, new Dictionary<string, object> { ["DECK_TEMPLATE_ID"] = id, ["GOLDEN_NAME"] = DisplayName(product, recipe) });
         return rows;
     }

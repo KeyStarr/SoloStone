@@ -13,6 +13,7 @@ namespace SoloStone
     [DataContract] public sealed class ClientBackupRecord
     {
         public const int CurrentSchema = 1;
+        [DataMember(Name="macSourceExecutableSha256", EmitDefaultValue=false)] public string MacSourceExecutableSha256;
         [DataMember(Name = "schema")] public int Schema;
         [DataMember(Name = "installId")] public string InstallId;
         [DataMember(Name = "clientVersion")] public string ClientVersion;
@@ -38,7 +39,7 @@ namespace SoloStone
         public Verdict SourceVerdict;
         public UpgradeSpaceKind Space;
         public long RequiredBytes, FreeBytes, CurrentClientBytes, ExistingBackupBytes, ExtraBytesForRollback, ShortfallBytes;
-        public bool RetryRunning;
+        public bool RetryRunning, SameBuild;
         public bool Ready => Problem == null && SourceVerdict != null && SourceVerdict.Kind != VerdictKind.Block && Space != UpgradeSpaceKind.Insufficient;
         public bool NeedsWarningConfirmation => Ready && SourceVerdict.Kind == VerdictKind.Warning;
         public bool NeedsNoRollbackConfirmation => Ready && Space == UpgradeSpaceKind.NoRollbackOnly;
@@ -202,6 +203,15 @@ namespace SoloStone
                 return plan;
             }
 
+            // The product version can stay the same across builds. Compare the four recorded
+            // client pins, leaving explicit refresh available for language packs and damaged files.
+            if (!coupled && record.ClientVersion == verdict.FoundVersion)
+            {
+                var sourceFiles = ClientFacts.Read(canonicalSource).Files;
+                plan.SameBuild = ClientFacts.PinnedFiles.All(key =>
+                    record.Files.TryGetValue(key, out var saved) && sourceFiles.TryGetValue(key, out var found)
+                    && Safety.Same(saved, found));
+            }
             var files = Installer.SourceFiles(canonicalSource);
             if (coupled && !SameExecutables(record, canonicalSource, files))
             {
@@ -312,6 +322,7 @@ namespace SoloStone
             if (ReleaseInfo.TryRead(o.Bundle)?.Version != record.ReleaseVersion || !Hashes.SameSet(payload.Files, record.Payload?.Files))
                 throw new InvalidOperationException("Open the installed SoloStone launcher to update its client copy.");
 
+            ConfigRepair.ResumeBackup(record);
             var files = Installer.SourceFiles(source);
             long requiredBytes = files.Sum(p => new FileInfo(p).Length) + TargetCheck.Headroom;
             int longest = files.Select(p => p.Length - source.Length - 1).DefaultIfEmpty(0).Max();
@@ -339,6 +350,7 @@ namespace SoloStone
 
             o.Cancel.ThrowIfCancellationRequested();
             string[] oldPrograms = FirewallPlan.Programs(record);
+            FirewallPlan.RememberPrograms(record);
             string previousVersion = record.ClientVersion;
 
             // Never accumulate more than one backup copy: clear any previous owned backup first.
@@ -481,8 +493,10 @@ namespace SoloStone
             Hashes.Verify(backup.BackupPath, backup.Files);
             backup.Payload.Verify(backup.BackupPath);
             if (backup.IdentityFiles != null) ClientIdentity.Verify(backup.BackupPath, backup.IdentityFiles);
+            ConfigRepair.ResumeBackup(record);
 
             string[] currentPrograms = FirewallPlan.Programs(record);
+            FirewallPlan.RememberPrograms(record);
             var restored = new InstallRecord {
                 Schema = InstallRecord.CurrentSchema, InstallId = record.InstallId, Root = root, Source = record.Source, ClientPath = record.Client,
                 ClientVersion = backup.ClientVersion, ReleaseVersion = record.ReleaseVersion,

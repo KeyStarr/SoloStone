@@ -21,8 +21,16 @@ namespace SabberStoneCore.Loader
             .Select(c => new Card("VAN_" + c.Id, 0, new[] {
                 new Tag(GameTag.CARDTYPE, (int)c.Type), new Tag(GameTag.CLASS, (int)c.Class),
                 new Tag(GameTag.COLLECTIBLE, 1), new Tag(GameTag.CARD_SET, (int)CardSet.VANILLA),
-                new Tag(GameTag.RARITY, (int)(c.Id == "CS2_235" || c.Id == "CS2_236" ? Rarity.COMMON : c.Rarity))
+                new Tag(GameTag.RARITY, (int)ClassicRarity(c))
             }, new Dictionary<PlayReq, int>(), Array.Empty<string>(), Array.Empty<Tag>()));
+
+        // Keep launch rarities where the corresponding Wild printing has since changed.
+        private static Rarity ClassicRarity(Card card) => card.Id switch
+        {
+            "CS2_235" or "CS2_236" => Rarity.COMMON,
+            "DS1_184" => Rarity.FREE,
+            _ => card.Rarity
+        };
 
         private readonly XElement root = new XElement("ClassicCatalog", new XAttribute("schema", 2));
         private readonly Dictionary<int, XElement> rows = new Dictionary<int, XElement>();

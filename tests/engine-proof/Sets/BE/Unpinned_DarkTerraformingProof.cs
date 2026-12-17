@@ -34,13 +34,16 @@ internal static class Unpinned_DarkTerraformingProof
             && board[4].Damage==0 && board[1].Damage==3 && board[5].Damage==3 && board[0].Damage==2 && board[6].Damage==2,
             "Unpinned_Terraform lethal center and prevention never stop or collapse either wave");
         StandardSetsProof.ParkBoard(p.Opponent);
-        var left=Summon(p.Opponent,"EX1_561");
-        var location=LocationProofs.Location(p.Opponent);
+        var farLeft=Summon(p.Opponent,"EX1_561");
+        var leftBlock=LocationProofs.Location(p.Opponent);
         var target=Summon(p.Opponent,"EX1_561");
         var dormant=Summon(p.Opponent,"TIME_046");
         var right=Summon(p.Opponent,"EX1_561");
+        var rightBlock=LocationProofs.Location(p.Opponent);
+        var farRight=Summon(p.Opponent,"EX1_561");
         Play(g,p,id,target);
-        Core2026Proof.Check(left.Damage==3 && right.Damage==3 && dormant.Damage==0 && location[GameTag.DAMAGE]==0,
-            "Unpinned_Terraform continuing path skips locations/Dormant but counts physical positions");
+        Core2026Proof.Check(farLeft.Damage==0 && right.Damage==3 && farRight.Damage==0 && dormant.Damage==0
+            && leftBlock[GameTag.DAMAGE]==0 && rightBlock[GameTag.DAMAGE]==0,
+            "Unpinned_Terraform a Location ends that side's path (#520); a Dormant minion keeps its slot and distance without being hit");
     });
 }

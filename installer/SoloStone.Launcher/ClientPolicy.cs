@@ -15,6 +15,8 @@ namespace SoloStone
     public static class ClientVersion
     {
         public const string AssemblyPath="Hearthstone_Data/Managed/Assembly-CSharp.dll";
+        public const string MacAssemblyPath="Hearthstone.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll";
+        public static string CurrentAssemblyPath => Payload.IsMacOS?MacAssemblyPath:AssemblyPath;
         static readonly Regex Two=new Regex(@"^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$",RegexOptions.CultureInvariant);
         static readonly Regex Three=new Regex(@"^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,5})$",RegexOptions.CultureInvariant);
         public static bool IsVersion(string value) => value!=null && Three.IsMatch(value);
@@ -22,7 +24,7 @@ namespace SoloStone
         // Null means Unknown, and Unknown blocks.
         public static string Read(string clientFolder) {
             try {
-                string dll=Safety.Child(clientFolder,AssemblyPath);
+                string dll=Safety.Child(clientFolder,CurrentAssemblyPath);
                 if(!File.Exists(dll) || new FileInfo(dll).Length>1024L*1024*1024) return null;
                 using(var stream=new FileStream(dll,FileMode.Open,FileAccess.Read,FileShare.Read))
                 using(var pe=new PEReader(stream)) return Read(pe);
@@ -56,7 +58,7 @@ namespace SoloStone
         }
         public static string ReadProgramVersion(string clientFolder) {
             try {
-                string dll=Safety.Child(clientFolder,AssemblyPath);
+                string dll=Safety.Child(clientFolder,CurrentAssemblyPath);
                 if(!File.Exists(dll) || new FileInfo(dll).Length>1024L*1024*1024) return null;
                 using(var stream=new FileStream(dll,FileMode.Open,FileAccess.Read,FileShare.Read))
                 using(var pe=new PEReader(stream)) {
@@ -101,7 +103,9 @@ namespace SoloStone
     }
     public sealed class ClientFacts
     {
-        public static readonly string[] PinnedFiles={"Hearthstone.exe","UnityPlayer.dll",ClientVersion.AssemblyPath,"Hearthstone_Data/Managed/blizzard.bgsclient.dll"};
+        public static readonly string[] WindowsPinnedFiles={"Hearthstone.exe","UnityPlayer.dll",ClientVersion.AssemblyPath,"Hearthstone_Data/Managed/blizzard.bgsclient.dll"};
+        public static readonly string[] MacPinnedFiles={"Hearthstone.app/Contents/MacOS/Hearthstone","Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib",ClientVersion.MacAssemblyPath,"Hearthstone.app/Contents/Resources/Data/Managed/blizzard.bgsclient.dll"};
+        public static string[] PinnedFiles => Payload.IsMacOS?MacPinnedFiles:WindowsPinnedFiles;
         public string Folder, Version, Build;
         public Dictionary<string,string> Files=new Dictionary<string,string>();
         public List<string> Missing=new List<string>();
@@ -245,8 +249,13 @@ namespace SoloStone
         // Name the exact process that blocks, so the window text says what is actually being waited for.
         public static string BattleRunningFor(string evidence) => BattleRunning+" ("+evidence+")";
         public static string AgentRunningFor(string evidence) => AgentRunning+" ("+evidence+")";
+        const string Unidentified = "Cannot identify ";
+        public static string UnidentifiedProcess(string name,int pid) => Unidentified+name+".exe (PID "+pid+
+            "). Check its location in Task Manager. Only close it if you confirm it belongs to Battle.net.";
         public static string RunningGameFailure(string path,string copy) => path!=null && copy!=null && Safety.Same(path,copy) ? CopyRunning : GameRunning;
-        public static bool IsRunningFailure(string reason) => reason==GameRunning || reason==CopyRunning || IsBattleNetRunningFailure(reason);
+        public static bool IsRunningFailure(string reason) => reason==GameRunning || reason==CopyRunning || IsBattleNetRunningFailure(reason)
+            || (reason!=null && (reason.StartsWith(Unidentified+"Agent.exe (PID ",StringComparison.Ordinal)
+                || reason.StartsWith(Unidentified+"Battle.net.exe (PID ",StringComparison.Ordinal)));
         // The two Battle.net sentences may carry the blocking process (#492); the retrying windows still recognize them.
         public static bool IsBattleNetRunningFailure(string reason) => reason==BattleRunning || reason==AgentRunning
             || reason!=null && (reason.StartsWith(BattleRunning,StringComparison.Ordinal) || reason.StartsWith(AgentRunning,StringComparison.Ordinal));

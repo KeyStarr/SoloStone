@@ -11,7 +11,8 @@ internal static class NativeHelpText
     internal const string ButtonLabel = "Help", Header = "ABOUT SOLOSTONE", DiscordLabel = "JOIN DISCORD", CloseLabel = "OK";
 
     // AlertPopup grows with its text: keep it short enough to fit at 1280x720 without scrolling (test-control checks a budget).
-    internal const string Body =
+    internal static readonly string Body = string.Format(BodyFormat, DiscordInvite);
+    internal const string BodyFormat =
         "Hearthstone offline: the Violet Hold meta against NPC opponents.\n\n" +
         "<b>Ladder</b> Bronze to Legend. NPCs have personalities, emotes and skill; the Elite think hard.\n" +
         "<b>Rewards</b> wins, ladder milestones and class levels; golden cards included.\n" +
@@ -20,7 +21,7 @@ internal static class NativeHelpText
         "<b>Dust</b> crafts the cards you miss.\n" +
         "<b>No FOMO.</b> No timers, streaks or expiring offers. Ever.\n\n" +
         "A free fan project: unofficial, not affiliated with Blizzard. You must own Hearthstone.\n" +
-        "Discord: " + DiscordInvite + "\n\n" +
+        "Discord: {0}\n\n" +
         "Have fun. Live life.";
 
     // Only lane 0 (the owner's own game) opens a browser. Test lanes 1-3 share the owner's desktop, where a browser would

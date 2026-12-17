@@ -211,6 +211,7 @@ namespace SabberStoneCore.Actions
 
 							c.SetasideZone.Add(c.Hero.HeroPower);
 							c.Hero.HeroPower = (HeroPower) playable;
+							BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
 						}
 						break;
 

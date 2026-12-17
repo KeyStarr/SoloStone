@@ -27,6 +27,7 @@ namespace SoloStone
         InstallRecord Recover(Action<SetupProgress> progress, CancellationToken cancel);
         InstallRecord Load();
         void ApplyFirewall(InstallRecord record);                        // throws FirewallCancelledException when Windows permission is refused
+        void ApplyAppContainer(InstallRecord record);
         void SaveSettings(bool checkForUpdates);
         void RemovePartial();
         void Log(string line);
@@ -35,7 +36,7 @@ namespace SoloStone
 
     public sealed class RunArgs
     {
-        public string Source, Target; public bool AcceptedWarning, CheckForUpdates;
+        public string Source, Target; public bool AcceptedWarning, CheckForUpdates, AppContainer;
     }
 
     // Pure wizard state: which page, what each page allows, and what step 5 shows. No forms, no files, no threads.
@@ -68,6 +69,13 @@ namespace SoloStone
         public RunPhase Phase { get; private set; }
         public string Message { get; private set; } = "";
         public bool CopyMayExist { get; private set; }
+        public bool AppContainer { get; private set; }
+        public bool CanChangeProtection => CanRetry && (CopyMayExist || Rows[4].State == RowState.Failed);
+        public void ChooseProtection(bool appContainer) {
+            if (Page != WizardPage.Review && !CanChangeProtection) return;
+            AppContainer = appContainer;
+            Rows[4].Text = appContainer ? "Check AppContainer protection" : RowTexts[4];
+        }
         public bool FirewallActive { get; private set; }
         public bool CancelRequested { get; private set; }
         public long ProgressDone { get; private set; }
@@ -145,7 +153,7 @@ namespace SoloStone
             if (Phase == RunPhase.Running) return false;
             Closed = true; return true;
         }
-        public RunArgs Args() => new RunArgs { Source = Source, Target = Target, AcceptedWarning = WarningAccepted, CheckForUpdates = CheckForUpdates };
+        public RunArgs Args() => new RunArgs { Source = Source, Target = Target, AcceptedWarning = WarningAccepted, CheckForUpdates = CheckForUpdates, AppContainer = AppContainer };
 
         // ---- Step 5 ----
         public void RunStarted() {
@@ -176,19 +184,19 @@ namespace SoloStone
         }
         public void FirewallStarted() {
             FirewallActive = true; Rows[4].State = RowState.Active;
-            Message = "Windows will ask permission to block the copy's internet access. Choose Yes.";
+            Message = AppContainer ? "Checking AppContainer protection…" : "Windows will ask permission to block the copy's internet access. Choose Yes.";
         }
         public void FirewallCancelled(string reason) {
             FirewallActive = false; Phase = RunPhase.NeedsFirewall; Rows[4].State = RowState.Failed; CopyMayExist = false; ExitCode = 1;
             // The reason is the batch runner's own sentence, so it says what actually happened — including how many
             // permission steps finished when Windows asked more than once (#236). Only the way forward is ours to add.
             Message = (string.IsNullOrEmpty(reason) ? "Windows permission was cancelled." : reason)
-                + " Nothing needs copying again. Click \"" + Texts.AskAgain + "\" to be asked again.";
+                + " No files need copying again. Choose \"" + Texts.AskAgain + "\" or try AppContainer without administrator approval.";
         }
         public void Done() {
             FirewallActive = false; Phase = RunPhase.Done; ExitCode = 0;
             foreach (var row in Rows) row.State = RowState.Done;
-            Message = "SoloStone is ready. Click \"" + Texts.OpenSoloStone + "\" to start it. You can also use the shortcut on your desktop or in the Start menu.";
+            Message = AppContainer ? "AppContainer is ready. Always start the game through SoloStone." : "SoloStone is ready. Click \"" + Texts.OpenSoloStone + "\" to start it. You can also use the shortcut on your desktop or in the Start menu.";
         }
         public void Failed(string message, InstallState state) {
             FirewallActive = false; Phase = RunPhase.Failed; ExitCode = 1;
@@ -227,7 +235,7 @@ namespace SoloStone
             Message = Verdict?.Message, WarningAccepted = WarningAccepted, Target = Target, TargetChecking = TargetChecking, TargetKnown = TargetKnown, TargetProblem = TargetProblem,
             CanNext = CanNext, CanBack = CanBack, CanCancel = CanCancel, CheckForUpdates = CheckForUpdates, UpdatesConfigured = UpdatesConfigured,
             Phase = Phase.ToString(), RunMessage = Message, CopyMayExist = CopyMayExist, WrittenAnything = WrittenAnything,
-            Rows = Rows.Select(r => r.Text + ": " + r.State).ToArray(), CanRetry = CanRetry, CanRemovePartial = CanRemovePartial, CanOpenLog = CanOpenLog };
+            AppContainer = AppContainer, CanChangeProtection = CanChangeProtection, Rows = Rows.Select(r => r.Text + ": " + r.State).ToArray(), CanRetry = CanRetry, CanRemovePartial = CanRemovePartial, CanOpenLog = CanOpenLog };
     }
 
     [DataContract] public sealed class WizardSnapshot
@@ -254,6 +262,8 @@ namespace SoloStone
         [DataMember(Name = "runMessage")] public string RunMessage;
         [DataMember(Name = "copyMayExist")] public bool CopyMayExist;
         [DataMember(Name = "writtenAnything")] public bool WrittenAnything;
+        [DataMember(Name = "appContainer")] public bool AppContainer;
+        [DataMember(Name = "canChangeProtection")] public bool CanChangeProtection;
         [DataMember(Name = "rows")] public string[] Rows;
         [DataMember(Name = "canRetry")] public bool CanRetry;
         [DataMember(Name = "canRemovePartial")] public bool CanRemovePartial;
@@ -284,7 +294,7 @@ namespace SoloStone
                     switch (ops.State()) {
                         case InstallState.Committed:
                             // The copy finished earlier and only Windows permission is missing. Never copy again.
-                            ops.Log("The copy is already finished. Asking for Windows permission again.");
+                            ops.Log("The copy is already finished. Retrying offline protection.");
                             record = ops.Load(); break;
                         case InstallState.Pending:
                             record = ops.Recover(progress, cancel); break;
@@ -294,8 +304,13 @@ namespace SoloStone
                     post(model.CopyFinished);
                     ops.SaveSettings(args.CheckForUpdates);
                     post(model.FirewallStarted);
-                    ops.Log("Asking Windows for permission to block the copy's internet access.");
-                    ops.ApplyFirewall(record);
+                    if (args.AppContainer) {
+                        ops.Log("Checking AppContainer protection.");
+                        ops.ApplyAppContainer(record);
+                    } else {
+                        ops.Log("Asking Windows for permission to block the copy's internet access.");
+                        ops.ApplyFirewall(record);
+                    }
                 }
                 ops.Log("Setup finished.");
                 post(model.Done);

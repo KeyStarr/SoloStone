@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("event/" + card.Id + "/v1",
                 new DiscoverThenContinueTask((g,c,s,stack) => OfflineCardPools.SampleDistinct(g,
-                    s.Card.Id == "TIME_EVENT_999t" ? ClassSpells(c.HeroClass) : AnyClassSpells(), c.HeroClass, s.Card.AssetId), DiscoverRealRules.PrepareDiscover),
+                    s.Card.Id == "TIME_EVENT_999t" ? ClassSpells(c.HeroClass) : AnyClassSpells(), c.HeroClass, s.Card.AssetId, controller: c), DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g,c,s,t,stack) => {
                     var chosen = stack.Playables.LastOrDefault();
                     if (chosen != null) Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));

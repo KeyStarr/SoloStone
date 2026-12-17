@@ -195,7 +195,7 @@ static partial class Program
         var model=new LauncherModel(); var runner=new LauncherRunner(model,ops,x=>x());
         runner.Start(CancellationToken.None);
         Check(model.Notice.Contains("could not be installed"),"the note shows at start");
-        model.LaunchEnded(1,"Fix the firewall protection, then play."); model.ApplyReport(ops.Report);
+        model.LaunchEnded(1,"Fix the firewall protection, then play.", repairRules:true); model.ApplyReport(ops.Report);
         Check(model.Notice.Contains("firewall") && model.FirewallProblem,"a later status read does not talk over the firewall message");
         model.Restored(new RestoreResult { Message="Your saves are back." }); model.ApplyReport(ops.Report);
         Check(model.Notice.Contains("saves are back"),"or over a restore message");

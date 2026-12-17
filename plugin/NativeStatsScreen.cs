@@ -51,7 +51,7 @@ internal static class NativeStatsScreen
             book = profile.DeckStatsBook();
             selected = 0; listScroll = detailScroll = 0; dragPane = 0; dragged = false;
             var box = Box.Get();
-            Camera view = box == null ? null : CameraUtils.FindFirstByLayerMask(1 << box.gameObject.layer);
+            Camera view = box == null ? null : NativeUiTree.PhoneOrLayerCameraOf(box.gameObject);
             if (view != null && blocker == null)
             {
                 blocker = CameraUtils.CreateInputBlocker(view, "SoloStoneStatsInputBlocker", box, box, 10f);

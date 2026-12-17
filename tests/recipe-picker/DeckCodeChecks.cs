@@ -215,6 +215,14 @@ internal static class DeckCodeChecks
         var wild = Plan(Mage, Main((neutral[0], 2), (notInPool, 2)));
         Check(wild.Cards.Count == 2 && wild.Unusable == 2, "a Wild code keeps its Standard cards and drops the Wild-only ones");
 
+        const string druid = "HERO_06", treant = "MEND_046t";
+        Check(!Cards.FromId(treant).Collectible && LocalDecks.IsLegalWildCard(treant)
+            && LocalDecks.IsAllowedInDeck(Cards.FromId(treant), LocalDecks.HeroClass(druid)),
+            "fixture: the Treant passes Wild format and class checks but is uncollectible");
+        var wildToken = NativeDeckCodeImport.Plan(druid, "Wild Treant", null, Main((neutral[0], 2), (treant, 1)), null, wild: true);
+        Check(wildToken.IsWild && wildToken.Unusable == 1 && wildToken.Cards.SequenceEqual(new[] { neutral[0], neutral[0] }),
+            "a Wild code counts an uncollectible Standard token as unusable and keeps the playable cards");
+
         // Garbage never reaches the profile.
         Refuses(() => NativeDeckCodeImport.Plan(Mage, new string('z', 5000), "New deck", Main(("!!", 1), ("", 1)), null), DeckCodeRefusalReason.NoUsableCards, "garbage card ids are refused");
 
@@ -275,6 +283,19 @@ internal static class DeckCodeChecks
             Check(withBoard.Sideboards.Count == 1 && withBoard.Sideboards[0].Cards.SequenceEqual(new[] { pickId }), "an imported sideboard is saved with its deck");
             Rejects(() => profile.CreateDraftFromCode("Bad board", "HERO_04", new[] { "JAIL_397" }.Concat(ids.Take(10)).ToList(),
                 new List<LocalSideboard> { new LocalSideboard { Source = "JAIL_831", Cards = new List<string> { pickId } } }), "a sideboard whose owner is absent is refused by the profile");
+
+            const string beatrix = "JAIL_397", ooze = "EX1_066";
+            Check(LocalDecks.SideboardEligible(beatrix, ooze) && !LocalDecks.IsLegalWildCard(ooze),
+                "fixture: Acidic Swamp Ooze fits Beatrix's sideboard rules but is unadmitted in Wild");
+            var wildBoard = NativeDeckCodeImport.Plan("HERO_04", "Wild Board", null,
+                Main((beatrix, 1), (neutral[0], 2)), new[] { (beatrix, ooze, 1) }, wild: true);
+            Check(wildBoard.IsWild && wildBoard.SideboardCardsDropped == 1 && wildBoard.Sideboards.Count == 0
+                && wildBoard.Cards.SequenceEqual(new[] { beatrix, neutral[0], neutral[0] }),
+                "a Wild code drops the unadmitted sideboard pick and keeps the main deck");
+            var savedWild = profile.CreateDraftFromCode(wildBoard.Name, wildBoard.Hero, wildBoard.Cards, wildBoard.Sideboards, LocalProfile.WildFormat);
+            Check(savedWild.Format == LocalProfile.WildFormat && savedWild.Cards.SequenceEqual(wildBoard.Cards) && savedWild.Sideboards.Count == 0,
+                "the Wild import saves after dropping the unadmitted sideboard pick");
+
             // Over the copy limit across printings: refused whole.
             Rejects(() => profile.CreateDraftFromCode("Too many", Mage, new[] { legendary, legendary }, null), "a Legendary twice is refused by the profile");
             // Cap: the last slot below the cap accepts, the next is refused with the cap message and no empty draft.

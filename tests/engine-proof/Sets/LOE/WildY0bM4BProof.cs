@@ -209,7 +209,8 @@ internal static class WildY0bM4BProof
         Ok(p.BoardZone.Count == 1, "playing it summons nothing (no battlecry): board " + string.Join(",", p.BoardZone.OfType<Minion>().Select(m => m.Card.Id)));
         Resume(g, next => {
             var r = (Minion)next.IdEntityDic[raptor.Id]; Kill(next, r);
-            Ok(next.Player1.BoardZone.Count == 1 && next.Player1.BoardZone[0].Cost == 1, "clone: the Deathrattle still summons a 1-Cost minion");
+            Ok(next.Player1.BoardZone.Count == 1 && next.Player1.BoardZone[0].Card.Cost == 1,
+                "clone: the Deathrattle still summons a 1-Cost minion: " + string.Join(",", next.Player1.BoardZone.Select(m => m.Card.Id + "/cost=" + m.Cost + "/cardCost=" + m.Card.Cost)));
         });
         var friend = Summon(p, "CS2_182");
         Kill(g, raptor);

@@ -26,6 +26,10 @@ internal static class NpcDifficultyUiChecks
             check(DifficultyReadHarness.ReadDifficulty(path) == "medium", "picker reads only header field, without deserializing history");
             File.WriteAllText(path, "<LocalProfileData><GrindTier>standard</GrindTier><NpcDifficulty>easy</NpcDifficulty><Version>15</Version></LocalProfileData>");
             check(DifficultyReadHarness.ReadDifficulty(path) == "easy", "picker reads the difficulty after the optional pace element");
+            File.WriteAllText(path, "<LocalProfileData><ClassicArenaRun><NpcDifficulty>hard</NpcDifficulty></ClassicArenaRun>"
+                + "<ArenaEntryRequestIds/><RegularArenaLifetimeWins>7</RegularArenaLifetimeWins><GrindTier>standard</GrindTier>"
+                + "<NpcDifficulty>easy</NpcDifficulty><Version>21</Version><Matches>unread tail");
+            check(DifficultyReadHarness.ReadDifficulty(path) == "easy", "picker skips Arena metadata and reads only root difficulty");
             // An old save (Version first) is Hard without reading further: a later NpcDifficulty (a match's, or unread tail) is never reached.
             File.WriteAllText(path, "<LocalProfileData><GrindTier>standard</GrindTier><Version>15</Version><NpcDifficulty>easy</NpcDifficulty><History>unread tail");
             check(DifficultyReadHarness.ReadDifficulty(path) == "hard", "an old save stops at its first other root element, never read to the end");

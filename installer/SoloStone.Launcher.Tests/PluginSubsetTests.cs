@@ -138,7 +138,7 @@ static partial class Program
             && many.Contains("On the Domain Profile, Private Profile and Public Profile tabs,") && many.EndsWith("-Name Domain,Private,Public -DisabledInterfaceAliases NotConfigured",StringComparison.Ordinal),
             "several adapters: each with its profiles, an unlisted GUID as itself, and every profile in the fix");
         Check(Messages.FirewallRefused(ExcludedAdapter.Message(excluded)).StartsWith("The game could not verify SoloStone's firewall protection and stopped. Windows Firewall is switched off for",StringComparison.Ordinal)
-            && Messages.FirewallRefused(null).EndsWith("Fix the firewall protection, then play.",StringComparison.Ordinal),"the launcher's exit-47 message carries the check's own reason");
+            && Messages.FirewallRefused(null).EndsWith("The rules now look correct. Try launching again.",StringComparison.Ordinal),"the launcher's exit-47 message carries the check's own reason");
     }
     static string CraftPlugin(string dll,params MethodInfo[] calls) {
         var builder=new PersistedAssemblyBuilder(new AssemblyName(Path.GetFileNameWithoutExtension(dll)),typeof(object).Assembly);

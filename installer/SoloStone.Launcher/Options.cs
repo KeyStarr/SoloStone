@@ -6,6 +6,33 @@ namespace SoloStone
 {
     internal sealed class Options
     {
+        static string PreviewRoot(string name) {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolderOption.DoNotVerify);
+            if (string.IsNullOrEmpty(local)) throw new InvalidOperationException("Windows could not locate your local application folder.");
+            return Path.Combine(local,name);
+        }
+        internal void ValidatePreviewRoot() {
+            var root = Root;
+            Safety.NoLinks(root);
+            string record = File.Exists(Path.Combine(root,"install.json")) ? "install.json" : "install.pending.json";
+            if (File.Exists(Path.Combine(root,record))) {
+                var copy = InstallRecord.ReadRecord(root,record);
+                SandboxIdentity.CheckCopy(copy, Sandbox, copy.InstallId);
+            } else if (File.Exists(Path.Combine(root,"install.pending.json.tmp"))) {
+                throw new InvalidOperationException("Preview setup stopped before saving its installation record. Close SoloStone, rename the folder "
+                    + FirewallPlan.Quote(root) + " to an unused name, then run SoloStone.exe setup " + InstallRecord.CommandTarget(root,Sandbox)
+                    + ". Copy your saves folder back from the renamed folder before playing. No files were removed.");
+            } else if (Command != "setup") {
+                throw new InvalidOperationException("Run setup with the same preview switch first.");
+            } else if (Directory.Exists(root) && Directory.GetFileSystemEntries(root).Any(entry =>
+                !new[]{"reports","saves","backups"}.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase))) {
+                throw new InvalidOperationException("The preview location is already occupied. No files were removed.");
+            }
+        }
+
+        internal string Sandbox;
+        internal string SaveFolder => Sandbox == null ? PublicNames.SaveRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
+            : Path.Combine(Root, PublicNames.SavesFolder);
         internal string Command="launch", Source, ClientPath, BackupId, UpdatesSwitch, Uninstaller, App, Version, Root=DefaultRoot();
         internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper; internal string ClientReference, OutFolder;
         internal static string DefaultRoot() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SoloStone");
@@ -19,6 +46,11 @@ namespace SoloStone
             Func<string,string> value=name=>{ if(++i>=args.Length) throw new InvalidOperationException(name+" needs a value."); return args[i]; };
             if(args.Length>0 && !args[0].StartsWith("--")) { o.Command=args[0]; i=1; }
             for(;i<args.Length;i++) switch(args[i]) {
+                case "--sandbox":
+                case "--modded":
+                    if (o.Sandbox != null) throw new InvalidOperationException("Choose one preview mode.");
+                    o.Sandbox = args[i] == "--sandbox" ? SandboxIdentity.Trial : SandboxIdentity.Mods;
+                    break;
                 case "--source": o.Source=value("--source"); break;
                 case "--client": o.ClientPath=value("--client"); break;
                 case "--root": o.Root=value("--root"); break;
@@ -65,7 +97,17 @@ namespace SoloStone
             if(o.AfterHelper && o.Command!="launch") throw new InvalidOperationException("--after-helper requires launch.");
             if((o.OutFolder!=null || o.NoSetup) && o.Command!="check-release") throw new InvalidOperationException("--out and --no-setup require check-release.");
             if(o.Command=="check-release" && (o.OutFolder==null || o.Version==null)) throw new InvalidOperationException("Use check-release --out <build folder> --version <version>.");
-            o.Root=Safety.Canonical(o.Root); return o;
+            if (o.Sandbox != null) {
+                if (!new[]{"setup","launch","recover","uninstall"}.Contains(o.Command)
+                    || args.Contains("--root") || o.ClientPath != null || o.Inno || o.DeleteSaves || o.AfterHelper)
+                    throw new InvalidOperationException("Preview modes use their own copy and saves. Use setup, launch, recover or uninstall without custom paths.");
+                o.Root = PreviewRoot(o.Sandbox);
+            }
+            o.Root=Safety.Canonical(o.Root);
+            if (o.Sandbox == null && Path.DirectorySeparatorChar=='\\' && new[]{SandboxIdentity.Trial,SandboxIdentity.Mods}.Any(name =>
+                Safety.Within(o.Root, PreviewRoot(name))))
+                throw new InvalidOperationException("Use --sandbox or --modded to manage the preview installation.");
+            return o;
         }
     }
 }

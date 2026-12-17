@@ -158,6 +158,8 @@ SUITES = [
           folder='tests/goldens-rerecord', needs_hssim=True),
     Suite('fuzz', 'hssim', '200 random games: no crash, same result twice, no broken invariant',
           commands=[['fuzz', '--games', '200', '--seed', '1']]),
+    Suite('launcher-macos', 'dotnet', 'macOS launcher layouts, lifecycle leases and transaction crash recovery',
+          'installer/SoloStone.Launcher.Mac.Tests/SoloStone.Launcher.Mac.Tests.csproj', artifacts='launcher-macos'),
     Suite('launcher', 'dotnet', 'the launcher and installer logic (some checks skip without a Hearthstone client)',
           'installer/SoloStone.Launcher.Tests/SoloStone.Launcher.Tests.csproj', artifacts='launcher', needs_engine=True,
           release_launcher=True, prebuild=['installer/SoloStone.Linux/SoloStone.Linux.csproj']),

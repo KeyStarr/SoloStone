@@ -62,7 +62,8 @@ internal static partial class ClientBridge
     internal static void LoseForTest() => (match ?? throw new InvalidOperationException("No local match.")).LoseForTest();
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
-    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId : NativeRunModes.OwnsMatch ? matchId ?? "" : "";
+    internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId
+        : NativeRunModes.OwnsMatch || match?.HotSeat == true ? matchId ?? "" : "";
     internal static bool OwnsClassicMatch => staged && match?.IsClassic == true;
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
@@ -541,6 +542,7 @@ internal static partial class ClientBridge
         {
             match.StopNpc();
             playtestRecord?.Dispose();
+            if (match.HotSeat && npcGameplaySeen && !gameplay) LeaveHotSeat(match);
         }
         if (!npcFailed)
         {
@@ -605,7 +607,7 @@ internal static partial class ClientBridge
             throw new InvalidOperationException("Arena deck is not staged.");
         if (!arena) NativeUIProjection.ValidateMatchDeckBinding(deck, player);
         var prepared = player == null
-            ? new NativeMatch(Send, deck, opponent, seed, stars)
+            ? new NativeMatch(Send, deck, opponent, seed, stars, premiumEntries)
             : new NativeMatch(Send, player, opponent, seed, stars, premiumEntries) { CosmeticDeckId = PersonalDeckId(deck) };
         prepared.PlainCards = NativePlainCardsOption.Enabled;
         var defs = DefLoader.Get().GetAllEntityDefs();
@@ -645,8 +647,10 @@ internal static partial class ClientBridge
             || record.Seed != prepared.Seed)
             throw new InvalidOperationException("Prepared match differs from its pending record.");
         EnsureCanStart();
-        if (prepared.Match.IsClassic != (record.Mode == CasualRules.ClassicMode || record.Mode == CasualRules.ClassicRanked))
+        if (prepared.Match.IsClassic != (record.Mode == CasualRules.ClassicMode || record.Mode == CasualRules.ClassicRanked
+            || ArenaRules.IsArena(record.Mode) && record.ArenaMode == ArenaMode.Classic))
             throw new InvalidOperationException("The selected deck and pending match formats differ.");
+        if (CasualRules.IsWild(record.Mode)) prepared.Match.IsWild = true;
         LocalDeck player = prepared.Player;
         match?.StopNpc();
         playtestRecord?.Dispose();
@@ -667,6 +671,10 @@ internal static partial class ClientBridge
                 match.DebugScenarioLog = line => log.LogInfo(line);
             }
 #endif
+            var formatLadder = CasualRules.IsClassic(record.Mode) ? LocalLadder.Profile?.ClassicLadder
+                : CasualRules.IsWild(record.Mode) ? LocalLadder.Profile?.WildLadder : LocalLadder.Profile?.Ladder;
+            int formatStarIndex = formatLadder?.StarIndex ?? 0;
+            double formatRating = formatLadder?.Rating ?? 0;
             // The NPC's own cosmetic pet (PROPOSED, docs/design/npc-pets.md): wire-only, never recorded or settled. Options > Show
             // Opponents' Pets off starts the match without it (NativeOpponentPetsOption.Gate).
             try
@@ -675,8 +683,7 @@ internal static partial class ClientBridge
 #if ENGINE_SOURCE
                 ownedPet = scenario?.NpcPet; // debug scenario npcPet: the NPC owns this pet this match
 #endif
-                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                    LocalLadder.Profile?.Ladder.Rating ?? 0)?.CardId;
+                if (ownedPet == null) ownedPet = NpcPetSeats.For(record, LocalShop.Default, formatStarIndex, formatRating)?.CardId;
                 match.OpponentPetCard = NativeOpponentPetsOption.Gate(ownedPet);
             }
             catch (Exception error) { match.OpponentPetCard = NativeOpponentPetsOption.Gate(null); log.LogWarning("NPC pet unavailable: " + error.Message); }
@@ -684,8 +691,7 @@ internal static partial class ClientBridge
             // Casual has no medal, so the player's ladder rank (NpcPremiums.SeatStarIndex).
             if (!string.IsNullOrEmpty(record.NpcId) && record.NpcRating is double npcRating)
                 match.OpponentPremiumSeat = new NpcPremiumSeat(record.NpcId, record.NpcDeckId ?? record.Opponent,
-                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, LocalLadder.Profile?.Ladder.StarIndex ?? 0,
-                        LocalLadder.Profile?.Ladder.Rating ?? 0), LocalLadder.Profile?.Ladder.StarIndex ?? 0),
+                    NpcPremiums.SeatStarIndex(record.Mode, NpcPetSeats.ShownRating(record, npcRating, formatStarIndex, formatRating), formatStarIndex),
                     NpcWorldRuntime.World?.Find(record.NpcId)?.PersonalityId);
             if (playtest != null)
             {
@@ -710,11 +716,6 @@ internal static partial class ClientBridge
             {
                 log.LogInfo("NPC_REPLY_PRIOR match=" + record.Id + " prior=" + NativeDeckInferenceOption.ThisMatch + " nextMatch=" + NativeDeckInferenceOption.Enabled);
                 log.LogInfo("PLAIN_CARDS match=" + record.Id + " thisMatch=" + match.PlainCards + " nextMatch=" + NativePlainCardsOption.Enabled);
-#if ENGINE_SOURCE
-                // Which pool this match's random effects read (the Standard policy, whatever FormatType the client shows).
-                log.LogInfo("MATCH_RANDOM_POOL match=" + record.Id + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
-                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
-#endif
                 var npc = NpcCatalog.ForDeck(record.Opponent);
                 var humanDeck = player ?? LocalDecks.Get(record.Deck);
                 var encounterFacts = EncounterFacts(record.Opponent);
@@ -785,7 +786,14 @@ internal static partial class ClientBridge
     // Hands the staged match's entry points to the native transport and resets the stage state.
     private static void ArmStagedMatch()
     {
-        StartMatch = match.Start;
+        StartMatch = () => {
+            match.Start();
+#if ENGINE_SOURCE
+            if (match.Game != null)
+                log.LogInfo("MATCH_RANDOM_POOL match=" + matchId + " pool=" + SabberStoneCore.Model.RandomPools.MatchRandomPool.PolicyVersion
+                    + " format=" + match.Game.PoolFormat + " formatType=" + match.Game.FormatType + " manifest=" + match.Game.OfflinePools.Hash);
+#endif
+        };
 #if STANDARD_PROOF
         match.TradeTrace = recordJson => File.AppendAllText(reports + @"\trade-proof.jsonl",
             StandardProofNative.Envelope(runId,matchId,NativeTestControl.AttributeTrace(recordJson))+"\n");
@@ -816,7 +824,8 @@ internal static partial class ClientBridge
         var manager = GameMgr.Get();
         Set(manager, "m_gameType", GameType.GT_VS_AI);
         Set(manager, "m_nextGameType", GameType.GT_VS_AI);
-        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC : PegasusShared.FormatType.FT_STANDARD);
+        Set(manager, "m_nextFormatType", match.IsClassic ? PegasusShared.FormatType.FT_CLASSIC
+            : match.IsWild ? PegasusShared.FormatType.FT_WILD : PegasusShared.FormatType.FT_STANDARD);
         // An encounter may name a mission (e.g. 2663, Dungeon Run): the client then builds that mission's game entity.
         Set(manager, "m_nextMissionId", match.ActiveEncounter?.MissionId ?? 0);
         if (nativeMatchmaking) NativeMatchmaking.Begin(match.IsClassic);
@@ -831,6 +840,7 @@ internal static partial class ClientBridge
     private static void DropStagedMatch(Exception error)
     {
         log.LogError("LOCAL_STAGE_FAILED " + error);
+        NativeMatchmaking.Abort();
         match?.StopNpc();
         playtestRecord?.Dispose();
         playtestRecord = null;
@@ -1448,11 +1458,24 @@ internal static partial class ClientBridge
     // one is up. Everywhere else the original keeps its retail meaning: the client's own cleanup for reasons such
     // as Unload and GameCanceled must still run, exactly as before. The menu idle kick that used to strand the
     // reconnect UI is stopped at its own source, InactivePlayerKicker.CheckInactivity (SuppressIdleKick below).
+    internal static void LeaveHotSeat(NativeMatch active)
+    {
+        if (active?.HotSeat != true || !ReferenceEquals(match, active)) return;
+        NativeCoopMode.Leave(active);
+        match = null;
+        matchId = null;
+        staged = requested = localConnected = false;
+        StartMatch = null; Option = null; Choices = null; Concede = null;
+    }
+
     private static bool Disconnect(Network.DisconnectReason __0)
     {
         if (!staged) return true;
         localConnected = false;
         match?.StopNpc();
+        match?.CancelHandover();
+        // The client disconnects as it opens the result screen. Keep its owner until Continue or scene exit.
+        if (__0 != Network.DisconnectReason.EndGameScreen) LeaveHotSeat(match);
         log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
     }
