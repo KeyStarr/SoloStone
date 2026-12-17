@@ -41,10 +41,10 @@ internal static class BugReportFormTests
 
         // Lane 0 opens the app deeplink (exactly once); a failing launch falls back to the web URL alone;
         // no app probe means the deeplink, with the web URL only if opening throws; test lanes log only.
-        var opened = new List<string>(); var logged = new List<string>();
-        BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, _ => true);
-        Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsAppUrl }) && logged.Count == 1,
-            "lane 0 opens the discord:// deeplink once");
+        var opened = new List<string>(); var logged = new List<string>(); var appLaunched = new List<string>();
+        BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, u => { appLaunched.Add(u); return true; });
+        Check(appLaunched.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsAppUrl }) && opened.Count == 0 && logged.Count == 1,
+            "lane 0 opens the discord:// deeplink once via app launcher without double-opening");
         opened.Clear(); logged.Clear();
         BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, _ => false);
         Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsWebUrl }) && logged.Count == 1,

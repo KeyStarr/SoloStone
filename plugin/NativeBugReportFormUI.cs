@@ -48,11 +48,16 @@ internal static class NativeBugReportFormUI
         submitted = false; composed = launchLog = null; copied = false;
         float width = Mathf.Min(600f, Screen.width * .8f), height = Mathf.Min(440f, Screen.height * .85f);
         rect = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
-        UniversalInputManager.Get()?.SetGameDialogActive(true);
         open = true;
+        UniversalInputManager.Get()?.SetGameDialogActive(true);
     }
 
-    internal static void Close() { open = false; UniversalInputManager.Get()?.SetGameDialogActive(false); }
+    internal static void Close()
+    {
+        if (!open) return;
+        open = false;
+        UniversalInputManager.Get()?.SetGameDialogActive(false);
+    }
 
     // While the form is up it owns the game's input (the game dialog flag), like the Options panels do.
     internal static bool Active => open;
@@ -70,7 +75,8 @@ internal static class NativeBugReportFormUI
         }
         catch (Exception error)
         {
-            failed = true; open = false;
+            Close();
+            failed = true;
             log?.LogWarning("BUG_REPORT form disabled for the session: " + error.Message);
         }
     }
@@ -118,11 +124,16 @@ internal static class NativeBugReportFormUI
         submitted = true;
     }
 
-    // The installed Discord client: a shell launch of the discord:// deeplink. No handler registered (or Wine cannot say)
-    // means false or a throw, and the web URL opens instead.
+    // The installed Discord client: a shell launch of the discord:// deeplink. Wait briefly so an immediate shell
+    // error (missing handler on macOS/Linux) returns false and falls back to the web URL.
     private static bool TryOpenApp(string url)
     {
-        using (var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) return process != null;
+        using (var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }))
+        {
+            if (process == null) return false;
+            if (process.WaitForExit(250)) return process.ExitCode == 0;
+            return true;
+        }
     }
 
 #if !SOLOSTONE_RELEASE

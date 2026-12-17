@@ -54,7 +54,7 @@ internal static class BugReportFormLogic
         bool opened;
         try { opened = tryOpenApp(app); }
         catch (Exception) { opened = false; }
-        if (opened) { openUrl(app); logInfo("BUG_REPORT OpenURL " + app + " lane=" + lane); return; }
+        if (opened) { logInfo("BUG_REPORT OpenURL " + app + " lane=" + lane); return; }
         openUrl(web);
         logInfo("BUG_REPORT OpenURL " + web + " (app launch failed) lane=" + lane);
     }
