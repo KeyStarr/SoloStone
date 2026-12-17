@@ -366,7 +366,8 @@ public static class NpcConcession
             else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
             {
                 if (played.ControllerId == bot.Id) possibleCopy = true;
-                else if (played.ControllerId == human.Id && unresolved > 0) unresolved--;
+                // Shadow of Demise (CORE_RLK_567) in human's hand can transform in place into Cursed! when human plays it.
+                else if (played.ControllerId == human.Id) return 2L * handCount;
             }
             else if (fact.ControllerId == human.Id && fact is CardDiscardedFact disc
                 && disc.DefinitionKnown && disc.DbfId == cursed)

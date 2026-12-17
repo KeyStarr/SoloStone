@@ -602,25 +602,46 @@ public static class ConcessionTests
         SetHealth(doubleRafaam.Player1.Hero, 5);
         Check(NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts must not double-count to 6 damage");
 
-        // Shuffling a copy of Cursed! into human's deck (e.g. Dead Man's Hand ICC_091), playing the original,
-        // and drawing the last card from deck must still guard the drawn curse copy even with empty deck.
+        // Playing Cursed! can transform Shadow of Demise (CORE_RLK_567) in human's hand into Cursed! in place,
+        // and shuffling a copy into human's deck (e.g. Dead Man's Hand) can draw it back: conservatively bound by 2 * handCount.
         var dmh = Dead();
         EmptyDeck(dmh.Player1);
-        SetHealth(dmh.Player1.Hero, 3); // 1 fatigue + 2 curse = 3 lethal; 1 fatigue alone would survive!
+        foreach (var card in dmh.Player1.HandZone.ToArray())
+            dmh.Player1.SetasideZone.Add(dmh.Player1.HandZone.Remove(card));
+        Entity.FromCard(dmh.Player1, Cards.FromId("CS2_182"), zone: dmh.Player1.HandZone); // e.g. hidden Shadow of Demise
         dmh.Player2.BaseMana = 10;
         var dmhRafaam = Entity.FromCard(dmh.Player2, Cards.FromId("LOE_007"), zone: dmh.Player2.HandZone);
         Check(dmh.Process(PlayCardTask.Spell(dmh.Player2, dmhRafaam)), "DMH Rafaam cast failed");
         var originalCurse = dmh.Player1.HandZone.Last();
-        dmh.Player1.DeckZone.AddGenerated(Cards.FromId("LOE_007t"), dmh.Player1.Hero, shuffle: true);
         dmh.CurrentPlayer = dmh.Player1;
         dmh.Player1.BaseMana = 10;
         Check(dmh.Process(PlayCardTask.Spell(dmh.Player1, originalCurse)), "playing original Cursed! failed");
-        Generic.Draw(dmh.Player1);
         dmh.CurrentPlayer = dmh.Player2;
-        Check(dmh.Player1.DeckZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(dmh, 2),
-            "drawn shuffled Cursed! copy plus fatigue must block lethal at 3 HP");
+        SetHealth(dmh.Player1.Hero, 3); // 1 fatigue + 2 (1 card in hand could be Shadow of Demise -> Cursed!) = 3 lethal.
+        Check(dmh.Player1.HandZone.Count == 1 && !NpcConcession.ProvesPublicBoardLethal(dmh, 2),
+            "human playing Cursed! with remaining hand card must guard in-place Shadow of Demise transformation");
+        var fairShadow = dmh.CloneExact();
+        fairShadow.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fairShadow, 2),
+            "fair-projected history must preserve Shadow of Demise Cursed! guard");
         SetHealth(dmh.Player1.Hero, 4);
-        Check(NpcConcession.ProvesPublicBoardLethal(dmh, 2), "4 HP survives drawn shuffled Cursed! copy plus 1 fatigue");
+        Check(NpcConcession.ProvesPublicBoardLethal(dmh, 2), "4 HP survives 1 fatigue + 1 possible Shadow of Demise curse");
+
+        // Shuffling a copy of Cursed! into human's deck after a discard and drawing the last card also arms the guard.
+        var shuffleDraw = Dead();
+        EmptyDeck(shuffleDraw.Player1);
+        SetHealth(shuffleDraw.Player1.Hero, 3);
+        shuffleDraw.Player2.BaseMana = 10;
+        var shuffleRafaam = Entity.FromCard(shuffleDraw.Player2, Cards.FromId("LOE_007"), zone: shuffleDraw.Player2.HandZone);
+        Check(shuffleDraw.Process(PlayCardTask.Spell(shuffleDraw.Player2, shuffleRafaam)), "shuffle Rafaam cast failed");
+        var shuffleCurse = shuffleDraw.Player1.HandZone.Last();
+        shuffleDraw.Player1.DeckZone.AddGenerated(Cards.FromId("LOE_007t"), shuffleDraw.Player1.Hero, shuffle: true);
+        Check(Generic.DiscardBlock(shuffleDraw.Player1, shuffleCurse), "discarding Cursed! failed");
+        Generic.Draw(shuffleDraw.Player1);
+        Check(shuffleDraw.Player1.DeckZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(shuffleDraw, 2),
+            "drawn shuffled Cursed! copy plus fatigue must block lethal at 3 HP");
+        SetHealth(shuffleDraw.Player1.Hero, 4);
+        Check(NpcConcession.ProvesPublicBoardLethal(shuffleDraw, 2), "4 HP survives drawn shuffled Cursed! copy plus 1 fatigue");
     }
 
     public static void TestFullBoardTauntRejectsPendingDeferredSummon()
