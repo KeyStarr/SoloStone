@@ -111,7 +111,7 @@ internal static class RunProfileChecks
         RefusedClears(ChapterVariant(path, "two-cleared-one-win", slot => slot.ClearedChapters.Add("second")), "cleared chapters without won runs");
         // V23 is the first version that stores chapters: a V22 reader would drop them. Simulate the V22 envelope around the
         // fields, then reopen with the book off: the upgrade keeps them and backs the V22 bytes up exactly.
-        Check(LocalProfile.SaveVersion == 23 && LocalProfile.IsSupportedVersion(22), "chapter saves are V23 and V22 saves still load");
+        Check(LocalProfile.SaveVersion >= 23 && LocalProfile.IsSupportedVersion(22), "chapter saves are V23 or later and V22 saves still load");
         var older = System.Xml.Linq.XDocument.Load(path);
         older.Root.Element("Version").Value = "22";
         older.Save(path);

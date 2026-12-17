@@ -45,8 +45,15 @@ public sealed partial class LocalProfile
         ? data.Runs?.FirstOrDefault(s => s.Definition == definition.Id) : null;
 
     // Run feats follow the shipped definition of their mode (LocalProfileAchievements.cs): paused, or not shipped, hides them.
-    static partial void QueryRunModePaused(string mode, ref bool paused) =>
-        paused = RunCatalog.All.FirstOrDefault(d => d.Id == mode)?.Enabled != true;
+    // Asked while a save opens. Shipped run data that fails to load breaks the run modes (loudly, where they open), not the
+    // save: the feats then stay as they were before the pause switch existed.
+    static partial void QueryRunModePaused(string mode, ref bool paused)
+    {
+        IReadOnlyList<RunDefinition> catalog;
+        try { catalog = RunCatalog.All; }
+        catch (Exception) { paused = false; return; }
+        paused = catalog.FirstOrDefault(d => d.Id == mode)?.Enabled != true;
+    }
 
     internal bool ChapterCleared(RunDefinition definition, string id) =>
         VisibleSlot(definition)?.ClearedChapters.Contains(id) == true;
