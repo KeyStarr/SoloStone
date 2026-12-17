@@ -345,6 +345,8 @@ internal static class NativeOptionsPanels
         if (!__runOriginal) return false;
         try
         {
+            // The bug report form (NativeBugReportFormUI) owns Escape while it is up: its own window closes it.
+            if (NativeBugReportFormUI.Active) { __result = true; return false; }
             foreach (var panel in new[] { solo, tracker })
                 if (panel != null && panel.Shown && panel.Root != null && panel.Root.activeInHierarchy) { GoBack(panel); __result = true; return false; }
         }

@@ -48,10 +48,14 @@ internal static class NativeBugReportFormUI
         submitted = false; composed = launchLog = null; copied = false;
         float width = Mathf.Min(600f, Screen.width * .8f), height = Mathf.Min(440f, Screen.height * .85f);
         rect = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
+        UniversalInputManager.Get()?.SetGameDialogActive(true);
         open = true;
     }
 
-    internal static void Close() => open = false;
+    internal static void Close() { open = false; UniversalInputManager.Get()?.SetGameDialogActive(false); }
+
+    // While the form is up it owns the game's input (the game dialog flag), like the Options panels do.
+    internal static bool Active => open;
 
     // Called from OfflineProbe.OnGUI. The full-screen box eats clicks behind the window (IMGUI has no modal flag here).
     internal static void Draw()
@@ -61,6 +65,8 @@ internal static class NativeBugReportFormUI
         {
             GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
             rect = GUI.Window(WindowId, rect, Body, "REPORT A PROBLEM");
+            // Whatever the window did not take (clicks and releases on the backdrop) never reaches the board.
+            if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp) Event.current.Use();
         }
         catch (Exception error)
         {
@@ -72,15 +78,17 @@ internal static class NativeBugReportFormUI
     private static void Body(int id)
     {
         if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Close(); return; }
+        GUI.enabled = !submitted; // After submit the answers are frozen: the report shown is the report composed.
         for (int i = 0; i < prompts.Length; i++)
         {
             GUILayout.Label(prompts[i]);
             answers[i] = GUILayout.TextArea(answers[i] ?? "", GUILayout.MinHeight(52f));
         }
+        GUI.enabled = true;
         GUILayout.FlexibleSpace();
         if (submitted)
         {
-            GUILayout.Label(BugReportFormLogic.ConfirmationText);
+            GUILayout.Label(copied ? BugReportFormLogic.ConfirmationText : BugReportFormLogic.ClipboardFallbackText);
             if (copied && launchLog != null) GUILayout.Label(launchLog.StartsWith("BUG_REPORT dry-run") ? "Discord is not opened on a test lane; the link is in the game log." : "");
             if (GUILayout.Button("Close", GUILayout.Height(32f))) Close();
         }

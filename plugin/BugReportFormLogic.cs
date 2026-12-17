@@ -10,6 +10,9 @@ internal static class BugReportFormLogic
     // Shown after submit; the composed report is already on the clipboard and Discord has (tried to) open.
     internal const string ConfirmationText = "Report copied — paste it in Discord.";
 
+    // Shown instead when the clipboard would not take the report: the player has to copy their notes by hand.
+    internal const string ClipboardFallbackText = "Clipboard unavailable — copy your notes manually.";
+
     // The form's three questions, in order (NativeBugReportFormUI draws one multiline area per prompt).
     internal static readonly string[] Prompts = {
         "What were you doing?",
@@ -36,15 +39,23 @@ internal static class BugReportFormLogic
 
     // Only lane 0 (the owner's own game) opens Discord (NativeHelpText.OpensBrowser, shared with Help and Report Issue):
     // test lanes 1-3 share the owner's desktop, so they log the deeplink instead (dry run). On lane 0 the app deeplink
-    // goes first; a missing Discord app (the launch fails or throws) falls back to the web URL, which always opens.
+    // goes first and opens exactly once; a missing Discord app (the launch fails or throws) falls back to the web URL,
+    // which is the only thing that opens then.
     internal static void LaunchDiscordBugReports(int lane, Action<string> openUrl, Action<string> logInfo, Func<string, bool> tryOpenApp = null)
     {
         string app = NativeHelpText.DiscordBugReportsAppUrl, web = NativeHelpText.DiscordBugReportsWebUrl;
         if (!NativeHelpText.OpensBrowser(lane)) { logInfo("BUG_REPORT dry-run OpenURL " + app + " lane=" + lane); return; }
-        bool opened = false;
-        try { opened = tryOpenApp != null && tryOpenApp(app); }
+        if (tryOpenApp == null)
+        {
+            try { openUrl(app); logInfo("BUG_REPORT OpenURL " + app + " lane=" + lane); }
+            catch (Exception) { openUrl(web); logInfo("BUG_REPORT OpenURL " + web + " (app launch failed) lane=" + lane); }
+            return;
+        }
+        bool opened;
+        try { opened = tryOpenApp(app); }
         catch (Exception) { opened = false; }
-        openUrl(opened ? app : web);
-        logInfo("BUG_REPORT OpenURL " + (opened ? app : web + " (app launch failed)") + " lane=" + lane);
+        if (opened) { openUrl(app); logInfo("BUG_REPORT OpenURL " + app + " lane=" + lane); return; }
+        openUrl(web);
+        logInfo("BUG_REPORT OpenURL " + web + " (app launch failed) lane=" + lane);
     }
 }

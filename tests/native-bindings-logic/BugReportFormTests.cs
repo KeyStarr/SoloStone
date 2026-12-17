@@ -34,20 +34,28 @@ internal static class BugReportFormTests
             "Compose adds nothing beyond the header and the answers");
         Check(BugReportFormLogic.Compose("", "a", "b", "c").StartsWith("**"), "an empty header adds no empty block");
 
-        // Confirmation copy.
+        // Confirmation copy: truthful on both the clipboard and its failure.
         Check(BugReportFormLogic.ConfirmationText == "Report copied — paste it in Discord.", "the confirmation copy is exact");
+        Check(BugReportFormLogic.ClipboardFallbackText == "Clipboard unavailable — copy your notes manually.",
+            "the clipboard fallback copy is exact");
 
-        // Lane 0 opens the app deeplink; a failing launch falls back to the web URL; test lanes and unknown lanes log only.
+        // Lane 0 opens the app deeplink (exactly once); a failing launch falls back to the web URL alone;
+        // no app probe means the deeplink, with the web URL only if opening throws; test lanes log only.
         var opened = new List<string>(); var logged = new List<string>();
         BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, _ => true);
         Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsAppUrl }) && logged.Count == 1,
-            "lane 0 opens the discord:// deeplink");
+            "lane 0 opens the discord:// deeplink once");
         opened.Clear(); logged.Clear();
         BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, _ => false);
-        Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsWebUrl }), "a failed app launch falls back to the web URL");
+        Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsWebUrl }) && logged.Count == 1,
+            "a failed app launch falls back to the web URL alone");
         opened.Clear(); logged.Clear();
         BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add, _ => throw new InvalidOperationException("no handler"));
         Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsWebUrl }), "a throwing app launch falls back to the web URL");
+        opened.Clear(); logged.Clear();
+        BugReportFormLogic.LaunchDiscordBugReports(0, opened.Add, logged.Add);
+        Check(opened.SequenceEqual(new[] { NativeHelpText.DiscordBugReportsAppUrl }) && logged.Count == 1,
+            "no app probe opens the deeplink once with no web fallback");
         opened.Clear(); logged.Clear();
         foreach (int lane in new[] { 1, 2, 3, -1, 7 })
             BugReportFormLogic.LaunchDiscordBugReports(lane, opened.Add, logged.Add, _ => true);
