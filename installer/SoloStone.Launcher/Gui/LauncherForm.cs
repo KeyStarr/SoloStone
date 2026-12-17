@@ -37,6 +37,7 @@ namespace SoloStone
         readonly Button uninstallGo = Ui.Button("uninstall.go", Texts.UninstallGo), uninstallKeep = Ui.Button("uninstall.keep", Texts.UninstallKeep);
         readonly FlowLayoutPanel footer = Ui.Footer("launcher.footer");
         readonly Button play = Ui.Button("launcher.play", Texts.Play), rollback = Ui.Button("launcher.rollback", Texts.RollBack), restore = Ui.Button("launcher.restore-backup", Texts.RestoreBackup),
+            backupSaves = Ui.Button("launcher.backup-saves", Texts.BackUpSaves),
             upgradeClient = Ui.Button("launcher.upgrade-client", Texts.UpgradeClient), deleteClientBackup = Ui.Button("launcher.delete-backup", Texts.DeleteClientBackup),
             firewall = Ui.Button("launcher.firewall", Texts.FixFirewall), uninstall = Ui.Button("launcher.uninstall", Texts.Uninstall);
         readonly System.Windows.Forms.Timer retryTimer = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -70,7 +71,7 @@ namespace SoloStone
             uninstallButtons.Controls.AddRange(new Control[] { uninstallGo, uninstallKeep });
             var fanNotice = new WrapText("launcher.fan-notice") { ForeColor = SystemColors.GrayText, Font = new Font(Font.FontFamily, Font.Size * 0.9f) }; fanNotice.SetText(Texts.FanNotice);
             stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, notice, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, switchBox, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
-            foreach (var button in new[] { firewall, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
+            foreach (var button in new[] { firewall, backupSaves, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
             stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footer); Controls.Add(header);
             AcceptButton = play;
             retryTimer.Tick += (s, e) => {
@@ -114,6 +115,7 @@ namespace SoloStone
             play.Click += (s, e) => Play();
             rollback.Click += (s, e) => { if (model.CanRollback) { model.Busy("Rolling back…"); Render(); Background(() => runner.RollBack()); } };
             restore.Click += (s, e) => { if (model.CanRestoreBackup) { string id = model.BackupId; model.Busy("Restoring your saves…"); Render(); Background(() => { runner.RestoreBackup(id); }); } };
+            backupSaves.Click += (s, e) => { if (model.CanBackupSaves) { model.Busy("Backing up your saves…"); Render(); Background(() => runner.BackupSaves()); } };
             upgradeClient.Click += (s, e) => {
                 if (!model.CanUpgradeClient) return;
                 confirmingUninstall = false;
@@ -251,6 +253,7 @@ namespace SoloStone
                 upgradeClient.Visible = installed && free; upgradeClient.Enabled = model.CanUpgradeClient && free;
                 deleteClientBackup.Visible = model.HasClientBackup; deleteClientBackup.Text = Texts.DeleteClientBackupText(model.ClientBackupBytes); deleteClientBackup.Enabled = model.CanDeleteClientBackup && free;
                 restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
+                backupSaves.Visible = installed && free; backupSaves.Enabled = model.CanBackupSaves && free;
                 protection.Visible = changeProtection.Visible = installed && free;
                 protection.SetText(model.Report?.ProtectionProblem ?? (model.AppContainer
                     ? "Offline protection: AppContainer (Beta). " + Texts.SandboxHelp

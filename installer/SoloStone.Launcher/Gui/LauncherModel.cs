@@ -20,6 +20,7 @@ namespace SoloStone
         int Launch(bool acceptWarning, Action<string> progress);         // no network from here on
         RollbackResult Rollback();
         RestoreResult RestoreBackup(string id);
+        BackupResult BackupSaves();                                             // an on-demand copy of the saves, read only
         void SaveUpdatesSetting(bool on);
         string SkippedVersion();                                         // the release the player chose to skip, or null
         void SkipVersion(string version);
@@ -71,6 +72,7 @@ namespace SoloStone
         public bool CanConfirmUpdate => Idle && Update == UpdateUi.NeedsConfirmation && PendingUpdate != null;
         public bool CanRollback => Idle && Installed && (!string.IsNullOrEmpty(Report.PreviousVersion) || Report.ClientBackupRestorable);
         public bool CanRestoreBackup => Idle && OffersBackup;
+        public bool CanBackupSaves => Idle && Installed;
         public bool CanUpgradeClient => Idle && Installed && !UpdateBusy;
         public bool CanDeleteClientBackup => Idle && HasClientBackup && !UpdateBusy;
         public bool CanRunClientUpgrade => Idle && UpgradeOpen && !UpgradeChecking && UpgradePlan != null && UpgradePlan.Ready
@@ -192,6 +194,7 @@ namespace SoloStone
             }
         }
         public void Restored(RestoreResult result) { Say(result.Message, false); OffersBackup = false; BackupId = null; Settle(); }
+        public void SavesBackedUp(BackupResult result) { Say(result.Message, false); Settle(); }
         public void Failure(string message) { Say(message, true); Settle(); }
         public void Info(string message) { Say(message, false); }
         public void ProtectionChanged(bool appContainer) {
@@ -232,7 +235,7 @@ namespace SoloStone
             TestedVersion = Report?.Verdict?.TestedVersion ?? Report?.TestedVersion, ClientVersion = Report?.Verdict?.FoundVersion ?? Report?.ClientVersion, ReleaseVersion = Report?.ReleaseVersion,
             PreviousVersion = Report?.PreviousVersion, HeldVersion = Report?.HeldVersion, HeldReason = Report?.HeldReason, UpdatesConfigured = Report?.UpdatesConfigured ?? false, CheckForUpdates = Report?.CheckForUpdates ?? false,
             Notice = Notice, NoticeIsProblem = NoticeIsProblem, WarningConfirmed = WarningConfirmed, CanPlay = CanPlay, CanSkip = CanSkip, CanConfirmUpdate = CanConfirmUpdate, CanUpdateNow = CanOffer, CanLater = CanOffer, CanSkipVersion = CanSkipVersion, OfferedVersion = OfferedVersion,
-            CanRollback = CanRollback, CanRestoreBackup = CanRestoreBackup, CanSwitch = CanSwitch, CanUninstall = CanUninstall, CanFixFirewall = CanFixFirewall, AppContainer = AppContainer, CanChangeProtection = CanChangeProtection,
+            CanRollback = CanRollback, CanRestoreBackup = CanRestoreBackup, CanBackupSaves = CanBackupSaves, CanSwitch = CanSwitch, CanUninstall = CanUninstall, CanFixFirewall = CanFixFirewall, AppContainer = AppContainer, CanChangeProtection = CanChangeProtection,
             CanUpgradeClient = CanUpgradeClient, CanDeleteClientBackup = CanDeleteClientBackup, ClientBackupVersion = ClientBackupVersion, ClientBackupBytes = ClientBackupBytes,
             UpgradeOpen = UpgradeOpen, UpgradeSpace = UpgradePlan?.Space.ToString(), CanRunClientUpgrade = CanRunClientUpgrade,
             Backups = Report?.Backups ?? new string[0], JournalPhase = Report?.JournalPhase };
@@ -266,6 +269,7 @@ namespace SoloStone
         [DataMember(Name = "offeredVersion")] public string OfferedVersion;
         [DataMember(Name = "canRollback")] public bool CanRollback;
         [DataMember(Name = "canRestoreBackup")] public bool CanRestoreBackup;
+        [DataMember(Name = "canBackupSaves")] public bool CanBackupSaves;
         [DataMember(Name = "canSwitch")] public bool CanSwitch;
         [DataMember(Name = "canUninstall")] public bool CanUninstall;
         [DataMember(Name = "appContainer")] public bool AppContainer;
@@ -409,6 +413,16 @@ namespace SoloStone
                     post(() => model.Restored(result));
                     var report = ops.Status(); post(() => model.ApplyReport(report));
                 }
+            }
+            catch (Exception e) when (Messages.Expected(e)) { string message = Messages.Friendly(e); post(() => model.Failure(message)); }
+        }
+        // The status read afterwards refreshes the backup list, so the new backup is restorable at once.
+        public void BackupSaves() {
+            try {
+                BackupResult result;
+                using (ops.Lease()) { result = ops.BackupSaves(); }
+                var report = ops.Status();
+                post(() => { model.ApplyReport(report); model.SavesBackedUp(result); });
             }
             catch (Exception e) when (Messages.Expected(e)) { string message = Messages.Friendly(e); post(() => model.Failure(message)); }
         }

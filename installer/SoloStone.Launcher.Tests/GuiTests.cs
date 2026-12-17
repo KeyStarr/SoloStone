@@ -86,6 +86,9 @@ sealed class FakeLauncherOps : ILauncherOps
     }
     public RollbackResult Rollback() { Calls.Add("Rollback"); return RolledBack; }
     public RestoreResult RestoreBackup(string id) { Calls.Add("RestoreBackup:" + id); return new RestoreResult { BackupId = id, Message = "Your saves are back to backup " + id + ". Progress since the update is lost." }; }
+    public BackupResult BackupedUp = new BackupResult { BackupId = "20261217T120000000Z-0.1.0", BackupDirectory = @"C:\SoloStone\backups\20261217T120000000Z-0.1.0", Message = "Your saves were backed up to C:\\SoloStone\\backups\\20261217T120000000Z-0.1.0." };
+    public Exception BackupFails;
+    public BackupResult BackupSaves() { Calls.Add("BackupSaves"); if (BackupFails != null) throw BackupFails; Report.Backups = new[] { BackupedUp.BackupId }; return BackupedUp; }
     public void SaveUpdatesSetting(bool on) { Calls.Add("SaveUpdatesSetting:" + on); }
     public string Skipped;
     public string SkippedVersion() { Calls.Add("SkippedVersion"); return Skipped; }
@@ -708,6 +711,19 @@ static partial class Program
         Check(m.CanRestoreBackup && m.BackupId != null && m.Notice.Contains("progress since the update is lost"), "a save problem offers the backup and states the loss");
         runner.RestoreBackup(m.BackupId);
         Check(!m.CanRestoreBackup && m.Notice.Contains("Progress since the update is lost") && ops.Calls.Any(c => c.StartsWith("RestoreBackup:2026")), "restoring reports the loss");
+        // Back up saves: an on-demand, read-only copy, reported with its folder.
+        ops = new FakeLauncherOps(); m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
+        Check(m.CanBackupSaves && m.Snapshot().ToJson().Contains("\"canBackupSaves\":true"), "Back up saves is live on a settled install");
+        m.Busy("Backing up your saves…"); Check(!m.CanBackupSaves, "Back up saves waits while the launcher is busy");
+        runner.BackupSaves();
+        Check(ops.Calls.Contains("BackupSaves") && ops.Calls.LastIndexOf("Status") > ops.Calls.IndexOf("BackupSaves") && ops.OpenLeases == 0
+            && !m.NoticeIsProblem && m.Notice.Contains("backed up to") && m.Notice.Contains("20261217T120000000Z-0.1.0")
+            && m.Snapshot().Backups.Contains("20261217T120000000Z-0.1.0") && m.Phase == LauncherPhase.Ready && m.CanBackupSaves,
+            "a finished backup says where it went and the restore list gains it at once");
+        ops.BackupFails = new InvalidOperationException("Hearthstone is running. Quit it, then try again.");
+        m.Busy("Backing up your saves…"); runner.BackupSaves();
+        Check(m.NoticeIsProblem && m.Notice.Contains("Hearthstone is running") && m.Phase == LauncherPhase.Ready && m.CanBackupSaves && ops.OpenLeases == 0,
+            "a refused backup explains why and leaves the window usable");
         // The switch.
         ops = new FakeLauncherOps(); m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
         runner.SetUpdates(false); Check(ops.Calls.Contains("SaveUpdatesSetting:False") && !m.UpdatesOn && m.Update == UpdateUi.Off, "the switch saves and shows off");

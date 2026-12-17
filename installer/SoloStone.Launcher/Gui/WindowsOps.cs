@@ -115,6 +115,7 @@ namespace SoloStone
             return result;
         }
         public RestoreResult RestoreBackup(string id) => Engine().RestoreBackup(id);
+        public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;
         public void SkipVersion(string version) => Settings.SaveSkipped(root, version);

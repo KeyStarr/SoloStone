@@ -45,6 +45,7 @@ namespace SoloStone
         public const string SkipVersion = "Skip this version";
         public const string InstallUpdate = "Install this update";
         public const string RollBack = "Roll back";
+        public const string BackUpSaves = "Back up saves";
         public const string RestoreBackup = "Restore backup";
         public const string UpgradeClient = "Update client copy…";
         public const string UpgradeClientGo = "Update client copy";

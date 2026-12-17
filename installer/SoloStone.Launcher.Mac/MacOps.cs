@@ -255,6 +255,16 @@ namespace SoloStone
             }
         }
 
+        public BackupResult BackupSaves()
+        {
+            using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                RequireIdle();
+                MacInstaller.Recover(Root);
+                return new UpdateEngine(Root, new MacUpdateHost()).BackupSaves(InstallRecord.Load(Root));
+            }
+        }
+
         public int Launch(bool acceptWarning, Action<string> progress)
         {
             using (AcquireLease("SoloStone is already running."))

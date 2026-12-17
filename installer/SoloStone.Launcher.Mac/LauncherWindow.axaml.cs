@@ -125,6 +125,7 @@ namespace SoloStone
                         PlayButton.Content = blocked ? (verdict?.RetryRunning == true ? "Waiting…" : "Blocked") : "Run Setup";
                         UninstallButton.IsVisible = false;
                         UpgradeClientButton.IsVisible = false;
+                        BackupSavesButton.IsVisible = false;
                         RollbackButton.IsVisible = false;
                         DeleteBackupButton.IsVisible = false;
                         UpdateBar.IsVisible = false;
@@ -142,6 +143,7 @@ namespace SoloStone
 
                     UninstallButton.IsVisible = true;
                     UpgradeClientButton.IsVisible = true;
+                    BackupSavesButton.IsVisible = true;
                     RollbackButton.IsVisible = clientBackup != null && clientBackup.CanRestore;
                     DeleteBackupButton.IsVisible = clientBackup != null;
                     if (clientBackup != null)
@@ -257,6 +259,7 @@ namespace SoloStone
 
             UninstallButton.IsEnabled = idle && record != null;
             UpgradeClientButton.IsEnabled = idle && record != null;
+            BackupSavesButton.IsEnabled = idle && record != null;
             RollbackButton.IsEnabled = idle && clientBackup != null && clientBackup.CanRestore;
             DeleteBackupButton.IsEnabled = idle && clientBackup != null;
             UpdatesToggle.IsEnabled = idle && record != null;
@@ -616,6 +619,37 @@ namespace SoloStone
         }
 
         // ---- Utility & uninstall handlers ----
+
+        void OnBackupSaves(object sender, RoutedEventArgs e)
+        {
+            if (record == null) return;
+            busy = true;
+            HeadlineText.Text = "Backing up your saves…";
+            UpdateButtonsEnabled();
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    var result = backend.BackupSaves();
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        busy = false;
+                        ShowNotice(result.Message, isError: false);
+                        RefreshStatus(syncPayload: false, checkUpdates: false);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        busy = false;
+                        ShowNotice(ex.Message, isError: true);
+                        RefreshStatus(syncPayload: false, checkUpdates: false);
+                    });
+                }
+            });
+        }
 
         void OnOpenSaves(object sender, RoutedEventArgs e)
         {

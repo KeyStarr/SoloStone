@@ -856,6 +856,48 @@ static partial class Program
             Check(!Directory.Exists(c.Saves+".solostone-restore"),"restore stage cleared, point "+point);
             FsOps.DeleteTree(c.Base);
         }
+
+        // #313: the launcher's on-demand backup. Same format as the update path's, verified before success is
+        // reported, and the save tree is only ever read.
+        var manual=NewFixture(temp);
+        string manualLive=TreeHash(manual.Saves), manualCode=manual.Code;
+        var manualResult=manual.Engine().BackupSaves(manual.Record);
+        var manualBackups=new Backups(manual.Root);
+        Check(manualBackups.Verified(manualResult.BackupId).Id==manualResult.BackupId,"the on-demand backup verifies");
+        Check(manualResult.BackupDirectory==manualBackups.PathOf(manualResult.BackupId)
+            && File.Exists(Path.Combine(manualResult.BackupDirectory,"saves","profile.xml"))
+            && File.Exists(Path.Combine(manualResult.BackupDirectory,"config","player.cfg"))
+            && manualResult.Message.Contains(manualResult.BackupDirectory),"the on-demand backup reports its saved folder");
+        Check(TreeHash(manual.Saves)==manualLive && manual.Code==manualCode,"a manual backup never touches saves or installation");
+        // The new backup restores like any other, so it is usable at once.
+        File.WriteAllText(Path.Combine(manual.Saves,"profile.xml"),ProfileXml(16));
+        manual.Engine().RestoreBackup(manualResult.BackupId);
+        Check(TreeHash(manual.Saves)==manualLive,"the on-demand backup restores the saves it took");
+        // A running game, a held save lock and an unfinished pack reveal each refuse before anything is written.
+        var busyBackup=NewFixture(temp); busyBackup.Host.Busy="Hearthstone is running.";
+        Refuses(()=>busyBackup.Engine().BackupSaves(busyBackup.Record),"busy");
+        Check(new Backups(busyBackup.Root).List().Length==0,"a refused backup makes nothing");
+        var lockedBackup=NewFixture(temp);
+        using(new FileStream(Path.Combine(lockedBackup.Saves,"profile.xml.lock"),FileMode.Create,FileAccess.ReadWrite,FileShare.None)) {
+            Refuses(()=>lockedBackup.Engine().BackupSaves(lockedBackup.Record),"locked save");
+        }
+        Check(new Backups(lockedBackup.Root).List().Length==0,"a locked save makes no backup");
+        var pendingBackup=NewFixture(temp);
+        File.WriteAllText(Path.Combine(pendingBackup.Saves,"profile.xml"),ProfileXml(15,pack:"true"));
+        Refuses(()=>pendingBackup.Engine().BackupSaves(pendingBackup.Record),"pending pack reveal");
+        // Nothing to protect yet: no empty success.
+        var noSaves=NewFixture(temp); FsOps.DeleteTree(noSaves.Saves);
+        Refuses(()=>noSaves.Engine().BackupSaves(noSaves.Record),"no saves");
+        Check(!Directory.Exists(new Backups(noSaves.Root).Folder),"no backup folder appears without saves");
+        // Backups keep 3: a manual backup prunes only the oldest, never more.
+        var prune=NewFixture(temp);
+        var kept=new string[3];
+        for(int i=0;i<3;i++) kept[i]=prune.Engine().BackupSaves(prune.Record).BackupId;
+        Check(new Backups(prune.Root).List().Select(b=>b.Id).SequenceEqual(kept.Reverse()),"three manual backups all stay");
+        string fourth=prune.Engine().BackupSaves(prune.Record).BackupId;
+        var afterPrune=new Backups(prune.Root).List().Select(b=>b.Id).ToArray();
+        Check(afterPrune.Length==3 && !afterPrune.Contains(kept[0]) && afterPrune.Contains(kept[1]) && afterPrune.Contains(kept[2]) && afterPrune.Contains(fourth),
+            "a fourth manual backup prunes only the oldest");
     }
     static void ServiceTests(string temp) {
         var rootKey=new TestKey(); var signing=new TestKey();

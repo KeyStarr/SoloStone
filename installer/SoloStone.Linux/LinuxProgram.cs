@@ -18,6 +18,7 @@ Commands:
   status                   Show the installed version and whether this client can play.
   check-client [--source <folder>]
   recover                  Finish or remove a copy an interrupted setup left.
+  backup-saves             Back up your saves now.
   restore-backup --id <id> Restore a save backup.
   uninstall [--delete-saves]
 
@@ -49,7 +50,7 @@ Options:
                     default: throw new InvalidOperationException("Unknown option: "+args[i]+"\n\n"+Usage);
                 }
                 if(command=="launch") command="play";
-                if(!new[]{"play","setup","desktop-entry","find-clients","status","check-client","recover","restore-backup","uninstall"}.Contains(command)) throw new InvalidOperationException("Unknown command: "+command+"\n\n"+Usage);
+                if(!new[]{"play","setup","desktop-entry","find-clients","status","check-client","recover","backup-saves","restore-backup","uninstall"}.Contains(command)) throw new InvalidOperationException("Unknown command: "+command+"\n\n"+Usage);
                 if((prefixPath!=null || wine!=null) && command!="setup") throw new InvalidOperationException("--prefix and --wine are only valid with setup.");
                 if(source!=null && command!="setup" && command!="check-client") throw new InvalidOperationException("--source is only valid with setup or check-client.");
                 if(command=="restore-backup" && backupId==null) throw new InvalidOperationException("Use restore-backup --id <backup id>.");
@@ -145,6 +146,7 @@ Options:
                 if(!File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("Installation is incomplete. Run: solostone recover");
                 var record=InstallRecord.Load(root);
                 Safety.Destinations(record,LinuxHost.Registered);
+                if(command=="backup-saves") { progress(engine.BackupSaves(record).Message); return 0; }
                 if(command=="restore-backup") { progress(engine.RestoreBackup(backupId).Message); return 0; }
                 // Only now, holding the lease, is this the one launcher starting the game.
                 if(desktop) Desktop.Notify("Checking your copy and starting the game…",Icon);

@@ -25,6 +25,7 @@
         <Button Classes="subtle" Content="Saves" Click="OnOpenSaves" />
         <Button Classes="subtle" Content="Logs" Click="OnOpenLogs" />
         <Button x:Name="UpgradeClientButton" Classes="subtle" Content="Update client…" Click="OnOpenUpgrade" IsVisible="False" />
+        <Button x:Name="BackupSavesButton" Classes="subtle" Content="Back up saves" Click="OnBackupSaves" IsVisible="False" />
         <Button x:Name="RollbackButton" Classes="subtle" Content="Roll back" Click="OnRollback" IsVisible="False" />
         <Button x:Name="DeleteBackupButton" Classes="subtle" Content="Delete backup" Click="OnDeleteBackup" IsVisible="False" />
       </StackPanel>

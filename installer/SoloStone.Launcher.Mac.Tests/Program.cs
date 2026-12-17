@@ -253,6 +253,7 @@ static class Program
         Refuses(() => backend.RollbackClient());
         Refuses(() => backend.UpgradeClient(r.Source, true, true, null, default));
         Refuses(() => backend.Uninstall(false));
+        Refuses(() => backend.BackupSaves());
         Check(Directory.Exists(r.Stage) && Directory.Exists(r.Client), "busy operations leave pending and active copies untouched");
     }
     static void ToolChecks(string temp) {
@@ -356,7 +357,7 @@ static class Program
         string Refusal(LaunchHost host) { try { MacInstaller.RunGame(root, true, null, host); } catch (InvalidOperationException e) { return e.Message; } throw new Exception("Expected refusal"); }
         LaunchHost Host(Func<GameStart, FakeGame> start, VirtualClock clock) => new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => "", Start = start, Clock = clock };
+            BackupSaves = _ => null, Start = start, Clock = clock };
 
         // Startup timeout: nothing confirms and the game never exits, so the wait ends and the game is killed.
         var hanging = new FakeGame();
@@ -402,7 +403,7 @@ static class Program
         var busy = new List<string>();
         var host = new LaunchHost {
             IdleFailures = () => busy.ToArray(), Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => { backups++; return ""; },
+            BackupSaves = _ => { backups++; return null; },
             Start = start => { starts++; busy.Add(ClientPolicy.BattleRunning);
                 Put(root, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -422,7 +423,7 @@ static class Program
         string boundRun = null;
         var host2 = new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => { backups++; return ""; },
+            BackupSaves = _ => { backups++; return null; },
             Start = start => { starts++;
                 Put(root2, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -444,7 +445,7 @@ static class Program
         var silent = new FakeGame();
         var host3 = new LaunchHost {
             IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-            BackupSaves = _ => "",
+            BackupSaves = _ => null,
             Start = start => { starts++;
                 Put(root3, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                 Put(saves, "profile-switch.xml", SaveSwitchRequest(saves, start.RunId));
@@ -748,7 +749,7 @@ static class Program
         try {
             MacInstaller.RunGame(root, true, null, new LaunchHost {
                 IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-                BackupSaves = _ => "", Start = _ => first, Clock = clock });
+                BackupSaves = _ => null, Start = _ => first, Clock = clock });
             throw new Exception("Expected the failing wait to surface");
         }
         catch (Crash) { }
@@ -761,7 +762,7 @@ static class Program
         try {
             MacInstaller.RunGame(root, true, null, new LaunchHost {
                 IdleFailures = () => new string[0], Binding = new PassedBindings(), SaveRoot = saves, Identity = "tester",
-                BackupSaves = _ => "",
+                BackupSaves = _ => null,
                 Start = start => {
                     Put(root, "reports/plugin-loaded.txt", start.RunId + "\ntester\n");
                     if (!start.SaveSwitch) {

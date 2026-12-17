@@ -937,7 +937,7 @@ namespace SoloStone
         internal string SaveRoot = MacHost.SaveRoot;
         // The second line of plugin-loaded.txt: the user the game runs as.
         internal string Identity = Environment.UserName;
-        internal Func<InstallRecord, string> BackupSaves = record => new UpdateEngine(record.Root, new MacUpdateHost()).BackupNow(record);
+        internal Func<InstallRecord, BackupResult> BackupSaves = record => new UpdateEngine(record.Root, new MacUpdateHost()).BackupNow(record);
         internal Func<GameStart, IGameProcess> Start = start => new GameProcess(Process.Start(start.Info));
         internal ILaunchClock Clock = new LaunchClock();
     }

@@ -421,6 +421,7 @@ namespace SoloStone
         public RollbackOutcome Outcome; public string Message, Version; public bool OffersBackup; public string BackupId;
     }
     public sealed class RestoreResult { public string BackupId, MovedAsideTo, Message; }
+    public sealed class BackupResult { public string BackupId, BackupDirectory, Message; }
     public static class Health
     {
         public const int ExitRejected=40, ExitCanary=41, ExitHooks=42, ExitSaveSwitch=46, ExitFirewallRefused=47, ExitRefused=48, ExitSetupFailed=49, ExitStartupError=50;
@@ -1150,7 +1151,25 @@ namespace SoloStone
             return new RollbackResult { Outcome=RollbackOutcome.Done, Version=journal.From, Message="SoloStone "+journal.From+" is restored. The launcher opens again when it finishes." };
         }
         // ---- Restore ----
-        public string BackupNow(InstallRecord record) => new Backups(root).Create(host.SaveRoot,ClientConfig(record),record.ReleaseVersion);
+        // The update path's backup, before a not-exactly-tested client starts. No save-state gates here: the game is
+        // idle and must be allowed to start, so the backup holds whatever state the saves are in.
+        public BackupResult BackupNow(InstallRecord record) {
+            var backups=new Backups(root);
+            string id=backups.Create(host.SaveRoot,ClientConfig(record),record.ReleaseVersion);
+            backups.Verified(id); // Success is said only for a backup that reads back whole.
+            return new BackupResult { BackupId=id, BackupDirectory=backups.PathOf(id), Message="Your saves were backed up to "+backups.PathOf(id)+"." };
+        }
+        // The launcher's on-demand Back up saves action: the same backup, but only from a settled save tree, and with
+        // the same gates a restore has. The saves themselves are only read, never changed.
+        public BackupResult BackupSaves(InstallRecord record) {
+            string busy=host.IdleProblem();
+            if(busy!=null) throw new InvalidOperationException(busy);
+            var scan=Saves.Scan(host.SaveRoot);
+            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            if(!Directory.Exists(host.SaveRoot) || !Safety.Tree(host.SaveRoot).Any())
+                throw new InvalidOperationException("There are no saves to back up yet. Start the game once first.");
+            return BackupNow(record);
+        }
         void FinishRestore() {
             string stage=RestoreStage, verified=stage+".verified";
             // The side file appears only once the stage is whole. Without it an absent save tree stays absent: a partial stage is never promoted.
