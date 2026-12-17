@@ -560,10 +560,43 @@ public static class ConcessionTests
         fairTransfer.ProjectHistoryForFairView(2);
         Check(!NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2),
             "fair-projected history must preserve CardTransferredFact curse guard");
-        // One paired non-draw transfer (HandEnteredFact + CardTransferredFact) must count as only one curse (2 damage), not two.
-        SetHealth(drawTransfer.Player1.Hero, 3);
-        Check(NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2),
-            "single cross-deck transfer should threaten 2 damage, allowing lethal at 3 HP");
+
+        // Real hand-to-hand transfer (Dark Bribe JAIL_206) emits both HandEnteredFact (Other, non-draw) and
+        // CardTransferredFact; deduplication must count one curse (2 damage), not two (4 damage).
+        var handTransfer = Dead();
+        SetHealth(handTransfer.Player1.Hero, 3);
+        handTransfer.CurrentPlayer = handTransfer.Player1;
+        handTransfer.Player1.BaseMana = 10;
+        var rafaamPlay = Entity.FromCard(handTransfer.Player1, Cards.FromId("LOE_007"), zone: handTransfer.Player1.HandZone);
+        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player1, rafaamPlay)), "human Rafaam cast failed");
+        handTransfer.CurrentPlayer = handTransfer.Player2;
+        handTransfer.Player2.BaseMana = 10;
+        var bribe = Entity.FromCard(handTransfer.Player2, Cards.FromId("JAIL_206"), zone: handTransfer.Player2.HandZone);
+        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player2, bribe)) && handTransfer.Player2.Choice != null,
+            "Dark Bribe cast should offer a card to give");
+        Check(handTransfer.TryAnswer(handTransfer.GetSelectorAnswer(), out _),
+            "Dark Bribe choice failed");
+        Check(handTransfer.HistoryFacts.Records.OfType<CardTransferredFact>().Any(f => f.ControllerId == handTransfer.Player1.Id)
+            && handTransfer.HistoryFacts.Records.OfType<HandEnteredFact>().Any(f => f.ControllerId == handTransfer.Player1.Id
+                && f.EntryKind == HistoryHandEntryKind.Other)
+            && NpcConcession.ProvesPublicBoardLethal(handTransfer, 2),
+            "paired hand-to-hand transfer should count as 1 curse (2 dmg), allowing lethal at 3 HP");
+        SetHealth(handTransfer.Player1.Hero, 2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(handTransfer, 2),
+            "paired hand-to-hand transfer must still block lethal at 2 HP");
+
+        // Second bot Curse of Rafaam cast must count 2 curses (4 dmg), not 3 (6 dmg).
+        var doubleRafaam = Dead();
+        doubleRafaam.Player2.BaseMana = 10;
+        for (int i = 0; i < 2; i++)
+        {
+            var rafaamSpell = Entity.FromCard(doubleRafaam.Player2, Cards.FromId("LOE_007"), zone: doubleRafaam.Player2.HandZone);
+            Check(doubleRafaam.Process(PlayCardTask.Spell(doubleRafaam.Player2, rafaamSpell)), "bot Rafaam cast " + i + " failed");
+        }
+        SetHealth(doubleRafaam.Player1.Hero, 4);
+        Check(!NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts should threaten 4 damage");
+        SetHealth(doubleRafaam.Player1.Hero, 5);
+        Check(NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts must not double-count to 6 damage");
     }
 
     public static void TestFullBoardTauntRejectsPendingDeferredSummon()
@@ -576,12 +609,15 @@ public static class ConcessionTests
         var taunt = OnBoard(bot, "CS2_179");
         taunt.Damage = 1; // 3/4 Taunt cleared by one 4/5 Yeti, leaving 8 face damage >= 4 HP.
         for (int i = 0; i < 6; i++) OnBoard(bot, "CS2_182");
+        Check(bot.BoardZone.IsFull && bot.DeckZone.Count > 0 && !NpcConcession.ProvesPublicBoardLethal(game, 2),
+            "full bot board with non-empty bot deck must conservatively block Taunt trades without inspecting deck");
+        EmptyDeck(bot);
         Check(bot.BoardZone.IsFull && NpcConcession.ProvesPublicBoardLethal(game, 2),
-            "full bot board without deferred summons should still prove lethal");
+            "full bot board with empty deck and no deferred hand summons should prove lethal");
         var deferred = Entity.FromCard(bot, Cards.FromId("CS2_179"), zone: bot.HandZone);
         deferred[SwapRules.PendingSummon] = 1;
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
-            "full-board Taunt trade releasing a PendingSummon minion must block lethal");
+            "full-board Taunt trade releasing a PendingSummon minion in bot hand must block lethal");
     }
 
     public static void TestFullHumanHandOverdrawAndPendingBotHandDiscards()

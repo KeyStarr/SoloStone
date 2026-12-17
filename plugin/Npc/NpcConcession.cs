@@ -299,8 +299,7 @@ public static class NpcConcession
         TemporaryRules.IsTemporary(card) || HandTimelineRules.IsBurning(card));
 
     private static bool HasPendingBotSummon(Controller bot) =>
-        bot.HandZone.Any(card => card[SwapRules.PendingSummon] != 0)
-        || bot.DeckZone.Any(card => card[SwapRules.PendingSummon] != 0);
+        bot.DeckZone.Count > 0 || bot.HandZone.Any(card => card[SwapRules.PendingSummon] != 0);
 
     private static bool HasPossibleDrawHazards(Controller human)
     {
@@ -350,7 +349,7 @@ public static class NpcConcession
             {
                 if (cast.ControllerId == bot.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
                 {
-                    unresolved++;
+                    if (!possibleCopy) unresolved++;
                     possibleCopy = true;
                 }
                 else if (cast.DbfId == cursed || cast.ControllerId == human.Id
