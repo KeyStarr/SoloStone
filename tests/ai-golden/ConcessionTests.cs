@@ -530,32 +530,38 @@ public static class ConcessionTests
         Check(!NpcConcession.ProvesPublicBoardLethal(choGame, 2),
             "bot-played Cursed! followed by human hand entry should guard Cho copies");
 
-        // Human casting Curse of Rafaam then receiving a hand transfer (e.g. Togwaggle) can put Cursed! back in human hand.
-        var togGame = Dead();
-        SetHealth(togGame.Player1.Hero, 2);
-        togGame.CurrentPlayer = togGame.Player1;
-        togGame.Player1.BaseMana = 10;
-        var humanRafaam = Entity.FromCard(togGame.Player1, Cards.FromId("LOE_007"), zone: togGame.Player1.HandZone);
-        Check(togGame.Process(PlayCardTask.Spell(togGame.Player1, humanRafaam)), "human Curse of Rafaam cast failed");
-        togGame.CurrentPlayer = togGame.Player2;
-        Check(NpcConcession.ProvesPublicBoardLethal(togGame, 2), "human casting Curse of Rafaam alone should not block lethal");
-        Entity.FromCard(togGame.Player1, Cards.FromId("CS2_182"), zone: togGame.Player1.HandZone);
-        Check(!NpcConcession.ProvesPublicBoardLethal(togGame, 2),
-            "hand entry after human Curse of Rafaam should guard transfer-back");
+        // Human casting Curse of Rafaam puts Cursed! into bot's hand: Chameleos (GIL_142) in human's hand can
+        // transform in place into Cursed! and stay Cursed! even after bot's hand becomes empty (empty-hand early return).
+        var chameleosGame = Dead();
+        SetHealth(chameleosGame.Player1.Hero, 2);
+        chameleosGame.CurrentPlayer = chameleosGame.Player1;
+        chameleosGame.Player1.BaseMana = 10;
+        var humanRafaam = Entity.FromCard(chameleosGame.Player1, Cards.FromId("LOE_007"), zone: chameleosGame.Player1.HandZone);
+        Check(chameleosGame.Process(PlayCardTask.Spell(chameleosGame.Player1, humanRafaam)), "human Curse of Rafaam cast failed");
+        chameleosGame.CurrentPlayer = chameleosGame.Player2;
+        Check(!NpcConcession.ProvesPublicBoardLethal(chameleosGame, 2),
+            "bot holding Cursed! must guard in-place Chameleos transformation in human hand");
+        foreach (var card in chameleosGame.Player2.HandZone.ToArray())
+            chameleosGame.Player2.SetasideZone.Add(chameleosGame.Player2.HandZone.Remove(card));
+        Check(chameleosGame.Player2.HandZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(chameleosGame, 2),
+            "empty bot hand must still guard Chameleos retaining an earlier Cursed! transformation");
+        var fairChameleos = chameleosGame.CloneExact();
+        fairChameleos.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fairChameleos, 2),
+            "fair-projected history must preserve human Rafaam Chameleos guard");
 
-        // Draw-style cross-deck transfer (e.g. Chronogor via Generic.DrawFrom) after Curse of Rafaam must also arm the guard.
+        // Draw-style cross-deck transfer (e.g. Chronogor via Generic.DrawFrom) after discarding Cursed! must arm the guard.
         var drawTransfer = Dead();
         SetHealth(drawTransfer.Player1.Hero, 2);
-        drawTransfer.CurrentPlayer = drawTransfer.Player1;
-        drawTransfer.Player1.BaseMana = 10;
-        var castRafaam = Entity.FromCard(drawTransfer.Player1, Cards.FromId("LOE_007"), zone: drawTransfer.Player1.HandZone);
-        Check(drawTransfer.Process(PlayCardTask.Spell(drawTransfer.Player1, castRafaam)), "human Rafaam cast failed");
-        drawTransfer.CurrentPlayer = drawTransfer.Player2;
-        Check(NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2), "control before cross-deck draw transfer should qualify");
+        drawTransfer.Player2.BaseMana = 10;
+        var castRafaam = Entity.FromCard(drawTransfer.Player2, Cards.FromId("LOE_007"), zone: drawTransfer.Player2.HandZone);
+        Check(drawTransfer.Process(PlayCardTask.Spell(drawTransfer.Player2, castRafaam)), "bot Rafaam cast failed");
+        Check(Generic.DiscardBlock(drawTransfer.Player1, drawTransfer.Player1.HandZone.Last())
+            && NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2), "control before cross-deck draw transfer should qualify");
         var botDeckCard = drawTransfer.Player2.DeckZone.TopCard;
         Generic.DrawFrom(drawTransfer.Player1, drawTransfer.Player2, botDeckCard);
         Check(!NpcConcession.ProvesPublicBoardLethal(drawTransfer, 2),
-            "cross-deck draw transfer (CardTransferredFact) after Rafaam must block lethal");
+            "cross-deck draw transfer (CardTransferredFact) after discard must block lethal");
         var fairTransfer = drawTransfer.CloneExact();
         fairTransfer.ProjectHistoryForFairView(2);
         Check(!NpcConcession.ProvesPublicBoardLethal(fairTransfer, 2),
@@ -565,12 +571,10 @@ public static class ConcessionTests
         // CardTransferredFact; deduplication must count one curse (2 damage), not two (4 damage).
         var handTransfer = Dead();
         SetHealth(handTransfer.Player1.Hero, 3);
-        handTransfer.CurrentPlayer = handTransfer.Player1;
-        handTransfer.Player1.BaseMana = 10;
-        var rafaamPlay = Entity.FromCard(handTransfer.Player1, Cards.FromId("LOE_007"), zone: handTransfer.Player1.HandZone);
-        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player1, rafaamPlay)), "human Rafaam cast failed");
-        handTransfer.CurrentPlayer = handTransfer.Player2;
         handTransfer.Player2.BaseMana = 10;
+        var rafaamPlay = Entity.FromCard(handTransfer.Player2, Cards.FromId("LOE_007"), zone: handTransfer.Player2.HandZone);
+        Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player2, rafaamPlay)), "bot Rafaam cast failed");
+        Check(Generic.DiscardBlock(handTransfer.Player1, handTransfer.Player1.HandZone.Last()), "discarding Cursed! failed");
         var bribe = Entity.FromCard(handTransfer.Player2, Cards.FromId("JAIL_206"), zone: handTransfer.Player2.HandZone);
         Check(handTransfer.Process(PlayCardTask.Spell(handTransfer.Player2, bribe)) && handTransfer.Player2.Choice != null,
             "Dark Bribe cast should offer a card to give");

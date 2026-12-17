@@ -328,6 +328,8 @@ public static class NpcConcession
     {
         int handCount = human.HandZone.Count;
         if (handCount == 0 || human.Hero.IsImmune) return 0;
+        // Chameleos in human's hand can transform in place into a Cursed! still held in the bot's own hand.
+        if (bot.HandZone.Any(card => card.Card.Id == "LOE_007t")) return 2L * handCount;
         int rafaam = Cards.FromId("LOE_007").AssetId;
         int cursed = Cards.FromId("LOE_007t").AssetId;
         // A completed cast may have filled a hand slot. Public plays and discards resolve that possibility,
@@ -353,8 +355,12 @@ public static class NpcConcession
                     if (!possibleCopy) unresolved++;
                     possibleCopy = true;
                 }
-                else if (cast.DbfId == cursed || cast.ControllerId == human.Id
-                    && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                else if (cast.ControllerId == human.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                {
+                    // Chameleos (GIL_142) in human's hand can transform in place into bot's Cursed! and stay Cursed! even if bot's hand empties.
+                    return 2L * handCount;
+                }
+                else if (cast.DbfId == cursed)
                     possibleCopy = true;
             }
             else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
