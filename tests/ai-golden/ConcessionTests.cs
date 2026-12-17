@@ -597,6 +597,26 @@ public static class ConcessionTests
         Check(!NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts should threaten 4 damage");
         SetHealth(doubleRafaam.Player1.Hero, 5);
         Check(NpcConcession.ProvesPublicBoardLethal(doubleRafaam, 2), "two bot Rafaam casts must not double-count to 6 damage");
+
+        // Shuffling a copy of Cursed! into human's deck (e.g. Dead Man's Hand ICC_091), playing the original,
+        // and drawing the last card from deck must still guard the drawn curse copy even with empty deck.
+        var dmh = Dead();
+        EmptyDeck(dmh.Player1);
+        SetHealth(dmh.Player1.Hero, 3); // 1 fatigue + 2 curse = 3 lethal; 1 fatigue alone would survive!
+        dmh.Player2.BaseMana = 10;
+        var dmhRafaam = Entity.FromCard(dmh.Player2, Cards.FromId("LOE_007"), zone: dmh.Player2.HandZone);
+        Check(dmh.Process(PlayCardTask.Spell(dmh.Player2, dmhRafaam)), "DMH Rafaam cast failed");
+        var originalCurse = dmh.Player1.HandZone.Last();
+        dmh.Player1.DeckZone.AddGenerated(Cards.FromId("LOE_007t"), dmh.Player1.Hero, shuffle: true);
+        dmh.CurrentPlayer = dmh.Player1;
+        dmh.Player1.BaseMana = 10;
+        Check(dmh.Process(PlayCardTask.Spell(dmh.Player1, originalCurse)), "playing original Cursed! failed");
+        Generic.Draw(dmh.Player1);
+        dmh.CurrentPlayer = dmh.Player2;
+        Check(dmh.Player1.DeckZone.Count == 0 && !NpcConcession.ProvesPublicBoardLethal(dmh, 2),
+            "drawn shuffled Cursed! copy plus fatigue must block lethal at 3 HP");
+        SetHealth(dmh.Player1.Hero, 4);
+        Check(NpcConcession.ProvesPublicBoardLethal(dmh, 2), "4 HP survives drawn shuffled Cursed! copy plus 1 fatigue");
     }
 
     public static void TestFullBoardTauntRejectsPendingDeferredSummon()

@@ -335,6 +335,7 @@ public static class NpcConcession
         // (e.g. Lorewalker Cho), or a human-cast Curse of Rafaam (e.g. Togwaggle) could add Cursed! to human hand.
         int unresolved = 0;
         bool possibleCopy = false;
+        bool deckCouldHoldCurse = false;
         bool countedHandEntry = false;
         foreach (var fact in human.Game.HistoryFacts.Records)
         {
@@ -367,8 +368,13 @@ public static class NpcConcession
                 if (unresolved > 0) unresolved--;
                 possibleCopy = true;
             }
+            else if (possibleCopy && (fact is ShuffleOperationFact shuffle && shuffle.DestinationControllerId == human.Id
+                || fact is ResidenceChangedFact entry && entry.Zone == EngineZone.DECK && entry.Entered && entry.ControllerId == human.Id))
+            {
+                deckCouldHoldCurse = true;
+            }
             else if (possibleCopy && fact is HandEnteredFact entered && entered.ControllerId == human.Id
-                && entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw)
+                && (deckCouldHoldCurse || entered.EntryKind != HistoryHandEntryKind.Draw && entered.EntryKind != HistoryHandEntryKind.TurnStartDraw))
             {
                 unresolved++;
                 countedHandEntry = true;
