@@ -520,15 +520,24 @@ public static class ConcessionTests
         Check(!NpcConcession.ProvesPublicBoardLethal(game, 2),
             "discard recovery hand entry should re-arm public curse guard");
 
-        // Bot playing Cursed! while Cho is active can copy it into human's hand even after Cho leaves play.
+        // Bot playing Cursed! (e.g. copied via Deja Vu) exposes prior bot-held Cursed! to Chameleos and Cho:
+        // conservatively bound by 2 * handCount even after bot empties its hand, on both live and fair-projected history.
         var choGame = Dead();
-        SetHealth(choGame.Player1.Hero, 2);
+        SetHealth(choGame.Player1.Hero, 3);
         choGame.Player2.BaseMana = 10;
+        var choRafaam = Entity.FromCard(choGame.Player2, Cards.FromId("LOE_007"), zone: choGame.Player2.HandZone);
+        Check(choGame.Process(PlayCardTask.Spell(choGame.Player2, choRafaam)), "bot Rafaam cast failed");
         var botCurse = Entity.FromCard(choGame.Player2, Cards.FromId("LOE_007t"), zone: choGame.Player2.HandZone);
         Check(choGame.Process(PlayCardTask.Spell(choGame.Player2, botCurse)), "bot Cursed! cast failed");
-        Entity.FromCard(choGame.Player1, Cards.FromId("CS2_182"), zone: choGame.Player1.HandZone);
-        Check(!NpcConcession.ProvesPublicBoardLethal(choGame, 2),
-            "bot-played Cursed! followed by human hand entry should guard Cho copies");
+        foreach (var card in choGame.Player2.HandZone.ToArray())
+            choGame.Player2.SetasideZone.Add(choGame.Player2.HandZone.Remove(card));
+        Check(choGame.Player2.HandZone.Count == 0 && choGame.Player1.HandZone.Count >= 2
+            && !NpcConcession.ProvesPublicBoardLethal(choGame, 2),
+            "prior bot-held Cursed! cast must guard Chameleos + original Cursed! (4+ dmg) at 3 HP");
+        var fairCho = choGame.CloneExact();
+        fairCho.ProjectHistoryForFairView(2);
+        Check(!NpcConcession.ProvesPublicBoardLethal(fairCho, 2),
+            "fair-projected history must preserve prior bot-held Cursed! exposure guard");
 
         // Human casting Curse of Rafaam puts Cursed! into bot's hand: Chameleos (GIL_142) in human's hand can
         // transform in place into Cursed! and stay Cursed! even after bot's hand becomes empty (empty-hand early return).

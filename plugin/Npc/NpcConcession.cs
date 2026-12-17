@@ -355,25 +355,27 @@ public static class NpcConcession
                     if (!possibleCopy) unresolved++;
                     possibleCopy = true;
                 }
-                else if (cast.ControllerId == human.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam)
+                else if (cast.ControllerId == human.Id && cast.Outcome == HistoryCastOutcome.Completed && cast.DbfId == rafaam
+                    || cast.DbfId == cursed)
                 {
-                    // Chameleos (GIL_142) in human's hand can transform in place into bot's Cursed! and stay Cursed! even if bot's hand empties.
+                    // Chameleos (GIL_142) or Shadow of Demise (CORE_RLK_567) can transform in place into Cursed!
+                    // whenever either player casts Cursed! or human casts Curse of Rafaam into bot's hand.
                     return 2L * handCount;
                 }
-                else if (cast.DbfId == cursed)
-                    possibleCopy = true;
             }
             else if (fact is CardPlayedFact played && played.DefinitionKnown && played.DbfId == cursed)
             {
-                if (played.ControllerId == bot.Id) possibleCopy = true;
-                // Shadow of Demise (CORE_RLK_567) in human's hand can transform in place into Cursed! when human plays it.
-                else if (played.ControllerId == human.Id) return 2L * handCount;
+                return 2L * handCount;
             }
-            else if (fact.ControllerId == human.Id && fact is CardDiscardedFact disc
-                && disc.DefinitionKnown && disc.DbfId == cursed)
+            else if (fact is CardDiscardedFact disc && disc.DefinitionKnown && disc.DbfId == cursed)
             {
-                if (unresolved > 0) unresolved--;
-                possibleCopy = true;
+                // Bot discarding a Cursed! proves bot held it earlier (Chameleos exposure).
+                if (disc.ControllerId == bot.Id) return 2L * handCount;
+                if (disc.ControllerId == human.Id)
+                {
+                    if (unresolved > 0) unresolved--;
+                    possibleCopy = true;
+                }
             }
             else if (possibleCopy && (fact is ShuffleOperationFact shuffle && shuffle.DestinationControllerId == human.Id
                 || fact is ResidenceChangedFact entry && entry.Zone == EngineZone.DECK && entry.Entered && entry.ControllerId == human.Id))
