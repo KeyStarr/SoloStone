@@ -174,7 +174,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void FacelessCorruptor(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (source is Minion self && target is Minion friendly && friendly != self && friendly.Zone == c.BoardZone)
-                Generic.ChangeEntity(c, friendly, self.Card, true, self, intercept: false);
+                new TransformCopyTask().ProcessBoardState(game, c, friendly, self, preserveBoardState: true);
         }
 
         private static void UtgardeGrapplesniper(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
@@ -203,7 +203,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         {
             var stolen = c.Opponent.Hero.Weapon;
             if (stolen == null) return;
+            // Transfer the live weapon without firing its Deathrattle or stripping enchantments.
             c.Opponent.Hero.Weapon = null;
+            c.Opponent.Hero.EquippedWeapon = 0;
             stolen.Controller = c;
             stolen[GameTag.CONTROLLER] = c.PlayerId;
             c.Hero.AddWeapon(stolen);
@@ -253,7 +255,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                     Generic.SummonBlock(game, dragon, -1, source);
                 }
             }
-            PayloadRules.Clear(egg);
         }
 
         private static void DragonqueenAlexstrasza(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)

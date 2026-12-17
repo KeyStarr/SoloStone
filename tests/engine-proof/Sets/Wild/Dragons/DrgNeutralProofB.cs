@@ -15,6 +15,17 @@ internal static class DrgNeutralProofB
             DragonsProof.Check(p.BoardZone.Count(m => m.Card.Id == "DRG_076") == 2,
                 "Faceless Corruptor transforms friendly minion into copy of self");
         });
+        DragonsProof.Case("DRG_315", CardClass.DRUID, (game, p, embiggen) =>
+        {
+            var wisp = DragonsProof.Summon(p, "CS2_231");
+            var corruptor = Entity.FromCard(p, Cards.FromId("DRG_076"), zone: p.DeckZone);
+            DragonsProof.Play(game, embiggen);
+            Generic.Draw(p, corruptor);
+            DragonsProof.Play(game, corruptor, wisp);
+            DragonsProof.Check(p.BoardZone.Count == 2 && p.BoardZone.All(m => m.Card.Id == "DRG_076"
+                && m.AttackDamage == 7 && m.Health == 6 && m.IsRush),
+                "Faceless Corruptor copies Embiggen's stat buff onto the transformed minion");
+        });
 
         // DRG_077 Utgarde Grapplesniper
         DragonsProof.Case("DRG_077", CardClass.MAGE, (game, p, card) =>
@@ -51,10 +62,17 @@ internal static class DrgNeutralProofB
         // DRG_082 Kobold Stickyfinger
         DragonsProof.Case("DRG_082", CardClass.MAGE, (game, p, card) =>
         {
-            p.Opponent.Hero.AddWeapon((Weapon)Entity.FromCard(p.Opponent, Cards.FromId("CS2_106")));
+            var weapon = (Weapon)Entity.FromCard(p.Opponent, Cards.FromId("CS2_106"));
+            p.Opponent.Hero.AddWeapon(weapon);
+            weapon.Damage = 1;
             DragonsProof.Play(game, card);
-            DragonsProof.Check(p.Hero.Weapon?.Card.Id == "CS2_106" && p.Opponent.Hero.Weapon == null,
-                "Kobold Stickyfinger steals opponent's weapon");
+            DragonsProof.Check(p.Hero.Weapon == weapon && p.Hero.EquippedWeapon == weapon.Id && weapon.Controller == p
+                && weapon.Damage == 1 && p.Opponent.Hero.Weapon == null && p.Opponent.Hero.EquippedWeapon == 0,
+                "Stickyfinger transfers the damaged weapon and clears the old hero's weapon tag");
+            DragonsProof.VerifyCloneAndSnapshot(game, "Stolen weapon equipped");
+            p.Hero.RemoveWeapon();
+            DragonsProof.Check(weapon.Zone == p.GraveyardZone && p.Hero.EquippedWeapon == 0 && p.Opponent.Hero.EquippedWeapon == 0,
+                "Neither hero references the stolen weapon after it breaks");
         });
 
         // DRG_084 Tentacled Menace
@@ -77,6 +95,25 @@ internal static class DrgNeutralProofB
             Core2026Proof.Kill(game, egg);
             DragonsProof.Check(p.BoardZone.Any(m => m.IsRace(Race.DRAGON)), "Chromatic Egg hatches into secretly Discovered Dragon");
         });
+        foreach (bool baron in new[] { false, true })
+        {
+            DragonsProof.Case("DRG_086", CardClass.HUNTER, (game, p, card) =>
+            {
+                if (baron) DragonsProof.Play(game, DragonsProof.AddToHand(p, "FP1_031"));
+                DragonsProof.Play(game, card);
+                var dragon = game.IdEntityDic[p.Choice.Choices[0]].Card;
+                DragonsProof.Choose(game, p);
+                if (!baron)
+                {
+                    DragonsProof.Play(game, DragonsProof.AddToHand(p, "ICC_052"), (Minion)card);
+                    DragonsProof.Check(p.BoardZone.Count(m => m.Card.IsSameCardAs(dragon)) == 1, "Play Dead hatches the selected Dragon");
+                    DragonsProof.VerifyCloneAndSnapshot(game, "Chromatic Egg after Play Dead");
+                }
+                Core2026Proof.Kill(game, (Minion)card);
+                DragonsProof.Check(p.BoardZone.Count(m => m.Card.IsSameCardAs(dragon)) == 2,
+                    baron ? "Baron hatches the selected Dragon twice" : "The Egg hatches again after Play Dead");
+            });
+        }
 
         // DRG_088 Dread Raven
         DragonsProof.Case("DRG_088", CardClass.MAGE, (game, p, card) =>

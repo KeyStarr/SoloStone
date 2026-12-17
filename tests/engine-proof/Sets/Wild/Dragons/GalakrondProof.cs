@@ -10,6 +10,7 @@ internal static class GalakrondProof
     {
         InvokeWithoutGalakrondIsNoOp();
         InvokeUpgradesAcrossHandAndDeck();
+        ReplacingGalakrondChangesInvoke();
         AllFiveGalakrondsAndHeroPowers();
         KronxDrawAndDevastations();
         DraconicLackeyDiscoversDragon();
@@ -53,6 +54,32 @@ internal static class GalakrondProof
         DragonsProof.Check(p[GameTag.INVOKE_COUNTER] == 4 && tier3.Card.Id == "DRG_600t3",
             "4th Invoke upgrades Galakrond to Azeroth's End");
         DragonsProof.VerifyCloneAndSnapshot(game, "GalakrondUpgradeChain");
+    }
+
+    private static void ReplacingGalakrondChangesInvoke()
+    {
+        DragonsProof.Case("DRG_650", CardClass.WARRIOR, (game, p, warrior) =>
+        {
+            DragonsProof.Play(game, warrior);
+            DragonsProof.Play(game, DragonsProof.AddToHand(p, "DRG_021"));
+            int oldProxy = p[GameTag.PROXY_GALAKROND];
+            DragonsProof.Check(oldProxy > 0 && game.IdEntityDic[oldProxy].Card.Id == "DRG_650", "Warrior proxy active");
+            Core2026Proof.End(game);
+            Core2026Proof.End(game);
+            var warlock = DragonsProof.AddToHand(p, "DRG_600");
+            DragonsProof.Play(game, warlock);
+            DragonsProof.Check(p[GameTag.MAIN_GALAKROND] == warlock.Id && p[GameTag.PROXY_GALAKROND] == 0,
+                "Replacing Galakrond retires the previous Invoke proxy");
+            DragonsProof.VerifyCloneAndSnapshot(game, "Galakrond replacement before Invoke");
+            int imps = p.BoardZone.Count(m => m.Card.Id == "DRG_238t12t2");
+            int attack = p.Hero.AttackDamage;
+            DragonsProof.Play(game, DragonsProof.AddToHand(p, "DRG_021"));
+            int proxy = p[GameTag.PROXY_GALAKROND];
+            DragonsProof.Check(proxy > 0 && proxy != oldProxy && game.IdEntityDic[proxy].Card.Id == "DRG_600"
+                && p[GameTag.INVOKE_COUNTER] == 2 && p.Hero.AttackDamage == attack
+                && p.BoardZone.Count(m => m.Card.Id == "DRG_238t12t2") == imps + 2,
+                "Invoke keeps the total count but uses the new Warlock proxy and summons two Imps");
+        });
     }
 
     private static void AllFiveGalakrondsAndHeroPowers()

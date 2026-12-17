@@ -91,8 +91,13 @@ namespace SabberStoneCore.Actions
             if (controller == null || hero == null) return;
             bool isGala = IsGalakrondCard(hero.Card);
             controller[GameTag.GALAKROND_IN_PLAY] = isGala ? 1 : 0;
-            if (isGala && controller[GameTag.MAIN_GALAKROND] == 0)
-                controller[GameTag.MAIN_GALAKROND] = hero.Id;
+            if (!isGala || controller[GameTag.MAIN_GALAKROND] == hero.Id) return;
+
+            // A newly played Galakrond takes precedence over the original deck choice.
+            // The next Invoke will reveal a proxy for this hero before its POWER block.
+            controller[GameTag.MAIN_GALAKROND] = hero.Id;
+            if (controller[GameTag.PROXY_GALAKROND] != 0)
+                controller[GameTag.PROXY_GALAKROND] = 0;
         }
 
         internal static IPlayable ResolveMainEntity(Controller controller)
