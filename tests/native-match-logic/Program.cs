@@ -43,6 +43,7 @@ internal static partial class Program
             ["--controller-admission-only"] = ControllerAdmissionControls,
             ["--hero-replacement-only"] = HeroReplaceHistoryProof.Run,
             ["--wild-fx-history-only"] = WildFxHistoryProof.Run,
+            ["--dragons-fx-history-only"] = DragonsFxHistoryProof.Run,
             ["--weapon-equip-history-only"] = WeaponEquipHistoryProof.Run,
             ["--dungeon-run-presentation-only"] = DungeonRunPresentationProof.Run,
         };

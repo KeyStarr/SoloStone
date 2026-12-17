@@ -110,6 +110,7 @@ internal static partial class Program
         if (args.Length == 2 && args[0] == "--classic-mastery-fallback") { ClassicMasteryFallback(args[1]); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Contains("--dragons-fx-only")) { NativeMatch.ClockFreeBot = true; DragonsFxHistory(); return; }
         if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
         {
             // The sweep writes its reports first; any failed candidate then fails the process (skipped ones never do).
@@ -379,6 +380,7 @@ internal static partial class Program
         DeathKnightNativeChecks();
         AchievementToastQueue();
         QuestNativeProof.Run();
+        DragonsFxHistory();
         FairViewHiddenOfferProof.Run();
         DeckDiscoverHandActor();
         ChoiceActorRetirement();
