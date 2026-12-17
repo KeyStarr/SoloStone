@@ -93,6 +93,34 @@ internal static class RunProfileChecks
             Reject(() => profile.StartRun(engine, "MAGE", "HERO_08", 3, 9801), "an unknown chapter cannot be overwritten");
             Check(original.SequenceEqual(File.ReadAllBytes(future)), "the unrecognized slot survives intact");
         }
+        // A clear comes only with the won run counted in Wins, so a slot listing more cleared chapters than won runs (or a
+        // won chapter run missing from its clears) was edited or corrupted: it is refused at load and the file left as it was.
+        var serializer = new XmlSerializer(typeof(LocalProfileData));
+        string ChapterVariant(string source, string name, Action<LocalRunSlot> change)
+        {
+            LocalProfileData data;
+            using (var input = File.OpenRead(source)) data = (LocalProfileData)serializer.Deserialize(input);
+            change(data.Runs.Single(slot => slot.Definition == book.Id));
+            string file = Path.Combine(dir, name + ".xml");
+            using (var output = File.Create(file)) serializer.Serialize(output, data);
+            return file;
+        }
+        void RefusedClears(string file, string what)
+        {
+            byte[] original = File.ReadAllBytes(file);
+            Exception refused = null;
+            try { new LocalProfile(file).Dispose(); }
+            catch (Exception error) when (error is InvalidOperationException || error is IOException || error is InvalidDataException) { refused = error; }
+            bool named = false;
+            for (var error = refused; error != null; error = error.InnerException) named |= error.Message.Contains(book.Id + " " + what);
+            Check(named && original.SequenceEqual(File.ReadAllBytes(file)), "refused at load, file untouched: " + what);
+        }
+        using (var profile = new LocalProfile(ChapterVariant(path, "cleared-with-win", slot => { })))
+            Check(profile.ChapterCleared(book, "first") && profile.RunWins(book).Single().Runs == 1, "a cleared chapter with its won run loads");
+        // The refusal must name the rule: zero won runs would also orphan the earned card back, which is checked later.
+        RefusedClears(ChapterVariant(path, "cleared-without-wins", slot => slot.Wins.ForEach(w => { w.Runs = 0; w.DebugRuns = 0; })),
+            "cleared chapters without won runs");
+        RefusedClears(ChapterVariant(path, "two-cleared-one-win", slot => slot.ClearedChapters.Add("second")), "cleared chapters without won runs");
         // V23 is the first version that stores chapters: a V22 reader would drop them. Simulate the V22 envelope around the
         // fields, then reopen with the book off: the upgrade keeps them and backs the V22 bytes up exactly.
         Check(LocalProfile.SaveVersion == 23 && LocalProfile.IsSupportedVersion(22), "chapter saves are V23 and V22 saves still load");
@@ -151,6 +179,11 @@ internal static class RunProfileChecks
             Check(profile.ChapterCleared(book, "second") && profile.RunWins(book).Single().Runs == 2,
                 "the second chapter completes through the same run engine");
         }
+        using (var profile = new LocalProfile(path))
+            Check(profile.ChapterCleared(book, "first") && profile.ChapterCleared(book, "second") && profile.RunOf(book).Status == RunStatus.Won,
+                "both clears and the won chapter run load back");
+        RefusedClears(ChapterVariant(path, "won-chapter-not-cleared", slot => slot.ClearedChapters.Remove("second")),
+            "won chapter missing from cleared chapters");
     }
 
     private static void ChooserRewards(string dir)
