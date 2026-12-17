@@ -62,12 +62,17 @@ internal static class UldNeutralProof
         });
         UldumProof.Case("ULD_179", (g, p, id) =>
         {
+            var yeti = Summon(p, "CS2_182");
             var guard = Summon(p, "ULD_193");
             int attack = guard.AttackDamage;
             var commander = (Minion)Play(g, p, id);
             Expect(guard.AttackDamage == attack + 2, "taunt buff");
+            Play(g, p, "ULD_143", yeti);
+            Expect(yeti.HasTaunt && yeti.AttackDamage == 10, "new Taunt gains the aura");
+            Play(g, p, "EX1_332", guard);
+            Expect(!guard.HasTaunt && guard.AttackDamage == attack, "lost Taunt loses the aura");
             Kill(g, commander);
-            Expect(guard.AttackDamage == attack, "aura removal");
+            Expect(yeti.AttackDamage == 8, "aura removal");
         });
         UldumProof.Case("ULD_182", (g, p, id) =>
         {

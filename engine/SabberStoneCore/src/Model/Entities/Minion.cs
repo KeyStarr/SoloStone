@@ -208,16 +208,17 @@ namespace SabberStoneCore.Model.Entities
 					AppliedEnchantments[i].Remove();
 				}
 
-			// reset ATK and Health
-			AttackDamage = Card.ATK;
+			// An external SET aura supplies the entire stat, including the printed base.
+			AttackDamage = AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : Card.ATK;
 
 			// #275: the Soldier's scaled Cost resets here, beside the ATK/HEALTH resets and after enchantment
 			// removal, so the ATK, HEALTH and COST tag changes stay contiguous for NativeMatch.AppendHeraldDefinitions.
 			if (Actions.HeraldRules.IsSoldier(Card))
 				ResetCost();
 
-			int cardBaseHealth = Card.Health;
-			if (Damage > 0 && (AuraEffects?.Health ?? 0) != 0)
+			bool healthSet = AuraEffects?.HasSet(GameTag.HEALTH) == true;
+			int cardBaseHealth = healthSet ? 0 : Card.Health;
+			if (healthSet || (Damage > 0 && (AuraEffects?.Health ?? 0) != 0))
 			{
 				// Only removed local Health reduces damage; external aura Health survives Silence.
 				int removedHealth = BaseHealth - AuraEffects.Health - cardBaseHealth;

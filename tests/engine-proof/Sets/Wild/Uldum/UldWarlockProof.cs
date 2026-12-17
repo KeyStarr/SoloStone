@@ -91,7 +91,34 @@ internal static class UldWarlockProof
             Kill(g, (Minion)Play(g, p, id));
             var later = Summon(p, "DAL_614");
             Expect(first.AttackDamage == 4 && later.Health == 4, "persistent Lackeys");
+            later.Damage = 2;
+            End(g);
+            foreach (var game in new[] { g.CloneExact(history: false), g })
+            {
+                var healthy = game.Player1.BoardZone[0];
+                var wounded = game.Player1.BoardZone[1];
+                Play(game, game.Player2, "EX1_332", healthy);
+                Play(game, game.Player2, "EX1_332", wounded);
+                Expect(healthy.IsSilenced && healthy.AttackDamage == 4 && healthy.Health == 4, "silenced Lackey stays 4/4");
+                Expect(wounded.IsSilenced && wounded.AttackDamage == 4 && wounded.BaseHealth == 4 && wounded.Health == 2,
+                    "silenced Lackey keeps damage");
+            }
         });
+        foreach (bool separate in new[] { false, true })
+        {
+            UldumProof.Case("ULD_140", (g, p, id) =>
+            {
+                var quest = (Spell)Play(g, p, id);
+                QuestRules.Advance(quest, quest.QuestTotalProgress);
+                if (separate) Add(p, "CS2_182");
+                p.Opponent.DeckZone.PutOnTop(Entity.FromCard(p.Opponent, Cards.FromId("CATA_489")));
+                Play(g, p, "ULD_229");
+                Expect(g.Process(HeroPowerTask.Any(p)), "Tome draws Arcane Flow after Mischief Maker");
+                var flow = p.HandZone.Where(x => x.Card.Shatter?.ParentId == "CATA_489").ToArray();
+                Expect(flow.Length == (separate ? 2 : 1) && flow.All(x => x.Cost == 0),
+                    "Tome makes both separated halves and the recombined spell free");
+            });
+        }
         UldumProof.Case("ULD_324", (g, p, id) =>
         {
             var victim = Summon(p.Opponent, "CS2_182");

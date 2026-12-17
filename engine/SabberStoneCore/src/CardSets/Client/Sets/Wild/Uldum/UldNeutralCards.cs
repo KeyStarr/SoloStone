@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             CardModule(54147, "ULD_177", new Power { DeathrattleTask = new DrawTask(8) });
             CardModule(54148, "ULD_178", configure: Siamat.Configure);
             CardModule(54153, "ULD_179", new Power { Aura = new Aura(AuraType.BOARD, "ULD_179e") {
-                Condition = SelfCondition.HasTaunt
+                Condition = SelfCondition.HasTaunt, Restless = true
             } });
             CardModule(54808, "ULD_179e", new Power { Enchant = new Enchant(Effects.Attack_N(2)) });
             CardModule(54256, "ULD_182", new Power { Trigger = new Trigger(TriggerType.TURN_END) {

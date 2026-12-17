@@ -94,8 +94,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             });
 
             Quest(53739, "ULD_140", 20, TriggerType.DRAW);
-            Register(53740, "ULD_140p", new Power { PowerTask = ComplexTask.Create(
-                new DrawTask(toStack: true), new AddEnchantmentTask("ULD_140e", EntityType.STACK)) });
+            Register(53740, "ULD_140p", new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
+            {
+                // Apply the price to the drawn card before Shatter replaces it in hand.
+                using var entry = c.HandZone.DeferCardStateEntry();
+                var drawn = Generic.Draw(c);
+                if (drawn?.Zone == c.HandZone)
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("ULD_140e"), (IPlayable)s, drawn);
+            }) });
             Register(54432, "ULD_140e", new Power { Enchant = new Enchant(Effects.SetCost(0)) });
 
             Quest(54391, "ULD_711", 5, TriggerType.AFTER_ATTACK, who: TriggerSource.HERO, suffix: "p3", progressEffectFirst: true);
