@@ -44,6 +44,10 @@ public sealed partial class LocalProfile
     private LocalRunSlot VisibleSlot(RunDefinition definition) => definition?.Enabled == true
         ? data.Runs?.FirstOrDefault(s => s.Definition == definition.Id) : null;
 
+    // Run feats follow the shipped definition of their mode (LocalProfileAchievements.cs): paused, or not shipped, hides them.
+    static partial void QueryRunModePaused(string mode, ref bool paused) =>
+        paused = RunCatalog.All.FirstOrDefault(d => d.Id == mode)?.Enabled != true;
+
     internal bool ChapterCleared(RunDefinition definition, string id) =>
         VisibleSlot(definition)?.ClearedChapters.Contains(id) == true;
 

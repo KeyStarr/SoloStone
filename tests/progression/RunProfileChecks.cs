@@ -25,7 +25,7 @@ internal static class RunProfileChecks
         string.Join(",", s.ChosenBuckets),
         s.Offer == null ? "-" : s.Offer.Kind + ":" + string.Join(";", s.Offer.Options.Select(o => o.BucketId + "/" + o.Title + "=" + string.Join(",", o.Cards))), s.RunEndSeen);
 
-    private static RunDefinition Paused(RunDefinition definition)
+    internal static RunDefinition Paused(RunDefinition definition)
     {
         using var resource = typeof(RunCatalog).Assembly.GetManifestResourceStream(definition.ResourceName);
         var json = System.Text.Json.Nodes.JsonNode.Parse(resource);

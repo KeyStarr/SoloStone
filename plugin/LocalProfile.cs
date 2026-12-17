@@ -843,8 +843,8 @@ public sealed partial class LocalProfile : IDisposable
     public LocalAchievementState Achievements => Copy(data.Achievements);
     internal LocalProfileData FeatsSnapshot() => Snapshot();
     public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
-        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id
-        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
+        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
