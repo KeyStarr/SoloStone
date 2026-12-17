@@ -386,22 +386,22 @@ public sealed partial class LocalProfile
     // a save that cashed in before the receipts carried one keeps working through the single per-format marker.
     private static List<int> SeasonResets(LocalProfileData profile, string format)
     {
-        var resets = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount != 0)
+        var resets = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount > 0)
             .Select(receipt => receipt.ResetMatchCount).ToList();
         if (resets.Count != 0) return resets;
         int single = format == ClassicFormat ? profile.ClassicSeasonResetMatch : format == WildFormat ? profile.WildSeasonResetMatch : profile.StandardSeasonResetMatch;
         return single != 0 ? new List<int> { single } : new List<int>();
     }
 
-    // Receipt history is immutable and append-only: reset points grow strictly, each within its format's ranked ledger.
+    // Receipt history is immutable and append-only: every cash-in happened above Bronze 10, so each receipt carries a
+    // reset point (>= 1 ranked match) that grows strictly, each within its format's ranked ledger.
     private static void ValidateSeasonCashIns(LocalProfileData profile)
     {
         foreach (var format in new[] { StandardFormat, ClassicFormat, WildFormat })
         {
-            var resets = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount != 0)
-                .Select(receipt => receipt.ResetMatchCount).ToList();
-            if (resets.Zip(resets.Skip(1), (first, second) => first >= second).Any(outOfOrder => outOfOrder)
-                || resets.Any(reset => reset < 0 || reset > RankedMatches(profile, format).Count))
+            var receipts = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format).ToList();
+            if (receipts.Any(receipt => receipt.ResetMatchCount <= 0 || receipt.ResetMatchCount > RankedMatches(profile, format).Count)
+                || receipts.Zip(receipts.Skip(1), (first, second) => first.ResetMatchCount >= second.ResetMatchCount).Any(outOfOrder => outOfOrder))
                 throw new InvalidOperationException("Invalid season cash-in history.");
         }
     }

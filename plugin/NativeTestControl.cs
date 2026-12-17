@@ -455,15 +455,14 @@ internal sealed partial class NativeTestControl
         var list = new JsonList();
         foreach (string format in formats)
         {
-            var chest = LadderRules.SeasonCashInReward(profile.LadderStars(format),
-                profile.LadderStars(format) >= LadderRules.LegendIndex);
+            var (chest, packType) = profile.SeasonCashInPreview(format);
             list.Add(new JsonNode {
                 { "format", format }, { "season", profile.LadderSeason(format) },
                 { "stars", profile.LadderStars(format) }, { "rank", profile.LadderRank(format) },
                 { "canCashIn", profile.CanCashInRank(format) },
                 { "chest", chest == null ? null : new JsonNode {
                     { "tier", chest.Tier }, { "packs", chest.Packs },
-                    { "packType", LocalProfile.SeasonChestPackType(format) },
+                    { "packType", packType },
                     { "gold", chest.Gold }, { "dust", chest.Dust } } }
             });
         }

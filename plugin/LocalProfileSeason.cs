@@ -49,14 +49,25 @@ public sealed partial class LocalProfile
         : format == WildFormat && FairPackRules.IsKnown(FairPackRules.Wild) ? FairPackRules.Wild
         : FairPackRules.NewestSet;
 
+    // The one shared chest computation for the confirm popup, the test-control status and the cash-in itself, so the
+    // popup and the receipt can never diverge. The chest is null at Bronze 10.
+    public (LadderRules.SeasonChest Chest, string PackType) SeasonCashInPreview(string format = StandardFormat)
+    {
+        var before = FormatLadder(data, format);
+        return (LadderRules.SeasonCashInReward(before.StarIndex, before.LegendReached), SeasonChestPackType(format));
+    }
+
+    // The exact reason this save cannot cash in now, or null when it can; the native confirm shows it instead of
+    // letting CashInRank throw.
+    public string CashInBlockReason(string format = StandardFormat) => CashInBlock(data, format);
+
     public LocalSeasonCashIn CashInRank(string format = StandardFormat)
     {
         string blocked = CashInBlock(data, format);
         if (blocked != null) throw new InvalidOperationException(blocked);
+        var (chest, packType) = SeasonCashInPreview(format);
         var before = FormatLadder(data, format);
-        var chest = LadderRules.SeasonCashInReward(before.StarIndex, before.LegendReached)
-            ?? throw new InvalidOperationException("Climb above Bronze 10 to cash in.");
-        string packType = SeasonChestPackType(format);
+        if (chest == null) throw new InvalidOperationException("Climb above Bronze 10 to cash in.");
         var next = Snapshot();
         var state = format == ClassicFormat ? next.ClassicLadderState : format == WildFormat ? next.WildLadderState : next.LadderState;
         int season = SeasonOf(next, format) + 1;

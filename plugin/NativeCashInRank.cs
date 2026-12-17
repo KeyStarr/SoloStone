@@ -17,8 +17,6 @@ internal static class NativeCashInRank
     private const string PopupId = "LOCAL_SOLOSTONE_CASH_IN_RANK";
     private const string ConfirmLabel = "CASH IN", CancelLabel = "CANCEL";
     private const string ConfirmId = "cashin.confirm", CancelId = "cashin.cancel";
-    private const string BronzeHeader = "Cash in Rank";
-    private const string BronzeBody = "Climb above Bronze 10 first, then return here to claim your end-of-season chest and start a fresh season.";
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
 
@@ -52,11 +50,14 @@ internal static class NativeCashInRank
             var profile = NativeUIProbe.RewardProfile;
             if (profile == null) return;
             string format = ActiveFormat(profile);
-            if (profile.LadderStars(format) <= 0)
+            // Fail closed: show the exact block reason (pending match, Bronze 10, unsettled ladder) instead of
+            // letting the cash-in throw.
+            string blocked = profile.CashInBlockReason(format);
+            if (blocked != null)
             {
                 DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                    m_id = PopupId + "_BRONZE", m_headerText = LocalUiText.Get(OptionsId, BronzeHeader),
-                    m_text = LocalUiText.Get("cashin.bronze-body", BronzeBody),
+                    m_id = PopupId + "_BLOCKED", m_headerText = LocalUiText.Get(OptionsId, OptionsLabel),
+                    m_text = LocalUiText.Get("cashin.blocked-body", blocked),
                     m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                     m_okText = LocalUiText.Get("cashin.ok", "OK"), m_keyboardEscIsCancel = true
                 });
@@ -64,8 +65,7 @@ internal static class NativeCashInRank
             }
             int season = profile.LadderSeason(format);
             string rank = profile.LadderRank(format);
-            var chest = LadderRules.SeasonCashInReward(profile.LadderStars(format), profile.LadderStars(format) >= LadderRules.LegendIndex);
-            string packType = LocalProfile.SeasonChestPackType(format);
+            var (chest, packType) = profile.SeasonCashInPreview(format);
             string body = "Season " + season + " — " + rank + "\n\n" + ChestText(chest, packType)
                 + "\n\nYour " + format + " rank resets to Bronze 10 and Season " + (season + 1) + " starts.";
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {

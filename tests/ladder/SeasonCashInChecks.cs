@@ -110,6 +110,7 @@ internal static class SeasonCashInChecks
                 "the loader replays ranked matches across the season reset marker");
 
             // A mid-table cash-in pays its own chest and bumps the season again.
+            var floors3 = Read(path).LadderState.FloorsRewarded.ToArray();
             while (p.Ladder.StarIndex < 13) PlayWin(p, 60);
             var mid = p.CashInRank();
             var chest = LadderRules.SeasonCashInReward(mid.Stars);
@@ -118,6 +119,20 @@ internal static class SeasonCashInChecks
                 "mid-rank cash-in pays its own chest and bumps to season 3");
             Check(p.LadderStars() == 0 && p.CanCashInRank(LocalProfile.ClassicFormat) == p.LadderStars() > 0,
                 "reset again to Bronze 10");
+            Check(Read(path).LadderState.FloorsRewarded.SequenceEqual(floors3), "first-time rank milestones survive the mid-table season 3 cash-in");
+        }
+
+        // Reload after the season 3 cash-in and play: the loader replays across two season reset boundaries in one pass.
+        using (var p = new LocalProfile(path))
+        {
+            Check(p.LadderSeason() == 3 && p.LadderStars() == 0 && p.LastSeasonCashIn().Season == 3,
+                "restart keeps the second cash-in's season, reset rank and receipt");
+            PlayWin(p, 61);
+        }
+        using (var p = new LocalProfile(path))
+        {
+            Check(p.History.Last().Ladder.StarsBefore == 0 && p.LadderSeason() == 3 && p.Ladder.StarIndex > 0,
+                "the loader replays ranked matches across both season reset boundaries in one pass");
         }
 
         // Multi-format isolation: cashing in one format pays and resets only that format's ladder and season.
@@ -160,6 +175,45 @@ internal static class SeasonCashInChecks
                 "reset Classic ladder is fresh and Wild is untouched");
             Check(!p.CanCashInRank(LocalProfile.ClassicFormat) && !p.CanCashInRank(LocalProfile.WildFormat),
                 "no cash-in without a climbed ladder in the other formats");
+        }
+
+        // Wild cash-in: the chest follows the Wild pool when it is loaded (else the newest set), and the season,
+        // the reset marker and the ladder reset stay per-format.
+        string wildPath = Path.Combine(root, "season-cash-in-wild.xml");
+        using (var p = new LocalProfile(wildPath))
+        {
+            p.SetGrindTier(GrindTiers.Relaxed6xId);
+            PlayWin(p, 80);
+            var saved = Read(wildPath);
+            // Relabel the settled Standard ledger as Wild: same receipt chain, Wild state from the last receipt.
+            saved.Matches.Single().Mode = CasualRules.WildRanked;
+            var after = saved.Matches.Single().Ladder;
+            saved.WildLadderState = new LocalLadderState {
+                StarIndex = after.StarsAfter, BestStarIndex = after.BestAfter, Multiplier = after.MultiplierAfter,
+                StreakWins = after.StreakAfter, PlacementGames = after.PlacementAfter, HiddenRating = after.RatingAfter,
+                LegendReached = after.LegendReached, FloorsRewarded = new List<string>()
+            };
+            saved.WildLadderRuleVersion = LadderRules.RuleVersion;
+            saved.LadderState = FreshState();
+            Write(wildPath, saved);
+        }
+        using (var p = new LocalProfile(wildPath))
+        {
+            Check(p.LadderStars(LocalProfile.WildFormat) > 0 && p.LadderStars() == 0
+                && p.LadderSeason(LocalProfile.WildFormat) == 1,
+                "a settled Wild ladder beside a fresh Standard ladder");
+            var receipt = p.CashInRank(LocalProfile.WildFormat);
+            var expectedPack = LocalProfile.SeasonChestPackType(LocalProfile.WildFormat);
+            var wildSaved = Read(wildPath);
+            Check(receipt.Format == LocalProfile.WildFormat && receipt.PackType == expectedPack
+                && (expectedPack == FairPackRules.Wild || expectedPack == FairPackRules.NewestSet)
+                && p.LadderSeason(LocalProfile.WildFormat) == 2 && p.LadderStars(LocalProfile.WildFormat) == 0
+                && wildSaved.WildSeason == 2 && wildSaved.WildSeasonResetMatch == receipt.ResetMatchCount
+                && wildSaved.WildSeasonResetMatch > 0,
+                "Wild cash-in bumps only the Wild season, pays the Wild or fallback pack, and stores its reset marker");
+            Check(!p.CanCashInRank(LocalProfile.WildFormat) && p.LadderSeason() == 1
+                && SameLadder(p.WildLadder, LadderRules.Fresh()) && SameLadder(p.Ladder, LadderRules.Fresh()),
+                "reset Wild ladder cannot cash in again and Standard is untouched");
         }
 
         Console.WriteLine("PASS season cash-in: chest grants, atomic reset to Bronze 10, receipts, refusals, per-format isolation, old saves");
