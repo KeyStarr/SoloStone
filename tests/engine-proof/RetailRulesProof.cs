@@ -1,0 +1,71 @@
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model.Entities;
+using static Core2026Proof;
+
+internal static class RetailRulesProof
+{
+    private static readonly string[] Heads = Enumerable.Range(1, 4).Select(i => "CATA_432t" + i).ToArray();
+
+    // Retail (Colossal + Knife Juggler clip): a played Colossal body summons its appendages first, and every
+    // summon — appendage or body — fires the board's summon triggers once, so the Juggler deals five knives in
+    // appendage-before-body order and only then does the play block complete.
+    [GroupProof("retail-rules-proof")]
+    internal static void Run()
+    {
+        foreach (int seed in Enumerable.Range(1, 3))
+        {
+            var g = HeraldProof.New(CardClass.PALADIN, seed); var p = g.Player1;
+            var juggler = Summon(p, "NEW1_019");
+            p.Opponent.Hero[GameTag.HEALTH] = 1000;
+            var order = new List<string>();
+            int knivesAtBody = -1;
+            g.TriggerManager.AfterSummonTrigger += entity => {
+                order.Add(entity.Card.Id);
+                if (entity.Card.Id == "CATA_432") knivesAtBody = p.Opponent.Hero.Damage;
+            };
+            var body = (Minion)Play(g, p, "CATA_432");
+            Core2026Proof.Check(order.SequenceEqual(Heads.Append("CATA_432")), "appendage AFTER_SUMMON fires before the body summon");
+            Core2026Proof.Check(knivesAtBody == 4, "all four appendage knives land before the body summon fires");
+            Core2026Proof.Check(p.Opponent.Hero.Damage == 5, "five knives for four appendages and the body, got " + p.Opponent.Hero.Damage);
+            Core2026Proof.Check(ColossalRules.AppendagesOf(body).Count() == 4
+                && ColossalRules.AppendagesOf(body).All(h => ColossalRules.BodyOf(h) == body),
+                "appendage links intact");
+            Core2026Proof.Check(p.BoardZone.Contains(juggler), "juggler survives the sequence");
+        }
+        Console.WriteLine("PASS retail-rules: Colossal appendage-before-body Knife Juggler order");
+        CorpseRepeatHit();
+    }
+
+    // Retail (Tyrande + Eternal Firebolt clip): the granted repeat still resolves on the victim the first
+    // cast killed — the corpse takes the hit, Lifesteal heals and damage listeners fire — while the corpse
+    // is not re-killed: exactly one Deathrattle draw, and an Overkill spell's repeat hit fires none.
+    private static void CorpseRepeatHit()
+    {
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var g = HeraldProof.New(CardClass.WARRIOR, seed); var p = g.Player1;
+            p.Opponent.Hero[GameTag.HEALTH] = 1000;
+            Play(g, p, "EDR_464"); // Tyrande grants three repeat charges
+            var frothing = Summon(p, "EX1_604"); // damage listener: +1 Attack per minion damage event
+            var victim = Summon(p, "EX1_096"); // Loot Hoarder: its Deathrattle draws exactly once
+            var fireball = Add(p, "CS2_029"); fireball.HasLifeSteal = true;
+            p.Hero.Damage = 20;
+            int hand = p.HandZone.Count;
+            PlayEntity(g, p, fireball, victim); // the primary cast kills; the granted repeat fires at the corpse
+            Core2026Proof.Check(victim.Zone.Type == Zone.GRAVEYARD && victim.Damage == 12,
+                "repeat hit resolves on the dead target, 12 damage registered on the corpse");
+            Core2026Proof.Check(p.Hero.Damage == 8, "Lifesteal heals for the kill and for the repeat corpse hit");
+            Core2026Proof.Check(frothing.AttackDamage == frothing.Card.ATK + 2, "damage listeners fire for the kill and the corpse hit");
+            Core2026Proof.Check(p.HandZone.Count == hand, "exactly one Deathrattle draw; the corpse is not re-killed");
+            var victim2 = Summon(p, "EX1_096");
+            Play(g, p, "TRL_347", victim2); // Baited Arrow: an Overkill spell whose primary cast legitimately overkills
+            Core2026Proof.Check(victim2.Zone.Type == Zone.GRAVEYARD && victim2.Damage == 6,
+                "repeat Overkill spell hit still resolves on the corpse");
+            Core2026Proof.Check(p.BoardZone.Count(m => m.Card.Id == "TRL_347t") == 1,
+                "primary Overkill summons once; the repeat hit on the already-dead corpse fires none");
+        }
+        Console.WriteLine("PASS retail-rules: repeat corpse hit resolves without Overkill or a second Deathrattle");
+    }
+}

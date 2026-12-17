@@ -359,8 +359,20 @@ namespace SabberStoneCore.Model.Entities
             if (!outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
+			// Retail (Tyrande/Eternal Firebolt clip): a granted repeat fires at the victim the earlier cast
+			// killed, and that second hit still registers on the corpse in the graveyard. The allowance is
+			// strictly the active repeat cast (never the initial cast, whose Origin is already set), strictly
+			// the witnessed victim of this repeat — the target that died during the earlier cast — so every
+			// other off-board minion, and every other corpse, stays undamageable.
+			bool corpseHit = false;
 			if (minion != null && (minion.Zone.Type != Enums.Zone.PLAY || minion.Untouchable))
-				return 0;
+			{
+				corpseHit = minion.Zone.Type == Enums.Zone.GRAVEYARD
+					&& source is Spell repeatSpell && repeatSpell[Actions.RepeatRules.Origin] != 0
+					&& Actions.RepeatRules.IsRepeating(repeatSpell)
+					&& minion[Actions.RepeatRules.TargetWitness] == repeatSpell.Id;
+				if (!corpseHit) return 0;
+			}
 
 			using var damageHistory = _history ? game.PowerHistory.EffectSource(source, this) : null;
             using var visual = _history && !combat ? game.PowerHistory.Visual(game,
@@ -508,8 +520,8 @@ namespace SabberStoneCore.Model.Entities
 			game.TriggerManager.OnDamageTrigger(this);
 			game.TriggerManager.OnDealDamageTrigger(source);
 
-			// Check if the source is Overkill
-			if (source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
+			// Check if the source is Overkill; a corpse hit is not a fresh death and fires none.
+			if (!corpseHit && source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
 			{
 				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Overkill is triggered.");
 
