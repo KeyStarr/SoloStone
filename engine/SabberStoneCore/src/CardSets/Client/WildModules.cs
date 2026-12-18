@@ -1,8 +1,19 @@
 using System;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.CardSets.Client
 {
+    /// <summary>
+    /// Hooks the engine rules consult for Wild card effects, so core files never have to name a Wild set class.
+    /// Entries are set once from <see cref="WildModules.Apply"/>.
+    /// </summary>
+    internal static class WildEffectHooks
+    {
+        /// <summary>True while the controller's spells hit Poisonous (Professor Slate, SCH_539).</summary>
+        internal static Func<Controller, bool> PoisonousSpells;
+    }
+
     /// <summary>
     /// Wild cards scripted for content outside the Standard metas, such as Dungeon Run loot. They register as effect modules
     /// only: unlike <see cref="StandardCardAttribute"/> cards they are not recorded in <see cref="StandardSets"/>, so they stay
@@ -18,6 +29,9 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.WildDemonHunterCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.WildModernIconsCards.Apply(register);
+            Sets.Wild.ScholomanceDruidShaman.Apply(register);
+            Sets.Wild.ScholomanceHunterWarrior.Apply(register);
+            WildEffectHooks.PoisonousSpells = Sets.Wild.ScholomanceHunterWarrior.HasPoisonousSpells;
         }
     }
 }
