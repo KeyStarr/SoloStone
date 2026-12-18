@@ -67,6 +67,9 @@ namespace SabberStoneCore.Actions
         internal static bool PreventsHeroDamage(Hero hero) =>
             hero?.AppliedEnchantments?.Any(e => e.Card[PreventHeroDamage] != 0) == true;
 
+        // The prevention rides on the enchantment actor itself (no Enchant effects), so headless games must keep it.
+        internal static bool RetainActor(Card card) => card[PreventHeroDamage] != 0;
+
         // Bolf redirects the remaining hit in PREDAMAGE. Leave its amount intact, regardless of the minions' play order.
         // Otherwise Animated Armor caps the whole hit, including the portion absorbed by Armor.
         internal static int CapHeroDamage(Hero target, int damage)

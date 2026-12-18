@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Config;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
@@ -27,6 +28,9 @@ internal static class WildFxHistoryProof
             ("Prime shuffle effects", PrimeShuffles),
             ("Bladestorm wave damage metadata", BladestormDamage),
             ("Lurker stream damage order", LurkerStream),
+            ("Unstable Felbolt distinct targets", FelboltTargets),
+            ("Unstable Felbolt flushed header", FelboltFlushedHeader),
+            ("Subsequent TARGET is not a header", SubsequentTargetRange),
             ("Keli'dan conditional targeting", KelidanConditional) })
         {
             try { proof.Run(); Console.WriteLine("PASS " + proof.Name); }
@@ -353,6 +357,73 @@ internal static class WildFxHistoryProof
         }
         Check(low.Zone.Type == Zone.GRAVEYARD && high.Health == 3,
             "Bladestorm emits damage metadata per wave and stops on first death");
+    }
+
+    // Unstable Felbolt's play header aims at the enemy; the damage batch adds the random friendly. The
+    // header coalesces into the batch range, so each distinct target is published exactly once.
+    private static void FelboltTargets()
+    {
+        var game = Fixture();
+        var enemy = Summon(game.Player2, "CS2_182");
+        var friendlies = new[] { Summon(game.Player1, "CS2_182"), Summon(game.Player1, "CS2_182") };
+        var source = Entity.FromCard(game.Player1, Cards.FromId("BT_199"), zone: game.Player1.HandZone);
+        Check(game.Process(PlayCardTask.Any(game.Player1, source, enemy)), "play Felbolt");
+        var friendly = friendlies.Single(m => m.Damage == 3);
+        TargetsBeforeEffects(game, source.Id, enemy.Id, friendly.Id);
+        var power = Power(game, source.Id);
+        var range = power.OfType<PowerHistoryMetaData>().Single(m => m.Type == MetaDataType.TARGET);
+        Check(game.PowerHistory.Last.Contains(range) && game.PowerHistory.RandomDrawsBefore(range) == 1,
+            "coalesced TARGET in both histories carries the friendly selection draw");
+        Check(power.OfType<PowerHistoryMetaData>().Where(m => m.Type == MetaDataType.DAMAGE)
+            .Select(m => m.Info.Single()).SequenceEqual(new[] { enemy.Id, friendly.Id }),
+            "one DAMAGE metadata per distinct victim in batch order");
+        Check(enemy.Damage == 3 && friendlies.Single(m => m != friendly).Damage == 0, "Felbolt only hits the chosen minions");
+    }
+
+    private static void FelboltFlushedHeader()
+    {
+        var game = Fixture();
+        var enemy = Summon(game.Player2, "CS2_182");
+        var friendlies = new[] { Summon(game.Player1, "CS2_182"), Summon(game.Player1, "CS2_182") };
+        var source = Entity.FromCard(game.Player1, Cards.FromId("BT_199"), zone: game.Player1.HandZone);
+        var history = game.PowerHistory;
+        PowerHistoryMetaData flushed = null;
+        game.RandomHappenedEvent += (_, _) => {
+            flushed = history.Last.OfType<PowerHistoryMetaData>().Single(m => m.Type == MetaDataType.TARGET && m.Data == source.Id);
+            history.Last.Clear();
+        };
+
+        Check(game.Process(PlayCardTask.Any(game.Player1, source, enemy)), "play Felbolt across a flush");
+        var friendly = friendlies.Single(m => m.Damage == 3);
+        var ranges = Power(game, source.Id).OfType<PowerHistoryMetaData>().Where(m => m.Type == MetaDataType.TARGET).ToArray();
+        Check(ranges.Length == 2 && ranges[0] == flushed && flushed.Info.SequenceEqual(new[] { enemy.Id }),
+            "Full preserves the flushed header before the new batch TARGET");
+        var batch = ranges[1];
+        Check(history.Last.OfType<PowerHistoryMetaData>().Where(m => m.Type == MetaDataType.TARGET).SequenceEqual(new[] { batch })
+            && batch.Info.SequenceEqual(new[] { enemy.Id, friendly.Id }) && history.RandomDrawsBefore(batch) == 1,
+            "the new packet contains the batch range and its random draw");
+    }
+
+    private static void SubsequentTargetRange()
+    {
+        var game = Fixture();
+        var first = Summon(game.Player2, "CS2_182");
+        var second = Summon(game.Player2, "CS2_182");
+        var third = Summon(game.Player1, "CS2_182");
+        var source = Entity.FromCard(game.Player1, Cards.FromId("BT_199"), zone: game.Player1.HandZone);
+        var history = game.PowerHistory;
+        var header = new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = source.Id, Info = new List<int> { first.Id } };
+        var secondRange = new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = source.Id, Info = new List<int> { second.Id } };
+        history.Add(new PowerHistoryBlockStart { BlockType = BlockType.POWER, Source = source.Id, Target = first.Id });
+        history.Add(header);
+        history.Add(secondRange);
+        new EffectContext(game, game.Player1.Id, source.Id).DamageBatch(new[] { second.Id, third.Id }, 3, spellDamage: true);
+        history.Add(PowerHistoryBuilder.BlockEnd());
+
+        var ranges = Power(game, source.Id).OfType<PowerHistoryMetaData>().Where(m => m.Type == MetaDataType.TARGET).ToArray();
+        Check(ranges.Length == 3 && ranges[0] == header && ranges[1] == secondRange
+            && secondRange.Info.SequenceEqual(new[] { second.Id }) && ranges[2].Info.SequenceEqual(new[] { second.Id, third.Id }),
+            "a later single-target range stays separate from batch TARGET");
     }
 
     private static void KelidanConditional()

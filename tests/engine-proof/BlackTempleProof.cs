@@ -97,11 +97,12 @@ internal static class BlackTempleProof
     internal static void Check(bool condition, string message) =>
         Core2026Proof.Check(condition, "BlackTemple: " + message);
 
-    internal static Game NewGame(CardClass heroClass, int seed = 31, List<Card> deck = null, List<Card> opponentDeck = null)
+    internal static Game NewGame(CardClass heroClass, int seed = 31, List<Card> deck = null, List<Card> opponentDeck = null,
+        bool history = true)
     {
         var game = new Game(new GameConfig {
             RandomSeed = seed, StartPlayer = 1, Shuffle = false, SkipMulligan = true,
-            Logging = false, History = true, FormatType = FormatType.FT_WILD,
+            Logging = false, History = history, FormatType = FormatType.FT_WILD,
             PoolFormat = GenerationFormat.Wild,
             Player1HeroClass = heroClass, Player2HeroClass = CardClass.MAGE,
             Player1Deck = deck ?? Deck("CS2_182"),

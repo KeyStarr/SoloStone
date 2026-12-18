@@ -27,6 +27,7 @@ internal static class BtWarlockProof
     internal static void Run()
     {
         WarlockCases();
+        UnstableFelboltRepeatsPastDeadTarget();
         HandOfGuldanDrawsWhenDiscardedByMatron();
         NightshadeMatronDiscardsHighestCost();
         DarkPortalDiscountsAtEightCardsInHand();
@@ -103,6 +104,27 @@ internal static class BtWarlockProof
             Check(p.HandZone.All(c => c.AppliedEnchantments?.Any(e => e.Card.Id == "BT_306e") == true),
                 "every Demon carries the +2/+2");
         });
+    }
+
+    // A repeated cast (a repeat supplier active) whose first hit kills the enemy target must not touch the
+    // departed target again; the independent random friendly hit still resolves on every pass.
+    private static void UnstableFelboltRepeatsPastDeadTarget()
+    {
+        var game = NewGame(CardClass.WARLOCK, 67);
+        var p = game.Player1;
+        var spell = AddToHand(p, "BT_199");
+        var enemy = Core2026Proof.Summon(game.Player2, "CS2_182");
+        enemy.BaseHealth = 3;
+        var friendly = Core2026Proof.Summon(p, "CS2_182");
+        friendly.Health = 30;
+        spell[RepeatRules.Remaining] = 1;
+        foreach (var next in new[] { game, game.CloneExact(history: true), Game.LoadSnapshot(game.SaveSnapshot()) })
+        {
+            var owner = next.Player1;
+            Play(next, next.IdEntityDic[spell.Id], (ICharacter)next.IdEntityDic[enemy.Id]);
+            Check(next.IdEntityDic[enemy.Id].Zone.Type == Zone.GRAVEYARD, "the first Felbolt hit kills the 3-Health target");
+            Check(((Minion)next.IdEntityDic[friendly.Id]).Damage == 6, "the repeat keeps hitting the only friendly minion");
+        }
     }
 
     // Hand of Gul'dan draws when discarded: the Matron's Battlecry throws it away and the discard

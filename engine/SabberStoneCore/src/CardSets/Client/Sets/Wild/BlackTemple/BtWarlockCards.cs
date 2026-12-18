@@ -43,14 +43,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_ENEMY_TARGET, 0 }
                 });
                 card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                    var targets = new List<int> { t.Id };
+                    // A repeated cast loses a target the first hit killed; the random friendly hit resolves anyway.
+                    var targets = new List<int>();
+                    if (t != null) targets.Add(t.Id);
                     var friends = c.BoardZone.Interactable.ToArray();
                     if (friends.Length > 0)
                     {
                         targets.Add(friends.Length == 1 ? friends[0].Id : friends[g.Random.Next(friends.Length)].Id);
                         if (friends.Length > 1) g.OnRandomHappened(true);
                     }
-                    new EffectContext(g, c.Id, s.Id, stack: stack).DamageBatch(targets, 3, spellDamage: true);
+                    if (targets.Count > 0)
+                        new EffectContext(g, c.Id, s.Id, stack: stack).DamageBatch(targets, 3, spellDamage: true);
                 }) };
             });
 

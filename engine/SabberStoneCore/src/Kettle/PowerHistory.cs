@@ -373,6 +373,8 @@ namespace SabberStoneCore.Kettle
             internal readonly List<int> BurnedCards = new List<int>();
             internal bool HasEffects;
             internal bool Appendages;
+            // Only the initial single-target POWER header can join a later target batch.
+            internal PowerHistoryMetaData HeaderTarget;
             // A META_DATA TARGET was published in this block (Targets drops ids as their hits land).
             internal bool Targeted;
             // A targeted DAMAGE landed in this block: the play spell's aim, which a following heal does not repeat.
@@ -390,7 +392,7 @@ namespace SabberStoneCore.Kettle
         internal void TargetHeader(IEntity source, IPlayable target)
         {
             if (target != null && (source is Spell || source is HeroPower || source is BoardObject || HasPlayAncestor(source.Id)))
-                TargetRange(new[] { target.Id });
+                TargetRange(new[] { target.Id }, isHeader: true);
         }
 
         // TRIGGER headers describe the event, not effect targets. Random/explicit task selections authorize
@@ -423,14 +425,32 @@ namespace SabberStoneCore.Kettle
             else TargetRange(characters.Select(p => p.Id));
         }
 
-        internal void TargetRange(IEnumerable<int> targets, bool resolved = false)
+        internal void TargetRange(IEnumerable<int> targets, bool resolved = false, bool isHeader = false)
         {
             if (!_enabled || !(CurrentBlock?.BlockType == BlockType.POWER || resolved && CurrentBlock?.BlockType == BlockType.TRIGGER)) return;
             var ids = targets.ToList();
             if (ids.Count == 0) return;
             var frame = _blocks.Peek();
             if (!frame.HasEffects && ids.All(id => frame.Targets.Contains(id))) return;
-            Add(new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = frame.Start.Source, Info = ids });
+            // Replace an unsent header only while both histories still contain it. Add stamps any random draw
+            // used to select the rest of the batch (such as Unstable Felbolt's friendly minion).
+            var header = frame.HeaderTarget;
+            if (!isHeader && !frame.HasEffects && header != null && frame.Targets.Count == 1 && ids.Contains(frame.Targets[0]))
+            {
+                int lastIndex = Last.LastIndexOf(header);
+                int fullIndex = lastIndex >= 0 ? Full.LastIndexOf(header) : -1;
+                if (fullIndex >= 0)
+                {
+                    Full.RemoveAt(fullIndex);
+                    Last.RemoveAt(lastIndex);
+                    frame.Targets.Clear();
+                    frame.HeaderTarget = null;
+                }
+            }
+            var meta = new PowerHistoryMetaData { Type = MetaDataType.TARGET, Data = frame.Start.Source, Info = ids };
+            Add(meta);
+            if (isHeader && frame.Start.BlockType == BlockType.POWER && ids.Count == 1)
+                frame.HeaderTarget = meta;
         }
 
         // Retail publishes no TARGET for a heal that follows a damage target in the same POWER block (Drain Life CS2_061,
@@ -1211,6 +1231,7 @@ namespace SabberStoneCore.Kettle
                 {
                     if (meta.Type == MetaDataType.TARGET)
                     {
+                        frame.HeaderTarget = null;
                         frame.Targets.Clear();
                         frame.Targets.AddRange(meta.Info);
                         frame.HasEffects = false;

@@ -321,23 +321,28 @@ internal static class BtDhPaladinProof
         Check(returned.Cost == 0, "the returned Libram of Wisdom is already discounted to 0");
     }
 
-    // Blur prevents hero damage through the PREDAMAGE window without ever granting Immune.
+    // Blur prevents hero damage through the PREDAMAGE window without ever granting Immune. The prevention
+    // rides on the one-turn enchantment actor, so it must hold with and without presentation history
+    // (AI search and headless simulations run History = false).
     private static void BlurSuppressesWithoutImmune()
     {
-        var game = NewGame(CardClass.DEMONHUNTER, 11);
-        var p = game.Player1;
-        Check(!p.Hero.IsImmune, "hero starts without Immune");
-        Core2026Proof.Play(game, p, "BT_752");
-        Check(!p.Hero.IsImmune, "Blur never grants Immune");
-        int before = p.Hero.Health;
-        var source = Core2026Proof.Summon(game.Player2, "CS2_182");
-        p.Hero.Armor = 3;
-        p.Hero.TakeDamage(source, 2);
-        p.Hero.TakeDamage(source, 5);
-        Check(p.Hero.Health == before && p.Hero.Armor == 3, "Blur blocks both fully and partly absorbed hits");
-        Core2026Proof.End(game);
-        p.Hero.TakeDamage(source, 5);
-        Check(p.Hero.Health == before - 2 && p.Hero.Armor == 0, "Blur expires at turn end");
+        foreach (bool history in new[] { true, false })
+        {
+            var game = NewGame(CardClass.DEMONHUNTER, 11, history: history);
+            var p = game.Player1;
+            Check(!p.Hero.IsImmune, "hero starts without Immune");
+            Core2026Proof.Play(game, p, "BT_752");
+            Check(!p.Hero.IsImmune, "Blur never grants Immune");
+            int before = p.Hero.Health;
+            var source = Core2026Proof.Summon(game.Player2, "CS2_182");
+            p.Hero.Armor = 3;
+            p.Hero.TakeDamage(source, 2);
+            p.Hero.TakeDamage(source, 5);
+            Check(p.Hero.Health == before && p.Hero.Armor == 3, "Blur blocks both fully and partly absorbed hits");
+            Core2026Proof.End(game);
+            p.Hero.TakeDamage(source, 5);
+            Check(p.Hero.Health == before - 2 && p.Hero.Armor == 0, "Blur expires at turn end");
+        }
     }
 
     // Flamereaper's Cleave tag splashes the hero's Attack onto both neighbours of the attack target.
