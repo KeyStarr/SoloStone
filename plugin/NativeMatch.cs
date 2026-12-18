@@ -7977,6 +7977,12 @@ public sealed class NativeMatch
                 ? new[] { GameTag.ATK, GameTag.HEALTH, GameTag.COST }.Select(tag => new NativeTag { Name = (int)tag,
                     Value = tags.FirstOrDefault(shown => shown.Name == (int)tag)?.Value ?? 0 }).ToList()
 #if ENGINE_SOURCE
+                // #581: the client reloads ICC_828t's 0-mana 1/1 definition independently of effective entity tags.
+                : !hidden && name == "ICC_828t" && SabberStoneCore.Actions.GeneratedDefinitionRules.ZombeastStats(entity.Tags) is { } beast
+                ? new List<NativeTag> {
+                    new NativeTag { Name = (int)GameTag.COST, Value = beast.Cost },
+                    new NativeTag { Name = (int)GameTag.ATK, Value = beast.Attack },
+                    new NativeTag { Name = (int)GameTag.HEALTH, Value = beast.Health } }
                 // A guess shows the printed cost of each printing. The client may have a different
                 // baseline for legacy cards, which would otherwise color an unmodified offer red or green.
                 : handGuessOffer
