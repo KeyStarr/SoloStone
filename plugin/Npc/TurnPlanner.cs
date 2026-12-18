@@ -144,6 +144,7 @@ internal sealed class TurnLine
 // Both own-turn and opponent beams retain their cursor. One StepNode applies at most one action.
 internal static class TurnSearchTrace
 {
+    [ThreadStatic] internal static Action<TurnLine, List<TurnLine>, TurnLine, bool, FairFacts> Finalists;
     [ThreadStatic] internal static Action<string, IReadOnlyList<BotAction>, double> Observe;
 }
 
@@ -157,6 +158,7 @@ internal sealed class TurnBeam : INodeJob
     private readonly Func<FairBotState, double> evaluate;
     private readonly DeckPlanEvaluator plan;
     private readonly GoldenPublicInputs inputs;
+    private readonly ArenaPlay arena;
     private readonly bool endTurn, dedupe, prune, release, defensiveDiversity, allocation, keepAttacks, faceTie, faceCounts;
     private readonly long rootEnemyLife;
     private readonly HashSet<int> rootFriendlyMinions;
@@ -188,8 +190,9 @@ internal sealed class TurnBeam : INodeJob
     internal TurnBeam(FairBotState state, Func<FairBotState, double> evaluate, int cap, int width,
         bool endTurn, DeckPlanEvaluator plan = null, GoldenPublicInputs inputs = null, bool dedupe = false, bool prune = false,
         BotAction firstAction = null, IEnumerable<int> heldSources = null, bool defensiveDiversity = false, bool attackAllocation = false,
-        bool faceTieBreak = false)
+        bool faceTieBreak = false, ArenaPlay arena = null)
     {
+        this.arena = arena;
         keepAttacks = attackAllocation && !endTurn;
         allocation = keepAttacks && state.Facts.Opponent.Board.Count > 0;
         faceTie = faceTieBreak && !endTurn;
@@ -377,12 +380,14 @@ internal sealed class TurnBeam : INodeJob
         if (selected.Type == PlayerTaskType.CHOOSE && plan != null) {
             var before = node.State.Facts.Own.Hand.Select(c => c.EntityId).ToArray();
             var added = child.Facts.Own.Hand.Where(c => !before.Contains(c.EntityId)).ToArray();
-            line.Preference += added.Sum(c => plan.DiscoverBonus(c.CardId, inputs?.DiscoverSource));
+            double Bonus(string id) => plan.DiscoverBonus(id, inputs?.DiscoverSource)
+                + (arena?.DiscoverBonus(id, inputs?.DiscoverSource) ?? 0);
+            line.Preference += added.Sum(c => Bonus(c.CardId));
             if (added.Length == 0 && inputs != null) {
                 string text = selected.ToString(); string choice = text.Substring(text.LastIndexOf(':') + 1);
                 int id;
                 if (int.TryParse(choice, out id)) line.Preference += inputs.Offered.Where(o => o.Key == id)
-                    .Sum(o => plan.DiscoverBonus(o.Value, inputs.DiscoverSource));
+                    .Sum(o => Bonus(o.Value));
             }
         }
         bool ends = !child.CanExpand || selected.Type == PlayerTaskType.END_TURN;
@@ -666,7 +671,7 @@ public sealed class TurnPlannerJob : INodeJob
         Func<FairBotState, double> score = GoldenAblation.LegacyEval ? (Func<FairBotState, double>)(s => s.Evaluate()) : s => s.Evaluate(evaluator);
         beam = new TurnBeam(state, score, own, GoldenAblation.OwnBeamWidth > 0 ? GoldenAblation.OwnBeamWidth : profile.Budget.OwnBeamWidth, false, evaluator, inputs, profile.Budget.Dedupe,
             profile.Budget.Brain != null && profile.Budget.Brain.Prune, firstAction, heldSources,
-            (normalReplyLimit > 2 || refit && this.cap >= 3 * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"));
+            (normalReplyLimit > 2 || refit && this.cap >= 3 * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
         Result = new PlannedTurn { Value = state.Evaluate(evaluator), Stop = SearchStop.Nodes };
     }
     // Fewer samples of an unchanged reply beat no reply: K4/R160 agreed with K14 on the diagnosed position, and K1 swung
@@ -918,7 +923,7 @@ public sealed class TurnPlannerJob : INodeJob
     }
     internal PlannedTurn StopSearch()
     {
-        if (!IsDone) Finish();
+        if (!IsDone) Finish(true);
         return Result;
     }
     private IEnumerable<TurnLine> Candidates()
@@ -951,10 +956,18 @@ public sealed class TurnPlannerJob : INodeJob
         return best;
     }
 
-    private void Finish()
+    private void Finish(bool stopped = false)
     {
         var candidates = Candidates().ToList();
         var best = SelectBest(candidates);
+        bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        var original = best;
+        bool comparable = (profile.Arena != null || TurnSearchTrace.Finalists != null) &&
+            !interrupted && !stopped && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
+            (scored.Count == 0 || candidates.All(scored.Contains));
+        if (comparable && profile.Arena != null)
+            best = profile.Arena.Pick(best, candidates, root.Facts);
+        if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best, comparable, root.Facts);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };
@@ -977,7 +990,7 @@ public sealed class TurnPlannerJob : INodeJob
         Result.Nodes = steps;
         DiagnosticFinished?.Invoke(this);
         // Fewer samples are not the tier's verdict: a pass from them must face pass validation.
-        Result.Interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        Result.Interrupted = interrupted;
         Result.Stop = Math.Abs(Result.Value) >= 999000 ? SearchStop.Terminal : steps >= cap || beam.Capped ? SearchStop.Nodes : SearchStop.Exhausted;
         var endRoot = root.Actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
         Result.Candidates = GoldenData.Copy(candidates.Select(n => new KeyValuePair<BotAction, double>(
