@@ -306,10 +306,39 @@ namespace SoloStone
             foreach(string field in new[]{"OwnedCoins","FavoriteCoins","OwnedCardBacks","FavoriteCardBacks","OwnedBoards"}) {
                 var list=node.SelectSingleNode(field);
                 if(list==null) continue;
+                if(!CheckNil(list,out bool listNil)) { bad("invalid "+field); return; }
+                if(listNil) continue;
                 foreach(XmlNode item in list.SelectNodes("*"))
-                    if(item.Name!="int" || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return; }
+                    if(item.NamespaceURI!="" || item.Name!="int" || !CheckNil(item,out bool itemNil) || itemNil
+                        || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return; }
+            }
+            // Mandatory V13+ progression/deck-library invariants required by LocalProfile.Validate (ClassXp for all 11
+            // heroes and NextCustomDeckId >= FirstAllocatedCustomDeckId).
+            if(version>=13) {
+                var deckIdNode=node.SelectSingleNode("NextCustomDeckId");
+                long nextDeckId;
+                if(deckIdNode==null || !long.TryParse(deckIdNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out nextDeckId)
+                    || nextDeckId<910000010L || nextDeckId==long.MaxValue) { bad("invalid NextCustomDeckId"); return; }
+                var classXpNode=node.SelectSingleNode("ClassXp");
+                if(classXpNode==null || !CheckNil(classXpNode,out bool xpNil) || xpNil) { bad("invalid ClassXp"); return; }
+                var heroes=new HashSet<string>(StringComparer.Ordinal);
+                foreach(XmlNode row in classXpNode.SelectNodes("*")) {
+                    if(row.NamespaceURI!="" || row.Name!="LocalClassXp") { bad("invalid ClassXp"); return; }
+                    string hero=row.SelectSingleNode("Hero")?.InnerText;
+                    int xp;
+                    if(hero==null || !RequiredHeroes.Contains(hero) || !heroes.Add(hero)
+                        || !int.TryParse(row.SelectSingleNode("Xp")?.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out xp)
+                        || xp<0) { bad("invalid ClassXp"); return; }
+                }
+                if(heroes.Count!=RequiredHeroes.Count) { bad("invalid ClassXp"); return; }
+            }
+            var rewardNode=node.SelectSingleNode("PendingRewardPresentationId");
+            if(version>=5 && rewardNode!=null) {
+                if(!CheckNil(rewardNode,out bool rewardNil) || rewardNil || rewardNode.SelectNodes("*").Count!=0
+                    || string.IsNullOrWhiteSpace(rewardNode.InnerText)) { bad("invalid PendingRewardPresentationId"); return; }
             }
             ValidateProfileChildren(node,"LocalProfileData",bad);
+            if(scan.Unreadable!=null) return;
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
@@ -327,9 +356,12 @@ namespace SoloStone
             // interrupted match itself on its next start (a real match is booked Abandoned, a debug match dropped:
             // LocalProfile.RecoverInterrupted), and the running game is already refused by the .lock check above.
             // Rewards and pack reveals have no such settle-on-start path, so they still wait for the player.
-            if(HasContent(node.SelectSingleNode("PendingRewardPresentationId"))) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
+            if(HasContent(rewardNode)) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
             if(pack=="true") scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
         }
+        static readonly HashSet<string> RequiredHeroes=new HashSet<string>(StringComparer.Ordinal) {
+            "HERO_01","HERO_02","HERO_03","HERO_04","HERO_05","HERO_06","HERO_07","HERO_08","HERO_09","HERO_10","HERO_11"
+        };
         // The nested typed fields of a profile save, mirroring the XmlSerializer contract of plugin/LocalProfile.cs,
         // LocalShop.cs, LocalAchievements.cs, LocalEconomy.cs, LocalDeckCards.cs, DeckStats.cs, FairPackRules.cs and
         // plugin/arena (add a class's fields here when it gains one). Per-child kinds: k checked above; s a string
@@ -378,7 +410,7 @@ namespace SoloStone
                 "NpcRating D","NpcConceded B","NpcDifficulty s","PlacementOpponent x:LocalPlacementOpponent","RivalGold i",
                 "AchievementContext x:LocalAchievementPendingContext","AchievementEvidenceFingerprint s",
                 "AchievementGrants xl:LocalAchievementGrantReceipt","Mode s","Casual x:LocalCasualReceipt",
-                "ArenaMode E:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
+                "ArenaMode e:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
                 "ArenaPlayableRedraftCardId s","ArenaOrphaned b","CardStats x:LocalMatchCardStats","BonusCardId s","BonusCardBackId i",
                 "BonusHeroSkinId s"},
             ["LocalCasualReceipt"]=new[]{"RatingBefore d","RatingAfter d","OpponentRating d"},
@@ -466,8 +498,9 @@ namespace SoloStone
                 if(child.NodeType==XmlNodeType.Whitespace || child.NodeType==XmlNodeType.Comment) continue;
                 string kind=spec.FirstOrDefault(t=>t.StartsWith(child.Name+" ",StringComparison.Ordinal));
                 if(kind==null) continue; // LocalProfile.ReadFile uses XmlSerializer, which ignores additive optional elements.
+                if(child.NamespaceURI!="") { bad("invalid "+child.Name); return; }
                 kind=kind.Substring(child.Name.Length+1);
-                if(!IsListKind(kind) && !seen.Add(child.Name)) { bad("duplicate "+child.Name); return; }
+                if(!seen.Add(child.Name)) { bad("duplicate "+child.Name); return; }
                 if(kind=="k") continue; // Already validated above (including structured UnopenedPacks and int lists).
                 if(!CheckNil(child,out bool childNil)) { bad("invalid "+child.Name); return; }
                 if(kind=="i") { if(!ValidScalar(child,false,IsInt)) { bad("invalid "+child.Name); return; } }
@@ -489,32 +522,39 @@ namespace SoloStone
                 else if(kind=="B") { if(!ValidScalar(child,true,IsBool)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="il" || kind=="ll") {
                     foreach(XmlNode item in child.SelectNodes("*"))
-                        if(item.Name!=(kind=="il"?"int":"long") || item.SelectNodes("*").Count!=0
-                            || !(kind=="il"?IsInt(item.InnerText):IsLong(item.InnerText))) { bad("invalid "+child.Name); return; }
+                        if(item.NamespaceURI!="" || item.Name!=(kind=="il"?"int":"long") || !CheckNil(item,out bool itemNil) || itemNil
+                            || item.SelectNodes("*").Count!=0 || !(kind=="il"?IsInt(item.InnerText):IsLong(item.InnerText))) { bad("invalid "+child.Name); return; }
                 }
                 else if(kind=="sl" || kind=="lc") {
-                    foreach(XmlNode item in child.SelectNodes("*"))
-                        if(item.Name!=(kind=="sl"?"string":"Card") || item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                    foreach(XmlNode item in child.SelectNodes("*")) {
+                        if(item.NamespaceURI!="" || item.Name!=(kind=="sl"?"string":"Card") || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
+                        if(!itemNil && item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                    }
                 }
                 else if(kind=="pp") {
                     foreach(XmlNode row in child.SelectNodes("*")) {
-                        if(row.Name!="ArrayOfString") { bad("invalid "+child.Name); return; }
-                        foreach(XmlNode item in row.SelectNodes("*"))
-                            if(item.Name!="string" || item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                        if(row.NamespaceURI!="" || row.Name!="ArrayOfString" || !CheckNil(row,out bool rowNil)) { bad("invalid "+child.Name); return; }
+                        if(rowNil) continue;
+                        foreach(XmlNode item in row.SelectNodes("*")) {
+                            if(item.NamespaceURI!="" || item.Name!="string" || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
+                            if(!itemNil && item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                        }
                     }
                 }
                 else if(kind=="cards") {
-                    foreach(XmlNode item in child.SelectNodes("*"))
+                    foreach(XmlNode item in child.SelectNodes("*")) {
+                        if(item.NamespaceURI!="" || !CheckNil(item,out bool itemNil) || itemNil) { bad("invalid "+child.Name); return; }
                         if(item.Name=="string") { if(item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
                         else if(item.Name=="Card") ValidateProfileChildren(item,"LocalDeckCard",bad);
                         else { bad("invalid "+child.Name); return; }
+                    }
                 }
                 else if(kind.StartsWith("x:",StringComparison.Ordinal)) ValidateProfileChildren(child,kind.Substring(2),bad);
                 else if(kind.StartsWith("xl:",StringComparison.Ordinal)) {
                     string itemType=kind.Substring(3);
                     foreach(XmlNode item in child.SelectNodes("*")) {
-                        if(item.Name!=itemType || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
-                        if(!itemNil) ValidateProfileChildren(item,itemType,bad);
+                        if(item.NamespaceURI!="" || item.Name!=itemType || !CheckNil(item,out bool itemNil) || itemNil) { bad("invalid "+child.Name); return; }
+                        ValidateProfileChildren(item,itemType,bad);
                     }
                 }
             }

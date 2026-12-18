@@ -264,8 +264,9 @@ static class Program
         string profile = Path.Combine(saves, "profile.xml");
         string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
         var backend = new MacLauncherBackend(r.Root, bundle) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        const string MandatoryV13 = "<ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>";
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (13 + version) + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (13 + version) + "</Version><PackRevealPending>false</PackRevealPending>" + MandatoryV13 + "</LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
 
@@ -644,7 +645,7 @@ static class Program
     // #8: the bundled payload syncs up, never down, and never onto saves a newer schema wrote.
     static void PayloadSync(string temp) {
         string saves = Path.Combine(temp, "sync-saves");
-        Put(saves, "profile.xml", "<LocalProfileData><Version>23</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>");
+        Put(saves, "profile.xml", "<LocalProfileData><Version>23</Version><PackRevealPending>false</PackRevealPending><ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId></LocalProfileData>");
         Check(Saves.Scan(saves).MaxVersion == 23, "the save scan reads the schema version");
 
         var r = Fixture(Path.Combine(temp, "sync-upgrade"));
@@ -1221,7 +1222,7 @@ static class Program
         string profile = Path.Combine(saves, "profile.xml");
         string journal = saves + ".solostone-restore.json";
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (version + 13) + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (version + 13) + "</Version><PackRevealPending>false</PackRevealPending><ClassXp><LocalClassXp><Hero>HERO_08</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_04</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_09</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_01</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_06</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_05</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_03</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_02</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_07</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_10</Hero><Xp>0</Xp></LocalClassXp><LocalClassXp><Hero>HERO_11</Hero><Xp>0</Xp></LocalClassXp></ClassXp><NextCustomDeckId>910000010</NextCustomDeckId></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
         void InterruptRestoreAt(string backupId) {
