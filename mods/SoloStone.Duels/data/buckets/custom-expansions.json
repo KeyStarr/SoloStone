@@ -1,0 +1,4 @@
+{
+ "about": "Custom SoloStone cards for Hybrid Buckets. Each expansion lists cards that already exist as scripted, client-known cards (engine card + Duels/SoloStone script + client CardDef). A card is used only when the engine knows it, it is implemented, its class fits the hero and it is not denied. Example entry (do not add cards that do not exist): {\"id\": \"my_set\", \"name\": \"My Set\", \"enabled\": true, \"cards\": [{\"cardId\": \"CARD_ID\", \"archetypes\": [\"demon\"], \"roles\": [\"payoff\"], \"mechanics\": [\"summon\"], \"weight\": 1.0}]}",
+ "expansions": []
+}

@@ -1,0 +1,4 @@
+# Duels deny list for the modern Standard Duels format (duels-standard-1): CARD_ID<TAB>reason.
+# Cards here can never start in a Duels deck or appear in a bucket. Normal SoloStone Standard/Wild rules are unaffected.
+# The historical Duels ban lists were server data and did not survive in the client (docs\03-rules.md §4).
+# Add entries when a card proves broken in Duels (softlock, infinite loop, unsupported mechanic) — keep the reason.

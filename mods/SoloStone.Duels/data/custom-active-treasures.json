@@ -1,0 +1,471 @@
+{
+ "enabled": true,
+ "source": "SoloStone_Duels_24_Expansion_Active_Treasures_EN.xlsx (authoritative; identical to the JSON/Markdown for all 24)",
+ "chooseOneOptions": {
+  "TLV-DUELS-ACTIVE-V2-04": [
+   {
+    "host": "PVPDR_AV_Neutralp3s1",
+    "name": "World Tree's Might",
+    "text": "For the rest of the game, your Hero Power costs (0) and can be used twice each turn."
+   },
+   {
+    "host": "PVPDR_AV_Neutralp6s1",
+    "name": "Nightmare's Bounty",
+    "text": "For the rest of the game, the first minion you <b>Discover</b> each turn gains a <b>Dark Gift</b> and costs (2) less."
+   }
+  ]
+ },
+ "treasures": [
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-01",
+   "name": "Nightmare Seedbank",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 3,
+   "text": "Discover a copy of a minion in your deck. Give it a Dark Gift. It costs (1) less.",
+   "host": "PVPDR_SCH_Active01",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Dark Gift / Discover",
+   "gate": "At least 1 eligible minion in deck; functioning Dark Gift choice flow.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "minion"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-02",
+   "name": "Worldtree's Double Blessing",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 4,
+   "text": "Imbue your Hero Power twice.",
+   "host": "PVPDR_SCH_Active53s",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Imbue / Hero Power",
+   "gate": "Equipped Hero Power must support the Imbue upgrade path.",
+   "rule": {
+    "gate": "HERO_POWER",
+    "heroPower": "imbue"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-03",
+   "name": "Nightmare Harvest",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Deal 4 damage to two different random enemy minions. For each that dies, Discover a minion with a Dark Gift. It costs (2) less.",
+   "host": "PVPDR_SCH_Active21",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Nightmare / Dark Gift / Random",
+   "gate": "No deck prerequisite; playable only if at least one enemy minion is present.",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-04",
+   "name": "Eclipse of the Dream",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 8,
+   "text": "Choose One — For the rest of the game, your Hero Power costs (0) and can be used twice each turn; or the first minion you Discover each turn gains a Dark Gift and costs (2) less.",
+   "host": "PVPDR_SCH_Active53",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Choose One / Imbue-adjacent / Dark Gift",
+   "gate": "No hard gate: first branch works with a usable Hero Power. Prefer decks with Discover for second branch.",
+   "rule": {
+    "gate": "BROAD"
+   },
+   "interpretation": "Choose One with two option cards (the engine's own Choose One: both options under Choose Both). \"Hero Power costs (0) and can be used twice each turn\" is a player effect for the rest of this game (match only)."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-05",
+   "name": "Trail of Six Maps",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Discover a Map. The first card you Discover with it this turn costs (2) less.",
+   "host": "PVPDR_AV_Neutralt12",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Map / Discover",
+   "gate": "Self-sufficient; requires at least one legal Map card in the generation pool.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "map"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-06",
+   "name": "Kindred Catalyst",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 3,
+   "text": "Discover a Kindred card from your deck. It costs (2) less this turn, and its Kindred effect is guaranteed to activate.",
+   "host": "PVPDR_AV_Neutralt6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Kindred / Discover",
+   "gate": "Deck contains at least 1 playable Kindred card; engine can force one matching activation.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "kindred"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-07",
+   "name": "Elise's Field Workshop",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Craft a custom Location using Elise the Navigator's choices. It costs (2) less.",
+   "host": "PVPDR_Brann_T3",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Custom Location / Discover",
+   "gate": "Self-sufficient if Elise's custom Location choice and token assets are available.",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-08",
+   "name": "Hidden City Awakened",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 8,
+   "text": "Craft a custom Location and summon it. Double its Durability. For the rest of this game, after you use a Location, Discover a card that costs (3) less.",
+   "host": "PVPDR_Darius_T1",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Custom Location / Exploration / Discover",
+   "gate": "Self-sufficient if Elise's craft system and Locations work.",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-09",
+   "name": "Chromie's Rewind Lens",
+   "expansion": "Across the Timeways",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Choose a card in your hand with a random effect. Its next play gains Rewind. Draw a card.",
+   "host": "PVPDR_Darius_T6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Rewind / Random effects",
+   "gate": "Deck contains at least 1 mechanically identified card with a rewritable random effect.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "random"
+    ]
+   },
+   "interpretation": "\"A card with a random effect\" = its text says random (engine card text). The chosen card gets the native Rewind tag on that card only; the native Rewind budget is 1 per card."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-10",
+   "name": "Borrowed Tomorrow",
+   "expansion": "Across the Timeways",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Discover a copy of a card in your deck. It costs (0) this turn. Overload: (3).",
+   "host": "PVPDR_Elise_T1",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Time debt / Discover / Overload",
+   "gate": "At least 1 card remains in deck; native Overload mechanic available.",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-11",
+   "name": "Temporal Divergence",
+   "expansion": "Across the Timeways",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Choose a minion in your hand. Replace it with two copies: a 1-Cost 1/1 and a 6-Cost 6/6. Both keep its card text.",
+   "host": "PVPDR_Elise_T5",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Alternate timelines / Hand transformation",
+   "gate": "Current hand has a minion, or deck has minions for a future draw.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "minion"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-12",
+   "name": "Convergence of Legends",
+   "expansion": "Across the Timeways",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 9,
+   "text": "Discover a Fabled Legendary from any class. Add it and its associated Legendary cards to your hand. They cost (3) less.",
+   "host": "PVPDR_Elise_T6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Fabled / Cross-class timeline",
+   "gate": "Self-sufficient if the complete curated Fabled package registry exists.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "fabled_any"
+   },
+   "interpretation": "Fabled Legendary = a Fabled card of the engine registry (FabledRules); \"associated Legendary cards\" = its Fabled companions. Not the Fabled reward bucket."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-13",
+   "name": "Herald's Warhorn",
+   "expansion": "CATACLYSM",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 3,
+   "text": "Trigger your class's Herald effect. Give the summoned Soldier Rush.",
+   "host": "PVPDR_Finley_T1",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Herald / Colossal Soldier",
+   "gate": "Player class has a functional Herald Soldier (not just a Colossal card).",
+   "rule": {
+    "gate": "HERO_POWER",
+    "heroPower": "herald"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-14",
+   "name": "Fragment Survey",
+   "expansion": "CATACLYSM",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Draw a Shatter card from your deck. Its two pieces cost (1) less this turn.",
+   "host": "PVPDR_Finley_T6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Shatter / Draw",
+   "gate": "Deck contains at least one real Shatter card that can be drawn.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "shatter"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-15",
+   "name": "Dragon Soul Crucible",
+   "expansion": "CATACLYSM",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Recombine a pair of Shatter pieces in your hand. The combined card costs (4) less. If you have no pair, draw a Shatter card instead.",
+   "host": "PVPDR_GUEST_Diablot6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Shatter / Hand positioning",
+   "gate": "At least one Shatter card or a matching pair of Shatter pieces reachable this run.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "shatter"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-16",
+   "name": "Worldbreaker's Choice",
+   "expansion": "CATACLYSM",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 10,
+   "text": "Unleash one of Deathwing's Cataclysms. If you've Heralded twice, unleash two different ones instead. If you've Heralded four times, unleash all four.",
+   "host": "PVPDR_Scarlet_T6",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Deathwing / Cataclysms / Herald",
+   "gate": "Self-sufficient: one Cataclysm always available; additional choices depend on Herald history.",
+   "rule": {
+    "gate": "BROAD"
+   },
+   "interpretation": "Deathwing, Worldbreaker's own four Cataclysms; Herald thresholds are the engine's Herald tiers (1 / 2 after two Heralds / 4 after four)."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-17",
+   "name": "Improvised Escape Plan",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Discover a Prepare card from your deck. Prepare it with 2 mana without spending that mana.",
+   "host": "PVPDR_GUEST_Diablot6s3",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Prepare / Discover",
+   "gate": "Deck contains at least one genuine Prepare card; actual Prepare handler is available.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "prepare_self"
+    ]
+   },
+   "interpretation": "\"Prepare it with 2 mana\" = the native Prepare with 2 virtual mana (discount 2 + 1 = 3, capped by the card cost as a real Prepare is); no mana is spent."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-18",
+   "name": "Borrowed Uniform",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 3,
+   "text": "Discover a Disguised minion from your deck. It costs (2) less this turn. If you play it on your opponent's side this turn, draw 2 cards.",
+   "host": "PVPDR_LOOT_SmartyPants",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Disguised / Opponent-side placement",
+   "gate": "Deck contains at least one real Disguised minion supported by engine placement.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "disguised"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-19",
+   "name": "Contraband Rehearsal",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Discover a Prepare card from your deck. Create a copy that costs (0) this turn. Prepare the original with 3 mana without spending that mana.",
+   "host": "PVPDR_AV_Neutralt12t1",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Prepare / Copy / Future discount",
+   "gate": "Deck contains a Prepare card; native copy and Prepare state hooks are functional.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "prepare_self"
+    ]
+   },
+   "interpretation": "The copy costs (0) this turn; the original is Prepared natively with 3 virtual mana (discount 4)."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-20",
+   "name": "Violet Hold Master Key",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 9,
+   "text": "Discover a Rulebreaker minion from your class and summon it. Discover two Disguised minions. They cost (0) this turn.",
+   "host": "PVPDR_AV_Neutralt6t1",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Rulebreaker / Disguised / Prison break",
+   "gate": "Self-sufficient if each class has a legal Rulebreaker and Disguised discovery pool is nonempty.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "rulebreaker"
+   },
+   "interpretation": "No card or keyword is called \"Rulebreaker\" in this client (checked: card names, texts, client code). Interpretation: a Rulebreaker = a Legendary minion from Escape from Violet Hold - your class first, neutral ones to complete three options."
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-21",
+   "name": "Titanforge Blueprint",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 2,
+   "text": "Assemble a minion. Give it +2/+2 and Taunt.",
+   "host": "PVPDR_AV_Neutralt8t",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Assemble / Titanforged",
+   "gate": "Self-sufficient when native Assemble generation works.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "assemble"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-22",
+   "name": "Whispers Beneath",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Active1",
+   "poolLabel": "Pool 1",
+   "cost": 3,
+   "text": "Give a friendly minion 'Deathrattle: Summon two 1/1 Tentacles with Rush.' If it was Assembled, summon four instead.",
+   "host": "PVPDR_AV_Neutralt8t2",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Assemble synergy / Tentacles / Deathrattle",
+   "gate": "Player has a friendly minion on board when played; bonus requires a genuinely Assembled minion.",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-23",
+   "name": "Forbidden Splicing",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Active2",
+   "poolLabel": "Pool 2",
+   "cost": 5,
+   "text": "Assemble a minion. Add a copy of it to your hand with a different assembled ability. Both cost (2) less.",
+   "host": "PVPDR_AV_Neutralt8t3",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Assemble / Split builds",
+   "gate": "Self-sufficient with working native Assemble and enough curated alternative abilities.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "assemble"
+   }
+  },
+  {
+   "design": "TLV-DUELS-ACTIVE-V2-24",
+   "name": "Throne of Four Whispers",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Active2UltraRare",
+   "poolLabel": "Ultra Rare",
+   "cost": 9,
+   "text": "Discover an Old God from Reign of the Black Empire. Summon it, then activate up to two different abilities of it that you haven't used this game.",
+   "host": "PVPDR_AV_Neutralt8t4",
+   "status": "implemented",
+   "kind": "Active",
+   "mechanics": "Old Gods / One-use abilities",
+   "gate": "Self-sufficient if four Old God cards and their ability handlers exist.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "oldgod"
+   },
+   "interpretation": "Summons the chosen Old God; its abilities are then activated by you through the native Old God ability UI. The native rule already allows two different, unused abilities on the turn it arrives (one free, one using its attack)."
+  }
+ ]
+}

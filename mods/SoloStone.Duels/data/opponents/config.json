@@ -1,0 +1,14 @@
+{
+  "about": "Duels 0.25 virtual opponents. Matchmaking is an independent seeded draw per match (no class/archetype/player repeat rules). Starting values, tuned only by the headless tournament in docs/virtual-opponents.md; no win rates are assumed. The difficulty is chosen in the BepInEx config (Opponents.Difficulty).",
+  "enabled": true,
+  "populationSize": 200,
+  "populationSeed": 20261118,
+  "candidatesPerMatch": 10,
+  "finalists": 2,
+  "matchWeights": { "record": 0.55, "power": 0.30, "difficulty": 0.15 },
+  "difficulties": {
+    "Casual":      { "skillTiers": ["novice", "casual", "regular"], "deckSkillShift": -0.2, "experimentalWeight": 1.6, "strengthExponent": 0, "pickTemperature": 0.6,  "powerTarget": 0.3,  "skillRatingMin": 900,  "skillRatingMax": 1300 },
+    "Standard":    { "skillTiers": ["regular", "skilled", "expert"], "deckSkillShift": 0.0,  "experimentalWeight": 1.0, "strengthExponent": 1, "pickTemperature": 0.3,  "powerTarget": 0.5,  "skillRatingMin": 1150, "skillRatingMax": 1500 },
+    "Competitive": { "skillTiers": ["expert", "master", "elite"],    "deckSkillShift": 0.2,  "experimentalWeight": 0.55, "strengthExponent": 2, "pickTemperature": 0.12, "powerTarget": 0.72, "skillRatingMin": 1400, "skillRatingMax": 1750 }
+  }
+}

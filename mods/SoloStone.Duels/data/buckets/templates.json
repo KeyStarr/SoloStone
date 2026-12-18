@@ -1,0 +1,620 @@
+{
+ "about": "Hybrid Buckets 1.0 three-card templates. A slot asks for a ROLE (core, enabler, payoff, support, removal, draw, defense, tempo, finisher, value, heal, legendary) and optionally an archetype ('$' = the template's archetype, or an id), a mechanic, and a cost range. 'any' archetype templates ('archetype': '*') are instantiated for every archetype in archetypes.json, so a new archetype gets the generic templates automatically. Slots are filled in order; an 'optional' slot may fall back to 'fallbackRole' within the same archetype. A template that cannot produce three legal cards is skipped (never padded with unrelated cards).",
+ "templates": [
+  {
+   "id": "archetype_package",
+   "category": "Archetype",
+   "archetype": "*",
+   "title": "{name} Package",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "support"
+    }
+   ]
+  },
+  {
+   "id": "core_engine",
+   "category": "Core",
+   "archetype": "*",
+   "title": "{name} Engine",
+   "slots": [
+    {
+     "role": "core",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$"
+    }
+   ]
+  },
+  {
+   "id": "hero_synergy",
+   "category": "HeroSynergy",
+   "archetype": "*",
+   "title": "{name} Mastery",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "value"
+    }
+   ]
+  },
+  {
+   "id": "wildcard_pivot",
+   "category": "Wildcard",
+   "archetype": "*",
+   "title": "{name} Gambit",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "support"
+    }
+   ]
+  },
+  {
+   "id": "legendary_boom",
+   "category": "LegendaryBoom",
+   "archetype": "*",
+   "title": "Legendary {name}",
+   "slots": [
+    {
+     "role": "legendary",
+     "archetype": "$"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    }
+   ]
+  },
+  {
+   "id": "deathrattle_army",
+   "category": "Archetype",
+   "archetype": "deathrattle",
+   "title": "Deathrattle Army",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$",
+     "minCost": 2
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "support",
+     "mechanic": "summon",
+     "optional": true,
+     "fallbackRole": "draw"
+    }
+   ]
+  },
+  {
+   "id": "temporary_magic",
+   "category": "Archetype",
+   "archetype": "temporary",
+   "title": "Temporary Magic",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "tempo",
+     "maxCost": 3,
+     "mechanic": "spell"
+    }
+   ]
+  },
+  {
+   "id": "spell_engine",
+   "category": "Core",
+   "archetype": "spells",
+   "title": "Spell Engine",
+   "slots": [
+    {
+     "role": "payoff",
+     "archetype": "$"
+    },
+    {
+     "role": "draw",
+     "mechanic": "spell"
+    },
+    {
+     "role": "tempo",
+     "maxCost": 2,
+     "mechanic": "spell"
+    }
+   ]
+  },
+  {
+   "id": "aggro_curve",
+   "label": "PVPDR_Duels_Buckets_Aggro",
+   "category": "Archetype",
+   "archetype": "aggro",
+   "title": "Aggro",
+   "slots": [
+    {
+     "role": "tempo",
+     "maxCost": 2
+    },
+    {
+     "role": "tempo",
+     "maxCost": 3
+    },
+    {
+     "role": "finisher"
+    }
+   ]
+  },
+  {
+   "id": "control_kit",
+   "label": "PVPDR_Duels_Buckets_WControl",
+   "category": "Archetype",
+   "archetype": "control",
+   "title": "Control",
+   "slots": [
+    {
+     "role": "removal"
+    },
+    {
+     "role": "defense"
+    },
+    {
+     "role": "draw"
+    }
+   ]
+  },
+  {
+   "id": "midrange_core",
+   "label": "PVPDR_Duels_Buckets_PaMid",
+   "category": "Archetype",
+   "archetype": "midrange",
+   "title": "Midrange",
+   "slots": [
+    {
+     "role": "tempo",
+     "minCost": 3,
+     "maxCost": 5
+    },
+    {
+     "role": "value",
+     "minCost": 3,
+     "maxCost": 5
+    },
+    {
+     "role": "removal"
+    }
+   ]
+  },
+  {
+   "id": "late_game",
+   "label": "PVPDR_Duels_Buckets_NHighCost",
+   "category": "Archetype",
+   "archetype": "lategame",
+   "title": "Late Game",
+   "slots": [
+    {
+     "role": "finisher",
+     "minCost": 6
+    },
+    {
+     "role": "defense"
+    },
+    {
+     "role": "draw"
+    }
+   ]
+  },
+  {
+   "id": "hybrid_bridge",
+   "label": "PVPDR_Duels_Buckets_Balance",
+   "category": "Wildcard",
+   "archetype": "hybrid",
+   "title": "Hybrid",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "#1"
+    },
+    {
+     "role": "enabler",
+     "archetype": "#2"
+    },
+    {
+     "role": "payoff",
+     "archetype": "#1",
+     "optional": true,
+     "fallbackRole": "payoff",
+     "fallbackArchetype": "#2"
+    }
+   ]
+  },
+  {
+   "id": "imbue_focus",
+   "category": "Archetype",
+   "archetype": "imbue",
+   "title": "{name} Package",
+   "about": "0.29.3 one Imbue card + Hero Power payoff + draw",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "heropower",
+     "optional": true,
+     "fallbackRole": "support"
+    },
+    {
+     "role": "draw"
+    }
+   ]
+  },
+  {
+   "id": "imbue_double",
+   "category": "Core",
+   "archetype": "imbue",
+   "title": "{name} Engine",
+   "about": "0.29.3 two Imbue cards + removal",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "removal"
+    }
+   ]
+  },
+  {
+   "id": "imbue_tempo",
+   "category": "HeroSynergy",
+   "archetype": "imbue",
+   "title": "{name} Mastery",
+   "about": "0.29.3 one Imbue card + tempo + defense",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "tempo"
+    },
+    {
+     "role": "defense",
+     "optional": true,
+     "fallbackRole": "support"
+    }
+   ]
+  },
+  {
+   "id": "armor_engine",
+   "category": "Archetype",
+   "archetype": "armor",
+   "title": "{name} Engine",
+   "about": "0.29.3 armor gain + armor payoff + removal",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "removal"
+    }
+   ]
+  },
+  {
+   "id": "armor_finisher",
+   "category": "Core",
+   "archetype": "armor",
+   "title": "{name} Finisher",
+   "about": "0.29.3 armor gain + win condition + removal",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "finisher"
+    },
+    {
+     "role": "removal",
+     "optional": true,
+     "fallbackRole": "defense"
+    }
+   ]
+  },
+  {
+   "id": "burn_package",
+   "category": "Archetype",
+   "archetype": "burn",
+   "title": "{name} Package",
+   "about": "0.29.3 two burn cards + draw",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "draw"
+    }
+   ]
+  },
+  {
+   "id": "freeze_control",
+   "category": "Archetype",
+   "archetype": "frost",
+   "title": "{name} Control",
+   "about": "0.29.3 freeze + removal + draw",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "removal"
+    },
+    {
+     "role": "draw"
+    }
+   ]
+  },
+  {
+   "id": "archetype_toolkit",
+   "category": "Support",
+   "archetype": "*",
+   "title": "{name} Toolkit",
+   "about": "0.29.3 one archetype card + two functional cards (removal, draw)",
+   "slots": [
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "removal",
+     "optional": true,
+     "fallbackRole": "defense"
+    },
+    {
+     "role": "draw",
+     "optional": true,
+     "fallbackRole": "value"
+    }
+   ]
+  },
+  {
+   "id": "archetype_payoff_kit",
+   "category": "Wildcard",
+   "archetype": "*",
+   "title": "{name} Payoff",
+   "about": "0.29.3 payoff + enabler + one defensive card",
+   "slots": [
+    {
+     "role": "payoff",
+     "archetype": "$",
+     "optional": true,
+     "fallbackRole": "enabler"
+    },
+    {
+     "role": "enabler",
+     "archetype": "$"
+    },
+    {
+     "role": "defense",
+     "optional": true,
+     "fallbackRole": "heal"
+    }
+   ]
+  }
+ ],
+ "support": [
+  {
+   "id": "early_game",
+   "need": "early",
+   "title": "Early Game",
+   "label": "PVPDR_Duels_Buckets_NLowCost",
+   "slots": [
+    {
+     "role": "tempo",
+     "maxCost": 2
+    },
+    {
+     "role": "tempo",
+     "maxCost": 2
+    },
+    {
+     "role": "tempo",
+     "maxCost": 3
+    }
+   ]
+  },
+  {
+   "id": "card_draw",
+   "need": "draw",
+   "title": "Card Draw",
+   "label": "PVPDR_Duels_Buckets_NDraw",
+   "slots": [
+    {
+     "role": "draw"
+    },
+    {
+     "role": "draw"
+    },
+    {
+     "role": "value"
+    }
+   ]
+  },
+  {
+   "id": "removal",
+   "need": "removal",
+   "title": "Removal",
+   "label": "PVPDR_Duels_Buckets_Removal",
+   "slots": [
+    {
+     "role": "removal"
+    },
+    {
+     "role": "removal"
+    },
+    {
+     "role": "removal",
+     "optional": true,
+     "fallbackRole": "defense"
+    }
+   ]
+  },
+  {
+   "id": "defense",
+   "need": "defense",
+   "title": "Defense",
+   "label": "PVPDR_Duels_Buckets_NDefense",
+   "slots": [
+    {
+     "role": "defense"
+    },
+    {
+     "role": "heal",
+     "optional": true,
+     "fallbackRole": "defense"
+    },
+    {
+     "role": "defense"
+    }
+   ]
+  },
+  {
+   "id": "curve_fix",
+   "need": "curve",
+   "title": "Curve Fix",
+   "label": "PVPDR_Duels_Buckets_NMedCost",
+   "slots": [
+    {
+     "role": "tempo",
+     "minCost": 3,
+     "maxCost": 4
+    },
+    {
+     "role": "tempo",
+     "minCost": 3,
+     "maxCost": 4
+    },
+    {
+     "role": "value",
+     "maxCost": 4
+    }
+   ]
+  },
+  {
+   "id": "reach",
+   "need": "reach",
+   "title": "Reach",
+   "label": "PVPDR_Duels_Buckets_NFace",
+   "slots": [
+    {
+     "role": "finisher"
+    },
+    {
+     "role": "tempo",
+     "maxCost": 3
+    },
+    {
+     "role": "finisher",
+     "optional": true,
+     "fallbackRole": "tempo"
+    }
+   ]
+  },
+  {
+   "id": "board_clear",
+   "need": "clear",
+   "title": "Board Clear",
+   "label": "PVPDR_Duels_Buckets_PControl",
+   "slots": [
+    {
+     "role": "removal",
+     "mechanic": "aoe"
+    },
+    {
+     "role": "removal"
+    },
+    {
+     "role": "defense"
+    }
+   ]
+  }
+ ]
+}

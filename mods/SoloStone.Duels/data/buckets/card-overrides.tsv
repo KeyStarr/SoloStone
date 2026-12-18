@@ -1,0 +1,5 @@
+# Hybrid Buckets card metadata overrides (curated; win over the automatic classification). Columns:
+# cardId	add_archetypes	remove_archetypes	add_roles	remove_roles	exclude(yes/no)	note
+# Lists are comma-separated archetype ids (archetypes.json) / roles (core, enabler, payoff, support, removal, draw, defense, tempo, finisher, value, heal).
+cardId	add_archetypes	remove_archetypes	add_roles	remove_roles	exclude	note
+TIME_005					yes	Timethief Rafaam: Duels ban (also on the deny list) - never in a bucket
