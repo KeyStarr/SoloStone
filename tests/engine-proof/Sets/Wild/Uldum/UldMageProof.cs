@@ -24,6 +24,14 @@ internal static class UldMageProof
         UldumProof.Case("ULD_236", (g, p, id) =>
         {
             var enemy = Summon(p.Opponent, "CS2_182");
+            var stateful = g.CloneExact(history: true);
+            var mage = stateful.Player1;
+            Play(stateful, mage, "ULD_286", stateful.IdEntityDic[enemy.Id] as Minion);
+            Play(stateful, mage, id);
+            CoreCostProof.Answer(stateful, mage.Choice.Choices.Single());
+            Expect(mage.BoardZone.Any(m => m.Card.Id == "CS2_182")
+                && mage.DeckZone.Count(x => x.Card.Id == "ULD_286t" && PayloadRules.Entries(x, 1).Any()) == 3,
+                "Pilgrim casts a Shadow copy and leaves the originals intact");
             var quest = (Spell)Play(g, p, "TLC_460");
             var original = Entity.FromCard(p, Cards.FromId("CS2_025"));
             p.DeckZone.Add(original);

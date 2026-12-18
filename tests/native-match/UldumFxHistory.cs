@@ -122,6 +122,16 @@ internal static partial class Program
                 Check(owner.Choice == null && match.Game.HistoryFacts.Query.Discoveries().Count() == 1,
                     label + " completes a single Discover");
             }
+            if (card.Id == "ULD_178")
+            {
+                for (int pick = 1; pick <= 2; pick++)
+                {
+                    Check(owner.Choice != null, label + " Siamat choice " + pick);
+                    InvokeProcess(match, ChooseTask.Pick(owner, owner.Choice.Choices.First()));
+                    FlushFieldHistory(match);
+                }
+                Check(owner.Choice == null, label + " Siamat completed");
+            }
             Check(!NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(packet => packet.List))
                 .Any(fault => fault.Rule == "R7"), label + " passes native PLAY admission rule R7");
             var h = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToArray();
@@ -133,11 +143,14 @@ internal static partial class Program
                 Check(shadows.Length == 3, label + " three Shadows");
                 var entries = WireHistory(capture, cursor);
                 AssertBatchedShuffle(entries, shadows, owner, source.Id, BlockType.POWER, label, revealed: true);
+                int display = shadows.Select(x => x[GameTag.TAG_SCRIPT_DATA_NUM_1]).Distinct().Single();
+                Check(display != action.Target.Id && entries.Any(e => SnapshotEntity(e) == display
+                    && SnapshotName(e) == action.Target.Card.Id), label + " public frozen name");
                 foreach (var shadow in shadows)
                 {
                     if (!bot)
                         Check(entries.Any(e => e.HasShowEntity && e.ShowEntity.Entity == shadow.Id
-                            && TagValue(e.ShowEntity.Tags, GameTag.TAG_SCRIPT_DATA_NUM_1) == action.Target.Id),
+                            && TagValue(e.ShowEntity.Tags, GameTag.TAG_SCRIPT_DATA_NUM_1) == display),
                             label + " face-up Shadow references the selected minion");
                     int stored = PayloadRules.Entries(shadow, 1).Single().Id;
                     Check(!entries.Any(e => SnapshotEntity(e) == stored && !string.IsNullOrEmpty(SnapshotName(e))),

@@ -33,15 +33,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
             Add(53442, "ULD_216", new Power { PowerTask = new CustomTask(PuzzleBox) });
             Add(53771, "ULD_236", new Power { PowerTask = new DecisionBattlecryTask("client/ULD_236/v1",
-                new DiscoverThenContinueTask((g, c, s, stack) =>
-                {
-                    var spells = c.DeckZone.OfType<Spell>().Select(x => x.Card).GroupBy(x => x.Identity)
-                        .Select(group => group.First()).ToArray();
-                    return spells.Length <= 3 ? spells : DiscoverTask.GetChoices(new[] { spells }, 3, g.Random);
-                }, DiscoverRealRules.PrepareDiscover), new CustomTask((g, c, s, t, stack) =>
+                new DiscoverThenContinueTask(DiscoverEntitySource.DeckSpells, DiscoverEntityAction.CopyToCast),
+                new CustomTask((g, c, s, t, stack) =>
                 {
                     var choice = stack.Playables.FirstOrDefault();
-                    if (choice != null) AutoPlayRules.Play(Entity.FromCard(c, choice.Card), s);
+                    if (choice != null) AutoPlayRules.Play(choice, s);
                 })) });
             register(53778, "ULD_238", card =>
             {

@@ -195,13 +195,18 @@ namespace SabberStoneCore.Model.Events
             frame.DecisionId = 0;
             var choice = game.ControllerById(frame.ControllerId).Choice;
             DarkGifts.ApplyChosen(choice, game.IdEntityDic[selected]);
-            if (completedDiscover) Actions.DiscoverRealRules.Completed(choice, selected);
+            var step = EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1];
+            // Capture rejected offers before the deck changes. Notify listeners with the delivered entity.
+            bool boundDiscover = completedDiscover && step is DiscoverThenContinueTask { EntitySource: not null };
+            if (boundDiscover) Actions.AutoPlayRules.CaptureDiscover(choice, selected);
+            else if (completedDiscover) Actions.DiscoverRealRules.Completed(choice, selected);
             game.ControllerById(frame.ControllerId).Choice = null;
             bool repeat = false;
-            if (EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1] is DiscoverThenContinueTask discover)
+            if (step is DiscoverThenContinueTask discover)
                 selected = discover.Resolve(game.ControllerById(frame.ControllerId), frame.SourceId,
                     choice, selected, out repeat);
-            if (EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1] is DiscoverEntitiesWithDarkGiftThenContinueTask)
+            if (boundDiscover) Actions.DiscoverRealRules.Completed(choice.Controller, game.IdEntityDic[selected]);
+            if (step is DiscoverEntitiesWithDarkGiftThenContinueTask)
             {
                 var chosen = game.IdEntityDic[selected];
                 Actions.Generic.Draw(game.ControllerById(frame.ControllerId), chosen);

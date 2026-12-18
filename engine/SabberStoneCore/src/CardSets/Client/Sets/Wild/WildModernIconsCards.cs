@@ -139,7 +139,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(58547, "BT_002e", card => card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) });
             Register(56386, "BT_003", NetherwindPortal);
             Register(65583, "DED_002", card => SetPower(card, new DecisionSpellTask("wild/DED_002/v1",
-                new DiscoverThenContinueTask(DiscoverEntitySource.Deck), new CustomTask(CopyMoonlitCard))));
+                new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.CopyToHand))));
             Register(66624, "DED_002e", PathOfTheMoon);
         }
 
@@ -473,14 +473,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 new SummonTask(card: Pick(g, candidates)).Process(g, c, source, null);
         }
 
-        private static void CopyMoonlitCard(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
+        internal static void TrackMoonlitCard(Controller c, IEntity source, IPlayable original, IPlayable copy)
         {
-            var original = stack.Playables?.LastOrDefault();
-            if (original == null || original.Zone != c.DeckZone || c.HandZone.IsFull) return;
-            var copy = Generic.Copy(c, s, original, Zone.HAND);
-            if (copy.Zone == c.HandZone)
-                // A controller attachment survives the hand exit that commits the play.
-                Generic.AddEnchantmentBlock(g, Cards.FromId("DED_002e"), (IPlayable)s, c, num1: copy.Id, num2: original.Id);
+            // A controller attachment survives the hand exit that commits the play.
+            Generic.AddEnchantmentBlock(c.Game, Cards.FromId("DED_002e"), (IPlayable)source, c, num1: copy.Id, num2: original.Id);
         }
 
         private static void PathOfTheMoon(Card card)

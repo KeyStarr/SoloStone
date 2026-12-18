@@ -60,10 +60,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if (c.DeckZone.IsEmpty || c.Opponent.DeckZone.IsEmpty) return;
                 var ours = c.DeckZone.Draw();
                 var theirs = c.Opponent.DeckZone.Draw();
-                ours.Controller = c.Opponent;
-                theirs.Controller = c;
-                ours[GameTag.CONTROLLER] = c.Opponent.PlayerId;
-                theirs[GameTag.CONTROLLER] = c.PlayerId;
+                SwapRules.TransferController(ours, c.Opponent);
+                SwapRules.TransferController(theirs, c);
                 c.DeckZone.PutOnTop(theirs);
                 c.Opponent.DeckZone.PutOnTop(ours);
             }) });

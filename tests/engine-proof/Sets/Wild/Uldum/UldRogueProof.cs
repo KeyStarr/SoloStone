@@ -38,7 +38,12 @@ internal static class UldRogueProof
         {
             var enemy = Summon(p.Opponent, "CS2_182");
             Play(g, p, id, enemy);
-            Kill(g, enemy);
+            Play(g, p, "EX1_246", enemy);
+            var restored = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
+            var display = restored.Player1.DeckZone.Where(x => x.Card.Id == "ULD_286t")
+                .Select(x => x[GameTag.TAG_SCRIPT_DATA_NUM_1]).Distinct().Single();
+            Expect(display != enemy.Id && restored.IdEntityDic[display].Card.Id == "CS2_182"
+                && restored.Player1.Opponent.BoardZone.Single().Card.Id != "CS2_182", "frozen Shadow name after Hex and restore");
             var shadows = p.DeckZone.Where(x => x.Card.Id == "ULD_286t").ToArray();
             Expect(shadows.Length == 3, "shuffle three");
             foreach (var shadow in shadows) if (shadow.Zone == p.DeckZone) Generic.Draw(p, shadow);

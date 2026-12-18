@@ -54,7 +54,9 @@ internal static partial class PoweredUpGlowTests
         var stored = PayloadRules.Entries(shadow, 1).Single();
         Generic.Draw(owner, shadow);
         f.Flush();
-        AssertNamesCard(f, shadow, merchant.Card.Id, "Shadow draw", merchant.Id);
+        int display = shadow[GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(display != merchant.Id && display != stored.Id, "Shadow has independent display identity");
+        AssertNamesCard(f, shadow, merchant.Card.Id, "Shadow draw", display);
         Check(!IsNamedToViewer(f, stored.Id), "private Shadow payload stays anonymous");
     }
 

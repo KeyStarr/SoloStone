@@ -33,10 +33,21 @@ internal static class UldNeutralSpecialProof
         UldumProof.Case("ULD_229", (g, p, id) =>
         {
             var a = p.DeckZone.Last();
-            var b = p.Opponent.DeckZone.Last();
+            while (!p.Opponent.BoardZone.IsFull) Summon(p.Opponent, "CS2_120");
+            var b = Entity.FromCard(p.Opponent, Cards.FromId("ULD_135"));
+            p.Opponent.DeckZone.Add(b);
             Play(g, p, id);
             Expect(p.DeckZone.Last() == b && p.Opponent.DeckZone.Last() == a &&
                 a.Controller == p.Opponent && b.Controller == p, "swap top entities");
+            Generic.Draw(p, b);
+            p.UsedMana = 0;
+            foreach (var game in new[] { g, Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools) })
+            {
+                var oasis = game.IdEntityDic[b.Id];
+                Expect(oasis.ChooseOnePlayables.All(x => x.Controller == game.Player1)
+                    && game.Player1.Options().OfType<PlayCardTask>().Any(x => x.Source == oasis && x.ChooseOne == 1),
+                    "Hidden Oasis uses recipient board");
+            }
         });
         UldumProof.Case("ULD_304", (g, p, id) =>
         {
@@ -48,6 +59,25 @@ internal static class UldNeutralSpecialProof
         UldumProof.Case("ULD_309", (g, p, id) =>
         {
             Play(g, p, id);
+            foreach (var source in new[] { "DED_002", "TIME_432", "TIME_701" })
+            {
+                var game = g.CloneExact(history: true);
+                var owner = game.Player1;
+                foreach (var player in new[] { owner, owner.Opponent })
+                    while (!player.DeckZone.IsEmpty) player.SetasideZone.Add(player.DeckZone.Draw());
+                var own = Entity.FromCard(owner, Cards.FromId(source == "TIME_701" ? "MEND_044" : "CS2_182"));
+                var enemy = Entity.FromCard(owner.Opponent, Cards.FromId("CS2_120"));
+                owner.DeckZone.Add(own);
+                owner.Opponent.DeckZone.Add(enemy);
+                Play(game, owner, source);
+                CoreCostProof.Answer(game, owner.Choice.Choices.Single());
+                if (source == "TIME_432") CoreCostProof.Answer(game, owner.Choice.Choices.Single());
+                Expect(owner.HandZone.Count == (source == "TIME_432" ? 2 : 1)
+                    && owner.HandZone.All(x => x.Cost == x.Card.Cost - 1), source + " discounts deliveries once");
+                Expect(enemy.Cost == enemy.Card.Cost && (source == "TIME_701"
+                    ? own.Zone == owner.HandZone : own.Zone == owner.DeckZone && own.Cost == own.Card.Cost),
+                    source + " preserves originals on copy");
+            }
             Play(g, p, "ULD_188");
             CoreCostProof.Answer(g, p.Choice.Choices.First());
             Expect(p.HandZone.Single().Cost == 3, "discount after Discover");

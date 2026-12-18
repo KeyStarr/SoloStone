@@ -75,13 +75,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
         private static void Shadows(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
         {
-            if (!(t is Minion)) return;
+            if (!(t is Minion) || c.DeckZone.IsFull) return;
+            // Only the public definition is needed for card text. The original can change forms.
+            var display = Entity.FromCard(c, t.Card);
+            c.SetasideZone.Add(display);
             for (int i = 0; i < 3 && !c.DeckZone.IsFull; i++)
             {
                 var shadow = Entity.FromCard(c, Cards.FromId("ULD_286t"));
                 PayloadRules.Store(shadow, 1, t);
-                // The client knows the original target. The snapshot for the summon stays private.
-                shadow[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
+                shadow[GameTag.TAG_SCRIPT_DATA_NUM_1] = display.Id;
                 if (!Generic.ShuffleIntoDeck(c, s, shadow, revealGenerated: true)) c.GraveyardZone.Add(shadow);
             }
         }

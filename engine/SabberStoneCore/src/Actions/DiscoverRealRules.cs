@@ -8,8 +8,8 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    public enum DiscoverEntitySource { Deck, EnemyDeckMinions, EnemyHand, EnemyHandGuess, EnemyDeck, DeckMinions }
-    public enum DiscoverEntityAction { Select, Draw, PutOnTop, CopyToHand }
+    public enum DiscoverEntitySource { Deck, EnemyDeckMinions, EnemyHand, EnemyHandGuess, EnemyDeck, DeckMinions, DeckSpells }
+    public enum DiscoverEntityAction { Select, Draw, PutOnTop, CopyToHand, CopyToCast }
     public enum RejectedOfferAction { Keep, Bottom, Destroy }
 
     /// <summary>Private display actors bind a saved choice to originals without revealing their identities.</summary>
@@ -194,13 +194,14 @@ namespace SabberStoneCore.Actions
                     ?? Array.Empty<Enchantment>()) watch.Remove();
         }
 
-        private static bool IsDeck(DiscoverEntitySource source) => source is DiscoverEntitySource.Deck or
+        private static bool IsDeck(DiscoverEntitySource source) => source is DiscoverEntitySource.Deck or DiscoverEntitySource.DeckSpells or
             DiscoverEntitySource.DeckMinions or DiscoverEntitySource.EnemyDeckMinions or DiscoverEntitySource.EnemyDeck;
 
         internal static IPlayable[] Sample(Controller chooser, DiscoverEntitySource source, int count)
         {
             IEnumerable<IPlayable> pool = source switch {
                 DiscoverEntitySource.Deck => chooser.DeckZone,
+                DiscoverEntitySource.DeckSpells => chooser.DeckZone.OfType<Spell>(),
                 DiscoverEntitySource.DeckMinions => chooser.DeckZone.Where(p => p is Minion),
                 DiscoverEntitySource.EnemyDeckMinions => chooser.Opponent.DeckZone.Where(p => p is Minion),
                 DiscoverEntitySource.EnemyDeck => chooser.Opponent.DeckZone,
@@ -299,6 +300,7 @@ namespace SabberStoneCore.Actions
             if (!chooser.Game.IdEntityDic.TryGetValue(proxy[BoundEntity], out var real)) return false;
             return origin switch {
                 DiscoverEntitySource.Deck => real.Zone == chooser.DeckZone,
+                DiscoverEntitySource.DeckSpells => real.Zone == chooser.DeckZone && real is Spell,
                 DiscoverEntitySource.DeckMinions => real.Zone == chooser.DeckZone && real is Minion,
                 DiscoverEntitySource.EnemyDeckMinions => real.Zone == chooser.Opponent.DeckZone && real is Minion,
                 DiscoverEntitySource.EnemyDeck => real.Zone == chooser.Opponent.DeckZone,
@@ -325,7 +327,14 @@ namespace SabberStoneCore.Actions
                     Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, real);
             }
             else if (action == DiscoverEntityAction.PutOnTop) deck.PutOnTop(real);
-            else if (action == DiscoverEntityAction.CopyToHand) delivered = Generic.Copy(chooser, source, real, Zone.HAND);
+            else if (action == DiscoverEntityAction.CopyToHand)
+            {
+                delivered = Generic.Copy(chooser, source, real, Zone.HAND);
+                if (source.Card.Id == "DED_002" && delivered.Zone == chooser.HandZone)
+                    CardSets.Client.Sets.Wild.WildModernIconsCards.TrackMoonlitCard(chooser, source, real, delivered);
+            }
+            else if (action == DiscoverEntityAction.CopyToCast)
+                delivered = Generic.Copy(chooser, source, real, Zone.INVALID);
             if (rejected == RejectedOfferAction.Bottom)
             {
                 if (others.Count > 1) others.Shuffle(game.Random);
