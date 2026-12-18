@@ -322,10 +322,11 @@ namespace SabberStoneCore.Model
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
                 parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
-				// External granted Deathrattles run with the granting Enchantment as target; keep their slot at 0 instead of the host minion's own TriggerEffectSlots entry (while preserving companion enchantments like Frostmourne's ICC_314t1e).
+				// External granted Deathrattles run with the granting Enchantment as target on a card that already has its own printed Deathrattle;
+				// keep their slot at 0 instead of the host card's TriggerEffectSlots entry (while preserving companion enchantments like Frostmourne's ICC_314t1e).
 				bool grantedDeathrattle = CurrentQueue.Peek().TriggerKeyword == (int)GameTag.DEATHRATTLE
-					&& target is Enchantment grantedEnch
-					&& (source?.Card.Id == null || !grantedEnch.Card.Id.StartsWith(source.Card.Id, StringComparison.Ordinal));
+					&& target is Enchantment
+					&& source?.Card.Power?.DeathrattleTask != null;
 				historyStart = PowerHistoryBuilder.BlockStart(CurrentQueue.Peek().HistoryTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", CurrentQueue.Peek().HistoryTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
                     triggerKeyword: CurrentQueue.Peek().TriggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
 				_game.PowerHistory.Add(historyStart);
