@@ -63,6 +63,10 @@ namespace SabberStoneCore.Actions
                 foreach (GameTag tag in new List<GameTag>(tags.Keys))
                     if (PayloadRules.IsInternalTag(tag) || tag == HealingRules.DamageWound) tags.Remove(tag);
                 if (preserveCapturedState && targetZone == Zone.SETASIDE) tags[PayloadRules.Stored] = 1;
+                // Spellburst is live state on the board, not printed text: a board copy of a spent minion stays spent.
+                // Copies made from elsewhere (fresh resurrection/summon) still start from the printed keyword.
+                if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY && source.Card[GameTag.SPELLBURST] != 0)
+                    tags[GameTag.SPELLBURST] = source[GameTag.SPELLBURST];
                 tags[GameTag.DISPLAYED_CREATOR] = creator.Id;
                 if (source.Card.Id == "EDR_950")
                 {
