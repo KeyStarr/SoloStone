@@ -70,6 +70,36 @@ internal static class NativeAdventureShell
             }
         }
         catch (Exception error) { log?.LogWarning("RUNMODE shell portrait fallback hook unavailable: " + error.Message); }
+
+        SuppressMatVo(harmony, typeof(AdventureDungeonCrawlPlayMat), "PlayNextBossVO", "PlaySelectedOptionVO",
+            "PlayTreasureOfferVO", "PlayLootPackOfferVO", "PlayHeroPowerOfferVO", "PlayDeckOfferVO");
+        SuppressMatVo(harmony, typeof(AdventureDungeonCrawlDisplay), "PlayRewardSelectVO");
+    }
+
+    private static void SuppressMatVo(Harmony harmony, Type targetType, params string[] methodNames)
+    {
+        var prefix = new HarmonyMethod(typeof(NativeAdventureShell), nameof(SuppressHydratedRunVo));
+        foreach (string name in methodNames)
+        {
+            try
+            {
+                MethodInfo method = AccessTools.Method(targetType, name);
+                if (method == null) continue;
+                harmony.Patch(method, prefix: prefix);
+                ClientChecks.NoteSelfAdapting(method);
+            }
+            catch (Exception error) { log?.LogWarning("RUNMODE shell VO suppress hook failed (" + targetType.Name + "." + name + "): " + error.Message); }
+        }
+    }
+
+    private static bool SuppressHydratedRunVo()
+    {
+        try
+        {
+            AdventureConfig config = AdventureConfig.Get();
+            return config == null || !hydratedAdventures.Contains((int)config.GetSelectedAdventure());
+        }
+        catch { return true; }
     }
 
     private static void RebuildPortraitFallbackTable()
@@ -88,13 +118,6 @@ internal static class NativeAdventureShell
     internal static void EnsureRegistered()
     {
         if (!GameDbf.IsLoaded || GameDbf.Adventure == null || GameDbf.AdventureData == null || GameDbf.Scenario == null) return;
-        AdventureDbfRecord templateAdv = GameDbf.Adventure.GetRecord(TemplateAdventureId);
-        AdventureDataDbfRecord templateData = GameDbf.AdventureData.GetRecord(
-            r => r.AdventureId == TemplateAdventureId && r.ModeId == TemplateModeId);
-        if (templateAdv == null || templateData == null
-            || string.IsNullOrEmpty(templateAdv.AdventureDefPrefab)
-            || string.IsNullOrEmpty(templateData.AdventureSubDefPrefab))
-            return;
 
         foreach (RunDefinition definition in RunCatalog.All)
         {
@@ -103,6 +126,16 @@ internal static class NativeAdventureShell
             AdventureDataDbfRecord data = GameDbf.AdventureData.GetRecord(
                 r => r.AdventureId == definition.Client.Adventure && r.ModeId == definition.Client.Mode);
             if (adv == null || data == null) continue;
+
+            int tplAdvId = definition.Client.ChooserTemplateAdventure > 0 ? definition.Client.ChooserTemplateAdventure : TemplateAdventureId;
+            int tplModeId = definition.Client.ChooserTemplateMode > 0 ? definition.Client.ChooserTemplateMode : TemplateModeId;
+            AdventureDbfRecord templateAdv = GameDbf.Adventure.GetRecord(tplAdvId) ?? GameDbf.Adventure.GetRecord(TemplateAdventureId);
+            AdventureDataDbfRecord templateData = GameDbf.AdventureData.GetRecord(r => r.AdventureId == tplAdvId && r.ModeId == tplModeId)
+                ?? GameDbf.AdventureData.GetRecord(r => r.AdventureId == TemplateAdventureId && r.ModeId == TemplateModeId);
+            if (templateAdv == null || templateData == null
+                || string.IsNullOrEmpty(templateAdv.AdventureDefPrefab)
+                || string.IsNullOrEmpty(templateData.AdventureSubDefPrefab))
+                continue;
 
             bool needsShell = string.IsNullOrEmpty(adv.AdventureDefPrefab)
                 || string.IsNullOrEmpty(data.AdventureSubDefPrefab)
@@ -196,6 +229,7 @@ internal static class NativeAdventureShell
         __instance.m_AdventureEntryQuoteVOLine = string.Empty;
         __instance.m_AdventureCompleteQuotePrefab = string.Empty;
         __instance.m_AdventureCompleteQuoteVOLine = string.Empty;
+        __instance.m_DefaultQuotePrefab = string.Empty;
         __instance.m_BannerRewardPrefab = string.Empty;
         __instance.m_IntroConversationLines?.Clear();
 
@@ -289,7 +323,11 @@ internal static class NativeAdventureShell
             if (string.IsNullOrEmpty(cardId) || !portraitFallbacks.TryGetValue(cardId, out string fallbackId)) return;
             if (__instance.GetPortraitTexture() != null) return;
             Texture texture = FallbackTexture(fallbackId);
-            if (texture != null) __instance.SetPortraitTexture(texture);
+            if (texture != null)
+            {
+                __instance.SetPortraitTextureOverride(texture);
+                __instance.SetPortraitTexture(texture);
+            }
         }
         catch (Exception error) { log?.LogWarning("RUNMODE boss portrait fallback failed: " + error.Message); }
     }
@@ -305,10 +343,17 @@ internal static class NativeAdventureShell
             object rawTexture = null;
             if (cardDef != null)
             {
-                MethodInfo m0 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture", Type.EmptyTypes);
-                MethodInfo m1 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture", new[] { typeof(TAG_PREMIUM) });
-                if (m0 != null) rawTexture = m0.Invoke(cardDef, null);
-                else if (m1 != null) rawTexture = m1.Invoke(cardDef, new object[] { TAG_PREMIUM.NORMAL });
+                MethodInfo m4 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture",
+                    new[] { typeof(TAG_PREMIUM), typeof(int), typeof(bool), typeof(bool) });
+                if (m4 != null)
+                {
+                    rawTexture = m4.Invoke(cardDef, new object[] { TAG_PREMIUM.NORMAL, 0, true, false });
+                }
+                else
+                {
+                    MethodInfo m0 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture", Type.EmptyTypes);
+                    if (m0 != null) rawTexture = m0.Invoke(cardDef, null);
+                }
             }
             Texture texture = rawTexture as Texture ?? (rawTexture != null ? AccessTools.PropertyGetter(rawTexture.GetType(), "Asset")?.Invoke(rawTexture, null) as Texture : null);
             if (texture == null)

@@ -17,7 +17,8 @@
     "bossCardBack": 36,
     "skipHeroSelect": true,
     "chooserSortOrder": 4,
-    "chooserArtCard": "TB_LEAGUE_REVIVAL_Elise",
+    "chooserTemplateAdventure": 8,
+    "chooserTemplateMode": 1,
     "chooserTitle": "League of Explorers: Revived!",
     "chooserDescription": "Follow Elise across Uldum to reunite the League of Explorers and defeat Dark Pharaoh Tekahn.",
     "completeBanner": "Uldum Saved!"
