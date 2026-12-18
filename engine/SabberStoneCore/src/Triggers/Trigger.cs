@@ -66,6 +66,7 @@ namespace SabberStoneCore.Triggers
 	    public bool RemoveAfterTriggered;
         public bool OrderDeathByPlay;
         public bool DormantHelperAfterCounteredPlay;
+        public bool PreserveControllerOnCopy;
 
 		public TriggerType Type => _triggerType;
         internal bool IsActive => !_removed;
