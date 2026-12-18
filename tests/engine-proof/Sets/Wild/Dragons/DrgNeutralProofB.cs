@@ -95,6 +95,20 @@ internal static class DrgNeutralProofB
             Core2026Proof.Kill(game, egg);
             DragonsProof.Check(p.BoardZone.Any(m => m.IsRace(Race.DRAGON)), "Chromatic Egg hatches into secretly Discovered Dragon");
         });
+        DragonsProof.Case("DRG_086", CardClass.MAGE, (game, p, card) =>
+        {
+            DragonsProof.Play(game, card);
+            var dragon = game.IdEntityDic[p.Choice.Choices[0]].Card;
+            DragonsProof.Choose(game, p);
+            p.UsedMana = 0;
+            DragonsProof.Play(game, DragonsProof.AddToHand(p, "DRG_402"), (Minion)card);
+            var restored = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
+            var eggs = restored.Player1.BoardZone.Where(m => m.Card.Id == "DRG_086").ToArray();
+            DragonsProof.Check(eggs.Length == 2, "Sathrovarr copies the Egg");
+            foreach (var egg in eggs) Core2026Proof.Kill(restored, egg);
+            DragonsProof.Check(restored.Player1.BoardZone.Count(m => m.Card.IsSameCardAs(dragon)) == 2,
+                "Both Eggs hatch the selected Dragon after restore");
+        });
         foreach (bool baron in new[] { false, true })
         {
             DragonsProof.Case("DRG_086", CardClass.HUNTER, (game, p, card) =>
@@ -184,15 +198,22 @@ internal static class DrgNeutralProofB
         // DRG_401 Grizzled Wizard
         DragonsProof.Case("DRG_401", CardClass.WARRIOR, (game, p, card) =>
         {
+            DragonsProof.Summon(p, "AT_085");
+            game.DeathProcessingAndAuraUpdate();
+            void CheckCosts() => DragonsProof.Check(p.Hero.HeroPower.Cost == 1 && p.Opponent.Hero.HeroPower.Cost == 2,
+                "Maiden discounts only her controller's current power");
+            CheckCosts();
             string myOrig = p.Hero.HeroPower.Card.Id;
             string oppOrig = p.Opponent.Hero.HeroPower.Card.Id;
             DragonsProof.Play(game, card);
             DragonsProof.Check(p.Hero.HeroPower.Card.Id == oppOrig && p.Opponent.Hero.HeroPower.Card.Id == myOrig,
                 "Grizzled Wizard swaps Hero Powers");
+            CheckCosts();
             Core2026Proof.End(game);
             Core2026Proof.End(game);
             DragonsProof.Check(p.Hero.HeroPower.Card.Id == myOrig && p.Opponent.Hero.HeroPower.Card.Id == oppOrig,
                 "Grizzled Wizard reverts Hero Powers next turn");
+            CheckCosts();
         });
 
         // DRG_402 Sathrovarr
@@ -207,11 +228,11 @@ internal static class DrgNeutralProofB
                 "Sathrovarr adds copy to hand, deck, and battlefield");
         });
 
-        // DRG_403 Blowtorch Saboteur (37.0 Core rules: opponent's next Hero Power costs (2) more)
+        // DRG_403 Blowtorch Saboteur (Wild)
         DragonsProof.Case("DRG_403", CardClass.MAGE, (game, p, card) =>
         {
             DragonsProof.Play(game, card);
-            DragonsProof.Check(p.Opponent.Hero.HeroPower.Cost == 4, "Blowtorch Saboteur increases opponent next Hero Power cost by 2");
+            DragonsProof.Check(p.Opponent.Hero.HeroPower.Cost == 3, "Wild Blowtorch Saboteur sets the next Hero Power cost to three");
         });
 
         Console.WriteLine("PASS DRG Neutral B proofs (20 cards)");

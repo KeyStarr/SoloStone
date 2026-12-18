@@ -771,10 +771,14 @@ internal static class WildY0bM2EProof
         var shredder = Summon(p, "GVG_096"); var dummy2 = Summon(p, "GVG_093");
         Fill(p, "GVG_093");
         Check(p.BoardZone.IsFull, "a full board of Mechs");
+        var originalMechs = p.BoardZone.ToArray();
         End(g); End(g);
         Check(Voltron(p) != null && head2.Zone.Type == Zone.GRAVEYARD, "the board empties first, so V-07-TR-0N forms even on a full board");
         // Shredder's random 2-drop can be Khadgar (CORE_DAL_575), which doubles V-07-TR-0N to two copies (3 minions total).
-        Check(shredder.Zone.Type == Zone.GRAVEYARD && p.BoardZone.Count >= 2 && p.BoardZone.Any(m => m.Card.Id != "GVG_111t"),
+        var drops = p.BoardZone.Where(m => m.Card.Id != "GVG_111t").ToArray();
+        Check(originalMechs.All(m => m.Zone.Type == Zone.GRAVEYARD)
+            && drops.Length == 1 && drops[0].Card.Cost == 2
+            && Count(p, "GVG_111t") == (drops[0].Card.Id is "CORE_DAL_575" or "DAL_575" ? 2 : 1),
             "the destroyed Piloted Shredder's Deathrattle also ran: " + p.BoardZone.Count);
         // two Heads: only one V-07-TR-0N
         Park(p); Park(opp);

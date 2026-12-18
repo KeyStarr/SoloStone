@@ -281,13 +281,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void DrawSpells(Spell quest)
         {
             var c = quest.Controller;
-            var spells = c.DeckZone.OfType<Spell>().ToList();
-            for (int i = 0; i < 3 && spells.Count > 0; i++)
+            for (int i = 0; i < 3; i++)
             {
+                var spells = c.DeckZone.OfType<Spell>().ToList();
+                if (spells.Count == 0) break;
                 int index = spells.Count == 1 ? 0 : quest.Game.Random.Next(spells.Count);
                 if (spells.Count > 1) quest.Game.OnRandomHappened(true);
                 var chosen = spells[index];
-                spells.RemoveAt(index);
                 Generic.Draw(c, chosen);
             }
         }

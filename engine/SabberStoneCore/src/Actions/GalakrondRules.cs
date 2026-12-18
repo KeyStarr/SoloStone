@@ -105,8 +105,14 @@ namespace SabberStoneCore.Actions
             if (controller == null) return null;
             int mainId = controller[GameTag.MAIN_GALAKROND];
             if (mainId > 0 && controller.Game.IdEntityDic.TryGetValue(mainId, out var existing)
-                && ByCardId.ContainsKey(existing.Card.Id))
+                && existing.Controller == controller && ByCardId.ContainsKey(existing.Card.Id))
                 return existing;
+
+            if (mainId != 0)
+            {
+                controller[GameTag.MAIN_GALAKROND] = 0;
+                controller[GameTag.PROXY_GALAKROND] = 0;
+            }
 
             if (controller.Hero != null && ByCardId.ContainsKey(controller.Hero.Card.Id))
             {
@@ -153,12 +159,13 @@ namespace SabberStoneCore.Actions
         internal static IPlayable EnsureProxy(Game game, Controller controller, bool wrapInTriggerBlock)
         {
             if (game == null || controller == null) return null;
-            int existingId = controller[GameTag.PROXY_GALAKROND];
-            if (existingId > 0 && game.IdEntityDic.TryGetValue(existingId, out var existing))
-                return existing;
-
             var main = ResolveMainEntity(controller);
             if (main == null) return null;
+            int existingId = controller[GameTag.PROXY_GALAKROND];
+            if (existingId > 0 && game.IdEntityDic.TryGetValue(existingId, out var existing)
+                && existing.Controller == controller && ByCardId.TryGetValue(existing.Card.Id, out var profile)
+                && profile == ByCardId[main.Card.Id])
+                return existing;
 
             bool openedBlock = wrapInTriggerBlock && game.History && controller.Hero != null;
             if (openedBlock)

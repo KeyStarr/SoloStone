@@ -27,9 +27,18 @@ internal static class DrgNeutralProofA
         // DRG_055 Hoard Pillager
         DragonsProof.Case("DRG_055", CardClass.WARRIOR, (game, p, card) =>
         {
-            var axe = (Weapon)Entity.FromCard(p, Cards.FromId("CS2_106"), zone: p.GraveyardZone);
+            DragonsProof.Play(game, DragonsProof.AddToHand(p, "CS2_106"));
+            p.Hero.Weapon.ToBeDestroyed = true;
+            game.DeathProcessingAndAuraUpdate();
             DragonsProof.Play(game, card);
             DragonsProof.Check(p.Hero.Weapon?.Card.Id == "CS2_106", "Hoard Pillager equips destroyed weapon");
+        });
+
+        DragonsProof.Case("DRG_055", CardClass.WARRIOR, (game, p, card) =>
+        {
+            Generic.DiscardBlock(p, DragonsProof.AddToHand(p, "CS2_106"));
+            DragonsProof.Play(game, card);
+            DragonsProof.Check(p.Hero.Weapon == null, "Hoard Pillager ignores a discarded weapon");
         });
 
         // DRG_056 Parachute Brigand
@@ -137,6 +146,13 @@ internal static class DrgNeutralProofA
             DragonsProof.Check(!yeti.IsFrozen, "Living Dragonbreath unfreezes friendly minions on entry");
             yeti.IsFrozen = true;
             DragonsProof.Check(!yeti.IsFrozen, "Living Dragonbreath prevents friendly minions from being Frozen");
+            Core2026Proof.End(game);
+            DragonsProof.Play(game, DragonsProof.AddToHand(p.Opponent, "CS2_026"));
+            DragonsProof.Check(!yeti.IsFrozen && !((Minion)card).IsFrozen, "Dragonbreath blocks Frost Nova");
+            ((Minion)card).Silence();
+            game.DeathProcessingAndAuraUpdate();
+            DragonsProof.Play(game, DragonsProof.AddToHand(p.Opponent, "CS2_026"));
+            DragonsProof.Check(yeti.IsFrozen, "Frost Nova freezes again after Silence");
         });
 
         // DRG_070 Dragon Breeder

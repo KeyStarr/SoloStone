@@ -222,6 +222,19 @@ internal static class DrgPriestProof
     {
         DragonsProof.Case("DRG_308", CardClass.PRIEST, (game, p, card) =>
         {
+            var beast = Card.CreateZombeastCard(Cards.FromId("TRL_348"), Cards.FromId("LOOT_125"));
+            var enemy = (Minion)Entity.FromCard(p.Opponent, beast, zone: p.Opponent.BoardZone);
+            DragonsProof.Play(game, card, enemy);
+            p.UsedMana = 0;
+            var rock = (Minion)DragonsProof.AddToHand(p, "BE_731");
+            DragonsProof.Play(game, rock);
+            Core2026Proof.Kill(game, rock);
+            Core2026Proof.Kill(game, (Minion)card);
+            DragonsProof.Check(p.BoardZone.Count(m => m.Card.Id == beast.Id && m.HasDivineShield && m.IsRush) == 2,
+                "Rockfang and Kaahrj summon the composed Zombeast");
+        });
+        DragonsProof.Case("DRG_308", CardClass.PRIEST, (game, p, card) =>
+        {
             var enemy = DragonsProof.Summon(p.Opponent, "CS2_182");
             DragonsProof.Play(game, card, enemy);
             var kaahrj = p.BoardZone.First(m => m.Card.Id == "DRG_308");

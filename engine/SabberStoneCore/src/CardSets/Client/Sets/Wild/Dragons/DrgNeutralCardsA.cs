@@ -177,7 +177,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void EquipDestroyedWeapon(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            var weapons = c.GraveyardZone.OfType<Weapon>().ToArray();
+            var weapons = c.GraveyardZone.OfType<Weapon>().Where(w => w.ToBeDestroyed).ToArray();
             if (weapons.Length == 0) return;
             var pick = weapons.Length == 1 ? weapons[0] : weapons[game.Random.Next(weapons.Length)];
             if (weapons.Length > 1) game.OnRandomHappened(true);

@@ -164,8 +164,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                 card.Power = new Power { PowerTask = new CustomTask(SathrovarrBattlecry) };
             });
 
-            // Blowtorch Saboteur — shares CORE_DRG_403 implementation verbatim (DRG_403e already registered by Core).
-            Register(56226, "DRG_403", BlowtorchSaboteur.Configure);
+            // Wild sets a fixed cost. Core's separate registration adds two.
+            Register(56226, "DRG_403", card => card.Power = new Power
+            {
+                PowerTask = new CustomTask((g, c, s, t, stack) => CostRules.AddNextHeroPowerRule(c.Opponent, setCost: 3))
+            });
         }
 
         private static void InvokeOnce(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack) =>
@@ -239,7 +242,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         {
             var chosen = stack?.Playables?.FirstOrDefault();
             if (chosen == null || !(source is Minion egg)) return;
-            PayloadRules.StoreCard(egg, ChromaticEggPayloadKey, chosen.Card, PayloadPolicy.Silence | PayloadPolicy.ShowOwner);
+            PayloadRules.StoreCard(egg, ChromaticEggPayloadKey, chosen.Card, PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowOwner);
             Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_086e"), egg, egg);
         }
 
@@ -341,6 +344,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var hpA = a.Hero.HeroPower;
             var hpB = b.Hero.HeroPower;
             if (hpA == null || hpB == null) return;
+            BasicHeroPowerRules.DetachPowerAuras(hpA);
+            BasicHeroPowerRules.DetachPowerAuras(hpB);
             hpA.Controller = b;
             hpA[GameTag.CONTROLLER] = b.PlayerId;
             hpB.Controller = a;

@@ -403,7 +403,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             if (!(source is Weapon weapon) || c.Hero.Weapon != weapon || weapon.Durability <= 0) return;
             var spell = target as Spell ?? game.CurrentEventData?.EventSource as Spell;
             if (spell == null) return;
-            int spellCost = Math.Max(0, spell.Cost);
+            int spellCost = Math.Max(0, spell[GameTag.TAG_LAST_KNOWN_COST_IN_HAND]);
             var pool = Cards.RandomPool(game, PoolDestination.Summon, source, c).All
                 .Where(card => card.Type == CardType.MINION && card.Rarity == Rarity.LEGENDARY && card.Cost == spellCost)
                 .ToArray();

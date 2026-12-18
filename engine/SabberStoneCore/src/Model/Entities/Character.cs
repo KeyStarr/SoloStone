@@ -982,6 +982,8 @@ namespace SabberStoneCore.Model.Entities
 			}
 		}
 
+		internal bool CannotBeFrozen => this[GameTag.CANT_BE_FROZEN] != 0 || (AuraEffects?.SetValue(GameTag.CANT_BE_FROZEN) ?? 0) > 0;
+
 		public bool IsFrozen
 		{
 			get
@@ -993,7 +995,7 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (value)
 				{
-					if (this[GameTag.CANT_BE_FROZEN] != 0 || (AuraEffects?.SetValue(GameTag.CANT_BE_FROZEN) ?? 0) > 0)
+					if (CannotBeFrozen)
 						return;
 					Game.TriggerManager.OnFreezeTrigger(this);
 					base[GameTag.FROZEN] = 1;

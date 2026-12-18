@@ -72,8 +72,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             Register(57436, "DRG_620t6");
             Register(57427, "DRG_620",   card => Hero(card, 55808, new SummonTask("DRG_620t4", 2)));
             Register(57432, "DRG_620t2", card => Hero(card, 55808, new SummonTask("DRG_620t5", 2)));
-            Register(57433, "DRG_620t3", card => Hero(card, 55808, ComplexTask.Create(
-                new SummonTask("DRG_620t6", 2), new WeaponTask("DRG_238ht"))));
+            Register(57433, "DRG_620t3", card => Hero(card, 55808, new CustomTask((game, c, source, target, stack) =>
+            {
+                new SummonTask("DRG_620t6", 2).Process(game, c, source, null);
+                new WeaponTask("DRG_238ht").Process(game, c, source, null);
+            })));
 
             // Warrior — Galakrond, the Unbreakable (Draw 1 / 2 / 4 minions, give them +4/+4 + 5/2 Claw).
             Register(57428, "DRG_650e",  card => DragonsModules.ConfigureEnchant(card, false, Effects.AttackHealth_N(4)));

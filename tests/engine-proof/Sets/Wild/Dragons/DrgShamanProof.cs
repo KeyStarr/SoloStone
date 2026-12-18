@@ -16,6 +16,15 @@ internal static class DrgShamanProof
             DragonsProof.Check(shifted.Card.Id != "DRG_096" && shifted.Card.Rarity == Rarity.LEGENDARY
                 && shifted is Minion m && m.Cost == 5 && m.AttackDamage == 5 && m.Health == 5,
                 "Bandersmosh shifts into a 5-mana 5/5 Legendary minion in hand");
+            int trigger = shifted.AppliedEnchantments.Single(e => e.Card.Id == "DRG_096e").Id;
+            foreach (var next in new[] { game.CloneExact(history: true), Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools), game })
+            {
+                Core2026Proof.End(next);
+                Core2026Proof.End(next);
+                var again = (Minion)next.Player1.HandZone.Single(e => e.Id == card.Id);
+                DragonsProof.Check(again.AppliedEnchantments.Single(e => e.Card.Id == "DRG_096e").Id != trigger
+                    && again.Cost == 5 && again.AttackDamage == 5 && again.Health == 5, "Bandersmosh shifts again after restore");
+            }
         });
 
         // DRG_211 Squallhunter

@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                 Trigger = new Trigger(TriggerType.TURN_START)
                 {
                     TriggerSource = TriggerSource.FRIENDLY,
-                    TriggerActivation = TriggerActivation.HAND,
+                    TriggerActivation = TriggerActivation.PLAY,
                     SingleTask = new CustomTask(BandersmoshShiftFromEnchant)
                 }
             });

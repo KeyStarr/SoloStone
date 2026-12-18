@@ -102,6 +102,26 @@ internal static class DrgHunterProof
             DragonsProof.Check(enemy.Damage == 2 && p.Opponent.Hero.Damage == 2, "Steady Shot targets the enemy hero after Sharpshooter dies");
         });
 
+        foreach (var id in new[] { "DS1h_292", "AT_132_HUNTER" })
+        {
+            Case("DRG_253", CardClass.HUNTER, (game, p, card) =>
+            {
+                p.Hero.HeroPower = (HeroPower)Entity.FromCard(p, Cards.FromId(id));
+                Summon(p, "TIME_064");
+                var victim = Summon(p.Opponent, "CS2_231");
+                Play(game, card);
+                UsePower(game, p, victim);
+                DragonsProof.Check(victim.Zone.Type == Zone.GRAVEYARD && p.Opponent.Hero.Damage == 0,
+                    id + " loses its repeat target without hitting face");
+            });
+            Case("EDR_519", CardClass.WARRIOR, (game, p, card) =>
+            {
+                p.Hero.HeroPower = (HeroPower)Entity.FromCard(p, Cards.FromId(id));
+                Play(game, card);
+                DragonsProof.Check(p.Opponent.Hero.Damage == (id == "DS1h_292" ? 2 : 3), "Wisprider triggers " + id);
+            });
+        }
+
         Case("DRG_254", CardClass.HUNTER, (game, p, card) =>
         {
             Play(game, card);

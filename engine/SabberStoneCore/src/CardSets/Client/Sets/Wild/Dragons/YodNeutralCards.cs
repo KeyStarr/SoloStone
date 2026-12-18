@@ -100,7 +100,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void GainTemporaryMana(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (c.RemainingMana < 10) c.TemporaryMana++;
+            Generic.AddTempMana(c, 1);
         }
 
         private static void SummonOneCostFromDeck(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)

@@ -11,6 +11,27 @@ internal static class GalakrondProof
         InvokeWithoutGalakrondIsNoOp();
         InvokeUpgradesAcrossHandAndDeck();
         ReplacingGalakrondChangesInvoke();
+        foreach (bool stolen in new[] { false, true })
+        {
+            var game = DragonsProof.NewGame(CardClass.WARLOCK);
+            var p = game.Player1;
+            var first = DragonsProof.AddToHand(p, "DRG_600");
+            GalakrondRules.Invoke(game, p, p.Hero);
+            int proxy = p[GameTag.PROXY_GALAKROND];
+            if (stolen)
+            {
+                p.HandZone.Remove(first);
+                first.Controller = p.Opponent;
+                first[GameTag.CONTROLLER] = p.Opponent.PlayerId;
+                p.Opponent.HandZone.Add(first);
+            }
+            else Generic.ChangeEntityBlock(p, first, Cards.FromId("CS2_182"), true);
+            var replacement = DragonsProof.AddToHand(p, "DRG_620");
+            GalakrondRules.Invoke(game, p, p.Hero);
+            DragonsProof.Check(p[GameTag.MAIN_GALAKROND] == replacement.Id && p[GameTag.PROXY_GALAKROND] != proxy
+                && game.IdEntityDic[p[GameTag.PROXY_GALAKROND]].Card.Id == "DRG_620"
+                && p.BoardZone.Any(m => m.Card.Id == "DRG_238t14t3"), "Invoke follows the replacement after theft or transform");
+        }
         AllFiveGalakrondsAndHeroPowers();
         KronxDrawAndDevastations();
         DraconicLackeyDiscoversDragon();
@@ -111,6 +132,15 @@ internal static class GalakrondProof
                 "Shaman tier 3 summons two 8/8 Rush Storms");
             DragonsProof.Check(p.Hero.Weapon?.Card.Id == "DRG_238ht" && p.Hero.HeroPower.Card.Id == "DRG_238p4", "Shaman Claw + HP");
         });
+
+        foreach (int count in new[] { 6, 7 })
+            DragonsProof.Case("DRG_620t3", CardClass.SHAMAN, (game, p, card) =>
+            {
+                for (int i = 0; i < count; i++) DragonsProof.Summon(p, "CS2_182");
+                DragonsProof.Play(game, card);
+                DragonsProof.Check(p.BoardZone.Count(m => m.Card.Id == "DRG_620t6") == 7 - count
+                    && p.Hero.Weapon?.Card.Id == "DRG_238ht", "Claw equips even when the board fills");
+            });
 
         // Warrior tier 3
         DragonsProof.Case("DRG_650t3", CardClass.WARRIOR, (game, p, card) =>

@@ -177,6 +177,23 @@ internal static class DrgMageProof
                 "Elemental Allies draws three spells after consecutive qualifying turns");
         }, Deck("CS2_023"));
 
+        MageCase("DRG_324", (game, p, card) =>
+        {
+            Play(game, card);
+            Play(game, AddToHand(p, "DRG_107"));
+            NextFriendlyTurn(game, p);
+            foreach (var item in p.DeckZone.ToArray())
+            {
+                p.DeckZone.Remove(item);
+                p.SetasideZone.Add(item);
+            }
+            for (int i = 0; i < 2; i++)
+                Entity.FromCard(p, Cards.FromId("DRG_320t"), zone: p.DeckZone);
+            Play(game, AddToHand(p, "DRG_107"));
+            DragonsProof.Check(p.DeckZone.Count == 0 && p.BoardZone.Count(m => m.IsRace(Race.DRAGON)) >= 2,
+                "Elemental Allies tolerates a replacement draw consuming the second Portal");
+        });
+
         UpgradedSpells();
         Console.WriteLine("PASS DRG Mage proofs (10 cards and Malygos upgrades)");
     }

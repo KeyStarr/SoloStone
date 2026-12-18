@@ -122,9 +122,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void SandBreath(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
+            if (target is not Minion minion) return;
             bool dragon = LegacyPoweredUpRules.HoldingDragon((IPlayable)source);
-            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_233e"), (IPlayable)source, target);
-            if (dragon) ((Minion)target).HasDivineShield = true;
+            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_233e"), (IPlayable)source, minion);
+            if (dragon) minion.HasDivineShield = true;
         }
 
         private static void PassTalritha(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)

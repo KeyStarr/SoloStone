@@ -12,9 +12,9 @@ internal static class YodNeutralProof
         {
             DragonsProof.Play(game, card);
             var saber = p.BoardZone.First(m => m.Card.Id == "YOD_006");
-            p.BaseMana = 5; p.UsedMana = 5;
+            p.BaseMana = 10; p.UsedMana = 0;
             Core2026Proof.Attack(game, saber, p.Opponent.Hero);
-            DragonsProof.Check(p.RemainingMana == 1, "Escaped Manasaber gains 1 temporary Mana on attack");
+            DragonsProof.Check(p.RemainingMana == 11, "Escaped Manasaber gains 1 temporary Mana on attack");
         });
 
         // YOD_028 Skydiving Instructor

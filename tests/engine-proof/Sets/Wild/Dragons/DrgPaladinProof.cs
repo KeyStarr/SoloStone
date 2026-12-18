@@ -78,6 +78,18 @@ internal static class DrgPaladinProof
             });
         }
 
+        PaladinCase("DRG_233", (game, p, card) =>
+        {
+            var genie = Summon(p, "LOE_053");
+            Summon(p, "GVG_122");
+            Summon(p, "CS2_182");
+            var target = Summon(p, "CS2_231");
+            game.DeathProcessingAndAuraUpdate();
+            int health = genie.Health;
+            Play(game, card, target);
+            DragonsProof.Check(target.Health == 3 && genie.Health == health, "Spellstopper invalidates Djinni's Sand Breath copy");
+        });
+
         PaladinCase("DRG_235", (game, p, card) =>
         {
             var first = (Minion)AddToHand(p, "DRG_226");

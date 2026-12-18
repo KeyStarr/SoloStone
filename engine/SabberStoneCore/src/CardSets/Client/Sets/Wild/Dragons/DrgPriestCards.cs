@@ -198,18 +198,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void MindflayerBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (!(target is Minion chosen) || chosen.IsDead) return;
-            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_308e"), (IPlayable)source, source, chosen.Card.AssetId);
+            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_308e"), (IPlayable)source, source, capturedCard: chosen.Card);
         }
 
         private static void MindflayerDeathrattle(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            int assetId = 0;
-            if (target is Enchantment enchantment && enchantment.Card.Id == "DRG_308e")
-                assetId = enchantment[GameTag.TAG_SCRIPT_DATA_NUM_1];
-            if (assetId == 0 && source is IPlayable holder)
-                assetId = holder.AppliedEnchantments.FirstOrDefault(e => e.Card.Id == "DRG_308e")?[GameTag.TAG_SCRIPT_DATA_NUM_1] ?? 0;
-            if (assetId == 0) return;
-            var card = Cards.FromAssetId(assetId);
+            var card = (target as Enchantment)?.CapturedCard;
             if (card == null || c.BoardZone.IsFull) return;
             var copy = (Minion)Entity.FromCard(c, card);
             Generic.SummonBlock(game, copy, -1, source);

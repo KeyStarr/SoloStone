@@ -175,10 +175,12 @@ internal static class YodClassProof
         DragonsProof.Case("YOD_042", CardClass.SHAMAN, (game, p, card) =>
         {
             DragonsProof.Play(game, card);
-            DragonsProof.Play(game, DragonsProof.AddToHand(p, "CS2_029"), p.Opponent.Hero); // 4-cost Fireball
+            var fireball = DragonsProof.AddToHand(p, "CS2_029");
+            fireball.Cost = 3;
+            DragonsProof.Play(game, fireball, p.Opponent.Hero);
             DragonsProof.Check(p.BoardZone.Count == 1 && p.BoardZone[0].Card.Rarity == Rarity.LEGENDARY
-                && p.BoardZone[0].Card.Cost == 4 && p.Hero.Weapon.Durability == 3,
-                "The Fist of Ra-den summons 4-Cost Legendary and loses 1 Durability");
+                && p.BoardZone[0].Card.Cost == 3 && p.Hero.Weapon.Durability == 3,
+                "The Fist of Ra-den uses discounted Fireball to summon a 3-Cost Legendary and loses 1 Durability");
         });
 
         // YOD_025 Twisted Knowledge
