@@ -914,6 +914,9 @@ M	Assembly-CSharp	AdventureConfig	GetAdventurePlayerShouldSee	()
 M	Assembly-CSharp	AdventureConfig	GetSelectedAdventure	AdventureDbId()
 M	Assembly-CSharp	AdventureConfig	GetSelectedMode	AdventureModeDbId()
 M	Assembly-CSharp	AdventureConfig	OnAdventureSceneAwake	*
+M	Assembly-CSharp	AdventureDef	Init	*
+M	Assembly-CSharp	AdventureScene	Awake	*
+M	Assembly-CSharp	AdventureSubDef	Init	*
 M	Assembly-CSharp	AdventureConfig	ResetSubScene	System.Void()
 M	Assembly-CSharp	AdventureConfig	SetSelectedAdventureMode	System.Void(AdventureDbId,AdventureModeDbId)
 M	Assembly-CSharp	AdventureConfig	ShouldDisplayAdventure	*

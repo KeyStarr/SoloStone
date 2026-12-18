@@ -113,6 +113,7 @@ internal static class NativeRunModes
             typeof(AnimationUtil.DelOnShownWithPunch), typeof(object)
         }), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ScaleRunReward)));
         harmony.Patch(AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "OnRewardOptionSelected"), postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(RewardChosen)));
+        NativeAdventureShell.Install(harmony, log);
     }
 
     private static bool ShouldDisplayAdventure(AdventureDbId adventureId, ref bool __result)
@@ -804,6 +805,7 @@ internal static class NativeRunModes
 
     internal static void Open()
     {
+        NativeAdventureShell.EnsureRegistered();
         if (UseChooser)
         {
             openDefinition = null;
@@ -818,6 +820,7 @@ internal static class NativeRunModes
     private static void OpenRun(RunDefinition definition, bool bonusChallenge)
     {
         if (definition == null) return;
+        NativeAdventureShell.EnsureRegistered();
         AdventureModeDbId mode = bonusChallenge ? AdventureModeDbId.BONUS_CHALLENGE : (AdventureModeDbId)definition.Client.Mode;
         AdventureConfig.Get().SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, mode);
         log?.LogInfo("RUNMODE open " + definition.Id + " adventure=" + definition.Client.Adventure + " mode=" + mode);
