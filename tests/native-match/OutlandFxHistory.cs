@@ -61,6 +61,8 @@ internal static partial class Program
                     owner.SetasideZone.Add(owner.HandZone.Remove(old));
                 var beasts = Enumerable.Range(0, 3).Select(_ =>
                     EngineEntity.FromCard(owner, Cards.FromId("CS2_120"), zone: owner.HandZone)).ToArray();
+                // Odd Map leaves private offer provenance on the chosen Beast.
+                beasts[0][Generic.PrivateDecisionOfferTag] = owner.PlayerId;
                 var source = EngineEntity.FromCard(owner, Cards.FromId("BT_214"), zone: owner.HandZone);
                 FlushFieldHistory(match);
                 int cursor = capture.Packets.Count;
@@ -68,6 +70,8 @@ internal static partial class Program
                 FlushFieldHistory(match);
                 var history = History(capture, cursor);
                 Check(beasts.All(b => b.Zone == owner.BoardZone), "Leoroxx puts all three Beasts in play");
+                if (bot) Check(history.Any(r => r.HasShowEntity && r.ShowEntity.Entity == beasts[0].Id
+                    && r.ShowEntity.Name == beasts[0].Card.Id), "opposing discovered Beast is named");
                 var ids = beasts.Select(b => b.Id).ToArray();
                 var moves = history.Where(r => r.HasTagChange && ids.Contains(r.TagChange.Entity)
                     && r.TagChange.Tag == (int)SabberStoneCore.Enums.GameTag.ZONE
@@ -87,8 +91,8 @@ internal static partial class Program
                 }
                 Check(history.Count(r => r.HasSubSpellStart && r.SubSpellStart.SpellPrefabGuid == "test-BT_214-0")
                     == (available ? 1 : 0), "Leoroxx hand effect for either seat");
-                Check(!NativeAdmission.Validate(History(capture, 0)).Any(f => f.Rule == "R7"),
-                    "Leoroxx preserves native drop prediction");
+                Check(!NativeAdmission.Validate(History(capture, 0)).Any(f => f.Rule is "R3" or "R7"),
+                    "Leoroxx reveals discovered Beasts and preserves drop prediction");
             }
             foreach (bool bot in new[] { false, true })
             foreach (var (card, drawn) in new[] { ("BT_117", false), ("BT_196", true), ("BT_196", false), ("BT_230", false) })

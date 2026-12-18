@@ -765,6 +765,7 @@ namespace SabberStoneCore.Kettle
                         Last.Insert(move + 1, slot);
                     }
                     var reveal = shows[1];
+                    reveal.Entity.Tags[GameTag.REVEALED] = 1;
                     reveal.Entity.Tags[GameTag.ZONE] = (int)Zone.SETASIDE;
                     reveal.Entity.Tags[GameTag.ZONE_POSITION] = 0;
                     impact.Add(PowerHistoryBuilder.TagChange(id, GameTag.ZONE_POSITION, 0));
