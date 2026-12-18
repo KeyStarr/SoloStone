@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -18,13 +19,14 @@ internal static partial class PoweredUpGlowTests
             foreach (bool opposing in new[] { false, true })
             {
                 foreach (int slot in new[] { 1, 2, 4 }) PlayAtSlot(id, opposing, slot);
+                PlayAtSlot(id, opposing, slot: 1, secondHandSlot: true);
                 RejectPastEnd(id, opposing);
             }
         Console.WriteLine("PASS either-side exact native slots and drop prediction: " + ids.Length + " cards");
     }
 
     private static (Fixture Fixture, IPlayable Card, Controller Destination, PowerAllOptions Options, int Index)
-        StageSlot(string id, bool opposing)
+        StageSlot(string id, bool opposing, bool secondHandSlot = false)
     {
         var f = new Fixture();
         var destination = opposing ? f.Player.Opponent : f.Player;
@@ -32,7 +34,9 @@ internal static partial class PoweredUpGlowTests
         SabberStoneCore.Model.Entities.Entity.FromCard(destination, Cards.FromId("JAIL_511"), zone: destination.BoardZone);
         f.Summon("CS2_182", destination);
         for (int i = 0; i < 5; i++) f.Summon("CS2_182", destination.Opponent);
+        if (secondHandSlot) f.Draw("CS2_182");
         var card = f.Draw(id); f.Flush();
+        Check(card[GameTag.ZONE_POSITION] == (secondHandSlot ? 2 : 1), id + ": starting hand position");
         typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(f.Match, null);
         var options = (PowerAllOptions)typeof(NativeMatch).GetField("humanOptions", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(f.Match);
@@ -42,15 +46,37 @@ internal static partial class PoweredUpGlowTests
         return (f, card, destination, options, index);
     }
 
-    private static void PlayAtSlot(string id, bool opposing, int slot)
+    private static void PlayAtSlot(string id, bool opposing, int slot, bool secondHandSlot = false)
     {
-        var (f, card, destination, options, index) = StageSlot(id, opposing);
-        string scenario = $"{id} player={destination.PlayerId} slot={slot}";
+        var (f, card, destination, options, index) = StageSlot(id, opposing, secondHandSlot);
+        string scenario = $"{id} player={destination.PlayerId} slot={slot} hand={card[GameTag.ZONE_POSITION]}";
         var before = destination.BoardZone.Slots.ToList();
         int sent = f.Packets.Count;
         f.Match.SendOption(options.Index, index, 0, -1, slot);
         Check(card.Controller == destination && card.Zone == destination.BoardZone, scenario + ": played on selected board");
         Placed(destination.BoardZone, before, card, slot - 1, scenario);
+        var firstTaskList = f.Packets.Skip(sent).SelectMany(packet => packet.List)
+            .SkipWhile(row => !row.HasPowerStart || (int)row.PowerStart.Type != (int)BlockType.PLAY
+                || row.PowerStart.Source != card.Id)
+            .Skip(1)
+            .TakeWhile(row => !row.HasPowerStart && !row.HasPowerEnd && !row.HasSubSpellStart
+                && !(row.HasMetaData && (int)row.MetaData.Type == 21))
+            .ToList();
+        int enters = firstTaskList.FindIndex(row => row.HasTagChange && row.TagChange.Entity == card.Id
+            && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.PLAY);
+        Check(enters >= 0, scenario + ": card enters PLAY in first client task list");
+        Check(!opposing || firstTaskList.Any(row => row.HasTagChange && row.TagChange.Entity == card.Id
+            && row.TagChange.Tag == (int)GameTag.CONTROLLER && row.TagChange.Value == destination.PlayerId),
+            scenario + ": card changes controller in first client task list");
+        var nextMove = firstTaskList.Skip(enters + 1).FirstOrDefault(row =>
+            row.HasHideEntity
+            || row.HasTagChange && row.TagChange.Tag is (int)GameTag.ZONE or (int)GameTag.CONTROLLER or (int)GameTag.ZONE_POSITION
+            || (row.FullEntity ?? row.ShowEntity ?? row.ChangeEntity)?.Tags.Any(tag =>
+                tag.Name is (int)GameTag.ZONE or (int)GameTag.CONTROLLER or (int)GameTag.ZONE_POSITION) == true);
+        Check(nextMove != null && nextMove.HasTagChange && nextMove.TagChange.Entity == card.Id
+            && nextMove.TagChange.Tag == (int)GameTag.ZONE_POSITION && nextMove.TagChange.Value == slot,
+            scenario + ": card gets its drop position before any other move in first client task list");
+
         ClientFollows(f, sent, card, slot, destination.PlayerId, scenario);
         var faults = NativeAdmission.ValidatePackets(f.Packets.Select(packet => packet.List)).Where(fault => fault.Rule == "R7").ToArray();
         Check(faults.Length == 0, scenario + ": " + string.Join("; ", faults.AsEnumerable()));

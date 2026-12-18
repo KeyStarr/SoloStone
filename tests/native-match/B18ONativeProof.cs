@@ -35,6 +35,7 @@ internal static partial class Program
         OpposingIllusionCopyStaysPrivate();
         RepeatedIllusionBattlecriesShowEachDesignation();
         IllusionChoicesFollowHotSeat();
+        IllusionChoicesSurviveRewindReplaySilence();
         OpponentPrepareShowsManaSpent();
         Unpinned_TimeoutChoice();
         Unpinned_DelayedNativeTurn();
@@ -275,6 +276,69 @@ internal static partial class Program
             && NativeHistory(capture).Any(row => row.HasResetGame)
             && expected.SetEquals(IllusionChoices(capture).Where(choice => choice.Value != 0)),
             "handover restores both designations for the returning owner");
+        capture.SerializeAll();
+    }
+
+    private static void IllusionChoicesSurviveRewindReplaySilence()
+    {
+        var g = NativeTailGame();
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send);
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, g);
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+
+        var human = g.Player1;
+        human.BaseMana = 10;
+        var source = Generic.DrawCard(human, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(human, source)), "human plays Illusionist before Rewind");
+        FlushHistory(match);
+        var expected = IllusionChoices(capture).Where(choice => choice.Value != 0).Distinct().ToArray();
+        Check(expected.Select(choice => choice.Value).OrderBy(value => value).SequenceEqual(new[] { 62722, 62723 }),
+            "human sees both Illusionist choices before Rewind");
+        var humanBodies = human.BoardZone.Select(minion => minion.Id).ToArray();
+
+        Check(g.Process(EndTurnTask.Any(human)), "opponent turn for Rewind");
+        FlushHistory(match);
+        var opponent = g.Player2;
+        opponent.BaseMana = 10;
+        var opposingSource = Generic.DrawCard(opponent, Cards.FromId("EDR_780"));
+        Check(g.Process(PlayCardTask.Any(opponent, opposingSource)), "opponent plays Illusionist before Rewind");
+        var opposingActors = opponent.BoardZone.SelectMany(minion => minion.AppliedEnchantments)
+            .Where(actor => actor.Card.Id == "EDR_780e1").Select(actor => actor.Id).ToArray();
+        Check(opposingActors.Length == 2, "opponent has two Illusionist choices to keep private");
+        FlushHistory(match);
+        g.PowerHistory.Last.Clear();
+
+        var cease = Generic.DrawCard(opponent, Cards.FromId("TIME_433"));
+        Check(g.Process(PlayCardTask.Any(opponent, cease)) && g.Rewind?.RewindEntityId > 0,
+            "Cease to Exist opens Rewind choice");
+        FlushHistory(match);
+        capture.Packets.Clear();
+
+        Check(g.Process(ChooseTask.Pick(opponent, g.Rewind.RewindEntityId)), "opponent rewinds Cease to Exist");
+        Check(humanBodies.Count(id => g.IdEntityDic[id] is Minion { IsSilenced: true } minion
+            && minion.Zone == g.Player1.GraveyardZone) == 1, "replay silences and destroys an Illusionist before history is sent");
+        FlushHistory(match);
+
+        var history = NativeHistory(capture);
+        int start = history.FindIndex(row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.GAME_RESET);
+        Check(start >= 0 && start + 1 < history.Count && history[start + 1].HasResetGame
+            && history[start + 1].ResetGame.SourceIsRewind,
+            "Rewind emits GAME_RESET");
+        int end = history.FindIndex(start + 1, row => row.HasPowerStart || row.HasPowerEnd);
+        Check(end >= 0 && history[end].HasPowerEnd, "GAME_RESET closes before replay blocks");
+        var resetRows = history.Skip(start + 1).Take(end - start - 1).ToArray();
+        const int hiddenChoice = (int)GameTag.HIDDEN_CHOICE;
+        var resetChoices = resetRows.Where(row => row.FullEntity?.Name == "EDR_780e1")
+            .SelectMany(row => row.FullEntity.Tags.Where(tag => tag.Name == hiddenChoice)
+                .Select(tag => (Entity: row.FullEntity.Entity, tag.Value)));
+        var expectedReset = expected.Concat(opposingActors.Select(id => (Entity: id, Value: 0)));
+        Check(resetChoices.OrderBy(choice => choice.Entity).SequenceEqual(expectedReset.OrderBy(choice => choice.Entity)),
+            "GAME_RESET snapshots preserve both human choices and clear both opposing choices");
+        Check(!resetRows.Any(row => row.HasTagChange && row.TagChange.Tag == hiddenChoice
+            && row.TagChange.Value != 0 && opposingActors.Contains(row.TagChange.Entity)),
+            "GAME_RESET emits no nonzero opposing HIDDEN_CHOICE delta");
         capture.SerializeAll();
     }
 

@@ -6029,6 +6029,24 @@ public sealed class NativeMatch
             Locate(Wire(data.TagChange.Entity), new[] { new NativeTag { Name = data.TagChange.Tag, Value = data.TagChange.Value } });
     }
 
+    private int ResetIllusionChoiceDbf(EngineHistoryEntity entity, IReadOnlyDictionary<int, EngineHistoryEntity> resetEntities)
+    {
+        if (entity.Name != "EDR_780e1" || TagValue(entity.Tags, GameTag.ZONE) != (int)EngineZone.PLAY) return 0;
+        int hostId = TagValue(entity.Tags, GameTag.ATTACHED);
+        int pair = TagValue(entity.Tags, SabberStoneCore.Actions.PayloadRules.Link);
+        if (hostId == 0 || pair == 0) return 0;
+
+        int viewer = HumanSeat.PlayerId;
+        var entry = resetEntities.Values.OrderBy(snapshot => snapshot.Id).FirstOrDefault(snapshot =>
+            TagValue(snapshot.Tags, SabberStoneCore.Actions.PayloadRules.Stored) != 0
+            && TagValue(snapshot.Tags, SabberStoneCore.Actions.PayloadRules.Owner) == hostId
+            && TagValue(snapshot.Tags, SabberStoneCore.Actions.PayloadRules.Key) == NativeTailRules.IllusionKey
+            && TagValue(snapshot.Tags, SabberStoneCore.Actions.PayloadRules.Link) == pair
+            && TagValue(snapshot.Tags, SabberStoneCore.Actions.PayloadRules.OriginPlayer) == viewer);
+        if (entry == null) return 0;
+        return TagValue(entry.Tags, SabberStoneCore.Actions.PayloadRules.Value) switch { 1 => 62722, 0 => 62723, _ => 0 };
+    }
+
     private int AppendRewindReset(NativePowerHistory packet, List<IPowerHistoryEntry> entries, int start)
     {
         if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset))
@@ -6155,11 +6173,11 @@ public sealed class NativeMatch
             if (reset.SourceIsRewind && rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
             var native = ToNativeHistoryEntity(entity, resetEntities: resetEntities);
             // Reset snapshots (seat swap, Rewind, or scenario) rebuild the game for the current viewer; FULL_ENTITY merges, so send explicit zeroes too.
-            if (native.Name == "EDR_780e1" && Game.IdEntityDic.TryGetValue(entity.Id, out var liveIllusion))
+            if (native.Name == "EDR_780e1")
             {
                 native.Tags.RemoveAll(tag => tag.Name == (int)GameTag.HIDDEN_CHOICE);
                 native.Tags.Add(new NativeTag { Name = (int)GameTag.HIDDEN_CHOICE,
-                    Value = PrintedTagValue(liveIllusion, GameTag.HIDDEN_CHOICE) });
+                    Value = ResetIllusionChoiceDbf(entity, resetEntities) });
             }
             snapshots.Add(native);
             restored[native.Entity] = native.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
