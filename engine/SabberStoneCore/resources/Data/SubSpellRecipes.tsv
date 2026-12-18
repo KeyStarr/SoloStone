@@ -1,7 +1,7 @@
 # SoloStone SubSpellRecipes data (pinned 37.0.0 census + retail 37.2/2024-2026 XML traces).
 # One row per recipe key: (card, block, effect_index, sub_option, keyword, phase).
 # card	block	phase	prefab	targets	pulse	group	keyword	sub_option	source	effect_index
-TIME_001	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
+TIME_001	POWER	Damage	ReuseFX_Generic_Missile_Throw_Knife_Super_Simultaneous:2fc5acc367f0ce34ab5ebd744d68aa84	Resolved	0	0	0	-1	Hero	0
 JAIL_470	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
 JAIL_225	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
 MEND_302	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
@@ -9,9 +9,9 @@ TIME_614	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbd
 JAIL_881	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
 END_000	POWER	Damage	ShadowBolt_FX:e6ce5b6e7e1250e4a92dac52a3508671	Resolved	0	0	0	-1	Hero	0
 FIR_909	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
-DINO_406	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
-END_025	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
-EDR_255	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
+DINO_406	POWER	Damage	ReuseFX_Fire_AE_Targeted_Breath_Small_Super:d6b53b52d57ee504eacaf77f3dd5550c	Resolved	0	0	0	-1	Hero	0
+END_025	POWER	Damage	ReuseFX_Fire_Missile_BrightFlames_Small_Super:603648d6b1f89654b80c3b28613dd541	Resolved	0	0	0	-1	Hero	0
+EDR_255	POWER	Damage	ReuseFX_BreathOfDreams_FX:faec59f01f901e1489e2e24778f26932	Resolved	0	0	0	-1	Hero	0
 JAIL_801	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 CATA_585	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 CATA_582	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
@@ -20,11 +20,11 @@ ONY_018t2	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:1
 BE_554	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 BE_153	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 BE_153t	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
-CAP_101	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
+CAP_101	POWER	Damage	ReuseFX_Generic_Missile_Throw_Bomb_Dynamite_Super:63de8756b8c2c704ba59d9a31ed4e820	Resolved	0	0	0	-1	Hero	0
 FIR_916	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 FIR_939	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 JAIL_307	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
-TLC_227	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
+TLC_227	POWER	Damage	ReuseFX_Fire_Missile_BrightFlames_Small_Super:603648d6b1f89654b80c3b28613dd541	Resolved	0	0	0	-1	Hero	0
 FIR_902	TRIGGER	Damage	ReuseFX_Fel_Fire_Missile_Small_Super_Quick:c09acf66646f50c4f9396a863c1e8b90	Resolved	0	0	1749	-1	Hero	0
 END_024	TRIGGER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 CATA_584	POWER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Effect	0
@@ -42,7 +42,7 @@ JAIL_805	POWER	Damage	ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e
 EDR_263a	POWER	Damage	ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a	Resolved	0	0	0	-1	Hero	0
 CATA_475	TRIGGER	Damage	ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a	Resolved	0	0	0	-1	Effect	0
 CATA_999	TRIGGER	Damage	ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a	Resolved	0	0	0	-1	Effect	0
-TIME_750	POWER	Damage	ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9	Resolved	0	0	0	-1	Hero	0
+TIME_750	POWER	Damage	ReuseFX_Physical_Impact_Slash_Small_Super_Random:52e25d29540a75e4bbe7af7d917988ad	Resolved	0	0	0	-1	Hero	0
 TIME_600	POWER	Damage	ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9	Resolved	0	0	0	-1	Hero	0
 EDR_941	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Hero	0
 CATA_978	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Hero	0
@@ -58,10 +58,10 @@ CATA_489t2	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneou
 TIME_810	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Effect	0
 TIME_810t1	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Effect	0
 TIME_810t2	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Effect	0
-EDR_814	POWER	Damage	ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1	Resolved	0	0	0	-1	Hero	0
+EDR_814	POWER	Damage	DRGFX_CorrosiveBreath_SingleTarget_FX:4706665df25de324fb169eda33759766	Resolved	0	0	0	-1	Hero	0
 EDR_813b	POWER	Damage	ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1	Resolved	0	0	0	-1	Hero	0
 BE_559	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Hero	0
-WW_001t	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Hero	0
+WW_001t	POWER	Damage	GILAFX_Rock_Missile_FX_Small:ff4e8608c719bde45b8398d1f0d1e95b	Resolved	0	0	0	-1	Effect	0
 CAP_006	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Hero	0
 TLC_620	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Hero	0
 JAIL_445	POWER	Damage	ReuseFX_Necrotic_Missile_Bone_Small_Super:d25c28f8f4b12964d8ab765bac643495	Resolved	0	0	0	-1	Hero	0
@@ -76,7 +76,7 @@ CATA_304	POWER	Damage	ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e0308
 EDR_482e	TRIGGER	Damage	ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e03086bf27e295	Resolved	0	0	0	-1	Hero	0
 CATA_552	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Effect	0
 EDR_468	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Effect	0
-TLC_600	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Effect	0
+TLC_600	POWER	Damage	ReuseFX_Fire_AE_Targeted_Breath_Small_Super:d6b53b52d57ee504eacaf77f3dd5550c	Resolved	0	0	0	-1	Effect	0
 TLC_606	POWER	Damage	ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33	Resolved	0	0	0	-1	Effect	0
 DINO_413	POWER	Damage	ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5	Resolved	0	0	0	-1	Effect	0
 EDR_459	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Effect	0
@@ -95,8 +95,8 @@ EDR_472	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a
 TIME_019	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Effect	0
 TLC_987	POWER	Damage	ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de	Resolved	0	0	0	-1	Effect	0
 TIME_427	POWER	Damage	ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6	Resolved	0	0	0	-1	Effect	0
-EDR_860	POWER	Damage	ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6	Resolved	0	0	0	-1	Effect	0
-CAP_803	TRIGGER	Damage	ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6	Resolved	0	0	217	-1	Dying	0
+EDR_860	POWER	Damage	ReuseFX_Nature_Missile_Thorns_Super:b8d48f046002bb54d977bdebbfe0e49f	Resolved	0	0	0	-1	Effect	0
+CAP_803	TRIGGER	Damage	ReuseFX_Necrotic_Missile_Bone_Small_Super:d25c28f8f4b12964d8ab765bac643495	Resolved	0	0	217	-1	Dying	0
 EDR_110	TRIGGER	Damage	ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1	Resolved	0	0	217	-1	Dying	0
 EDR_421	TRIGGER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	217	-1	Dying	0
 TLC_401	TRIGGER	Damage	ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5	Resolved	0	0	217	-1	Dying	0
@@ -122,7 +122,7 @@ TIME_025t	POWER	Damage	ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e030
 JAIL_319	POWER	Damage	ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e03086bf27e295	Resolved	0	0	0	-1	Hero	0
 JAIL_441	POWER	Damage	ReuseFX_Blood_DeathKnight_Missile_Asphyxiate_Super_WithIdle:676fef5a5e50055409210c583d22859e	Resolved	0	0	0	-1	Hero	0
 JAIL_891	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
-JAIL_892	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
+JAIL_892	POWER	Damage	ReuseFX_Warlock_Skull_Missile:9fcd6c9d979075447b4b920d9bc61f58	Resolved	0	0	0	-1	Hero	0
 CAP_001	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 CATA_156	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 CATA_581	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
@@ -131,7 +131,7 @@ BE_086	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07
 BE_071	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 JAIL_941t	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 CATA_498	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
-JAIL_515	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
+JAIL_515	POWER	Damage	WWFX_RenoLoneRanger_Bullet_Shadow_Super:19bba2060d172604daa32b51641c6adf	Resolved	0	0	0	-1	Hero	0
 CATA_785	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 EDR_820b	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
 EDR_570A	POWER	Damage	ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0	Resolved	0	0	0	-1	Hero	0
@@ -178,7 +178,7 @@ TIME_609	POWER	Damage	TIME_609_Sylvanas_CIP_Impact_AE_Super:00cbd2d08101507488b1
 TLC_901	POWER	Damage	TLCFX_901_Fumigate_Super:2781e5badd1556b49bf824643c973f3d	Resolved	0	0	0	-1	Hero	0
 CORE_BAR_310	TRIGGER	Heal	ReuseFX_BuffImpact_HolyLight_Heal_Large_Super_WithIdle:5cf69a120464ec246bc7e14056fc11bc	Resolved	0	0	217	-1	Dying	0
 EDR_851p	POWER	Damage	ReuseFX_Arcane_Missile_Crystal_Small_Super_Simultaneous_WithIdle:6c662c0f4f538374dbd930f66e205eb3	Resolved	0	0	0	-1	Hero	0
-CATA_533	POWER	Damage	ReuseFX_Fel_DemonHunter_Missile_EyeBeam_Small_Super:19f497e56d4024342a2879a13a492eb8	Resolved	0	0	0	-1	Hero	0
+CATA_533	POWER	Damage	ReuseFX_Fel_DemonHunter_Missile_EyeBeam_Small_Super_Quick:93124dbf64dc3d045b3ecc52fb6bbda4	Resolved	0	0	0	-1	Hero	0
 CATA_557	POWER	Damage	ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9	Resolved	0	0	0	-1	Hero	0
 DINO_434	POWER	Create	ReuseFX_Beast_SpawnToHand_Paw_Super:83964ef739d02394ea256915fe551907	None	0	0	0	-1	Hero	0
 DINO_434	TRIGGER	Create	ReuseFX_Beast_SpawnToHand_Paw_Super:83964ef739d02394ea256915fe551907	None	0	0	217	-1	Dying	0
