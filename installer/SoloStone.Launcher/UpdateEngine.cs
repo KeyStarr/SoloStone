@@ -508,6 +508,34 @@ namespace SoloStone
         public Action<string> Fault; // Crash-point hook for tests. Never set in production.
         internal long? FreeClientBytes { get; set; } // Tests only.
         public Func<string,string,bool> SameVolume=DefaultSameVolume;
+        public Func<string,bool> IsMountPoint=DefaultIsMountPoint;
+        // A directory that is itself a mount point (including a Linux bind mount) cannot be moved aside by rename(2),
+        // which fails with EBUSY after a journal is published. Detect mount points before staging or journaling.
+        internal static bool DefaultIsMountPoint(string path) {
+            if(string.IsNullOrEmpty(path)) return false;
+            string full=Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            if(string.IsNullOrEmpty(full)) return true;
+            if(Path.DirectorySeparatorChar=='\\') return false;
+            try {
+                if(File.Exists("/proc/self/mountinfo") && IsMountedInInfo(full,File.ReadLines("/proc/self/mountinfo"))) return true;
+            } catch(IOException) { } catch(UnauthorizedAccessException) { }
+            try {
+                foreach(var drive in DriveInfo.GetDrives()) {
+                    string mount=drive.RootDirectory.FullName.TrimEnd('/');
+                    if(mount.Length>0 && mount==full) return true;
+                }
+            } catch(IOException) { } catch(UnauthorizedAccessException) { }
+            return false;
+        }
+        internal static bool IsMountedInInfo(string full,IEnumerable<string> lines) {
+            foreach(string line in lines) {
+                string[] fields=line.Split(' ');
+                if(fields.Length>4 && UnescapeMountPath(fields[4]).TrimEnd('/')==full) return true;
+            }
+            return false;
+        }
+        static string UnescapeMountPath(string value) =>
+            Regex.Replace(value,@"\\([0-7]{3})",m=>((char)Convert.ToInt32(m.Groups[1].Value,8)).ToString());
         // On macOS/Linux, Path.GetPathRoot is "/" even across separate volumes (e.g. /Volumes/...). Probing a
         // temporary rename between the source and destination directories checks the real mount boundary before
         // publishing a restore journal that Directory.Move could never complete.
@@ -1356,6 +1384,10 @@ namespace SoloStone
             string aside=RestoreAside(journal);
             Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage);
             Safety.NoLinks(backups.Folder);
+            if(journal.HadSaves && IsMountPoint(saveRoot))
+                throw new InvalidOperationException("SoloStone cannot restore over a mounted saves folder. Nothing was changed.");
+            if(journal.HadConfig && IsMountPoint(config))
+                throw new InvalidOperationException("SoloStone cannot restore over a mounted settings folder. Nothing was changed.");
             Directory.CreateDirectory(backups.Folder);
             if(journal.HadSaves && !SameVolume(saveRoot,aside)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
             Directory.CreateDirectory(stage);

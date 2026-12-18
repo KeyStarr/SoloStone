@@ -18,9 +18,9 @@ sealed class FakeHost : IUpdateHost
     public string IdleProblem() => Busy;
     public IEnumerable<string> RegisteredFolders() => new string[0];
     // The real host starts another process and this one exits. Here the "other process" runs in place, with its own view of where it runs.
-    public string Root; public bool InApp=true; public Action<string> Fault; public Func<string,string,bool> SameVolume; public UpdateResult HelperResult; public int HandOffs; public string LastHelper;
+    public string Root; public bool InApp=true; public Action<string> Fault; public Func<string,string,bool> SameVolume; public Func<string,bool> IsMountPoint; public UpdateResult HelperResult; public int HandOffs; public string LastHelper;
     public bool RunningFrom(string folder) => InApp;
-    UpdateEngine Child() { var engine=new UpdateEngine(Root,this) { Fault=Fault, FreeClientBytes=FreeClientBytes }; if(SameVolume!=null) engine.SameVolume=SameVolume; return engine; }
+    UpdateEngine Child() { var engine=new UpdateEngine(Root,this) { Fault=Fault, FreeClientBytes=FreeClientBytes }; if(SameVolume!=null) engine.SameVolume=SameVolume; if(IsMountPoint!=null) engine.IsMountPoint=IsMountPoint; return engine; }
     void AsHelper(Action run) { HandOffs++; bool was=InApp; InApp=false; try { run(); } finally { InApp=was; } }
     public void HandOffSwap(string stagedApp,string version,string source=null,bool acceptWarning=false) { LastHelper=stagedApp; AsHelper(()=>HelperResult=Child().FinishSwap(version,source,acceptWarning)); }
     public void HandOffUndo(string helperFolder) { LastHelper=helperFolder; if(!File.Exists(Path.Combine(helperFolder,"SoloStone.exe"))) throw new Exception("helper has no launcher"); AsHelper(()=>Child().FinishUndo()); }
@@ -35,7 +35,7 @@ static partial class Program
     sealed class Fixture
     {
         public string Base, Root, App, Client, Saves; public FakeHost Host; public InstallRecord Record;
-        public UpdateEngine Engine(Action<string> fault=null) { Host.Fault=fault; var engine=new UpdateEngine(Root,Host) { Fault=fault, FreeClientBytes=Host.FreeClientBytes }; if(Host.SameVolume!=null) engine.SameVolume=Host.SameVolume; return engine; }
+        public UpdateEngine Engine(Action<string> fault=null) { Host.Fault=fault; var engine=new UpdateEngine(Root,Host) { Fault=fault, FreeClientBytes=Host.FreeClientBytes }; if(Host.SameVolume!=null) engine.SameVolume=Host.SameVolume; if(Host.IsMountPoint!=null) engine.IsMountPoint=Host.IsMountPoint; return engine; }
         public string Code => TreeHash(App)+"|"+PayloadHash()+"|"+Hashes.FileHash(Path.Combine(Root,"install.json"));
         string PayloadHash() { var lines=Directory.GetFiles(Client,"*",SearchOption.AllDirectories).Where(p=>!p.Contains("Hearthstone_Data")).OrderBy(p=>p,StringComparer.Ordinal).Select(p=>p.Substring(Client.Length)+"="+Hashes.FileHash(p)); return string.Join(",",lines); }
     }
@@ -920,6 +920,24 @@ static partial class Program
         if(Path.DirectorySeparatorChar=='/' && Directory.Exists("/dev"))
             Check(!UpdateEngine.DefaultSameVolume(cross.Saves,"/dev/solostone-probe"),
                 "DefaultSameVolume rejects distinct Unix filesystems despite shared root /");
+        // Mounted live saves or settings directories (e.g. Linux bind mounts) must be rejected before journaling.
+        cross.Host.SameVolume=null;
+        cross.Host.IsMountPoint=path=>Safety.Same(path,cross.Saves);
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"mounted saves folder","mounted saves folder refused before journaling");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && TreeHash(cross.Saves)==crossSavesHash && TreeHash(crossConfig)==crossConfigHash,
+            "mounted saves refusal leaves no pending restore and preserves live trees");
+        cross.Host.IsMountPoint=path=>Safety.Same(path,crossConfig);
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"mounted settings folder","mounted settings folder refused before journaling");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && TreeHash(cross.Saves)==crossSavesHash && TreeHash(crossConfig)==crossConfigHash,
+            "mounted settings refusal leaves no pending restore and preserves live trees");
+        Check(UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/saves",
+            new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/saves rw,relatime - ext4 /dev/sda1 rw"}),
+            "mountinfo parser unescapes spaces and detects bind mounts");
+        Check(!UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/other",
+            new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/saves rw,relatime - ext4 /dev/sda1 rw"}),
+            "mountinfo parser ignores non-matching paths");
         FsOps.DeleteTree(cross.Base);
         // No prior save tree, crash part-way through the stage: the partial stage is never promoted.
         var bare=NewFixture(temp); Check(Update(bare,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); bare.Engine().ReportHealth(HealthOutcome.Confirmed,null);
