@@ -252,65 +252,69 @@ namespace SoloStone
             "UndergroundArenaRating","RegularArenaRating","ClassicCasualRating","WildCasualRating","CasualRating","SeenMassPackTooltip",
             "SeenRemoveCardTip","SelectedCardBack","UnopenedPacks"};
         internal static void ReadSingle(string profile,SaveScan scan) => Read(profile,scan);
-        static void Read(string profile,SaveScan scan) {
+        // Per-save failure is tracked locally and merged into the scan first-error-wins, so a later healthy save
+        // still records its own Count, versions, sandbox flags and Pending instead of returning early.
+        static void Read(string profile,SaveScan scan) { string error=ReadOne(profile,scan); if(error!=null) scan.Unreadable=scan.Unreadable??error; }
+        static string ReadOne(string profile,SaveScan scan) {
+            string profileError=null;
             string name=Path.GetFileName(Path.GetDirectoryName(profile));
-            Func<string,string> bad=why=>scan.Unreadable=scan.Unreadable??("The save in "+name+" cannot be read ("+why+"). Nothing was changed.");
+            Func<string,string> bad=why=>profileError=profileError??("The save in "+name+" cannot be read ("+why+"). Nothing was changed.");
             Safety.NoLinks(profile);
-            if(new FileInfo(profile).Length>MaxProfile) { bad("too large"); return; }
+            if(new FileInfo(profile).Length>MaxProfile) { bad("too large"); return profileError; }
             if(File.Exists(profile+".lock")) {
                 Safety.NoLinks(profile+".lock");
                 try { using(new FileStream(profile+".lock",FileMode.Open,FileAccess.Read,FileShare.None)) { } }
-                catch(IOException) { scan.Pending=scan.Pending??"A running game is using a save. Quit it first."; return; }
+                catch(IOException) { scan.Pending=scan.Pending??"A running game is using a save. Quit it first."; return null; }
             }
             var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxProfile };
             var doc=new XmlDocument { XmlResolver=null };
             try { using(var reader=XmlReader.Create(profile,settings)) doc.Load(reader); }
-            catch(XmlException) { bad("damaged"); return; }
+            catch(XmlException) { bad("damaged"); return profileError; }
             var node=doc.DocumentElement;
-            if(node==null || node.Name!="LocalProfileData") { bad("unknown format"); return; }
+            if(node==null || node.Name!="LocalProfileData") { bad("unknown format"); return profileError; }
             foreach(string field in ProfileSingletons)
-                if(node.SelectNodes(field).Count>1) { bad("duplicate "+field); return; }
-            int version;
-            if(!int.TryParse(node.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version<=0) { bad("unknown version"); return; }
+                if(node.SelectNodes(field).Count>1) { bad("duplicate "+field); return profileError; }
+            int version=0;
+            if(!ValidScalar(node.SelectSingleNode("Version"),false,text=>int.TryParse(text,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version)) || version<=0) { bad("unknown version"); return profileError; }
             foreach(string field in new[]{"GoldBalance","CoreScheduleVersion","LadderRuleVersion","ClassicLadderRuleVersion","WildLadderRuleVersion",
                     "SelectedBoard","PackSeed","PackSequence","SeenDeathKnightTips","RegularArenaLifetimeWins"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsInt)) { bad("invalid "+field); return; }
-            if(!ValidScalar(node.SelectSingleNode("SelectedCardBack"),true,IsInt)) { bad("invalid SelectedCardBack"); return; }
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsInt)) { bad("invalid "+field); return profileError; }
+            if(!ValidScalar(node.SelectSingleNode("SelectedCardBack"),true,IsInt)) { bad("invalid SelectedCardBack"); return profileError; }
             foreach(string field in new[]{"DustBalance","CraftSequence","PurchaseSequence","NextCustomDeckId"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsLong)) { bad("invalid "+field); return; }
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsLong)) { bad("invalid "+field); return profileError; }
             foreach(string field in new[]{"UndergroundArenaRating","RegularArenaRating"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsFiniteNumber)) { bad("invalid "+field); return; }
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsFiniteNumber)) { bad("invalid "+field); return profileError; }
             foreach(string field in new[]{"ClassicCasualRating","WildCasualRating","CasualRating"})
-                if(!ValidScalar(node.SelectSingleNode(field),true,IsFiniteNumber)) { bad("invalid "+field); return; }
+                if(!ValidScalar(node.SelectSingleNode(field),true,IsFiniteNumber)) { bad("invalid "+field); return profileError; }
             foreach(string field in new[]{"SeenMassPackTooltip","SeenRemoveCardTip"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return; }
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return profileError; }
             var grindNode=node.SelectSingleNode("GrindTier");
-            if(!ValidScalar(grindNode,false,KnownGrindTiers.Contains)) { bad("invalid GrindTier"); return; }
+            if(!ValidScalar(grindNode,false,KnownGrindTiers.Contains)) { bad("invalid GrindTier"); return profileError; }
             var diffNode=node.SelectSingleNode("NpcDifficulty");
-            if(!ValidScalar(diffNode,false,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return; }
+            if(!ValidScalar(diffNode,false,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return profileError; }
             // UnopenedPacks (LocalProfileData.UnopenedPacksXml): a scalar count, or Pack rows of exactly PackType+Count.
             var packs=node.SelectSingleNode("UnopenedPacks");
             if(packs!=null) {
-                if(!CheckNil(packs,out bool packsNil)) { bad("invalid UnopenedPacks"); return; }
+                if(!CheckNil(packs,out bool packsNil)) { bad("invalid UnopenedPacks"); return profileError; }
                 if(!packsNil) {
                     var rows=packs.SelectNodes("*");
                     if(rows.Count==0) {
-                        if(!string.IsNullOrWhiteSpace(packs.InnerText) && !IsInt(packs.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                        if(!string.IsNullOrWhiteSpace(packs.InnerText) && !IsInt(packs.InnerText)) { bad("invalid UnopenedPacks"); return profileError; }
                     } else foreach(XmlNode row in rows) {
                         var count=row.SelectSingleNode("Count");
                         if(row.Name!="Pack" || row.SelectNodes("*").Count!=2 || row.SelectSingleNode("PackType")==null
-                            || count==null || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                            || count==null || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return profileError; }
                     }
                 }
             }
             foreach(string field in new[]{"OwnedCoins","FavoriteCoins","OwnedCardBacks","FavoriteCardBacks","OwnedBoards"}) {
                 var list=node.SelectSingleNode(field);
                 if(list==null) continue;
-                if(!CheckNil(list,out bool listNil)) { bad("invalid "+field); return; }
+                if(!CheckNil(list,out bool listNil)) { bad("invalid "+field); return profileError; }
                 if(listNil) continue;
                 foreach(XmlNode item in list.SelectNodes("*"))
                     if(item.NamespaceURI!="" || item.Name!="int" || !CheckNil(item,out bool itemNil) || itemNil
-                        || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return; }
+                        || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return profileError; }
             }
             // Mandatory V13+ progression/deck-library invariants required by LocalProfile.Validate (ClassXp for all 11
             // heroes and NextCustomDeckId >= FirstAllocatedCustomDeckId).
@@ -318,27 +322,102 @@ namespace SoloStone
                 var deckIdNode=node.SelectSingleNode("NextCustomDeckId");
                 long nextDeckId;
                 if(deckIdNode==null || !long.TryParse(deckIdNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out nextDeckId)
-                    || nextDeckId<910000010L || nextDeckId==long.MaxValue) { bad("invalid NextCustomDeckId"); return; }
+                    || nextDeckId<910000010L || nextDeckId==long.MaxValue) { bad("invalid NextCustomDeckId"); return profileError; }
                 var classXpNode=node.SelectSingleNode("ClassXp");
-                if(classXpNode==null || !CheckNil(classXpNode,out bool xpNil) || xpNil) { bad("invalid ClassXp"); return; }
+                if(classXpNode==null || !CheckNil(classXpNode,out bool xpNil) || xpNil) { bad("invalid ClassXp"); return profileError; }
                 var heroes=new HashSet<string>(StringComparer.Ordinal);
                 foreach(XmlNode row in classXpNode.SelectNodes("*")) {
-                    if(row.NamespaceURI!="" || row.Name!="LocalClassXp") { bad("invalid ClassXp"); return; }
+                    if(row.NamespaceURI!="" || row.Name!="LocalClassXp") { bad("invalid ClassXp"); return profileError; }
                     string hero=row.SelectSingleNode("Hero")?.InnerText;
                     int xp;
                     if(hero==null || !RequiredHeroes.Contains(hero) || !heroes.Add(hero)
                         || !int.TryParse(row.SelectSingleNode("Xp")?.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out xp)
-                        || xp<0) { bad("invalid ClassXp"); return; }
+                        || xp<0) { bad("invalid ClassXp"); return profileError; }
                 }
-                if(heroes.Count!=RequiredHeroes.Count) { bad("invalid ClassXp"); return; }
+                if(heroes.Count!=RequiredHeroes.Count) { bad("invalid ClassXp"); return profileError; }
             }
             var rewardNode=node.SelectSingleNode("PendingRewardPresentationId");
             if(version>=5 && rewardNode!=null) {
                 if(!CheckNil(rewardNode,out bool rewardNil) || rewardNil || rewardNode.SelectNodes("*").Count!=0
-                    || string.IsNullOrWhiteSpace(rewardNode.InnerText)) { bad("invalid PendingRewardPresentationId"); return; }
+                    || string.IsNullOrWhiteSpace(rewardNode.InnerText)) { bad("invalid PendingRewardPresentationId"); return profileError; }
             }
             ValidateProfileChildren(node,"LocalProfileData",bad);
-            if(scan.Unreadable!=null) return;
+            if(profileError!=null) return profileError;
+            // The typed pack ledger (LocalShop.ValidateV10): every profile of Version >= 10 carries a non-empty list of
+            // distinct rows, exactly one of them LEGACY, whose counters obey the pity rules and whose PacksOpened sum
+            // fits under PackSequence. PackType values beyond LEGACY/CLASSIC/WILD are accepted as they are: the pack
+            // catalogue lives inside the plugin assembly, which the launcher cannot read.
+            if(version>=10) {
+                var ledger=node.SelectSingleNode("PackCounters");
+                if(ledger==null || !CheckNil(ledger,out bool ledgerNil) || ledgerNil || ledger.SelectNodes("*").Count==0) { bad("invalid PackCounters"); return profileError; }
+                var seqNode=node.SelectSingleNode("PackSequence");
+                long sequence=0, opened=0;
+                if(seqNode!=null && !long.TryParse(seqNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sequence)) { bad("invalid PackCounters"); return profileError; }
+                var types=new HashSet<string>(StringComparer.Ordinal); bool sawLegacy=false;
+                foreach(XmlNode row in ledger.SelectNodes("*")) {
+                    var type=row.SelectSingleNode("PackType");
+                    if(type==null || !CheckNil(type,out bool typeNil) || typeNil || type.SelectNodes("*").Count!=0
+                        || string.IsNullOrWhiteSpace(type.InnerText) || !types.Add(type.InnerText)) { bad("invalid PackCounters"); return profileError; }
+                    sawLegacy|=type.InnerText=="LEGACY";
+                    int packsOpened=0, sinceLegendary=0, sinceEpic=0; bool firstLegendary=false;
+                    var counters=row.SelectSingleNode("Counters");
+                    if(counters!=null) {
+                        // A row without a <Counters> element deserializes as all-zero counters (a field initializer in
+                        // the game), so it is valid; a nil one makes Counters null and is refused.
+                        if(!CheckNil(counters,out bool countersNil) || countersNil) { bad("invalid PackCounters"); return profileError; }
+                        var o=counters.SelectSingleNode("PacksOpened"); var l=counters.SelectSingleNode("PacksSinceLegendary"); var e=counters.SelectSingleNode("PacksSinceEpic"); var f=counters.SelectSingleNode("FirstLegendaryReceived");
+                        if((o!=null && !int.TryParse(o.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out packsOpened))
+                            || (l!=null && !int.TryParse(l.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sinceLegendary))
+                            || (e!=null && !int.TryParse(e.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sinceEpic))
+                            || (f!=null && !(f.InnerText=="true" || f.InnerText=="false"))) { bad("invalid PackCounters"); return profileError; }
+                        if(f!=null) firstLegendary=f.InnerText=="true";
+                        if(packsOpened<0 || sinceLegendary<0 || sinceEpic<0 || sinceLegendary>packsOpened || sinceEpic>packsOpened
+                            || (!firstLegendary && sinceLegendary!=packsOpened) || (firstLegendary && sinceLegendary>=packsOpened)) { bad("invalid PackCounters"); return profileError; }
+                    }
+                    opened+=packsOpened;
+                }
+                if(!sawLegacy || opened>sequence) { bad("invalid PackCounters"); return profileError; }
+            }
+            // The mandatory LocalMatchRecord fields the game refuses a save without (plugin/LocalProfile.ValidateMatch):
+            // a Pending interrupted match or a settled Matches row missing or mis-typing one makes the save unreadable,
+            // while a valid Pending record still reads as idle (#149). Reward receipts are deliberately not re-derived.
+            if(version>=13) {
+                bool MatchName(string text) { if(text==null || text.Length>64) return false; foreach(char c in text) if(char.IsControl(c)) return false; return !string.IsNullOrWhiteSpace(text); }
+                bool MatchDate(XmlNode field,bool utc) => field!=null && CheckNil(field,out bool nil) && !nil && field.SelectNodes("*").Count==0 && field.InnerText.Length<=64
+                    && DateTimeOffset.TryParse(field.InnerText,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out var date) && (!utc || date.Offset==TimeSpan.Zero);
+                var matchIds=new HashSet<string>(StringComparer.Ordinal);
+                bool MatchOk(XmlNode row,bool pending) {
+                    var id=row.SelectSingleNode("Id");
+                    if(id==null || !CheckNil(id,out bool idNil) || idNil || id.SelectNodes("*").Count!=0
+                        || !Guid.TryParse(id.InnerText,out _) || !matchIds.Add(id.InnerText)) return false;
+                    foreach(string field in new[]{"Deck","Opponent"}) {
+                        var text=row.SelectSingleNode(field);
+                        if(text==null || !CheckNil(text,out bool textNil) || textNil || text.SelectNodes("*").Count!=0 || !MatchName(text.InnerText)) return false;
+                    }
+                    if(!MatchDate(row.SelectSingleNode("StartedUtc"),false)) return false;
+                    var first=row.SelectSingleNode("FirstPlayer");
+                    if(first!=null && CheckNil(first,out bool firstNil) && !firstNil && first.InnerText!="1" && first.InnerText!="2") return false;
+                    var seed=row.SelectSingleNode("Seed");
+                    if(seed!=null && CheckNil(seed,out bool seedNil) && !seedNil
+                        && (!int.TryParse(seed.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out int value) || value<0)) return false;
+                    var settled=row.SelectSingleNode("SettledUtc");
+                    if(settled!=null && CheckNil(settled,out bool settledNil) && !settledNil && (pending || !MatchDate(settled,true))) return false;
+                    var result=row.SelectSingleNode("Result");
+                    if(pending) { if(result!=null && CheckNil(result,out bool resultNil) && !resultNil && result.InnerText!="") return false; }
+                    else if(result==null || !CheckNil(result,out bool terminalNil) || terminalNil
+                        || !(result.InnerText=="Won" || result.InnerText=="Lost" || result.InnerText=="Tied" || result.InnerText=="Abandoned")) return false;
+                    return true;
+                }
+                var pendingNode=node.SelectSingleNode("Pending");
+                if(pendingNode!=null) {
+                    if(!CheckNil(pendingNode,out bool pendingNil) || !pendingNil && !MatchOk(pendingNode,true)) { bad("invalid Pending record"); return profileError; }
+                }
+                var matchesNode=node.SelectSingleNode("Matches");
+                if(matchesNode!=null) {
+                    if(!CheckNil(matchesNode,out bool matchesNil) || !matchesNil && matchesNode.SelectNodes("*").Cast<XmlNode>().Any(row=>!MatchOk(row,false)))
+                        { bad("invalid Matches record"); return profileError; }
+                }
+            }
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
@@ -350,14 +429,18 @@ namespace SoloStone
             if(portraits) scan.HasSandboxPortraitGrants=true;
             if(allDecks || legendOne || portraits)
                 scan.HasSandboxData=true;
-            string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
-            if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
+            var packNode=node.SelectSingleNode("PackRevealPending");
+            // Same scalar-leaf contract as above: the element must exist (a missing one is a save the game would
+            // read as a silent default) and be a non-nil boolean leaf, so <PackRevealPending><x>true</x></...> is refused.
+            if(packNode==null || !ValidScalar(packNode,false,IsBool)) { bad("unknown pack state"); return profileError; }
+            string pack=packNode.InnerText;
             // #149: a stored <Pending> match alone never blocks an update, rollback or restore. The game settles an
             // interrupted match itself on its next start (a real match is booked Abandoned, a debug match dropped:
             // LocalProfile.RecoverInterrupted), and the running game is already refused by the .lock check above.
             // Rewards and pack reveals have no such settle-on-start path, so they still wait for the player.
             if(HasContent(rewardNode)) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
             if(pack=="true") scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
+            return profileError;
         }
         static readonly HashSet<string> RequiredHeroes=new HashSet<string>(StringComparer.Ordinal) {
             "HERO_01","HERO_02","HERO_03","HERO_04","HERO_05","HERO_06","HERO_07","HERO_08","HERO_09","HERO_10","HERO_11"
@@ -1843,21 +1926,25 @@ namespace SoloStone
             DateTime now=DateTime.UtcNow;
             string id=now.ToString("yyyyMMdd'T'HHmmssfff'Z'",System.Globalization.CultureInfo.InvariantCulture)+"-"+record.ReleaseVersion;
             var manifest=new BackupManifest { Schema=1, Id=id, From=record.ReleaseVersion, Utc=now.ToString("o"), SaveSchema=scan.MaxVersion, Files=new Dictionary<string,string>() };
-            string temp=zipPath+".solostone-tmp";
+            // The temp name carries a random suffix so the launcher only ever deletes a file it created itself
+            // (CreateNew fails on a pre-existing name), and two backups to the same folder never race.
+            string temp=zipPath+".solostone-tmp-"+Guid.NewGuid().ToString("N");
+            bool created=false;
             try {
-                Atomic.DeleteWritable(temp);
-                using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-                using(var archive=new ZipArchive(stream,ZipArchiveMode.Create)) {
+                using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    created=true;
+                    using(var archive=new ZipArchive(stream,ZipArchiveMode.Create)) {
                     AddPortableTree(archive,saveRoot,"saves",manifest.Files);
                     AddPortableTree(archive,ClientConfig(record),"config",manifest.Files);
                     byte[] bytes=JsonBytes.ToBytes(manifest);
                     if(bytes.Length>MaxManifestBytes) throw new InvalidOperationException("The backup manifest is larger than SoloStone allows. Nothing was changed.");
                     var entry=archive.CreateEntry("backup.json");
                     using(var output=entry.Open()) output.Write(bytes,0,bytes.Length);
+                    }
                 }
                 VerifyPortableZip(temp,manifest);
                 Atomic.Publish(temp,zipPath);
-            } catch { try { Atomic.DeleteWritable(temp); } catch(IOException) { } catch(UnauthorizedAccessException) { } throw; }
+            } catch { if(created) try { Atomic.DeleteWritable(temp); } catch(IOException) { } catch(UnauthorizedAccessException) { } throw; }
             return new BackupResult { BackupId=id, BackupDirectory=zipPath, Message="Your saves were backed up to "+zipPath+"." };
         }
         static void AddPortableTree(ZipArchive archive,string folder,string prefix,Dictionary<string,string> files) {

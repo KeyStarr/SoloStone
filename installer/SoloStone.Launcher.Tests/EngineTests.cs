@@ -39,14 +39,20 @@ static partial class Program
         public string Code => TreeHash(App)+"|"+PayloadHash()+"|"+Hashes.FileHash(Path.Combine(Root,"install.json"));
         string PayloadHash() { var lines=Directory.GetFiles(Client,"*",SearchOption.AllDirectories).Where(p=>!p.Contains("Hearthstone_Data")).OrderBy(p=>p,StringComparer.Ordinal).Select(p=>p.Substring(Client.Length)+"="+Hashes.FileHash(p)); return string.Join(",",lines); }
     }
+    // A valid minimal typed pack ledger (LocalShop.ValidateV10), so every ProfileXml save is one the game itself reads.
+    static readonly string PackLedger=
+        "<PackCounters><LocalPackProgress><PackType>LEGACY</PackType><Counters><PacksOpened>0</PacksOpened><PacksSinceLegendary>0</PacksSinceLegendary><PacksSinceEpic>0</PacksSinceEpic><FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>";
     static readonly string MandatoryProfileFields=
         "<ClassXp>"+string.Concat(new[]{"HERO_08","HERO_04","HERO_09","HERO_01","HERO_06","HERO_05","HERO_03","HERO_02","HERO_07","HERO_10","HERO_11"}
-            .Select(h=>"<LocalClassXp><Hero>"+h+"</Hero><Xp>0</Xp></LocalClassXp>"))+"</ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>";
+            .Select(h=>"<LocalClassXp><Hero>"+h+"</Hero><Xp>0</Xp></LocalClassXp>"))+"</ClassXp><NextCustomDeckId>910000010</NextCustomDeckId>"+PackLedger;
     static string ProfileXml(int version,string pending="",string reward="",string pack="false",string extra="",string rootAttr="")
         => "<LocalProfileData"+rootAttr+"><Version>"+version+"</Version>"
             +(string.IsNullOrEmpty(pending)?"":"<Pending>"+pending+"</Pending>")
             +(string.IsNullOrEmpty(reward)?"":"<PendingRewardPresentationId>"+reward+"</PendingRewardPresentationId>")
             +"<PackRevealPending>"+pack+"</PackRevealPending>"+MandatoryProfileFields+extra+"</LocalProfileData>";
+    // A valid interrupted-match record (LocalProfile.ValidateMatch), so Pending fixtures hold what the game itself accepts.
+    static string PendingXml(string id="6f9619ff-8b86-d011-b42d-00c04fc964ff")
+        => "<Id>"+id+"</Id><Deck>deck</Deck><Opponent>opponent</Opponent><Seed>1</Seed><StartedUtc>2026-01-01T00:00:00.0000000Z</StartedUtc>";
     // A valid profile-options.xml (the same the plugin writes for a default save) and a valid profiles.xml cataloguing
     // the given slot ids, so fixtures represent a real multi-slot SoloStone install.
     static string OptionsXml() => "<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId></ProfileOptions>";
@@ -363,27 +369,73 @@ static partial class Program
         string slot=Path.Combine(saves,"profiles",Guid.NewGuid().ToString("N")); Directory.CreateDirectory(slot);
         File.WriteAllText(Path.Combine(slot,"profile.xml"),ProfileXml(15));
         var scan=Saves.Scan(saves); Check(scan.Problem==null && scan.MaxVersion==15 && scan.Count==2,"root and slot saves scanned");
-        WriteRel(saves,"profiles/.deleted/x/profile.xml",ProfileXml(99,pending:"old")); WriteRel(saves,"profiles/.creating-1/profile.xml","garbage");
+        WriteRel(saves,"profiles/.deleted/x/profile.xml",ProfileXml(99,pending:PendingXml())); WriteRel(saves,"profiles/.creating-1/profile.xml","garbage");
         Check(Saves.Scan(saves).MaxVersion==15 && Saves.Scan(saves).Problem==null,"soft-deleted and half-created slots are not live saves");
         Func<string,SaveScan> with=xml=>{ File.WriteAllText(Path.Combine(slot,"profile.xml"),xml); return Saves.Scan(saves); };
         // #149: a stored <Pending> match is settled by the game itself on its next start, so it is idle
         // for the launcher; rewards and pack reveals have no such settle path and still wait.
-        Check(with(ProfileXml(15,pending:"<Match/>")).Problem==null,"stored pending match without a lock is idle");
+        Check(with(ProfileXml(15,pending:PendingXml())).Problem==null,"stored pending match without a lock is idle");
         string lockPath=Path.Combine(slot,"profile.xml.lock");
         using(var held=new FileStream(lockPath,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
             var locked=Saves.Scan(saves);
             Check(locked.Pending!=null && locked.Pending.Contains("running game"),"a held save lock still refuses: a running game is using the save");
         }
         File.Delete(lockPath);
-        Check(with(ProfileXml(15,pending:"<Match/>")).Problem==null,"a leftover lock nobody holds is idle again");
+        Check(with(ProfileXml(15,pending:PendingXml())).Problem==null,"a leftover lock nobody holds is idle again");
         Check(with(ProfileXml(15,reward:"abc")).Pending!=null,"pending reward presentation refused");
         Check(with(ProfileXml(15,pack:"true")).Pending!=null,"pending pack reveal refused");
-        Check(with(ProfileXml(15,pending:"   ")).Problem==null,"blank pending is idle");
+        Check(with(ProfileXml(15,pending:"   ")).Unreadable!=null,"blank pending is unreadable");
+        // Match records mirror plugin/LocalProfile.ValidateMatch: an empty <Pending/> is a default-fields record the
+        // game refuses, a nil or missing <Pending> is no interrupted match, and every row under <Matches> must carry
+        // the fields the game refuses a save without. A valid Pending record stays idle (#149).
+        string SettledXml(string edit="") => "<Matches><LocalMatchRecord><Id>6F9619FF-8B86-D011-B42D-00C04FC964FF</Id><Deck>d</Deck><Opponent>o</Opponent><Seed>7</Seed><FirstPlayer>2</FirstPlayer>"
+            +"<StartedUtc>2026-01-01T00:00:00.0000000Z</StartedUtc><SettledUtc>2026-01-01T00:10:00.0000000Z</SettledUtc><Result>Won</Result></LocalMatchRecord></Matches>"+edit;
+        Check(with(ProfileXml(15,extra:"<Pending/>")).Unreadable!=null,"empty Pending element refused");
+        Check(with("<LocalProfileData xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><Version>15</Version><Pending xsi:nil=\"true\"/><PackRevealPending>false</PackRevealPending>"+MandatoryProfileFields+"</LocalProfileData>").Problem==null,
+            "nil Pending reads as no interrupted match");
+        Check(with(ProfileXml(15)).Problem==null,"no Pending element reads as idle");
+        Check(with(ProfileXml(15,extra:"<Matches><LocalMatchRecord/></Matches>")).Unreadable.Contains("invalid Matches record"),"empty settled match record refused");
+        Check(with(ProfileXml(15,extra:SettledXml())).Problem==null,"a complete settled match record reads");
+        Check(with(ProfileXml(15,pending:PendingXml(),extra:SettledXml().Replace("6F9619FF-8B86-D011-B42D-00C04FC964FF","6f9619ff-8b86-d011-b42d-00c04fc964ff"))).Unreadable!=null,
+            "the same match Id in Pending and Matches refused");
+        Check(with(ProfileXml(15,pending:PendingXml("not-a-guid"))).Unreadable.Contains("invalid Pending record"),"non-guid match Id refused");
+        Check(with(ProfileXml(15,pending:PendingXml().Replace("<Deck>deck</Deck>","<Deck>  </Deck>"))).Unreadable.Contains("invalid Pending record"),"blank match Deck refused");
+        Check(with(ProfileXml(15,pending:PendingXml().Replace("<Opponent>opponent</Opponent>",""))).Unreadable.Contains("invalid Pending record"),"missing match Opponent refused");
+        Check(with(ProfileXml(15,pending:PendingXml().Replace("2026-01-01T00:00:00.0000000Z","yesterday"))).Unreadable.Contains("invalid Pending record"),"unparseable StartedUtc refused");
+        Check(with(ProfileXml(15,pending:PendingXml()+"<FirstPlayer>3</FirstPlayer>")).Unreadable.Contains("invalid Pending record"),"FirstPlayer outside 1..2 refused");
+        Check(with(ProfileXml(15,pending:PendingXml().Replace("<Seed>1</Seed>","<Seed>-1</Seed>"))).Unreadable.Contains("invalid Pending record"),"negative Seed refused");
+        Check(with(ProfileXml(15,extra:SettledXml().Replace("<Result>Won</Result>","<Result>Maybe</Result>"))).Unreadable.Contains("invalid Matches record"),"unknown settled Result refused");
+        Check(with(ProfileXml(15,pending:PendingXml()+"<Result>Won</Result>")).Unreadable.Contains("invalid Pending record"),"a Result on the Pending record refused");
+        Check(with(ProfileXml(15,pending:PendingXml()+"<SettledUtc>2026-01-01T00:10:00.0000000Z</SettledUtc>")).Unreadable.Contains("invalid Pending record"),"a SettledUtc on the Pending record refused");
+        Check(with(ProfileXml(15,extra:SettledXml().Replace("2026-01-01T00:10:00.0000000Z","2026-01-01T03:00:00.0000000+03:00"))).Unreadable.Contains("invalid Matches record"),"settled SettledUtc with a non-zero offset refused");
+        Check(with(ProfileXml(15,pending:PendingXml())).Problem==null,"a valid interrupted match stays idle");
+        Check(with(ProfileXml(15,extra:SettledXml().Replace("<FirstPlayer>2</FirstPlayer>","").Replace("<SettledUtc>2026-01-01T00:10:00.0000000Z</SettledUtc>",""))).Problem==null,
+            "a settled record without FirstPlayer and SettledUtc reads");
+        Check(with(ProfileXml(15,extra:SettledXml().Replace("<FirstPlayer>2</FirstPlayer>","").Replace("<SettledUtc>2026-01-01T00:10:00.0000000Z</SettledUtc>","").Replace("<Result>Won</Result>","<Result>Abandoned</Result>"))).Problem==null,
+            "an Abandoned settled record reads");
+        Check(with(ProfileXml(12,extra:"<Pending/>")).Problem==null,"the match-record rules gate on Version >= 13");
         foreach(string bad in new[]{"garbage","<Other/>","<LocalProfileData/>","<LocalProfileData><Version>x</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>",
             "<LocalProfileData><Version>15</Version></LocalProfileData>","<LocalProfileData><Version>15</Version><PackRevealPending>maybe</PackRevealPending></LocalProfileData>",
             "<LocalProfileData><Version>15</Version><Version>16</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>",
             "<!DOCTYPE x [<!ENTITY e \"y\">]><LocalProfileData><Version>15</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>"})
             Check(with(bad).Unreadable!=null,"unreadable save refused: "+bad.Substring(0,Math.Min(30,bad.Length)));
+        // One unreadable save must not swallow a later healthy save's own state: its pending rewards still block a
+        // restore, and its Count/version still land in the scan.
+        File.WriteAllText(Path.Combine(saves,"profile.xml"),"garbage");
+        File.WriteAllText(Path.Combine(slot,"profile.xml"),ProfileXml(15,reward:"abc"));
+        var mixed=Saves.Scan(saves);
+        Check(mixed.Unreadable!=null && mixed.Pending!=null && mixed.Count==1 && mixed.MaxVersion==15,
+            "an unreadable save no longer hides a healthy save's pending rewards and version");
+        // Version and PackRevealPending follow the same scalar-leaf rule as every other field: a nested child or a
+        // nil is a save the game's serializer refuses, even though InnerText would hide it.
+        File.WriteAllText(Path.Combine(saves,"profile.xml"),ProfileXml(12));
+        Check(with("<LocalProfileData><Version><value>23</value></Version><PackRevealPending>false</PackRevealPending>"+MandatoryProfileFields+"</LocalProfileData>")
+            .Unreadable.Contains("unknown version"),"nested Version element refused");
+        Check(with(ProfileXml(15).Replace("<PackRevealPending>false</PackRevealPending>","<PackRevealPending><x>true</x></PackRevealPending>"))
+            .Unreadable.Contains("unknown pack state"),"nested PackRevealPending element refused");
+        Check(with("<LocalProfileData><Version xsi:nil=\"true\"/><PackRevealPending>false</PackRevealPending>"+MandatoryProfileFields+"</LocalProfileData>")
+            .Unreadable!=null,"nil Version refused");
+        Check(with(ProfileXml(15)).Problem==null,"plain Version and PackRevealPending still read");
         File.WriteAllText(Path.Combine(slot,"profile.xml"),ProfileXml(15));
         string target=Path.Combine(temp,"scan-target"); Directory.CreateDirectory(target); File.WriteAllText(Path.Combine(target,"profile.xml"),ProfileXml(15));
         File.Delete(Path.Combine(slot,"profile.xml")); if(LinkFile(Path.Combine(slot,"profile.xml"),Path.Combine(target,"profile.xml"),"linked save refused"))
@@ -472,7 +524,7 @@ static partial class Program
         File.WriteAllText(slotProfile,"garbage");
         result=f.Engine().Apply(BuildRelease(f,"2.0.0"),false); Check(result.Outcome==UpdateOutcome.Refused && result.Message.Contains("cannot be read") && f.Code==code,"unreadable save refuses the swap with a reason");
         // #149: a stored pending match no longer refuses the update; the game settles it on its next start.
-        File.WriteAllText(slotProfile,ProfileXml(15,pending:"m"));
+        File.WriteAllText(slotProfile,ProfileXml(15,pending:PendingXml()));
         Check(Update(f,"2.0.0").Outcome==UpdateOutcome.Swapped,"a stored pending match in any slot updates without a refusal");
         // An actively held save lock is a running game and still refuses.
         var g=NewFixture(temp); string gCode=g.Code; g.Host.Busy="busy"; Update(g,"2.0.0"); g.Host.Busy=null;
@@ -636,7 +688,7 @@ static partial class Program
         Check(Update(h,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); h.Engine().ReportHealth(HealthOutcome.Confirmed,null);
         string code=h.Code;
         h.Host.Busy="running"; Check(h.Engine().Rollback().Outcome==RollbackOutcome.NotIdle && h.Code==code,"rollback refused while a client runs"); h.Host.Busy=null;
-        File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(15,pending:"m"));
+        File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(15,pending:PendingXml()));
         Check(h.Engine().Rollback().Outcome==RollbackOutcome.Done,"a stored pending match no longer refuses a rollback: the game settles it on next start");
         // A fresh install for the lock, schema and restore chain below.
         h=NewFixture(temp);
@@ -660,13 +712,13 @@ static partial class Program
             Refuses(()=>engineH.RestoreBackup(refused.BackupId),"restore refused while a save lock is held");
         File.Delete(Path.Combine(h.Saves,"profile.xml.lock"));
         // #149: a stored pending match no longer refuses a restore either; the game settles it on its next start.
-        File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(16,pending:"m"));
+        File.WriteAllText(Path.Combine(h.Saves,"profile.xml"),ProfileXml(16,pending:PendingXml()));
         string pendingTree=TreeHash(h.Saves);
         File.WriteAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"),"changed after backup");
         var restored=engineH.RestoreBackup(refused.BackupId);
         Check(restored.Message.Contains(restored.MovedAsideTo),"restore with a stored pending match proceeds and reports where the replaced saves are kept");
         Check(File.ReadAllText(Path.Combine(h.Saves,"profile.xml"))==ProfileXml(15),"backup back in the save tree");
-        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo,"saves","profile.xml"))==ProfileXml(16,pending:"m") && TreeHash(Path.Combine(restored.MovedAsideTo,"saves"))==pendingTree,"current saves moved aside, never deleted");
+        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo,"saves","profile.xml"))==ProfileXml(16,pending:PendingXml()) && TreeHash(Path.Combine(restored.MovedAsideTo,"saves"))==pendingTree,"current saves moved aside, never deleted");
         Check(File.ReadAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"))=="player settings" && File.ReadAllText(Path.Combine(restored.MovedAsideTo,"config","player.cfg"))=="changed after backup","config restored, the replaced one kept");
         Check(Path.GetDirectoryName(restored.MovedAsideTo)==new Backups(h.Root).Folder && new Backups(h.Root).List().Length==1,"replaced tree is not a pruned backup");
         var now=h.Engine().Rollback();
@@ -756,7 +808,8 @@ static partial class Program
         string bonusCode = bonus.Code, bonusPath = Path.Combine(bonus.Saves, "profile.xml");
         string bonusSave = ProfileXml(23).Replace("</LocalProfileData>",
             "<OwnedCardBacks><int>0</int><int>1</int></OwnedCardBacks>"
-            + "<Matches><LocalMatchRecord><BonusCardBackId>1</BonusCardBackId></LocalMatchRecord></Matches></LocalProfileData>");
+            + "<Matches><LocalMatchRecord><Id>6f9619ff-8b86-d011-b42d-00c04fc964ff</Id><Deck>d</Deck><Opponent>o</Opponent>"
+            + "<StartedUtc>2026-01-01T00:00:00.0000000Z</StartedUtc><BonusCardBackId>1</BonusCardBackId><Result>Won</Result></LocalMatchRecord></Matches></LocalProfileData>");
         File.WriteAllText(bonusPath, bonusSave);
         var bonusTimeout = bonus.Engine().ReportHealth(HealthOutcome.RetryLater, "First start timed out.");
         Check(!bonusTimeout.Restored && bonus.Code == bonusCode && File.ReadAllText(bonusPath) == bonusSave
@@ -1360,6 +1413,15 @@ static partial class Program
         // And RestoreSavesFromFile can still restore over a corrupt live save!
         g.Engine().RestoreSavesFromFile(keepZip);
         Check(File.ReadAllText(gSlotProfile)==ProfileXml(15),"portable zip restores cleanly over a corrupt live save");
+        // The temp file next to a user-chosen zip carries a random suffix, so a stranger's .solostone-tmp is never
+        // deleted and two backups never race on one name.
+        string guardedZip=Path.Combine(g.Base,"temp-guard.zip");
+        string stranger=guardedZip+".solostone-tmp";
+        File.WriteAllText(stranger,"keep me");
+        g.Engine().BackupSavesToFile(g.Record,guardedZip);
+        Check(File.Exists(guardedZip) && File.ReadAllText(stranger)=="keep me"
+            && !Directory.EnumerateFiles(g.Base,Path.GetFileName(guardedZip)+".solostone-tmp-*").Any(),
+            "the portable backup leaves a stranger's .solostone-tmp alone and no random temp behind");
         FsOps.DeleteTree(g.Base);
         // Rejections, every one before anything live moves.
         var r=NewFixture(temp);
@@ -1589,7 +1651,38 @@ static partial class Program
         BadScalar("<LadderState><HiddenRating>1e999</HiddenRating></LadderState>","an out-of-range LadderState HiddenRating");
         BadScalar("<Purchases><LocalPurchaseReceipt><Sequence>x</Sequence></LocalPurchaseReceipt></Purchases>","a nonnumeric PurchaseReceipt Sequence");
         BadScalar("<Runs><LocalRunSlot><ClientFlags><LocalRunFlag><Values><long>nope</long></Values></LocalRunFlag></ClientFlags></LocalRunSlot></Runs>","a non-long RunFlag Value");
-        BadScalar("<PackCounters><LocalPackProgress><Counters><FirstLegendaryReceived>maybe</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>","a nonboolean FairPackCounters flag");
+        // The typed pack ledger (LocalShop.ValidateV10): a <PackCounters> the game itself refuses makes the save unreadable.
+        void BadLedger(string ledger,string label,string extra="") {
+            File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15,extra:extra).Replace(PackLedger,ledger));
+            Check(Saves.Scan(s.Saves).Unreadable!=null,"a save with "+label+" is unreadable");
+            RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),"cannot be read","backup refuses "+label);
+        }
+        void GoodLedger(string ledger,string label,string extra="") {
+            File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15,extra:extra).Replace(PackLedger,ledger));
+            Check(Saves.Scan(s.Saves).Unreadable==null,label+" is readable");
+        }
+        string LedgerRow(string type,string counters) => "<LocalPackProgress><PackType>"+type+"</PackType>"+counters+"</LocalPackProgress>";
+        string Counters(int opened,int sinceLegendary,int sinceEpic,bool firstLegendary) => "<Counters><PacksOpened>"+opened+"</PacksOpened><PacksSinceLegendary>"+sinceLegendary+"</PacksSinceLegendary><PacksSinceEpic>"+sinceEpic+"</PacksSinceEpic><FirstLegendaryReceived>"+(firstLegendary?"true":"false")+"</FirstLegendaryReceived></Counters>";
+        string Ledger(params string[] rows) => "<PackCounters>"+string.Concat(rows)+"</PackCounters>";
+        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15).Replace(PackLedger,""));
+        Check(Saves.Scan(s.Saves).Unreadable.Contains("invalid PackCounters"),"a V15 profile without a pack ledger is refused");
+        BadLedger("<PackCounters xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\" />","a nil pack ledger");
+        BadLedger("<PackCounters />","an empty pack ledger");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(0,0,0,false)),LedgerRow("LEGACY",Counters(0,0,0,false))),"duplicate PackType rows");
+        BadLedger(Ledger(LedgerRow("STANDARD",Counters(0,0,0,false))),"a ledger without a LEGACY row");
+        BadLedger(Ledger(LedgerRow("",Counters(0,0,0,false))),"an empty PackType");
+        BadLedger("<PackCounters><LocalPackProgress><PackType>LEGACY</PackType><Counters xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\" /></LocalPackProgress></PackCounters>","a nil Counters row");
+        BadLedger(PackLedger.Replace("<FirstLegendaryReceived>false</FirstLegendaryReceived>","<FirstLegendaryReceived>maybe</FirstLegendaryReceived>"),"a nonboolean FairPackCounters flag");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(3,2,0,false))),"a no-legendary counter mismatch","<PackSequence>100</PackSequence>");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(1,2,0,false))),"a counter above PacksOpened","<PackSequence>100</PackSequence>");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(4,4,0,true))),"a legendary counter that did not go back","<PackSequence>100</PackSequence>");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(-1,0,0,false))),"a negative PacksOpened","<PackSequence>100</PackSequence>");
+        GoodLedger(Ledger(LedgerRow("LEGACY",Counters(4,1,2,true))),"a post-legendary ledger","<PackSequence>100</PackSequence>");
+        BadLedger(Ledger(LedgerRow("LEGACY",Counters(5,5,0,false))),"a ledger sum above PackSequence","<PackSequence>3</PackSequence>");
+        GoodLedger(Ledger(LedgerRow("LEGACY",Counters(5,5,0,false))),"a ledger sum equal to PackSequence","<PackSequence>5</PackSequence>");
+        GoodLedger(Ledger(LedgerRow("LEGACY",""),LedgerRow("WILD",Counters(1,1,0,false))),"a row without a Counters element","<PackSequence>1</PackSequence>");
+        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(9).Replace(PackLedger,""));
+        Check(Saves.Scan(s.Saves).Unreadable==null,"a V9 profile without a pack ledger is still readable");
         BadScalar("<LastCraft><Op>Refund</Op></LastCraft>","an unknown LocalCraftReceipt Op");
         BadScalar("<Matches><LocalMatchRecord><Seed>1</Seed><Seed>2</Seed></LocalMatchRecord></Matches>","a duplicated LocalMatchRecord Seed");
         BadScalar("<LadderState xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"><StarIndex>bad</StarIndex></LadderState>","a non-empty xsi:nil LadderState");
