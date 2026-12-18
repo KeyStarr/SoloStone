@@ -70,36 +70,6 @@ internal static class NativeAdventureShell
             }
         }
         catch (Exception error) { log?.LogWarning("RUNMODE shell portrait fallback hook unavailable: " + error.Message); }
-
-        SuppressMatVo(harmony, typeof(AdventureDungeonCrawlPlayMat), "PlayNextBossVO", "PlaySelectedOptionVO",
-            "PlayTreasureOfferVO", "PlayLootPackOfferVO", "PlayHeroPowerOfferVO", "PlayDeckOfferVO");
-        SuppressMatVo(harmony, typeof(AdventureDungeonCrawlDisplay), "PlayRewardSelectVO");
-    }
-
-    private static void SuppressMatVo(Harmony harmony, Type targetType, params string[] methodNames)
-    {
-        var prefix = new HarmonyMethod(typeof(NativeAdventureShell), nameof(SuppressHydratedRunVo));
-        foreach (string name in methodNames)
-        {
-            try
-            {
-                MethodInfo method = AccessTools.Method(targetType, name);
-                if (method == null) continue;
-                harmony.Patch(method, prefix: prefix);
-                ClientChecks.NoteSelfAdapting(method);
-            }
-            catch (Exception error) { log?.LogWarning("RUNMODE shell VO suppress hook failed (" + targetType.Name + "." + name + "): " + error.Message); }
-        }
-    }
-
-    private static bool SuppressHydratedRunVo()
-    {
-        try
-        {
-            AdventureConfig config = AdventureConfig.Get();
-            return config == null || !hydratedAdventures.Contains((int)config.GetSelectedAdventure());
-        }
-        catch { return true; }
     }
 
     private static void RebuildPortraitFallbackTable()
@@ -246,6 +216,11 @@ internal static class NativeAdventureShell
     private static void AfterAdventureSubDefInit(AdventureSubDef __instance, AdventureDataDbfRecord advDataRecord)
     {
         if (__instance == null || advDataRecord == null || !hydratedAdventures.Contains(advDataRecord.AdventureId)) return;
+        // Strip any DungeonCrawlSubDef_VOLines inherited from a template SubDef (e.g. Dungeon Run's King Togwaggle) so the
+        // adventure's own native AdventureWingDef_* VO lines play cleanly instead.
+        DungeonCrawlSubDef_VOLines inheritedVo = __instance.GetComponent<DungeonCrawlSubDef_VOLines>();
+        if (inheritedVo != null) UnityEngine.Object.DestroyImmediate(inheritedVo);
+
         RunDefinition def = RunCatalog.ForAdventure(advDataRecord.AdventureId);
         string portraitPath = CardPortraitAssetPath(def?.Client.ChooserArtCard);
         if (!string.IsNullOrEmpty(portraitPath))
