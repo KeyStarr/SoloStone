@@ -101,6 +101,31 @@ internal static partial class Program
             p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
             Check(!p.PackRevealPending, "Wild pack reveal completes cleanly");
 
+            // 2b. Wild expansion pack purchase, lazy counter, PoolVersion stamping, restart replay, and single-set draws.
+            var expReq = Guid.NewGuid().ToString();
+            p.Purchase("pack-black-temple", 1, 100, expReq);
+            Check(p.PackInventory.Single(row => row.PackType == "BLACK_TEMPLE").Count == 1,
+                "Wild expansion pack purchase grants one BLACK_TEMPLE pack");
+            var expStacks = NativeUIProjection.ProjectedPackStacks(
+                p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
+            Check(expStacks.Single(s => s.boosterId == 423).count == 1
+                && NativeUIProjection.PackTypeForBooster(423) == "BLACK_TEMPLE",
+                "BLACK_TEMPLE pack projects on BoosterDbId 423");
+            var expOpened = p.BeginNativePack("BLACK_TEMPLE");
+            Check(expOpened.PackType == "BLACK_TEMPLE" && expOpened.PoolVersion == FairPackRules.CurrentWildPoolVersion
+                && expOpened.Cards.Count == 5 && expOpened.Cards.All(c => (int)Cards.FromId(c.Id).Set == 1414),
+                "BLACK_TEMPLE pack stamps current PoolVersion and draws 5 Ashes of Outland cards");
+        }
+
+        // Reload while Wild expansion pack reveal is pending to prove deterministic PoolVersion validation across restart.
+        using (var p = new LocalProfile(path, options))
+        {
+            Check(p.PackRevealPending && p.LastPack.PackType == "BLACK_TEMPLE"
+                && p.LastPack.PoolVersion == FairPackRules.CurrentWildPoolVersion,
+                "pending BLACK_TEMPLE pack reveal survives restart and passes deterministic validation");
+            p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
+            Check(!p.PackRevealPending, "BLACK_TEMPLE pack reveal completes cleanly");
+
             // 3. Wild crafting + Golden upgrade + refusal of unadmitted Wild card.
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CommitBatch("GVG_110", CraftDirection.Craft, 1, p.OwnedCount("GVG_110")).Ok

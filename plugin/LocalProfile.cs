@@ -942,7 +942,7 @@ public sealed partial class LocalProfile : IDisposable
                 // The receipt and its cards have already been committed. Finish only the missing presentation.
                 if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Classic && !FairPackRules.IsKnown(FairPackRules.Classic))
                     CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
-                if (data.PackRevealPending && data.LastPack.PackType == FairPackRules.Wild && !FairPackRules.IsKnown(FairPackRules.Wild))
+                if (data.PackRevealPending && FairPackRules.IsWildPackType(data.LastPack.PackType) && !FairPackRules.IsKnown(data.LastPack.PackType))
                     CompleteNativePackReveal(PackSequence, PendingPacks.SelectMany(pack => pack.Cards.Select(card => card.Key)));
                 var reward = PendingRewardPresentation;
                 // A missing Classic catalog cannot render the Arena pack preview. Clear only the match
@@ -1472,7 +1472,7 @@ public sealed partial class LocalProfile : IDisposable
         LocalPackResult result;
         var progress = next.PackCounters.SingleOrDefault(entry => entry.PackType == packType);
         if (progress == null) {
-            if (packType != FairPackRules.Classic && packType != FairPackRules.Wild) throw new InvalidOperationException("Missing pack counters.");
+            if (packType != FairPackRules.Classic && !FairPackRules.IsWildPackType(packType)) throw new InvalidOperationException("Missing pack counters.");
             progress = new LocalPackProgress { PackType = packType };
             next.PackCounters.Add(progress);
         }
@@ -1487,7 +1487,7 @@ public sealed partial class LocalProfile : IDisposable
         } else {
             var acquired = next.Collection.Concat(next.PremiumCollection).GroupBy(card => card.Id)
                 .ToDictionary(group => group.Key, group => group.Sum(card => card.Acquired), StringComparer.Ordinal);
-            int poolVersion = packType == FairPackRules.Wild ? FairPackRules.CurrentWildPoolVersion : 0;
+            int poolVersion = FairPackRules.IsWildPackType(packType) ? FairPackRules.CurrentWildPoolVersion : 0;
             var draw = FairPackRules.Generate(packType, FairPackRules.RuleVersion, (ulong)next.PackSeed, next.PackSequence,
                 before.Copy(), id => acquired.TryGetValue(id, out int count) ? count : 0, poolVersion);
             result = new LocalPackResult { PackRuleVersion = FairPackRules.RuleVersion, PoolVersion = poolVersion,
@@ -2087,7 +2087,7 @@ public sealed partial class LocalProfile : IDisposable
             // #87: no Classic/Basic starter cards (they are Wild); a new save starts with every Core common (GrantCoreUnlocks).
             Collection = new List<LocalCardCount>(),
             NextCustomDeckId = FirstAllocatedCustomDeckId,
-            PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild))
+            PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && !FairPackRules.IsWildPackType(type)))
                 .Select(type => new LocalPackProgress { PackType = type }).ToList(),
             LadderRuleVersion = LadderRules.RuleVersion,
             LadderState = new LocalLadderState { StarIndex = freshLadder.StarIndex, BestStarIndex = freshLadder.BestStarIndex,
@@ -2945,7 +2945,7 @@ public sealed partial class LocalProfile : IDisposable
     internal static string RewardPackSet(LocalProfileData next, LocalMatchRecord match)
     {
         var acquired = next.Collection.ToDictionary(card => card.Id, card => card.Acquired, StringComparer.Ordinal);
-        var missing = FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild && type != FairPackRules.Standard && type != FairPackRules.Legacy)
+        var missing = FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && !FairPackRules.IsWildPackType(type) && type != FairPackRules.Standard && type != FairPackRules.Legacy)
             .Select(type => new KeyValuePair<string, int>(type, FairPackRules.Eligible(type, FairPackRules.RuleVersion)
                 .Sum(card => Math.Max(0, Playset(card.Id) - (acquired.TryGetValue(card.Id, out int count) ? count : 0)))))
             .ToList();
@@ -3058,7 +3058,7 @@ public sealed partial class LocalProfile : IDisposable
         next.UnopenedPacks = new List<LocalPackCount>();
         if (old.LegacyUnopenedPacks > 0) AddPacks(next, FairPackRules.Legacy, old.LegacyUnopenedPacks);
         next.LegacyUnopenedPacks = 0;
-        next.PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && type != FairPackRules.Wild))
+        next.PackCounters = new[] { FairPackRules.Legacy }.Concat(FairPackRules.PackTypes.Where(type => type != FairPackRules.Classic && !FairPackRules.IsWildPackType(type)))
             .Select(type => new LocalPackProgress { PackType = type }).ToList();
         foreach (var card in next.Collection) card.Acquired = Math.Min(card.Count, Playset(card.Id));
         foreach (var match in next.Matches) match.Packs = match.PackReward
