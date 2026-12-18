@@ -182,7 +182,7 @@ namespace SoloStone
     public sealed class SaveScan
     {
         public int MinVersion, MaxVersion, Count; public string Pending, Unreadable;
-        public bool HasSandboxData, HasAllDecksReceipts, HasLegendOneCreation;
+        public bool HasSandboxData, HasAllDecksReceipts, HasLegendOneCreation, HasSandboxPortraitGrants;
         public string Problem => Pending??Unreadable;
     }
     public static class Saves
@@ -216,12 +216,19 @@ namespace SoloStone
             return scan;
         }
         static bool HasContent(XmlNode field) => field!=null && (field.SelectNodes("*").Count!=0 || !string.IsNullOrWhiteSpace(field.InnerText));
+        internal static readonly HashSet<string> KnownGrindTiers=new HashSet<string>(StringComparer.Ordinal) {
+            "relaxed","standard","relaxed-2x","standard-2x","grinder","retail","relaxed-6x"
+        };
+        internal static readonly HashSet<string> SelectableNpcDifficulties=new HashSet<string>(StringComparer.Ordinal) {
+            "easy","medium","hard"
+        };
         const string XsiNil="http://www.w3.org/2001/XMLSchema-instance";
         static bool IsNil(XmlNode field) => field is XmlElement element && element.GetAttribute("nil",XsiNil)=="true";
+        static bool ValidNil(XmlNode field) => field.SelectNodes("*").Count==0 && string.IsNullOrWhiteSpace(field.InnerText);
         // Mirrors the XmlSerializer contract of plugin/LocalProfile.cs: a scalar field the game would refuse (or read
         // as a silent default) makes the whole save unreadable, so a backup or restore never carries it.
         static bool ValidScalar(XmlNode field,bool nullable,Func<string,bool> parse)
-            => field==null || (nullable && IsNil(field)) || (field.SelectNodes("*").Count==0 && parse(field.InnerText));
+            => field==null || (nullable && IsNil(field) && ValidNil(field)) || (!IsNil(field) && field.SelectNodes("*").Count==0 && parse(field.InnerText));
         static bool IsInt(string text) => int.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
         static bool IsLong(string text) => long.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
         static bool IsFiniteNumber(string text) => double.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var value)
@@ -265,6 +272,10 @@ namespace SoloStone
                 if(!ValidScalar(node.SelectSingleNode(field),true,IsFiniteNumber)) { bad("invalid "+field); return; }
             foreach(string field in new[]{"SeenMassPackTooltip","SeenRemoveCardTip"})
                 if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return; }
+            var grindNode=node.SelectSingleNode("GrindTier");
+            if(!ValidScalar(grindNode,true,KnownGrindTiers.Contains)) { bad("invalid GrindTier"); return; }
+            var diffNode=node.SelectSingleNode("NpcDifficulty");
+            if(!ValidScalar(diffNode,true,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return; }
             // UnopenedPacks (LocalProfileData.UnopenedPacksXml): a scalar count, or Pack rows of exactly PackType+Count.
             var packs=node.SelectSingleNode("UnopenedPacks");
             if(packs!=null && !IsNil(packs)) {
@@ -289,9 +300,11 @@ namespace SoloStone
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
             bool allDecks=node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox:all-decks:",StringComparison.Ordinal));
             bool legendOne=node.SelectNodes("MilestoneCatchUp/Id").Cast<XmlNode>().Any(n=>string.Equals(n.InnerText,"creation:v1",StringComparison.Ordinal));
+            bool portraits=HasContent(node.SelectSingleNode("SandboxPortraitGrants"));
             if(allDecks) scan.HasAllDecksReceipts=true;
             if(legendOne) scan.HasLegendOneCreation=true;
-            if(allDecks || legendOne || HasContent(node.SelectSingleNode("SandboxPortraitGrants")))
+            if(portraits) scan.HasSandboxPortraitGrants=true;
+            if(allDecks || legendOne || portraits)
                 scan.HasSandboxData=true;
             string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
             if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
@@ -350,7 +363,7 @@ namespace SoloStone
                 "NpcRating D","NpcConceded B","NpcDifficulty s","PlacementOpponent x:LocalPlacementOpponent","RivalGold i",
                 "AchievementContext x:LocalAchievementPendingContext","AchievementEvidenceFingerprint s",
                 "AchievementGrants xl:LocalAchievementGrantReceipt","Mode s","Casual x:LocalCasualReceipt",
-                "ArenaMode e:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
+                "ArenaMode E:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
                 "ArenaPlayableRedraftCardId s","ArenaOrphaned b","CardStats x:LocalMatchCardStats","BonusCardId s","BonusCardBackId i",
                 "BonusHeroSkinId s"},
             ["LocalCasualReceipt"]=new[]{"RatingBefore d","RatingAfter d","OpponentRating d"},
@@ -365,7 +378,7 @@ namespace SoloStone
             ["LocalHeroFavorite"]=new[]{"Class s","HeroCardId s","HeroCardIds sl"},
             ["LocalCraftCard"]=new[]{"CardId s","CountDelta i","AcquiredBefore i","Premium i"},
             ["LocalCraftReceipt"]=new[]{"Sequence l","Op e:Craft,Disenchant,MassDisenchant,Undo,TokenCraft,Upgrade",
-                "Cards xl:LocalCraftCard","DustDelta l","TokenRarity e:Common,Rare,Epic,Legendary","TokenDelta i","Undoable b"},
+                "Cards xl:LocalCraftCard","DustDelta l","TokenRarity E:Common,Rare,Epic,Legendary","TokenDelta i","Undoable b"},
             ["LocalLadderCalibration"]=new[]{"Version i","MatchCount i"},
             ["LocalLadderState"]=new[]{"StarIndex i","Multiplier i","StreakWins i","HiddenRating D","PlacementGames i",
                 "BestStarIndex i","LegendReached b","FloorsRewarded sl"},
@@ -448,7 +461,11 @@ namespace SoloStone
                 else if(kind.StartsWith("e:",StringComparison.Ordinal)) {
                     if(IsNil(child) || child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
                 }
-                else if(IsNil(child)) continue; // Nullable scalars, strings, lists and complex objects allow xsi:nil="true".
+                else if(kind.StartsWith("E:",StringComparison.Ordinal)) {
+                    if(IsNil(child)) { if(!ValidNil(child)) { bad("invalid "+child.Name); return; } continue; }
+                    if(child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
+                }
+                else if(IsNil(child)) { if(!ValidNil(child)) { bad("invalid "+child.Name); return; } continue; } // Nullable scalars, strings, lists and complex objects allow empty xsi:nil="true".
                 else if(kind=="s") { if(child.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
                 else if(kind=="I") { if(!ValidScalar(child,true,IsInt)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="L") { if(!ValidScalar(child,true,IsLong)) { bad("invalid "+child.Name); return; } }
@@ -493,6 +510,7 @@ namespace SoloStone
         [DataMember(Name="files")] public Dictionary<string,string> Files;
         internal bool HasSavePayload => Files.Keys.Any(path=>path.StartsWith("saves/",StringComparison.Ordinal)
             && Saves.IsProfilePath(path.Substring("saves/".Length)));
+        internal bool HasAnySaveEntries => Files!=null && Files.Keys.Any(path=>path.StartsWith("saves/",StringComparison.Ordinal));
     }
     [DataContract] internal sealed class SaveRestoreJournal
     {
@@ -1465,12 +1483,21 @@ namespace SoloStone
             try { return PreviousRelease()?.From; }
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return null; }
         }
+        static bool HasExactManifestSaves(Backups backups,BackupManifest backup) {
+            string saves=Path.Combine(backups.PathOf(backup.Id),"saves");
+            var disk=Directory.Exists(saves)
+                ?Safety.Tree(saves).Select(f=>"saves/"+f.Substring(saves.Length+1).Replace(Path.DirectorySeparatorChar,'/')).ToHashSet(StringComparer.Ordinal)
+                :new HashSet<string>(StringComparer.Ordinal);
+            return backup.Files.Keys.Where(k=>k.StartsWith("saves/",StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal).SetEquals(disk);
+        }
         // A rollback candidate must be one the previous version can actually read: a damaged profile inside the
-        // backup (recorded with SaveSchema 0) would otherwise be offered ahead of an older valid backup. An
-        // intentional empty backup carries no profiles, so it stays compatible when its schema fits.
+        // backup (recorded with SaveSchema 0) would otherwise be offered ahead of an older valid backup. Only a
+        // genuinely empty backup (no saves/ entries at all) skips save validation; an incomplete tree holding a
+        // catalog or sidecar without profiles is refused.
         bool RollbackCompatible(Backups backups,BackupManifest backup,int maxSchema) {
             if(backup.SaveSchema>maxSchema) return false;
-            if(!backup.HasSavePayload) return true;
+            if(!HasExactManifestSaves(backups,backup)) return false;
+            if(!backup.HasSavePayload) return !backup.HasAnySaveEntries;
             string saves=Path.Combine(backups.PathOf(backup.Id),"saves");
             var scan=Saves.Scan(saves);
             if(scan.Problem!=null || scan.MaxVersion>maxSchema) return false;
@@ -1544,11 +1571,7 @@ namespace SoloStone
                 // Verified() checks only the manifest's own files, so an unlisted file sitting in the backup folder
                 // would let a bare directory scan pass while a restore (which copies manifest entries only) fails.
                 // Keep listing honest: the saves/ files on disk must be exactly the manifest's saves/ entries.
-                var disk=Directory.Exists(saves)
-                    ?Safety.Tree(saves).Select(f=>"saves/"+f.Substring(saves.Length+1).Replace(Path.DirectorySeparatorChar,'/')).ToHashSet(StringComparer.Ordinal)
-                    :new HashSet<string>(StringComparer.Ordinal);
-                if(!backup.Files.Keys.Where(k=>k.StartsWith("saves/",StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal).SetEquals(disk))
-                    return false;
+                if(!HasExactManifestSaves(backups,backup)) return false;
                 ValidateSaveTree(saves,Saves.Scan(saves),Saves.NoSavePayload);
                 return true;
             }
@@ -1715,7 +1738,7 @@ namespace SoloStone
             // The staged tree holds exactly the manifest's files, so validating here (not the backup folder) means an
             // unlisted file can never make an empty or partial manifest pass. Rollback ceilings at the previous
             // release's schema; an intentional empty backup carries no payload and stays valid.
-            if(manifest.HasSavePayload)
+            if(manifest.HasSavePayload || manifest.HasAnySaveEntries)
                 ValidateSaveTree(RestoreStage,Saves.Scan(RestoreStage),
                     "That backup does not hold readable saves. Nothing was changed.",schemaCeiling);
             CopyVerified(backups.PathOf(id),manifest,"config",configStage);
@@ -1881,12 +1904,6 @@ namespace SoloStone
         static readonly HashSet<string> AllowedOptionElements=new HashSet<string>(StringComparer.Ordinal) {
             "Version","MetaId","AllCards","AllCosmetics","InfiniteGold","InfiniteDust","StartLegendOne","LegendRating","GrindTier","NpcDifficulty","AllDecks"
         };
-        static readonly HashSet<string> KnownGrindTiers=new HashSet<string>(StringComparer.Ordinal) {
-            "relaxed","standard","relaxed-2x","standard-2x","grinder","retail","relaxed-6x"
-        };
-        static readonly HashSet<string> SelectableNpcDifficulties=new HashSet<string>(StringComparer.Ordinal) {
-            "easy","medium","hard"
-        };
         static void ValidatePortableProfileOptions(string path,SaveScan staged) {
             if(!File.Exists(path)) throw new InvalidOperationException("The profile options file is missing. Nothing was changed.");
             if(new FileInfo(path).Length>MaxProfileOptionsBytes)
@@ -1919,10 +1936,10 @@ namespace SoloStone
             if(root.SelectSingleNode("MetaId")?.InnerText!="violet-hold")
                 throw new InvalidOperationException("The profile options file is for a different SoloStone meta. Nothing was changed.");
             var grind=root.SelectSingleNode("GrindTier");
-            if(grind!=null && !KnownGrindTiers.Contains(grind.InnerText))
+            if(grind!=null && !Saves.KnownGrindTiers.Contains(grind.InnerText))
                 throw new InvalidOperationException("The profile options file has an unsupported pace setting. Nothing was changed.");
             var diff=root.SelectSingleNode("NpcDifficulty");
-            if(diff!=null && !SelectableNpcDifficulties.Contains(diff.InnerText))
+            if(diff!=null && !Saves.SelectableNpcDifficulties.Contains(diff.InnerText))
                 throw new InvalidOperationException("The profile options file has an unsupported NPC difficulty setting. Nothing was changed.");
             bool ReadFlag(string name) {
                 var field=root.SelectSingleNode(name);
@@ -1931,7 +1948,7 @@ namespace SoloStone
                 if(field.InnerText=="false") return false;
                 throw new InvalidOperationException("The profile options file has an invalid "+name+" setting. Nothing was changed.");
             }
-            ReadFlag("AllCards"); ReadFlag("AllCosmetics"); ReadFlag("InfiniteGold"); ReadFlag("InfiniteDust");
+            ReadFlag("AllCards"); bool allCosmetics=ReadFlag("AllCosmetics"); ReadFlag("InfiniteGold"); ReadFlag("InfiniteDust");
             bool allDecks=ReadFlag("AllDecks"), startLegendOne=ReadFlag("StartLegendOne");
             double legendRating=0;
             var ratingNode=root.SelectSingleNode("LegendRating");
@@ -1944,6 +1961,8 @@ namespace SoloStone
                 throw new InvalidOperationException("The profile options file has an inconsistent LegendRating. Nothing was changed.");
             if(staged!=null && staged.HasAllDecksReceipts && !allDecks)
                 throw new InvalidOperationException("This profile uses All Decks sandbox options, but its profile-options.xml does not enable AllDecks. Nothing was changed.");
+            if(staged!=null && staged.HasSandboxPortraitGrants && !allCosmetics)
+                throw new InvalidOperationException("This profile uses All Cosmetics sandbox options, but its profile-options.xml does not enable AllCosmetics. Nothing was changed.");
             if(staged!=null && staged.HasLegendOneCreation && (!startLegendOne || legendRating<=0))
                 throw new InvalidOperationException("This profile uses Legend One sandbox options, but its profile-options.xml does not match. Nothing was changed.");
         }
@@ -1976,6 +1995,10 @@ namespace SoloStone
                     if(!Path.GetFileName(slot).StartsWith(".",StringComparison.Ordinal)) liveSlots.Add(Path.GetFileName(slot));
             bool hasRootProfile=File.Exists(Path.Combine(stage,"profile.xml"));
             if(!File.Exists(catalogPath)) {
+                // If profiles.xml is absent beside .tmp or .bak recovery copies, the last catalog write did not finish;
+                // refuse rather than treat the save tree as a plain legacy install.
+                if(File.Exists(catalogPath+".tmp") || File.Exists(catalogPath+".bak"))
+                    throw new InvalidOperationException("The save catalog write was interrupted (profiles.xml is missing beside recovery files). Open the game to recover it first. Nothing was changed.");
                 // A root profile.xml beside uncatalogued slot folders (a mixed legacy install) is never valid: the
                 // catalog is the only record of which slots belong to the save tree. A pure legacy root save needs none.
                 if(liveSlots.Count>0)

@@ -1585,21 +1585,57 @@ static partial class Program
         BadScalar("<PackCounters><LocalPackProgress><Counters><FirstLegendaryReceived>maybe</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>","a nonboolean FairPackCounters flag");
         BadScalar("<LastCraft><Op>Refund</Op></LastCraft>","an unknown LocalCraftReceipt Op");
         BadScalar("<Matches><LocalMatchRecord><Seed>1</Seed><Seed>2</Seed></LocalMatchRecord></Matches>","a duplicated LocalMatchRecord Seed");
-        // The same nested shapes with valid values (plus structured UnopenedPacks, int lists, and additive optional
-        // elements that XmlSerializer ignores) still pass everywhere.
-        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),"<LocalProfileData><Version>15</Version><Pending></Pending>"
+        BadScalar("<LadderState xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"><StarIndex>bad</StarIndex></LadderState>","a non-empty xsi:nil LadderState");
+        BadScalar("<GrindTier>turbo</GrindTier>","an unknown profile GrindTier");
+        BadScalar("<NpcDifficulty>insane</NpcDifficulty>","an unknown profile NpcDifficulty");
+        // The same nested shapes with valid values (plus nullable enum xsi:nil="true", structured UnopenedPacks, int lists,
+        // valid GrindTier/NpcDifficulty, and additive optional elements that XmlSerializer ignores) still pass everywhere.
+        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),"<LocalProfileData xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><Version>15</Version><Pending></Pending>"
             +"<PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending>"
+            +"<GrindTier>relaxed</GrindTier><NpcDifficulty>medium</NpcDifficulty>"
             +"<UnopenedPacks><Pack><PackType>Classic</PackType><Count>2</Count></Pack></UnopenedPacks>"
             +"<OwnedCoins><int>1</int></OwnedCoins><OwnedCardBacks><int>0</int></OwnedCardBacks>"
             +"<FutureAdditiveField>ok</FutureAdditiveField>"
             +"<Collection><LocalCardCount><Premium>1</Premium><Id>CS2_029</Id><Count>2</Count><Acquired>2</Acquired></LocalCardCount></Collection>"
             +"<LadderState><StarIndex>3</StarIndex><HiddenRating>22.5</HiddenRating><LegendReached>true</LegendReached><FutureNested>ok</FutureNested></LadderState>"
             +"<Runs><LocalRunSlot><Definition>run:dungeon</Definition><ClientFlags><LocalRunFlag><Subkey>1</Subkey><Values><long>7</long></Values></LocalRunFlag></ClientFlags></LocalRunSlot></Runs>"
-            +"<LastCraft><Sequence>2</Sequence><Op>Upgrade</Op><Cards><LocalCraftCard><CardId>CS2_029</CardId><CountDelta>1</CountDelta><AcquiredBefore>1</AcquiredBefore><Premium>3</Premium></LocalCraftCard></Cards><DustDelta>0</DustDelta></LastCraft>"
+            +"<LastCraft><Sequence>2</Sequence><Op>Upgrade</Op><Cards><LocalCraftCard><CardId>CS2_029</CardId><CountDelta>1</CountDelta><AcquiredBefore>1</AcquiredBefore><Premium>3</Premium></LocalCraftCard></Cards><DustDelta>0</DustDelta><TokenRarity xsi:nil=\"true\" /><TokenDelta>0</TokenDelta><Undoable>false</Undoable></LastCraft>"
             +"</LocalProfileData>");
         s.Engine().BackupSaves(s.Record);
         s.Engine().BackupSavesToFile(s.Record,sZip);
         File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15));
+        // SandboxPortraitGrants requires AllCosmetics=true in profile-options.xml.
+        string cosDir=Path.Combine(s.Base,"cos"); Directory.CreateDirectory(cosDir);
+        string cosProfile=Path.Combine(cosDir,"profile.xml"), cosOptions=Path.Combine(cosDir,"profile-options.xml");
+        File.WriteAllText(cosProfile,"<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><SandboxPortraitGrants><string>HERO_01a</string></SandboxPortraitGrants></LocalProfileData>");
+        File.WriteAllText(cosOptions,OptionsXml());
+        RejectsBecause(()=>s.Engine().RestoreSavesFromFile(cosProfile),"does not enable AllCosmetics","SandboxPortraitGrants requires AllCosmetics=true");
+        File.WriteAllText(cosOptions,"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllCosmetics>true</AllCosmetics></ProfileOptions>");
+        s.Engine().RestoreSavesFromFile(cosProfile);
+        // Unresolved catalog recovery (.tmp or .bak beside missing profiles.xml) is refused instead of treated as pure legacy.
+        var rec=NewFixture(temp);
+        FsOps.DeleteTree(Path.Combine(rec.Saves,"profiles"));
+        File.Delete(Path.Combine(rec.Saves,"profiles.xml"));
+        File.WriteAllText(Path.Combine(rec.Saves,"profiles.xml.bak"),"damaged");
+        RejectsBecause(()=>rec.Engine().BackupSavesToFile(rec.Record,Path.Combine(rec.Base,"rec.zip")),"catalog write was interrupted","missing profiles.xml beside profiles.xml.bak is refused");
+        File.Delete(Path.Combine(rec.Saves,"profiles.xml.bak"));
+        File.WriteAllText(Path.Combine(rec.Saves,"profiles.xml.tmp"),"damaged");
+        RejectsBecause(()=>rec.Engine().BackupSavesToFile(rec.Record,Path.Combine(rec.Base,"rec.zip")),"catalog write was interrupted","missing profiles.xml beside profiles.xml.tmp is refused");
+        FsOps.DeleteTree(rec.Base);
+        // Rollback refuses an incomplete save tree (catalog with missing profiles, no SavePayload) rather than treating it as empty.
+        var rb=NewFixture(temp);
+        Check(Update(rb,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap for incomplete-rollback check");
+        rb.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        var rbBackups=new Backups(rb.Root);
+        string rbGood=rbBackups.List().Single().Id;
+        FsOps.DeleteTree(rb.Saves);
+        WriteRel(rb.Saves,"profiles.xml",CatalogXml("legacy"));
+        string rbIncomplete=rbBackups.Create(rb.Saves,Path.Combine(rb.Client,"BepInEx","config"),"2.0.0");
+        WriteRel(rb.Saves,"profile.xml",ProfileXml(16));
+        var rbOffer=rb.Engine().Rollback();
+        Check(rbOffer.Outcome==RollbackOutcome.SaveSchemaTooNew && rbOffer.BackupId==rbGood,"rollback skips an incomplete catalog-only backup");
+        RejectsBecause(()=>rb.Engine().RestoreRollbackBackup(rbIncomplete),"no longer available for rollback","rollback restore refuses an incomplete catalog-only backup");
+        FsOps.DeleteTree(rb.Base);
         // Legacy root profiles run only with default, non-sandbox options (#4): sandbox receipts refuse a pure
         // legacy root profile.xml and the catalogued "legacy" slot, for export, internal backup and restore.
         string SandboxBody()=>"<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><SandboxPortraitGrants><string>CARD_BACK</string></SandboxPortraitGrants></LocalProfileData>";
