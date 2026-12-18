@@ -384,11 +384,16 @@ namespace SoloStone
             using (ops.Lease()) {
                 post(model.UpdateApplying);
                 try {
+                    // A pending restore must finish before the client or release files move, or its staged trees are stranded.
+                    string problem = RecoverSaves();
+                    if (problem != null) post(() => { model.UpdateFailed(problem); model.RestoreRecoveryFailed(problem); });
+                    else {
                     var result = ops.Apply(acceptWarning, skip, offered, committing);
                     if (result.Outcome == UpdateOutcome.NewerOffered && WasSkipped(result.Version))
                         post(() => model.UpdateVersionSkipped(result.Version));
                     else post(() => model.UpdateApplied(result));
                     restart = result.Outcome == UpdateOutcome.Swapped;
+                    }
                 }
                 catch (OperationCanceledException) { post(model.UpdateSkipped); }
                 catch (Exception e) when (Messages.Expected(e)) { string message = Messages.Friendly(e); post(() => model.UpdateFailed(message)); }
@@ -446,6 +451,14 @@ namespace SoloStone
             bool restart = false;
             try {
                 using (ops.Lease()) {
+                    // Rollback swaps release files, so a pending restore must finish first.
+                    string problem = RecoverSaves();
+                    if (problem != null) {
+                        StatusReport report = null;
+                        try { report = ops.Status(); if (report != null) report.RestoreRecoveryProblem = problem; } catch (Exception) { }
+                        post(() => { if (report != null) model.ApplyReport(report); model.Failure(problem); model.RestoreRecoveryFailed(problem); });
+                        return;
+                    }
                     var result = ops.Rollback();
                     post(() => model.RolledBack(result));
                     restart = result.Outcome == RollbackOutcome.Done;
@@ -519,6 +532,9 @@ namespace SoloStone
             try {
                 ClientUpgradeResult result;
                 using (ops.Lease()) {
+                    // The client copy is replaced, so a pending restore must finish first.
+                    string problem = RecoverSaves();
+                    if (problem != null) { post(() => { model.Failure(problem); model.RestoreRecoveryFailed(problem); }); return; }
                     result = ops.UpgradeClient(source, acceptWarning, allowNoRollback, message => post(() => model.Busy(message)), cancel);
                 }
                 var report = RefreshStatus();
@@ -534,7 +550,12 @@ namespace SoloStone
         void UpgradeClientAndRelease(string source, bool acceptWarning, CancellationToken cancel, string release) {
             try {
                 UpdateResult result;
-                using (ops.Lease()) result = ops.Apply(acceptWarning, cancel, release, null, source);
+                using (ops.Lease()) {
+                    // A pending restore must finish before client and release files move together.
+                    string problem = RecoverSaves();
+                    if (problem != null) { post(() => { model.Failure(problem); model.RestoreRecoveryFailed(problem); }); return; }
+                    result = ops.Apply(acceptWarning, cancel, release, null, source);
+                }
                 if (result.Outcome == UpdateOutcome.Swapped) Restart();
                 else if (result.Outcome == UpdateOutcome.NewerOffered)
                     post(() => { model.CloseUpgrade(); model.UpdateApplied(result); model.Ready(); });
@@ -546,7 +567,12 @@ namespace SoloStone
         public void DeleteClientBackup() {
             try {
                 long freed;
-                using (ops.Lease()) { freed = ops.DeleteClientBackup(); }
+                using (ops.Lease()) {
+                    // Deleting the client backup removes the only other copy of the old client, so finish any pending restore first.
+                    string problem = RecoverSaves();
+                    if (problem != null) { post(() => { model.Failure(problem); model.RestoreRecoveryFailed(problem); }); return; }
+                    freed = ops.DeleteClientBackup();
+                }
                 var report = RefreshStatus();
                 post(() => { model.ApplyReport(report); model.ClientBackupDeleted(freed); });
             }

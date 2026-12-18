@@ -840,6 +840,53 @@ static partial class Program
         Refuses(()=>j.Engine().Resume(),"damaged journal refused");
         File.Delete(Path.Combine(j.Root,"updates","journal.json"));
         SaveBackupRestoreTests(temp);
+        RollbackBackupHealthTests(temp);
+    }
+
+    static void RollbackBackupHealthTests(string temp) {
+        // A backup whose profile cannot be read (its manifest may even record SaveSchema 0) must never be offered
+        // or accepted for rollback ahead of an older backup the previous version can read.
+        var f=NewFixture(temp);
+        Check(Update(f,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); f.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        var backups=new Backups(f.Root);
+        string goodId=backups.List().Single().Id;
+        File.WriteAllText(Path.Combine(f.Saves,"profile.xml"),ProfileXml(16));
+        string live16=TreeHash(f.Saves);
+        string badId=backups.Create(f.Saves,Path.Combine(f.Client,"BepInEx","config"),"2.0.0");
+        string badDir=backups.PathOf(badId);
+        File.WriteAllText(Path.Combine(badDir,"saves","profile.xml"),"damaged");
+        var bad=JsonBytes.Parse<BackupManifest>(File.ReadAllBytes(Path.Combine(badDir,"backup.json")));
+        bad.Files["saves/profile.xml"]=Hashes.FileHash(Path.Combine(badDir,"saves","profile.xml"));
+        bad.SaveSchema=0;
+        File.WriteAllBytes(Path.Combine(badDir,"backup.json"),JsonBytes.ToBytes(bad));
+        Check(backups.Verified(badId).Id==badId,"the damaged-profile backup still verifies against its own hashes");
+        var offer=f.Engine().Rollback();
+        Check(offer.Outcome==RollbackOutcome.SaveSchemaTooNew && offer.BackupId==goodId,
+            "a newer backup holding an unreadable profile is skipped for an older valid one");
+        RejectsBecause(()=>f.Engine().RestoreRollbackBackup(badId),"no longer available for rollback","rollback restore refuses the damaged backup");
+        Check(TreeHash(f.Saves)==live16,"refused rollback restore leaves saves alone");
+        // An intentional empty backup (no saves at all) stays a valid rollback choice.
+        FsOps.DeleteTree(backups.PathOf(goodId));
+        FsOps.DeleteTree(f.Saves);
+        string emptyId=backups.Create(f.Saves,Path.Combine(f.Client,"BepInEx","config"),"2.0.0");
+        Directory.CreateDirectory(f.Saves);
+        File.WriteAllText(Path.Combine(f.Saves,"profile.xml"),ProfileXml(16));
+        Check(!backups.Verified(emptyId).HasSavePayload && backups.Verified(emptyId).SaveSchema==0,"the empty backup carries no profiles");
+        var emptyOffer=f.Engine().Rollback();
+        Check(emptyOffer.Outcome==RollbackOutcome.SaveSchemaTooNew && emptyOffer.BackupId==emptyId && emptyOffer.Message.Contains("no saves"),
+            "an empty backup is still offered for rollback");
+        f.Engine().RestoreRollbackBackup(emptyId);
+        Check(!Directory.GetFiles(f.Saves).Any() && f.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "rollback to the empty backup is accepted and allows the downgrade");
+        // The CLI must also finish a pending restore before any client or release mutation.
+        string windowsProgram=Source("Program.cs");
+        Check(new[]{"if(o.Command==\"update\") { engine.FinishRestore();",
+            "if(o.Command==\"upgrade-client\") {\n                    WindowsHost.RequireIdle(o.Root);\n                    engine.FinishRestore();",
+            "if(o.Command==\"delete-client-backup\") {\n                    WindowsHost.RequireIdle(o.Root,maintenance:true);\n                    engine.FinishRestore();",
+            "if(o.Command==\"rollback\") {\n                    engine.FinishRestore();"}
+            .All(call=>windowsProgram.Replace("\r\n","\n").Contains(call)),
+            "every CLI client or release mutation finishes a pending restore first");
+        FsOps.DeleteTree(f.Base);
     }
 
     static void SaveBackupRestoreTests(string temp) {

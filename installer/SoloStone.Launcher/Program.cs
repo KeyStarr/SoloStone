@@ -145,9 +145,10 @@ namespace SoloStone
                     WindowsHost.Firewall(record,!o.Remove,o.DryRun?progress:null);
                     if(!o.DryRun) progress("Firewall rules verified."); return 0;
                 }
-                if(o.Command=="update") return RunUpdate(o,engine,progress);
+                if(o.Command=="update") { engine.FinishRestore(); return RunUpdate(o,engine,progress); } // A pending restore must finish before release files move.
                 if(o.Command=="upgrade-client") {
                     WindowsHost.RequireIdle(o.Root);
+                    engine.FinishRestore(); // The client copy is replaced, so a pending restore must finish first.
                     var upgraded=ClientUpgrade.Upgrade(new ClientUpgradeOptions { Root=o.Root, Source=o.Source, Bundle=bundle, SaveRoot=WindowsHost.SaveRoot,
                         Registered=WindowsHost.RegisteredFolders(), Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)),
                         AcceptedWarning=o.AcceptWarning, AllowNoRollback=o.NoRollback, Progress=progress });
@@ -160,11 +161,13 @@ namespace SoloStone
                 }
                 if(o.Command=="delete-client-backup") {
                     WindowsHost.RequireIdle(o.Root,maintenance:true);
+                    engine.FinishRestore(); // Deleting the only other client copy must not strand a pending restore.
                     long freed=ClientUpgrade.DeleteBackup(o.Root,WindowsHost.RegisteredFolders());
                     progress("Deleted previous client backup copy (freed "+ClientUpgrade.Gb(freed)+").");
                     return 0;
                 }
                 if(o.Command=="rollback") {
+                    engine.FinishRestore(); // Rollback swaps release files, so a pending restore must finish first.
                     var result=engine.Rollback();
                     if(result.Outcome==RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(o.Root)?.CanRestore==true) {
                         WindowsHost.RequireIdle(o.Root);

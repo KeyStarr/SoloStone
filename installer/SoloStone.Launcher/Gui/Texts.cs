@@ -56,7 +56,7 @@ namespace SoloStone
         public const string RestoreSavesTitle = "Restore saves";
         public const string RestoreBackup = "Restore backup";
         public const string ChooseSaveBackup = "Choose a save backup to restore.";
-        public const string RestoreWarning = "Restoring this backup will replace your current saves. SoloStone will keep the replaced saves in a separate folder next to the backups.";
+        public const string RestoreWarning = "Restoring this backup will replace your current saves and SoloStone settings. SoloStone will keep the replaced saves and settings in a separate folder next to the backups.";
         public const string NoSaveBackups = "There is no verified backup to restore.";
         public const string RestoringSaves = "Restoring your saves…";
         public static string BackupLabel(SaveBackupInfo backup) {

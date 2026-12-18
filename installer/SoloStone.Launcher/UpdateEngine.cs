@@ -1164,6 +1164,15 @@ namespace SoloStone
             try { return PreviousRelease()?.From; }
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return null; }
         }
+        // A rollback candidate must be one the previous version can actually read: a damaged profile inside the
+        // backup (recorded with SaveSchema 0) would otherwise be offered ahead of an older valid backup. An
+        // intentional empty backup carries no profiles, so it stays compatible when its schema fits.
+        static bool RollbackCompatible(Backups backups,BackupManifest backup,int maxSchema) {
+            if(backup.SaveSchema>maxSchema) return false;
+            if(!backup.HasSavePayload) return true;
+            var scan=Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves"));
+            return scan.Problem==null && scan.MaxVersion<=maxSchema;
+        }
         public RollbackResult Rollback() {
             var journal=PreviousRelease();
             if(journal==null) return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="There is no previous version to roll back to." };
@@ -1173,7 +1182,7 @@ namespace SoloStone
             if(journal.FromSaveSchema<scan.MaxVersion) {
                 // Only a backup the previous version can read helps.
                 var backups=new Backups(root);
-                var latest=backups.ListVerified().FirstOrDefault(b=>b.SaveSchema<=journal.FromSaveSchema);
+                var latest=backups.ListVerified().FirstOrDefault(b=>RollbackCompatible(backups,b,journal.FromSaveSchema));
                 return new RollbackResult { Outcome=RollbackOutcome.SaveSchemaTooNew, Version=journal.From, Backup=latest==null?null:BackupInfo(backups,latest),
                     Message=latest!=null?"SoloStone "+journal.From+" cannot read your current saves. Restoring this backup makes rollback possible, but progress since the update is lost."
                         +(latest.HasSavePayload?"":" This backup contains no saves.")
@@ -1308,7 +1317,7 @@ namespace SoloStone
             if(manifest==null) throw new InvalidOperationException("There is no verified backup to restore.");
             if(rollback) {
                 var previous=PreviousRelease();
-                if(id==null || previous==null || manifest.SaveSchema>previous.FromSaveSchema)
+                if(id==null || previous==null || !RollbackCompatible(backups,manifest,previous.FromSaveSchema))
                     throw new InvalidOperationException("That backup is no longer available for rollback.");
             }
             else if(!manifest.HasSavePayload) throw new InvalidOperationException("That backup contains no saves. Nothing was changed.");

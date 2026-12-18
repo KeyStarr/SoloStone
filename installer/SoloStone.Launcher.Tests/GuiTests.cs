@@ -159,6 +159,7 @@ static partial class Program
         LauncherStart();
         LauncherButtons();
         CoupledUpgradeWindow();
+        PendingRestoreGates();
         GuiWording();
     }
     static void ProtectionWindowTests() {
@@ -539,6 +540,46 @@ static partial class Program
                 "the retry left exactly the expected block rule for " + exe);
         }
     }
+    static void PendingRestoreGates() {
+        // An interrupted restore (stopped at restore:placed, say) must finish before the launcher swaps release
+        // or client files, or its staged saves and settings are stranded and recovery can never complete.
+        var ops = new FakeLauncherOps { Checked = new UpdateStatus { State = UpdateState.Available, Latest = new LatestRelease { Version = "0.2.0" } }, Applied = new UpdateResult { Outcome = UpdateOutcome.Swapped, Version = "0.2.0", Message = "installed" } };
+        var m = new LauncherModel(); var runner = new LauncherRunner(m, ops, Inline);
+        Check(!runner.Start(CancellationToken.None) && m.Phase == LauncherPhase.Ready, "start with a healthy restore");
+        // The coupled client+release panel opens while recovery still works.
+        ops.Applied = new UpdateResult { Outcome = UpdateOutcome.NeedsClientUpgrade, Version = "2.0.0", Message = "needs a new client copy" };
+        Check(!runner.UpdateNow(CancellationToken.None) && m.CoupledRelease == "2.0.0", "the coupled panel opens");
+        ops.Applied = new UpdateResult { Outcome = UpdateOutcome.Swapped, Version = "0.2.0", Message = "installed" };
+        ops.RecoverRestore = () => throw new InvalidOperationException("restore recovery is blocked");
+        ops.Calls.Clear();
+        // ApplyChosen (Update now).
+        Check(!runner.UpdateNow(CancellationToken.None) && !ops.Calls.Contains("Apply") && ops.Calls.Contains("FinishRestore")
+            && m.Update == UpdateUi.Failed && m.UpdateText.Contains("blocked") && m.RestoreRecoveryProblem != null,
+            "a blocked restore stops the release update and is reported");
+        Check(ops.OpenLeases == 0, "the lease is released when recovery blocks the update");
+        // RollBack.
+        ops.Calls.Clear(); runner.RollBack();
+        Check(!ops.Calls.Contains("Rollback") && ops.Calls.Contains("FinishRestore") && m.NoticeIsProblem && m.RestoreRecoveryProblem != null,
+            "a blocked restore stops the rollback and is reported");
+        // Client upgrade (routes to the coupled release path while the panel is open).
+        ops.Calls.Clear(); runner.UpgradeClient(@"C:\Games\Hearthstone", true, false, CancellationToken.None);
+        Check(!ops.Calls.Any(c => c.StartsWith("UpgradeClient:")) && !ops.Calls.Contains("Apply")
+            && ops.Calls.Contains("FinishRestore") && m.NoticeIsProblem && m.RestoreRecoveryProblem != null,
+            "a blocked restore stops the coupled client and release upgrade");
+        m.CloseUpgrade();
+        // Plain client upgrade.
+        ops.Calls.Clear(); runner.UpgradeClient(@"C:\Games\Hearthstone", true, false, CancellationToken.None);
+        Check(!ops.Calls.Any(c => c.StartsWith("UpgradeClient:")) && ops.Calls.Contains("FinishRestore") && m.NoticeIsProblem && m.RestoreRecoveryProblem != null,
+            "a blocked restore stops the client upgrade");
+        // DeleteClientBackup.
+        ops.Calls.Clear(); runner.DeleteClientBackup();
+        Check(!ops.Calls.Contains("DeleteClientBackup") && ops.Calls.Contains("FinishRestore") && m.NoticeIsProblem && m.RestoreRecoveryProblem != null,
+            "a blocked restore stops the client backup delete");
+        // Once recovery succeeds, every action goes through again.
+        ops.RecoverRestore = null; ops.Calls.Clear();
+        Check(runner.UpdateNow(CancellationToken.None) && ops.Calls.IndexOf("FinishRestore") < ops.Calls.IndexOf("Apply"),
+            "a finished restore lets the update proceed");
+    }
     static LauncherModel Started(FakeLauncherOps ops, bool preAccepted = false, string restartNote = null) {
         var m = new LauncherModel(preAccepted);
         var r = new LauncherRunner(m, ops, Inline);
@@ -797,6 +838,9 @@ static partial class Program
         var warning = WarningVerdict();
         Check(Texts.Detail(warning) == "SoloStone has not been tested with this Hearthstone version." && Texts.Headline(warning).Contains("not been tested"), "detail leaves out the two version lines");
         Check(Texts.Detail(null) == "" && Texts.Headline(ClientPolicy.Blocked("Missing file.")).Contains("Missing file"), "headlines");
+        // Restore replaces both trees, so the warning must say so (restore replaces saves and BepInEx settings alike).
+        Check(Texts.RestoreWarning.Contains("saves and SoloStone settings") && Texts.RestoreWarning.Contains("replaced saves and settings"),
+            "the restore warning names saves and settings");
         Check(Texts.YourLine("") == "Your client: unknown", "unknown client is said plainly");
         var busy = ClientPolicy.Blocked(ClientPolicy.GameRunning);
         Check(Texts.Headline(busy).Contains("Hearthstone") && Texts.Headline(busy).Contains("Quit"), "running game headline names it");
