@@ -1212,12 +1212,13 @@ static partial class Program
         Check(TreeHash(Path.Combine(replaced,"saves"))==liveSaves && TreeHash(Path.Combine(replaced,"config"))==liveConfig,
             "the replaced trees are kept whole in the backups folder");
         FsOps.DeleteTree(f.Base);
-        // A bare profile .xml restores the saves and never touches the settings.
+        // A bare profile .xml restores the saves and never touches the settings (and preserves a sibling profile-options.xml).
         var g=NewFixture(temp);
         string gConfig=Path.Combine(g.Client,"BepInEx","config");
-        string xml=Path.Combine(g.Base,"profile.xml");
+        string xmlDir=Path.Combine(g.Base,"bare-xml"); Directory.CreateDirectory(xmlDir);
+        string xml=Path.Combine(xmlDir,"profile.xml");
         File.WriteAllText(xml,ProfileXml(15));
-        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),ProfileXml(17));
+        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),ProfileXml(15));
         string gConfigBefore=TreeHash(gConfig), gSavesBefore=TreeHash(g.Saves);
         var gRestored=g.Engine().RestoreSavesFromFile(xml);
         Check(File.ReadAllText(Path.Combine(g.Saves,"profile.xml"))==ProfileXml(15) && TreeHash(gConfig)==gConfigBefore
@@ -1225,6 +1226,32 @@ static partial class Program
             "a bare profile restores saves and leaves BepInEx/config untouched");
         Check(TreeHash(Path.Combine(Directory.GetDirectories(new Backups(g.Root).Folder,"replaced-*").Single(),"saves"))==gSavesBefore,
             "the xml restore moves the old saves aside");
+        // Sandbox bare profile without sibling profile-options.xml is rejected; with sibling options it restores both.
+        string sandboxDir=Path.Combine(g.Base,"sandbox-xml"); Directory.CreateDirectory(sandboxDir);
+        string sandboxXml=Path.Combine(sandboxDir,"profile.xml");
+        string sandboxBody="<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><Purchases><LocalPurchaseReceipt><RequestId>sandbox-deck-mage</RequestId></LocalPurchaseReceipt></Purchases></LocalProfileData>";
+        File.WriteAllText(sandboxXml,sandboxBody);
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"sandbox options","standalone sandbox xml without profile-options.xml is refused");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><AllDecks>true</AllDecks></ProfileOptions>");
+        g.Engine().RestoreSavesFromFile(sandboxXml);
+        Check(File.ReadAllText(Path.Combine(g.Saves,"profile-options.xml")).Contains("<AllDecks>true</AllDecks>"),
+            "bare xml restore preserves sibling profile-options.xml when present");
+        // Unsupported save versions (<13 or >installed release SaveSchema) are rejected on both .xml and .zip.
+        string oldXml=Path.Combine(g.Base,"old-v10.xml"); File.WriteAllText(oldXml,ProfileXml(10));
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(oldXml),"older unsupported","schema < 13 xml is refused");
+        string newXml=Path.Combine(g.Base,"new-v99.xml"); File.WriteAllText(newXml,ProfileXml(99));
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(newXml),"newer SoloStone version","schema > release SaveSchema xml is refused");
+        // Corrupt live save is refused by BackupSavesToFile without overwriting an existing good zip.
+        string keepZip=Path.Combine(g.Base,"existing.zip");
+        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),ProfileXml(15));
+        g.Engine().BackupSavesToFile(g.Record,keepZip);
+        string keepZipHash=Hashes.FileHash(keepZip);
+        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),"corrupt xml");
+        RejectsBecause(()=>g.Engine().BackupSavesToFile(g.Record,keepZip),"cannot be read","corrupt live save is refused by BackupSavesToFile");
+        Check(Hashes.FileHash(keepZip)==keepZipHash,"refused portable backup preserves existing destination zip");
+        // And RestoreSavesFromFile can still restore over a corrupt live save!
+        g.Engine().RestoreSavesFromFile(keepZip);
+        Check(File.ReadAllText(Path.Combine(g.Saves,"profile.xml"))==ProfileXml(15),"portable zip restores cleanly over a corrupt live save");
         FsOps.DeleteTree(g.Base);
         // Rejections, every one before anything live moves.
         var r=NewFixture(temp);

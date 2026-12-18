@@ -92,7 +92,10 @@ namespace SoloStone
         internal Func<string[]> IdleFailures { get; set; } = MacHost.IdleFailures;
         internal string SaveRoot { get; set; } = MacHost.SaveRoot;
 
-        UpdateEngine Engine() => new UpdateEngine(Root, new MacUpdateHost(SaveRoot, IdleFailures));
+        UpdateEngine Engine() => new UpdateEngine(Root, new MacUpdateHost(SaveRoot, IdleFailures))
+        {
+            MaxSaveSchema = ReleaseInfo.TryRead(BundleDir)?.SaveSchema
+        };
 
         internal string PrepareSavesFolder()
         {

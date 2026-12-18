@@ -115,14 +115,14 @@ static partial class Program
             WriteRel(client,InstallRecord.Marker,record.InstallId);
             int internalBackups=backups.List().Length;
             string portableZip=Path.Combine(temp,"portable-linux.zip");
-            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(4));
+            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(15));
             var exported=Invoke("backup-saves","--out",portableZip);
             Check(exported.Code==0 && exported.Error=="" && File.Exists(portableZip) && exported.Output.Contains(portableZip)
                 && backups.List().Length==internalBackups,"Linux backup-saves --out writes the portable zip with no internal backup; got "+exported.Code+" | "+exported.Error+" | "+exported.Output);
-            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(5));
+            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(16));
             var fileRestored=Invoke("restore-saves","--file",portableZip);
             Check(fileRestored.Code==0 && fileRestored.Error=="" && fileRestored.Output.Contains("portable-linux.zip")
-                && File.ReadAllText(profile)==ProfileXml(4),"Linux restore-saves --file restores the portable zip");
+                && File.ReadAllText(profile)==ProfileXml(15),"Linux restore-saves --file restores the portable zip");
             var idRestored=Invoke("restore-saves","--id",older);
             Check(idRestored.Code==0 && idRestored.Error=="" && File.ReadAllText(profile)==ProfileXml(1),"Linux restore-saves --id restores by backup id");
         } finally {

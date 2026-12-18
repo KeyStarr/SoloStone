@@ -264,7 +264,7 @@ static class Program
         string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
         var backend = new MacLauncherBackend(r.Root) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (13 + version) + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
 
@@ -273,7 +273,7 @@ static class Program
         Check(empty.CanBackupSaves && empty.CanRestoreSaves && empty.SaveBackups.Length == 0,
             "Restore saves stays available with zero internal backups: the player picks a .zip or profile file");
         Refuses(() => backend.RestoreBackup(null));
-        Check(File.ReadAllText(profile).Contains("<Version>1"), "an empty restore leaves saves in place");
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "an empty restore leaves saves in place");
         var oldest = backend.BackupSaves();
         Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves, "backup makes Restore saves available immediately");
         WriteSave(2);
@@ -292,12 +292,12 @@ static class Program
         Refuses(() => backend.RestoreBackup(oldest.BackupId));
         backend.IdleFailures = () => Array.Empty<string>();
         Refuses(() => backend.RestoreBackup(damaged.BackupId));
-        Check(File.ReadAllText(profile).Contains("<Version>3") && File.ReadAllText(config) == "config 3", "refusals preserve active saves and settings");
+        Check(File.ReadAllText(profile).Contains("<Version>16") && File.ReadAllText(config) == "config 3", "refusals preserve active saves and settings");
 
         var restored = backend.RestoreBackup(oldest.BackupId);
-        Check(restored.BackupId == oldest.BackupId && File.ReadAllText(profile).Contains("<Version>1")
+        Check(restored.BackupId == oldest.BackupId && File.ReadAllText(profile).Contains("<Version>14")
             && File.ReadAllText(config) == "config 1", "restore applies the selected older backup and its settings");
-        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo, "saves", "profile.xml")).Contains("<Version>3")
+        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo, "saves", "profile.xml")).Contains("<Version>16")
             && restored.Message.Contains(restored.MovedAsideTo), "restore preserves replaced saves and reports their location");
         Check(backend.LoadStatus(syncPayload: false).SaveBackups.Select(b => b.Id).SequenceEqual(available.SaveBackups.Select(b => b.Id)),
             "both verified backups remain available after restore");
@@ -308,13 +308,13 @@ static class Program
         Check(File.Exists(portable), "Save-As writes the portable zip to the picked file");
         WriteSave(4);
         var fileRestored = backend.RestoreSavesFromFile(portable);
-        Check(File.ReadAllText(profile).Contains("<Version>1") && File.ReadAllText(config) == "config 1"
+        Check(File.ReadAllText(profile).Contains("<Version>14") && File.ReadAllText(config) == "config 1"
             && fileRestored.Message != null, "Open-File restores saves and settings from the picked portable zip");
         backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
         Refuses(() => backend.BackupSavesToFile(portable));
         Refuses(() => backend.RestoreSavesFromFile(portable));
         backend.IdleFailures = () => Array.Empty<string>();
-        Check(File.ReadAllText(profile).Contains("<Version>1"), "busy refusals leave the active saves in place");
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "busy refusals leave the active saves in place");
 
         var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
         engine.Fault = point => {
@@ -329,7 +329,7 @@ static class Program
         Check(!Directory.Exists(saves), "interrupted restore moved the original saves aside");
         Refuses(() => backend.PrepareSavesFolder());
         Check(!Directory.Exists(saves), "opening Saves while recovery is pending cannot recreate the directory");
-        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves && File.ReadAllText(profile).Contains("<Version>2")
+        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves && File.ReadAllText(profile).Contains("<Version>15")
             && File.ReadAllText(config) == "config 2", "macOS status completes both trees after interrupted restore");
         Check(backend.PrepareSavesFolder() == saves, "opening Saves works again after recovery");
 
@@ -344,7 +344,7 @@ static class Program
         Check(backend.IsInstalled && engine.RestorePending, "busy uninstall preserves the record and pending restore");
         backend.IdleFailures = () => Array.Empty<string>();
         backend.Uninstall(false);
-        Check(!backend.IsInstalled && !engine.RestorePending && File.ReadAllText(profile).Contains("<Version>1"),
+        Check(!backend.IsInstalled && !engine.RestorePending && File.ReadAllText(profile).Contains("<Version>14"),
             "macOS uninstall finishes the pending restore before removing the installation record");
     }
     static void ToolChecks(string temp) {

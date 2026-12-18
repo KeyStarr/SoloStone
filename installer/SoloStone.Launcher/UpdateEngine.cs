@@ -181,7 +181,8 @@ namespace SoloStone
     }
     public sealed class SaveScan
     {
-        public int MaxVersion, Count; public string Pending, Unreadable;
+        public int MinVersion, MaxVersion, Count; public string Pending, Unreadable;
+        public bool HasSandboxData;
         public string Problem => Pending??Unreadable;
     }
     public static class Saves
@@ -235,7 +236,12 @@ namespace SoloStone
                 if(node.SelectNodes(field).Count>1) { bad("duplicate "+field); return; }
             int version;
             if(!int.TryParse(node.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version<=0) { bad("unknown version"); return; }
-            scan.Count++; scan.MaxVersion=Math.Max(scan.MaxVersion,version);
+            scan.Count++;
+            scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
+            scan.MaxVersion=Math.Max(scan.MaxVersion,version);
+            if(HasContent(node.SelectSingleNode("SandboxPortraitGrants"))
+                || node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox-deck-",StringComparison.Ordinal)))
+                scan.HasSandboxData=true;
             string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
             if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
             // #149: a stored <Pending> match alone never blocks an update, rollback or restore. The game settles an
@@ -506,6 +512,9 @@ namespace SoloStone
     public sealed class UpdateEngine
     {
         public const long MaxUnpacked=2L*1024*1024*1024; public const int MaxEntries=5000;
+        const int MaxManifestBytes=4*1024*1024;
+        const int MinSupportedSaveVersion=13;
+        internal int? MaxSaveSchema { get; set; }
         readonly string root; readonly IUpdateHost host; readonly Action<string> progress;
         public Action<string> Fault; // Crash-point hook for tests. Never set in production.
         internal long? FreeClientBytes { get; set; } // Tests only.
@@ -1279,7 +1288,7 @@ namespace SoloStone
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            if(scan.Problem!=null) throw new InvalidOperationException(scan.Problem);
             string saveRoot=host.SaveRoot;
             if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
                 file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
@@ -1453,7 +1462,7 @@ namespace SoloStone
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            if(scan.Problem!=null) throw new InvalidOperationException(scan.Problem);
             string saveRoot=host.SaveRoot;
             if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
                 file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
@@ -1549,15 +1558,34 @@ namespace SoloStone
                 string stagedProfile=Path.Combine(RestoreStage,"profile.xml");
                 File.Copy(sourcePath,stagedProfile,true);
                 var staged=Saves.Scan(RestoreStage);
-                if(staged.Problem!=null || staged.MaxVersion==0)
+                if(staged.Problem!=null || staged.Count==0)
                     throw new InvalidOperationException("That file is not a readable SoloStone profile. Nothing was changed.");
+                CheckPortableSaveCompatibility(staged);
+                string siblingOptions=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(sourcePath))??"", "profile-options.xml");
+                bool hasOptions=File.Exists(siblingOptions);
+                if(staged.HasSandboxData && !hasOptions)
+                    throw new InvalidOperationException("This profile uses sandbox options and requires a complete SoloStone backup (.zip) or its sibling profile-options.xml. Nothing was changed.");
                 journal.Files=new Dictionary<string,string> { { "saves/profile.xml",Hashes.FileHash(stagedProfile) } };
+                if(hasOptions) {
+                    if(new FileInfo(siblingOptions).Length>MaxManifestBytes)
+                        throw new InvalidOperationException("The profile options file is larger than SoloStone allows. Nothing was changed.");
+                    string stagedOptions=Path.Combine(RestoreStage,"profile-options.xml");
+                    File.Copy(siblingOptions,stagedOptions,true);
+                    journal.Files["saves/profile-options.xml"]=Hashes.FileHash(stagedOptions);
+                }
             }
             CommitRestore(record,journal,aside,oldConfig,configStage);
             string name=Path.GetFileName(sourcePath);
             return new RestoreResult { BackupId=name, MovedAsideTo=aside,
                 Message=(journal.RestoreConfig!=false?"Your saves and settings were restored from ":"Your saves were restored from ")
                     +name+". Replaced files are kept in "+aside+"." };
+        }
+        void CheckPortableSaveCompatibility(SaveScan staged) {
+            if(staged.MinVersion<MinSupportedSaveVersion)
+                throw new InvalidOperationException("That save is from an older unsupported SoloStone version (schema "+staged.MinVersion+"). Nothing was changed.");
+            int maxSupported=MaxSaveSchema??ReleaseInfo.TryRead(App)?.SaveSchema??0;
+            if(maxSupported>0 && staged.MaxVersion>maxSupported)
+                throw new InvalidOperationException("That save is from a newer SoloStone version (schema "+staged.MaxVersion+") than this installation supports (schema "+maxSupported+"). Update SoloStone first. Nothing was changed.");
         }
         // Read-only pass over a portable backup: strict entry names, the caps, and the manifest with its hashes.
         static Dictionary<string,string> ValidatePortableZip(string zip) {
@@ -1566,14 +1594,24 @@ namespace SoloStone
                 using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
                     if(archive.Entries.Count>MaxEntries) throw new InvalidOperationException("That backup holds too many files. Nothing was changed.");
                     long total=0;
+                    var seen=new HashSet<string>(StringComparer.Ordinal);
                     foreach(var entry in archive.Entries) {
                         CheckPortableEntry(entry);
+                        if(!entry.FullName.EndsWith("/",StringComparison.Ordinal) && !seen.Add(entry.FullName))
+                            throw new InvalidOperationException("That backup lists a file twice. Nothing was changed.");
                         total+=entry.Length; if(total>MaxUnpacked) throw new InvalidOperationException("That backup is larger than SoloStone allows. Nothing was changed.");
                     }
                     var manifestEntry=archive.GetEntry("backup.json");
                     if(manifestEntry==null) throw new InvalidOperationException("That backup is missing its backup.json. Nothing was changed.");
                     BackupManifest manifest;
-                    using(var input=manifestEntry.Open()) using(var bytes=new MemoryStream()) { input.CopyTo(bytes); manifest=JsonBytes.Parse<BackupManifest>(bytes.ToArray()); }
+                    using(var input=manifestEntry.Open()) using(var bytes=new MemoryStream()) {
+                        var buffer=new byte[16*1024]; int read; long mTotal=0;
+                        while((read=input.Read(buffer,0,buffer.Length))>0) {
+                            mTotal+=read; if(mTotal>MaxManifestBytes) throw new InvalidOperationException("That backup manifest is larger than SoloStone allows. Nothing was changed.");
+                            bytes.Write(buffer,0,read);
+                        }
+                        manifest=JsonBytes.Parse<BackupManifest>(bytes.ToArray());
+                    }
                     if(manifest==null || manifest.Schema!=1 || manifest.Files==null || !manifest.HasSavePayload)
                         throw new InvalidOperationException("That backup is missing or damaged. Nothing was changed.");
                     foreach(string key in manifest.Files.Keys) {
@@ -1602,6 +1640,7 @@ namespace SoloStone
             using(var stream=new FileStream(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
             using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
                 var extracted=new HashSet<string>(StringComparer.Ordinal);
+                long total=0;
                 foreach(var entry in archive.Entries) {
                     string name=entry.FullName;
                     if(name.EndsWith("/",StringComparison.Ordinal)) continue;
@@ -1609,7 +1648,6 @@ namespace SoloStone
                         :Safety.Child(name.StartsWith("saves/",StringComparison.Ordinal)?stage:configStage,name.Substring(name.IndexOf('/')+1));
                     if(target==null) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    long total=0;
                     using(var input=entry.Open()) using(var sha=System.Security.Cryptography.SHA256.Create())
                     using(var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                         var buffer=new byte[256*1024]; int read;
@@ -1628,7 +1666,8 @@ namespace SoloStone
                 if(!expectedKeys.SetEquals(extracted)) throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
             }
             var staged=Saves.Scan(stage);
-            if(staged.Problem!=null) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
+            if(staged.Problem!=null || staged.Count==0) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
+            CheckPortableSaveCompatibility(staged);
         }
     }
 }
