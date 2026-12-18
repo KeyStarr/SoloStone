@@ -19,6 +19,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.WildModernIconsCards.Apply(register);
             Sets.Wild.ScholomanceSpellburstPilot.Apply(register);
+            Sets.Wild.ScholomanceSpellburst.Apply(register);
         }
     }
 }
