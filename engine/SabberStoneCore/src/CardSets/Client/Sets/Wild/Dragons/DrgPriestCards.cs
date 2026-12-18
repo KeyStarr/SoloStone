@@ -198,7 +198,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
         private static void MindflayerBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (!(target is Minion chosen) || chosen.IsDead) return;
-            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_308e"), (IPlayable)source, source, capturedCard: chosen.Card);
+            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_308e"), (IPlayable)source, source,
+                chosen.Card.AssetId, capturedCard: chosen.Card);
         }
 
         private static void MindflayerDeathrattle(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)

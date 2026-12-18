@@ -97,7 +97,8 @@ internal static class CardPowerWiringProof
         {
             "CATA_563" => payload.Zone == p.SetasideZone && attachment.CapturedCard == payload.Card,
             "CATA_897" => payload.Zone == p.GraveyardZone && attachment.CapturedCard == payload.Card,
-            "DRG_308" => payload.Zone == p.Opponent.BoardZone && attachment[GameTag.TAG_SCRIPT_DATA_NUM_1] == payload.Card.AssetId,
+            "DRG_308" => payload.Zone == p.Opponent.BoardZone && attachment.CapturedCard == payload.Card
+                && attachment[GameTag.TAG_SCRIPT_DATA_NUM_1] == payload.Card.AssetId,
             "GIL_614" => payload.Zone == p.Opponent.BoardZone && attachment.ScriptTag1 == payload.Id
                 && payload.AppliedEnchantments.Single(e => e.Card.Id == "GIL_614e1").Target == payload,
             "JAIL_303" => payload.Zone == p.Opponent.HandZone && attachment[DiscoverRealRules.BoundEntity] == payload.Id,
