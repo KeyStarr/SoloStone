@@ -219,10 +219,25 @@ public sealed partial class LocalProfile
     internal double? WildPlacementRating => PreviousPlacementRating(data, WildLadder, WildFormat);
     internal double? PlacementRating => PreviousPlacementRating(data, Ladder, StandardFormat);
 
+    // Only matches of the current ladder season feed the placement rating: a previous season's last placement
+    // receipt must not leak across a cash-in reset into this season's placement games.
     private static double? PreviousPlacementRating(LocalProfileData profile, LadderPosition before, string format = StandardFormat) =>
         before.PlacementGames < LadderRules.PlacementLength
-            ? RankedMatches(profile, format).LastOrDefault()?.Ladder?.PlacementRatingAfter
+            ? RankedMatches(profile, format).Skip(LatestSeasonReset(profile, format)).LastOrDefault()?.Ladder?.PlacementRatingAfter
             : null;
+
+    // The newest season boundary for one format, or 0 when the save never cashed in. Receipts are the only source:
+    // the standalone per-format reset marker was retired with the strict cash-in validation (#608 review).
+    internal static int LatestSeasonReset(LocalProfileData profile, string format) =>
+        SeasonResets(profile, format).LastOrDefault();
+
+    internal LocalProfileData Ledger => data;
+
+    // This season's ranked matches for one format: everything after the latest cash-in reset. The medal's season
+    // game/win counts read these, so a fresh season starts its counters at zero (lifetime history stays for the NPC
+    // field and every replay).
+    internal IReadOnlyList<LocalMatchRecord> SeasonRankedHistory(string format) =>
+        RankedMatches(data, format).Skip(LatestSeasonReset(data, format)).Select(Copy).ToArray();
 
     private static LocalPlacementOpponent Copy(LocalPlacementOpponent placement) => placement == null ? null :
         new LocalPlacementOpponent { NpcId = placement.NpcId, DeckId = placement.DeckId, Rating = placement.Rating };
@@ -347,8 +362,13 @@ public sealed partial class LocalProfile
                 expected.PlacementGames = 0;
                 placementRating = null;
             }
-            // Each season reset restarts the climb from the same fresh position the calibration marker seeds.
+            // Each season reset restarts the climb from the same fresh position the calibration marker seeds. The
+            // replayed rank at the boundary must be the rank the receipt paid: the reset point cannot claim a chest
+            // the ledger never climbed to.
             if (seasonResets.Contains(i)) {
+                var cashIn = profile.SeasonCashIns.Single(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount == i);
+                if (expected.StarIndex != cashIn.Stars || LadderRules.RankName(expected.StarIndex) != cashIn.RankLabel)
+                    throw new InvalidOperationException("Season cash-in rank disagrees with the replayed ladder.");
                 expected = LadderRules.Fresh();
                 placementRating = null;
             }
@@ -382,26 +402,42 @@ public sealed partial class LocalProfile
             throw new InvalidOperationException("Ladder state does not match the last receipt/calibration.");
     }
 
-    // The ordered season reset boundaries for one format, oldest first. Receipts with a reset point are authoritative;
-    // a save that cashed in before the receipts carried one keeps working through the single per-format marker.
-    private static List<int> SeasonResets(LocalProfileData profile, string format)
-    {
-        var resets = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount > 0)
+    // The ordered season reset boundaries for one format, oldest first. The receipts are the only source; a save with
+    // a per-format reset marker but no matching receipts fails validation (fail closed, #608 review).
+    private static List<int> SeasonResets(LocalProfileData profile, string format) =>
+        profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format)
             .Select(receipt => receipt.ResetMatchCount).ToList();
-        if (resets.Count != 0) return resets;
-        int single = format == ClassicFormat ? profile.ClassicSeasonResetMatch : format == WildFormat ? profile.WildSeasonResetMatch : profile.StandardSeasonResetMatch;
-        return single != 0 ? new List<int> { single } : new List<int>();
-    }
 
-    // Receipt history is immutable and append-only: every cash-in happened above Bronze 10, so each receipt carries a
-    // reset point (>= 1 ranked match) that grows strictly, each within its format's ranked ledger.
+    // Receipt history is immutable and append-only, and every field is checked against the save it lives in: a null or
+    // malformed receipt, a chest below Bronze 9 (nothing to cash in), a reset marker outside its format's ranked
+    // ledger, a season number out of sequence, or a marker without matching receipts all fail closed (#608 review).
     private static void ValidateSeasonCashIns(LocalProfileData profile)
     {
+        if (profile.SeasonCashIns.Any(receipt => receipt == null))
+            throw new InvalidOperationException("Invalid season cash-in history.");
+        foreach (var receipt in profile.SeasonCashIns)
+        {
+            if (receipt.Format != StandardFormat && receipt.Format != ClassicFormat && receipt.Format != WildFormat
+                || string.IsNullOrEmpty(receipt.PackType)
+                || receipt.Gold < 0 || receipt.Dust < 0 || receipt.PackCount < 0
+                || receipt.Stars < 3 || receipt.Stars > LadderRules.LegendIndex
+                || string.IsNullOrEmpty(receipt.Utc)
+                || !DateTime.TryParse(receipt.Utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var utc)
+                || utc.Kind != DateTimeKind.Utc)
+                throw new InvalidOperationException("Invalid season cash-in receipt.");
+        }
         foreach (var format in new[] { StandardFormat, ClassicFormat, WildFormat })
         {
-            var receipts = profile.SeasonCashIns.Where(receipt => receipt != null && receipt.Format == format).ToList();
-            if (receipts.Any(receipt => receipt.ResetMatchCount <= 0 || receipt.ResetMatchCount > RankedMatches(profile, format).Count)
-                || receipts.Zip(receipts.Skip(1), (first, second) => first.ResetMatchCount >= second.ResetMatchCount).Any(outOfOrder => outOfOrder))
+            var receipts = profile.SeasonCashIns.Where(receipt => receipt.Format == format).ToList();
+            int season = SeasonOf(profile, format);
+            int marker = format == ClassicFormat ? profile.ClassicSeasonResetMatch : format == WildFormat ? profile.WildSeasonResetMatch : profile.StandardSeasonResetMatch;
+            // Seasons read 1 for a save that never cashed in, then 2, 3, ... one per receipt; the marker matches the
+            // newest receipt's reset point and is 0 only when the format has no receipts.
+            if (season != receipts.Count + 1
+                || marker != (receipts.Count == 0 ? 0 : receipts[receipts.Count - 1].ResetMatchCount)
+                || receipts.Prepend(new LocalSeasonCashIn { Season = 1 }).Zip(receipts, (previous, receipt) => receipt.Season != previous.Season + 1).Any(outOfOrder => outOfOrder)
+                || receipts.Prepend(new LocalSeasonCashIn { ResetMatchCount = 0 }).Zip(receipts, (previous, receipt) => receipt.ResetMatchCount <= previous.ResetMatchCount).Any(outOfOrder => outOfOrder)
+                || receipts.Any(receipt => receipt.ResetMatchCount <= 0 || receipt.ResetMatchCount > RankedMatches(profile, format).Count))
                 throw new InvalidOperationException("Invalid season cash-in history.");
         }
     }

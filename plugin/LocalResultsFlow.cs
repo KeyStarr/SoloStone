@@ -132,7 +132,8 @@ internal sealed class LocalResultsReceipt
         rewards.Header, RankText, rewards.Body, ProgressionText, LocalRewardPresentation.TierRewardText(TierRewards)
     }.Where(text => !string.IsNullOrEmpty(text)));
 
-    internal static LocalResultsReceipt FromHistory(IReadOnlyList<LocalMatchRecord> history, LocalMatchRecord match, IEnumerable<LocalCardCount> owned = null, GrindTier masteryPace = null)
+    internal static LocalResultsReceipt FromHistory(IReadOnlyList<LocalMatchRecord> history, LocalMatchRecord match,
+        IEnumerable<LocalCardCount> owned = null, GrindTier masteryPace = null, int seasonReset = 0)
     {
         if (history == null || match == null || string.IsNullOrEmpty(match.Id)) throw new ArgumentException("Settled match required.");
         int index = -1;
@@ -141,10 +142,11 @@ internal sealed class LocalResultsReceipt
         if (index < 0) throw new ArgumentException("Match is not in saved history.");
         match = history[index];
         bool casual = CasualRules.IsCasual(match.Mode), arena = ArenaRules.IsArena(match.Mode);
-        // Season counts are ranked games only: Casual and Arena neither count nor show a season line.
+        // Season counts are ranked games only: Casual and Arena neither count nor show a season line. The matches at
+        // or before the latest cash-in reset belong to earlier seasons and stay off this season's counters.
         string rankedMode = CasualRules.IsClassic(match.Mode) ? CasualRules.ClassicRanked
             : CasualRules.IsWild(match.Mode) ? CasualRules.WildRanked : null;
-        var ranked = history.Take(index).Where(m => m.Mode == rankedMode).ToList();
+        var ranked = history.Take(index).Where(m => m.Mode == rankedMode).Skip(Math.Max(0, seasonReset)).ToList();
         int wins = ranked.Count(m => m.Result == "Won");
         bool arrivedByWin = ranked.Select(m => m.Ladder)
             .LastOrDefault(r => r != null && r.LadderRuleVersion >= LadderRules.RuleVersion && r.StarsGained != 0)?.StarsGained > 0;

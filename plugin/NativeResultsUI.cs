@@ -259,7 +259,10 @@ internal static class NativeResultsUI
         if (tierOnly.Active || match == null || flow.Receipt?.MatchId == match.Id) return;
         // A pending receipt without its owned gameplay scene is a restart: it waits for a settled HUB.
         if (!LocalResultsFlow.CanBeginPending(ClientBridge.OwnsLocalPostMatch, inHub)) return;
-        LocalResultsReceipt receipt = LocalResultsReceipt.FromHistory(profile.History, match, profile.ProgressionCards, profile.GrindTier);
+        string format = CasualRules.IsClassic(match.Mode) ? LocalProfile.ClassicFormat
+            : CasualRules.IsWild(match.Mode) ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+        LocalResultsReceipt receipt = LocalResultsReceipt.FromHistory(profile.History, match, profile.ProgressionCards, profile.GrindTier,
+            LocalProfile.LatestSeasonReset(profile.Ledger, format));
         // Settlement already moved the pet ledger. Publish it without the XP event now, so no later cache diff can
         // queue a second bar or scroll; the pet moment fires the one event itself from this receipt.
         // If this throws, the next refresh of any kind stays silent (PendingSilentPets) instead of re-firing the event.

@@ -16,10 +16,12 @@ internal static class SeasonCashInChecks
     }
     static LocalProfileData Read(string path) { using var s = File.OpenRead(path); return (LocalProfileData)new XmlSerializer(typeof(LocalProfileData)).Deserialize(s); }
     static void Write(string path, LocalProfileData p) { using var s = File.Create(path); new XmlSerializer(typeof(LocalProfileData)).Serialize(s, p); }
-    static LocalMatchRecord PlayWin(LocalProfile p, int seed) => Play(p, "Won", seed);
-    static LocalMatchRecord Play(LocalProfile p, string result, int seed)
+    static LocalMatchRecord PlayWin(LocalProfile p, int seed, string mode = null) => Play(p, "Won", seed, mode);
+    static LocalMatchRecord Play(LocalProfile p, string result, int seed, string mode = null)
     {
-        var match = p.Begin("mage", "priest", seed, "npc.g.0001", "priest", 1450);
+        var match = mode == null
+            ? p.Begin("mage", "priest", seed, "npc.g.0001", "priest", 1450)
+            : p.Begin("mage", "priest", seed, "npc.g.0001", "priest", 1450, mode);
         var settled = p.Settle(match.Id, result, 10, false);
         p.AcknowledgeRewardPresentation(match.Id);
         return settled;
@@ -57,7 +59,9 @@ internal static class SeasonCashInChecks
                 "a save that never cashed in keeps the old schema, reads as season 1, and the pending match blocks the cash-in");
             p.Settle(pending.Id, "Won", 10, false);
             p.AcknowledgeRewardPresentation(pending.Id);
-            Check(LocalProfile.CashInBlock(Read(path), LocalProfile.StandardFormat) == null, "settling the pending match clears the block");
+            // One placement win reaches star index 6 (Bronze 8): above the block, below any cashable chest.
+            Check(LocalProfile.CashInBlock(Read(path), LocalProfile.StandardFormat) == null,
+                "settling the pending match clears the block once above Bronze 10");
 
             // Atomic grant: climb to Legend, cash in, and check every paid area against the chest table.
             p.SetGrindTier(GrindTiers.Relaxed6xId);
@@ -216,7 +220,222 @@ internal static class SeasonCashInChecks
                 "reset Wild ladder cannot cash in again and Standard is untouched");
         }
 
-        Console.WriteLine("PASS season cash-in: chest grants, atomic reset to Bronze 10, receipts, refusals, per-format isolation, old saves");
+        // Review regression: an early cash-in during placement games. A fresh profile is mid-placement; one win
+        // reaches star index 6, cash in there, then play on and reload. The reset boundary must replay cleanly and
+        // the previous season's placement receipt must never leak into the new season (PreviousPlacementRating
+        // skips matches at or before the latest reset).
+        string placePath = Path.Combine(root, "season-cash-in-placement.xml");
+        using (var p = new LocalProfile(placePath))
+        {
+            Check(p.Ladder.PlacementGames < LadderRules.PlacementLength, "a fresh profile is mid-placement");
+            var first = PlayWin(p, 90);
+            Check(first.Ladder.PlacementAfter == 1 && first.Ladder.StarsAfter >= 3, "one placement win clears the cash-in floor");
+            var placementReceipt = p.CashInRank();
+            Check(placementReceipt.Season == 2 && placementReceipt.Stars == first.Ladder.StarsAfter,
+                "an early placement cash-in pays the rank reached");
+            Check(p.LadderSeason() == 2 && p.LadderStars() == 0, "the placement cash-in resets to season 2");
+            var next = PlayWin(p, 91);
+            Check(next.Ladder.StarsBefore == 0, "the match after the reset climbs the fresh season");
+        }
+        using (var p = new LocalProfile(placePath))
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && p.History.Last().Ladder.StarsBefore == 0
+                && p.Ladder.StarIndex > 0,
+                "an early placement cash-in followed by another match reloads cleanly across the reset boundary");
+
+        // Review regression: Classic and Wild re-cross floors a previous season already paid. FloorsRewarded survives
+        // every reset, so the second climb pays nothing at the old floors and the validators must expect exactly that.
+        string wildRecrossPath = Path.Combine(root, "season-cash-in-wild-recross.xml");
+        using (var p = new LocalProfile(wildRecrossPath))
+        {
+            p.SetGrindTier(GrindTiers.Relaxed6xId);
+            for (int i = 0; p.WildLadder.StarIndex < 15; i++) PlayWin(p, 200 + i, CasualRules.WildRanked);
+            var rewardedBefore = Read(wildRecrossPath).WildLadderState.FloorsRewarded.ToArray();
+            Check(p.WildLadder.StarIndex >= 15 && rewardedBefore.Length > 0,
+                "the first Wild climb recorded its first-time Bronze 5 floor");
+            var receipt = p.CashInRank(LocalProfile.WildFormat);
+            Check(receipt.Season == 2 && p.LadderSeason(LocalProfile.WildFormat) == 2 && p.WildLadder.StarIndex == 0,
+                "the Wild cash-in starts season 2");
+            int packsAfterCashIn = p.UnopenedPacks;
+            LocalMatchRecord crossing = null;
+            for (int i = 0; p.WildLadder.StarIndex < 15; i++) crossing = PlayWin(p, 210 + i, CasualRules.WildRanked);
+            Check(crossing != null && crossing.Ladder.FloorsReached.Count > 0
+                && (crossing.TierRewards == null || crossing.TierRewards.Count == 0),
+                "re-crossing the paid Wild Bronze 5 floor pays nothing");
+            Check(p.UnopenedPacks == packsAfterCashIn,
+                "the Wild re-crossing granted no duplicate milestone pack rewards");
+            Check(Read(wildRecrossPath).WildLadderState.FloorsRewarded.SequenceEqual(rewardedBefore),
+                "Wild FloorsRewarded stays unchanged after re-crossing");
+        }
+        using (var p = new LocalProfile(wildRecrossPath))
+            Check(p.LadderSeason(LocalProfile.WildFormat) == 2 && p.WildLadder.StarIndex >= 15,
+                "a Wild re-cross of every previously rewarded floor reloads cleanly");
+
+        // Mirror the two-season re-cross ledger into Classic (tests/ladder runs without a Classic client catalog, so
+        // this exercises ValidateClassicMilestones directly across two real climbs and a cash-in boundary).
+        string classicRecrossPath = Path.Combine(root, "season-cash-in-classic-recross.xml");
+        {
+            var saved = Read(wildRecrossPath);
+            foreach (var match in saved.Matches)
+            {
+                match.Mode = CasualRules.ClassicRanked;
+                if (match.TierRewards == null) continue;
+                foreach (var tier in match.TierRewards)
+                {
+                    tier.MilestoneId = tier.MilestoneId.Replace("wild-", "classic-");
+                    foreach (var grant in tier.Grants)
+                        if (grant.Kind == LocalTierGrantKind.Pack) grant.Ref = FairPackRules.Classic;
+                }
+            }
+            saved.ClassicLadderState = saved.WildLadderState;
+            saved.ClassicLadderState.FloorsRewarded = saved.ClassicLadderState.FloorsRewarded.Select(id => id.Replace("wild-", "classic-")).ToList();
+            saved.ClassicLadderRuleVersion = saved.WildLadderRuleVersion;
+            saved.ClassicSeason = saved.WildSeason;
+            saved.ClassicSeasonResetMatch = saved.WildSeasonResetMatch;
+            saved.WildLadderState = null; saved.WildLadderRuleVersion = 0; saved.WildSeason = 0; saved.WildSeasonResetMatch = 0;
+            foreach (var receipt in saved.SeasonCashIns)
+            {
+                receipt.Format = LocalProfile.ClassicFormat;
+                receipt.PackType = FairPackRules.Classic;
+            }
+            foreach (var pack in saved.UnopenedPacks)
+                if (pack.PackType == FairPackRules.Wild) pack.PackType = FairPackRules.Classic;
+            Write(classicRecrossPath, saved);
+        }
+        using (var p = new LocalProfile(classicRecrossPath))
+            Check(p.LadderSeason(LocalProfile.ClassicFormat) == 2 && p.ClassicLadder.StarIndex >= 15
+                && Read(classicRecrossPath).ClassicLadderState.FloorsRewarded.Count > 0,
+                "a Classic re-cross of every previously rewarded floor reloads cleanly");
+
+        // Review regression: a V22 save upgrades to V23, keeps a V22 backup and cashes in afterwards.
+        string v22Path = Path.Combine(root, "season-cash-in-v22.xml");
+        LocalProfileData demoted;
+        using (var p = new LocalProfile(v22Path)) PlayWin(p, 130);
+        demoted = Read(v22Path);
+        Check(demoted.StandardSeason == 0 && demoted.SeasonCashIns.Count == 0 && LocalProfile.SaveVersion == 23,
+            "a save that never cashed in carries no season fields at V23");
+        demoted.Version = 22;
+        Write(v22Path, demoted);
+        byte[] v22Bytes = File.ReadAllBytes(v22Path);
+        using (var p = new LocalProfile(v22Path))
+        {
+            Check(p.LadderSeason() == 1 && p.SeasonCashIns.Count == 0 && Read(v22Path).Version == 23,
+                "a V22 save upgrades to V23 with season 1 and no receipts");
+            Check(File.ReadAllBytes(v22Path + ".v22.bak").SequenceEqual(v22Bytes), "the upgrade kept the original V22 bytes");
+            var receipt = p.CashInRank();
+            Check(receipt.Season == 2, "the upgraded V23 save cashes in");
+        }
+        using (var p = new LocalProfile(v22Path))
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && Read(v22Path).Version == 23,
+                "the V22 -> V23 migration persists across reload");
+
+        // Backup("season"): the cash-in's automatic backup is a valid, listable, restorable backup.
+        string seasonBackupPath = Path.Combine(root, "season-cash-in-backup.xml");
+        using (var p = new LocalProfile(seasonBackupPath)) { while (p.Ladder.StarIndex < 3) PlayWin(p, 140); p.CashInRank(); }
+        var seasonEntry = LocalProfileBackups.List(seasonBackupPath).FirstOrDefault(entry => entry.Reason == "season");
+        Check(seasonEntry != null, "Backup(\"season\") creates a listable automatic backup");
+        Check(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(seasonBackupPath)), "backups", seasonEntry.Id + ".xml"))
+            .SequenceEqual(File.ReadAllBytes(seasonBackupPath)), "the season backup holds the committed cash-in bytes");
+        LocalProfileBackups.Restore(seasonBackupPath, seasonEntry.Id);
+        Check(File.ReadAllBytes(seasonBackupPath).SequenceEqual(File.ReadAllBytes(Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(seasonBackupPath)), "backups", seasonEntry.Id + ".xml"))), "the season backup restores");
+        using (var p = new LocalProfile(seasonBackupPath))
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2, "the restored season backup reloads");
+
+        // Review regression: every malformed or tampered receipt fails closed on load.
+        string tamperBase = Path.Combine(root, "season-cash-in-tamper.xml");
+        LocalProfileData tamperedRoot;
+        using (var p = new LocalProfile(tamperBase)) { while (p.Ladder.StarIndex < 3) PlayWin(p, 150); p.CashInRank(); }
+        tamperedRoot = Read(tamperBase);
+        var tampers = new (string Name, Action<LocalProfileData> Tamper)[] {
+            ("null receipt", d => d.SeasonCashIns.Add(null)),
+            ("unknown format", d => d.SeasonCashIns[0].Format = "Arena"),
+            ("broken timestamp", d => d.SeasonCashIns[0].Utc = "not-a-time"),
+            ("empty timestamp", d => d.SeasonCashIns[0].Utc = ""),
+            ("negative gold", d => d.SeasonCashIns[0].Gold = -1),
+            ("negative dust", d => d.SeasonCashIns[0].Dust = -1),
+            ("negative packs", d => d.SeasonCashIns[0].PackCount = -1),
+            ("empty pack type", d => d.SeasonCashIns[0].PackType = ""),
+            ("Bronze 10 chest", d => d.SeasonCashIns[0].Stars = 0),
+            ("above Legend", d => d.SeasonCashIns[0].Stars = LadderRules.LegendIndex + 1),
+            ("zero reset match", d => d.SeasonCashIns[0].ResetMatchCount = 0),
+            ("reset beyond the ledger", d => d.SeasonCashIns[0].ResetMatchCount = d.Matches.Count(m => m.Mode == null) + 1),
+            ("season out of sequence", d => d.SeasonCashIns[0].Season = 5),
+            ("season counter behind", d => d.StandardSeason = 1),
+            ("marker without its receipt", d => d.StandardSeasonResetMatch = 99),
+            ("marker cleared with receipts present", d => d.StandardSeasonResetMatch = 0),
+            ("chest rank above the replayed ladder", d => d.SeasonCashIns[0].Stars += 1),
+        };
+        foreach (var (name, tamper) in tampers)
+        {
+            string tamperedPath = Path.Combine(root, "season-cash-in-tamper-" + name.Replace(' ', '-') + ".xml");
+            var copy = LocalProfile.Clone(tamperedRoot);
+            tamper(copy);
+            Write(tamperedPath, copy);
+            Reject(() => { using var ignored = new LocalProfile(tamperedPath); }, "tampered receipt: " + name);
+        }
+
+        // Review regression: a commit fault during the cash-in rolls back to the pre-cash-in save, which still cashes in.
+        string faultPath = Path.Combine(root, "season-cash-in-fault.xml");
+        using (var p = new LocalProfile(faultPath)) { while (p.Ladder.StarIndex < 3) PlayWin(p, 160); }
+        byte[] beforeFault = File.ReadAllBytes(faultPath);
+        var commitFault = new IOException("cash-in commit fault");
+        using (var p = new LocalProfile(faultPath))
+        {
+            LocalProfile.CommitFaultHook = at => { if (at == "replace") throw commitFault; };
+            try
+            {
+                try { p.CashInRank(); throw new Exception("CashInRank did not throw"); }
+                catch (IOException error) { Check(ReferenceEquals(error, commitFault), "the commit fault surfaced unchanged"); }
+            }
+            finally { LocalProfile.CommitFaultHook = null; }
+            Check(p.SeasonCashIns.Count == 0 && p.LadderSeason() == 1, "the faulted cash-in left no in-memory receipt");
+        }
+        Check(File.ReadAllBytes(faultPath).SequenceEqual(beforeFault), "the faulted cash-in left the save bytes unchanged");
+        Check(!File.Exists(faultPath + ".tmp"), "the faulted commit leaked no temp file");
+        using (var p = new LocalProfile(faultPath))
+        {
+            Check(p.SeasonCashIns.Count == 0 && p.CanCashInRank(), "the rolled-back save still cashes in");
+            var receipt = p.CashInRank();
+            Check(receipt.Season == 2, "the retry after the rollback cashes in");
+        }
+
+        Console.WriteLine("PASS season cash-in: chest grants, atomic reset to Bronze 10, receipts, refusals, per-format isolation, old saves,"
+            + " placement cash-in, Classic/Wild re-cross, V22 -> V23, Backup(\"season\"), tamper rejection, commit-fault rollback");
+    }
+
+    // The relabel path keeps the replay honest: the matches were played and settled by the real ledger, only the mode
+    // label, the milestone ids and the per-format state move, so the side-format replay re-derives the same receipts.
+    static void RelabelClimb(string path, string mode, string prefix, string packType,
+        Action<LocalProfileData, LocalLadderState> setState, Action<LocalProfileData> setRuleVersion,
+        Action<LocalProfileData> freshStandard)
+    {
+        using (var p = new LocalProfile(path))
+        {
+            p.SetGrindTier(GrindTiers.Relaxed6xId);
+            while (p.Ladder.StarIndex < 15) PlayWin(p, p.History.Count + 1);
+        }
+        var saved = Read(path);
+        foreach (var match in saved.Matches)
+        {
+            match.Mode = mode;
+            if (match.TierRewards == null) continue;
+            foreach (var tier in match.TierRewards)
+            {
+                tier.MilestoneId = prefix + tier.MilestoneId;
+                foreach (var grant in tier.Grants)
+                    if (grant.Kind == LocalTierGrantKind.Pack) grant.Ref = packType;
+            }
+        }
+        var after = saved.Matches.Last().Ladder;
+        var relabeled = new LocalLadderState {
+            StarIndex = after.StarsAfter, BestStarIndex = after.BestAfter, Multiplier = after.MultiplierAfter,
+            StreakWins = after.StreakAfter, PlacementGames = after.PlacementAfter, HiddenRating = after.RatingAfter,
+            LegendReached = after.LegendReached, FloorsRewarded = saved.LadderState.FloorsRewarded.Select(id => prefix + id).ToList()
+        };
+        setState(saved, relabeled);
+        setRuleVersion(saved);
+        freshStandard(saved);
+        Write(path, saved);
     }
 
     // The relabel path keeps the replay honest: the matches were played and settled by the real ledger, only the

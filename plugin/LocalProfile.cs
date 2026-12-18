@@ -3489,7 +3489,7 @@ internal static class LocalProfileBackups
     internal static Action<string> Log = null;
     internal static Func<DateTime> UtcNow = () => DateTime.UtcNow;
     internal static Exception LastError { get; private set; }
-    private static readonly Regex IdPattern = new Regex(@"\A[0-9]{8}T[0-9]{9}Z-(startup|match|abandon|pack|purchase|pre-restore)-[0-9a-f]{8}\z");
+    private static readonly Regex IdPattern = new Regex(@"\A[0-9]{8}T[0-9]{9}Z-(startup|match|abandon|pack|purchase|season|pre-restore)-[0-9a-f]{8}\z");
     private static readonly Regex HashPattern = new Regex(@"\A[0-9a-f]{64}\z");
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 

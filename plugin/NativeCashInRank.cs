@@ -4,23 +4,25 @@ using System.Linq;
 using BepInEx.Logging;
 using UnityEngine;
 
-// #608 Cash in rank (lean v1). Options > SoloStone Options: a plank labelled "Cash in Rank" (NativeOptionsPanels builds
-// the row and hands it to Attach), shown at the hub while this save's ladder sits above Bronze 10. It opens one native
-// confirm showing the season, the current rank and the exact chest, then resets the ladder to Bronze 10 and starts the
-// next season. At Bronze 10 the plank is hidden; every path fails closed: nothing throws into Options.
+// #608 Cash in rank (lean v1). Options > SoloStone Options: a plank labelled "Cash in & Reset" (NativeOptionsPanels
+// builds the row and hands it to Attach), shown at the hub while this save's ladder sits above Bronze 10. It opens one
+// native confirm showing the season, the current rank and the exact chest, then resets the ladder to Bronze 10 and
+// starts the next season. At Bronze 10 the plank is hidden; every path fails closed: nothing throws into Options.
 internal static class NativeCashInRank
 {
     private static ManualLogSource log;
     private static UIBButton button;
 
-    internal const string OptionsObject = "SoloStoneCashInRank", OptionsLabel = "Cash in Rank", OptionsId = "options.cash-in-rank";
+    internal const string OptionsObject = "SoloStoneCashInRank", OptionsLabel = "Cash in & Reset", OptionsId = "options.cash-in-rank";
     private const string PopupId = "LOCAL_SOLOSTONE_CASH_IN_RANK";
-    private const string ConfirmLabel = "CASH IN", CancelLabel = "CANCEL";
+    private const string ConfirmLabel = "CASH IN";
     private const string ConfirmId = "cashin.confirm", CancelId = "cashin.cancel";
 
     internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
+
+    private static bool AtHub => SceneMgr.Get()?.GetMode() == SceneMgr.Mode.HUB;
 
     // The panel re-checks the ladder on every layout: the plank shows only at the hub, outside a match, when this save
     // can cash in (a settled season above Bronze 10).
@@ -29,7 +31,7 @@ internal static class NativeCashInRank
     internal static bool Wanted()
     {
         var profile = NativeUIProbe.RewardProfile;
-        return Wanted(profile, SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY);
+        return AtHub && profile != null && profile.CanCashInRank(ActiveFormat(profile));
     }
 
     internal static string ActiveFormat(LocalProfile profile) =>
@@ -47,11 +49,13 @@ internal static class NativeCashInRank
     {
         try
         {
+            // Cash-ins commit only from the hub: never from a match, a run fight or a loading screen.
+            if (!AtHub) return;
             var profile = NativeUIProbe.RewardProfile;
             if (profile == null) return;
             string format = ActiveFormat(profile);
-            // Fail closed: show the exact block reason (pending match, Bronze 10, unsettled ladder) instead of
-            // letting the cash-in throw.
+            // Fail closed: show the exact block reason (pending match, run fight, Bronze 10, unsettled ladder)
+            // instead of letting the cash-in throw.
             string blocked = profile.CashInBlockReason(format);
             if (blocked != null)
             {
@@ -59,7 +63,7 @@ internal static class NativeCashInRank
                     m_id = PopupId + "_BLOCKED", m_headerText = LocalUiText.Get(OptionsId, OptionsLabel),
                     m_text = LocalUiText.Get("cashin.blocked-body", blocked),
                     m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                    m_okText = LocalUiText.Get("cashin.ok", "OK"), m_keyboardEscIsCancel = true
+                    m_okText = LocalUiText.Get("cashin.ok", NativeStrings.Get("GLOBAL_OKAY", "OK")), m_keyboardEscIsCancel = true
                 });
                 return;
             }
@@ -72,7 +76,7 @@ internal static class NativeCashInRank
                 m_id = PopupId, m_headerText = LocalUiText.Get(OptionsId, OptionsLabel), m_text = LocalUiText.Get("cashin.body", body),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
                 m_confirmText = LocalUiText.Get(ConfirmId, ConfirmLabel),
-                m_cancelText = LocalUiText.Get(CancelId, CancelLabel), m_keyboardEscIsCancel = true,
+                m_cancelText = LocalUiText.Get(CancelId, NativeStrings.Get("GLOBAL_CANCEL", "Cancel")), m_keyboardEscIsCancel = true,
                 m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) CashIn(profile, format); }
             });
         }
@@ -92,6 +96,7 @@ internal static class NativeCashInRank
     {
         try
         {
+            if (!AtHub) return;
             var receipt = profile.CashInRank(format);
             try { NativeUIProbe.RefreshSeasonCashIn(); }
             catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
@@ -103,11 +108,26 @@ internal static class NativeCashInRank
                 m_id = PopupId + "_DONE", m_headerText = LocalUiText.Get(OptionsId, OptionsLabel),
                 m_text = LocalUiText.Get("cashin.done-body", body),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                m_okText = LocalUiText.Get("cashin.ok", "OK"), m_keyboardEscIsCancel = true
+                m_okText = LocalUiText.Get("cashin.ok", NativeStrings.Get("GLOBAL_OKAY", "OK")), m_keyboardEscIsCancel = true
             });
             log?.LogInfo("CASH_IN season=" + receipt.Season + " format=" + receipt.Format + " rank=" + receipt.RankLabel
                 + " gold=" + receipt.Gold + " dust=" + receipt.Dust + " packs=" + receipt.PackCount + "x" + receipt.PackType);
         }
         catch (Exception error) { log?.LogWarning("CASH_IN not saved: " + error.Message); }
+    }
+}
+
+internal static partial class NativeUIProbe
+{
+    // #608 cash in rank: the ladder reset to Bronze 10 and the chest paid packs/gold/dust. Re-publish the projected
+    // medal (back to the bottom rank), the pack stacks and the dust balance; the hub gold reads the ledger directly.
+    // Each refresh is isolated: one failure can never suppress the others. Lives here, not in NativeShopProjection,
+    // so tests/shop's standalone extraction of that file stays free of native-only dependencies.
+    internal static void RefreshSeasonCashIn()
+    {
+        NativeTestControl.AssertMainThread();
+        foreach (var refresh in new Action[] { () => NativeCrafting.RefreshProfileDust(Profile), PublishBoosters, PublishMedal })
+            try { refresh(); }
+            catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
     }
 }

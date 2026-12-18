@@ -36,9 +36,11 @@ public sealed partial class LocalProfile
         if (profile == null || format != ClassicFormat && format != WildFormat && format != StandardFormat)
             return "Unknown format.";
         if (profile.Pending != null) return "Finish the pending match first.";
+        if (RunFightUnderway(profile)) return "Finish the run fight first.";
         int version = format == ClassicFormat ? profile.ClassicLadderRuleVersion : format == WildFormat ? profile.WildLadderRuleVersion : profile.LadderRuleVersion;
         if (version != LadderRules.RuleVersion) return "Cash in needs a settled ladder season.";
-        if (FormatLadder(profile, format).StarIndex <= 0) return "Climb above Bronze 10 to cash in.";
+        // Bronze 10 keeps indices 0-2: nothing below Bronze 9 has a chest to pay.
+        if (FormatLadder(profile, format).StarIndex < 3) return "Climb above Bronze 10 to cash in.";
         return null;
     }
 

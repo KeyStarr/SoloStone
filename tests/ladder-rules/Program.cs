@@ -291,11 +291,13 @@ ClimbSimulation.CheckBands(4000);
 WorldClimbSimulation.Check(200);
 Check(paceErrors.Count == 0, "Tier hours outside +/-25%: " + string.Join("; ", paceErrors));
 
-// #608 Cash in rank: the season chest table, at every league boundary and just inside each band.
-Check(SeasonCashInReward(0) == null, "Bronze 10 has no chest to cash in");
+// #608 Cash in rank: the season chest table, at every league boundary and just inside each band. Bronze 10 keeps
+// indices 0-2: nothing there cashes in; Bronze 9-6 is 3-14 and Bronze 5-1 starts at index 15.
+Check(SeasonCashInReward(0) == null && SeasonCashInReward(1) == null && SeasonCashInReward(2) == null,
+    "Bronze 10 has no chest to cash in");
 var chestExpectations = new (int Index, string Tier, int Packs, int Gold, int Dust)[] {
-    (1, "Bronze 9-6", 0, 50, 0), (12, "Bronze 9-6", 0, 50, 0),
-    (13, "Bronze 5-1", 1, 50, 0), (29, "Bronze 5-1", 1, 50, 0),
+    (3, "Bronze 9-6", 0, 50, 0), (14, "Bronze 9-6", 0, 50, 0),
+    (15, "Bronze 5-1", 1, 50, 0), (29, "Bronze 5-1", 1, 50, 0),
     (30, "Silver 10-1", 2, 100, 0), (59, "Silver 10-1", 2, 100, 0),
     (60, "Gold 10-1", 3, 150, 50), (89, "Gold 10-1", 3, 150, 50),
     (90, "Platinum 10-1", 4, 200, 100), (119, "Platinum 10-1", 4, 200, 100),
