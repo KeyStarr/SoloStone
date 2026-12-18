@@ -112,6 +112,16 @@ internal static class UldumProof
                 var replay = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
                 var druid = replay.Player1;
                 Core2026Proof.Check(druid[GameTag.CHOOSE_BOTH] == 1 && druid.ChooseBoth, "restored Tear aura");
+                var baseline = replay.SaveSnapshot();
+                var other = Summon(druid, "CS2_182");
+                var generated = Generic.DrawCard(druid,
+                    GeneratedDefinitionRules.Creation(Cards.FromId("END_010"), Cards.FromId("CORE_EX1_012")));
+                druid.UsedMana = 0;
+                Core2026Proof.Check(replay.Process(PlayCardTask.Any(druid, generated)) && druid.Choice == null
+                    && other.AttackDamage == 1 && other.Health == 1, "Tear runs both generated components");
+                replay.RestoreRewindBaseline(baseline);
+                druid = replay.Player1;
+                Core2026Proof.Check(druid[GameTag.CHOOSE_BOTH] == 1 && druid.ChooseBoth, "rewound Tear aura");
                 new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(old.Card).Process(replay, druid, druid.Hero, null);
                 Core2026Proof.Check(druid[GameTag.CHOOSE_BOTH] == 0 && !druid.ChooseBoth, "replaced Tear");
             }
