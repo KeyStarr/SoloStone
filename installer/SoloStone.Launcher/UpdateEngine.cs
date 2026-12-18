@@ -1311,20 +1311,26 @@ namespace SoloStone
                 Directory.Move(stage,host.SaveRoot);
             }
             if(Directory.Exists(stage)) {
-                if(File.Exists(RecordPath)) FsOps.DeleteTree(ClientConfig(InstallRecord.Load(root))+".solostone-restore");
-                FsOps.DeleteTree(stage);
+                if(File.Exists(RecordPath)) DeleteRestoreTree(ClientConfig(InstallRecord.Load(root))+".solostone-restore");
+                DeleteRestoreTree(stage);
             }
             Atomic.Delete(legacyMarker);
         }
+        void DeleteRestoreTree(string path) {
+            if(Directory.Exists(path) && IsMountPoint(path))
+                throw new InvalidOperationException("SoloStone cannot clean up a mounted restore staging folder. Nothing was changed.");
+            FsOps.DeleteTree(path);
+        }
         string RestoreAside(SaveRestoreJournal journal) => Path.Combine(new Backups(root).Folder,"replaced-"+journal.Aside);
+        static string RestoreOldConfig(string config,SaveRestoreJournal journal) => config+".solostone-restore-old-"+journal.Aside;
         void CompleteRestore(InstallRecord record,SaveRestoreJournal journal) {
             if(journal.Files==null) throw new InvalidOperationException(RestoreRecoveryMessage);
-            string aside=RestoreAside(journal), config=ClientConfig(record), oldConfig=config+".solostone-restore-old";
+            string aside=RestoreAside(journal), config=ClientConfig(record), oldConfig=RestoreOldConfig(config,journal);
             ReplaceRestoreTree(host.SaveRoot,RestoreStage,Path.Combine(aside,"saves"),journal.HadSaves,"restore:aside","restore:placed");
             VerifyRestoredTree(host.SaveRoot,journal.Files,"saves/");
             ReplaceRestoreTree(config,config+".solostone-restore",oldConfig,journal.HadConfig,"restore:config-aside","restore:config-placed");
             VerifyRestoredTree(config,journal.Files,"config/");
-            FsOps.DeleteTree(oldConfig);
+            DeleteRestoreTree(oldConfig);
             Point("restore:cleanup");
             Atomic.Delete(RestoreJournalPath);
         }
@@ -1384,9 +1390,11 @@ namespace SoloStone
             string saveRoot=host.SaveRoot, stage=RestoreStage, config=ClientConfig(record), configStage=config+".solostone-restore";
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
                 HadSaves=Directory.Exists(saveRoot), HadConfig=Directory.Exists(config), Files=manifest.Files };
-            string aside=RestoreAside(journal);
-            Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage);
+            string aside=RestoreAside(journal), oldConfig=RestoreOldConfig(config,journal);
+            Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage); Safety.NoLinks(oldConfig);
             Safety.NoLinks(backups.Folder);
+            if(Directory.Exists(oldConfig) || File.Exists(oldConfig))
+                throw new InvalidOperationException("A temporary settings path already exists. Nothing was changed.");
             if(File.Exists(saveRoot))
                 throw new InvalidOperationException("SoloStone cannot restore because a file exists at the saves folder path. Nothing was changed.");
             if(File.Exists(config))
@@ -1398,7 +1406,7 @@ namespace SoloStone
             Directory.CreateDirectory(backups.Folder);
             if(journal.HadSaves && !SameVolume(saveRoot,aside)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
             Directory.CreateDirectory(stage);
-            FsOps.DeleteTree(configStage); Directory.CreateDirectory(configStage);
+            DeleteRestoreTree(configStage); Directory.CreateDirectory(configStage);
             CopyVerified(backups.PathOf(id),manifest,"saves",stage);
             CopyVerified(backups.PathOf(id),manifest,"config",configStage);
             Point("restore:staged");

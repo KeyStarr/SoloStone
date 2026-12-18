@@ -972,6 +972,30 @@ static partial class Program
             && !Directory.Exists(cross.Saves+".solostone-restore")
             && File.ReadAllText(cross.Saves)=="blocking saves file" && TreeHash(crossConfig)==restoredConfigHash,
             "file-at-saves refusal leaves no pending restore and preserves live data");
+        // Pre-existing stray config.solostone-restore-old is never touched or deleted by restore.
+        File.Delete(cross.Saves); Directory.CreateDirectory(cross.Saves);
+        File.WriteAllText(Path.Combine(cross.Saves,"profile.xml"),ProfileXml(16));
+        string strayOld=crossConfig+".solostone-restore-old";
+        WriteRel(strayOld,"keep.txt","unrelated");
+        // Mounted staging folder must not be deleted during FinishRestore or Restore cleanup.
+        string mountedConfigStage=crossConfig+".solostone-restore";
+        WriteRel(mountedConfigStage,"mounted/keep.txt","stay");
+        cross.Host.IsMountPoint=path=>Safety.Same(path,mountedConfigStage);
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"mounted restore staging folder","mounted config staging folder is not deleted");
+        Check(File.ReadAllText(Path.Combine(mountedConfigStage,"mounted","keep.txt"))=="stay" && !cross.Engine().RestorePending,
+            "mounted config staging refusal preserves mounted contents and leaves no pending restore");
+        string mountedSaveStage=cross.Saves+".solostone-restore";
+        WriteRel(mountedSaveStage,"mounted/keep.txt","stay-save");
+        cross.Host.IsMountPoint=path=>Safety.Same(path,mountedSaveStage);
+        RejectsBecause(()=>cross.Engine().FinishRestore(),"mounted restore staging folder","mounted save staging folder is not deleted");
+        Check(File.ReadAllText(Path.Combine(mountedSaveStage,"mounted","keep.txt"))=="stay-save",
+            "mounted save staging refusal preserves mounted contents");
+        cross.Host.IsMountPoint=null;
+        FsOps.DeleteTree(mountedConfigStage); FsOps.DeleteTree(mountedSaveStage);
+        cross.Engine().RestoreBackup(crossBackup.BackupId);
+        Check(File.ReadAllText(Path.Combine(strayOld,"keep.txt"))=="unrelated"
+            && !Directory.GetDirectories(Path.GetDirectoryName(crossConfig),"config.solostone-restore-old-*").Any(),
+            "transaction-specific old-config path leaves stray config.solostone-restore-old untouched and cleans up its own");
         FsOps.DeleteTree(cross.Base);
         // No prior save tree, crash part-way through the stage: the partial stage is never promoted.
         var bare=NewFixture(temp); Check(Update(bare,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); bare.Engine().ReportHealth(HealthOutcome.Confirmed,null);
@@ -1012,7 +1036,8 @@ static partial class Program
                 Check(TreeHash(Path.Combine(replaced,"saves"))==changedSaves && TreeHash(Path.Combine(replaced,"config"))==changedConfig,"replaced trees stay intact at "+point);
             }
             Check(!c.Engine().RestorePending && !Directory.Exists(c.Saves+".solostone-restore")
-                && !Directory.Exists(config+".solostone-restore") && !Directory.Exists(config+".solostone-restore-old"),"restore stages and marker clear at "+point);
+                && !Directory.Exists(config+".solostone-restore")
+                && !Directory.GetDirectories(Path.GetDirectoryName(config),"config.solostone-restore-old*").Any(),"restore stages and marker clear at "+point);
             FsOps.DeleteTree(c.Base);
         }
 
