@@ -507,7 +507,34 @@ namespace SoloStone
         readonly string root; readonly IUpdateHost host; readonly Action<string> progress;
         public Action<string> Fault; // Crash-point hook for tests. Never set in production.
         internal long? FreeClientBytes { get; set; } // Tests only.
-        public Func<string,string,bool> SameVolume=(a,b)=>Safety.Same(Path.GetPathRoot(a),Path.GetPathRoot(b));
+        public Func<string,string,bool> SameVolume=DefaultSameVolume;
+        // On macOS/Linux, Path.GetPathRoot is "/" even across separate volumes (e.g. /Volumes/...). Probing a
+        // temporary rename between the source and destination directories checks the real mount boundary before
+        // publishing a restore journal that Directory.Move could never complete.
+        internal static bool DefaultSameVolume(string a,string b) {
+            if(Path.DirectorySeparatorChar=='\\') return Safety.Same(Path.GetPathRoot(a),Path.GetPathRoot(b));
+            string dirA=ProbeDirectory(a), dirB=ProbeDirectory(b);
+            if(dirA==null || dirB==null) return false;
+            string name=".solostone-vol-"+Guid.NewGuid().ToString("N");
+            string src=Path.Combine(dirA,name), dst=Path.Combine(dirB,name);
+            try {
+                Directory.CreateDirectory(src);
+                Directory.Move(src,dst);
+                return true;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { return false; }
+            finally {
+                try { if(Directory.Exists(src)) Directory.Delete(src); } catch { }
+                try { if(Directory.Exists(dst)) Directory.Delete(dst); } catch { }
+            }
+        }
+        static string ProbeDirectory(string path) {
+            if(string.IsNullOrEmpty(path)) return null;
+            string full=Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            string parent=Path.GetDirectoryName(full);
+            if(!string.IsNullOrEmpty(parent) && Directory.Exists(parent)) return parent;
+            return Directory.Exists(full)?full:null;
+        }
         public UpdateEngine(string root,IUpdateHost host,Action<string> progress=null) { this.root=Safety.Canonical(root); this.host=host; this.progress=progress??(_=>{}); }
         string App => Path.Combine(root,"app");
         string Updates => Path.Combine(root,"updates");
@@ -1327,9 +1354,10 @@ namespace SoloStone
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
                 HadSaves=Directory.Exists(saveRoot), HadConfig=Directory.Exists(config), Files=manifest.Files };
             string aside=RestoreAside(journal);
-            Directory.CreateDirectory(backups.Folder);
-            if(journal.HadSaves && !SameVolume(saveRoot,backups.Folder)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
             Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage);
+            Safety.NoLinks(backups.Folder);
+            Directory.CreateDirectory(backups.Folder);
+            if(journal.HadSaves && !SameVolume(saveRoot,aside)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
             Directory.CreateDirectory(stage);
             FsOps.DeleteTree(configStage); Directory.CreateDirectory(configStage);
             CopyVerified(backups.PathOf(id),manifest,"saves",stage);

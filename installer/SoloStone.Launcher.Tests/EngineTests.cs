@@ -903,6 +903,24 @@ static partial class Program
         File.WriteAllText(Path.Combine(new Backups(d.Root).PathOf(id),"saves","profile.xml"),"bitrot");
         Refuses(()=>d.Engine().RestoreBackup(id),"damaged backup refused"); Check(TreeHash(d.Saves)==live,"damaged backup leaves saves alone");
         Refuses(()=>d.Engine().RestoreBackup("20200101T000000000Z-absent"),"unknown backup refused");
+        // Cross-volume restore is refused before publishing a journal so recovery is never stranded.
+        var cross=NewFixture(temp); var crossBackup=cross.Engine().BackupSaves(cross.Record);
+        string crossConfig=Path.Combine(cross.Client,"BepInEx","config");
+        File.WriteAllText(Path.Combine(cross.Saves,"profile.xml"),ProfileXml(16));
+        WriteRel(crossConfig,"player.cfg","live settings");
+        string crossSavesHash=TreeHash(cross.Saves), crossConfigHash=TreeHash(crossConfig);
+        cross.Host.SameVolume=(a,b)=>false;
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"same drive","cross-volume restore refused before journaling");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && !Directory.Exists(cross.Saves+".solostone-restore")
+            && TreeHash(cross.Saves)==crossSavesHash && TreeHash(crossConfig)==crossConfigHash,
+            "cross-volume refusal leaves no pending restore and preserves live saves and settings");
+        Check(UpdateEngine.DefaultSameVolume(cross.Saves,Path.Combine(new Backups(cross.Root).Folder,"replaced-probe")),
+            "DefaultSameVolume confirms same-volume restore paths");
+        if(Path.DirectorySeparatorChar=='/' && Directory.Exists("/dev"))
+            Check(!UpdateEngine.DefaultSameVolume(cross.Saves,"/dev/solostone-probe"),
+                "DefaultSameVolume rejects distinct Unix filesystems despite shared root /");
+        FsOps.DeleteTree(cross.Base);
         // No prior save tree, crash part-way through the stage: the partial stage is never promoted.
         var bare=NewFixture(temp); Check(Update(bare,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); bare.Engine().ReportHealth(HealthOutcome.Confirmed,null);
         string bareId=new Backups(bare.Root).List().Single().Id;
