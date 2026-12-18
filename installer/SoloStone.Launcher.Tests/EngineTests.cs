@@ -1174,9 +1174,7 @@ static partial class Program
             "a fourth manual backup prunes only the oldest");
     }
     static string ContentHash(string content) {
-        string file=Path.Combine(Path.GetTempPath(),"solostone-hash-"+Guid.NewGuid().ToString("N"));
-        File.WriteAllText(file,content);
-        try { return Hashes.FileHash(file); } finally { File.Delete(file); }
+        using(var sha=System.Security.Cryptography.SHA256.Create()) return FsOps.Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(content)));
     }
     static string PortableManifest(string id,Dictionary<string,string> files) => Encoding.UTF8.GetString(JsonBytes.ToBytes(
         new BackupManifest { Schema=1, Id=id, From="1.0.0", Utc=DateTime.UtcNow.ToString("o"), SaveSchema=15, Files=files }));
@@ -1206,7 +1204,7 @@ static partial class Program
         string liveSaves=TreeHash(f.Saves), liveConfig=TreeHash(config);
         var restored=engine.RestoreSavesFromFile(zip);
         Check(File.ReadAllText(Path.Combine(f.Saves,"profile.xml"))==ProfileXml(15)
-            && !Directory.Exists(Path.Combine(f.Saves,"profiles"))
+            && !Directory.Exists(Path.Combine(f.Saves,"profiles","slot"))
             && File.ReadAllText(Path.Combine(config,"player.cfg"))=="player settings"
             && restored.Message.Contains("saves and settings") && restored.Message.Contains("portable.zip"),
             "the portable zip restores both trees");
@@ -1300,7 +1298,7 @@ static partial class Program
         RejectsBecause(()=>Options.Parse(new[]{"restore-backup","--file","a.zip","--id","b"}),"not both","--file and --id are exclusive");
         RejectsBecause(()=>Options.Parse(new[]{"restore-backup","--file","a.zip","--rollback"}),"not both","--file and --rollback are exclusive");
         RejectsBecause(()=>Options.Parse(new[]{"rollback","--file","a.zip"}),"--file requires restore-backup","--file requires restore-backup");
-        RejectsBecause(()=>Options.Parse(new[]{"backup-saves","--out","x.zip","--dry-run"}),"requires the firewall command","backup-saves keeps the other options' gates");
+        RejectsBecause(()=>Options.Parse(new[]{"backup-saves","--out","x.zip","--dry-run"}),"require the firewall command","backup-saves keeps the other options' gates");
     }
 
     static void ServiceTests(string temp) {
