@@ -117,6 +117,8 @@ namespace SoloStone
         }
         public RestoreResult RestoreBackup(string id, bool rollback) => rollback ? Engine().RestoreRollbackBackup(id) : Engine().RestoreBackup(id);
         public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
+        public BackupResult BackupSavesToFile(string path) => Engine().BackupSavesToFile(InstallRecord.Load(root), path);
+        public RestoreResult RestoreSavesFromFile(string path) => Engine().RestoreSavesFromFile(path);
         public SaveBackupInfo[] ListSaveBackups() => Engine().ListSaveBackups();
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;

@@ -264,13 +264,14 @@ static class Program
         string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
         var backend = new MacLauncherBackend(r.Root) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
 
         WriteSave(1);
         var empty = backend.LoadStatus(syncPayload: false);
-        Check(empty.CanBackupSaves && !empty.CanRestoreSaves && empty.SaveBackups.Length == 0, "restore is disabled without backups");
+        Check(empty.CanBackupSaves && empty.CanRestoreSaves && empty.SaveBackups.Length == 0,
+            "Restore saves stays available with zero internal backups: the player picks a .zip or profile file");
         Refuses(() => backend.RestoreBackup(null));
         Check(File.ReadAllText(profile).Contains("<Version>1"), "an empty restore leaves saves in place");
         var oldest = backend.BackupSaves();
@@ -300,6 +301,20 @@ static class Program
             && restored.Message.Contains(restored.MovedAsideTo), "restore preserves replaced saves and reports their location");
         Check(backend.LoadStatus(syncPayload: false).SaveBackups.Select(b => b.Id).SequenceEqual(available.SaveBackups.Select(b => b.Id)),
             "both verified backups remain available after restore");
+
+        // Portable Save-As / Open-File: a .zip the player picks, restorable even with no internal backups.
+        string portable = Path.Combine(Path.GetDirectoryName(r.Root), "portable.zip");
+        backend.BackupSavesToFile(portable);
+        Check(File.Exists(portable), "Save-As writes the portable zip to the picked file");
+        WriteSave(4);
+        var fileRestored = backend.RestoreSavesFromFile(portable);
+        Check(File.ReadAllText(profile).Contains("<Version>1") && File.ReadAllText(config) == "config 1"
+            && fileRestored.Message != null, "Open-File restores saves and settings from the picked portable zip");
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        Refuses(() => backend.BackupSavesToFile(portable));
+        Refuses(() => backend.RestoreSavesFromFile(portable));
+        backend.IdleFailures = () => Array.Empty<string>();
+        Check(File.ReadAllText(profile).Contains("<Version>1"), "busy refusals leave the active saves in place");
 
         var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
         engine.Fault = point => {
@@ -1205,7 +1220,7 @@ static class Program
         string profile = Path.Combine(saves, "profile.xml");
         string journal = saves + ".solostone-restore.json";
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
         void InterruptRestoreAt(string backupId) {

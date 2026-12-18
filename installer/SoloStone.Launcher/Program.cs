@@ -181,8 +181,13 @@ namespace SoloStone
                         : result.Message);
                     return result.Outcome==RollbackOutcome.Done?0:1;
                 }
+                if(o.Command=="backup-saves") {
+                    var saved=o.OutFolder!=null?engine.BackupSavesToFile(record,o.OutFolder):engine.BackupSaves(record);
+                    progress(saved.Message); return 0;
+                }
                 if(o.Command=="restore-backup") {
-                    var restored=o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId);
+                    var restored=o.FilePath!=null?engine.RestoreSavesFromFile(o.FilePath)
+                        :o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId);
                     progress(restored.Message); return 0;
                 }
                 WindowsHost.RequireIdle(o.Root,maintenance:o.Command=="uninstall");

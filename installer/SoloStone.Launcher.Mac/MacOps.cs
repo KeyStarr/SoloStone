@@ -25,7 +25,7 @@ namespace SoloStone
         // The window's one rule for a missing record: setup is offered only when nothing waits on recovery.
         public bool SetupOffered => Record == null && !RecoveryBlocked && Verdict?.RetryRunning != true;
         public bool CanBackupSaves => Record != null && !RecoveryBlocked && Error == null && Verdict?.RetryRunning != true;
-        public bool CanRestoreSaves => CanBackupSaves && SaveBackups.Length != 0;
+        public bool CanRestoreSaves => CanBackupSaves;
     }
 
     // macOS uses the shared save operations and manifest check. Client swaps use the .dmg installer.
@@ -292,6 +292,26 @@ namespace SoloStone
                 RequireIdle();
                 RecoverInstall();
                 return Engine().BackupSaves(InstallRecord.Load(Root));
+            }
+        }
+
+        public BackupResult BackupSavesToFile(string path)
+        {
+            using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                RequireIdle();
+                RecoverInstall();
+                return Engine().BackupSavesToFile(InstallRecord.Load(Root), path);
+            }
+        }
+
+        public RestoreResult RestoreSavesFromFile(string path)
+        {
+            using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                RequireIdle();
+                RecoverInstall();
+                return Engine().RestoreSavesFromFile(path);
             }
         }
 

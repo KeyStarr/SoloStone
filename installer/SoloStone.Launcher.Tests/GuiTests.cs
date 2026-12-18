@@ -96,6 +96,8 @@ sealed class FakeLauncherOps : ILauncherOps
     public BackupResult BackupedUp = new BackupResult { BackupId = "20261217T120000000Z-0.1.0", BackupDirectory = @"C:\SoloStone\backups\20261217T120000000Z-0.1.0", Message = "Your saves were backed up to C:\\SoloStone\\backups\\20261217T120000000Z-0.1.0." };
     public Exception BackupFails;
     public BackupResult BackupSaves() { Calls.Add("BackupSaves"); if (BackupFails != null) throw BackupFails; Report.Backups = new[] { BackupedUp.BackupId }; return BackupedUp; }
+    public BackupResult BackupSavesToFile(string path) { Calls.Add("BackupSavesToFile:" + path); if (BackupFails != null) throw BackupFails; return BackupedUp; }
+    public RestoreResult RestoreSavesFromFile(string path) { Calls.Add("RestoreSavesFromFile:" + path); if (RestoreFails != null) throw RestoreFails; return new RestoreResult { BackupId = System.IO.Path.GetFileName(path), Message = "Your saves were restored from " + path + "." }; }
     public void SaveUpdatesSetting(bool on) { Calls.Add("SaveUpdatesSetting:" + on); }
     public string Skipped;
     public string SkippedVersion() { Calls.Add("SkippedVersion"); return Skipped; }
@@ -775,7 +777,7 @@ static partial class Program
         Check(!m.OffersBackup && m.RollbackRestoreConfirmation == null, "pruning clears the rollback offer");
         // Back up saves: an on-demand, read-only copy, reported with its folder.
         ops = new FakeLauncherOps(); m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
-        Check(!m.HasSaveBackups && !m.CanRestoreSaves, "Restore saves requires a verified backup");
+        Check(!m.HasSaveBackups && m.CanRestoreSaves && m.Snapshot().ToJson().Contains("\"canRestoreSaves\":true"), "Restore saves works with zero internal backups: the player picks a .zip or profile file");
         Check(m.CanBackupSaves && m.Snapshot().ToJson().Contains("\"canBackupSaves\":true"), "Back up saves is live on a settled install");
         m.Busy("Backing up your saves…"); Check(!m.CanBackupSaves, "Back up saves waits while the launcher is busy");
         runner.BackupSaves();
@@ -797,8 +799,8 @@ static partial class Program
         ops.Report.Verdict.RetryRunning = true;
         ops.Report.Backups = new[] { older };
         m.Busy(Texts.RestoringSaves); runner.RestoreBackup(older);
-        Check(m.Notice == ClientPolicy.GameRunning && m.NoticeIsProblem && m.HasSaveBackups && !m.CanRestoreSaves,
-            "running-game refusal refreshes availability and keeps restore disabled");
+        Check(m.Notice == ClientPolicy.GameRunning && m.NoticeIsProblem && m.HasSaveBackups && m.Idle,
+            "running-game refusal refreshes availability and reports the problem; the engine refuses the file itself");
         ops.Report.Verdict.RetryRunning = false;
         ops.Report.Backups = Array.Empty<string>();
         ops.RestoreFails = new InvalidOperationException(Texts.NoSaveBackups);
@@ -821,6 +823,21 @@ static partial class Program
         m.Busy("Backing up your saves…"); runner.BackupSaves();
         Check(m.NoticeIsProblem && m.Notice.Contains("Hearthstone is running") && m.Phase == LauncherPhase.Ready && m.CanBackupSaves && ops.OpenLeases == 0,
             "a refused backup explains why and leaves the window usable");
+        // Portable Save-As / Open-File: the player picks where the backup goes and which file comes back.
+        ops.BackupFails = null; ops.RestoreFails = null; ops.RecoverRestore = null;
+        string zip = @"C:\Games\SoloStone-saves-2026-12-19.zip", profile = @"C:\Games\profile.xml";
+        runner.BackupSavesToFile(zip);
+        Check(ops.Calls.Contains("BackupSavesToFile:" + zip) && ops.Calls.LastIndexOf("Status") > ops.Calls.IndexOf("BackupSavesToFile:" + zip)
+            && ops.OpenLeases == 0 && !m.NoticeIsProblem && m.Notice.Contains("backed up to") && m.Phase == LauncherPhase.Ready,
+            "Save-As writes the portable zip to the picked file and reports success");
+        runner.RestoreSavesFromFile(profile);
+        Check(ops.Calls.Contains("RestoreSavesFromFile:" + profile) && ops.OpenLeases == 0 && !m.NoticeIsProblem && m.Notice.Contains("restored from"),
+            "Open-File restores from the picked .zip or profile and reports success");
+        Check(Texts.RestoreFileWarning(zip) == Texts.RestoreWarning && Texts.RestoreFileWarning(profile) == Texts.RestoreProfileWarning,
+            "the restore warning names its source: a zip replaces saves and settings, a profile only saves");
+        Check(Texts.DefaultBackupFileName().StartsWith("SoloStone-saves-", StringComparison.Ordinal)
+            && Texts.DefaultBackupFileName().EndsWith(".zip", StringComparison.Ordinal) && Texts.BackUpSaves == "Back up saves…",
+            "the Save-As dialog suggests a dated zip file name");
         // The switch.
         ops = new FakeLauncherOps(); m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
         runner.SetUpdates(false); Check(ops.Calls.Contains("SaveUpdatesSetting:False") && !m.UpdatesOn && m.Update == UpdateUi.Off, "the switch saves and shows off");

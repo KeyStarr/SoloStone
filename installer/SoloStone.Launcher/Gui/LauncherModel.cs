@@ -22,6 +22,8 @@ namespace SoloStone
         RollbackResult Rollback();
         RestoreResult RestoreBackup(string id, bool rollback);
         BackupResult BackupSaves();                                             // an on-demand copy of the saves, read only
+        BackupResult BackupSavesToFile(string path);                            // the portable .zip copy the player picks a place for
+        RestoreResult RestoreSavesFromFile(string path);                        // restore from a portable .zip or a profile .xml
         void SaveUpdatesSetting(bool on);
         string SkippedVersion();                                         // the release the player chose to skip, or null
         void SkipVersion(string version);
@@ -81,7 +83,7 @@ namespace SoloStone
         public bool CanRestoreBackup => Idle && OffersBackup;
         public bool CanBackupSaves => Idle && Installed;
         public bool HasSaveBackups => Installed && Report.Backups?.Length > 0;
-        public bool CanRestoreSaves => Idle && !UpdateBusy && Report?.Verdict?.RetryRunning != true && HasSaveBackups;
+        public bool CanRestoreSaves => CanBackupSaves;
         public bool CanUpgradeClient => Idle && Installed && !UpdateBusy;
         public bool CanDeleteClientBackup => Idle && HasClientBackup && !UpdateBusy;
         public bool CanRunClientUpgrade => Idle && UpgradeOpen && !UpgradeChecking && UpgradePlan != null && UpgradePlan.Ready
@@ -471,6 +473,8 @@ namespace SoloStone
         public void RestoreBackup(string id, bool rollback = false)
             => RunSaveOperation(() => ops.RestoreBackup(id, rollback), model.Restored);
         public void BackupSaves() => RunSaveOperation(ops.BackupSaves, model.SavesBackedUp);
+        public void BackupSavesToFile(string path) => RunSaveOperation(() => ops.BackupSavesToFile(path), model.SavesBackedUp);
+        public void RestoreSavesFromFile(string path) => RunSaveOperation(() => ops.RestoreSavesFromFile(path), model.Restored);
 
         void RunSaveOperation<T>(Func<T> operation, Action<T> success) where T : class {
             T result = null;

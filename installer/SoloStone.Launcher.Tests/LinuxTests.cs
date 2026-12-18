@@ -100,6 +100,31 @@ static partial class Program
             Check(removed.Code==0 && removed.Error=="" && !File.Exists(Path.Combine(prefix.Root,"install.json"))
                 && !engine.RestorePending && File.ReadAllText(profile)==ProfileXml(2),
                 "Linux uninstall completes the pending restore before removing the installation record");
+
+            // Portable Save-As / Open-File over the CLI.
+            var both=Invoke("restore-saves","--id","x","--file",Path.Combine(temp,"a.zip"));
+            Check(both.Code==1 && both.Error.Contains("not both"),"Linux restore-saves refuses --file together with --id");
+            var missing=Invoke("restore-saves");
+            Check(missing.Code==1 && missing.Error.Contains("Use restore-saves --file"),"Linux restore-saves requires --file or --id");
+            var wrongOut=Invoke("list-backups","--out",Path.Combine(temp,"x.zip"));
+            Check(wrongOut.Code==1 && wrongOut.Error.Contains("--out is only valid with backup-saves"),"Linux --out requires backup-saves");
+            var wrongFile=Invoke("list-backups","--file",Path.Combine(temp,"x.zip"));
+            Check(wrongFile.Code==1 && wrongFile.Error.Contains("--file is only valid with restore-saves"),"Linux --file requires restore-saves");
+            // Uninstall removed the installation record and the copy's marker; the portable commands need both again.
+            Json.Save(Path.Combine(prefix.Root,"install.json"),record);
+            WriteRel(client,InstallRecord.Marker,record.InstallId);
+            int internalBackups=backups.List().Length;
+            string portableZip=Path.Combine(temp,"portable-linux.zip");
+            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(4));
+            var exported=Invoke("backup-saves","--out",portableZip);
+            Check(exported.Code==0 && exported.Error=="" && File.Exists(portableZip) && exported.Output.Contains(portableZip)
+                && backups.List().Length==internalBackups,"Linux backup-saves --out writes the portable zip with no internal backup; got "+exported.Code+" | "+exported.Error+" | "+exported.Output);
+            WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(5));
+            var fileRestored=Invoke("restore-saves","--file",portableZip);
+            Check(fileRestored.Code==0 && fileRestored.Error=="" && fileRestored.Output.Contains("portable-linux.zip")
+                && File.ReadAllText(profile)==ProfileXml(4),"Linux restore-saves --file restores the portable zip");
+            var idRestored=Invoke("restore-saves","--id",older);
+            Check(idRestored.Code==0 && idRestored.Error=="" && File.ReadAllText(profile)==ProfileXml(1),"Linux restore-saves --id restores by backup id");
         } finally {
             Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",oldConfig);
             Environment.SetEnvironmentVariable("XDG_DATA_HOME",oldData);

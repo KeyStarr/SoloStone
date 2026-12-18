@@ -841,6 +841,7 @@ static partial class Program
         File.Delete(Path.Combine(j.Root,"updates","journal.json"));
         SaveBackupRestoreTests(temp);
         RollbackBackupHealthTests(temp);
+        PortableRestoreTests(temp);
     }
 
     static void RollbackBackupHealthTests(string temp) {
@@ -1172,6 +1173,136 @@ static partial class Program
         Check(afterPrune.Length==3 && !afterPrune.Contains(kept[0]) && afterPrune.Contains(kept[1]) && afterPrune.Contains(kept[2]) && afterPrune.Contains(fourth),
             "a fourth manual backup prunes only the oldest");
     }
+    static string ContentHash(string content) {
+        string file=Path.Combine(Path.GetTempPath(),"solostone-hash-"+Guid.NewGuid().ToString("N"));
+        File.WriteAllText(file,content);
+        try { return Hashes.FileHash(file); } finally { File.Delete(file); }
+    }
+    static string PortableManifest(string id,Dictionary<string,string> files) => Encoding.UTF8.GetString(JsonBytes.ToBytes(
+        new BackupManifest { Schema=1, Id=id, From="1.0.0", Utc=DateTime.UtcNow.ToString("o"), SaveSchema=15, Files=files }));
+    static void WritePortableZip(string path,Dictionary<string,string> entries) {
+        if(File.Exists(path)) File.Delete(path);
+        using(var stream=new FileStream(path,FileMode.CreateNew))
+        using(var archive=new ZipArchive(stream,ZipArchiveMode.Create))
+            foreach(var row in entries) {
+                var entry=archive.CreateEntry(row.Key);
+                using(var output=entry.Open()) { byte[] bytes=Encoding.UTF8.GetBytes(row.Value); output.Write(bytes,0,bytes.Length); }
+            }
+    }
+    static void PortableRestoreTests(string temp) {
+        // Portable round trip: Save-As to a chosen zip, then Open-File restore, with no internal backup involved.
+        var f=NewFixture(temp);
+        string config=Path.Combine(f.Client,"BepInEx","config");
+        string zip=Path.Combine(f.Base,"portable.zip");
+        var engine=f.Engine();
+        Check(engine.ListSaveBackups().Length==0,"a fresh install has no internal backups");
+        var saved=engine.BackupSavesToFile(f.Record,zip);
+        Check(File.Exists(zip) && new Backups(f.Root).List().Length==0 && !Directory.Exists(new Backups(f.Root).Folder),
+            "the portable backup is a zip outside the install, with no internal backup folder");
+        Check(saved.BackupId!=null && saved.BackupDirectory==zip && saved.Message.Contains(zip),"the portable backup reports the file");
+        File.WriteAllText(Path.Combine(f.Saves,"profile.xml"),ProfileXml(16));
+        WriteRel(f.Saves,"profiles/slot/profile.xml",ProfileXml(16));
+        File.WriteAllText(Path.Combine(config,"player.cfg"),"changed settings");
+        string liveSaves=TreeHash(f.Saves), liveConfig=TreeHash(config);
+        var restored=engine.RestoreSavesFromFile(zip);
+        Check(File.ReadAllText(Path.Combine(f.Saves,"profile.xml"))==ProfileXml(15)
+            && !Directory.Exists(Path.Combine(f.Saves,"profiles"))
+            && File.ReadAllText(Path.Combine(config,"player.cfg"))=="player settings"
+            && restored.Message.Contains("saves and settings") && restored.Message.Contains("portable.zip"),
+            "the portable zip restores both trees");
+        string replaced=Directory.GetDirectories(new Backups(f.Root).Folder,"replaced-*").Single();
+        Check(TreeHash(Path.Combine(replaced,"saves"))==liveSaves && TreeHash(Path.Combine(replaced,"config"))==liveConfig,
+            "the replaced trees are kept whole in the backups folder");
+        FsOps.DeleteTree(f.Base);
+        // A bare profile .xml restores the saves and never touches the settings.
+        var g=NewFixture(temp);
+        string gConfig=Path.Combine(g.Client,"BepInEx","config");
+        string xml=Path.Combine(g.Base,"profile.xml");
+        File.WriteAllText(xml,ProfileXml(15));
+        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),ProfileXml(17));
+        string gConfigBefore=TreeHash(gConfig), gSavesBefore=TreeHash(g.Saves);
+        var gRestored=g.Engine().RestoreSavesFromFile(xml);
+        Check(File.ReadAllText(Path.Combine(g.Saves,"profile.xml"))==ProfileXml(15) && TreeHash(gConfig)==gConfigBefore
+            && gRestored.Message.Contains("Your saves were restored from profile.xml"),
+            "a bare profile restores saves and leaves BepInEx/config untouched");
+        Check(TreeHash(Path.Combine(Directory.GetDirectories(new Backups(g.Root).Folder,"replaced-*").Single(),"saves"))==gSavesBefore,
+            "the xml restore moves the old saves aside");
+        FsOps.DeleteTree(g.Base);
+        // Rejections, every one before anything live moves.
+        var r=NewFixture(temp);
+        string rConfig=Path.Combine(r.Client,"BepInEx","config");
+        var rEngine=r.Engine();
+        string goodZip=Path.Combine(r.Base,"good.zip");
+        rEngine.BackupSavesToFile(r.Record,goodZip);
+        string rSaves=TreeHash(r.Saves), rConf=TreeHash(rConfig);
+        string corrupt=Path.Combine(r.Base,"corrupt.zip"); File.WriteAllText(corrupt,"not a zip at all");
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(corrupt),"not a readable zip","a corrupt zip is refused");
+        var contents=new Dictionary<string,string> { { "saves/profile.xml",ProfileXml(15) }, { "config/player.cfg","player settings" } };
+        var hashes=contents.ToDictionary(row=>row.Key,row=>ContentHash(row.Value));
+        string tampered=Path.Combine(r.Base,"tampered.zip");
+        WritePortableZip(tampered,new Dictionary<string,string>(contents) { ["saves/profile.xml"]=ProfileXml(15)+"tampered" }
+            .Concat(new[] { new KeyValuePair<string,string>("backup.json",PortableManifest("tampered",hashes)) })
+            .ToDictionary(row=>row.Key,row=>row.Value));
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(tampered),"hash check","a tampered zip is refused");
+        string slip=Path.Combine(r.Base,"slip.zip");
+        WritePortableZip(slip,new Dictionary<string,string> { { "saves/../../evil.txt","x" }, { "backup.json","{}" } });
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(slip),"unsafe file path","a zip-slip entry is refused");
+        string noManifest=Path.Combine(r.Base,"no-manifest.zip");
+        WritePortableZip(noManifest,new Dictionary<string,string> { { "saves/profile.xml",ProfileXml(15) } });
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(noManifest),"missing its backup.json","a zip without backup.json is refused");
+        string configOnly=Path.Combine(r.Base,"config-only.zip");
+        WritePortableZip(configOnly,new Dictionary<string,string> {
+            { "config/player.cfg","player settings" }, { "backup.json",PortableManifest("empty",new Dictionary<string,string> { { "config/player.cfg",hashes["config/player.cfg"] } }) } });
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(configOnly),"missing or damaged","a zip with no save payload is refused");
+        string brokenXml=Path.Combine(r.Base,"broken.xml"); File.WriteAllText(brokenXml,"<damaged");
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(brokenXml),"not a readable SoloStone profile","an invalid profile is refused");
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(Path.Combine(r.Base,"notes.txt")),"Choose a SoloStone backup","an unsupported extension is refused");
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(Path.Combine(r.Base,"absent.zip")),"Choose a SoloStone backup","a missing file is refused");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,Path.Combine(r.Saves,"out.zip")),"outside your saves","a zip inside the saves folder is refused");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,Path.Combine(rConfig,"out.zip")),"outside your saves","a zip inside the settings folder is refused");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,Path.Combine(new Backups(r.Root).Folder,"out.zip")),"outside your saves","a zip inside the backups folder is refused");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,null),"Choose a file name","a null zip path is refused");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,"  "),"Choose a file name","a blank zip path is refused");
+        r.Host.Busy="Hearthstone is running.";
+        RejectsBecause(()=>rEngine.RestoreSavesFromFile(goodZip),"Hearthstone is running","a file restore refuses while the game runs");
+        RejectsBecause(()=>rEngine.BackupSavesToFile(r.Record,Path.Combine(r.Base,"busy.zip")),"Hearthstone is running","a portable backup refuses while the game runs");
+        r.Host.Busy=null;
+        Check(TreeHash(r.Saves)==rSaves && TreeHash(rConfig)==rConf && !File.Exists(Path.Combine(r.Base,"busy.zip"))
+            && !r.Engine().RestorePending && !File.Exists(r.Saves+".solostone-restore.json"),
+            "every portable refusal leaves the live trees, the install and no marker behind");
+        FsOps.DeleteTree(r.Base);
+        // Crash at restore:placed: the journal is published, and the next start finishes the restore.
+        foreach(bool useZip in new[]{true,false}) {
+            var c=NewFixture(temp);
+            string cConfig=Path.Combine(c.Client,"BepInEx","config");
+            string sourceFile;
+            if(useZip) { sourceFile=Path.Combine(c.Base,"crash.zip"); c.Engine().BackupSavesToFile(c.Record,sourceFile); }
+            else { sourceFile=Path.Combine(c.Base,"crash-profile.xml"); File.WriteAllText(sourceFile,ProfileXml(15)); }
+            File.WriteAllText(Path.Combine(c.Saves,"profile.xml"),ProfileXml(16));
+            File.WriteAllText(Path.Combine(cConfig,"player.cfg"),"replaced settings");
+            var crashing=c.Engine(label=>{ if(label=="restore:placed") throw new SimulatedCrash(); });
+            Throws<SimulatedCrash>(()=>crashing.RestoreSavesFromFile(sourceFile),"restore interrupted after promoting saves ("+(useZip?"zip":"xml")+")");
+            Check(c.Engine().RestorePending,"recovery marker after the crash ("+(useZip?"zip":"xml")+")");
+            c.Engine().Resume();
+            Check(!c.Engine().RestorePending && File.ReadAllText(Path.Combine(c.Saves,"profile.xml"))==ProfileXml(15),
+                "resume finishes the restore ("+(useZip?"zip":"xml")+")");
+            if(useZip) Check(File.ReadAllText(Path.Combine(cConfig,"player.cfg"))=="player settings","the zip resume also restores settings");
+            else Check(File.ReadAllText(Path.Combine(cConfig,"player.cfg"))=="replaced settings","the xml resume leaves settings alone");
+            Check(Directory.GetDirectories(new Backups(c.Root).Folder,"replaced-*").Length==1,"the replaced trees are kept ("+(useZip?"zip":"xml")+")");
+            FsOps.DeleteTree(c.Base);
+        }
+        // CLI parsing for the portable commands.
+        var outParse=Options.Parse(new[]{"backup-saves","--out","saves.zip"});
+        Check(outParse.Command=="backup-saves" && outParse.OutFolder=="saves.zip","CLI parses backup-saves --out");
+        Check(Options.Parse(new[]{"backup-saves"}).OutFolder==null,"CLI parses plain backup-saves");
+        var fileParse=Options.Parse(new[]{"restore-backup","--file","backup.zip"});
+        Check(fileParse.Command=="restore-backup" && fileParse.FilePath=="backup.zip","CLI parses restore-backup --file");
+        RejectsBecause(()=>Options.Parse(new[]{"restore-backup","--file","a.zip","--id","b"}),"not both","--file and --id are exclusive");
+        RejectsBecause(()=>Options.Parse(new[]{"restore-backup","--file","a.zip","--rollback"}),"not both","--file and --rollback are exclusive");
+        RejectsBecause(()=>Options.Parse(new[]{"rollback","--file","a.zip"}),"--file requires restore-backup","--file requires restore-backup");
+        RejectsBecause(()=>Options.Parse(new[]{"backup-saves","--out","x.zip","--dry-run"}),"requires the firewall command","backup-saves keeps the other options' gates");
+    }
+
     static void ServiceTests(string temp) {
         var rootKey=new TestKey(); var signing=new TestKey();
         var config=UpdateConfig.From(rootKey.Public,signing.Public,"owner/repo",0);

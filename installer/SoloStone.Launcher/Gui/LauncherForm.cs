@@ -138,8 +138,31 @@ namespace SoloStone
                     Texts.RestoreBackup, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK)
                     RestoreSelectedBackup(id, rollback: true);
             };
-            backupSaves.Click += (s, e) => { if (model.CanBackupSaves) { model.Busy("Backing up your saves…"); Render(); Background(() => runner.BackupSaves()); } };
-            restoreSaves.Click += (s, e) => { if (model.CanRestoreSaves) BeginRestoreSaves(); };
+            backupSaves.Click += (s, e) => {
+                if (!model.CanBackupSaves) return;
+                using (var dialog = new SaveFileDialog {
+                    Title = "Back up saves", Filter = "SoloStone save backup (*.zip)|*.zip", DefaultExt = "zip",
+                    AddExtension = true, OverwritePrompt = true, FileName = Texts.DefaultBackupFileName()
+                }) {
+                    if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.FileName)) return;
+                    model.Busy("Backing up your saves…"); Render();
+                    Background(() => runner.BackupSavesToFile(dialog.FileName));
+                }
+            };
+            restoreSaves.Click += (s, e) => {
+                if (!model.CanRestoreSaves) return;
+                using (var dialog = new OpenFileDialog {
+                    Title = Texts.RestoreSavesTitle,
+                    Filter = "SoloStone backups and saves (*.zip;*.xml)|*.zip;*.xml|SoloStone save backup (*.zip)|*.zip|SoloStone profile (*.xml)|*.xml",
+                    CheckFileExists = true, Multiselect = false
+                }) {
+                    if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.FileName)) return;
+                    if (MessageBox.Show(this, System.IO.Path.GetFileName(dialog.FileName) + "\r\n\r\n" + Texts.RestoreFileWarning(dialog.FileName),
+                        Texts.RestoreSavesTitle, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+                    model.Busy(Texts.RestoringSaves); Render();
+                    Background(() => runner.RestoreSavesFromFile(dialog.FileName));
+                }
+            };
             upgradeClient.Click += (s, e) => {
                 if (!model.CanUpgradeClient) return;
                 confirmingUninstall = false;
@@ -185,46 +208,6 @@ namespace SoloStone
             uninstall.Click += (s, e) => { if (model.CanUninstall) { confirmingUninstall = true; Render(); } };
             uninstallKeep.Click += (s, e) => { confirmingUninstall = false; deleteSaves.Checked = false; Render(); };
             uninstallGo.Click += (s, e) => Uninstall();
-        }
-        void BeginRestoreSaves() {
-            model.Busy("Reading your backups…"); Render();
-            Background(() => {
-                var list = ops.ListSaveBackups();
-                Ui.Post(this, () => {
-                    model.RefreshSaveBackups(list);
-                    string id = list.Length == 0 ? null : PickSaveBackup(list);
-                    if (id != null) { RestoreSelectedBackup(id); return; }
-                    model.Ready();
-                    model.Info(list.Length == 0 ? Texts.NoSaveBackups : "");
-                    Render();
-                });
-            });
-        }
-        string PickSaveBackup(SaveBackupInfo[] backups) {
-            using (var picker = new Form {
-                Text = Texts.RestoreSavesTitle, ClientSize = new Size(460, 220), AutoScaleMode = AutoScaleMode.Font,
-                FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
-                ShowInTaskbar = false, MinimizeBox = false, MaximizeBox = false
-            }) {
-                var body = new Stack("restore-saves.body") { Dock = DockStyle.Fill };
-                var caption = new Label { Text = Texts.ChooseSaveBackup, AutoSize = true };
-                var choices = new ComboBox { Width = 428, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = Texts.ChooseSaveBackup };
-                choices.Items.AddRange(backups.Select(Texts.BackupLabel).ToArray());
-                var warning = new WrapText("restore-saves.warning"); warning.SetText(Texts.RestoreWarning);
-                body.Controls.AddRange(new Control[] { caption, choices, warning });
-
-                var buttons = Ui.Footer("restore-saves.footer");
-                var confirm = Ui.Button("restore-saves.confirm", Texts.RestoreSavesTitle);
-                confirm.DialogResult = DialogResult.OK;
-                confirm.Enabled = false;
-                var cancel = Ui.Button("restore-saves.cancel", Texts.Cancel);
-                cancel.DialogResult = DialogResult.Cancel;
-                choices.SelectedIndexChanged += (s, e) => confirm.Enabled = choices.SelectedIndex >= 0;
-                buttons.Controls.AddRange(new Control[] { confirm, cancel });
-                picker.Controls.Add(body); picker.Controls.Add(buttons);
-                picker.CancelButton = cancel;
-                return picker.ShowDialog(this) == DialogResult.OK && choices.SelectedIndex >= 0 ? backups[choices.SelectedIndex].Id : null;
-            }
         }
         void RestoreSelectedBackup(string id, bool rollback = false) {
             model.Busy(Texts.RestoringSaves); Render();
@@ -322,7 +305,7 @@ namespace SoloStone
                 deleteClientBackup.Visible = model.HasClientBackup; deleteClientBackup.Text = Texts.DeleteClientBackupText(model.ClientBackupBytes); deleteClientBackup.Enabled = model.CanDeleteClientBackup && free;
                 restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
                 backupSaves.Visible = installed && free; backupSaves.Enabled = model.CanBackupSaves && free;
-                restoreSaves.Visible = model.HasSaveBackups && free; restoreSaves.Enabled = model.CanRestoreSaves && free;
+                restoreSaves.Visible = installed && free; restoreSaves.Enabled = model.CanRestoreSaves && free;
                 protection.Visible = changeProtection.Visible = installed && free;
                 protection.SetText(model.Report?.ProtectionProblem ?? (model.AppContainer
                     ? "Offline protection: AppContainer (Beta). " + Texts.SandboxHelp

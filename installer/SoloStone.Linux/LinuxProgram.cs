@@ -18,9 +18,13 @@ Commands:
   status                   Show the installed version and whether this client can play.
   check-client [--source <folder>]
   recover                  Finish or remove a copy an interrupted setup left.
-  backup-saves             Back up your saves now.
+  backup-saves [--out <file>]
+                           Back up your saves now. With --out, a portable .zip you choose;
+                           without it, a backup solostone can restore by ID.
   list-backups             List verified save backups, newest first.
   restore-backup --id <id> Restore a save backup.
+  restore-saves (--file <file> | --id <id>)
+                           Restore a portable backup .zip, a profile .xml, or a backup by ID.
   uninstall [--delete-saves]
 
 Options:
@@ -34,7 +38,7 @@ Options:
         internal static int Main(string[] args) => RunCli(args,prefix=>new LinuxUpdateHost(prefix));
 
         internal static int RunCli(string[] args,Func<WinePrefix,IUpdateHost> updateHost) {
-            string command="play", source=null, prefixPath=null, wine=null, backupId=null; bool json=false, acceptWarning=false, deleteSaves=false, desktop=false;
+            string command="play", source=null, prefixPath=null, wine=null, backupId=null, file=null, outPath=null; bool json=false, acceptWarning=false, deleteSaves=false, desktop=false;
             Action<string> progress=line=>Console.WriteLine(LinuxMessages.Adapt(line));
             try {
                 int i=0;
@@ -45,6 +49,8 @@ Options:
                     case "--prefix": prefixPath=value("--prefix"); break;
                     case "--wine": wine=value("--wine"); break;
                     case "--id": backupId=value("--id"); break;
+                    case "--file": file=value("--file"); break;
+                    case "--out": outPath=value("--out"); break;
                     case "--json": json=true; break;
                     case "--accept-warning": acceptWarning=true; break;
                     case "--delete-saves": deleteSaves=true; break;
@@ -55,14 +61,17 @@ Options:
                     default: throw new InvalidOperationException("Unknown option: "+args[i]+"\n\n"+Usage);
                 }
                 if(command=="launch") command="play";
-                if(!new[]{"play","setup","desktop-entry","find-clients","status","check-client","recover","backup-saves","list-backups","restore-backup","uninstall"}.Contains(command)) throw new InvalidOperationException("Unknown command: "+command+"\n\n"+Usage);
+                if(!new[]{"play","setup","desktop-entry","find-clients","status","check-client","recover","backup-saves","list-backups","restore-backup","restore-saves","uninstall"}.Contains(command)) throw new InvalidOperationException("Unknown command: "+command+"\n\n"+Usage);
                 if((prefixPath!=null || wine!=null) && command!="setup") throw new InvalidOperationException("--prefix and --wine are only valid with setup.");
                 if(source!=null && command!="setup" && command!="check-client") throw new InvalidOperationException("--source is only valid with setup or check-client.");
                 if(command=="restore-backup" && backupId==null) throw new InvalidOperationException("Use restore-backup --id <backup id>.");
+                if(file!=null && command!="restore-saves") throw new InvalidOperationException("--file is only valid with restore-saves.");
+                if(outPath!=null && command!="backup-saves") throw new InvalidOperationException("--out is only valid with backup-saves.");
+                if(command=="restore-saves" && (file==null)==(backupId==null)) throw new InvalidOperationException("Use restore-saves --file <file> or --id <backup id>, not both.");
                 if(desktop && command!="play") throw new InvalidOperationException("--desktop is only valid with play.");
                 if(desktop) { var log=Desktop.OpenLog(); progress=line=>log(LinuxMessages.Adapt(line)); }
                 if(command=="play" && !desktop && !json) Console.Error.WriteLine(Texts.FreeNoticeWithUrl);
-                return Run(command,source,prefixPath,wine,backupId,json,acceptWarning,deleteSaves,progress,desktop,updateHost);
+                return Run(command,source,prefixPath,wine,backupId,file,outPath,json,acceptWarning,deleteSaves,progress,desktop,updateHost);
             } catch(Exception e) {
                 string message=LinuxMessages.Adapt(Messages.Friendly(e));
                 if(desktop) { progress(message); Desktop.Error(message,Icon); }
@@ -73,7 +82,7 @@ Options:
 
         static string Icon => Path.Combine(AppContext.BaseDirectory,"solostone.png");
 
-        static int Run(string command,string source,string prefixPath,string wine,string backupId,bool json,bool acceptWarning,bool deleteSaves,Action<string> progress,bool desktop,Func<WinePrefix,IUpdateHost> updateHost) {
+        static int Run(string command,string source,string prefixPath,string wine,string backupId,string file,string outPath,bool json,bool acceptWarning,bool deleteSaves,Action<string> progress,bool desktop,Func<WinePrefix,IUpdateHost> updateHost) {
             if(command=="desktop-entry") { DesktopEntry.Write(Environment.ProcessPath,Icon); progress("Added SoloStone to your applications menu: "+DesktopEntry.FilePath); return 0; }
             if(command=="find-clients") { foreach(string found in LinuxHost.FindClients()) Console.WriteLine(found); return 0; }
             string bundle=AppContext.BaseDirectory.TrimEnd('/');
@@ -159,8 +168,9 @@ Options:
                 if(!File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("Installation is incomplete. Run: solostone recover");
                 var record=InstallRecord.Load(root);
                 Safety.Destinations(record,LinuxHost.Registered);
-                if(command=="backup-saves") { progress(engine.BackupSaves(record).Message); return 0; }
+                if(command=="backup-saves") { progress((outPath!=null?engine.BackupSavesToFile(record,outPath):engine.BackupSaves(record)).Message); return 0; }
                 if(command=="restore-backup") { progress(engine.RestoreBackup(backupId).Message); return 0; }
+                if(command=="restore-saves") { progress((file!=null?engine.RestoreSavesFromFile(file):engine.RestoreBackup(backupId)).Message); return 0; }
                 // Only now, holding the lease, is this the one launcher starting the game.
                 if(desktop) Desktop.Notify("Checking your copy and starting the game…",Icon);
                 return LinuxHost.Launch(prefix,record,bundle,engine,acceptWarning,progress,desktop?Desktop.Confirm:(Func<string,bool>)null);

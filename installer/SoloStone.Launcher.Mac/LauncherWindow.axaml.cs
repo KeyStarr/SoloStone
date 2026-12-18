@@ -628,23 +628,38 @@ namespace SoloStone
 
         // ---- Utility & uninstall handlers ----
 
-        void OnBackupSaves(object sender, RoutedEventArgs e)
+        async void OnBackupSaves(object sender, RoutedEventArgs e)
         {
-            if (BackupSavesButton.IsEnabled)
-                RunSaveOperation("Backing up your saves…", () => backend.BackupSaves().Message);
+            if (!BackupSavesButton.IsEnabled) return;
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Back up saves",
+                SuggestedFileName = Texts.DefaultBackupFileName(),
+                DefaultExtension = "zip",
+                ShowOverwritePrompt = true,
+                FileTypeChoices = new[] { new FilePickerFileType("SoloStone save backup") { Patterns = new[] { "*.zip" } } }
+            });
+            if (file?.TryGetLocalPath() is string path && !string.IsNullOrWhiteSpace(path))
+                RunSaveOperation("Backing up your saves…", () => backend.BackupSavesToFile(path).Message);
         }
 
         async void OnRestoreSaves(object sender, RoutedEventArgs e)
         {
             if (!RestoreSavesButton.IsEnabled) return;
-            var backups = currentStatus.SaveBackups;
-            var choices = new ComboBox
+            var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                ItemsSource = backups.Select(Texts.BackupLabel).ToArray(),
-                PlaceholderText = "Select a backup",
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-            var confirm = new Button { Content = Texts.RestoreSavesTitle, IsEnabled = false };
+                Title = Texts.RestoreSavesTitle,
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("SoloStone backups and saves") { Patterns = new[] { "*.zip", "*.xml" } },
+                    new FilePickerFileType("SoloStone save backup") { Patterns = new[] { "*.zip" } },
+                    new FilePickerFileType("SoloStone profile") { Patterns = new[] { "*.xml" } }
+                }
+            });
+            if (picked == null || picked.Count == 0 || !(picked[0].TryGetLocalPath() is string path) || string.IsNullOrWhiteSpace(path)) return;
+
+            var confirm = new Button { Content = Texts.RestoreSavesTitle };
             confirm.Classes.Add("primary");
             var cancel = new Button { Content = Texts.Cancel, IsCancel = true };
             var dialog = new Window
@@ -656,9 +671,8 @@ namespace SoloStone
                     Margin = new Thickness(24), Spacing = 12,
                     Children =
                     {
-                        new TextBlock { Text = Texts.ChooseSaveBackup },
-                        choices,
-                        new TextBlock { Text = Texts.RestoreWarning, TextWrapping = TextWrapping.Wrap },
+                        new TextBlock { Text = Path.GetFileName(path), FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = Texts.RestoreFileWarning(path), TextWrapping = TextWrapping.Wrap },
                         new StackPanel
                         {
                             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
@@ -667,12 +681,9 @@ namespace SoloStone
                     }
                 }
             };
-            Avalonia.Automation.AutomationProperties.SetName(choices, Texts.ChooseSaveBackup);
-            choices.SelectionChanged += (_, _) => confirm.IsEnabled = choices.SelectedIndex >= 0;
-            confirm.Click += (_, _) => dialog.Close(backups[choices.SelectedIndex].Id);
+            confirm.Click += (_, _) => dialog.Close(true);
             cancel.Click += (_, _) => dialog.Close();
-            string id = await dialog.ShowDialog<string>(this);
-            if (id != null) RunSaveOperation(Texts.RestoringSaves, () => backend.RestoreBackup(id).Message);
+            if (await dialog.ShowDialog<bool>(this)) RunSaveOperation(Texts.RestoringSaves, () => backend.RestoreSavesFromFile(path).Message);
         }
 
         async void RunSaveOperation(string headline, Func<string> operation)

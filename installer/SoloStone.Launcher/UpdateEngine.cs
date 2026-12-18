@@ -261,6 +261,8 @@ namespace SoloStone
     {
         [DataMember] public string InstallId, Aside;
         [DataMember] public bool HadSaves, HadConfig;
+        // Null (older journals) means the settings move with the saves. False: a profile-only restore leaves them alone.
+        [DataMember(Name="restoreConfig", EmitDefaultValue=false)] public bool? RestoreConfig;
         [DataMember] public Dictionary<string,string> Files;
     }
     // Backups live outside the save tree and never write inside it. Replaced trees stay until the player removes them.
@@ -1325,12 +1327,15 @@ namespace SoloStone
         static string RestoreOldConfig(string config,SaveRestoreJournal journal) => config+".solostone-restore-old-"+journal.Aside;
         void CompleteRestore(InstallRecord record,SaveRestoreJournal journal) {
             if(journal.Files==null) throw new InvalidOperationException(RestoreRecoveryMessage);
+            bool withConfig=journal.RestoreConfig!=false;
             string aside=RestoreAside(journal), config=ClientConfig(record), oldConfig=RestoreOldConfig(config,journal);
             ReplaceRestoreTree(host.SaveRoot,RestoreStage,Path.Combine(aside,"saves"),journal.HadSaves,"restore:aside","restore:placed");
             VerifyRestoredTree(host.SaveRoot,journal.Files,"saves/");
-            ReplaceRestoreTree(config,config+".solostone-restore",oldConfig,journal.HadConfig,"restore:config-aside","restore:config-placed");
-            VerifyRestoredTree(config,journal.Files,"config/");
-            DeleteRestoreTree(oldConfig);
+            if(withConfig) {
+                ReplaceRestoreTree(config,config+".solostone-restore",oldConfig,journal.HadConfig,"restore:config-aside","restore:config-placed");
+                VerifyRestoredTree(config,journal.Files,"config/");
+                DeleteRestoreTree(oldConfig);
+            }
             Point("restore:cleanup");
             Atomic.Delete(RestoreJournalPath);
         }
@@ -1369,6 +1374,50 @@ namespace SoloStone
         }
         public RestoreResult RestoreBackup(string id=null) => Restore(id,false);
         internal RestoreResult RestoreRollbackBackup(string id) => Restore(id,true);
+        // Every guard that must hold before any staging, shared by internal and file restores. A refusal here
+        // leaves the live saves, the settings and the backups folder exactly as they were.
+        void PreflightRestore(InstallRecord record,SaveRestoreJournal journal,out string aside,out string oldConfig,out string configStage) {
+            bool withConfig=journal.RestoreConfig!=false;
+            string saveRoot=host.SaveRoot, config=ClientConfig(record);
+            aside=RestoreAside(journal); oldConfig=RestoreOldConfig(config,journal); configStage=config+".solostone-restore";
+            Safety.NoLinks(saveRoot); Safety.NoLinks(RestoreStage); Safety.NoLinks(config); Safety.NoLinks(configStage); Safety.NoLinks(oldConfig);
+            Safety.NoLinks(new Backups(root).Folder);
+            if(Directory.Exists(oldConfig) || File.Exists(oldConfig))
+                throw new InvalidOperationException("A temporary settings path already exists. Nothing was changed.");
+            if(File.Exists(saveRoot))
+                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the saves folder path. Nothing was changed.");
+            if(File.Exists(config))
+                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the settings folder path. Nothing was changed.");
+            if(journal.HadSaves && IsMountPoint(saveRoot))
+                throw new InvalidOperationException("SoloStone cannot restore over a mounted saves folder. Nothing was changed.");
+            if(withConfig && journal.HadConfig && IsMountPoint(config))
+                throw new InvalidOperationException("SoloStone cannot restore over a mounted settings folder. Nothing was changed.");
+            Directory.CreateDirectory(new Backups(root).Folder);
+            if(journal.HadSaves && !SameVolume(saveRoot,aside)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
+            Directory.CreateDirectory(RestoreStage);
+            if(withConfig) { DeleteRestoreTree(configStage); Directory.CreateDirectory(configStage); }
+        }
+        // Publishes the journal only after the stage holds the whole restore and the current settings are preserved.
+        void CommitRestore(InstallRecord record,SaveRestoreJournal journal,string aside,string oldConfig,string configStage) {
+            bool withConfig=journal.RestoreConfig!=false;
+            Point("restore:staged");
+            // The client may live on a different drive. Preserve its settings before publishing the journal.
+            Directory.CreateDirectory(aside);
+            if(withConfig && journal.HadConfig) {
+                string config=ClientConfig(record), keepConfig=Path.Combine(aside,"config");
+                string prefix=config+Path.DirectorySeparatorChar;
+                foreach(string file in Safety.Tree(config)) {
+                    Point("restore:preserve-config");
+                    string target=Safety.Child(keepConfig,file.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/'));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    string hash=FsOps.CopyHashed(file,target,CancellationToken.None);
+                    if(!Safety.Same(Hashes.FileHash(target),hash)) throw new InvalidOperationException("Your settings could not be set aside. Nothing was changed.");
+                }
+            }
+            Atomic.Save(RestoreJournalPath,journal);
+            Point("restore:verified");
+            CompleteRestore(record,journal);
+        }
         // Stage both trees and preserve the current settings before committing either tree.
         RestoreResult Restore(string id,bool rollback) {
             FinishRestore();
@@ -1387,46 +1436,199 @@ namespace SoloStone
             else if(!manifest.HasSavePayload) throw new InvalidOperationException("That backup contains no saves. Nothing was changed.");
             id=manifest.Id;
             var record=InstallRecord.Load(root);
-            string saveRoot=host.SaveRoot, stage=RestoreStage, config=ClientConfig(record), configStage=config+".solostone-restore";
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
-                HadSaves=Directory.Exists(saveRoot), HadConfig=Directory.Exists(config), Files=manifest.Files };
-            string aside=RestoreAside(journal), oldConfig=RestoreOldConfig(config,journal);
-            Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage); Safety.NoLinks(oldConfig);
-            Safety.NoLinks(backups.Folder);
-            if(Directory.Exists(oldConfig) || File.Exists(oldConfig))
-                throw new InvalidOperationException("A temporary settings path already exists. Nothing was changed.");
-            if(File.Exists(saveRoot))
-                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the saves folder path. Nothing was changed.");
-            if(File.Exists(config))
-                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the settings folder path. Nothing was changed.");
-            if(journal.HadSaves && IsMountPoint(saveRoot))
-                throw new InvalidOperationException("SoloStone cannot restore over a mounted saves folder. Nothing was changed.");
-            if(journal.HadConfig && IsMountPoint(config))
-                throw new InvalidOperationException("SoloStone cannot restore over a mounted settings folder. Nothing was changed.");
-            Directory.CreateDirectory(backups.Folder);
-            if(journal.HadSaves && !SameVolume(saveRoot,aside)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
-            Directory.CreateDirectory(stage);
-            DeleteRestoreTree(configStage); Directory.CreateDirectory(configStage);
-            CopyVerified(backups.PathOf(id),manifest,"saves",stage);
+                HadSaves=Directory.Exists(host.SaveRoot), HadConfig=Directory.Exists(ClientConfig(record)), Files=manifest.Files };
+            string aside, oldConfig, configStage;
+            PreflightRestore(record,journal,out aside,out oldConfig,out configStage);
+            CopyVerified(backups.PathOf(id),manifest,"saves",RestoreStage);
             CopyVerified(backups.PathOf(id),manifest,"config",configStage);
-            Point("restore:staged");
-            // The client may live on a different drive. Preserve its settings before publishing the journal.
-            Directory.CreateDirectory(aside);
-            if(journal.HadConfig) {
-                string keepConfig=Path.Combine(aside,"config");
-                string prefix=config+Path.DirectorySeparatorChar;
-                foreach(string file in Safety.Tree(config)) {
-                    Point("restore:preserve-config");
-                    string target=Safety.Child(keepConfig,file.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/'));
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    string hash=FsOps.CopyHashed(file,target,CancellationToken.None);
-                    if(!Safety.Same(Hashes.FileHash(target),hash)) throw new InvalidOperationException("Your settings could not be set aside. Nothing was changed.");
+            CommitRestore(record,journal,aside,oldConfig,configStage);
+            return new RestoreResult { BackupId=id, MovedAsideTo=aside, Message="Your saves were restored from "+id+". The replaced saves are kept in "+aside+"." };
+        }
+        // ---- Portable Save-As / Open-File ----
+        // The same backup a player can take anywhere: one .zip of their choosing, holding saves/, config/ and
+        // backup.json, with no entry in the internal backups folder.
+        public BackupResult BackupSavesToFile(InstallRecord record,string zipPath) {
+            FinishRestore();
+            string busy=host.IdleProblem();
+            if(busy!=null) throw new InvalidOperationException(busy);
+            var scan=Saves.Scan(host.SaveRoot);
+            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            string saveRoot=host.SaveRoot;
+            if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
+                file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
+                throw new InvalidOperationException(Saves.NoSavePayload);
+            if(string.IsNullOrWhiteSpace(zipPath))
+                throw new InvalidOperationException("Choose a file name for the backup. Nothing was changed.");
+            zipPath=Path.GetFullPath(zipPath);
+            foreach(string place in new[]{saveRoot,ClientConfig(record),new Backups(root).Folder})
+                if(Safety.Within(zipPath,place))
+                    throw new InvalidOperationException("Choose a place outside your saves, settings and backups folders. Nothing was changed.");
+            string parent=Path.GetDirectoryName(zipPath);
+            if(!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            DateTime now=DateTime.UtcNow;
+            string id=now.ToString("yyyyMMdd'T'HHmmssfff'Z'",System.Globalization.CultureInfo.InvariantCulture)+"-"+record.ReleaseVersion;
+            var manifest=new BackupManifest { Schema=1, Id=id, From=record.ReleaseVersion, Utc=now.ToString("o"), SaveSchema=scan.MaxVersion, Files=new Dictionary<string,string>() };
+            string temp=zipPath+".solostone-tmp";
+            try {
+                Atomic.DeleteWritable(temp);
+                using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var archive=new ZipArchive(stream,ZipArchiveMode.Create)) {
+                    AddPortableTree(archive,saveRoot,"saves",manifest.Files);
+                    AddPortableTree(archive,ClientConfig(record),"config",manifest.Files);
+                    var entry=archive.CreateEntry("backup.json");
+                    using(var output=entry.Open()) { byte[] bytes=JsonBytes.ToBytes(manifest); output.Write(bytes,0,bytes.Length); }
+                }
+                VerifyPortableZip(temp,manifest);
+                Atomic.Publish(temp,zipPath);
+            } catch { try { Atomic.DeleteWritable(temp); } catch(IOException) { } catch(UnauthorizedAccessException) { } throw; }
+            return new BackupResult { BackupId=id, BackupDirectory=zipPath, Message="Your saves were backed up to "+zipPath+"." };
+        }
+        static void AddPortableTree(ZipArchive archive,string folder,string prefix,Dictionary<string,string> files) {
+            if(!Directory.Exists(folder)) return;
+            foreach(string file in Safety.Tree(folder)) {
+                string name=prefix+"/"+file.Substring(folder.Length+1).Replace(Path.DirectorySeparatorChar,'/');
+                files[name]=Hashes.FileHash(file);
+                archive.CreateEntryFromFile(file,name,CompressionLevel.Optimal);
+            }
+        }
+        // Reads the zip back whole before it is offered as done: entry count and real byte caps, then every hash.
+        static void VerifyPortableZip(string zip,BackupManifest manifest) {
+            using(var stream=new FileStream(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
+                if(archive.Entries.Count>MaxEntries) throw new InvalidOperationException("The backup holds too many files.");
+                long total=0;
+                var seen=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var entry in archive.Entries) {
+                    if(!seen.Add(entry.FullName)) throw new InvalidOperationException("The backup lists a file twice.");
+                    using(var input=entry.Open()) {
+                        var buffer=new byte[256*1024]; int read;
+                        while((read=input.Read(buffer,0,buffer.Length))>0) { total+=read; if(total>MaxUnpacked) throw new InvalidOperationException("The backup is larger than SoloStone allows."); }
+                    }
+                }
+                var expected=new HashSet<string>(manifest.Files.Keys,StringComparer.Ordinal); expected.Add("backup.json");
+                if(!seen.SetEquals(expected)) throw new InvalidOperationException("The backup does not match its own manifest.");
+                foreach(var row in manifest.Files) {
+                    var entry=archive.GetEntry(row.Key);
+                    using(var input=entry.Open()) using(var sha=System.Security.Cryptography.SHA256.Create()) {
+                        string hash=BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");
+                        if(!Safety.Same(hash,row.Value)) throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
+                    }
                 }
             }
-            Atomic.Save(RestoreJournalPath,journal);
-            Point("restore:verified");
-            CompleteRestore(record,journal);
-            return new RestoreResult { BackupId=id, MovedAsideTo=aside, Message="Your saves were restored from "+id+". The replaced saves are kept in "+aside+"." };
+        }
+        // Restores from a portable .zip written by BackupSavesToFile (or another SoloStone launcher) or from a
+        // bare profile .xml. Nothing live moves until the whole source has verified against its manifest.
+        public RestoreResult RestoreSavesFromFile(string sourcePath) {
+            FinishRestore();
+            string busy=host.IdleProblem();
+            if(busy!=null) throw new InvalidOperationException(busy);
+            var scan=Saves.Scan(host.SaveRoot);
+            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            if(string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+                throw new InvalidOperationException("Choose a SoloStone backup (.zip) or profile (.xml) file. Nothing was changed.");
+            string extension=(Path.GetExtension(sourcePath)??"").ToLowerInvariant();
+            var record=InstallRecord.Load(root);
+            string config=ClientConfig(record);
+            var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
+                HadSaves=Directory.Exists(host.SaveRoot) };
+            if(extension==".zip") {
+                journal.RestoreConfig=true; journal.HadConfig=Directory.Exists(config);
+                journal.Files=ValidatePortableZip(sourcePath);
+            } else if(extension==".xml") {
+                journal.RestoreConfig=false;
+                if(new FileInfo(sourcePath).Length>MaxUnpacked)
+                    throw new InvalidOperationException("That profile is larger than SoloStone allows. Nothing was changed.");
+            } else {
+                throw new InvalidOperationException("Choose a SoloStone backup (.zip) or profile (.xml) file. Nothing was changed.");
+            }
+            string aside, oldConfig, configStage;
+            PreflightRestore(record,journal,out aside,out oldConfig,out configStage);
+            if(extension==".zip") ExtractPortableZip(sourcePath,journal.Files,RestoreStage,configStage);
+            else {
+                string stagedProfile=Path.Combine(RestoreStage,"profile.xml");
+                File.Copy(sourcePath,stagedProfile,true);
+                var staged=Saves.Scan(RestoreStage);
+                if(staged.Problem!=null || staged.MaxVersion==0)
+                    throw new InvalidOperationException("That file is not a readable SoloStone profile. Nothing was changed.");
+                journal.Files=new Dictionary<string,string> { { "saves/profile.xml",Hashes.FileHash(stagedProfile) } };
+            }
+            CommitRestore(record,journal,aside,oldConfig,configStage);
+            string name=Path.GetFileName(sourcePath);
+            return new RestoreResult { BackupId=name, MovedAsideTo=aside,
+                Message=(journal.RestoreConfig!=false?"Your saves and settings were restored from ":"Your saves were restored from ")
+                    +name+". Replaced files are kept in "+aside+"." };
+        }
+        // Read-only pass over a portable backup: strict entry names, the caps, and the manifest with its hashes.
+        static Dictionary<string,string> ValidatePortableZip(string zip) {
+            try {
+                using(var stream=new FileStream(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
+                using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
+                    if(archive.Entries.Count>MaxEntries) throw new InvalidOperationException("That backup holds too many files. Nothing was changed.");
+                    long total=0;
+                    foreach(var entry in archive.Entries) {
+                        CheckPortableEntry(entry);
+                        total+=entry.Length; if(total>MaxUnpacked) throw new InvalidOperationException("That backup is larger than SoloStone allows. Nothing was changed.");
+                    }
+                    var manifestEntry=archive.GetEntry("backup.json");
+                    if(manifestEntry==null) throw new InvalidOperationException("That backup is missing its backup.json. Nothing was changed.");
+                    BackupManifest manifest;
+                    using(var input=manifestEntry.Open()) using(var bytes=new MemoryStream()) { input.CopyTo(bytes); manifest=JsonBytes.Parse<BackupManifest>(bytes.ToArray()); }
+                    if(manifest==null || manifest.Schema!=1 || manifest.Files==null || !manifest.HasSavePayload)
+                        throw new InvalidOperationException("That backup is missing or damaged. Nothing was changed.");
+                    foreach(string key in manifest.Files.Keys) {
+                        var parts=key.Split('/');
+                        if(key.Contains("\\") || key.Split('/').Any(p=>p==".." || p.Length==0) || parts.Length<2
+                            || !(Safety.Same(parts[0],"saves") || Safety.Same(parts[0],"config")))
+                            throw new InvalidOperationException("That backup holds an unsafe file path ("+key+"). Nothing was changed.");
+                    }
+                    return manifest.Files;
+                }
+            }
+            catch(InvalidDataException) { throw new InvalidOperationException("That backup is not a readable zip. Nothing was changed."); }
+        }
+        static void CheckPortableEntry(ZipArchiveEntry entry) {
+            string name=entry.FullName;
+            int unixMode=(entry.ExternalAttributes>>16)&0xF000;
+            if(unixMode==0xA000 || (entry.ExternalAttributes&0x400)!=0) throw new InvalidOperationException("That backup holds a link, which SoloStone refuses. Nothing was changed.");
+            if(name.StartsWith("/",StringComparison.Ordinal) || name.StartsWith("\\",StringComparison.Ordinal)
+                || name.Split('/','\\').Any(p=>p==".."))
+                throw new InvalidOperationException("That backup holds an unsafe file path ("+name+"). Nothing was changed.");
+            if(name!="backup.json" && !name.StartsWith("saves/",StringComparison.Ordinal) && !name.StartsWith("config/",StringComparison.Ordinal))
+                throw new InvalidOperationException("That backup holds files SoloStone does not recognise ("+name+"). Nothing was changed.");
+        }
+        // Second pass, after the guards: unpack and verify every file hash against the manifest read earlier.
+        void ExtractPortableZip(string zip,Dictionary<string,string> files,string stage,string configStage) {
+            using(var stream=new FileStream(zip,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
+                var extracted=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var entry in archive.Entries) {
+                    string name=entry.FullName;
+                    if(name.EndsWith("/",StringComparison.Ordinal)) continue;
+                    string target=name=="backup.json"?null
+                        :Safety.Child(name.StartsWith("saves/",StringComparison.Ordinal)?stage:configStage,name.Substring(name.IndexOf('/')+1));
+                    if(target==null) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    long total=0;
+                    using(var input=entry.Open()) using(var sha=System.Security.Cryptography.SHA256.Create())
+                    using(var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                        var buffer=new byte[256*1024]; int read;
+                        while((read=input.Read(buffer,0,buffer.Length))>0) {
+                            total+=read; if(total>MaxUnpacked) throw new InvalidOperationException("That backup is larger than SoloStone allows. Nothing was changed.");
+                            sha.TransformBlock(buffer,0,read,null,0); output.Write(buffer,0,read);
+                        }
+                        sha.TransformFinalBlock(buffer,0,0);
+                        string hash=BitConverter.ToString(sha.Hash).Replace("-","");
+                        if(!files.TryGetValue(name,out string expected) || !Safety.Same(hash,expected))
+                            throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
+                    }
+                    extracted.Add(name);
+                }
+                var expectedKeys=new HashSet<string>(files.Keys,StringComparer.Ordinal);
+                if(!expectedKeys.SetEquals(extracted)) throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
+            }
+            var staged=Saves.Scan(stage);
+            if(staged.Problem!=null) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
         }
     }
 }
