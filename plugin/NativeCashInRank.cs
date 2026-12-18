@@ -39,6 +39,7 @@ internal static class NativeCashInRank
     private static readonly FieldInfo RewardListWidgetField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rankedRewardListWidget");
     private static readonly FieldInfo IsShowingRewardsListField = AccessTools.Field(typeof(RankedPlayDisplay), "m_isShowingRewardsList");
     private static readonly MethodInfo HideRewardsList = AccessTools.Method(typeof(RankedPlayDisplay), "HideRankedRewardsList");
+    internal static readonly MethodInfo UpdateRewardList = AccessTools.Method(typeof(RankedPlayDisplay), "UpdateRankedRewardList");
     internal static readonly MethodInfo TournamentUpdateTourneyPage = AccessTools.Method(typeof(TournamentDisplay), "UpdateTourneyPage");
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
@@ -189,6 +190,11 @@ internal static class NativeCashInRank
     { if (__result != null) __result = WrapShowRewardList(__instance, __result); }
     private static IEnumerator WrapShowRewardList(RankedPlayDisplay display, IEnumerator original)
     {
+        // Reopening reuses a cached RankedRewardList widget (OnMedalChanged never calls UpdateRankedRewardList),
+        // so refresh it from the current medal before showing. On first open m_rankedRewardList is still null
+        // and UpdateRankedRewardList is a safe no-op.
+        try { UpdateRewardList?.Invoke(display, null); }
+        catch (Exception error) { log?.LogWarning("CASH_IN chest list refresh failed: " + error.Message); }
         // Let the client's own show coroutine run to completion first (ShowPopup, Show, "SHOW", the settle), then
         // place; reopening reuses the cached widget through the same coroutine, so this covers every open.
         while (original.MoveNext()) yield return original.Current;
@@ -421,7 +427,12 @@ internal static partial class NativeUIProbe
             // A cash-in clears any queued rematch offer (the ladder it was matched against is gone), and the open
             // TournamentDisplay must re-read its medal so the Deck Picker's chest and any cached reward list update now.
             LocalLadder.ForgetRematchOffer,
-            () => { var tournament = TournamentDisplay.Get(); if (tournament != null) NativeCashInRank.TournamentUpdateTourneyPage?.Invoke(tournament, null); } })
+            () => {
+                var tournament = TournamentDisplay.Get();
+                if (tournament != null) NativeCashInRank.TournamentUpdateTourneyPage?.Invoke(tournament, null);
+                var ranked = UnityEngine.Object.FindObjectOfType<RankedPlayDisplay>();
+                if (ranked != null) NativeCashInRank.UpdateRewardList?.Invoke(ranked, null);
+            } })
             try { refresh(); }
             catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
     }

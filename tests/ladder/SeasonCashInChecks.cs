@@ -235,7 +235,9 @@ internal static class SeasonCashInChecks
         {
             Check(p.Ladder.PlacementGames < LadderRules.PlacementLength, "a fresh profile is mid-placement");
             var first = PlayPlacementWin(p, 90);
-            Check(first.Ladder.PlacementAfter == 1 && first.Ladder.StarsAfter >= 3, "one placement win clears the cash-in floor");
+            Check(first.Ladder.PlacementAfter == 1 && first.Ladder.StarsAfter == 6, "one placement win reaches the Bronze 9 3/3 boundary (index 6)");
+            Check(p.LadderRank() == "Bronze 9" && p.LadderRank() == LocalResultsReceipt.DisplayRank(6, true),
+                "confirm display rank honours the 3/3 boundary (Bronze 9 on win arrival, not raw Bronze 8)");
             Check(first.Ladder.PlacementRatingAfter.HasValue, "a real placement opponent moves the hidden rating");
             var placementReceipt = p.CashInRank();
             Check(placementReceipt.Season == 2 && placementReceipt.Stars == first.Ladder.StarsAfter,

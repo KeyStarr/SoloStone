@@ -17,9 +17,14 @@ public sealed partial class LocalProfile
     private static int SeasonOf(LocalProfileData profile, string format) =>
         Math.Max(1, format == ClassicFormat ? profile.ClassicSeason : format == WildFormat ? profile.WildSeason : profile.StandardSeason);
 
-    // Cheap rank reads for the native confirm popup (Stars/Rank are Standard-only).
+    // Cheap rank reads for the native confirm popup (Stars/Rank are Standard-only). LadderRank applies the same 3/3
+    // boundary display (ShowsFullPreviousRank) that the in-game medal and results screen show.
     public int LadderStars(string format = StandardFormat) => FormatLadder(data, format).StarIndex;
-    public string LadderRank(string format = StandardFormat) => LadderRules.RankName(LadderStars(format));
+    public string LadderRank(string format = StandardFormat)
+    {
+        int stars = LadderStars(format);
+        return LadderRules.RankName(LadderRules.ShowsFullPreviousRank(stars, ArrivedByWin(format)) ? stars - 1 : stars);
+    }
 
     private static LocalSeasonCashIn SeasonCopy(LocalSeasonCashIn r) => r == null ? null : new LocalSeasonCashIn {
         Season = r.Season, Format = r.Format, RankLabel = r.RankLabel, Stars = r.Stars, ResetMatchCount = r.ResetMatchCount,
