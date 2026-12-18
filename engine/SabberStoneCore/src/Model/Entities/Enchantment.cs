@@ -177,7 +177,7 @@ namespace SabberStoneCore.Model.Entities
         internal static Enchantment CopyAttachment(in Controller controller, in IPlayable creator,
             in IEntity target, Enchantment original, int num1 = 0, int num2 = 0)
         {
-            Controller owner = original.Power.Trigger?.PreserveControllerOnCopy == true ? original.Controller : controller;
+            Controller owner = Triggers.Trigger.PreservesControllerOnCopy(original.Power.Trigger) ? original.Controller : controller;
             var copy = GetInstance(owner, creator, target, original.Card, num1, num2, original[Actions.PayloadRules.ReferenceEntity]);
             if (original[Actions.BonusEffects.State] != 0)
                 copy[Actions.BonusEffects.State] = original[Actions.BonusEffects.State];
@@ -192,7 +192,7 @@ namespace SabberStoneCore.Model.Entities
                 copy.Power.Aura.Activate(copy);
                 copy.Power.Trigger?.Activate(copy);
             }
-            else if (original.ActivatedTrigger != null && copy.Power.Trigger?.PreserveControllerOnCopy == true
+            else if (original.ActivatedTrigger != null && Triggers.Trigger.PreservesControllerOnCopy(copy.Power.Trigger)
                 && !(target is IPlayable stored2 && Actions.PayloadRules.IsStored(stored2)))
             {
                 copy.Power.Trigger.Activate(copy);

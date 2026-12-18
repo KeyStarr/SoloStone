@@ -130,8 +130,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 })
             });
             Register(59084, "SCH_250e", card => card.Power = new Power {
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    PreserveControllerOnCopy = true,
+                Trigger = Trigger.WithPreservedControllerOnCopy(new Trigger(TriggerType.TURN_START) {
                     SingleTask = new CustomTask((Game g, Controller c, IEntity s, IPlayable t, TaskStack stack) => {
                         if (s is not Enchantment e) return;
                         int delta = e.ScriptTag1 - WaveDeltaBias;
@@ -143,7 +142,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                         }
                         e.Remove();
                     })
-                }
+                })
             });
 
             // Gift of Luminance: Give a minion Divine Shield, then summon a 1/1 copy of it.
