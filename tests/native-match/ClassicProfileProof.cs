@@ -59,7 +59,21 @@ internal static partial class Program
                         && prior.Name == profile.GetDraft(id).Name, "name stays on the working copy until Done");
                 }
                 finally { NativeUIProbe.active = false; NativeUIProbe.Profile = null; }
-                var saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+                // #639: a rename-only Done goes through the name-only path and never touches the saved cards.
+                LocalCustomDeck saved;
+                if (NativeUIProbe.IsNameOnlyDraftSave(working, prior))
+                {
+                    Check(name == "冰法", "only the second save is a rename-only Done");
+                    NativeUIProbe.CommitLocalDraftName(profile, profile.GetDraft(id), name);
+                    saved = profile.GetDraft(id);
+                    Check(saved.Name == name && NativeUIProbe.SameDeckIds(saved.Cards, mage.CardIds),
+                        "the name-only save keeps the Classic cards");
+                }
+                else
+                {
+                    Check(name == "Freeze Mage", "the first save adds the Classic cards");
+                    saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+                }
                 NativeUIProbe.ProjectSavedDraft(saved, working, prior, header, 0);
                 Check(saved.Format == LocalProfile.ClassicFormat && saved.Name == name && prior.Name == name
                     && header.Name == name && header.FormatType == PegasusShared.FormatType.FT_CLASSIC
