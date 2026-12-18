@@ -182,7 +182,7 @@ namespace SoloStone
     public sealed class SaveScan
     {
         public int MinVersion, MaxVersion, Count; public string Pending, Unreadable;
-        public bool HasSandboxData;
+        public bool HasSandboxData, HasAllDecksReceipts, HasLegendOneCreation;
         public string Problem => Pending??Unreadable;
     }
     public static class Saves
@@ -239,8 +239,11 @@ namespace SoloStone
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
-            if(HasContent(node.SelectSingleNode("SandboxPortraitGrants"))
-                || node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox:all-decks:",StringComparison.Ordinal)))
+            bool allDecks=node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox:all-decks:",StringComparison.Ordinal));
+            bool legendOne=node.SelectNodes("MilestoneCatchUp/Id").Cast<XmlNode>().Any(n=>string.Equals(n.InnerText,"creation:v1",StringComparison.Ordinal));
+            if(allDecks) scan.HasAllDecksReceipts=true;
+            if(legendOne) scan.HasLegendOneCreation=true;
+            if(allDecks || legendOne || HasContent(node.SelectSingleNode("SandboxPortraitGrants")))
                 scan.HasSandboxData=true;
             string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
             if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
@@ -1488,8 +1491,10 @@ namespace SoloStone
                 using(var archive=new ZipArchive(stream,ZipArchiveMode.Create)) {
                     AddPortableTree(archive,saveRoot,"saves",manifest.Files);
                     AddPortableTree(archive,ClientConfig(record),"config",manifest.Files);
+                    byte[] bytes=JsonBytes.ToBytes(manifest);
+                    if(bytes.Length>MaxManifestBytes) throw new InvalidOperationException("The backup manifest is larger than SoloStone allows. Nothing was changed.");
                     var entry=archive.CreateEntry("backup.json");
-                    using(var output=entry.Open()) { byte[] bytes=JsonBytes.ToBytes(manifest); output.Write(bytes,0,bytes.Length); }
+                    using(var output=entry.Open()) output.Write(bytes,0,bytes.Length);
                 }
                 VerifyPortableZip(temp,manifest);
                 Atomic.Publish(temp,zipPath);
@@ -1571,6 +1576,7 @@ namespace SoloStone
                 if(hasOptions) {
                     if(new FileInfo(siblingOptions).Length>MaxManifestBytes)
                         throw new InvalidOperationException("The profile options file is larger than SoloStone allows. Nothing was changed.");
+                    ValidatePortableProfileOptions(siblingOptions,staged);
                     // ProfileCatalog only reads profile-options.xml for catalogued slots (root profile.xml gets default
                     // options), so a paired profile+options restore stages a clean single-slot catalog.
                     string slotId=Guid.NewGuid().ToString("N");
@@ -1600,6 +1606,39 @@ namespace SoloStone
             return new RestoreResult { BackupId=name, MovedAsideTo=aside,
                 Message=(journal.RestoreConfig!=false?"Your saves and settings were restored from ":"Your saves were restored from ")
                     +name+". Replaced files are kept in "+aside+"." };
+        }
+        static void ValidatePortableProfileOptions(string path,SaveScan staged) {
+            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxManifestBytes };
+            var doc=new XmlDocument { XmlResolver=null };
+            try { using(var reader=XmlReader.Create(path,settings)) doc.Load(reader); }
+            catch(XmlException) { throw new InvalidOperationException("The profile options file is damaged. Nothing was changed."); }
+            var root=doc.DocumentElement;
+            if(root==null || root.Name!="ProfileOptions")
+                throw new InvalidOperationException("The profile options file has an unknown format. Nothing was changed.");
+            int version;
+            if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
+                throw new InvalidOperationException("The profile options file has an unsupported version. Nothing was changed.");
+            if(string.IsNullOrWhiteSpace(root.SelectSingleNode("MetaId")?.InnerText))
+                throw new InvalidOperationException("The profile options file is missing its meta identifier. Nothing was changed.");
+            bool ReadFlag(string name) {
+                var field=root.SelectSingleNode(name);
+                if(field==null) return false;
+                if(field.InnerText=="true") return true;
+                if(field.InnerText=="false") return false;
+                throw new InvalidOperationException("The profile options file has an invalid "+name+" setting. Nothing was changed.");
+            }
+            ReadFlag("AllCards"); ReadFlag("AllCosmetics"); ReadFlag("InfiniteGold"); ReadFlag("InfiniteDust");
+            bool allDecks=ReadFlag("AllDecks"), startLegendOne=ReadFlag("StartLegendOne");
+            double legendRating=0;
+            var ratingNode=root.SelectSingleNode("LegendRating");
+            if(ratingNode!=null && !string.IsNullOrWhiteSpace(ratingNode.InnerText)
+                && (!double.TryParse(ratingNode.InnerText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out legendRating)
+                    || double.IsNaN(legendRating) || double.IsInfinity(legendRating) || legendRating<0))
+                throw new InvalidOperationException("The profile options file has an invalid LegendRating. Nothing was changed.");
+            if(staged.HasAllDecksReceipts && !allDecks)
+                throw new InvalidOperationException("This profile uses All Decks sandbox options, but its profile-options.xml does not enable AllDecks. Nothing was changed.");
+            if(staged.HasLegendOneCreation && (!startLegendOne || legendRating<=0))
+                throw new InvalidOperationException("This profile uses Legend One sandbox options, but its profile-options.xml does not match. Nothing was changed.");
         }
         void CheckPortableSaveCompatibility(SaveScan staged) {
             if(staged.MinVersion<MinSupportedSaveVersion)

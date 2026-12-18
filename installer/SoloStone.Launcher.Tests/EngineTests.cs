@@ -1233,12 +1233,27 @@ static partial class Program
         string sandboxBody="<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><Purchases><LocalPurchaseReceipt><RequestId>sandbox:all-decks:mage</RequestId></LocalPurchaseReceipt></Purchases></LocalProfileData>";
         File.WriteAllText(sandboxXml,sandboxBody);
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"sandbox options","standalone sandbox xml without profile-options.xml is refused");
+        // Malformed or mismatched sibling profile-options.xml is rejected before committing.
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions>broken");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"options file is damaged","damaged sibling profile-options.xml is refused");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllDecks>false</AllDecks></ProfileOptions>");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"does not enable AllDecks","mismatched AllDecks=false sibling options is refused");
         File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllDecks>true</AllDecks></ProfileOptions>");
         g.Engine().RestoreSavesFromFile(sandboxXml);
         string activeSlot=ProfileCatalog.ResolveActiveProfile(Path.Combine(g.Saves,"profile.xml"));
         Check(activeSlot!=Path.Combine(g.Saves,"profile.xml") && File.Exists(activeSlot)
             && ProfileCatalog.OptionsForProfile(Path.Combine(g.Saves,"profile.xml"),activeSlot).AllDecks,
             "bare xml restore with sibling profile-options.xml creates a catalogued slot whose options ProfileCatalog reads");
+        // StartLegendOne profile requires matching sibling options with StartLegendOne=true and LegendRating > 0.
+        string legendDir=Path.Combine(g.Base,"legend-xml"); Directory.CreateDirectory(legendDir);
+        string legendXml=Path.Combine(legendDir,"profile.xml");
+        File.WriteAllText(legendXml,"<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><MilestoneCatchUp><Id>creation:v1</Id></MilestoneCatchUp></LocalProfileData>");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(legendXml),"sandbox options","standalone StartLegendOne xml without options is refused");
+        File.WriteAllText(Path.Combine(legendDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><StartLegendOne>true</StartLegendOne><LegendRating>1800</LegendRating></ProfileOptions>");
+        g.Engine().RestoreSavesFromFile(legendXml);
+        string legendSlot=ProfileCatalog.ResolveActiveProfile(Path.Combine(g.Saves,"profile.xml"));
+        Check(ProfileCatalog.OptionsForProfile(Path.Combine(g.Saves,"profile.xml"),legendSlot).StartLegendOne,
+            "StartLegendOne profile with valid sibling options restores cleanly into a catalogued slot");
         // Missing release metadata fails closed instead of bypassing upper schema checks.
         string noReleaseXml=Path.Combine(g.Base,"no-release.xml"); File.WriteAllText(noReleaseXml,ProfileXml(15));
         string releaseJson=Path.Combine(g.App,"release.json"), savedRelease=File.ReadAllText(releaseJson);
