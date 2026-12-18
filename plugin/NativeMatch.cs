@@ -2775,7 +2775,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         tasks = tasks.Where(NativeActionEnabled).ToList();
 #endif
-        return tasks;
+        return LocalBot.FilterTargets(tasks);
     }
 
     private void StartNpcTurn()

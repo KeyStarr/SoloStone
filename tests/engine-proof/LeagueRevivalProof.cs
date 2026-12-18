@@ -227,6 +227,34 @@ internal static class LeagueRevivalProof
         Check(game.Player1.Hero.Health == hp1 - 4, "Gatling Wand escalates to 4 damage on second use");
     }
 
+    private static void BossTargeting()
+    {
+        foreach (bool coop in new[] { false, true })
+        {
+            var game = coop
+                ? StartEncounter("TB_LEAGUE_REVIVAL_BrannAIHero", coop: true, p2Board: new[] { "TB_LEAGUE_REVIVAL_BrannBoss" })
+                : StartEncounter("TB_LEAGUE_REVIVAL_RenoAIHero");
+            game.Process(EndTurnTask.Any(game.Player1));
+            var bot = game.Player2;
+            GiveMana(bot);
+            foreach (var card in bot.HandZone.ToList()) bot.HandZone.Remove(card);
+            var bolt = Entity.FromCard(bot, Cards.FromId("CS2_024"));
+            Generic.AddHandPhase(bot, bolt);
+            Check(bot.Options().Any(t => t.Source == bolt && t.Target == game.Player1.Hero), "Frostbolt can legally target Elise");
+            Check(LocalBot.Choose(bot.Options()).Target != game.Player1.Hero, "fallback never shoots Elise");
+            new SummonTask("CS2_182").Process(game, game.Player1, game.Player1.Hero, null);
+            var minion = game.Player1.BoardZone.Single(m => m.Card.Id == "CS2_182");
+            int allowed = coop ? game.Player1.BoardZone.Single(m => CoopRules.IsBossSide(m)).Id : minion.Id;
+            var view = BotDriver.ForBoss().FairViewFactory(game, bot.PlayerId, 17, DeckStyle.Value);
+            foreach (var actions in new[] { view.Actions, view.OrderedActions })
+            {
+                var targets = actions.Where(a => a.Source == bolt.Id).Select(a => a.Target).ToList();
+                Check(targets.Contains(allowed) && !targets.Contains(game.Player1.Hero.Id)
+                    && (!coop || !targets.Contains(minion.Id)), "search retains enemy targets and protects Elise and co-op allies");
+            }
+        }
+    }
+
     private static void DarkPharaohTekahn()
     {
         var game = StartEncounter("TB_LEAGUE_REVIVAL_TekahnAIHero", 70);
@@ -251,6 +279,7 @@ internal static class LeagueRevivalProof
         KrushBoardRefill();
         BrannCoop();
         RenoJackson();
+        BossTargeting();
         DarkPharaohTekahn();
         Console.WriteLine("PASS league revival: Madame Lazul, Terraviss, Buried Finley, Brann co-op, Reno, Tekahn");
     }

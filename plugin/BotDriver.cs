@@ -195,10 +195,7 @@ public static class BotDriver
             return task;
         }
         if (nativeActionEnabled != null) tasks = tasks.Where(nativeActionEnabled).ToList();
-        if (SabberStoneCore.Actions.BossRules.AvoidsEnemyHero(bot))
-            tasks = tasks.Where(t => !(t.Target != null && t.Target.Controller.PlayerId != botId && t.Target == t.Target.Controller.Hero)).ToList();
-        if (SabberStoneCore.Actions.CoopRules.IsCoop(game))
-            tasks = tasks.Where(t => !(t.Target != null && t.Target.Controller.PlayerId != botId && !SabberStoneCore.Actions.CoopRules.IsBossSide(t.Target))).ToList();
+        tasks = LocalBot.FilterTargets(tasks);
         FairBotState state = null;
         try
         {
