@@ -184,6 +184,7 @@ internal static class NativeCashInRank
 
     private static UIBButton chestButton;
     private static RankedPlayDisplay chestDisplay;
+    private static Rect placedList;   // the popup frame the current plank was placed against
 
     // Harmony callbacks (fail-closed): shown/updated place or refresh the plank; hide/destroy remove it. Any fault in
     // Place destroys the plank and shows nothing — a broken cash-in button must never break the popup itself.
@@ -196,10 +197,10 @@ internal static class NativeCashInRank
         // and UpdateRankedRewardList is a safe no-op.
         try { UpdateRewardList?.Invoke(display, null); }
         catch (Exception error) { log?.LogWarning("CASH_IN chest list refresh failed: " + error.Message); }
-        // Let the client's own show coroutine run to completion first (ShowPopup, Show, "SHOW", the settle), then
-        // place; reopening reuses the cached widget through the same coroutine, so this covers every open.
+        // Let the client's own show coroutine run to completion first (ShowPopup, Show, "SHOW", the settle), then watch
+        // and place; reopening reuses the cached widget through the same coroutine, so this covers every open.
         while (original.MoveNext()) yield return original.Current;
-        if (IsShowingRewardsList(display)) { chestDisplay = display; Place(display); }
+        if (IsShowingRewardsList(display)) { chestDisplay = display; display.StartCoroutine(WatchRewardList(display)); }
     }
     private static void AfterRewardListUpdated(RankedPlayDisplay __instance) { if (IsShowingRewardsList(__instance)) { chestDisplay = __instance; Place(__instance); } }
     // Prefix so a stale plank can never be seen for one frame next to the dismissing popup.
@@ -213,7 +214,31 @@ internal static class NativeCashInRank
     private static void DestroyChest()
     {
         if (chestButton != null) try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
-        chestButton = null; chestDisplay = null;
+        chestButton = null; chestDisplay = null; placedList = Rect.zero;
+    }
+
+    // The client's popup intro keeps moving the popup after its show coroutine has run (live at 2560x1440: the frame's
+    // bottom edge dropped from y 353 to 139 and its title rose from 1238 to 1295), so a plank placed at once landed
+    // inside the popup. While the popup is shown its frame is measured ten times a second: the plank is first placed once
+    // the frame has held still for two samples (1.5 s at the latest), placed again whenever the frame moves, and a
+    // placement that finds no slot is retried a second later. The scrolling rows are no part of the frame, so scrolling
+    // changes nothing.
+    private static IEnumerator WatchRewardList(RankedPlayDisplay display)
+    {
+        Rect seen = Rect.zero;
+        int still = 0;
+        float waited = 0f, retry = 0f;
+        while (IsShowingRewardsList(display))
+        {
+            yield return new WaitForSecondsRealtime(0.1f);
+            waited += 0.1f;
+            Rect now = MeasuredRect(display);
+            still = SameFrame(now, seen) ? still + 1 : 0;
+            seen = now;
+            bool due = chestButton == null ? still >= 2 || waited >= 1.5f : !SameFrame(now, placedList);
+            if (!due || waited < retry) continue;
+            if (!Place(display)) retry = waited + 1f;
+        }
     }
 
     // The ladder the open chest popup shows: the client's best current rank this season (the same read
@@ -253,6 +278,20 @@ internal static class NativeCashInRank
     }
     private static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
         Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
+
+    // The popup's visible frame in screen pixels, or Rect.zero while anything it needs is not ready.
+    private static Rect MeasuredRect(RankedPlayDisplay display)
+    {
+        var widget = display != null ? RewardListWidgetField?.GetValue(display) as WidgetInstance : null;
+        if (!UiOpen || widget == null || !widget.gameObject.activeInHierarchy) return Rect.zero;
+        Camera camera = NativeUiTree.CameraOf(widget.gameObject);
+        return camera == null ? Rect.zero
+            : PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, NativeUiTree.PhoneRenderPassOf(widget.gameObject));
+    }
+
+    // Whether two measured frames are the same to within half a pixel. Pure, so it is unit-tested in native-bindings-logic.
+    internal static bool SameFrame(Rect a, Rect b) => Math.Abs(a.x - b.x) < 0.5f && Math.Abs(a.y - b.y) < 0.5f
+        && Math.Abs(a.width - b.width) < 0.5f && Math.Abs(a.height - b.height) < 0.5f;
 
     // The plank's slot in screen pixels: the picker's own planks (Back, My Collection) are 239 wide at 720p and grow with
     // the screen, so the chest plank is that plate on every screen; a screen narrower than 4:3 scales it down by width
@@ -298,28 +337,30 @@ internal static class NativeCashInRank
     internal static bool Overlaps(Rect a, Rect b) =>
         !(a.xMax <= b.xMin || a.xMin >= b.xMax || a.yMax <= b.yMin || a.yMin >= b.yMax);
 
-    // Build and place (or re-place) the plank. Fails closed: any exception destroys the clone and shows nothing.
-    private static void Place(RankedPlayDisplay display)
+    // Build and place (or re-place) the plank; true while it is shown. Fails closed: any exception destroys the clone and
+    // shows nothing. A plank already placed against the same frame is left alone.
+    private static bool Place(RankedPlayDisplay display)
     {
         UIBButton clone = null;
         try
         {
-            if (display == null) return;
-            if (!IsShowingRewardsList(display)) { DestroyChest(); return; }
+            if (display == null) return false;
+            if (!IsShowingRewardsList(display)) { DestroyChest(); return false; }
             var profile = NativeUIProbe.RewardProfile;
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
-            if (!UiOpen || profile == null || widget == null || !widget.gameObject.activeInHierarchy) { DestroyChest(); return; }
+            if (!UiOpen || profile == null || widget == null || !widget.gameObject.activeInHierarchy) { DestroyChest(); return false; }
             string format = ChestFormat(display);
-            if (format == null || !profile.CanCashInRank(format)) { DestroyChest(); return; }
+            if (format == null || !profile.CanCashInRank(format)) { DestroyChest(); return false; }
             Transform popup = widget.transform;
             // ShowPopup must have registered the popup with its root before we mount anything into its render pass.
-            if (popup.GetComponentInParent<PopupRoot>() == null) { DestroyChest(); return; }
+            if (popup.GetComponentInParent<PopupRoot>() == null) { DestroyChest(); return false; }
             Transform parent = NativeButtonKit.UniformParent(popup);   // same camera as the RankedRewardList, uniform scale only
             Camera camera = parent == null ? null : NativeUiTree.CameraOf(popup.gameObject);
-            if (parent == null || camera == null) { DestroyChest(); return; }
+            if (parent == null || camera == null) { DestroyChest(); return false; }
             var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
-            Rect list = PopupVisibleRect(popup.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
-            if (list.width <= 0 || list.height <= 0) { DestroyChest(); return; }   // bounds not ready yet: wait for UpdateRankedRewardList
+            Rect list = MeasuredRect(display);
+            if (list.width <= 0 || list.height <= 0) { DestroyChest(); return false; }   // bounds not ready yet: the watcher measures again
+            if (chestButton != null && chestButton.gameObject.activeSelf && SameFrame(list, placedList)) return true;
             if (chestButton != null && chestButton.transform.parent != parent)
             {
                 try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
@@ -345,21 +386,24 @@ internal static class NativeCashInRank
             chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
             Vector2 screen = new Vector2(Screen.width, Screen.height), slot = ChestPlankSlot(screen);
             // A non-overlapping slot beside the popup, or nothing at all: never draw the plank over it.
-            if (!TryPlaceChestPlank(list, slot, screen, out Vector2 target)) { DestroyChest(); return; }
+            if (!TryPlaceChestPlank(list, slot, screen, out Vector2 target)) { DestroyChest(); return false; }
             // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
             // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit fits
             // the plank to the slot by uniform scaling at the popup's depth, through the popup's render pass, on desktop
             // and Phone alike; a plank it cannot fit inside the slot is not shown.
             if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup,
                 new DeckRect(target.x - slot.x / 2, target.y - slot.y / 2, slot.x, slot.y), LocalUiText.Get(OptionsId, OptionsLabel)))
-            { DestroyChest(); return; }
+            { DestroyChest(); return false; }
+            placedList = list;
+            return true;
         }
         catch (Exception error)
         {
             if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
             if (chestButton != null) try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
-            chestButton = null;
+            chestButton = null; placedList = Rect.zero;
             log?.LogWarning("CASH_IN chest button unavailable: " + error.Message);
+            return false;
         }
     }
 

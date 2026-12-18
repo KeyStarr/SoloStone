@@ -113,6 +113,17 @@ internal static class CashInRankTests
         Check(!NativeCashInRank.TryPlaceChestPlank(withRows, liveSlot, liveScreen, out _),
             "a popup measured with its masked scroll rows leaves no slot: the rows must not be measured");
 
+        // The frame watch: two frames count as the same only within half a pixel on every edge. The live intro moved the
+        // popup's bottom edge from y 353 down to 139 and raised its title from 1238 to 1295 after the show coroutine, so
+        // a plank placed against either half-arrived frame has to be placed again.
+        var settled = UnityEngine.Rect.MinMaxRect(370f, 139f, 2156f, 1295f);
+        Check(NativeCashInRank.SameFrame(settled, UnityEngine.Rect.MinMaxRect(370.4f, 139.4f, 2156.4f, 1295.4f)),
+            "frames within half a pixel on every edge are the same");
+        Check(!NativeCashInRank.SameFrame(settled, UnityEngine.Rect.MinMaxRect(370f, 353f, 2156f, 1295f)),
+            "a frame whose bottom edge has not dropped yet is not the settled frame");
+        Check(!NativeCashInRank.SameFrame(settled, UnityEngine.Rect.MinMaxRect(370f, 139f, 2156f, 1238f)),
+            "a frame whose title has not risen yet is not the settled frame");
+
         if (check.Count != 0) throw new Exception("cash-in gate: " + string.Join("; ", check));
     }
 }

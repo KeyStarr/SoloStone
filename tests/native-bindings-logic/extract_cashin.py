@@ -16,6 +16,7 @@ patterns = {
     "TryPlaceChestPlank": r"^    internal static bool TryPlaceChestPlank\(Rect list, Vector2 size, Vector2 screen, out Vector2 center, float gap = 12f, float safe = 24f\)\n    \{.*?^    \}",
     "ChestPlankSlot": r"^    internal static Vector2 ChestPlankSlot\(Vector2 screen\)\n    \{.*?^    \}",
     "Overlaps": r"^    internal static bool Overlaps\(Rect a, Rect b\) =>.*?yMin >= b\.yMax\);",
+    "SameFrame": r"^    internal static bool SameFrame\(Rect a, Rect b\) =>.*?b\.height\) < 0\.5f;",
 }
 members = []
 for name, pattern in patterns.items():
