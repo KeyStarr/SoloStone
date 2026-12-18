@@ -794,8 +794,8 @@ internal static class ArenaChecks
         using (var profile = new LocalProfile(path)) {
             var service = new ArenaService(profile, () => true);
             Check(service.View().Mode == ArenaMode.Regular && service.View().Phase == ArenaPhase.Ready
-                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == 22,
-                "the next run persists as Regular v3 on V22");
+                && profile.ArenaRun.RulesVersion == 3 && Read(path).Version == LocalProfile.SaveVersion && LocalProfile.SaveVersion >= 22,
+                "the next run persists as Regular v3 on the current save version (V22 or later)");
             SettleLosses(profile, service);
             Check(service.View().Phase == ArenaPhase.RewardPending && service.View().Losses == 2, "Regular v3 settles at two losses");
             Ok(service.AcknowledgeReward(service.View().RunId));

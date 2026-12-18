@@ -469,6 +469,9 @@ public sealed class LocalRunSlot
 {
     public string Definition;
     public LocalRunRecord Run;
+    // Optional stable ids, independent of catalog order and of whether the adventure is currently enabled.
+    public List<string> ClearedChapters = new List<string>();
+    public bool ShouldSerializeClearedChapters() => ClearedChapters != null && ClearedChapters.Count != 0;
     // Set from the start of a boss fight until its result. A fight a quit or crash interrupted is fought again: recovery
     // clears the marker and leaves the run as it was (same boss, same Health, same deck).
     public string FightId;
@@ -537,6 +540,8 @@ public sealed class LocalRunFlag
 public sealed class LocalRunRecord
 {
     public int DefinitionVersion;
+    public string ChapterId;
+    public bool ShouldSerializeChapterId() => ChapterId != null;
     public string Class;
     public string Hero;
     public long Seed;
@@ -660,8 +665,10 @@ public sealed partial class LocalProfile : IDisposable
     // V21: Arena v2/v3 runs and claimed receipts persist their rules version, which the V20 reader rejects on load.
     // V22: Wild play preferences, ladder state, match modes and pack pools, plus per-mode Arena runs, ratings and feats.
     // Includes Underground Arena and its redrafts.
-    // Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
-    private const int CurrentVersion = 22;
+    // V23: chapter-based run modes store each run's chapter id and each mode's cleared chapters. The V22 reader would drop
+    // both silently and could then replace a chapter run or lose its clears, so every V22 save upgrades with a .v22.bak
+    // backup, and the launcher will not roll back to V22 over a V23 save.
+    private const int CurrentVersion = 23;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -836,8 +843,8 @@ public sealed partial class LocalProfile : IDisposable
     public LocalAchievementState Achievements => Copy(data.Achievements);
     internal LocalProfileData FeatsSnapshot() => Snapshot();
     public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
-        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id
-        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+        ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
+        ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -851,7 +858,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2483,12 +2490,18 @@ public sealed partial class LocalProfile : IDisposable
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
+            Require(Ids(slot.ClearedChapters) && slot.ClearedChapters.Distinct(StringComparer.Ordinal).Count() == slot.ClearedChapters.Count,
+                slot.Definition + " cleared chapters");
             Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
             Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
             Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
             Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0 && w.Runs <= w.Bosses
                     && w.DebugRuns >= 0 && w.DebugRuns <= w.Runs)
                 && slot.Wins.Select(w => w.Class).Distinct(StringComparer.Ordinal).Count() == slot.Wins.Count, slot.Definition + " wins");
+            // A chapter is cleared only by the won run that counts in Wins in the same commit (ResolveRunFight), and neither
+            // list ever shrinks, so a mode cannot list more cleared chapters than won runs (debug wins count in both). Saves
+            // before V23 store no clears. Catalog-independent: a paused or unknown definition's clears are counted the same.
+            Require(slot.ClearedChapters.Count <= slot.Wins.Sum(w => (long)w.Runs), slot.Definition + " cleared chapters without won runs");
             Require(slot.ClientFlags != null && slot.ClientFlags.All(f => f != null && f.Subkey > 0 && f.Values != null && f.Values.Count <= 512)
                 && slot.ClientFlags.Select(f => f.Subkey).Distinct().Count() == slot.ClientFlags.Count, slot.Definition + " client flags");
             // A granted card back needs a won run or defeated bonus challenge behind it and is owned.
@@ -2518,6 +2531,10 @@ public sealed partial class LocalProfile : IDisposable
             Require(slot.FightId == null || (ValidName(slot.FightId, 64) && run != null && run.Status == "Active" && run.Offer == null),
                 slot.Definition + " fight marker without an active run between rewards");
             if (run == null) continue;
+            Require(run.ChapterId == null || ValidName(run.ChapterId, 64), slot.Definition + " chapter id");
+            // The same commit that ends a chapter run as Won records its chapter as cleared.
+            Require(run.Status != "Won" || run.ChapterId == null || slot.ClearedChapters.Contains(run.ChapterId),
+                slot.Definition + " won chapter missing from cleared chapters");
             Require(run.DefinitionVersion > 0 && ValidName(run.Class, 32) && ValidName(run.Hero, 64) && RunStatuses.Contains(run.Status)
                 && run.Step >= 0 && run.BossesDefeated >= 0, slot.Definition + " run header");
             Require(Ids(run.Deck, false) && Ids(run.Passives) && Ids(run.BossesFought) && Ids(run.Defeated) && run.Defeated.Count == run.BossesDefeated
@@ -3049,6 +3066,7 @@ public sealed partial class LocalProfile : IDisposable
     };
     private static LocalRunSlot Copy(LocalRunSlot slot) => slot == null ? null : new LocalRunSlot {
         Definition = slot.Definition, Run = Copy(slot.Run), FightId = slot.FightId,
+        ClearedChapters = (slot.ClearedChapters ?? new List<string>()).ToList(),
         BonusFightId = slot.BonusFightId, BonusDefeated = slot.BonusDefeated, BonusDebugWin = slot.BonusDebugWin,
         UnlockedTreasures = (slot.UnlockedTreasures ?? new List<string>()).ToList(),
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
@@ -3062,7 +3080,7 @@ public sealed partial class LocalProfile : IDisposable
         Gold = receipt.Gold, Dust = receipt.Dust, PackTypes = receipt.PackTypes?.ToList(), Shown = receipt.Shown
     };
     private static LocalRunRecord Copy(LocalRunRecord run) => run == null ? null : new LocalRunRecord {
-        DefinitionVersion = run.DefinitionVersion, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
+        DefinitionVersion = run.DefinitionVersion, ChapterId = run.ChapterId, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
         Deck = run.Deck?.ToList(), Passives = run.Passives?.ToList(), BossesFought = run.BossesFought?.ToList(), Defeated = run.Defeated?.ToList(),
         ChosenBuckets = run.ChosenBuckets?.ToArray(),
         BossesDefeated = run.BossesDefeated, NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),

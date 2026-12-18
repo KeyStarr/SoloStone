@@ -61,8 +61,8 @@ internal static partial class Program
         using (var p = new LocalProfile(path, options))
         {
             p.CommitChange(next => { next.GoldBalance = 2000; return true; });
-            Check(LocalProfile.SaveVersion == 22 && XDocument.Load(path).Root.Element("Version").Value == "22",
-                "fresh Wild profile writes V22");
+            Check(LocalProfile.SaveVersion >= 22 && XDocument.Load(path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
+                "fresh Wild profile writes the current version (V22 or later)");
             Check(p.PackCounters.All(row => row.PackType != FairPackRules.Wild),
                 "fresh V22 save lazily creates Wild pack counters only on first opening");
 
@@ -195,7 +195,7 @@ internal static partial class Program
         byte[] v20Bytes = File.ReadAllBytes(v20Path);
         using (var upgraded = new LocalProfile(v20Path))
         {
-            Check(XDocument.Load(v20Path).Root.Element("Version").Value == "22", "V20 upgrades to V22");
+            Check(XDocument.Load(v20Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(), "V20 upgrades to the current version");
             Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && upgraded.IsLoanerHidden("classic-mage"), "V20 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
         }
@@ -208,7 +208,7 @@ internal static partial class Program
         byte[] v21Bytes = File.ReadAllBytes(v21Path);
         using (var upgraded = new LocalProfile(v21Path))
         {
-            Check(XDocument.Load(v21Path).Root.Element("Version").Value == "22", "V21 upgrades to V22");
+            Check(XDocument.Load(v21Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(), "V21 upgrades to the current version");
             Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && upgraded.IsLoanerHidden("classic-mage"), "V21 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
         }
