@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     /// </summary>
     internal static class ScholomanceRogueWarlockCards
     {
-        private const string SoulFragment = "SCH_307t";
+        internal const string SoulFragment = "SCH_307t";
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
@@ -207,7 +207,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         }
 
         // Shuffle `count` Soul Fragments into the controller's deck.
-        private static void ShuffleSoulFragments(Game g, Controller c, IEntity s, int count)
+        internal static void ShuffleSoulFragments(Game g, Controller c, IEntity s, int count)
         {
             for (int i = 0; i < count; i++)
             {
@@ -217,7 +217,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         }
 
         // Destroy a random Soul Fragment in the controller's deck; false when there is none.
-        private static bool DestroySoulFragment(Controller c)
+        internal static bool DestroySoulFragment(Controller c)
         {
             var fragments = c.DeckZone.Where(p => p.Card.IsSameCardAs(Cards.FromId(SoulFragment))).ToArray();
             if (fragments.Length == 0) return false;
