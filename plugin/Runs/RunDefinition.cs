@@ -77,6 +77,7 @@ public sealed class RunBoss
     public int Health;
     public int BoardId;
     public string HeroSkin;
+    public string PortraitFallback;
     public bool Coop;
     public IReadOnlyList<string> Deck;
     public IReadOnlyList<string> Board;
@@ -307,6 +308,7 @@ public sealed class RunDefinition
             string weapon = NpcWorldJson.Text(row, "startingWeapon", false);
             string drop = NpcWorldJson.Text(row, "treasureDrop", false);
             string heroSkin = NpcWorldJson.Text(row, "heroSkin", false);
+            string portraitFallback = NpcWorldJson.Text(row, "portraitFallback", false);
             bosses.Add(new RunBoss {
                 Id = id,
                 Family = family == null ? id : Slug(family, id + ".family"),
@@ -322,6 +324,7 @@ public sealed class RunDefinition
                 Health = NonNegative(NpcWorldJson.Integer(row, "health", 0), id + ".health"),
                 BoardId = NonNegative(NpcWorldJson.Integer(row, "boardId", 0), id + ".boardId"),
                 HeroSkin = heroSkin == null ? null : CardId(heroSkin, id + ".heroSkin"),
+                PortraitFallback = portraitFallback == null ? null : CardId(portraitFallback, id + ".portraitFallback"),
                 Coop = NpcWorldJson.Boolean(row, "coop", false),
                 // An empty deck is a boss without one (Treasure Vault); its hero's rules keep it from drawing.
                 Deck = Counted(NpcWorldJson.List(row, "deck"), id + ".deck", true),

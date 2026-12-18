@@ -95,7 +95,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 BossRules.MarkStandingTrigger(card);
                 card.Power = new Power
                 {
-                    Trigger = TurnStartEvent(1, 16),
+                    Trigger = OpeningTurnEvent(16),
                     PowerTask = new CustomTask((game, controller, source, target, stack) =>
                     {
                         if (controller.Hero.Weapon != null)
@@ -126,7 +126,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 {
                     Trigger = new Trigger(TriggerType.TURN_START)
                     {
-                        Condition = new SelfCondition(p => p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) == 1),
+                        EitherTurn = true,
+                        Condition = new SelfCondition(p => p.Game.Turn == 1),
                         SingleTask = new CustomTask((game, controller, source, target, stack) =>
                         {
                             game[GameTag.MISSION_EVENT] = 10;
@@ -187,7 +188,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     Trigger = new MultiTrigger(
                         new Trigger(TriggerType.TURN_START)
                         {
-                            Condition = new SelfCondition(p => p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) == 1),
+                            EitherTurn = true,
+                            Condition = new SelfCondition(p => p.Game.Turn == 1),
                             SingleTask = new CustomTask((game, controller, source, target, stack) =>
                             {
                                 game[GameTag.MISSION_EVENT] = 12;
@@ -246,7 +248,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 {
                     Trigger = new Trigger(TriggerType.TURN_START)
                     {
-                        Condition = new SelfCondition(p => p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) == 1),
+                        EitherTurn = true,
+                        Condition = new SelfCondition(p => p.Game.Turn == 1),
                         SingleTask = new CustomTask((game, controller, source, target, stack) =>
                         {
                             game[GameTag.MISSION_EVENT] = 14;
@@ -275,7 +278,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 {
                     Trigger = new Trigger(TriggerType.TURN_START)
                     {
-                        Condition = new SelfCondition(p => p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) == 1),
+                        EitherTurn = true,
+                        Condition = new SelfCondition(p => p.Game.Turn == 1),
                         SingleTask = new CustomTask((game, controller, source, target, stack) =>
                         {
                             game[GameTag.MISSION_EVENT] = 50;
@@ -332,6 +336,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             CoopRules.CheckBoss(game);
             game.CheckDeadHeroes();
         }
+
+        private static Trigger OpeningTurnEvent(int missionEvent) => new Trigger(TriggerType.TURN_START)
+        {
+            EitherTurn = true,
+            Condition = new SelfCondition(p => p.Game.Turn == 1),
+            SingleTask = new CustomTask((game, controller, source, target, stack) => game[GameTag.MISSION_EVENT] = missionEvent)
+        };
 
         private static Trigger TurnStartEvent(int turn, int missionEvent) => new Trigger(TriggerType.TURN_START)
         {

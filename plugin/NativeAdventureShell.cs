@@ -77,8 +77,11 @@ internal static class NativeAdventureShell
         portraitFallbacks.Clear();
         foreach (RunDefinition def in RunCatalog.All)
             foreach (RunBoss boss in def.Bosses)
-                if (!string.IsNullOrEmpty(boss.HeroSkin) && !string.Equals(boss.HeroSkin, boss.Hero, StringComparison.Ordinal))
-                    portraitFallbacks[boss.Hero] = boss.HeroSkin;
+            {
+                string fallback = !string.IsNullOrEmpty(boss.PortraitFallback) ? boss.PortraitFallback : boss.HeroSkin;
+                if (!string.IsNullOrEmpty(fallback) && !string.Equals(fallback, boss.Hero, StringComparison.Ordinal))
+                    portraitFallbacks[boss.Hero] = fallback;
+            }
     }
 
     private static void BeforeAdventureSceneAwake() => EnsureRegistered();

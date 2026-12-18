@@ -106,7 +106,7 @@
       "hero": "TB_LEAGUE_REVIVAL_Terraviss",
       "heroPower": "TB_LEAGUE_REVIVAL_TerravisHp",
       "health": 30,
-      "heroSkin": "ULDA_BOSS_10h",
+      "portraitFallback": "ULDA_BOSS_10h",
       "boardId": 79,
       "rounds": [
         1

@@ -1057,8 +1057,9 @@ internal static class Program
             "loe-revival: run starts as Elise vs Terraviss");
 
         var r1 = engine.NextEncounter(run).ToSpec(loe);
-        Check(r1.PlayerStartingHealth == 30 && r1.NpcStartingHealth == 30 && r1.NpcHeroSkin == "ULDA_BOSS_10h" && r1.BoardId == 79 && !r1.Coop,
-            "loe-revival: Round 1 Terraviss spec (30 HP, ULDA_BOSS_10h skin, board 79)");
+        Check(r1.PlayerStartingHealth == 30 && r1.NpcStartingHealth == 30 && r1.NpcHeroSkin == null
+            && loe.Boss("terraviss").PortraitFallback == "ULDA_BOSS_10h" && r1.BoardId == 79 && !r1.Coop,
+            "loe-revival: Round 1 Terraviss spec (30 HP, ULDA_BOSS_10h portrait fallback, board 79)");
         var r1Save = RunSaveData.Project(loe, run, Array.Empty<RunClassWinCount>(), 30, DbId, ClassId, Health);
         Check(r1Save[RunSaveData.NextBossHealth].SequenceEqual(new long[] { 30 }), "loe-revival: RunSaveData projects boss.health override");
 

@@ -86,7 +86,7 @@ public sealed class RunEngine
                 Id = boss.Id, Family = boss.Family, Hero = boss.Hero, HeroPower = boss.HeroPower, Source = boss.Source,
                 Rounds = boss.Rounds, Weight = boss.Weight, Classes = boss.Classes, MirrorsPlayerDeck = true,
                 StartingWeapon = boss.StartingWeapon, TreasureDrop = boss.TreasureDrop,
-                Health = boss.Health, BoardId = boss.BoardId, HeroSkin = boss.HeroSkin, Coop = boss.Coop,
+                Health = boss.Health, BoardId = boss.BoardId, HeroSkin = boss.HeroSkin, PortraitFallback = boss.PortraitFallback, Coop = boss.Coop,
                 Deck = state.Deck.ToList(), Board = boss.Board, PlayerHand = boss.PlayerHand,
             };
         return new RunEncounter {
