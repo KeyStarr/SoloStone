@@ -193,14 +193,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             // Fandral plays both branches: four plain Treant Totems, then four Rush ones as far as the board allows.
             for (int i = 0; i < 4 && !c.BoardZone.IsFull; i++)
             {
-                var before = rush ? new HashSet<int>(c.BoardZone.Select(m => m.Id)) : null;
+                var before = rush ? new HashSet<int>(c.BoardZone.Interactable.Select(m => m.Id)) : null;
                 var totem = (Minion)Entity.FromCard(c, Cards.FromId("SCH_612t"),
                     new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id });
                 Generic.SummonBlock(g, totem, -1, s);
                 // Rush is granted after board entry via IsRush so attack readiness updates immediately (they can
                 // attack enemy minions this turn) and any extra Khadgar copies created during SummonBlock get it too.
                 if (rush)
-                    foreach (var m in c.BoardZone)
+                    foreach (var m in c.BoardZone.Interactable)
                         if (!before.Contains(m.Id) && m.Card.IsSameCardAs(totem.Card))
                             ScorchingRavager.GrantRush(m);
             }
