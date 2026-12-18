@@ -13,6 +13,8 @@ SCORE = {"WON": 1.0, "LOST": 0.0, "TIED": 0.5}
 def load(prefix):
     games = {}
     counts = Counter()
+    fallback_counts = Counter()
+    driver = search = 0
     styles = defaultdict(set)
     opportunities, planned, acted, tied = set(), set(), set(), set()
     timings, changes, guards = [], 0, set()
@@ -29,6 +31,9 @@ def load(prefix):
                 if key not in games:
                     raise ValueError(f"Unfinished game {key} in {filename}")
                 counts[key] += 1
+                driver += bool(row["fallback"])
+                search += bool(row["searchFallback"])
+                fallback_counts[key] += bool(row["fallback"] or row["searchFallback"])
                 if row["player"] == row["seat"]:
                     if "acted" in row:
                         styles[row["style"] or "Neutral"].add(key)
@@ -48,9 +53,11 @@ def load(prefix):
         raise ValueError(f"Expected complete seat pairs under {prefix}")
     if any(counts[key] != int(game["moves"]) for key, game in games.items()):
         raise ValueError(f"Incomplete decision traces under {prefix}")
+    if any(fallback_counts[key] != int(game["fallbacks"]) for key, game in games.items()):
+        raise ValueError(f"Fallback totals disagree with traces under {prefix}")
     fallbacks = sum(int(r["fallbacks"]) for r in games.values())
     p95 = statistics.quantiles(timings, n=20)[18]
-    print(f"{prefix} games={len(games)} fallbacks (both seats)={fallbacks} "
+    print(f"{prefix} games={len(games)} fallbacks (both seats)={fallbacks} driver={driver} search={search} "
           f"subject guarded games={len(guards)} planner changes={changes}/{len(timings)} p95={p95:.1f}ms")
     opening = {key for key, game in games.items() if game.get("openingChanged") == "True"}
     for style, keys in sorted(styles.items()):
@@ -66,7 +73,7 @@ def compare(base, candidate):
     if base.keys() != candidate.keys():
         raise ValueError("Mismatched seeds")
     for key in base:
-        if any(base[key][k] != candidate[key][k] for k in ("deck", "control", "level", "wins", "skill")):
+        if any(base[key][k] != candidate[key][k] for k in ("deck", "control", "level", "wins", "skill", "queue", "losses", "rating")):
             raise ValueError(f"Matchup mismatch at {key}")
 
     def score(games, seed):

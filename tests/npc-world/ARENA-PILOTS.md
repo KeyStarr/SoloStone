@@ -28,7 +28,11 @@ to distinguish the two effects.
 - **play** keeps the original identities and enables close-play preferences.
 - **both** enables both changes. Only the subject changes in all comparisons.
 
-The sample rotates through Easy, Medium and Hard at 0–11 wins and zero losses.
+The sample rotates through Easy, Medium and Hard, alternating Regular (0–4 wins, 0–1 losses)
+and Underground (0–11 wins, 0–2 losses with redrafts enabled) at ratings 1050, 1250 and 1450.
+It samples individual records without earlier opponent exclusions. Classic retains the unstyled
+queue and is covered separately in ArenaSuite. Modern games enable Corpses and apply deck-specific
+first-player rules after the seat swap.
 Each seed plays twice with seats swapped. The opposing pilot always uses the unstyled
 queue. The report scores ties as half a win and resamples paired seed differences.
 The final 30% of sorted seeds are reported separately. Freeze seed ranges before tuning.
@@ -36,7 +40,7 @@ Keep the PR in draft if the paired 95% interval extends outside ±3 percentage p
 
 The games file records wins from the subject's perspective and whether the opening
 keep set differed from the same skill policy without style. The moves file includes
-decision time, action and target, fallback, original score, distinct first actions within
+decision time, action and target, choice IDs, driver and search fallbacks, original score, distinct first actions within
 three points on completed safe lines, hand-size spread, style, first planner preference change, score
 loss and skill guard. A planner change can be superseded by a skill mistake or validation.
 A game with a fallback is still included in the strength estimate. Check its trace separately

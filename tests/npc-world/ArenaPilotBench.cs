@@ -17,7 +17,7 @@ internal static class ArenaPilotBench
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
         Program.Require(start >= 0 && count > 0 && start <= int.MaxValue - count - 90000, "pilot seed range");
         Program.Require(new[] { "base", "pair", "play", "both" }.Contains(mode), "pilot mode");
-        var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json"));
+        var arena = ArenaDeckCatalog.Parse(Program.Data("arena-decks-v1.json")).Keep(_ => true);
         var ranked = NpcDeckLibrary.Parse(Program.Data("decks-v1.json"));
         var world = NpcWorld.Generate(new NpcWorldCatalogs(arena.MergeInto(ranked),
             SkillCatalog.Parse(Program.Data("skills-v1.json")), PersonalityCatalog.Parse(Program.Data("personalities-v1.json")),
@@ -30,30 +30,38 @@ internal static class ArenaPilotBench
         using (var games = new StreamWriter(prefix + ".games") { AutoFlush = true })
         using (var trace = new StreamWriter(prefix + ".moves"))
         {
-            games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks\topeningChanged");
-            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard\topportunity\tacted\toriginal\tpreferred");
+            games.WriteLine("seed\tseat\tlevel\twins\tnpc\tskill\tdeck\tcontrol\tresult\tturn\tmoves\tfallbacks\topeningChanged\tqueue\tlosses\trating");
+            trace.WriteLine("seed\tseat\tturn\tplayer\tms\ttask\tsource\ttarget\tkind\tfallback\tbest\tclose\tspread\tstyle\tchanged\tloss\tguard\topportunity\tacted\toriginal\tpreferred\tsearchFallback");
             for (int seed = start; seed < start + count; seed++)
             {
                 var level = levels[seed % 3];
-                int wins = seed / 3 % 12;
-                var a = queue.Choose(new ArenaRequest(70000 + seed, wins, wins, 0, null, null, level), mode == "pair" || mode == "both", mode == "play" || mode == "both");
-                var b = queue.Choose(new ArenaRequest(90000 + seed, wins, wins, 0, null, null, level), false, false);
+                bool underground = seed / 3 % 2 != 0;
+                int record = seed / 6;
+                int cap = underground ? 12 : 5;
+                int wins = record % cap, losses = record / cap % (underground ? 3 : 2);
+                int rating = 1050 + 200 * ((record + record / cap) % 3);
+                ArenaRequest Request(int offset) => new ArenaRequest(offset + seed, wins + losses, wins, losses,
+                    null, null, level, rating, underground);
+                var a = queue.Choose(Request(70000), mode == "pair" || mode == "both", mode == "play" || mode == "both");
+                var b = queue.Choose(Request(90000), false, false);
                 for (int swap = 0; swap < 2; swap++)
                 {
                     var pair = swap == 0 ? new[] { a, b } : new[] { b, a };
-                    Play(pair, seed, swap, level.Id, wins, games, trace);
+                    Play(pair, seed, swap, level.Id, Request(70000), games, trace);
                     trace.Flush();
                 }
             }
         }
     }
 
-    private static void Play(NpcEncounter[] pair, int seed, int swap, string level, int wins, StreamWriter games, StreamWriter trace)
+    private static void Play(NpcEncounter[] pair, int seed, int swap, string level, ArenaRequest request, StreamWriter games, StreamWriter trace)
     {
         var lists = pair.Select(e => NpcDeckLibrary.ToLocalDeck(e.Deck, e.Deck.Name).Build()).ToArray();
         var game = new Game(new GameConfig {
             Player1HeroClass = LocalDecks.HeroClass(pair[0].Deck.Hero), Player2HeroClass = LocalDecks.HeroClass(pair[1].Deck.Hero),
-            Player1Deck = lists[0], Player2Deck = lists[1], StartPlayer = 1, Shuffle = true, RandomSeed = 7139 + seed,
+            Player1Deck = lists[0], Player2Deck = lists[1], EnableCorpses = true,
+            StartPlayer = StableSeed.ApplyFirstPlayerRules(1, lists[0].Select(c => c.Id), lists[1].Select(c => c.Id)),
+            Shuffle = true, RandomSeed = 7139 + seed,
             SkipMulligan = false, History = true, Logging = false });
         var plans = pair.Select(e => AutoDeckPlan.Derive(e.Deck)).ToArray();
         var profiles = new NpcProfile[2];
@@ -127,23 +135,28 @@ internal static class ArenaPilotBench
             };
             var watch = Stopwatch.StartNew();
             (PlayerTask Task, DriverTrace Trace) decision;
+            string searchFallback = null;
             try
             {
                 decision = BotDriver.Decide(game, seat.PlayerId, NpcDeckLibrary.StyleFor(pair[i].Deck.Tags.Archetype),
-                    v => pilot.Decide(v, new GoldenContext(game.Turn, indices[i], unchecked(997 * game.Turn + indices[i] * 31), profiles[i])).ToPilotDecision(),
+                    v => {
+                        var result = pilot.Decide(v, new GoldenContext(game.Turn, indices[i], unchecked(997 * game.Turn + indices[i] * 31), profiles[i]));
+                        searchFallback = result.SearchInfo?.FallbackWhy ?? result.FallbackReason;
+                        return result.ToPilotDecision();
+                    },
                     ref indices[i], ((IGoldenPilotHost)pilot).Options);
             }
             finally { TurnSearchTrace.Finalists = null; }
             watch.Stop();
             Program.Require(!changed || loss >= 0 && loss <= 3, "Arena preference score bound");
-            if (decision.Trace.FallbackReason != null) fallbacks++;
-            bool acted = changed && !before.Equals(after) && decision.Trace.FallbackReason == null &&
+            if (searchFallback != null || decision.Trace.FallbackReason != null) fallbacks++;
+            bool acted = changed && !before.Equals(after) && searchFallback == null && decision.Trace.FallbackReason == null &&
                 after.Equals(BotAction.From(decision.Task));
             trace.WriteLine(string.Join("\t", seed, swap, game.Turn, i, watch.Elapsed.TotalMilliseconds,
-                decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id, decision.Task.Target?.Card.Id,
+                decision.Task.PlayerTaskType, decision.Task.Source?.Card.Id ?? BotAction.From(decision.Task).ToString(), decision.Task.Target?.Card.Id,
                 decision.Trace.Kind, decision.Trace.FallbackReason, score, close, spread,
                 profiles[i].Arena?.Style, changed, loss, (pilot as GuardedSkilledPilot)?.DisabledReason,
-                opportunity, acted, original, preferred));
+                opportunity, acted, original, preferred, searchFallback));
             if (decision.Task is ChooseTask choice && pending != null)
                 Program.Require(game.TryAnswer(new DecisionAnswer(pending.Id, pending.ControllerId, choice.Choices), out var error), "choice " + error);
             else Program.Require(game.Process(decision.Task), "action rejected " + decision.Task.PlayerTaskType);
@@ -151,7 +164,8 @@ internal static class ArenaPilotBench
         }
         Program.Require(game.State == State.COMPLETE, "unfinished game");
         var subject = pair[swap];
-        games.WriteLine(string.Join("\t", seed, swap, level, wins, subject.Npc.Id, subject.Skill.Id, subject.Deck.Id,
-            pair[1 - swap].Deck.Id, seats[swap].PlayState, game.Turn, moves, fallbacks, openingChanged));
+        games.WriteLine(string.Join("\t", seed, swap, level, request.Wins, subject.Npc.Id, subject.Skill.Id, subject.Deck.Id,
+            pair[1 - swap].Deck.Id, seats[swap].PlayState, game.Turn, moves, fallbacks, openingChanged,
+            request.RedraftOnLoss ? "Underground" : "Regular", request.Losses, request.PlayerRating));
     }
 }
