@@ -130,15 +130,23 @@ internal static class PremiumProjectionTests
             // keeps the golden premium (#188 review).
             Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11" }), "rowless class falls back to the base hero");
             Select("HERO_11", "HERO_11", true, 1);
-            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11" })
+            Check(profile.FavoriteHeroSkins["HERO_11"] == "HERO_11"
                 && NativeUIProjection.FavoritePremium(profile, "HERO_11", "HERO_11") == 1,
                 "golden vanilla pick on a rowless class seeds its row and keeps its premium");
             Select("HERO_11", "HERO_11a", true, 0);
-            Check(NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 0,
-                "honored skin favorite keeps Normal");
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11a" })
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 0,
+                "equipping the honored skin replaces the lone Golden base hero and keeps Normal");
+            var starred = NativeHeroesHarness.SetFavorite(profile, "HERO_11", "HERO_11", true, TAG_PREMIUM.GOLDEN);
+            Check(starred.SequenceEqual(new[] { ("HERO_11a", TAG_PREMIUM.NORMAL), ("HERO_11", TAG_PREMIUM.GOLDEN) }),
+                "starring Golden base hero keeps the existing skin primary");
             Select("HERO_11", "HERO_11", true, 1);
-            Check(NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 1,
-                "golden hero favorite keeps its premium");
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11", "HERO_11a" })
+                && NativeUIProjection.FavoritePremium(profile, "HERO_11", NativeUIProjection.FavoriteHero(profile, "HERO_11")) == 1,
+                "equipping Golden base hero promotes it and keeps its premium");
+            Select("HERO_11", "HERO_11a", true, 0);
+            Check(profile.FavoriteHeroes("HERO_11").SequenceEqual(new[] { "HERO_11a", "HERO_11" }),
+                "equipping a secondary skin keeps the Golden base hero in rotation");
             Reject(() => Select("HERO_01", "HERO_01", true, 1), "golden hero not owned is refused");
             Reject(() => Select("HERO_11", "HERO_11", true, 2), "diamond hero is refused");
             Reject(() => Select("HERO_11", "HERO_11a", true, 1), "alternate skin has no golden version");

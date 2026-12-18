@@ -19,7 +19,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(CardBackManager), "HandleFavoriteToggle", nameof(ToggleLocalCardBack), new[] { typeof(int) });
         Hook(harmony, typeof(CosmeticCoinManager), "RequestSetFavoriteCosmeticCoin", nameof(SelectLocalCoin), new[] { typeof(int), typeof(bool) });
         Hook(harmony, typeof(Network), "SetFavoriteCardBack", nameof(SelectLocalCardBack), new[] { typeof(int), typeof(bool) });
-        Hook(harmony, typeof(Network), "SetFavoriteHero", nameof(SelectLocalHero),
+        Hook(harmony, typeof(Network), "SetFavoriteHero", nameof(SetLocalHeroFavorite),
             new[] { typeof(TAG_CLASS), typeof(NetCache.CardDefinition), typeof(bool) });
     }
 
@@ -294,16 +294,15 @@ internal static partial class NativeUIProbe
         return false;
     }
 
-    private static bool SelectLocalHero(TAG_CLASS __0, NetCache.CardDefinition __1, bool __2)
+    private static bool SetLocalHeroFavorite(TAG_CLASS __0, NetCache.CardDefinition __1, bool __2)
     {
         if (!IsolatedLaunch) return true;
         bool saved = false;
         try {
             if (!active || !ready || Profile == null) throw new InvalidOperationException("Local cosmetics are not ready.");
             string heroClass = Heroes.SingleOrDefault(h => (int)LocalDecks.HeroClass(h) == (int)__0);
-            if (__1 == null || __1.Premium != TAG_PREMIUM.NORMAL && __1.Premium != TAG_PREMIUM.GOLDEN)
-                throw new InvalidOperationException("Only owned Normal or Golden hero versions can be selected.");
-            NativeUIProjection.SelectHeroVersion(Profile, heroClass, __1.Name, __2, (int)__1.Premium);
+            if (__1 == null) throw new InvalidOperationException("Hero version is missing.");
+            NativeUIProjection.SetHeroVersionFavorite(Profile, heroClass, __1.Name, __2, (int)__1.Premium);
             saved = true;
             RefreshCosmetics();
         } catch (Exception error) { CosmeticSelectionFailed(error, saved); }

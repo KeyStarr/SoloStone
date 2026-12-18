@@ -185,15 +185,17 @@ internal static class PluginSourcePins
         if (!shop.Contains("if (data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId) == favorite) return;", StringComparison.Ordinal))
             failures.Add("ToggleFavoriteHeroSkin must be idempotent without a commit (#188)");
         if (!projection.Contains("profile.ToggleFavoriteHeroSkin(heroClass, id, favorite);", StringComparison.Ordinal)
-            || projection.Contains("SetFavoriteHeroSkin(heroClass, favorite ? id : heroClass)", StringComparison.Ordinal))
+            || !cosmetics.Contains("typeof(Network), \"SetFavoriteHero\", nameof(SetLocalHeroFavorite)", StringComparison.Ordinal))
             failures.Add("the native hero star must toggle one portrait instead of replacing the class favourite (#188)");
         if (!cosmetics.Contains("foreach (string skin in Profile.FavoriteHeroes(hero))", StringComparison.Ordinal)
             || cosmetics.Contains("string skin = Profile.FavoriteHero(hero);", StringComparison.Ordinal))
             failures.Add("NetCacheFavoriteHeroes must project every favourite portrait per class (#188)");
         if (!state.Contains("values.Length == expected.Count", StringComparison.Ordinal)
+            || !state.Contains("var encounter = match.ActiveEncounter;", StringComparison.Ordinal)
+            || !state.Contains("encounter?.Coop == true ? encounter.PlayerHeroSkin ?? baseHero", StringComparison.Ordinal)
             || !state.Contains("profile.DeckHero(deckId, baseHero, new Random(NativeMatch.HeroSeed(match.Seed)))", StringComparison.Ordinal)
             || state.Contains("values.Length != 1", StringComparison.Ordinal))
-            failures.Add("the cosmetics audit must compare favourite lists and rebuild the match draw from the hero stream (#188)");
+            failures.Add("the cosmetics audit must compare favourite lists, use the co-op portrait and rebuild the ordinary match draw (#188)");
     }
 
     // Arena v0.2 (#293): LocalLadder and NativeRewardUI are client glue no suite here compiles, so pin their wiring. The

@@ -22,11 +22,9 @@ internal static class FavoriteHeroSkinsTests
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }), "both mage favourites kept in ledger order");
             check(profile.FavoriteHero("HERO_08") == "HERO_08a" && profile.FavoriteHeroSkins["HERO_08"] == "HERO_08a",
                 "primary favourite is the first favorited portrait");
-            // An explicit base-hero row is a choice; the fallback list spells the base hero exactly once either way.
+            // Clearing the last skin persists the base hero choice.
             profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01a", false);
-            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01" }), "unfavouriting the only favourite falls back to the base hero");
-            profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01", true);
-            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01" }), "explicit base-hero favourite matches the implicit fallback list");
+            check(profile.FavoriteHeroSkins["HERO_01"] == "HERO_01", "unfavouriting the only favourite stores the base hero");
             // Idempotent toggles never commit (the write probe would throw first).
             profile.CommitFailure = _ => throw new IOException("unexpected write");
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", true);
@@ -72,15 +70,12 @@ internal static class FavoriteHeroSkinsTests
             reject(() => profile.PromoteFavoriteHero("HERO_08", "HERO_08b"), "promote of a non-favourite rejected");
             profile.CommitFailure = null;
             // A class with zero ledger rows promotes the always-owned base hero by seeding its row.
+            profile.PromoteFavoriteHero("HERO_02", "HERO_02");
+            check(profile.FavoriteHeroSkins["HERO_02"] == "HERO_02", "promoting the base hero of a rowless class seeds its row");
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", false);
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08e", false);
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }), "cleared class falls back to the base hero");
-            profile.PromoteFavoriteHero("HERO_08", "HERO_08");
-            check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }), "promoting the base hero of a rowless class seeds its row");
-            // Pre-#188 saves hold a lone explicit base-hero row; starring a skin replaces it, so vanilla
-            // does not stay in the rotation unless the player explicitly stars vanilla too.
-            profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01", true);
-            check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01" }), "explicit lone base-hero row (pre-#188 save shape)");
+            // Starring a skin replaces the lone base-hero row, including the pre-#188 save shape.
             profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01a", true);
             check(profile.FavoriteHeroes("HERO_01").SequenceEqual(new[] { "HERO_01a" }), "starring a skin replaces the lone base-hero row");
             profile.ToggleFavoriteHeroSkin("HERO_01", "HERO_01a", false);

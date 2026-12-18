@@ -196,8 +196,9 @@ internal static class NativeCosmeticsState
                 bool backOk = CardBackMatches(profile, shown, back);
                 if (player.GetCardBackId() != back || !backOk) mismatches.Add("matchCardBack");
                 matchState["deckId"] = deckId;
-                // The match drew its hero from the class favourites with the hero seed's own stream (#188).
-                string expectedHero = baseHero == null ? null
+                var encounter = match.ActiveEncounter;
+                string expectedHero = encounter?.Coop == true ? encounter.PlayerHeroSkin ?? baseHero
+                    : baseHero == null ? null
                     : profile.DeckHero(deckId, baseHero, new Random(NativeMatch.HeroSeed(match.Seed)));
                 if (!HeroMatches(expectedHero, snapshotHero, hero.GetCardId(), actorHero)) mismatches.Add("matchHero");
             }

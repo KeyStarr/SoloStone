@@ -1056,22 +1056,26 @@ public sealed partial class LocalProfile
         next.FavoriteHeroSkins.Add(new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId }); Commit(next);
     }
     // #188: toggle one portrait of a class in or out of its favourite set, the hero twin of SetCardBackFavorite.
-    // Unfavouriting the last skin leaves no row and FavoriteHeroes falls back to the always-owned base hero.
+    // Unfavouriting the last skin records an explicit choice of the always-owned base hero.
     public void ToggleFavoriteHeroSkin(string heroClass, string heroCardId, bool favorite) {
         if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
         if (data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId) == favorite) return;
         var next = Snapshot();
+        var rows = next.FavoriteHeroSkins;
         if (favorite) {
-            var rows = next.FavoriteHeroSkins;
             var lone = rows.Find(f => f.Class == heroClass);
-            // A lone pre-#188 base-hero row yields to the newly starred skin: starring X must not leave vanilla
-            // in the rotation unless the player explicitly stars vanilla too.
+            // A lone base hero yields to the first starred skin.
             if (heroCardId != heroClass && lone != null && lone.HeroCardId == heroClass
                 && rows.Count(f => f.Class == heroClass) == 1) rows.Remove(lone);
             rows.Add(new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId });
         }
-        else next.FavoriteHeroSkins.RemoveAll(f => f.Class == heroClass && f.HeroCardId == heroCardId);
-        if (HeroesOf(next.FavoriteHeroSkins, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
+        else {
+            rows.RemoveAll(f => f.Class == heroClass && f.HeroCardId == heroCardId);
+            if (!rows.Any(f => f.Class == heroClass)) {
+                if (heroCardId == heroClass) return;
+                rows.Add(new LocalHeroFavorite { Class = heroClass, HeroCardId = heroClass });
+            }
+        }
         Commit(next);
     }
     // The native version picker equips the chosen version, so it also promotes that portrait to the class's
@@ -1083,7 +1087,6 @@ public sealed partial class LocalProfile
         if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
         var next = Snapshot();
         MoveFavoriteInSnapshot(next.FavoriteHeroSkins, heroClass, heroCardId);
-        if (HeroesOf(next.FavoriteHeroSkins, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
         Commit(next);
     }
     // Star the portrait and front it in the class's favourites in one ledger write: the version picker's
@@ -1093,12 +1096,10 @@ public sealed partial class LocalProfile
         if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
         var next = Snapshot();
         var rows = next.FavoriteHeroSkins;
-        rows.RemoveAll(f => f.Class == heroClass && f.HeroCardId == heroCardId);
         var lone = rows.Find(f => f.Class == heroClass);
         if (heroCardId != heroClass && lone != null && lone.HeroCardId == heroClass
             && rows.Count(f => f.Class == heroClass) == 1) rows.Remove(lone);
         MoveFavoriteInSnapshot(rows, heroClass, heroCardId);
-        if (HeroesOf(rows, heroClass).SequenceEqual(HeroesOf(data.FavoriteHeroSkins, heroClass), StringComparer.Ordinal)) return;
         Commit(next);
     }
     // Front the portrait in the class's favourites; the always-owned base hero of a class with no rows yet is
