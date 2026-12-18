@@ -935,9 +935,43 @@ static partial class Program
         Check(UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/saves",
             new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/saves rw,relatime - ext4 /dev/sda1 rw"}),
             "mountinfo parser unescapes spaces and detects bind mounts");
+        Check(UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/config",
+            new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/config/nested rw,relatime - ext4 /dev/sda1 rw"}),
+            "mountinfo parser detects nested descendant mounts");
         Check(!UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/other",
             new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/saves rw,relatime - ext4 /dev/sda1 rw"}),
             "mountinfo parser ignores non-matching paths");
+        Check(!UpdateEngine.IsMountedInInfo("/mnt/Solo Stone/config",
+            new[]{"42 29 8:1 /bind /mnt/Solo\\040Stone/config-extra rw,relatime - ext4 /dev/sda1 rw"}),
+            "mountinfo parser requires a directory boundary for descendant checks");
+        // Nested mount under config keeps mounted contents intact and leaves no pending restore.
+        string nestedMountFile=Path.Combine(crossConfig,"nested","mounted.cfg");
+        WriteRel(crossConfig,"nested/mounted.cfg","mounted data");
+        string withNestedHash=TreeHash(crossConfig);
+        cross.Host.IsMountPoint=path=>UpdateEngine.IsMountedInInfo(path.Replace('\\','/'),
+            new[]{"42 29 8:1 /bind "+Path.GetFullPath(Path.Combine(crossConfig,"nested")).Replace('\\','/').Replace(" ","\\040")+" rw,relatime - ext4 /dev/sda1 rw"});
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"mounted settings folder","nested mount under config refused before journaling");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && File.ReadAllText(nestedMountFile)=="mounted data" && TreeHash(crossConfig)==withNestedHash && TreeHash(cross.Saves)==crossSavesHash,
+            "nested mount refusal leaves no pending restore and preserves mounted contents");
+        // Regular files occupying saveRoot or config must be rejected before staging or journaling.
+        cross.Host.IsMountPoint=null;
+        FsOps.DeleteTree(crossConfig);
+        File.WriteAllText(crossConfig,"blocking config file");
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"file exists at the settings folder path","regular file at config path refused before staging");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && !Directory.Exists(cross.Saves+".solostone-restore")
+            && File.ReadAllText(crossConfig)=="blocking config file" && TreeHash(cross.Saves)==crossSavesHash,
+            "file-at-config refusal leaves no pending restore and preserves live data");
+        File.Delete(crossConfig); Directory.CreateDirectory(crossConfig); WriteRel(crossConfig,"player.cfg","live settings");
+        string restoredConfigHash=TreeHash(crossConfig);
+        FsOps.DeleteTree(cross.Saves);
+        File.WriteAllText(cross.Saves,"blocking saves file");
+        RejectsBecause(()=>cross.Engine().RestoreBackup(crossBackup.BackupId),"file exists at the saves folder path","regular file at saveRoot refused before staging");
+        Check(!cross.Engine().RestorePending && !File.Exists(cross.Saves+".solostone-restore.json")
+            && !Directory.Exists(cross.Saves+".solostone-restore")
+            && File.ReadAllText(cross.Saves)=="blocking saves file" && TreeHash(crossConfig)==restoredConfigHash,
+            "file-at-saves refusal leaves no pending restore and preserves live data");
         FsOps.DeleteTree(cross.Base);
         // No prior save tree, crash part-way through the stage: the partial stage is never promoted.
         var bare=NewFixture(temp); Check(Update(bare,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); bare.Engine().ReportHealth(HealthOutcome.Confirmed,null);

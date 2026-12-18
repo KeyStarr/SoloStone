@@ -522,15 +522,18 @@ namespace SoloStone
             try {
                 foreach(var drive in DriveInfo.GetDrives()) {
                     string mount=drive.RootDirectory.FullName.TrimEnd('/');
-                    if(mount.Length>0 && mount==full) return true;
+                    if(mount.Length>0 && (mount==full || mount.StartsWith(full+"/",StringComparison.Ordinal))) return true;
                 }
             } catch(IOException) { } catch(UnauthorizedAccessException) { }
             return false;
         }
         internal static bool IsMountedInInfo(string full,IEnumerable<string> lines) {
+            string prefix=full+"/";
             foreach(string line in lines) {
                 string[] fields=line.Split(' ');
-                if(fields.Length>4 && UnescapeMountPath(fields[4]).TrimEnd('/')==full) return true;
+                if(fields.Length<=4) continue;
+                string mount=UnescapeMountPath(fields[4]).TrimEnd('/');
+                if(mount==full || mount.StartsWith(prefix,StringComparison.Ordinal)) return true;
             }
             return false;
         }
@@ -1384,6 +1387,10 @@ namespace SoloStone
             string aside=RestoreAside(journal);
             Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage);
             Safety.NoLinks(backups.Folder);
+            if(File.Exists(saveRoot))
+                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the saves folder path. Nothing was changed.");
+            if(File.Exists(config))
+                throw new InvalidOperationException("SoloStone cannot restore because a file exists at the settings folder path. Nothing was changed.");
             if(journal.HadSaves && IsMountPoint(saveRoot))
                 throw new InvalidOperationException("SoloStone cannot restore over a mounted saves folder. Nothing was changed.");
             if(journal.HadConfig && IsMountPoint(config))
