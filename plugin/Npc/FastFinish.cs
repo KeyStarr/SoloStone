@@ -94,8 +94,22 @@ public static class FastFinish
         // 1. Visible lethal: the legal face swings together reach the opponent's health + armour.
         var faceSwings = attacks.Where(a => a.Target == face).ToArray();
         long faceDamage = faceSwings.GroupBy(a => a.Source).Sum(g => (long)Attacker(g.First()).Attack * AttacksLeft(Attacker(g.First())));
-        if (faceSwings.Length > 0 && faceDamage >= (long)facts.Opponent.Hero.Health + facts.Opponent.Hero.Armor)
-            return faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source).First();
+        long enemyLife = (long)facts.Opponent.Hero.Health + facts.Opponent.Hero.Armor;
+        if (faceSwings.Length > 0 && faceDamage >= enemyLife) {
+            BotAction progress = null;
+            foreach (var hit in faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
+                try {
+                    var next = state.Apply(hit);
+                    var after = next.Facts;
+                    if (after.Own.Hero.Health <= 0) continue;
+                    if (after.Opponent.Hero.Health <= 0) return hit;
+                    if (progress == null && !next.HasPendingChoice && (long)after.Opponent.Hero.Health + after.Opponent.Hero.Armor < enemyLife)
+                        progress = hit;
+                }
+                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+            }
+            if (progress != null) return progress;
+        }
 
         // 2. Favourable trades, highest-value victim first; survivors before even trades, cheapest attacker first.
         var trade = attacks.Where(a => a.Target != face && Favourable(Attacker(a), enemy[a.Target])

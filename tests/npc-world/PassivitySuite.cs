@@ -15,10 +15,11 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 1926 is a reduced live search cap (see RoundTwoSuite.Profile).
 internal static class PassivitySuite
 {
-    internal static Game Fixture(int mana, params string[] hand)
+    internal static Game Fixture(int mana, params string[] hand) => Fixture(mana, CardClass.MAGE, hand);
+    private static Game Fixture(int mana, CardClass opponent, params string[] hand)
     {
         var cards = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
-        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.MAGE,
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = opponent,
             Player1Deck = cards, Player2Deck = cards.ToList(), StartPlayer = 1, Shuffle = false, SkipMulligan = true,
             History = true, Logging = false, RandomSeed = 7 });
         game.StartGame();
@@ -145,9 +146,11 @@ internal static class PassivitySuite
 
         parent.ValueBeforeReply = 10;
         hit.ValueBeforeReply = 11;
-        hit.Survival = 0;
         Program.Require(TurnPlannerJob.SelectBest(candidates) == hit,
-            "a viable free hit with a stronger settled value beats its parent despite an asymmetric lethal reply");
+            "a free hit with a stronger settled value and equal survival beats its parent");
+        hit.Survival = 0;
+        Program.Require(TurnPlannerJob.SelectBest(candidates) == parent, "a survival drop without a witness keeps the parent");
+        hit.Survival = null;
         hit.UnverifiedWin = true;
         Program.Require(TurnPlannerJob.SelectBest(candidates) == parent, "an unverified hit must keep its parent in contention");
         hit.UnverifiedWin = false;
@@ -174,11 +177,98 @@ internal static class PassivitySuite
         Console.WriteLine("PASS #596 final comparison: early finish, asymmetric reply, unverified and excluded hits");
     }
 
+    private static void MortalStrikeThreshold()
+    {
+        const string mortalStrike = "EX1_408";
+        var game = Fixture(0, CardClass.WARRIOR);
+        game.Player1.Hero.Health = 5;
+        game.Player2.Hero.Health = 13;
+        game.Player2.BaseMana = 3;
+        var attacker = RoundTwoSuite.Body(game, true, 1, 2);
+        var view = View(game);
+        var face = view.Actions.Single(a => a.Source == attacker.Id && a.Target == game.Player2.Hero.Id);
+        Program.Require(view.Apply(face).Facts.Opponent.Hero.Health == 12, "face hit reaches Mortal Strike threshold");
+        var profile = NpcCatalog.All[0].WithBudget(new Budget(10000, 10000, 0, 1, 2, 40));
+        var previous = NpcWorldHooks.ClassicPopulation;
+        NpcWorldHooks.ClassicPopulation = () => new[] { new PopulationDeck("mortal-strike", CardClass.WARRIOR, new[] { mortalStrike }) };
+        try {
+            var job = TurnPlanner.Job(view, profile, Plan(), 71);
+            TurnLine hit = null, pass = null;
+            job.ObserveLeaf = (line, phase) => {
+                if (phase != "reply") return;
+                if (line.Actions.Count == 0) pass = line;
+                if (line.Actions.Count == 1 && line.Actions[0].Equals(face)) hit = line;
+            };
+            while (!job.IsDone) job.StepNode();
+            Program.Require(pass != null && pass.Survival == null && hit?.FreeFaceParent == pass && hit.Survival == 0
+                && hit.SettledValue > pass.SettledValue && !hit.HasUntestedLoss, "Mortal Strike kills only after the statically better hit");
+            Program.Require(hit.LethalWitnesses.Count > 0 && hit.LethalWitnesses.All(w => w.Sample.Cards.Contains(mortalStrike)
+                && w.Line.Single().Target == game.Player1.Hero.Id), "Mortal Strike lethal has a sampled face-damage witness");
+            Program.Require(job.Result.Line.Single().Type == PlayerTaskType.END_TURN, "pass survives Mortal Strike at 13 HP");
+        } finally { NpcWorldHooks.ClassicPopulation = previous; }
+        Console.WriteLine("PASS free face hit respects Mortal Strike threshold");
+    }
+
+    private static void ArenaFreeFaceExtension()
+    {
+        const string raider = "CS2_168";
+        var game = Fixture(1, raider);
+        var attacker = RoundTwoSuite.Body(game, true, 1, 2);
+        var view = View(game);
+        var play = view.OrderedActions.First(a => a.Type == PlayerTaskType.PLAY_CARD);
+        var arena = new ArenaPlay(ArenaStyle.Control, new[] { raider });
+        var profile = NpcCatalog.All[0].WithBudget(new Budget(10000, 10000, 0, 1, 2, 40)).WithArenaPlay(arena);
+        var job = TurnPlanner.Job(view, profile, Plan(), 71, firstAction: play);
+        TurnLine parent = null, hit = null;
+        job.ObserveLeaf = (line, phase) => {
+            if (phase != "reply") return;
+            // Same style bonus for both lines. Force a reply-value gap while keeping their settled values.
+            if (line.Actions.Count == 1) { parent = line; line.Value = 10; }
+            else if (line.Actions.Count == 2 && line.Actions[1].Source == attacker.Id) { hit = line; line.Value = 9; }
+        };
+        bool traced = false;
+        var previous = TurnSearchTrace.Finalists;
+        TurnSearchTrace.Finalists = (original, candidates, picked, comparable, facts) => {
+            Program.Require(comparable && ArenaPlay.Eligible(parent) && ArenaPlay.Eligible(hit)
+                && candidates.Contains(hit) && hit.FreeFaceParent == parent && hit.SettledValue > parent.SettledValue,
+                "Arena compares an eligible play and its statically better face extension");
+            Program.Require(original.Value - picked.Value >= 0 && original == parent && picked == parent,
+                "Arena trace measures score loss before the free face extension");
+            traced = true;
+        };
+        try { while (!job.IsDone) job.StepNode(); }
+        finally { TurnSearchTrace.Finalists = previous; }
+        Program.Require(traced && job.Result.Line.Any(a => a.Type == PlayerTaskType.MINION_ATTACK && a.Source == attacker.Id),
+            "Arena final line keeps the free face hit");
+        Console.WriteLine("PASS Arena trace precedes free face extension");
+    }
+
+    private static void FastFinishSuicidalLethal()
+    {
+        var game = Fixture(4, "EX1_591");
+        Program.Require(game.Process(PlayCardTask.Any(game.Player1, game.Player1.HandZone.Single())), "play Auchenai Soulpriest");
+        game.Player1.Hero.Health = 2;
+        game.Player2.Hero.Health = 5;
+        var lifesteal = RoundTwoSuite.Body(game, true, 3, 3);
+        lifesteal[GameTag.LIFESTEAL] = 1;
+        var vanilla = RoundTwoSuite.Body(game, true, 2, 2);
+        var view = View(game);
+        var lethalToSelf = view.Actions.Single(a => a.Source == lifesteal.Id && a.Target == game.Player2.Hero.Id);
+        Program.Require(view.Apply(lethalToSelf).Facts.Own.Hero.Health <= 0, "converted Lifesteal kills the two-health hero");
+        var safe = view.Actions.Single(a => a.Source == vanilla.Id && a.Target == game.Player2.Hero.Id);
+        var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+        Program.Require(safe.Equals(fallback) && kind == FastFinish.Attack, "aggregate lethal starts with the safe two-attack minion");
+        Console.WriteLine("PASS FastFinish skips suicidal aggregate lethal swing");
+    }
+
     internal static void Run()
     {
         FreeFaceAttacks();
         RiskyFaceAttacks();
         FreeFaceCandidates();
+        MortalStrikeThreshold();
+        ArenaFreeFaceExtension();
+        FastFinishSuicidalLethal();
         RoundThreeSuite.Run();
         RoundTwo();
         var plan = Plan(); var skills = SkillCatalog.Parse(Program.Data("skills-v1.json"));

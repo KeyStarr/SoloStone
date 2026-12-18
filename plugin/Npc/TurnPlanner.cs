@@ -116,6 +116,8 @@ internal sealed class TurnLine
     internal double Value, Preference;
     internal double PublicAttackMargin, PublicAttackDamage;
     internal double? Survival;
+    internal IReadOnlyList<ReplyLethalWitness> LethalWitnesses;
+    internal bool HasUntestedLoss;
     internal double Resistance;
     internal long FaceDamage;
     internal int UnusedResources;
@@ -823,6 +825,7 @@ public sealed class TurnPlannerJob : INodeJob
             if (reply.IsDone) {
                 var line = leaves[index++]; line.ValueBeforeReply = line.Value;
                 line.Value = reply.Value; line.Survival = reply.Survival;
+                line.LethalWitnesses = reply.LethalWitnesses; line.HasUntestedLoss = reply.HasUntestedLoss;
                 if (line.Survival.HasValue && GoldenAblation.SoftVeto) {
                     // Probability-weighted loss instead of a lexicographic veto of every risky line.
                     line.Value = reply.Value - (1 - line.Survival.Value) * 400; line.Survival = null;
@@ -943,23 +946,46 @@ public sealed class TurnPlannerJob : INodeJob
     }
     private static bool ImprovesWithFreeFaceHit(TurnLine hit) =>
         !hit.UnverifiedWin && hit.FreeFaceParent != null && !hit.FreeFaceParent.UnverifiedWin
-        && hit.SettledValue > hit.FreeFaceParent.SettledValue;
+        && hit.SettledValue > hit.FreeFaceParent.SettledValue && CanOverrideSurvival(hit.FreeFaceParent, hit);
 
-    internal static TurnLine SelectBest(IReadOnlyList<TurnLine> candidates)
+    private static bool CanOverrideSurvival(TurnLine parent, TurnLine hit)
     {
-        var best = TurnLine.Rank(candidates).FirstOrDefault();
-        // #596: bounded replies can find an enemy lethal only after a free hit. Prefer a
-        // statically better hit over its winning parent, without promoting an unrelated line.
-        // A hit excluded from the final comparison cannot change that comparison.
-        var extensions = candidates.Where(ImprovesWithFreeFaceHit).ToLookup(n => n.FreeFaceParent);
-        while (best != null && extensions.Contains(best)) best = TurnLine.Rank(extensions[best]).First();
+        if ((hit.Survival ?? 1) >= (parent.Survival ?? 1)) return true;
+        if (hit.HasUntestedLoss || hit.LethalWitnesses == null || hit.LethalWitnesses.Count == 0) return false;
+        // #596: bounded search can miss the same lethal against the parent. Replay each witness there.
+        try {
+            var ended = parent.State?.ForReplyEndTurn();
+            if (ended == null) return false;
+            foreach (var witness in hit.LethalWitnesses) {
+                var reply = ReplyModel.SampleRoots(ended, witness.Sample, witness.Seed, witness.KeepDeckOrder).Actual;
+                var verification = LethalJob.Verify(reply, witness.Line, ReplyModel.VerificationAllowance(witness.Line.Count),
+                    measureReplies: true);
+                while (!verification.IsDone) verification.StepNode();
+                if (verification.VerifiedReplyWinShare != 1 || verification.UntestedReplyShare > 0) return false;
+            }
+            return true;
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
+    }
+
+    internal static TurnLine SelectBest(IReadOnlyList<TurnLine> candidates) =>
+        ExtendWithFreeFaceHit(TurnLine.Rank(candidates).FirstOrDefault(), candidates);
+
+    private static TurnLine ExtendWithFreeFaceHit(TurnLine best, IReadOnlyList<TurnLine> candidates)
+    {
+        while (best != null) {
+            var extension = TurnLine.Rank(candidates.Where(n => n.FreeFaceParent == best))
+                .FirstOrDefault(ImprovesWithFreeFaceHit);
+            if (extension == null) break;
+            best = extension;
+        }
         return best;
     }
 
     private void Finish(bool stopped = false)
     {
         var candidates = Candidates().ToList();
-        var best = SelectBest(candidates);
+        var best = TurnLine.Rank(candidates).FirstOrDefault();
         bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
         var original = best;
         bool comparable = (profile.Arena != null || TurnSearchTrace.Finalists != null) &&
@@ -968,6 +994,7 @@ public sealed class TurnPlannerJob : INodeJob
         if (comparable && profile.Arena != null)
             best = profile.Arena.Pick(best, candidates, root.Facts);
         if (best != null) TurnSearchTrace.Finalists?.Invoke(original, candidates, best, comparable, root.Facts);
+        best = ExtendWithFreeFaceHit(best, candidates);
         if (best == null) {
             var action = root.OrderedActions.FirstOrDefault();
             Result.Line = action == null ? new BotAction[0] : new[] { action };
