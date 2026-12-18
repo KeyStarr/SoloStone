@@ -259,10 +259,11 @@ static class Program
     }
     static void SaveBackupRestore(string temp) {
         var r = Fixture(Path.Combine(temp, "save-backup-restore"));
+        string bundle = BundleDir(Path.Combine(temp, "save-backup-bundle"), "0.6.0", "bundle", 23);
         string saves = Path.Combine(r.Root, "saves");
         string profile = Path.Combine(saves, "profile.xml");
         string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
-        var backend = new MacLauncherBackend(r.Root) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        var backend = new MacLauncherBackend(r.Root, bundle) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
         void WriteSave(int version) {
             Put(saves, "profile.xml", "<LocalProfileData><Version>" + (13 + version) + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);

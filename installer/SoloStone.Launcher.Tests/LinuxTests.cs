@@ -112,6 +112,8 @@ static partial class Program
             Check(wrongFile.Code==1 && wrongFile.Error.Contains("--file is only valid with restore-saves"),"Linux --file requires restore-saves");
             // Uninstall removed the installation record and the copy's marker; the portable commands need both again.
             Json.Save(Path.Combine(prefix.Root,"install.json"),record);
+            Directory.CreateDirectory(Path.Combine(prefix.Root,"app"));
+            Json.Save(Path.Combine(prefix.Root,"app","release.json"),new ReleaseInfo { Schema=1, Version="0.7.0", SaveSchema=23, SourceRevision="test" });
             WriteRel(client,InstallRecord.Marker,record.InstallId);
             int internalBackups=backups.List().Length;
             string portableZip=Path.Combine(temp,"portable-linux.zip");

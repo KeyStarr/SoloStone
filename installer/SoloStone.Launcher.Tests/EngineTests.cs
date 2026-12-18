@@ -1226,16 +1226,25 @@ static partial class Program
             "a bare profile restores saves and leaves BepInEx/config untouched");
         Check(TreeHash(Path.Combine(Directory.GetDirectories(new Backups(g.Root).Folder,"replaced-*").Single(),"saves"))==gSavesBefore,
             "the xml restore moves the old saves aside");
-        // Sandbox bare profile without sibling profile-options.xml is rejected; with sibling options it restores both.
+        // Sandbox bare profile without sibling profile-options.xml is rejected; with sibling options it restores into a
+        // catalogued slot so ProfileCatalog.OptionsForProfile reads the options instead of returning defaults.
         string sandboxDir=Path.Combine(g.Base,"sandbox-xml"); Directory.CreateDirectory(sandboxDir);
         string sandboxXml=Path.Combine(sandboxDir,"profile.xml");
-        string sandboxBody="<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><Purchases><LocalPurchaseReceipt><RequestId>sandbox-deck-mage</RequestId></LocalPurchaseReceipt></Purchases></LocalProfileData>";
+        string sandboxBody="<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><Purchases><LocalPurchaseReceipt><RequestId>sandbox:all-decks:mage</RequestId></LocalPurchaseReceipt></Purchases></LocalProfileData>";
         File.WriteAllText(sandboxXml,sandboxBody);
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"sandbox options","standalone sandbox xml without profile-options.xml is refused");
-        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><AllDecks>true</AllDecks></ProfileOptions>");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllDecks>true</AllDecks></ProfileOptions>");
         g.Engine().RestoreSavesFromFile(sandboxXml);
-        Check(File.ReadAllText(Path.Combine(g.Saves,"profile-options.xml")).Contains("<AllDecks>true</AllDecks>"),
-            "bare xml restore preserves sibling profile-options.xml when present");
+        string activeSlot=ProfileCatalog.ResolveActiveProfile(Path.Combine(g.Saves,"profile.xml"));
+        Check(activeSlot!=Path.Combine(g.Saves,"profile.xml") && File.Exists(activeSlot)
+            && ProfileCatalog.OptionsForProfile(Path.Combine(g.Saves,"profile.xml"),activeSlot).AllDecks,
+            "bare xml restore with sibling profile-options.xml creates a catalogued slot whose options ProfileCatalog reads");
+        // Missing release metadata fails closed instead of bypassing upper schema checks.
+        string noReleaseXml=Path.Combine(g.Base,"no-release.xml"); File.WriteAllText(noReleaseXml,ProfileXml(15));
+        string releaseJson=Path.Combine(g.App,"release.json"), savedRelease=File.ReadAllText(releaseJson);
+        File.Delete(releaseJson);
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(noReleaseXml),"could not verify","missing release.json fails closed for portable restore");
+        File.WriteAllText(releaseJson,savedRelease);
         // Unsupported save versions (<13 or >installed release SaveSchema) are rejected on both .xml and .zip.
         string oldXml=Path.Combine(g.Base,"old-v10.xml"); File.WriteAllText(oldXml,ProfileXml(10));
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(oldXml),"older unsupported","schema < 13 xml is refused");

@@ -240,7 +240,7 @@ namespace SoloStone
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
             if(HasContent(node.SelectSingleNode("SandboxPortraitGrants"))
-                || node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox-deck-",StringComparison.Ordinal)))
+                || node.SelectNodes("Purchases/*/RequestId").Cast<XmlNode>().Any(n=>(n.InnerText??"").StartsWith("sandbox:all-decks:",StringComparison.Ordinal)))
                 scan.HasSandboxData=true;
             string pack=node.SelectSingleNode("PackRevealPending")?.InnerText;
             if(pack!="false" && pack!="true") { bad("unknown pack state"); return; }
@@ -512,7 +512,8 @@ namespace SoloStone
     public sealed class UpdateEngine
     {
         public const long MaxUnpacked=2L*1024*1024*1024; public const int MaxEntries=5000;
-        const int MaxManifestBytes=4*1024*1024;
+        const int MaxManifestBytes=1024*1024;
+        const int MaxJournalBytes=2*1024*1024;
         const int MinSupportedSaveVersion=13;
         internal int? MaxSaveSchema { get; set; }
         readonly string root; readonly IUpdateHost host; readonly Action<string> progress;
@@ -1423,6 +1424,8 @@ namespace SoloStone
                     if(!Safety.Same(Hashes.FileHash(target),hash)) throw new InvalidOperationException("Your settings could not be set aside. Nothing was changed.");
                 }
             }
+            if(JsonBytes.ToBytes(journal).Length>MaxJournalBytes)
+                throw new InvalidOperationException("The restore journal is larger than SoloStone allows. Nothing was changed.");
             Atomic.Save(RestoreJournalPath,journal);
             Point("restore:verified");
             CompleteRestore(record,journal);
@@ -1565,13 +1568,31 @@ namespace SoloStone
                 bool hasOptions=File.Exists(siblingOptions);
                 if(staged.HasSandboxData && !hasOptions)
                     throw new InvalidOperationException("This profile uses sandbox options and requires a complete SoloStone backup (.zip) or its sibling profile-options.xml. Nothing was changed.");
-                journal.Files=new Dictionary<string,string> { { "saves/profile.xml",Hashes.FileHash(stagedProfile) } };
                 if(hasOptions) {
                     if(new FileInfo(siblingOptions).Length>MaxManifestBytes)
                         throw new InvalidOperationException("The profile options file is larger than SoloStone allows. Nothing was changed.");
-                    string stagedOptions=Path.Combine(RestoreStage,"profile-options.xml");
-                    File.Copy(siblingOptions,stagedOptions,true);
-                    journal.Files["saves/profile-options.xml"]=Hashes.FileHash(stagedOptions);
+                    // ProfileCatalog only reads profile-options.xml for catalogued slots (root profile.xml gets default
+                    // options), so a paired profile+options restore stages a clean single-slot catalog.
+                    string slotId=Guid.NewGuid().ToString("N");
+                    string slotDir=Path.Combine(RestoreStage,"profiles",slotId);
+                    Directory.CreateDirectory(slotDir);
+                    string slotProfile=Path.Combine(slotDir,"profile.xml"), slotOptions=Path.Combine(slotDir,"profile-options.xml");
+                    File.Move(stagedProfile,slotProfile);
+                    File.Copy(siblingOptions,slotOptions,true);
+                    string catalogPath=Path.Combine(RestoreStage,"profiles.xml");
+                    string utc=DateTime.UtcNow.ToString("o",System.Globalization.CultureInfo.InvariantCulture);
+                    File.WriteAllText(catalogPath,
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?><ProfileCatalogData><Version>1</Version><SelectedId>"+slotId
+                        +"</SelectedId><Slots><ProfileSlot><Id>"+slotId+"</Id><Name>Restored</Name><CreatedUtc>"+utc
+                        +"</CreatedUtc></ProfileSlot></Slots></ProfileCatalogData>",new System.Text.UTF8Encoding(false));
+                    journal.Files=new Dictionary<string,string> {
+                        { "saves/profiles.xml",Hashes.FileHash(catalogPath) },
+                        { "saves/profiles/"+slotId+"/profile.xml",Hashes.FileHash(slotProfile) },
+                        { "saves/profiles/"+slotId+"/profile-options.xml",Hashes.FileHash(slotOptions) }
+                    };
+                }
+                else {
+                    journal.Files=new Dictionary<string,string> { { "saves/profile.xml",Hashes.FileHash(stagedProfile) } };
                 }
             }
             CommitRestore(record,journal,aside,oldConfig,configStage);
@@ -1584,7 +1605,9 @@ namespace SoloStone
             if(staged.MinVersion<MinSupportedSaveVersion)
                 throw new InvalidOperationException("That save is from an older unsupported SoloStone version (schema "+staged.MinVersion+"). Nothing was changed.");
             int maxSupported=MaxSaveSchema??ReleaseInfo.TryRead(App)?.SaveSchema??0;
-            if(maxSupported>0 && staged.MaxVersion>maxSupported)
+            if(maxSupported<=0)
+                throw new InvalidOperationException("SoloStone could not verify which save version this installation supports. Nothing was changed.");
+            if(staged.MaxVersion>maxSupported)
                 throw new InvalidOperationException("That save is from a newer SoloStone version (schema "+staged.MaxVersion+") than this installation supports (schema "+maxSupported+"). Update SoloStone first. Nothing was changed.");
         }
         // Read-only pass over a portable backup: strict entry names, the caps, and the manifest with its hashes.

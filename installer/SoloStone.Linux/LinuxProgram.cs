@@ -112,7 +112,7 @@ Options:
             }
             Directory.CreateDirectory(root);
             using(Lease.Open(root,command=="play"?"SoloStone is already running.":null)) {
-                var engine=new UpdateEngine(root,updateHost(prefix),progress);
+                var engine=new UpdateEngine(root,updateHost(prefix),progress) { MaxSaveSchema=ReleaseInfo.TryRead(bundle)?.SaveSchema };
                 if(command=="status") {
                     var report=StatusReport.Build(root,engine,TestedClient.Compiled(),UpdateConfig.Compiled(),new NoBindingManifest(),LinuxHost.IdleFailures(prefix));
                     progress(json?report.ToJson():(report.Installed?"Installed: "+report.ReleaseVersion+". Client: "+report.ClientVersion+". "+report.Verdict?.Message:"Not installed. "+report.InstallProblem));
