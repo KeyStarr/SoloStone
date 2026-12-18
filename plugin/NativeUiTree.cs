@@ -116,6 +116,7 @@ internal static class NativeUiTree
         foreach (var control in NativeOptionsPanels.Controls) Name(control.Key, control.Value);
         Name(NativeStarterDecks.OptionsButton, NativeStarterText.OptionsId);
         Name(NativeCashInRank.OptionsButton, NativeCashInRank.OptionsId);
+        Name(NativeCashInRank.ChestButton, NativeCashInRank.ChestId);
         Name(NativeOptionsPace.OptionsButton, NativeOptionsPaceText.Id);
         Name(NativeOptionsDifficulty.OptionsButton, NativeOptionsDifficulty.Id);
         Name(NativeTurnTimerOption.Checkbox, NativeTurnTimerOption.Id);

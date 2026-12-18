@@ -555,6 +555,7 @@ internal sealed partial class NativeTestControl
                         view.State["language"] = NativeLanguageOption.State();
                         view.State["optionsPanels"] = NativeOptionsPanels.State();
                         view.State["deckGuide"] = NativeDeckPickerGuide.State();
+                        view.State["cashInChest"] = NativeCashInRank.ChestState();
                         view.State["deckGuideCards"] = NativeGuideCards.State();
                         view.State["deckRecord"] = NativeDeckRecord.State();
                         view.State["deckImport"] = DeckImportState();

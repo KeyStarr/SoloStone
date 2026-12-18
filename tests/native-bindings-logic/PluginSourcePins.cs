@@ -141,6 +141,7 @@ internal static class PluginSourcePins
         ArenaV02Pins(root, failures);
         FeatsDrawerPins(root, failures);
         FavoriteHeroPins(root, failures);
+        CashInChestPins(root, failures);
         string trackerSource = File.ReadAllText(Path.Combine(root, "plugin/NativeMatchTracker.cs"));
         if (!trackerSource.Contains("TrackerSizing.Size(defaultWidth, widthShare, TrackerSizing.MinWidthShare)")
             || !trackerSource.Contains("TrackerSizing.Size(defaultHeight, heightShare, TrackerSizing.MinHeightShare)")
@@ -429,6 +430,47 @@ internal static class PluginSourcePins
         if (!settle.Contains("profile.ResolveBonusFight(", StringComparison.Ordinal))
             failures.Add("Monster Hunt: TrySettleFight must settle bonus challenges via ResolveBonusFight");
     }
+    // Cash in & Reset (#615): the chest popup plank is a kit-fitted clone inside the Ranked Rewards List popup, hooked
+    // fail-closed onto RankedPlayDisplay, and the bindings manifest must cover every member the hooks touch.
+    private static void CashInChestPins(string root, List<string> failures)
+    {
+        string cashIn = File.ReadAllText(Path.Combine(root, "plugin/NativeCashInRank.cs"));
+        string manifest = File.ReadAllText(Path.Combine(root, "plugin/client-bindings.txt"));
+        foreach (string row in new[] {
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tOnRankedRewardListPopupWidgetReady",
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tUpdateRankedRewardList",
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tHideRankedRewardsList",
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tDestroyRankedRewardsList",
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedRewardListWidget",
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_currentVisualsFormatType" })
+            if (!manifest.Contains(row, StringComparison.Ordinal))
+                failures.Add("client-bindings.txt is missing a RankedPlayDisplay chest row: " + row);
+        foreach (string required in new[] {
+                "nameof(AfterRewardListReady)))", "nameof(AfterRewardListUpdated)))",
+                "nameof(BeforeRewardListHidden)),", "nameof(AfterRewardListHidden)))", "nameof(BeforeRewardListDestroyed)))",
+                "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
+                "FaceCamera(chestButton, camera)", "SetLayer(clone.gameObject, popup.gameObject.layer)",
+                "MoveOnScreen(chestButton.transform" })
+            if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
+        // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
+        // checked (fail closed) before the click listener is wired; the root is never x-scaled.
+        int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);
+        int slicedAt = cashIn.IndexOf("chest plank is not 3-sliced", StringComparison.Ordinal);
+        int listenAt = cashIn.IndexOf("AddEventListener(UIEventType.RELEASE", fitAt, StringComparison.Ordinal);
+        if (fitAt < 0 || slicedAt < 0 || listenAt < 0 || fitAt > slicedAt || slicedAt > listenAt)
+            failures.Add("cash-in chest plank must FitOrThrow, check fit.Sliced, and only then wire its click listener");
+        if (System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"chestButton\.transform\.localScale\s*="))
+            failures.Add("cash-in chest plank must never scale its root (the caps would stretch)");
+        // The chest click closes the popup before confirming, and the confirm commits only from a menu scene.
+        int hideAt = cashIn.IndexOf("HideRewardsList?.Invoke(display, null);", StringComparison.Ordinal);
+        int confirmAt = cashIn.IndexOf("Confirm(format);", StringComparison.Ordinal);
+        if (hideAt < 0 || confirmAt < 0 || hideAt > confirmAt)
+            failures.Add("the chest click must hide the Ranked Rewards List before opening the confirm");
+        if (!cashIn.Contains("void Confirm(string format = null)", StringComparison.Ordinal)
+            || !cashIn.Contains("ModeAllowed(SceneMgr.Mode mode) => mode == SceneMgr.Mode.HUB || mode == SceneMgr.Mode.TOURNAMENT"))
+            failures.Add("the cash-in confirm must take an explicit format and commit only from HUB or TOURNAMENT");
+    }
+
     // Deck-code import (#140): the clipboard import is served, never granting and never touching the server or the format.
     private static void DeckImportPins(string root, List<string> failures)
     {
