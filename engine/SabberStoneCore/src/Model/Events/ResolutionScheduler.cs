@@ -204,8 +204,9 @@ namespace SabberStoneCore.Model.Events
             bool repeat = false;
             if (step is DiscoverThenContinueTask discover)
                 selected = discover.Resolve(game.ControllerById(frame.ControllerId), frame.SourceId,
-                    choice, selected, out repeat);
-            if (boundDiscover) Actions.DiscoverRealRules.Completed(choice.Controller, game.IdEntityDic[selected]);
+                    choice, selected, boundDiscover, out repeat);
+            // Let Shatter use the available hand slots before the Discover Quest grants its reward.
+            if (boundDiscover) Actions.AutoPlayRules.AdvanceDiscoverQuest(choice.Controller);
             if (step is DiscoverEntitiesWithDarkGiftThenContinueTask)
             {
                 var chosen = game.IdEntityDic[selected];

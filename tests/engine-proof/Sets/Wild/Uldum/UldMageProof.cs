@@ -1,4 +1,5 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -11,6 +12,7 @@ internal static class UldMageProof
 
     internal static void Run()
     {
+        TransformSilence();
         UldumProof.Case("ULD_216", (g, p, id) =>
         {
             var replay = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
@@ -32,6 +34,12 @@ internal static class UldMageProof
             Expect(mage.BoardZone.Any(m => m.Card.Id == "CS2_182")
                 && mage.DeckZone.Count(x => x.Card.Id == "ULD_286t" && PayloadRules.Entries(x, 1).Any()) == 3,
                 "Pilgrim casts a Shadow copy and leaves the originals intact");
+            var cast = stateful.HistoryFacts.Query.Casts().Single(f => f.CasterKind == HistoryCastKind.Effect
+                && f.Outcome == HistoryCastOutcome.Started);
+            var shadowCopy = stateful.IdEntityDic[cast.EntityId];
+            var deckShadow = mage.DeckZone.First(x => x.Card.Id == "ULD_286t");
+            Expect(shadowCopy[GameTag.TAG_SCRIPT_DATA_NUM_1] == deckShadow[GameTag.TAG_SCRIPT_DATA_NUM_1],
+                "Pilgrim's Shadow copy keeps its frozen public name");
             var quest = (Spell)Play(g, p, "TLC_460");
             var original = Entity.FromCard(p, Cards.FromId("CS2_025"));
             p.DeckZone.Add(original);
@@ -39,6 +47,18 @@ internal static class UldMageProof
             if (p.Choice != null) CoreCostProof.Answer(g, p.Choice.Choices.First());
             Expect(quest.QuestProgress == 1 && g.HistoryFacts.Query.Discoveries().Count() == 1, "Pilgrim discovers once");
             Expect(original.Zone == p.DeckZone && enemy.Damage == 1, $"copy original={original.Zone?.Type} damage={enemy.Damage}");
+        });
+        UldumProof.Case("ULD_236", (g, p, id) =>
+        {
+            var deck = p.DeckZone.ToArray();
+            Expect(deck.Length > 0 && deck.All(card => card is Minion), "minion-only fixture");
+            Play(g, p, id);
+            Expect(p.Choice == null && p.DeckZone.SequenceEqual(deck), "Pilgrim leaves minion-only deck intact");
+            while (!p.DeckZone.IsEmpty) p.SetasideZone.Add(p.DeckZone.Draw());
+            Play(g, p, id);
+            Expect(p.Choice == null && p.DeckZone.IsEmpty && p.Hero.Damage == 0
+                && p.BoardZone.Count == 2 && !g.HistoryFacts.Query.Discoveries().Any(),
+                "Pilgrim resolves on empty deck without drawing or Discovering");
         });
         UldumProof.Case("ULD_238", (g, p, id) =>
         {
@@ -89,5 +109,28 @@ internal static class UldMageProof
             Play(g, p, id);
             Expect(p.HandZone.Single().Cost == 0, "free Secret");
         });
+    }
+
+    private static void TransformSilence()
+    {
+        foreach (bool legacy in new[] { true, false })
+        {
+            var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
+            var game = new Game(new GameConfig {
+                RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = true,
+                Player1Deck = deck.ToList(), Player2Deck = deck.ToList(),
+                Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                FormatType = FormatType.FT_WILD, PoolFormat = GenerationFormat.Wild, LegacyPoolReplay = legacy
+            });
+            game.StartGame();
+            var p = game.Player1;
+            foreach (var (spell, form) in new[] { ("CS2_022", "CS2_tk1"), ("CORE_EX1_246", "hexfrog") })
+            {
+                var target = Summon(p.Opponent, "CS2_182");
+                target.Silence();
+                Play(game, p, spell, target);
+                Expect(target.Card.Id == form && target.IsSilenced == legacy, spell + " preserves Silence only in schema 2");
+            }
+        }
     }
 }

@@ -154,10 +154,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 							game.OneTurnEffects.Add((copy.Id, effect));
 					}
 
+                    var enrage = minion.OngoingEffect as EnrageEffect;
 					if (minion.AppliedEnchantments != null)
 						foreach (Enchantment e in minion.AppliedEnchantments)
 						{
-                            if (DormantRules.IsHelper(e)) continue;
+                            if (DormantRules.IsHelper(e) || enrage?.OwnsAttachment(e) == true) continue;
 							Enchantment instance = Enchantment.CopyAttachment(controller, copy, copy, e);
 							if (e[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0)
 							{
@@ -185,7 +186,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                         && !CostRules.HasManaNumbers(minion) && CostRules.CopyableScalar(minion) is int scaledCost)
                         copy.SetCostValue(scaledCost, persistent: false);
 
-					if (minion.OngoingEffect is EnrageEffect enrage && enrage.HasRealizedSelfBonus)
+					if (enrage?.HasRealizedSelfBonus == true)
 						foreach (var effect in enrage.EnchantmentCard.Power.Enchant.Effects)
 							effect.RemoveFrom(copy);
 

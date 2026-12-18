@@ -82,6 +82,50 @@ internal static class UldNeutralSpecialProof
             CoreCostProof.Answer(g, p.Choice.Choices.First());
             Expect(p.HandZone.Single().Cost == 3, "discount after Discover");
         });
+        UldumProof.Case("ULD_309", (g, p, id) =>
+        {
+            Play(g, p, id);
+            Play(g, p, "TLC_483");
+            var quest = (Spell)Play(g, p, "TLC_460");
+            QuestRules.Advance(quest, quest.QuestTotalProgress - 1);
+            while (p.HandZone.Count < 8) Add(p, "CS2_182"); // Also keeps the Shatter halves apart.
+            foreach (string source in new[] { "TIME_701", "TIME_432" })
+            {
+                var game = g.CloneExact(history: true);
+                var owner = game.Player1;
+                var circle = DiscoverRealProof.Deck(owner, "CATA_134").Single();
+                Play(game, owner, source);
+                Expect(owner.HandZone.Count == 8, "eight cards before the Discover answer");
+                CoreCostProof.Answer(game, owner.Choice.Choices.Single());
+                var halves = owner.HandZone.Where(card => card.Card.Id is "CATA_134t" or "CATA_134t2").ToArray();
+                Expect(halves.Length == 2 && halves.All(half => half.Cost == half.Card.Cost - 2),
+                    source + " applies both Discover discounts before Shatter");
+                Expect(owner.PendingQuestRewards.Single().CardId == "TLC_460t" && owner.HandZone.IsFull,
+                    source + " finishes the Discover Quest with its reward waiting for a slot");
+                if (owner.Choice != null) CoreCostProof.Answer(game, owner.Choice.Choices.First());
+                Expect(source == "TIME_701" ? circle[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME
+                    : circle.Zone == owner.DeckZone && circle.Cost == circle.Card.Cost,
+                    source + " retires only the delivered Shatter parent");
+            }
+        });
+        UldumProof.Case("ULD_309", (g, p, id) =>
+        {
+            Play(g, p, id);
+            var location = DiscoverRealProof.Deck(p, "JAIL_877").Single();
+            Play(g, p, "CORE_DS1_184");
+            CoreCostProof.Answer(g, p.Choice.Choices.Single());
+            Expect(location.Zone == p.HandZone && location.Cost == location.Card.Cost - 1,
+                "Tracking discounts the Location before drawing it");
+
+            var original = DiscoverRealProof.Deck(p.Opponent, "JAIL_877").Single();
+            Add(p, "EX1_284");
+            Play(g, p, "CFM_605");
+            int offer = p.Choice.Choices.Single();
+            CoreCostProof.Answer(g, offer);
+            var copy = g.IdEntityDic[offer];
+            Expect(copy.Zone == p.HandZone && copy.Cost == original.Card.Cost - 1 && original.Cost == original.Card.Cost,
+                "Drakonid Operative discounts the Location offer on setaside");
+        });
         UldumProof.Case("ULD_705", (g, p, id) =>
         {
             Play(g, p, id);

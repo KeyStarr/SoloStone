@@ -414,6 +414,9 @@ namespace SabberStoneCore.Actions
             }
             if (Entries(copy).Length != 0 || copy.AppliedEnchantments?.Any(e => Entries(e).Length != 0) == true)
                 copy.Card.UpdateHistoryDisplays(copy);
+            // The Shadow names a public definition entity separate from its private snapshot.
+            if (source.Card.Id == Shadow)
+                copy[GameTag.TAG_SCRIPT_DATA_NUM_1] = source[GameTag.TAG_SCRIPT_DATA_NUM_1];
             // Retain present hand script state; existing mechanic-specific reset rules run afterward.
             if (source.Zone?.Type == Zone.HAND && handCopy)
                 foreach (var tag in new[] { GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2, GameTag.TAG_SCRIPT_DATA_NUM_6 })

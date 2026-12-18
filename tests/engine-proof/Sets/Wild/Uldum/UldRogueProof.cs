@@ -50,6 +50,31 @@ internal static class UldRogueProof
             g.DeathProcessingAndAuraUpdate();
             Expect(p.BoardZone.Count(m => m.Card.Id == "CS2_182") == 3 && p.HandZone.Count >= 1, "draw summons");
         });
+        UldumProof.Case("ULD_286", (g, p, id) =>
+        {
+            End(g);
+            Play(g, p.Opponent, "ULD_168");
+            var lackey = Summon(p.Opponent, "DAL_614");
+            End(g);
+            Expect(lackey.AttackDamage == 4 && lackey.BaseHealth == 4, "enemy Tekahn aura active");
+            DiscoverRealProof.Deck(p);
+            Play(g, p, id, lackey);
+            var original = p.DeckZone.First();
+            Play(g, p, "TIME_432");
+            CoreCostProof.Answer(g, p.Choice.Choices.Single());
+            CoreCostProof.Answer(g, p.Choice.Choices.Single());
+            var copy = p.HandZone.Single(card => card.Card.Id == "ULD_286t");
+            int display = copy[GameTag.TAG_SCRIPT_DATA_NUM_1];
+            var stored = PayloadRules.Entries(copy, 1).Single();
+            Expect(display == original[GameTag.TAG_SCRIPT_DATA_NUM_1] && g.IdEntityDic[display].Card == lackey.Card
+                && stored.Id != display && !PayloadRules.SharedWith(stored, p.PlayerId)
+                && !PayloadRules.SharedWith(stored, p.Opponent.PlayerId),
+                "Shadow copy in hand names the public definition and keeps its payload private");
+            PlayEntity(g, p, copy);
+            var summoned = p.BoardZone.Single();
+            Expect(summoned.Card == lackey.Card && summoned.AttackDamage == 1 && summoned.Health == 1,
+                "Shadow summons a living Lackey outside the enemy Tekahn aura");
+        });
         UldumProof.Case("ULD_288", (g, p, id) =>
         {
             var egg = (Minion)Add(p, "ULD_174");

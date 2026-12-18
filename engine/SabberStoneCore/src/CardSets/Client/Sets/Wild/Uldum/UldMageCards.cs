@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 new DiscoverThenContinueTask(DiscoverEntitySource.DeckSpells, DiscoverEntityAction.CopyToCast),
                 new CustomTask((g, c, s, t, stack) =>
                 {
-                    var choice = stack.Playables.FirstOrDefault();
+                    var choice = stack.Playables?.FirstOrDefault();
                     if (choice != null) AutoPlayRules.Play(choice, s);
                 })) });
             register(53778, "ULD_238", card =>

@@ -83,6 +83,11 @@ namespace SabberStoneCore.Actions
         internal static void Completed(Controller c, IPlayable chosen)
         {
             AutoPlayRules.AdvanceDiscoverQuest(c);
+            NotifyCompletionListeners(c, chosen);
+        }
+
+        private static void NotifyCompletionListeners(Controller c, IPlayable chosen)
+        {
             if (chosen[BoundEntity] != 0) chosen = c.Game.IdEntityDic[chosen[BoundEntity]];
             foreach (var listener in c.BoardZone.Interactable.Where(m => CompletionListeners.Contains(m.Card)
                 && !m.IsSilenced && !m.IsDormant).OrderBy(m => m.OrderOfPlay).ToArray())
@@ -315,7 +320,7 @@ namespace SabberStoneCore.Actions
         }
 
         internal static int Resolve(Controller chooser, IEntity source, Choice choice, int selected,
-            DiscoverEntitySource origin, DiscoverEntityAction action, RejectedOfferAction rejected, string discount)
+            DiscoverEntitySource origin, DiscoverEntityAction action, RejectedOfferAction rejected, string discount, bool completedDiscover)
         {
             var game = chooser.Game;
             if (origin == DiscoverEntitySource.EnemyHandGuess) return selected;
@@ -331,11 +336,16 @@ namespace SabberStoneCore.Actions
                 Generic.Draw(chooser, real);
                 if (discount != null && real.Zone == chooser.HandZone)
                     Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, real);
+                if (completedDiscover) NotifyCompletionListeners(chooser, delivered);
             }
             else if (action == DiscoverEntityAction.PutOnTop) deck.PutOnTop(real);
             else if (action == DiscoverEntityAction.CopyToHand)
             {
-                delivered = Generic.Copy(chooser, source, real, Zone.HAND);
+                using (chooser.HandZone.DeferCardStateEntry())
+                {
+                    delivered = Generic.Copy(chooser, source, real, Zone.HAND);
+                    if (completedDiscover) NotifyCompletionListeners(chooser, delivered);
+                }
                 if (delivered.Zone == chooser.HandZone && CopyListeners.TryGetValue(source.Card, out var onCopy))
                     onCopy(chooser, source, real, delivered);
             }
@@ -352,6 +362,8 @@ namespace SabberStoneCore.Actions
                     if (!DrawReplacementRules.DestroyOffboard(other)) other.Controller.GraveyardZone.Add(deck.Remove(other));
                 }
             RetainMap(source, choice, selected, delivered);
+            if (completedDiscover && action != DiscoverEntityAction.Draw && action != DiscoverEntityAction.CopyToHand)
+                NotifyCompletionListeners(chooser, delivered);
             return delivered.Id;
         }
     }

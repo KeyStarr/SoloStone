@@ -75,10 +75,12 @@ internal static class UldWarriorProof
             g.DeathProcessingAndAuraUpdate();
             Play(g, p, id, berserker);
             var copy = p.BoardZone.Single(m => m.Card.Id == "ULD_185" && m != berserker);
-            Expect(copy.Health == 1 && copy.AttackDamage == 3, "single Enrage bonus");
+            Expect(g.History && copy.Health == 1 && copy.AttackDamage == 3
+                && copy.AppliedEnchantments.Count(e => e.Card.Id == "ULD_185e") == 1, "single Enrage bonus and attachment");
             copy.Damage = 0;
             g.DeathProcessingAndAuraUpdate();
-            Expect(copy.AttackDamage == 1, "healing removes Enrage");
+            Expect(copy.AttackDamage == 1 && (copy.AppliedEnchantments?.Count(e => e.Card.Id == "ULD_185e") ?? 0) == 0,
+                "healing removes Enrage and its history attachment");
         });
     }
 }

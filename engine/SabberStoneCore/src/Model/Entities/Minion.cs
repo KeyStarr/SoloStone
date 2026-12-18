@@ -409,18 +409,26 @@ namespace SabberStoneCore.Model.Entities
 			return new Minion(in controller, this);
 		}
 
-        internal void ClearNativeKeywords()
+        internal void ClearNativeKeywords(bool clearTransformOverrides = true)
         {
             foreach (var tag in new[] { GameTag.DIVINE_SHIELD, GameTag.TAUNT, GameTag.STEALTH,
                 GameTag.CHARGE, GameTag.WINDFURY, GameTag.POISONOUS, GameTag.LIFESTEAL,
-                GameTag.RUSH, GameTag.REBORN, GameTag.HAS_BEEN_REBORN, GameTag.SILENCED,
-                GameTag.DEATHRATTLE, GameTag.CANT_BE_TARGETED_BY_SPELLS })
+                GameTag.RUSH, GameTag.REBORN })
+                Clear(tag);
+            if (clearTransformOverrides)
+            {
+                Clear(GameTag.HAS_BEEN_REBORN);
+                if (!Game.LegacyPoolReplay) Clear(GameTag.SILENCED);
+                Clear(GameTag.DEATHRATTLE);
+            }
+            Clear(GameTag.CANT_BE_TARGETED_BY_SPELLS);
+
+            void Clear(GameTag tag)
             {
                 int before = this[tag];
                 if (_data.Remove(tag) && _history && this[tag] != before)
                     Game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.TagChange(Id, tag, this[tag]));
             }
-
         }
 
 		/// <summary>The pending death comes from damage alone and Health is above 0 again: the death check spares it.</summary>

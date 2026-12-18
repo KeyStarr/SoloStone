@@ -83,7 +83,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 card.Implemented = true;
                 card.ExcludeFromLegacyRandomPools = true;
                 DiscoverRealRules.RegisterCompletionListener(card);
-                card.Power = new Power { PowerTask = new AddEnchantmentTask("ULD_309e", EntityType.TARGET) };
+                var discount = new AddEnchantmentTask("ULD_309e", EntityType.TARGET);
+                card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
+                {
+                    if (t is BoardObject location) CostRules.AddModifier(location, EffectOperator.SUB, 1);
+                    else discount.Process(g, c, s, t, stack);
+                }) };
             });
             Add(53344, "ULD_309e", new Power { Enchant = new Enchant(Effects.ReduceCost(1)) });
             Add(54291, "ULD_705", new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
