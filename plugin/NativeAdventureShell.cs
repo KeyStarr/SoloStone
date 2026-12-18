@@ -27,8 +27,8 @@ internal static class NativeAdventureShell
     private static readonly List<DefLoader.DisposableCardDef> pinnedFallbackDefs = new List<DefLoader.DisposableCardDef>();
     private static readonly HashSet<string> failedFallbacks = new HashSet<string>(StringComparer.Ordinal);
 
-    private static FieldInfo fieldIsRunActive, fieldPlayerHeroData, fieldHeroHealth;
-    private static MethodInfo methodShouldShowRunCompleted, methodSetUpHeroPortrait, methodSetHeroPower, methodSetUpDeckList;
+    private static FieldInfo fieldIsRunActive, fieldPlayerHeroData, fieldHeroHealth, fieldBossKillCounter, fieldNotCompleteHeader;
+    private static MethodInfo methodShouldShowRunCompleted, methodSetUpHeroPortrait, methodSetHeroPower, methodSetUpDeckList, methodSetUpBossKillCounter;
 
     internal static void Install(Harmony harmony, ManualLogSource logger)
     {
@@ -52,6 +52,9 @@ internal static class NativeAdventureShell
             methodSetUpHeroPortrait = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpHeroPortrait");
             methodSetHeroPower = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetHeroPower");
             methodSetUpDeckList = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckList");
+            methodSetUpBossKillCounter = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpBossKillCounter", new[] { typeof(int) });
+            fieldBossKillCounter = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_bossKillCounter");
+            fieldNotCompleteHeader = AccessTools.Field(typeof(DungeonCrawlBossKillCounter), "m_runNotCompleteBossWinsHeader");
             if (initSave != null)
             {
                 harmony.Patch(initSave, postfix: new HarmonyMethod(typeof(NativeAdventureShell), nameof(AfterDungeonCrawlInitSaveData)));
@@ -260,34 +263,70 @@ internal static class NativeAdventureShell
             if (config == null) return;
             RunDefinition def = RunCatalog.ForAdventure((int)config.GetSelectedAdventure());
             if (def == null || !def.Client.SkipHeroSelect || def.Classes.Count != 1 || def.Classes[0].Hero == null) return;
-            if ((bool)fieldIsRunActive.GetValue(__instance)) return;
-            if (methodShouldShowRunCompleted != null && (bool)methodShouldShowRunCompleted.Invoke(__instance, null)) return;
-
             RunClassStart start = def.Classes[0];
             int heroDbId = GameUtils.TranslateCardIdToDbId(start.Hero);
             if (heroDbId <= 0) return;
 
-            object heroData = fieldPlayerHeroData.GetValue(__instance);
-            AccessTools.Method(heroData.GetType(), "UpdateHeroDataFromHeroCardDbId")?.Invoke(heroData, new object[] { heroDbId });
-
-            int startHealth = def.Rounds[0].PlayerHealth > 0 ? def.Rounds[0].PlayerHealth : def.BaseHealth;
-            fieldHeroHealth?.SetValue(__instance, (long)startHealth);
-
-            methodSetUpHeroPortrait?.Invoke(__instance, new[] { heroData });
-            string powerId = GameUtils.GetHeroPowerCardIdFromHero(start.Hero);
-            if (!string.IsNullOrEmpty(powerId)) methodSetHeroPower?.Invoke(__instance, new object[] { powerId });
-
-            if (methodSetUpDeckList != null)
+            bool isActive = (bool)fieldIsRunActive.GetValue(__instance);
+            if (!isActive && !(methodShouldShowRunCompleted != null && (bool)methodShouldShowRunCompleted.Invoke(__instance, null)))
             {
-                var cardDbIds = start.Deck.Concat(start.StartingPassives ?? Array.Empty<string>())
-                    .Select(id => (long)GameUtils.TranslateCardIdToDbId(id))
-                    .Where(id => id > 0)
-                    .ToList();
-                var deckList = CardWithPremiumStatus.ConvertList(cardDbIds);
-                methodSetUpDeckList.Invoke(__instance, new object[] { deckList, false, false, null, null, null, null });
+                object heroData = fieldPlayerHeroData.GetValue(__instance);
+                AccessTools.Method(heroData.GetType(), "UpdateHeroDataFromHeroCardDbId")?.Invoke(heroData, new object[] { heroDbId });
+
+                int startHealth = def.Rounds[0].PlayerHealth > 0 ? def.Rounds[0].PlayerHealth : def.BaseHealth;
+                fieldHeroHealth?.SetValue(__instance, (long)startHealth);
+
+                methodSetUpHeroPortrait?.Invoke(__instance, new[] { heroData });
+                string powerId = GameUtils.GetHeroPowerCardIdFromHero(start.Hero);
+                if (!string.IsNullOrEmpty(powerId)) methodSetHeroPower?.Invoke(__instance, new object[] { powerId });
+
+                if (methodSetUpDeckList != null)
+                {
+                    var cardDbIds = start.Deck.Concat(start.StartingPassives ?? Array.Empty<string>())
+                        .Select(id => (long)GameUtils.TranslateCardIdToDbId(id))
+                        .Where(id => id > 0)
+                        .ToList();
+                    var deckList = CardWithPremiumStatus.ConvertList(cardDbIds);
+                    methodSetUpDeckList.Invoke(__instance, new object[] { deckList, false, false, null, null, null, null });
+                }
             }
+            methodSetUpBossKillCounter?.Invoke(__instance, new object[] { heroDbId });
+            RefreshFixedHeroKillCounter(__instance, def, start);
         }
         catch (Exception error) { log?.LogWarning("RUNMODE shell fixed-hero idle tray setup failed: " + error.Message); }
+    }
+
+    private static void RefreshFixedHeroKillCounter(AdventureDungeonCrawlDisplay display, RunDefinition def, RunClassStart start)
+    {
+        if (fieldBossKillCounter == null) return;
+        object counter = fieldBossKillCounter.GetValue(display);
+        if (counter == null) return;
+
+        // With DUNGEON_CRAWL_SAVE_HERO_USING_HERO_DB_ID enabled (so the portrait stays Elise instead of default Druid),
+        // SetUpBossKillCounter queries guest-hero subkeys that solo brawls do not define; project the class win subkeys instead.
+        if (RunSaveData.ClassWinSubkeys.TryGetValue(start.Class, out int[] keys))
+        {
+            GameSaveDataManager gsd = GameSaveDataManager.Get();
+            long bossWins = 0, runWins = 0;
+            if (gsd != null)
+            {
+                gsd.GetSubkeyValue((GameSaveKeyId)def.Client.ServerKey, (GameSaveKeySubkeyId)keys[0], out bossWins);
+                gsd.GetSubkeyValue((GameSaveKeyId)def.Client.ServerKey, (GameSaveKeySubkeyId)keys[1], out runWins);
+            }
+            Type ct = counter.GetType();
+            AccessTools.Method(ct, "SetBossWins", new[] { typeof(long) })?.Invoke(counter, new object[] { bossWins });
+            AccessTools.Method(ct, "SetRunWins", new[] { typeof(long) })?.Invoke(counter, new object[] { runWins });
+            AccessTools.Method(ct, "UpdateLayout")?.Invoke(counter, null);
+        }
+
+        if (fieldNotCompleteHeader == null) return;
+        object header = fieldNotCompleteHeader.GetValue(counter);
+        if (header == null) return;
+        string heroName = DefLoader.Get()?.GetEntityDef(start.Hero)?.GetName();
+        if (string.IsNullOrEmpty(heroName)) return;
+        int space = heroName.IndexOf(' ');
+        string shortName = space > 0 ? heroName.Substring(0, space) : heroName;
+        AccessTools.PropertySetter(header.GetType(), "Text")?.Invoke(header, new object[] { "Bosses Defeated\nas " + shortName });
     }
 
     // Runtime portrait fallback when an event boss card's portrait asset ref did not resolve in the installed client
