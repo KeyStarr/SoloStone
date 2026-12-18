@@ -241,6 +241,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }
         }
 
+        private static int CountBits(int mask)
+        {
+            int count = 0;
+            for (uint m = (uint)mask; m != 0; m &= m - 1) count++;
+            return count;
+        }
+
         // Transfer Student's Scholomance board version: a random Dual-Class card goes to the hand.
         // The printed class mask must have exactly 2 bits: Gadgetzan tri-class cards are out and
         // modern dual-class cards (which need the mask, not MultiClassGroup) are in.
@@ -248,7 +255,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         {
             if (c.HandZone.IsFull) return;
             var pool = Cards.RandomPool(g, PoolDestination.Hand, s, c).All
-                .Where(x => System.Numerics.BitOperations.PopCount((uint)OfflineCardPools.PrintedClassMask(x)) == 2)
+                .Where(x => CountBits(OfflineCardPools.PrintedClassMask(x)) == 2)
                 .ToArray();
             if (pool.Length == 0) return;
             var pick = pool[g.Random.Next(pool.Length)];
