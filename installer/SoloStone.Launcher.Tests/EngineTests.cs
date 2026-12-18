@@ -40,6 +40,14 @@ static partial class Program
         string PayloadHash() { var lines=Directory.GetFiles(Client,"*",SearchOption.AllDirectories).Where(p=>!p.Contains("Hearthstone_Data")).OrderBy(p=>p,StringComparer.Ordinal).Select(p=>p.Substring(Client.Length)+"="+Hashes.FileHash(p)); return string.Join(",",lines); }
     }
     static string ProfileXml(int version,string pending="",string reward="",string pack="false") => "<LocalProfileData><Version>"+version+"</Version><Pending>"+pending+"</Pending><PendingRewardPresentationId>"+reward+"</PendingRewardPresentationId><PackRevealPending>"+pack+"</PackRevealPending></LocalProfileData>";
+    // A valid profile-options.xml (the same the plugin writes for a default save) and a valid profiles.xml cataloguing
+    // the given slot ids, so fixtures represent a real multi-slot SoloStone install.
+    static string OptionsXml() => "<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId></ProfileOptions>";
+    static string CatalogXml(params string[] ids) {
+        var slots=new System.Text.StringBuilder();
+        for(int i=0;i<ids.Length;i++) slots.Append("<ProfileSlot><Id>"+ids[i]+"</Id><Name>Save "+(i+1)+"</Name><CreatedUtc>2026-01-0"+(i%9+1)+"T00:00:00.0000000Z</CreatedUtc></ProfileSlot>");
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?><ProfileCatalogData><Version>1</Version><SelectedId>"+ids[0]+"</SelectedId><Slots>"+slots+"</Slots></ProfileCatalogData>";
+    }
     static void WriteRel(string folder,string relative,string text) { string file=Path.Combine(folder,relative.Replace('/',Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file,text); }
     static readonly string[] CorePayload={"winhttp.dll","doorstop_config.ini","client.config","BepInEx/unstripped_corlib/mscorlib.dll","BepInEx/core/BepInEx.dll","BepInEx/core/BepInEx.Preloader.dll","BepInEx/core/0Harmony.dll","BepInEx/plugins/SoloStone.Plugin.dll","BepInEx/plugins/SabberStoneCore.dll"};
     // Writes a launcher folder: exe, libraries, release.json, payload.json and payload\.
@@ -99,7 +107,10 @@ static partial class Program
         File.WriteAllText(Path.Combine(f.App,".solostone-app"),f.Record.InstallId);
         Json.Save(Path.Combine(f.Root,"install.json"),f.Record);
         Directory.CreateDirectory(f.Saves); File.WriteAllText(Path.Combine(f.Saves,"profile.xml"),profile??ProfileXml(15));
-        WriteRel(f.Saves,"profiles/"+Guid.NewGuid().ToString("N")+"/profile.xml",ProfileXml(14));
+        string slotId=Guid.NewGuid().ToString("N");
+        WriteRel(f.Saves,"profiles/"+slotId+"/profile.xml",ProfileXml(14));
+        WriteRel(f.Saves,"profiles/"+slotId+"/profile-options.xml",OptionsXml());
+        WriteRel(f.Saves,"profiles.xml",CatalogXml("legacy",slotId));
         return f;
     }
     static LatestRelease BuildRelease(Fixture f,string version,int saveSchema=15,Action<string> tamper=null) {
@@ -476,7 +487,7 @@ static partial class Program
         var backups=new Backups(f.Root);
         string config=Path.Combine(f.Client,"BepInEx","config");
         string first=backups.Create(f.Saves,config,"1.0.0");
-        Check(TreeHash(f.Saves)==saves && Directory.GetFiles(f.Saves).Length==1,"backup never writes inside the save tree");
+        Check(TreeHash(f.Saves)==saves && Directory.GetFiles(f.Saves).Length==2,"backup never writes inside the save tree");
         var manifest=backups.Verified(first);
         Check(manifest.SaveSchema==15 && manifest.From=="1.0.0" && manifest.Files.Keys.Count(k=>k.StartsWith("saves/"))==2 && manifest.Files.ContainsKey("config/player.cfg"),"backup holds saves, config and a hash manifest");
         Check(File.ReadAllText(Path.Combine(backups.PathOf(first),"saves","profile.xml"))==ProfileXml(15),"backup copied the save");
@@ -1073,7 +1084,7 @@ static partial class Program
 
         // #313: the launcher's on-demand backup. Same format as the update path's, verified before success is
         // reported, and the save tree is only ever read.
-        var manual=NewFixture(temp);
+        var manual=NewFixture(temp,saveSchema:17);
         string manualLive=TreeHash(manual.Saves), manualCode=manual.Code;
         var manualEngine=manual.Engine();
         Check(manualEngine.ListSaveBackups().Length==0,"an empty listing has no restore choices");
@@ -1143,8 +1154,9 @@ static partial class Program
         var noSaves=NewFixture(temp); FsOps.DeleteTree(noSaves.Saves);
         Refuses(()=>noSaves.Engine().BackupSaves(noSaves.Record),"no saves");
         Check(!Directory.Exists(new Backups(noSaves.Root).Folder),"no backup folder appears without saves");
+        string sidecarSlot=Guid.NewGuid().ToString("N");
         foreach(string[] sidecars in new[]{
-            new[]{"profiles.xml.lock"}, new[]{"profiles.xml","profile.xml.tmp","profiles/slot/profile-options.xml","profiles/.deleted/old/profile.xml"}
+            new[]{"profiles.xml.lock"}, new[]{"profiles.xml","profile.xml.tmp","profiles/"+sidecarSlot+"/profile-options.xml","profiles/.deleted/old/profile.xml"}
         }) {
             var sidecarOnly=NewFixture(temp);
             FsOps.DeleteTree(sidecarOnly.Saves);
@@ -1154,7 +1166,9 @@ static partial class Program
             RejectsBecause(()=>sidecarEngine.BackupSaves(sidecarOnly.Record),"no saves to back up","manual backup requires a live profile");
             Check(sidecarBackups.List().Length==0,"refusing sidecars creates no backup");
             string sidecarId=sidecarBackups.Create(sidecarOnly.Saves,null,"1.0.0");
-            WriteRel(sidecarOnly.Saves,"profiles/slot/profile.xml",ProfileXml(16));
+            WriteRel(sidecarOnly.Saves,"profiles/"+sidecarSlot+"/profile.xml",ProfileXml(15));
+            WriteRel(sidecarOnly.Saves,"profiles/"+sidecarSlot+"/profile-options.xml",OptionsXml());
+            WriteRel(sidecarOnly.Saves,"profiles.xml",CatalogXml(sidecarSlot));
             string current=TreeHash(sidecarOnly.Saves);
             Check(sidecarEngine.ListSaveBackups().Length==0,"manual listing hides backups with only sidecars");
             RejectsBecause(()=>sidecarEngine.RestoreBackup(),"no verified backup","implicit restore skips sidecars");
@@ -1290,17 +1304,19 @@ static partial class Program
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(oldXml),"older unsupported","schema < 13 xml is refused");
         string newXml=Path.Combine(g.Base,"new-v99.xml"); File.WriteAllText(newXml,ProfileXml(99));
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(newXml),"newer SoloStone version","schema > release SaveSchema xml is refused");
-        // Corrupt live save is refused by BackupSavesToFile without overwriting an existing good zip.
+        // Corrupt live save is refused by BackupSavesToFile without overwriting an existing good zip. The live tree
+        // here is the catalogued slot the legend restore left, so touch its profile, not an uncatalogued root one.
         string keepZip=Path.Combine(g.Base,"existing.zip");
-        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),ProfileXml(15));
+        string gSlotProfile=ProfileCatalog.ResolveActiveProfile(Path.Combine(g.Saves,"profile.xml"));
+        File.WriteAllText(gSlotProfile,ProfileXml(15));
         g.Engine().BackupSavesToFile(g.Record,keepZip);
         string keepZipHash=Hashes.FileHash(keepZip);
-        File.WriteAllText(Path.Combine(g.Saves,"profile.xml"),"corrupt xml");
+        File.WriteAllText(gSlotProfile,"corrupt xml");
         RejectsBecause(()=>g.Engine().BackupSavesToFile(g.Record,keepZip),"cannot be read","corrupt live save is refused by BackupSavesToFile");
         Check(Hashes.FileHash(keepZip)==keepZipHash,"refused portable backup preserves existing destination zip");
         // And RestoreSavesFromFile can still restore over a corrupt live save!
         g.Engine().RestoreSavesFromFile(keepZip);
-        Check(File.ReadAllText(Path.Combine(g.Saves,"profile.xml"))==ProfileXml(15),"portable zip restores cleanly over a corrupt live save");
+        Check(File.ReadAllText(gSlotProfile)==ProfileXml(15),"portable zip restores cleanly over a corrupt live save");
         FsOps.DeleteTree(g.Base);
         // Rejections, every one before anything live moves.
         var r=NewFixture(temp);
@@ -1375,6 +1391,119 @@ static partial class Program
         RejectsBecause(()=>Options.Parse(new[]{"restore-backup","--file","a.zip","--rollback"}),"not both","--file and --rollback are exclusive");
         RejectsBecause(()=>Options.Parse(new[]{"rollback","--file","a.zip"}),"--file requires restore-backup","--file requires restore-backup");
         RejectsBecause(()=>Options.Parse(new[]{"backup-saves","--out","x.zip","--dry-run"}),"require the firewall command","backup-saves keeps the other options' gates");
+        // ---- Astra review of PR #610: strict catalog schema, live-slot coverage, backup gates, options
+        // strictness, listing/restore gates and structural profile scalars. ----
+        var s=NewFixture(temp);
+        string sCatalog=Path.Combine(s.Saves,"profiles.xml");
+        string goodCatalog=File.ReadAllText(sCatalog);
+        string sSlot=Directory.GetDirectories(Path.Combine(s.Saves,"profiles")).Select(Path.GetFileName).Single();
+        string sZip=Path.Combine(s.Base,"probe.zip");
+        s.Engine().BackupSavesToFile(s.Record,sZip); // The fixture catalog is itself valid.
+        string SlotXml(string id,string name="Save",string created="2026-01-01T00:00:00.0000000Z")
+            => "<ProfileSlot><Id>"+id+"</Id><Name>"+name+"</Name><CreatedUtc>"+created+"</CreatedUtc></ProfileSlot>";
+        string CatalogWith(string inner,string selected="legacy",string rootOpen="<ProfileCatalogData>")
+            => "<?xml version=\"1.0\" encoding=\"utf-8\"?>"+rootOpen+"<Version>1</Version>"
+                +(selected==null?"":"<SelectedId>"+selected+"</SelectedId>")+"<Slots>"+inner+"</Slots></ProfileCatalogData>";
+        void RefuseCatalog(string xml,string why,string label) {
+            File.WriteAllText(sCatalog,xml);
+            RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),why,label);
+            File.WriteAllText(sCatalog,goodCatalog);
+        }
+        // Catalog names: blank, surrounding whitespace, control/'<'/'>' characters, and case-insensitive duplicates.
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:" ")+SlotXml(sSlot)),"invalid save slot","a blank slot name is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:" Save ")+SlotXml(sSlot)),"invalid save slot","a padded slot name is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:"a&#9;b")+SlotXml(sSlot)),"invalid save slot","a control character in a name is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:"a&lt;b")+SlotXml(sSlot)),"invalid save slot","a '<' in a name is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:"same")+SlotXml(sSlot,name:"SAME")),"invalid save slot","a case-insensitive duplicate name is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",created:"not-a-date")+SlotXml(sSlot)),"invalid save slot","a malformed CreatedUtc is refused");
+        RefuseCatalog(CatalogWith(string.Join("",Enumerable.Range(0,21).Select(i=>SlotXml(i.ToString("x32"))))),"no usable list of save slots","more than 20 slots are refused");
+        // Structure: unknown elements, attributes, nodes and duplicates; a nested leaf; version and selection rules.
+        RefuseCatalog(goodCatalog.Replace("</ProfileCatalogData>","<Bogus/></ProfileCatalogData>"),"unknown element (Bogus)","an unknown root element is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy"),selected:"legacy").Replace("<ProfileCatalogData>","<ProfileCatalogData who=\"1\">"),"unknown attribute","an unknown root attribute is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy")).Replace("</ProfileCatalogData>","<!-- note --></ProfileCatalogData>"),"unknown node","a comment node is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy")).Replace("<Version>1</Version>","<Version>1</Version><Version>1</Version>"),"unknown element (Version)","a duplicate Version is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy")).Replace("<Version>1</Version>","<Version>2</Version>"),"unsupported version","version 2 is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy")).Replace("<Slots>","<Slots><Other/>"),"unknown slot entry","a non-slot entry inside Slots is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy")).Replace("<CreatedUtc>2026-01-01T00:00:00.0000000Z</CreatedUtc>","<CreatedUtc><Deep/></CreatedUtc>"),"invalid CreatedUtc","a nested leaf element is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy"),selected:"zz"),"selects an unknown save slot","an unknown SelectedId is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy"),selected:""),"selects an unknown save slot","an empty SelectedId is refused");
+        RefuseCatalog(CatalogWith(SlotXml("legacy",name:"Save 1")+SlotXml("legacy",name:"Save 2"),selected:"legacy"),"invalid save slot","a slot id listed twice is refused");
+        File.WriteAllText(sCatalog,new string(' ',70000));
+        RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),"larger than SoloStone allows","a catalog over 64 KiB is refused");
+        File.WriteAllText(sCatalog,goodCatalog);
+        // xsi:nil SelectedId (a cleared selection) is valid.
+        File.WriteAllText(sCatalog,CatalogWith(SlotXml("legacy",name:"Save 1")+SlotXml(sSlot,name:"Save 2"),selected:null,
+                rootOpen:"<ProfileCatalogData xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">")
+            .Replace("<Version>1</Version>","<Version>1</Version><SelectedId xsi:nil=\"true\"/>"));
+        s.Engine().BackupSavesToFile(s.Record,sZip);
+        File.WriteAllText(sCatalog,goodCatalog);
+        // Coverage: every live slot dir and a mixed legacy root profile.xml must be in the catalog.
+        RefuseCatalog(CatalogWith(SlotXml("legacy")),"save slot missing from its save catalog","a live slot dir omitted from the catalog is refused");
+        RefuseCatalog(CatalogWith(SlotXml(sSlot),selected:sSlot),"root profile.xml missing from its save catalog","a root profile.xml omitted from the catalog is refused");
+        File.WriteAllText(sCatalog,goodCatalog);
+        File.Delete(sCatalog);
+        RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),"missing its save catalog","a mixed legacy install without profiles.xml is refused");
+        File.WriteAllText(sCatalog,goodCatalog);
+        // A damaged slot options file refuses a backup and never overwrites a good zip.
+        string sZipHash=Hashes.FileHash(sZip);
+        string sOptions=Path.Combine(s.Saves,"profiles",sSlot,"profile-options.xml");
+        string goodOptions=File.ReadAllText(sOptions);
+        File.WriteAllText(sOptions,"<ProfileOptions>broken");
+        RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),"profile options file is damaged","damaged slot options refuse a portable backup");
+        Check(Hashes.FileHash(sZip)==sZipHash,"a refused portable backup never overwrites a good zip");
+        File.WriteAllText(sOptions,goodOptions);
+        // Options strictness via a bare profile.xml restore with a sibling profile-options.xml.
+        string optDir=Path.Combine(s.Base,"opt"); Directory.CreateDirectory(optDir);
+        string optProfile=Path.Combine(optDir,"profile.xml"); File.WriteAllText(optProfile,ProfileXml(15));
+        string optOptions=Path.Combine(optDir,"profile-options.xml");
+        File.WriteAllText(optOptions,"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllCards>true</AllCards><AllCards>true</AllCards></ProfileOptions>");
+        RejectsBecause(()=>s.Engine().RestoreSavesFromFile(optProfile),"lists AllCards twice","duplicate option elements are refused");
+        File.WriteAllText(optOptions,"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><!-- note --><AllCards>true</AllCards></ProfileOptions>");
+        RejectsBecause(()=>s.Engine().RestoreSavesFromFile(optProfile),"unknown setting","a comment node in options is refused");
+        File.WriteAllText(optOptions,"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllCards><Deep/></AllCards></ProfileOptions>");
+        RejectsBecause(()=>s.Engine().RestoreSavesFromFile(optProfile),"invalid AllCards setting","a nested option element is refused");
+        File.WriteAllText(optOptions,"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><StartLegendOne>false</StartLegendOne><LegendRating></LegendRating></ProfileOptions>");
+        RejectsBecause(()=>s.Engine().RestoreSavesFromFile(optProfile),"invalid LegendRating","an empty LegendRating element is refused");
+        // Listing and explicit restore run the same gates: unsupported schema, damaged catalog, damaged options.
+        var sBackups=new Backups(s.Root);
+        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(99));
+        string futureId=sBackups.Create(s.Saves,Path.Combine(s.Client,"BepInEx","config"),"1.0.0");
+        File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15));
+        Check(!s.Engine().ListSaveBackups().Any(b=>b.Id==futureId),"listing hides a backup with an unsupported save schema");
+        RejectsBecause(()=>s.Engine().RestoreBackup(futureId),"newer SoloStone version","an explicit restore refuses an unsupported save schema");
+        File.Delete(sCatalog);
+        string missingCatalogId=sBackups.Create(s.Saves,Path.Combine(s.Client,"BepInEx","config"),"1.0.0");
+        File.WriteAllText(sCatalog,goodCatalog);
+        Check(!s.Engine().ListSaveBackups().Any(b=>b.Id==missingCatalogId),"listing hides a backup without its catalog");
+        RejectsBecause(()=>s.Engine().RestoreBackup(missingCatalogId),"missing its save catalog","an explicit restore refuses a missing catalog");
+        File.WriteAllText(sOptions,"<ProfileOptions>broken");
+        string badOptionsId=sBackups.Create(s.Saves,Path.Combine(s.Client,"BepInEx","config"),"1.0.0");
+        File.WriteAllText(sOptions,goodOptions);
+        Check(!s.Engine().ListSaveBackups().Any(b=>b.Id==badOptionsId),"listing hides a backup with damaged slot options");
+        RejectsBecause(()=>s.Engine().RestoreBackup(badOptionsId),"profile options file is damaged","an explicit restore refuses damaged slot options");
+        // Structural profile scalars (#6): a save the game's XmlSerializer would refuse is unreadable everywhere.
+        void BadScalar(string field,string label) {
+            string body="<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending>"+field+"</LocalProfileData>";
+            // Live tree: backup and portable backup refuse.
+            File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),body);
+            RejectsBecause(()=>s.Engine().BackupSaves(s.Record),"cannot be read","internal backup refuses "+label);
+            RejectsBecause(()=>s.Engine().BackupSavesToFile(s.Record,sZip),"cannot be read","portable backup refuses "+label);
+            // Hash-valid backup copy: hidden from listing and refused by an explicit restore.
+            string badId=sBackups.Create(s.Saves,Path.Combine(s.Client,"BepInEx","config"),"1.0.0");
+            File.WriteAllText(Path.Combine(s.Saves,"profile.xml"),ProfileXml(15));
+            Check(!s.Engine().ListSaveBackups().Any(b=>b.Id==badId),"listing hides a backup holding "+label);
+            RejectsBecause(()=>s.Engine().RestoreBackup(badId),"cannot be read","an explicit restore refuses "+label);
+            FsOps.DeleteTree(sBackups.PathOf(badId));
+        }
+        BadScalar("<GoldBalance>abc</GoldBalance>","a nonnumeric GoldBalance");
+        BadScalar("<UnopenedPacks><Pack><PackType>x</PackType></Pack></UnopenedPacks>","an UnopenedPacks row without a Count");
+        BadScalar("<UnopenedPacks><Pack><PackType>x</PackType><Count>1</Count><Extra/></Pack></UnopenedPacks>","an UnopenedPacks row with three children");
+        BadScalar("<DustBalance>1.5</DustBalance>","a fractional DustBalance");
+        BadScalar("<ClassicCasualRating>nan</ClassicCasualRating>","a nonnumeric ClassicCasualRating");
+        BadScalar("<SeenRemoveCardTip>yes</SeenRemoveCardTip>","a nonboolean SeenRemoveCardTip");
+        BadScalar("<OwnedCardBacks><int>1</int><long>2</long></OwnedCardBacks>","a non-int OwnedCardBacks entry");
+        BadScalar("<GoldBalance><Deep/></GoldBalance>","a nested GoldBalance");
+        FsOps.DeleteTree(s.Base);
     }
 
     static void ServiceTests(string temp) {

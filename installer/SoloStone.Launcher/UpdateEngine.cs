@@ -216,6 +216,22 @@ namespace SoloStone
             return scan;
         }
         static bool HasContent(XmlNode field) => field!=null && (field.SelectNodes("*").Count!=0 || !string.IsNullOrWhiteSpace(field.InnerText));
+        const string XsiNil="http://www.w3.org/2001/XMLSchema-instance";
+        static bool IsNil(XmlNode field) => field is XmlElement element && element.GetAttribute("nil",XsiNil)=="true";
+        // Mirrors the XmlSerializer contract of plugin/LocalProfile.cs: a scalar field the game would refuse (or read
+        // as a silent default) makes the whole save unreadable, so a backup or restore never carries it.
+        static bool ValidScalar(XmlNode field,bool nullable,Func<string,bool> parse)
+            => field==null || (nullable && IsNil(field)) || (field.SelectNodes("*").Count==0 && parse(field.InnerText));
+        static bool IsInt(string text) => int.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
+        static bool IsLong(string text) => long.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
+        static bool IsFiniteNumber(string text) => double.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var value)
+            && !double.IsNaN(value) && !double.IsInfinity(value);
+        static bool IsBool(string text) => text=="true" || text=="false";
+        static readonly string[] ProfileSingletons={"Version","Pending","PackRevealPending","PendingRewardPresentationId","LadderCalibration",
+            "GoldBalance","DustBalance","CraftSequence","CoreScheduleVersion","LadderRuleVersion","ClassicLadderRuleVersion","WildLadderRuleVersion",
+            "PurchaseSequence","SelectedBoard","PackSeed","PackSequence","NextCustomDeckId","SeenDeathKnightTips","RegularArenaLifetimeWins",
+            "UndergroundArenaRating","RegularArenaRating","ClassicCasualRating","WildCasualRating","CasualRating","SeenMassPackTooltip",
+            "SeenRemoveCardTip","SelectedCardBack","UnopenedPacks"};
         internal static void ReadSingle(string profile,SaveScan scan) => Read(profile,scan);
         static void Read(string profile,SaveScan scan) {
             string name=Path.GetFileName(Path.GetDirectoryName(profile));
@@ -233,10 +249,40 @@ namespace SoloStone
             catch(XmlException) { bad("damaged"); return; }
             var node=doc.DocumentElement;
             if(node==null || node.Name!="LocalProfileData") { bad("unknown format"); return; }
-            foreach(string field in new[]{"Version","Pending","PackRevealPending","PendingRewardPresentationId"})
+            foreach(string field in ProfileSingletons)
                 if(node.SelectNodes(field).Count>1) { bad("duplicate "+field); return; }
             int version;
             if(!int.TryParse(node.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version<=0) { bad("unknown version"); return; }
+            foreach(string field in new[]{"GoldBalance","CoreScheduleVersion","LadderRuleVersion","ClassicLadderRuleVersion","WildLadderRuleVersion",
+                    "SelectedBoard","PackSeed","PackSequence","SeenDeathKnightTips","RegularArenaLifetimeWins"})
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsInt)) { bad("invalid "+field); return; }
+            if(!ValidScalar(node.SelectSingleNode("SelectedCardBack"),true,IsInt)) { bad("invalid SelectedCardBack"); return; }
+            foreach(string field in new[]{"DustBalance","CraftSequence","PurchaseSequence","NextCustomDeckId"})
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsLong)) { bad("invalid "+field); return; }
+            foreach(string field in new[]{"UndergroundArenaRating","RegularArenaRating"})
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsFiniteNumber)) { bad("invalid "+field); return; }
+            foreach(string field in new[]{"ClassicCasualRating","WildCasualRating","CasualRating"})
+                if(!ValidScalar(node.SelectSingleNode(field),true,IsFiniteNumber)) { bad("invalid "+field); return; }
+            foreach(string field in new[]{"SeenMassPackTooltip","SeenRemoveCardTip"})
+                if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return; }
+            // UnopenedPacks (LocalProfileData.UnopenedPacksXml): a scalar count, or Pack rows of exactly PackType+Count.
+            var packs=node.SelectSingleNode("UnopenedPacks");
+            if(packs!=null && !IsNil(packs)) {
+                var rows=packs.SelectNodes("*");
+                if(rows.Count==0) {
+                    if(!string.IsNullOrWhiteSpace(packs.InnerText) && !IsInt(packs.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                } else foreach(XmlNode row in rows) {
+                    var count=row.SelectSingleNode("Count");
+                    if(row.Name!="Pack" || row.SelectNodes("*").Count!=2 || row.SelectSingleNode("PackType")==null
+                        || count==null || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                }
+            }
+            foreach(string field in new[]{"OwnedCoins","FavoriteCoins","OwnedCardBacks","FavoriteCardBacks","OwnedBoards"}) {
+                var list=node.SelectSingleNode(field);
+                if(list==null) continue;
+                foreach(XmlNode item in list.SelectNodes("*"))
+                    if(item.Name!="int" || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return; }
+            }
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
@@ -1304,10 +1350,10 @@ namespace SoloStone
             var backups=new Backups(root);
             return backups.ListVerified().Where(b=>HasReadableSaves(backups,b)).Select(b=>BackupInfo(backups,b)).ToArray();
         }
-        static bool HasReadableSaves(Backups backups,BackupManifest backup) {
+        bool HasReadableSaves(Backups backups,BackupManifest backup) {
             if(!backup.HasSavePayload) return false;
-            var scan=Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves"));
-            return scan.Problem==null && scan.Count>0;
+            try { ValidateSaveTree(Path.Combine(backups.PathOf(backup.Id),"saves"),Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves")),Saves.NoSavePayload); return true; }
+            catch(InvalidOperationException) { return false; }
         }
         static SaveBackupInfo BackupInfo(Backups backups,BackupManifest backup)
             => new SaveBackupInfo { Id=backup.Id, Utc=backup.Utc, From=backup.From, Path=backups.PathOf(backup.Id) };
@@ -1447,14 +1493,20 @@ namespace SoloStone
             var scan=Saves.Scan(host.SaveRoot);
             if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending); // An unreadable save is exactly what a restore may fix.
             var backups=new Backups(root);
-            var manifest=id==null?backups.ListVerified().FirstOrDefault(b=>b.HasSavePayload):backups.Verified(id);
+            var manifest=id==null?backups.ListVerified().FirstOrDefault(b=>HasReadableSaves(backups,b)):backups.Verified(id);
             if(manifest==null) throw new InvalidOperationException("There is no verified backup to restore.");
             if(rollback) {
                 var previous=PreviousRelease();
                 if(id==null || previous==null || !RollbackCompatible(backups,manifest,previous.FromSaveSchema))
                     throw new InvalidOperationException("That backup is no longer available for rollback.");
             }
-            else if(!HasReadableSaves(backups,manifest)) throw new InvalidOperationException(manifest.HasSavePayload?"That backup does not hold readable saves. Nothing was changed.":"That backup contains no saves. Nothing was changed.");
+            else {
+                // An explicit restore runs the same gates a listing does: an unsupported save schema, a damaged or
+                // missing catalog, or damaged slot options refuse with a clear message instead of committing.
+                string backupSaves=Path.Combine(backups.PathOf(manifest.Id),"saves");
+                ValidateSaveTree(backupSaves,Saves.Scan(backupSaves),
+                    manifest.HasSavePayload?"That backup does not hold readable saves. Nothing was changed.":"That backup contains no saves. Nothing was changed.");
+            }
             id=manifest.Id;
             var record=InstallRecord.Load(root);
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
@@ -1479,6 +1531,9 @@ namespace SoloStone
             if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
                 file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
                 throw new InvalidOperationException(Saves.NoSavePayload);
+            // Before any byte of the zip is written: a damaged catalog, damaged slot options or an unsupported
+            // schema must never overwrite a good backup at the chosen path.
+            ValidateSaveTree(saveRoot,scan,Saves.NoSavePayload);
             if(string.IsNullOrWhiteSpace(zipPath))
                 throw new InvalidOperationException("Choose a file name for the backup. Nothing was changed.");
             zipPath=Path.GetFullPath(zipPath);
@@ -1640,12 +1695,17 @@ namespace SoloStone
             foreach(XmlAttribute attr in root.Attributes)
                 if(attr.Prefix!="xmlns" && attr.Name!="xmlns")
                     throw new InvalidOperationException("The profile options file contains an unknown attribute. Nothing was changed.");
+            var seenOptions=new HashSet<string>(StringComparer.Ordinal);
             foreach(XmlNode child in root.ChildNodes) {
-                if(child.NodeType==XmlNodeType.Whitespace || child.NodeType==XmlNodeType.Comment) continue;
+                if(child.NodeType==XmlNodeType.Whitespace) continue;
                 if(child.NodeType!=XmlNodeType.Element || !AllowedOptionElements.Contains(child.Name))
                     throw new InvalidOperationException("The profile options file contains an unknown setting ("+child.Name+"). Nothing was changed.");
+                if(!seenOptions.Add(child.Name))
+                    throw new InvalidOperationException("The profile options file lists "+child.Name+" twice. Nothing was changed.");
                 if(child.Attributes!=null && child.Attributes.Count!=0)
                     throw new InvalidOperationException("The profile options file contains an unknown attribute. Nothing was changed.");
+                if(child.SelectNodes("*").Count!=0)
+                    throw new InvalidOperationException("The profile options file contains an invalid "+child.Name+" setting. Nothing was changed.");
             }
             int version;
             if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
@@ -1669,9 +1729,10 @@ namespace SoloStone
             bool allDecks=ReadFlag("AllDecks"), startLegendOne=ReadFlag("StartLegendOne");
             double legendRating=0;
             var ratingNode=root.SelectSingleNode("LegendRating");
-            if(ratingNode!=null && !string.IsNullOrWhiteSpace(ratingNode.InnerText)
-                && (!double.TryParse(ratingNode.InnerText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out legendRating)
-                    || double.IsNaN(legendRating) || double.IsInfinity(legendRating)))
+            // A present-but-empty <LegendRating/> is damaged, not a zero: XmlSerializer would read 0 silently.
+            if(ratingNode!=null && (string.IsNullOrWhiteSpace(ratingNode.InnerText)
+                || !double.TryParse(ratingNode.InnerText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out legendRating)
+                || double.IsNaN(legendRating) || double.IsInfinity(legendRating)))
                 throw new InvalidOperationException("The profile options file has an invalid LegendRating. Nothing was changed.");
             if(startLegendOne ? legendRating<=0 : legendRating!=0)
                 throw new InvalidOperationException("The profile options file has an inconsistent LegendRating. Nothing was changed.");
@@ -1680,32 +1741,94 @@ namespace SoloStone
             if(staged!=null && staged.HasLegendOneCreation && (!startLegendOne || legendRating<=0))
                 throw new InvalidOperationException("This profile uses Legend One sandbox options, but its profile-options.xml does not match. Nothing was changed.");
         }
+        // The gates a restore would run, applied to any save tree before it is backed up, restored or offered.
+        // A tree that fails here must never overwrite a good backup or become the live saves.
+        void ValidateSaveTree(string saveRoot,SaveScan scan,string emptyMessage) {
+            if(scan.Problem!=null || scan.Count==0) throw new InvalidOperationException(scan.Problem??emptyMessage);
+            CheckPortableSaveCompatibility(scan);
+            ValidateStagedPortableCatalog(saveRoot);
+        }
         static bool ValidSlotId(string id) => id=="legacy" || (id!=null && id.Length==32 && id.All(c=>(c>='0' && c<='9') || (c>='a' && c<='f')));
+        // profiles.xml must match what ProfileCatalog accepts (its 64 KiB cap, strict schema and MaximumSlots), because
+        // a restored tree is read by the plugin's own catalog. Anything it would refuse must never be committed.
+        const int MaxCatalogBytes=65536;
+        const int MaximumSlots=20;
         static void ValidateStagedPortableCatalog(string stage) {
             string catalogPath=Path.Combine(stage,"profiles.xml"), profilesDir=Path.Combine(stage,"profiles");
-            bool hasLiveSlotDirs=Directory.Exists(profilesDir) && Directory.GetDirectories(profilesDir)
-                .Any(d=>!Path.GetFileName(d).StartsWith(".",StringComparison.Ordinal));
+            var liveSlots=new List<string>();
+            if(Directory.Exists(profilesDir))
+                foreach(string slot in Directory.GetDirectories(profilesDir).OrderBy(p=>p,StringComparer.Ordinal))
+                    if(!Path.GetFileName(slot).StartsWith(".",StringComparison.Ordinal)) liveSlots.Add(Path.GetFileName(slot));
+            bool hasRootProfile=File.Exists(Path.Combine(stage,"profile.xml"));
             if(!File.Exists(catalogPath)) {
-                if(hasLiveSlotDirs && !File.Exists(Path.Combine(stage,"profile.xml")))
+                // A root profile.xml beside uncatalogued slot folders (a mixed legacy install) is never valid: the
+                // catalog is the only record of which slots belong to the save tree. A pure legacy root save needs none.
+                if(liveSlots.Count>0)
                     throw new InvalidOperationException("That backup is missing its save catalog (profiles.xml). Nothing was changed.");
                 return;
             }
-            if(new FileInfo(catalogPath).Length>MaxManifestBytes)
+            if(new FileInfo(catalogPath).Length>MaxCatalogBytes)
                 throw new InvalidOperationException("That backup save catalog is larger than SoloStone allows. Nothing was changed.");
-            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxManifestBytes };
+            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxCatalogBytes };
             var doc=new XmlDocument { XmlResolver=null };
             try { using(var reader=XmlReader.Create(catalogPath,settings)) doc.Load(reader); }
             catch(XmlException) { throw new InvalidOperationException("That backup save catalog is damaged. Nothing was changed."); }
             var root=doc.DocumentElement;
             if(root==null || root.Name!="ProfileCatalogData")
                 throw new InvalidOperationException("That backup save catalog has an unknown format. Nothing was changed.");
+            foreach(XmlAttribute attr in root.Attributes)
+                if(attr.Name!="xmlns" && attr.Prefix!="xmlns")
+                    throw new InvalidOperationException("That backup save catalog contains an unknown attribute. Nothing was changed.");
+            void Leaf(XmlNode node) {
+                if(node.SelectNodes("*").Count!=0)
+                    throw new InvalidOperationException("That backup save catalog contains an invalid "+node.Name+". Nothing was changed.");
+            }
+            XmlNode versionNode=null, selectedNode=null, slotsNode=null;
+            foreach(XmlNode child in root.ChildNodes) {
+                if(child.NodeType==XmlNodeType.Whitespace) continue;
+                if(child.NodeType!=XmlNodeType.Element)
+                    throw new InvalidOperationException("That backup save catalog contains an unknown node. Nothing was changed.");
+                if(child.Name=="Version" && versionNode==null) versionNode=child;
+                else if(child.Name=="SelectedId" && selectedNode==null) selectedNode=child;
+                else if(child.Name=="Slots" && slotsNode==null) slotsNode=child;
+                else
+                    throw new InvalidOperationException("That backup save catalog contains an unknown element ("+child.Name+"). Nothing was changed.");
+                bool nil=child.Attributes.Count==1 && child.Attributes[0].NamespaceURI=="http://www.w3.org/2001/XMLSchema-instance"
+                    && child.Attributes[0].LocalName=="nil" && child.Attributes[0].Value=="true" && child.ChildNodes.Count==0;
+                if(child.Attributes.Count!=0 && !(child==selectedNode && nil))
+                    throw new InvalidOperationException("That backup save catalog contains an unknown attribute. Nothing was changed.");
+            }
+            if(versionNode==null || slotsNode==null)
+                throw new InvalidOperationException("That backup save catalog is damaged. Nothing was changed.");
+            Leaf(versionNode);
             int version;
-            if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
+            if(!int.TryParse(versionNode.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
                 throw new InvalidOperationException("That backup save catalog has an unsupported version. Nothing was changed.");
             var ids=new HashSet<string>(StringComparer.Ordinal);
-            foreach(XmlNode slot in root.SelectNodes("Slots/ProfileSlot")) {
-                string id=slot.SelectSingleNode("Id")?.InnerText;
-                if(!ValidSlotId(id) || !ids.Add(id))
+            var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // The count is checked before any slot file is read, so a bloated catalog is refused without touching disks.
+            if(slotsNode.SelectNodes("ProfileSlot").Count==0 || slotsNode.SelectNodes("ProfileSlot").Count>MaximumSlots)
+                throw new InvalidOperationException("That backup save catalog holds no usable list of save slots. Nothing was changed.");
+            foreach(XmlNode slot in slotsNode.ChildNodes) {
+                if(slot.NodeType==XmlNodeType.Whitespace) continue;
+                if(slot.NodeType!=XmlNodeType.Element || slot.Name!="ProfileSlot" || slot.Attributes.Count!=0)
+                    throw new InvalidOperationException("That backup save catalog contains an unknown slot entry. Nothing was changed.");
+                string id=null,name=null,created=null;
+                foreach(XmlNode field in slot.ChildNodes) {
+                    if(field.NodeType==XmlNodeType.Whitespace) continue;
+                    if(field.NodeType!=XmlNodeType.Element || field.Attributes.Count!=0)
+                        throw new InvalidOperationException("That backup save catalog contains an invalid save slot. Nothing was changed.");
+                    if(field.Name=="Id" && id==null) { Leaf(field); id=field.InnerText; }
+                    else if(field.Name=="Name" && name==null) { Leaf(field); name=field.InnerText; }
+                    else if(field.Name=="CreatedUtc" && created==null) { Leaf(field); created=field.InnerText; }
+                    else
+                        throw new InvalidOperationException("That backup save catalog contains an invalid save slot. Nothing was changed.");
+                }
+                if(id==null || name==null || created==null || !ValidSlotId(id) || !ids.Add(id)
+                    // Exact ProfileCatalog.ValidateName parity: 1-32 plain characters, no surrounding whitespace.
+                    || string.IsNullOrEmpty(name) || name!=name.Trim() || name.Length>32
+                    || name.Any(c=>char.IsControl(c) || c=='<' || c=='>') || !names.Add(name)
+                    || !DateTime.TryParse(created,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out _))
                     throw new InvalidOperationException("That backup save catalog contains an invalid save slot. Nothing was changed.");
                 string slotProfile=id=="legacy"?Path.Combine(stage,"profile.xml"):Path.Combine(profilesDir,id,"profile.xml");
                 if(!File.Exists(slotProfile))
@@ -1717,9 +1840,22 @@ namespace SoloStone
                     ValidatePortableProfileOptions(Path.Combine(profilesDir,id,"profile-options.xml"),slotScan);
                 }
             }
-            string selected=root.SelectSingleNode("SelectedId")?.InnerText;
-            if(!string.IsNullOrEmpty(selected) && !ids.Contains(selected))
-                throw new InvalidOperationException("That backup save catalog selects an unknown save slot. Nothing was changed.");
+            // A cleared selection is valid with slots (a deleted selected save); a named one must be a slot.
+            if(selectedNode!=null && !(selectedNode.Attributes.Count==1
+                && selectedNode.Attributes[0].NamespaceURI=="http://www.w3.org/2001/XMLSchema-instance"
+                && selectedNode.Attributes[0].LocalName=="nil" && selectedNode.Attributes[0].Value=="true"
+                && selectedNode.ChildNodes.Count==0)) {
+                Leaf(selectedNode);
+                string selected=selectedNode.InnerText;
+                if(string.IsNullOrEmpty(selected) || !ids.Contains(selected))
+                    throw new InvalidOperationException("That backup save catalog selects an unknown save slot. Nothing was changed.");
+            }
+            // Every live slot on disk must be catalogued, including a mixed legacy root profile.xml.
+            foreach(string live in liveSlots)
+                if(!ids.Contains(live))
+                    throw new InvalidOperationException("That backup contains a save slot missing from its save catalog (profiles.xml). Nothing was changed.");
+            if(hasRootProfile && !ids.Contains("legacy"))
+                throw new InvalidOperationException("That backup contains a root profile.xml missing from its save catalog (profiles.xml). Nothing was changed.");
         }
         void CheckPortableSaveCompatibility(SaveScan staged) {
             if(staged.MinVersion<MinSupportedSaveVersion)
@@ -1809,9 +1945,7 @@ namespace SoloStone
                 if(!expectedKeys.SetEquals(extracted)) throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
             }
             var staged=Saves.Scan(stage);
-            if(staged.Problem!=null || staged.Count==0) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
-            CheckPortableSaveCompatibility(staged);
-            ValidateStagedPortableCatalog(stage);
+            ValidateSaveTree(stage,staged,"That backup does not hold readable saves. Nothing was changed.");
         }
     }
 }

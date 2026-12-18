@@ -58,6 +58,8 @@ static partial class Program
                 ReleaseVersion="0.1.0", Files=new Dictionary<string,string>{{"Hearthstone.exe",new string('A',64)}} };
             WriteRel(client,InstallRecord.Marker,record.InstallId);
             Json.Save(Path.Combine(prefix.Root,"install.json"),record);
+            Directory.CreateDirectory(Path.Combine(prefix.Root,"app"));
+            Json.Save(Path.Combine(prefix.Root,"app","release.json"),new ReleaseInfo { Schema=1, Version="0.7.0", SaveSchema=23, SourceRevision="test" });
             var backups=new Backups(prefix.Root);
             string CreateBackup(int version) {
                 WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(version));
@@ -68,7 +70,7 @@ static partial class Program
                 Check(result.Output.Contains(backups.PathOf(newest)),"Linux backup-saves reports its backup folder");
                 return newest;
             }
-            string older=CreateBackup(1), newer=CreateBackup(2), damaged=CreateBackup(3);
+            string older=CreateBackup(14), newer=CreateBackup(15), damaged=CreateBackup(16);
             File.Delete(Path.Combine(backups.PathOf(damaged),"saves","profile.xml"));
             var listed=Invoke("list-backups");
             var rows=listed.Output.Split('\n',StringSplitOptions.RemoveEmptyEntries);
@@ -80,14 +82,14 @@ static partial class Program
                 Check(refusedBackup.Code==1 && refusedRestore.Code==1 && refusedBackup.Error.Contains("operation is running")
                     && refusedRestore.Error.Contains("operation is running"),"Linux CLI refuses backup and restore while another operation holds the lease");
             }
-            Check(File.ReadAllText(profile)==ProfileXml(3) && backups.List().Length==3,"busy CLI leaves saves and backups alone");
+            Check(File.ReadAllText(profile)==ProfileXml(16) && backups.List().Length==3,"busy CLI leaves saves and backups alone");
             var restored=Invoke("restore-backup","--id",older);
             Check(restored.Code==0 && restored.Error=="" && restored.Output.Contains(older)
-                && File.ReadAllText(profile)==ProfileXml(1) && File.ReadAllText(Path.Combine(client,"BepInEx","config","player.cfg"))=="settings 1",
+                && File.ReadAllText(profile)==ProfileXml(14) && File.ReadAllText(Path.Combine(client,"BepInEx","config","player.cfg"))=="settings 14",
                 "Linux restores the selected older ID and its settings");
             string replaced=Directory.GetDirectories(backups.Folder,"replaced-*").Single();
-            Check(restored.Output.Contains(replaced) && File.ReadAllText(Path.Combine(replaced,"saves","profile.xml"))==ProfileXml(3)
-                && File.ReadAllText(Path.Combine(replaced,"config","player.cfg"))=="settings 3","Linux CLI preserves and reports replaced saves and settings");
+            Check(restored.Output.Contains(replaced) && File.ReadAllText(Path.Combine(replaced,"saves","profile.xml"))==ProfileXml(16)
+                && File.ReadAllText(Path.Combine(replaced,"config","player.cfg"))=="settings 16","Linux CLI preserves and reports replaced saves and settings");
 
             var engine=new UpdateEngine(prefix.Root,new FakeHost { Root=prefix.Root, SaveRoot=prefix.SaveRoot });
             engine.Fault=point=>{ if(point=="restore:aside") throw new SimulatedCrash(); };
@@ -98,7 +100,7 @@ static partial class Program
             }
             var removed=Invoke("uninstall");
             Check(removed.Code==0 && removed.Error=="" && !File.Exists(Path.Combine(prefix.Root,"install.json"))
-                && !engine.RestorePending && File.ReadAllText(profile)==ProfileXml(2),
+                && !engine.RestorePending && File.ReadAllText(profile)==ProfileXml(15),
                 "Linux uninstall completes the pending restore before removing the installation record");
 
             // Portable Save-As / Open-File over the CLI.
@@ -126,7 +128,7 @@ static partial class Program
             Check(fileRestored.Code==0 && fileRestored.Error=="" && fileRestored.Output.Contains("portable-linux.zip")
                 && File.ReadAllText(profile)==ProfileXml(15),"Linux restore-saves --file restores the portable zip");
             var idRestored=Invoke("restore-saves","--id",older);
-            Check(idRestored.Code==0 && idRestored.Error=="" && File.ReadAllText(profile)==ProfileXml(1),"Linux restore-saves --id restores by backup id");
+            Check(idRestored.Code==0 && idRestored.Error=="" && File.ReadAllText(profile)==ProfileXml(14),"Linux restore-saves --id restores by backup id");
         } finally {
             Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",oldConfig);
             Environment.SetEnvironmentVariable("XDG_DATA_HOME",oldData);

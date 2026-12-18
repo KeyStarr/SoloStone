@@ -317,7 +317,7 @@ static class Program
         backend.IdleFailures = () => Array.Empty<string>();
         Check(File.ReadAllText(profile).Contains("<Version>14"), "busy refusals leave the active saves in place");
 
-        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures)) { MaxSaveSchema = 23 };
         engine.Fault = point => {
             if (point != "restore:aside") return;
             Refuses(() => backend.PrepareSavesFolder());
@@ -1217,11 +1217,11 @@ static class Program
         }
         var r = Fixture(Path.Combine(temp, "restore-ops"));
         var backend = new MacLauncherBackend(r.Root, bundle, new PassedBindings()) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
-        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures)) { MaxSaveSchema = 23 };
         string profile = Path.Combine(saves, "profile.xml");
         string journal = saves + ".solostone-restore.json";
         void WriteSave(int version) {
-            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + (version + 13) + "</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending></LocalProfileData>");
             Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
         }
         void InterruptRestoreAt(string backupId) {
@@ -1241,26 +1241,26 @@ static class Program
         backend.BackupSaves();
         WriteSave(3);
         InterruptRestoreAt(one.BackupId);
-        Check(File.ReadAllText(profile).Contains("<Version>1"), "the saves are already placed at the fault");
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "the saves are already placed at the fault");
         var upgraded = backend.UpgradeClient(source, true, true, null, default);
         Check(upgraded.Record != null && upgraded.Record.ClientVersion != "old"
             && !engine.RestorePending && !File.Exists(journal)
             && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
             "UpgradeClient finishes the pending restore before swapping the client");
-        Check(File.ReadAllText(profile).Contains("<Version>1"), "the restored saves survive the upgrade");
+        Check(File.ReadAllText(profile).Contains("<Version>14"), "the restored saves survive the upgrade");
         Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the upgrade");
 
         WriteSave(4);
         var four = backend.BackupSaves();
         WriteSave(5);
         InterruptRestoreAt(four.BackupId);
-        Check(File.ReadAllText(profile).Contains("<Version>4"), "the saves are already placed at the second fault");
+        Check(File.ReadAllText(profile).Contains("<Version>17"), "the saves are already placed at the second fault");
         var rolled = backend.RollbackClient();
         Check(rolled.Record != null && rolled.Record.ClientVersion == "old"
             && !engine.RestorePending && !File.Exists(journal)
             && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
             "RollbackClient finishes the pending restore before the rollback");
-        Check(File.ReadAllText(profile).Contains("<Version>4"), "the restored saves survive the rollback");
+        Check(File.ReadAllText(profile).Contains("<Version>17"), "the restored saves survive the rollback");
         Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the rollback");
     }
 
