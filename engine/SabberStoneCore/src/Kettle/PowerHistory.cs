@@ -86,7 +86,7 @@ namespace SabberStoneCore.Kettle
             foreach (var tag in new[] { GameTag.TIMEOUT, GameTag.SPELLPOWER_DOUBLE, GameTag.SPELL_HEALING_DOUBLE,
                 GameTag.HERO_POWER_DOUBLE, GameTag.HEALING_DOES_DAMAGE, GameTag.CHOOSE_BOTH, GameTag.SPELLS_COST_HEALTH,
                 GameTag.EXTRA_BATTLECRIES_BASE, GameTag.EXTRA_END_TURN_EFFECT, GameTag.HERO_POWER_DISABLED,
-                GameTag.ALL_HEALING_DOUBLE, GameTag.EXTRA_MINION_BATTLECRIES_BASE, GameTag.SPELLPOWER })
+                GameTag.STEADY_SHOT_CAN_TARGET, GameTag.ALL_HEALING_DOUBLE, GameTag.EXTRA_MINION_BATTLECRIES_BASE, GameTag.SPELLPOWER })
                 yield return new KeyValuePair<GameTag, int>(tag, controller[tag]);
         }
 
@@ -96,6 +96,7 @@ namespace SabberStoneCore.Kettle
             foreach (var player in create.Players)
             {
                 var controller = game.ControllerById(player.PowerEntity.Id);
+                player.PowerEntity.Tags.Remove(GameTag.MAIN_GALAKROND);
                 foreach (var tag in ControllerAuraState(controller)) player.PowerEntity.Tags[tag.Key] = tag.Value;
                 player.PowerEntity.Tags[(GameTag)291] = controller.CurrentSpellPower;
                 // Pinned Entity.GetHealingBonus reads the accumulated player bonus, at this immutable reset boundary.

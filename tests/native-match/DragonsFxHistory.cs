@@ -21,6 +21,8 @@ internal static partial class Program
         MurozondWire();
         KronxDevastationsWire();
         SharpshooterSteadyShotWire();
+        SidequestCompletionWire();
+        DragonsRewindWire();
         ChromaticEggAndChaosGazerWire();
         Console.WriteLine("PASS Dragons & Galakrond's Awakening native wire FX history");
     }
@@ -166,6 +168,65 @@ internal static partial class Program
         Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
             .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "Flik Skyshiv wire passes R1-R7 admission");
         if (System.IO.File.Exists(ClientTestInputs.CardDatabase)) capture.SerializeAll();
+    }
+
+    private static void SidequestCompletionWire()
+    {
+        foreach (bool npc in new[] { false, true })
+        {
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_05"), DragonsDeckForHero("HERO_08"), 772) { IsWild = true, StartingPlayer = 1 };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            if (npc) InvokeProcess(match, EndTurnTask.Any(match.Game.Player1));
+            var owner = match.Game.CurrentPlayer;
+            Check(owner == (npc ? match.Game.Player2 : match.Game.Player1), "Sidequest owner seat");
+            owner.BaseMana = 10;
+            foreach (string id in new[] { "DRG_251", "DRG_010", "DRG_010", "DRG_010" })
+            {
+                var card = Generic.DrawCard(owner, Cards.FromId(id));
+                InvokeProcess(match, PlayCardTask.Any(owner, card));
+                FlushFieldHistory(match);
+            }
+            Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+                .Select(h => (IReadOnlyList<PowerHistoryData>)h.List)).Count == 0, "Sidequest passes R1-R7 admission");
+            Check(capture.HistorySnapshots().SelectMany(h => h.List).Count(row => row.HasPowerStart
+                && row.PowerStart.TriggerKeyword == (int)GameTag.SIDEQUEST && row.PowerStart.ShowInHistory) == 1,
+                "Sidequest completion has one visible history tile for seat " + owner.PlayerId);
+        }
+    }
+
+    private static void DragonsRewindWire()
+    {
+        foreach (bool inDeck in new[] { false, true })
+        {
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, DragonsDeckForHero("HERO_05"), DragonsDeckForHero("HERO_08"), 773) { IsWild = true, StartingPlayer = 1 };
+            match.Start();
+            match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+            var game = match.Game;
+            var p = game.Player1;
+            var opponent = p.Opponent;
+            var hidden = EngineEntity.FromCard(opponent, Cards.FromId("DRG_600"),
+                zone: inDeck ? opponent.DeckZone : opponent.HandZone);
+            GalakrondRules.Invoke(game, opponent, opponent.Hero);
+            int proxy = opponent[GameTag.PROXY_GALAKROND];
+            p.BaseMana = 10;
+            InvokeProcess(match, PlayCardTask.Any(p, Generic.DrawCard(p, Cards.FromId("DRG_253"))));
+            InvokeProcess(match, PlayCardTask.Any(p, Generic.DrawCard(p, Cards.FromId("TIME_034"))));
+            FlushFieldHistory(match);
+            InvokeProcess(match, ChooseTask.Pick(p, game.Rewind.RewindEntityId));
+            FlushFieldHistory(match);
+            Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+                .Select(h => (IReadOnlyList<PowerHistoryData>)h.List)).Count == 0, "Dragons Rewind passes R1-R7 admission");
+            var players = capture.HistorySnapshots().SelectMany(h => h.List).Single(r => r.HasResetGame).ResetGame.CreateGame.Players;
+            Check(game.Player2[GameTag.MAIN_GALAKROND] == hidden.Id && proxy != 0
+                && players.All(player => player.Entity.Tags.All(t => t.Name != (int)GameTag.MAIN_GALAKROND))
+                && PetTag2(players.Single(player => player.Id == 2), (int)GameTag.PROXY_GALAKROND) == proxy,
+                "Rewind keeps the hidden Galakrond private and its proxy public");
+            Check(PetTag2(players.Single(player => player.Id == 1), (int)GameTag.STEADY_SHOT_CAN_TARGET) == 1,
+                "Rewind restores Sharpshooter targeting");
+        }
     }
 
     private static void SharpshooterSteadyShotWire()

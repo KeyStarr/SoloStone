@@ -46,7 +46,8 @@ internal static class DragonsFxHistoryProof
             Player1HeroClass = p1Class, Player2HeroClass = p2Class, History = true, Logging = false,
             Player1Deck = deck1,
             Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
-            FormatType = FormatType.FT_WILD
+            FormatType = FormatType.FT_WILD,
+            PoolFormat = GenerationFormat.Wild
         });
         game.StartGame();
         game.Player1.BaseMana = 10;
