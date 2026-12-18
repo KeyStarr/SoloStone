@@ -71,6 +71,12 @@ namespace SabberStoneCore.Actions
             AutoPlayRules.ReserveDiscoverCharge(c, source.Id);
         }
 
+        private static readonly Dictionary<Card, Action<Controller, IEntity, IPlayable, IPlayable>> CopyListeners =
+            new Dictionary<Card, Action<Controller, IEntity, IPlayable, IPlayable>>(CardIdentity.Comparer);
+
+        internal static void RegisterCopyListener(Card card, Action<Controller, IEntity, IPlayable, IPlayable> listener)
+            => CopyListeners[card] = listener;
+
         private static readonly HashSet<Card> CompletionListeners = new HashSet<Card>(CardIdentity.Comparer);
         internal static void RegisterCompletionListener(Card card) => CompletionListeners.Add(card);
 
@@ -330,8 +336,8 @@ namespace SabberStoneCore.Actions
             else if (action == DiscoverEntityAction.CopyToHand)
             {
                 delivered = Generic.Copy(chooser, source, real, Zone.HAND);
-                if (source.Card.Id == "DED_002" && delivered.Zone == chooser.HandZone)
-                    CardSets.Client.Sets.Wild.WildModernIconsCards.TrackMoonlitCard(chooser, source, real, delivered);
+                if (delivered.Zone == chooser.HandZone && CopyListeners.TryGetValue(source.Card, out var onCopy))
+                    onCopy(chooser, source, real, delivered);
             }
             else if (action == DiscoverEntityAction.CopyToCast)
                 delivered = Generic.Copy(chooser, source, real, Zone.INVALID);
