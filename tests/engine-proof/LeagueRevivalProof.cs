@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Adventures;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -118,6 +119,48 @@ internal static class LeagueRevivalProof
             "Sandy Chest Deathrattle adds a Marin treasure to Elise's hand");
     }
 
+    private static void SummonPools()
+    {
+        var dinos = LeagueRevivalCards.DinoPool;
+        var sand = LeagueRevivalCards.SandPool;
+        Check(dinos.Distinct().Count() == 22 && sand.Distinct().Count() == 7, "distinct Dino Buddies and sand pools");
+        foreach (string id in dinos.Concat(sand))
+        {
+            var card = Cards.FromId(id);
+            Check(card.Implemented && card.Type == CardType.MINION, "summonable pool entry " + id);
+        }
+        Check(dinos.Contains("UNG_810") && dinos.Contains("UNG_082"), "Stegodon and Thunder Lizard in Dino Buddies");
+        Check(sand.Contains("GIL_562"), "Vilebrood Skitterer in Pile of Sand");
+
+        var game = StartEncounter("TB_LEAGUE_REVIVAL_BrannAIHero", coop: true,
+            p2Board: new[] { "TB_LEAGUE_REVIVAL_BrannBoss" });
+        game.Process(EndTurnTask.Any(game.Player1));
+        GiveMana(game.Player2);
+        game.SetRandomSeed(70);
+        game.Process(HeroPowerTask.Any(game.Player2));
+        Check(game.Player2.BoardZone.Single().Card.Id == "UNG_810", "Dino Buddies resolves the Stegodon roll");
+    }
+
+    private static void KrushBoardRefill()
+    {
+        var game = StartEncounter("TB_LEAGUE_REVIVAL_BrannAIHero", coop: true,
+            p2Board: new[] { "TB_LEAGUE_REVIVAL_BrannBoss" });
+        var krush = game.Player2.BoardZone.Single();
+        var elise = game.Player1;
+        GiveMana(elise);
+        for (int i = 0; i < 7; i++)
+            new SummonTask("CS2_182").Process(game, elise, elise.Hero, null);
+        var soul = Entity.FromCard(elise, Cards.FromId("EX1_158"));
+        Generic.AddHandPhase(elise, soul);
+        game.Process(elise.Options().First(t => t.Source == soul));
+        game.Process(EndTurnTask.Any(elise));
+        Check(game.State != State.COMPLETE && !krush.IsDead && elise.BoardZone.Contains(krush)
+            && elise.BoardZone.Count(m => m.Card.Id == "EX1_158t") == 6,
+            "Soul of the Forest refills six slots and leaves the seventh for King Krush");
+        game.Process(EndTurnTask.Any(game.Player2));
+        Check(game.Player2.BoardZone.Contains(krush) && !elise.BoardZone.IsFull, "Krush crosses back and releases the slot");
+    }
+
     private static void BrannCoop()
     {
         var game = StartEncounter("TB_LEAGUE_REVIVAL_BrannAIHero", 30, coop: true,
@@ -204,6 +247,8 @@ internal static class LeagueRevivalProof
         MadameLazul();
         Terraviss();
         BuriedFinley();
+        SummonPools();
+        KrushBoardRefill();
         BrannCoop();
         RenoJackson();
         DarkPharaohTekahn();

@@ -45,6 +45,16 @@ namespace SabberStoneCore.Actions
 
         public static bool IsBossDefeated(Game game) => game != null && game[BossDefeated] == 1;
 
+        // A full board is cleared before a boss crosses. Deathrattles may refill all but the boss's slot.
+        internal static void ResolveBoardClear(Game game, Controller destination)
+        {
+            var board = destination.BoardZone;
+            bool reserved = board.ReserveBossSlot;
+            board.ReserveBossSlot = true;
+            try { game.DeathProcessingAndAuraUpdate(); }
+            finally { board.ReserveBossSlot = reserved; }
+        }
+
         internal static void Apply(Game game, bool coop)
         {
             if (!coop) return;

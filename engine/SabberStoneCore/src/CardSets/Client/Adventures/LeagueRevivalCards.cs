@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             "TRL_503",                        // Scarab Egg
             "ULD_174",                        // Serpent Egg
             "TB_LEAGUE_REVIVAL_FinleyChest",  // Sandy Chest
-            "GIL_561",                        // Vilebrood Skitterer
+            "GIL_562",                        // Vilebrood Skitterer
             "LOE_009",                        // Obsidian Destroyer
             "OG_308",                         // Giant Sand Worm
         };
@@ -36,9 +36,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         // Sandy Chest Deathrattle pool (4 Marin fantastic treasures, wiki: https://hearthstone.wiki.gg/wiki/Sandy_Chest).
         public static readonly IReadOnlyList<string> ChestPool = new[]
         {
-            "LOOT_998l", // Golden Kobold
+            "LOOT_998l", // Wondrous Wand
             "LOOT_998h", // Tolin's Goblet
-            "LOOT_998k", // Wondrous Wand
+            "LOOT_998k", // Golden Kobold
             "LOOT_998j", // Zarog's Crown
         };
 
@@ -53,12 +53,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             "UNG_083", // Devilsaur Egg
             "UNG_109", // Elder Longneck
             "UNG_001", // Pterrordax Hatchling
-            "UNG_205", // Thunder Lizard
+            "UNG_082", // Thunder Lizard
             "UNG_075", // Vicious Fledgling
             "UNG_089", // Gentle Megasaur
             "UNG_962", // Lightfused Stegodon
             "UNG_047", // Ravenous Pterrordax
-            "UNG_081", // Stegodon
+            "UNG_810", // Stegodon
             "UNG_087", // Bittertide Hydra
             "UNG_957", // Direhorn Hatchling
             "BOT_573", // Subject 9
@@ -310,14 +310,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             {
                 if (destination.BoardZone.IsFull)
                 {
-                    foreach (Minion m in destination.BoardZone.GetAll().ToList())
+                    foreach (Minion m in destination.BoardZone.Interactable.ToList())
                     {
                         DeathContextRules.RecordDestroy(m, krush);
                         m.Destroy();
                     }
-                    game.DeathProcessingAndAuraUpdate();
+                    CoopRules.ResolveBoardClear(game, destination);
                 }
-                if (krush.Zone?.Type != Zone.PLAY || krush.IsDead || game.State == State.COMPLETE) return;
+                if (destination.BoardZone.IsFull || krush.Zone?.Type != Zone.PLAY || krush.IsDead || game.State == State.COMPLETE) return;
                 new ControlTask(EntityType.SOURCE, opposite: true).Process(game, krush.Controller, krush, null);
             }
             if (krush.Zone?.Type != Zone.PLAY || krush.IsDead || game.State == State.COMPLETE) return;
