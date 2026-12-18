@@ -246,10 +246,12 @@ internal static class PassivitySuite
         }
         Program.Require(full.Job.Result.Nodes == full.Steps + completedReplay && full.Job.Result.Line[0].Equals(face),
             "completed witness replay is charged and allows the face extension");
+        Program.Require(!full.Job.StopSearch().Interrupted, "stopping a finished replay preserves clean completion");
 
         var stopped = ScoreReplies(profile.Budget.PlanNodes);
         for (int i = 0; i < firstReplay; i++) stopped.Job.StepNode();
         var stop = stopped.Job.StopSearch();
+        Program.Require(stop.Interrupted, "external stop marks unfinished witness replay as interrupted");
         Program.Require(!stopped.Hit.SurvivalOverrideVerified && stop.Nodes == stopped.Steps + firstReplay
             && stop.Line.Single().Type == PlayerTaskType.END_TURN, "external stop during witness replay keeps the parent");
 
@@ -331,6 +333,25 @@ internal static class PassivitySuite
         }
     }
 
+    private static void FastFinishHeroDestruction()
+    {
+        var game = Fixture(0);
+        var opponent = game.Player2;
+        foreach (var card in opponent.DeckZone.ToArray()) { opponent.DeckZone.Remove(card); opponent.SetasideZone.Add(card); }
+        var mecha = (Minion)Entity.FromCard(opponent, Cards.FromId("BOT_424"), zone: opponent.BoardZone);
+        mecha[GameTag.TAUNT] = 1;
+        var attacker = RoundTwoSuite.Body(game, true, 10, 1);
+        var view = View(game);
+        var trade = view.Actions.Single(a => a.Source == attacker.Id && a.Target == mecha.Id);
+        var after = view.Apply(trade).Facts;
+        Program.Require(after.Own.Hero.Health > 0 && after.Own.PlayState == PlayState.LOST,
+            "fixture: Mecha'thun's Deathrattle wins while the destroyed hero has positive health");
+        var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+        Program.Require(fallback.Type == PlayerTaskType.END_TURN && kind == FastFinish.None,
+            "fallback must skip trading into Mecha'thun's winning Deathrattle");
+        Console.WriteLine("PASS FastFinish skips positive-health hero destruction");
+    }
+
     internal static void Run()
     {
         FreeFaceAttacks();
@@ -339,6 +360,7 @@ internal static class PassivitySuite
         MortalStrikeThreshold();
         ArenaFreeFaceExtension();
         FastFinishSuicidalLethal();
+        FastFinishHeroDestruction();
         RoundThreeSuite.Run();
         RoundTwo();
         var plan = Plan(); var skills = SkillCatalog.Parse(Program.Data("skills-v1.json"));

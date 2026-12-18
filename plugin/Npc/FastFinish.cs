@@ -77,6 +77,9 @@ public static class FastFinish
     internal static bool Favourable(FairCard attacker, FairCard target) =>
         Kills(attacker, target) && (!Dies(attacker, target) || attacker.Type != CardType.HERO && Value(target) > Value(attacker));
 
+    private static bool HeroSurvives(FairPlayer player) =>
+        player.Hero.Health > 0 && player.PlayState != PlayState.LOST && player.PlayState != PlayState.TIED;
+
     // shells: killing a harmless payoff body is no trade, it hands the owner the payoff (death-chip).
     private static BotAction ChooseAttack(FairBotState state, BotAction[] actions)
     {
@@ -92,7 +95,7 @@ public static class FastFinish
         FairCard Attacker(BotAction a) => own[a.Source];
         bool KeepsHeroAlive(BotAction attack)
         {
-            try { return state.Apply(attack).Facts.Own.Hero.Health > 0; }
+            try { return HeroSurvives(state.Apply(attack).Facts.Own); }
             catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
         }
 
@@ -106,8 +109,8 @@ public static class FastFinish
                 try {
                     var next = state.Apply(hit);
                     var after = next.Facts;
-                    if (after.Own.Hero.Health <= 0) continue;
-                    if (after.Opponent.Hero.Health <= 0) return hit;
+                    if (!HeroSurvives(after.Own)) continue;
+                    if (after.Opponent.PlayState == PlayState.LOST) return hit;
                     if (progress == null && !next.HasPendingChoice && (long)after.Opponent.Hero.Health + after.Opponent.Hero.Armor < enemyLife)
                         progress = hit;
                 }
@@ -188,7 +191,8 @@ public static class FastFinish
     }
 
     internal static bool KeepsBoardOnFaceHit(FairFacts before, FairFacts after) =>
-        (long)after.Opponent.Hero.Health + after.Opponent.Hero.Armor < (long)before.Opponent.Hero.Health + before.Opponent.Hero.Armor
+        HeroSurvives(after.Own)
+        && (long)after.Opponent.Hero.Health + after.Opponent.Hero.Armor < (long)before.Opponent.Hero.Health + before.Opponent.Hero.Armor
         && after.Opponent.Board.Count == before.Opponent.Board.Count && after.Opponent.Hand.Count == before.Opponent.Hand.Count
         && KeepsBoard(before, after);
 

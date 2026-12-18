@@ -939,7 +939,7 @@ public sealed class TurnPlannerJob : INodeJob
     }
     internal PlannedTurn StopSearch()
     {
-        if (!IsDone) Finish(true);
+        if (!IsDone) Finish(stopped: true);
         return Result;
     }
     private IEnumerable<TurnLine> Candidates()
@@ -1026,10 +1026,10 @@ public sealed class TurnPlannerJob : INodeJob
         witnessParentEnd = null; witnessVerification = null;
         var candidates = Candidates().ToList();
         var best = TurnLine.Rank(candidates).FirstOrDefault();
-        bool interrupted = steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
+        bool interrupted = stopped || steps >= cap || beam.Capped || !beam.IsDone || replyK < profile.Budget.ReplyK && scored.Count > 0;
         var original = best;
         bool comparable = (profile.Arena != null || TurnSearchTrace.Finalists != null) &&
-            !interrupted && !stopped && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
+            !interrupted && !comparePass && !root.HasPendingChoice && !HasVerifiedLethal &&
             (scored.Count == 0 || candidates.All(scored.Contains));
         if (comparable && profile.Arena != null)
             best = profile.Arena.Pick(best, candidates, root.Facts);
