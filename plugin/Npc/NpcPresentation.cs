@@ -46,7 +46,7 @@ public sealed class NpcPresentation
         internal int Index;
         internal string Detail;
         internal double Ready, Expires, IdleDelay;
-        internal bool DelayAfterIdle, NpcLoses;
+        internal bool DelayAfterIdle, NpcLoses, Tilt;
         internal string FollowUp;   // second emote of a rival farewell: same beat, so no gap/farewell gate
     }
     public NpcPresentation(NpcProfile profile, NpcPresentationSettings settings, string matchId, int playerId,
@@ -61,17 +61,19 @@ public sealed class NpcPresentation
     }
     // npcLoses: a Concession reaction to the NPC's own concession (the player beat it), never the human's concession.
     public void Queue(NpcReaction reaction, int publicEventIndex, string detail = null, double delayMilliseconds = -1,
-        bool npcLoses = false)
+        bool npcLoses = false, bool tilt = false)
     {
         // Concession ends the conversation even when its farewell roll declines.
         if (reaction == NpcReaction.Concession) { pending.Clear(); conceding = true; }
         if (conceding && reaction != NpcReaction.Concession) return;
         var emotes = profile.Personality.Emotes;
         bool reply = reaction == NpcReaction.ReplyToHumanEmote;
+        bool tiltConcession = tilt && npcLoses && reaction == NpcReaction.Concession;
         if (cancelled || !settings.Emotes || squelched() || !reply && spontaneous >= emotes.Budget
             || reply && replies >= emotes.ReplyCap
-            || !emotes.Rules.Any(r => r.Trigger == reaction && SorryRuleOpen(r)
-                && (r.HumanEmote == null || r.HumanEmote == detail))) return;
+            || !emotes.Rules.Any(r => (r.Trigger == reaction && SorryRuleOpen(r)
+                && (r.HumanEmote == null || r.HumanEmote == detail))
+                || (tiltConcession && r.Emote == "Threaten"))) return;
         if (reaction == NpcReaction.MatchStart)
         {
             if (started) return;
@@ -86,7 +88,7 @@ public sealed class NpcPresentation
             delayMilliseconds = 600 + 600 * MatchRecorder.PersonalityRoll(profile.Version, matchId, publicEventIndex,
                 "reaction-delay:" + reaction + ":" + detail);
         pending.Add(new PendingReaction { Trigger = reaction, Index = publicEventIndex, Detail = detail,
-            NpcLoses = npcLoses && reaction == NpcReaction.Concession,
+            NpcLoses = npcLoses && reaction == NpcReaction.Concession, Tilt = tiltConcession,
             Ready = clock() + delayMilliseconds, IdleDelay = delayMilliseconds, DelayAfterIdle = true,
             Expires = reaction == NpcReaction.MatchStart ? double.PositiveInfinity
                 : clock() + (reaction == NpcReaction.ReplyToHumanEmote ? delayMilliseconds + 5000 : 15000) });
@@ -113,21 +115,27 @@ public sealed class NpcPresentation
             if (item.DelayAfterIdle) { item.Ready = clock() + item.IdleDelay; item.DelayAfterIdle = false; }
             if (clock() < item.Ready) continue;
             pending.Remove(item);
-            if (item.FollowUp != null ? FollowUp(item) : React(item.Trigger, item.Index, item.Detail, item.NpcLoses)) return true;
+            if (item.FollowUp != null ? FollowUp(item) : React(item.Trigger, item.Index, item.Detail, item.NpcLoses, item.Tilt)) return true;
         }
         return false;
     }
     // A Sorry rule only exists for the conversation while the player has unlocked the emote (#575).
     private bool SorryRuleOpen(EmoteRule rule) =>
         !string.Equals(rule.Emote, "Sorry", StringComparison.OrdinalIgnoreCase) || isSorryUnlocked();
-    private bool React(NpcReaction reaction, int publicEventIndex, string detail = null, bool npcLoses = false)
+    private bool React(NpcReaction reaction, int publicEventIndex, string detail, bool npcLoses, bool tilt)
     {
         var p = profile.Personality.Emotes;
         bool reply = reaction == NpcReaction.ReplyToHumanEmote;
         if (cancelled || !settings.Emotes || squelched() || !reply && spontaneous >= p.Budget
-            || clock() - lastReaction < (reply ? p.ReplyGapMilliseconds : p.MinGapMilliseconds)
+            || !tilt && clock() - lastReaction < (reply ? p.ReplyGapMilliseconds : p.MinGapMilliseconds)
             || reply && replies >= p.ReplyCap
             || farewell && (reaction == NpcReaction.BotDoomed || reaction == NpcReaction.Concession)) return false;
+        if (tilt && p.Rules.Any(r => r.Emote == "Threaten"))
+        {
+            if (!SendMemory("Threaten", publicEventIndex)) return false;
+            farewell = true;
+            return true;
+        }
         if (npcLoses && beatRival.Count > 0 && reaction == NpcReaction.Concession)
         {
             if (!SendMemory(beatRival[0], publicEventIndex)) return false;
@@ -201,6 +209,11 @@ public sealed class NpcPresentation
         Hover(new[] { source }, ownHandAndBoard);
         return hovered == source ? Math.Max(0, 300 - (clock() - lastHover))
             : Math.Max(0, 600 - (clock() - lastHover)) + 300;
+    }
+    public void CancelConcession()
+    {
+        pending.RemoveAll(p => p.Trigger == NpcReaction.Concession);
+        conceding = false;
     }
     public void Cancel() { ClearHover(); pending.Clear(); cancelled = true; }
     public string HeroCardId(int entityId, int botHeroId, string cardId) =>
