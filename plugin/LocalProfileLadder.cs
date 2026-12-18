@@ -23,8 +23,13 @@ public sealed partial class LocalProfile
     public double WildCasualRating => data.WildCasualRating ?? LadderRules.StartRating;
     public bool LadderArrivedByWin => ArrivedByWin(StandardFormat);
     public bool ArrivedByWin(bool classic) => ArrivedByWin(classic ? ClassicFormat : StandardFormat);
-    public bool ArrivedByWin(string format) => RankedMatches(data, format).Select(match => match.Ladder)
-        .LastOrDefault(r => r != null && r.LadderRuleVersion >= LadderRules.RuleVersion && r.StarsGained != 0)?.StarsGained > 0;
+    public bool ArrivedByWin(string format) => ArrivedByWin(data, format);
+    private static bool ArrivedByWin(LocalProfileData profile, string format)
+    {
+        int reset = format == ClassicFormat ? profile.ClassicSeasonResetMatch : format == WildFormat ? profile.WildSeasonResetMatch : profile.StandardSeasonResetMatch;
+        return RankedMatches(profile, format).Skip(Math.Max(0, reset)).Select(match => match.Ladder)
+            .LastOrDefault(r => r != null && r.LadderRuleVersion >= LadderRules.RuleVersion && r.StarsGained != 0)?.StarsGained > 0;
+    }
     public LocalLadderReceipt LadderReceipt(string matchId) => Copy(data.Matches.SingleOrDefault(match => match.Id == matchId)?.Ladder);
 
     private static LadderPosition LadderOf(LocalProfileData profile) => FormatLadder(profile, StandardFormat);
@@ -355,6 +360,7 @@ public sealed partial class LocalProfile
         var position = FormatLadder(profile, format);
         if (matches.Count == 0 && marker == null && Same(position, LadderRules.Fresh())) return;
         double? placementRating = null;
+        bool arrivedByWin = false;
         for (int i = legacy; i <= matches.Count; i++)
         {
             if (marker != null && marker.MatchCount == i) {
@@ -363,14 +369,16 @@ public sealed partial class LocalProfile
                 placementRating = null;
             }
             // Each season reset restarts the climb from the same fresh position the calibration marker seeds. The
-            // replayed rank at the boundary must be the rank the receipt paid: the reset point cannot claim a chest
-            // the ledger never climbed to.
+            // replayed display rank at the boundary must be the rank the receipt paid: the reset point cannot claim
+            // a chest the ledger never climbed to (including Bronze 10 3/3 on a win arrival).
             if (seasonResets.Contains(i)) {
                 var cashIn = profile.SeasonCashIns.Single(receipt => receipt != null && receipt.Format == format && receipt.ResetMatchCount == i);
-                if (expected.StarIndex != cashIn.Stars || LadderRules.RankName(expected.StarIndex) != cashIn.RankLabel)
+                int displayStars = DisplayStarIndex(expected.StarIndex, arrivedByWin);
+                if (displayStars < 3 || displayStars != cashIn.Stars || LadderRules.RankName(displayStars) != cashIn.RankLabel)
                     throw new InvalidOperationException("Season cash-in rank disagrees with the replayed ladder.");
                 expected = LadderRules.Fresh();
                 placementRating = null;
+                arrivedByWin = false;
             }
             if (i == matches.Count) break;
             var match = matches[i];
@@ -397,6 +405,7 @@ public sealed partial class LocalProfile
                 || !FloorIds(replay.FloorsReached).SequenceEqual(r.FloorsReached))
                 throw new InvalidOperationException("Ladder receipt does not follow the rules.");
             expected = ReceiptPosition(r, before: false);
+            if (r.StarsGained != 0) arrivedByWin = r.StarsGained > 0;
         }
         if ((legacy == matches.Count && marker == null) || !Same(position, expected))
             throw new InvalidOperationException("Ladder state does not match the last receipt/calibration.");

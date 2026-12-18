@@ -17,14 +17,17 @@ public sealed partial class LocalProfile
     private static int SeasonOf(LocalProfileData profile, string format) =>
         Math.Max(1, format == ClassicFormat ? profile.ClassicSeason : format == WildFormat ? profile.WildSeason : profile.StandardSeason);
 
+    // Display-adjusted star index matching the native 3/3 boundary display (ShowsFullPreviousRank), used uniformly for
+    // cash-in eligibility, chest preview, confirm rank text, and receipt recording so Bronze 10 3/3 never cashes in.
+    internal static int DisplayStarIndex(int stars, bool arrivedByWin) =>
+        LadderRules.ShowsFullPreviousRank(stars, arrivedByWin) ? stars - 1 : stars;
+    internal static int DisplayStarIndex(LocalProfileData profile, string format) =>
+        DisplayStarIndex(FormatLadder(profile, format).StarIndex, ArrivedByWin(profile, format));
+
     // Cheap rank reads for the native confirm popup (Stars/Rank are Standard-only). LadderRank applies the same 3/3
     // boundary display (ShowsFullPreviousRank) that the in-game medal and results screen show.
     public int LadderStars(string format = StandardFormat) => FormatLadder(data, format).StarIndex;
-    public string LadderRank(string format = StandardFormat)
-    {
-        int stars = LadderStars(format);
-        return LadderRules.RankName(LadderRules.ShowsFullPreviousRank(stars, ArrivedByWin(format)) ? stars - 1 : stars);
-    }
+    public string LadderRank(string format = StandardFormat) => LadderRules.RankName(DisplayStarIndex(data, format));
 
     private static LocalSeasonCashIn SeasonCopy(LocalSeasonCashIn r) => r == null ? null : new LocalSeasonCashIn {
         Season = r.Season, Format = r.Format, RankLabel = r.RankLabel, Stars = r.Stars, ResetMatchCount = r.ResetMatchCount,
@@ -44,8 +47,8 @@ public sealed partial class LocalProfile
         if (RunFightUnderway(profile)) return "Finish the run fight first.";
         int version = format == ClassicFormat ? profile.ClassicLadderRuleVersion : format == WildFormat ? profile.WildLadderRuleVersion : profile.LadderRuleVersion;
         if (version != LadderRules.RuleVersion) return "Cash in needs a settled ladder season.";
-        // Bronze 10 keeps indices 0-2: nothing below Bronze 9 has a chest to pay.
-        if (FormatLadder(profile, format).StarIndex < 3) return "Climb above Bronze 10 to cash in.";
+        // Bronze 10 keeps display indices 0-2 (including 3/3 on a win arrival): nothing below Bronze 9 has a chest to pay.
+        if (DisplayStarIndex(profile, format) < 3) return "Climb above Bronze 10 to cash in.";
         return null;
     }
 
@@ -61,7 +64,7 @@ public sealed partial class LocalProfile
     public (LadderRules.SeasonChest Chest, string PackType) SeasonCashInPreview(string format = StandardFormat)
     {
         var before = FormatLadder(data, format);
-        return (LadderRules.SeasonCashInReward(before.StarIndex, before.LegendReached), SeasonChestPackType(format));
+        return (LadderRules.SeasonCashInReward(DisplayStarIndex(data, format), before.LegendReached), SeasonChestPackType(format));
     }
 
     // The exact reason this save cannot cash in now, or null when it can; the native confirm shows it instead of
@@ -73,7 +76,7 @@ public sealed partial class LocalProfile
         string blocked = CashInBlock(data, format);
         if (blocked != null) throw new InvalidOperationException(blocked);
         var (chest, packType) = SeasonCashInPreview(format);
-        var before = FormatLadder(data, format);
+        int displayStars = DisplayStarIndex(data, format);
         if (chest == null) throw new InvalidOperationException("Climb above Bronze 10 to cash in.");
         var next = Snapshot();
         var state = format == ClassicFormat ? next.ClassicLadderState : format == WildFormat ? next.WildLadderState : next.LadderState;
@@ -90,7 +93,7 @@ public sealed partial class LocalProfile
         next.DustBalance = checked(next.DustBalance + chest.Dust);
         AddPacks(next, packType, chest.Packs);
         var receipt = new LocalSeasonCashIn {
-            Season = season, Format = format, RankLabel = LadderRules.RankName(before.StarIndex), Stars = before.StarIndex, ResetMatchCount = resetMatch,
+            Season = season, Format = format, RankLabel = LadderRules.RankName(displayStars), Stars = displayStars, ResetMatchCount = resetMatch,
             Gold = chest.Gold, Dust = chest.Dust, PackType = packType, PackCount = chest.Packs,
             Utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
         };

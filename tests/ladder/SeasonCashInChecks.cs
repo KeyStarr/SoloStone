@@ -240,8 +240,8 @@ internal static class SeasonCashInChecks
                 "confirm display rank honours the 3/3 boundary (Bronze 9 on win arrival, not raw Bronze 8)");
             Check(first.Ladder.PlacementRatingAfter.HasValue, "a real placement opponent moves the hidden rating");
             var placementReceipt = p.CashInRank();
-            Check(placementReceipt.Season == 2 && placementReceipt.Stars == first.Ladder.StarsAfter,
-                "an early placement cash-in pays the rank reached");
+            Check(placementReceipt.Season == 2 && placementReceipt.Stars == 5 && placementReceipt.RankLabel == "Bronze 9",
+                "an early placement cash-in pays the display rank reached (Bronze 9 at raw index 6 on win arrival)");
             Check(p.LadderSeason() == 2 && p.LadderStars() == 0, "the placement cash-in resets to season 2");
             Check(p.PlacementRating == null, "the cash-in clears the previous season's placement rating");
             var next = PlayWin(p, 91);
@@ -256,6 +256,28 @@ internal static class SeasonCashInChecks
                 && p.History.Single(m => m.Seed == 91).Ladder.StarsBefore == 0
                 && p.Ladder.StarIndex > 0 && p.PlacementRating != null,
                 "an early placement cash-in followed by placement matches reloads cleanly across the reset boundary");
+
+        // Review regression (#615): Bronze 10 at 3/3 (raw star index 3 arrived by a win) still displays as Bronze 10,
+        // so it must NOT permit cash-in or pay a Bronze 9 chest. Reproduced on Grinder pace with W/W/L/W.
+        string boundaryPath = Path.Combine(root, "season-cash-in-bronze10-3of3.xml");
+        using (var p = new LocalProfile(boundaryPath))
+        {
+            p.SetGrindTier(GrindTiers.GrinderId);
+            PlayWin(p, 301); PlayWin(p, 302); Play(p, "Lost", 303); PlayWin(p, 304);
+            Check(p.LadderStars() == 3 && p.ArrivedByWin(LocalProfile.StandardFormat),
+                "Grinder W/W/L/W lands on raw index 3 arrived by a win (Bronze 10 3/3)");
+            Check(p.LadderRank() == "Bronze 10" && !p.CanCashInRank() && p.SeasonCashInPreview().Chest == null
+                && p.CashInBlockReason() == "Climb above Bronze 10 to cash in.",
+                "Bronze 10 3/3 cannot cash in and has no preview chest");
+            Reject(() => p.CashInRank(), "Bronze 10 3/3 cash-in");
+            PlayWin(p, 305);
+            Check(p.LadderStars() > 3 && p.CanCashInRank() && p.LadderRank() != "Bronze 10",
+                "one more win past Bronze 10 3/3 unlocks cash-in");
+            var bReceipt = p.CashInRank();
+            Check(bReceipt.Season == 2 && bReceipt.Stars >= 3, "clearing Bronze 10 3/3 cashes in cleanly");
+        }
+        using (var p = new LocalProfile(boundaryPath))
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Stars >= 3, "post-boundary cash-in reloads cleanly");
 
         // Review regression: Classic and Wild re-cross floors a previous season already paid. FloorsRewarded survives
         // every reset, so the second climb pays nothing at the old floors and the validators must expect exactly that.
