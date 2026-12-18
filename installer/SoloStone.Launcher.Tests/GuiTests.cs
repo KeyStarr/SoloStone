@@ -68,8 +68,14 @@ sealed class FakeLauncherOps : ILauncherOps
     public Exception LeaseFails, SkipFails; public string LatestNow, AppliedOffered, AppliedSource, PlannedRelease;
     IDisposable ILauncherOps.Lease(bool startup) { if (LeaseFails != null) throw LeaseFails; return new Lease(this); }
     public Exception ResumeFails;
+    public Action RecoverRestore;
     public bool AfterHelper { get; set; }
     public ResumeOutcome Resume() { Calls.Add("Resume"); if (ResumeFails != null) throw ResumeFails; return Resumed; }
+    public void FinishRestore() {
+        Calls.Add("FinishRestore");
+        if (OpenLeases == 0) throw new Exception("Recovery must hold the lifecycle lease.");
+        RecoverRestore?.Invoke();
+    }
     public StatusReport Status() { Calls.Add("Status"); return Report; }
     public UpdateStatus Check(CancellationToken cancel) { Calls.Add("Check"); if (CheckFails != null) throw CheckFails; cancel.ThrowIfCancellationRequested(); return Checked; }
     public UpdateResult Apply(bool acceptWarning, CancellationToken cancel, string offeredVersion, Action committing, string source = null) {
@@ -85,7 +91,8 @@ sealed class FakeLauncherOps : ILauncherOps
         return LaunchCode;
     }
     public RollbackResult Rollback() { Calls.Add("Rollback"); return RolledBack; }
-    public RestoreResult RestoreBackup(string id) { Calls.Add("RestoreBackup:" + id); return new RestoreResult { BackupId = id, Message = "Your saves are back to backup " + id + ". Progress since the update is lost." }; }
+    public Exception RestoreFails;
+    public RestoreResult RestoreBackup(string id, bool rollback) { Calls.Add((rollback ? "RestoreRollbackBackup:" : "RestoreBackup:") + id); if (RestoreFails != null) throw RestoreFails; return new RestoreResult { BackupId = id, Message = "Your saves were restored from " + id + "." }; }
     public BackupResult BackupedUp = new BackupResult { BackupId = "20261217T120000000Z-0.1.0", BackupDirectory = @"C:\SoloStone\backups\20261217T120000000Z-0.1.0", Message = "Your saves were backed up to C:\\SoloStone\\backups\\20261217T120000000Z-0.1.0." };
     public Exception BackupFails;
     public BackupResult BackupSaves() { Calls.Add("BackupSaves"); if (BackupFails != null) throw BackupFails; Report.Backups = new[] { BackupedUp.BackupId }; return BackupedUp; }
@@ -543,8 +550,8 @@ static partial class Program
         var ops = new FakeLauncherOps { Checked = new UpdateStatus { State = UpdateState.Available, Message = "SoloStone 0.2.0 is available" }, Applied = new UpdateResult { Outcome = UpdateOutcome.Nothing, Message = "SoloStone is up to date." } };
         var m = new LauncherModel(); var runner = new LauncherRunner(m, ops, Inline);
         Check(!runner.Start(CancellationToken.None), "no restart without a swap");
-        var order = ops.Calls.Where(c => c != "Status").ToList();
-        Check(string.Join(",", order) == "Lease,Resume,Check,SkippedVersion,Unlease", "start order is resume, check under one lease, and no apply: " + string.Join(",", ops.Calls));
+        Check(ops.Calls.SequenceEqual(new[] { "Lease", "Resume", "FinishRestore", "Status", "Check", "SkippedVersion", "FinishRestore", "Status", "Unlease" }),
+            "start resumes and checks recovery and updates under one lease: " + string.Join(",", ops.Calls));
         Check(ops.Calls.IndexOf("Resume") < ops.Calls.IndexOf("Status") && m.Phase == LauncherPhase.Ready && m.CanPlay, "the window is ready only after the update step");
         Check(m.Update == UpdateUi.Offered && m.CanOffer && !ops.Calls.Contains("Apply") && m.UpdateText == "SoloStone 0.2.0 is available", "a newer release is offered, nothing is downloaded");
         // Swapped: restart at once, after the lease is released, and nothing else runs.
@@ -671,7 +678,8 @@ static partial class Program
         m = new LauncherModel(); runner = new LauncherRunner(m, ops, Inline); runner.Start(CancellationToken.None); runner.UpdateNow(CancellationToken.None);
         Check(ops.Calls.Contains("Apply") && ops.Calls.Contains("Check"), "the update calls ran before Play");
         int before = ops.Calls.Count; runner.Play(false);
-        Check(ops.Calls.Skip(before).All(c => c == "Lease" || c == "Launch" || c == "Unlease" || c == "Status") && ops.Calls.IndexOf("Launch") > ops.Calls.LastIndexOf("Apply") && ops.Calls.IndexOf("Launch") > ops.Calls.LastIndexOf("Check"), "every update call finishes before the launch");
+        Check(ops.Calls.Skip(before).SequenceEqual(new[] { "Lease", "FinishRestore", "Launch", "Unlease" })
+            && ops.Calls.IndexOf("Launch") > ops.Calls.LastIndexOf("Apply") && ops.Calls.IndexOf("Launch") > ops.Calls.LastIndexOf("Check"), "update finishes before Play, which recovers and launches under the same lease");
         var starting = new LauncherModel(); starting.BeginStart();
         Throws<InvalidOperationException>(() => new LauncherRunner(starting, new FakeLauncherOps(), Inline).Play(false), "Play before the start finished");
         // Launch failures.
@@ -706,13 +714,27 @@ static partial class Program
             Check(m.Notice == "no " + outcome && m.NoticeIsProblem && m.Phase == LauncherPhase.Ready && !ops.Calls.Any(c => c.StartsWith("Restart")), "rollback " + outcome + " explains and stays");
         }
         ops = new FakeLauncherOps { Report = Report(previous: "0.0.9"),
-            RolledBack = new RollbackResult { Outcome = RollbackOutcome.SaveSchemaTooNew, OffersBackup = true, BackupId = "20261106T010203Z-0.1.0", Message = "SoloStone 0.0.9 cannot read your current saves. Restoring the pre-update backup makes this possible, but progress since the update is lost." } };
+            RolledBack = new RollbackResult { Outcome = RollbackOutcome.SaveSchemaTooNew,
+                Backup = new SaveBackupInfo { Id = "20261106T010203000Z-0.1.0", Utc = "2026-11-06T01:02:03.0000000Z" },
+                Message = "SoloStone 0.0.9 cannot read your current saves. Restoring this backup replaces your current progress." } };
+        ops.Report.RetainedBackupIds = new[] { ops.RolledBack.BackupId };
         m = Started(ops); runner = new LauncherRunner(m, ops, Inline); runner.RollBack();
-        Check(m.CanRestoreBackup && m.BackupId != null && m.Notice.Contains("progress since the update is lost"), "a save problem offers the backup and states the loss");
-        runner.RestoreBackup(m.BackupId);
-        Check(!m.CanRestoreBackup && m.Notice.Contains("Progress since the update is lost") && ops.Calls.Any(c => c.StartsWith("RestoreBackup:2026")), "restoring reports the loss");
+        Check(m.CanRestoreBackup && m.BackupId != null && m.Notice.Contains("replaces your current progress"), "a save problem offers the backup and states the loss");
+        runner.BackupSaves();
+        Check(m.CanRestoreBackup && m.Notice.Contains("backed up") && m.RollbackRestoreConfirmation.Contains(m.BackupId)
+            && m.RollbackRestoreConfirmation.Contains("2026-11-06 01:02:03.000 UTC")
+            && !m.RollbackRestoreConfirmation.Contains(ops.BackupedUp.BackupId), "rollback confirmation names its own backup after a manual backup");
+        m.Info("Restore cancelled.");
+        Check(m.RollbackRestoreConfirmation.Contains(ops.RolledBack.Message), "a cancelled picker keeps the rollback warning");
+        runner.RestoreBackup(m.BackupId, rollback: true);
+        Check(!m.CanRestoreBackup && m.Notice.Contains("Your saves were restored") && ops.Calls.Contains("RestoreRollbackBackup:" + ops.RolledBack.BackupId), "rollback recovery restores the offered backup and clears its prompt");
+        runner.RollBack();
+        ops.Report.RetainedBackupIds = new[] { ops.BackupedUp.BackupId };
+        runner.BackupSaves();
+        Check(!m.OffersBackup && m.RollbackRestoreConfirmation == null, "pruning clears the rollback offer");
         // Back up saves: an on-demand, read-only copy, reported with its folder.
         ops = new FakeLauncherOps(); m = Started(ops); runner = new LauncherRunner(m, ops, Inline);
+        Check(!m.HasSaveBackups && !m.CanRestoreSaves, "Restore saves requires a verified backup");
         Check(m.CanBackupSaves && m.Snapshot().ToJson().Contains("\"canBackupSaves\":true"), "Back up saves is live on a settled install");
         m.Busy("Backing up your saves…"); Check(!m.CanBackupSaves, "Back up saves waits while the launcher is busy");
         runner.BackupSaves();
@@ -720,6 +742,40 @@ static partial class Program
             && !m.NoticeIsProblem && m.Notice.Contains("backed up to") && m.Notice.Contains("20261217T120000000Z-0.1.0")
             && m.Snapshot().Backups.Contains("20261217T120000000Z-0.1.0") && m.Phase == LauncherPhase.Ready && m.CanBackupSaves,
             "a finished backup says where it went and the restore list gains it at once");
+        Check(m.CanRestoreSaves && !m.CanRestoreBackup && m.Snapshot().ToJson().Contains("\"canRestoreSaves\":true"),
+            "manual restore is available immediately, independent of rollback recovery");
+        string older = "20261216T120000000Z-0.1.0";
+        ops.Report.Backups = new[] { ops.BackupedUp.BackupId, older };
+        m.Busy(Texts.RestoringSaves);
+        Check(m.HasSaveBackups && !m.CanRestoreSaves, "restore is disabled while work is in progress");
+        runner.RestoreBackup(older);
+        Check(m.CanRestoreSaves && m.Notice.Contains(older) && ops.Calls.LastIndexOf("RestoreBackup:" + older) < ops.Calls.LastIndexOf("Status")
+            && m.Snapshot().Backups.Contains(older) && ops.OpenLeases == 0, "restoring the selected ID refreshes availability and reports success");
+        ops.RestoreFails = new InvalidOperationException(ClientPolicy.GameRunning);
+        ops.Report = Report();
+        ops.Report.Verdict.RetryRunning = true;
+        ops.Report.Backups = new[] { older };
+        m.Busy(Texts.RestoringSaves); runner.RestoreBackup(older);
+        Check(m.Notice == ClientPolicy.GameRunning && m.NoticeIsProblem && m.HasSaveBackups && !m.CanRestoreSaves,
+            "running-game refusal refreshes availability and keeps restore disabled");
+        ops.Report.Verdict.RetryRunning = false;
+        ops.Report.Backups = Array.Empty<string>();
+        ops.RestoreFails = new InvalidOperationException(Texts.NoSaveBackups);
+        m.Busy(Texts.RestoringSaves); runner.RestoreBackup(older);
+        Check(m.Notice == Texts.NoSaveBackups && m.NoticeIsProblem && !m.HasSaveBackups && m.Idle,
+            "a vanished backup refreshes the list and reports refusal");
+        ops.RestoreFails = new IOException("restore failed after moving saves");
+        ops.RecoverRestore = () => throw new IOException("save directory is locked");
+        m.Busy(Texts.RestoringSaves); runner.RestoreBackup(older);
+        Check(!m.CanPlay && m.ShouldRetryStatus && m.Notice.Contains("recovery is blocked"), "failed post-restore recovery blocks Play");
+        Check(runner.Play(false) == 1 && !ops.Calls.Contains("Launch") && !m.CanPlay, "Play retries recovery under lease and refuses to launch on failure");
+        ops.RecoverRestore = null;
+        m.ApplyReport(runner.RefreshStatus());
+        Check(m.CanPlay && m.RestoreRecoveryProblem == null, "leased status refresh re-enables Play after recovery");
+        ops.RecoverRestore = () => throw new IOException("new interrupted restore");
+        Check(runner.Play(false) == 1 && !ops.Calls.Contains("Launch") && !m.CanPlay, "Play checks for a newly interrupted restore after status");
+        ops.RecoverRestore = null;
+        m.ApplyReport(runner.RefreshStatus());
         ops.BackupFails = new InvalidOperationException("Hearthstone is running. Quit it, then try again.");
         m.Busy("Backing up your saves…"); runner.BackupSaves();
         Check(m.NoticeIsProblem && m.Notice.Contains("Hearthstone is running") && m.Phase == LauncherPhase.Ready && m.CanBackupSaves && ops.OpenLeases == 0,
@@ -762,6 +818,17 @@ static partial class Program
         string wizardSource = Source("Gui/WizardForm.cs"), launcherSource = Source("Gui/LauncherForm.cs");
         Check(wizardSource.Contains("legal, fanNotice") && wizardSource.Contains("fanNotice.SetText(Texts.FanNotice)"), "step 1 shows fan notice after fine print");
         Check(launcherSource.Contains("uninstallButtons, fanNotice") && launcherSource.Contains("fanNotice.SetText(Texts.FanNotice)") && !launcherSource.Contains("launcher.close"), "launcher shows fan notice and no Close button");
+        Check(Texts.ProjectUrl == "https://github.com/KeyStarr/SoloStone" && Texts.ProjectLinkText == "GitHub"
+            && Texts.FreeNotice == "SoloStone is a free, community-driven project (GitHub). It will never cost money or ask for payment — if someone sold this to you, you were scammed.",
+            "launcher anti-scam notice and official project link");
+        Check(Texts.FreeNoticePrefix.Length == Texts.FreeNotice.IndexOf("GitHub", StringComparison.Ordinal)
+            && Texts.FreeNotice.Substring(Texts.FreeNoticePrefix.Length, Texts.ProjectLinkText.Length) == "GitHub"
+            && launcherSource.Contains("LinkArea = new LinkArea(Texts.FreeNoticePrefix.Length, Texts.ProjectLinkText.Length)"),
+            "only GitHub is inside the footer link bounds");
+        Check(launcherSource.Contains("Name = \"launcher.free-notice\", Text = Texts.FreeNotice, Dock = DockStyle.Bottom")
+            && launcherSource.Contains("Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);")
+            && launcherSource.Contains("freeNotice.LinkClicked +=") && launcherSource.Contains("ProcessStartInfo(Texts.ProjectUrl)"),
+            "anti-scam link stays docked to the launcher window across status changes");
         // Card names and English text ship in the card data file, so the first step must not say that nothing from Blizzard comes along.
         string how = (Texts.HowBody + Texts.LegalLine).ToLowerInvariant();
         Check(!how.Contains("nothing from blizzard") && how.Contains("card names") && how.Contains("names and text") && how.Contains("no hearthstone program files, art or sound") && how.Contains("notice"), "step 1 says what ships from the game");

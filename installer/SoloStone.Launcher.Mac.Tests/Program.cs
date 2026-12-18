@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Threading;
+using System.Xml.Linq;
 using SoloStone;
 
 static class Program
@@ -255,6 +256,81 @@ static class Program
         Refuses(() => backend.Uninstall(false));
         Refuses(() => backend.BackupSaves());
         Check(Directory.Exists(r.Stage) && Directory.Exists(r.Client), "busy operations leave pending and active copies untouched");
+    }
+    static void SaveBackupRestore(string temp) {
+        var r = Fixture(Path.Combine(temp, "save-backup-restore"));
+        string saves = Path.Combine(r.Root, "saves");
+        string profile = Path.Combine(saves, "profile.xml");
+        string config = Path.Combine(r.Client, "BepInEx", "config", "player.cfg");
+        var backend = new MacLauncherBackend(r.Root) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        void WriteSave(int version) {
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version></LocalProfileData>");
+            Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
+        }
+
+        WriteSave(1);
+        var empty = backend.LoadStatus(syncPayload: false);
+        Check(empty.CanBackupSaves && !empty.CanRestoreSaves && empty.SaveBackups.Length == 0, "restore is disabled without backups");
+        Refuses(() => backend.RestoreBackup(null));
+        Check(File.ReadAllText(profile).Contains("<Version>1"), "an empty restore leaves saves in place");
+        var oldest = backend.BackupSaves();
+        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves, "backup makes Restore saves available immediately");
+        WriteSave(2);
+        var newer = backend.BackupSaves();
+        WriteSave(3);
+        var damaged = backend.BackupSaves();
+        Put(damaged.BackupDirectory, "saves/profile.xml", "corrupt");
+        var available = backend.LoadStatus(syncPayload: false);
+        Check(available.SaveBackups.Select(b => b.Id).SequenceEqual(new[] { newer.BackupId, oldest.BackupId })
+            && available.SaveBackups[1].Path == oldest.BackupDirectory && DateTimeOffset.TryParse(available.SaveBackups[1].Utc, out _)
+            && available.SaveBackups[1].From == r.ReleaseVersion, "macOS status lists verified backups newest first with metadata");
+
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        var busy = backend.LoadStatus(syncPayload: false);
+        Check(!busy.CanRestoreSaves && busy.Verdict.RetryRunning, "restore is disabled while Hearthstone runs");
+        Refuses(() => backend.RestoreBackup(oldest.BackupId));
+        backend.IdleFailures = () => Array.Empty<string>();
+        Refuses(() => backend.RestoreBackup(damaged.BackupId));
+        Check(File.ReadAllText(profile).Contains("<Version>3") && File.ReadAllText(config) == "config 3", "refusals preserve active saves and settings");
+
+        var restored = backend.RestoreBackup(oldest.BackupId);
+        Check(restored.BackupId == oldest.BackupId && File.ReadAllText(profile).Contains("<Version>1")
+            && File.ReadAllText(config) == "config 1", "restore applies the selected older backup and its settings");
+        Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo, "saves", "profile.xml")).Contains("<Version>3")
+            && restored.Message.Contains(restored.MovedAsideTo), "restore preserves replaced saves and reports their location");
+        Check(backend.LoadStatus(syncPayload: false).SaveBackups.Select(b => b.Id).SequenceEqual(available.SaveBackups.Select(b => b.Id)),
+            "both verified backups remain available after restore");
+
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
+        engine.Fault = point => {
+            if (point != "restore:aside") return;
+            Refuses(() => backend.PrepareSavesFolder());
+            Check(!Directory.Exists(saves), "opening Saves during restore cannot recreate the directory");
+            throw new Crash();
+        };
+        using (backend.AcquireLease()) {
+            try { engine.RestoreBackup(newer.BackupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+        }
+        Check(!Directory.Exists(saves), "interrupted restore moved the original saves aside");
+        Refuses(() => backend.PrepareSavesFolder());
+        Check(!Directory.Exists(saves), "opening Saves while recovery is pending cannot recreate the directory");
+        Check(backend.LoadStatus(syncPayload: false).CanRestoreSaves && File.ReadAllText(profile).Contains("<Version>2")
+            && File.ReadAllText(config) == "config 2", "macOS status completes both trees after interrupted restore");
+        Check(backend.PrepareSavesFolder() == saves, "opening Saves works again after recovery");
+
+        using (backend.AcquireLease()) {
+            try { engine.RestoreBackup(oldest.BackupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+        }
+        backend.IdleFailures = () => new[] { ClientPolicy.GameRunning };
+        var blocked = backend.LoadStatus(syncPayload: false);
+        Check(blocked.Record != null && blocked.RecoveryBlocked && engine.RestorePending,
+            "busy macOS status retains the installed record and blocks pending restore recovery");
+        Refuses(() => backend.Uninstall(false));
+        Check(backend.IsInstalled && engine.RestorePending, "busy uninstall preserves the record and pending restore");
+        backend.IdleFailures = () => Array.Empty<string>();
+        backend.Uninstall(false);
+        Check(!backend.IsInstalled && !engine.RestorePending && File.ReadAllText(profile).Contains("<Version>1"),
+            "macOS uninstall finishes the pending restore before removing the installation record");
     }
     static void ToolChecks(string temp) {
         const string denial = "nc: connectx to 127.0.0.1 port 1 (tcp) failed: Operation not permitted";
@@ -1101,20 +1177,54 @@ static class Program
             "a linked settings.json blocks setup instead of throwing");
     }
 
-    static int Main() {
+    static void FreeNoticeFooter() {
+        var window = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "LauncherWindow.axaml")).Root;
+        XNamespace ui = window.Name.Namespace;
+        var footer = window.Element(ui + "DockPanel").Elements(ui + "TextBlock")
+            .Single(e => (string)e.Attribute("DockPanel.Dock") == "Bottom");
+        Check(footer.Elements(ui + "Run").Select(e => (string)e.Attribute("Text"))
+            .SequenceEqual(new[] { "{x:Static local:Texts.FreeNoticePrefix}", "{x:Static local:Texts.FreeNoticeSuffix}" }),
+            "launcher footer renders the anti-scam notice around the link");
+        Check((string)footer.Attribute("AutomationProperties.Name") == "{x:Static local:Texts.FreeNotice}",
+            "screen readers get the full anti-scam notice");
+        var link = footer.Element(ui + "InlineUIContainer").Element(ui + "HyperlinkButton");
+        Check((string)link.Attribute("Content") == "{x:Static local:Texts.ProjectLinkText}"
+            && (string)link.Attribute("Click") == "OnOpenProject" && (string)link.Attribute("Focusable") == "True",
+            "footer GitHub link is keyboard focusable and wired to OnOpenProject");
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var buttons = window.Descendants(ui + "WrapPanel").Single().Elements(ui + "Button").ToArray();
+        var openSaves = buttons.Single(button => (string)button.Attribute(xaml + "Name") == "OpenSavesButton");
+        Check((string)openSaves.Attribute("Click") == "OnOpenSaves" && (string)openSaves.Attribute("IsEnabled") == "False",
+            "Saves starts disabled while the launcher checks for recovery");
+        string windowSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "window-source", "LauncherWindow.axaml.cs"));
+        Check(windowSource.Contains("recoveryBlocked = status.RecoveryBlocked;")
+            && windowSource.Contains("OpenSavesButton.IsEnabled = CanOpenSaves;")
+            && windowSource.Contains("bool CanOpenSaves => !busy && !gameRunning && !recoveryBlocked;"),
+            "Saves stays disabled when status blocks recovery even with an installed record");
+        int backup = Array.FindIndex(buttons, button => (string)button.Attribute(xaml + "Name") == "BackupSavesButton");
+        Check(backup >= 0 && backup + 1 < buttons.Length && (string)buttons[backup + 1].Attribute("Click") == "OnRestoreSaves"
+            && (string)buttons[backup + 1].Attribute("IsEnabled") == "False", "Restore saves sits beside Back up saves and starts disabled");
+    }
+
+    static int Main(string[] args) {
         string temp = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "solostone-mac-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         int bundles = MacHost.RequiredMacDataBundles;
         Action traces = MacInstaller.RemoveTraces;
         Func<string, long> freeBytes = MacInstaller.FreeBytes;
         try {
+            FreeNoticeFooter();
             // Fast fixtures build two Data/OSX bundles; the release keeps its own thousands.
             MacHost.RequiredMacDataBundles = 2;
             // Uninstall would otherwise clean this machine's real game settings; the tests have none of those.
             MacInstaller.RemoveTraces = () => { };
             assemblyDll = BuildAssembly(temp);
+            if (args.Contains("--save-backups")) {
+                SaveBackupRestore(temp);
+                Console.WriteLine("PASS " + checks + " macOS save backup checks"); return 0;
+            }
             LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp);
-            RollbackIntegrity(temp); BusyClient(temp); ToolChecks(temp); NativeCopy(temp);
+            RollbackIntegrity(temp); BusyClient(temp); SaveBackupRestore(temp); ToolChecks(temp); NativeCopy(temp);
             LeaseSpelling(temp); BackupCompleteness(temp); Handshake(temp); SaveSwitchLoop(temp); BusyRecovery(temp);
             ScratchAndUninstall(temp); UninstallSaves(temp); PayloadSync(temp); UpgradeBackupSafety(temp);
             CancelBeforeBackupDelete(temp); RecoveryIncompleteClient(temp); CommitRejectsIncompleteStaging(temp);

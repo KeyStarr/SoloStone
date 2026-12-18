@@ -93,7 +93,9 @@ namespace SoloStone
                     if (o.Command != "uninstall") WindowsSandbox.CheckHost(o.Root);
                     o.ValidatePreviewRoot();
                 }
-                // Status only reads. Setup has no journal, and uninstall removes whatever a journal names.
+                // Uninstall can discard a release update, but needs the install record to finish a save restore.
+                if(o.Command=="uninstall" && engine.RestorePending) engine.FinishRestore();
+                // Status only reads. Setup has no journal.
                 if(o.Sandbox==null && o.Command!="setup" && (o.Command!="uninstall" || engine.Journal?.ClientSwap!=null) && o.Command!="status" && o.Command!="settings") {
                     // A helper now owns the journal and is waiting for this process to exit. Going on would race it.
                     if(engine.Resume()==ResumeOutcome.HandedOff) { progress(Messages.UpdateFinishing); return 0; }

@@ -7,9 +7,110 @@ using SoloStone;
 
 static partial class Program
 {
+    static void LinuxCliOutput(string temp) {
+        static (int Code, string Output, string Error) Invoke(params string[] args) {
+            var oldOut=Console.Out; var oldError=Console.Error;
+            using var output=new StringWriter(); using var error=new StringWriter();
+            try {
+                Console.SetOut(output); Console.SetError(error);
+                // macOS has no Linux /proc table. Use the same CLI and filesystem with a synthetic idle host there.
+                int code=OperatingSystem.IsLinux()?LinuxProgram.Main(args)
+                    :LinuxProgram.RunCli(args,prefix=>new FakeHost { Root=prefix.Root, SaveRoot=prefix.SaveRoot });
+                return (code,output.ToString(),error.ToString());
+            } finally { Console.SetOut(oldOut); Console.SetError(oldError); }
+        }
+
+        var help=Invoke("--help");
+        Check(help.Code==0 && help.Output.Contains("Usage: solostone") && help.Output.Contains(Texts.FreeNoticeWithUrl)
+            && help.Error=="","Linux --help prints the anti-scam notice and project URL");
+        Check(help.Output.Contains("list-backups") && help.Output.Contains("restore-backup --id"),"Linux help shows how to find and restore backup IDs");
+        if(Path.DirectorySeparatorChar!='/') return; // XDG_CONFIG_HOME expects a Unix absolute path.
+        string oldConfig=Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        string oldData=Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        try {
+            Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",Path.Combine(temp,"no-linux-config"));
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME",Path.Combine(temp,"linux-applications-data"));
+            foreach(string[] args in new[]{Array.Empty<string>(),new[]{"play"},new[]{"launch"}}) {
+                var launch=Invoke(args);
+                Check(launch.Code==1 && launch.Output=="" && launch.Error.StartsWith(Texts.FreeNoticeWithUrl+Environment.NewLine)
+                    && launch.Error.Contains("not set up yet"),"Linux launch shows the notice before checking setup");
+            }
+            foreach(string command in new[]{"play","status","check-client"}) {
+                var json=Invoke(command,"--json");
+                Check(json.Code==1 && json.Output=="" && !json.Error.Contains(Texts.FreeNoticeWithUrl),
+                    "--json suppresses the Linux anti-scam notice for "+command);
+            }
+            string path=Path.Combine(temp,"list-backups-prefix");
+            var prefix=new WinePrefix(path,"/usr/bin/wine");
+            Directory.CreateDirectory(Path.Combine(path,"drive_c","users","player"));
+            Directory.CreateDirectory(Path.Combine(path,"dosdevices"));
+            File.CreateSymbolicLink(Path.Combine(path,"dosdevices","c:"),"../drive_c");
+            File.CreateSymbolicLink(Path.Combine(path,"dosdevices","z:"),"/");
+            File.WriteAllText(Path.Combine(path,"system.reg"),"");
+            new LinuxConfig { Prefix=path, Wine="/usr/bin/wine" }.Save();
+            var empty=Invoke("list-backups");
+            Check(empty.Code==0 && empty.Output.Contains(Texts.NoSaveBackups) && empty.Error=="","Linux reports an empty backup list without starting Wine");
+
+            string client=Path.Combine(prefix.Root,"client");
+            string profile=Path.Combine(prefix.SaveRoot,"profile.xml");
+            var record=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"),
+                Root=prefix.Root, ClientPath=client, Source=Path.Combine(path,"retail"), ClientVersion="37.0.0",
+                ReleaseVersion="0.1.0", Files=new Dictionary<string,string>{{"Hearthstone.exe",new string('A',64)}} };
+            WriteRel(client,InstallRecord.Marker,record.InstallId);
+            Json.Save(Path.Combine(prefix.Root,"install.json"),record);
+            var backups=new Backups(prefix.Root);
+            string CreateBackup(int version) {
+                WriteRel(prefix.SaveRoot,"profile.xml",ProfileXml(version));
+                WriteRel(client,"BepInEx/config/player.cfg","settings "+version);
+                var result=Invoke("backup-saves");
+                Check(result.Code==0 && result.Error=="" && result.Output.Contains("backed up to"),"Linux backup-saves reports success");
+                var newest=backups.List().First().Id;
+                Check(result.Output.Contains(backups.PathOf(newest)),"Linux backup-saves reports its backup folder");
+                return newest;
+            }
+            string older=CreateBackup(1), newer=CreateBackup(2), damaged=CreateBackup(3);
+            File.Delete(Path.Combine(backups.PathOf(damaged),"saves","profile.xml"));
+            var listed=Invoke("list-backups");
+            var rows=listed.Output.Split('\n',StringSplitOptions.RemoveEmptyEntries);
+            Check(listed.Code==0 && listed.Error=="" && rows.Length==2 && rows[0].StartsWith(newer+"\t") && rows[1].StartsWith(older+"\t")
+                && rows[1].Contains(backups.PathOf(older)),"Linux lists verified backup IDs and folders newest first");
+            using (Lease.Open(prefix.Root)) {
+                var refusedBackup=Invoke("backup-saves");
+                var refusedRestore=Invoke("restore-backup","--id",older);
+                Check(refusedBackup.Code==1 && refusedRestore.Code==1 && refusedBackup.Error.Contains("operation is running")
+                    && refusedRestore.Error.Contains("operation is running"),"Linux CLI refuses backup and restore while another operation holds the lease");
+            }
+            Check(File.ReadAllText(profile)==ProfileXml(3) && backups.List().Length==3,"busy CLI leaves saves and backups alone");
+            var restored=Invoke("restore-backup","--id",older);
+            Check(restored.Code==0 && restored.Error=="" && restored.Output.Contains(older)
+                && File.ReadAllText(profile)==ProfileXml(1) && File.ReadAllText(Path.Combine(client,"BepInEx","config","player.cfg"))=="settings 1",
+                "Linux restores the selected older ID and its settings");
+            string replaced=Directory.GetDirectories(backups.Folder,"replaced-*").Single();
+            Check(restored.Output.Contains(replaced) && File.ReadAllText(Path.Combine(replaced,"saves","profile.xml"))==ProfileXml(3)
+                && File.ReadAllText(Path.Combine(replaced,"config","player.cfg"))=="settings 3","Linux CLI preserves and reports replaced saves and settings");
+
+            var engine=new UpdateEngine(prefix.Root,new FakeHost { Root=prefix.Root, SaveRoot=prefix.SaveRoot });
+            engine.Fault=point=>{ if(point=="restore:aside") throw new SimulatedCrash(); };
+            using(Lease.Open(prefix.Root)) {
+                Throws<SimulatedCrash>(()=>engine.RestoreBackup(newer),"Linux restore interrupted after moving live saves aside");
+                Check(Invoke("uninstall").Code==1 && File.Exists(Path.Combine(prefix.Root,"install.json")) && engine.RestorePending,
+                    "Linux uninstall requires the recovery lease");
+            }
+            var removed=Invoke("uninstall");
+            Check(removed.Code==0 && removed.Error=="" && !File.Exists(Path.Combine(prefix.Root,"install.json"))
+                && !engine.RestorePending && File.ReadAllText(profile)==ProfileXml(2),
+                "Linux uninstall completes the pending restore before removing the installation record");
+        } finally {
+            Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",oldConfig);
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME",oldData);
+            RecordPaths.ToDisk=null; RecordPaths.FromDisk=null;
+        }
+    }
+
     const string NetDevHeader="Inter-|   Receive                                                |  Transmit\n"
         +" face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n";
     static void LinuxTests(string temp) {
+        LinuxCliOutput(temp);
         // The isolation the Linux launcher gives the game: /proc/net/dev lists loopback only. (The no-route canary is the plugin's, in OfflineProbe.)
         string loopback=NetDevHeader+"    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0\n";
         string networked=loopback+"enp13s0: 21758956135 15679490    0  208    0     0          0     45313 5235610294 1811851    0    0    0     0       0          0\n";
@@ -136,6 +237,9 @@ static partial class Program
         RejectsBecause(()=>DesktopEntry.Quote("/games/100%f/solostone"),"holds %","a path with % is refused: GLib and KDE can't start it, %% or not");
         string entry=DesktopEntry.Text("/opt/solo stone/solostone","/opt/solo stone/solostone.png");
         Check(entry.StartsWith("[Desktop Entry]\n") && entry.Contains("\nExec=\"/opt/solo stone/solostone\" play --desktop\n") && entry.Contains("\nIcon=/opt/solo stone/solostone.png\n") && entry.Contains("\nTerminal=false\n"),"desktop entry runs play --desktop with no terminal");
+        Check(entry.Contains("\nComment=Play Hearthstone offline against computer opponents. "+Texts.FreeNoticeWithUrl+"\n")
+            && entry.Contains("\nActions=project;\n\n[Desktop Action project]\nName=SoloStone on GitHub\nExec=xdg-open "+Texts.ProjectUrl+"\n"),
+            "desktop entry shows the anti-scam notice and offers the official project link");
 
         // Without a terminal, errors and client warnings go to kdialog on KDE and zenity elsewhere, with the message as one argument.
         string tricky="Path <C:\\a & b> \"q\" $HOME";

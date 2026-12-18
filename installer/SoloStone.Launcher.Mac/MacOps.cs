@@ -12,6 +12,7 @@ namespace SoloStone
         public InstallRecord Record;
         public Verdict Verdict;
         public ClientBackupInfo ClientBackup;
+        public SaveBackupInfo[] SaveBackups = Array.Empty<SaveBackupInfo>();
         public bool UpdatesConfigured;
         public bool CheckForUpdates;
         public string SyncedVersion;
@@ -23,15 +24,23 @@ namespace SoloStone
 
         // The window's one rule for a missing record: setup is offered only when nothing waits on recovery.
         public bool SetupOffered => Record == null && !RecoveryBlocked && Verdict?.RetryRunning != true;
+        public bool CanBackupSaves => Record != null && !RecoveryBlocked && Error == null && Verdict?.RetryRunning != true;
+        public bool CanRestoreSaves => CanBackupSaves && SaveBackups.Length != 0;
     }
 
-    // Read-only IUpdateHost for macOS UpdateService.Check (manifest verification + version check).
+    // macOS uses the shared save operations and manifest check. Client swaps use the .dmg installer.
     sealed class MacUpdateHost : IUpdateHost
     {
-        public string SaveRoot => MacHost.SaveRoot;
+        readonly Func<string[]> idleFailures;
+        public MacUpdateHost(string saveRoot = null, Func<string[]> idleFailures = null)
+        {
+            SaveRoot = saveRoot ?? MacHost.SaveRoot;
+            this.idleFailures = idleFailures ?? MacHost.IdleFailures;
+        }
+        public string SaveRoot { get; }
         public string IdleProblem()
         {
-            string[] idle = MacHost.IdleFailures();
+            string[] idle = idleFailures();
             return idle.Length > 0 ? string.Join(" ", idle) : null;
         }
         public Verdict CheckStaged(string stagedApp, string root, string source = null, bool prepared = false) =>
@@ -81,6 +90,26 @@ namespace SoloStone
         }
 
         internal Func<string[]> IdleFailures { get; set; } = MacHost.IdleFailures;
+        internal string SaveRoot { get; set; } = MacHost.SaveRoot;
+
+        UpdateEngine Engine() => new UpdateEngine(Root, new MacUpdateHost(SaveRoot, IdleFailures));
+
+        internal string PrepareSavesFolder()
+        {
+            using (AcquireLease())
+            {
+                if (Engine().RestorePending)
+                    throw new InvalidOperationException("Finish recovering your saves before opening the saves folder.");
+                Directory.CreateDirectory(SaveRoot);
+                return SaveRoot;
+            }
+        }
+
+        string RecoverInstall()
+        {
+            if (IsInstalled) Engine().FinishRestore();
+            return MacInstaller.Recover(Root);
+        }
 
         void RequireIdle()
         {
@@ -93,7 +122,7 @@ namespace SoloStone
             using (AcquireLease())
             {
                 RequireIdle();
-                return MacInstaller.Recover(Root);
+                return RecoverInstall();
             }
         }
 
@@ -161,13 +190,14 @@ namespace SoloStone
                         status.Verdict.RetryRunning = true;
                         return status;
                     }
-                    status.RecoveryNote = MacInstaller.Recover(Root);
+                    status.RecoveryNote = RecoverInstall();
                     if (!IsInstalled) return status;
                     if (syncPayload)
                         status.SyncedVersion = MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
                     status.Record = InstallRecord.Load(Root);
-                    status.Verdict = MacInstaller.EvaluateInstalled(status.Record, Bindings);
+                    status.Verdict = MacInstaller.EvaluateInstalled(status.Record, Bindings, IdleFailures);
                     status.ClientBackup = MacInstaller.ClientBackupStatus(Root);
+                    status.SaveBackups = Engine().ListSaveBackups();
                     return status;
                 }
             }
@@ -191,7 +221,7 @@ namespace SoloStone
         public UpdateStatus CheckUpdates(CancellationToken cancel)
         {
             var config = UpdateConfig.Compiled();
-            var engine = new UpdateEngine(Root, new MacUpdateHost());
+            var engine = Engine();
             var service = new UpdateService(Root, config, new WebHttp(), engine);
             var result = service.Check(cancel);
             if (result.State == UpdateState.Available && result.Latest != null)
@@ -260,8 +290,18 @@ namespace SoloStone
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
                 RequireIdle();
-                MacInstaller.Recover(Root);
-                return new UpdateEngine(Root, new MacUpdateHost()).BackupSaves(InstallRecord.Load(Root));
+                RecoverInstall();
+                return Engine().BackupSaves(InstallRecord.Load(Root));
+            }
+        }
+
+        public RestoreResult RestoreBackup(string id)
+        {
+            using (AcquireLease("Another SoloStone window or operation is already running."))
+            {
+                RequireIdle();
+                RecoverInstall();
+                return Engine().RestoreBackup(id);
             }
         }
 
@@ -270,7 +310,7 @@ namespace SoloStone
             using (AcquireLease("SoloStone is already running."))
             {
                 RequireIdle();
-                MacInstaller.Recover(Root);
+                RecoverInstall();
                 MacInstaller.SyncBundledPayloadIfNeeded(Root, BundleDir);
                 return MacInstaller.Launch(Root, acceptWarning, progress);
             }
@@ -281,6 +321,8 @@ namespace SoloStone
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
                 RequireIdle();
+                var engine = Engine();
+                if (engine.RestorePending) engine.FinishRestore();
                 MacInstaller.Recover(Root);
                 MacInstaller.Uninstall(Root, deleteSaves);
             }

@@ -646,7 +646,7 @@ static partial class Program
         string pendingTree=TreeHash(h.Saves);
         File.WriteAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"),"changed after backup");
         var restored=engineH.RestoreBackup(refused.BackupId);
-        Check(restored.Message.Contains("Progress since the update is lost"),"restore with a stored pending match proceeds");
+        Check(restored.Message.Contains(restored.MovedAsideTo),"restore with a stored pending match proceeds and reports where the replaced saves are kept");
         Check(File.ReadAllText(Path.Combine(h.Saves,"profile.xml"))==ProfileXml(15),"backup back in the save tree");
         Check(File.ReadAllText(Path.Combine(restored.MovedAsideTo,"saves","profile.xml"))==ProfileXml(16,pending:"m") && TreeHash(Path.Combine(restored.MovedAsideTo,"saves"))==pendingTree,"current saves moved aside, never deleted");
         Check(File.ReadAllText(Path.Combine(h.Client,"BepInEx","config","player.cfg"))=="player settings" && File.ReadAllText(Path.Combine(restored.MovedAsideTo,"config","player.cfg"))=="changed after backup","config restored, the replaced one kept");
@@ -820,6 +820,10 @@ static partial class Program
         File.WriteAllText(Path.Combine(j.Root,"updates","journal.json"),"garbage");
         Refuses(()=>j.Engine().Resume(),"damaged journal refused");
         File.Delete(Path.Combine(j.Root,"updates","journal.json"));
+        SaveBackupRestoreTests(temp);
+    }
+
+    static void SaveBackupRestoreTests(string temp) {
         // Damaged backup refused before anything moves.
         var d=NewFixture(temp); Check(Update(d,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); d.Engine().ReportHealth(HealthOutcome.Confirmed,null);
         var id=new Backups(d.Root).List().Single().Id; string live=TreeHash(d.Saves);
@@ -839,29 +843,94 @@ static partial class Program
         Throws<SimulatedCrash>(()=>bareDone.RestoreBackup(bareId),"crash after a whole stage");
         bare.Engine().Resume();
         Check(File.Exists(Path.Combine(bare.Saves,"profile.xml")) && !File.Exists(bare.Saves+".solostone-restore.verified"),"a verified stage is finished on the next start");
-        // Restore crash points: saves are always a whole tree, old or backup.
-        for(int point=0;point<8;point++) {
-            var c=NewFixture(temp); Check(Update(c,"2.0.0").Outcome==UpdateOutcome.Swapped,"swap"); c.Engine().ReportHealth(HealthOutcome.Confirmed,null);
-            string backupId=new Backups(c.Root).List().Single().Id;
-            string backupTree=TreeHash(Path.Combine(new Backups(c.Root).PathOf(backupId),"saves"));
+        // Every interruption leaves a recoverable pair, including repeated failures after the settings rename.
+        foreach(string point in new[]{"restore:file","restore:staged","restore:preserve-config","restore:verified",
+            "restore:aside","restore:placed","restore:config-aside","restore:config-placed","restore:cleanup"}) {
+            var c=NewFixture(temp); var backup=c.Engine().BackupSaves(c.Record);
+            string config=Path.Combine(c.Client,"BepInEx","config");
             File.WriteAllText(Path.Combine(c.Saves,"profile.xml"),ProfileXml(16));
-            string changed=TreeHash(c.Saves);
-            int seen=0; var crashing=c.Engine(label=>{ if(seen++==point) throw new SimulatedCrash(); });
-            bool hit=false;
-            try { crashing.RestoreBackup(backupId); } catch(SimulatedCrash) { hit=true; }
-            if(!hit) { FsOps.DeleteTree(c.Base); break; }
+            WriteRel(config,"player.cfg","updated settings"); WriteRel(config,"nested/added.cfg","keep me");
+            string changedSaves=TreeHash(c.Saves), changedConfig=TreeHash(config);
+            var crashing=c.Engine(label=>{ if(label==point) throw new SimulatedCrash(); });
+            Throws<SimulatedCrash>(()=>crashing.RestoreBackup(backup.BackupId),"restore interrupted at "+point);
+            bool committed=c.Engine().RestorePending;
+            Check(committed==(point!="restore:file" && point!="restore:staged" && point!="restore:preserve-config"),"recovery marker at "+point);
+            if(point=="restore:config-aside") {
+                Check(!Directory.Exists(config),"settings promotion has not happened");
+                var failing=c.Engine(label=>{ if(label=="restore:config-aside") throw new IOException("settings rename failed"); });
+                Throws<IOException>(()=>failing.FinishRestore(),"a second settings failure leaves recovery active");
+                Check(c.Engine().RestorePending,"marker remains after failed recovery");
+            }
             Check(c.Engine().Resume()==ResumeOutcome.Nothing,"restore resumes on the next start");
-            string tree=TreeHash(c.Saves);
-            Check(tree==changed || tree==backupTree,"saves are whole after a restore crash, point "+point);
-            Check(!Directory.Exists(c.Saves+".solostone-restore"),"restore stage cleared, point "+point);
+            Check(TreeHash(c.Saves)==(committed?TreeHash(Path.Combine(backup.BackupDirectory,"saves")):changedSaves)
+                && TreeHash(config)==(committed?TreeHash(Path.Combine(backup.BackupDirectory,"config")):changedConfig),"saves and settings recover to the same snapshot at "+point);
+            if(committed) {
+                string replaced=Directory.GetDirectories(new Backups(c.Root).Folder,"replaced-*").Single();
+                Check(TreeHash(Path.Combine(replaced,"saves"))==changedSaves && TreeHash(Path.Combine(replaced,"config"))==changedConfig,"replaced trees stay intact at "+point);
+            }
+            Check(!c.Engine().RestorePending && !Directory.Exists(c.Saves+".solostone-restore")
+                && !Directory.Exists(config+".solostone-restore") && !Directory.Exists(config+".solostone-restore-old"),"restore stages and marker clear at "+point);
             FsOps.DeleteTree(c.Base);
         }
+
+        var lostStage=NewFixture(temp);
+        var lostStageBackup=lostStage.Engine().BackupSaves(lostStage.Record);
+        string lostConfig=Path.Combine(lostStage.Client,"BepInEx","config"), configStage=lostConfig+".solostone-restore";
+        string configFile=Path.Combine(lostConfig,"player.cfg"), saveFile=Path.Combine(lostStage.Saves,"profile.xml");
+        File.WriteAllText(saveFile,ProfileXml(16));
+        File.WriteAllText(configFile,"old settings");
+        var lostStageEngine=lostStage.Engine(label=>{ if(label=="restore:placed") throw new SimulatedCrash(); });
+        Throws<SimulatedCrash>(()=>lostStageEngine.RestoreBackup(lostStageBackup.BackupId),"interrupted after promoting saves");
+        string parkedStage=Path.Combine(lostStage.Base,"parked-config-stage");
+        Directory.Move(configStage,parkedStage);
+        var recovery=lostStage.Engine();
+        RejectsBecause(()=>recovery.FinishRestore(),"save restore could not finish","missing settings stage cannot pass off old live settings");
+        Check(recovery.RestorePending && File.ReadAllText(configFile)=="old settings","settings mismatch keeps recovery pending");
+        Directory.Move(parkedStage,configStage);
+        File.WriteAllText(saveFile,ProfileXml(16));
+        RejectsBecause(()=>recovery.FinishRestore(),"save restore could not finish","promoted saves must also match the backup");
+        Check(recovery.RestorePending && Directory.Exists(configStage),"save mismatch leaves the settings stage intact");
+        File.Copy(Path.Combine(lostStageBackup.BackupDirectory,"saves","profile.xml"),saveFile,true);
+        recovery.FinishRestore();
+        Check(!recovery.RestorePending && TreeHash(lostConfig)==TreeHash(Path.Combine(lostStageBackup.BackupDirectory,"config")),
+            "recovery clears once both restored trees verify");
+
+        string windowsProgram=Source("Program.cs");
+        int uninstallRecovery=windowsProgram.IndexOf("if(o.Command==\"uninstall\" && engine.RestorePending) engine.FinishRestore();",StringComparison.Ordinal);
+        Check(uninstallRecovery>windowsProgram.IndexOf("using(var lease=OpenLease(o.Root",StringComparison.Ordinal)
+            && uninstallRecovery<windowsProgram.IndexOf("return UninstallAppOnly(o,progress);",StringComparison.Ordinal)
+            && uninstallRecovery<windowsProgram.IndexOf("Installer.Uninstall(o.Root,",StringComparison.Ordinal),
+            "Windows uninstall recovers saves under the command lease before app or copy removal");
 
         // #313: the launcher's on-demand backup. Same format as the update path's, verified before success is
         // reported, and the save tree is only ever read.
         var manual=NewFixture(temp);
         string manualLive=TreeHash(manual.Saves), manualCode=manual.Code;
-        var manualResult=manual.Engine().BackupSaves(manual.Record);
+        var manualEngine=manual.Engine();
+        Check(manualEngine.ListSaveBackups().Length==0,"an empty listing has no restore choices");
+        RejectsBecause(()=>manualEngine.RestoreBackup(),"no verified backup","restoring without backups gives a clear refusal");
+        Check(TreeHash(manual.Saves)==manualLive,"an empty restore leaves the live tree alone");
+        var emptyRestore=NewFixture(temp); var emptyEngine=emptyRestore.Engine();
+        FsOps.DeleteTree(emptyRestore.Saves);
+        var emptyBackups=new Backups(emptyRestore.Root);
+        string emptyId=emptyBackups.Create(emptyRestore.Saves,null,"1.0.0");
+        Check(Update(emptyRestore,"2.0.0").Outcome==UpdateOutcome.Swapped,"update backs up a config-only install");
+        emptyEngine.ReportHealth(HealthOutcome.Confirmed,null);
+        string configOnlyId=emptyBackups.List().First().Id;
+        WriteRel(emptyRestore.Saves,"profile.xml",ProfileXml(16));
+        string active=TreeHash(emptyRestore.Saves);
+        Check(emptyEngine.ListSaveBackups().Length==0,"empty and config-only automatic backups are hidden from manual restore");
+        RejectsBecause(()=>emptyEngine.RestoreBackup(),"no verified backup","implicit manual restore skips both empty backups");
+        foreach(string skipped in new[]{emptyId,configOnlyId})
+            RejectsBecause(()=>emptyEngine.RestoreBackup(skipped),"contains no saves","explicit manual restore refuses an empty save payload");
+        Check(TreeHash(emptyRestore.Saves)==active,"refusals preserve live saves");
+        var emptyOffer=emptyEngine.Rollback();
+        Check(emptyOffer.BackupId==configOnlyId && DateTimeOffset.TryParse(emptyOffer.Backup.Utc,out _),"rollback offers the verified empty state with its timestamp");
+        var emptyRolledBack=emptyEngine.RestoreRollbackBackup(emptyOffer.BackupId);
+        Check(!Directory.GetFiles(emptyRestore.Saves).Any()
+            && TreeHash(Path.Combine(emptyRolledBack.MovedAsideTo,"saves"))==active
+            && emptyEngine.Rollback().Outcome==RollbackOutcome.Done,"explicit rollback restore preserves replaced saves and allows downgrade to the empty state");
+        var manualResult=manualEngine.BackupSaves(manual.Record);
         var manualBackups=new Backups(manual.Root);
         Check(manualBackups.Verified(manualResult.BackupId).Id==manualResult.BackupId,"the on-demand backup verifies");
         Check(manualResult.BackupDirectory==manualBackups.PathOf(manualResult.BackupId)
@@ -869,10 +938,26 @@ static partial class Program
             && File.Exists(Path.Combine(manualResult.BackupDirectory,"config","player.cfg"))
             && manualResult.Message.Contains(manualResult.BackupDirectory),"the on-demand backup reports its saved folder");
         Check(TreeHash(manual.Saves)==manualLive && manual.Code==manualCode,"a manual backup never touches saves or installation");
-        // The new backup restores like any other, so it is usable at once.
         File.WriteAllText(Path.Combine(manual.Saves,"profile.xml"),ProfileXml(16));
-        manual.Engine().RestoreBackup(manualResult.BackupId);
-        Check(TreeHash(manual.Saves)==manualLive,"the on-demand backup restores the saves it took");
+        var newerBackup=manualEngine.BackupSaves(manual.Record);
+        File.WriteAllText(Path.Combine(manual.Saves,"profile.xml"),ProfileXml(17));
+        var damaged=manualEngine.BackupSaves(manual.Record);
+        File.WriteAllText(Path.Combine(damaged.BackupDirectory,"saves","profile.xml"),"changed after backup");
+        string liveBeforeRestore=TreeHash(manual.Saves);
+        var listed=manualEngine.ListSaveBackups();
+        Check(listed.Select(b=>b.Id).SequenceEqual(new[]{newerBackup.BackupId,manualResult.BackupId})
+            && listed[1].Path==manualResult.BackupDirectory && DateTimeOffset.TryParse(listed[1].Utc,out _)
+            && listed[1].From==manual.Record.ReleaseVersion,"verified listing skips damage and includes newest-first IDs, time, release and folder");
+        var report=StatusReport.Build(manual.Root,manualEngine,TestedClient.Compiled(),UpdateConfig.From("","","",0),new NoBindingManifest(),null);
+        Check(report.Backups.SequenceEqual(listed.Select(b=>b.Id)),"status advertises only verified restore choices");
+        manual.Host.Busy=ClientPolicy.GameRunning;
+        RejectsBecause(()=>manualEngine.RestoreBackup(manualResult.BackupId),ClientPolicy.GameRunning,"manual restore refuses while Hearthstone runs");
+        manual.Host.Busy=null;
+        Refuses(()=>manualEngine.RestoreBackup(damaged.BackupId),"restore independently verifies the selected backup");
+        Check(TreeHash(manual.Saves)==liveBeforeRestore,"busy or damaged restore leaves active saves alone");
+        var selected=manualEngine.RestoreBackup(manualResult.BackupId);
+        Check(selected.BackupId==manualResult.BackupId && TreeHash(manual.Saves)==manualLive
+            && TreeHash(Path.Combine(selected.MovedAsideTo,"saves"))==liveBeforeRestore,"restore uses the selected older backup and preserves the replaced saves");
         // A running game, a held save lock and an unfinished pack reveal each refuse before anything is written.
         var busyBackup=NewFixture(temp); busyBackup.Host.Busy="Hearthstone is running.";
         Refuses(()=>busyBackup.Engine().BackupSaves(busyBackup.Record),"busy");
@@ -889,6 +974,26 @@ static partial class Program
         var noSaves=NewFixture(temp); FsOps.DeleteTree(noSaves.Saves);
         Refuses(()=>noSaves.Engine().BackupSaves(noSaves.Record),"no saves");
         Check(!Directory.Exists(new Backups(noSaves.Root).Folder),"no backup folder appears without saves");
+        foreach(string[] sidecars in new[]{
+            new[]{"profiles.xml.lock"}, new[]{"profiles.xml","profile.xml.tmp","profiles/slot/profile-options.xml","profiles/.deleted/old/profile.xml"}
+        }) {
+            var sidecarOnly=NewFixture(temp);
+            FsOps.DeleteTree(sidecarOnly.Saves);
+            foreach(string path in sidecars) WriteRel(sidecarOnly.Saves,path,ProfileXml(15));
+            var sidecarEngine=sidecarOnly.Engine();
+            var sidecarBackups=new Backups(sidecarOnly.Root);
+            RejectsBecause(()=>sidecarEngine.BackupSaves(sidecarOnly.Record),"no saves to back up","manual backup requires a live profile");
+            Check(sidecarBackups.List().Length==0,"refusing sidecars creates no backup");
+            string sidecarId=sidecarBackups.Create(sidecarOnly.Saves,null,"1.0.0");
+            WriteRel(sidecarOnly.Saves,"profiles/slot/profile.xml",ProfileXml(16));
+            string current=TreeHash(sidecarOnly.Saves);
+            Check(sidecarEngine.ListSaveBackups().Length==0,"manual listing hides backups with only sidecars");
+            RejectsBecause(()=>sidecarEngine.RestoreBackup(),"no verified backup","implicit restore skips sidecars");
+            RejectsBecause(()=>sidecarEngine.RestoreBackup(sidecarId),"contains no saves","explicit restore refuses sidecars");
+            Check(TreeHash(sidecarOnly.Saves)==current,"sidecar-only backup cannot replace an active slot");
+            var slotBackup=sidecarEngine.BackupSaves(sidecarOnly.Record);
+            Check(sidecarEngine.ListSaveBackups().Single().Id==slotBackup.BackupId,"slot profile qualifies for backup and manual restore");
+        }
         // Backups keep 3: a manual backup prunes only the oldest, never more.
         var prune=NewFixture(temp);
         var kept=new string[3];

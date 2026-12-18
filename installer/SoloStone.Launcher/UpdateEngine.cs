@@ -187,6 +187,13 @@ namespace SoloStone
     public static class Saves
     {
         const int MaxProfile=32*1024*1024;
+        internal const string NoSavePayload="There are no saves to back up yet. Start the game once first.";
+        internal static bool IsProfilePath(string path) {
+            if(Safety.Same(path,"profile.xml")) return true;
+            string[] parts=path.Split('/');
+            return parts.Length==3 && Safety.Same(parts[0],"profiles") && !parts[1].StartsWith(".",StringComparison.Ordinal)
+                && Safety.Same(parts[2],"profile.xml");
+        }
         // Reads only. DTDs are prohibited because a save is local data, not ours to trust.
         public static SaveScan Scan(string saveRoot) {
             var scan=new SaveScan();
@@ -247,6 +254,14 @@ namespace SoloStone
         [DataMember(Name="utc")] public string Utc;
         [DataMember(Name="saveSchema")] public int SaveSchema;
         [DataMember(Name="files")] public Dictionary<string,string> Files;
+        internal bool HasSavePayload => Files.Keys.Any(path=>path.StartsWith("saves/",StringComparison.Ordinal)
+            && Saves.IsProfilePath(path.Substring("saves/".Length)));
+    }
+    [DataContract] internal sealed class SaveRestoreJournal
+    {
+        [DataMember] public string InstallId, Aside;
+        [DataMember] public bool HadSaves, HadConfig;
+        [DataMember] public Dictionary<string,string> Files;
     }
     // Backups live outside the save tree and never write inside it. Replaced trees stay until the player removes them.
     public sealed class Backups
@@ -269,15 +284,24 @@ namespace SoloStone
                 files[prefix+"/"+relative]=FsOps.CopyHashed(file,destination,CancellationToken.None);
             }
         }
-        public string Create(string saveRoot,string clientConfig,string fromVersion) {
+        public string Create(string saveRoot,string clientConfig,string fromVersion)
+            => Create(saveRoot,clientConfig,fromVersion,requireProfile:false);
+        internal string Create(string saveRoot,string clientConfig,string fromVersion,bool requireProfile) {
             var scan=Saves.Scan(saveRoot);
             DateTime now=DateTime.UtcNow; string id;
-            do { id=now.ToString("yyyyMMdd'T'HHmmssfff'Z'",System.Globalization.CultureInfo.InvariantCulture)+"-"+(fromVersion??"unknown"); now=now.AddMilliseconds(1); }
-            while(Directory.Exists(PathOf(id)));
+            while(true) {
+                id=now.ToString("yyyyMMdd'T'HHmmssfff'Z'",System.Globalization.CultureInfo.InvariantCulture)+"-"+(fromVersion??"unknown");
+                if(!Directory.Exists(PathOf(id))) break;
+                now=now.AddMilliseconds(1);
+            }
             string partial=Path.Combine(folder,".partial-"+id), final=PathOf(id);
             FsOps.DeleteTree(partial); Directory.CreateDirectory(partial);
             var manifest=new BackupManifest { Schema=1, Id=id, From=fromVersion, Utc=now.ToString("o"), SaveSchema=scan.MaxVersion, Files=new Dictionary<string,string>() };
             CopyTree(saveRoot,partial,"saves",manifest.Files);
+            if(requireProfile && !manifest.HasSavePayload) {
+                FsOps.DeleteTree(partial);
+                throw new InvalidOperationException(Saves.NoSavePayload);
+            }
             CopyTree(clientConfig,partial,"config",manifest.Files);
             if(manifest.Files.Count!=0) Hashes.Verify(partial,manifest.Files);
             Atomic.Save(Path.Combine(partial,"backup.json"),manifest);
@@ -285,10 +309,21 @@ namespace SoloStone
             Prune();
             return id;
         }
-        public BackupManifest[] List() {
-            if(!Directory.Exists(folder)) return new BackupManifest[0];
-            return Directory.GetDirectories(folder).Select(Path.GetFileName).Where(n=>IdShape.IsMatch(n)).OrderByDescending(n=>n,StringComparer.Ordinal)
-                .Select(n=>Atomic.TryRead<BackupManifest>(Path.Combine(folder,n,"backup.json"))).Where(m=>m!=null).ToArray();
+        IEnumerable<string> Ids() => Directory.Exists(folder)
+            ? Directory.GetDirectories(folder).Select(Path.GetFileName).Where(n=>IdShape.IsMatch(n) && !n.Contains(".."))
+                .OrderByDescending(n=>n,StringComparer.Ordinal)
+            : Enumerable.Empty<string>();
+        public BackupManifest[] List() => Ids().Select(id=> {
+            var manifest=Atomic.TryRead<BackupManifest>(Path.Combine(PathOf(id),"backup.json"));
+            return manifest?.Id==id?manifest:null;
+        }).Where(m=>m!=null).ToArray();
+        internal IEnumerable<BackupManifest> ListVerified() {
+            foreach(string id in Ids()) {
+                BackupManifest manifest;
+                try { manifest=Verified(id); }
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { continue; }
+                yield return manifest;
+            }
         }
         void Prune() {
             foreach(string partial in Directory.GetDirectories(folder,".partial-*")) FsOps.DeleteTree(partial);
@@ -418,10 +453,14 @@ namespace SoloStone
     public enum RollbackOutcome { Done, NoPrevious, NotIdle, SaveSchemaTooNew }
     public sealed class RollbackResult
     {
-        public RollbackOutcome Outcome; public string Message, Version; public bool OffersBackup; public string BackupId;
+        public RollbackOutcome Outcome; public string Message, Version; public SaveBackupInfo Backup;
+        public bool OffersBackup => Backup!=null;
+        public string BackupId => Backup?.Id;
     }
     public sealed class RestoreResult { public string BackupId, MovedAsideTo, Message; }
     public sealed class BackupResult { public string BackupId, BackupDirectory, Message; }
+    // What a picker shows about one backup: its id, when it was taken, the release it was taken under, and where it lives.
+    public sealed class SaveBackupInfo { public string Id, Utc, From, Path; }
     public static class Health
     {
         public const int ExitRejected=40, ExitCanary=41, ExitHooks=42, ExitSaveSwitch=46, ExitFirewallRefused=47, ExitRefused=48, ExitSetupFailed=49, ExitStartupError=50;
@@ -506,6 +545,8 @@ namespace SoloStone
         }
         string RecordPath => Path.Combine(root,"install.json");
         string RestoreStage => host.SaveRoot+".solostone-restore";
+        string RestoreJournalPath => RestoreStage+".json";
+        internal bool RestorePending => File.Exists(RestoreJournalPath) || File.Exists(RestoreStage+".verified");
         string AppExe => Path.Combine(App,"SoloStone.exe");
         string HelperFolder => Path.Combine(Updates,"undo-helper");
         string NotePath => Path.Combine(root,"state","update-note.json");
@@ -1131,9 +1172,11 @@ namespace SoloStone
             if(busy!=null || scan.Problem!=null) return new RollbackResult { Outcome=RollbackOutcome.NotIdle, Version=journal.From, Message=busy??scan.Problem };
             if(journal.FromSaveSchema<scan.MaxVersion) {
                 // Only a backup the previous version can read helps.
-                var latest=new Backups(root).List().FirstOrDefault(b=>b.SaveSchema<=journal.FromSaveSchema);
-                return new RollbackResult { Outcome=RollbackOutcome.SaveSchemaTooNew, Version=journal.From, OffersBackup=latest!=null, BackupId=latest?.Id,
-                    Message=latest!=null?"SoloStone "+journal.From+" cannot read your current saves. Restoring the pre-update backup makes this possible, but progress since the update is lost."
+                var backups=new Backups(root);
+                var latest=backups.ListVerified().FirstOrDefault(b=>b.SaveSchema<=journal.FromSaveSchema);
+                return new RollbackResult { Outcome=RollbackOutcome.SaveSchemaTooNew, Version=journal.From, Backup=latest==null?null:BackupInfo(backups,latest),
+                    Message=latest!=null?"SoloStone "+journal.From+" cannot read your current saves. Restoring this backup makes rollback possible, but progress since the update is lost."
+                        +(latest.HasSavePayload?"":" This backup contains no saves.")
                         :"SoloStone "+journal.From+" cannot read your current saves, and no backup it can read remains." };
             }
             if(!ExeIs(journal.ExeNew)) return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="The current files changed since the update, so a rollback is not safe. "+InstallRecord.StartOver };
@@ -1153,31 +1196,94 @@ namespace SoloStone
         // ---- Restore ----
         // The update path's backup, before a not-exactly-tested client starts. No save-state gates here: the game is
         // idle and must be allowed to start, so the backup holds whatever state the saves are in.
-        public BackupResult BackupNow(InstallRecord record) {
+        public BackupResult BackupNow(InstallRecord record) => CreateBackup(record,requireProfile:false);
+        BackupResult CreateBackup(InstallRecord record,bool requireProfile) {
             var backups=new Backups(root);
-            string id=backups.Create(host.SaveRoot,ClientConfig(record),record.ReleaseVersion);
+            string id=backups.Create(host.SaveRoot,ClientConfig(record),record.ReleaseVersion,requireProfile);
             backups.Verified(id); // Success is said only for a backup that reads back whole.
             return new BackupResult { BackupId=id, BackupDirectory=backups.PathOf(id), Message="Your saves were backed up to "+backups.PathOf(id)+"." };
         }
         // The launcher's on-demand Back up saves action: the same backup, but only from a settled save tree, and with
         // the same gates a restore has. The saves themselves are only read, never changed.
         public BackupResult BackupSaves(InstallRecord record) {
+            FinishRestore();
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
             if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
-            if(!Directory.Exists(host.SaveRoot) || !Safety.Tree(host.SaveRoot).Any())
-                throw new InvalidOperationException("There are no saves to back up yet. Start the game once first.");
-            return BackupNow(record);
+            string saveRoot=host.SaveRoot;
+            if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
+                file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
+                throw new InvalidOperationException(Saves.NoSavePayload);
+            return CreateBackup(record,requireProfile:true);
         }
-        void FinishRestore() {
-            string stage=RestoreStage, verified=stage+".verified";
-            // The side file appears only once the stage is whole. Without it an absent save tree stays absent: a partial stage is never promoted.
-            if(Directory.Exists(stage)) {
-                if(File.Exists(verified) && !Directory.Exists(host.SaveRoot)) Directory.Move(stage,host.SaveRoot);
-                else FsOps.DeleteTree(stage);
+        public SaveBackupInfo[] ListSaveBackups() {
+            var backups=new Backups(root);
+            return backups.ListVerified().Where(b=>b.HasSavePayload).Select(b=>BackupInfo(backups,b)).ToArray();
+        }
+        static SaveBackupInfo BackupInfo(Backups backups,BackupManifest backup)
+            => new SaveBackupInfo { Id=backup.Id, Utc=backup.Utc, From=backup.From, Path=backups.PathOf(backup.Id) };
+        const string RestoreRecoveryMessage="The save restore could not finish. Close the game and retry recovery before playing.";
+        internal void FinishRestore() {
+            string stage=RestoreStage, legacyMarker=stage+".verified";
+            if(RestorePending) {
+                string busy=host.IdleProblem();
+                if(busy!=null) throw new InvalidOperationException(busy);
             }
-            if(File.Exists(verified)) File.Delete(verified);
+            if(File.Exists(RestoreJournalPath)) {
+                var journal=Atomic.TryRead<SaveRestoreJournal>(RestoreJournalPath);
+                var record=InstallRecord.Load(root);
+                if(journal==null || journal.InstallId!=record.InstallId ||
+                    !Guid.TryParseExact(journal.Aside,"N",out _)) throw new InvalidOperationException(RestoreRecoveryMessage);
+                CompleteRestore(record,journal);
+                return;
+            }
+            // Finish saves-only restores left by older launchers.
+            if(File.Exists(legacyMarker) && Directory.Exists(stage) && !Directory.Exists(host.SaveRoot)) {
+                Safety.NoLinks(stage); Safety.NoLinks(host.SaveRoot);
+                Directory.Move(stage,host.SaveRoot);
+            }
+            if(Directory.Exists(stage)) {
+                if(File.Exists(RecordPath)) FsOps.DeleteTree(ClientConfig(InstallRecord.Load(root))+".solostone-restore");
+                FsOps.DeleteTree(stage);
+            }
+            Atomic.Delete(legacyMarker);
+        }
+        string RestoreAside(SaveRestoreJournal journal) => Path.Combine(new Backups(root).Folder,"replaced-"+journal.Aside);
+        void CompleteRestore(InstallRecord record,SaveRestoreJournal journal) {
+            if(journal.Files==null) throw new InvalidOperationException(RestoreRecoveryMessage);
+            string aside=RestoreAside(journal), config=ClientConfig(record), oldConfig=config+".solostone-restore-old";
+            ReplaceRestoreTree(host.SaveRoot,RestoreStage,Path.Combine(aside,"saves"),journal.HadSaves,"restore:aside","restore:placed");
+            VerifyRestoredTree(host.SaveRoot,journal.Files,"saves/");
+            ReplaceRestoreTree(config,config+".solostone-restore",oldConfig,journal.HadConfig,"restore:config-aside","restore:config-placed");
+            VerifyRestoredTree(config,journal.Files,"config/");
+            FsOps.DeleteTree(oldConfig);
+            Point("restore:cleanup");
+            Atomic.Delete(RestoreJournalPath);
+        }
+        void ReplaceRestoreTree(string live,string stage,string aside,bool hadLive,string moved,string placed) {
+            Safety.NoLinks(live); Safety.NoLinks(stage); Safety.NoLinks(aside);
+            if(!Directory.Exists(stage)) {
+                if(!Directory.Exists(live)) throw new InvalidOperationException(RestoreRecoveryMessage);
+                return; // Live contents are verified before the journal is cleared.
+            }
+            if(hadLive && !Directory.Exists(aside)) {
+                if(!Directory.Exists(live)) throw new InvalidOperationException(RestoreRecoveryMessage);
+                Directory.Move(live,aside);
+            }
+            Point(moved);
+            // An unexpected live directory must never cause the verified stage or the preserved tree to be discarded.
+            if(Directory.Exists(live)) throw new InvalidOperationException(RestoreRecoveryMessage);
+            Directory.Move(stage,live);
+            Point(placed);
+        }
+        static void VerifyRestoredTree(string live,Dictionary<string,string> files,string prefix) {
+            var expected=files.Where(row=>row.Key.StartsWith(prefix,StringComparison.Ordinal))
+                .ToDictionary(row=>row.Key.Substring(prefix.Length),row=>row.Value,StringComparer.Ordinal);
+            if(!Directory.Exists(live)) throw new InvalidOperationException(RestoreRecoveryMessage);
+            var actual=Safety.Tree(live).ToDictionary(file=>file.Substring(live.Length+1).Replace(Path.DirectorySeparatorChar,'/'),
+                Hashes.FileHash,StringComparer.Ordinal);
+            if(!Hashes.SameSet(expected,actual)) throw new InvalidOperationException(RestoreRecoveryMessage);
         }
         void CopyVerified(string backup,BackupManifest manifest,string prefix,string target) {
             foreach(var row in manifest.Files.Where(r=>r.Key.StartsWith(prefix+"/",StringComparison.Ordinal))) {
@@ -1188,47 +1294,55 @@ namespace SoloStone
                 if(!Safety.Same(hash,row.Value) || !Safety.Same(Hashes.FileHash(destination),row.Value)) throw new InvalidOperationException("The backup failed its hash check. Nothing was changed.");
             }
         }
-        // Moves the current tree aside, never deletes it, then puts the verified backup in place.
-        public RestoreResult RestoreBackup(string id=null) {
+        public RestoreResult RestoreBackup(string id=null) => Restore(id,false);
+        internal RestoreResult RestoreRollbackBackup(string id) => Restore(id,true);
+        // Stage both trees and preserve the current settings before committing either tree.
+        RestoreResult Restore(string id,bool rollback) {
+            FinishRestore();
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
             if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending); // An unreadable save is exactly what a restore may fix.
             var backups=new Backups(root);
-            id=id??backups.List().FirstOrDefault()?.Id;
-            if(id==null) throw new InvalidOperationException("There is no backup to restore.");
-            var manifest=backups.Verified(id);
+            var manifest=id==null?backups.ListVerified().FirstOrDefault(b=>b.HasSavePayload):backups.Verified(id);
+            if(manifest==null) throw new InvalidOperationException("There is no verified backup to restore.");
+            if(rollback) {
+                var previous=PreviousRelease();
+                if(id==null || previous==null || manifest.SaveSchema>previous.FromSaveSchema)
+                    throw new InvalidOperationException("That backup is no longer available for rollback.");
+            }
+            else if(!manifest.HasSavePayload) throw new InvalidOperationException("That backup contains no saves. Nothing was changed.");
+            id=manifest.Id;
             var record=InstallRecord.Load(root);
-            string saveRoot=host.SaveRoot, stage=RestoreStage, utc=DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'",System.Globalization.CultureInfo.InvariantCulture);
-            string aside=Path.Combine(backups.Folder,"replaced-"+utc);
+            string saveRoot=host.SaveRoot, stage=RestoreStage, config=ClientConfig(record), configStage=config+".solostone-restore";
+            var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
+                HadSaves=Directory.Exists(saveRoot), HadConfig=Directory.Exists(config), Files=manifest.Files };
+            string aside=RestoreAside(journal);
             Directory.CreateDirectory(backups.Folder);
-            if(Directory.Exists(saveRoot) && !SameVolume(saveRoot,backups.Folder)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
-            Safety.NoLinks(saveRoot); Safety.NoLinks(stage);
-            FsOps.DeleteTree(stage); Directory.CreateDirectory(stage);
+            if(journal.HadSaves && !SameVolume(saveRoot,backups.Folder)) throw new InvalidOperationException("Backups and saves must be on the same drive to restore. Nothing was changed.");
+            Safety.NoLinks(saveRoot); Safety.NoLinks(stage); Safety.NoLinks(config); Safety.NoLinks(configStage);
+            Directory.CreateDirectory(stage);
+            FsOps.DeleteTree(configStage); Directory.CreateDirectory(configStage);
             CopyVerified(backups.PathOf(id),manifest,"saves",stage);
+            CopyVerified(backups.PathOf(id),manifest,"config",configStage);
             Point("restore:staged");
-            File.WriteAllText(stage+".verified",id);
-            Point("restore:verified");
+            // The client may live on a different drive. Preserve its settings before publishing the journal.
             Directory.CreateDirectory(aside);
-            if(Directory.Exists(saveRoot)) Directory.Move(saveRoot,Path.Combine(aside,"saves"));
-            Point("restore:aside");
-            Directory.Move(stage,saveRoot);
-            Point("restore:placed");
-            File.Delete(stage+".verified");
-            // Settings follow the saves. The copy is kept first because the client may sit on another drive.
-            string config=ClientConfig(record), keepConfig=Path.Combine(aside,"config");
-            if(Directory.Exists(config)) {
+            if(journal.HadConfig) {
+                string keepConfig=Path.Combine(aside,"config");
                 string prefix=config+Path.DirectorySeparatorChar;
                 foreach(string file in Safety.Tree(config)) {
+                    Point("restore:preserve-config");
                     string target=Safety.Child(keepConfig,file.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/'));
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     string hash=FsOps.CopyHashed(file,target,CancellationToken.None);
-                    if(!Safety.Same(Hashes.FileHash(target),hash)) throw new InvalidOperationException("Your settings could not be set aside. Your saves were restored.");
+                    if(!Safety.Same(Hashes.FileHash(target),hash)) throw new InvalidOperationException("Your settings could not be set aside. Nothing was changed.");
                 }
-                FsOps.DeleteTree(config);
             }
-            CopyVerified(backups.PathOf(id),manifest,"config",config);
-            return new RestoreResult { BackupId=id, MovedAsideTo=aside, Message="Your saves are back to backup "+id+". Progress since the update is lost. The replaced saves are kept in "+aside+"." };
+            Atomic.Save(RestoreJournalPath,journal);
+            Point("restore:verified");
+            CompleteRestore(record,journal);
+            return new RestoreResult { BackupId=id, MovedAsideTo=aside, Message="Your saves were restored from "+id+". The replaced saves are kept in "+aside+"." };
         }
     }
 }

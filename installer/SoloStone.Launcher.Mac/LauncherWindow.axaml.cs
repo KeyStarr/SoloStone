@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -18,6 +20,7 @@ namespace SoloStone
         InstallRecord record;
         Verdict verdict;
         ClientBackupInfo clientBackup;
+        MacStatus currentStatus;
         ClientUpgradePlan upgradePlan;
         string offeredVersion;
         bool busy;
@@ -93,15 +96,17 @@ namespace SoloStone
                         record = null;
                         verdict = null;
                         clientBackup = null;
+                        currentStatus = null;
                         recoveryBlocked = true;
                         ShowNotice(failure.Message, isError: true);
                         UpdateButtonsEnabled();
                         return;
                     }
                     record = status.Record;
+                    currentStatus = status;
                     verdict = status.Verdict;
                     clientBackup = status.ClientBackup;
-                    recoveryBlocked = record == null && status.RecoveryBlocked;
+                    recoveryBlocked = status.RecoveryBlocked;
 
                     if (!string.IsNullOrEmpty(status.RecoveryNote))
                         ShowNotice(status.RecoveryNote, isError: false);
@@ -259,7 +264,10 @@ namespace SoloStone
 
             UninstallButton.IsEnabled = idle && record != null;
             UpgradeClientButton.IsEnabled = idle && record != null;
-            BackupSavesButton.IsEnabled = idle && record != null;
+            OpenSavesButton.IsEnabled = CanOpenSaves;
+            BackupSavesButton.IsEnabled = idle && !modalOpen && currentStatus?.CanBackupSaves == true;
+            RestoreSavesButton.IsVisible = record != null;
+            RestoreSavesButton.IsEnabled = idle && !modalOpen && currentStatus?.CanRestoreSaves == true;
             RollbackButton.IsEnabled = idle && clientBackup != null && clientBackup.CanRestore;
             DeleteBackupButton.IsEnabled = idle && clientBackup != null;
             UpdatesToggle.IsEnabled = idle && record != null;
@@ -622,39 +630,70 @@ namespace SoloStone
 
         void OnBackupSaves(object sender, RoutedEventArgs e)
         {
-            if (record == null) return;
-            busy = true;
-            HeadlineText.Text = "Backing up your saves…";
-            UpdateButtonsEnabled();
-
-            Task.Run(() =>
-            {
-                try
-                {
-                    var result = backend.BackupSaves();
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        busy = false;
-                        ShowNotice(result.Message, isError: false);
-                        RefreshStatus(syncPayload: false, checkUpdates: false);
-                    });
-                }
-                catch (Exception ex)
-                {
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        busy = false;
-                        ShowNotice(ex.Message, isError: true);
-                        RefreshStatus(syncPayload: false, checkUpdates: false);
-                    });
-                }
-            });
+            if (BackupSavesButton.IsEnabled)
+                RunSaveOperation("Backing up your saves…", () => backend.BackupSaves().Message);
         }
+
+        async void OnRestoreSaves(object sender, RoutedEventArgs e)
+        {
+            if (!RestoreSavesButton.IsEnabled) return;
+            var backups = currentStatus.SaveBackups;
+            var choices = new ComboBox
+            {
+                ItemsSource = backups.Select(Texts.BackupLabel).ToArray(),
+                PlaceholderText = "Select a backup",
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            var confirm = new Button { Content = Texts.RestoreSavesTitle, IsEnabled = false };
+            confirm.Classes.Add("primary");
+            var cancel = new Button { Content = Texts.Cancel, IsCancel = true };
+            var dialog = new Window
+            {
+                Title = Texts.RestoreSavesTitle, Width = 440, SizeToContent = SizeToContent.Height,
+                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new StackPanel
+                {
+                    Margin = new Thickness(24), Spacing = 12,
+                    Children =
+                    {
+                        new TextBlock { Text = Texts.ChooseSaveBackup },
+                        choices,
+                        new TextBlock { Text = Texts.RestoreWarning, TextWrapping = TextWrapping.Wrap },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
+                            Children = { cancel, confirm }
+                        }
+                    }
+                }
+            };
+            Avalonia.Automation.AutomationProperties.SetName(choices, Texts.ChooseSaveBackup);
+            choices.SelectionChanged += (_, _) => confirm.IsEnabled = choices.SelectedIndex >= 0;
+            confirm.Click += (_, _) => dialog.Close(backups[choices.SelectedIndex].Id);
+            cancel.Click += (_, _) => dialog.Close();
+            string id = await dialog.ShowDialog<string>(this);
+            if (id != null) RunSaveOperation(Texts.RestoringSaves, () => backend.RestoreBackup(id).Message);
+        }
+
+        async void RunSaveOperation(string headline, Func<string> operation)
+        {
+            busy = true;
+            HeadlineText.Text = headline;
+            UpdateButtonsEnabled();
+            try { ShowNotice(await Task.Run(operation), isError: false); }
+            catch (Exception ex) { ShowNotice(Messages.Friendly(ex), isError: true); }
+            finally { RefreshStatus(); }
+        }
+
+        void OnOpenProject(object sender, RoutedEventArgs e) => MacHost.OpenUrl(Texts.ProjectUrl);
+
+        bool CanOpenSaves => !busy && !gameRunning && !recoveryBlocked;
 
         void OnOpenSaves(object sender, RoutedEventArgs e)
         {
-            Directory.CreateDirectory(MacHost.SaveRoot);
-            MacHost.RevealInFinder(MacHost.SaveRoot);
+            if (!CanOpenSaves) return;
+            try { MacHost.RevealInFinder(backend.PrepareSavesFolder()); }
+            catch (Exception ex) when (Messages.Expected(ex)) { ShowNotice(Messages.Friendly(ex), isError: true); }
         }
 
         void OnOpenLogs(object sender, RoutedEventArgs e)

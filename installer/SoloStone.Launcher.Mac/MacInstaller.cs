@@ -836,7 +836,10 @@ namespace SoloStone
         }
 
         public static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding = null)
-            => EvaluateInstalled(record, InstalledFacts(record), binding, MacHost.IdleFailures());
+            => EvaluateInstalled(record, binding, MacHost.IdleFailures);
+
+        internal static Verdict EvaluateInstalled(InstallRecord record, IBindingCheck binding, Func<string[]> idleFailures)
+            => EvaluateInstalled(record, InstalledFacts(record), binding, idleFailures());
 
         static Verdict EvaluateInstalled(InstallRecord record, ClientFacts facts, IBindingCheck binding, string[] idle)
         {
