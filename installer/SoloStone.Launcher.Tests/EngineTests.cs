@@ -1586,6 +1586,11 @@ static partial class Program
         BadScalar("<LastCraft><Op>Refund</Op></LastCraft>","an unknown LocalCraftReceipt Op");
         BadScalar("<Matches><LocalMatchRecord><Seed>1</Seed><Seed>2</Seed></LocalMatchRecord></Matches>","a duplicated LocalMatchRecord Seed");
         BadScalar("<LadderState xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"><StarIndex>bad</StarIndex></LadderState>","a non-empty xsi:nil LadderState");
+        BadScalar("<LastCraft xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><Op>Upgrade</Op><TokenRarity xsi:nil=\"invalid\">Rare</TokenRarity></LastCraft>","a malformed xsi:nil attribute on TokenRarity");
+        BadScalar("<NpcDifficulty xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\" />","a nil NpcDifficulty");
+        BadScalar("<GrindTier xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\" />","a nil GrindTier");
+        BadScalar("<UnopenedPacks xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"><Bad/></UnopenedPacks>","a non-empty nil UnopenedPacks");
+        BadScalar("<Collection><Card><Id>CS2_029</Id><Count>1</Count></Card></Collection>","a wrong item tag inside Collection");
         BadScalar("<GrindTier>turbo</GrindTier>","an unknown profile GrindTier");
         BadScalar("<NpcDifficulty>insane</NpcDifficulty>","an unknown profile NpcDifficulty");
         // The same nested shapes with valid values (plus nullable enum xsi:nil="true", structured UnopenedPacks, int lists,
@@ -1636,6 +1641,23 @@ static partial class Program
         Check(rbOffer.Outcome==RollbackOutcome.SaveSchemaTooNew && rbOffer.BackupId==rbGood,"rollback skips an incomplete catalog-only backup");
         RejectsBecause(()=>rb.Engine().RestoreRollbackBackup(rbIncomplete),"no longer available for rollback","rollback restore refuses an incomplete catalog-only backup");
         FsOps.DeleteTree(rb.Base);
+        // Cross-platform case-colliding config folder paths (config/Foo/a + config/foo/b) must fail before publishing
+        // the restore journal on case-insensitive filesystems, leaving live saves untouched.
+        if(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows()) {
+            var ci=NewFixture(temp);
+            string ciLive=TreeHash(ci.Saves);
+            string ciZip=Path.Combine(ci.Base,"case-collide.zip");
+            string ciProfile=ProfileXml(15);
+            var ciEntries=new Dictionary<string,string> {
+                {"saves/profile.xml",ciProfile}, {"config/Foo/a.cfg","alpha"}, {"config/foo/b.cfg","beta"}
+            };
+            var ciHashes=ciEntries.ToDictionary(kv=>kv.Key,kv=>ContentHash(kv.Value));
+            ciEntries["backup.json"]=PortableManifest("20260101T000000000Z-1.0.0",ciHashes);
+            WritePortableZip(ciZip,ciEntries);
+            RejectsBecause(()=>ci.Engine().RestoreSavesFromFile(ciZip),"does not match its manifest on this filesystem","case-colliding config dirs refuse before publishing the journal");
+            Check(!ci.Engine().RestorePending && TreeHash(ci.Saves)==ciLive,"a refused case-collision restore leaves no pending journal and touches no live saves");
+            FsOps.DeleteTree(ci.Base);
+        }
         // Legacy root profiles run only with default, non-sandbox options (#4): sandbox receipts refuse a pure
         // legacy root profile.xml and the catalogued "legacy" slot, for export, internal backup and restore.
         string SandboxBody()=>"<LocalProfileData><Version>15</Version><Pending></Pending><PendingRewardPresentationId></PendingRewardPresentationId><PackRevealPending>false</PackRevealPending><SandboxPortraitGrants><string>CARD_BACK</string></SandboxPortraitGrants></LocalProfileData>";

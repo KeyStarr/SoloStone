@@ -223,12 +223,24 @@ namespace SoloStone
             "easy","medium","hard"
         };
         const string XsiNil="http://www.w3.org/2001/XMLSchema-instance";
-        static bool IsNil(XmlNode field) => field is XmlElement element && element.GetAttribute("nil",XsiNil)=="true";
         static bool ValidNil(XmlNode field) => field.SelectNodes("*").Count==0 && string.IsNullOrWhiteSpace(field.InnerText);
+        // Parses XML Schema boolean xsi:nil (true/1 vs false/0), rejecting malformed values and non-empty nil elements.
+        static bool CheckNil(XmlNode field,out bool isNil) {
+            isNil=false;
+            if(!(field is XmlElement element) || !element.HasAttribute("nil",XsiNil)) return true;
+            string raw=element.GetAttribute("nil",XsiNil)?.Trim();
+            if(raw=="true" || raw=="1") { isNil=true; return ValidNil(field); }
+            if(raw=="false" || raw=="0") return true;
+            return false;
+        }
         // Mirrors the XmlSerializer contract of plugin/LocalProfile.cs: a scalar field the game would refuse (or read
         // as a silent default) makes the whole save unreadable, so a backup or restore never carries it.
-        static bool ValidScalar(XmlNode field,bool nullable,Func<string,bool> parse)
-            => field==null || (nullable && IsNil(field) && ValidNil(field)) || (!IsNil(field) && field.SelectNodes("*").Count==0 && parse(field.InnerText));
+        static bool ValidScalar(XmlNode field,bool nullable,Func<string,bool> parse) {
+            if(field==null) return true;
+            if(!CheckNil(field,out bool isNil)) return false;
+            if(isNil) return nullable;
+            return field.SelectNodes("*").Count==0 && parse(field.InnerText);
+        }
         static bool IsInt(string text) => int.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
         static bool IsLong(string text) => long.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
         static bool IsFiniteNumber(string text) => double.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var value)
@@ -273,19 +285,22 @@ namespace SoloStone
             foreach(string field in new[]{"SeenMassPackTooltip","SeenRemoveCardTip"})
                 if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return; }
             var grindNode=node.SelectSingleNode("GrindTier");
-            if(!ValidScalar(grindNode,true,KnownGrindTiers.Contains)) { bad("invalid GrindTier"); return; }
+            if(!ValidScalar(grindNode,false,KnownGrindTiers.Contains)) { bad("invalid GrindTier"); return; }
             var diffNode=node.SelectSingleNode("NpcDifficulty");
-            if(!ValidScalar(diffNode,true,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return; }
+            if(!ValidScalar(diffNode,false,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return; }
             // UnopenedPacks (LocalProfileData.UnopenedPacksXml): a scalar count, or Pack rows of exactly PackType+Count.
             var packs=node.SelectSingleNode("UnopenedPacks");
-            if(packs!=null && !IsNil(packs)) {
-                var rows=packs.SelectNodes("*");
-                if(rows.Count==0) {
-                    if(!string.IsNullOrWhiteSpace(packs.InnerText) && !IsInt(packs.InnerText)) { bad("invalid UnopenedPacks"); return; }
-                } else foreach(XmlNode row in rows) {
-                    var count=row.SelectSingleNode("Count");
-                    if(row.Name!="Pack" || row.SelectNodes("*").Count!=2 || row.SelectSingleNode("PackType")==null
-                        || count==null || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return; }
+            if(packs!=null) {
+                if(!CheckNil(packs,out bool packsNil)) { bad("invalid UnopenedPacks"); return; }
+                if(!packsNil) {
+                    var rows=packs.SelectNodes("*");
+                    if(rows.Count==0) {
+                        if(!string.IsNullOrWhiteSpace(packs.InnerText) && !IsInt(packs.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                    } else foreach(XmlNode row in rows) {
+                        var count=row.SelectSingleNode("Count");
+                        if(row.Name!="Pack" || row.SelectNodes("*").Count!=2 || row.SelectSingleNode("PackType")==null
+                            || count==null || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return; }
+                    }
                 }
             }
             foreach(string field in new[]{"OwnedCoins","FavoriteCoins","OwnedCardBacks","FavoriteCardBacks","OwnedBoards"}) {
@@ -454,18 +469,19 @@ namespace SoloStone
                 kind=kind.Substring(child.Name.Length+1);
                 if(!IsListKind(kind) && !seen.Add(child.Name)) { bad("duplicate "+child.Name); return; }
                 if(kind=="k") continue; // Already validated above (including structured UnopenedPacks and int lists).
+                if(!CheckNil(child,out bool childNil)) { bad("invalid "+child.Name); return; }
                 if(kind=="i") { if(!ValidScalar(child,false,IsInt)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="l") { if(!ValidScalar(child,false,IsLong)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="d") { if(!ValidScalar(child,false,IsFiniteNumber)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="b") { if(!ValidScalar(child,false,IsBool)) { bad("invalid "+child.Name); return; } }
                 else if(kind.StartsWith("e:",StringComparison.Ordinal)) {
-                    if(IsNil(child) || child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
+                    if(childNil || child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
                 }
                 else if(kind.StartsWith("E:",StringComparison.Ordinal)) {
-                    if(IsNil(child)) { if(!ValidNil(child)) { bad("invalid "+child.Name); return; } continue; }
+                    if(childNil) continue;
                     if(child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
                 }
-                else if(IsNil(child)) { if(!ValidNil(child)) { bad("invalid "+child.Name); return; } continue; } // Nullable scalars, strings, lists and complex objects allow empty xsi:nil="true".
+                else if(childNil) continue; // Nullable scalars, strings, lists and complex objects allow empty xsi:nil="true"/"1".
                 else if(kind=="s") { if(child.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
                 else if(kind=="I") { if(!ValidScalar(child,true,IsInt)) { bad("invalid "+child.Name); return; } }
                 else if(kind=="L") { if(!ValidScalar(child,true,IsLong)) { bad("invalid "+child.Name); return; } }
@@ -495,7 +511,11 @@ namespace SoloStone
                 }
                 else if(kind.StartsWith("x:",StringComparison.Ordinal)) ValidateProfileChildren(child,kind.Substring(2),bad);
                 else if(kind.StartsWith("xl:",StringComparison.Ordinal)) {
-                    foreach(XmlNode item in child.SelectNodes("*")) ValidateProfileChildren(item,kind.Substring(3),bad);
+                    string itemType=kind.Substring(3);
+                    foreach(XmlNode item in child.SelectNodes("*")) {
+                        if(item.Name!=itemType || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
+                        if(!itemNil) ValidateProfileChildren(item,itemType,bad);
+                    }
                 }
             }
         }
@@ -1687,6 +1707,15 @@ namespace SoloStone
         // Publishes the journal only after the stage holds the whole restore and the current settings are preserved.
         void CommitRestore(InstallRecord record,SaveRestoreJournal journal,string aside,string oldConfig,string configStage) {
             bool withConfig=journal.RestoreConfig!=false;
+            // Verify both staged trees ordinally before publishing the journal or touching live files: on a
+            // case-insensitive filesystem, cross-platform zips with differing folder cases (config/Foo/a + config/foo/b)
+            // merge on disk and would otherwise fail VerifyRestoredTree only after live files moved.
+            try {
+                VerifyRestoredTree(RestoreStage,journal.Files,"saves/");
+                if(withConfig) VerifyRestoredTree(configStage,journal.Files,"config/");
+            } catch(InvalidOperationException) {
+                throw new InvalidOperationException("The staged backup does not match its manifest on this filesystem. Nothing was changed.");
+            }
             Point("restore:staged");
             // The client may live on a different drive. Preserve its settings before publishing the journal.
             Directory.CreateDirectory(aside);
