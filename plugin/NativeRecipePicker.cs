@@ -28,13 +28,15 @@ internal static partial class NativeUIProbe
             postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(AttachRecipeGuide)));
     }
 
-    private static List<CollectionManager.TemplateDeck> PickerTemplates(FormatType format, TAG_CLASS heroClass, int maxClassicSlots = 3)
+    // Every format is capped at the picker's button budget (#488): owning more recipes than the 3 native slots
+    // must not blank the picker, so Standard/Wild fill their slots in the shop's display order like Classic does.
+    private static List<CollectionManager.TemplateDeck> PickerTemplates(FormatType format, TAG_CLASS heroClass, int maxSlots = 3)
     {
-        if (format != FormatType.FT_CLASSIC) return RecipeTemplates.ForClass(Profile.OwnedRecipes, format, heroClass);
+        if (format != FormatType.FT_CLASSIC) return RecipeTemplates.ForClass(Profile.OwnedRecipes, format, heroClass, maxSlots);
         var ownedShop = FairPackRules.IsKnown(FairPackRules.Classic)
-            ? RecipeTemplates.ForClass(Profile.OwnedRecipes, format, heroClass)
+            ? RecipeTemplates.ForClass(Profile.OwnedRecipes, format, heroClass, maxSlots)
             : new List<CollectionManager.TemplateDeck>();
-        return NativeRecipeTemplates.MergeClassicTemplates(ownedShop, NativeClassicRecipes.ForClass(heroClass), maxClassicSlots);
+        return NativeRecipeTemplates.MergeClassicTemplates(ownedShop, NativeClassicRecipes.ForClass(heroClass), maxSlots);
     }
 
     private static bool LocalRecipeTemplates(FormatType __0, TAG_CLASS __1, ref List<CollectionManager.TemplateDeck> __result)

@@ -19,6 +19,10 @@ string Fresh(string name, int gold = 100000) {
     var data = Read(path); data.GoldBalance = gold; WelcomeGiftTests.OwnGrantOnly(data); Write(path, data); return path;
 }
 try {
+    var popupSet = NativeBindingTypeNames.Resolve("System.Collections.Generic.HashSet`1<System.String>",
+        name => GameTypes.ByName(name) ?? throw new TypeLoadException(name), type => type.MakeByRefType(), type => type.MakeArrayType(),
+        (type, argument) => type.MakeGenericType(argument));
+    Check(popupSet == typeof(HashSet<string>), "metadata names resolve the closed HashSet type used for popup registration");
     if (args.Contains("--crafting-only")) { CraftingLedgerTests.Run(root); return; }
     if (args.Contains("--perf-only")) { ProfilePerformanceTests.Run(root); return; }
     PetGrowthTests.Run(Check, Reject, Fresh, root);
@@ -75,10 +79,11 @@ try {
     Check(!FairPackRules.IsKnown("BE") && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "pre-BE release meta");
     var expectedTypes = new[] { "STANDARD" }.Concat(LocalCardCatalog.PackEligibleSets);
     if (FairPackRules.IsKnown(FairPackRules.Classic)) expectedTypes = expectedTypes.Append(FairPackRules.Classic);
+    if (FairPackRules.IsKnown(FairPackRules.Wild)) expectedTypes = expectedTypes.Append(FairPackRules.Wild);
     Check(FairPackRules.PackTypes.SequenceEqual(expectedTypes), "pack types come from active pool");
-    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
+    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic && type != FairPackRules.Wild) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
         "STANDARD plus five pre-BE sets and newest set agree with pool policy");
-    foreach (var booster in new[] { ("STANDARD", 713), ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982),
+    foreach (var booster in new[] { ("STANDARD", 713), ("WILD", 714), ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982),
         ("TIME_TRAVEL", 989), ("CATACLYSM", 1030), ("ESCAPEFROM_VIOLET_HOLD", 1047) })
         Check(FairPackRules.NativeBoosterId(booster.Item1) == booster.Item2, "pinned booster ID " + booster.Item1);
     foreach (string type in FairPackRules.PackTypes)

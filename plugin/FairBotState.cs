@@ -790,6 +790,9 @@ public sealed class FairBotState
                         || c[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == player.PlayerId)).ToArray()) Mask(copy, player, card);
 #endif
             }
+#if ENGINE_SOURCE
+            player.PrepareFairDeckView(player.PlayerId == owner);
+#endif
             int count = player.DeckCards.Count;
             player.DeckCards.Clear();
             player.DeckCards.AddRange(Enumerable.Repeat(EngineUnknown.UnknownCard, count));
@@ -1379,7 +1382,8 @@ public sealed class FairBotState
     private static bool HasBoundaryState(IEntity entity) =>
         (entity.AppliedEnchantments?.Count ?? 0) != 0
         // Custom rule state lives in tags; unfamiliar state is never certified quiet.
-        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000)
+        // Starting deck eligibility is immutable across turn boundaries.
+        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000 && t.Key != EngineController.SingletonOverride)
         || entity[SabberStoneCore.Actions.TemporaryRules.Temporary] != 0;
 #endif
     internal double EndpointFailureValue(double value, DeckPlanEvaluator evaluator)

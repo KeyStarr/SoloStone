@@ -241,21 +241,25 @@ internal static class ArenaSuite
         int topGroups = top.Select(d => NpcWorldJson.Text(drafts[d.Id], "legendaryGroup")).Distinct().Count();
         int twoLargest = top.GroupBy(d => d.Class).Select(g => g.Count()).OrderByDescending(n => n).Take(2).Sum();
         Program.Require(topGroups >= 28 && twoLargest <= 16, "top Arena variety: " + topGroups + " groups, top two classes " + twoLargest);
-        Program.Require(usedGroups.Count >= 87, "broad legendary group coverage: " + usedGroups.Count);
+        Program.Require(usedGroups.Count >= 100, "broad legendary group coverage: " + usedGroups.Count);
         var skillGroups = drafts.Values.GroupBy(row => NpcWorldJson.Number(row, "skill")).OrderBy(g => g.Key).ToArray();
         Program.Require(skillGroups.Length == 5 && skillGroups.All(g => g.Count() == 40), "five equal drafter skill samples");
         double MeanSynergy(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "synergy"));
+        double MeanQuality(IEnumerable<IDictionary<string, object>> rows) => rows.Average(row => NpcWorldJson.Number(row, "quality"));
         double BucketSynergy(int bucket) => MeanSynergy(arena.Buckets[bucket].Select(deck => drafts[deck.Id]));
+        for (int i = 1; i < skillGroups.Length; i++)
+            Program.Require(MeanQuality(skillGroups[i]) > MeanQuality(skillGroups[i - 1])
+                && MeanSynergy(skillGroups[i]) > MeanSynergy(skillGroups[i - 1]), "quality and synergy rise at skill " + skillGroups[i].Key);
         Program.Require(MeanSynergy(skillGroups[4]) > MeanSynergy(skillGroups[0]) + 0.15,
             "top-skill drafters make more synergistic regular picks");
         Program.Require(BucketSynergy(4) > BucketSynergy(0) + 0.15, "top quality bucket has more synergistic decks");
         string Number(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
         Console.WriteLine("Arena classes: " + string.Join(", ", classCounts.Select(g => g.Key + "=" + g.Count()))
-            + ". Distinct groups: " + usedGroups.Count);
+            + ". Distinct groups: " + usedGroups.Count + ", top 40: " + topGroups + ", two largest top-40 classes: " + twoLargest);
         Console.WriteLine("Arena bucket quality (low to high): " + string.Join(", ", arena.Buckets.Select(bucket =>
             Number(bucket.Min(deck => arena.Quality[deck.Id])) + "-" + Number(bucket.Max(deck => arena.Quality[deck.Id])))));
-        Console.WriteLine("Arena synergy by skill: " + string.Join(", ", skillGroups.Select(g =>
-            g.Key.ToString(CultureInfo.InvariantCulture) + "=" + Number(MeanSynergy(g)))));
+        Console.WriteLine("Arena quality/synergy by skill: " + string.Join(", ", skillGroups.Select(g =>
+            g.Key.ToString(CultureInfo.InvariantCulture) + "=" + Number(MeanQuality(g)) + "/" + Number(MeanSynergy(g)))));
     }
 
     // The merged library adds only non-admitted decks: generation, deck pools, skills, inference and both queues see the same world.
@@ -360,6 +364,10 @@ internal static class ArenaSuite
         Program.Require(hot.Select((w, i) => new { w, i }).OrderByDescending(x => x.w).First().i == 4 && cold.Select((w, i) => new { w, i }).OrderByDescending(x => x.w).First().i == 1,
             "wins favour the top bucket, losses the lower one");
         Program.Require(hot[4] / hot.Sum() > even[4] / even.Sum() && cold[0] / cold.Sum() > even[0] / even.Sum(), "weights move with the record");
+        var oneSwap = matchmaker.BucketWeights(0, 1, redraftOnLoss: true);
+        var twoSwaps = matchmaker.BucketWeights(0, 2, redraftOnLoss: true);
+        Program.Require(oneSwap[4] / oneSwap.Sum() > even[4] / even.Sum() && twoSwaps[4] / twoSwaps.Sum() > oneSwap[4] / oneSwap.Sum(),
+            "Underground rivals improve their decks after each redraft");
         double MeanBucket(int wins, int losses)
         {
             double sum = 0; int n = 600;
@@ -421,10 +429,13 @@ internal static class ArenaSuite
                 if ((run + m) % 3 == 0) losses = Math.Min(2, losses + 1); else wins = Math.Min(11, wins + 1);
             }
         }
-        // No rigging: the choice reads only the run's seed, index, record and earlier opponents. (The request has no deck, hand or
+        // No rigging: the choice reads only the run's seed, index, record, rating and earlier opponents. (The request has no deck, hand or
         // collection field to read; the result of the match being chosen never exists yet.)
         var props = typeof(ArenaRequest).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray();
-        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
+        Program.Require(string.Join(",", props) == "Difficulty,Losses,MatchIndex,PlayerRating,RedraftOnLoss,RunSeed,UsedDeckIds,UsedNpcIds,Wins", "Arena request carries no player deck state");
+        double MeanOpponent(double rating) => Enumerable.Range(0, 100).Average(i =>
+            matchmaker.Choose(new ArenaRequest(83000 + i, 0, 0, 0, null, null, playerRating: rating)).Npc.HomeRating);
+        Program.Require(MeanOpponent(1600) > MeanOpponent(1000) + 200, "Regular rating shifts the opening field at equal records");
         // NPC skill is today's default scale: the NPC's own tier, no Arena difficulty levels.
         var picked = matchmaker.Choose(request);
         var expectedSkill = picked.Npc.SkillId != null ? world.Catalogs.Skills.Find(picked.Npc.SkillId) : NpcPopulationRules.SkillFor(world.Catalogs.Skills, picked.Npc.HomeRating);

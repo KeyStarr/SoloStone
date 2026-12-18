@@ -99,7 +99,7 @@ internal static class NativeProfileSelector
     internal static void RecoverStartup(string error)
     {
         startupPending = true;
-        startupError = "The chosen save could not open. Choose another. " + error; startupErrorHeader = null;
+        startupError = LocalUiText.Format("save.error.chosen", "The chosen save could not open. Choose another. {0}", error); startupErrorHeader = null;
     }
 
     // The last-opened save passed the startup checks but failed to open: the ordinary picker, with the notice on top.
@@ -223,13 +223,12 @@ internal static class NativeProfileSelector
         using (var reader = System.Xml.XmlReader.Create(path, new System.Xml.XmlReaderSettings {
             DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 64 * 1024 * 1024
         }))
-            // LocalProfileData serializes GrindTier (optional), NpcDifficulty (optional), then Version and the rest: the first
-            // other depth-1 element means the field is absent, so an old save is never read to its end.
+            // Optional Arena fields and pace precede difficulty. Stop at Version, before match history.
             while (reader.Read())
             {
                 if (reader.NodeType != System.Xml.XmlNodeType.Element || reader.Depth != 1) continue;
                 if (reader.LocalName == "NpcDifficulty") return NpcDifficultyIds.Resolve(reader.ReadElementContentAsString());
-                if (reader.LocalName != "GrindTier") break;
+                if (reader.LocalName == "Version" || reader.LocalName == "Matches" || reader.LocalName == "History") break;
             }
         return NpcDifficultyIds.Default;
     }
@@ -278,7 +277,12 @@ internal static class NativeProfileSelector
             ClientBridge.BindStartupProfile(id);
             EnterCurrent();
         }
-        catch (Exception error) { popup?.Open(true); ShowError("Save could not finish opening. Recovery may have repaired it; retry or choose another. " + error.Message); }
+        catch (Exception error)
+        {
+            popup?.Open(true);
+            ShowError(LocalUiText.Format("save.error.open",
+                "Save could not finish opening. Recovery may have repaired it; retry or choose another. {0}", SaveMenuText.Error(error.Message)));
+        }
     }
 
     internal static void Switch(string id)
@@ -316,7 +320,12 @@ internal static class NativeProfileSelector
             NativeCollectionStatus.FlushPendingSeen(true, true);
             quitting = true; popup?.ShowLoading(); Application.Quit(46);
         }
-        catch (Exception error) { if (startupPending) popup?.Open(true); ShowError("Save creation/opening did not finish. Retry or choose another. " + error.Message); }
+        catch (Exception error)
+        {
+            if (startupPending) popup?.Open(true);
+            ShowError(LocalUiText.Format("save.error.create", "Save creation/opening did not finish. Retry or choose another. {0}",
+                SaveMenuText.Error(error.Message)));
+        }
     }
 
     // Every refused or failed attempt logs one PROFILE_DELETE line, same formatter as ProfileCatalog.Delete. Opening the confirm
@@ -343,7 +352,7 @@ internal static class NativeProfileSelector
         try
         {
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = NativeSaveDeleteText.PopupId, m_headerText = NativeSaveDeleteText.Header, m_showAlertIcon = false,
+                m_id = NativeSaveDeleteText.PopupId, m_headerText = LocalUiText.Get("save.delete.title", NativeSaveDeleteText.Header), m_showAlertIcon = false,
                 m_text = NativeSaveDeleteText.Body(summary.Name, summary.CreatedUtc, summary.Readable, summary.Sandbox, summary.Rank, summary.Gold,
                     summary.Gold >= ProfileCatalog.UnlimitedGold, summary.DeckCount),
                 m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL, m_confirmText = NativeStrings.Get("GLUE_COLLECTION_DECK_DELETE", NativeSaveDeleteText.ConfirmLabel).ToUpperInvariant(),
@@ -408,15 +417,26 @@ internal static class NativeProfileSelector
         };
     }
 
-    internal static void ShowError(string text, string header = null) => ShowAlert(NativeSaveDeleteText.ErrorPopupId, text, header);
+    internal static void ShowError(string text, string header = null) => ShowAlert(NativeSaveDeleteText.ErrorPopupId, SaveMenuText.Error(text), header);
 
     // Startup only: why the picker is up instead of a save. Its own popup id (save.notice.back), never the save-error popup.
-    internal static void ShowNotice(string text, string header = null) => ShowAlert(NativeSaveDeleteText.NoticePopupId, text, header);
+    internal static void ShowNotice(string text, string header = null)
+    {
+        var choice = launch?.Startup;
+        if (choice != null && text != null && text == choice.Notice)
+        {
+            bool dropped = choice.Reason == ProfileCatalog.StartupReasons.SaveMissing
+                && text == ProfileCatalog.StartupNotice.Dropped(choice.TargetName);
+            text = SaveMenuText.Notice(choice.Reason, choice.TargetName, dropped, ProfileCatalog.StartupNotice.Plain(choice.Reason), text);
+            header = LocalUiText.Get(choice.Reason == ProfileCatalog.StartupReasons.UncleanExit ? "save.notice.title" : "save.error.title", header);
+        }
+        ShowAlert(NativeSaveDeleteText.NoticePopupId, text, header);
+    }
 
     private static void ShowAlert(string popupId, string text, string header)
     {
         DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
-            m_id = popupId, m_headerText = header ?? "SAVE UNAVAILABLE", m_text = text,
+            m_id = popupId, m_headerText = header ?? LocalUiText.Get("save.error.title", "SAVE UNAVAILABLE"), m_text = text,
             m_showAlertIcon = true, m_responseDisplay = AlertPopup.ResponseDisplay.CANCEL,
             m_cancelText = NativeStrings.Get("GLOBAL_BACK", "BACK").ToUpperInvariant(), m_keyboardEscIsCancel = true
         });
@@ -431,8 +451,6 @@ internal static class NativeProfileSelector
 internal sealed class NativeProfileMenu : ButtonListMenu
 {
     private const float PairScale = .88f;
-    // Owner 2026-10-28: the section is "Sandbox" on screen; ids (save.cheat.*) and code names keep cheat.
-    internal const string CheatNote = "Sandbox options are locked in when the save is created.", CheatTitle = "Sandbox (optional)", CheatTooltipHeader = "Sandbox";
     private static readonly Color LabelColor = new Color(.96f, .87f, .66f), DeleteColor = new Color(.9f, .2f, .15f);
     private sealed class Slice { internal GameObject Object; internal bool Text, Both; internal Vector3 Padding; }
 
@@ -547,7 +565,9 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         paceMeshes.Clear();
         owned.Clear(); rows.Clear(); slices.Clear(); beforeLayout.Clear(); afterLayout.Clear(); unsized.Clear(); fieldRows.Clear(); fieldsContent = null; fieldsLayout = null; controls.Clear(); selectedControls.Clear();
         nameText = null; nameColor = null; unitPlank = null; cheatList = null; cheatRows = 0; cheatPitch = 0; unitWorld = 0; unitScale = 1; kitScale = 0;
-        Header(wizard ? "Create save" : pacePage ? (difficultyPage ? "NPC Difficulty" : "Pace") : "Choose save");
+        Header(wizard ? LocalUiText.Get("save.create", "Create save")
+            : !pacePage ? LocalUiText.Get("save.choose", "Choose save")
+            : difficultyPage ? LocalUiText.Get("save.difficulty", "NPC Difficulty") : LocalUiText.Get("save.pace", "Pace"));
         Axes();
         if (wizard) BuildWizard(ProfileFormKit.Ready); else if (pacePage) { if (difficultyPage) BuildDifficulty(ProfileFormKit.Ready); else BuildPace(ProfileFormKit.Ready); } else BuildSlots(ProfileFormKit.Ready);
         if (shown) Show();
@@ -563,7 +583,8 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         {
             var captured = slot;
             string difficulty = NativeProfileSelector.SlotDifficulty(slot.Id);
-            string label = slot.Name + " · " + (difficulty == null ? "Unknown difficulty" : NpcDifficultyIds.Name(difficulty)) + (slot.Unavailable == null ? "" : " (unavailable: " + slot.Unavailable + ")");
+            string level = difficulty == null ? LocalUiText.Get("save.unknown", "Unknown difficulty") : SaveMenuText.Level(difficulty);
+            string label = slot.Name + " · " + level + (slot.Unavailable == null ? "" : SaveMenuText.Unavailable(slot.Unavailable));
             if (manage) { ManageRow(captured, label, slot.Id == selected, NativeProfileSelector.IsOpenSave(slot.Id, selected)); continue; }
             UIBButton row = Plank("ProfileSlot-" + slot.Id, "save.slot:" + slot.Id, label, _ => {
                 if (captured.Unavailable != null) return;
@@ -571,17 +592,17 @@ internal sealed class NativeProfileMenu : ButtonListMenu
                 else if (captured.Id == selected) NativeProfileSelector.EnterCurrent();
                 else NativeProfileSelector.Switch(captured.Id);
             });
-            if (slot.Id == selected) { selectedControls.Add(row); MarkCurrent(row, kit, slot.Name, difficulty == null ? "Unknown difficulty" : NpcDifficultyIds.Name(difficulty)); }
+            if (slot.Id == selected) { selectedControls.Add(row); MarkCurrent(row, kit, slot.Name, level); }
             // A damaged save stays listed so its name is not silently lost, but it cannot be opened.
             if (slot.Unavailable != null) row.SetEnabled(false);
         }
-        if (page > 0) Plank("ProfilePrevious", "save.prev", "Previous", _ => { page--; Build(); });
+        if (page > 0) Plank("ProfilePrevious", "save.prev", LocalUiText.Get("save.previous", "Previous"), _ => { page--; Build(); });
         if (ProfileMenuGeometry.HasNext(page, slots.Length)) Plank("ProfileNext", "save.next", NativeStrings.Get("GLOBAL_BUTTON_NEXT", "Next"), _ => { page++; Build(); });
         // "+ New save" and "Manage" (or "Done") share a row; manage mode hides "+ New save".
         bool canAdd = !manage && slots.Length < ProfileCatalog.MaximumSlots, canManage = slots.Length > 0 && NativeProfileSelector.ManageAllowed(startup);
         if (slots.Length > 0 && (canAdd || canManage)) Divider();
-        UIBButton add = canAdd ? Plank("ProfileAdd", "save.add", "+ New save", _ => StartWizard(slots), !canManage) : null;
-        UIBButton toggle = canManage ? Plank("ProfileManage", NativeSaveDeleteText.ManageId, manage ? NativeStrings.Get("GLOBAL_DONE", NativeSaveDeleteText.DoneLabel) : NativeSaveDeleteText.ManageLabel,
+        UIBButton add = canAdd ? Plank("ProfileAdd", "save.add", LocalUiText.Get("save.new", "+ New save"), _ => StartWizard(slots), !canManage) : null;
+        UIBButton toggle = canManage ? Plank("ProfileManage", NativeSaveDeleteText.ManageId, manage ? NativeStrings.Get("GLOBAL_DONE", NativeSaveDeleteText.DoneLabel) : LocalUiText.Get("save.manage", NativeSaveDeleteText.ManageLabel),
             _ => { manage = !manage; Build(); }, add == null) : null;
         if (add != null && toggle != null) Pair("ProfileManageActions", add, toggle);
         if (!startup) Plank("ProfileCancel", "save.cancel", NativeStrings.Get("GLOBAL_CANCEL", "Cancel"), _ => Hide());
@@ -634,12 +655,13 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         var create = Plank("ProfileCreate", "save.create", NativeStrings.Get("GLOBAL_CREATE", "Create"), _ => CreateSave(), false);
         var cancel = Plank("ProfileCreateCancel", "save.cancel", NativeStrings.Get("GLOBAL_CANCEL", "Cancel"), _ => { wizard = false; Build(); }, false);
         if (kit) KitScale();
-        PegUIElement name = Plate("ProfileName", "Name", saveName, out nameText);
-        if (name == null) { Label("ProfileNameLabel", "Save name", LabelColor, 1); var plank = Plank("ProfileName", "save.name", saveName, _ => EditName()); name = plank; nameText = ProfileFormKit.Label(plank); }
+        PegUIElement name = Plate("ProfileName", LocalUiText.Get("save.name", "Name"), saveName, out nameText);
+        if (name == null) { Label("ProfileNameLabel", LocalUiText.Get("save.save-name", "Save name"), LabelColor, 1); var plank = Plank("ProfileName", "save.name", saveName, _ => EditName()); name = plank; nameText = ProfileFormKit.Label(plank); }
         else { controls[name] = "save.name"; name.AddEventListener(UIEventType.RELEASE, _ => { if (!Locked()) EditName(); }); }
         nameColor = ProfileFormKit.GetColor(nameText);
-        PegUIElement meta = Plate("ProfileMeta", "Meta", ProfileCatalog.MetaLabel, out _);
-        if (meta == null) meta = Plank("ProfileMeta", null, ProfileCatalog.MetaLabel, _ => { });
+        string metaLabel = LocalUiText.Get("save.meta." + ProfileCatalog.MetaId, ProfileCatalog.MetaLabel);
+        PegUIElement meta = Plate("ProfileMeta", LocalUiText.Get("save.meta", "Meta"), metaLabel, out _);
+        if (meta == null) meta = Plank("ProfileMeta", null, metaLabel, _ => { });
         controls[meta] = "save.meta.violet-hold";
         ConfigureMeta(meta);
         PaceRows(kit, "save.pace:", () => GrindTiers.Find(options.GrindTier), tier => options.GrindTier = tier.Id);
@@ -650,12 +672,12 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         CheatsHeader(kit);
         if (cheatsOpen)
         {
-            Toggle(kit, "ProfileAllCards", "save.cheat.all-cards", "All cards owned", () => options.AllCards, value => options.AllCards = value);
-            Toggle(kit, "ProfileAllDecks", "save.cheat.all-decks", "All decks", () => options.AllDecks, value => options.AllDecks = value);
-            Toggle(kit, "ProfileAllCosmetics", "save.cheat.all-cosmetics", "All cosmetics", () => options.AllCosmetics, value => options.AllCosmetics = value);
-            Toggle(kit, "ProfileInfiniteGold", "save.cheat.infinite-gold", "Infinite gold", () => options.InfiniteGold, value => options.InfiniteGold = value);
-            Toggle(kit, "ProfileInfiniteDust", "save.cheat.infinite-dust", "Infinite dust", () => options.InfiniteDust, value => options.InfiniteDust = value);
-            Toggle(kit, "ProfileLegendOne", "save.cheat.legend-one", "Start at Legend #1", () => options.StartLegendOne, value => options.StartLegendOne = value);
+            Toggle(kit, "ProfileAllCards", "save.cheat.all-cards", LocalUiText.Get("save.cards", "All cards owned"), () => options.AllCards, value => options.AllCards = value);
+            Toggle(kit, "ProfileAllDecks", "save.cheat.all-decks", LocalUiText.Get("save.decks", "All decks"), () => options.AllDecks, value => options.AllDecks = value);
+            Toggle(kit, "ProfileAllCosmetics", "save.cheat.all-cosmetics", LocalUiText.Get("save.cosmetics", "All cosmetics"), () => options.AllCosmetics, value => options.AllCosmetics = value);
+            Toggle(kit, "ProfileInfiniteGold", "save.cheat.infinite-gold", LocalUiText.Get("save.gold", "Infinite gold"), () => options.InfiniteGold, value => options.InfiniteGold = value);
+            Toggle(kit, "ProfileInfiniteDust", "save.cheat.infinite-dust", LocalUiText.Get("save.dust", "Infinite dust"), () => options.InfiniteDust, value => options.InfiniteDust = value);
+            Toggle(kit, "ProfileLegendOne", "save.cheat.legend-one", LocalUiText.Get("save.legend", "Start at Legend #1"), () => options.StartLegendOne, value => options.StartLegendOne = value);
         }
         Divider();
         Pair("ProfileActions", create, cancel);
@@ -680,20 +702,20 @@ internal sealed class NativeProfileMenu : ButtonListMenu
             LocalLadder.Profile.SetNpcDifficulty(id);
             NativeOptionsDifficulty.Sync();
         });
-        Label("SoloStoneDifficultyNote", "Applies from your next match.", LabelColor, .7f);
+        Label("SoloStoneDifficultyNote", LocalUiText.Get("save.next-match", "Applies from your next match."), LabelColor, .7f);
         slices.Add(new Slice { Object = back.gameObject });
     }
 
     private void DifficultyRows(bool kit, string prefix, Func<string> current, Action<string> select)
     {
-        if (wizard) Label("SoloStoneDifficultyHeading", "NPC Difficulty", LabelColor, .8f);
+        if (wizard) Label("SoloStoneDifficultyHeading", LocalUiText.Get("save.difficulty", "NPC Difficulty"), LabelColor, .8f);
         var group = Wrapper("SoloStoneDifficultyRows");
         var body = SizedContent(group, out Mesh mesh);
         var content = new List<GameObject>();
         foreach (string id in NpcDifficultyIds.All)
         {
             string captured = id;
-            var row = ChoiceRow(kit, id, prefix + id, NpcDifficultyIds.Name(id) + " — " + NpcDifficultyIds.Summary(id), null,
+            var row = ChoiceRow(kit, id, prefix + id, SaveMenuText.Level(id) + " — " + SaveMenuText.Summary(id), null,
                 () => current() == captured, () => select(captured), NpcDifficultyIds.IsLocked(id));
             row.transform.parent.SetParent(body.transform, true);
             content.Add(row);
@@ -704,7 +726,7 @@ internal sealed class NativeProfileMenu : ButtonListMenu
 
     private void PaceRows(bool kit, string prefix, Func<GrindTier> current, Action<GrindTier> select)
     {
-        if (wizard) Label("ProfilePaceHeading", "Pace", LabelColor, .8f);
+        if (wizard) Label("ProfilePaceHeading", LocalUiText.Get("save.pace", "Pace"), LabelColor, .8f);
         // One native slice, like Sandbox: retail inter-slice spacing must not pad every compact pace row.
         var group = Wrapper("ProfilePaceRows");
         var body = SizedContent(group, out Mesh mesh);
@@ -762,8 +784,8 @@ internal sealed class NativeProfileMenu : ButtonListMenu
 
     private GameObject PaceRow(bool kit, GrindTier tier, string semanticId, Func<bool> read, Action select)
     {
-        var row = ChoiceRow(kit, tier.Id, semanticId, tier.Name, "one meta deck ~" + PaceHours(tier.HoursPerMetaDeck)
-            + " h · half collection ~" + tier.HoursToHalfCollection + " h", read, select, false);
+        var row = ChoiceRow(kit, tier.Id, semanticId, LocalUiText.Get("pace.name." + tier.Id, tier.Name),
+            SaveMenuText.Estimate(PaceHours(tier.HoursPerMetaDeck), tier.HoursToHalfCollection.ToString()), read, select, false);
         ConfigurePaceTooltip(row.GetComponentInChildren<PegUIElement>(), tier);
         return row;
     }
@@ -930,8 +952,8 @@ internal sealed class NativeProfileMenu : ButtonListMenu
     {
         var wrapper = Wrapper("ProfilePaceInfo");
         var content = SizedContent(wrapper, out Mesh mesh);
-        var first = Caption(content.transform, "Applies from your next match.", LabelColor, .7f);
-        var second = Caption(content.transform, "Earned progress is kept.", LabelColor, .7f);
+        var first = Caption(content.transform, LocalUiText.Get("save.next-match", "Applies from your next match."), LabelColor, .7f);
+        var second = Caption(content.transform, LocalUiText.Get("save.progress", "Earned progress is kept."), LabelColor, .7f);
         ProfileFormKit.SingleLine(first); ProfileFormKit.SingleLine(second);
         float scale = wrapper.transform.lossyScale.x, localUnit = unitWorld / scale, localWidth = FormWidth / scale;
         var firstScale = first.transform.localScale; var secondScale = second.transform.localScale;
@@ -1043,12 +1065,7 @@ internal sealed class NativeProfileMenu : ButtonListMenu
             var tooltip = ConfigureTooltip(row);
             var layer = AccessTools.Property(typeof(TooltipZone), "LayerOverride");
             row.AddEventListener(UIEventType.ROLLOVER, _ => {
-                tooltip.ShowBoxTooltip(tier.Name, tier.Summary
-                    + "\nDeck estimate: one specific shipped meta deck bought from the shop by a new player (median quote)."
-                    + "\nIncludes recipe fee and locked Core copies; match gold/dust only, no one-time grants."
-                    + "\nGrant-only card prerequisites excluded."
-                    + "\n50% wins, 6 games/hour; dust valued at half its amount in gold."
-                    + "\nChange later under Options > Pace; earned progress is kept.");
+                tooltip.ShowBoxTooltip(LocalUiText.Get("pace.name." + tier.Id, tier.Name), SaveMenuText.PaceTip(tier.Id, tier.Summary));
                 layer?.SetValue(tooltip, Enum.ToObject(layer.PropertyType, row.gameObject.layer), null);
                 FitTooltip(tooltip, row.gameObject.layer);
                 tooltip.AnchorTooltipTo(row.gameObject, Anchor.TOP_RIGHT_XZ, Anchor.TOP_LEFT_XZ);
@@ -1079,7 +1096,7 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         meta.AddEventListener(UIEventType.ROLLOVER, _ => {
             traceHover = tooltipTraceCount++ < 4;
             if (traceHover) NativeProfileSelector.TraceTooltip("enter", meta, tooltip);
-            tooltip.ShowBoxTooltip("Meta", ProfileCatalog.BacklogTooltip);
+            tooltip.ShowBoxTooltip(LocalUiText.Get("save.meta", "Meta"), LocalUiText.Get("save.meta.backlog", ProfileCatalog.BacklogTooltip));
             // Match GameMenuSignUpButton's post-show remap without a compile-time GameLayer dependency.
             tooltipLayer.SetValue(tooltip, Enum.ToObject(tooltipLayer.PropertyType, meta.gameObject.layer), null);
             // Native social menu tooltips sit beside their row, not inside its rendered face.
@@ -1398,13 +1415,13 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         var source = ProfileFormKit.Label(unitPlank);
         if (source == null)
         {
-            var plank = Plank("ProfileCheats", "save.cheat.heading", (cheatsOpen ? "▾ " : "▸ ") + CheatTitle, _ => { cheatsOpen = !cheatsOpen; Build(); });
+            var plank = Plank("ProfileCheats", "save.cheat.heading", (cheatsOpen ? "▾ " : "▸ ") + LocalUiText.Get("save.sandbox", "Sandbox (optional)"), _ => { cheatsOpen = !cheatsOpen; Build(); });
             if (cheatsOpen) selectedControls.Add(plank);
             return;
         }
         var wrapper = Wrapper("ProfileCheats");
         GameObject arrow = kit ? ProfileFormKit.CloneArrow() : null;
-        string title = CheatTitle;
+        string title = LocalUiText.Get("save.sandbox", "Sandbox (optional)");
         if (arrow == null) title = (cheatsOpen ? "▾ " : "▸ ") + title;
         var copy = UnityEngine.Object.Instantiate(source.gameObject, wrapper.transform, true);
         copy.transform.localPosition = Vector3.zero;
@@ -1433,7 +1450,7 @@ internal sealed class NativeProfileMenu : ButtonListMenu
         header.AddEventListener(UIEventType.ROLLOVER, _ => {
             ProfileFormKit.SetColor(label, Color.white);
             if (note == null) return;
-            note.ShowBoxTooltip(CheatTooltipHeader, CheatNote);
+            note.ShowBoxTooltip(LocalUiText.Get("save.tooltip", "Sandbox"), LocalUiText.Get("save.hint", "Sandbox options are locked in when the save is created."));
             noteLayer?.SetValue(note, Enum.ToObject(noteLayer.PropertyType, header.gameObject.layer), null);
             FitTooltip(note, header.gameObject.layer);
             note.AnchorTooltipTo(header.gameObject, Anchor.TOP_RIGHT_XZ, Anchor.TOP_LEFT_XZ);
@@ -1729,7 +1746,7 @@ internal sealed class NativeProfileMenu : ButtonListMenu
 
     internal void ShowLoading()
     {
-        loading = true; Header("Loading save…");
+        loading = true; Header(LocalUiText.Get("save.loading", "Loading save…"));
         foreach (var row in rows) row.SetEnabled(false);
         foreach (var control in controls.Keys) if (control != null) control.SetEnabled(false);
     }

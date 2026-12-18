@@ -80,7 +80,9 @@ internal static class NativeMatchTrackerOptions
     private static void SyncToggleAll()
     {
         if (toggleAllButton == null || MatchOverlay.Settings == null) return;
-        toggleAllButton.SetText(MatchOverlay.Settings.AnyEnabled ? OptionsPanelText.DisableAllLabel : OptionsPanelText.EnableAllLabel);
+        toggleAllButton.SetText(MatchOverlay.Settings.AnyEnabled
+            ? LocalUiText.Get("options.tracker.disable-all", OptionsPanelText.DisableAllLabel)
+            : LocalUiText.Get("options.tracker.enable-all", OptionsPanelText.EnableAllLabel));
     }
 
     internal static void Sync()

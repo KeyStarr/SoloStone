@@ -82,17 +82,20 @@ internal static partial class NativeUIProbe
             ?? throw new InvalidOperationException("Unknown local deck: " + working.ID);
         if (hero != persisted.Hero) throw new InvalidOperationException("The deck hero class changed.");
         var boards = ReadSideboards(working);
+        string targetFormat = working.FormatType == FormatType.FT_CLASSIC ? LocalProfile.ClassicFormat
+            : working.FormatType == FormatType.FT_WILD ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
         if (working.FormatType == FormatType.FT_CLASSIC) LocalDecks.ClassicDraft(working.Name, hero, ids, boards, false);
+        else if (working.FormatType == FormatType.FT_WILD) LocalDecks.WildDraft(working.Name, hero, ids, boards, false);
         // The deck tray's card back and hero skin are per-deck cosmetics, saved with the cards. Cards untouched since
-        // the projected baseline (rename, card back, hero skin, pet) keep the saved cards and versions exactly: the
+        // the projected baseline (rename, card back, hero skin, pet, format convert) keep the saved cards and versions exactly: the
         // projection may show other versions (best owned copy, Normal ghost) and must never rewrite them. A saved version
         // that is no longer owned (disenchanted) is repaired instead: the full save writes what the projection shows.
         if (prior != null && profile.SavedVersionsOwned(working.ID) && SameDeckEntries(entries, DeckEntries(prior)) && SameSideboardEntries(boards, ReadSideboards(prior))
             && SameDeckIds(entries.Select(card => card.Id), persisted.Cards)
             && SideboardSignature(boards) == SideboardSignature(persisted.Sideboards))
-            profile.SaveDraftCosmetics(working.ID, working.Name, NativeDeckCosmetics(profile, working));
+            profile.SaveDraftCosmetics(working.ID, working.Name, NativeDeckCosmetics(profile, working), targetFormat);
         else NativeUIProjection.SaveNativeDraft(profile, working.ID, working.Name, hero, entries,
-            boards, persisted.SortOrder, NativeDeckCosmetics(profile, working));
+            boards, persisted.SortOrder, NativeDeckCosmetics(profile, working), targetFormat);
         return profile.GetDraft(working.ID);
     }
 
@@ -145,7 +148,7 @@ internal static partial class NativeUIProbe
             ID = id, Name = name, Hero = cosmetics?.HeroSkin ?? deck.Hero, HeroPower = deck.Hero + "bp",
             HeroOverridden = cosmetics?.HeroSkin != null, RandomHeroUseFavorite = cosmetics?.RandomHeroUseFavorite ?? false,
             CosmeticCoin = cosmetics?.Coin is int coin && !string.IsNullOrEmpty(NativeMatch.NativeCoinCard(coin)) ? cosmetics.Coin : null, RandomCoinUseFavorite = cosmetics?.RandomCoinUseFavorite ?? true,
-            Type = DeckType.NORMAL_DECK, CardBack = random ?? cosmetics?.CardBack, FormatType = deck.IsClassic ? FormatType.FT_CLASSIC : FormatType.FT_STANDARD, SortOrder = rank,
+            Type = DeckType.NORMAL_DECK, CardBack = random ?? cosmetics?.CardBack, FormatType = deck.IsClassic ? FormatType.FT_CLASSIC : deck.IsWild ? FormatType.FT_WILD : FormatType.FT_STANDARD, SortOrder = rank,
             SourceType = DeckSourceType.DECK_SOURCE_TYPE_NORMAL, Rune1 = runes[0], Rune2 = runes[1], Rune3 = runes[2],
             Pet = cosmetics?.PetFamily == null ? (int?)null : LocalShop.Default.PetNativeId(cosmetics.PetFamily),
             PetVariant = cosmetics?.PetForm == null ? (int?)null : NativeMatch.NativePetVariant(cosmetics.PetForm),
@@ -363,7 +366,9 @@ internal static partial class NativeUIProbe
     }
 
     private static bool SupportedNativeEnvelope(CollectionDeck deck) => deck != null
-        && deck.Type == DeckType.NORMAL_DECK && (deck.FormatType == FormatType.FT_STANDARD || deck.FormatType == FormatType.FT_CLASSIC)
+        && deck.Type == DeckType.NORMAL_DECK
+        && (deck.FormatType == FormatType.FT_STANDARD || deck.FormatType == FormatType.FT_CLASSIC
+            || (deck.FormatType == FormatType.FT_WILD && LocalDecks.WildEnabled))
         && deck.SourceType == DeckSourceType.DECK_SOURCE_TYPE_NORMAL
         && (!deck.HeroOverridden || LocalDecks.PlayerHeroes.Contains(NativeBaseHero(deck)))
         && deck.CreatedFromShareableDeck == null && SupportedSideboards(deck)
@@ -371,12 +376,12 @@ internal static partial class NativeUIProbe
         && deck.GetSlots().All(slot => slot != null);
 
     private static bool SameFixedPersonalEnvelope(CollectionDeck first, CollectionDeck second) =>
-        // Card back, hero skin and the random-hero toggle are per-deck cosmetics the player may change. Pet fields
-        // are validated separately as per-deck cosmetics.
+        // Card back, hero skin, format convert (Standard <-> Wild) and the random-hero toggle may change on a personal deck.
         first != null && second != null && first.ID == second.ID && first.Type == second.Type
         && NativeBaseHero(first) == NativeBaseHero(second)
         && first.NeedsName == second.NeedsName && first.SeasonId == second.SeasonId
-        && first.BrawlLibraryItemId == second.BrawlLibraryItemId && first.FormatType == second.FormatType
+        && first.BrawlLibraryItemId == second.BrawlLibraryItemId
+        && (first.FormatType == second.FormatType || (LocalDecks.WildEnabled && first.FormatType != FormatType.FT_CLASSIC && second.FormatType != FormatType.FT_CLASSIC))
         && first.SourceType == second.SourceType && first.UIHeroOverrideCardID == second.UIHeroOverrideCardID
         && first.UIHeroOverridePremium == second.UIHeroOverridePremium && first.Locked == second.Locked
         && (first.GetRuneOrder().SequenceEqual(second.GetRuneOrder())

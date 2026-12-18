@@ -138,6 +138,21 @@ static partial class Program
             record.Files.Remove(path);
         }
         Refuses(()=>FirewallPlan.CheckOwnedRule(record,FirewallPlan.Name(record,exe),exe,"Unrelated"),"unowned firewall group refused");
+        const string retired = "old-helper.exe";
+        string former = Path.Combine(record.Client,retired);
+        record.Files.Add(retired, new string('A',64));
+        FirewallPlan.RememberPrograms(record);
+        record.Files.Remove(retired);
+        var removal = FirewallPlan.RemovalRecord(record);
+        var history = FirewallPlan.History(record);
+        string previousName = FirewallPlan.Name(record,former);
+        Refuses(()=>FirewallPlan.IncludeOwnedRule(removal,history,previousName,former,"Other"),"old target with another group refused");
+        Refuses(()=>FirewallPlan.IncludeOwnedRule(removal,history,previousName,exe,"SoloStone"),"old name with different path refused");
+        string unknown = Path.Combine(record.Client,"unknown.exe");
+        Refuses(()=>FirewallPlan.IncludeOwnedRule(removal,history,FirewallPlan.Name(record,unknown),unknown,""),"unrecorded helper still refused");
+        FirewallPlan.IncludeOwnedRule(removal,history,previousName,former,"");
+        Check(FirewallPlan.Create(removal,false).Any(x=>x.Contains(previousName)) && !FirewallPlan.Create(record,true).Any(x=>x.Contains(previousName)),
+            "former executable rule removed at uninstall and never recreated");
         string marker=Path.Combine(record.Client,InstallRecord.Marker);
         File.WriteAllText(marker,"wrong");
         Refuses(()=>FirewallPlan.VerifiedRecord(record.Root,new string[0],false),"unelevated planner reloads copy ownership before removal");
@@ -200,7 +215,7 @@ static partial class Program
     static void FirewallPartialPromptTests(InstallRecord record) {
         string temp=Path.GetDirectoryName(record.Root);
         Check(new FirewallCancelledException(true).Message==FirewallCancelledException.RemovingText
-            && new FirewallCancelledException(false).Message.Contains("can't start until the firewall rules are added"),
+            && new FirewallCancelledException(false).Message.Contains("Choose offline protection"),
             "a first-prompt cancel keeps the original sentences");
         var removePartial=new FirewallCancelledException(true,1,2).Message;
         Check(!removePartial.Contains("nothing was removed") && removePartial.Contains("1 of 2") && removePartial.Contains("may already have been removed")
@@ -328,7 +343,7 @@ static partial class Program
             }
             if(point=="app-marker" || point=="firewall") File.WriteAllText(Path.Combine(app,".solostone-app"),record.InstallId);
             if(manual) {
-                RejectsBecause(()=>Installer.Recover(root,app,new string[0],saves,_=>{}),"move the entire root","unowned interruption gives exact preservation step: "+point);
+                RejectsBecause(()=>Installer.Recover(root,app,new string[0],saves,_=>{}),"back up your saves folder","unowned interruption gives exact preservation step: "+point);
                 if(Directory.Exists(copy)) Check(File.ReadAllText(Path.Combine(copy,"interrupted-bytes"))=="preserve","unowned bytes kept: "+point);
                 string backup=root+"-preserved"; Directory.Move(root,backup);
                 Installer.Preflight(root,app,new string[0],false);
@@ -341,7 +356,14 @@ static partial class Program
             Installer.Preflight(root,app,new string[0],true);
             Check(File.ReadAllText(Path.Combine(app,".solostone-app"))==record.InstallId,"recovery passes app uninstall ownership: "+point);
             recovered.Payload.Verify(recovered.Client); Hashes.Verify(recovered.Client,recovered.Files); ClientIdentity.Verify(recovered.Client,recovered.IdentityFiles);
-            Check(messages.Last().Contains("firewall --apply --root") && messages.Last().Contains("uninstall"),"exact recovery next commands: "+point);
+            Check(messages.Last().Contains("select Play") && !messages.Last().Contains("firewall --apply"),
+                "recovery directs players to their chosen protection: "+point);
+            if(point=="published-record") {
+                OfflineProtection.Change(recovered,true,()=>{});
+                Installer.Recover(root,app,new string[0],saves,step=>messages.Add(step.Message));
+                Check(messages.Last()==Installer.RecoveryComplete && OfflineProtection.Selected(recovered),
+                    "recovery keeps AppContainer and uses the same launcher instructions");
+            }
             if(point=="copy" || point=="payload") {
                 Check(!File.Exists(Path.Combine(recovered.Client,"interrupted-bytes")) && !Directory.Exists(record.Stage),"owned partial stage deleted and recopied: "+point);
             }
@@ -441,7 +463,18 @@ static partial class Program
         string run=Guid.NewGuid().ToString("D"), reports=Path.Combine(root,"reports");
         string[] args={"-hs-installer-root",root,"-hs-native-ui-run",run};
         Directory.CreateDirectory(reports);
+        string saves = PublicNames.SaveRoot(Path.Combine(root,"other user"));
+        LaunchGrant.Write(reports,run,"allow",installed.ClientVersion,saves);
+        Check(LaunchGrant.Check(reports,run,installed.ClientVersion,true)==saves,"standard container receives the original absolute save path");
+        Refuses(()=>LaunchGrant.Check(reports,run,installed.ClientVersion),"normal launch rejects a container grant");
+        Refuses(()=>LaunchGrant.Check(reports,Guid.NewGuid().ToString("D"),installed.ClientVersion,true),"a previous run cannot redirect saves");
+        foreach (var bad in new[] {"relative", Path.Combine(root,"reports"), Path.Combine(root,"other","saves"),
+            Path.Combine(root,"..","SoloStone","saves"), saves+"\nother=bad" }) {
+            LaunchGrant.Write(reports,run,"allow",installed.ClientVersion,bad);
+            Refuses(()=>LaunchGrant.Check(reports,run,installed.ClientVersion,true),"invalid or redirected save folder rejected");
+        }
         LaunchGrant.Write(reports,run,"allow",installed.ClientVersion);
+        Refuses(()=>LaunchGrant.Check(reports,run,installed.ClientVersion,true),"standard container cannot guess saves from its environment");
         Action<InstallRecord> quiet=record=>FirewallProtection.VerifyPolicy(record,FirewallProtection.Executables(record),HealthyPolicy(record));
         Func<string[],Func<string>,string> resolve=(a,cosmetic)=>InstallerRuntime.Resolve(exe,data,a,false,false,()=>new string[0],quiet,cosmetic);
         Func<string> client=()=>"37.0";

@@ -4,7 +4,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Xml;
+using Microsoft.Win32.SafeHandles;
 
 // Launcher-side companions to Core.cs. Not compiled into the plugin.
 namespace SoloStone
@@ -40,6 +43,42 @@ namespace SoloStone
     }
     public static partial class FirewallPlan
     {
+        // Keep only the names derived from verified executable lists. An old
+        // rule may stay in place across an AppContainer upgrade. Never recreate
+        // an old rule, or accept an arbitrary path just because its prefix fits.
+        static string HistoryPath(InstallRecord record) => Path.Combine(record.Root, "state", "firewall-" + record.InstallId + ".json");
+        internal static HashSet<string> History(InstallRecord record) {
+            var path = HistoryPath(record);
+            Safety.NoLinks(path);
+            return new HashSet<string>(File.Exists(path) ? Json.Read<string[]>(path) : Array.Empty<string>(), StringComparer.Ordinal);
+        }
+        internal static void RememberPrograms(InstallRecord record) {
+            var history = History(record);
+            int before = history.Count;
+            foreach (var program in Programs(record)) history.Add(Name(record, program));
+            if (before == history.Count) return;
+            var path = HistoryPath(record);
+            Safety.NoLinks(path + ".tmp");
+            if (File.Exists(path + ".tmp")) ConfigRepair.RequireSingleLink(path + ".tmp");
+            Atomic.Save(path, history.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        }
+        // Only a matching rule read from Windows can add a former target to
+        // the removal plan. The normal command builder validates it again.
+        internal static InstallRecord RemovalRecord(InstallRecord record) => new InstallRecord {
+            Root = record.Root, ClientPath = record.Client, InstallId = record.InstallId,
+            Files = new Dictionary<string, string>(record.Files, StringComparer.OrdinalIgnoreCase)
+        };
+        internal static void IncludeOwnedRule(InstallRecord removal, HashSet<string> history, string name, string program, string group) {
+            if (history.Contains(name) && name == Name(removal, program)
+                && Safety.Within(program, removal.Client) && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                && program.Length > removal.Client.Length + 1 && (string.IsNullOrEmpty(group) || group == "SoloStone")) {
+                string relative = program.Substring(removal.Client.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
+                CmdQuote(relative);
+                if (Safety.Same(Safety.Child(removal.Client, relative), program)) removal.Files[relative] = "";
+            }
+            CheckOwnedRule(removal, name, program, group);
+        }
+
         // cmd.exe stops reading at 8191 characters, so a plan for many copied executables is split into
         // batches (#236), each its own elevated command. Never execute a truncated security plan.
         public const int CommandLimit=8191;
@@ -170,7 +209,7 @@ namespace SoloStone
     public static class LaunchStop
     {
         public const string TimeoutMessage="The game did not confirm the mod in time. SoloStone was stopped; your installation and saves were kept.";
-        public const string NoConfirmMessage="The offline safety plugin did not confirm this launch. SoloStone was stopped. Check the verified plugin payload.";
+        public const string NoConfirmMessage="The game closed before the offline safety plugin confirmed startup. Check the startup stage and log.";
         public static string Message(bool timedOut,int? exitCode,Func<int,string> exitMessage) {
             if(timedOut) return TimeoutMessage;
             if(exitCode!=null && exitCode!=0) return exitMessage(exitCode.Value);
@@ -179,13 +218,14 @@ namespace SoloStone
     }
     public static partial class LaunchGrant
     {
-        public static string Text(string runId,string verdict,string clientVersion) {
+        public static string Text(string runId,string verdict,string clientVersion,string saves=null) {
             if(verdict!="allow" && verdict!="warning") throw new InvalidOperationException("Only an allowed or accepted client can start.");
-            return "schema=1\nrunId="+runId+"\nverdict="+verdict+"\nclientVersion="+clientVersion+"\n";
+            return (saves==null?"schema=1":"schema=2")+"\nrunId="+runId+"\nverdict="+verdict+"\nclientVersion="+clientVersion+"\n"
+                +(saves==null?"":"saves="+saves+"\n");
         }
-        public static void Write(string reports,string runId,string verdict,string clientVersion) {
+        public static void Write(string reports,string runId,string verdict,string clientVersion,string saves=null) {
             string path=PathIn(reports); Safety.NoLinks(path); Safety.NoLinks(path+".tmp");
-            File.WriteAllText(path+".tmp",Text(runId,verdict,clientVersion));
+            File.WriteAllText(path+".tmp",Text(runId,verdict,clientVersion,saves));
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         }
         public static void Remove(string reports) { string path=PathIn(reports); Safety.NoLinks(path); if(File.Exists(path)) File.Delete(path); }
@@ -232,6 +272,189 @@ namespace SoloStone
                 || (target!="legacy" && !Guid.TryParseExact(target,"N",out id)))
                 throw new InvalidOperationException("Save-switch request does not match this game. Start SoloStone again.");
             return token;
+        }
+    }
+    // A tracker can rewrite the offline endpoint. Only repair the owned copy, never the source.
+    public static class ConfigRepair
+    {
+        public const string FileName="client.config";
+        public const string BackupName="client.config.replaced.txt";
+        const string WayOut="Nothing was changed. "+InstallRecord.StartOver;
+        // Pure: the one hash both manifests must name for the file to be repairable. A missing, malformed or disagreeing entry
+        // is a damaged installation, not a changed file, so it returns null and the launch refuses.
+        public static string Agreement(Payload installed,Payload shipped) {
+            string recorded=null, shippedHash=null;
+            installed?.Files?.TryGetValue(FileName,out recorded);
+            shipped?.Files?.TryGetValue(FileName,out shippedHash);
+            return recorded!=null && recorded.Length==64 && recorded.All(Uri.IsHexDigit) && Safety.Same(recorded,shippedHash) ? recorded : null;
+        }
+        static byte[] ReadConfig(string path) {
+            Safety.NoLinks(path);
+            using (var stream = File.OpenRead(path)) {
+                if (stream.Length > 1024 * 1024) throw new InvalidOperationException("Unexpectedly large client.config. Check the file before repairing it.");
+                byte[] result = new byte[(int)stream.Length];
+                int offset = 0;
+                while (offset < result.Length) {
+                    int n = stream.Read(result, offset, result.Length - offset);
+                    if (n == 0) throw new EndOfStreamException();
+                    offset += n;
+                }
+                return result;
+            }
+        }
+        // A crash after replacement must not strand the old config in the game folder.
+        // Persist only a random ID. Never accept a path from the pending record.
+        static void FinishBackup(string displaced,string backup) {
+            string staged=backup+"."+Guid.NewGuid().ToString("N")+".tmp";
+            bool created=false;
+            try {
+                Safety.NoLinks(displaced);
+                Safety.NoLinks(backup);
+                RequireSingleLink(displaced);
+                byte[] replaced=ReadConfig(displaced);
+                using(var output=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    created=true;
+                    output.Write(replaced,0,replaced.Length);
+                }
+                Atomic.Publish(staged,backup);
+                created=false;
+                Atomic.Delete(displaced);
+                Atomic.Delete(backup+".pending");
+            } catch(Exception error) when(File.Exists(displaced)) {
+                throw new InvalidOperationException("Could not finish the client.config backup. The previous file is at " + displaced + ". Close any tools using the backup and retry.",error);
+            } finally {
+                if(created) Atomic.Delete(staged);
+            }
+        }
+        // Finish a pending backup before moving or deleting the copy that still holds it.
+        internal static void ResumeBackup(InstallRecord record) {
+            ResumeBackup(Path.Combine(record.Client,FileName),Path.Combine(record.Root,"reports",BackupName));
+        }
+        static void ResumeBackup(string target,string backup) {
+            string pending=backup+".pending";
+            Safety.NoLinks(pending);
+            if(!File.Exists(pending)) return;
+            RequireSingleLink(pending);
+            if(new FileInfo(pending).Length!=16) throw new InvalidOperationException("Invalid pending client.config backup. Check the reports folder.");
+            var id=new Guid(File.ReadAllBytes(pending));
+            string displaced=target+"."+id.ToString("N")+".tmp.previous";
+            Safety.NoLinks(displaced);
+            // Interrupted before replacement or after we finished publishing the report.
+            if(!File.Exists(displaced)) { Atomic.Delete(pending); return; }
+            FinishBackup(displaced,backup);
+        }
+        static void Publish(string target,byte[] data,string backup) {
+            Guid id = Guid.NewGuid();
+            string temp = target + "." + id.ToString("N") + ".tmp";
+            bool created = false, cleared = false;
+            FileAttributes previous = 0;
+            try {
+                using (var stream = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    created = true;
+                    stream.Write(data,0,data.Length);
+                    stream.Flush(Atomic.FlushToDisk);
+                }
+                Safety.NoLinks(target);
+                if (backup == null) {
+                    // A tracker may have recreated the file since we checked. Never replace it here.
+                    Atomic.Transient(()=>{
+                        Atomic.PublishFault?.Invoke(target);
+                        try { File.Move(temp,target); }
+                        catch (IOException) when (File.Exists(target)) {
+                            throw new InvalidOperationException("Another tool recreated client.config. Close it and retry.");
+                        }
+                    });
+                    created = false;
+                    return;
+                }
+                RequireSingleLink(target);
+                previous = File.GetAttributes(target);
+                if ((previous & FileAttributes.ReadOnly) != 0) {
+                    File.SetAttributes(target,previous & ~FileAttributes.ReadOnly);
+                    cleared = true;
+                }
+                // File.Replace captures the file actually displaced. Reports can be on another drive.
+                string displaced = temp + ".previous";
+                string pending=backup+".pending";
+                Safety.NoLinks(backup);
+                if(File.Exists(pending+".tmp")) RequireSingleLink(pending+".tmp");
+                Atomic.Write(pending,id.ToByteArray());
+                Atomic.Transient(()=>{
+                    Atomic.PublishFault?.Invoke(target);
+                    if(File.Exists(displaced)) throw new InvalidOperationException("Replacement interrupted. Retry to finish the backup.");
+                    File.Replace(temp,target,displaced);
+                });
+                created = cleared = false;
+                FinishBackup(displaced,backup);
+            } finally {
+                if (created) File.Delete(temp);
+                if (cleared && File.Exists(target)) File.SetAttributes(target,previous);
+            }
+        }
+        // A protection switch can be the first action after a tracker changed the copy.
+        internal static void RepairAndVerify(InstallRecord record,string bundle,Action<string> progress) {
+            if(record.Payload==null) throw new InvalidOperationException("Missing installed payload record.");
+            var shipped=Json.Read<Payload>(Path.Combine(bundle,"payload.json"));
+            ConfigRepair.Apply(record.Client,bundle,record.Payload,shipped,record.Root,progress);
+            record.Payload.Verify(record.Client);
+            shipped.Verify(record.Client);
+        }
+        public static bool Apply(string client,string bundle,Payload installed,Payload shipped,string root,Action<string> say) {
+            string expected=Agreement(installed,shipped);
+            if(expected==null) throw new InvalidOperationException("The SoloStone payload record and the shipped manifest do not agree on "+FileName+". "+WayOut);
+            string path=Safety.Child(client,FileName);
+            try {
+                string backup=Safety.Child(root,"reports/"+BackupName);
+                ResumeBackup(path,backup);
+                bool exists=File.Exists(path);
+                if(exists) RequireSingleLink(path);
+                byte[] original=exists ? ReadConfig(path) : null;
+                if(original!=null && Safety.Same(Sha(original),expected)) return false;
+                if(!Hashes.SameSet(installed.Files,shipped.Files))
+                    throw new InvalidOperationException("SoloStone versions differ. Use the launcher that installed this copy. "+WayOut);
+                string source=Safety.Child(bundle,"payload/"+FileName);
+                if(!File.Exists(source)) throw new InvalidOperationException("The bundled client.config is missing. "+WayOut);
+                RequireSingleLink(source);
+                byte[] bytes=ReadConfig(source);
+                if(!Safety.Same(Sha(bytes),expected))
+                    throw new InvalidOperationException("The shipped "+FileName+" does not match its manifest. "+WayOut);
+                say?.Invoke(original==null ? "Restoring missing client.config…" : "Restoring changed client.config…");
+                if(original!=null) {
+                    Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                    if (!Safety.Same(Hashes.FileHash(path),Sha(original)))
+                        throw new InvalidOperationException("Another tool is still changing client.config. Close it and retry.");
+                }
+                Publish(path,bytes,original==null ? null : backup);
+                if(!Safety.Same(Hashes.FileHash(path),expected))
+                    throw new InvalidOperationException("The restored client.config changed again. Close any deck trackers and retry.");
+                InstallerLog.Write(root,original==null ? "Restored missing client.config." : "Restored client.config. Previous contents in reports/"+BackupName);
+                return true;
+            } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException) {
+                throw new InvalidOperationException("client.config could not be restored. Check disk space and folder permissions, close any deck trackers, then retry.",error);
+            }
+        }
+        static string Sha(byte[] bytes) { using(var sha=SHA256.Create()) return FsOps.Hex(sha.ComputeHash(bytes)); }
+
+        // Windows only. Check before changing attributes or applying any permission to an owned file.
+        internal static void RequireSingleLink(string path) {
+            if (Path.DirectorySeparatorChar == (char)92 && WindowsLinkCount(path) != 1)
+                throw new InvalidOperationException(Path.GetFileName(path)+" shares its bytes with another file. No change was made.");
+        }
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,EntryPoint="CreateFileW")]
+        static extern SafeFileHandle CreateFileMetadata(string path,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
+        [DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool GetFileInformationByHandle(SafeFileHandle handle,out ByHandleFileInformation information);
+        // DWORD-sized fields only, so the layout matches the native struct on every bitness without packing surprises.
+        [StructLayout(LayoutKind.Sequential)]
+        struct ByHandleFileInformation { public uint Attributes,CreationTimeLow,CreationTimeHigh,LastAccessLow,LastAccessHigh,LastWriteLow,LastWriteHigh,VolumeSerialNumber,FileSizeHigh,FileSizeLow,NumberOfLinks,FileIndexHigh,FileIndexLow; }
+        static int WindowsLinkCount(string path) {
+            // Metadata only, sharing everything, so the question never blocks or is blocked by the game or a scanner.
+            using(var handle=CreateFileMetadata(path,0,7,IntPtr.Zero,3,0,IntPtr.Zero)) {
+                ByHandleFileInformation information;
+                if(handle.IsInvalid || !GetFileInformationByHandle(handle,out information))
+                    throw new IOException("Could not check the link count for "+Path.GetFileName(path)+".");
+                return unchecked((int)information.NumberOfLinks);
+            }
         }
     }
 }

@@ -31,7 +31,8 @@ namespace SabberStoneCore.Kettle
         public const GameTag SummonSourceTag = (GameTag)1254;
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
-            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
+                && !Actions.CardClassRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
 		public static PowerHistoryCreateGame CreateGame(Game game, Controller[] players)
 		{
@@ -89,7 +90,7 @@ namespace SabberStoneCore.Kettle
                 yield return new KeyValuePair<GameTag, int>(tag, controller[tag]);
         }
 
-        public static PowerHistoryResetGame ResetGame(Game game)
+        public static PowerHistoryResetGame ResetGame(Game game, bool sourceIsRewind = true)
         {
             var create = CreateGame(game, new[] { game.Player1, game.Player2 });
             foreach (var player in create.Players)
@@ -104,7 +105,7 @@ namespace SabberStoneCore.Kettle
             var retiredOptions = game.IdEntityDic.Values.Where(option => option[GameTag.PARENT_CARD] > 0
                 && game.IdEntityDic.TryGetValue(option[GameTag.PARENT_CARD], out var parent)
                 && parent.ChooseOnePlayables?.Any(active => active.Id == option.Id) != true);
-            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = true,
+            return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = sourceIsRewind,
                 RetiredChooseOneIds = retiredOptions.Select(option => option.Id).ToArray() };
         }
 
@@ -227,7 +228,7 @@ namespace SabberStoneCore.Kettle
         private static readonly GameTag[] auraDerivedTags = {
             GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS,
             GameTag.ECHO, GameTag.RUSH, GameTag.IMMUNE, GameTag.HEROPOWER_DAMAGE, GameTag.CANNOT_ATTACK_HEROES,
-            GameTag.CANT_PLAY, GameTag.CANT_ATTACK
+            GameTag.CANT_PLAY, GameTag.CANT_ATTACK, GameTag.LUNAHIGHLIGHTHINT
         };
 
         private static void AddAuraDerivedTags(IPlayable playable, Dictionary<GameTag, int> tags)
@@ -236,9 +237,7 @@ namespace SabberStoneCore.Kettle
             {
                 // AuraEffects.Rush storage exists only on minions; other types retain raw/printed values.
                 if (tag == GameTag.RUSH && !(playable is Minion)) continue;
-                int effective = playable is Character character
-                    && (tag == GameTag.CANT_BE_TARGETED_BY_SPELLS || tag == GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
-                    ? (character.CantBeTargetedBySpellsNoCache ? 1 : 0) : playable[tag];
+                int effective = playable[tag];
                 int fallback = tags.TryGetValue(tag, out int value) ? value : playable.Card[tag];
                 // Freeze only differences so ordinary snapshots keep their existing tag shape.
                 if (effective != fallback) tags[tag] = effective;
@@ -372,6 +371,8 @@ namespace SabberStoneCore.Kettle
             internal readonly List<int> BurnedCards = new List<int>();
             internal bool HasEffects;
             internal bool Appendages;
+            // LentEffect: the entity whose hits stay in this block, though the block names another card's effect.
+            internal int LentTo;
             // A META_DATA TARGET was published in this block (Targets drops ids as their hits land).
             internal bool Targeted;
             // A targeted DAMAGE landed in this block: the play spell's aim, which a following heal does not repeat.
@@ -526,7 +527,7 @@ namespace SabberStoneCore.Kettle
             if (block != null && (block.BlockType == BlockType.ATTACK || block.BlockType == BlockType.FATIGUE)) return null;
             if (block != null && (block.BlockType == BlockType.POWER || block.BlockType == BlockType.TRIGGER))
             {
-                if (block.Source == source.Id) return null;
+                if (block.Source == source.Id || _blocks.Peek().LentTo == source.Id) return null;
                 if (source is Enchantment enchantment && (enchantment.Target?.Id == block.Source || enchantment.Creator?.Id == block.Source)) return null;
                 if (source is Weapon weapon && weapon.Controller.Hero.Weapon == weapon && weapon.Controller.Hero.Id == block.Source) return null;
                 if (source.Game.IdEntityDic.TryGetValue(block.Source, out var owner) && owner is Enchantment effect
@@ -547,6 +548,17 @@ namespace SabberStoneCore.Kettle
             if (!_enabled || _blocks.Count > 0 && _blocks.Peek().Appendages && _blocks.Peek().Start.Source == body.Id) return null;
             Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, body.Id, "", -1, 0));
             _blocks.Peek().Appendages = true;
+            return new EffectSourceScope(this);
+        }
+
+        // One card's trigger effect played for another's resolution: a TRIGGER block of the owner that names the effect by index,
+        // with the actor's hits and heals directly in it (no per-hit attribution block), so the client's effect finds its targets
+        // there. Nefarian Rises!: his spell cards author no effect; his own card holds one for each of them.
+        internal IDisposable LentEffect(int owner, int effectIndex, int actor)
+        {
+            if (!_enabled) return null;
+            Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, owner, "", -1, 0, effectIndex: effectIndex));
+            _blocks.Peek().LentTo = actor;
             return new EffectSourceScope(this);
         }
 
@@ -1000,7 +1012,7 @@ namespace SabberStoneCore.Kettle
             foreach (var frame in source._blocks.Reverse())
             {
                 var start = frame.Start;
-                var copy = new BlockFrame { HasEffects = frame.HasEffects, Appendages = frame.Appendages, Targeted = frame.Targeted, DamageTargeted = frame.DamageTargeted, Start = new PowerHistoryBlockStart {
+                var copy = new BlockFrame { HasEffects = frame.HasEffects, Appendages = frame.Appendages, LentTo = frame.LentTo, Targeted = frame.Targeted, DamageTargeted = frame.DamageTargeted, Start = new PowerHistoryBlockStart {
                     BlockType = start.BlockType, Index = start.Index, EffectIndex = start.EffectIndex,
                     TriggerKeyword = start.TriggerKeyword, Source = start.Source, Target = start.Target, EffectCardId = start.EffectCardId
                 } };
@@ -1592,6 +1604,30 @@ namespace SabberStoneCore.Kettle
         public bool RequirePublicOrigin { get; set; }
         public List<int> Targets { get; set; } = new List<int>();
         public string Print() => $"{PowerType} SpellPrefabGUID={SpellPrefabGuid} Source={Source} TargetCount={Targets.Count} Targets={string.Join(",", Targets)}";
+    }
+
+    // The native client resolves the ritual prefab from its own card definition, so the engine only
+    // carries the inputs the display FX reads: the controller on the source card (FX_DATANUM_1), the
+    // premium flag and C'Thun's DBF id (FX_DATANUM_2/3), and the accumulated bonus stats on the
+    // controller (CTHUN_*_BUFF). The FX builds its own C'Thun actor from those, which is why the
+    // display works with no C'Thun in the deck and never reveals the real copy's location.
+    public sealed class PowerHistoryCthunRitual : PowerHistorySubSpellStart
+    {
+        internal static void Publish(IEntity source, Controller owner, IPlayable proxy)
+        {
+            var history = owner.Game.PowerHistory;
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_1, owner.Id));
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_2, proxy[GameTag.PREMIUM]));
+            history.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_3, Cards.FromId("OG_280").AssetId));
+            // The prefab adds these bonuses to the printed stats of its own display actor.
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_ATTACK_BUFF, proxy[GameTag.ATK] - proxy.Card.ATK));
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_HEALTH_BUFF, proxy[GameTag.HEALTH] - proxy.Card.Health));
+            history.Add(PowerHistoryBuilder.TagChange(owner.Id, GameTag.CTHUN_TAUNT_BUFF, proxy[GameTag.TAUNT]));
+            // End-of-turn activations build a separate sub-spell task list. Bind the ritual to the
+            // card carrying its FX inputs, even when this invocation creates no new enchantment.
+            history.Add(new PowerHistoryCthunRitual { Source = source.Id });
+            history.Add(new PowerHistorySubSpellEnd());
+        }
     }
 
     public class PowerHistorySubSpellEnd : IPowerHistoryEntry

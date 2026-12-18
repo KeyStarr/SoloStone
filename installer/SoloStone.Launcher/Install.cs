@@ -82,7 +82,7 @@ namespace SoloStone
     }
     public sealed class SetupOptions
     {
-        public string Source, Root, ClientPath, Bundle, SaveRoot;
+        public string Source, Root, ClientPath, Bundle, SaveRoot, Sandbox;
         public IEnumerable<string> Registered=new string[0];
         public Func<ClientFacts,Verdict> Check;
         public bool AcceptedWarning;
@@ -95,6 +95,14 @@ namespace SoloStone
     public static class Installer
     {
         public static string DefaultClient(string root) => Path.Combine(root,"client");
+
+        internal static void PreparePreviewFolders(InstallRecord record) {
+            // BepInEx creates this directory even when no patchers are installed.
+            // Prepare it before each start so the sandbox only needs read access to code.
+            Directory.CreateDirectory(Safety.Child(record.Client,"BepInEx/patchers"));
+            if (record.Sandbox == SandboxIdentity.Mods)
+                Directory.CreateDirectory(Safety.Child(record.Client,"BepInEx/plugins/Custom"));
+        }
         public static void Preflight(string root,string app,IEnumerable<string> registered,bool uninstall) {
             root=Safety.Canonical(root); app=Safety.Canonical(app);
             Safety.Destination(root,registered); Safety.NoLinks(app);
@@ -155,7 +163,7 @@ namespace SoloStone
             string prefix=source+Path.DirectorySeparatorChar;
             return Safety.Tree(source).Where(p=>!Excluded(p.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/'))).ToArray();
         }
-        public static string RecoveryStep(string root) => InstallRecord.RecoveryStep(root);
+        public static string RecoveryStep(string root,string sandbox=null) => InstallRecord.RecoveryStep(root,sandbox);
         static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
         static void Say(Action<SetupProgress> progress,SetupStep step,string message,long done=0,long total=0)
             => progress(new SetupProgress { Step=step, Message=message, Done=done, Total=total });
@@ -172,13 +180,13 @@ namespace SoloStone
             var registered=o.Registered.ToArray();
             Safety.Pair(source,root,registered);
             if(new[]{"install.json","install.pending.json","install.pending.json.tmp"}.Any(name=>Exists(Path.Combine(root,name))))
-                throw new InvalidOperationException("SoloStone is already installed or a previous copy is incomplete. " + RecoveryStep(root));
-            if(Exists(Path.Combine(root,"app",".solostone-app"))) throw new InvalidOperationException("An app ownership marker already exists. " + RecoveryStep(root));
+                throw new InvalidOperationException("SoloStone is already installed or a previous copy is incomplete. " + RecoveryStep(root,o.Sandbox));
+            if(Exists(Path.Combine(root,"app",".solostone-app"))) throw new InvalidOperationException("An app ownership marker already exists. " + RecoveryStep(root,o.Sandbox));
             Say(o.Progress,SetupStep.CheckClient,"Checking your client…");
             var facts=ClientFacts.Read(source);
             var verdict=o.Check(facts);
             if(verdict.Kind==VerdictKind.Block) throw new InvalidOperationException(verdict.Message);
-            if(verdict.Kind==VerdictKind.Warning && !o.AcceptedWarning) throw new InvalidOperationException(verdict.Message+" Confirm the warning to continue.");
+            if(verdict.Kind==VerdictKind.Warning && !o.AcceptedWarning) throw new InvalidOperationException(verdict.Message+(o.Sandbox!=null?LaunchGate.PreviewWarning:" Confirm the warning to continue."));
             var payload=BundlePayload(o.Bundle);
             // The copy gets its own company name in two data files. A source that doesn't hold exactly one old name in each is refused with nothing written.
             string identity=ClientIdentity.SourceProblem(source);
@@ -188,14 +196,14 @@ namespace SoloStone
             if(problem!=null) throw new InvalidOperationException(problem);
             o.Cancel.ThrowIfCancellationRequested();
             var record=new InstallRecord { Schema=InstallRecord.CurrentSchema, InstallId=Guid.NewGuid().ToString("N"), Root=root, Source=source, ClientPath=client,
-                ClientVersion=facts.Version, ReleaseVersion=ReleaseInfo.TryRead(o.Bundle)?.Version, Files=new Dictionary<string,string>(facts.Files), Payload=payload };
+                Sandbox=o.Sandbox, ClientVersion=facts.Version, ReleaseVersion=ReleaseInfo.TryRead(o.Bundle)?.Version, Files=new Dictionary<string,string>(facts.Files), Payload=payload };
             // Publish recovery ownership before creating a stage or copying any client bytes.
             Directory.CreateDirectory(root);
             try {
                 Json.Save(Path.Combine(root,"install.pending.json"),record);
                 return Complete(record,o.Bundle,registered,o.SaveRoot,o.Progress,o.Cancel);
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
-                throw new InvalidOperationException("Setup stopped; files and saves were preserved. " + RecoveryStep(root),error);
+                throw new InvalidOperationException("Setup stopped; files and saves were preserved. " + RecoveryStep(root,o.Sandbox),error);
             }
         }
         static void AppOwnership(InstallRecord record) {
@@ -221,9 +229,9 @@ namespace SoloStone
             if(identity!=null) throw new InvalidOperationException(identity+" Your own Hearthstone was not changed and no new copy was started.");
             string prefix=record.Source+Path.DirectorySeparatorChar, stage=record.Stage;
             Safety.NoLinks(stage);
-            if(Exists(stage)) throw new InvalidOperationException("A client copy already exists. " + RecoveryStep(record.Root));
+            if(Exists(stage)) throw new InvalidOperationException("A client copy already exists. " + RecoveryStep(record.Root,record.Sandbox));
             string problem=TargetCheck.Run(record.Client,record.Root,record.Source,registered,saveRoot);
-            if(problem!=null) throw new InvalidOperationException(problem+" Then " + RecoveryStep(record.Root));
+            if(problem!=null) throw new InvalidOperationException(problem+" Then " + RecoveryStep(record.Root,record.Sandbox));
             AppOwnership(record);
             var files=SourceFiles(record.Source);
             long total=files.Sum(p=>new FileInfo(p).Length), done=0;
@@ -236,8 +244,8 @@ namespace SoloStone
                 var before=new FileInfo(files[i]); long length=before.Length; DateTime written=before.LastWriteTimeUtc;
                 string hash=FsOps.CopyHashed(files[i],target,cancel,n=>done+=n);
                 before.Refresh();
-                if(before.Length!=length || before.LastWriteTimeUtc!=written || Hashes.FileHash(target)!=hash) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root));
-                if(record.Files.ContainsKey(relative) && !Safety.Same(record.Files[relative],hash)) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root));
+                if(before.Length!=length || before.LastWriteTimeUtc!=written || Hashes.FileHash(target)!=hash) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root,record.Sandbox));
+                if(record.Files.ContainsKey(relative) && !Safety.Same(record.Files[relative],hash)) throw new InvalidOperationException("Client changed during copying. Quit Battle.net. " + RecoveryStep(record.Root,record.Sandbox));
                 if(relative.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) record.Files[relative]=hash;
             }
             Say(progress,SetupStep.VerifyCopy,"Verifying the copy…",total,total);
@@ -258,12 +266,13 @@ namespace SoloStone
             File.Move(Path.Combine(record.Root,"install.pending.json"),Path.Combine(record.Root,"install.json"));
             return record;
         }
+        internal const string RecoveryComplete = "Recovery complete. Open the SoloStone launcher and select Play. The launcher will check your offline protection.";
         public static InstallRecord Recover(string root,string bundle,IEnumerable<string> registered,string saveRoot,Action<SetupProgress> progress,CancellationToken cancel=default(CancellationToken)) {
             root=Safety.Canonical(root); var folders=registered.ToArray(); Safety.Destination(root,folders);
             bool committed=File.Exists(Path.Combine(root,"install.json"));
             string pending=Path.Combine(root,"install.pending.json");
             if(committed && File.Exists(pending)) throw new InvalidOperationException("Conflicting installation records. Preserve this root and rerun the installer at a fresh root.");
-            if(!committed && !File.Exists(pending)) throw new InvalidOperationException("No ownership record exists. Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md). No files were changed.");
+            if(!committed && !File.Exists(pending)) throw new InvalidOperationException("No ownership record exists. No files were changed. " + InstallRecord.MoveAside(root));
             var record=InstallRecord.ReadRecord(root,committed?"install.json":"install.pending.json");
             Safety.Destinations(record,folders);
             Safety.Tree(root).ToArray();
@@ -272,12 +281,17 @@ namespace SoloStone
             if(Exists(stage) && hasClient) throw new InvalidOperationException("Both the client copy and its staging folder exist. Preserve this root and rerun the installer at a fresh root.");
             string copy=hasClient?record.Client:stage;
             if((committed && !Directory.Exists(record.Client)) || (Exists(copy) && !Directory.Exists(copy)))
-                throw new InvalidOperationException("Client directory ownership could not be verified. Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root. No files were changed.");
-            string done="Recovery complete. Run SoloStone.exe firewall --apply --root " + FirewallPlan.Quote(root) + ", then launch; or run uninstall with the same --root.";
+                throw new InvalidOperationException("Client directory ownership could not be verified. No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
+            InstallRecord FinishRecovery(InstallRecord recovered) {
+                if(recovered.Sandbox!=null) PreparePreviewFolders(recovered);
+                Say(progress,SetupStep.Finish,recovered.Sandbox==null ? RecoveryComplete
+                    : "Preview recovered. Run SoloStone.exe launch " + InstallRecord.CommandTarget(root,recovered.Sandbox) + ".");
+                return recovered;
+            }
             if(Directory.Exists(copy)) {
                 Safety.Tree(copy).ToArray();
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId))
-                    throw new InvalidOperationException("Copy ownership could not be verified for "+copy+". Close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root. No files were changed.");
+                    throw new InvalidOperationException("Copy ownership could not be verified for "+copy+". No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
                 bool complete=true;
                 try { Hashes.Verify(copy,record.Files); record.Payload.Verify(copy); ClientIdentity.Verify(copy,record.IdentityFiles); }
                 catch(InvalidOperationException) { complete=false; }
@@ -289,19 +303,29 @@ namespace SoloStone
                     Json.Save(committed?Path.Combine(root,"install.json"):pending,record);
                     if(copy==stage) { if(Directory.Exists(record.Client)) Directory.Delete(record.Client); Directory.Move(stage,record.Client); }
                     if(!committed) File.Move(pending,Path.Combine(root,"install.json"));
-                    Say(progress,SetupStep.Finish,done);
-                    return record;
+                    return FinishRecovery(record);
                 }
-                if(copy==record.Client || committed) throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall --root " + FirewallPlan.Quote(root) + "; saves stay. Then rerun the installer.");
+                // A crash can leave the final directory in place before install.json is published.
+                // Uninstall requires that record, so sending the player there would loop back to recovery.
+                if(!committed && copy==record.Client)
+                    throw new InvalidOperationException("The interrupted copy failed verification. No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
+                if(committed) {
+                    string setup=record.Sandbox==null ? "Then rerun the installer." : "Then run SoloStone.exe setup "+InstallRecord.CommandTarget(root,record.Sandbox)+".";
+                    throw new InvalidOperationException("Committed client integrity failed. No files were changed. Run SoloStone.exe uninstall " + InstallRecord.CommandTarget(root,record.Sandbox) + ". Saves stay. "+setup);
+                }
             }
             // An owned incomplete stage holds only recopyable bytes. Keeping it would strand 12 GB.
             if(Directory.Exists(stage)) FsOps.DeleteTree(stage);
             try {
-                var result=Complete(record,bundle,folders,saveRoot,progress,cancel);
-                Say(progress,SetupStep.Finish,done);
-                return result;
+                return FinishRecovery(Complete(record,bundle,folders,saveRoot,progress,cancel));
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
-                throw new InvalidOperationException("Recovery stopped; files and saves were preserved. " + RecoveryStep(root),error);
+                if(record.Sandbox!=null && !Exists(record.Client) && !Exists(stage)) {
+                    string mode=InstallRecord.CommandTarget(root,record.Sandbox);
+                    throw new InvalidOperationException("Recovery could not rebuild the preview. Check the original Hearthstone and launcher files. "
+                        + "If the originals changed, run SoloStone.exe uninstall "+mode+" to clear the partial setup. Saves stay. "
+                        + "Then run SoloStone.exe setup "+mode+" --source "+FirewallPlan.Quote(record.Source)+".",error);
+                }
+                throw new InvalidOperationException("Recovery stopped. Saves were preserved. " + RecoveryStep(root,record.Sandbox),error);
             }
         }
         // Wizard's "Remove partial copy": only an uncommitted record and a stage carrying its marker.
@@ -311,6 +335,13 @@ namespace SoloStone
             if(File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("SoloStone is fully installed. Use uninstall instead.");
             if(!File.Exists(pending)) return;
             var record=InstallRecord.ReadRecord(root,"install.pending.json");
+            // Json.Save can leave its scratch file beside a valid pending record after a crash.
+            // A scratch file alone never establishes ownership.
+            string scratch=pending+".tmp";
+            if(record.Sandbox!=null) {
+                Safety.NoLinks(scratch);
+                if(Directory.Exists(scratch)) throw new InvalidOperationException(InstallRecord.MoveAside(root,record.Sandbox));
+            }
             string stage=record.Stage; Safety.NoLinks(stage);
             if(Exists(stage)) {
                 if(!Directory.Exists(stage) || !InstallRecord.OwnsCopy(stage,record.InstallId))
@@ -319,8 +350,9 @@ namespace SoloStone
             }
             // Setup writes this before copying. Left behind, it blocks the next setup, recovery and Inno's checks.
             string marker=Path.Combine(root,"app",".solostone-app"); Safety.NoLinks(marker);
-            if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) File.Delete(marker);
-            File.Delete(pending);
+            if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) Atomic.DeleteWritable(marker);
+            if(record.Sandbox!=null) Atomic.DeleteWritable(scratch);
+            Atomic.DeleteWritable(pending);
         }
         // A launcher can't delete the folder it runs from, and by then the journal may be gone. Null when this place is safe.
         public static string UninstallProblem(string root,string ownFolder) {
@@ -355,6 +387,7 @@ namespace SoloStone
             if(!File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("SoloStone is not installed here. " + RecoveryStep(root));
             var record=InstallRecord.Load(root); Safety.Destinations(record,folders);
             Safety.Tree(record.Client).ToArray();
+            ConfigRepair.ResumeBackup(record);
             PrecheckAccountTraces(localData,registry,localLow);
             if(localData!=null) {
                 RemoveGameOptions(localData);
@@ -367,8 +400,10 @@ namespace SoloStone
             string marker=Path.Combine(record.Client,InstallRecord.Marker);
             foreach(string entry in Directory.GetFileSystemEntries(record.Client))
                 if(!Safety.Same(entry,marker)) FsOps.DeleteTree(entry);
-            File.Delete(marker); Directory.Delete(record.Client);
-            File.Delete(Path.Combine(root,"install.json"));
+            // #493: a read-only marker or record file (the same tools that lock client.config) must not stop the
+            // uninstall either; both are SoloStone's own files, so clear the attribute and delete.
+            Atomic.DeleteWritable(marker); Directory.Delete(record.Client);
+            Atomic.DeleteWritable(Path.Combine(root,"install.json"));
         }
         // Explicit "delete saves" only. Backups hold the same progress, so they go with it.
         public static void DeleteSaves(string root,string saveRoot) {

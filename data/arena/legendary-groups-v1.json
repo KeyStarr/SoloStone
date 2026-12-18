@@ -24,21 +24,22 @@
       }
     },
     {
-      "legendary": "CATA_150",
+      "legendary": "CATA_591",
       "hero": "HERO_01",
-      "theme": "Deathrattle Uprising",
+      "theme": "Discounted Reinforcements",
       "cards": [
-        "CATA_586",
-        "CATA_610",
-        "TIME_434"
+        "CATA_897",
+        "DINO_433",
+        "TLC_600"
       ],
       "synergy": {
         "races": [],
         "keywords": [
-          "Deathrattle"
+          "Taunt",
+          "Armor"
         ],
-        "cardType": "MINION",
-        "curve": "midrange"
+        "cardType": "ANY",
+        "curve": "control"
       }
     },
     {
@@ -194,23 +195,19 @@
       }
     },
     {
-      "legendary": "CATA_153",
+      "legendary": "CORE_ULD_178",
       "hero": "HERO_02",
-      "theme": "Storm Colossus",
+      "theme": "Elemental Stormfront",
       "cards": [
-        "CATA_564",
-        "CATA_561",
-        "TLC_221"
+        "CORE_WC_042",
+        "TLC_225",
+        "DINO_406"
       ],
       "synergy": {
         "races": [
           "ELEMENTAL"
         ],
-        "keywords": [
-          "Rush",
-          "Windfury",
-          "Battlecry"
-        ],
+        "keywords": [],
         "cardType": "MINION",
         "curve": "midrange"
       }
@@ -397,19 +394,19 @@
       }
     },
     {
-      "legendary": "CATA_154",
+      "legendary": "EDR_526",
       "hero": "HERO_03",
-      "theme": "Off-Class Spells",
+      "theme": "Renferal Replay",
       "cards": [
-        "CATA_202",
-        "CORE_TID_931",
-        "TIME_039"
+        "EDR_523",
+        "CORE_DAL_720",
+        "EDR_540"
       ],
       "synergy": {
-        "races": [
-          "DRAGON"
+        "races": [],
+        "keywords": [
+          "Battlecry"
         ],
-        "keywords": [],
         "cardType": "MINION",
         "curve": "midrange"
       }
@@ -774,8 +771,8 @@
       "theme": "Hero Power Barrage",
       "cards": [
         "TIME_606",
-        "EDR_226",
-        "EDR_227"
+        "EDR_469",
+        "EDR_470"
       ],
       "synergy": {
         "races": [
@@ -1326,16 +1323,17 @@
     {
       "legendary": "EDR_430",
       "hero": "HERO_08",
-      "theme": "Wisp Turnover Engine",
+      "theme": "Token Turnover",
       "cards": [
-        "EDR_871",
-        "EDR_519",
-        "EDR_852"
+        "TLC_245",
+        "TIME_059",
+        "EDR_492"
       ],
       "synergy": {
         "races": [],
         "keywords": [
-          "Imbue"
+          "Deathrattle",
+          "Summon"
         ],
         "cardType": "MINION",
         "curve": "midrange"
@@ -1789,7 +1787,7 @@
       "cards": [
         "RLK_060",
         "CATA_465",
-        "RLK_707"
+        "CORE_RLK_118"
       ],
       "synergy": {
         "races": [
@@ -1807,7 +1805,7 @@
       "hero": "HERO_11",
       "theme": "Frozen Weapon Harvest",
       "cards": [
-        "CORE_RLK_063",
+        "CORE_CATA_009",
         "TIME_611",
         "RLK_709"
       ],
@@ -1824,20 +1822,21 @@
       }
     },
     {
-      "legendary": "CORE_RLK_706",
+      "legendary": "EDR_819",
       "hero": "HERO_11",
-      "theme": "Blood Attrition Control",
+      "theme": "Ursoc Hand Buff",
       "cards": [
-        "CATA_156",
-        "RLK_067",
+        "CORE_RLK_712",
+        "TIME_100",
         "EDR_817"
       ],
       "synergy": {
         "races": [],
         "keywords": [
+          "Deathrattle",
           "Lifesteal"
         ],
-        "cardType": "ANY",
+        "cardType": "MINION",
         "curve": "control"
       }
     },
@@ -2197,22 +2196,22 @@
       }
     },
     {
-      "legendary": "EDR_888",
+      "legendary": "EDR_846",
       "hero": null,
-      "theme": "Imbue Engine",
+      "theme": "Corrupted Dreams",
       "cards": [
-        "EDR_852",
-        "EDR_800",
-        "FIR_921"
+        "TIME_003",
+        "CORE_LOOT_137",
+        "EDR_486"
       ],
       "synergy": {
         "races": [],
         "keywords": [
-          "Imbue",
-          "Battlecry"
+          "Taunt",
+          "Lifesteal"
         ],
         "cardType": "MINION",
-        "curve": "midrange"
+        "curve": "control"
       }
     },
     {
@@ -2413,5 +2412,108 @@
         "curve": "control"
       }
     }
-  ]
+  ],
+  "v2Replacements": {
+    "TLC_229": {
+      "legendary": "CORE_AT_123",
+      "hero": "HERO_02",
+      "theme": "Dragon Frostguard",
+      "cards": [
+        "FIR_927",
+        "END_030",
+        "EDR_572"
+      ],
+      "synergy": {
+        "races": [
+          "DRAGON"
+        ],
+        "keywords": [
+          "Taunt",
+          "Overload"
+        ],
+        "cardType": "MINION",
+        "curve": "control"
+      }
+    },
+    "TLC_426": {
+      "legendary": "CATA_432",
+      "hero": "HERO_04",
+      "theme": "Colossal Dragon Formation",
+      "cards": [
+        "DINO_405",
+        "TLC_441",
+        "JAIL_329"
+      ],
+      "synergy": {
+        "races": [
+          "DRAGON"
+        ],
+        "keywords": [
+          "Divine Shield",
+          "Taunt"
+        ],
+        "cardType": "ANY",
+        "curve": "midrange"
+      }
+    },
+    "TLC_830": {
+      "legendary": "CATA_550",
+      "hero": "HERO_05",
+      "theme": "Magmaw Brood",
+      "cards": [
+        "TLC_822",
+        "JAIL_395",
+        "JAIL_998"
+      ],
+      "synergy": {
+        "races": [
+          "BEAST"
+        ],
+        "keywords": [
+          "Deathrattle",
+          "Rush"
+        ],
+        "cardType": "MINION",
+        "curve": "midrange"
+      }
+    },
+    "TLC_239": {
+      "legendary": "TLC_257",
+      "hero": "HERO_06",
+      "theme": "Five-Mana Giants",
+      "cards": [
+        "CATA_136",
+        "DINO_421",
+        "CORE_YOP_034"
+      ],
+      "synergy": {
+        "races": [],
+        "keywords": [
+          "Taunt",
+          "Rush"
+        ],
+        "cardType": "MINION",
+        "curve": "control"
+      }
+    },
+    "TLC_433": {
+      "legendary": "TLC_EVENT_402",
+      "hero": "HERO_11",
+      "theme": "Deathrattle Board Reset",
+      "cards": [
+        "JAIL_450",
+        "TLC_443",
+        "CATA_471"
+      ],
+      "synergy": {
+        "races": [],
+        "keywords": [
+          "Deathrattle",
+          "Reborn"
+        ],
+        "cardType": "MINION",
+        "curve": "control"
+      }
+    }
+  }
 }

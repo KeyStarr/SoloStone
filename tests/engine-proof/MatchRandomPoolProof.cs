@@ -63,7 +63,9 @@ internal static class MatchRandomPoolProof
             bool colossalBody = pool.All.Any(c => c[(GameTag)2247] > 0);
             bool direct = dest == PoolDestination.Hand || dest == PoolDestination.Deck;
             Check(direct || !colossalBody, dest + ": Colossal bodies are never summoned or transformed into");
-            Check(pool.All.All(c => c[(GameTag)4538] == 0 || c[(GameTag)2247] == 0), dest + ": no Herald Colossal");
+            // #481: with no controller passed (this proof's decks hold no group card), always-banned and conditional
+            // groups are all banned; sidequests roll (GenerationBansProof pins the unlocked-controller case).
+            Check(pool.All.All(c => !GenerationBans.Banned(c)), dest + ": no retail-banned group card (Herald, Imbue, quests, Fabled, ...)");
             Check(pool.All.All(c => c[(GameTag)4754] == 0), dest + ": no Old God");
             Check(!pool.All.Any(c => c[GameTag.COST_BLOOD] + c[GameTag.COST_FROST] + c[GameTag.COST_UNHOLY] >= 3), dest + ": no three-rune cards");
         }
@@ -137,15 +139,28 @@ internal static class MatchRandomPoolProof
 
     private static void WildHook()
     {
-        var standard = Cards.RandomPool(NewGame(), PoolDestination.Hand);
-        var wild = Cards.RandomPool(NewGame(format: GenerationFormat.Wild), PoolDestination.Hand);
+        var standardGame = NewGame();
+        var wildGame = NewGame(format: GenerationFormat.Wild);
+        var standard = Cards.RandomPool(standardGame, PoolDestination.Hand);
+        var wild = Cards.RandomPool(wildGame, PoolDestination.Hand);
         Check(!wild.Legacy, "Wild policy is not legacy");
         Check(wild.Format == GenerationFormat.Wild && standard.Format == GenerationFormat.Standard, "formats are keyed");
-        Check(standard.All.Select(c => c.Id).SequenceEqual(wild.All.Select(c => c.Id)), "Wild equals Standard until a Wild list exists");
         var standardIds = standard.All.Select(c => c.Id).ToHashSet();
-        var legacyOnly = Cards.AllWild.Where(c => !standardIds.Contains(c.Id)).Select(c => c.Id).ToHashSet();
-        Check(legacyOnly.Count > 500, "premise: AllWild holds many non-Standard cards");
-        Check(!wild.All.Any(c => legacyOnly.Contains(c.Id)), "Wild policy never reads AllWild");
+        var wildIds = wild.All.Select(c => c.Id).ToHashSet();
+        var admittedWild = SabberStoneCore.Loader.WildCatalog.AdmittedIds.ToHashSet();
+        Check(admittedWild.Count > 0, "premise: admitted Wild catalog is populated");
+        Check(standardIds.IsSubsetOf(wildIds), "Wild pool contains every Standard card");
+        var added = wildIds.Except(standardIds).ToHashSet();
+        Check(added.Count > 0 && added.IsSubsetOf(admittedWild), "Wild pool adds only admitted Wild cards");
+        var unadmittedLegacy = Cards.AllWild.Where(c => !standardIds.Contains(c.Id) && !admittedWild.Contains(c.Id)).Select(c => c.Id).ToHashSet();
+        Check(unadmittedLegacy.Count > 500, "premise: AllWild holds many unadmitted cards");
+        Check(!wild.All.Any(c => unadmittedLegacy.Contains(c.Id)), "Wild policy never reads unadmitted AllWild");
+        var stdCandidates = OfflineCardPools.Candidates(standardGame, CardClass.MAGE, new OfflinePoolFilter(), 0).Select(c => c.Id).ToHashSet();
+        var wildCandidates = OfflineCardPools.Candidates(wildGame, CardClass.MAGE, new OfflinePoolFilter(), 0).Select(c => c.Id).ToHashSet();
+        Check(stdCandidates.IsSubsetOf(wildCandidates) && wildCandidates.Except(stdCandidates).Any(admittedWild.Contains),
+            "OfflineCardPools separates Standard and Wild game candidates");
+        Check(!stdCandidates.Any(id => !standardIds.Contains(id) && admittedWild.Contains(id)),
+            "Standard OfflineCardPools never leaks admitted Wild cards");
         // FormatType is not the key: FT_STANDARD and FT_WILD games with the same policy share one pool.
         Check(ReferenceEquals(standard, Cards.RandomPool(NewGame(formatType: FormatType.FT_STANDARD), PoolDestination.Hand)),
             "FormatType does not select the pool");

@@ -90,6 +90,35 @@ internal static class DungeonRunAchievements
     }
 }
 
+internal static class MonsterHuntAchievements
+{
+    internal const string Mode = "gil";
+    internal const string AllHeroes = "monster-hunt-all-heroes";
+    internal const string Hagatha = "monster-hunt-hagatha";
+    internal const string AfterTie = "monster-hunt-after-tie";
+    internal const string ThreeClears = "monster-hunt-three-clears";
+
+    internal static readonly (string Class, string Name)[] Hunters = {
+        ("HUNTER", "Houndmaster Shaw"), ("ROGUE", "Tess Greymane"),
+        ("WARRIOR", "Darius Crowley"), ("MAGE", "Toki Time-Tinker")
+    };
+
+    internal static string HunterFeat(string cls) => "monster-hunt-clear-" + cls.ToLowerInvariant();
+    internal static bool IsFeat(string id) => id != null && id.StartsWith("monster-hunt-", StringComparison.Ordinal);
+
+    internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
+    {
+        foreach (var hunter in Hunters)
+            yield return (HunterFeat(hunter.Class), "Monster Hunt: " + hunter.Name, "Clear Monster Hunt as " + hunter.Name + ".", 10);
+        yield return (AllHeroes, "Monster Hunt: All Hunters", "Clear Monster Hunt with all four hunters.", 50);
+        yield return (Hagatha, "Monster Hunt: Hagatha the Witch", "Defeat Hagatha in the Final Challenge.", 50);
+        yield return (AfterTie, "Monster Hunt: Second Chance", "Clear Monster Hunt after tying a boss fight in that run.", 25);
+        yield return (ThreeClears, "Monster Hunt: Back for More", "Clear Monster Hunt three times with the same hunter.", 25);
+    }
+
+    internal static int Clears(LocalRunSlot slot, string cls) => DungeonRunAchievements.Clears(slot, cls);
+}
+
 internal static class LocalAchievementCatalog
 {
     internal const int Version = 1;
@@ -158,7 +187,22 @@ internal static class LocalAchievementCatalog
         A("first-diamond-mastery", "Diamond Standard", "Unlock your first Diamond card through card mastery."),
         A("fifty-golden-masteries", "Golden Library", "Unlock 50 Golden cards through card mastery."),
         A("all-premium-deck", "All That Glitters", "Win an eligible match of at least four turns with a personal deck whose every card is premium.")
-    }.Concat(DungeonRunAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition))).ToArray();
+    }.Concat(DungeonRunAchievements.Feats().Concat(MonsterHuntAchievements.Feats())
+        .Select(feat => A(feat.Id, feat.Name, feat.Condition))).Concat(new[] {
+        A("arena-regular-three-of-a-kind", "Three of a Kind", "Reach 3 wins in Regular Arena with three copies of the same card.", standardPacks: 1),
+        A("arena-regular-house-money", "House Money", "Win a Regular Arena run.", gold: 150),
+        A("arena-regular-big-game-hunter", "Big Game Hunter", "Finish a Regular Arena run at 5–0.", heroSkinId: "HERO_05k"),
+        A("arena-classic-old-school", "No Orange Required", "Reach 7 wins in Classic Arena without drafting a Legendary.", dust: 400),
+        A("arena-classic-like-the-wind", "Like the Wind", "Win a Classic Arena run.", heroSkinId: "HERO_02bu"),
+        A("arena-classic-flawless", "The Original Dozen", "Finish a Classic Arena run at 12–0.", gold: 300),
+        A("arena-underground-second-wind", "Second Wind", "Win an Underground game with a card from a redraft in your deck.", gold: 100),
+        A("arena-underground-into-the-deep", "Into the Deep", "Win an Underground Arena run.", heroSkinId: "HERO_10cb"),
+        A("arena-underground-out-of-reach", "Out of Reach", "Finish an Underground Arena run at 12–0.", gold: 600),
+    }).ToArray();
+
+    internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
+
+    internal static bool IsRunFeat(string id) => DungeonRunAchievements.IsFeat(id) || MonsterHuntAchievements.IsFeat(id);
 
     internal static IReadOnlyList<LocalAchievementDefinition> All => Definitions.Select(x => x.Copy()).ToArray();
 
@@ -178,6 +222,19 @@ public sealed class LocalDungeonRunFeatUnlock
 {
     public string Id;
     public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
+    public bool Shown;
+}
+
+public sealed class LocalMonsterHuntFeatUnlock
+{
+    public string Id;
+    public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
     public bool Shown;
 }
 
@@ -194,8 +251,13 @@ public sealed class LocalAchievementUnlock
     public string Id;
     public int CatalogVersion;
     public string UnlockedUtc;
+    // Absent on older saves. Only new unlocks need a reward reveal.
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
     public string MatchId;
     public string Provenance;
+    public bool ToastShown;
+    public bool ShouldSerializeToastShown() => ToastShown;
     public LocalAchievementWitnessRecord Witness;
 }
 
@@ -576,7 +638,7 @@ internal static class LocalAchievementEvaluator
         var earned = new List<LocalAchievementCandidate>();
         foreach (var definition in LocalAchievementCatalog.All)
         {
-            if (unlocked.Contains(definition.Id) || DungeonRunAchievements.IsFeat(definition.Id)) continue;
+            if (unlocked.Contains(definition.Id) || LocalAchievementCatalog.IsRunFeat(definition.Id) || LocalAchievementCatalog.IsArenaFeat(definition.Id)) continue;
             var witness = context.Witness(definition.Id);
             if (witness != null) earned.Add(new LocalAchievementCandidate(definition.Id, witness));
         }

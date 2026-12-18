@@ -62,7 +62,10 @@ namespace SabberStoneCore.Presentation
             Add("TLC_100t1 TLC_100t2 TLC_100t3", VisualPhase.Damage, "ReuseFX_Physical_Missile_Generic_Super_Simultaneous:6ff0a03c3b353254d887e154c0f94e33", block: BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
             Add("TIME_044t1e", VisualPhase.Damage, "ReuseFX_Holy_Missile_Smite_Medium_Super_Quick_FastActorTriggers:30caf938696e3224bb610c73b35469e6", block: BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
             Add("CORE_ONY_018", VisualPhase.Damage, "ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed", subOption: 1);
-            Add("CATA_485 BE_284 CATA_464t", VisualPhase.Damage, "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5");
+            Add("CATA_485", VisualPhase.Damage, "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5");
+            // Retail build 37.2 traces: Death Knight Frost missiles for The Cold Dark Void and Dragon Breath.
+            Add("BE_284", VisualPhase.Damage, "ReuseFX_Frost_DeathKnight_Missile_Medium_Super_WithIdle:6f83b437b11353d4d8660c204ecd355f");
+            Add("CATA_464t", VisualPhase.Damage, "ReuseFX_Frost_DeathKnight_Missile_Small_Super_WithIdle:c31bdfb48572b6d488f9de72d3a677c7");
             Add("TIME_218 EDR_262 JAIL_805 EDR_263a", VisualPhase.Damage, "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a");
             Add("CATA_475 CATA_999", VisualPhase.Damage, "ReuseFX_Lightning_Missile_Bolt_Small_Super_Simultaneous:4e176ec954bdc6f4bb7494e521d35c8a", block: BlockType.TRIGGER, source: VisualSource.Effect);
             Add("TIME_750 TIME_600", VisualPhase.Damage, "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9");
@@ -117,9 +120,10 @@ namespace SabberStoneCore.Presentation
             Add("TIME_101", VisualPhase.Damage, "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de", block: BlockType.TRIGGER, source: VisualSource.Effect);
             // Cast when drawn: the TRIGGER block carries TriggerKeyword TOPDECK, as retail sends it (Draw.cs).
             Add("JAIL_881t", VisualPhase.Damage, "ReuseFX_Arcane_Missile_PurpleLightning_Super_Simultaneous:a40e6c32f4253314db432d7808a092de", block: BlockType.TRIGGER, subOption: 0, keyword: (int)GameTag.TOPDECK);
-            Add("JAIL_443t", VisualPhase.Damage, "ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e03086bf27e295", block: BlockType.TRIGGER, subOption: 0, keyword: (int)GameTag.TOPDECK);
+            Add("JAIL_443t", VisualPhase.Damage, "ReuseFX_Warlock_AE_GasWave_Green:f7c68a7005546c745b171b8e7eb5a06a", block: BlockType.TRIGGER, subOption: 0, keyword: (int)GameTag.TOPDECK);
             Add("TIME_025t JAIL_319", VisualPhase.Damage, "ReuseFX_Physical_Impact_Slam_Super:4d1b99bee3bc05d489e03086bf27e295");
-            Add("JAIL_441 JAIL_891 JAIL_892 CAP_001 CATA_156 CATA_581 CORE_CATA_007 BE_086 BE_071 JAIL_941t CATA_498 JAIL_515 CATA_785 EDR_820b EDR_570A", VisualPhase.Damage, "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0");
+            Add("JAIL_441", VisualPhase.Damage, "ReuseFX_Blood_DeathKnight_Missile_Asphyxiate_Super_WithIdle:676fef5a5e50055409210c583d22859e");
+            Add("JAIL_891 JAIL_892 CAP_001 CATA_156 CATA_581 CORE_CATA_007 BE_086 BE_071 JAIL_941t CATA_498 JAIL_515 CATA_785 EDR_820b EDR_570A", VisualPhase.Damage, "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0");
             Add("DINO_132", VisualPhase.Damage, "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0", block: BlockType.TRIGGER, source: VisualSource.Effect);
             Add("CAP_107t", VisualPhase.Damage, "ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24",
                 block: BlockType.TRIGGER, source: VisualSource.Effect);
@@ -201,6 +205,56 @@ namespace SabberStoneCore.Presentation
             // Owner's retail video shows Underbelly Network's Rat just appearing; use the standard spawn.
             Add("JAIL_454", VisualPhase.Summon,
                 "ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromGround_Super:18936aca8a333214ba05320a8816a173", VisualTargets.None);
+            // Retail build 37.2 (258741) community traces: exact SubSpell prefabs for implemented cards.
+            Add("BE_283", VisualPhase.DamageGroup, "ReuseFX_Blood_AE_CorpseExplosion_Fullboard_Super:ffabaeb59c5e9d94e94c06c0cb3af31c",
+                VisualTargets.None, source: VisualSource.Effect, group: true);
+            Add("RLK_706e3", VisualPhase.Damage, "RLKFX_AlexandrosMograine_EndOfTurn_Super:4cd7b03423057614981460913e10e20b",
+                block: BlockType.TRIGGER);
+            Add("CATA_497 CATA_561 CATA_722 CATA_780", VisualPhase.Summon,
+                "CATAFX_Herald_OverrideSpawn_Super:743ad9355a1776f448601d9b65586c95", VisualTargets.None, source: VisualSource.Effect);
+            Add("EDR_810 EDR_814 JAIL_451", VisualPhase.Summon,
+                "DALFX_EchoingOoze_OverrideSpawn_Red:4fb0853065cebe941b41e7d30bcd37f7", VisualTargets.None);
+            Add("CATA_465", VisualPhase.Summon,
+                "ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromGround_Super:18936aca8a333214ba05320a8816a173", VisualTargets.None, source: VisualSource.Effect);
+            Add("CORE_RLK_118", VisualPhase.Summon,
+                "ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromGround_Super_Random:42069975192ed4a4fb2d84d4925509b7", VisualTargets.None);
+            // JAIL_440's Ghouls rise in its TAKE_DAMAGE TRIGGER block (TowerofGhouls), CATA_780t hands its random Herald
+            // minion in the Soldier's own AFTER_SUMMON TRIGGER block, and CATA_464's breath is its DEATHRATTLE TRIGGER block.
+            Add("JAIL_440", VisualPhase.Summon,
+                "ReuseFX_Generic_OverrideSpawn_Hop_Super:0b5c0fba1e5808f4481267e5a53279bf", VisualTargets.None,
+                block: BlockType.TRIGGER);
+            // EDR_449p's chosen minion enters hand in the after-choice continuation, which re-opens the hero power's POWER
+            // block with index 0 (legacy ChoiceAction.STACK continuation, Choose.cs).
+            Add("EDR_449p", VisualPhase.Create,
+                "ReuseFX_Holy_SpawnToHand_Super_HeroPower:451c7a431e622c048915917a1848f0ef", VisualTargets.None, subOption: 0);
+            Add("JAIL_986", VisualPhase.Create,
+                "ReuseFX_Arcane_SpawnToHand_Book_Super:8f581f7ccd7bcc640b9b3884a7f24eec", VisualTargets.None);
+            Add("JAIL_460", VisualPhase.Create,
+                "ReuseFX_Generic_SpawnToHand_NoFX_Super:c61f30a3c08282d43ad7008c180d9e4c",
+                VisualTargets.None, block: BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+            Add("CATA_780t", VisualPhase.Create,
+                "ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a", VisualTargets.None,
+                block: BlockType.TRIGGER);
+            Add("CATA_464", VisualPhase.Create,
+                "ReuseFX_Frost_DeathKnight_SpawnToHand_Super:413b47febba1e9243b77f96fab87f0f9",
+                VisualTargets.None, block: BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+            Add("CORE_RLK_121", VisualPhase.Draw,
+                "ReuseFX_Necrotic_DeathKnight_BuffImpact_CardDraw_Super:b0fa1a09507a2a9418b972e342434875",
+                VisualTargets.None, pulse: true, block: BlockType.TRIGGER);
+            // TLC_435's chosen rune reaches hand through the still-open POWER block of its DecisionSpell body (subOption -1).
+            // The entry is generated, so the phase is Create (not Draw), and the trace's pinned impact cue never pulses.
+            Add("TLC_435", VisualPhase.Create,
+                "ReuseFX_Frost_DeathKnight_BuffImpact_CardDraw_Super:2084d102cd356b04ca792130b749cc21",
+                VisualTargets.None);
+            Add("CATA_467", VisualPhase.BoardBuff,
+                "ReuseFX_Necrotic_DeathKnight_BuffImpact_Small_Super:826a514f97c88fd47bc3fb4b526660d2",
+                block: BlockType.TRIGGER, source: VisualSource.Effect);
+            Add("RLK_707 RLK_958", VisualPhase.BoardBuff,
+                "ReuseFX_Necrotic_DeathKnight_BuffImpact_Small_Super:826a514f97c88fd47bc3fb4b526660d2");
+            // 37.2 traces intentionally omitted: CATA_471's granted Deathrattle changes no
+            // stats, so a BoardBuff phase never applies; CATA_301 converts the NEXT heal, whose cue would need the healing
+            // card's identity, not the location's; BE_287's drain and EDR_810t's turn-end steal are Health enchantments that
+            // fire one cue per victim instead of one absorb. Each needs a presentation phase this build does not have.
             return result;
         }
 

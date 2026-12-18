@@ -14,7 +14,7 @@ static partial class Program
     }
     static void BoundaryTests() {
         // CoreLauncher.cs and WindowsFirewall.cs hold what the plugin must never compile.
-        string[] launcherOnly={"CoreLauncher.cs","WindowsFirewall.cs","ClientPolicy.cs","Minisign.cs","ReleaseManifest.cs","UpdateClient.cs","UpdateEngine.cs","LaunchGate.cs","Install.cs","Fs.cs"};
+        string[] launcherOnly={"CoreLauncher.cs","WindowsSandbox.cs","WindowsFirewall.cs","ClientPolicy.cs","Minisign.cs","ReleaseManifest.cs","UpdateClient.cs","UpdateEngine.cs","LaunchGate.cs","Install.cs","Fs.cs"};
         string pluginProject=Source("OfflineProbe.csproj");
         var compiled=Regex.Matches(pluginProject,@"Include=""\.\./installer/[^""]+""").Select(m=>m.Value).ToArray();
         Check(compiled.Length==3 && compiled.Any(c=>c.EndsWith("/Core.cs\"")) && compiled.Any(c=>c.EndsWith("/RuntimeProtection.cs\"")) && compiled.Any(c=>c.EndsWith("/LabGuard.cs\"")),"plugin compiles exactly Core.cs, RuntimeProtection.cs and the hook-only LabGuard.cs from the launcher");
@@ -57,8 +57,39 @@ static partial class Program
         string launch=host.Substring(host.IndexOf("internal static int Launch(",StringComparison.Ordinal));
         launch=launch.Substring(0,launch.IndexOf("static bool WaitMarker(",StringComparison.Ordinal));
         Check(launch.IndexOf("Process.Start(start)",StringComparison.Ordinal)>launch.IndexOf("LaunchGrant.Write(",StringComparison.Ordinal) && launch.IndexOf("LaunchGrant.Write(",StringComparison.Ordinal)>launch.IndexOf("LaunchGate.Admit(",StringComparison.Ordinal),"verdict, then grant, then the game");
-        Check(launch.IndexOf("LaunchGrant.Remove(reports)",StringComparison.Ordinal)>launch.IndexOf("WaitMarker(client,Path.Combine(reports,\"plugin-loaded.txt\")",StringComparison.Ordinal),"launcher removes the grant after the plugin marker");
+        int wait = launch.IndexOf("if(!WaitMarker(client,Path.Combine(reports,\"plugin-loaded.txt\")",StringComparison.Ordinal);
+        Check(wait>0 && launch.IndexOf("LaunchGrant.Remove(reports)",wait,StringComparison.Ordinal)>wait && launch.Contains("catch { LaunchGrant.Remove(reports); throw; }"),"launcher removes grant on startup failure and after marker wait");
+        Check(program.Contains("if(o.Sandbox==null) return UninstallAppOnly(o,progress);")
+            && program.Contains("Installer.RemovePartial(o.Root,WindowsHost.RegisteredFolders());"),
+            "partial preview uninstall cannot run the standard uninstaller");
+        string sandbox = Source("WindowsSandbox.cs");
+        int create=sandbox.IndexOf("if (!CreateProcessW("), verify=sandbox.IndexOf("SandboxIdentity.Verify(child.Process, sid)");
+        Check(create>0 && verify>create && sandbox.IndexOf("ResumeThread(child.Thread)")>verify
+            && sandbox.Contains("ExtendedStartup | Suspended") && sandbox.Contains("TerminateProcess(child.Process")
+            && !sandbox.Contains("Process.Start(") && launch.Contains("isolated?WindowsSandbox.Start(record,start):Process.Start(start)"),
+            "sandbox verifies the suspended child and has no ordinary launch fallback");
+        int grantCheck = sandbox.IndexOf("CheckGrantAccess(record, saves);",StringComparison.Ordinal);
+        Check(grantCheck>=0 && grantCheck<sandbox.IndexOf("SandboxAccessReceipt.Begin(",StringComparison.Ordinal)
+            && Regex.Matches(sandbox,@"if \(!HasExplicitAccess\(acl, sid\)\) continue;").Count==2,
+            "shared installs check permissions before grants and skip unchanged files and directories on cleanup");
+        int guard = sandbox.IndexOf("SetStartupGuard(job, true)",StringComparison.Ordinal);
+        Check(guard>=0 && guard<create && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)<create
+            && sandbox.IndexOf("(IntPtr)JobList",guard,StringComparison.Ordinal)>guard
+            && sandbox.IndexOf("SetStartupGuard(job, false)",StringComparison.Ordinal)>sandbox.IndexOf("ResumeThread(child.Thread)",StringComparison.Ordinal),
+            "launcher crash cannot strand a paused client and the guard ends at resume");
+        string preflight=Body(program,"Installer.ResumeInterrupted(o.Root", "Installer.Preflight(o.Root");
+        string helper=Body(program,"using(var lease=Lease.Wait(", "o.StartAppAfter=true;");
+        Check(preflight.Contains("WindowsSandbox.Recover(o.Root)") && preflight.IndexOf("WindowsSandbox.Recover(o.Root)")<preflight.IndexOf("return pending;")
+            && helper.Contains("WindowsSandbox.Recover(o.Root)") && helper.IndexOf("WindowsSandbox.Recover(o.Root)")<helper.IndexOf(".RunHelper("),
+            "setup and update helpers recover access under the lease before changing files");
+        Check(runtime.Contains("SandboxIdentity.VerifySelf(id)") && runtime.Contains("install.Sandbox!=null")
+            && runtime.Contains("SandboxIdentity.CheckCopy("),"plugin checks the container and rejects ordinary launch of a preview");
         Check(launch.Contains("client.ExitCode==46") && launch.Contains("Relaunch.Read(request,run,started,out target)"),"exit-46 relaunch intact");
+        int switchExit=launch.IndexOf("client.ExitCode==46",StringComparison.Ordinal);
+        int nextGame=launch.IndexOf("continue;",switchExit,StringComparison.Ordinal);
+        Check(nextGame>switchExit && launch.Substring(switchExit,nextGame-switchExit)
+            .Contains("if (sandbox == null && isolated) WindowsSandbox.Recover(record.Root)"),
+            "save switch releases the standard AppContainer grant before relaunch");
         Check(launch.Contains("engine.ReportHealth(HealthOutcome.Confirmed,null)") && launch.Contains("Health.Classify(false,timedOut"),"launch reports update health");
         // Test hook cannot reach a release build.
         string client=Source("UpdateClient.cs"), clean=StripHooks(client);
@@ -125,11 +156,14 @@ static partial class Program
         string play=Body(model,"public int Play(","public void RollBack(");
         Check(!play.Contains("ops.Check(") && !play.Contains("ops.Apply(") && play.Contains("LauncherPhase.Ready"),"Play refuses until the start step finished, and makes no update call");
         string start=Body(model,"public bool Start(","bool WasSkipped(");
-        int lease=start.IndexOf("using (ops.Lease())",StringComparison.Ordinal), resume=start.IndexOf("ops.Resume()",StringComparison.Ordinal);
+        int lease=start.IndexOf("using (ops.Lease(startup:true))",StringComparison.Ordinal), resume=start.IndexOf("ops.Resume()",StringComparison.Ordinal);
         Check(lease>=0 && lease<resume && resume<start.IndexOf("CheckForUpdate(",StringComparison.Ordinal),"start order: lease, resume, then check");
         string check=Body(model,"void CheckForUpdate(","public bool ConfirmUpdate(");
         Check(check.Contains("ops.Check(") && !check.Contains("ops.Apply(") && !start.Contains("ApplyChosen("),"starting the launcher checks for updates without applying one");
-        Check(start.IndexOf("ops.Lease()",StringComparison.Ordinal)>=0 && start.LastIndexOf("Restart()",StringComparison.Ordinal)>start.IndexOf("post(model.Ready)",StringComparison.Ordinal),"the restart comes after the lease is released");
+        Check(lease>=0 && start.LastIndexOf("Restart()",StringComparison.Ordinal)>start.IndexOf("post(model.Ready)",StringComparison.Ordinal),"the restart comes after the lease is released");
+        string resumeBody=Body(ops,"public ResumeOutcome Resume()", "public StatusReport Status()");
+        Check(resumeBody.Contains("WindowsSandbox.Recover(root)") && resumeBody.IndexOf("WindowsSandbox.Recover(root)") < resumeBody.IndexOf("Engine().Resume()")
+            && ops.Contains("Program.OpenLease(root, recover: !startup)"),"cleanup precedes resume and every later mutation retries cleanup");
         string restart=Body(ops,"public void Restart(","public int Launch(");
         Check(restart.IndexOf("Process.Start",StringComparison.Ordinal)>=0 && restart.Contains("\"app\"") && restart.Contains("Environment.Exit"),"a swap restarts from Root\\app and the old process exits");
         // Wizard: the form never writes. Only the step 5 runner does, so Cancel before step 5 leaves nothing.

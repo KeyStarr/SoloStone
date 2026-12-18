@@ -11,6 +11,11 @@ if (args.Length >= 1 && args[0] == "--boss-ai")
     if (bosses.Count == 0 || bosses.Values.Any(tally => tally.Failures.Count > 0 || tally.Fallbacks > 0)) Environment.ExitCode = 1;
     return;
 }
+if (args.Length >= 1 && args[0] == "--monster-hunt-boss-ai")
+{
+    MonsterHuntBossAiProof.Run(args.Skip(1).ToArray());
+    return;
+}
 if (args.Contains("--ai-frontier-only")) { AiFrontierProof.Run(); return; }
 if (args.Contains("--renew-replay")) { Environment.Exit(PinnedReplayEngineProof.Renew(args)); return; }
 if (args.Contains("--rerecord-replay")) { Environment.Exit(PinnedReplayEngineProof.Rerecord(args)); return; }
@@ -23,9 +28,11 @@ if (args.Contains("--attack-trigger-cards-only")) { AttackTriggerSweepProof.Posi
 if (args.Contains("--attack-trigger-inventory-only")) { AttackTriggerSweepProof.Inventory(); return; }
 if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); return; }
 if (args.Contains("--wrathspike-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { WrathspikeBruteProof.Run }); return; }
+if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
+if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--track3"))
 {
     foreach (var proof in new Action[] {
@@ -200,8 +207,6 @@ if (args.Contains("--legacy-pools-cold-child"))
 }
 
 HistoryHandDisplayProof.Register();
-AutomaticCastProof.Run();
-AutomaticCastRepeatProof.Run();
 
 if (args.Length == 2 && args[0] == "--card-state-round3") { CardStateRound3Proof.Run(args[1]); return; }
 
@@ -467,6 +472,8 @@ return;
 #endif
 if (!args.Contains("--after-admission-only"))
 {
+    AutomaticCastProof.Run();
+    AutomaticCastRepeatProof.Run();
     CompanionProof.Run();
     BasicHeroPowerProof.Run();
     RewindProof.Run();
@@ -497,6 +504,7 @@ LegacyPoolEligibilityProof.Run();
 OfflinePoolLegacyCompatibilityProof.Run();
 PoolCacheIsolationProof.Run();
 MatchRandomPoolProof.Run();
+GenerationBansProof.Run();
 MatchRandomRegressionProof.Run();
 MatchRandomSamplerProof.Run(quick: true);
 PoolInitOrderProof.Run();
@@ -640,6 +648,7 @@ for (int i = 0; i < parallel.Length; i++)
 }
 Console.WriteLine("PASS parallel seeded game isolation");
 DeathAuraTimingProof.Run();
+NefarianRisesProof.Run();
 BrawlProof.Run();
 PoisonousDamageProof.Run();
 TargetingRulesProof.Run();
@@ -665,10 +674,12 @@ BonusEffectsProof.Run();
 EnemyBoardCopyProof.Run();
 StandardSetsProof.Run();
 WildSetsProof.Run();
+WildGreatestHitsProof.Run();
 QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
 QuestSnapshotProof.Run();
 CopyInitializationProof.Run();
+DungeonRunPresentationProof.Run();
 PayloadRulesProof.Run();
 ImbueProof.Run();
 SilenceValueProof.Run();

@@ -19,7 +19,7 @@ namespace SoloStone
 #if SOLOSTONE_PLUGIN
     // The plugin never serializes these types. The marks compile to nothing, so no stub assembly is touched.
     [Conditional("SOLOSTONE_NEVER")] internal sealed class DataContractAttribute : Attribute { }
-    [Conditional("SOLOSTONE_NEVER")] internal sealed class DataMemberAttribute : Attribute { public string Name; }
+    [Conditional("SOLOSTONE_NEVER")] internal sealed class DataMemberAttribute : Attribute { public string Name; public bool EmitDefaultValue; }
 #endif
     // What a player's disk shows (I2b). The lab's names (HSNativeUIProbe.dll, HearthstoneOffline) stay in lab builds only.
     internal static class PublicNames
@@ -172,6 +172,11 @@ namespace SoloStone
             if (Path.DirectorySeparatorChar == '\\') {
                 if (path.Length < 4 || path[1] != ':' || path[2] != '\\' || path.Substring(2).Contains(":"))
                     throw new InvalidOperationException("Choose a local drive folder.");
+#if SOLOSTONE_PLUGIN
+                // The host checked the physical drive before granting access. QueryDosDevice
+                // is unavailable in the container. Never relax the check outside its root.
+                if (!InstallerRuntime.SandboxPath(Path.GetFullPath(path)))
+#endif
                 PhysicalPaths.RequireLocalDrive(path.Substring(0,2));
                 foreach (string part in path.Substring(3).Split('\\','/'))
                     if (part.EndsWith(".") || part.EndsWith(" ") || part.IndexOfAny(new[]{'*','?','<','>','|'})>=0)
@@ -191,6 +196,10 @@ namespace SoloStone
 #else
                 try { if ((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0) throw new InvalidOperationException("Linked folders, junctions and linked files are not supported. Choose a regular folder."); }
                 catch(FileNotFoundException) {} catch(DirectoryNotFoundException) {}
+#if SOLOSTONE_PLUGIN
+                // The verified container has access only from its install root down.
+                if (InstallerRuntime.SandboxPath(current, true)) break;
+#endif
 #endif
             }
         }
@@ -412,9 +421,19 @@ namespace SoloStone
         internal static Payload FromMap(Dictionary<string,object> map) => new Payload { Schema=PlainJson.Int(map,"schema"), BepInExVersion=PlainJson.Str(map,"bepInExVersion"),
             DoorstopVersion=PlainJson.Str(map,"doorstopVersion"), SourceRevision=PlainJson.Str(map,"sourceRevision"), EngineSha256=PlainJson.Str(map,"engineSha256"),
             PluginSha256=PlainJson.Str(map,"pluginSha256"), Files=PlainJson.Strings(map,"files") };
+#if SOLOSTONE_WINDOWS_CLIENT
+        // The Windows launcher fixture suite runs on every host and embeds Windows tested-client inputs.
+        internal static bool IsMacOS => false;
+#elif SOLOSTONE_MACOS
+        internal static bool IsMacOS => true;
+#else
+        internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
+#endif
         public void Verify(string folder) {
+            bool loaderOk = IsMacOS ? Files != null && Files.ContainsKey("libdoorstop.dylib")
+                : Files != null && Files.ContainsKey("winhttp.dll") && Files.ContainsKey("doorstop_config.ini");
             if (Schema!=1 || string.IsNullOrEmpty(DoorstopVersion) || string.IsNullOrEmpty(SourceRevision)
-                || Files==null || !Files.ContainsKey("winhttp.dll") || !Files.ContainsKey("doorstop_config.ini")
+                || !loaderOk
                 || !Files.ContainsKey("client.config") || !Files.ContainsKey("BepInEx/core/BepInEx.dll")
                 || !Files.ContainsKey("BepInEx/core/BepInEx.Preloader.dll") || !Files.ContainsKey("BepInEx/unstripped_corlib/mscorlib.dll") || !Files.ContainsKey("BepInEx/core/0Harmony.dll")
                 || !Files.ContainsKey(PublicNames.PluginPayloadPath) || !Files.ContainsKey("BepInEx/plugins/SabberStoneCore.dll")
@@ -433,8 +452,10 @@ namespace SoloStone
     [DataContract] public sealed class InstallRecord
     {
         public const string Marker=".solostone-client"; public const int CurrentSchema=2;
+        [DataMember(Name="macSourceExecutableSha256", EmitDefaultValue=false)] public string MacSourceExecutableSha256;
         [DataMember(Name="schema")] public int Schema;
         [DataMember(Name="installId")] public string InstallId;
+        [DataMember(Name="sandbox",EmitDefaultValue=false)] public string Sandbox;
         public string Root, Source, ClientPath;
         [DataMember(Name="root")] private string DiskRoot { get => RecordPaths.Map(Root,RecordPaths.ToDisk); set => Root=RecordPaths.Map(value,RecordPaths.FromDisk); }
         [DataMember(Name="source")] private string DiskSource { get => RecordPaths.Map(Source,RecordPaths.ToDisk); set => Source=RecordPaths.Map(value,RecordPaths.FromDisk); }
@@ -453,12 +474,20 @@ namespace SoloStone
         // What a player can really do: setup refuses while an install record exists, so it is always uninstall first. Uninstall needs a readable install record.
         public const string StartOver="Uninstall SoloStone from Windows Settings, keeping your saves, then run setup again.";
         public const string DamagedStep=StartOver+" If it can't be uninstalled, close SoloStone, move its whole folder (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, and run setup again.";
-        public static string RecoveryStep(string root) => "Run SoloStone.exe recover --root " + FirewallPlan.Quote(root) + ". If no ownership record exists, close SoloStone, move the entire root (your saves are in its saves folder: copy that folder out first, and back afterwards) to an unused sibling folder, then rerun the installer at the original root (see INSTALL-prototype.md).";
+        internal static string CommandTarget(string root,string sandbox) =>
+            sandbox==SandboxIdentity.Trial ? "--sandbox" : sandbox==SandboxIdentity.Mods ? "--modded" : "--root "+FirewallPlan.Quote(root);
+        internal const string RerunSetup = "Run setup again at the original location";
+        internal static string MoveAside(string root,string sandbox=null) {
+            string setup=sandbox==null ? RerunSetup : "Run SoloStone.exe setup "+CommandTarget(root,sandbox);
+            return "Close SoloStone and back up your saves folder. Rename "+FirewallPlan.Quote(root)+" to an unused name. "+setup+", then copy your saves back before playing.";
+        }
+        public static string RecoveryStep(string root,string sandbox=null) =>
+            "Run SoloStone.exe recover " + CommandTarget(root,sandbox) + ". If recovery reports a missing installation record, keep the folder and follow the instructions it shows.";
         public static InstallRecord Load(string root) {
             root=Safety.Canonical(root); Safety.NoLinks(root);
             var record=ReadRecord(root,"install.json");
             if (!OwnsCopy(record.Client,record.InstallId))
-                throw new InvalidOperationException("SoloStone copy marker is missing or does not match. No files were removed or launched. " + RecoveryStep(root));
+                throw new InvalidOperationException("SoloStone copy marker is missing or does not match. No files were removed or launched. " + RecoveryStep(root,record.Sandbox));
             return record;
         }
         public static bool OwnsCopy(string copy,string installId) {
@@ -471,8 +500,9 @@ namespace SoloStone
             object payload;
             map.TryGetValue("payload",out payload);
             if(payload!=null && !(payload is Dictionary<string,object>)) throw new InvalidOperationException("SoloStone installation record is invalid. No files were removed or launched.");
-            return new InstallRecord { Schema=PlainJson.Int(map,"schema"), InstallId=PlainJson.Str(map,"installId"), Root=RecordPaths.Map(PlainJson.Str(map,"root"),RecordPaths.FromDisk),
+            return new InstallRecord { Schema=PlainJson.Int(map,"schema"), InstallId=PlainJson.Str(map,"installId"), Sandbox=PlainJson.Str(map,"sandbox"), Root=RecordPaths.Map(PlainJson.Str(map,"root"),RecordPaths.FromDisk),
                 Source=RecordPaths.Map(PlainJson.Str(map,"source"),RecordPaths.FromDisk), ClientPath=RecordPaths.Map(PlainJson.Str(map,"clientPath"),RecordPaths.FromDisk), ClientVersion=PlainJson.Str(map,"clientVersion"), ReleaseVersion=PlainJson.Str(map,"releaseVersion"),
+                MacSourceExecutableSha256=PlainJson.Str(map,"macSourceExecutableSha256"),
                 Files=PlainJson.Strings(map,"files"), IdentityFiles=PlainJson.Strings(map,"identityFiles"), Payload=payload==null?null:Payload.FromMap((Dictionary<string,object>)payload) };
         }
         // The copy is self-contained, so the source folder is compared by spelling only. Setup and recovery check that it really exists.
@@ -537,19 +567,51 @@ namespace SoloStone
         }
     }
 
-    // One launch's admission, written by the launcher (CoreLauncher.cs) and required by the plugin. Guards accidental direct launches.
+    // Diagnostic breadcrumbs only. Never used to authorize the game, confirm health or extend a deadline.
+    internal static class StartupStage
+    {
+        internal const string FileName = "startup-stage.txt";
+        internal const string Client = "checking client bindings", Network = "checking network isolation",
+            Cards = "loading card data and game features", Save = "opening saves";
+        internal static string Last(string reports, string run) {
+            try {
+                string path = Safety.Child(reports, FileName);
+                if (File.Exists(path) && new FileInfo(path).Length < 256) {
+                    var lines = File.ReadAllLines(path);
+                    if (lines.Length == 2 && lines[0] == run && new[]{Client,Network,Cards,Save}.Contains(lines[1]))
+                        return lines[1];
+                }
+            } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+            return "starting the game and loading the plugin";
+        }
+    }
+
+    // One launch's admission, written by the launcher and required by the plugin.
     public static partial class LaunchGrant
     {
         public const string FileName="launch-grant.txt";
         public static string PathIn(string reports) => Path.Combine(reports,FileName);
         // Resolve runs twice per launch, so checking never consumes the grant. The launcher deletes it after the plugin marker.
-        public static void Check(string reports,string runId,string clientVersion) {
+        public static string Check(string reports,string runId,string clientVersion,bool standardContainer=false) {
             string path=PathIn(reports); Safety.NoLinks(path);
-            if(!File.Exists(path) || new FileInfo(path).Length>1024) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
+            if(!File.Exists(path) || new FileInfo(path).Length>(standardContainer?4096:1024)) throw new InvalidOperationException("This game was not started by SoloStone. Start it from the SoloStone launcher.");
             string[] lines=File.ReadAllText(path).Split('\n');
-            if(lines.Length!=5 || lines[4]!="" || lines[0]!="schema=1" || lines[1]!="runId="+runId
+            if(lines.Length!=(standardContainer?6:5) || lines[lines.Length-1]!="" || lines[0]!=(standardContainer?"schema=2":"schema=1") || lines[1]!="runId="+runId
                 || (lines[2]!="verdict=allow" && lines[2]!="verdict=warning") || lines[3]!="clientVersion="+clientVersion)
                 throw new InvalidOperationException("This game's launch grant does not match. Start it from the SoloStone launcher.");
+            if (!standardContainer) return null;
+            // Windows can give a restricted process its own LOCALAPPDATA.
+            // Use the exact folder verified by the launcher for this run.
+            const string prefix = "saves=";
+            var saves = lines[4].StartsWith(prefix, StringComparison.Ordinal) ? lines[4].Substring(prefix.Length) : "";
+            if (string.IsNullOrEmpty(saves) || saves.Any(char.IsControl) || !Path.IsPathRooted(saves)
+                || !Safety.Same(Path.GetFullPath(saves), saves) || !Safety.Same(Path.GetFileName(saves), PublicNames.SavesFolder))
+                throw new InvalidOperationException("The launcher could not confirm the save folder.");
+            var parent = Path.GetDirectoryName(saves);
+            var local = string.IsNullOrEmpty(parent) ? null : Path.GetDirectoryName(parent);
+            if (string.IsNullOrEmpty(local) || !Safety.Same(PublicNames.SaveRoot(local), saves))
+                throw new InvalidOperationException("This save folder does not belong to SoloStone.");
+            return saves;
         }
     }
 }

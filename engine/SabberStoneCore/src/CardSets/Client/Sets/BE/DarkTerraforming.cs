@@ -19,15 +19,30 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (!(t is Minion target) || target.Zone != target.Controller.BoardZone) return;
-                // untouchable-ok: positional spread over physical slots: an Untouchable minion keeps its slot and its distance counts, but the hit skips it (Permanent page)
+                // A Location is not a minion and ends that side's path: adjacency walks never cross a non-minion slot (#520, same rule as GetAdjacentMinions).
+                // untouchable-ok: positional spread over physical slots: an Untouchable minion keeps its slot and its distance counts, but the hit skips it (Permanent page).
                 var slots = System.Linq.Enumerable.ToArray(target.Controller.BoardZone.Slots);
                 int center = Array.IndexOf(slots, target);
                 int damage = SpellDamageRules.Amount((IPlayable)s, 5);
                 // Freeze physical distances before any lethal hit; ordinary DamageTask defers deaths.
-                for (int distance = 0; distance < damage && distance < slots.Length; distance++)
+                var left = Path(-1);
+                var right = Path(1);
+                Hit(center, damage);
+                for (int distance = 0; distance < Math.Max(left.Count, right.Count); distance++)
                 {
-                    Hit(center - distance, damage - distance);
-                    if (distance > 0) Hit(center + distance, damage - distance);
+                    if (distance < left.Count) Hit(left[distance].position, left[distance].amount);
+                    if (distance < right.Count) Hit(right[distance].position, right[distance].amount);
+                }
+                System.Collections.Generic.List<(int position, int amount)> Path(int step)
+                {
+                    var hits = new System.Collections.Generic.List<(int position, int amount)>();
+                    for (int position = center + step, amount = damage - 1;
+                        position >= 0 && position < slots.Length && amount > 0; position += step, amount--)
+                    {
+                        if (!(slots[position] is Minion)) break;
+                        hits.Add((position, amount));
+                    }
+                    return hits;
                 }
                 void Hit(int position, int amount)
                 {

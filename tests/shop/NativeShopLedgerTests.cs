@@ -59,11 +59,11 @@ internal static class NativeShopLedgerTests
         NativeShopPurchase.Seed(null, excluded.Add);
         NativeShopPurchase.Seed(p => p.Kind != "Pack", excluded.Add);
         var noPacks = NativeBundleHarness.BuildSections();
-        check(noPacks[0].InternalName == "decks_1" && !noPacks.Any(s => s.InternalName == "cards" || s.InternalName == "packs"), "omitted packs omit Cards category");
-        foreach (string category in new[] { "decks_1", "decks_2" }) {
+        check(noPacks[0].InternalName == "standard" && !noPacks.Any(s => s.InternalName.EndsWith("_packs", StringComparison.Ordinal)), "omitted packs omit pack subtabs");
+        foreach (string category in new[] { "standard", "wild", "classic" }) {
             var subs = noPacks.SkipWhile(s => s.InternalName != category).Skip(1).TakeWhile(s => !s.Attributes.ContainsKey("tab_id"))
                 .Where(s => s.Attributes.ContainsKey("subtab_id")).ToArray();
-            check(subs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, subs.Length)), "omitted packs leave contiguous class subtab order");
+            check(subs.Select(s => int.Parse(s.Attributes["tab_order"])).SequenceEqual(Enumerable.Range(0, subs.Length)), "omitted packs leave contiguous format subtab order");
         }
         NativeShopPurchase.Seed(null, excluded.Add);
         var skins = NativeShopPurchase.Products.Where(p => p.Kind == "HeroSkin").ToArray();
@@ -193,7 +193,7 @@ internal static class NativeShopLedgerTests
             var template = rows.Single(r => r.Table == "DeckTemplate");
             check((int)template.Values["CLASS_ID"] == (int)LocalDecks.HeroClass(recipe.Hero)
                 && (int)template.Values["HERO_CARD_ID"] == GameUtils.TranslateCardIdToDbId(recipe.Hero)
-                && (int)template.Values["FORMAT_TYPE"] == (recipe.IsClassic ? 3 : 2), "template class/hero/format");
+                && (int)template.Values["FORMAT_TYPE"] == (recipe.IsClassic ? 3 : recipe.IsWild ? 1 : 2), "template class/hero/format");
             check(rows.Count(r => r.Table == "SideboardCard") == recipe.Sideboards.Sum(b => b.Cards.Sum(c => c.Count)), "sideboard copies preserved");
             // Page headers identify the offer kind and the researched recipe label.
             var deckRow = rows.Single(r => r.Table == "Deck");

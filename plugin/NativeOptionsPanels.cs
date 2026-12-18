@@ -126,7 +126,7 @@ internal static class NativeOptionsPanels
         UIBButton plank = clone.GetComponent<UIBButton>();
         if (plank == null) { UnityEngine.Object.Destroy(clone); throw new InvalidOperationException("clone has no plank"); }
         plank.ClearEventListeners();
-        plank.SetText(label);
+        plank.SetText(LocalUiText.Get(OptionsPanelText.ButtonId(key), label));
         plank.AddEventListener(UIEventType.RELEASE, _ => Open(key));
         clone.SetActive(false);
         return plank;
@@ -164,7 +164,7 @@ internal static class NativeOptionsPanels
         if (options == null || !options.IsShown()) return;
         CheckBox shake = options.m_screenShakeCheckbox;
         if (shake == null) throw new InvalidOperationException("Screen Shake checkbox missing");
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << shake.gameObject.layer);
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(shake.gameObject);
         if (view == null || DeckLayout.ScreenRect(shake.gameObject, view).height < 12) return;
         Vector3 right = view.transform.right, up = view.transform.up;
         if (!Span(shake.gameObject, right, up, true, out PanelRect shakeRect) || !Span(soloButton.gameObject, right, up, false, out PanelRect plank))
@@ -393,7 +393,7 @@ internal static class NativeOptionsPanels
             panel.Frame = root.transform.Find("OptionFrame") ?? root.transform;
             panel.Bar = TopChild(root.transform, (back ?? done).transform);
             Component title = FirstText(panel.Header);
-            if (title != null) ProfileFormKit.SetText(title, OptionsPanelText.Title(key));
+            if (title != null) ProfileFormKit.SetText(title, LocalUiText.Get(OptionsPanelText.ButtonId(key), OptionsPanelText.Title(key)));
             else log?.LogWarning("OPTIONS_PANEL " + key + " header text not found; the title stays as shipped");
             if (back != null) back.AddEventListener(UIEventType.RELEASE, _ => GoBack(panel));
             if (done != null) done.AddEventListener(UIEventType.RELEASE, _ => { if (back == null) GoBack(panel); else Close(panel); });
@@ -455,7 +455,7 @@ internal static class NativeOptionsPanels
             var overlay = OverlayUI.Get() ?? throw new InvalidOperationException("OverlayUI missing");
             overlay.AddGameObject(root); // Keeps the prefab's local transform, as native Sound Options.
             panel.Normal = root.transform.localScale;
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << root.layer) ?? throw new InvalidOperationException("no camera for the panel's layer");
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(root) ?? throw new InvalidOperationException("no camera for the panel's layer");
             GameObject blocker = CameraUtils.CreateInputBlocker(view, "SoloStoneOptionsPanelInputBlocker", root.transform, root.transform, 10f);
             blocker.layer = root.layer;
             panel.Blocker = blocker.AddComponent<PegUIElement>();
@@ -501,7 +501,7 @@ internal static class NativeOptionsPanels
             clone.name = objectName;
             box = clone.GetComponent<CheckBox>();
             if (box == null) { UnityEngine.Object.Destroy(clone); throw new InvalidOperationException("clone has no checkbox"); }
-            box.ClearEventListeners(); box.SetButtonText(label);
+            box.ClearEventListeners(); box.SetButtonText(LocalUiText.Get(id, label));
             clone.SetActive(true);
             attach(box);
             panel.Rows.Add(new Row { Name = name, Id = id, Control = box, Column = column, Check = true, Sync = sync, Visible = visible ?? (() => true),
@@ -577,7 +577,7 @@ internal static class NativeOptionsPanels
     // frame along the camera's axes, so it holds at any point of the open animation.
     private static void Layout(Panel panel)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer) ?? throw new InvalidOperationException("no camera for the panel");
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root) ?? throw new InvalidOperationException("no camera for the panel");
         Vector3 right = view.transform.right, up = view.transform.up;
         var rows = Live(panel);
         var shown = new List<List<Row>>();
@@ -631,7 +631,7 @@ internal static class NativeOptionsPanels
     // One line per settled layout: every visible row's screen rect (pixels, top-left origin) and what it overlaps.
     private static void Report(Panel panel)
     {
-        Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer);
+        Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root);
         if (view == null) return;
         var parts = new List<string>(); var overlaps = new List<string>();
         foreach (var row in Live(panel).Where(row => row.Control.gameObject.activeInHierarchy))
@@ -736,7 +736,7 @@ internal static class NativeOptionsPanels
         if (button == null || options == null || !button.gameObject.activeInHierarchy) return node;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << button.gameObject.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(button.gameObject);
             if (view == null) return node;
             node["rect"] = Normalized(DeckLayout.ScreenRect(button.gameObject, view));
             node["overlaps"] = TestControlProtocol.List(NativeFpsCounter.Overlaps(options, button, Obstacles(options), out bool measured, soloButton, trackerButton)
@@ -769,7 +769,7 @@ internal static class NativeOptionsPanels
         if (!OnScreen(control) || panel == null) return node;
         try
         {
-            Camera view = CameraUtils.FindFirstByLayerMask(1 << panel.Root.layer);
+            Camera view = NativeUiTree.PhoneOrLayerCameraOf(panel.Root);
             if (view == null) return node;
             node["rect"] = Normalized(DeckLayout.ScreenRect(control.gameObject, view));
             node["overlaps"] = TestControlProtocol.List(RowClashes(panel, control, view, out bool measured).Cast<object>());

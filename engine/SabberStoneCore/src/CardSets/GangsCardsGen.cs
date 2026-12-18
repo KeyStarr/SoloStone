@@ -351,6 +351,8 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
 				{
+					TriggerSource = TriggerSource.ENEMY,
+					OwnerCondition = SelfCondition.HasMinionInHand,
 					SingleTask = ComplexTask.Secret(
 						ComplexTask.BuffRandomMinion(EntityType.HAND, "CFM_026e"))
 				}
@@ -1137,8 +1139,8 @@ namespace SabberStoneCore.CardSets
 			// [CFM_690] Jade Shuriken - COST:2
 			// - Set: gangs, Rarity: common
 			// --------------------------------------------------------
-			// Text: Deal $2 damage.
-			//       <b>Combo:</b> Summon a{1} {0} <b>Jade Golem</b>.@Deal $2 damage.
+			// Text: Deal $3 damage.
+			//       <b>Combo:</b> Summon a{1} {0} <b>Jade Golem</b>.@Deal $3 damage.
 			//       <b>Combo:</b> Summon a <b>Jade Golem</b>. @spelldmg
 			// --------------------------------------------------------
 			// GameTag:
@@ -1153,9 +1155,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_690", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.TARGET),
+				PowerTask = new DamageTask(3, EntityType.TARGET, true),
 				ComboTask = ComplexTask.Create(
-					new DamageTask(2, EntityType.TARGET),
+					new DamageTask(3, EntityType.TARGET, true),
 					ComplexTask.SummonJadeGolem(SummonSide.SPELL))
 			}));
 
@@ -1912,7 +1914,7 @@ namespace SabberStoneCore.CardSets
 			{
 				DeathrattleTask = ComplexTask.Create(
 					new GetGameTagTask(GameTag.ATK, EntityType.SOURCE),
-					new DamageNumberTask(EntityType.ENEMIES))
+					new DamageNumberTask(EntityType.OP_MINIONS))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

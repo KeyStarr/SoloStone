@@ -79,6 +79,40 @@ static partial class Program
         Func<ClientFacts,IEnumerable<TestedClient>,IEnumerable<KnownBadClient>,BindingResult,string[],Verdict> decide=(f,t,k,b,s)=>ClientPolicy.Decide(f,tested,t,k,b,s);
         var none=BindingResult.Passed;
         Check(ClientPolicy.RunningGameFailure("C:\\copy\\Hearthstone.exe","C:\\copy\\Hearthstone.exe")==ClientPolicy.CopyRunning && ClientPolicy.RunningGameFailure("C:\\retail\\Hearthstone.exe","C:\\copy\\Hearthstone.exe")==ClientPolicy.GameRunning, "running game names match executable");
+        // #492: the same-named-process trap. Only Blizzard's own executables are Battle.net, whatever else runs as Agent.exe.
+        foreach(string agent in new string[]{@"C:\Program Files (x86)\Battle.net\Agent\Agent.exe",
+            @"C:\Program Files (x86)\Battle.net\Agent\Agent.30745\Agent.exe", @"D:\Games\Battle.net\Agent\Agent.exe"})
+            Check(ClientPolicy.IsBattleNetAgentPath(agent), "Battle.net's own updater recognised: "+agent);
+        foreach(string unrelated in new string[]{@"C:\Program Files (x86)\EaseUS\EaseUS Partition Master\Agent.exe",
+            @"C:\OtherApp\Agent.exe", @"D:\apps\Battle.net Backup\Agent.exe", @"C:\Apps\Battle.net\Agent.exe", null, ""})
+            Check(!ClientPolicy.IsBattleNetAgentPath(unrelated), "an unrelated Agent.exe is not Battle.net's updater: "+unrelated);
+        Check(ClientPolicy.IsBattleNetClientPath(@"C:\Program Files (x86)\Battle.net\Battle.net.exe")
+            && ClientPolicy.IsBattleNetClientPath(@"D:\Games\Battle.net\Battle.net.exe"), "Battle.net's own client recognised");
+        foreach(string unrelated in new string[]{@"D:\apps\Battle.net.exe", @"C:\Program Files (x86)\Battle.net\Battle.net Launcher.exe",
+            @"C:\Program Files (x86)\Battle.net\Agent\Battle.net.exe", null, ""})
+            Check(!ClientPolicy.IsBattleNetClientPath(unrelated), "an unrelated Battle.net.exe is not Battle.net's client: "+unrelated);
+        string easeusPath=@"C:\Program Files (x86)\EaseUS\EaseUS Partition Master\Agent.exe";
+        string blizzardAgent=@"C:\Program Files (x86)\Battle.net\Agent\Agent.exe";
+        string blizzardClient=@"C:\Program Files (x86)\Battle.net\Battle.net.exe";
+        Check(ClientPolicy.AgentRunningFor(blizzardAgent).StartsWith(ClientPolicy.AgentRunning,StringComparison.Ordinal)
+            && ClientPolicy.AgentRunningFor(blizzardAgent).Contains(blizzardAgent), "the updater sentence names the exact blocking executable");
+        Check(ClientPolicy.BattleRunningFor(blizzardClient).StartsWith(ClientPolicy.BattleRunning,StringComparison.Ordinal)
+            && ClientPolicy.BattleRunningFor(blizzardClient).Contains(blizzardClient), "the Battle.net sentence names the exact blocking executable");
+        foreach (var name in new[] { "Agent", "Battle.net" }) {
+            string reason=ClientPolicy.UnidentifiedProcess(name,123);
+            var blocked=decide(FactsOf("37.2.0",pins),null,null,none,new[]{reason});
+            Check(blocked.RetryRunning && blocked.Kind==VerdictKind.Block && !ClientPolicy.IsBattleNetRunningFailure(reason)
+                && reason.Contains(name+".exe (PID 123)") && reason.Contains("Task Manager"), "unreadable paths block and retry without claiming identity");
+        }
+        Check(ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.BattleRunning) && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.AgentRunning)
+            && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.AgentRunningFor(blizzardAgent))
+            && ClientPolicy.IsBattleNetRunningFailure(ClientPolicy.BattleRunningFor(blizzardClient))
+            && ClientPolicy.IsRunningFailure(ClientPolicy.AgentRunningFor(blizzardAgent)), "the retrying windows still recognize the sentences that carry a process");
+        Check(!ClientPolicy.IsBattleNetRunningFailure("Battle.net is still closing (impostor)") && !ClientPolicy.IsRunningFailure(null)
+            && !ClientPolicy.IsRunningFailure("Quit Battle.net") && !ClientPolicy.IsRunningFailure(""), "nothing else counts as a Battle.net running failure");
+        var waiting=decide(FactsOf("37.2.0",pins),null,null,none,new[]{ClientPolicy.AgentRunningFor(blizzardAgent)});
+        Check(waiting.RetryRunning && Texts.Headline(waiting).Contains(blizzardAgent), "a same-named unrelated Agent.exe no longer stalls the windows, and Blizzard's own says what it waits for");
+        Check(!decide(FactsOf("37.2.0",pins),null,null,none,new[]{easeusPath+" is running"}).RetryRunning, "an unrelated Agent.exe path alone is an ordinary safety failure, not a retrying one");
         var retry=decide(FactsOf("37.2.0",pins),null,null,none,new[]{ClientPolicy.BattleRunning,ClientPolicy.GameRunning});
         Check(retry.RetryRunning && Texts.Headline(retry).Contains("Battle.net") && Texts.Headline(retry).Contains("Hearthstone"), "running processes block and retry");
         Check(decide(FactsOf("38.0.0",pins),null,null,none,new[]{ClientPolicy.GameRunning}).RetryRunning, "retry reveals client blockers after the game closes");
@@ -143,6 +177,7 @@ static partial class Program
         int backups=0; Action backup=()=>backups++;
         var warning=decide(FactsOf("37.1.0",other),null,null,none,null); var facts=FactsOf("37.1.0",other);
         Refuses(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup),"warning without acceptance refused");
+        RejectsBecause(()=>LaunchGate.Admit(root,warning,facts,"1.0.0",false,backup,preview:true),"--accept-warning","preview launch explains how to accept a version warning");
         Check(backups==0,"unaccepted warning makes no backup");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"first acceptance backs up saves");
         Check(LaunchGate.Admit(root,warning,facts,"1.0.0",true,backup)=="warning" && backups==1,"second launch does not back up again");

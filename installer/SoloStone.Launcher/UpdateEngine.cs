@@ -756,6 +756,7 @@ namespace SoloStone
         SwapJournal Plan(InstallRecord record,LatestRelease latest,string staged,InstallRecord client=null) {
             if(!SemVer.Valid(record.ReleaseVersion)) throw new InvalidOperationException("The installed version is unknown. "+InstallRecord.StartOver);
             if(!SemVer.Newer(latest.Version,record.ReleaseVersion)) throw new InvalidOperationException("SoloStone never installs a version that is not newer.");
+            ConfigRepair.ResumeBackup(record);
             record.Payload.Verify(record.Client);
             string oldRelease=Path.Combine(Releases,record.ReleaseVersion);
             FsOps.DeleteTree(oldRelease);
@@ -949,6 +950,7 @@ namespace SoloStone
         }
         // Restores from a release that may be running right now: the launcher files go to a helper folder, and that copy does the work.
         bool BeginUndo(SwapJournal journal) {
+            ConfigRepair.ResumeBackup(journal.After);
             if(!host.RunningFrom(App)) { Undo(journal); return false; }
             string partial=HelperFolder+".partial";
             FsOps.DeleteTree(partial); FsOps.DeleteTree(HelperFolder);

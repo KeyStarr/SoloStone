@@ -752,6 +752,8 @@ Check(NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_LAS
 Check(NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_SHOULD_START_UNDERGROUND_ARENA", new long[] { 0 }), "normal Arena mode preference accepted");
 Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_SHOULD_START_UNDERGROUND_ARENA", new long[] { 1 }), "Underground preference cannot enable another mode");
 Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_HAS_UNLOCKED_ARENA", new long[] { 1 }), "bootstrap unlock is not a user preference write");
+Check(!NativeUIProjection.AllowedPreferenceSave("PLAYER_FLAGS", "PLAYER_FLAGS_WINS_TOWARDS_UNLOCKING_UNDERGROUND_ARENA", new long[] { 6 }),
+    "obsolete Underground unlock progress writes stay denied");
 Check(type!.GetMethod("ResolvePublisher", BindingFlags.Static|BindingFlags.NonPublic) != null, "publisher resolver is implemented");
 Check(((MethodInfo)Call("ResolvePublisher",typeof(Publisher))).Name == "OnNetCacheObjReceived", "exact generic publisher resolved");
 try { Call("ResolvePublisher",typeof(NoPublisher)); throw new Exception("missing publisher accepted"); }
@@ -823,7 +825,7 @@ var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int E
     ("EX1_059", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
     ("EX1_084", SabberStoneCore.Enums.GameTag.AURA, 1),
     ("EX1_089", SabberStoneCore.Enums.GameTag.CHARGE, 0),
-    ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
+    ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_097", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
     ("EX1_110", SabberStoneCore.Enums.GameTag.TAUNT, 0),
     ("EX1_130a", SabberStoneCore.Enums.GameTag.CARDRACE, 0),
@@ -1452,9 +1454,10 @@ Check(NativeUIProjection.FormatPickerMode(new[] { "WILD_BUTTON_CLICKED" }, new[]
     && NativeUIProjection.FormatPickerMode(null, new[] { "Background" }) == null,
     "format picker buttons classify by their own events first, then the nearest single-mode name");
 Check(!NativeUIProjection.IsDisabledFormatMode("STANDARD") && !NativeUIProjection.IsDisabledFormatMode("CASUAL")
-    && !NativeUIProjection.IsDisabledFormatMode(null) && new[] { "WILD", "TWIST" }.All(NativeUIProjection.IsDisabledFormatMode)
+    && !NativeUIProjection.IsDisabledFormatMode(null) && NativeUIProjection.IsDisabledFormatMode("TWIST")
+    && NativeUIProjection.IsDisabledFormatMode("WILD") == !LocalDecks.WildEnabled
     && NativeUIProjection.IsDisabledFormatMode("CLASSIC") == (LocalDecks.ClassicStarters.Count == 0),
-    "Classic picker follows catalog availability; Standard and Casual stay selectable, Wild and Twist disabled");
+    "Classic and Wild pickers follow catalog availability; Standard and Casual stay selectable, Twist disabled");
 var dimmedColor = NativeUIProjection.DisabledFormatTint((1f, 0.8f, 0.6f, 0.9f), (0.2f, 0.2f, 0.2f, 1f));
 var dimmedTint = NativeUIProjection.DisabledFormatTint(null, (1f, 1f, 1f, 0.5f));
 Check(dimmedColor.HasValue && dimmedColor.Value.Property == "_Color"

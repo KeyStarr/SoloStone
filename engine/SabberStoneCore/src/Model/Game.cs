@@ -128,6 +128,28 @@ namespace SabberStoneCore.Model
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
 		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
 		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
+        internal bool HistoricalCardReplay => LegacyPoolReplay || UnversionedRandomPoolReplay;
+        internal bool MonsterHunt => IsMonsterHuntHero(_gameConfig.Player1HeroCard) || IsMonsterHuntHero(_gameConfig.Player2HeroCard);
+
+        private static bool IsMonsterHuntHero(Card card) => card?.Id.StartsWith("GILA_", StringComparison.Ordinal) == true;
+
+        internal Card CardForHistoricalReplay(Card card)
+        {
+            if (!HistoricalCardReplay || card.Id is not ("EX1_093" or "EX1_284" or "EX1_085") ||
+                !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
+            var historical = card.Clone();
+            switch (card.Id)
+            {
+                case "EX1_093":
+                    historical.SetPrintedStats(2, 3);
+                    historical.SetPrintedRaces(Race.INVALID);
+                    historical.Tags.Remove(GameTag.CARDRACE);
+                    break;
+                case "EX1_284": historical.SetPrintedStats(4, 4); break;
+                case "EX1_085": historical.SetPrintedCost(3); break;
+            }
+            return historical;
+        }
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
 		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
@@ -401,8 +423,8 @@ namespace SabberStoneCore.Model
 				Player2.DeckCards.Add(p);
 				FromCard(Player2, p, null, Player2.DeckZone);
 			});
-            DeckbuildingRules.Bind(Player1, gameConfig.Player1Sideboards, gameConfig.FormatType);
-            DeckbuildingRules.Bind(Player2, gameConfig.Player2Sideboards, gameConfig.FormatType);
+            DeckbuildingRules.Bind(Player1, gameConfig.Player1Sideboards, gameConfig.FormatType, gameConfig.DraftedDecks);
+            DeckbuildingRules.Bind(Player2, gameConfig.Player2Sideboards, gameConfig.FormatType, gameConfig.DraftedDecks);
 			if (gameConfig.DrawWithRandom)
 			{
 				gameConfig.Shuffle = false;
@@ -457,6 +479,7 @@ namespace SabberStoneCore.Model
             SpellCompletion = detached ? null : game.SpellCompletion?.Clone();
             RewindDisabled = derivedSeed.HasValue || game.RewindDisabled;
             Rewind = RewindDisabled ? null : game.Rewind?.Clone();
+            Model.Rewind.TimeResetRules.CopyState(game, this);
             ClearWeapons = game.ClearWeapons == null ? null : new List<int>(game.ClearWeapons);
 
 			Seed = derivedSeed ?? game.Seed;
@@ -606,6 +629,8 @@ namespace SabberStoneCore.Model
                 if (answered) SettleTerminalState();
                 return answered;
             }
+            if (Model.Rewind.TimeResetRules.TryExecuteTemporalLoop(this, gameTask))
+                return true;
             if (gameTask is ActivateOldGodTask godActivation &&
                 (godActivation.Game != this || godActivation.DecisionId != _optionsDecisionId ||
                  !(godActivation.Source is Minion god) || !OldGodRules.CanActivate(godActivation.Controller, god))) return false;
@@ -644,9 +669,11 @@ namespace SabberStoneCore.Model
 			finally { _snapshotOperationDepth--; }
             if (_snapshotOperationDepth == 0)
             {
+                if (Model.Rewind.TimeResetRules.TryRestartMatch(this, _gameConfig)) return result;
                 DrawReplacementRules.DeliverBacklog(Player1);
                 DrawReplacementRules.DeliverBacklog(Player2);
                 RewindRules.TrySettle(this);
+                Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
             }
             return result;
 		}
@@ -735,7 +762,7 @@ namespace SabberStoneCore.Model
 			return result;
 		}
 
-        private void SettleTerminalState()
+        internal void SettleTerminalState()
         {
             if (State != State.COMPLETE) return;
             // Presentation must end even when an interrupted action leaves the task queue stranded.
@@ -773,9 +800,11 @@ namespace SabberStoneCore.Model
         {
             Actions.CorpseRules.ResurrectHeroes(this);
             Actions.BossRules.TagInPartners(this);
+            CoopRules.CheckBoss(this);
 			// check dead heroes here again (TODO)
 			if (State != State.COMPLETE)
 			{
+                if (Model.Rewind.TimeResetRules.CanRestartAfterDeath(this)) return;
 				if (Player1.Hero.ToBeDestroyed)
 				{
 					if (Player2.Hero.ToBeDestroyed)
@@ -850,9 +879,12 @@ namespace SabberStoneCore.Model
 			StartOfGameRules.AddLoadout(Player2, _gameConfig.Player2Loadout);
 			AddStartingBoard(Player1, _gameConfig.Player1StartingBoard);
 			AddStartingBoard(Player2, _gameConfig.Player2StartingBoard);
+			AddStartingWeapon(Player1, _gameConfig.Player1StartingWeapon);
+			AddStartingWeapon(Player2, _gameConfig.Player2StartingWeapon);
 			StageStartingHand(Player1, _gameConfig.Player1StartingHand);
 			StageStartingHand(Player2, _gameConfig.Player2StartingHand);
 			RunProgressRules.Apply(Player1, _gameConfig.Player1RunBossesDefeated);
+			CoopRules.Apply(this, _gameConfig.Coop);
 			// A starting Passive Hero Power (a boss's trigger or aura) is live from the start of the game.
 			ActivatePassivePower(Player1);
 			ActivatePassivePower(Player2);
@@ -876,6 +908,7 @@ namespace SabberStoneCore.Model
 
 			// set next step
 			NextStep = Step.BEGIN_FIRST;
+			Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
 		}
 
 		// A run boss's starting board: minions in play from the start (each with its own auras and triggers live).
@@ -890,6 +923,18 @@ namespace SabberStoneCore.Model
 				var minion = (Minion)Entity.FromCard(player, card, new EntityData { [GameTag.ZONE] = (int)Enums.Zone.PLAY });
 				player.BoardZone.Add(minion);
 			}
+		}
+
+		// A run boss's starting weapon: equipped on the hero before Start of Game.
+		private static void AddStartingWeapon(Controller player, string cardId)
+		{
+			if (string.IsNullOrEmpty(cardId)) return;
+			Card card = Cards.FromId(cardId);
+			if (card?.Type != CardType.WEAPON) throw new ArgumentException("Starting weapon card " + cardId + " is not a weapon.");
+			var weapon = (Weapon)Entity.FromCard(player, card, new EntityData { [GameTag.ZONE] = (int)Enums.Zone.PLAY });
+			weapon.Card.Power?.Aura?.Activate(weapon);
+			weapon.Card.Power?.Trigger?.Activate(weapon);
+			player.Hero.AddWeapon(weapon);
 		}
 
 		// Keep these cards set aside through mulligan and snapshots. They join the hand once the opening effects resolve.
@@ -1065,6 +1110,7 @@ namespace SabberStoneCore.Model
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);
+            CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.OfferOpeningPassive(this);
 			if (Player1[NativeTailRules.NozdormuEnabled] != 0) Player1.TimeOut = 15;
 			if (Player2[NativeTailRules.NozdormuEnabled] != 0) Player2.TimeOut = 15;
 
@@ -1074,6 +1120,7 @@ namespace SabberStoneCore.Model
             if (Player2.HandZone.Any(card => card.Card.Shatter != null)) ShatterRules.SettleOpening(Player2);
             TurnQueueRules.CaptureOpening(this);
 			NextStep = Step.MAIN_READY;
+			Model.Rewind.TimeResetRules.MaybeCaptureTurnStart(this);
 		}
 
 		/// <summary>
@@ -1401,6 +1448,18 @@ namespace SabberStoneCore.Model
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
+			// Retail turn limit (hearthstone.wiki.gg/wiki/Turn): turn 90 never starts. Both heroes explode and the game
+			// is a draw, before mana, the draw and start-of-turn triggers. Set the tie directly rather than marking the
+			// heroes destroyed, so no hero-resurrection effect (TIME_618) can save one of them.
+			if (Turn > MaxTurns)
+			{
+				Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Turn {Turn} reached the turn limit: draw.");
+				Player1.PlayState = PlayState.TIED;
+				Player2.PlayState = PlayState.TIED;
+				NextStep = Step.FINAL_WRAPUP;
+				return;
+			}
+
 			// set next step
 			NextStep = Step.MAIN_READY;
 		}
@@ -1414,7 +1473,8 @@ namespace SabberStoneCore.Model
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
 
-			foreach (Controller player in _players)
+			if (CoopRules.IsCoop(this)) CoopRules.WrapUp(this);
+			else foreach (Controller player in _players)
 			{
 				if (player.PlayState == PlayState.TIED)
 				{
@@ -1528,37 +1588,7 @@ namespace SabberStoneCore.Model
 				DeadMinions.Clear();
 			}
 
-            Actions.CorpseRules.ResurrectHeroes(this);
-            Actions.BossRules.TagInPartners(this);
-
-			if (Player1.Hero.ToBeDestroyed)
-			{
-				// TODO: Temporary approach. Should change the whole structure.
-				if (State == State.COMPLETE)
-					return;
-
-				if (Player2.Hero.ToBeDestroyed)
-				{
-					Player1.PlayState = PlayState.TIED;
-					Player2.PlayState = PlayState.TIED;
-				}
-				else
-					Player1.PlayState = PlayState.LOSING;
-
-				NextStep = Step.FINAL_WRAPUP;
-			}
-			else if (Player2.Hero.ToBeDestroyed)
-			{
-				// TODO: Temporary approach. Should change the whole structure.
-				if (State == State.COMPLETE)
-					return;
-
-				Player2.PlayState = PlayState.LOSING;
-
-				if (State == State.COMPLETE)
-					return;
-				NextStep = Step.FINAL_WRAPUP;
-			}
+            CheckDeadHeroes();
 		}
 
 		private void ResolveReborns()
@@ -1576,6 +1606,12 @@ namespace SabberStoneCore.Model
 					[GameTag.HAS_BEEN_REBORN] = 1
 				}, rebornFrom: source.Id);
 				PayloadRules.CopyState(source, minion, resummon: true);
+				if (HeraldRules.IsSoldier(source.Card))
+				{
+					var death = HistoryFacts.Query.Deaths().LastOrDefault(f => f.EntityId == source.Id);
+					if (death != null) HeraldRules.PreserveTier(death, minion);
+					else HeraldRules.PreserveTier(source, minion);
+				}
 				if (DarkGiftRebirths.TryGetValue(source.Id, out var gifts))
                     DarkGifts.RestoreRebirth(minion, gifts, source);
                 else minion.Damage = Math.Max(0, minion.BaseHealth - 1);
@@ -1615,6 +1651,8 @@ namespace SabberStoneCore.Model
             Actions.BasicHeroPowerRules.RefreshPortals(Player2);
             CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player1);
             CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player2);
+            Actions.CannonRules.RefreshCannons(Player1);
+            Actions.CannonRules.RefreshCannons(Player2);
 			foreach (var card in Player1.HandZone)
 				{ Actions.CostRules.RefreshManaNumbers(card); card.Card.UpdateHistoryDisplays(card); }
 			foreach (var card in Player2.HandZone)
@@ -1866,6 +1904,9 @@ namespace SabberStoneCore.Model
 
 	public partial class Game
 	{
+		/// <summary>Last turn a game can reach. At the start of the next one both heroes explode and the game is a draw.</summary>
+		public const int MaxTurns = 89;
+
 		/// <summary>
 		/// Gets or sets the turn count.
 		/// </summary>
@@ -1950,6 +1991,10 @@ namespace SabberStoneCore.Model
 		{
 			set
 			{
+				// A co-op game that ended mid-step (heroes killed by Nefarian's end-of-turn spell) stops there: the step
+				// that was running must not go on to the cleanup and a new turn, which would draw cards in a finished game.
+				// Ordinary games share the bug; fixing them too changes the recorded goldens, so that is a separate change.
+				if (State == State.COMPLETE && value != Step.FINAL_WRAPUP && value != Step.FINAL_GAMEOVER && CoopRules.IsCoop(this)) return;
 				this[GameTag.NEXT_STEP] = (int)value;
 				GamesEventManager.NextStepEvent(this, value);
 			}

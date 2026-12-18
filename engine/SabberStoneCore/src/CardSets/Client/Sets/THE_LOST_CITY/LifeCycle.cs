@@ -24,7 +24,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (!(t is Minion target) || target.Zone != target.Controller.BoardZone) return;
                 var owner = target.Controller;
-                int position = target.ZonePosition, cost = target.Card.Cost;
+                // TierCost: printed Cost (never hand discounts), scaled 1/2/4 for a Herald Soldier (#192).
+                int position = target.ZonePosition, cost = HeraldRules.TierCost(target);
                 new DestroyTask(EntityType.TARGET, forcedDeathPhase: true).Process(g, c, s, target, stack);
                 stack ??= new TaskStack();
                 stack.Number = cost;

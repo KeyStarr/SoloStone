@@ -182,14 +182,18 @@ internal static class LocalLadder
 internal static class ClientBridge { internal static string DiagnosticMatchId; }
 internal sealed class LocalProfile
 {
+    internal const string ClassicFormat = "Classic", WildFormat = "Wild", StandardFormat = "Standard";
     internal LocalMatchRecord Pending;
     internal LadderPosition Ladder;
     internal List<MatchRow> History = new();
     internal List<MatchRow> RankedHistory => History;
     internal bool LadderArrivedByWin;
     internal bool ArrivedByWin(bool classic) => !classic && LadderArrivedByWin;
+    internal bool ArrivedByWin(string format) => format == StandardFormat && LadderArrivedByWin;
     internal LadderPosition ClassicLadder = new() { Rating = 1130, StarIndex = 54 };
     internal List<MatchRow> ClassicRankedHistory = new();
+    internal LadderPosition WildLadder = new() { Rating = 1140, StarIndex = 56 };
+    internal List<MatchRow> WildRankedHistory = new();
     internal GrindTier GrindTier = new();
 }
 internal sealed class GrindTier { internal LadderPace Ladder = new(); }
@@ -208,7 +212,7 @@ internal static class GrindTiers
     private static readonly Dictionary<string, GrindTier> Rows = new();
     internal static GrindTier Find(string id) { id ??= "standard"; if (!Rows.TryGetValue(id, out var tier)) Rows[id] = tier = new GrindTier(); return tier; }
 }
-internal static class CasualRules { internal const string ClassicRanked = "ClassicRanked"; internal static bool IsCasual(string mode) => mode == "Casual"; }
+internal static class CasualRules { internal const string ClassicRanked = "ClassicRanked"; internal const string WildRanked = "WildRanked"; internal static bool IsCasual(string mode) => mode == "Casual"; }
 internal static class ArenaRules { internal static bool IsArena(string mode) => mode == "Arena"; }
 internal sealed class MatchRow { internal string Result; }
 internal sealed class LadderPosition { internal int StarIndex, BestStarIndex; internal double Rating; internal bool LegendReached; }
@@ -247,14 +251,16 @@ internal static class NativeUIProbe
         int index = LadderRules.IndexForRating(rating);
         return new LadderPosition { StarIndex = index, BestStarIndex = index, Rating = rating, LegendReached = index == LadderRules.LegendIndex };
     }
-    internal static LeagueDbfRecord ResolveMedalLeague(LadderPosition ladder, out LadderMedal projected, bool classic = false)
+    internal static LeagueDbfRecord ResolveMedalLeague(LadderPosition ladder, out LadderMedal projected, bool classic = false) =>
+        ResolveMedalLeague(ladder, out projected, classic ? LocalProfile.ClassicFormat : LocalProfile.StandardFormat);
+    internal static LeagueDbfRecord ResolveMedalLeague(LadderPosition ladder, out LadderMedal projected, string format)
     {
         projected = null;
         return new LeagueDbfRecord { ID = 5, Ranks = new List<LeagueRankDbfRecord> {
             new() { StarLevel = 1, Stars = 3 }, new() { StarLevel = 51, Stars = 0 }
         } };
     }
-    internal static MedalPacket ProjectMedal(LadderMedal medal, double? rating, int games, int wins, double? playerLegendRating = null, bool classic = false) => new() {
+    internal static MedalPacket ProjectMedal(LadderMedal medal, double? rating, int games, int wins, double? playerLegendRating = null, bool classic = false, FormatType? format = null) => new() {
         HasLegendRank = !medal.IsLegend || WorldAvailable,
         LegendRank = medal.IsLegend && WorldAvailable ? rating == 1825 ? 13 : 9 : 0,
         LeagueId = medal.LeagueId, StarLevel = medal.StarLevel, Rating = rating ?? 0, Games = games, Wins = wins,

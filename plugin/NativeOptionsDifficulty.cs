@@ -25,7 +25,11 @@ internal static class NativeOptionsDifficulty
 
     internal static void Sync()
     {
-        try { if (button != null && Wanted()) button.SetText("NPC Difficulty: " + NpcDifficultyIds.Name(LocalLadder.Profile.NpcDifficulty)); }
+        try
+        {
+            if (button != null && Wanted())
+                button.SetText(LocalUiText.Format(Id, "NPC Difficulty: {0}", SaveMenuText.Level(LocalLadder.Profile.NpcDifficulty)));
+        }
         catch (Exception error) { log?.LogWarning("OPTIONS_DIFFICULTY sync: " + error.Message); }
     }
 

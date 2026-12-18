@@ -2,6 +2,7 @@ int checks = 0;
 void Check(bool value, string label) { checks++; if (!value) throw new Exception(label); }
 DeckLayoutRuntimeHarness.Run(Check);
 ProfileMenuRuntimeHarness.Run(Check);
+LocalUiTextChecks.Run(Check);
 NpcDifficultyUiChecks.Run(Check);
 // Save picker paging after a delete (six a page): the page falls back to the last one that still has rows; Next only with rows beyond.
 Check(new[] { (0, 0, 0), (0, 5, 0), (1, 6, 0), (1, 7, 1), (2, 13, 2), (3, 13, 2), (3, 12, 1), (4, 20, 3), (9, 1, 0), (-1, 4, 0) }
@@ -143,6 +144,11 @@ Check(HandheldPolicy.SinkBehind(9f, 10f, .5f) == 1.5f && HandheldPolicy.SinkBehi
 Check(HandheldPolicy.RateToRestore(90, 30) == 90 && HandheldPolicy.RateToRestore(60, 30) == 60, "lowered rate restored");
 Check(HandheldPolicy.RateToRestore(90, 90) == 0 && HandheldPolicy.RateToRestore(30, 30) == 0 && HandheldPolicy.RateToRestore(0, 60) == 0, "kept, deliberate 30 and first run untouched");
 Check(HandheldPolicy.RateToRestore(90, 144) == 0, "a raised rate is not lowered");
+// Frame-rate protection scope: the Deck host and any Phone/Tablet UI layout protect the saved rate (the Deck also
+// spoofs battery to AC); Desktop on a regular host keeps the native battery throttle untouched.
+Check(HandheldPolicy.ProtectFrameRate(true, false) && HandheldPolicy.ProtectFrameRate(true, true), "Deck host protects the saved frame rate in every UI mode");
+Check(HandheldPolicy.ProtectFrameRate(false, true), "Phone/Tablet UI mode protects the saved frame rate on a non-Deck host");
+Check(!HandheldPolicy.ProtectFrameRate(false, false), "Desktop UI mode on a non-Deck host keeps the native battery throttle");
 // Game Menu rows: Achievements dropped, save selector relabelled, divider runs collapsed.
 var rows = new List<string> { "SoloStoneHelpButton", "SoloStoneAchievementsButton", "SoloStoneSaveSelection", null, "OptionsButton" };
 var relabelled = new List<string>();
@@ -261,6 +267,87 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
     Check(settled.HasValue && later >= 1 && later <= 2, "Play clear: the button appears near Back " + label);
     Check(DeckGuideLayout.Place(new DeckRect(0, 0, 0, 0), frame, play, new DeckRect[0], out int noBack) == null && noBack == 0, "Back without a rect: no button " + label);
 }
+
+// Phone picker screenshot at 1280x720, with the selected deck panel open.
+{
+    DeckRect Box(float left, float top, float width, float height) => new DeckRect(left, 720 - top - height, width, height);
+    var back = Box(3, 624, 154, 93);
+    var play = Box(908, 516, 206, 196);
+    var collection = Box(467, 648, 336, 73);
+    var title = Box(904, 413, 210, 22);
+    var screen = new DeckRect(0, 0, 1280, 720);
+    Check(PhonePickerLayout.Slots(title, play, 1280, 720, out var record, out var rematch, out var guide),
+        "selected Phone deck has room for a record line and both text planks");
+    var slots = new[] { record, rematch, guide };
+    Check(slots.All(slot => PhonePickerLayout.Contains(screen, slot) &&
+        new[] { title, play, back, collection }.All(control => !OptionsPaceLayout.Overlap(slot, control))),
+        "foreground slots clear the title, Play, Back and My Collection");
+    Check(record.Y > rematch.Y + rematch.Height && record.Y > guide.Y + guide.Height &&
+        rematch.X + rematch.Width < guide.X, "record sits below the title and both buttons fit beside each other above Play");
+    var solo = PhonePickerLayout.Centered(rematch, guide);
+    Check(Math.Abs((solo.X + solo.Width / 2) - (play.X + play.Width / 2)) < .01f
+        && solo.Y == rematch.Y && solo.Width == rematch.Width && solo.Height == rematch.Height
+        && PhonePickerLayout.Contains(screen, solo)
+        && new[] { title, play, back, collection }.All(control => !OptionsPaceLayout.Overlap(solo, control)),
+        "a single Phone picker button centers cleanly above Play without overlapping controls");
+    Check(record.Height >= 20 && Math.Min(rematch.Height, rematch.Width / 5) * .94f is >= 38 and <= 44 && rematch.Height == guide.Height &&
+        rematch.Width >= 195 && guide.Width >= 195,
+        "measured gap leaves readable text and plate sizes at 720p");
+    Check(!PhonePickerLayout.Slots(Box(1500, 413, 210, 22), play, 1280, 720, out _, out _, out _),
+        "a title still sliding offscreen does not mount settled picker extras");
+    var slidingTitle = new DeckRect(title.X + 400, title.Y, title.Width, title.Height);
+    var slidingPlay = new DeckRect(play.X + 400, play.Y, play.Width, play.Height);
+    Check(PhonePickerLayout.Slots(slidingTitle, slidingPlay, 1280, 720, out var slideRec, out var slideRem, out var slideGuide, allowOffscreen: true)
+        && slideRec.Y > slideRem.Y + slideRem.Height && slideRem.X + slideRem.Width < slideGuide.X,
+        "while sliding in from the right, aligned title and Play mount extras smoothly with the tray");
+    Check(!PhonePickerLayout.Slots(Box(904, 480, 210, 22), play, 1280, 720, out _, out _, out _),
+        "a narrow gap leaves the picker clear");
+    Check(!PhonePickerLayout.Slots(title, default, 1280, 720, out _, out _, out _),
+        "Play must have bounds before the Phone picker mounts");
+    DeckRect Double(DeckRect rect) => new DeckRect(rect.X * 2, rect.Y * 2, rect.Width * 2, rect.Height * 2);
+    Check(PhonePickerLayout.Slots(Double(title), Double(play), 2560, 1440, out var largerRecord, out var largerRematch, out var largerGuide) &&
+        largerRecord.Equals(Double(record)) && largerRematch.Equals(Double(rematch)) && largerGuide.Equals(Double(guide)),
+        "the foreground slots scale with the Phone viewport");
+    var menu = Box(1140, -24, 191, 104);
+    var help = PhoneHubButtonLayout.BelowMenu(menu, 1280, 720, 0);
+    var stats = PhoneHubButtonLayout.BelowMenu(menu, 1280, 720, 1);
+    Check(PhonePickerLayout.Contains(screen, help) && PhonePickerLayout.Contains(screen, stats)
+        && help.Y + help.Height < menu.Y && stats.Y + stats.Height < help.Y && help.X == stats.X,
+        "Phone HUB buttons stay below the partly offscreen gear and inside the right edge");
+    Check(help.Height * .94f is >= 35 and <= 37 &&
+        PhoneHubButtonLayout.BelowMenu(Double(menu), 2560, 1440, 1).Equals(Double(stats)),
+        "HUB slots reserve about 36px for the fitted planks at 720p and scale at 1440p");
+}
+
+// Phone carousel samples from hslive, normalized to 1280x720 with y down.
+foreach (int scale in new[] { 1, 2 })
+{
+    int width = 1280 * scale, height = 720 * scale;
+    float[] Box(float left, float top, float w, float h) => new[] { left * scale, height - (top + h) * scale,
+        (left + w) * scale, height - top * scale };
+    float[] Edges(DeckRect slot) => new[] { slot.X, slot.Y, slot.X + slot.Width, slot.Y + slot.Height };
+    var obstacles = new List<float[]> { Box(473, 96, 347, 477), Box(823, 144, 280, 385), Box(1086, 183, 225, 308),
+        Box(1287, 217, 176, 241), Box(1425, 249, 130, 177), Box(10, 620, 150, 100) };
+    DeckRect? slot = PackFlipBounds.PhoneSlot(obstacles, width, height);
+    Check(slot.HasValue && slot.Value.X > width * .75f && slot.Value.Y + slot.Value.Height < obstacles[0][1] &&
+        PackFlipBounds.Clear(Edges(slot.Value), obstacles, width, height), "Flip All fits below the Phone card fan and clear of Back");
+    obstacles[3] = Box(1281, 620, 176, 100); // A card just beyond the viewport is irrelevant even in the bottom band.
+    obstacles[4] = null; // A card behind its camera has no screen bounds.
+    Check(PackFlipBounds.PhoneSlot(obstacles, width, height).Equals(slot),
+        "offscreen and unprojectable carousel cards leave the Phone slot available");
+    obstacles[5] = Box(1120, 632, 160, 88);
+    var shifted = PackFlipBounds.PhoneSlot(obstacles, width, height);
+    Check(shifted.HasValue && shifted.Value.X < slot.Value.X &&
+        PackFlipBounds.Clear(Edges(shifted.Value), new[] { obstacles[0], obstacles[1], obstacles[2], obstacles[5] }, width, height),
+        "Flip All moves left when Back occupies the lower-right slot");
+    obstacles[1] = Box(0, 610, 1280, 110);
+    Check(!PackFlipBounds.PhoneSlot(obstacles, width, height).HasValue, "Flip All waits while the lower band is occupied");
+    Check(!PackFlipBounds.Clear(Edges(slot.Value), new float[][] { null }, width, height),
+        "desktop clearance still rejects unknown bounds");
+}
+
+ButtonFitHarness.Run(Check);
+PhonePlacementHarness.Run(Check);
 
 // Native button chrome (ButtonChromeRules): the numbers are the retail Back button and the old Deck Guide clone as `hslive buttons` measured them at
 // 1920x1080 on 2026-11-05 (Back: plate 1541.2..1636.7, caps 20.5 and 20.8 px, "Back" 58.7 px wide; Deck Guide: root scaled 1.08 in x, label 90.6 px).

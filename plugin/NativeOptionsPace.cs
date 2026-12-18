@@ -32,7 +32,13 @@ internal static class NativeOptionsPace
 
     internal static void Sync()
     {
-        try { if (button != null && Wanted()) button.SetText(NativeOptionsPaceText.Label(LocalLadder.Profile.GrindTier.Name)); }
+        try
+        {
+            if (button == null || !Wanted()) return;
+            var tier = LocalLadder.Profile.GrindTier;
+            button.SetText(LocalUiText.Format(NativeOptionsPaceText.Id, NativeOptionsPaceText.Label("{0}"),
+                LocalUiText.Get("pace.name." + tier.Id, tier.Name)));
+        }
         catch (Exception error) { log?.LogWarning("OPTIONS_PACE sync: " + error.Message); }
     }
 

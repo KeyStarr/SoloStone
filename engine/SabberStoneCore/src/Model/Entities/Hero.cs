@@ -181,6 +181,7 @@ namespace SabberStoneCore.Model.Entities
 			Game.TriggerManager.OnDeathTrigger(Weapon);
 
 			Game.Log(LogLevel.INFO, BlockType.PLAY, "Hero", !Game.Logging? "":$"Butcher's knife incoming to graveyard, say 'gugus' to {Weapon}");
+			Weapon.MarkDestroyed();
 			Controller.GraveyardZone.Add(Weapon);
 
 			ClearWeapon();

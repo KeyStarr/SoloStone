@@ -19,11 +19,11 @@ dotnet run -c Release --project tests/native-match/NativeMatchTests.csproj -- --
 python tests/run.py --suite classic-profile-client
 ```
 
-The cache contains all 503 installed Classic definitions and stays under the ignored `private/` directory. The `classic-cards-client` suite plays each of the 382 collectibles and runs targeted scenarios for the historical rules. The `classic-legacy-client` suite also runs the shared card proofs against the installed Classic printings. The `classic-cards` CI suite uses synthetic definitions.
+The cache contains all 503 installed Classic definitions and stays under the ignored `private/` directory. The `classic-cards-client` suite plays each of the 382 collectibles and runs targeted scenarios for the historical rules. The `classic-legacy-client` suite also runs the shared card proofs against the installed Classic printings. The `classic-cards` CI suite uses synthetic definitions to check Classic identity, pool isolation and inherited powered-up conditions.
 The proof starts two disposable profiles, plays the same seed twice, compares the action traces, and checks settlement and reload.
 Remove the process environment variable when finished to return to the ordinary test catalog.
 
-`classic-profile-client` also verifies the V18-to-V19 migration and opens a populated save in fresh processes with a missing Classic UI binding or an incomplete card table. It plays and settles Standard, then reopens the save with Classic restored and compares the collection, decks, ladder, purchases and pack counters. An interrupted Classic match releases its slot without a loss. A previously committed pack reveal finishes without drawing again. The launcher suite checks that a missing shared binding still refuses startup. Classic-only binding rows are listed by exact signature in `plugin/classic-bindings.txt`.
+`classic-profile-client` also verifies the V18-to-current migration and opens a populated save in fresh processes with a missing Classic UI binding or an incomplete card table. It plays and settles Standard, then reopens the save with Classic restored and compares the collection, decks, ladder, purchases and pack counters. An interrupted Classic match releases its slot without a loss. A previously committed pack reveal finishes without drawing again. The launcher suite checks that a missing shared binding still refuses startup. Classic-only binding rows are listed by exact signature in `plugin/classic-bindings.txt`.
 
 ### Testing the default Classic facts overlay
 
@@ -195,7 +195,7 @@ compiled hooks against your client. That needs `references/bepinex/BepInEx.dll` 
 | `progression-standard-batches` | The Standard test loaners and batch manifests against the client's card export (about 14,000 checks). `client` tier: it needs `data/carddb/<build>/cards.json.gz` and `set-overrides.json`, built from your client and never committed, and is skipped without them. It needs no client library |
 | `shop` | The native shop: catalogue, purchases, deck tiles and art maths |
 | `native-match-logic` | The native match checks that need no client: the opponent turn runner, presentation and memory, rematch, the quest bot, 36 showcase games, fair-view privacy, coin-flip control, debug scenario lane paths and files, the match event log budget, NPC pet seats and the controller admission invariant. Slices: `--npc-runner-only`, `--npc-presentation-only`, `--rematch-only`, `--quests-only`, `--showcase-only`, `--npc-pets-only`, `--coin-flip-only`, `--debug-scenario-only`, `--fair-view-only`, `--match-event-log-only`, `--controller-admission-only`, `--hero-replacement-only`; any other argument fails |
-| `native-bindings-logic` | Plugin logic that needs no client: the crafting, matchmaking, rank, home, strings and status-routine hooks (built from extracts of the plugin sources), and the plugin source-text pins (achievement toast, reward UI, format lock and Dungeon Run screen code must contain, or must not contain, given text) |
+| `native-bindings-logic` | Plugin logic that needs no client: the crafting, matchmaking, rank, home, strings and status-routine hooks (built from extracts of the plugin sources), and the plugin source-text pins (achievement toast, reward UI, format lock and Dungeon Run screen code must contain, or must not contain, given text), and the deck tracker's size and scroll maths (`plugin/TrackerSizing.cs`). The tracker's mouse handling (resize handle, minimize button, wheel) is IMGUI glue that no suite runs: it needs a live look, and a plain IMGUI overlay cannot stop the game reading the same click or wheel through its own input |
 | `fx-harmony` | The effect patches applied by the real Harmony library under Mono. Needs `mono` |
 | `fire-fx-scene` | The fire effect scene helper |
 | `test-control` | Board trace request validation and per-frame sampling with stand-in game objects: both sides, slots/tags/positions, replacement, frame windows, errors and response bounds. Needs no client |
@@ -515,3 +515,13 @@ repository ships no client file.
 
 A change you make here is checked by the suites above, but not by those. The maintainer runs them before a release.
 If your change touches the plugin's native code, say so in your pull request.
+
+### macOS launcher regression checks
+
+`python tests/run.py --suite launcher-macos` runs synthetic macOS-layout fixtures on any host.
+It covers setup, upgrade and rollback interruptions at each publication boundary, ownership
+refusals, competing status/recovery leases, process-exit retries and save-bound confirmation.
+The existing `launcher` suite explicitly uses Windows-layout fixtures and Windows tested-client
+inputs on every host; the macOS suite embeds `tested-client.macos.json`.
+Run both suites on macOS as well. These fixtures do not replace a real macOS setup, APFS/cross-volume
+copy, sandbox, signing and in-game save-switch smoke test.

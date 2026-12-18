@@ -58,17 +58,37 @@ internal static class NpcWorldBoot
                 limited?.Invoke("npc-world Classic catalog unavailable: " + failure.Message);
             }
         }
+        if (installed && LocalDecks.WildEnabled)
+        {
+            try { InstallWild(); }
+            catch (Exception failure) when (!(failure is OutOfMemoryException)) {
+                limited?.Invoke("npc-world Wild catalog unavailable: " + failure.Message);
+            }
+        }
         return installed;
+    }
+
+    private static void InstallWild()
+    {
+        var library = NpcDeckLibrary.Parse(Read("SoloStone.Npc.wild-decks-v1.json"));
+        NpcWorldRuntime.InstallWild(library);
     }
 
     private static void InstallClassic(Action<string> log)
     {
         var library = NpcDeckLibrary.Parse(Read("SoloStone.Npc.classic-decks-v1.json"));
-        try { NpcWorldRuntime.InstallClassic(WithClassicRecipes(library)); return; }
+        // Classic Arena drafts (npc-arena-classic-*) join the Classic library; a catalog that cannot be read only costs
+        // Classic Arena opponents, never the Classic ladder.
+        ArenaDeckCatalog arenaClassic = null;
+        try { NpcWorldJson.Parser = EmbeddedJson.Parse; arenaClassic = ArenaDeckCatalog.Parse(Read(ArenaDeckCatalog.ClassicResourceName)); }
+        catch (Exception failure) when (!(failure is OutOfMemoryException)) {
+            log?.Invoke("npc-world Classic arena catalog unavailable: " + failure.Message);
+        }
+        try { NpcWorldRuntime.InstallClassic(WithClassicRecipes(library), arenaClassic); return; }
         catch (Exception failure) when (!(failure is OutOfMemoryException)) {
             log?.Invoke("npc-world Classic recipe adaptation unavailable: " + failure.Message);
         }
-        NpcWorldRuntime.InstallClassic(library);
+        NpcWorldRuntime.InstallClassic(library, arenaClassic);
     }
 
     private static NpcDeckLibrary WithClassicRecipes(NpcDeckLibrary library)

@@ -8,7 +8,8 @@ using HarmonyLib;
 // owning modules have added their rows; it also collapses doubled dividers.
 internal static class NativeGameMenuTidy
 {
-    internal const string AchievementsRow = "SoloStoneAchievementsButton", ProfileRow = "SoloStoneSaveSelection", ProfileLabel = "Change Profile";
+    internal const string AchievementsRow = "SoloStoneAchievementsButton", ProfileRow = "SoloStoneSaveSelection";
+    internal static string ProfileLabel => LocalUiText.Get("menu.change-profile", "Change Profile");
     private static ManualLogSource log;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)

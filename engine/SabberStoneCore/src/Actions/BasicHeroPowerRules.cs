@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Kettle;
@@ -17,7 +18,17 @@ namespace SabberStoneCore.Actions
         public const GameTag SecondaryEntity = (GameTag)4029;
         public const GameTag SecondaryIndex = (GameTag)3919;
         private const GameTag ReturnPower = (GameTag)31290;
+        private const GameTag PendingRefresh = (GameTag)31291;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31290 && (int)tag <= 31293;
+
+        internal static void RequestRefresh(HeroPower power) => power[PendingRefresh] = 1;
+
+        internal static void FinishRefresh(HeroPower power)
+        {
+            if (power[PendingRefresh] == 0) return;
+            power.NativeTags.Remove(PendingRefresh);
+            power.IsExhausted = false;
+        }
 
         public static HeroPower InstallPassive(Controller controller, IEntity source, Card assembled)
         {
@@ -35,14 +46,11 @@ namespace SabberStoneCore.Actions
             return power;
         }
 
-        internal static void ActivatePassive(HeroPower power)
+        private static void ActivatePowerTrigger(HeroPower power)
         {
-            if (power?.Card.Id == "JAIL_EVENT_101hp") {
-                if (power.ActivatedTrigger == null) power.Power?.Trigger?.Activate(power);
-                return;
-            }
-            if (power?.Card.Id != "BE_004p" || power.ActivatedTrigger != null || power.Power?.Trigger == null) return;
+            if (power.ActivatedTrigger != null || power.Power?.Trigger == null) return;
             power.Power.Trigger.Activate(power);
+            if (power.Card.Id != "BE_004p") return;
             var controller = power.Controller;
             var assembled = Cards.FromAssetId(power.Card[AssembleRules.FirstHalf]);
             if (assembled.CantBeTargetedBySpells || assembled.DivineShield) {
@@ -68,9 +76,8 @@ namespace SabberStoneCore.Actions
             // An inactive clone's zone assignment must not detach or refresh the live power.
             if (power == null || power.Controller.Hero?.HeroPower != power) return;
             power.RevokeExtraUse();
-            if (power.Card.Id == "JAIL_EVENT_101hp") { power.ActivatedTrigger?.Remove(); return; }
-            if (power.Card.Id != "BE_004p") return;
             power.ActivatedTrigger?.Remove();
+            if (power.Card.Id != "BE_004p") return;
             power.OngoingEffect?.Remove();
             foreach (var actor in power.Controller.Hero.AppliedEnchantments?.Where(e => e.Creator?.Id == power.Id
                 && e.Card.Id == "BE_044e").ToArray() ?? Array.Empty<Enchantment>()) {
@@ -109,11 +116,21 @@ namespace SabberStoneCore.Actions
 
         public static void EnrollPowerAuras(Controller c, HeroPower power)
         {
-            ActivatePassive(power);
-            foreach (var aura in c.Game.Auras.OfType<Aura>().Where(a =>
+            ActivatePowerTrigger(power);
+            foreach (var aura in LeafAuras(c.Game.Auras).Where(a =>
                 a.Type == AuraType.HEROPOWER && a.Owner.Controller == c ||
                 a.Type == AuraType.OP_HEROPOWER && a.Owner.Controller.Opponent == c).ToArray())
                 if (!aura.AppliedEntities.Contains(power)) aura.EntityAdded(power);
+        }
+
+        private static IEnumerable<Aura> LeafAuras(IEnumerable<IAura> auras)
+        {
+            foreach (var item in auras)
+            {
+                if (item is Aura leaf) yield return leaf;
+                else if (item is MultiAura multi && multi.On)
+                    foreach (var child in LeafAuras(multi)) yield return child;
+            }
         }
 
         private static bool IsSulfuras(HeroPower power) => power.Card.Id == "TLC_632t" || power.Card.Id == "TLC_632t2";

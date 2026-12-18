@@ -2,7 +2,7 @@ using System;
 using BepInEx.Logging;
 using UnityEngine;
 
-// #57 hidden starter decks (owner 2026-10-28). Deleting a Core starter loaner in the native tray hides it for this save
+// #57 hidden starter decks (owner 2026-10-28). Deleting a Core or Classic starter loaner in the native tray hides it for this save
 // (NativeDeckEditor). This adds the way back as a rare fallback in Options > SoloStone Options: a plank labelled "Restore Starter
 // Decks" (NativeOptionsPanels builds the row and hands it to Attach), shown only while the save hides at least one starter (re-checked
 // each time the panel lays out). It opens one native confirm; RESTORE clears the hidden list, and the starters return with the next
@@ -24,7 +24,7 @@ internal static class NativeStarterDecks
     // The panel's row, built once; it stays for the session. The panel shows it while Wanted.
     internal static void Attach(UIBButton plank)
     {
-        plank.SetText(NativeStarterText.OptionsLabel);
+        plank.SetText(LocalUiText.Get(NativeStarterText.OptionsId, NativeStarterText.OptionsLabel));
         plank.AddEventListener(UIEventType.RELEASE, _ => ConfirmRestore());
         button = plank;
     }
@@ -34,9 +34,10 @@ internal static class NativeStarterDecks
         try
         {
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = NativeStarterText.RestorePopupId, m_headerText = NativeStarterText.RestoreHeader, m_text = NativeStarterText.RestoreBody,
+                m_id = NativeStarterText.RestorePopupId, m_headerText = LocalUiText.Get(NativeStarterText.OptionsId, NativeStarterText.RestoreHeader),
+                m_text = LocalUiText.Get("starters.restore-body", NativeStarterText.RestoreBody),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
-                m_confirmText = NativeStarterText.RestoreLabel, m_cancelText = NativeStrings.Get("GLOBAL_CANCEL", NativeStarterText.CancelLabel).ToUpperInvariant(), m_keyboardEscIsCancel = true,
+                m_confirmText = LocalUiText.Get("starters.restore", NativeStarterText.RestoreLabel), m_cancelText = NativeStrings.Get("GLOBAL_CANCEL", NativeStarterText.CancelLabel).ToUpperInvariant(), m_keyboardEscIsCancel = true,
                 m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) Restore(); }
             });
         }

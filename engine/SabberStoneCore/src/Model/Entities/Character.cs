@@ -169,8 +169,9 @@ namespace SabberStoneCore.Model.Entities
 					case GameTag.TAUNT:
 						return HasTaunt ? 1 : 0;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
-					case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:
-						return CantBeTargetedBySpells ? 1 : 0;
+                        return CantBeTargetedBySpells ? 1 : 0;
+                    case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:
+                        return CantBeTargetedByHeroPowers ? 1 : 0;
 					case GameTag.NUM_ATTACKS_THIS_TURN:
 						return _numAttackThisTurn;
 					default:
@@ -266,7 +267,8 @@ namespace SabberStoneCore.Model.Entities
 				var allTargetsTaunt = new List<ICharacter>(2);
 				foreach (Minion minion in Controller.Opponent.BoardZone.GetAll())
 				{
-					if (!minion.HasStealth && !minion.IsImmune && !minion.Untouchable)
+					if (!minion.HasStealth && !minion.IsImmune && !minion.Untouchable
+                        && (!Actions.CoopRules.IsCoop(Game) || Actions.CoopRules.IsBossSide(minion)))
 					{
 						if (minion.HasTaunt && !ignoreTaunt)
 						{
@@ -279,14 +281,14 @@ namespace SabberStoneCore.Model.Entities
 					}
 				}
 				if (tauntFlag)
-					return allTargetsTaunt;
+					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
 
 				Hero opHero = Controller.Opponent.Hero;
 
 				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsImmune && !opHero.HasStealth)
 					allTargets.Add(opHero);
 
-				return allTargets;
+				return Actions.CoopRules.AttackTargets(Game, allTargets);
 			}
 		}
 
@@ -294,6 +296,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			get
 			{
+				if (Actions.CoopRules.IsCoop(Game)) return ValidAttackTargets.Any();
 				var span = Controller.Opponent.BoardZone.GetSpan();
 				for (int i = 0; i < span.Length; i++)
 				{
@@ -470,6 +473,8 @@ namespace SabberStoneCore.Model.Entities
             // Hero health facts describe the capped tag delta; observers below still receive full resolved damage.
             long historyDamageSequence=game.Facts.DamageResolved(source,this,healthBefore,armor-(hero?.Armor??0),hero == null ? amount : Damage-damageBefore,combat);
             visual?.Dispose();
+            if (hero != null && healthBefore > 10 && hero.Health > 0 && hero.Health <= 10)
+                CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.ReportWounded(hero);
 
 			// Damage dealt = armor lost + health lost, fixed before damage triggers can change either.
 			int dealt = Actions.DamageArithmetic.Add(Math.Max(0, amount), Math.Max(0, armor - (hero?.Armor ?? 0)));
@@ -823,6 +828,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			_damage = value;
 			if (value != 0) _data[GameTag.DAMAGE] = value;
+			else _data.Remove(GameTag.DAMAGE);
 		}
 
 		private void SetDamage(int value, bool destroyOnLethal = true)
@@ -912,9 +918,7 @@ namespace SabberStoneCore.Model.Entities
 
 		public bool CantBeTargetedBySpells
 		{
-			get => (AuraEffects?.CantBeTargetedBySpells ?? false) ||
-			       (_modifiedCantBeTargetedBySpells ??
-			        (_modifiedCantBeTargetedBySpells = Card.CantBeTargetedBySpells).Value);
+			get => CantBeTargetedBySpellsNoCache || Actions.CoopRules.BlocksTargetedSpell(this);
 			set
 			{
 				_modifiedCantBeTargetedBySpells = value;
@@ -928,7 +932,7 @@ namespace SabberStoneCore.Model.Entities
 
 		public bool CantBeTargetedByHeroPowers
 		{
-			get => CantBeTargetedBySpells;
+			get => CantBeTargetedBySpellsNoCache;
 		}
 
 		public int Armor

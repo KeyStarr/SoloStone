@@ -252,7 +252,7 @@ static partial class Program
         // The real registry only ever sees our company key; uninstall cleans the running account's traces, elevated or not.
         string program=Source("Program.cs"), winreg=Source("WindowsRegistry.cs");
         Check(program.Contains("bool own=true;") && program.Contains("own?new WindowsRegistry():null"),"uninstall cleans the running account's registry and LocalLow");
-        int pre=program.IndexOf("Installer.PrecheckAccountTraces(",StringComparison.Ordinal), rules=program.IndexOf("if(WindowsHost.HasRules(record)) WindowsHost.Firewall(record,false);",StringComparison.Ordinal), remove=program.IndexOf("Installer.Uninstall(o.Root",StringComparison.Ordinal);
+        int pre=program.IndexOf("Installer.PrecheckAccountTraces(",StringComparison.Ordinal), rules=program.IndexOf("if(WindowsHost.HasRules(record)) WindowsHost.Firewall(record,false);",StringComparison.Ordinal), remove=program.IndexOf("Installer.Uninstall(o.Root,WindowsHost.RegisteredFolders(),localData",StringComparison.Ordinal);
         Check(pre>0 && pre<rules && rules<remove,"uninstall checks for links before it removes the firewall rules or anything else");
         Check(!winreg.Contains("RegSetValueEx") && !winreg.Contains("Blizzard") && !winreg.Contains("OpenSubKey(Guarded") && winreg.IndexOf("Registry.CurrentUser",StringComparison.Ordinal)>0,"WindowsRegistry has no code for the old key: no reads, writes or Blizzard name");
         int own=winreg.IndexOf("static string Own(",StringComparison.Ordinal);

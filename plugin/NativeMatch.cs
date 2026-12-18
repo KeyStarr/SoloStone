@@ -29,8 +29,28 @@ using NativeOption = PegasusGame.Option;
 
 public sealed class NativeMatch
 {
-    private const int HumanPlayerId = 1;
-    private const int BotPlayerId = 2;
+    // The seat this client controls: 1 in every ordinary match. A hot-seat match (two people at one client, the Nefarian Rises!
+    // co-op brawl) hands the client the other seat whenever the other player owes the next input (SwapSeat); everything the
+    // plugin does "for the human" (options, choices, privacy, concede) follows localSeat.
+    private int localSeat = 1;
+    private bool hotSeat;
+    private int HumanPlayerId => localSeat;
+    private int BotPlayerId => 3 - localSeat;
+    private Controller HumanSeat => localSeat == 1 ? Game.Player1 : Game.Player2;
+    private Controller OtherSeat => localSeat == 1 ? Game.Player2 : Game.Player1;
+    internal bool HotSeat => hotSeat;
+    internal int LocalSeat => localSeat;
+    // Test control compares the client's friendly side with these.
+    internal Controller LocalSeatController => Game == null ? null : HumanSeat;
+    internal Controller OtherSeatController => Game == null ? null : OtherSeat;
+    // Hot-seat handover (set by the co-op mode): called with the seat about to play and the continuation that swaps to it. The
+    // prompt (a pass-the-device popup) runs the continuation once the next player is at the screen. Null swaps at once.
+    internal Action<int, Action> HandoverPrompt;
+    // Called after each seat swap has been sent (the co-op mode refreshes the client's name banners).
+    internal Action SeatSwapped;
+    private bool handoverPending;
+    internal bool HandoverPending => handoverPending;
+    internal int SeatSwaps { get; private set; }
     private const int MaxBotActions = 128;
     private const int CurrentSpellPowerBaseTag = 291;
     // Retail summon source (see PowerHistoryBuilder); masked when its source is hidden from this seat.
@@ -536,7 +556,8 @@ public sealed class NativeMatch
         matchRecorder = new MatchRecorder(line => BotTrace?.Invoke(line));
     }
 
-    public NativeMatch(Action<int, IProtoBuf> send, string playerDeck, string opponentDeck, int seed, int startingStars = 0) : this(send)
+    public NativeMatch(Action<int, IProtoBuf> send, string playerDeck, string opponentDeck, int seed, int startingStars = 0,
+        IEnumerable<LocalDeckCard> cardEntries = null) : this(send)
     {
 #if STANDARD_PROOF
         if ((StandardProofNative.IsProof(playerDeck) || StandardProofNative.IsProof(opponentDeck))
@@ -547,6 +568,8 @@ public sealed class NativeMatch
         this.opponentDeck = LocalDecks.Get(opponentDeck);
         playerHero = ResolveHero(this.playerDeck.Hero);
         playerCards = this.playerDeck.Build();
+        // By-key decks are loaners and Arena decks: only Arena carries per-copy premiums (frozen at pick time).
+        premiumDeckCards = PremiumEntries(playerCards.Select(card => card.Id), cardEntries);
         this.seed = seed;
         this.startingStars = startingStars;
     }
@@ -556,7 +579,7 @@ public sealed class NativeMatch
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         playerDeck = LocalProfile.PlayableDeck(player.Name, player.Hero, player.CardIds,
-            player.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), player.IsClassic ? LocalProfile.ClassicFormat : null);
+            player.Sideboards.Select(row => new LocalSideboard { Source = row.Key, Cards = row.Value.ToList() }), player.IsClassic ? LocalProfile.ClassicFormat : player.IsWild ? LocalProfile.WildFormat : null);
         opponentDeck = LocalDecks.Get(opponent);
         playerHero = ResolveHero(playerDeck.Hero);
         playerCards = playerDeck.Build();
@@ -652,12 +675,12 @@ public sealed class NativeMatch
     {
         if (!started || Game == null) throw new InvalidOperationException("The match has not started.");
         if (Game.State != State.RUNNING) throw new InvalidOperationException("The match is over.");
-        if (humanChoices != null || Game.Player1.Choice != null) throw new InvalidOperationException("An entity choice is pending; answer it first.");
+        if (humanChoices != null || HumanSeat.Choice != null) throw new InvalidOperationException("An entity choice is pending; answer it first.");
         if (Game.Resolution.HasSuspendedEffect)
             throw new InvalidOperationException("Effects are still resolving; wait for the turn to settle.");
         scenario.ValidateSandboxStage();
         var premiums = new Dictionary<int, int>();
-        var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums);
+        var next = CreateOpeningGame(sandboxStartConfig.Clone(), premiums, out var startingPower);
         int coinId = StartingCoinId(next);
         // Pets and other presentation actors count down from int.MaxValue, above the engine ID range.
         int entityIdFloor = checked(1 + clientTransportTags.Keys.Concat(wireEntities.Keys)
@@ -671,6 +694,7 @@ public sealed class NativeMatch
 
         persistGuard();
         Game = next;
+        cosmeticStartingPower = startingPower;
         sandboxStaged = true;
         DebugScenario = scenario; DebugScenarioApplied = applied;
         committed?.Invoke(applied);
@@ -724,6 +748,8 @@ public sealed class NativeMatch
     public string EngineStartOpponentHero { get; private set; }
     public string EngineStartCards { get; private set; }
     internal bool IsClassic => playerDeck?.IsClassic == true;
+    internal bool IsWild { get; set; }
+    private bool WildMatch => !IsClassic && (IsWild || playerDeck?.IsWild == true);
     public int EngineStartCount { get; private set; }
     public int Seed => seed;
     // The pending record supplies this on launch/replay; null rolls only for a new standalone match.
@@ -733,6 +759,8 @@ public sealed class NativeMatch
     internal static int CoinSeed(int seed) => StableSeed.Derive(seed, 0x434F494E /* COIN */);
     internal static int CardBackSeed(int seed) => StableSeed.Derive(seed, 0x4241434B /* BACK */);
     public int HumanOptionsId => humanOptions?.Index ?? -1;
+    internal bool HasPublishedHumanOption(int entityId) => humanOptions?.PowerOptionList
+        .Any(option => option.MainOption?.EntityId == entityId) == true;
     internal int HumanChoiceId => humanChoices?.Index ?? -1;
     public LocalRewardFacts RewardFacts => new LocalRewardFacts {
         DistinctCardsPlayed = playedCardIds.Count,
@@ -808,12 +836,15 @@ public sealed class NativeMatch
     internal string CosmeticCoinCardId => cosmeticCoinCardId;
     // NativeMatch stays client-free (proof/transport builds compile it): ClientBridge installs the DBF lookup.
     internal static Func<int, string> NativeCoinCard = _ => null;
+#if ENGINE_SOURCE
+    internal static Func<string> CthunRitualPrefab;
+#endif
 
     private void IdentifyStartingCoin() => cosmeticCoinEntityId = StartingCoinId(Game);
 
     // Only the engine's second-player gift, before any later generated cards can exist.
-    private static int StartingCoinId(EngineGame game) => game.FirstPlayer.PlayerId == HumanPlayerId ? 0 : game.Player1.HandZone
-        .Where(card => card.Card.Id == "GAME_005" && card[GameTag.CREATOR] == HumanPlayerId)
+    private static int StartingCoinId(EngineGame game) => game.FirstPlayer == game.Player1 ? 0 : game.Player1.HandZone
+        .Where(card => card.Card.Id == "GAME_005" && card[GameTag.CREATOR] == game.Player1.PlayerId)
         .Select(card => card.Id).SingleOrDefault();
 
     internal string TransportCardId(int entityId, string cardId)
@@ -837,6 +868,7 @@ public sealed class NativeMatch
 
     private string cosmeticHero, cosmeticBaseHero;
     private int cosmeticHeroPremium;
+    private (int EntityId, string CardId) cosmeticStartingPower;
     // Frozen seat definitions + each history entity's own controller/name survive replacement and Rewind.
     private readonly Dictionary<int, Dictionary<string, string>> cosmeticPowerCards = new Dictionary<int, Dictionary<string, string>>();
     private readonly Dictionary<int, int> powerControllers = new Dictionary<int, int>();
@@ -893,7 +925,8 @@ public sealed class NativeMatch
             if (string.IsNullOrEmpty(cosmeticCoinCardId) || cosmeticCoinCardId == "GAME_005") cosmeticCoinCardId = null;
             if (pendingCosmetics != null) cosmetics.SnapshotMatchCoin(cosmeticCoin, cosmeticCoinCardId);
             cosmeticBaseHero = activeEncounter?.PlayerHero ?? playerDeck.Hero;
-            cosmeticHero = cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero);
+            cosmeticHero = activeEncounter?.Coop == true ? activeEncounter.PlayerHeroSkin ?? cosmeticBaseHero
+                : cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero);
             if (CosmeticDeckId is long deckId)
             {
                 cosmeticCardBack = cosmetics.DeckCardBack(deckId, new Random(CardBackSeed(seed)));
@@ -922,10 +955,17 @@ public sealed class NativeMatch
             if (variant > 0 && family > 0) { opponentPetVariant = variant; opponentPetFamilyId = family; opponentPetEntityId = nextDeckChoiceId--; }
             else OpponentPetCard = null;
         }
-        string npcDifficulty = cosmetics?.NpcDifficulty;
-        npcPilot = CreateNpcPilot(npcDifficulty, out npcProfile);
+        hotSeat = activeEncounter?.HotSeat == true;
 #if ENGINE_SOURCE
-        if (BossDeck && Encounter != null) PresentationSettings = new NpcPresentationSettings { Hover = true };
+        hotSeat |= DebugScenario?.HotSeat == true;
+#endif
+        localSeat = 1;
+        // Hot-seat: no cosmetic pets (each belongs to one seat, and the seat played changes every turn).
+        if (hotSeat) { cosmeticPet = null; OpponentPetCard = null; petLikes = null; }
+        string npcDifficulty = cosmetics?.NpcDifficulty;
+        npcPilot = hotSeat ? null : CreateNpcPilot(npcDifficulty, out npcProfile);
+#if ENGINE_SOURCE
+        if (!hotSeat && BossDeck && Encounter != null) PresentationSettings = new NpcPresentationSettings { Hover = true };
 #endif
         EngineCard ordinaryBotHero = ResolveHero(opponentDeck == null ? "HERO_08" : opponentDeck.Hero);
         // The game's setup: the ordinary match, with whatever the encounter (a run's boss fight or a debug scenario's boss keys)
@@ -964,6 +1004,7 @@ public sealed class NativeMatch
                 Player2Deck = botCards,
 #if ENGINE_SOURCE
                 FormatType = classic ? FormatType.FT_CLASSIC : FormatType.FT_WILD,
+                DraftedDecks = playerDeck?.Drafted == true && opponentDeck?.Drafted == true,
 #else
                 FormatType = FormatType.FT_WILD,
 #endif
@@ -974,9 +1015,9 @@ public sealed class NativeMatch
                 SkipMulligan = false,
 #if ENGINE_SOURCE
                 EnableCorpses = !classic,
-                // The live match is FT_WILD (the client shows the format), but random effects play the Standard pool; an
-                // encounter (a run's boss fight, a debug scenario's boss keys) plays the Wild pool its legacy cards come from.
-                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : setup != null ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
+                // The live match is FT_WILD (the client shows the format), but Standard matches play the Standard pool;
+                // Wild matches and encounters (a run's boss fight, a debug scenario's boss keys) play the Wild pool.
+                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : (setup != null || WildMatch) ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
                 Player1Sideboards = setup != null && setup.ReplacesPlayerDeck ? null : playerDeck?.Sideboards,
                 Player2Sideboards = setup != null && setup.ReplacesNpcDeck ? null : opponentDeck?.Sideboards,
                 Player1StartingHealth = setup?.PlayerStartingHealth ?? 0,
@@ -984,15 +1025,18 @@ public sealed class NativeMatch
                 Player2StartingMana = setup?.NpcStartingMana ?? 0,
                 SkipCoin = setup != null && !setup.NpcCoin,
                 Player1Loadout = setup?.PlayerLoadout,
+                Player1StartingBoard = setup?.PlayerBoard,
                 Player2StartingBoard = setup?.NpcBoard,
+                Player2StartingWeapon = setup?.NpcStartingWeapon,
                 Player1StartingHand = setup?.PlayerHand,
                 Player1RunBossesDefeated = setup?.PlayerBossesDefeated ?? 0,
+                Coop = setup?.Coop == true,
 #endif
                 Logging = false
             };
         }
         var config = Configure(activeEncounter);
-        Game = CreateOpeningGame(config, entityPremiums);
+        Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
@@ -1013,7 +1057,7 @@ public sealed class NativeMatch
                 || ordinary.PoolFormat != config.PoolFormat)
             {
                 config = ordinary;
-                Game = CreateOpeningGame(config, entityPremiums);
+                Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
             }
         }
 #endif
@@ -1063,9 +1107,12 @@ public sealed class NativeMatch
     private static bool AllPremium(Controller owner, Dictionary<int, int> premiums) => owner.DeckZone.Count > 0
         && owner.DeckZone.All(card => premiums.TryGetValue(card.Id, out int premium) && premium > 0);
 
-    private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums)
+    private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums, out (int EntityId, string CardId) startingPower)
     {
         var game = new EngineGame(config);
+        // Freeze both identifiers before effects can change or replace the starting power.
+        startingPower = game.Player1.Hero.Card.Id == cosmeticBaseHero && game.Player1.Hero.HeroPower is { } power
+            ? (power.Id, power.Card.Id) : default;
 #if ENGINE_SOURCE
         game.RewindBoundaryDiagnostic = message => BotTrace?.Invoke("REWIND_BOUNDARY " + message);
         game.CycleBudgetExhaustedDiagnostic = message => BotTrace?.Invoke("CLEANUP_CYCLE_LIMIT " + message + " (the game ends)");
@@ -1121,7 +1168,9 @@ public sealed class NativeMatch
 #endif
         var npc = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
         // A world profile whose plan does not resolve keeps an empty mulligan (and the legacy search). A boss keeps its hand.
-        var botKeeps = BossDeck ? Game.Player2.Choice.Choices.ToList()
+        // Hot-seat: Player 2 keeps its opening hand. The client's mulligan screen is a one-time sequence at game start and does
+        // not open again for a second friendly player after a seat swap (live 2026-11-22: "Opponent Still Choosing..." stays up).
+        var botKeeps = BossDeck || hotSeat ? Game.Player2.Choice.Choices.ToList()
             : npc == null || DeckPlans.ForId(npc.PlanId) == null ? new List<int>() : new List<int>(BotDriver.Mulligan(
             new MulliganView(Game.Player2.Choice.Choices.Select(id => new MulliganCard(id,
                 Game.IdEntityDic[id].Card.Id, Game.IdEntityDic[id].Card.Cost)), Game.FirstPlayer == Game.Player1,
@@ -1163,6 +1212,17 @@ public sealed class NativeMatch
 #endif
         NoteHumanTimerAction();
         humanOptions = null;
+        // Hot-seat: the next player takes the client before the turn passes, so it sees an ordinary start of its own turn.
+        if (hotSeat && task is EndTurnTask && Game.State != State.COMPLETE)
+        {
+            RequestHandover(() => ProcessHumanOption(task, index, pos));
+            return;
+        }
+        ProcessHumanOption(task, index, pos);
+    }
+
+    private void ProcessHumanOption(PlayerTask task, int index, int pos)
+    {
         recorderOptionIndex = index;
 #if ENGINE_SOURCE
         // A minion or location dropped on a board slot: the client has already put it there (see AnchorPredictedDrop).
@@ -1225,8 +1285,8 @@ public sealed class NativeMatch
 #else
         ChoiceType type = choices.ChoiceType;
         PlayerTask task = type == ChoiceType.MULLIGAN
-            ? (PlayerTask)ChooseTask.Mulligan(Game.Player1, new List<int>(picks))
-            : ChooseTask.Pick(Game.Player1, picks[0]);
+            ? (PlayerTask)ChooseTask.Mulligan(HumanSeat, new List<int>(picks))
+            : ChooseTask.Pick(HumanSeat, picks[0]);
         Process(task);
 #endif
         humanChoices = null;
@@ -1275,13 +1335,22 @@ public sealed class NativeMatch
     private void RetireChosenChoiceActors(PowerEntityChoices choices, IEnumerable<int> picks, ISet<int> proxies, ISet<int> retained)
     {
         if (choices.ChoiceType != ChoiceType.GENERAL || choices.HideChosen || Game.State == State.COMPLETE) return;
-        var packet = new NativePowerHistory();
+        var retiring = new List<int>();
         foreach (int id in picks.Distinct())
         {
             bool lingering = proxies.Contains(id) || !retained.Contains(id)
                 && Game.IdEntityDic.TryGetValue(id, out var chosen) && chosen.Zone?.Type == EngineZone.SETASIDE
                 && Game.Player1.Choice?.Choices?.Contains(id) != true && Game.Player2.Choice?.Choices?.Contains(id) != true;
-            if (!lingering || !retiredChoiceActors.Add(id)) continue;
+            if (lingering && retiredChoiceActors.Add(id)) retiring.Add(id);
+        }
+        RetireChoiceActors(retiring);
+    }
+
+    private void RetireChoiceActors(IEnumerable<int> ids)
+    {
+        var packet = new NativePowerHistory();
+        foreach (int id in ids)
+        {
             var retire = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                 Entity = id, Tag = (int)GameTag.ZONE, Value = (int)EngineZone.REMOVEDFROMGAME
             } };
@@ -1331,10 +1400,10 @@ public sealed class NativeMatch
     private OpposingChoicePacing opposingPacing;
     // EntitiesChosen waiting for the client to process its EntityChoices. GameState processes an EntitiesChosen at once
     // when no choice of that player is mapped; arriving before its EntityChoices it would leave that choice mapped
-    // forever and queue every later choice (the human's too) behind it. Each entry also retires its spent picks, and
+    // forever and queue every later choice (the human's too) behind it. Each entry also retires its choice backs, and
     // carries a guess's result row (NoteGuessResult), which must not reach the client before its EntitiesChosen.
-    private readonly List<(PowerEntityChoices Choices, List<int> Picks, HashSet<int> Proxies, (int Source, int Target)? Guess)> deferredOpposing =
-        new List<(PowerEntityChoices Choices, List<int> Picks, HashSet<int> Proxies, (int Source, int Target)? Guess)>();
+    private readonly List<(PowerEntityChoices Choices, List<int> Picks, (int Source, int Target)? Guess)> deferredOpposing =
+        new List<(PowerEntityChoices Choices, List<int> Picks, (int Source, int Target)? Guess)>();
     // Native ChoiceCardMgr has dealt (revealed) the opposing choice with this id. Null headless: shown counts as dealt.
     internal Func<int, bool> NativeOpposingChoiceRevealed { get; set; }
     // Native GameState has processed the opposing EntityChoices with this id. Null headless: sent counts as processed.
@@ -1344,7 +1413,9 @@ public sealed class NativeMatch
 
     private bool OpposingChoicePending(out Choice choice)
     {
-        choice = Game?.State == State.COMPLETE ? null : Game?.Player2.Choice;
+        // Hot-seat: the other seat is a person, never an NPC whose choice is shown face-down; when it owes a choice the client is
+        // handed that seat instead (playtest 2026-11-22: the local seat's own Discover went out twice, once face-down, and froze).
+        choice = Game?.State == State.COMPLETE || hotSeat ? null : Game?.Player2.Choice;
         return choice != null && choice.ChoiceType == ChoiceType.GENERAL && choice.ChoiceAction != ChoiceAction.REWIND
             && choice.Choices != null && choice.Choices.Count > 0 && choice.Choices.All(Game.IdEntityDic.ContainsKey);
     }
@@ -1363,44 +1434,50 @@ public sealed class NativeMatch
     }
 
     // Before a history batch: an answered or vanished opposing choice is concealed first, as for the human's own.
-    private (PowerEntityChoices Choices, List<int> Picks, HashSet<int> Proxies) ConcealOpposingChoice()
+    private PowerEntityChoices ConcealOpposingChoice()
     {
         FlushDeferredOpposing();
-        if (opposingChoices == null) return (null, null, null);
+        if (opposingChoices == null) return null;
         bool current = opposingPicks == null && OpposingChoicePending(out var choice) && ReferenceEquals(choice, opposingChoiceSource)
             && choice.Choices.SequenceEqual(opposingChoiceOriginals);
-        if (current) return (null, null, null);
+        if (current) return null;
         var shown = opposingChoices;
         // An engine id offered twice keeps its first stand-in.
         var toClient = opposingProxies.GroupBy(pair => pair.Value).ToDictionary(group => group.Key, group => group.First().Key);
         var picks = (opposingPicks ?? new List<int>())
             .Select(id => toClient.TryGetValue(id, out int proxy) ? proxy : id).Where(shown.Entities.Contains).Distinct().ToList();
-        var proxies = new HashSet<int>(picks.Where(opposingProxies.ContainsKey));
         NoteGuessResult(shown, shown.Entities, id => opposingProxies.TryGetValue(id, out int engine) ? engine : id, (opposingPicks ?? new List<int>()));
         LogOpposingHold(true);
         opposingChoices = null; opposingChoiceSource = null; opposingChoiceOriginals = null; opposingPicks = null;
         opposingProxies.Clear(); opposingShownAt = opposingRevealedAt = -1; opposingPacing = null;
-        // Game over: the native OnGameOver cancels every shown choice itself.
-        if (Game.State == State.COMPLETE) { deferredOpposing.Clear(); return (null, null, null); }
+        // Game over cancels the prompt. Its presentation actors still need retirement.
+        if (Game.State == State.COMPLETE) return shown;
         if (deferredOpposing.Count > 0 || !OpposingChoiceReceived(shown.Index))
         {
             // A slow client (the Steam Deck) may not have this EntityChoices yet when the NPC answers. Client code reading, not seen
             // live: a choice queued behind an earlier opponent choice does not hold the power queue, so a result row sent with the
             // answer's history could be replayed before the conceal spell exists. The row follows the released EntitiesChosen instead.
-            deferredOpposing.Add((shown, picks, proxies, guessResult));
+            deferredOpposing.Add((shown, picks, guessResult));
             guessResult = null;
-            return (null, null, null);
+            return null;
         }
         SendChosen(shown, picks);
-        return (shown, picks, proxies);
+        return shown;
     }
 
     // Each frame and before each history batch: release deferred EntitiesChosen, in order, once the client has
-    // processed the matching EntityChoices; then retire their spent picks.
+    // processed the matching EntityChoices; then retire their choice backs.
     private void FlushDeferredOpposing()
     {
         if (deferredOpposing.Count == 0) return;
-        if (Game == null || Game.State == State.COMPLETE) { deferredOpposing.Clear(); return; }
+        if (Game == null) { deferredOpposing.Clear(); return; }
+        if (Game.State == State.COMPLETE)
+        {
+            var finished = deferredOpposing.ToArray();
+            deferredOpposing.Clear();
+            foreach (var entry in finished) RetireOpposingChoiceActors(entry.Choices);
+            return;
+        }
         if (!OpposingChoiceReceived(deferredOpposing[0].Choices.Index)) return;
         // SendPowerHistory places a pending guessResult (the human's, answered in this same batch) into any packet: set it aside
         // while these releases send their own rows and retire packets, so it reaches the human's own answer history.
@@ -1420,47 +1497,41 @@ public sealed class NativeMatch
                     InsertGuessRow(result, entry.Guess.Value.Source, entry.Guess.Value.Target);
                     SendPowerHistory(result);
                 }
-                RetireChosenChoiceActors(entry.Choices, entry.Picks, entry.Proxies, new HashSet<int>());
+                RetireOpposingChoiceActors(entry.Choices);
             }
         }
         finally { guessResult = pending; }
     }
 
-    // After a history batch: retire a spent SETASIDE pick (Adapt, refresh token, proxy), then show a pending choice.
-    private void PublishOpposingChoice((PowerEntityChoices Choices, List<int> Picks, HashSet<int> Proxies) concealed)
+    // NPC offers are presentation actors. Their lifetime ends with the prompt even if the answer moves
+    // the real card into a zone that does not consume a choice actor (e.g. Adapt's GRAVEYARD).
+    private void RetireOpposingChoiceActors(PowerEntityChoices choices)
     {
-        if (concealed.Choices != null)
-            RetireChosenChoiceActors(concealed.Choices, concealed.Picks, concealed.Proxies, new HashSet<int>());
+        if (choices?.ChoiceType == ChoiceType.GENERAL) RetireChoiceActors(choices.Entities);
+    }
+
+    private void PublishOpposingChoice(PowerEntityChoices concealed)
+    {
+        RetireOpposingChoiceActors(concealed);
         if (opposingChoices != null || !OpposingChoicePending(out var choice)) return;
         var shown = PowerChoicesBuilder.EntityChoices(Game, choice);
+        shown.HideChosen = true;
         var proxies = new NativePowerHistory();
-        // Hidden identity only: no CARD_ID, definition, creator or link to an original.
-        void HiddenActor(int id)
+        int maxEngineId = Game.IdEntityDic.Values.Max(entity => entity.Id);
+        for (int i = 0; i < shown.Entities.Count; i++)
         {
-            var create = new PowerHistoryData { FullEntity = new PegasusGame.PowerHistoryEntity { Entity = id, Name = "",
+            int proxy = nextDeckChoiceId--;
+            if (proxy <= maxEngineId) throw new InvalidOperationException("Choice proxy IDs exhausted.");
+            opposingProxies.Add(proxy, shown.Entities[i]);
+            shown.Entities[i] = proxy;
+            // Hidden identity only: no CARD_ID, definition, creator or link to an original.
+            var create = new PowerHistoryData { FullEntity = new PegasusGame.PowerHistoryEntity { Entity = proxy, Name = "",
                 Tags = new List<NativeTag> {
-                    new NativeTag { Name = (int)GameTag.ENTITY_ID, Value = id },
+                    new NativeTag { Name = (int)GameTag.ENTITY_ID, Value = proxy },
                     new NativeTag { Name = (int)GameTag.CONTROLLER, Value = Game.Player2.PlayerId },
                     new NativeTag { Name = (int)GameTag.ZONE, Value = (int)EngineZone.SETASIDE },
                     new NativeTag { Name = (int)GameTag.ZONE_POSITION, Value = 0 } } } };
             proxies.List.Add(create); TrackVisibility(create);
-        }
-        for (int i = 0; i < shown.Entities.Count; i++)
-        {
-            int original = shown.Entities[i];
-            bool known = clientTransportCards.TryGetValue(original, out string clientName);
-            if (Game.IdEntityDic[original].Zone?.Type == EngineZone.SETASIDE && !(known && !string.IsNullOrEmpty(clientName)))
-            {
-                // GameState queues EntityChoices until every listed entity exists, and that queue also holds the human's
-                // later choices: never list an id the client destroyed (retired) or never received.
-                if (retiredChoiceActors.Remove(original) || !known) HiddenActor(original);
-                continue;
-            }
-            int proxy = nextDeckChoiceId--;
-            if (proxy <= Game.IdEntityDic.Values.Max(entity => entity.Id)) throw new InvalidOperationException("Choice proxy IDs exhausted.");
-            HiddenActor(proxy);
-            opposingProxies.Add(proxy, original);
-            shown.Entities[i] = proxy;
         }
         SendPowerHistory(proxies);
         opposingChoices = shown; opposingChoiceSource = choice; opposingChoiceOriginals = new List<int>(choice.Choices);
@@ -1539,6 +1610,14 @@ public sealed class NativeMatch
     internal int OpposingChoiceId => -1;
 #endif
 
+    internal Action DismissHandover;
+    internal void CancelHandover()
+    {
+        if (!handoverPending) return;
+        handoverPending = false;
+        DismissHandover?.Invoke();
+    }
+
     public void Concede()
     {
         if (Game == null)
@@ -1548,8 +1627,9 @@ public sealed class NativeMatch
         npcPresentation?.Queue(NpcReaction.Concession, publicEventIndex, delayMilliseconds: 0);
         npcPresentation?.Tick((NativeNpcIdle?.Invoke() ?? true) && (NativePresentationInputReady?.Invoke() ?? true), false);
         StopNpc();
+        CancelHandover();
         HumanConceded = true;
-        Process(ConcedeTask.Any(Game.Player1));
+        Process(ConcedeTask.Any(HumanSeat));
         SendHistory(Game.PowerHistory.Last);
     }
 
@@ -1740,7 +1820,11 @@ public sealed class NativeMatch
 
     // Whether native transport exposed a Temporary/Ghostly marker on this entity to the human client.
     internal bool IsVisibleTemporary(int entityId) =>
+#if ENGINE_SOURCE
         clientTransportTags.TryGetValue(entityId, out var tags)
+#else
+        visibleTransportTags.TryGetValue(entityId, out var tags)
+#endif
         && tags.TryGetValue((int)GameTag.GHOSTLY, out int ghostly) && ghostly != 0;
 
     // Read-only, for the deck tracker's header (NativeMatchTracker): the name of the deck the player chose.
@@ -1772,6 +1856,7 @@ public sealed class NativeMatch
     internal void TickTurnTimer(long now)
     {
         if (npcStopped && npcProfile != null) { HideNpcRope(); return; }
+        if (hotSeat) return; // two people at one client: no turn timer for either seat
         if (Game == null || Game.State == State.COMPLETE) { HideNpcRope(); return; }
         if (Game.Step != Step.MAIN_ACTION) return;
         bool npcTurn = Game.CurrentPlayer == Game.Player2;
@@ -1961,6 +2046,50 @@ public sealed class NativeMatch
     private static EngineCard ResolveHero(string id) => EngineCards.FromId(id)
         ?? throw new InvalidOperationException("Missing fixed hero " + id + ".");
 
+    // Hot-seat: ask the co-op mode to bring the next player to the screen, then swap seats and continue.
+    private void RequestHandover(Action next)
+    {
+        if (handoverPending) return;
+        int seat = 3 - localSeat;
+        Action proceed = () => {
+            if (!handoverPending) return;
+            handoverPending = false;
+            if (Game == null || Game.State == State.COMPLETE) return;
+            SwapSeat();
+            next();
+        };
+        handoverPending = true;
+        humanChoices = null; humanOptions = null;
+        if (HandoverPrompt == null) proceed();
+        else HandoverPrompt(seat, proceed);
+    }
+
+    // Hand the client the other seat: the whole state goes out again as one GAME_RESET block, built as Rewind builds its restore
+    // (RewindRules) but only for the wire (the engine's own history is untouched), and the Rewind reset path re-projects it:
+    // every per-viewer cache is cleared, the hand that is now the opponent's is sent hidden, CreateGame gives the new seat
+    // account Lo 1 and team 1, and the reset is a game-state swap, so the client re-picks its friendly side.
+    private bool sendingSeatSwap;
+    private void SwapSeat()
+    {
+        localSeat = 3 - localSeat;
+        SeatSwaps++;
+        humanChoices = null; humanOptions = null;
+        BotTrace?.Invoke("hot-seat: client now controls Player" + localSeat + " (swap " + SeatSwaps + ", turn " + Game.Turn + ")");
+#if ENGINE_SOURCE
+        var entries = new List<IPowerHistoryEntry> { PowerHistoryBuilder.BlockStart(BlockType.GAME_RESET, Game.Id, "", -1, 0) };
+        var reset = PowerHistoryBuilder.ResetGame(Game);
+        reset.SourceIsRewind = false;
+        entries.Add(reset);
+        foreach (var entity in Game.IdEntityDic.Select(pair => pair.Value).OrderBy(entity => entity.Id))
+            entries.Add(PowerHistoryBuilder.FullEntity(entity, reset: true));
+        entries.Add(PowerHistoryBuilder.BlockEnd());
+        sendingSeatSwap = true;
+        try { SendHistory(entries); }
+        finally { sendingSeatSwap = false; }
+#endif
+        SeatSwapped?.Invoke();
+    }
+
     private void RequireHumanInput()
     {
 #if ENGINE_SOURCE
@@ -1971,7 +2100,9 @@ public sealed class NativeMatch
             throw new InvalidOperationException("Match has not started.");
         if (Game.State == State.COMPLETE)
             throw new InvalidOperationException("Match is complete.");
-        if (Game.CurrentPlayer != Game.Player1 && Game.Player1.Choice == null)
+        if (handoverPending)
+            throw new InvalidOperationException("Waiting for the next player.");
+        if (Game.CurrentPlayer != HumanSeat && HumanSeat.Choice == null)
             throw new InvalidOperationException("Waiting for bot.");
     }
 
@@ -2070,8 +2201,8 @@ public sealed class NativeMatch
                 Board = new HashSet<int>(enemyBoardMinions), Defeated = new HashSet<int>(defeatedEnemyMinions),
                 Controllers = new Dictionary<int, int>(rewardControllers), MinimumHealth = minimumHealth,
                 Source = rewindSource.Id, Card = rewindSource.Card.Id,
-                HumanPlay = task is PlayCardTask && task.Controller == Game.Player1 &&
-                    rewindSource.Zone == Game.Player1.HandZone && rewindSource.Card.Id != "GAME_005"
+                HumanPlay = task is PlayCardTask && task.Controller == HumanSeat &&
+                    rewindSource.Zone == HumanSeat.HandZone && rewindSource.Card.Id != "GAME_005"
             };
         }
 #endif
@@ -2084,7 +2215,7 @@ public sealed class NativeMatch
             matchRecorder.OnMulligan(task.Controller.PlayerId, mulliganTask.Choices.ToArray());
 #endif
         bool humanCardPlay = task is PlayCardTask &&
-            task.Controller == Game.Player1 && task.Source?.Zone?.Type == EngineZone.HAND;
+            task.Controller == HumanSeat && task.Source?.Zone?.Type == EngineZone.HAND;
         string playedCard = humanCardPlay ? task.Source.Card.Id : null;
 #if STANDARD_PROOF
         proofAction++;
@@ -2184,6 +2315,7 @@ public sealed class NativeMatch
         publicEventIndex++;
         matchRecorder.PostAction(Game, implicitKind);
         if (Game.State != State.COMPLETE) return;
+        CancelHandover();
         npcRunner?.Cancel();
         npcPresentation?.Cancel();
         if (resultRecorded) return;
@@ -2295,8 +2427,18 @@ public sealed class NativeMatch
         foreach (IPowerHistoryEntry entry in entries ?? Enumerable.Empty<IPowerHistoryEntry>())
         {
 #if ENGINE_SOURCE
-            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame)
+            if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame reset)
             {
+                if (!reset.SourceIsRewind)
+                {
+                    // Adventures settle their own rewards. Restart the native counters from the new board.
+                    playedCardIds.Clear();
+                    enemyBoardMinions.Clear();
+                    defeatedEnemyMinions.Clear();
+                    rewardControllers.Clear();
+                    minimumHealth = Math.Max(0, Game.Player1.Hero.Health);
+                    continue;
+                }
                 if (rewindRewards == null) throw new InvalidOperationException("Rewind reward checkpoint is missing.");
                 playedCardIds.Clear(); playedCardIds.UnionWith(rewindRewards.Played);
                 enemyBoardMinions.Clear(); enemyBoardMinions.UnionWith(rewindRewards.Board);
@@ -2393,10 +2535,10 @@ public sealed class NativeMatch
         if (options.PlayerTaskList.Any(task => task is ActivateOldGodTask && SourceId(task) == source))
         {
             if (target != 0 || position != 0 || sub != -1 ||
-                !Game.GetPendingDecisions().Any(d => d.Id == humanDecisionId && d.ControllerId == Game.Player1.Id))
+                !Game.GetPendingDecisions().Any(d => d.Id == humanDecisionId && d.ControllerId == HumanSeat.Id))
                 throw new ArgumentException("Old God activation parameters or decision are stale.");
             return options.PlayerTaskList.OfType<ActivateOldGodTask>().Single(task => task.Source.Id == source
-                && SabberStoneCore.Actions.OldGodRules.CanActivate(Game.Player1,(Minion)task.Source));
+                && SabberStoneCore.Actions.OldGodRules.CanActivate(HumanSeat,(Minion)task.Source));
         }
         if (options.PlayerTaskList.Any(task => task is ActivateLocationTask && SourceId(task) == source))
         {
@@ -2405,11 +2547,11 @@ public sealed class NativeMatch
                 throw new ArgumentException("Location activation has unexpected parameters.");
             if (!Game.GetPendingDecisions().Any(decision =>
                 decision.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options &&
-                decision.ControllerId == Game.Player1.Id && decision.Id == humanDecisionId))
+                decision.ControllerId == HumanSeat.Id && decision.Id == humanDecisionId))
                 throw new ArgumentException("Location activation decision is stale.");
             var activations = options.PlayerTaskList.OfType<ActivateLocationTask>().Where(task =>
                 task.Source.Id == source && (task.ActionTarget?.Id ?? 0) == target
-                && SabberStoneCore.Actions.LocationRules.CanActivate(Game.Player1, location, task.ActionTarget)).ToList();
+                && SabberStoneCore.Actions.LocationRules.CanActivate(HumanSeat, location, task.ActionTarget)).ToList();
             if (activations.Count != 1)
                 throw new ArgumentException("Location activation is not legal.");
             return activations[0];
@@ -2443,21 +2585,21 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
             var placementSource = matches[0].Source;
             bool eitherSide = SabberStoneCore.Actions.EitherSideRules.Supports(placementSource.Card);
-            var placementBoard = eitherSide ? SabberStoneCore.Actions.EitherSideRules.Destination(Game.Player1, wantedChooseOne).BoardZone : Game.Player1.BoardZone;
+            var placementBoard = eitherSide ? SabberStoneCore.Actions.EitherSideRules.Destination(HumanSeat, wantedChooseOne).BoardZone : HumanSeat.BoardZone;
             // The client takes the drop slot from the human's own board, also when the sub-option then picks the enemy side,
             // so it can lie past the end of a smaller enemy board (#194). Keep the slot when it fits, else the enemy board's end.
             // A slot past the human's own board too is no drop slot at all and stays refused below.
-            if (eitherSide && placementBoard != Game.Player1.BoardZone && wantedPosition > placementBoard.SlotCount
-                && wantedPosition <= Game.Player1.BoardZone.SlotCount)
+            if (eitherSide && placementBoard != HumanSeat.BoardZone && wantedPosition > placementBoard.SlotCount
+                && wantedPosition <= HumanSeat.BoardZone.SlotCount)
                 wantedPosition = placementBoard.SlotCount;
-            if (eitherSide && !SabberStoneCore.Actions.EitherSideRules.Valid(Game.Player1, placementSource, null, wantedPosition, wantedChooseOne))
+            if (eitherSide && !SabberStoneCore.Actions.EitherSideRules.Valid(HumanSeat, placementSource, null, wantedPosition, wantedChooseOne))
                 throw new ArgumentException("Selected board placement is no longer legal.");
-            bool locationPlacement = humanPlacementBoardHadLocations || Game.Player1.BoardZone.HasLocations || Game.Player2.BoardZone.HasLocations ||
+            bool locationPlacement = humanPlacementBoardHadLocations || HumanSeat.BoardZone.HasLocations || OtherSeat.BoardZone.HasLocations ||
                 matches.Any(task => task.Source is BoardObject || task.ActionTarget is BoardObject);
             if (locationPlacement && (wantedPosition > placementBoard.SlotCount ||
                 !Game.GetPendingDecisions().Any(decision =>
                     decision.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options &&
-                    decision.ControllerId == Game.Player1.Id && decision.Options.Any(task =>
+                    decision.ControllerId == HumanSeat.Id && decision.Options.Any(task =>
                         task.TaskType == PlayerTaskType.PLAY_CARD && task.EntityId == source &&
                         task.TargetId == target && task.BranchIndex == wantedChooseOne && task.ZonePosition == wantedPosition))))
                 throw new ArgumentException("Card placement is no longer legal.");
@@ -2505,12 +2647,18 @@ public sealed class NativeMatch
         for (int count = 0; count < MaxBotActions; count++)
         {
             // Bot thinking can run ahead of the client; only native readiness starts the human clock.
-            if (Game.CurrentPlayer != Game.Player1) RefreshTurnDeadline(MonotonicMilliseconds);
+            if (Game.CurrentPlayer != HumanSeat && !hotSeat) RefreshTurnDeadline(MonotonicMilliseconds);
             if (Game.State == State.COMPLETE)
                 return;
-            if (Game.Player1.Choice != null || (Game.CurrentPlayer == Game.Player1 && Game.Player2.Choice == null))
+            // Hot-seat: the other seat is never a bot. When it owes the next input, hand the client over to it.
+            if (hotSeat && HumanSeat.Choice == null && (OtherSeat.Choice != null || Game.CurrentPlayer == OtherSeat))
             {
-                if (Game.Player1.Choice != null)
+                RequestHandover(DriveUntilHumanInput);
+                return;
+            }
+            if (HumanSeat.Choice != null || (Game.CurrentPlayer == HumanSeat && OtherSeat.Choice == null))
+            {
+                if (HumanSeat.Choice != null)
                     SendHumanChoice();
                 else
                     SendHumanOptions();
@@ -3050,7 +3198,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (SabberStoneCore.Actions.AutonomousTurnRules.IsActive(Game)) { humanChoices = null; humanOptions = null; return; }
 #endif
-        PowerEntityChoices choices = PowerChoicesBuilder.EntityChoices(Game, Game.Player1.Choice);
+        PowerEntityChoices choices = PowerChoicesBuilder.EntityChoices(Game, HumanSeat.Choice);
         if (choices == null)
             throw new InvalidOperationException("Human choice was not available.");
         if (choices.ChoiceType == ChoiceType.MULLIGAN)
@@ -3060,7 +3208,7 @@ public sealed class NativeMatch
             choices.CountMax = choices.Entities.Count;
         }
 #if ENGINE_SOURCE
-        var decision = Game.GetPendingDecisions().Single(d => d.ControllerId == Game.Player1.Id);
+        var decision = Game.GetPendingDecisions().Single(d => d.ControllerId == HumanSeat.Id);
         humanDecisionId = decision.Id;
         humanDecisionController = decision.ControllerId;
 #endif
@@ -3073,7 +3221,7 @@ public sealed class NativeMatch
         // real deck cards into SETASIDE (legacy Tracking DS1_184 and its Classic VAN_ printing, Master's Call TRL_339)
         // leave the moved offers nameless too. Fresh Discover offers are published named and keep their own actors.
         bool handDelivery = choices.ChoiceType == ChoiceType.GENERAL
-            && Game.Player1.Choice.ChoiceAction == ChoiceAction.HAND;
+            && HumanSeat.Choice.ChoiceAction == ChoiceAction.HAND;
         bool NeedsOfferProxy(IPlayable offer) => offer.Zone?.Type == EngineZone.DECK
             || handDelivery && offer.Zone?.Type == EngineZone.SETASIDE && !revealedEntities.Contains(offer.Id);
 
@@ -3187,7 +3335,7 @@ public sealed class NativeMatch
                 { "offers", choices.Entities.Select(DiagnosticChoiceEntity).ToArray() }
             };
 #if ENGINE_SOURCE
-            row["engineDecisionId"] = (choices.PlayerId == HumanPlayerId ? Game.Player1 : Game.Player2).Choice?.DecisionId;
+            row["engineDecisionId"] = (choices.PlayerId == Game.Player1.PlayerId ? Game.Player1 : Game.Player2).Choice?.DecisionId;
 #endif
             string serialized = null;
             matchRecorder.Write(r => serialized = (r as PlaytestRecord)?.OnChoiceOpen(row));
@@ -3215,8 +3363,8 @@ public sealed class NativeMatch
     // Diagnostics recovery validates engine membership, independently of the client's missing choice packet.
     internal int[] ValidateRecoveryChoice(int id, int[] enginePicks)
     {
-        var choice = Game.Player1.Choice;
-        var decision = Game.GetPendingDecisions().SingleOrDefault(d => d.ControllerId == Game.Player1.Id);
+        var decision = Game.GetPendingDecisions().SingleOrDefault(d => d.ControllerId == humanDecisionController);
+        var choice = (humanDecisionController == Game.Player1.Id ? Game.Player1 : Game.Player2).Choice;
         if (humanChoices == null || humanChoices.Index != id || choice == null || decision?.Id != humanDecisionId
             || choice.SourceId != humanChoices.SourceId || choice.ChoiceType != humanChoices.ChoiceType)
             throw new InvalidOperationException("Engine choice stale or missing");
@@ -3422,7 +3570,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (Game.State != State.COMPLETE && (deferredOpposing.Count > 0 || !OpposingChoiceReceived(choices.Index)))
         {
-            deferredOpposing.Add((choices, picks.ToList(), new HashSet<int>(), null));
+            deferredOpposing.Add((choices, picks.ToList(), null));
             return;
         }
 #endif
@@ -3444,7 +3592,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (SabberStoneCore.Actions.AutonomousTurnRules.IsActive(Game)) { humanChoices = null; humanOptions = null; return; }
 #endif
-        List<PlayerTask> tasks = Game.Player1.Options();
+        List<PlayerTask> tasks = HumanSeat.Options();
 #if ENGINE_SOURCE
         tasks.RemoveAll(task => !NativeActionEnabled(task));
 #endif
@@ -3475,7 +3623,7 @@ public sealed class NativeMatch
         humanPlacementBoardHadLocations = Game.Player1.BoardZone.HasLocations || Game.Player2.BoardZone.HasLocations;
         if (tasks.Any(task => task is ActivateLocationTask || task is ActivateOldGodTask))
             humanDecisionId = Game.GetPendingDecisions().Single(decision =>
-                decision.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options && decision.ControllerId == Game.Player1.Id).Id;
+                decision.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options && decision.ControllerId == HumanSeat.Id).Id;
 #endif
         humanOptions = options;
         humanChoices = null;
@@ -3566,6 +3714,8 @@ public sealed class NativeMatch
 
     private void ObserveMatchEvents(List<IPowerHistoryEntry> entries)
     {
+        // A hot-seat swap re-sends the state for the other viewer: nothing happened in the game.
+        if (sendingSeatSwap) return;
         try
         {
             if (!EnsureEventLog()) return;
@@ -3595,9 +3745,10 @@ public sealed class NativeMatch
             return;
 #if ENGINE_SOURCE
         ObserveMatchEvents(entries);
+        // Deferred choice cleanup sends its own packet and clears the wire identity replay state.
+        var concealedOpposing = ConcealOpposingChoice();
         identityBatch = entries;
         identityPosition = -1;
-        var concealedOpposing = ConcealOpposingChoice();
         if (Game.State == State.COMPLETE) startOfGameClosed = true;
         // Register eligible originals before their initial hidden snapshots, without capturing future effects.
         if (!startOfGameClosed)
@@ -3979,11 +4130,11 @@ public sealed class NativeMatch
                 }
 #endif
                 // Engine resets Combo at the next own turn; retail clears it when this turn ends.
-                if (native.HasTagChange && native.TagChange.Entity == Game.Player1.Id
+                if (native.HasTagChange && native.TagChange.Entity == HumanSeat.Id
                     && native.TagChange.Tag == (int)GameTag.CURRENT_PLAYER && native.TagChange.Value == 0
-                    && Game.Player1.IsComboActive)
+                    && HumanSeat.IsComboActive)
                 {
-                    var comboReset = ToNativeHistory(PowerHistoryBuilder.TagChange(Game.Player1.Id, GameTag.COMBO_ACTIVE, 0));
+                    var comboReset = ToNativeHistory(PowerHistoryBuilder.TagChange(HumanSeat.Id, GameTag.COMBO_ACTIVE, 0));
                     packet.List.Add(comboReset);
                     TrackVisibility(comboReset);
                 }
@@ -4044,7 +4195,7 @@ public sealed class NativeMatch
     }
 
 #if STANDARD_PROOF
-    private static string[] NormalizeTradeEngineHistory(IEnumerable<IPowerHistoryEntry> entries,int source,int player)
+    private string[] NormalizeTradeEngineHistory(IEnumerable<IPowerHistoryEntry> entries,int source,int player)
     {
         var rows = new List<string>();
         foreach (var entry in entries)
@@ -4062,7 +4213,7 @@ public sealed class NativeMatch
         }
         return rows.ToArray();
     }
-    private static string[] NormalizeTradeNativeHistory(IEnumerable<PowerHistoryData> entries,int source,int player)
+    private string[] NormalizeTradeNativeHistory(IEnumerable<PowerHistoryData> entries,int source,int player)
     {
         var rows = new List<string>();
         foreach(var entry in entries)
@@ -4112,10 +4263,10 @@ public sealed class NativeMatch
 
     private void AppendDecisionHandTarget(NativePowerHistory packet)
     {
-        if (humanChoices == null || Game.State != State.RUNNING || Game.Player1.Choice == null)
+        if (humanChoices == null || Game.State != State.RUNNING || HumanSeat.Choice == null)
             ClearSubstitutedTargetSource(packet);
         // Endpoint-only decision marker, after all identity changes; emits no card name.
-        var choice = Game.Player1.Choice;
+        var choice = HumanSeat.Choice;
         int source = Game.State == State.RUNNING && Game.Resolution.HasSuspendedEffect &&
             choice?.ChoiceType == ChoiceType.TARGET &&
             choice.Choices.Any(id => Game.IdEntityDic[id].Zone?.Type == EngineZone.HAND)
@@ -4158,13 +4309,14 @@ public sealed class NativeMatch
     }
 #endif
 
-    // Owned premium of a deck copy or the starting hero; 0 leaves engine-authored values (e.g. Zola's Golden copy) intact.
+    // Owned premium of a deck copy, starting hero or starting power. Zero leaves engine-authored premium intact.
     private int EntityPremium(int id, string cardId)
     {
         if (PlainCards) return 0;
         int premium = SourcePremium(id);
         if (premium != 0) return premium;
-        return cosmeticHero != null && id == Game.Player1.Hero.Id && cardId == cosmeticBaseHero
+        if (cosmeticHeroPremium == 0 || cardId == null) return 0;
+        return (id, cardId) == cosmeticStartingPower || (id == Game.Player1.Hero.Id && cardId == cosmeticBaseHero)
             ? cosmeticHeroPremium : 0;
     }
 
@@ -4322,7 +4474,7 @@ public sealed class NativeMatch
             ? new KeyValuePair<GameTag, int>(stat.Key, value) : stat);
     }
 
-    private static int PrintedTagValue(IPlayable entity, GameTag tag)
+    private int PrintedTagValue(IPlayable entity, GameTag tag)
     {
         if (tag == GameTag.GHOSTLY) return Math.Max(entity[GameTag.GHOSTLY], entity[TemporaryCardTag]);
 #if ENGINE_SOURCE
@@ -4414,7 +4566,7 @@ public sealed class NativeMatch
     // Tag 2 of a card whose client builder resolves entities. Declared hosts send an entity id, or 0 when this viewer may not
     // name it. Every other such card (PayloadRules.MasksReference) still holds a dbfId or a stat in tag 2, which the client
     // would resolve to some unrelated entity and which would leak a hidden card's identity: sent as 0 by default.
-    private static int ProjectReference(SabberStoneCore.Model.Game game, EngineCard card, int value)
+    private int ProjectReference(SabberStoneCore.Model.Game game, EngineCard card, int value)
     {
         if (value == 0) return 0;
         if (SabberStoneCore.Actions.PayloadRules.MasksReference(card)) return 0;
@@ -4439,14 +4591,14 @@ public sealed class NativeMatch
             && IsHiddenFromHuman(value, null, resetEntities) ? 0 : value;
     }
 
-    private static bool ReferenceHiddenFromHuman(SabberStoneCore.Model.Game game, int id) =>
+    private bool ReferenceHiddenFromHuman(SabberStoneCore.Model.Game game, int id) =>
         !game.IdEntityDic.TryGetValue(id, out var target)
         || SabberStoneCore.Actions.PayloadRules.IsStored(target)
-            && !SabberStoneCore.Actions.PayloadRules.SharedWith(target, HumanPlayerId);
+            && !SabberStoneCore.Actions.PayloadRules.SharedWith(target, localSeat);
 
 #endif
 
-    private static IEnumerable<KeyValuePair<GameTag, int>> VisibleStats(IPlayable entity)
+    private IEnumerable<KeyValuePair<GameTag, int>> VisibleStats(IPlayable entity)
     {
         foreach (GameTag tag in PrintedDefinitionTags)
         {
@@ -4569,13 +4721,13 @@ public sealed class NativeMatch
             TrackVisibility(change);
         }
         // Public deaths are independent of whether any hidden threshold card exists.
-        int deaths = Game.HistoryFacts.Query.FriendlyDeathCount(Game.Player1.Id);
-        if (!visibleTransportTags.TryGetValue(Game.Player1.Id, out var playerTags))
-            visibleTransportTags[Game.Player1.Id] = playerTags = new Dictionary<int, int>();
+        int deaths = Game.HistoryFacts.Query.FriendlyDeathCount(HumanSeat.Id);
+        if (!visibleTransportTags.TryGetValue(HumanSeat.Id, out var playerTags))
+            visibleTransportTags[HumanSeat.Id] = playerTags = new Dictionary<int, int>();
         if (!playerTags.TryGetValue(412, out int before) || before != deaths)
         {
             var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
-                Entity = Game.Player1.Id, Tag = 412, Value = deaths } };
+                Entity = HumanSeat.Id, Tag = 412, Value = deaths } };
             packet.List.Insert(index++, change);
             TrackVisibility(change);
         }
@@ -4642,12 +4794,18 @@ public sealed class NativeMatch
         Game.Player1.PlayerId == controller ? SabberStoneCore.Actions.HeraldRules.Variant(Game.Player1)
         : Game.Player2.PlayerId == controller ? SabberStoneCore.Actions.HeraldRules.Variant(Game.Player2) : 0;
 
-    private static List<NativeTag> HeraldDefinitionTags(EngineCard card, int factor) => new List<NativeTag> {
-        new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
-        new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor } };
+    private static List<NativeTag> HeraldDefinitionTags(EngineCard card, int factor) =>
+        SabberStoneCore.Actions.HeraldRules.IsSoldier(card)
+            ? new List<NativeTag> {
+                new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
+                new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor },
+                new NativeTag { Name = (int)GameTag.COST, Value = card.Cost * factor } }
+            : new List<NativeTag> {
+                new NativeTag { Name = (int)GameTag.ATK, Value = card.ATK * factor },
+                new NativeTag { Name = (int)GameTag.HEALTH, Value = card.Health * factor } };
 
-    // Definition ATK/HEALTH the client holds for each shown tiered entity (the printed ones unless DefTags or ChangeDef said otherwise).
-    private readonly Dictionary<int, (int Atk, int Health)> heraldDefinitions = new Dictionary<int, (int Atk, int Health)>();
+    // Definition ATK/HEALTH/COST the client holds for each shown tiered entity (the printed ones unless DefTags or ChangeDef said otherwise).
+    private readonly Dictionary<int, (int Atk, int Health, int Cost)> heraldDefinitions = new Dictionary<int, (int Atk, int Health, int Cost)>();
 
     private void AppendHeraldDefinitions(NativePowerHistory packet)
     {
@@ -4664,21 +4822,24 @@ public sealed class NativeMatch
             var card = LookupCard(identity.Name);
             if (card == null || !SabberStoneCore.Actions.HeraldRules.IsTiered(card)) { heraldDefinitions.Remove(identity.Entity); continue; }
             heraldDefinitions[identity.Entity] = (identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.ATK)?.Value ?? card.ATK,
-                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.HEALTH)?.Value ?? card.Health);
+                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.HEALTH)?.Value ?? card.Health,
+                identity.DefTags.FirstOrDefault(tag => tag.Name == (int)GameTag.COST)?.Value ?? card.Cost);
         }
         foreach (int id in revealedEntities.OrderBy(value => value).ToArray())
         {
             if (!Game.IdEntityDic.TryGetValue(id, out var entity) || !SabberStoneCore.Actions.HeraldRules.IsTiered(entity.Card)
                 || !clientTransportCards.TryGetValue(id, out string shown) || shown != entity.Card.Id || IsHiddenFromHuman(id, null)) continue;
             int factor = HeraldDefinitionFactor(entity.Card, entity.NativeTags);
-            var wanted = (Atk: entity.Card.ATK * factor, Health: entity.Card.Health * factor);
-            var held = heraldDefinitions.TryGetValue(id, out var known) ? known : (Atk: entity.Card.ATK, Health: entity.Card.Health);
+            bool isSoldier = SabberStoneCore.Actions.HeraldRules.IsSoldier(entity.Card);
+            var wanted = (Atk: entity.Card.ATK * factor, Health: entity.Card.Health * factor, Cost: isSoldier ? entity.Card.Cost * factor : entity.Card.Cost);
+            var held = heraldDefinitions.TryGetValue(id, out var known) ? known : (Atk: entity.Card.ATK, Health: entity.Card.Health, Cost: entity.Card.Cost);
             if (held == wanted) continue;
             // After the stat changes that realized (or reset) the scaling, so the entity already holds the value the definition gets.
             int at = anchors.TryGetValue(id, out int anchor) ? anchor : 0, first = -1;
             for (int i = at; i < packet.List.Count && first < 0; i++)
                 if (packet.List[i].HasTagChange && packet.List[i].TagChange.Entity == id
-                    && (packet.List[i].TagChange.Tag == (int)GameTag.ATK || packet.List[i].TagChange.Tag == (int)GameTag.HEALTH)) first = i;
+                    && (packet.List[i].TagChange.Tag == (int)GameTag.ATK || packet.List[i].TagChange.Tag == (int)GameTag.HEALTH
+                        || packet.List[i].TagChange.Tag == (int)GameTag.COST)) first = i;
             if (first >= 0)
             {
                 at = first + 1;
@@ -4689,7 +4850,10 @@ public sealed class NativeMatch
                 at = packet.List.Count;
                 while (at > 0 && packet.List[at - 1].HasPowerEnd) at--;
             }
-            packet.List.InsertRange(at, new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health) }.Select(stat =>
+            var changes = isSoldier
+                ? new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health), (GameTag.COST, wanted.Cost) }
+                : new[] { (GameTag.ATK, wanted.Atk), (GameTag.HEALTH, wanted.Health) };
+            packet.List.InsertRange(at, changes.Select(stat =>
                 new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = id, Tag = (int)stat.Item1, Value = stat.Item2, ChangeDef = true } }));
             heraldDefinitions[id] = wanted;
@@ -4737,7 +4901,7 @@ public sealed class NativeMatch
 
     private int PoweredUpHighlight(IPlayable entity) =>
         Game.State == State.RUNNING
-        && Game.CurrentPlayer == Game.Player1 && entity.Controller == Game.Player1
+        && Game.CurrentPlayer == HumanSeat && entity.Controller == HumanSeat
         && entity.Zone?.Type == EngineZone.HAND
         && (HasFollowGrant(entity) || SabberStoneCore.Model.PoweredUp.IsMet(entity)) ? 1 : 0;
 #else
@@ -4754,10 +4918,10 @@ public sealed class NativeMatch
 
     private int PoweredUpHighlight(IPlayable entity) =>
         Game.State == State.RUNNING
-        && Game.CurrentPlayer == Game.Player1 && entity.Controller == Game.Player1
+        && Game.CurrentPlayer == HumanSeat && entity.Controller == HumanSeat
         && entity.Zone?.Type == EngineZone.HAND
         && ((entity.Card[(GameTag)1333] == 1
-            && (entity.ZonePosition == 0 || entity.ZonePosition == Game.Player1.HandZone.Count - 1))
+            && (entity.ZonePosition == 0 || entity.ZonePosition == HumanSeat.HandZone.Count - 1))
 #if MODERN_MECHANICS
             || (HasKindredHighlight(entity) && SabberStoneCore.Conditions.SelfCondition.Kindred.Eval(entity))
 #endif
@@ -4785,7 +4949,7 @@ public sealed class NativeMatch
     {
 #if ENGINE_SOURCE
         // Publish positives only for the human's cards; clears always go out (control may have moved).
-        if (value == 1 && (!Game.IdEntityDic.TryGetValue(id, out var entity) || entity.Controller != Game.Player1)) return;
+        if (value == 1 && (!Game.IdEntityDic.TryGetValue(id, out var entity) || entity.Controller != HumanSeat)) return;
 #endif
         var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
             Entity = id, Tag = (int)GameTag.POWERED_UP, Value = value } };
@@ -4832,9 +4996,8 @@ public sealed class NativeMatch
         // A bot Secret is never shown; judged by the card played, not a later transform of the entity.
         if (owner == BotPlayerId && DefinitionTag(played.Name, GameTag.SECRET, TagValue(played.Tags, GameTag.SECRET)) == 1)
         {
-            // Opponent PLAY always opens a big card; CanDuplicateEntity needs SECRET even for a nameless actor.
-            foreach (var tag in new[] { new KeyValuePair<GameTag, int>(GameTag.SECRET, 1),
-                new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL) })
+            // Opponent PLAY always opens a big card; publish the face-down presentation before it binds.
+            foreach (var tag in HiddenSecretPresentationTags(played))
             {
                 var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                     Entity = sourceId, Tag = (int)tag.Key, Value = tag.Value } };
@@ -5274,7 +5437,8 @@ public sealed class NativeMatch
         var retiring = new HashSet<int>(list.Where(t => t.HasTagChange && t.TagChange.Tag == (int)GameTag.ZONE
             && t.TagChange.Value == (int)EngineZone.REMOVEDFROMGAME).Select(t => t.TagChange.Entity));
         var inserted = new List<PowerHistoryData>();
-        var blocks = new Stack<int>();
+        var blocks = new Stack<PowerHistoryData>();
+        var barnesEffects = new HashSet<PowerHistoryData>(WireEntryComparer.Instance);
         bool reset = false;
         for (int index = 0; index < list.Count; index++)
         {
@@ -5288,7 +5452,7 @@ public sealed class NativeMatch
                 if (!segment.AfterAnchor) index++;
             }
             // Inside a rewind reset only the plugin's own tag/SHOW entries can move a Card the client already has.
-            if ((!reset || data.HasTagChange) && PublicIdentityNeed(list, index, blocks.Count > 0 ? blocks.Peek() : 0) is (int id, int zone, int controller, bool own))
+            if ((!reset || data.HasTagChange) && PublicIdentityNeed(list, index, blocks.Count > 0 ? blocks.Peek().PowerStart.Source : 0) is (int id, int zone, int controller, bool own))
             {
                 // A when-drawn card is named right after it leaves the hidden hand (SETASIDE), still before any public
                 // move: its identity then never sits in the bot's hand on the wire.
@@ -5316,7 +5480,19 @@ public sealed class NativeMatch
             if (list[index].HasPowerStart && (int)list[index].PowerStart.Type == (int)BlockType.GAME_RESET) ForgetRemoved();
             if (!receivedFulls.Contains(list[index])) ApplyWire(list[index], reset);
             if (!reset && list[index].HasPowerStart) MarkTriggerVisual(list, index);
-            if (list[index].HasPowerStart) blocks.Push(list[index].PowerStart.Source);
+            if (list[index].HasPowerStart)
+            {
+                var start = list[index].PowerStart;
+                // Barnes has one custom spawn effect. A repeated Battlecry still creates a fresh body,
+                // but must use the ordinary spawn after the custom effect ran for the first copy.
+                // Index 1 is unassigned. The native POWER lookup treats -1 as slot 0.
+                if (!reset && start.Type == HistoryBlock.Type.POWER && start.EffectIndex == 0
+                    && blocks.Count > 0 && blocks.Peek().PowerStart is { Type: HistoryBlock.Type.PLAY } play && play.Source == start.Source
+                    && wireEntities.TryGetValue(start.Source, out var source) && source.Card == "KAR_114"
+                    && !barnesEffects.Add(blocks.Peek()))
+                    start.EffectIndex = 1;
+                blocks.Push(list[index]);
+            }
             if (list[index].HasPowerEnd && blocks.Count > 0) blocks.Pop();
             if (reset && list[index].HasPowerEnd)
             {
@@ -5791,16 +5967,18 @@ public sealed class NativeMatch
 
     private int AppendRewindReset(NativePowerHistory packet, List<IPowerHistoryEntry> entries, int start)
     {
-        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset) || !reset.SourceIsRewind)
-            throw new InvalidOperationException("GAME_RESET requires a Rewind reset payload.");
+        if (start + 1 >= entries.Count || !(entries[start + 1] is SabberStoneCore.Kettle.PowerHistoryResetGame reset))
+            throw new InvalidOperationException("GAME_RESET requires a reset payload.");
         int end = entries.FindIndex(start + 2, entry => entry is PowerHistoryBlockEnd);
         if (end < 0 || entries.Skip(start + 2).Take(end - start - 2).Any(entry => !(entry is PowerHistoryFullEntity)))
-            throw new InvalidOperationException("Rewind reset must be one complete snapshot block.");
+            throw new InvalidOperationException("A game reset must be one complete snapshot block.");
         var fulls = entries.Skip(start + 2).Take(end - start - 2).Cast<PowerHistoryFullEntity>().ToArray();
         int max = fulls.Max(full => full.Entity.Id);
         var previous = clientTransportTags.ToDictionary(pair => pair.Key, pair => new Dictionary<int, int>(pair.Value));
         var cards = new Dictionary<int, string>(clientTransportCards);
-        if (rewindAnonymousEntities == null)
+        if (!reset.SourceIsRewind)
+            rewindAnonymousEntities = new HashSet<int>();
+        else if (rewindAnonymousEntities == null)
             rewindAnonymousEntities = new HashSet<int>(cards.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key));
         // An opposing card the client holds burned stays in GRAVEYARD for good. When the restored state needs it elsewhere (burned
         // during the discarded attempt), its engine ID gets a fresh anonymous actor, as a Godfrey return does.
@@ -5825,15 +6003,23 @@ public sealed class NativeMatch
         decisionHandTargetSource = 0;
         substitutedTargetSource = 0;
         leylineTextEntities.Clear();
-        foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
         premiumBlocks.Clear();
-        // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
-        if (rewindDerivedPremiums != null)
+        if (reset.SourceIsRewind)
         {
-            derivedPremiums.Clear();
-            foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
+            // Derived premium is restored to the checkpoint's (transforms and creations after it are undone).
+            if (rewindDerivedPremiums != null)
+            {
+                derivedPremiums.Clear();
+                foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
+            }
+            foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
         }
-        foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
+        else
+        {
+            temporaryHandOrigins.Clear();
+            derivedPremiums.Clear();
+        }
         humanChoices = null; humanOptions = null; humanDecisionId = 0; humanDecisionController = 0;
         humanPlacementBoardHadLocations = false;
         // Replay completions are already recorded against the new graph; retain only those after this reset.
@@ -5848,10 +6034,10 @@ public sealed class NativeMatch
         foreach (var full in fulls.Where(full => !string.IsNullOrEmpty(full.Entity.Name)))
             engineIdentityHistory[full.Entity.Id] = full.Entity;
         effectPlayScopes.Clear(); scopedRevealSource = 0;
-        if (rewindPrivacy != null)
+        if (reset.SourceIsRewind && rewindPrivacy != null)
             foreach (var pair in rewindPrivacy.Where(pair => pair.Key <= max))
                 privacyTargets[pair.Key] = new HashSet<int>(pair.Value.Where(id => id <= max));
-        if (rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
+        if (reset.SourceIsRewind && rewindChoiceOffers != null) privateChoiceOffers.UnionWith(rewindChoiceOffers.Where(id => id <= max));
         var resetEntities = fulls.ToDictionary(full => full.Entity.Id, full => full.Entity);
         foreach (var entity in new[] { reset.CreateGame.Game }.Concat(reset.CreateGame.Players.Select(player => player.PowerEntity)))
             resetEntities.Add(entity.Id, new EngineHistoryEntity { Id = entity.Id, Tags = entity.Tags });
@@ -5886,6 +6072,12 @@ public sealed class NativeMatch
                     }
         packet.List.Add(ToNativeHistory(entries[start]));
         var resetPacket = ToNativeHistory(reset);
+        // A scenario reset rebuilds an already dealt turn. The mission client releases its turn-start
+        // input block on NEXT_STEP MAIN_START -> MAIN_ACTION, even when the new snapshot is already playable.
+        var resetGameEntity = resetPacket.ResetGame.CreateGame.GameEntity;
+        var nextStep = resetGameEntity.Tags.FirstOrDefault(tag => tag.Name == (int)GameTag.NEXT_STEP);
+        bool resumeScenarioTurn = !reset.SourceIsRewind && nextStep?.Value == (int)Step.MAIN_ACTION;
+        if (resumeScenarioTurn) nextStep.Value = (int)Step.MAIN_START;
         packet.List.Add(resetPacket); TrackVisibility(resetPacket);
         var restored = new Dictionary<int, Dictionary<int, int>>();
         restored[resetPacket.ResetGame.CreateGame.GameEntity.Id] = resetPacket.ResetGame.CreateGame.GameEntity.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5896,7 +6088,7 @@ public sealed class NativeMatch
         {
             var entity = new EngineHistoryEntity { Id = full.Entity.Id, Name = full.Entity.Name,
                 Tags = new Dictionary<GameTag, int>(full.Entity.Tags) };
-            if (rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
+            if (reset.SourceIsRewind && rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
             var native = ToNativeHistoryEntity(entity, resetEntities: resetEntities);
             snapshots.Add(native);
             restored[native.Entity] = native.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
@@ -5936,7 +6128,15 @@ public sealed class NativeMatch
                 packet.List.Add(update); TrackVisibility(update);
             }
         packet.List.Add(ToNativeHistory(entries[end]));
-        if (rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
+        if (resumeScenarioTurn)
+        {
+            var ready = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                Entity = resetGameEntity.Id, Tag = (int)GameTag.NEXT_STEP, Value = (int)Step.MAIN_ACTION
+            } };
+            packet.List.Add(ready);
+            TrackVisibility(ready);
+        }
+        if (reset.SourceIsRewind && rewindHighlights != null) poweredUpHighlights.UnionWith(rewindHighlights.Where(revealedEntities.Contains));
         // All caches were rebuilt from the restored registry; candidate IDs above max are gone.
         if (clientTransportTags.Keys.Any(id => id > max)) throw new InvalidOperationException("Rewind cache cutoff failed.");
         hasRewound = true;
@@ -6254,7 +6454,10 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (entry is SabberStoneCore.Kettle.PowerHistoryResetGame resetGame)
             return new PowerHistoryData { ResetGame = new PegasusGame.PowerHistoryResetGame {
-                CreateGame = ToNativeCreateGame(resetGame.CreateGame, true), SourceIsRewind = resetGame.SourceIsRewind
+                CreateGame = ToNativeCreateGame(resetGame.CreateGame, true), SourceIsRewind = resetGame.SourceIsRewind,
+                // A hot-seat swap (SwapSeat): GameState.OnResetGame keeps the client's friendly TEAM number on a game-state swap,
+                // and the seat now played carries team 1 (ToNativeCreateGame).
+                SourceIsGamestateSwap = sendingSeatSwap
             } };
 #endif
         if (entry is SabberStoneCore.Kettle.PowerHistoryCreateGame create)
@@ -6444,6 +6647,7 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         if (entry is SabberStoneCore.Kettle.PowerHistorySubSpellStart subSpell)
         {
+            string prefab = subSpell is PowerHistoryCthunRitual ? CthunRitualPrefab?.Invoke() : subSpell.SpellPrefabGuid;
             bool Known(int id) => revealedEntities.Contains(id) && !IsHiddenFromHuman(id, null);
             bool publicOrigin = visualBlockSources.Count > 0 && Known(visualBlockSources.Peek());
             bool visible = (subSpell.Source == 0 ? publicOrigin : Known(subSpell.Source)) && subSpell.Targets.All(Known);
@@ -6462,12 +6666,20 @@ public sealed class NativeMatch
             if (subSpell.Targets.Count == 0 && subSpell.SpellPrefabGuid != SabberStoneCore.Kettle.PowerHistory.GeneratedShufflePrefab)
                 visible &= publicOrigin;
             if (presentingStartOfGame != 0 && subSpell.Source == presentingStartOfGame && subSpell.Targets.Count == 0) visible = true;
+            // Precise Shot's substitute missile can stall on the Monster Hunt board. Its damage and
+            // death tasks remain in the enclosing POWER block when the visual boundaries are omitted.
+            if (visible && ActiveEncounter?.MissionId == 2706 && publicOrigin
+                && Game.IdEntityDic.TryGetValue(visualBlockSources.Peek(), out var origin) && origin.Card.Id == "TIME_600"
+                && subSpell.SpellPrefabGuid == "ReuseFX_Generic_Missile_Arrow_Super_Simultaneous:bbd7f9a5ebabd8e45b0a22cb4446f1d9")
+                visible = false;
             // SpawnToDeckSpell accepts anonymous DECK FULLs: INVALID definitions select Card_Hidden.
             // Keep the scope for both viewers; snapshot projection still owns identity privacy.
+            if (subSpell is PowerHistoryCthunRitual)
+                visible &= !string.IsNullOrEmpty(prefab);
             visibleSubSpells.Push(visible);
             if (!visible) return null;
             var row = new PowerHistoryData { SubSpellStart = new PegasusGame.PowerHistorySubSpellStart {
-                SpellPrefabGuid = subSpell.SpellPrefabGuid, SourceEntityId = subSpell.Source,
+                SpellPrefabGuid = prefab, SourceEntityId = subSpell.Source,
                 TargetEntityIds = new List<int>(subSpell.Targets)
             } };
             if (returnOwner != 0 && returnOwner != HumanPlayerId) privateReturnOwners[row] = returnOwner;
@@ -6567,14 +6779,23 @@ public sealed class NativeMatch
                     // The opposing corner spell (TOP_RIGHT) reads the opponent's variant, like the friendly one reads ours.
                     entity.Tags.Add(new NativeTag { Name = 4037, Value = opponentPetVariant });
                 }
+                // Hot-seat: the client's local player is the one on account Lo 1 (Player.UpdateLocal), and a game-state-swap reset
+                // keeps the old friendly team number (GameState.OnResetGame), so the seat played now is always team 1.
+                if (hotSeat)
+                {
+                    entity.Tags.RemoveAll(tag => tag.Name == (int)GameTag.TEAM_ID);
+                    entity.Tags.Add(new NativeTag { Name = (int)GameTag.TEAM_ID, Value = player.PlayerId == HumanPlayerId ? 1 : 2 });
+                }
                 return new NativePlayer
                 {
                     Id = player.PlayerId,
                     // A mission's game entity (e.g. Dungeon Run's per-boss entity) finds its AI opponent as the player with an empty
                     // game account (GenericDungeonMissionEntity.GetOpposingHeroCardID), as retail AI opponents have.
                     GameAccountId = new NativeBnetId { Hi = 0,
-                        Lo = player.PlayerId == BotPlayerId && activeEncounter != null && activeEncounter.IsMission ? 0UL : (ulong)(index + 1) },
-                    CardBack = player.PlayerId == HumanPlayerId && cosmeticCardBack.HasValue ? cosmeticCardBack.Value
+                        Lo = hotSeat ? (player.PlayerId == HumanPlayerId ? 1UL : 2UL)
+                            : player.PlayerId == BotPlayerId && activeEncounter != null && activeEncounter.IsMission ? 0UL : (ulong)(index + 1) },
+                    // Hot-seat: the player's card back stays on seat 1's deck (the seat played changes every turn).
+                    CardBack = player.PlayerId == (hotSeat ? 1 : HumanPlayerId) && cosmeticCardBack.HasValue ? cosmeticCardBack.Value
                         : player.PlayerId == BotPlayerId && activeEncounter != null && activeEncounter.NpcCardBack > 0 ? activeEncounter.NpcCardBack
                         : npcPresentation?.CardBack(player.PlayerId, player.CardBack) ?? player.CardBack,
                     Entity = entity
@@ -6799,7 +7020,7 @@ public sealed class NativeMatch
             {
                 list.Insert(runs[run].To + 1, new PowerHistoryData { PowerEnd = new PowerHistoryEnd() });
                 list.Insert(runs[run].From, new PowerHistoryData { PowerStart = new PowerHistoryStart {
-                    Type = HistoryBlock.Type.TRIGGER, Source = Game.Player1.Id, EffectIndex = -1, SubOption = -1 } });
+                    Type = HistoryBlock.Type.TRIGGER, Source = HumanSeat.Id, EffectIndex = -1, SubOption = -1 } });
             }
         }
     }
@@ -7413,6 +7634,11 @@ public sealed class NativeMatch
 
     private string PresentedHero(int id, string cardId)
     {
+        // An encounter's own hero skins (the co-op brawl's Morgl), only while the hero in play is still that seat's hero.
+        if (activeEncounter?.PlayerHeroSkin != null && id == Game.Player1.Hero.Id && cardId == activeEncounter.PlayerHero)
+            return activeEncounter.PlayerHeroSkin;
+        if (activeEncounter?.NpcHeroSkin != null && id == Game.Player2.Hero.Id && cardId == activeEncounter.NpcHero)
+            return activeEncounter.NpcHeroSkin;
         if (id == Game.Player1.Hero.Id && cardId == (cosmeticBaseHero ?? playerDeck?.Hero ?? playerHero?.Id))
             return DebugScenario?.HumanSkin ?? cosmeticHero ?? cardId;
         if (id == Game.Player2.Hero.Id && cardId == (DebugScenario?.NpcSkin != null ? HeroSkinData.All[DebugScenario.NpcSkin].BaseHero : opponentDeck?.Hero))
@@ -7534,8 +7760,14 @@ public sealed class NativeMatch
         if (entity.Tags != null && entity.Tags.ContainsKey(GameTag.ENTITY_ID))
             outboundTags = entity.Tags.Select(pair => pair.Key == GameTag.ENTITY_ID
                 ? new KeyValuePair<GameTag, int>(pair.Key, entity.Id) : pair);
-        var tags = ToNativeTags(hidden && outboundTags != null
-            ? outboundTags.Where(pair => IsPublicHiddenTag(pair.Key)) : outboundTags);
+        if (hidden && outboundTags != null)
+        {
+            outboundTags = outboundTags.Where(pair => IsPublicHiddenTag(pair.Key));
+            // Reset snapshots omit printed tags. Restore the face-down presentation from the checkpoint card.
+            if (TagValue(privacyTags, GameTag.SECRET) == 1 && TagValue(privacyTags, GameTag.ZONE) == (int)EngineZone.SECRET)
+                outboundTags = outboundTags.Concat(HiddenSecretPresentationTags(entity));
+        }
+        var tags = ToNativeTags(outboundTags);
 #if ENGINE_SOURCE
         if (retiredChooseOneActors.Contains(entity.Id))
             foreach (var tag in tags.Where(tag => tag.Name == (int)GameTag.PARENT_CARD)) tag.Value = 0;
@@ -7706,7 +7938,7 @@ public sealed class NativeMatch
             tags.RemoveAll(tag => tag.Name == (int)GameTag.HEALTH);
             tags.Add(new NativeTag { Name = (int)GameTag.HEALTH, Value = durability });
         }
-        // Premium is presentation owned by the original deck entity ID (and the player's starting hero).
+        // Premium is presentation owned by the original deck entity ID, starting hero or starting power.
         int premium = hidden || string.IsNullOrEmpty(name) ? 0 : EntityPremium(entity.Id, entity.Name);
         // Native renders Diamond/Signature only with the matching quality flag; the other flag is cleared.
         if (premium != 0)
@@ -7719,6 +7951,13 @@ public sealed class NativeMatch
         if (PlainCards)
             for (int at = 0; at < tags.Count; at++)
                 if (IsPremiumTag(tags[at].Name) && tags[at].Value != 0) tags[at] = new NativeTag { Name = tags[at].Name, Value = 0 };
+#if ENGINE_SOURCE
+        bool handGuessOffer = !hidden && completeSnapshot && raceDefinition != null && name.Length > 0
+            && TagValue(entity.Tags, GameTag.ZONE) == (int)EngineZone.SETASIDE
+            && TagValue(entity.Tags, SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag) != 0
+            && Game.IdEntityDic.TryGetValue(TagValue(entity.Tags, GameTag.CREATOR), out var choiceSource)
+            && choiceSource.Card.Id == "TIME_041";
+#endif
         return new PegasusGame.PowerHistoryEntity
         {
             Entity = entity.Id,
@@ -7732,6 +7971,10 @@ public sealed class NativeMatch
                 ? new[] { GameTag.ATK, GameTag.HEALTH, GameTag.COST }.Select(tag => new NativeTag { Name = (int)tag,
                     Value = tags.FirstOrDefault(shown => shown.Name == (int)tag)?.Value ?? 0 }).ToList()
 #if ENGINE_SOURCE
+                // A guess shows the printed cost of each printing. The client may have a different
+                // baseline for legacy cards, which would otherwise color an unmodified offer red or green.
+                : handGuessOffer
+                ? new List<NativeTag> { new NativeTag { Name = (int)GameTag.COST, Value = raceDefinition.Cost } }
                 // #381: Pyros keeps SoloStone's 6/10 forms while the client database uses 4/8.
                 // Send the printed baseline independently of the entity's effective cost.
                 : !hidden && name is "UNG_027t2" or "UNG_027t4" && raceDefinition != null
@@ -7850,7 +8093,7 @@ public sealed class NativeMatch
 
     private void AppendPrivateAttachments(NativePowerHistory packet, int publicTarget = 0)
     {
-        foreach (int id in Game.Player1.Choice?.Choices ?? new List<int>())
+        foreach (int id in HumanSeat.Choice?.Choices ?? new List<int>())
         {
             var offer = Game.IdEntityDic[id];
             if (offer.Zone?.Type != EngineZone.SETASIDE || offer[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == 0
@@ -7990,7 +8233,7 @@ public sealed class NativeMatch
             : Game.IdEntityDic.TryGetValue(id, out var offered) ? offered[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] : 0;
         if (privateOffer == BotPlayerId && zone == EngineZone.SETASIDE) return true;
         if (privateOffer == HumanPlayerId && (zone == EngineZone.SETASIDE || zone == EngineZone.INVALID))
-            for (var next = Game.Player1.Choice?.NextChoice; next != null; next = next.NextChoice)
+            for (var next = HumanSeat.Choice?.NextChoice; next != null; next = next.NextChoice)
                 if (next.Choices.Contains(id)) return true;
         int privateHandOwner = resetEntities != null ? TagValue(tags, SabberStoneCore.Actions.ShatterRules.PrivateHandOwner)
             : Game.IdEntityDic.TryGetValue(id, out var shatter) ? shatter[SabberStoneCore.Actions.ShatterRules.PrivateHandOwner] : 0;
@@ -8112,6 +8355,17 @@ public sealed class NativeMatch
                tag == GameTag.ZONE || tag == GameTag.ZONE_POSITION;
     }
 
+    private static IEnumerable<KeyValuePair<GameTag, int>> HiddenSecretPresentationTags(EngineHistoryEntity secret)
+    {
+        yield return new KeyValuePair<GameTag, int>(GameTag.SECRET, 1);
+        yield return new KeyValuePair<GameTag, int>(GameTag.CARDTYPE, (int)CardType.SPELL);
+        // The client picks the face-down artwork from CLASS while the card ID is concealed.
+        int secretClass = secret.Tags != null && secret.Tags.TryGetValue(GameTag.CLASS, out int capturedClass)
+            ? capturedClass : DefinitionTag(secret.Name, GameTag.CLASS, (int)CardClass.INVALID);
+        if (secretClass != (int)CardClass.INVALID)
+            yield return new KeyValuePair<GameTag, int>(GameTag.CLASS, secretClass);
+    }
+
     private static int DefinitionTag(string cardId, GameTag tag, int fallback)
     {
         if (string.IsNullOrEmpty(cardId)) return fallback;
@@ -8163,15 +8417,16 @@ public sealed class NativeMatch
 #if ENGINE_SOURCE
         return SabberStoneCore.Actions.CompanionRules.IsInternalTag(tag) || SabberStoneCore.Actions.NativeTailRules.IsInternalTag(tag) || SabberStoneCore.Actions.ObjectiveRules.IsInternalTag(tag) || SabberStoneCore.Actions.DeathContextRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag) || SabberStoneCore.Actions.CombatRules.IsInternalTag(tag) || SabberStoneCore.Actions.BasicHeroPowerRules.IsInternalTag(tag) || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) || SabberStoneCore.Actions.CostRules.IsInternalTag(tag) || SabberStoneCore.Actions.Generic.IsDecisionInternalTag(tag) || SabberStoneCore.Actions.LeylineRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.StatGainRules.IsInternalTag(tag) || SabberStoneCore.Actions.SwapRules.IsInternalTag(tag)
-            || tag == SabberStoneCore.Actions.ColossalRules.RealizedFactor
+            || tag == SabberStoneCore.Actions.ColossalRules.RealizedFactor || SabberStoneCore.Actions.HeraldRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.DormantRules.IsPrivateTag(tag) || SabberStoneCore.Actions.TemporaryRules.IsPrivateTag(tag)
-            || SabberStoneCore.Actions.PlayLockRules.IsPrivateTag(tag) || SabberStoneCore.Actions.BossRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.PlayLockRules.IsPrivateTag(tag) || SabberStoneCore.Actions.BossRules.IsInternalTag(tag) || SabberStoneCore.Actions.CoopRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.PayloadRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AuraSpellRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.HealingRules.IsInternalTag(tag) || SabberStoneCore.Actions.ShatterRules.IsInternalTag(tag) || SabberStoneCore.Actions.HandProgressRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.CardClassRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AutonomousTurnRules.IsInternalTag(tag)
-            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag);
+            || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || tag == SabberStoneCore.Actions.CannonRules.FiresThisGame;
 #else
         return false;
 #endif

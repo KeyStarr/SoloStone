@@ -87,7 +87,18 @@ public sealed class OfflineProbe : BaseUnityPlugin
     private static void ConfigureLoanerGroupPath(string root) { }
 #else
     private static void ConfigureLoanerGroupPath(string root) =>
-        NativeUIProjection.TestLoanerGroupPath = root + @"\client\reports\test-loaner-group.txt";
+        NativeUIProjection.TestLoanerGroupPath = Path.Combine(root, "client", "reports", "test-loaner-group.txt");
+#endif
+
+#if SOLOSTONE_INSTALLER
+    private static void ReportStage(OfflineLaunchContext launch, string stage)
+    {
+        try {
+            string path = SoloStone.Safety.Child(launch.Reports, SoloStone.StartupStage.FileName);
+            ProfileStartupStatus.WriteLaunchMarker(path, launch.RunId + "\n" + stage);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+    }
 #endif
 
     private void InitializeProbe()
@@ -95,11 +106,13 @@ public sealed class OfflineProbe : BaseUnityPlugin
 #if !STANDARD_PROOF
         SaveHold.Engage();
 #endif
-        string identity = WindowsIdentity.GetCurrent().Name;
-        string executable = CurrentExecutablePath();
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string identity = MacHost.IsMacOS ? Environment.UserName : WindowsIdentity.GetCurrent().Name;
+        string executable = MacHost.IsMacOS ? Process.GetCurrentProcess().MainModule.FileName : CurrentExecutablePath();
+        string localData = MacHost.IsMacOS
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string[] args = Environment.GetCommandLineArgs();
-        bool wine = RunningUnderWine();
+        bool wine = !MacHost.IsMacOS && RunningUnderWine();
         int lane = OfflineGuard.LaunchLane(args);
         bool installed = false, installerBuild = false;
 #if SOLOSTONE_INSTALLER
@@ -107,6 +120,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         installed = InstallerRuntime.Resolve(executable, localData, args, false, wine) != null;
 #endif
         bool deck = OfflineGuard.DeckLaunch(args, wine);
+        bool mac = OfflineGuard.MacLaunch(args);
         // OfflineGuard.Judge decides and explains. Elevation, not group membership, for a public build (see TokenElevation); the checks run lazily and
         // never on a Deck launch, as before.
 #if SOLOSTONE_RELEASE
@@ -114,9 +128,11 @@ public sealed class OfflineProbe : BaseUnityPlugin
         Func<bool> labIsolated = () => false, inAdminGroup = () => false;
 #else
         const bool releaseBuild = false;
-        Func<bool> labIsolated = () => deck ? OfflineGuard.IsDeckIsolated(executable, localData, lane)
+        Func<bool> labIsolated = () => mac ? OfflineGuard.IsMacIsolated(executable, localData, args, lane)
+            : deck ? OfflineGuard.IsDeckIsolated(executable, localData, lane)
             : OfflineGuard.IsIsolated(identity, Environment.MachineName, executable, localData, lane);
-        Func<bool> inAdminGroup = () => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+        Func<bool> inAdminGroup = MacHost.IsMacOS ? (Func<bool>)(() => false)
+            : () => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
 #endif
         OfflineGuard.GuardVerdict verdict = OfflineGuard.Judge(releaseBuild, deck, installed, labIsolated, TokenElevation.IsElevated, inAdminGroup);
         if (verdict.Rejected)
@@ -147,6 +163,9 @@ public sealed class OfflineProbe : BaseUnityPlugin
         StartupTiming.Mark("isolation-guard");
         Root = launch.Root;
         Reports = launch.Reports;
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Client);
+#endif
 #if !STANDARD_PROOF
         // V1, on any version, before the first hook. A client that lost a target stops here: no patch applied, no save touched.
         string bindingFailure = ClientChecks.CheckBindings(Reports, launch.RunId, Logger);
@@ -191,27 +210,46 @@ public sealed class OfflineProbe : BaseUnityPlugin
         Application.wantsToQuit += () => { TraceExit(); try { ClientBridge.ConfirmStartupOnQuit(); } catch (Exception) { } return true; };
         StartupTiming.Mark("login-guard-patches");
         Network.SetShouldBeConnectedToAurora(false);
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Network);
+#endif
         foreach (string address in new[] { "1.1.1.1", "192.168.1.1" })
         {
-            using (var socket = new TcpClient())
+            SocketError result = SocketError.TimedOut;
+            bool connected = false;
+            try {
+                using (var socket = new TcpClient()) {
+                    try {
+                        var attempt = socket.BeginConnect(address, 443, null, null);
+                        if (attempt.AsyncWaitHandle.WaitOne(1500)) {
+                            socket.EndConnect(attempt);
+                            result = SocketError.Success;
+                        }
+                    } catch (SocketException e) { result = e.SocketErrorCode; }
+                    connected = socket.Connected || result == SocketError.Success;
+                }
+            } catch (SocketException) {
+                Logger.LogFatal("NETWORK CANARY could not create a test socket.");
+                Application.Quit(41);
+                return;
+            }
+            // Wine's isolated network has no route. The Windows preview requires an explicit denial.
+            bool unexpected = wine && result != SocketError.NetworkUnreachable;
+#if SOLOSTONE_INSTALLER
+            if (InstallerRuntime.SandboxRoot != null && result != SocketError.AccessDenied) unexpected = true;
+#endif
+            if (connected || unexpected)
             {
-                var attempt = socket.BeginConnect(address, 443, null, null);
-                SocketError result = SocketError.TimedOut;
-                if (attempt.AsyncWaitHandle.WaitOne(1500))
-                {
-                    try { socket.EndConnect(attempt); result = SocketError.Success; } catch (SocketException e) { result = e.SocketErrorCode; }
-                }
-                // Under Wine (Linux) there is no firewall to block the copy: the launcher's network namespace has no route at all, and only that passes.
-                if (socket.Connected || (wine && result != SocketError.NetworkUnreachable))
-                {
-                    Logger.LogFatal("NETWORK CANARY " + (socket.Connected ? "CONNECTED " : "NOT UNREACHABLE (" + result + ") ") + address);
-                    Application.Quit(41);
-                    return;
-                }
+                Logger.LogFatal("NETWORK CANARY " + (connected ? "CONNECTED " : "UNEXPECTED RESULT (" + result + ") ") + address);
+                Application.Quit(41);
+                return;
             }
         }
         Logger.LogInfo("NETWORK_CANARIES_BLOCKED; login token fetching disabled");
         StartupTiming.Mark("network-canaries");
+#if SOLOSTONE_INSTALLER
+        ReportStage(launch, SoloStone.StartupStage.Cards);
+#endif
 #if ENGINE_SOURCE
         if (ClassicCompatibility.Enabled) {
             try { harmony.Patch(AccessTools.Method(typeof(CardDbfRecord), nameof(CardDbfRecord.StripUnusedLocales)),
@@ -253,23 +291,23 @@ public sealed class OfflineProbe : BaseUnityPlugin
     private void InitializeGameplay(Harmony harmony, OfflineLaunchContext launch, string[] args, string identity)
     {
         string runId = launch.RunId;
-        NativePlaytest.Root = Reports + @"\";
+        NativePlaytest.Root = Reports + Path.DirectorySeparatorChar;
         ConfigureLoanerGroupPath(Root);
         StartupTiming.Mark("card-catalogs");
 #if !SOLOSTONE_INSTALLER || SOLOSTONE_TEST_HOOKS
-        PlaytestQueue.KnobPath = Reports + @"\playtest-opponent";
+        PlaytestQueue.KnobPath = Path.Combine(Reports, "playtest-opponent");
 #endif
-        DebugScenario.Path = Reports + @"\debug-scenario";
+        DebugScenario.Path = Path.Combine(Reports, "debug-scenario");
         DebugScenario.RunId = launch.RunId;
         DebugScenario.ClearStale(DebugScenario.Path);   // a scenario file never survives into a new launch
         // Test lanes 1-3 only: lane 0 (the owner's client, test control is live after every deploy) and the Deck never arm the knob.
-        PetPacingKnob.ClearStale(Reports + @"\pet-xp-pacing");
+        PetPacingKnob.ClearStale(Path.Combine(Reports, "pet-xp-pacing"));
         // Any -hs-native-ui-host selector (deck) disables it too, whether or not the launch validated as a Deck launch.
         PetPacingKnob.Path = PetPacingKnob.PathFor(launch.LaneId, launch.Deck || Array.IndexOf(args, "-hs-native-ui-host") >= 0, Reports);
         PetPacingKnob.RunId = launch.RunId;
-        PlaytestRecord.RecordDirectory = Reports + @"\playtest";
+        PlaytestRecord.RecordDirectory = Path.Combine(Reports, "playtest");
 #if !SOLOSTONE_RELEASE
-        CardDbExport.Root = Reports + @"\control";
+        CardDbExport.Root = Path.Combine(Reports, "control");
         CosmeticCoinExport.Root = Reports;
 #endif
         LocalProfile.DeckRepairLog = message => Logger.LogInfo(message);
@@ -287,10 +325,11 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeHelpUI.Lane = launch.LaneId;
         StartupTiming.Mark("lane-mute");
         HubTheme.Initialize(harmony, Logger, Config);
+        HubMusic.Initialize(Logger);
         StartupTiming.Mark("hub-theme");
         DeckExperience.Initialize(harmony, Logger, Config, launch);
         StartupTiming.Mark("deck-experience");
-        NativePowerSource.Initialize(harmony, Logger, launch.Deck);
+        NativePowerSource.Initialize(harmony, Logger, launch.Deck, TouchUiMode.IsActive(NativeTouchUiOption.Running));
         NativeStarterDecks.Initialize(Logger);
         NativeTurnTimerOption.Initialize(harmony, Logger, Config);
         NativeFpsCounter.Initialize(Logger, Config);
@@ -299,6 +338,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeOpponentPetsOption.Initialize(Logger, Config);
         // Localized text can now access the engine catalogue installed by the startup checks.
         LocalNativeText.RunningLocale = () => NativeLanguageOption.Running;
+        LocalUiText.LocaleProvider = LocalNativeText.ClientLocale;
         MatchOverlay.Initialize(Logger, Config);
         NativeMatchTracker.Initialize(Logger);
         CardArt.Initialize(Logger);
@@ -373,6 +413,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             SaveHold.Release();
             OfflineLaunchContext launch = launchContext;
 #if SOLOSTONE_INSTALLER
+            ReportStage(launch, SoloStone.StartupStage.Save);
             InstallerRuntime.Prepare(launch.ResolveSaves);
             InstallerRuntime.Prepare(() => OfflineGuard.SeedProfileIfMissing(launch, Path.Combine(Root, "fixture.xml")));
 #else
@@ -383,7 +424,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             StartupTiming.Milestone("save-hold-released");
 #if SOLOSTONE_INSTALLER
             // The launcher's health check: this release runs on this client, checks included. It waits for this file.
-            string marker = launch.RunId + "\n" + WindowsIdentity.GetCurrent().Name + "\n" + DateTime.UtcNow.ToString("o");
+            string marker = launch.RunId + "\n" + (MacHost.IsMacOS ? Environment.UserName : WindowsIdentity.GetCurrent().Name) + "\n" + DateTime.UtcNow.ToString("o");
             InstallerRuntime.Prepare(() => ProfileStartupStatus.WriteLaunchMarker(Path.Combine(Reports, "plugin-loaded.txt"), marker));
 #endif
         }
@@ -459,6 +500,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
         stage = DeckExperience.TraceStage("lane-mute", stage);
         HubTheme.Tick(Time.realtimeSinceStartup);
         stage = DeckExperience.TraceStage("hub-theme", stage);
+        HubMusic.Tick(Time.realtimeSinceStartup);
+        stage = DeckExperience.TraceStage("hub-music", stage);
         DeckExperience.Tick();
         NativeFpsCounter.Tick();
         NativeDeckInferenceOption.Tick();
@@ -502,12 +545,14 @@ public sealed class OfflineProbe : BaseUnityPlugin
     private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
     private void OnApplicationPause(bool paused)
     {
+        if (paused) NativeMatchTracker.EndDrag();
         NativeSpellWatchdog.ApplicationPause(paused);
         ClientBridge.ChoiceApplicationPause(paused);
         if (paused) NativeCollectionStatus.FlushPendingSeen(true, true);
     }
     private void OnApplicationFocus(bool focused)
     {
+        if (!focused) NativeMatchTracker.EndDrag();
         NativeSpellWatchdog.ApplicationFocus(focused);
         ClientBridge.ChoiceApplicationFocus(focused);
     }

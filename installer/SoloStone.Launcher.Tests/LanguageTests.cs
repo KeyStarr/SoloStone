@@ -11,8 +11,11 @@ static partial class Program
         Check(GameLanguage.Installed(enOnly.Contains).SequenceEqual(new[]{"enUS"}),"an English-only copy offers English");
         var withGerman=new HashSet<string>(enOnly){"Strings/deDE/GLOBAL.txt","Data/Win/asset_manifest_dede.unity3d"};
         Check(GameLanguage.Installed(withGerman.Contains).SequenceEqual(new[]{"enUS","deDE"}),"a language with its strings and asset catalog is installed");
+        var withMacRussian=new HashSet<string>(enOnly){"Strings/ruRU/GLOBAL.txt","Data/OSX/asset_manifest_ruru.unity3d"};
+        Check(GameLanguage.Installed(withMacRussian.Contains).SequenceEqual(new[]{"enUS","ruRU"}),"a macOS language with its strings and Data/OSX asset catalog is installed");
         Check(GameLanguage.Installed(new HashSet<string>(enOnly){"Strings/frFR/GLOBAL.txt"}.Contains).SequenceEqual(new[]{"enUS"}),"strings without the asset catalog are not enough");
         Check(GameLanguage.Installed(new HashSet<string>(enOnly){"Data/Win/asset_manifest_frfr.unity3d"}.Contains).SequenceEqual(new[]{"enUS"}),"an asset catalog without strings is not enough");
+        Check(GameLanguage.Installed(new HashSet<string>(enOnly){"Data/OSX/asset_manifest_ruru.unity3d"}.Contains).SequenceEqual(new[]{"enUS"}),"a macOS asset catalog without strings is not enough");
         Check(GameLanguage.Installed(path=>throw new IOException("denied")).Count==0,"a file check that throws counts as missing");
         Check(GameLanguage.Locales.All(GameLanguage.Known) && GameLanguage.Locales.Distinct().Count()==14 && GameLanguage.Locales[0]=="enUS","every supported client locale has a name, English first");
         Check(!GameLanguage.Known("enGB") && !GameLanguage.Known("") && !GameLanguage.Known(null) && !GameLanguage.Known("../x"),"enGB (the client maps it to enUS) and junk are not offered");
@@ -23,6 +26,11 @@ static partial class Program
             string path=Path.Combine(client,file.Replace('/',Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path,"x");
         }
         Check(GameLanguage.Installed(client).SequenceEqual(new[]{"enUS","itIT"}),"a client folder on disk: English and Italian, not the half-present Japanese");
+        string macClient=Path.Combine(temp,"language-client-mac");
+        foreach(string file in new[]{"Strings/enUS/GLOBAL.txt","Strings/ruRU/GLOBAL.txt","Data/OSX/asset_manifest_ruru.unity3d","Strings/koKR/GLOBAL.txt"}) {
+            string path=Path.Combine(macClient,file.Replace('/',Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path,"x");
+        }
+        Check(GameLanguage.Installed(macClient).SequenceEqual(new[]{"enUS","ruRU"}),"a macOS client folder on disk: English and Russian via Data/OSX, not the half-present Korean");
         Check(GameLanguage.Installed(Path.Combine(temp,"no-such-client")).Count==0,"a missing client folder has no languages");
 
         // client.config as SoloStone ships it (repo root), and the way the client reads keys.
