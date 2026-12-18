@@ -2503,24 +2503,33 @@ public sealed class NativeMatch
         return branch + 1;
     }
 
-#if ENGINE_SOURCE || STANDARD_PROOF
 #if ENGINE_SOURCE
     private const int DisguisedPowerKeyword = EitherSideRules.OpposingPowerKeyword;
 #else
-    private const int DisguisedPowerKeyword = (int)GAME_TAG.DISGUISED;
+    private const int DisguisedPowerKeyword = 4690;
 #endif
+
+#if ENGINE_SOURCE || STANDARD_PROOF
+    private static int OptionPowerKeyword(PowerSubOption option) => option.PowerKeyword;
 
     internal bool IsOpposingBoardPlay(BotAction action) => action.Type == PlayerTaskType.PLAY_CARD
         && action.ChooseOne == 2 && humanOptions?.PowerOptionList.Any(option =>
             option.MainOption?.EntityId == action.Source && option.MainOption.PowerKeyword == DisguisedPowerKeyword) == true;
+#else
+    private static readonly System.Reflection.PropertyInfo PowerSubOptionKeyword = typeof(PowerSubOption).GetProperty("PowerKeyword");
+    private static int OptionPowerKeyword(PowerSubOption option) =>
+        PowerSubOptionKeyword != null ? (int)PowerSubOptionKeyword.GetValue(option) : 0;
 #endif
 
-#if ENGINE_SOURCE
     private bool IsEitherSideHandCard(int source) => Game.IdEntityDic.TryGetValue(source, out var entity)
-        && entity.Zone?.Type == EngineZone.HAND && EitherSideRules.Supports(entity.Card);
-
-    private static int EitherSideBranch(int keyword) => keyword == EitherSideRules.OpposingPowerKeyword ? 2 : 1;
+        && entity.Zone?.Type == EngineZone.HAND
+#if ENGINE_SOURCE
+        && EitherSideRules.Supports(entity.Card);
+#else
+        && entity.Card[(GameTag)DisguisedPowerKeyword] == 1;
 #endif
+
+    private static int EitherSideBranch(int keyword) => keyword == DisguisedPowerKeyword ? 2 : 1;
 
     private PlayerTask ResolveTask(PowerAllOptions options, int index, int target, int sub, int position)
     {
@@ -2539,9 +2548,7 @@ public sealed class NativeMatch
             throw new ArgumentException("Sub-option is not legal.", nameof(sub));
 
         int source = option.MainOption.EntityId;
-#if ENGINE_SOURCE
         bool eitherSide = IsEitherSideHandCard(source);
-#endif
 #if STANDARD_PROOF || ENGINE_SOURCE
         if (option.MainOption.PowerKeyword == 4354)
         {
@@ -2556,9 +2563,9 @@ public sealed class NativeMatch
             return options.PlayerTaskList.Single(task => task.PlayerTaskType == PlayerTaskType.TRADE_CARD && SourceId(task) == source);
         }
         if (option.MainOption.PowerKeyword != 0
+            && !(eitherSide && option.MainOption.PowerKeyword == DisguisedPowerKeyword)
 #if ENGINE_SOURCE
             && option.MainOption.PowerKeyword != 4089
-            && !(eitherSide && option.MainOption.PowerKeyword == EitherSideRules.OpposingPowerKeyword)
 #endif
             )
             throw new ArgumentException("Unsupported option keyword.");
@@ -2592,15 +2599,14 @@ public sealed class NativeMatch
         // Native sub-option indexes address the built SubOptions list, which omits an unplayable branch;
         // map the chosen sub-option entity back to its Choose One branch instead of assuming index + 1.
         int wantedChooseOne = sub < 0 ? -1 : ChooseOneBranch(source, option.SubOptions[sub].EntityId);
-#if ENGINE_SOURCE
         if (eitherSide)
         {
+            int keyword = OptionPowerKeyword(option.MainOption);
             if (sub != -1 || option.SubOptions.Count != 0
-                || (option.MainOption.PowerKeyword != 0 && option.MainOption.PowerKeyword != EitherSideRules.OpposingPowerKeyword))
+                || (keyword != 0 && keyword != DisguisedPowerKeyword))
                 throw new ArgumentException("Either-side play requires a top-level board option.");
-            wantedChooseOne = EitherSideBranch(option.MainOption.PowerKeyword);
+            wantedChooseOne = EitherSideBranch(keyword);
         }
-#endif
         int wantedPosition = position - 1;
         var matches = options.PlayerTaskList.Where(task =>
             task.PlayerTaskType != PlayerTaskType.END_TURN &&
@@ -3636,11 +3642,10 @@ public sealed class NativeMatch
         // Derive targets from the legal tasks so targeted spells/battlecries remain playable.
         foreach (var option in options.PowerOptionList.Where(o => o.MainOption != null))
         {
-#if ENGINE_SOURCE
             // The builder already collects branch targets for each board option.
+            int keyword = OptionPowerKeyword(option.MainOption);
             if (IsEitherSideHandCard(option.MainOption.EntityId) &&
-                (option.MainOption.PowerKeyword == 0 || option.MainOption.PowerKeyword == EitherSideRules.OpposingPowerKeyword)) continue;
-#endif
+                (keyword == 0 || keyword == DisguisedPowerKeyword)) continue;
             option.MainOption.Targets = tasks.Where(t => SourceId(t) == option.MainOption.EntityId &&
                     t.ChooseOne <= 0 &&
 #if ENGINE_SOURCE
@@ -3692,11 +3697,7 @@ public sealed class NativeMatch
         {
             Id = option.EntityId,
             PlayError = 0,
-#if STANDARD_PROOF || ENGINE_SOURCE
-            PowerKeyword = option.PowerKeyword,
-#else
-            PowerKeyword = 0,
-#endif
+            PowerKeyword = OptionPowerKeyword(option),
             Targets = option.Targets == null
                 ? new List<TargetOption>()
                 : option.Targets.Distinct().Select(id => new TargetOption { Id = id, PlayError = 0 }).ToList()
