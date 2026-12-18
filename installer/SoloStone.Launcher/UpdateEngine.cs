@@ -283,6 +283,7 @@ namespace SoloStone
                 foreach(XmlNode item in list.SelectNodes("*"))
                     if(item.Name!="int" || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return; }
             }
+            ValidateProfileChildren(node,"LocalProfileData",bad);
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
@@ -300,6 +301,186 @@ namespace SoloStone
             // Rewards and pack reveals have no such settle-on-start path, so they still wait for the player.
             if(HasContent(node.SelectSingleNode("PendingRewardPresentationId"))) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
             if(pack=="true") scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
+        }
+        // The nested typed fields of a profile save, mirroring the XmlSerializer contract of plugin/LocalProfile.cs,
+        // LocalShop.cs, LocalAchievements.cs, LocalEconomy.cs, LocalDeckCards.cs, DeckStats.cs, FairPackRules.cs and
+        // plugin/arena (add a class's fields here when it gains one). Per-child kinds: k checked above; s a string
+        // leaf; i/I, l/L, d/D, b/B scalars (upper case = xsi:nil-able); e:<names> an enum leaf; il/ll int/long
+        // lists; sl/lc string lists (lc: item "Card"); pp a List<List<string>>; cards LocalDeckCard-or-string rows;
+        // x:<T> one complex child, xl:<T> an array of them. Any other child, duplicate, or non-parseable text is a
+        // save the game's serializer would refuse or silently default, so the whole save reads as unreadable.
+        static readonly Dictionary<string,string[]> ProfileChildren=new Dictionary<string,string[]>(StringComparer.Ordinal) {
+            ["LocalProfileData"]=new[]{"Version k","ArenaRun x:ArenaRun","ClassicArenaRun x:ArenaRun","UndergroundArenaRun x:ArenaRun",
+                "UndergroundArenaRating k","RegularArenaRating k","RegularArenaLifetimeWins k","ArenaReceipts xl:ArenaReceipt",
+                "ArenaEntryRequestIds sl","GrindTier s","NpcDifficulty s","GoldBalance k","UnopenedPacks k","PackCounters xl:LocalPackProgress",
+                "DustBalance k","CraftSequence k","LastCraft x:LocalCraftReceipt","LadderState x:LocalLadderState","LadderRuleVersion k",
+                "LadderCalibration x:LocalLadderCalibration","ClassicLadderState x:LocalLadderState","ClassicLadderRuleVersion k",
+                "ClassicLadderCalibration x:LocalLadderCalibration","ClassicLegendDeck x:LocalLegendDeck","ClassicCasualRating k",
+                "WildLadderState x:LocalLadderState","WildLadderRuleVersion k","WildLadderCalibration x:LocalLadderCalibration",
+                "WildLegendDeck x:LocalLegendDeck","WildCasualRating k","CasualRating k","PlayMode s","Achievements x:LocalAchievementState",
+                "PendingNonMatchAchievementNoticeId s","DungeonRunFeatUnlocks xl:LocalDungeonRunFeatUnlock",
+                "MonsterHuntFeatUnlocks xl:LocalMonsterHuntFeatUnlock","PendingAchievementToastMatchIds sl","CardTokens x:LocalCardTokens",
+                "DeckKits xl:LocalDeckKit","Trophies xl:LocalTrophy","LegendDeck x:LocalLegendDeck","MilestoneCatchUp x:LocalMilestoneCatchUp",
+                "PurchaseSequence k","Purchases xl:LocalPurchaseReceipt","OwnedRecipes sl","OwnedCoins k","FavoriteCoins k",
+                "OwnedCardBacks k","OwnedHeroSkins sl","SandboxPortraitGrants sl","FavoriteCardBacks k","SelectedCardBack k",
+                "FavoriteHeroSkins xl:LocalHeroFavorite","OwnedHubThemes sl","SelectedHubTheme s","OwnedBoards k","SelectedBoard k",
+                "OwnedPets sl","SelectedPet s","PetProgress xl:LocalPetProgress","PackSeed k","PackSequence k","Collection xl:LocalCardCount",
+                "CustomDeck x:LocalCustomDeck","CustomDecks xl:LocalCustomDeck","NextCustomDeckId k","LastPack x:LocalPackResult",
+                "PackRevealPending k","PackBatch xl:LocalPackResult","PendingRewardPresentationId k","UnseenCards xl:LocalCardSeen",
+                "Welcome x:LocalWelcome","HiddenLoaners sl","SeenMassPackTooltip k","SeenDeathKnightTips k","SeenRemoveCardTip k",
+                "Runs xl:LocalRunSlot","CoreScheduleVersion k","CoreGrants xl:LocalCardCount","ClassXp xl:LocalClassXp",
+                "Pending x:LocalMatchRecord","Matches xl:LocalMatchRecord","MasteryGrants xl:LocalMasteryGrant",
+                "ClassRewardGrants xl:LocalClassRewardGrant","PortraitGrants xl:LocalPortraitGrant"},
+            ["ArenaRun"]=new[]{"RunId s","Mode e:Legacy,Regular,Classic,Underground","Seed l","RulesVersion i","GrindTier s",
+                "Phase e:None,ChoosingHero,Drafting,Ready,RedraftPending,Redrafting,Editing,RewardPending","HeroOffers sl","Hero s",
+                "HeroIndex i","RedraftPicks xl:ArenaPick","DraftedPremiums il","Picks xl:ArenaPick","Deck sl","DeckPremiums il",
+                "PremiumsDisabled b","PendingOffers sl","PendingPackages pp","Wins i","Losses i","EntryGold i","EntryRequestId s",
+                "Reward x:ArenaReward","Retired b"},
+            ["ArenaPick"]=new[]{"Offers sl","Index i","PackageCards sl"},
+            ["ArenaReward"]=new[]{"RunId s","Wins i","Gold i","Dust i","PackTypes sl"},
+            ["ArenaReceipt"]=new[]{"RunId s","Mode e:Legacy,Regular,Classic,Underground","EntryRequestId s","RulesVersion i",
+                "GrindTier s","Wins i","Losses i","Reward x:ArenaReward","Retired b"},
+            ["LocalMatchRecord"]=new[]{"Id s","Deck s","DeckHero s","Opponent s","Seed i","FirstPlayer i","StartedUtc s","SettledUtc s",
+                "Result s","Turns i","Conceded b","Gold i","RewardVersion i","GrindTier s","BonusGold i","PackReward b",
+                "Packs xl:LocalPackCount","DustReward i","Ladder x:LocalLadderReceipt","ClassXpBefore I","ClassXpAfter I",
+                "UnlockedCardIds sl","MasteryGrants xl:LocalMasteryGrant","ClassRewardGrants xl:LocalClassRewardGrant",
+                "PortraitGrants xl:LocalPortraitGrant","TierRewards xl:LocalTierReward","CosmeticCoin I","CosmeticCoinCardId s","Pet s",
+                "PetXpBefore I","PetXpAfter I","PetRules s","PetSmall I","PetMedium I","PetLarge I","PetPacingPercent I",
+                "ProgressionRuleVersion i","RewardFacts x:LocalRewardFacts","Unstarted b","DebugScenario b","NpcId s","NpcDeckId s",
+                "NpcRating D","NpcConceded B","NpcDifficulty s","PlacementOpponent x:LocalPlacementOpponent","RivalGold i",
+                "AchievementContext x:LocalAchievementPendingContext","AchievementEvidenceFingerprint s",
+                "AchievementGrants xl:LocalAchievementGrantReceipt","Mode s","Casual x:LocalCasualReceipt",
+                "ArenaMode e:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
+                "ArenaPlayableRedraftCardId s","ArenaOrphaned b","CardStats x:LocalMatchCardStats","BonusCardId s","BonusCardBackId i",
+                "BonusHeroSkinId s"},
+            ["LocalCasualReceipt"]=new[]{"RatingBefore d","RatingAfter d","OpponentRating d"},
+            ["LocalCardCount"]=new[]{"Premium i","Id s","Count i","Acquired i"},
+            ["LocalClassXp"]=new[]{"Hero s","Xp i"},
+            ["LocalMasteryGrant"]=new[]{"CardId s","Premium i","Copies i","Wins i","Points i","ThresholdVersion i","MatchId s","GrantedUtc s"},
+            ["LocalClassRewardGrant"]=new[]{"Hero s","Level i","CardId s","Premium i","Copies i","ScheduleVersion i","ScheduledCardId s","Dust i","GrantedUtc s"},
+            ["LocalPortraitGrant"]=new[]{"GrantedUtc s","Hero s","Kind s","CardId s"},
+            ["LocalPackCount"]=new[]{"PackType s","Count i"},
+            ["LocalPackProgress"]=new[]{"PackType s","Counters x:FairPackCounters"},
+            ["FairPackCounters"]=new[]{"PacksOpened i","PacksSinceLegendary i","PacksSinceEpic i","FirstLegendaryReceived b"},
+            ["LocalHeroFavorite"]=new[]{"Class s","HeroCardId s","HeroCardIds sl"},
+            ["LocalCraftCard"]=new[]{"CardId s","CountDelta i","AcquiredBefore i","Premium i"},
+            ["LocalCraftReceipt"]=new[]{"Sequence l","Op e:Craft,Disenchant,MassDisenchant,Undo,TokenCraft,Upgrade",
+                "Cards xl:LocalCraftCard","DustDelta l","TokenRarity e:Common,Rare,Epic,Legendary","TokenDelta i","Undoable b"},
+            ["LocalLadderCalibration"]=new[]{"Version i","MatchCount i"},
+            ["LocalLadderState"]=new[]{"StarIndex i","Multiplier i","StreakWins i","HiddenRating D","PlacementGames i",
+                "BestStarIndex i","LegendReached b","FloorsRewarded sl"},
+            ["LocalLadderReceipt"]=new[]{"PlacementRatingAfter D","StarsBefore i","StarsAfter i","MultiplierBefore i","MultiplierAfter i",
+                "StreakBefore i","StreakAfter i","RatingBefore D","RatingAfter D","StarsGained i","FloorsReached sl","LegendReached b",
+                "LadderRuleVersion i","Outcome s","BestBefore i","BestAfter i","PlacementBefore i","PlacementAfter i","OpponentRating D",
+                "StreakBonus b","StoppedAtDiamondFive b"},
+            ["LocalCardTokens"]=new[]{"Common i","Rare i","Epic i","Legendary i"},
+            ["LocalDeckKit"]=new[]{"Id s","MilestoneId s","GoldCap i","RedeemedPurchaseSequence L"},
+            ["LocalTrophy"]=new[]{"Id s","MilestoneId s","MatchId s","Utc s"},
+            ["LocalLegendDeck"]=new[]{"MatchId s","DeckName s","Hero s","Cards sl","Sideboards xl:LocalSideboard","Legacy b"},
+            ["LocalTierGrant"]=new[]{"Kind e:Pack,Token,DeckKit,CardBack,Trophy,LegendDeck,Recipe,Challengers,Gold","Ref s","Count i"},
+            ["LocalTierReward"]=new[]{"MilestoneId s","FirstTime b","OpponentNpcId s","OpponentName s","Grants xl:LocalTierGrant"},
+            ["LocalMilestoneCatchUp"]=new[]{"Id s","TierRewards xl:LocalTierReward","Acknowledged b"},
+            ["LocalPlacementOpponent"]=new[]{"NpcId s","DeckId s","Rating d"},
+            ["LocalPurchaseCard"]=new[]{"CardId s","CountBefore i","CountAfter i","AcquiredBefore i"},
+            ["LocalPurchaseGrants"]=new[]{"Packs xl:LocalPackCount","Cards xl:LocalPurchaseCard","RecipeId s","DeckId L","CardBack I",
+                "Coin I","HeroSkin s","HubTheme s","Board I","Pet s"},
+            ["LocalPurchaseReceipt"]=new[]{"Sequence l","RequestId s","CatalogVersion i","ProductId s","Kind s","Quantity i","GoldPaid i",
+                "KitId s","PriceBeforeKit i","Granted x:LocalPurchaseGrants"},
+            ["LocalPetProgress"]=new[]{"Pet s","Xp i","RunXp i"},
+            ["LocalRewardFacts"]=new[]{"DistinctCardsPlayed i","EnemyMinionsDefeated i","MinimumHealth i","ActiveTurns i","PlayMilliseconds i"},
+            ["LocalPackCard"]=new[]{"Id s","DuplicateGold i","AcquiredBefore i","Premium i"},
+            ["LocalPackResult"]=new[]{"PoolVersion i","PackType s","PackRuleVersion i","CountersBefore x:FairPackCounters","Cards xl:LocalPackCard"},
+            ["LocalCardSeen"]=new[]{"Id s","Premium i","Seen i"},
+            ["LocalWelcome"]=new[]{"Version i","PackType s","Packs i","Gold i","Dust i","KitId s","KitGoldCap i","Seen b","Cards xl:LocalOwnedCardGrant"},
+            ["LocalOwnedCardGrant"]=new[]{"CardId s","Premium i","Count i","OwnedBefore i"},
+            ["LocalCustomDeck"]=new[]{"SourceRecipeId s","Id l","SortOrder l","Name s","Hero s","Sideboards xl:LocalSideboard","Coin I",
+                "RandomCoinUseFavorite b","CardBack I","RandomCardBack b","HeroSkin s","RandomHeroUseFavorite b","PetFamily s","PetForm s",
+                "RandomPetUseFavorite b","Format s","Cards cards"},
+            ["LocalSideboard"]=new[]{"Source s","Cards cards"},
+            ["LocalDeckCard"]=new[]{"Id s","Premium i"},
+            ["LocalMatchCardStats"]=new[]{"OpponentClass s","Offered lc","Kept lc","Opening lc","Drawn lc","Played lc"},
+            ["LocalRunSlot"]=new[]{"Definition s","Run x:LocalRunRecord","FightId s","BonusFightId s","BonusDefeated b","BonusDebugWin b",
+                "UnlockedTreasures sl","Wins xl:LocalRunClassWins","ClientFlags xl:LocalRunFlag","RunRewards xl:LocalRunRewardReceipt",
+                "CardBacks il","UnshownCardBacks il"},
+            ["LocalRunRecord"]=new[]{"DefinitionVersion i","Class s","Hero s","Seed l","Step i","Status s","Deck sl","Passives sl",
+                "ChosenBuckets sl","BossesFought sl","Defeated sl","BossesDefeated i","NextBoss s","LostTo s","PendingRewards sl",
+                "Offer x:LocalRunOffer","RunEndSeen b","DebugRun b"},
+            ["LocalRunOffer"]=new[]{"Kind s","Options xl:LocalRunOption"},
+            ["LocalRunOption"]=new[]{"BucketId s","Title s","Cards sl"},
+            ["LocalRunClassWins"]=new[]{"Class s","Bosses i","Runs i","DebugRuns i"},
+            ["LocalRunFlag"]=new[]{"Subkey i","Values ll"},
+            ["LocalRunRewardReceipt"]=new[]{"Id s","Definition s","Class s","Status s","BossesDefeated i","TableVersion i","GrindTier s",
+                "Gold i","Dust i","PackTypes sl","Shown b"},
+            ["LocalAchievementState"]=new[]{"CatalogVersion i","Unlocks xl:LocalAchievementUnlock",
+                "Grants xl:LocalAchievementGrantReceipt","Career x:LocalAchievementCareer"},
+            ["LocalAchievementUnlock"]=new[]{"Id s","CatalogVersion i","UnlockedUtc s","Unclaimed b","MatchId s","Provenance s",
+                "ToastShown b","Witness x:LocalAchievementWitnessRecord"},
+            ["LocalAchievementWitnessRecord"]=new[]{"Kind s","Sequence l","ResolutionId l","CastId l","AttackId l","EntityId i",
+                "Incarnation l","Turn i","Value l","Identity s","EntityIds il","BaseCardIds sl"},
+            ["LocalAchievementGrantReceipt"]=new[]{"AchievementId s","CatalogVersion i","Gold i","Dust i","StandardPacks i",
+                "CardBackId i","HeroSkinId s","LinkedMilestoneId s"},
+            ["LocalAchievementCareer"]=new[]{"EligibleWins i","ClassWins xl:LocalAchievementClassWins","PlayedCollectibleBaseCardIds sl",
+                "CreditedEnemyMinionDeaths l","DefeatedNpcIds sl","CraftedBaseCardIds sl","CompletedExpansion s",
+                "CompletedExpansionCatalogVersion i"},
+            ["LocalAchievementClassWins"]=new[]{"Hero s","Wins i"},
+            ["LocalAchievementPendingContext"]=new[]{"MatchId s","EligibleWorldMatch b","PersonalDeck b","StartingHero s",
+                "StartingHeroClass s","MainDeck xl:LocalAchievementDeckCard","Sideboards xl:LocalAchievementDeckCard",
+                "CraftedAndOwnedBaseCardIds sl","QueuedNpcId s","QueuedNpcRating d","QueuedNpcBand s"},
+            ["LocalAchievementDeckCard"]=new[]{"BaseCardId s","Copies i","CardType s","CardClass s","BaseCost i","Rarity s","CardSet s","Premium i"},
+            ["LocalDungeonRunFeatUnlock"]=new[]{"Id s","UnlockedUtc s","Unclaimed b","Shown b"},
+            ["LocalMonsterHuntFeatUnlock"]=new[]{"Id s","UnlockedUtc s","Unclaimed b","Shown b"},
+        };
+        static bool IsListKind(string kind) => kind=="il" || kind=="ll" || kind=="sl" || kind=="lc" || kind=="pp" || kind=="cards" || kind.StartsWith("xl:",StringComparison.Ordinal);
+        static void ValidateProfileChildren(XmlNode node,string type,Func<string,string> bad) {
+            var spec=ProfileChildren[type];
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(XmlNode child in node.ChildNodes) {
+                if(child.NodeType==XmlNodeType.Whitespace || child.NodeType==XmlNodeType.Comment) continue;
+                string kind=spec.FirstOrDefault(t=>t.StartsWith(child.Name+" ",StringComparison.Ordinal));
+                if(kind==null) continue; // LocalProfile.ReadFile uses XmlSerializer, which ignores additive optional elements.
+                kind=kind.Substring(child.Name.Length+1);
+                if(!IsListKind(kind) && !seen.Add(child.Name)) { bad("duplicate "+child.Name); return; }
+                if(kind=="k") continue; // Already validated above (including structured UnopenedPacks and int lists).
+                if(kind=="i") { if(!ValidScalar(child,false,IsInt)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="l") { if(!ValidScalar(child,false,IsLong)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="d") { if(!ValidScalar(child,false,IsFiniteNumber)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="b") { if(!ValidScalar(child,false,IsBool)) { bad("invalid "+child.Name); return; } }
+                else if(kind.StartsWith("e:",StringComparison.Ordinal)) {
+                    if(IsNil(child) || child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
+                }
+                else if(IsNil(child)) continue; // Nullable scalars, strings, lists and complex objects allow xsi:nil="true".
+                else if(kind=="s") { if(child.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
+                else if(kind=="I") { if(!ValidScalar(child,true,IsInt)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="L") { if(!ValidScalar(child,true,IsLong)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="D") { if(!ValidScalar(child,true,IsFiniteNumber)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="B") { if(!ValidScalar(child,true,IsBool)) { bad("invalid "+child.Name); return; } }
+                else if(kind=="il" || kind=="ll") {
+                    foreach(XmlNode item in child.SelectNodes("*"))
+                        if(item.Name!=(kind=="il"?"int":"long") || item.SelectNodes("*").Count!=0
+                            || !(kind=="il"?IsInt(item.InnerText):IsLong(item.InnerText))) { bad("invalid "+child.Name); return; }
+                }
+                else if(kind=="sl" || kind=="lc") {
+                    foreach(XmlNode item in child.SelectNodes("*"))
+                        if(item.Name!=(kind=="sl"?"string":"Card") || item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                }
+                else if(kind=="pp") {
+                    foreach(XmlNode row in child.SelectNodes("*")) {
+                        if(row.Name!="ArrayOfString") { bad("invalid "+child.Name); return; }
+                        foreach(XmlNode item in row.SelectNodes("*"))
+                            if(item.Name!="string" || item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
+                    }
+                }
+                else if(kind=="cards") {
+                    foreach(XmlNode item in child.SelectNodes("*"))
+                        if(item.Name=="string") { if(item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
+                        else if(item.Name=="Card") ValidateProfileChildren(item,"LocalDeckCard",bad);
+                        else { bad("invalid "+child.Name); return; }
+                }
+                else if(kind.StartsWith("x:",StringComparison.Ordinal)) ValidateProfileChildren(child,kind.Substring(2),bad);
+                else if(kind.StartsWith("xl:",StringComparison.Ordinal)) {
+                    foreach(XmlNode item in child.SelectNodes("*")) ValidateProfileChildren(item,kind.Substring(3),bad);
+                }
+            }
         }
     }
     [DataContract] public sealed class BackupManifest
@@ -1287,11 +1468,14 @@ namespace SoloStone
         // A rollback candidate must be one the previous version can actually read: a damaged profile inside the
         // backup (recorded with SaveSchema 0) would otherwise be offered ahead of an older valid backup. An
         // intentional empty backup carries no profiles, so it stays compatible when its schema fits.
-        static bool RollbackCompatible(Backups backups,BackupManifest backup,int maxSchema) {
+        bool RollbackCompatible(Backups backups,BackupManifest backup,int maxSchema) {
             if(backup.SaveSchema>maxSchema) return false;
             if(!backup.HasSavePayload) return true;
-            var scan=Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves"));
-            return scan.Problem==null && scan.MaxVersion<=maxSchema;
+            string saves=Path.Combine(backups.PathOf(backup.Id),"saves");
+            var scan=Saves.Scan(saves);
+            if(scan.Problem!=null || scan.MaxVersion>maxSchema) return false;
+            try { ValidateSaveTree(saves,scan,"",maxSchema); return true; }
+            catch(InvalidOperationException) { return false; }
         }
         public RollbackResult Rollback() {
             var journal=PreviousRelease();
@@ -1344,6 +1528,9 @@ namespace SoloStone
             if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
                 file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
                 throw new InvalidOperationException(Saves.NoSavePayload);
+            // The same gates a restore runs, before any backup is created: an unsupported schema or a damaged
+            // catalog or slot options refuses without writing an unreadable backup or pruning older good ones.
+            ValidateSaveTree(saveRoot,scan,Saves.NoSavePayload);
             return CreateBackup(record,requireProfile:true);
         }
         public SaveBackupInfo[] ListSaveBackups() {
@@ -1352,7 +1539,19 @@ namespace SoloStone
         }
         bool HasReadableSaves(Backups backups,BackupManifest backup) {
             if(!backup.HasSavePayload) return false;
-            try { ValidateSaveTree(Path.Combine(backups.PathOf(backup.Id),"saves"),Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves")),Saves.NoSavePayload); return true; }
+            try {
+                string saves=Path.Combine(backups.PathOf(backup.Id),"saves");
+                // Verified() checks only the manifest's own files, so an unlisted file sitting in the backup folder
+                // would let a bare directory scan pass while a restore (which copies manifest entries only) fails.
+                // Keep listing honest: the saves/ files on disk must be exactly the manifest's saves/ entries.
+                var disk=Directory.Exists(saves)
+                    ?Safety.Tree(saves).Select(f=>"saves/"+f.Substring(saves.Length+1).Replace(Path.DirectorySeparatorChar,'/')).ToHashSet(StringComparer.Ordinal)
+                    :new HashSet<string>(StringComparer.Ordinal);
+                if(!backup.Files.Keys.Where(k=>k.StartsWith("saves/",StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal).SetEquals(disk))
+                    return false;
+                ValidateSaveTree(saves,Saves.Scan(saves),Saves.NoSavePayload);
+                return true;
+            }
             catch(InvalidOperationException) { return false; }
         }
         static SaveBackupInfo BackupInfo(Backups backups,BackupManifest backup)
@@ -1495,18 +1694,17 @@ namespace SoloStone
             var backups=new Backups(root);
             var manifest=id==null?backups.ListVerified().FirstOrDefault(b=>HasReadableSaves(backups,b)):backups.Verified(id);
             if(manifest==null) throw new InvalidOperationException("There is no verified backup to restore.");
+            int? schemaCeiling=null;
             if(rollback) {
                 var previous=PreviousRelease();
                 if(id==null || previous==null || !RollbackCompatible(backups,manifest,previous.FromSaveSchema))
                     throw new InvalidOperationException("That backup is no longer available for rollback.");
+                schemaCeiling=previous.FromSaveSchema;
             }
-            else {
-                // An explicit restore runs the same gates a listing does: an unsupported save schema, a damaged or
-                // missing catalog, or damaged slot options refuse with a clear message instead of committing.
-                string backupSaves=Path.Combine(backups.PathOf(manifest.Id),"saves");
-                ValidateSaveTree(backupSaves,Saves.Scan(backupSaves),
-                    manifest.HasSavePayload?"That backup does not hold readable saves. Nothing was changed.":"That backup contains no saves. Nothing was changed.");
-            }
+            else if(!manifest.HasSavePayload)
+                // An explicit restore needs saves up front; a backup whose manifest holds none refuses even when an
+                // unlisted file has been dropped into its folder (only manifest files are staged and committed).
+                throw new InvalidOperationException("That backup contains no saves. Nothing was changed.");
             id=manifest.Id;
             var record=InstallRecord.Load(root);
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
@@ -1514,6 +1712,12 @@ namespace SoloStone
             string aside, oldConfig, configStage;
             PreflightRestore(record,journal,out aside,out oldConfig,out configStage);
             CopyVerified(backups.PathOf(id),manifest,"saves",RestoreStage);
+            // The staged tree holds exactly the manifest's files, so validating here (not the backup folder) means an
+            // unlisted file can never make an empty or partial manifest pass. Rollback ceilings at the previous
+            // release's schema; an intentional empty backup carries no payload and stays valid.
+            if(manifest.HasSavePayload)
+                ValidateSaveTree(RestoreStage,Saves.Scan(RestoreStage),
+                    "That backup does not hold readable saves. Nothing was changed.",schemaCeiling);
             CopyVerified(backups.PathOf(id),manifest,"config",configStage);
             CommitRestore(record,journal,aside,oldConfig,configStage);
             return new RestoreResult { BackupId=id, MovedAsideTo=aside, Message="Your saves were restored from "+id+". The replaced saves are kept in "+aside+"." };
@@ -1537,6 +1741,8 @@ namespace SoloStone
             if(string.IsNullOrWhiteSpace(zipPath))
                 throw new InvalidOperationException("Choose a file name for the backup. Nothing was changed.");
             zipPath=Path.GetFullPath(zipPath);
+            if(!string.Equals(Path.GetExtension(zipPath),".zip",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Choose a .zip file name for the backup. Nothing was changed.");
             foreach(string place in new[]{saveRoot,ClientConfig(record),new Backups(root).Folder})
                 if(Safety.Within(zipPath,place))
                     throw new InvalidOperationException("Choose a place outside your saves, settings and backups folders. Nothing was changed.");
@@ -1743,12 +1949,21 @@ namespace SoloStone
         }
         // The gates a restore would run, applied to any save tree before it is backed up, restored or offered.
         // A tree that fails here must never overwrite a good backup or become the live saves.
-        void ValidateSaveTree(string saveRoot,SaveScan scan,string emptyMessage) {
+        void ValidateSaveTree(string saveRoot,SaveScan scan,string emptyMessage,int? maxSchema=null) {
             if(scan.Problem!=null || scan.Count==0) throw new InvalidOperationException(scan.Problem??emptyMessage);
-            CheckPortableSaveCompatibility(scan);
+            CheckPortableSaveCompatibility(scan,maxSchema);
             ValidateStagedPortableCatalog(saveRoot);
         }
         static bool ValidSlotId(string id) => id=="legacy" || (id!=null && id.Length==32 && id.All(c=>(c>='0' && c<='9') || (c>='a' && c<='f')));
+        // A legacy root profile (a pure root profile.xml, or the catalogued "legacy" slot) always runs with the
+        // default, non-sandbox ProfileOptions, so a profile holding sandbox receipts can never live there.
+        static void RejectLegacySandboxProfile(string profilePath) {
+            var rootScan=new SaveScan();
+            Saves.ReadSingle(profilePath,rootScan);
+            if(rootScan.Problem!=null) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
+            if(rootScan.HasSandboxData)
+                throw new InvalidOperationException("This profile uses sandbox options and cannot be restored as a legacy root profile. Nothing was changed.");
+        }
         // profiles.xml must match what ProfileCatalog accepts (its 64 KiB cap, strict schema and MaximumSlots), because
         // a restored tree is read by the plugin's own catalog. Anything it would refuse must never be committed.
         const int MaxCatalogBytes=65536;
@@ -1765,6 +1980,9 @@ namespace SoloStone
                 // catalog is the only record of which slots belong to the save tree. A pure legacy root save needs none.
                 if(liveSlots.Count>0)
                     throw new InvalidOperationException("That backup is missing its save catalog (profiles.xml). Nothing was changed.");
+                // Legacy root profiles always run with default, non-sandbox ProfileOptions, so sandbox receipts can
+                // never be satisfied there.
+                if(hasRootProfile) RejectLegacySandboxProfile(Path.Combine(stage,"profile.xml"));
                 return;
             }
             if(new FileInfo(catalogPath).Length>MaxCatalogBytes)
@@ -1793,9 +2011,9 @@ namespace SoloStone
                 else if(child.Name=="Slots" && slotsNode==null) slotsNode=child;
                 else
                     throw new InvalidOperationException("That backup save catalog contains an unknown element ("+child.Name+"). Nothing was changed.");
-                bool nil=child.Attributes.Count==1 && child.Attributes[0].NamespaceURI=="http://www.w3.org/2001/XMLSchema-instance"
-                    && child.Attributes[0].LocalName=="nil" && child.Attributes[0].Value=="true" && child.ChildNodes.Count==0;
-                if(child.Attributes.Count!=0 && !(child==selectedNode && nil))
+                // Any attribute at all is refused, including xsi:nil on SelectedId: Mono's XmlSerializer reads a nil
+                // string as "", which ProfileCatalog rejects — only an omitted SelectedId is a cleared selection.
+                if(child.Attributes.Count!=0)
                     throw new InvalidOperationException("That backup save catalog contains an unknown attribute. Nothing was changed.");
             }
             if(versionNode==null || slotsNode==null)
@@ -1833,18 +2051,17 @@ namespace SoloStone
                 string slotProfile=id=="legacy"?Path.Combine(stage,"profile.xml"):Path.Combine(profilesDir,id,"profile.xml");
                 if(!File.Exists(slotProfile))
                     throw new InvalidOperationException("That backup is missing a save referenced by its catalog. Nothing was changed.");
-                if(id!="legacy") {
+                if(id=="legacy") RejectLegacySandboxProfile(slotProfile);
+                else {
                     var slotScan=new SaveScan();
                     Saves.ReadSingle(slotProfile,slotScan);
                     if(slotScan.Problem!=null) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
                     ValidatePortableProfileOptions(Path.Combine(profilesDir,id,"profile-options.xml"),slotScan);
                 }
             }
-            // A cleared selection is valid with slots (a deleted selected save); a named one must be a slot.
-            if(selectedNode!=null && !(selectedNode.Attributes.Count==1
-                && selectedNode.Attributes[0].NamespaceURI=="http://www.w3.org/2001/XMLSchema-instance"
-                && selectedNode.Attributes[0].LocalName=="nil" && selectedNode.Attributes[0].Value=="true"
-                && selectedNode.ChildNodes.Count==0)) {
+            // A cleared selection is an omitted SelectedId (valid with slots, a deleted selected save); a present one
+            // must name a slot. A present-but-empty or xsi:nil one deserializes as "", which ProfileCatalog refuses.
+            if(selectedNode!=null) {
                 Leaf(selectedNode);
                 string selected=selectedNode.InnerText;
                 if(string.IsNullOrEmpty(selected) || !ids.Contains(selected))
@@ -1857,10 +2074,10 @@ namespace SoloStone
             if(hasRootProfile && !ids.Contains("legacy"))
                 throw new InvalidOperationException("That backup contains a root profile.xml missing from its save catalog (profiles.xml). Nothing was changed.");
         }
-        void CheckPortableSaveCompatibility(SaveScan staged) {
+        void CheckPortableSaveCompatibility(SaveScan staged,int? maxSchema=null) {
             if(staged.MinVersion<MinSupportedSaveVersion)
                 throw new InvalidOperationException("That save is from an older unsupported SoloStone version (schema "+staged.MinVersion+"). Nothing was changed.");
-            int maxSupported=MaxSaveSchema??ReleaseInfo.TryRead(App)?.SaveSchema??0;
+            int maxSupported=maxSchema??MaxSaveSchema??ReleaseInfo.TryRead(App)?.SaveSchema??0;
             if(maxSupported<=0)
                 throw new InvalidOperationException("SoloStone could not verify which save version this installation supports. Nothing was changed.");
             if(staged.MaxVersion>maxSupported)
