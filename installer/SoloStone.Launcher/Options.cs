@@ -36,7 +36,7 @@ namespace SoloStone
         internal string Command="launch", Source, ClientPath, BackupId, UpdatesSwitch, Uninstaller, App, Version, Root=DefaultRoot();
         internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper; internal string ClientReference, OutFolder;
         internal static string DefaultRoot() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SoloStone");
-        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared;
+        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup;
         // The command line a launcher hands its work to. Parse below is the other half; a test round-trips the two.
         internal static string HelperArguments(string command,string root,string version,int waitPid,string source=null,bool acceptWarning=false)
             => command+(version==null?"":" --version "+version)+" --root "+FirewallPlan.Quote(root)+" --wait-pid "+waitPid
@@ -75,6 +75,7 @@ namespace SoloStone
                 case "--check-only": o.CheckOnly=true; break;
                 case "--accept-warning": o.AcceptWarning=true; break;
                 case "--no-rollback": o.NoRollback=true; break;
+                case "--rollback": o.RollbackBackup=true; break;
                 default: throw new InvalidOperationException("Unknown option: "+args[i]);
             }
             if(!new[]{"setup","wizard","launch","firewall","uninstall","update","upgrade-client","delete-client-backup","rollback","restore-backup","check-client","status","settings","check-payload","check-release","finish-swap","finish-undo","preflight","preflight-uninstall","recover"}.Contains(o.Command))
@@ -91,6 +92,7 @@ namespace SoloStone
             if(o.AcceptWarning && o.Command!="setup" && o.Command!="launch" && o.Command!="update" && o.Command!="upgrade-client" && o.Command!="finish-swap") throw new InvalidOperationException("--accept-warning requires setup, launch, update, upgrade-client or finish-swap.");
             if(o.NoRollback && o.Command!="upgrade-client") throw new InvalidOperationException("--no-rollback requires upgrade-client.");
             if(o.BackupId!=null && o.Command!="restore-backup") throw new InvalidOperationException("--id requires restore-backup.");
+            if(o.RollbackBackup && (o.Command!="restore-backup" || o.BackupId==null)) throw new InvalidOperationException("--rollback requires restore-backup --id <id>.");
             if(o.Command=="settings" && o.UpdatesSwitch!="on" && o.UpdatesSwitch!="off") throw new InvalidOperationException("Use settings --updates on or off.");
             if(o.Command=="firewall" && ((o.Apply&&o.Remove) || (!o.Apply&&!o.Remove&&!o.DryRun)))
                 throw new InvalidOperationException("Use firewall --apply, --remove or --dry-run.");

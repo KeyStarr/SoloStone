@@ -145,7 +145,7 @@ namespace SoloStone
                     WindowsHost.Firewall(record,!o.Remove,o.DryRun?progress:null);
                     if(!o.DryRun) progress("Firewall rules verified."); return 0;
                 }
-                if(o.Command=="update") { engine.FinishRestore(); return RunUpdate(o,engine,progress); } // A pending restore must finish before release files move.
+                if(o.Command=="update") return RunUpdate(o,engine,progress);
                 if(o.Command=="upgrade-client") {
                     WindowsHost.RequireIdle(o.Root);
                     engine.FinishRestore(); // The client copy is replaced, so a pending restore must finish first.
@@ -176,10 +176,15 @@ namespace SoloStone
                         progress("Rolled back client copy to Hearthstone "+restored.RestoredVersion+".");
                         return 0;
                     }
-                    progress(result.Message);
+                    progress(result.Outcome==RollbackOutcome.SaveSchemaTooNew && result.BackupId!=null
+                        ? result.Message+" Run restore-backup --id "+result.BackupId+" --rollback to continue."
+                        : result.Message);
                     return result.Outcome==RollbackOutcome.Done?0:1;
                 }
-                if(o.Command=="restore-backup") { progress(engine.RestoreBackup(o.BackupId).Message); return 0; }
+                if(o.Command=="restore-backup") {
+                    var restored=o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId);
+                    progress(restored.Message); return 0;
+                }
                 WindowsHost.RequireIdle(o.Root,maintenance:o.Command=="uninstall");
                 if(o.Command=="launch") return WindowsHost.Launch(record,bundle,engine,o.AcceptWarning,progress,o.Sandbox);
                 ConfigRepair.ResumeBackup(record); // Before uninstall removes either form of protection.
@@ -246,6 +251,7 @@ namespace SoloStone
         static int RunUpdate(Options o,UpdateEngine engine,Action<string> progress) {
             var service=new UpdateService(o.Root,UpdateConfig.Compiled(),new WebHttp(),engine);
             if(o.CheckOnly) { progress(service.Check(CancellationToken.None).Message); return 0; }
+            engine.FinishRestore(); // A pending restore must finish before release files move.
             var result=service.Apply(o.AcceptWarning,CancellationToken.None,source:o.Source);
             progress(result.Outcome==UpdateOutcome.NeedsClientUpgrade?result.Message+" Run update --source <folder> to continue.":result.Message);
             return result.Outcome==UpdateOutcome.Failed || result.Outcome==UpdateOutcome.Refused || result.Outcome==UpdateOutcome.NeedsConfirmation || result.Outcome==UpdateOutcome.NeedsClientUpgrade?1:0;

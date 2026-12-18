@@ -878,14 +878,21 @@ static partial class Program
         f.Engine().RestoreRollbackBackup(emptyId);
         Check(!Directory.GetFiles(f.Saves).Any() && f.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "rollback to the empty backup is accepted and allows the downgrade");
-        // The CLI must also finish a pending restore before any client or release mutation.
-        string windowsProgram=Source("Program.cs");
-        Check(new[]{"if(o.Command==\"update\") { engine.FinishRestore();",
+        // The CLI must also finish a pending restore before any client or release mutation, and expose rollback restore.
+        var rollbackRestore=Options.Parse(new[]{"restore-backup","--id",emptyId,"--rollback"});
+        Check(rollbackRestore.Command=="restore-backup" && rollbackRestore.BackupId==emptyId && rollbackRestore.RollbackBackup,
+            "CLI parses restore-backup --id <id> --rollback");
+        Refuses(()=>Options.Parse(new[]{"restore-backup","--rollback"}),"--rollback requires --id");
+        Refuses(()=>Options.Parse(new[]{"rollback","--rollback"}),"--rollback requires restore-backup");
+        string windowsProgram=Source("Program.cs").Replace("\r\n","\n");
+        Check(new[]{"engine.FinishRestore(); // A pending restore must finish before release files move.",
             "if(o.Command==\"upgrade-client\") {\n                    WindowsHost.RequireIdle(o.Root);\n                    engine.FinishRestore();",
             "if(o.Command==\"delete-client-backup\") {\n                    WindowsHost.RequireIdle(o.Root,maintenance:true);\n                    engine.FinishRestore();",
-            "if(o.Command==\"rollback\") {\n                    engine.FinishRestore();"}
-            .All(call=>windowsProgram.Replace("\r\n","\n").Contains(call)),
-            "every CLI client or release mutation finishes a pending restore first");
+            "if(o.Command==\"rollback\") {\n                    engine.FinishRestore();",
+            "\" Run restore-backup --id \"+result.BackupId+\" --rollback to continue.\"",
+            "o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId)"}
+            .All(call=>windowsProgram.Contains(call)),
+            "CLI gates mutations on FinishRestore, prints rollback backup id, and routes --rollback to RestoreRollbackBackup");
         FsOps.DeleteTree(f.Base);
     }
 
