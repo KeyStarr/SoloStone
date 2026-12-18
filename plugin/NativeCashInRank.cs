@@ -229,36 +229,30 @@ internal static class NativeCashInRank
     }
 
     // Bounds of the Ranked Rewards popup as the player sees it: every drawn part of the popup widget except our own cloned
-    // plank and particle effects, so repeated UpdateRankedRewardList calls never measure our button into the popup rect and
-    // drift it downward. The reward rows scroll inside the tray and are masked by it, but their renderers run on far past the
-    // frame (live at 2560x1440: a 5428 px column under a popup about 1100 px tall), which left no free slot anywhere, so a row
-    // under the Scroller is left out; should nothing else be drawn, the full union stands in.
+    // plank, particle effects and the scrolling reward rows, plus each scroll viewport, which is where those rows show. The
+    // rows are the client's UIBScrollable scroll object, and they run on far past the frame (live at 2560x1440:
+    // y -3739..1688 under a popup from 147 to 1293), so measuring them left no free slot anywhere. Measuring only what is
+    // drawn keeps repeated UpdateRankedRewardList calls from ever measuring our button into the popup rect and drifting it.
     private static Rect PopupVisibleRect(GameObject popup, Transform exclude, Camera camera, CameraOverridePass pass)
     {
-        Rect frame = Rect.zero, every = Rect.zero;
-        bool anyFrame = false, any = false;
+        Rect rect = Rect.zero;
+        bool any = false;
+        void Add(Rect one) { rect = any ? Union(rect, one) : one; any = true; }
+        Transform[] scrolling = popup.GetComponentsInChildren<UIBScrollable>(false).Select(scroll => scroll.ScrollObject).Where(root => root != null)
+            .Select(root => root.transform).ToArray();
+        foreach (UIBScrollable scroll in popup.GetComponentsInChildren<UIBScrollable>(false))
+            if (scroll.m_ScrollBounds != null) Add(DeckLayout.Project(scroll.m_ScrollBounds.bounds, camera, pass: pass));
         foreach (Renderer renderer in popup.GetComponentsInChildren<Renderer>(false))
         {
             if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
             if (exclude != null && renderer.transform.IsChildOf(exclude)) continue;
-            Rect one = DeckLayout.Project(renderer.bounds, camera, pass: pass);
-            every = any ? Union(every, one) : one;
-            any = true;
-            if (Scrolled(renderer.transform, popup.transform)) continue;
-            frame = anyFrame ? Union(frame, one) : one;
-            anyFrame = true;
+            if (scrolling.Any(root => renderer.transform.IsChildOf(root))) continue;
+            Add(DeckLayout.Project(renderer.bounds, camera, pass: pass));
         }
-        return anyFrame ? frame : every;
+        return rect;
     }
     private static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
         Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
-    // Whether a transform sits under the popup's scrolling content (the tray's Scroller node); the popup itself never does.
-    private static bool Scrolled(Transform node, Transform popup)
-    {
-        for (Transform at = node; at != null && at != popup; at = at.parent)
-            if (at.name == "Scroller") return true;
-        return false;
-    }
 
     // The plank's slot in screen pixels: the picker's own planks (Back, My Collection) are 239 wide at 720p and grow with
     // the screen, so the chest plank is that plate on every screen; a screen narrower than 4:3 scales it down by width

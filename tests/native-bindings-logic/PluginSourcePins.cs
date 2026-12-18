@@ -456,7 +456,7 @@ internal static class PluginSourcePins
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
                 "MountInRenderPass(clone.gameObject, widget)", "ChestPlankSlot(screen)",
                 "PopupVisibleRect(popup.gameObject, chestButton != null ? chestButton.transform : null, camera, pass)",
-                "Scrolled(renderer.transform, popup.transform)",
+                "scroll.m_ScrollBounds", "scrolling.Any(root => renderer.transform.IsChildOf(root))",
                 "TryPlaceChestPlank(list, slot", "PlacePhonePlank(chestButton, camera, popup" })
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
         // The placement helper is pure and pinned by tests; Place must suppress (destroy) when no slot fits, and a plank

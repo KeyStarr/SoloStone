@@ -807,6 +807,7 @@ F	Assembly-CSharp	TranslatedMedalInfo	starLevel	System.Int32
 F	Assembly-CSharp	TraySection	m_deckBox	CollectionDeckBoxVisual
 F	Assembly-CSharp	UIBButton	m_ButtonText	*
 F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
+F	Assembly-CSharp	UIBScrollable	m_ScrollBounds	UnityEngine.BoxCollider
 F	Assembly-CSharp	UIBScrollable	m_ScrollOnMouseDrag	System.Boolean
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*

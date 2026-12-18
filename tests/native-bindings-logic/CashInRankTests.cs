@@ -102,8 +102,8 @@ internal static class CashInRankTests
             "a screen narrower than 4:3 scales the slot by its width so it still clears the safe area");
 
         // The live desktop popup (2560x1440, measured 2026-12-19): the frame with its title and OK button spans x 405..2155
-        // and y 147..1293, while its scrolling reward rows run on down to y -3739. Measured as seen, the slot goes below
-        // the popup; measured with the rows, nothing fits and the plank is suppressed (which is what shipped before the fix).
+        // and y 147..1293, while its scrolling reward rows run from y -3739 up to 1688. Measured as seen, the slot goes below
+        // the popup; measured with the rows, nothing fits (which is what shipped before the fix).
         var liveScreen = new UnityEngine.Vector2(2560, 1440);
         var seen = UnityEngine.Rect.MinMaxRect(405f, 147f, 2155f, 1293f);
         var liveSlot = NativeCashInRank.ChestPlankSlot(liveScreen);
