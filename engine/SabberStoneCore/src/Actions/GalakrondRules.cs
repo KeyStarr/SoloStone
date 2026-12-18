@@ -164,7 +164,7 @@ namespace SabberStoneCore.Actions
             int existingId = controller[GameTag.PROXY_GALAKROND];
             if (existingId > 0 && game.IdEntityDic.TryGetValue(existingId, out var existing)
                 && existing.Controller == controller && ByCardId.TryGetValue(existing.Card.Id, out var profile)
-                && profile == ByCardId[main.Card.Id])
+                && ReferenceEquals(profile, ByCardId[main.Card.Id]))
                 return existing;
 
             bool openedBlock = wrapInTriggerBlock && game.History && controller.Hero != null;
