@@ -43,6 +43,7 @@ internal static class FavoriteHeroSkinsTests
             try { profile.DeckHero(null, "HERO_08", null!); throw new Exception("null random accepted"); }
             catch (ArgumentNullException) { }
         }
+        check((int)XDocument.Load(path).Root!.Element("Version")! == 23, "multi-favourite save uses V23");
         using (var profile = new LocalProfile(path)) {
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }),
                 "multiple favourites XML round-trip with primary first");
@@ -58,20 +59,18 @@ internal static class FavoriteHeroSkinsTests
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08b", true);
             profile.SetFavoriteHeroSkin("HERO_08", "HERO_08e");
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08e" }), "SetFavoriteHeroSkin replaces the class's favourite set");
-            // #188 review: a middle favourite promotes to primary, no-op promotes commit nothing, and a
-            // non-favourite is refused.
+            // Quick Equip moves a secondary favourite to the front and repeats without writing.
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", true);
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08e", "HERO_08a" }), "second favourite appended after the primary");
-            profile.PromoteFavoriteHero("HERO_08", "HERO_08a");
+            profile.EquipFavoriteHero("HERO_08", "HERO_08a");
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08e" }), "promote moves the portrait to primary");
             profile.CommitFailure = _ => throw new IOException("unexpected write");
-            profile.PromoteFavoriteHero("HERO_08", "HERO_08a");
+            profile.EquipFavoriteHero("HERO_08", "HERO_08a");
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08e" }), "no-op promote writes nothing");
-            reject(() => profile.PromoteFavoriteHero("HERO_08", "HERO_08b"), "promote of a non-favourite rejected");
+            reject(() => profile.EquipFavoriteHero("HERO_08", "HERO_08x"), "equip of an unowned portrait rejected");
             profile.CommitFailure = null;
-            // A class with zero ledger rows promotes the always-owned base hero by seeding its row.
-            profile.PromoteFavoriteHero("HERO_02", "HERO_02");
-            check(profile.FavoriteHeroSkins["HERO_02"] == "HERO_02", "promoting the base hero of a rowless class seeds its row");
+            profile.EquipFavoriteHero("HERO_02", "HERO_02");
+            check(profile.FavoriteHeroSkins["HERO_02"] == "HERO_02", "equipping the base hero of a rowless class seeds its row");
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08a", false);
             profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08e", false);
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }), "cleared class falls back to the base hero");
@@ -109,6 +108,20 @@ internal static class FavoriteHeroSkinsTests
         favorites.LastNode!.Remove(); saved.Save(path);
         using (var profile = new LocalProfile(path))
             check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a" }), "cleaned save reloads");
-        Console.WriteLine("PASS multiple favourite hero skins: auto-equip, toggle, primary order, base-hero fallback, atomic commits, ownership, validation and XML round-trip");
+
+        string legacyPath = path + ".legacy";
+        saved.Root!.Element("Version")!.Value = "22";
+        saved.Save(legacyPath);
+        byte[] v22 = File.ReadAllBytes(legacyPath);
+        using (var migrated = new LocalProfile(legacyPath)) {
+            check((int)XDocument.Load(legacyPath).Root!.Element("Version")! == 23
+                && File.ReadAllBytes(legacyPath + ".v22.bak").SequenceEqual(v22), "V22 migrates to V23 with a byte-exact backup");
+            check(migrated.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a" })
+                && migrated.FavoriteHeroSkins["HERO_01"] == "HERO_01", "migration preserves the single favourite and explicit base hero");
+            migrated.ToggleFavoriteHeroSkin("HERO_08", "HERO_08b", true);
+        }
+        using (var migrated = new LocalProfile(legacyPath))
+            check(migrated.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }), "migrated V23 save retains ordered multi-favourites");
+        Console.WriteLine("PASS multiple favourite hero skins: auto-equip, toggle, primary order, base-hero fallback, atomic commits, ownership, validation and V23 migration");
     }
 }

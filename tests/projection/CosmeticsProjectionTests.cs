@@ -72,12 +72,21 @@ internal static class CosmeticsProjectionTests
                 NativeHeroesHarness.SetFavorite(profile, "HERO_01", "HERO_01", false);
                 profile.CommitFailure = null;
                 Check(File.ReadAllBytes(path).SequenceEqual(before), "Redundant toggles write nothing");
+
+                int writes = 0;
+                profile.CommitFailure = stage => { if (stage == "write") writes++; };
+                projected = NativeHeroesHarness.QuickEquip(profile, "HERO_08", "HERO_08b");
+                NativeHeroesHarness.QuickEquip(profile, "HERO_08", "HERO_08b");
+                profile.CommitFailure = null;
+                Check(writes == 1 && profile.FavoriteHero("HERO_08") == "HERO_08b"
+                    && projected.SequenceEqual(new[] { ("HERO_08b", TAG_PREMIUM.NORMAL), ("HERO_08a", TAG_PREMIUM.NORMAL) }),
+                    "Reward scroll Quick Equip promotes a starred skin once and keeps both favorites");
             }
             using (var profile = new LocalProfile(path)) {
-                Check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08a", "HERO_08b" }), "Several favourites survive restart in order");
-                NativeHeroesHarness.SetFavorite(profile, "HERO_08", "HERO_08a", false);
-                Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08b", "Unfavouriting the primary promotes the next favourite");
+                Check(profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08b", "HERO_08a" }), "Quick Equip order survives restart");
                 NativeHeroesHarness.SetFavorite(profile, "HERO_08", "HERO_08b", false);
+                Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08a", "Unfavouriting the primary promotes the next favourite");
+                NativeHeroesHarness.SetFavorite(profile, "HERO_08", "HERO_08a", false);
                 Check((string)Call("FavoriteHero", profile, "HERO_08") == "HERO_08", "Unfavouriting the last favourite restores the base hero");
             }
             Console.WriteLine("PASS cosmetics ownership, purchase refresh, selection persistence and refusal");
@@ -85,7 +94,7 @@ internal static class CosmeticsProjectionTests
     }
 }
 
-// Run the production Network.SetFavoriteHero prefix and cache builder with client boundaries stubbed.
+// Run both production favorite hooks and the cache builder with client boundaries stubbed.
 internal static partial class NativeHeroesHarness
 {
     private enum TAG_CLASS { }
@@ -98,6 +107,12 @@ internal static partial class NativeHeroesHarness
         }
     }
 
+    private sealed class Network
+    {
+        internal void SetFavoriteHero(TAG_CLASS tag, NetCache.CardDefinition hero, bool favorite) =>
+            throw new Exception("Native favorite request reached retail");
+    }
+
     private static readonly IReadOnlyList<string> Heroes = LocalDecks.PlayerHeroes;
     private static readonly bool IsolatedLaunch = true, active = true, ready = true;
     private static LocalProfile Profile;
@@ -107,13 +122,22 @@ internal static partial class NativeHeroesHarness
     private static void RefreshCosmetics() { favorites = CosmeticFavorites(); }
 
     internal static (string Id, TAG_PREMIUM Premium)[] SetFavorite(LocalProfile profile, string heroClass,
-        string id, bool favorite, TAG_PREMIUM premium = TAG_PREMIUM.NORMAL)
+        string id, bool favorite, TAG_PREMIUM premium = TAG_PREMIUM.NORMAL) =>
+        Request(profile, heroClass, id, premium, (tag, hero) => {
+            if (SetLocalHeroFavorite(tag, hero, favorite)) throw new Exception("Native favorite request reached retail");
+        });
+
+    internal static (string Id, TAG_PREMIUM Premium)[] QuickEquip(LocalProfile profile, string heroClass,
+        string id, TAG_PREMIUM premium = TAG_PREMIUM.NORMAL) =>
+        Request(profile, heroClass, id, premium, (tag, hero) => QuickEquipHero(new Network(), tag, hero, true));
+
+    private static (string Id, TAG_PREMIUM Premium)[] Request(LocalProfile profile, string heroClass,
+        string id, TAG_PREMIUM premium, Action<TAG_CLASS, NetCache.CardDefinition> request)
     {
         Profile = profile;
         try {
             var tag = (TAG_CLASS)(int)LocalDecks.HeroClass(heroClass);
-            if (SetLocalHeroFavorite(tag, new NetCache.CardDefinition { Name = id, Premium = premium }, favorite))
-                throw new Exception("Native favorite request reached retail");
+            request(tag, new NetCache.CardDefinition { Name = id, Premium = premium });
             if (failure != null) throw failure;
             return favorites.FavoriteHeroes.Where(row => row.Item1 == tag)
                 .Select(row => (row.Item2.Name, row.Item2.Premium)).ToArray();

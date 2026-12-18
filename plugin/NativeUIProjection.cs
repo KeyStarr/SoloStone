@@ -69,7 +69,7 @@ internal static class NativeUIProjection
     internal static void SelectHeroVersion(LocalProfile profile, string heroClass, string id, bool favorite, int premium)
     {
         ValidateHeroVersion(profile, heroClass, id, premium);
-        // An explicit equip stars the portrait and moves it to the front in one ledger write.
+        // Reward Scroll Quick Equip stars the portrait and moves it to the front in one ledger write.
         if (favorite) profile.EquipFavoriteHero(heroClass, id);
         else profile.ToggleFavoriteHeroSkin(heroClass, id, false);
     }

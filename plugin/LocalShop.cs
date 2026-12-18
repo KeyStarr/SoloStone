@@ -1096,19 +1096,7 @@ public sealed partial class LocalProfile
         }
         Commit(next);
     }
-    // The native version picker equips the chosen version, so it also promotes that portrait to the class's
-    // primary favourite (the portrait single-favourite readers and FavoritePremium show).
-    public void PromoteFavoriteHero(string heroClass, string heroCardId) {
-        if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
-        if (heroCardId != heroClass && !data.FavoriteHeroSkins.Any(f => f.Class == heroClass && f.HeroCardId == heroCardId))
-            throw new InvalidOperationException("Hero skin is not a favourite of that class.");
-        if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
-        var next = Snapshot();
-        MoveFavoriteInSnapshot(next.FavoriteHeroSkins, heroClass, heroCardId);
-        Commit(next);
-    }
-    // Star the portrait and front it in the class's favourites in one ledger write: the version picker's
-    // equip-and-promote, so a fresh selection never needs two Commits (#188).
+    // Quick Equip puts the portrait first in the class's favourites in one ledger write.
     public void EquipFavoriteHero(string heroClass, string heroCardId) {
         if (!ValidFavorite(data, heroClass, heroCardId, profileOptions.AllCosmetics)) throw new InvalidOperationException("Hero skin is not owned for that class.");
         if (data.FavoriteHeroSkins.FirstOrDefault(f => f.Class == heroClass)?.HeroCardId == heroCardId) return;
@@ -1117,17 +1105,11 @@ public sealed partial class LocalProfile
         var lone = rows.Find(f => f.Class == heroClass);
         if (heroCardId != heroClass && lone != null && lone.HeroCardId == heroClass
             && rows.Count(f => f.Class == heroClass) == 1) rows.Remove(lone);
-        MoveFavoriteInSnapshot(rows, heroClass, heroCardId);
-        Commit(next);
-    }
-    // Front the portrait in the class's favourites; the always-owned base hero of a class with no rows yet is
-    // seeded at the class's first slot, and a no-op reorder leaves the snapshot untouched.
-    private void MoveFavoriteInSnapshot(List<LocalHeroFavorite> rows, string heroClass, string heroCardId) {
         var moved = rows.Find(f => f.Class == heroClass && f.HeroCardId == heroCardId);
-        rows.Remove(moved);
-        if (moved == null) moved = new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId };
+        if (moved != null) rows.Remove(moved);
         var index = rows.FindIndex(f => f.Class == heroClass);
-        rows.Insert(index < 0 ? rows.Count : index, moved);
+        rows.Insert(index < 0 ? rows.Count : index, moved ?? new LocalHeroFavorite { Class = heroClass, HeroCardId = heroCardId });
+        Commit(next);
     }
     private static bool ValidFavorite(LocalProfileData profile, string heroClass, string heroCardId, bool allCosmetics = false) =>
         LocalCoreProgression.Heroes.Contains(heroClass) && (heroClass == heroCardId || (profile.OwnedHeroSkins.Contains(heroCardId)

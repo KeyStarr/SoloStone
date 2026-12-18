@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using HarmonyLib;
+using Hearthstone.Progression;
 using MiniJSON;
 using UnityEngine;
 
@@ -21,6 +23,8 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(Network), "SetFavoriteCardBack", nameof(SelectLocalCardBack), new[] { typeof(int), typeof(bool) });
         Hook(harmony, typeof(Network), "SetFavoriteHero", nameof(SetLocalHeroFavorite),
             new[] { typeof(TAG_CLASS), typeof(NetCache.CardDefinition), typeof(bool) });
+        harmony.Patch(Required(typeof(RewardScroll), "ApplyFavoriteRequest", Type.EmptyTypes),
+            transpiler: new HarmonyMethod(typeof(NativeUIProbe), nameof(RouteHeroQuickEquip)));
     }
 
     private static bool ProjectEarnedPortraitOwnership(string __0, ref bool __result)
@@ -297,16 +301,40 @@ internal static partial class NativeUIProbe
     private static bool SetLocalHeroFavorite(TAG_CLASS __0, NetCache.CardDefinition __1, bool __2)
     {
         if (!IsolatedLaunch) return true;
+        ApplyLocalHeroFavorite(__0, __1, __2, equip: false);
+        return false;
+    }
+
+    // Collection stars and the reward scroll share SetFavoriteHero. Only the scroll opts into Quick Equip.
+    private static IEnumerable<CodeInstruction> RouteHeroQuickEquip(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        var original = Required(typeof(Network), "SetFavoriteHero",
+            new[] { typeof(TAG_CLASS), typeof(NetCache.CardDefinition), typeof(bool) });
+        var call = code.Single(instruction => instruction.Calls(original));
+        call.opcode = OpCodes.Call;
+        call.operand = ((Action<Network, TAG_CLASS, NetCache.CardDefinition, bool>)QuickEquipHero).Method;
+        return code;
+    }
+
+    private static void QuickEquipHero(Network network, TAG_CLASS heroClass, NetCache.CardDefinition hero, bool favorite)
+    {
+        if (!IsolatedLaunch) network.SetFavoriteHero(heroClass, hero, favorite);
+        else ApplyLocalHeroFavorite(heroClass, hero, favorite, equip: true);
+    }
+
+    private static void ApplyLocalHeroFavorite(TAG_CLASS tag, NetCache.CardDefinition hero, bool favorite, bool equip)
+    {
         bool saved = false;
         try {
             if (!active || !ready || Profile == null) throw new InvalidOperationException("Local cosmetics are not ready.");
-            string heroClass = Heroes.SingleOrDefault(h => (int)LocalDecks.HeroClass(h) == (int)__0);
-            if (__1 == null) throw new InvalidOperationException("Hero version is missing.");
-            NativeUIProjection.SetHeroVersionFavorite(Profile, heroClass, __1.Name, __2, (int)__1.Premium);
+            string heroClass = Heroes.SingleOrDefault(h => (int)LocalDecks.HeroClass(h) == (int)tag);
+            if (hero == null) throw new InvalidOperationException("Hero version is missing.");
+            if (equip) NativeUIProjection.SelectHeroVersion(Profile, heroClass, hero.Name, favorite, (int)hero.Premium);
+            else NativeUIProjection.SetHeroVersionFavorite(Profile, heroClass, hero.Name, favorite, (int)hero.Premium);
             saved = true;
             RefreshCosmetics();
         } catch (Exception error) { CosmeticSelectionFailed(error, saved); }
-        return false;
     }
 
     private static void CosmeticSelectionFailed(Exception error, bool saved)

@@ -187,6 +187,10 @@ internal static class PluginSourcePins
         if (!projection.Contains("profile.ToggleFavoriteHeroSkin(heroClass, id, favorite);", StringComparison.Ordinal)
             || !cosmetics.Contains("typeof(Network), \"SetFavoriteHero\", nameof(SetLocalHeroFavorite)", StringComparison.Ordinal))
             failures.Add("the native hero star must toggle one portrait instead of replacing the class favourite (#188)");
+        if (!cosmetics.Contains("harmony.Patch(Required(typeof(RewardScroll), \"ApplyFavoriteRequest\", Type.EmptyTypes),", StringComparison.Ordinal)
+            || !cosmetics.Contains("nameof(RouteHeroQuickEquip)", StringComparison.Ordinal)
+            || !cosmetics.Contains("call.operand = ((Action<Network, TAG_CLASS, NetCache.CardDefinition, bool>)QuickEquipHero).Method;", StringComparison.Ordinal))
+            failures.Add("the reward scroll's hero favorite request must route through Quick Equip (#188)");
         if (!cosmetics.Contains("foreach (string skin in Profile.FavoriteHeroes(hero))", StringComparison.Ordinal)
             || cosmetics.Contains("string skin = Profile.FavoriteHero(hero);", StringComparison.Ordinal))
             failures.Add("NetCacheFavoriteHeroes must project every favourite portrait per class (#188)");
