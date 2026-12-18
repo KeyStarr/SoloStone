@@ -205,8 +205,61 @@ internal static class PassivitySuite
             Program.Require(hit.LethalWitnesses.Count > 0 && hit.LethalWitnesses.All(w => w.Sample.Cards.Contains(mortalStrike)
                 && w.Line.Single().Target == game.Player1.Hero.Id), "Mortal Strike lethal has a sampled face-damage witness");
             Program.Require(job.Result.Line.Single().Type == PlayerTaskType.END_TURN, "pass survives Mortal Strike at 13 HP");
+            Program.Require(!hit.SurvivalOverrideVerified, "witness cannot override survival above the damage threshold");
+
+            game.Player2.Hero.Health = 12;
+            WitnessReplayBudget(View(game), profile, face);
         } finally { NpcWorldHooks.ClassicPopulation = previous; }
         Console.WriteLine("PASS free face hit respects Mortal Strike threshold");
+    }
+
+    private static void WitnessReplayBudget(FairBotState view, NpcProfile profile, BotAction face)
+    {
+        var plan = Plan();
+        (TurnPlannerJob Job, TurnLine Hit, int Steps) ScoreReplies(int cap)
+        {
+            var job = TurnPlanner.Job(view, profile, plan, 71, cap, comparePass: true);
+            job.ObserveLeaf = (line, phase) => {
+                if (phase != "reply" || line.Actions.Count != 0) return;
+                Program.Require(line.Survival == 0, "Mortal Strike also kills the parent at 12 HP");
+                // Model a bounded reply search that missed the lethal on this side of the comparison.
+                line.Survival = null; line.Value = line.SettledValue;
+            };
+            int steps = 0;
+            while (!job.IsDone && job.DiagnosticFinalists < 2) { job.StepNode(); steps++; }
+            var hit = job.DiagnosticReplies.Single(n => n.Actions.Count == 1 && n.Actions[0].Equals(face));
+            Program.Require(!job.IsDone && !hit.SurvivalOverrideVerified && !hit.HasUntestedLoss && hit.Survival == 0
+                && hit.FreeFaceParent?.Survival == null && hit.SettledValue > hit.FreeFaceParent.SettledValue
+                && hit.LethalWitnesses.Count == 1 && hit.LethalWitnesses[0].Line.Count == 1,
+                "fixture: scored hit needs a four-node witness replay against the parent");
+            return (job, hit, steps);
+        }
+
+        var full = ScoreReplies(profile.Budget.PlanNodes);
+        // Start phase, settle parent, build sample, then replay on four seeds.
+        const int firstReplay = 4, completedReplay = 7;
+        for (int step = 1; step <= completedReplay; step++) {
+            full.Job.StepNode();
+            Program.Require(full.Job.IsDone == (step == completedReplay)
+                && full.Hit.SurvivalOverrideVerified == (step == completedReplay),
+                "witness verification advances one charged node per planner step");
+        }
+        Program.Require(full.Job.Result.Nodes == full.Steps + completedReplay && full.Job.Result.Line[0].Equals(face),
+            "completed witness replay is charged and allows the face extension");
+
+        var stopped = ScoreReplies(profile.Budget.PlanNodes);
+        for (int i = 0; i < firstReplay; i++) stopped.Job.StepNode();
+        var stop = stopped.Job.StopSearch();
+        Program.Require(!stopped.Hit.SurvivalOverrideVerified && stop.Nodes == stopped.Steps + firstReplay
+            && stop.Line.Single().Type == PlayerTaskType.END_TURN, "external stop during witness replay keeps the parent");
+
+        int cutoff = full.Steps + firstReplay;
+        var capped = ScoreReplies(cutoff);
+        while (!capped.Job.IsDone) capped.Job.StepNode();
+        var result = capped.Job.Result;
+        Program.Require(!capped.Hit.SurvivalOverrideVerified && result.Nodes == cutoff && result.Stop == SearchStop.Nodes
+            && result.Line.Single().Type == PlayerTaskType.END_TURN, "node cap during witness replay keeps the parent");
+        Console.WriteLine("PASS free face witness replay obeys planner steps, node cap and external stop");
     }
 
     private static void ArenaFreeFaceExtension()
@@ -252,13 +305,30 @@ internal static class PassivitySuite
         var lifesteal = RoundTwoSuite.Body(game, true, 3, 3);
         lifesteal[GameTag.LIFESTEAL] = 1;
         var vanilla = RoundTwoSuite.Body(game, true, 2, 2);
+        var defender = RoundTwoSuite.Body(game, false, 1, 3);
         var view = View(game);
         var lethalToSelf = view.Actions.Single(a => a.Source == lifesteal.Id && a.Target == game.Player2.Hero.Id);
         Program.Require(view.Apply(lethalToSelf).Facts.Own.Hero.Health <= 0, "converted Lifesteal kills the two-health hero");
         var safe = view.Actions.Single(a => a.Source == vanilla.Id && a.Target == game.Player2.Hero.Id);
         var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
         Program.Require(safe.Equals(fallback) && kind == FastFinish.Attack, "aggregate lethal starts with the safe two-attack minion");
-        Console.WriteLine("PASS FastFinish skips suicidal aggregate lethal swing");
+        CheckTrade(view.Apply(safe), "favourable trade");
+
+        Program.Require(game.Process(safe.Resolve(game.Player1.Options())), "play safe face swing before testing Taunt");
+        defender[GameTag.TAUNT] = 1;
+        CheckTrade(View(game), "Taunt chip");
+        defender[GameTag.ATK] = 3;
+        CheckTrade(View(game), "coordinated Taunt clear");
+        Console.WriteLine("PASS FastFinish skips suicidal face, trade and Taunt swings");
+
+        void CheckTrade(FairBotState after, string attack)
+        {
+            var trade = after.Actions.Single(a => a.Source == lifesteal.Id && a.Target == defender.Id);
+            Program.Require(after.Apply(trade).Facts.Own.Hero.Health <= 0, "fixture: self-lethal " + attack);
+            var next = FastFinish.Fallback(after, after.Actions, "turn-nodes", () => false, out var nextKind);
+            Program.Require(next.Type == PlayerTaskType.END_TURN && nextKind == FastFinish.None,
+                "fallback must skip self-lethal " + attack);
+        }
     }
 
     internal static void Run()

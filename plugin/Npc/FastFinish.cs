@@ -90,6 +90,11 @@ public static class FastFinish
             && own.ContainsKey(a.Source) && own[a.Source].Attack > 0 && (a.Target == face || enemy.ContainsKey(a.Target))).ToArray();
         if (attacks.Length == 0) return null;
         FairCard Attacker(BotAction a) => own[a.Source];
+        bool KeepsHeroAlive(BotAction attack)
+        {
+            try { return state.Apply(attack).Facts.Own.Hero.Health > 0; }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
+        }
 
         // 1. Visible lethal: the legal face swings together reach the opponent's health + armour.
         var faceSwings = attacks.Where(a => a.Target == face).ToArray();
@@ -115,7 +120,7 @@ public static class FastFinish
         var trade = attacks.Where(a => a.Target != face && Favourable(Attacker(a), enemy[a.Target])
                 && !(state.FallbackUsesEvaluator && DeckPlanEvaluator.ChipFree(enemy[a.Target])))
             .OrderByDescending(a => Value(enemy[a.Target])).ThenBy(a => Dies(Attacker(a), enemy[a.Target]) ? 1 : 0)
-            .ThenBy(a => Value(Attacker(a))).ThenBy(a => a.Source).ThenBy(a => a.Target).FirstOrDefault();
+            .ThenBy(a => Value(Attacker(a))).ThenBy(a => a.Source).ThenBy(a => a.Target).FirstOrDefault(KeepsHeroAlive);
         if (trade != null) return trade;
 
         // 3. Nonlethal face damage, biggest first. Preserve Stealth and check public attack effects.
@@ -130,9 +135,10 @@ public static class FastFinish
         }
 
         // 4. A Taunt is in the way: hit it when the attacker survives (chip) or the ready attackers together clear it.
-        //    A hero never swings into a counterattack that kills it.
+        //    Count only swings the hero survives when estimating the clear.
         var taunts = attacks.Where(a => a.Target != face && enemy[a.Target].Taunt
-            && !(Attacker(a).Type == CardType.HERO && Dies(Attacker(a), enemy[a.Target]))).ToArray();
+            && !(Attacker(a).Type == CardType.HERO && Dies(Attacker(a), enemy[a.Target])))
+            .Where(KeepsHeroAlive).ToArray();
         bool Clears(int target)
         {
             var defender = enemy[target];
