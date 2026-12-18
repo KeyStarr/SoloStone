@@ -1236,6 +1236,12 @@ static partial class Program
         // Malformed or mismatched sibling profile-options.xml is rejected before committing.
         File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions>broken");
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"options file is damaged","damaged sibling profile-options.xml is refused");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>wrong-meta</MetaId><AllDecks>true</AllDecks></ProfileOptions>");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"different SoloStone meta","wrong MetaId sibling options is refused");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><UnknownFlag>true</UnknownFlag><AllDecks>true</AllDecks></ProfileOptions>");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"unknown setting","unknown element in sibling options is refused");
+        File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><StartLegendOne>false</StartLegendOne><LegendRating>1800</LegendRating><AllDecks>true</AllDecks></ProfileOptions>");
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"inconsistent LegendRating","inconsistent LegendRating is refused");
         File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllDecks>false</AllDecks></ProfileOptions>");
         RejectsBecause(()=>g.Engine().RestoreSavesFromFile(sandboxXml),"does not enable AllDecks","mismatched AllDecks=false sibling options is refused");
         File.WriteAllText(Path.Combine(sandboxDir,"profile-options.xml"),"<ProfileOptions><Version>1</Version><MetaId>violet-hold</MetaId><AllDecks>true</AllDecks></ProfileOptions>");
@@ -1244,6 +1250,25 @@ static partial class Program
         Check(activeSlot!=Path.Combine(g.Saves,"profile.xml") && File.Exists(activeSlot)
             && ProfileCatalog.OptionsForProfile(Path.Combine(g.Saves,"profile.xml"),activeSlot).AllDecks,
             "bare xml restore with sibling profile-options.xml creates a catalogued slot whose options ProfileCatalog reads");
+        // ZIP restore also validates staged catalog + per-slot options (rejects damaged options or missing catalog).
+        string slotId=Guid.NewGuid().ToString("N");
+        string catalogXml="<?xml version=\"1.0\" encoding=\"utf-8\"?><ProfileCatalogData><Version>1</Version><SelectedId>"+slotId+"</SelectedId><Slots><ProfileSlot><Id>"+slotId+"</Id><Name>Main</Name><CreatedUtc>2026-12-18T00:00:00Z</CreatedUtc></ProfileSlot></Slots></ProfileCatalogData>";
+        var badSlotContents=new Dictionary<string,string> {
+            { "saves/profiles.xml", catalogXml },
+            { "saves/profiles/"+slotId+"/profile.xml", ProfileXml(15) },
+            { "saves/profiles/"+slotId+"/profile-options.xml", "<ProfileOptions>broken" }
+        };
+        string badSlotZip=Path.Combine(g.Base,"bad-slot-options.zip");
+        WritePortableZip(badSlotZip,badSlotContents.Concat(new[]{new KeyValuePair<string,string>("backup.json",
+            PortableManifest("bad-slot",badSlotContents.ToDictionary(row=>row.Key,row=>ContentHash(row.Value))))}).ToDictionary(row=>row.Key,row=>row.Value));
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(badSlotZip),"options file is damaged","ZIP with damaged slot profile-options.xml is refused");
+        var noCatalogContents=new Dictionary<string,string> {
+            { "saves/profiles/"+slotId+"/profile.xml", ProfileXml(15) }
+        };
+        string noCatalogZip=Path.Combine(g.Base,"missing-catalog.zip");
+        WritePortableZip(noCatalogZip,noCatalogContents.Concat(new[]{new KeyValuePair<string,string>("backup.json",
+            PortableManifest("no-cat",noCatalogContents.ToDictionary(row=>row.Key,row=>ContentHash(row.Value))))}).ToDictionary(row=>row.Key,row=>row.Value));
+        RejectsBecause(()=>g.Engine().RestoreSavesFromFile(noCatalogZip),"missing its save catalog","ZIP with slot dirs but missing profiles.xml is refused");
         // StartLegendOne profile requires matching sibling options with StartLegendOne=true and LegendRating > 0.
         string legendDir=Path.Combine(g.Base,"legend-xml"); Directory.CreateDirectory(legendDir);
         string legendXml=Path.Combine(legendDir,"profile.xml");

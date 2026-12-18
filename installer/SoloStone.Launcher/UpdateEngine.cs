@@ -216,6 +216,7 @@ namespace SoloStone
             return scan;
         }
         static bool HasContent(XmlNode field) => field!=null && (field.SelectNodes("*").Count!=0 || !string.IsNullOrWhiteSpace(field.InnerText));
+        internal static void ReadSingle(string profile,SaveScan scan) => Read(profile,scan);
         static void Read(string profile,SaveScan scan) {
             string name=Path.GetFileName(Path.GetDirectoryName(profile));
             Func<string,string> bad=why=>scan.Unreadable=scan.Unreadable??("The save in "+name+" cannot be read ("+why+"). Nothing was changed.");
@@ -1301,7 +1302,12 @@ namespace SoloStone
         }
         public SaveBackupInfo[] ListSaveBackups() {
             var backups=new Backups(root);
-            return backups.ListVerified().Where(b=>b.HasSavePayload).Select(b=>BackupInfo(backups,b)).ToArray();
+            return backups.ListVerified().Where(b=>HasReadableSaves(backups,b)).Select(b=>BackupInfo(backups,b)).ToArray();
+        }
+        static bool HasReadableSaves(Backups backups,BackupManifest backup) {
+            if(!backup.HasSavePayload) return false;
+            var scan=Saves.Scan(Path.Combine(backups.PathOf(backup.Id),"saves"));
+            return scan.Problem==null && scan.Count>0;
         }
         static SaveBackupInfo BackupInfo(Backups backups,BackupManifest backup)
             => new SaveBackupInfo { Id=backup.Id, Utc=backup.Utc, From=backup.From, Path=backups.PathOf(backup.Id) };
@@ -1448,7 +1454,7 @@ namespace SoloStone
                 if(id==null || previous==null || !RollbackCompatible(backups,manifest,previous.FromSaveSchema))
                     throw new InvalidOperationException("That backup is no longer available for rollback.");
             }
-            else if(!manifest.HasSavePayload) throw new InvalidOperationException("That backup contains no saves. Nothing was changed.");
+            else if(!HasReadableSaves(backups,manifest)) throw new InvalidOperationException(manifest.HasSavePayload?"That backup does not hold readable saves. Nothing was changed.":"That backup contains no saves. Nothing was changed.");
             id=manifest.Id;
             var record=InstallRecord.Load(root);
             var journal=new SaveRestoreJournal { InstallId=record.InstallId, Aside=Guid.NewGuid().ToString("N"),
@@ -1517,7 +1523,10 @@ namespace SoloStone
                 long total=0;
                 var seen=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var entry in archive.Entries) {
+                    CheckPortableEntry(entry);
                     if(!seen.Add(entry.FullName)) throw new InvalidOperationException("The backup lists a file twice.");
+                    if(entry.FullName!="backup.json" && !entry.FullName.EndsWith("/",StringComparison.Ordinal))
+                        Safety.Child(Path.Combine(Path.GetDirectoryName(zip)??".","verify"),entry.FullName.Substring(entry.FullName.IndexOf('/')+1));
                     using(var input=entry.Open()) {
                         var buffer=new byte[256*1024]; int read;
                         while((read=input.Read(buffer,0,buffer.Length))>0) { total+=read; if(total>MaxUnpacked) throw new InvalidOperationException("The backup is larger than SoloStone allows."); }
@@ -1607,19 +1616,48 @@ namespace SoloStone
                 Message=(journal.RestoreConfig!=false?"Your saves and settings were restored from ":"Your saves were restored from ")
                     +name+". Replaced files are kept in "+aside+"." };
         }
+        const int MaxProfileOptionsBytes=8192;
+        static readonly HashSet<string> AllowedOptionElements=new HashSet<string>(StringComparer.Ordinal) {
+            "Version","MetaId","AllCards","AllCosmetics","InfiniteGold","InfiniteDust","StartLegendOne","LegendRating","GrindTier","NpcDifficulty","AllDecks"
+        };
+        static readonly HashSet<string> KnownGrindTiers=new HashSet<string>(StringComparer.Ordinal) {
+            "relaxed","standard","relaxed-2x","standard-2x","grinder","retail","relaxed-6x"
+        };
+        static readonly HashSet<string> SelectableNpcDifficulties=new HashSet<string>(StringComparer.Ordinal) {
+            "easy","medium","hard"
+        };
         static void ValidatePortableProfileOptions(string path,SaveScan staged) {
-            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxManifestBytes };
+            if(!File.Exists(path)) throw new InvalidOperationException("The profile options file is missing. Nothing was changed.");
+            if(new FileInfo(path).Length>MaxProfileOptionsBytes)
+                throw new InvalidOperationException("The profile options file is larger than SoloStone allows. Nothing was changed.");
+            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxProfileOptionsBytes };
             var doc=new XmlDocument { XmlResolver=null };
             try { using(var reader=XmlReader.Create(path,settings)) doc.Load(reader); }
             catch(XmlException) { throw new InvalidOperationException("The profile options file is damaged. Nothing was changed."); }
             var root=doc.DocumentElement;
             if(root==null || root.Name!="ProfileOptions")
                 throw new InvalidOperationException("The profile options file has an unknown format. Nothing was changed.");
+            foreach(XmlAttribute attr in root.Attributes)
+                if(attr.Prefix!="xmlns" && attr.Name!="xmlns")
+                    throw new InvalidOperationException("The profile options file contains an unknown attribute. Nothing was changed.");
+            foreach(XmlNode child in root.ChildNodes) {
+                if(child.NodeType==XmlNodeType.Whitespace || child.NodeType==XmlNodeType.Comment) continue;
+                if(child.NodeType!=XmlNodeType.Element || !AllowedOptionElements.Contains(child.Name))
+                    throw new InvalidOperationException("The profile options file contains an unknown setting ("+child.Name+"). Nothing was changed.");
+                if(child.Attributes!=null && child.Attributes.Count!=0)
+                    throw new InvalidOperationException("The profile options file contains an unknown attribute. Nothing was changed.");
+            }
             int version;
             if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
                 throw new InvalidOperationException("The profile options file has an unsupported version. Nothing was changed.");
-            if(string.IsNullOrWhiteSpace(root.SelectSingleNode("MetaId")?.InnerText))
-                throw new InvalidOperationException("The profile options file is missing its meta identifier. Nothing was changed.");
+            if(root.SelectSingleNode("MetaId")?.InnerText!="violet-hold")
+                throw new InvalidOperationException("The profile options file is for a different SoloStone meta. Nothing was changed.");
+            var grind=root.SelectSingleNode("GrindTier");
+            if(grind!=null && !KnownGrindTiers.Contains(grind.InnerText))
+                throw new InvalidOperationException("The profile options file has an unsupported pace setting. Nothing was changed.");
+            var diff=root.SelectSingleNode("NpcDifficulty");
+            if(diff!=null && !SelectableNpcDifficulties.Contains(diff.InnerText))
+                throw new InvalidOperationException("The profile options file has an unsupported NPC difficulty setting. Nothing was changed.");
             bool ReadFlag(string name) {
                 var field=root.SelectSingleNode(name);
                 if(field==null) return false;
@@ -1633,12 +1671,55 @@ namespace SoloStone
             var ratingNode=root.SelectSingleNode("LegendRating");
             if(ratingNode!=null && !string.IsNullOrWhiteSpace(ratingNode.InnerText)
                 && (!double.TryParse(ratingNode.InnerText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out legendRating)
-                    || double.IsNaN(legendRating) || double.IsInfinity(legendRating) || legendRating<0))
+                    || double.IsNaN(legendRating) || double.IsInfinity(legendRating)))
                 throw new InvalidOperationException("The profile options file has an invalid LegendRating. Nothing was changed.");
-            if(staged.HasAllDecksReceipts && !allDecks)
+            if(startLegendOne ? legendRating<=0 : legendRating!=0)
+                throw new InvalidOperationException("The profile options file has an inconsistent LegendRating. Nothing was changed.");
+            if(staged!=null && staged.HasAllDecksReceipts && !allDecks)
                 throw new InvalidOperationException("This profile uses All Decks sandbox options, but its profile-options.xml does not enable AllDecks. Nothing was changed.");
-            if(staged.HasLegendOneCreation && (!startLegendOne || legendRating<=0))
+            if(staged!=null && staged.HasLegendOneCreation && (!startLegendOne || legendRating<=0))
                 throw new InvalidOperationException("This profile uses Legend One sandbox options, but its profile-options.xml does not match. Nothing was changed.");
+        }
+        static bool ValidSlotId(string id) => id=="legacy" || (id!=null && id.Length==32 && id.All(c=>(c>='0' && c<='9') || (c>='a' && c<='f')));
+        static void ValidateStagedPortableCatalog(string stage) {
+            string catalogPath=Path.Combine(stage,"profiles.xml"), profilesDir=Path.Combine(stage,"profiles");
+            bool hasLiveSlotDirs=Directory.Exists(profilesDir) && Directory.GetDirectories(profilesDir)
+                .Any(d=>!Path.GetFileName(d).StartsWith(".",StringComparison.Ordinal));
+            if(!File.Exists(catalogPath)) {
+                if(hasLiveSlotDirs && !File.Exists(Path.Combine(stage,"profile.xml")))
+                    throw new InvalidOperationException("That backup is missing its save catalog (profiles.xml). Nothing was changed.");
+                return;
+            }
+            if(new FileInfo(catalogPath).Length>MaxManifestBytes)
+                throw new InvalidOperationException("That backup save catalog is larger than SoloStone allows. Nothing was changed.");
+            var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxManifestBytes };
+            var doc=new XmlDocument { XmlResolver=null };
+            try { using(var reader=XmlReader.Create(catalogPath,settings)) doc.Load(reader); }
+            catch(XmlException) { throw new InvalidOperationException("That backup save catalog is damaged. Nothing was changed."); }
+            var root=doc.DocumentElement;
+            if(root==null || root.Name!="ProfileCatalogData")
+                throw new InvalidOperationException("That backup save catalog has an unknown format. Nothing was changed.");
+            int version;
+            if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
+                throw new InvalidOperationException("That backup save catalog has an unsupported version. Nothing was changed.");
+            var ids=new HashSet<string>(StringComparer.Ordinal);
+            foreach(XmlNode slot in root.SelectNodes("Slots/ProfileSlot")) {
+                string id=slot.SelectSingleNode("Id")?.InnerText;
+                if(!ValidSlotId(id) || !ids.Add(id))
+                    throw new InvalidOperationException("That backup save catalog contains an invalid save slot. Nothing was changed.");
+                string slotProfile=id=="legacy"?Path.Combine(stage,"profile.xml"):Path.Combine(profilesDir,id,"profile.xml");
+                if(!File.Exists(slotProfile))
+                    throw new InvalidOperationException("That backup is missing a save referenced by its catalog. Nothing was changed.");
+                if(id!="legacy") {
+                    var slotScan=new SaveScan();
+                    Saves.ReadSingle(slotProfile,slotScan);
+                    if(slotScan.Problem!=null) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
+                    ValidatePortableProfileOptions(Path.Combine(profilesDir,id,"profile-options.xml"),slotScan);
+                }
+            }
+            string selected=root.SelectSingleNode("SelectedId")?.InnerText;
+            if(!string.IsNullOrEmpty(selected) && !ids.Contains(selected))
+                throw new InvalidOperationException("That backup save catalog selects an unknown save slot. Nothing was changed.");
         }
         void CheckPortableSaveCompatibility(SaveScan staged) {
             if(staged.MinVersion<MinSupportedSaveVersion)
@@ -1730,6 +1811,7 @@ namespace SoloStone
             var staged=Saves.Scan(stage);
             if(staged.Problem!=null || staged.Count==0) throw new InvalidOperationException("That backup does not hold readable saves. Nothing was changed.");
             CheckPortableSaveCompatibility(staged);
+            ValidateStagedPortableCatalog(stage);
         }
     }
 }
