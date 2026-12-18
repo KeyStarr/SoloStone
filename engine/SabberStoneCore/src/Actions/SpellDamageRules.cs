@@ -6,6 +6,8 @@ namespace SabberStoneCore.Actions
 {
     public static class SpellDamageRules
     {
+        internal const GameTag DoubleSpellDamageToMinions = (GameTag)31372;
+
         // Mo'arg Artificer (BT_733): all minions take double damage from spells — one doubling per
         // interactable Mo'arg Artificer on either board, after the Spell Damage bonus and before
         // Lifesteal (Character.TakeDamage calls this before the damage facts are recorded). Heroes are
@@ -15,7 +17,7 @@ namespace SabberStoneCore.Actions
             + game.Player2.BoardZone.CountInteractable(IsMoargArtificer);
 
         private static bool IsMoargArtificer(Minion minion) =>
-            !minion.IsDead && !minion.IsSilenced && minion.Card.Id == "BT_733";
+            !minion.IsDead && !minion.IsSilenced && minion.Card[DoubleSpellDamageToMinions] != 0;
 
         public static bool PreventsHealing(ICharacter target) => target is Hero
             && (target.Controller.Opponent.AppliedEnchantments?.Any(e => e.Card.Id == "TLC_250e") ?? false);

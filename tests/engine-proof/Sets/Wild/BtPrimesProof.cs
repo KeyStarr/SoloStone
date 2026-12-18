@@ -290,11 +290,20 @@ internal static class BtPrimesProof
     private static void SolarianPrimeCastsFiveMageSpells()
     {
         var game = NewGame(CardClass.MAGE, 47);
+        var enemy = Summon(game.Player2, "CS2_182");
+        enemy.Health = 100;
         var p = game.Player1;
         game.Player1.Hero.BaseHealth = 100;
         game.Player2.Hero.BaseHealth = 100;
         var solarian = AddToHand(p, "BT_028t");
         Play(game, solarian);
+        var spells = game.IdEntityDic.Values.OfType<Spell>()
+            .Where(s => s[GameTag.DISPLAYED_CREATOR] == solarian.Id).ToArray();
+        var mage = Cards.RandomPool(game, PoolDestination.Hand, solarian, p).ClassOnly(CardClass.MAGE);
+        Check(spells.Length == 5 && spells.All(s => mage.Contains(s.Card)), "all five rolls belong to the Mage pool");
+        // Seed 47 rolls Starsurge and Arcane Blast with both friendly and opposing minions available.
+        foreach (string id in new[] { "EDR_941", "AT_004" })
+            Check(spells.Single(s => s.Card.Id == id).CardTarget == enemy.Id, id + " prefers the opposing minion");
         Check(solarian.Zone != p.HandZone, "Solarian Prime leaves hand and resolves its Battlecry");
         Check(RetiredGeneratedSpells(p, solarian) == 5, "the Battlecry casts five random Mage spells");
         Check(game.State == State.RUNNING, "the game keeps running after the five casts");

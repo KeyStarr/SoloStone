@@ -95,19 +95,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         }
 
         // Bamboozle: the attacked friendly minion is the event's target, so the transform reads it from the
-        // current event, rolls the (Cost+3) bucket from the match Wild pool (clamped at 10, falling back to the
-        // highest valid cost below when the exact bucket is empty) and hands the new body to the transform block.
+        // current event and uses the shared evolve bands before redirecting the attack.
         private static void BamboozleTransform(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (game.CurrentEventData?.EventTarget is not Minion defender
                 || defender.Controller != c || defender.Zone != c.BoardZone || defender.IsDead) return;
             var pool = Cards.RandomPool(game, PoolDestination.Transform, source, c);
-            IReadOnlyList<Card> AtCost(int cost) => pool.TryMinionsOfCost(cost, out var bucket)
-                ? pool.WithoutSource(bucket, source) : Array.Empty<Card>();
-            int desired = Math.Min(10, defender.Card.Cost + 3);
-            var candidates = AtCost(desired);
-            for (int cost = desired - 1; candidates.Count == 0 && cost >= 0; cost--)
-                candidates = AtCost(cost);
+            var candidates = TransformMinionTask.Candidates(pool, source, defender, 3);
             if (candidates.Count == 0) return;
             var chosen = candidates.Count == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Count)];
             if (candidates.Count > 1) game.OnRandomHappened(true);

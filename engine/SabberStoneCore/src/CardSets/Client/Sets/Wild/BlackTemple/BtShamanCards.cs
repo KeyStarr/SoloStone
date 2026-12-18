@@ -127,21 +127,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         }
 
         // Evolve helper shared by Boggspine Knuckles and Bogstrok Clacker: each minion turns into a random
-        // minion costing (1) more, rolled from the match Wild pool (clamped at 10, falling back to the
-        // highest valid cost below when the exact bucket is empty) — the Bamboozle transform recipe.
+        // minion costing (1) more using the shared evolve bands.
         private static void EvolveEach(Game game, Controller c, IEntity source, Minion[] minions)
         {
             if (minions.Length == 0) return;
             var pool = Cards.RandomPool(game, PoolDestination.Transform, source, c);
-            IReadOnlyList<Card> AtCost(int cost) => pool.TryMinionsOfCost(cost, out var bucket)
-                ? pool.WithoutSource(bucket, source) : Array.Empty<Card>();
             foreach (var minion in minions)
             {
                 if (minion.IsDead || minion.Zone != c.BoardZone) continue;
-                int desired = Math.Min(10, minion.Card.Cost + 1);
-                var candidates = AtCost(desired);
-                for (int cost = desired - 1; candidates.Count == 0 && cost >= 0; cost--)
-                    candidates = AtCost(cost);
+                var candidates = TransformMinionTask.Candidates(pool, source, minion, 1);
                 if (candidates.Count == 0) continue;
                 var chosen = candidates.Count == 1 ? candidates[0] : candidates[game.Random.Next(candidates.Count)];
                 if (candidates.Count > 1) game.OnRandomHappened(true);

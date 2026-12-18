@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
     /// drawn this turn a source targeting predicate empties the optional-target list so he lands untargeted
     /// and his Battlecry destroys every interactable minion on both boards except himself, otherwise he
     /// destroys one chosen minion. Teron Gorefiend records each friendly minion his Battlecry destroys as a
-    /// Shadowy Construct enchantment carrying the victim's DbfId — silence wipes the records with it — and
+    /// Shadowy Construct enchantment carrying the victim's definition — silence wipes the records with it — and
     /// his Deathrattle resummons a fresh copy of each recorded minion with a Vengeful Spirit +1/+1. Kael'thas
     /// Sunstrider rides a restless hand aura that sets every spell to Cost (1) exactly while the controller
     /// has cast two spells modulo three this turn, so the third, sixth, … spell costs (1) and the cost
@@ -118,7 +118,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             // Magtheridon awake; the Battlecry sleeps him behind the Imprisoned helper whose Death trigger
             // counts the Hellfire Warders and wakes him (destroying everything else) on the third death.
             Register(58549, "BT_850", card => {
-                card.Dormant = new DormantDefinition(0, null, onAwaken: new CustomTask(MagtheridonAwakenDestroyAll));
+                card.Dormant = new DormantDefinition(0, null);
                 card.Power = new Power { PowerTask = new CustomTask(MagtheridonBattlecry) };
             });
             Register(60947, "BT_850e", card => card.Power = new Power {
@@ -158,19 +158,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                 if (copy.IsDead || enemy.IsDead || copy.IsDormant || enemy.IsDormant) continue;
                 if (copy.Zone != c.BoardZone || enemy.Zone != c.Opponent.BoardZone) continue;
                 if (copy.AttackDamage <= 0) continue;
-                ForceAttack(game, copy, enemy);
+                BlackTempleCards.ForceAttack(game, copy, enemy);
                 game.DeathProcessingAndAuraUpdate();
             }
-        }
-
-        // Forced combat keeps normal attack allowance and events, but the swing must not eat the turn's
-        // option counter; the pre-attack phase is skipped so summoned or exhausted copies can still attack.
-        private static void ForceAttack(Game game, Minion attacker, ICharacter defender)
-        {
-            var context = game.CurrentEventData;
-            if (Generic.AttackBlock(attacker.Controller, attacker, defender, true, false))
-                attacker.Controller.NumOptionsPlayedThisTurn--;
-            game.CurrentEventData = context;
         }
 
         // Keli'dan's "drawn this turn" gate: the latest successful hand entry for this exact card entity,
@@ -204,7 +194,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         }
 
         // Teron's Battlecry records every other friendly minion as a Shadowy Construct enchantment on
-        // himself (carrying the victim's DbfId in TAG_SCRIPT_DATA_NUM_1) before destroying them. The records
+        // himself (carrying the victim's definition and realized Soldier tier) before destroying them. The records
         // ride the enchantment list, so a silenced Teron — whose enchantments are stripped — resummons
         // nothing, and the records survive clone/snapshot cleanly with zero new types.
         private static void TeronBattlecry(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
@@ -214,6 +204,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             {
                 var record = Enchantment.GetInstance(c, (IPlayable)source, (IPlayable)source, Cards.FromId("BT_126e"));
                 record[GameTag.TAG_SCRIPT_DATA_NUM_1] = victim.Card.AssetId;
+                record.CapturedCard = victim.Card;
+                HeraldRules.CaptureFrom(record, victim);
             }
             foreach (var victim in victims)
                 victim.Destroy();
@@ -228,9 +220,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             if (target == null || c.BoardZone.IsFull) return;
             int dbfId = target[GameTag.TAG_SCRIPT_DATA_NUM_1];
             if (dbfId == 0) return;
-            var card = Cards.FromAssetId(dbfId);
+            var card = (target as Enchantment)?.CapturedCard ?? Cards.FromAssetId(dbfId);
             if (card == null) return;
             var minion = (Minion)Entity.FromCard(c, card, new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
+            HeraldRules.ApplyCapturedTier(target, minion);
             Generic.SummonBlock(game, minion, -1, source);
             Generic.AddEnchantmentBlock(game, Cards.FromId("BT_126e2"), minion, minion);
         }
@@ -297,13 +290,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             helper[GameTag.SCORE_VALUE_2] = 3 - remaining;
             mag[GameTag.TAG_SCRIPT_DATA_NUM_1] = remaining;
             if (remaining <= 0)
+            {
                 DormantRules.Awaken(mag);
+                DestroyOthers(game, mag);
+            }
         }
 
         // Magtheridon's awakening: destroy every other interactable minion on both boards, then resolve deaths.
-        private static void MagtheridonAwakenDestroyAll(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        private static void DestroyOthers(Game game, Minion mag)
         {
-            if (source is not Minion mag || mag.Zone != mag.Controller.BoardZone || mag.IsDead) return;
+            var c = mag.Controller;
+            if (mag.Zone != c.BoardZone || mag.IsDead) return;
             var minions = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
                 .Where(m => m.Id != mag.Id).ToArray();
             using (game.History ? game.PowerHistory.CardSubSpell("BT_850e", mag.Id, minions.Select(m => m.Id)) : null)

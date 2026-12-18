@@ -10,6 +10,7 @@ internal static class BlackTempleProof
 {
     internal static void Run()
     {
+        BtReviewProof.Run();
         SpellDamageAndWaves();
         CounteredBuff();
         LurkerDormantGap();
@@ -144,7 +145,7 @@ internal static class BlackTempleProof
         Check(original.Random.CaptureState().Equals(copy.Random.CaptureState()), label + " RNG");
     }
 
-    internal static void VerifyCloneAndSnapshot(Game game, string label)
+    internal static void VerifyCloneAndSnapshot(Game game, string label, Action<Game> advance = null)
     {
         var snapshot = game.SaveSnapshot();
         var restored = Game.LoadSnapshotWithPools(snapshot, game.OfflinePools);
@@ -152,6 +153,10 @@ internal static class BlackTempleProof
         var clone = game.CloneExact(history: true);
         SameState(game, clone, label + " clone");
         SameState(game, restored, label + " restore");
+        if (advance == null) return;
+        foreach (var branch in new[] { game, clone, restored }) advance(branch);
+        SameState(game, clone, label + " advanced clone");
+        SameState(game, restored, label + " advanced restore");
     }
 
     internal static void Case(string id, CardClass heroClass, Action<Game, Controller, IPlayable> scenario)

@@ -208,14 +208,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // board has room, and every captured Murloc takes the Divine Shield through the shared tag task.
         private static void SummonFourMurlocs(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            var murlocs = RandomCardTask.GetCardList(source, CardType.MINION, race: Race.MURLOC, controller: c)
-                .Where(card => card.Implemented && !card.HideStat).ToArray();
-            if (murlocs.Length == 0) return;
+            var pool = Cards.RandomPool(game, PoolDestination.Summon, source, c);
+            var murlocs = pool.WithoutSource(pool.All.Where(card => card.Type == CardType.MINION
+                && card.IsRace(Race.MURLOC) && card.Implemented && !card.HideStat).ToArray(), source);
+            if (murlocs.Count == 0) return;
             var summoned = new List<IPlayable>();
             for (int i = 0; i < 4 && !c.BoardZone.IsFull; i++)
             {
-                var card = murlocs.Length == 1 ? murlocs[0] : murlocs[game.Random.Next(murlocs.Length)];
-                if (murlocs.Length > 1) game.OnRandomHappened(true);
+                var card = murlocs.Count == 1 ? murlocs[0] : murlocs[game.Random.Next(murlocs.Count)];
+                if (murlocs.Count > 1) game.OnRandomHappened(true);
                 var minion = (Minion)Entity.FromCard(c, card, new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
                 Generic.SummonBlock(game, minion, -1, source);
                 summoned.Add(minion);

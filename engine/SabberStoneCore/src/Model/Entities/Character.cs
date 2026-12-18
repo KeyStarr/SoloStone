@@ -384,6 +384,7 @@ namespace SabberStoneCore.Model.Entities
 				return 0;
 			}
 
+			if (Actions.CombatRules.PreventsHeroDamage(hero)) return 0;
 			if (!IsImmune && Actions.CombatRules.ReplaceDamage(hero, damage)) return 0;
 
             damage = Actions.CombatRules.CapHeroDamage(hero, damage);

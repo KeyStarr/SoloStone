@@ -76,7 +76,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             // Marsh Hydra — Rush; after this attacks, add a random 8-Cost minion to your hand.
             Register(56685, "BT_133", card => card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.SELF,
-                SingleTask = ComplexTask.Create(new RandomMinionTask(GameTag.COST, 8), new AddStackTo(EntityType.HAND))
+                SingleTask = new CustomTask((g, c, s, t, stack) => {
+                    var pool = Cards.RandomPool(g, PoolDestination.Hand, s, c);
+                    if (!pool.TryMinionsOfCost(8, out var bucket)) return;
+                    var choices = pool.WithoutSource(bucket, s);
+                    if (choices.Count == 0) return;
+                    var reward = Entity.FromCard(c, choices.Choose(g.Random));
+                    g.OnRandomHappened(true);
+                    reward[GameTag.DISPLAYED_CREATOR] = s.Id;
+                    Generic.AddHandPhase.Invoke(c, reward);
+                })
             } });
 
             // Bogbeam — Deal 3 damage to a minion. Costs (0) if you have at least 7 Mana Crystals.
@@ -121,7 +130,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     if (game.State == State.COMPLETE) break;
                     continue;
                 }
-                if (drawn is Minion)
+                if (drawn is Minion && drawn.Zone == c.HandZone)
                     Generic.DiscardBlock.Invoke(c, drawn);
             }
         }

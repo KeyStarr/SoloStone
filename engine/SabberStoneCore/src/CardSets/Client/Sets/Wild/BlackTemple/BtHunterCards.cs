@@ -103,7 +103,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             {
                 if (clefthoof.IsDead || clefthoof.Zone != c.BoardZone) continue;
                 if (!PickRandomEnemy(game, c, out var enemy)) continue;
-                ForceAttack(game, clefthoof, enemy);
+                BlackTempleCards.ForceAttack(game, clefthoof, enemy);
             }
         }
 
@@ -117,16 +117,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             enemy = targets.Count == 1 ? targets[0] : targets[game.Random.Next(targets.Count)];
             if (targets.Count > 1) game.OnRandomHappened(true);
             return true;
-        }
-
-        // Forced combat keeps normal attack allowance and events, but the swing must not eat the turn's option
-        // counter; the pre-attack phase is skipped so summoned, exhausted or awakening minions can still attack.
-        private static void ForceAttack(Game game, Minion attacker, ICharacter defender)
-        {
-            var context = game.CurrentEventData;
-            if (Generic.AttackBlock(attacker.Controller, attacker, defender, true, false))
-                attacker.Controller.NumOptionsPlayedThisTurn--;
-            game.CurrentEventData = context;
         }
 
         // Helboar and Scrap Shot both buff one random Beast in hand; the caller names the enchantment card.
@@ -162,7 +152,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         {
             if (source is not Minion felmaw || felmaw.Zone != c.BoardZone || felmaw.IsDead) return;
             if (!PickRandomEnemy(game, c, out var enemy)) return;
-            ForceAttack(game, felmaw, enemy);
+            BlackTempleCards.ForceAttack(game, felmaw, enemy);
         }
 
         // Mok'Nathal Lion's Battlecry: the shared payload capture grants the chosen minion's Deathrattle through a

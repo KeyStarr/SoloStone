@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -41,9 +42,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 },
                     { PlayReq.REQ_ENEMY_TARGET, 0 }
                 });
-                card.Power = new Power { PowerTask = ComplexTask.Create(
-                    new DamageTask(3, EntityType.TARGET, spellDmg: true),
-                    ComplexTask.DamageRandomTargets(1, EntityType.MINIONS, 3, spellDmg: true)) };
+                card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
+                    var targets = new List<int> { t.Id };
+                    var friends = c.BoardZone.Interactable.ToArray();
+                    if (friends.Length > 0)
+                    {
+                        targets.Add(friends.Length == 1 ? friends[0].Id : friends[g.Random.Next(friends.Length)].Id);
+                        if (friends.Length > 1) g.OnRandomHappened(true);
+                    }
+                    new EffectContext(g, c.Id, s.Id, stack: stack).DamageBatch(targets, 3, spellDamage: true);
+                }) };
             });
 
             // Hand of Gul'dan — when you play or discard this, draw 3 cards (the AT_022 Fist of Jaraxxus

@@ -1,4 +1,6 @@
 using System;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
@@ -45,6 +47,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
         internal static void ConfigureEnchant(Card card, bool oneTurn, params IEffect[] effects) =>
             card.Power = new Power { Enchant = new Enchant(effects) { IsOneTurnEffect = oneTurn } };
+
+        // Forced combat keeps normal attack allowance and events, but the swing must not eat the turn's option
+        // counter; the pre-attack phase is skipped so summoned, exhausted or awakening minions can still attack.
+        internal static void ForceAttack(Game game, Minion attacker, ICharacter defender)
+        {
+            var context = game.CurrentEventData;
+            var owner = attacker.Controller;
+            int before = owner.NumOptionsPlayedThisTurn;
+            Generic.AttackBlock(owner, attacker, defender, true, false);
+            owner.NumOptionsPlayedThisTurn = before;
+            game.CurrentEventData = context;
+        }
 
         internal static void ConfigureSummonSpell(Card card, ISimpleTask task)
         {

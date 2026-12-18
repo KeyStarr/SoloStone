@@ -32,6 +32,7 @@ internal static class BtDhPaladinProof
     internal static void Run()
     {
         DemonHunterCases();
+        InteriorOutcastsAndFelfin();
         PaladinCases();
         LibramDiscountSurvivesReturnedWisdom();
         BlurSuppressesWithoutImmune();
@@ -40,6 +41,30 @@ internal static class BtDhPaladinProof
         NethrandamusCostTracksFriendlyDeaths();
         DormantSleepersAwaken();
         Console.WriteLine("PASS Black Temple Demon Hunter & Paladin Wild Wave 7");
+    }
+
+    private static void InteriorOutcastsAndFelfin()
+    {
+        foreach (var (id, draws) in new[] { ("BT_480", 0), ("BT_491", 1), ("BT_801", 0) })
+        {
+            var game = NewGame(CardClass.DEMONHUNTER);
+            var p = game.Player1;
+            AddToHand(p, "CS2_182");
+            var middle = AddToHand(p, id);
+            AddToHand(p, "CS2_182");
+            game.AuraUpdate();
+            if (id == "BT_801") Check(middle.Cost == middle.Card.Cost && middle.Cost > 1, "interior Eye Beam costs full price");
+            Play(game, middle, id == "BT_801" ? Summon(p.Opponent, "CS2_182") : null);
+            Check(p.HandZone.Count == 2 + draws, id + " has no Outcast bonus in the middle");
+        }
+        var attack = NewGame(CardClass.DEMONHUNTER);
+        var owner = attack.Player1;
+        var fish = (Minion)AddToHand(owner, "BT_496");
+        Play(attack, AddToHand(owner, "BT_175"));
+        Check(attack.Process(HeroAttackTask.Any(owner, owner.Opponent.Hero)), "hero attacks before Felfin");
+        Play(attack, fish);
+        Check(fish.Card.ConsumesHistory && fish.IsRush && fish.AttackDamage == fish.Card.ATK + 1,
+            "Felfin consumes attack history and gains Rush and one Attack");
     }
 
     private static void DemonHunterCases()
@@ -53,7 +78,11 @@ internal static class BtDhPaladinProof
         // Netherwalker — Discover a Demon; the battlecry recipe resolves its own choice.
         Case("BT_321", CardClass.DEMONHUNTER, (game, p, staged) => {
             Play(game, staged);
-            if (p.Choice != null) PlayerDecisionProof.Answer(game, p.Choice.Choices[0]);
+            Check(p.Choice != null && p.Choice.Choices.Count > 0, "Netherwalker offers a choice");
+            int chosen = p.Choice.Choices[0];
+            PlayerDecisionProof.Answer(game, chosen);
+            Check(p.HandZone.Single().Id == chosen && p.HandZone.Single().Card.IsRace(Race.DEMON),
+                "Netherwalker delivers the selected Demon");
             Check(p.Choice == null && OnBoard(p, "BT_321"), "Netherwalker resolves its Discover and lands");
         });
 
@@ -63,12 +92,13 @@ internal static class BtDhPaladinProof
             Check(OnBoard(p, "BT_351"), "Battlefiend lands as a Demon");
         });
 
-        // Blade Dance — hero-Attack damage to 3 random enemy minions (0 Attack here, but the sweep runs).
+        // Blade Dance — hero-Attack damage to 3 random enemy minions.
         Case("BT_354", CardClass.DEMONHUNTER, (game, p, staged) => {
-            Core2026Proof.Summon(game.Player2, "CS2_182");
-            Core2026Proof.Summon(game.Player2, "CS2_182");
+            Play(game, AddToHand(p, "BT_175"));
+            var enemies = Enumerable.Range(0, 4).Select(_ => Summon(game.Player2, "CS2_182")).ToArray();
             Play(game, staged);
-            Check(!p.HandZone.Any(c => c.Card.Id == "BT_354"), "Blade Dance resolves");
+            Check(enemies.Count(m => m.Damage == 2) == 3 && enemies.Count(m => m.Damage == 0) == 1,
+                "Blade Dance hits three distinct enemies for the hero's Attack");
         });
 
         // Wrathscale Naga — a friendly death snipes a random enemy for 3.
@@ -101,7 +131,7 @@ internal static class BtDhPaladinProof
         // Crimson Sigil Runner — Outcast draw when played from the edge (it is the only card).
         Case("BT_480", CardClass.DEMONHUNTER, (game, p, staged) => {
             Play(game, staged);
-            Check(OnBoard(p, "BT_480"), "Crimson Sigil Runner lands");
+            Check(OnBoard(p, "BT_480") && p.HandZone.Single().Card.Id == "CS2_182", "edge Runner draws one");
         });
 
         // Nethrandamus — summons two @-Cost minions; @ is proven in the edge section.
@@ -133,7 +163,7 @@ internal static class BtDhPaladinProof
         // Spectral Sight — draw (extra draw when Outcast).
         Case("BT_491", CardClass.DEMONHUNTER, (game, p, staged) => {
             Play(game, staged);
-            Check(!p.HandZone.Any(c => c.Card.Id == "BT_491"), "Spectral Sight resolves");
+            Check(p.HandZone.Count == 2, "edge Spectral Sight draws two");
         });
 
         // Priestess of Fury — six missiles at the enemy side at turn end.
@@ -146,7 +176,8 @@ internal static class BtDhPaladinProof
         // Furious Felfin — Battlecry buff gated on a hero attack (neutral state here).
         Case("BT_496", CardClass.DEMONHUNTER, (game, p, staged) => {
             Play(game, staged);
-            Check(OnBoard(p, "BT_496"), "Furious Felfin lands");
+            var fish = p.BoardZone.Single();
+            Check(!fish.IsRush && fish.AttackDamage == staged.Card.ATK, "Felfin receives no bonus before an attack");
         });
 
         // Fel Summoner — Deathrattle pulls a Demon out of the hand.
@@ -189,8 +220,11 @@ internal static class BtDhPaladinProof
         Case("BT_801", CardClass.DEMONHUNTER, (game, p, staged) => {
             var enemy = Core2026Proof.Summon(game.Player2, "CS2_182");
             enemy.Health = 10;
+            p.Hero.Damage = 5;
+            game.AuraUpdate();
+            Check(staged.Cost == 1, "edge Eye Beam costs one");
             Play(game, staged, enemy);
-            Check(enemy.Damage == 3, "Eye Beam deals 3 to its target");
+            Check(enemy.Damage == 3 && p.Hero.Damage == 2 && p.UsedMana == 1, "Eye Beam damages and heals for three");
         });
 
         // Umberwing — weapon whose battlecry summons two Felwings.
@@ -297,8 +331,13 @@ internal static class BtDhPaladinProof
         Check(!p.Hero.IsImmune, "Blur never grants Immune");
         int before = p.Hero.Health;
         var source = Core2026Proof.Summon(game.Player2, "CS2_182");
+        p.Hero.Armor = 3;
+        p.Hero.TakeDamage(source, 2);
         p.Hero.TakeDamage(source, 5);
-        Check(p.Hero.Health == before, "Blur suppresses the incoming hero damage");
+        Check(p.Hero.Health == before && p.Hero.Armor == 3, "Blur blocks both fully and partly absorbed hits");
+        Core2026Proof.End(game);
+        p.Hero.TakeDamage(source, 5);
+        Check(p.Hero.Health == before - 2 && p.Hero.Armor == 0, "Blur expires at turn end");
     }
 
     // Flamereaper's Cleave tag splashes the hero's Attack onto both neighbours of the attack target.

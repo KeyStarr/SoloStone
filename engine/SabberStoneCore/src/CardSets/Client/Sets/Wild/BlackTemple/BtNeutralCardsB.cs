@@ -122,7 +122,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
             // shared spell-damage pipeline: SpellDamageRules.CountMoargArtificers is called from
             // Character.TakeDamage, one doubling per interactable Mo'arg Artificer on either board,
             // after the Spell Damage bonus and before Lifesteal; heroes keep the printed amount.
-            Register(57193, "BT_733");
+            Register(57193, "BT_733", card => card.Tags[SpellDamageRules.DoubleSpellDamageToMinions] = 1);
 
             // Supreme Abyssal — Can't attack heroes (sets CANNOT_ATTACK_HEROES on zone entry, matching Icehowl).
             Register(57194, "BT_734", card => {
@@ -179,7 +179,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // inside the damage event window, so CurrentEventData still carries the amount taken.
         private static void SoulboundMirror(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (source is not Minion ashtongue || ashtongue.IsDead || ashtongue.Zone != c.BoardZone) return;
+            if (source is not Minion ashtongue || ashtongue.Zone != c.BoardZone) return;
             int damage = game.CurrentEventData?.EventNumber ?? 0;
             if (damage > 0)
                 new DamageTask(damage, EntityType.HERO).Process(game, c, source, null, stack);
@@ -203,7 +203,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
         // a dead, dormant or off-board victim is left alone.
         private static void InfectiousSporeling(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (source is not Minion sporeling || sporeling.IsDead || sporeling.Zone != c.BoardZone) return;
+            if (source is not Minion sporeling || sporeling.Zone != c.BoardZone) return;
             if (game.CurrentEventData?.EventTarget is not Minion victim) return;
             if (victim.IsDead || victim.Health <= 0 || victim.Zone != victim.Controller.BoardZone || victim.Untouchable) return;
             using (game.History ? game.PowerHistory.CardSubSpell("BT_731", source.Id, new[] { victim.Id }) : null)

@@ -121,6 +121,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
             // Furious Felfin — Battlecry: if your hero attacked this turn, gain +1 Attack and Rush.
             Register(58495, "BT_496", card => {
+                card.ConsumesHistory = true;
                 card.PoweredUpWhen(HeroAttackedThisTurn);
                 card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                     if (s is Minion felfin && SelfCondition.HasMyHeroAttackedThisTurn.Eval(felfin))
@@ -142,12 +143,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple
 
             // Blur — your hero can't take damage this turn. BT_752e's data tag 338 makes it a one-turn enchantment.
             Register(58607, "BT_752", card => card.Power = new Power { PowerTask = new AddEnchantmentTask("BT_752e", EntityType.HERO) });
-            Register(58606, "BT_752e", card => card.Power = new Power { Trigger = new Trigger(TriggerType.PREDAMAGE) {
-                TriggerSource = TriggerSource.HERO,
-                FastExecution = true,
-                Condition = new SelfCondition(p => p.Game.CurrentEventData.EventNumber > 0),
-                SingleTask = new CustomTask((g, c, s, t, stack) => g.CurrentEventData.EventNumber = 0)
-            } });
+            Register(58606, "BT_752e", card => {
+                card.Power = new Power();
+                card.Tags[CombatRules.PreventHeroDamage] = 1;
+            });
 
             // Coilfang Warlord — Rush; Deathrattle: summon a 5/9 Warlord with Taunt.
             Register(60280, "BT_761", card => card.Power = new Power { DeathrattleTask = new SummonTask("BT_761t", SummonSide.DEATHRATTLE) });
