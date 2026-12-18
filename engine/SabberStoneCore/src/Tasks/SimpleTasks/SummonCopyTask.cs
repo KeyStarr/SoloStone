@@ -13,6 +13,7 @@
 #endregion
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Auras;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -183,6 +184,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                     if (HeraldRules.IsSoldier(minion.Card) && minion[HeraldRules.RealizedFactor] > 1
                         && !CostRules.HasManaNumbers(minion) && CostRules.CopyableScalar(minion) is int scaledCost)
                         copy.SetCostValue(scaledCost, persistent: false);
+
+					if (minion.OngoingEffect is EnrageEffect enrage && enrage.HasRealizedSelfBonus)
+						foreach (var effect in enrage.EnchantmentCard.Power.Enchant.Effects)
+							effect.RemoveFrom(copy);
 
 					// Copied attributes and enchantments must exist before AFTER_SUMMON runs.
 					Generic.SummonBlock.Invoke(game, copy, zonePosition, source);

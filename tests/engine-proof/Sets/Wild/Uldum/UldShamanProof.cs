@@ -3,6 +3,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
 internal static class UldShamanProof
@@ -44,6 +45,18 @@ internal static class UldShamanProof
             Play(g, p, id);
             Expect(p.BoardZone.Single().Card.IsRace(Race.MURLOC) &&
                 p.Opponent.BoardZone.Single().Card.IsRace(Race.MURLOC), "transform both boards");
+
+            var revived = Summon(p, "ULD_723");
+            Kill(g, revived);
+            var body = p.BoardZone.Last();
+            new TransformTask("ULD_723", EntityType.TARGET, clearNativeKeywords: true).Process(g, p, body, body);
+            Expect(body[GameTag.HAS_BEEN_REBORN] == 0 && body[GameTag.REBORN] == 1, "fresh Murmy");
+            Kill(g, body);
+            Expect(p.BoardZone.Last() != body && p.BoardZone.Last().Card.Id == "ULD_723", "Murmy revives");
+            var muted = Summon(p, "ULD_174");
+            Play(g, p, "EX1_332", muted);
+            new TransformTask("TRL_520", EntityType.TARGET, clearNativeKeywords: true).Process(g, p, muted, muted);
+            Expect(!muted.IsSilenced && muted.HasDeathrattle, "fresh Tastyfin Deathrattle");
         });
         UldumProof.Case("ULD_173", (g, p, id) =>
         {

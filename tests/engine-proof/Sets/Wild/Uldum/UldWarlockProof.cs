@@ -96,6 +96,7 @@ internal static class UldWarlockProof
             Kill(g, (Minion)Play(g, p, id));
             var later = Summon(p, "DAL_614");
             Expect(first.AttackDamage == 4 && later.Health == 4, "persistent Lackeys");
+            var stolen = Summon(p, "DAL_614");
             later.Damage = 2;
             End(g);
             foreach (var game in new[] { g.CloneExact(history: false), g })
@@ -107,6 +108,12 @@ internal static class UldWarlockProof
                 Expect(healthy.IsSilenced && healthy.AttackDamage == 4 && healthy.Health == 4, "silenced Lackey stays 4/4");
                 Expect(wounded.IsSilenced && wounded.AttackDamage == 4 && wounded.BaseHealth == 4 && wounded.Health == 2,
                     "silenced Lackey keeps damage");
+                foreach (var target in new[] { healthy, (Minion)game.IdEntityDic[stolen.Id] })
+                {
+                    Play(game, game.Player2, "CS1_113", target);
+                    Expect(target.Zone == game.Player2.BoardZone && target.AttackDamage == 1 && target.Health == 1,
+                        "Mind Control restores printed Lackey stats");
+                }
             }
         });
         foreach (bool separate in new[] { false, true })

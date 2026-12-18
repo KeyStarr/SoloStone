@@ -41,6 +41,8 @@ internal static class UldNeutralMoreProof
             var summoned = Summon(p.Opponent, "CS2_182");
             var played = Play(g, p.Opponent, "CS2_120");
             Expect(summoned[GameTag.REBORN] == 0 && played[GameTag.REBORN] == 1, "play vs summon");
+            var sprite = (Minion)Play(g, p.Opponent, "EDR_469");
+            Expect(sprite.Untouchable && sprite[GameTag.REBORN] == 0, "Machine skips Dormant");
         });
         UldumProof.Case("ULD_703", (g, p, id) =>
         {

@@ -413,7 +413,8 @@ namespace SabberStoneCore.Model.Entities
         {
             foreach (var tag in new[] { GameTag.DIVINE_SHIELD, GameTag.TAUNT, GameTag.STEALTH,
                 GameTag.CHARGE, GameTag.WINDFURY, GameTag.POISONOUS, GameTag.LIFESTEAL,
-                GameTag.RUSH, GameTag.REBORN, GameTag.CANT_BE_TARGETED_BY_SPELLS })
+                GameTag.RUSH, GameTag.REBORN, GameTag.HAS_BEEN_REBORN, GameTag.SILENCED,
+                GameTag.DEATHRATTLE, GameTag.CANT_BE_TARGETED_BY_SPELLS })
             {
                 int before = this[tag];
                 if (_data.Remove(tag) && _history && this[tag] != before)

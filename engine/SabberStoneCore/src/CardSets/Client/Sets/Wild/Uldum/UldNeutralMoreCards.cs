@@ -85,7 +85,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     TriggerSource = TriggerSource.ENEMY,
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        if (t is Minion m && m.Zone == c.Opponent.BoardZone && !m.IsDead) m[GameTag.REBORN] = 1;
+                        if (t is Minion m && m.Zone == c.Opponent.BoardZone && !m.IsDead && !m.Untouchable) m[GameTag.REBORN] = 1;
                     })
                 }
             });

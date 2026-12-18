@@ -70,6 +70,15 @@ internal static class UldWarriorProof
             ally.Damage = 2;
             Play(g, p, id, ally);
             Expect(p.BoardZone.Count(m => m.Card.Id == "CS2_182" && m.Health == 3) == 2, "damaged copy");
+            var berserker = Summon(p, "ULD_185");
+            berserker.Damage = 1;
+            g.DeathProcessingAndAuraUpdate();
+            Play(g, p, id, berserker);
+            var copy = p.BoardZone.Single(m => m.Card.Id == "ULD_185" && m != berserker);
+            Expect(copy.Health == 1 && copy.AttackDamage == 3, "single Enrage bonus");
+            copy.Damage = 0;
+            g.DeathProcessingAndAuraUpdate();
+            Expect(copy.AttackDamage == 1, "healing removes Enrage");
         });
     }
 }

@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     TriggerSource = TriggerSource.FRIENDLY,
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        if (s == t || !(s is Minion) || !(t is Minion))
+                        if (s == t || !(s is Minion) || !(t is Minion summoned) || summoned.Untouchable)
                             return;
                         Generic.AddEnchantmentBlock(g, Cards.FromId("ULD_262e"), (IPlayable)s, t, ((Minion)s).Health);
                     })
@@ -52,7 +52,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 PowerTask = new CustomTask((g, c, s, t, stack) =>
                 {
                     if (t is Minion minion)
+                    {
+                        minion[GameTag.HAS_BEEN_REBORN] = 0;
                         minion[GameTag.REBORN] = 1;
+                    }
                 })
             }, card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
             {
@@ -80,14 +83,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 {
                     if (c.BoardZone.IsFull) return;
                     var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id)
-                        .Select(f => f.Definition.ReadDefinition())
                         .ToArray();
                     if (dead.Length == 0)
                         return;
                     var chosen = dead[g.Random.Next(dead.Length)];
                     g.OnRandomHappened(true);
-                    var m = (Minion)Entity.FromCard(c, chosen);
-                    Generic.SummonBlock(g, m, -1, s);
+                    var m = ComplexTask.SummonRecordedDeath(c, s, chosen);
                     if (m.Zone?.Type == Zone.PLAY)
                         m[GameTag.REBORN] = 1;
                 })
@@ -101,11 +102,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 {
                     if (!(t is Minion target) || target.Zone?.Type != Zone.PLAY || target.IsDead)
                         return;
-                    var card = target.Card;
                     DeathContextRules.RecordDestroy(target, s);
                     target.Destroy();
                     g.DeathProcessingAndAuraUpdate();
-                    new SummonTask(card: card).Process(g, c, s, t, stack);
+                    var death = g.HistoryFacts.Query.FriendlyDeaths(c.Id).LastOrDefault(f => f.EntityId == target.Id);
+                    if (death != null && !c.BoardZone.IsFull)
+                        ComplexTask.SummonRecordedDeath(c, s, death);
                 })
             }, card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
             {
