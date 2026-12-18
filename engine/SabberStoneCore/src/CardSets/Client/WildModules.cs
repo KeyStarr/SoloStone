@@ -18,6 +18,8 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.WildDemonHunterCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.WildModernIconsCards.Apply(register);
+            Sets.Wild.ScholomanceMagePriestCards.Apply(register);
+            Sets.Wild.ScholomanceRogueWarlockCards.Apply(register);
         }
     }
 }

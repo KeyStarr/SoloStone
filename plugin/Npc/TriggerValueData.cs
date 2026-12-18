@@ -161,6 +161,8 @@ OG_308|SelfAttack|NoEffect|0|
 OG_313|OwnMinion|Partial|0.111|0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 OG_318|SelfDamage|Priced|1|1,2,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 OG_321|SelfDamage|NoEffect|0|
+SCH_126|OwnMinion|Priced|1|0,1,1.444,1.444,-0.111,0,0.111,0,0,0,0,0,0,0,0,0,0,0,0,0
+SCH_400|OwnSpell|NoEffect|0|
 TB_CoOpv3_Boss|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_FB|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_NewClasses|SelfDamage|NoEffect|0|
