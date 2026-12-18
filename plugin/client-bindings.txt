@@ -3290,7 +3290,6 @@ M	UnityEngine.CoreModule	UnityEngine.Rect	Contains	System.Boolean(UnityEngine.Ve
 M	UnityEngine.CoreModule	UnityEngine.Rect	MinMaxRect	UnityEngine.Rect(System.Single,System.Single,System.Single,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_center	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_height	System.Single()
-M	UnityEngine.CoreModule	UnityEngine.Rect	get_size	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_width	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_x	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_xMax	System.Single()

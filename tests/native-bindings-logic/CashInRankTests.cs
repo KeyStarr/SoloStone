@@ -91,6 +91,28 @@ internal static class CashInRankTests
         Check(!NativeCashInRank.TryPlaceChestPlank(list, plank, narrowScreen, out _),
             "a screen narrower than the plank + safe area suppresses the plank");
 
+        // The plank's slot: the picker planks' width at 720p, growing with the screen height; a screen narrower than 4:3
+        // scales it down by width instead, so the slot (and the plank the kit fits into it) always fits the safe area.
+        var slot720 = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(1280, 720));
+        Check(MathF.Abs(slot720.x - 239f) < 0.01f && MathF.Abs(slot720.y - 50f) < 0.01f, "the chest plank slot is 239x50 at 720p");
+        var slot1440 = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(2560, 1440));
+        Check(MathF.Abs(slot1440.x - 478f) < 0.01f && MathF.Abs(slot1440.y - 100f) < 0.01f, "the slot grows with the screen height");
+        var slotTall = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(720, 1600));
+        Check(MathF.Abs(slotTall.x - 239f * 720f / 1280f) < 0.01f && slotTall.x <= 720f - 48f,
+            "a screen narrower than 4:3 scales the slot by its width so it still clears the safe area");
+
+        // The live desktop popup (2560x1440, measured 2026-12-19): the frame with its title and OK button spans x 405..2155
+        // and y 147..1293, while its scrolling reward rows run on down to y -3739. Measured as seen, the slot goes below
+        // the popup; measured with the rows, nothing fits and the plank is suppressed (which is what shipped before the fix).
+        var liveScreen = new UnityEngine.Vector2(2560, 1440);
+        var seen = UnityEngine.Rect.MinMaxRect(405f, 147f, 2155f, 1293f);
+        var liveSlot = NativeCashInRank.ChestPlankSlot(liveScreen);
+        Check(NativeCashInRank.TryPlaceChestPlank(seen, liveSlot, liveScreen, out var liveBelow) && liveBelow.y < seen.yMin
+            && liveBelow.y - liveSlot.y / 2 >= 24f - 0.01f, "the live desktop popup leaves a slot below it for the plank");
+        var withRows = UnityEngine.Rect.MinMaxRect(405f, -3739f, 2155f, 1688f);
+        Check(!NativeCashInRank.TryPlaceChestPlank(withRows, liveSlot, liveScreen, out _),
+            "a popup measured with its masked scroll rows leaves no slot: the rows must not be measured");
+
         if (check.Count != 0) throw new Exception("cash-in gate: " + string.Join("; ", check));
     }
 }

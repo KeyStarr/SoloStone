@@ -454,14 +454,21 @@ internal static class PluginSourcePins
                 "nameof(BeforeRewardListHidden)),", "nameof(AfterRewardListHidden)))", "nameof(BeforeRewardListDestroyed)))",
                 "WrapShowRewardList(__instance, __result)", "IsShowingRewardsList(display)", "IsShowingRewardsList(__instance)",
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
-                "FaceCamera(chestButton, camera)", "MountInRenderPass(clone.gameObject, widget)",
-                "TryPlaceChestPlank(list, mine.size", "MoveOnScreen(chestButton.transform" })
+                "MountInRenderPass(clone.gameObject, widget)", "ChestPlankSlot(screen)",
+                "PopupVisibleRect(popup.gameObject, chestButton != null ? chestButton.transform : null, camera, pass)",
+                "Scrolled(renderer.transform, popup.transform)",
+                "TryPlaceChestPlank(list, slot", "PlacePhonePlank(chestButton, camera, popup" })
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
-        // The placement helper is pure and pinned by tests; Place must suppress (destroy) when no slot fits.
-        int placeAt = cashIn.IndexOf("if (!TryPlaceChestPlank(list, mine.size", StringComparison.Ordinal);
+        // The placement helper is pure and pinned by tests; Place must suppress (destroy) when no slot fits, and a plank
+        // the kit cannot fit into that slot (it is scaled to the slot, never to a guessed size) is not shown either.
+        int placeAt = cashIn.IndexOf("if (!TryPlaceChestPlank(list, slot", StringComparison.Ordinal);
         int suppressAt = cashIn.IndexOf("DestroyChest(); return; }", placeAt, StringComparison.Ordinal);
         if (placeAt < 0 || suppressAt < 0 || placeAt > suppressAt)
             failures.Add("cash-in chest must suppress the plank when no non-overlapping on-screen slot fits");
+        int fitSlotAt = cashIn.IndexOf("if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup", StringComparison.Ordinal);
+        int fitSlotEndAt = cashIn.IndexOf("DestroyChest(); return; }", fitSlotAt, StringComparison.Ordinal);
+        if (fitSlotAt < 0 || fitSlotEndAt < 0)
+            failures.Add("cash-in chest must fit the plank to its slot through NativeButtonKit.PlacePhonePlank and suppress it when the fit fails");
         // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
         // checked (fail closed) before the click listener is wired; the root is never x-scaled.
         int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);

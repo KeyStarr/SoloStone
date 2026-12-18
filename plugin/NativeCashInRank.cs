@@ -15,7 +15,8 @@ using UnityEngine;
 // next season. At Bronze 10 the plank is hidden; every path fails closed: nothing throws into Options.
 // Part 2 (#615): the same cash-in from the Ranked Rewards chest popup (RankedPlayDisplay's RankedRewardList) in the
 // Deck Picker: a NativeButtonKit plank cloned from the menu plank, mounted into the popup's render pass so it renders
-// on the same camera, in the first non-overlapping on-screen slot beside the list. The ladder that cashes in follows
+// on the same camera, fitted by the kit to a picker-sized slot in the first non-overlapping on-screen position beside
+// the popup as the player sees it. The ladder that cashes in follows
 // the client's best current rank this season (MedalInfoTranslator, like RankedRewardList.Initialize), not the profile
 // preference. Every hook is fail-closed: any fault destroys the plank.
 internal static class NativeCashInRank
@@ -227,22 +228,46 @@ internal static class NativeCashInRank
         return FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0) ?? ActiveFormat(profile);
     }
 
-    // Bounds of the Ranked Rewards popup itself, excluding our own cloned plank and particle effects so repeated
-    // UpdateRankedRewardList calls never measure our button into the popup rect and drift it downward.
-    private static Rect PopupScreenRect(GameObject popup, Transform exclude, Camera camera, CameraOverridePass pass)
+    // Bounds of the Ranked Rewards popup as the player sees it: every drawn part of the popup widget except our own cloned
+    // plank and particle effects, so repeated UpdateRankedRewardList calls never measure our button into the popup rect and
+    // drift it downward. The reward rows scroll inside the tray and are masked by it, but their renderers run on far past the
+    // frame (live at 2560x1440: a 5428 px column under a popup about 1100 px tall), which left no free slot anywhere, so a row
+    // under the Scroller is left out; should nothing else be drawn, the full union stands in.
+    private static Rect PopupVisibleRect(GameObject popup, Transform exclude, Camera camera, CameraOverridePass pass)
     {
-        Rect rect = Rect.zero;
-        bool any = false;
+        Rect frame = Rect.zero, every = Rect.zero;
+        bool anyFrame = false, any = false;
         foreach (Renderer renderer in popup.GetComponentsInChildren<Renderer>(false))
         {
             if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
             if (exclude != null && renderer.transform.IsChildOf(exclude)) continue;
             Rect one = DeckLayout.Project(renderer.bounds, camera, pass: pass);
-            rect = any ? Rect.MinMaxRect(Mathf.Min(rect.xMin, one.xMin), Mathf.Min(rect.yMin, one.yMin),
-                Mathf.Max(rect.xMax, one.xMax), Mathf.Max(rect.yMax, one.yMax)) : one;
+            every = any ? Union(every, one) : one;
             any = true;
+            if (Scrolled(renderer.transform, popup.transform)) continue;
+            frame = anyFrame ? Union(frame, one) : one;
+            anyFrame = true;
         }
-        return rect;
+        return anyFrame ? frame : every;
+    }
+    private static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
+        Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
+    // Whether a transform sits under the popup's scrolling content (the tray's Scroller node); the popup itself never does.
+    private static bool Scrolled(Transform node, Transform popup)
+    {
+        for (Transform at = node; at != null && at != popup; at = at.parent)
+            if (at.name == "Scroller") return true;
+        return false;
+    }
+
+    // The plank's slot in screen pixels: the picker's own planks (Back, My Collection) are 239 wide at 720p and grow with
+    // the screen, so the chest plank is that plate on every screen; a screen narrower than 4:3 scales it down by width
+    // instead. Pure, so it is unit-tested in native-bindings-logic.
+    internal static Vector2 ChestPlankSlot(Vector2 screen)
+    {
+        float scale = screen.y / 720f;
+        if (screen.x / 1280f < scale) scale = screen.x / 1280f;
+        return new Vector2(239f * scale, 50f * scale);
     }
 
     // A non-overlapping on-screen slot for the plank next to the popup's list rect: centred below, then above, then
@@ -299,10 +324,8 @@ internal static class NativeCashInRank
             Camera camera = parent == null ? null : NativeUiTree.CameraOf(popup.gameObject);
             if (parent == null || camera == null) { DestroyChest(); return; }
             var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
-            Rect list = PopupScreenRect(popup.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
+            Rect list = PopupVisibleRect(popup.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
             if (list.width <= 0 || list.height <= 0) { DestroyChest(); return; }   // bounds not ready yet: wait for UpdateRankedRewardList
-            float depth = NativeUiTree.ProjectPoint(popup.position, camera, pass).z;
-            if (depth <= 0) { DestroyChest(); return; }
             if (chestButton != null && chestButton.transform.parent != parent)
             {
                 try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
@@ -320,20 +343,22 @@ internal static class NativeCashInRank
                 chestButton = clone;
             }
             chestButton.gameObject.SetActive(true);
-            NativeButtonKit.FaceCamera(chestButton, camera);
-            chestButton.transform.position = NativeUiTree.UnprojectPoint(new Vector3(list.center.x, list.center.y, depth), camera, pass);
             // Fail closed: a clone that is not a 3-slice plate is not a button we can vouch for.
             if (!NativeButtonKit.FitOrThrow(chestButton, LocalUiText.Get(OptionsId, OptionsLabel)).Sliced)
                 throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
             chestButton.SetEnabled(true);
             chestButton.ClearEventListeners();
             chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
-            Rect mine = NativeButtonKit.PlankBounds(chestButton, camera, pass);
-            if (mine.width <= 0 || mine.height <= 0) throw new InvalidOperationException(ChestObject + " has no on-screen bounds");
-            // A non-overlapping slot beside the list, or nothing at all: never draw the plank over the popup.
-            if (!TryPlaceChestPlank(list, mine.size, new Vector2(Screen.width, Screen.height), out Vector2 target))
+            Vector2 screen = new Vector2(Screen.width, Screen.height), slot = ChestPlankSlot(screen);
+            // A non-overlapping slot beside the popup, or nothing at all: never draw the plank over it.
+            if (!TryPlaceChestPlank(list, slot, screen, out Vector2 target)) { DestroyChest(); return; }
+            // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
+            // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit fits
+            // the plank to the slot by uniform scaling at the popup's depth, through the popup's render pass, on desktop
+            // and Phone alike; a plank it cannot fit inside the slot is not shown.
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup,
+                new DeckRect(target.x - slot.x / 2, target.y - slot.y / 2, slot.x, slot.y), LocalUiText.Get(OptionsId, OptionsLabel)))
             { DestroyChest(); return; }
-            NativeUiTree.MoveOnScreen(chestButton.transform, camera, pass, mine.center, target);
         }
         catch (Exception error)
         {
@@ -402,7 +427,7 @@ internal static class NativeCashInRank
             var pass = NativeUiTree.PhoneRenderPassOf(widget.gameObject);
             Camera camera = NativeUiTree.CameraOf(widget.gameObject);
             if (camera == null) return node;
-            Rect list = PopupScreenRect(widget.gameObject, ChestButton.transform, camera, pass);
+            Rect list = PopupVisibleRect(widget.gameObject, ChestButton.transform, camera, pass);
             Rect mine = NativeButtonKit.PlankBounds(ChestButton, camera, pass);
             node["list"] = TestControlProtocol.List(new object[] { list.x, list.y, list.width, list.height });
             node["rect"] = TestControlProtocol.List(new object[] { mine.x, mine.y, mine.width, mine.height });

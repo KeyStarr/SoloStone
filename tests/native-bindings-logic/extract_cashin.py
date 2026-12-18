@@ -14,6 +14,7 @@ patterns = {
     "WantedProfile": r"^    internal static bool Wanted\(LocalProfile profile, bool inMatch\) => [^\n]*$",
     "ActiveFormat": r"^    internal static string ActiveFormat\(LocalProfile profile\) =>.*?StandardFormat;",
     "TryPlaceChestPlank": r"^    internal static bool TryPlaceChestPlank\(Rect list, Vector2 size, Vector2 screen, out Vector2 center, float gap = 12f, float safe = 24f\)\n    \{.*?^    \}",
+    "ChestPlankSlot": r"^    internal static Vector2 ChestPlankSlot\(Vector2 screen\)\n    \{.*?^    \}",
     "Overlaps": r"^    internal static bool Overlaps\(Rect a, Rect b\) =>.*?yMin >= b\.yMax\);",
 }
 members = []
