@@ -78,7 +78,7 @@ namespace SabberStoneCore.CardSets.Client
                         }
                         if (offers.Count > 0) g.OnRandomHappened(true);
                         return offers.ToArray();
-                    }),
+                    }, DiscoverRealRules.PrepareDiscover),
                     new CustomTask((g, c, s, t, k) =>
                     {
                         var chosen = k.Playables.FirstOrDefault();

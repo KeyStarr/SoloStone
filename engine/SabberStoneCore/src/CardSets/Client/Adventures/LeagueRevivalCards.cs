@@ -7,6 +7,7 @@ using SabberStoneCore.Conditions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -100,10 +101,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     {
                         if (controller.Hero.Weapon != null)
                         {
-                            new EffectContext(game, controller.Id, source.Id).GiveBuff(controller.Hero.Weapon.Id, "CS2_074e");
+                            new EffectContext(game, controller.Id, source.Id).GiveBuff(controller.Hero.Weapon.Id, "GIL_902e");
                             return;
                         }
-                        var weapons = Cards.All.Where(c => c.Collectible && c.Type == CardType.WEAPON && c.Implemented).ToList();
+                        var weapons = Cards.RandomPool(game, PoolDestination.Other, source, controller).All
+                            .Where(c => c.Collectible && c.Type == CardType.WEAPON && c.Implemented)
+                            .OrderBy(c => c.Id, StringComparer.Ordinal)
+                            .Distinct(CardIdentity.Comparer)
+                            .ToList();
                         if (weapons.Count == 0) return;
                         Card weapon = weapons[Pick(game, weapons.Count)];
                         new WeaponTask(weapon.Id).Process(game, controller, source, null);
@@ -136,7 +141,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     },
                     PowerTask = new CustomTask((game, controller, source, target, stack) =>
                     {
-                        new DamageTask(1, EntityType.MINIONS).Process(game, controller, source, null);
+                        new DamageTask(1, EntityType.ALLMINIONS).Process(game, controller, source, null);
                         game.DeathProcessingAndAuraUpdate();
                         if (!controller.BoardZone.IsFull)
                             new SummonTask("TB_LEAGUE_REVIVAL_FinleySandPile").Process(game, controller, source, null);

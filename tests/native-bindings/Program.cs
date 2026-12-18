@@ -557,7 +557,13 @@ var hooks = new[] {
     ("AdventureDungeonCrawlDisplay", "OnRetirePopupResponse", "NativeRunModes", "RetireAnswered"),
     ("RewardPopups", "ShowRewardsForAdventureUnlocks", "NativeRunModes", "AdventureUnlocks"),
     ("RewardUtils", "ShowReward", "NativeRunModes", "ScaleRunReward"),
-    ("AdventureDungeonCrawlDisplay", "OnRewardOptionSelected", "NativeRunModes", "RewardChosen")
+    ("AdventureDungeonCrawlDisplay", "OnRewardOptionSelected", "NativeRunModes", "RewardChosen"),
+    // Solo Brawls native Adventure shell (plugin/NativeAdventureShell.cs).
+    ("AdventureScene", "Awake", "NativeAdventureShell", "BeforeAdventureSceneAwake"),
+    ("AdventureDef", "Init", "NativeAdventureShell", "AfterAdventureDefInit"),
+    ("AdventureSubDef", "Init", "NativeAdventureShell", "AfterAdventureSubDefInit"),
+    ("AdventureDungeonCrawlDisplay", "InitializeFromGameSaveData", "NativeAdventureShell", "AfterDungeonCrawlInitSaveData"),
+    ("Actor", "UpdatePortraitTexture", "NativeAdventureShell", "ApplyBossPortraitFallback")
 };
 var failures = new List<string>();
 // Creation portrait (#119): the plugin reads the texture of an AssetHandle<Texture> by reflection (its assembly is not referenced).
@@ -1882,7 +1888,13 @@ foreach (var contract in new[] {
     ("Reward", "Hide", new[] { "Boolean" }, "Void"),
     ("ScreenEffectsHandle", "StartEffect", new[] { "ScreenEffectParameters", "Action" }, "Void"),
     ("ScreenEffectsHandle", "StopEffect", new[] { "Action" }, "Void"),
-    ("DialogManager", "ShowPopup", new[] { "PopupInfo" }, "Void")
+    ("DialogManager", "ShowPopup", new[] { "PopupInfo" }, "Void"),
+    // Solo Brawls native Adventure shell (plugin/NativeAdventureShell.cs).
+    ("AdventureDef", "Init", new[] { "AdventureDbfRecord", "List`1<AdventureDataDbfRecord>" }, "Void"),
+    ("AdventureSubDef", "Init", new[] { "AdventureDataDbfRecord" }, "Void"),
+    ("DungeonCrawlBossKillCounter", "SetBossWins", new[] { "Int64" }, "Void"),
+    ("DungeonCrawlBossKillCounter", "SetRunWins", new[] { "Int64" }, "Void"),
+    ("DungeonCrawlBossKillCounter", "UpdateLayout", Array.Empty<string>(), "Void")
 }) try { MethodSignature(gameMetadata, contract.Item1, contract.Item2, contract.Item3, contract.Item4, signatures); }
 catch (Exception) { failures.Add("Dungeon Run: client contract changed: " + contract.Item1 + "." + contract.Item2); }
 foreach (var (owner, field, type) in new[] {

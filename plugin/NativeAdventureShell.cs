@@ -172,26 +172,7 @@ internal static class NativeAdventureShell
     private static void SetLocText(DbfRecord record, string column, string text)
     {
         var loc = new DbfLocValue();
-        MethodInfo setString = AccessTools.Method(typeof(DbfLocValue), "SetString", new[] { typeof(string) });
-        if (setString != null)
-        {
-            setString.Invoke(loc, new object[] { text });
-        }
-        else
-        {
-            MethodInfo setLocaleString = typeof(DbfLocValue).GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                .FirstOrDefault(m => m.Name == "SetString" && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType == typeof(string));
-            if (setLocaleString != null)
-            {
-                Type localeType = setLocaleString.GetParameters()[0].ParameterType;
-                object enUs = Enum.ToObject(localeType, 0);
-                setLocaleString.Invoke(loc, new[] { enUs, text });
-                Type localizationType = AccessTools.TypeByName("Localization");
-                object activeLocale = localizationType != null ? AccessTools.Method(localizationType, "GetLocale")?.Invoke(null, null) : null;
-                if (activeLocale != null && !activeLocale.Equals(enUs))
-                    setLocaleString.Invoke(loc, new[] { activeLocale, text });
-            }
-        }
+        loc.SetString(text);
         record.SetVar(column, loc);
     }
 
@@ -313,10 +294,9 @@ internal static class NativeAdventureShell
                 gsd.GetSubkeyValue((GameSaveKeyId)def.Client.ServerKey, (GameSaveKeySubkeyId)keys[0], out bossWins);
                 gsd.GetSubkeyValue((GameSaveKeyId)def.Client.ServerKey, (GameSaveKeySubkeyId)keys[1], out runWins);
             }
-            Type ct = counter.GetType();
-            AccessTools.Method(ct, "SetBossWins", new[] { typeof(long) })?.Invoke(counter, new object[] { bossWins });
-            AccessTools.Method(ct, "SetRunWins", new[] { typeof(long) })?.Invoke(counter, new object[] { runWins });
-            AccessTools.Method(ct, "UpdateLayout")?.Invoke(counter, null);
+            AccessTools.Method(typeof(DungeonCrawlBossKillCounter), "SetBossWins", new[] { typeof(long) })?.Invoke(counter, new object[] { bossWins });
+            AccessTools.Method(typeof(DungeonCrawlBossKillCounter), "SetRunWins", new[] { typeof(long) })?.Invoke(counter, new object[] { runWins });
+            AccessTools.Method(typeof(DungeonCrawlBossKillCounter), "UpdateLayout", Type.EmptyTypes)?.Invoke(counter, null);
         }
 
         if (fieldNotCompleteHeader == null) return;
@@ -357,21 +337,7 @@ internal static class NativeAdventureShell
         {
             DefLoader.DisposableCardDef def = DefLoader.Get()?.GetCardDef(fallbackCardId);
             CardDef cardDef = def != null ? AccessTools.PropertyGetter(typeof(DefLoader.DisposableCardDef), "CardDef")?.Invoke(def, null) as CardDef : null;
-            object rawTexture = null;
-            if (cardDef != null)
-            {
-                MethodInfo m4 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture",
-                    new[] { typeof(TAG_PREMIUM), typeof(int), typeof(bool), typeof(bool) });
-                if (m4 != null)
-                {
-                    rawTexture = m4.Invoke(cardDef, new object[] { TAG_PREMIUM.NORMAL, 0, true, false });
-                }
-                else
-                {
-                    MethodInfo m0 = AccessTools.Method(typeof(CardDef), "GetPortraitTexture", Type.EmptyTypes);
-                    if (m0 != null) rawTexture = m0.Invoke(cardDef, null);
-                }
-            }
+            object rawTexture = cardDef?.PortraitTexture(TAG_PREMIUM.NORMAL);
             Texture texture = rawTexture as Texture ?? (rawTexture != null ? AccessTools.PropertyGetter(rawTexture.GetType(), "Asset")?.Invoke(rawTexture, null) as Texture : null);
             if (texture == null)
             {

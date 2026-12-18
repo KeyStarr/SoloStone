@@ -5,6 +5,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.CardSets.Client.Adventures;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -47,6 +48,7 @@ internal static class LeagueRevivalProof
     {
         var game = StartEncounter("TB_LEAGUE_REVIVAL_Terraviss");
         GiveMana(game.Player1);
+        new SummonTask("ULD_309").Process(game, game.Player1, game.Player1.Hero, null);
         foreach (var e in game.Player2.HandZone.ToList()) game.Player2.HandZone.Remove(e);
         string[] oppCards = { "CS2_029", "CS2_024", "EX1_277" };
         foreach (string id in oppCards)
@@ -68,7 +70,10 @@ internal static class LeagueRevivalProof
         Check(game.Player2.HandZone.Count == oppBefore, "Madame Lazul copies without removing from opponent hand");
         Check(game.Player1.HandZone.Count == handBefore,
             $"Madame Lazul adds 1 discovered copy to player hand (before={handBefore}, after={game.Player1.HandZone.Count}, cards={string.Join(",", game.Player1.HandZone.Select(e => e.Card.Id))})");
-        Check(game.Player1.HandZone.Any(e => oppCards.Contains(e.Card.Id)), "Madame Lazul discovered card matches opponent hand");
+        var copied = game.Player1.HandZone.LastOrDefault(e => oppCards.Contains(e.Card.Id));
+        Check(copied != null, "Madame Lazul discovered card matches opponent hand");
+        Check(copied != null && copied.Cost == Math.Max(0, copied.Card.Cost - 1),
+            $"Madame Lazul triggers Dwarven Archaeologist Discover discount (base={copied?.Card.Cost}, actual={copied?.Cost})");
     }
 
     private static void Terraviss()
@@ -78,16 +83,24 @@ internal static class LeagueRevivalProof
         GiveMana(game.Player2);
         Check(game.Player2.Hero.Weapon == null, "Terraviss starts unarmed");
 
+        var allowed = Cards.RandomPool(game, PoolDestination.Other, game.Player2.Hero.HeroPower, game.Player2).All
+            .Where(c => c.Collectible && c.Type == CardType.WEAPON && c.Implemented)
+            .OrderBy(c => c.Id, StringComparer.Ordinal)
+            .Distinct(CardIdentity.Comparer)
+            .Select(c => c.Id)
+            .ToHashSet(StringComparer.Ordinal);
         game.Process(HeroPowerTask.Any(game.Player2));
         Check(game.Player2.Hero.Weapon != null, "Terraviss Hero Power equips a weapon when unarmed");
+        Check(allowed.Contains(game.Player2.Hero.Weapon.Card.Id),
+            $"Terraviss Hero Power equips from the Wild match weapon pool ({game.Player2.Hero.Weapon.Card.Id})");
         int atkBefore = game.Player2.Hero.Weapon.AttackDamage;
 
         game.Process(EndTurnTask.Any(game.Player2));
         game.Process(EndTurnTask.Any(game.Player1));
         GiveMana(game.Player2);
         game.Process(HeroPowerTask.Any(game.Player2));
-        Check(game.Player2.Hero.Weapon != null && game.Player2.Hero.Weapon.AttackDamage == atkBefore + 2,
-            "Terraviss Hero Power buffs existing weapon by +2 Attack");
+        Check(game.Player2.Hero.Weapon != null && game.Player2.Hero.Weapon.AttackDamage == atkBefore + 1,
+            "Terraviss Hero Power buffs existing weapon by +1 Attack");
     }
 
     private static void BuriedFinley()
@@ -103,9 +116,18 @@ internal static class LeagueRevivalProof
         Check(!game.Player2.Hero.IsImmune, "Buried Finley loses Immunity once Pile of Sand dies");
         Check(game.Player2.BoardZone.Count == 1, "Pile of Sand Deathrattle summons a minion from the sand pool");
 
+        new SummonTask("CS2_182").Process(game, game.Player1, game.Player1.Hero, null);
+        new SummonTask("CS2_182").Process(game, game.Player2, game.Player2.Hero, null);
+        var eliseMinion = game.Player1.BoardZone.Single(m => m.Card.Id == "CS2_182");
+        var finleyMinion = game.Player2.BoardZone.Last(m => m.Card.Id == "CS2_182");
+        int eliseHpBefore = eliseMinion.Health;
+        int finleyHpBefore = finleyMinion.Health;
+
         game.Process(EndTurnTask.Any(game.Player1));
         GiveMana(game.Player2);
         game.Process(HeroPowerTask.Any(game.Player2));
+        Check(eliseMinion.Health == eliseHpBefore - 1 && finleyMinion.Health == finleyHpBefore - 1,
+            $"Shifting Sands deals 1 damage to minions on both boards (elise={eliseHpBefore}->{eliseMinion.Health}, finley={finleyHpBefore}->{finleyMinion.Health})");
         Check(game.Player2.BoardZone.Any(m => m.Card.Id == "TB_LEAGUE_REVIVAL_FinleySandPile") && game.Player2.Hero.IsImmune,
             "Shifting Sands summons a Pile of Sand and restores Finley Immunity");
 
@@ -169,6 +191,21 @@ internal static class LeagueRevivalProof
         Check(krush != null, "King Krush, Untamed starts on Brann's side");
         Check(!CoopRules.BlocksTargetedSpell(krush), "King Krush can be targeted by spells");
 
+        GiveMana(game.Player1);
+        var sap = Entity.FromCard(game.Player1, Cards.FromId("EX1_581"));
+        Generic.AddHandPhase(game.Player1, sap);
+        game.Process(PlayCardTask.Any(game.Player1, (IPlayable)sap, krush));
+        Check(game.Player2.BoardZone.Any(m => m.Id == krush.Id)
+            && !game.Player2.HandZone.Any(e => e.Id == krush.Id)
+            && game.State != State.COMPLETE,
+            "Sap cannot bounce tracked co-op boss King Krush to hand");
+
+        int krushHpBefore = krush.Health;
+        var fireball = Entity.FromCard(game.Player1, Cards.FromId("CS2_029"));
+        Generic.AddHandPhase(game.Player1, fireball);
+        game.Process(PlayCardTask.Any(game.Player1, (IPlayable)fireball, krush));
+        Check(krush.Health == krushHpBefore - 6, "Targeted damage spells still damage King Krush");
+
         game.Process(EndTurnTask.Any(game.Player1));
         Check(game.Player1.BoardZone.Any(m => m.Id == krush.Id), "King Krush switches to Elise's side at end of Elise's turn");
 
@@ -180,11 +217,12 @@ internal static class LeagueRevivalProof
         game.Process(EndTurnTask.Any(game.Player2));
         Check(game.Player2.BoardZone.Any(m => m.Id == krush.Id), "King Krush switches back to Brann's side at end of Brann's turn");
 
-        krush.ToBeDestroyed = true;
-        game.DeathProcessingAndAuraUpdate();
-        game.CheckDeadHeroes();
+        GiveMana(game.Player1);
+        var assassinate = Entity.FromCard(game.Player1, Cards.FromId("CS2_076"));
+        Generic.AddHandPhase(game.Player1, assassinate);
+        game.Process(PlayCardTask.Any(game.Player1, (IPlayable)assassinate, krush));
         Check(game.State == State.COMPLETE && game.Player1.PlayState == PlayState.WON && game.Player2.PlayState == PlayState.WON,
-            "Defeating King Krush wins the co-op fight for both Elise and Brann");
+            "Targeted removal spells still defeat King Krush and win the co-op fight for both Elise and Brann");
 
         var loss1 = StartEncounter("TB_LEAGUE_REVIVAL_BrannAIHero", 30, coop: true,
             p2Board: new[] { "TB_LEAGUE_REVIVAL_BrannBoss" });

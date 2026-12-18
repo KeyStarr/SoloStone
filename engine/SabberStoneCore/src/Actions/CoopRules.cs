@@ -45,6 +45,9 @@ namespace SabberStoneCore.Actions
 
         public static bool IsBossDefeated(Game game) => game != null && game[BossDefeated] == 1;
 
+        internal static bool IsTrackedBoss(Game game, IEntity entity) =>
+            IsCoop(game) && entity != null && game[BossEntity] == entity.Id;
+
         // A full board is cleared before a boss crosses. Deathrattles may refill all but the boss's slot.
         internal static void ResolveBoardClear(Game game, Controller destination)
         {
