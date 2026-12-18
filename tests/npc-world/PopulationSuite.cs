@@ -26,6 +26,7 @@ internal static class PopulationSuite
         Program.Require(names.Roots.Count > 0 && cosmetics.CardBacks.Count > 0, "name tables and cosmetics load");
 
         Personalities(personalities);
+        CasualOverlayReplyPacing(personalities);
         Cosmetics(cosmetics);
         Notables(notables, personalities, skills, cosmetics, names, library);
         Names(names, notables);
@@ -165,6 +166,22 @@ internal static class PopulationSuite
         "{\"version\":1,\"archetypes\":[{\"id\":\"x\",\"label\":\"X\",\"pacing\":{\"preTurnMin\":0.1,\"preTurnMax\":0.2,\"actionMin\":0.1,\"actionMax\":0.2},"
         + "\"replyBlendBeta\":0.5,\"concessionWillingness\":0.5,\"concedeFromTurn\":8,\"warm\":" + warm
         + ",\"emotes\":{\"budget\":2,\"gapSeconds\":10,\"rules\":[" + rule + "]}}]}";
+
+    // ---- Casual overlay: the rebuilt emote profile keeps the archetype's reply pacing (#575) ----
+    private static void CasualOverlayReplyPacing(PersonalityCatalog catalog)
+    {
+        foreach (var a in catalog.Archetypes)
+        {
+            var overlay = CasualProfiles.Overlay(a.Emotes);
+            Program.Require(overlay.ReplyCap == a.Emotes.ReplyCap && overlay.ReplyGapMilliseconds == a.Emotes.ReplyGapMilliseconds,
+                "Casual overlay lost the archetype's reply cap/pacing: " + a.Id);
+            Program.Require(overlay.Budget == a.Emotes.Budget + 1 && overlay.MinGapMilliseconds == a.Emotes.MinGapMilliseconds,
+                "Casual overlay changed budget or gap: " + a.Id);
+        }
+        var bare = CasualProfiles.Overlay(null);
+        Program.Require(bare.Budget == 3 && bare.MinGapMilliseconds == 6000 && bare.ReplyCap == 0 && bare.ReplyGapMilliseconds == 2500,
+            "Casual overlay defaults without an emote profile");
+    }
 
     // ---- cosmetics ----
     private static void Cosmetics(NpcCosmeticPool pool)
@@ -449,6 +466,7 @@ internal static class PopulationSuite
             budget ? BudgetText(p.Budget) : "-",
             N(x.PreTurnMinSeconds), N(x.PreTurnMaxSeconds), N(x.ActionMinSeconds), N(x.ActionMaxSeconds), N(x.ReplyBlendBeta),
             N(x.ConcessionWillingness), x.ConcedeFromTurn, e.Budget, N(e.MinGapMilliseconds), e.SwingThreshold,
+            e.ReplyCap, N(e.ReplyGapMilliseconds),
             string.Join(";", e.Rules.Select(r => r.Trigger + "," + r.Emote + "," + N(r.Chance) + "," + r.MaxUses + "," + r.HumanEmote + "," + r.Mock)));
     }
 

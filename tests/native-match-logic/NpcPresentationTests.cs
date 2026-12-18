@@ -183,7 +183,8 @@ internal static class NpcPresentationTests
                 var emitted = candidateRuns[run] = new List<string>();
                 var full = new NpcPresentation(profile, settings, seedId, 2, () => time, () => false,
                     e => {
-                        Check(time - last >= Math.Min(profile.Personality.Emotes.MinGapMilliseconds, profile.Personality.Emotes.ReplyGapMilliseconds),
+                        // Spontaneous-only stream: pace by MinGapMilliseconds itself, not the min of both gaps.
+                        Check(time - last >= profile.Personality.Emotes.MinGapMilliseconds,
                             "profile minimum gap violated");
                         last = time; emitted.Add(e.Emote); return true;
                     });
