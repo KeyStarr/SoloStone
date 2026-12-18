@@ -33,15 +33,21 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
                     SingleTask = new CustomTask(BandersmoshShift)
                 }
             });
-            Register(56019, "DRG_096e", card => card.Power = new Power
+            Register(56019, "DRG_096e", card =>
             {
-                Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1) { RemoveWhenPlayed = true },
-                Trigger = new Trigger(TriggerType.TURN_START)
+                card.CopyHandTrigger = true;
+                card.ExpiresOnHandExit = true;
+                card.Power = new Power
                 {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    TriggerActivation = TriggerActivation.PLAY,
-                    SingleTask = new CustomTask(BandersmoshShiftFromEnchant)
-                }
+                    RetainInHeldForm = true,
+                    Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1),
+                    Trigger = new Trigger(TriggerType.TURN_START)
+                    {
+                        TriggerSource = TriggerSource.FRIENDLY,
+                        TriggerActivation = TriggerActivation.PLAY,
+                        SingleTask = new CustomTask(BandersmoshShift)
+                    }
+                };
             });
             Register(57460, "DRG_096e2", card => DragonsModules.ConfigureEnchant(card, false,
                 Effects.SetCost(5), Effects.SetAttack(5), Effects.SetMaxHealth(5)));
@@ -114,27 +120,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
 
         private static void BandersmoshShift(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
-            if (source is IPlayable card && card.Zone == c.HandZone)
-                ShiftBandersmosh(game, c, card);
-        }
+            var recurrence = source as Enchantment;
+            var card = (recurrence == null ? source : recurrence.Target) as IPlayable;
+            if (card?.Zone != c.HandZone ||
+                (recurrence == null && card.AppliedEnchantments?.Any(e => e.Card.Id == "DRG_096e") == true)) return;
 
-        private static void BandersmoshShiftFromEnchant(Game game, Controller c, IEntity source, IPlayable target, TaskStack stack)
-        {
-            if (source is Enchantment ench && ench.Target is IPlayable card && card.Zone == c.HandZone)
-                ShiftBandersmosh(game, c, card);
-        }
-
-        private static void ShiftBandersmosh(Game game, Controller c, IPlayable card)
-        {
             var pool = Cards.RandomPool(game, PoolDestination.Hand, card, c).All
                 .Where(x => x.Type == CardType.MINION && x.Rarity == Rarity.LEGENDARY && x.Id != "DRG_096")
                 .ToArray();
             if (pool.Length == 0) return;
             var pick = pool.Length == 1 ? pool[0] : pool[game.Random.Next(pool.Length)];
             if (pool.Length > 1) game.OnRandomHappened(true);
-            var changed = Generic.ChangeEntityBlock(c, card, pick, true);
+            var changed = HandProgressRules.TransformHeld(card, pick, recurrence);
             if (changed == null) return;
-            Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_096e"), changed, changed);
+            if (recurrence == null) HandProgressRules.EnrollHeldForm(changed, "DRG_096e");
             Generic.AddEnchantmentBlock(game, Cards.FromId("DRG_096e2"), changed, changed);
         }
 

@@ -344,6 +344,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Dragons
             var hpA = a.Hero.HeroPower;
             var hpB = b.Hero.HeroPower;
             if (hpA == null || hpB == null) return;
+            BasicHeroPowerRules.DetachPower(hpA);
+            BasicHeroPowerRules.DetachPower(hpB);
             BasicHeroPowerRules.DetachPowerAuras(hpA);
             BasicHeroPowerRules.DetachPowerAuras(hpB);
             hpA.Controller = b;

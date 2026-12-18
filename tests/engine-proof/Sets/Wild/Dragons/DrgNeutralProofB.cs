@@ -215,6 +215,53 @@ internal static class DrgNeutralProofB
                 "Grizzled Wizard reverts Hero Powers next turn");
             CheckCosts();
         });
+        DragonsProof.Case("DRG_401", CardClass.WARRIOR, (game, p, card) =>
+        {
+            DragonsProof.Summon(p, "LOE_077");
+            DragonsProof.Summon(p, "AT_085");
+            game.DeathProcessingAndAuraUpdate();
+            var friendlyPower = p.Hero.HeroPower;
+            var enemyPower = p.Opponent.Hero.HeroPower;
+            void CheckPowers() => DragonsProof.Check(p.Hero.HeroPower == friendlyPower
+                && p.Opponent.Hero.HeroPower == enemyPower && friendlyPower.Cost == 1 && enemyPower.Cost == 2,
+                "Both Wizard swaps cancel out and Maiden discounts only the friendly power");
+            CheckPowers();
+            DragonsProof.Play(game, card);
+            DragonsProof.Check(p.AppliedEnchantments.Count(e => e.Card.Id == "DRG_401e") == 2,
+                "Brann schedules both Wizard reversals");
+            CheckPowers();
+            Core2026Proof.End(game);
+            Core2026Proof.End(game);
+            CheckPowers();
+            DragonsProof.Check(p.AppliedEnchantments.All(e => e.Card.Id != "DRG_401e"),
+                "Both Wizard reversals resolve");
+        });
+        foreach (string halfId in new[] { "CATA_133", "TIME_100" })
+        {
+            DragonsProof.Case("DRG_401", CardClass.WARRIOR, (game, p, card) =>
+            {
+                var rajh = DragonsProof.Summon(p, "BE_004");
+                var half = Cards.FromId(halfId);
+                var definition = Card.CreateAssembledCard(half, half, Cards.FromId("CATA_999"));
+                var passive = BasicHeroPowerRules.InstallPassive(p, rajh, definition);
+                bool HasKeyword(Hero hero) => half.DivineShield ? hero.HasDivineShield : hero.CantBeTargetedBySpells;
+                void CheckGrant(Controller owner) => DragonsProof.Check(owner.Hero.HeroPower == passive
+                    && passive.Controller == owner && passive.ActivatedTrigger != null && HasKeyword(owner.Hero)
+                    && owner.Hero.AppliedEnchantments.Count(e => e.Card.Id == "BE_044e" && e.Creator == passive) == 1
+                    && !HasKeyword(owner.Opponent.Hero)
+                    && owner.Opponent.Hero.AppliedEnchantments?.Any(e => e.Card.Id == "BE_044e") != true,
+                    "Rajh's passive grant follows the active power");
+                CheckGrant(p);
+                DragonsProof.Play(game, card);
+                CheckGrant(p.Opponent);
+                Core2026Proof.End(game);
+                Core2026Proof.End(game);
+                CheckGrant(p);
+                if (halfId == "CATA_133")
+                    DragonsProof.Check(p.Hero.Damage == 4 && p.Opponent.Hero.Damage == 0,
+                        "Rajh's end-turn payload fires once for the temporary owner");
+            });
+        }
 
         // DRG_402 Sathrovarr
         DragonsProof.Case("DRG_402", CardClass.MAGE, (game, p, card) =>

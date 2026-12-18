@@ -12,20 +12,33 @@ internal static class DrgShamanProof
         {
             Core2026Proof.End(game);
             Core2026Proof.End(game);
-            var shifted = p.HandZone.First(e => e.Id == card.Id);
-            DragonsProof.Check(shifted.Card.Id != "DRG_096" && shifted.Card.Rarity == Rarity.LEGENDARY
-                && shifted is Minion m && m.Cost == 5 && m.AttackDamage == 5 && m.Health == 5,
-                "Bandersmosh shifts into a 5-mana 5/5 Legendary minion in hand");
-            int trigger = shifted.AppliedEnchantments.Single(e => e.Card.Id == "DRG_096e").Id;
+            var shifted = (Minion)p.HandZone.Single(e => e.Id == card.Id);
+            CheckBandersmoshForm(shifted);
+            int recurrenceId = AttachmentId(shifted, "DRG_096e");
             foreach (var next in new[] { game.CloneExact(history: true), Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools), game })
             {
-                Core2026Proof.End(next);
-                Core2026Proof.End(next);
-                var again = (Minion)next.Player1.HandZone.Single(e => e.Id == card.Id);
-                DragonsProof.Check(again.AppliedEnchantments.Single(e => e.Card.Id == "DRG_096e").Id != trigger
-                    && again.Cost == 5 && again.AttackDamage == 5 && again.Health == 5, "Bandersmosh shifts again after restore");
+                for (int turn = 0; turn < 3; turn++)
+                {
+                    int statsId = AttachmentId(next.IdEntityDic[card.Id], "DRG_096e2");
+                    Core2026Proof.End(next);
+                    Core2026Proof.End(next);
+                    var again = (Minion)next.Player1.HandZone.Single(e => e.Id == card.Id);
+                    CheckBandersmoshForm(again);
+                    DragonsProof.Check(AttachmentId(again, "DRG_096e") == recurrenceId
+                        && AttachmentId(again, "DRG_096e2") != statsId, "Bandersmosh rerolls with the same recurrence after clone or restore");
+                    DragonsProof.Check(RecurrenceSubscriptions(next, nameof(TriggerManager.PlayCardTrigger)) == 0
+                        && RecurrenceSubscriptions(next, nameof(TriggerManager.TurnStartTrigger)) == 1,
+                        "Bandersmosh rerolls keep trigger subscription counts stable");
+                }
+                var held = next.IdEntityDic[card.Id];
+                next.Player1.SetasideZone.Add(next.Player1.HandZone.Remove(held));
+                DragonsProof.Check(held.AppliedEnchantments.All(e => e.Card.Id != "DRG_096e")
+                    && RecurrenceSubscriptions(next, nameof(TriggerManager.TurnStartTrigger)) == 0,
+                    "Bandersmosh recurrence and subscription expire on hand exit");
             }
         });
+        BandersmoshCopy();
+        BandersmoshMirrex();
 
         // DRG_211 Squallhunter
         DragonsProof.Case("DRG_211", CardClass.SHAMAN, (game, p, card) =>
@@ -107,5 +120,78 @@ internal static class DrgShamanProof
         });
 
         Console.WriteLine("PASS DRG Shaman proofs (9 cards)");
+    }
+
+    private static int AttachmentId(IPlayable card, string id) => card.AppliedEnchantments.Single(e => e.Card.Id == id).Id;
+
+    private static int RecurrenceSubscriptions(Game game, string channel) => game.TriggerManager.Events.GetSubscriptions(channel)
+        .Count(e => e.EntityOwner?.Card.Id == "DRG_096e");
+
+    private static void CheckBandersmoshForm(Minion form) =>
+        DragonsProof.Check(form.Card.Id != "DRG_096" && form.Card.Rarity == Rarity.LEGENDARY
+            && form.Cost == 5 && form.AttackDamage == 5 && form.Health == 5,
+            "Bandersmosh shifts into a 5-mana 5/5 Legendary minion in hand");
+
+    private static void BandersmoshCopy()
+    {
+        var game = DragonsProof.NewGame(CardClass.SHAMAN);
+        var p = game.Player1;
+        var held = DragonsProof.AddToHand(p, "DRG_096");
+        Core2026Proof.End(game);
+        Core2026Proof.End(game);
+        foreach (var other in p.HandZone.Where(e => e.Id != held.Id).ToArray())
+            p.SetasideZone.Add(p.HandZone.Remove(other));
+        Core2026Proof.End(game);
+        var opponent = p.Opponent;
+        var before = opponent.HandZone.ToArray();
+        DragonsProof.Play(game, DragonsProof.AddToHand(opponent, "EDR_521"));
+        var copy = (Minion)opponent.HandZone.Single(e => !before.Contains(e));
+        int copyRecurrence = AttachmentId(copy, "DRG_096e");
+        DragonsProof.Check(copyRecurrence != AttachmentId(held, "DRG_096e") && copy.Card.Id == held.Card.Id,
+            "Tricky Satyr copies shifted Bandersmosh with its own recurrence");
+        int statsId = AttachmentId(copy, "DRG_096e2");
+        Core2026Proof.End(game);
+        Core2026Proof.End(game);
+        copy = (Minion)game.IdEntityDic[copy.Id];
+        CheckBandersmoshForm(copy);
+        DragonsProof.Check(AttachmentId(copy, "DRG_096e") == copyRecurrence && AttachmentId(copy, "DRG_096e2") != statsId,
+            "Copied Bandersmosh rerolls on its new owner's turn");
+    }
+
+    private static void BandersmoshMirrex()
+    {
+        var game = DragonsProof.NewGame(CardClass.SHAMAN);
+        var p = game.Player1;
+        var held = DragonsProof.AddToHand(p, "DRG_096");
+        var pool = Cards.RandomPool(game, PoolDestination.Hand, held, p).All
+            .Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY && c.Id != "DRG_096").ToArray();
+        int mirrex = Array.FindIndex(pool, c => c.Id == "DINO_407");
+        DragonsProof.Check(mirrex >= 0, "Mirrex is eligible for Bandersmosh");
+        var rng = game.Random.Clone();
+        int seed = Enumerable.Range(1, 10000).First(seed =>
+        {
+            rng.SetSeed(seed);
+            return rng.Next(pool.Length) == mirrex;
+        });
+        game.SetRandomSeed(seed);
+        Core2026Proof.End(game);
+        Core2026Proof.End(game);
+        DragonsProof.Check(held.Card.Id == "DINO_407", "Bandersmosh rolls Mirrex");
+        int bandersmoshRecurrence = AttachmentId(held, "DRG_096e");
+        int mirrexRecurrence = AttachmentId(held, "DINO_407e");
+        foreach (var next in new[] { game.CloneExact(history: true), Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools), game })
+        {
+            Core2026Proof.End(next);
+            DragonsProof.Play(next, DragonsProof.AddToHand(next.Player2, "CS2_200"));
+            var form = (Minion)next.IdEntityDic[held.Id];
+            DragonsProof.Check(form.Card.Id == "CS2_200" && form.Cost == 3 && form.AttackDamage == 3 && form.Health == 4
+                && AttachmentId(form, "DRG_096e") == bandersmoshRecurrence,
+                "Mirrex copies an enemy play and keeps Bandersmosh's recurrence");
+            Core2026Proof.End(next);
+            form = (Minion)next.IdEntityDic[held.Id];
+            CheckBandersmoshForm(form);
+            DragonsProof.Check(AttachmentId(form, "DRG_096e") == bandersmoshRecurrence
+                && AttachmentId(form, "DINO_407e") == mirrexRecurrence, "Bandersmosh rerolls while retaining both recurrences");
+        }
     }
 }
