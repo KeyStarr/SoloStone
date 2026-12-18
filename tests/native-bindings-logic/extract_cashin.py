@@ -1,4 +1,4 @@
-"""Compile the cash-in gate and format resolution against isolated scene boundaries."""
+"""Compile the cash-in gate, format resolution and chest-plank layout against isolated scene boundaries."""
 from pathlib import Path
 import re
 import sys
@@ -8,11 +8,13 @@ source = (Path(__file__).parents[2] / "plugin/NativeCashInRank.cs").read_text()
 # The scene/format gate is a set of small members; pull each verbatim out of the production class.
 patterns = {
     "ModeAllowed": r"^    internal static bool ModeAllowed\(SceneMgr\.Mode mode\) => [^\n]*$",
-    "FormatFromVisuals": r"^    internal static string FormatFromVisuals\(VisualsFormatType type\) =>.*?null;",
+    "FormatFromClient": r"^    internal static string FormatFromClient\(PegasusShared\.FormatType type, bool wildEnabled, bool classicEnabled\)\n    \{.*?^    \}",
     "UiOpen": r"^    private static bool UiOpen\n    \{.*?^    \}",
     "WantedNoArgs": r"^    internal static bool Wanted\(\)\n    \{.*?^    \}",
     "WantedProfile": r"^    internal static bool Wanted\(LocalProfile profile, bool inMatch\) => [^\n]*$",
     "ActiveFormat": r"^    internal static string ActiveFormat\(LocalProfile profile\) =>.*?StandardFormat;",
+    "TryPlaceChestPlank": r"^    internal static bool TryPlaceChestPlank\(Rect list, Vector2 size, Vector2 screen, out Vector2 center, float gap = 12f, float safe = 24f\)\n    \{.*?^    \}",
+    "Overlaps": r"^    internal static bool Overlaps\(Rect a, Rect b\) =>.*?yMin >= b\.yMax\);",
 }
 members = []
 for name, pattern in patterns.items():
@@ -21,10 +23,8 @@ for name, pattern in patterns.items():
         raise ValueError("Missing production cash-in member: " + name)
     members.append(found.group())
 
-Path(sys.argv[1]).write_text("namespace CashInRankBoundary\n{\n" + """
+Path(sys.argv[1]).write_text("namespace CashInRankBoundary\n{\n    using PegasusShared;\n    using UnityEngine;\n\n" + """
     // Isolated boundaries standing in for the client types the gate reads.
-    internal enum VisualsFormatType { VFT_UNKNOWN, VFT_WILD, VFT_STANDARD, VFT_CLASSIC, VFT_CASUAL, VFT_TWIST }
-
     internal sealed class SceneMgr
     {
         internal enum Mode { FATAL_ERROR, HUB, COLLECTION, GAMEPLAY, TOURNAMENT, DRAFT }
@@ -49,6 +49,42 @@ Path(sys.argv[1]).write_text("namespace CashInRankBoundary\n{\n" + """
     {
         internal static LocalProfile RewardProfile;
     }
+}
+
+namespace PegasusShared
+{
+    internal enum FormatType { FT_UNKNOWN, FT_STANDARD, FT_WILD, FT_CLASSIC, FT_CASUAL, FT_TWIST }
+}
+
+namespace UnityEngine
+{
+    // The few shapes the layout helper reads; written from what the plugin calls, nothing more.
+    internal struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+    }
+
+    internal struct Rect
+    {
+        public float x, y, width, height;
+        public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
+        public float xMin => x;
+        public float xMax => x + width;
+        public float yMin => y;
+        public float yMax => y + height;
+        public Vector2 center => new Vector2(x + width / 2, y + height / 2);
+        public static Rect MinMaxRect(float xMin, float yMin, float xMax, float yMax) =>
+            new Rect(xMin, yMin, xMax - xMin, yMax - yMin);
+    }
+
+    internal static class Screen { public static int width, height; }
+}
+
+namespace CashInRankBoundary
+{
+    using PegasusShared;
+    using UnityEngine;
 
     // The production members, verbatim.
     internal static class NativeCashInRank

@@ -702,7 +702,7 @@ F	Assembly-CSharp	PurchaseManager+PurchaseOrder	Price	*
 F	Assembly-CSharp	PurchaseManager+PurchaseOrder	Product	*
 F	Assembly-CSharp	PurchaseManager+PurchaseOrder	Quantity	*
 F	Assembly-CSharp	RankedMedal	m_widget	*
-F	Assembly-CSharp	RankedPlayDisplay	m_currentVisualsFormatType	*
+F	Assembly-CSharp	RankedPlayDisplay	m_isShowingRewardsList	*
 F	Assembly-CSharp	RankedPlayDisplay	m_rankedRewardListWidget	*
 F	Assembly-CSharp	RankedRewardDisplay	m_debugClickCatcher	PegUIElement
 F	Assembly-CSharp	RankedRewardDisplay	m_isAnimating	*
@@ -2236,6 +2236,7 @@ M	Assembly-CSharp	MatchingPopupDisplay	OnCancelButtonReleased	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnGameplaySceneLoaded	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnNavigateBack	*
 M	Assembly-CSharp	MatchingPopupDisplay	ShowPopup	*
+M	Assembly-CSharp	MedalInfoTranslator	GetBestCurrentRankFormatType	PegasusShared.FormatType(System.Boolean)
 M	Assembly-CSharp	MedalInfoTranslator	GetChangeType	RankChangeType(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	GetCurrentMedal	TranslatedMedalInfo(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	IsDisplayable	System.Boolean()
@@ -2808,9 +2809,9 @@ M	Assembly-CSharp	RankMgr	IsFormatAllowedInLeague	*
 M	Assembly-CSharp	RankedMedal	Awake	*
 M	Assembly-CSharp	RankedPlayDisplay	DestroyRankedRewardsList	*
 M	Assembly-CSharp	RankedPlayDisplay	HideRankedRewardsList	*
-M	Assembly-CSharp	RankedPlayDisplay	OnRankedRewardListPopupWidgetReady	*
 M	Assembly-CSharp	RankedPlayDisplay	ShowChestTooltip	()
 M	Assembly-CSharp	RankedPlayDisplay	ShowMedalTooltip	()
+M	Assembly-CSharp	RankedPlayDisplay	ShowRankedRewardList	*
 M	Assembly-CSharp	RankedPlayDisplay	UpdateRankedRewardList	*
 M	Assembly-CSharp	RankedRewardDisplay	ActivateDebugEquivalentsOfEndGameScreen	*
 M	Assembly-CSharp	RankedRewardDisplay	Initialize	System.Void(TranslatedMedalInfo,System.Collections.Generic.List`1<System.Collections.Generic.List`1<RewardData>>,System.Action)
@@ -3035,6 +3036,9 @@ M	Assembly-CSharp	TooltipZone	ShowGameplayTooltipLarge	(System.String,System.Str
 M	Assembly-CSharp	TooltipZone	ShowGameplayTooltipLarge	System.Void(System.String,System.String,UnityEngine.Vector3,System.Int32)
 M	Assembly-CSharp	TooltipZone	ShowTooltip	TooltipPanel(System.String,System.String,System.Single,System.Int32)
 M	Assembly-CSharp	Tournament	Init	System.Void()
+M	Assembly-CSharp	TournamentDisplay	Get	TournamentDisplay()
+M	Assembly-CSharp	TournamentDisplay	GetCurrentMedalInfo	NetCache+NetCacheMedalInfo()
+M	Assembly-CSharp	TournamentDisplay	UpdateTourneyPage	*
 M	Assembly-CSharp	Transaction	get_ID	System.Int64()
 M	Assembly-CSharp	Transaction	get_PMTProductID	System.Nullable`1<System.Int64>()
 M	Assembly-CSharp	TransformUtil	ComputeOrientedWorldBounds	OrientedBounds(UnityEngine.GameObject,UnityEngine.Vector3,UnityEngine.Vector3,System.Collections.Generic.List`1<UnityEngine.GameObject>,System.Boolean,System.Boolean,System.Boolean,System.Boolean)
@@ -3286,6 +3290,7 @@ M	UnityEngine.CoreModule	UnityEngine.Rect	Contains	System.Boolean(UnityEngine.Ve
 M	UnityEngine.CoreModule	UnityEngine.Rect	MinMaxRect	UnityEngine.Rect(System.Single,System.Single,System.Single,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_center	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_height	System.Single()
+M	UnityEngine.CoreModule	UnityEngine.Rect	get_size	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_width	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_x	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_xMax	System.Single()
@@ -4326,6 +4331,7 @@ T	Assembly-CSharp	TooltipPanelManager
 T	Assembly-CSharp	TooltipZone		
 T	Assembly-CSharp	TooltipZone+TooltipLayoutDirection		
 T	Assembly-CSharp	Tournament		
+T	Assembly-CSharp	TournamentDisplay		
 T	Assembly-CSharp	Transaction		
 T	Assembly-CSharp	TransformOverride		
 T	Assembly-CSharp	TransformUtil		

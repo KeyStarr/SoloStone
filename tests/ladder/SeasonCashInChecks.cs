@@ -17,9 +17,14 @@ internal static class SeasonCashInChecks
     static LocalProfileData Read(string path) { using var s = File.OpenRead(path); return (LocalProfileData)new XmlSerializer(typeof(LocalProfileData)).Deserialize(s); }
     static void Write(string path, LocalProfileData p) { using var s = File.Create(path); new XmlSerializer(typeof(LocalProfileData)).Serialize(s, p); }
     static LocalMatchRecord PlayWin(LocalProfile p, int seed, string mode = null) => Play(p, "Won", seed, mode);
-    static LocalMatchRecord Play(LocalProfile p, string result, int seed, string mode = null)
+    // A win against a real LocalPlacementOpponent (as LocalLadder matches one): the hidden rating moves.
+    static LocalMatchRecord PlayPlacementWin(LocalProfile p, int seed) =>
+        Play(p, "Won", seed, null, new LocalPlacementOpponent { NpcId = "npc.g.0001", DeckId = "priest", Rating = 1450 });
+    static LocalMatchRecord Play(LocalProfile p, string result, int seed, string mode = null, LocalPlacementOpponent placementOpponent = null)
     {
-        var match = mode == null
+        var match = placementOpponent != null
+            ? p.BeginLaunch("mage", "priest", seed, "npc.g.0001", "priest", 1450, null, mode, mark => p.MarkStarted(mark.Id), placementOpponent)
+            : mode == null
             ? p.Begin("mage", "priest", seed, "npc.g.0001", "priest", 1450)
             : p.Begin("mage", "priest", seed, "npc.g.0001", "priest", 1450, mode);
         var settled = p.Settle(match.Id, result, 10, false);
@@ -220,27 +225,35 @@ internal static class SeasonCashInChecks
                 "reset Wild ladder cannot cash in again and Standard is untouched");
         }
 
-        // Review regression: an early cash-in during placement games. A fresh profile is mid-placement; one win
-        // reaches star index 6, cash in there, then play on and reload. The reset boundary must replay cleanly and
-        // the previous season's placement receipt must never leak into the new season (PreviousPlacementRating
-        // skips matches at or before the latest reset).
+        // Review regression: an early cash-in during placement games, played against a real placement opponent so the
+        // hidden rating moves are exercised. A fresh profile is mid-placement; one win reaches star index 6, cash in
+        // there, then play on and reload. The reset boundary must replay cleanly and the previous season's placement
+        // receipt must never leak into the new season (PreviousPlacementRating skips matches at or before the latest
+        // reset, and the fresh season's own placement games start from a clean rating).
         string placePath = Path.Combine(root, "season-cash-in-placement.xml");
         using (var p = new LocalProfile(placePath))
         {
             Check(p.Ladder.PlacementGames < LadderRules.PlacementLength, "a fresh profile is mid-placement");
-            var first = PlayWin(p, 90);
+            var first = PlayPlacementWin(p, 90);
             Check(first.Ladder.PlacementAfter == 1 && first.Ladder.StarsAfter >= 3, "one placement win clears the cash-in floor");
+            Check(first.Ladder.PlacementRatingAfter.HasValue, "a real placement opponent moves the hidden rating");
             var placementReceipt = p.CashInRank();
             Check(placementReceipt.Season == 2 && placementReceipt.Stars == first.Ladder.StarsAfter,
                 "an early placement cash-in pays the rank reached");
             Check(p.LadderSeason() == 2 && p.LadderStars() == 0, "the placement cash-in resets to season 2");
+            Check(p.PlacementRating == null, "the cash-in clears the previous season's placement rating");
             var next = PlayWin(p, 91);
             Check(next.Ladder.StarsBefore == 0, "the match after the reset climbs the fresh season");
+            Check(!next.Ladder.PlacementRatingAfter.HasValue, "season 2 placement games never inherit season 1's rating");
+            var settledPlacement = PlayPlacementWin(p, 92);
+            Check(settledPlacement.Ladder.PlacementRatingAfter.HasValue && p.LadderSeason() == 2,
+                "a season 2 placement match settles against a real opponent rating");
         }
         using (var p = new LocalProfile(placePath))
-            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && p.History.Last().Ladder.StarsBefore == 0
-                && p.Ladder.StarIndex > 0,
-                "an early placement cash-in followed by another match reloads cleanly across the reset boundary");
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2
+                && p.History.Single(m => m.Seed == 91).Ladder.StarsBefore == 0
+                && p.Ladder.StarIndex > 0 && p.PlacementRating != null,
+                "an early placement cash-in followed by placement matches reloads cleanly across the reset boundary");
 
         // Review regression: Classic and Wild re-cross floors a previous season already paid. FloorsRewarded survives
         // every reset, so the second climb pays nothing at the old floors and the validators must expect exactly that.

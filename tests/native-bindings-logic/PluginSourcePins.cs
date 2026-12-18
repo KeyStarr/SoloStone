@@ -437,21 +437,31 @@ internal static class PluginSourcePins
         string cashIn = File.ReadAllText(Path.Combine(root, "plugin/NativeCashInRank.cs"));
         string manifest = File.ReadAllText(Path.Combine(root, "plugin/client-bindings.txt"));
         foreach (string row in new[] {
-            "M\tAssembly-CSharp\tRankedPlayDisplay\tOnRankedRewardListPopupWidgetReady",
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tShowRankedRewardList",
             "M\tAssembly-CSharp\tRankedPlayDisplay\tUpdateRankedRewardList",
             "M\tAssembly-CSharp\tRankedPlayDisplay\tHideRankedRewardsList",
             "M\tAssembly-CSharp\tRankedPlayDisplay\tDestroyRankedRewardsList",
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedRewardListWidget",
-            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_currentVisualsFormatType" })
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_isShowingRewardsList",
+            "M\tAssembly-CSharp\tMedalInfoTranslator\tGetBestCurrentRankFormatType\tPegasusShared.FormatType(System.Boolean)",
+            "M\tAssembly-CSharp\tTournamentDisplay\tGet\tTournamentDisplay()",
+            "M\tAssembly-CSharp\tTournamentDisplay\tGetCurrentMedalInfo\tNetCache+NetCacheMedalInfo()",
+            "M\tAssembly-CSharp\tTournamentDisplay\tUpdateTourneyPage" })
             if (!manifest.Contains(row, StringComparison.Ordinal))
-                failures.Add("client-bindings.txt is missing a RankedPlayDisplay chest row: " + row);
+                failures.Add("client-bindings.txt is missing a cash-in chest row: " + row);
         foreach (string required in new[] {
-                "nameof(AfterRewardListReady)))", "nameof(AfterRewardListUpdated)))",
+                "nameof(AfterShowRewardList)))", "nameof(AfterRewardListUpdated)))",
                 "nameof(BeforeRewardListHidden)),", "nameof(AfterRewardListHidden)))", "nameof(BeforeRewardListDestroyed)))",
+                "WrapShowRewardList(__instance, __result)", "IsShowingRewardsList(display)", "IsShowingRewardsList(__instance)",
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
-                "FaceCamera(chestButton, camera)", "SetLayer(clone.gameObject, popup.gameObject.layer)",
-                "MoveOnScreen(chestButton.transform" })
+                "FaceCamera(chestButton, camera)", "MountInRenderPass(clone.gameObject, widget)",
+                "TryPlaceChestPlank(list, mine.size", "MoveOnScreen(chestButton.transform" })
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
+        // The placement helper is pure and pinned by tests; Place must suppress (destroy) when no slot fits.
+        int placeAt = cashIn.IndexOf("if (!TryPlaceChestPlank(list, mine.size", StringComparison.Ordinal);
+        int suppressAt = cashIn.IndexOf("DestroyChest(); return; }", placeAt, StringComparison.Ordinal);
+        if (placeAt < 0 || suppressAt < 0 || placeAt > suppressAt)
+            failures.Add("cash-in chest must suppress the plank when no non-overlapping on-screen slot fits");
         // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
         // checked (fail closed) before the click listener is wired; the root is never x-scaled.
         int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);
@@ -461,14 +471,30 @@ internal static class PluginSourcePins
             failures.Add("cash-in chest plank must FitOrThrow, check fit.Sliced, and only then wire its click listener");
         if (System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"chestButton\.transform\.localScale\s*="))
             failures.Add("cash-in chest plank must never scale its root (the caps would stretch)");
-        // The chest click closes the popup before confirming, and the confirm commits only from a menu scene.
-        int hideAt = cashIn.IndexOf("HideRewardsList?.Invoke(display, null);", StringComparison.Ordinal);
+        // The chest click hides through the native HIDE transition (with a timeout fallback), waits for the list to
+        // settle, and only then confirms; the confirm commits only from a menu scene.
+        int triggerAt = cashIn.IndexOf("widget.TriggerEvent(\"HIDE\");", StringComparison.Ordinal);
+        int fallbackAt = cashIn.IndexOf("HideRewardsList?.Invoke(display, null);", StringComparison.Ordinal);
         int confirmAt = cashIn.IndexOf("Confirm(format);", StringComparison.Ordinal);
-        if (hideAt < 0 || confirmAt < 0 || hideAt > confirmAt)
-            failures.Add("the chest click must hide the Ranked Rewards List before opening the confirm");
+        if (triggerAt < 0 || fallbackAt < 0 || confirmAt < 0 || triggerAt > fallbackAt || fallbackAt > confirmAt)
+            failures.Add("the chest click must TriggerEvent(\"HIDE\"), fall back to HideRankedRewardsList, and only then confirm");
+        if (!cashIn.Contains("StartCoroutine(HideAndConfirm(display, widget, format))", StringComparison.Ordinal))
+            failures.Add("the chest click must close the popup through HideAndConfirm on the display");
         if (!cashIn.Contains("void Confirm(string format = null)", StringComparison.Ordinal)
             || !cashIn.Contains("ModeAllowed(SceneMgr.Mode mode) => mode == SceneMgr.Mode.HUB || mode == SceneMgr.Mode.TOURNAMENT"))
             failures.Add("the cash-in confirm must take an explicit format and commit only from HUB or TOURNAMENT");
+        // The chest's format follows the client's best current rank (the RankedRewardList read), not the profile field.
+        if (!cashIn.Contains("GetBestCurrentRankFormatType(true)", StringComparison.Ordinal)
+            || !cashIn.Contains("FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0)")
+            || cashIn.Contains("m_currentVisualsFormatType", StringComparison.Ordinal))
+            failures.Add("the chest format must come from TournamentDisplay's current medal, and the visuals field must stay gone");
+        // A cash-in refreshes the Deck Picker: the rematch offer is forgotten and the TournamentDisplay re-reads its medal.
+        if (!cashIn.Contains("LocalLadder.ForgetRematchOffer,", StringComparison.Ordinal)
+            || !cashIn.Contains("NativeCashInRank.TournamentUpdateTourneyPage?.Invoke(tournament, null);", StringComparison.Ordinal))
+            failures.Add("RefreshSeasonCashIn must forget the rematch offer and update the TournamentDisplay");
+        // ShowPopup must have registered the popup before anything is mounted into its render pass.
+        if (!cashIn.Contains("popup.GetComponentInParent<PopupRoot>() == null", StringComparison.Ordinal))
+            failures.Add("Place must require a registered PopupRoot before mounting the chest plank");
     }
 
     // Deck-code import (#140): the clipboard import is served, never granting and never touching the server or the format.
