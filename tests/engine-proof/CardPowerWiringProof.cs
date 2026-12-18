@@ -11,6 +11,7 @@ internal static class CardPowerWiringProof
     {
         // These Battlecries install their Deathrattle only after they capture a target or payload.
         var attachments = new Dictionary<string, string> {
+            ["BT_126"] = "BT_126e",
             ["CATA_563"] = "CATA_563e2",
             ["CATA_897"] = "CATA_897e3",
             ["DRG_308"] = "DRG_308e",
@@ -72,6 +73,7 @@ internal static class CardPowerWiringProof
         var p = game.Player1;
         IPlayable payload = cardId switch
         {
+            "BT_126" => Summon(p, "CS2_182"),
             "CATA_563" => Add(p, "GAME_005"),
             "CATA_897" => Add(p, "CS2_182"),
             "DRG_308" => Summon(p.Opponent, "CS2_182"),
@@ -95,6 +97,7 @@ internal static class CardPowerWiringProof
             cardId + " attaches its payload Deathrattle to the Battlecry minion");
         bool installed = cardId switch
         {
+            "BT_126" => payload.Zone == p.GraveyardZone && attachment.ScriptTag1 == payload.Card.AssetId,
             "CATA_563" => payload.Zone == p.SetasideZone && attachment.CapturedCard == payload.Card,
             "CATA_897" => payload.Zone == p.GraveyardZone && attachment.CapturedCard == payload.Card,
             "DRG_308" => payload.Zone == p.Opponent.BoardZone && attachment.CapturedCard == payload.Card
@@ -114,6 +117,8 @@ internal static class CardPowerWiringProof
         Kill(game, body);
         bool resolved = cardId switch
         {
+            "BT_126" => p.BoardZone.Count == 1 && p.BoardZone[0].Card == payload.Card && p.BoardZone[0].Id != payload.Id
+                && p.BoardZone[0].AttackDamage == 5 && p.BoardZone[0].Health == 6,
             "CATA_563" => p.TemporaryMana == temporaryMana + 1,
             "CATA_897" => p.HandZone.Single() is var returned && returned.Id != payload.Id
                 && returned.Card == payload.Card && returned.Cost == 3,

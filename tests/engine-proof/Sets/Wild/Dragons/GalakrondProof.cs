@@ -159,7 +159,7 @@ internal static class GalakrondProof
             DragonsProof.Check(p.Opponent.BoardZone.Count == 1, "Priest tier 3 destroys 4 of 5 enemy minions");
             DragonsProof.Check(p.Hero.Weapon?.Card.Id == "DRG_238ht" && p.Hero.HeroPower.Card.Id == "DRG_238p5", "Priest Claw + HP");
             var hp = p.Options().First(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER);
-            DragonsProof.Check(game.Process(hp) && p.HandZone.Count == 1 && p.HandZone[0].Card.Class == CardClass.PRIEST && p.HandZone[0] is Minion,
+            DragonsProof.Check(game.Process(hp) && p.HandZone.Count == 1 && SabberStoneCore.Actions.CardClassRules.IsClassCard(p.HandZone[0].Card, CardClass.PRIEST) && p.HandZone[0] is Minion,
                 "Priest Galakrond Hero Power adds random Priest minion");
         });
     }

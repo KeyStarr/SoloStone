@@ -189,7 +189,7 @@ internal static class YodClassProof
             DragonsProof.Play(game, card);
             DragonsProof.Choose(game, p, 0);
             DragonsProof.Choose(game, p, 0);
-            DragonsProof.Check(p.HandZone.Count == 2 && p.HandZone.All(e => e.Card.Class == CardClass.WARLOCK),
+            DragonsProof.Check(p.HandZone.Count == 2 && p.HandZone.All(e => SabberStoneCore.Actions.CardClassRules.IsClassCard(e.Card, CardClass.WARLOCK)),
                 "Twisted Knowledge discovers 2 Warlock cards");
         });
 

@@ -195,7 +195,7 @@ internal static class DrgNeutralProofA
         DragonsProof.Case("DRG_075", CardClass.MAGE, (game, p, card) =>
         {
             DragonsProof.Play(game, card);
-            DragonsProof.Check(p.HandZone.Count == 2 && p.HandZone.All(e => e is Spell && e.Card.Cost == 1 && e.Card.Class == CardClass.MAGE),
+            DragonsProof.Check(p.HandZone.Count == 2 && p.HandZone.All(e => e is Spell && e.Card.Cost == 1 && SabberStoneCore.Actions.CardClassRules.IsClassCard(e.Card, CardClass.MAGE)),
                 "Cobalt Spellkin adds two 1-Cost Mage spells");
         });
 

@@ -41,6 +41,7 @@ internal static partial class Program
             ["--fair-view-only"] = FairViewChecks,
             ["--match-event-log-only"] = MatchEventLogChecks,
             ["--controller-admission-only"] = ControllerAdmissionControls,
+            ["--uldum-fx"] = UldumFxHistoryProof.Run,
             ["--hero-replacement-only"] = HeroReplaceHistoryProof.Run,
             ["--wild-fx-history-only"] = WildFxHistoryProof.Run,
             ["--dragons-fx-history-only"] = DragonsFxHistoryProof.Run,

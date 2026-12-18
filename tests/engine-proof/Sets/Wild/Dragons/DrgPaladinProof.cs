@@ -41,7 +41,7 @@ internal static class DrgPaladinProof
         PaladinCase("DRG_231", (game, p, card) =>
         {
             Play(game, card);
-            DragonsProof.Check(p.HandZone.Count == 5 && p.HandZone.All(e => e.Card.Class == CardClass.PALADIN),
+            DragonsProof.Check(p.HandZone.Count == 5 && p.HandZone.All(e => SabberStoneCore.Actions.CardClassRules.IsClassCard(e.Card, CardClass.PALADIN)),
                 "Pure Lightforged Crusader adds five Paladin cards");
         }, Deck("CS2_089"));
         PaladinCase("DRG_231", (game, p, card) =>

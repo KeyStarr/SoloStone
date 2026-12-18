@@ -214,7 +214,7 @@ internal static class DrgMageProof
         MageCase("DRG_270t2", (game, p, card) =>
         {
             Play(game, card);
-            DragonsProof.Check(p.HandZone.Count == 3 && p.HandZone.All(e => e is Spell && e.Card.Class == CardClass.MAGE),
+            DragonsProof.Check(p.HandZone.Count == 3 && p.HandZone.All(e => e is Spell && SabberStoneCore.Actions.CardClassRules.IsClassCard(e.Card, CardClass.MAGE)),
                 "Malygos's Tome adds three Mage spells");
         });
         MageCase("DRG_270t4", (game, p, card) =>
