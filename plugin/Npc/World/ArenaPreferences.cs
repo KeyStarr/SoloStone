@@ -53,7 +53,9 @@ internal sealed class ArenaPreferences
             .GroupBy(r => r).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
         int early = minions.Count(c => c.Cost <= 2);
         int late = cards.Count(c => c.Cost >= 6);
-        var generators = cards.Where(c => (c.Text ?? "").IndexOf("discover", StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
+        // Frame Job selects the opponent's next draw. The other three cards only consume Discover triggers.
+        var generators = cards.Where(c => c.Id != "CAP_403" && c.Id != "TLC_365" && c.Id != "TLC_462" && c.Id != "TLC_483"
+            && (c.Text ?? "").IndexOf("discover", StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
         int discover = generators.Length;
         hints[ArenaStyle.Tempo] = new ArenaPlay(ArenaStyle.Tempo, Array.Empty<string>());
         hints[ArenaStyle.Control] = new ArenaPlay(ArenaStyle.Control, Array.Empty<string>());

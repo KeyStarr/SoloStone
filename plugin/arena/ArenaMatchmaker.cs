@@ -151,7 +151,9 @@ public sealed class ArenaDeckCatalog
         var decks = Library.Decks.Where(keep).ToList();
         var kept = new HashSet<string>(decks.Select(d => d.Id), StringComparer.Ordinal);
         return new ArenaDeckCatalog(new NpcDeckLibrary(Library.Schema, Library.LibraryVersion, Library.ActiveMeta, decks),
-            Quality.Where(pair => kept.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
+            Quality.Where(pair => kept.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            leaders.Where(pair => kept.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            synergy.Where(pair => kept.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
     }
 }
 
@@ -316,6 +318,7 @@ public sealed class ArenaMatchmaker
         var chosen = npcs[new MatchRng(seed, StreamNpc).Pick(npcWeights)];
 
         var original = chosen;
+        if (deck.IsClassic) pair = play = false;
         if (pair) chosen = Pair(chosen, npcs, npcWeights, deck, seed);
         var skill = chosen.SkillId != null ? World.Catalogs.Skills.Find(chosen.SkillId)
             : NpcPopulationRules.SkillFor(World.Catalogs.Skills, chosen.HomeRating);

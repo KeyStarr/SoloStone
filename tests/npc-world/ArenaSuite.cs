@@ -74,9 +74,53 @@ internal static class ArenaSuite
         Console.WriteLine("arena suite passed");
     }
 
+    private static void DiscoverSources(ArenaDeckCatalog catalog)
+    {
+        var game = PassivitySuite.Fixture(10, "CAP_403");
+        SabberStoneCore.Model.Entities.Entity.FromCard(game.Player2, Cards.FromId("CS2_200"), zone: game.Player2.DeckZone);
+        var spell = game.Player1.HandZone.Single();
+        Program.Require(game.Process(game.Player1.Options().First(t => t.Source == spell)) && game.Player1.Choice != null,
+            "Frame Job opens an enemy deck choice");
+        var pilot = new GoldenPilot(NpcCatalog.All[0], PassivitySuite.Plan());
+        pilot.Options.FairViewFactory(game, 1, 71, DeckStyle.Control);
+        var inputs = pilot.PublicInputs;
+        Program.Require(inputs.DiscoverSource == "CAP_403" && inputs.Offered.Count == 2, "pending Frame Job offers");
+        foreach (string id in new[] { inputs.DiscoverSource, "TLC_365", "TLC_462", "TLC_483" })
+        {
+            var deck = catalog.Library.Decks.First(d => d.ExpandedCardIds().Contains(id));
+            // Make both offers valuable so a false positive cannot pass by scoring zero.
+            var prefs = new ArenaPreferences(deck, null, null, inputs.Offered.Select(o => o.Value).ToArray());
+            Program.Require(inputs.Offered.All(o => prefs.For(ArenaStyle.Discover).DiscoverBonus(o.Value, id) == 0),
+                "no friendly offer preference for " + id);
+        }
+    }
+
     private static void Personalities(NpcWorld world, ArenaDeckCatalog catalog)
     {
-        var queue = new ArenaMatchmaker(world, catalog);
+        var filtered = catalog.Keep(_ => true);
+        foreach (var deck in catalog.Library.Decks)
+        {
+            var before = catalog.Preferences(deck);
+            var after = filtered.Preferences(deck);
+            Program.Require(before.Fit(ArenaStyle.Brewer) == after.Fit(ArenaStyle.Brewer), "boot keeps synergy " + deck.Id);
+        }
+        var food = filtered.Library.Decks.First(d => d.ExpandedCardIds().Contains("TLC_830"));
+        var opening = new MulliganView(new[] { new MulliganCard(1, "CS2_231", 1), new MulliganCard(2, "TLC_822", 2) },
+            false, food.ExpandedCardIds(), SabberStoneCore.Enums.CardClass.MAGE);
+        foreach (var source in new[] { catalog, filtered })
+            Program.Require(source.Preferences(food).For(ArenaStyle.Brewer).Opening(opening, AutoDeckPlan.Derive(food),
+                new List<int> { 1 }).Contains(2), "boot keeps Beast Ladder support");
+
+        var classic = new ArenaMatchmaker(world, ArenaDeckCatalog.Parse(Program.Data("arena-classic-decks-v1.json")));
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var request = new ArenaRequest(seed, 0, 0, 0, null, null);
+            var encounter = classic.Choose(request);
+            Program.Require(encounter.Profile.Arena == null && encounter.Npc == classic.Choose(request, false, false).Npc,
+                "Classic Arena retains its original pilot and opponent");
+        }
+        DiscoverSources(filtered);
+        var queue = new ArenaMatchmaker(world, filtered);
         var styles = new HashSet<ArenaStyle>();
         int switched = 0;
         for (int seed = 0; seed < 240; seed++)
@@ -136,6 +180,22 @@ internal static class ArenaSuite
         Program.Require(brewer.Pick(best, combos, view.Facts) == combo, "setup before payoff earns the full bonus");
         combo.Actions.Reverse();
         Program.Require(brewer.Pick(best, combos, view.Facts) == best, "reversed sequence gets no combo bonus");
+        var questView = PassivitySuite.View(PassivitySuite.Fixture(10, "TLC_830", "CS2_171"));
+        var actions = questView.Actions.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.PLAY_CARD)
+            .GroupBy(a => a.Source).Select(g => g.First()).OrderByDescending(a =>
+                QuestValue.IsQuest(questView.Facts.Own.Hand.Single(c => c.EntityId == a.Source).CardId)).ToList();
+        Program.Require(actions.Count == 2, "Quest and Beast playable");
+        TurnLine Sequence(List<BotAction> order) => new TurnLine {
+            State = questView.Apply(order[0]).Apply(order[1]), Actions = order,
+            Completed = true, PublicBoardSafe = true, Value = 20 };
+        var questFirst = Sequence(actions);
+        var beastFirst = Sequence(actions.AsEnumerable().Reverse().ToList());
+        foreach (var style in new[] { ArenaStyle.Tribal, ArenaStyle.Brewer })
+        {
+            var quest = new ArenaPlay(style, new[] { "CS2_171" }, new[] { "TLC_830" });
+            Program.Require(quest.Pick(beastFirst, new List<TurnLine> { beastFirst, questFirst }, questView.Facts) == questFirst,
+                "Quest before its trigger " + style);
+        }
         var discover = new ArenaPlay(ArenaStyle.Discover, new[] { first }, null, id => id == preferred ? 1 : 0);
         Program.Require(discover.DiscoverBonus(preferred, first) == 1 && discover.DiscoverBonus(preferred, null) == 0,
             "only recognized Discover sources get offer preferences");

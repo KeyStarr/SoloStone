@@ -17,7 +17,7 @@ internal sealed class ArenaPlay
     {
         Style = style;
         favored = new HashSet<string>(cards, StringComparer.Ordinal);
-        payoffs = new HashSet<string>(rewards ?? Array.Empty<string>(), StringComparer.Ordinal);
+        payoffs = new HashSet<string>((rewards ?? Array.Empty<string>()).Where(id => !QuestValue.IsQuest(id)), StringComparer.Ordinal);
         draws = new HashSet<string>(drawCards ?? Array.Empty<string>(), StringComparer.Ordinal);
         this.offer = offer;
     }
@@ -128,6 +128,8 @@ internal sealed class ArenaPlay
         if (action.Type != PlayerTaskType.PLAY_CARD) return 0;
         var card = facts.Own.Hand.FirstOrDefault(c => c.EntityId == action.Source);
         if (card == null) return 0;
+        // Quests need to be active before their triggers, even on equal-score lines.
+        if ((Style == ArenaStyle.Tribal || Style == ArenaStyle.Brewer) && QuestValue.IsQuest(card.CardId)) return 5;
         if (favored.Contains(card.CardId)) return 4;
         if (payoffs.Contains(card.CardId)) return 3;
         // Brewers lead with cheap enablers. Discover pilots collect information

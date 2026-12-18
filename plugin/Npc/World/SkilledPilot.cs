@@ -157,7 +157,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         var plan = Plan ?? (Inner as GoldenPilot)?.Plan;
         if (plan == null) return Inner.Mulligan(view, ctx);
         var arena = (Inner as GoldenPilot)?.Profile.Arena;
-        return new SkilledMulligan(plan, Skill, arena == null ? StableSeed.Derive(MatchSeed, NpcHash, 0x4D554C) : MatchSeed, arena)
+        return new SkilledMulligan(plan, Skill, StableSeed.Derive(MatchSeed, NpcHash, 0x4D554C), arena)
             .Keep(new MulliganView(
             view.Offered.Select(c => new MulliganCard(c.EntityId, c.CardId, c.Cost)), view.HasCoin, view.OwnDeckIds, view.OpponentClass));
     }
