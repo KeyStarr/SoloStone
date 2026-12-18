@@ -260,7 +260,7 @@ namespace SoloStone
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
                 RequireIdle();
-                MacInstaller.Recover(Root);
+                RecoverInstall();
                 return MacInstaller.UpgradeClient(Root, source, acceptWarning, allowNoRollback, BundleDir, progress, cancel, Bindings);
             }
         }
@@ -270,7 +270,7 @@ namespace SoloStone
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
                 RequireIdle();
-                MacInstaller.Recover(Root);
+                RecoverInstall();
                 return MacInstaller.RollbackClient(Root, BundleDir);
             }
         }
@@ -280,7 +280,7 @@ namespace SoloStone
             using (AcquireLease("Another SoloStone window or operation is already running."))
             {
                 RequireIdle();
-                MacInstaller.Recover(Root);
+                RecoverInstall();
                 return MacInstaller.DeleteClientBackup(Root);
             }
         }

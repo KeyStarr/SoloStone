@@ -1177,6 +1177,77 @@ static class Program
             "a linked settings.json blocks setup instead of throwing");
     }
 
+    // #26: an interrupted save restore stages the new settings inside the client folder, so UpgradeClient and
+    // RollbackClient must finish the pending restore before they move or replace the old client — otherwise the
+    // staged settings are lost with it and recovery is blocked forever.
+    static void RestoreFinishBeforeClientOps(string temp) {
+        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("Restore-during-upgrade check runs on macOS only."); return; }
+        string saves = Path.Combine(temp, "restore-ops-saves");
+        Directory.CreateDirectory(saves);
+        string bundle = BundleDir(Path.Combine(temp, "restore-ops-bundle"), "0.6.0", "bundle", 99);
+        string source = Path.Combine(temp, "restore-ops-source");
+        SourceClient(source);
+        // The upgrade signs the staged Hearthstone.app, and codesign refuses unsigned code in the bundle's code
+        // slots: real Mach-O binaries, ad-hoc signed, stand in for the game's own signed ones.
+        foreach (string binary in new[] { "Hearthstone.app/Contents/MacOS/Hearthstone", "Hearthstone.app/Contents/Frameworks/UnityPlayer.dylib" }) {
+            string path = Path.Combine(source, binary);
+            // Sign beside the bundle: pointing codesign at a path inside Hearthstone.app signs the bundle instead.
+            string aside = Path.Combine(temp, "sign-" + Path.GetFileName(path));
+            File.Copy("/usr/bin/true", aside, true);
+            var signed = MacHost.RunTool("/usr/bin/codesign", new[] { "--force", "--sign", "-", aside });
+            Check(signed.ExitCode == 0, "the fixture binary signs: " + signed.StdErr);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.Move(aside, path, true);
+        }
+        var r = Fixture(Path.Combine(temp, "restore-ops"));
+        var backend = new MacLauncherBackend(r.Root, bundle, new PassedBindings()) { SaveRoot = saves, IdleFailures = () => Array.Empty<string>() };
+        var engine = new UpdateEngine(r.Root, new MacUpdateHost(saves, backend.IdleFailures));
+        string profile = Path.Combine(saves, "profile.xml");
+        string journal = saves + ".solostone-restore.json";
+        void WriteSave(int version) {
+            Put(saves, "profile.xml", "<LocalProfileData><Version>" + version + "</Version></LocalProfileData>");
+            Put(r.Client, "BepInEx/config/player.cfg", "config " + version);
+        }
+        void InterruptRestoreAt(string backupId) {
+            engine.Fault = point => { if (point == "restore:placed") throw new Crash(); };
+            using (backend.AcquireLease()) {
+                try { engine.RestoreBackup(backupId); throw new Exception("Expected interrupted restore"); } catch (Crash) { }
+            }
+            engine.Fault = null;
+            Check(engine.RestorePending && File.Exists(journal), "the interrupted restore left recovery pending");
+            Check(Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+                "the staged settings sit inside the client folder");
+        }
+
+        WriteSave(1);
+        var one = backend.BackupSaves();
+        WriteSave(2);
+        backend.BackupSaves();
+        WriteSave(3);
+        InterruptRestoreAt(one.BackupId);
+        Check(File.ReadAllText(profile).Contains("<Version>1"), "the saves are already placed at the fault");
+        var upgraded = backend.UpgradeClient(source, true, true, null, default);
+        Check(upgraded.Record != null && upgraded.Record.ClientVersion != "old"
+            && !engine.RestorePending && !File.Exists(journal)
+            && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+            "UpgradeClient finishes the pending restore before swapping the client");
+        Check(File.ReadAllText(profile).Contains("<Version>1"), "the restored saves survive the upgrade");
+        Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the upgrade");
+
+        WriteSave(4);
+        var four = backend.BackupSaves();
+        WriteSave(5);
+        InterruptRestoreAt(four.BackupId);
+        Check(File.ReadAllText(profile).Contains("<Version>4"), "the saves are already placed at the second fault");
+        var rolled = backend.RollbackClient();
+        Check(rolled.Record != null && rolled.Record.ClientVersion == "old"
+            && !engine.RestorePending && !File.Exists(journal)
+            && !Directory.Exists(Path.Combine(r.Client, "BepInEx", "config.solostone-restore")),
+            "RollbackClient finishes the pending restore before the rollback");
+        Check(File.ReadAllText(profile).Contains("<Version>4"), "the restored saves survive the rollback");
+        Check(MacInstaller.Recover(r.Root) == null, "no blocked recovery remains after the rollback");
+    }
+
     static void FreeNoticeFooter() {
         var window = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "LauncherWindow.axaml")).Root;
         XNamespace ui = window.Name.Namespace;
@@ -1221,10 +1292,11 @@ static class Program
             assemblyDll = BuildAssembly(temp);
             if (args.Contains("--save-backups")) {
                 SaveBackupRestore(temp);
+                RestoreFinishBeforeClientOps(temp);
                 Console.WriteLine("PASS " + checks + " macOS save backup checks"); return 0;
             }
             LayoutAndRetry(temp); CrashMatrix(temp); EarlyCrashes(temp); OwnershipAndLease(temp); LegacyRecovery(temp);
-            RollbackIntegrity(temp); BusyClient(temp); SaveBackupRestore(temp); ToolChecks(temp); NativeCopy(temp);
+            RollbackIntegrity(temp); BusyClient(temp); SaveBackupRestore(temp); RestoreFinishBeforeClientOps(temp); ToolChecks(temp); NativeCopy(temp);
             LeaseSpelling(temp); BackupCompleteness(temp); Handshake(temp); SaveSwitchLoop(temp); BusyRecovery(temp);
             ScratchAndUninstall(temp); UninstallSaves(temp); PayloadSync(temp); UpgradeBackupSafety(temp);
             CancelBeforeBackupDelete(temp); RecoveryIncompleteClient(temp); CommitRejectsIncompleteStaging(temp);
