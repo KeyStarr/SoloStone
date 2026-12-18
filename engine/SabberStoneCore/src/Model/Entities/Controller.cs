@@ -1335,8 +1335,7 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		public bool ChooseBoth
 		{
-			get => ControllerAuraEffects[GameTag.CHOOSE_BOTH] == 1 ||
-                Hero?.HeroPower?.Card[GameTag.CHOOSE_BOTH] > 0;
+			get => this[GameTag.CHOOSE_BOTH] > 0;
 			set => ControllerAuraEffects[GameTag.CHOOSE_BOTH] = value ? 1 : 0;
 		}
 

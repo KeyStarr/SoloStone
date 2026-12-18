@@ -53,7 +53,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }
 
             Quest(53496, "ULD_131", 4, TriggerType.TURN_END, p => p.Controller.RemainingMana > 0, progressEffectFirst: true);
-            Register(OssirianTear, "ULD_131p", new Power());
+            Register(OssirianTear, "ULD_131p", new Power {
+                Aura = new Aura(AuraType.CONTROLLER, new Effect(GameTag.CHOOSE_BOTH, EffectOperator.ADD, 1))
+            });
 
             Quest(53924, "ULD_155", 20, TriggerType.SUMMON);
             Register(53925, "ULD_155p", new Power { PowerTask = new AddEnchantmentTask("ULD_155e", EntityType.MINIONS) });
@@ -66,8 +68,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(54036, "ULD_433e", new Power { Enchant = new Enchant(Effects.ReduceCost(2)) });
 
             Quest(53907, "ULD_431", 5, TriggerType.PLAY_MINION, p => p[GameTag.REBORN] > 0);
-            Register(53908, "ULD_431p", new Power { PowerTask = ComplexTask.Create(
-                new SummonCopyTask(EntityType.TARGET, addToStack: true), new AddEnchantmentTask("ULD_431e", EntityType.STACK)) },
+            Register(53908, "ULD_431p", new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
+            {
+                if (t is Minion && !c.BoardZone.IsFull)
+                    Generic.Copy(c, s, t, Zone.PLAY, preserveBoardMinionState: true,
+                        initialize: copy => Generic.AddEnchantmentBlock(g, Cards.FromId("ULD_431e"), (IPlayable)s, copy));
+            }) },
                 PlayReq.REQ_TARGET_TO_PLAY, PlayReq.REQ_FRIENDLY_TARGET, PlayReq.REQ_MINION_TARGET, PlayReq.REQ_NUM_MINION_SLOTS);
             Register(57806, "ULD_431e", new Power { Enchant = new Enchant(Effects.SetAttackHealth(2)) });
 

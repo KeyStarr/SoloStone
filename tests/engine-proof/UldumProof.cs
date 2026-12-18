@@ -1,4 +1,5 @@
 using HsSim;
+using SabberStoneCore.Enums;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -48,13 +49,14 @@ internal static class UldumProof
             if (id == "ULD_131") Core2026Proof.Check(owner.ChooseBoth && owner.Hero.HeroPower.IsPassiveHeroPower, "passive reward");
             else
             {
+                if (id == "ULD_431") Summon(owner, "DAL_575");
                 var target = id == "ULD_431" || id == "ULD_724" ? Summon(owner, "CS2_182") : null;
                 Core2026Proof.Check(game.Process(HeroPowerTask.Any(owner, target)), id + " activate reward");
                 switch (id)
                 {
                     case "ULD_155": Core2026Proof.Check(owner.BoardZone.First().AttackDamage == 6, "Roar"); break;
                     case "ULD_433": Core2026Proof.Check(owner.HandZone.Count == 1, "Scroll"); break;
-                    case "ULD_431": Core2026Proof.Check(owner.BoardZone.Last().AttackDamage == 2 && owner.BoardZone.Last().Health == 2, "Wraps"); break;
+                    case "ULD_431": Core2026Proof.Check(owner.BoardZone.Count(m => m.Card.Id == "CS2_182" && m.AttackDamage == 2 && m.Health == 2) == 2, "Khadgar doubles Wraps at 2/2"); break;
                     case "ULD_724": Core2026Proof.Check(target.AttackDamage == 7, "Eye"); break;
                     case "ULD_326": Core2026Proof.Check(owner.Hero.Weapon?.Card.Id == "ULD_326t", "Blade"); break;
                     case "ULD_291":
@@ -105,6 +107,14 @@ internal static class UldumProof
             QuestRules.Advance(quest, quest.QuestTotalProgress - 1);
             if (owner.Hero.HeroPower != old) throw new Exception(id + " premature completion");
             QuestRules.Advance(quest, 2);
+            if (id == "ULD_131")
+            {
+                var replay = Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools);
+                var druid = replay.Player1;
+                Core2026Proof.Check(druid[GameTag.CHOOSE_BOTH] == 1 && druid.ChooseBoth, "restored Tear aura");
+                new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(old.Card).Process(replay, druid, druid.Hero, null);
+                Core2026Proof.Check(druid[GameTag.CHOOSE_BOTH] == 0 && !druid.ChooseBoth, "replaced Tear");
+            }
             var reward = owner.Hero.HeroPower;
             if (reward.Card.Id != id + (id == "ULD_711" ? "p3" : "p") || QuestRules.Advance(quest) ||
                 owner.Hero.HeroPower != reward || owner.ChooseBoth != (id == "ULD_131"))

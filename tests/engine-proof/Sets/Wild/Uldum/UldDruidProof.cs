@@ -68,6 +68,12 @@ internal static class UldDruidProof
         });
         UldumProof.Case("ULD_292", (g, p, id) =>
         {
+            var full = g.CloneExact(history: true);
+            var owner = full.Player1;
+            while (owner.BoardZone.FreeSpace > 1) Summon(owner, "CS2_120");
+            var surger = Add(owner, id);
+            var modes = owner.Options().OfType<PlayCardTask>().Where(x => x.Source == surger).ToArray();
+            Expect(modes.Any(x => x.ChooseOne == 1) && modes.All(x => x.ChooseOne != 2), "one slot permits buff only");
             var quest = (Spell)Play(g, p, "ULD_131");
             QuestRules.Advance(quest, 4);
             Play(g, p, id);
