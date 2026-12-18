@@ -179,6 +179,7 @@ OG_321|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_FB|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_NewClasses|SelfDamage|NoEffect|0|
+TB_LEAGUE_REVIVAL_BrannBoss|SelfDamage|NoEffect|0|
 TIME_013|OwnSpell|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0
 TIME_050|SelfDamage|Priced|1|0,4,-4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TIME_055|SelfDamage|Priced|1|0,0.25,1.125,2,0.125,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
