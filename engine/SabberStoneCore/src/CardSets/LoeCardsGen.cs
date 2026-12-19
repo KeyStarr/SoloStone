@@ -13,6 +13,7 @@
 #endregion
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
@@ -558,9 +559,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOE_023", new CardDef(new Power
 			{
-				// TODO [LOE_023] Dark Peddler && Test: Dark Peddler_LOE_023
-				//PowerTask = null,
-				//Trigger = null,
+				PowerTask = new DiscoverTask(DiscoverType.ONE_COST)
 			}));
 
 			// --------------------------------------- MINION - WARLOCK
@@ -675,9 +674,12 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOE_118", new CardDef(new Power
 			{
-				// Hero damage multipliers need a target finalized by damage redirection.
 				InfoCardId = "LOE_118e"
-			}));
+			}) { Configure = card =>
+			{
+				card.Tags[CombatRules.DoubleHeroDamage] = 1;
+				card.Implemented = true;
+			} });
 
 		}
 
@@ -689,12 +691,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			// Text: Double all damage dealt to your hero.
 			// --------------------------------------------------------
-			cards.Add("LOE_118e", new CardDef(new Power
-			{
-				// TODO [LOE_118e] Cursed Blade && Test: Cursed Blade_LOE_118e
-				//PowerTask = null,
-				//Trigger = null,
-			}));
+			cards.Add("LOE_118e", new CardDef());
 
 			// --------------------------------------- MINION - WARRIOR
 			// [LOE_009t] Scarab (*) - COST:1 [ATK:1/HP:1]

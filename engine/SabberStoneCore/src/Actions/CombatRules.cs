@@ -19,6 +19,7 @@ namespace SabberStoneCore.Actions
         internal const GameTag PreparationDepth = (GameTag)31369;
         public const GameTag HalveHeroDamage = (GameTag)31370;
         internal const GameTag PreventHeroDamage = (GameTag)31371;
+        public const GameTag DoubleHeroDamage = (GameTag)31372;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
@@ -74,7 +75,10 @@ namespace SabberStoneCore.Actions
         // Otherwise Animated Armor caps the whole hit, including the portion absorbed by Armor.
         internal static int CapHeroDamage(Hero target, int damage)
         {
-            if (target == null || damage <= 1) return damage;
+            if (target == null || damage <= 0) return damage;
+            if (target.Weapon != null && target.Weapon[DoubleHeroDamage] > 0 && target.Weapon[GameTag.SILENCED] == 0)
+                damage = DamageArithmetic.Double(damage, 1);
+            if (damage <= 1) return damage;
             if (target.Weapon != null && target.Weapon[HalveHeroDamage] > 0)
                 damage = (int)(((long)damage + 1) / 2);
             if (damage <= 1) return damage;

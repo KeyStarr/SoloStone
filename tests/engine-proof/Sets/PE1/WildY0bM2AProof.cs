@@ -278,8 +278,8 @@ internal static class WildY0bM2AProof
         Stack(p, id);
         var drawn = Generic.Draw(p); g.DeathProcessingAndAuraUpdate();
         Check(drawn.Card.Id == id && drawn.Zone.Type == Zone.HAND, "Flame Leviathan stays in hand when drawn");
-        Check(friend.Damage == 2 && enemy.Damage == 2 && p.Hero.Damage == 2 && p.Opponent.Hero.Damage == 2 && friendMech.Damage == 0
-            && enemyMech.Damage == 0 && weak.Zone.Type == Zone.GRAVEYARD, "drawing it deals 2 to both heroes and all non-Mech minions");
+        Check(friend.Damage == 2 && enemy.Damage == 2 && p.Hero.Damage == 2 && p.Opponent.Hero.Damage == 2 && friendMech.Damage == 2
+            && enemyMech.Damage == 2 && weak.Zone.Type == Zone.GRAVEYARD, "drawing it deals 2 to all characters, including Mechs");
         Add(p, id);
         Check(friend.Damage == 2 && p.Hero.Damage == 2, "adding it to hand is not drawing it");
         EmptyHand(p); FillHand(p);
@@ -298,7 +298,7 @@ internal static class WildY0bM2AProof
         Stack(opp, id);
         int mine = p.Hero.Damage;
         var theirs = Generic.Draw(opp); g.DeathProcessingAndAuraUpdate();
-        Check(theirs.Zone.Type == Zone.HAND && p.Hero.Damage == mine + 2 && opp.Hero.Damage == 6, "the opponent drawing it hurts every non-Mech, including my hero");
+        Check(theirs.Zone.Type == Zone.HAND && p.Hero.Damage == mine + 2 && opp.Hero.Damage == 6, "the opponent drawing it hurts every character, including my hero");
     }
 
     // ---- GVG_008 Lightbomb ------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 9,
+  "currentPoolVersion": 10,
   "boosterId": 714,
   "waves": [
     {
@@ -2137,6 +2137,49 @@
         "YOD_041",
         "YOD_042",
         "YOD_043"
+      ]
+    },
+    {
+      "poolVersion": 10,
+      "label": "wave-10-early-wild-naxx-gvg-brm-loe",
+      "cards": [
+        "BRM_017",
+        "BRM_027",
+        "BRM_034",
+        "FP1_005",
+        "FP1_011",
+        "FP1_013",
+        "FP1_014",
+        "FP1_015",
+        "FP1_016",
+        "FP1_017",
+        "FP1_026",
+        "FP1_027",
+        "FP1_028",
+        "FP1_029",
+        "GVG_004",
+        "GVG_007",
+        "GVG_011",
+        "GVG_015",
+        "GVG_021",
+        "GVG_046",
+        "GVG_054",
+        "GVG_056",
+        "GVG_065",
+        "GVG_066",
+        "GVG_087",
+        "GVG_088",
+        "GVG_122",
+        "LOE_006",
+        "LOE_012",
+        "LOE_023",
+        "LOE_051",
+        "LOE_073",
+        "LOE_105",
+        "LOE_107",
+        "LOE_110",
+        "LOE_116",
+        "LOE_118"
       ]
     }
   ]
