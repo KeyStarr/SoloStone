@@ -36,6 +36,19 @@ namespace SabberStoneCore.CardSets
 			new FlagTask(true, new MoveToSetaside(EntityType.SOURCE)),
 			new AddCardTo(nextForm, EntityType.HAND));
 
+		private static void TransformMoltenBlade(IPlayable blade, Enchantment recurrence)
+		{
+			if (blade == null || blade.Zone != blade.Controller.HandZone)
+				return;
+			var candidates = RandomCardTask.GetCardList(blade, CardType.WEAPON, CardClass.INVALID, controller: blade.Controller);
+			if (candidates.Count == 0)
+				return;
+			Card pick = candidates.Choose(blade.Game.Random);
+			var transformed = HandProgressRules.TransformHeld(blade, pick, recurrence);
+			if (transformed != null && recurrence == null)
+				HandProgressRules.EnrollHeldForm(transformed, "UNG_929e");
+		}
+
 		private static void HeroPowers(IDictionary<string, CardDef> cards)
 		{
 			// ------------------------------------ HERO_POWER - HUNTER
@@ -1007,6 +1020,8 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
 					TriggerSource = TriggerSource.FRIENDLY_SPELL_CASTED_ON_OWN_MINIONS,
+					// TriggerSource also passes friendly hero targets; restrict to friendly minions.
+					Condition = new SelfCondition(s => s.Game.CurrentEventData?.EventTarget is Minion m && m.Controller == s.Controller),
 					SingleTask = new QuestProgressTask("UNG_954t1")
 				}
 			}));
@@ -1323,6 +1338,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.AFTER_SUMMON)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsDeathrattleMinion,
 					SingleTask = new QuestProgressTask("UNG_940t8")
 				}
@@ -1496,7 +1512,7 @@ namespace SabberStoneCore.CardSets
 						Card justPlayed = p.Game.CurrentEventData.EventSource.Card;
 						List<PlayHistoryEntry> history = p.Controller.PlayHistory;
 						int count = 0;
-						for (int i = history.FindIndex(x => x.SourceCard.AssetId == 41222) + 1; i < history.Count; i++)
+						for (int i = history.FindLastIndex(x => x.SourceCard.AssetId == 41222) + 1; i < history.Count; i++)
 							if (history[i].SourceCard.Name == justPlayed.Name)
 								count++;
 
@@ -2388,13 +2404,11 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_929", new CardDef(new Power
 			{
-				// TODO Test: Molten Blade_UNG_929
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					TriggerActivation = TriggerActivation.HAND,
-					SingleTask = ComplexTask.Create(
-						new ChangeEntityTask(EntityType.SOURCE, CardType.WEAPON, removeEnchantments: true),
-						new AddEnchantmentTask("UNG_929e", EntityType.SOURCE))
+					OwnerCondition = SelfCondition.IsInZone(Zone.HAND),
+					SingleTask = new CustomTask((g, c, s, t, stack) => TransformMoltenBlade(s as IPlayable, null))
 				}
 			}));
 
@@ -2410,15 +2424,19 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_929e", new CardDef(new Power
 			{
+				RetainInHeldForm = true,
 				Enchant = new Enchant(GameTag.SHIFTING_WEAPON, EffectOperator.SET, 1)
 				{
 					RemoveWhenPlayed = true
 				},
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
-					SingleTask = ComplexTask.Create(
-						new ChangeEntityTask(EntityType.TARGET, CardType.WEAPON, removeEnchantments: true),
-						new AddEnchantmentTask("UNG_929e", EntityType.TARGET))
+					OwnerCondition = new SelfCondition(o => o is Enchantment e && e.Target != null && e.Target.Zone == e.Target.Controller.HandZone),
+					SingleTask = new CustomTask((g, c, s, t, stack) =>
+					{
+						if (s is Enchantment recurrence)
+							TransformMoltenBlade(recurrence.Target as IPlayable, recurrence);
+					})
 				}
 			}));
 
