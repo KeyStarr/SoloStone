@@ -423,7 +423,7 @@ namespace SabberStoneCore.Model
         // full board, Mirror Entity on a mortally wounded minion) simply stays in place, unrevealed. The engine already
         // keeps such a Secret; its queued activation must not publish a TRIGGER block either, because the native client
         // plays the Secret reveal for any TRIGGER sourced by a Secret. History-only: no state, RNG or HistoryFacts change.
-        private static bool IsGrantedDeathrattle(int? triggerKeyword, IPlayable source, IPlayable target) =>
+        private static bool IsGrantedDeathrattle(int? triggerKeyword, IEntity source, IEntity target) =>
             triggerKeyword == (int)GameTag.DEATHRATTLE
             && target is Enchantment
             && source?.Card.Power?.DeathrattleTask != null;
