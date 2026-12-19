@@ -37,6 +37,25 @@ internal static class RetailRulesProof
         Console.WriteLine("PASS retail-rules: Colossal appendage-before-body Knife Juggler order");
         RepeatedKillRewards();
         CorpseRepeatHit();
+        RepeatedDaze();
+    }
+
+    private static void RepeatedDaze()
+    {
+        foreach (bool freesSlot in new[] { false, true })
+        {
+            var g = HeraldProof.New(CardClass.PRIEST);
+            var p = g.Player1;
+            Play(g, p, "EDR_464");
+            End(g);
+            var victim = Play(g, p.Opponent, freesSlot ? "TLC_603" : "CS2_182");
+            while (!p.Opponent.HandZone.IsFull) Add(p.Opponent, "CS2_182");
+            End(g);
+            Play(g, p, "CATA_215", (Minion)victim);
+            Core2026Proof.Check(victim.Zone == p.Opponent.GraveyardZone && p.Opponent.HandZone.Count == (freesSlot ? 9 : 10),
+                $"repeated Daze cannot return a dead target, slot freed={freesSlot}, zone={victim.Zone.Type}, cards={p.Opponent.HandZone.Count}");
+            Core2026Proof.Check(!g.HistoryFacts.Query.Burns().Any(), "repeated Daze cannot burn a dead target");
+        }
     }
 
     private static void RepeatedKillRewards()

@@ -34,9 +34,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			{
 				if (!(p is Minion minion))
 					break;
-				if (source != null && RepeatRules.IsRepeating(source) && minion.Zone == minion.Controller.GraveyardZone)
-					continue;
-				Generic.ReturnToHandBlock.Invoke(minion.Controller, minion);
+				Generic.ReturnToHandFromEffect(source, minion);
 			}
 
 			return TaskState.COMPLETE;
