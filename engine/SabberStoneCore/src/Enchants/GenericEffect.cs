@@ -88,9 +88,9 @@ namespace SabberStoneCore.Enchants
                 }
                 if (playable is Weapon weapon)
                 {
-                    int before = weapon.GetNativeGameTag(GameTag.ATK);
+                    int before = Actions.InfinityRules.WeaponAttackAfterExpiry(weapon);
                     ApplyTo(playable);
-                    long delta = (long)weapon.GetNativeGameTag(GameTag.ATK) - before;
+                    long delta = (long)Actions.InfinityRules.WeaponAttackAfterExpiry(weapon) - before;
                     int realized = (int)(_operator == EffectOperator.ADD ? delta : -delta);
                     playable.Game.OneTurnEffects.Add((playable.Id, ChangeValue(realized)));
                     return;

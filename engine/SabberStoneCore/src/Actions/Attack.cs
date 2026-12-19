@@ -25,39 +25,38 @@ namespace SabberStoneCore.Actions
 	public static partial class Generic
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
-			public static Func<Controller, ICharacter, ICharacter, bool, bool, bool> AttackBlock
-				=> delegate (Controller c, ICharacter source, ICharacter target, bool skipPrePhase, bool skipDeathPhase)
+		public static Func<Controller, ICharacter, ICharacter, bool, bool, bool> AttackBlock
+			=> delegate (Controller c, ICharacter source, ICharacter target, bool skipPrePhase, bool skipDeathPhase)
+			{
+				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
+				Game g = c.Game;
+				// Only the outer attack controls the turn. Even a canceled attack may have run a
+				// nested AttackPhase that switched MAIN_END to MAIN_COMBAT before cancellation.
+				int depth = g[CombatRules.AttackEntryDepth];
+				bool endTurn = g.Step == Step.MAIN_END;
+				g[CombatRules.AttackEntryDepth] = depth + 1;
+				try
 				{
-					using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
-					Game g = c.Game;
-
-					// AttackPhase forces Step.MAIN_COMBAT before combat runs, so the rewind guards below must read
-					// the step this attack was accepted in, captured here. A nested attack (after-attack triggers,
-					// redirects) inherits the outermost entry step and only the outermost block writes NextStep, so
-					// a chain launched in MAIN_END cannot rewind MAIN_END into MAIN_ACTION through an inner block.
-					bool outermost = g[CombatRules.AttackEntryDepth] == 0;
-					if (outermost)
-						g[CombatRules.AttackEntryStep] = (int)g.Step;
-					g[CombatRules.AttackEntryDepth] = g[CombatRules.AttackEntryDepth] + 1;
-					try
+					return RunAttackBlock(c, source, target, skipPrePhase, skipDeathPhase, depth == 0 && !endTurn);
+				}
+				finally
+				{
+					if (depth == 0)
 					{
-						return RunAttackBlock();
+						g.NativeTags.Remove(CombatRules.AttackEntryDepth);
+						if (endTurn && g.Step == Step.MAIN_COMBAT && g.State != State.COMPLETE)
+							g.Step = Step.MAIN_END;
 					}
-					finally
-					{
-						if (g[CombatRules.AttackEntryDepth] <= 1)
-						{
-							g.NativeTags.Remove(CombatRules.AttackEntryDepth);
-							g.NativeTags.Remove(CombatRules.AttackEntryStep);
-						}
-						else
-							g[CombatRules.AttackEntryDepth] = g[CombatRules.AttackEntryDepth] - 1;
-					}
+					else
+						g[CombatRules.AttackEntryDepth] = depth;
+				}
+			};
 
-					bool RunAttackBlock()
-					{
-
-					if (skipPrePhase)
+		private static bool RunAttackBlock(Controller c, ICharacter source, ICharacter target,
+			bool skipPrePhase, bool skipDeathPhase, bool returnToAction)
+		{
+				Game g = c.Game;
+				if (skipPrePhase)
 				{
 					if (g.History)
 					{
@@ -115,15 +114,7 @@ namespace SabberStoneCore.Actions
                     if (g.History) EndAttackHistory(g);
                     if (!skipDeathPhase) g.DeathProcessingAndAuraUpdate();
                     g.CurrentEventData = null;
-                    // MAIN_END must not be rewound into MAIN_ACTION by a forced end-of-turn attack, and the outermost
-                    // attack accepted there must put STEP back to MAIN_END: AttackPhase left it at MAIN_COMBAT, so a
-                    // second consecutive end-turn attack would otherwise capture the wrong entry step and then
-                    // rewrite NEXT_STEP=MAIN_ACTION over the pending MAIN_CLEANUP.
-                    if (outermost)
-                    {
-                        if ((Step)g[CombatRules.AttackEntryStep] == Step.MAIN_END) g.Step = Step.MAIN_END;
-                        else g.NextStep = Step.MAIN_ACTION;
-                    }
+                    if (returnToAction) g.NextStep = Step.MAIN_ACTION;
                     return true;
                 }
 				Trigger.ValidateTriggers(g, source, SequenceType.Target);
@@ -158,21 +149,12 @@ namespace SabberStoneCore.Actions
 				if (!skipDeathPhase)
 					g.DeathProcessingAndAuraUpdate();
 				g.CurrentEventData = null;
-				// MAIN_END must not be rewound into MAIN_ACTION by a forced end-of-turn attack, and the outermost
-				// attack accepted there must put STEP back to MAIN_END: AttackPhase left it at MAIN_COMBAT, so a
-				// second consecutive end-turn attack would otherwise capture the wrong entry step and then
-				// rewrite NEXT_STEP=MAIN_ACTION over the pending MAIN_CLEANUP.
-				if (outermost)
-				{
-					if ((Step)g[CombatRules.AttackEntryStep] == Step.MAIN_END) g.Step = Step.MAIN_END;
-					else g.NextStep = Step.MAIN_ACTION;
-				}
+				if (returnToAction) g.NextStep = Step.MAIN_ACTION;
 				CthunRules.AfterAttack(g, c);
                 AfterAttackRules.Flush(g);
 
 				return true;
-			}
-		};
+		}
 
 		private static bool HeroLost(Hero hero) =>
 			hero == null || hero.Health <= 0 || hero.ToBeDestroyed

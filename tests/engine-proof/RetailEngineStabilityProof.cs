@@ -18,10 +18,10 @@ using SabberStoneCore.Triggers;
 // must not rewind MAIN_END.
 internal static class RetailEngineStabilityProof
 {
-    private static Game Fixture()
+    private static Game Fixture(bool history = false)
     {
         var game = new Game(new GameConfig { RandomSeed = 7, StartPlayer = 1, Shuffle = false,
-            SkipMulligan = true, History = false, Logging = false, FormatType = FormatType.FT_WILD,
+            SkipMulligan = true, History = history, Logging = false, FormatType = FormatType.FT_WILD,
             UnversionedRandomPoolReplay = true,
             Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.MAGE,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
@@ -44,6 +44,8 @@ internal static class RetailEngineStabilityProof
         CharacterTypedEffectsNoOpOnOtherEntities();
         AtkAurasStayOnCharactersAndWeapons();
         OneTurnAtkExpiresOnWeapons();
+        CanceledOuterAttackRestoresMainEnd();
+        WeaponExpiryUpdatesHistory();
         WeaponAuraSurvivesOneTurnBuffExpiry();
         ReprintChooseOneParentsResolveOnBaseId();
         LocationSurvivesAoeDamageList();
@@ -119,6 +121,46 @@ internal static class RetailEngineStabilityProof
         g.MainCleanUp();
         Core2026Proof.Check(g.OneTurnEffects.Count == 0 && weapon[GameTag.ATK] == weapon.Card.ATK,
             "one-turn ATK buff expires on the weapon through cleanup");
+    }
+
+    private static void WeaponExpiryUpdatesHistory()
+    {
+        var g = Fixture(history: true);
+        var p = g.Player1;
+        var weapon = (Weapon)Entity.FromCard(p, Cards.FromId("CS2_106"));
+        p.Hero.AddWeapon(weapon);
+        var buff = new Enchant(ATK.Effect(EffectOperator.ADD, 2)) { IsOneTurnEffect = true };
+        buff.ActivateTo(weapon);
+        int start = g.PowerHistory.Full.Count;
+        g.MainCleanUp();
+        Core2026Proof.Check(g.PowerHistory.Full.Skip(start).OfType<SabberStoneCore.Kettle.PowerHistoryTagChange>()
+            .Any(t => t.EntityId == weapon.Id && t.Tag == GameTag.ATK && t.Value == weapon.Card.ATK),
+            "weapon expiry publishes restored Attack");
+    }
+
+    private static void CanceledOuterAttackRestoresMainEnd()
+    {
+        var g = Fixture();
+        var p = g.Player1;
+        var outer = Core2026Proof.Summon(p, "CS2_182");
+        var inner = Core2026Proof.Summon(p, "CS2_182");
+        var target = Core2026Proof.Summon(p.Opponent, "CS2_182");
+        new Trigger(TriggerType.ATTACK) {
+            RemoveAfterTriggered = true,
+            SingleTask = new CustomTask((game, controller, source, _, stack) => {
+                new AttackTask(EntityType.SOURCE, EntityType.OP_HERO).Process(game, controller, source, null);
+                outer.ToBeDestroyed = true;
+            })
+        }.Activate(inner);
+        g.Step = Step.MAIN_END;
+        g[GameTag.NEXT_STEP] = (int)Step.MAIN_CLEANUP;
+        Generic.AttackBlock(p, outer, target, true, true);
+        Core2026Proof.Check(p.Opponent.Hero.Damage == inner.AttackDamage && target.Damage == 0,
+            "nested attack resolves and outer attack is canceled");
+        Core2026Proof.Check(g.Step == Step.MAIN_END, "outer cancellation restores MAIN_END after nested combat");
+        Generic.AttackBlock(p, inner, target, true, true);
+        Core2026Proof.Check(target.Damage > 0 && (Step)g[GameTag.NEXT_STEP] == Step.MAIN_CLEANUP,
+            "following forced attack preserves cleanup");
     }
 
     private static void WeaponAuraSurvivesOneTurnBuffExpiry()
