@@ -290,6 +290,21 @@ public static class RavenTrlDalProof
 
     private static void Shellfighter()
     {
+        foreach (bool attacking in new[] { true, false })
+        foreach (bool shield in new[] { true, false })
+        {
+            var combat = NewGame();
+            var active = combat.CurrentPlayer;
+            var water = Summon(attacking ? active : active.Opponent, "CS2_033");
+            var yeti = Summon(water.Controller.Opponent, "CS2_182");
+            var guard = Summon(yeti.Controller, "TRL_535");
+            guard.HasDivineShield = shield;
+            Core2026Proof.Attack(combat, attacking ? water : yeti, attacking ? yeti : water);
+            Check(yeti.Damage == 0 && !yeti.IsFrozen && guard.Damage == (shield ? 0 : 3)
+                && !guard.HasDivineShield && guard.IsFrozen == !shield,
+                "Water Elemental freezes only the damaged Shellfighter on attack or retaliation");
+        }
+
         var g = NewGame();
         var p = g.CurrentPlayer;
         var shielded = Summon(p.Opponent, "EX1_008");
@@ -480,6 +495,17 @@ public static class RavenTrlDalProof
 
     private static void Rhyssa()
     {
+        var kodoGame = NewGame(CardClass.PALADIN);
+        var owner = kodoGame.CurrentPlayer;
+        Summon(owner, "DAL_573");
+        var yeti = Summon(owner, "CS2_182");
+        var kodo = Play(kodoGame, owner, "CFM_800");
+        End(kodoGame);
+        Kill(kodoGame, yeti);
+        Check(owner.HandZone.Count == 1 && owner.HandZone[0].Card.Id == yeti.Card.Id
+            && owner.HandZone[0].Id != yeti.Id && yeti.Zone == owner.GraveyardZone && kodo.Zone == owner.GraveyardZone,
+            "Getaway Kodo returns one copy under Rhyssa");
+
         foreach (int rhyssas in new[] { 0, 1, 2 })
         {
             var g = NewGame(CardClass.PALADIN);

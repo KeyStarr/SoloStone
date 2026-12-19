@@ -75,12 +75,14 @@ namespace SabberStoneCore.Auras
 		{
 			if (_deathrattleOnly)
 			{
-				var ids = AppliedEntityIdCollection.ToArray();
-				AppliedEntityIdCollection.Clear();
 				Game.Auras.Remove(this);
-				foreach (int id in ids)
-					if (Game.IdEntityDic.TryGetValue(id, out IPlayable entity))
-						RefreshDeathrattle(entity, Game);
+				// Recompute against the remaining providers before forgetting the affected hand cards.
+				AppliedEntityIdCollection.ForEach(Game, (id, game) =>
+				{
+					if (game.IdEntityDic.TryGetValue(id, out IPlayable entity))
+						RefreshDeathrattle(entity, game, Owner.Id);
+				});
+				AppliedEntityIdCollection.Clear();
 				return;
 			}
 			AppliedEntityIdCollection.ForEach(Game.IdEntityDic,
@@ -107,14 +109,17 @@ namespace SabberStoneCore.Auras
 			m._costManager?.QueueUpdate();
 		}
 
-		private static void RefreshDeathrattle(IPlayable playable, Game game)
+		private static void RefreshDeathrattle(IPlayable playable, Game game, int removedProvider = 0)
 		{
 			if (!(playable is Minion m)) return;
 
 			if (m._costOverlay != null)
 			{
 				var toRemove = m._costOverlay.Modifiers
-					.Where(mod => game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) && e.Card.Power?.Aura is SummoningPortalAura spa && spa._deathrattleOnly)
+					// A transformed provider no longer has the Experimenter definition.
+					.Where(mod => (removedProvider != 0 && mod.EnchantmentId == removedProvider) ||
+						game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) &&
+						e.Card.Power?.Aura is SummoningPortalAura spa && spa._deathrattleOnly)
 					.Select(mod => mod.Handle)
 					.ToArray();
 				foreach (long handle in toRemove)

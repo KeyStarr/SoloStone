@@ -3595,15 +3595,6 @@ namespace SabberStoneCore.CardSets.Standard
 				Aura = new Aura(AuraType.CONTROLLER)
 				{
 					RemoveTrigger = (TriggerType.TURN_END, null)
-				},
-				Trigger = new Trigger(TriggerType.CAST_SPELL)
-				{
-					TriggerSource = TriggerSource.FRIENDLY,
-					SingleTask = new CustomTask((g, c, s, t, stack) =>
-					{
-						if (t is Spell spell)
-							spell.HasLifeSteal = true;
-					})
 				}
 			}));
 

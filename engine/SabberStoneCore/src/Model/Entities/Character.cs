@@ -359,7 +359,10 @@ namespace SabberStoneCore.Model.Entities
 				var recipient = Actions.CombatRules.AdjacentDamageRecipient(original);
 				if (recipient != original)
 				{
-					recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+					// Attack handles direct hits. The protected combatant still took zero damage.
+					if (combat && dealt > 0 && source is Minion freezer && freezer.Freeze)
+						Game.Facts.Freeze(recipient, freezer);
 					return 0;
 				}
 			}

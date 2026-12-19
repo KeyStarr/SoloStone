@@ -11,6 +11,8 @@ public static class RavenGilBotProof
     {
         RunGilneas();
         RunBoomsday();
+        ExperimenterRemoval();
+        OmegaMindSecret();
         Console.WriteLine("PASS Raven GIL (12) + BOT (16) unit proofs");
     }
 
@@ -36,6 +38,41 @@ public static class RavenGilBotProof
         var task = PlayCardTask.Any(card.Controller, card, zonePosition: position);
         Check(game.Process(task), $"legal play of {card.Card.Id} at pos {position}");
         return (Minion)card;
+    }
+
+    private static void ExperimenterRemoval()
+    {
+        foreach (var removal in new[] { "death", "silence", "polymorph" })
+        {
+            var game = NewGame(CardClass.PRIEST);
+            var p = game.Player1;
+            var apple = AddToHand(p, "GIL_667");
+            var first = Summon(p, "BOT_566");
+            var second = Summon(p, "BOT_566");
+            game.AuraUpdate();
+            Check(apple.Cost == 1, "two Experimenters share the one-mana floor");
+            if (removal == "death") Core2026Proof.Kill(game, first);
+            else Core2026Proof.Play(game, p, removal == "silence" ? "CS2_203" : "CS2_022", first);
+            Check(apple.Cost == 2, removal + " leaves only the second Experimenter discount");
+            Core2026Proof.Kill(game, second);
+            Check(apple.Cost == 5, removal + " leaves no discount after the last Experimenter dies");
+        }
+    }
+
+    private static void OmegaMindSecret()
+    {
+        var game = NewGame(CardClass.SHAMAN);
+        var p = game.Player1;
+        p.Hero.Damage = 10;
+        Core2026Proof.Play(game, p, "BOT_543");
+        var trap = Core2026Proof.Play(game, p, "EX1_610");
+        var attacker = Summon(p.Opponent, "CS2_182");
+        Check(trap.HasLifeSteal, "Omega Mind applies to a Secret this turn");
+        EndTurn(game);
+        Check(!trap.HasLifeSteal, "the armed Secret loses temporary Lifesteal");
+        Core2026Proof.Attack(game, attacker, p.Hero);
+        Check(attacker.Damage == 2 && p.Opponent.Hero.Damage == 2 && p.Hero.Damage == 14,
+            "Explosive Trap damages both enemies without healing on the following turn");
     }
 
     private static void RunGilneas()

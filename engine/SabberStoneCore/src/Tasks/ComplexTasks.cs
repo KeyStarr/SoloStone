@@ -486,7 +486,9 @@ namespace SabberStoneCore.Tasks
             new CustomTask((game, controller, source, target, stack) =>
             {
                 bool repeat = source is Spell spell && spell.Zone == controller.SecretZone &&
-                    spell.Card.Id != "CFM_800" && // Getaway Kodo returns a specific dead entity once.
+                    // Getaway Kodo only triggers once under Rhyssa even though CopyTask creates a new entity.
+                    // https://hearthstone.wiki.gg/wiki/Commander_Rhyssa#Notes
+                    spell.Card.Id != "CFM_800" &&
                     controller.BoardZone.AnyInteractable(m => m.Card.Id == "DAL_573" && !m.IsSilenced && !m.IsDead);
                 effect.Process(game, controller, source, target, stack);
                 // Failed conditions leave the Secret armed. The second resolution shares the event,
