@@ -10,7 +10,14 @@ using UnityEngine;
 internal static class NativeTierRewards
 {
     private static readonly LocalTierRewardCatchUp catchUp = new LocalTierRewardCatchUp();
-    private static NativeTierRewardStep step;
+    private static NativeTierRewardStep step, season;
+
+    internal static void PresentSeason(TranslatedMedalInfo medal, LocalSeasonCashIn receipt, string summary)
+    {
+        season?.Retire();
+        season = new NativeTierRewardStep(log);
+        season.PresentSeason(medal, receipt, summary);
+    }
     private static ManualLogSource log;
 
     internal static void Initialize(ManualLogSource logger)
@@ -21,12 +28,18 @@ internal static class NativeTierRewards
     }
 
     // Test control: the shown chest's native click control and whether that click is accepted now.
-    internal static PegUIElement ClickTarget => step?.ClickTarget;
-    internal static bool ClickReady => step?.ClickReady == true;
+    internal static PegUIElement ClickTarget => season?.ClickTarget ?? step?.ClickTarget;
+    internal static bool ClickReady => season?.ClickReady == true || step?.ClickReady == true;
 
     internal static void Update()
     {
         step?.Update();
+        if (season != null)
+        {
+            if (NativeCashInRank.SelectedFormat() == null) { season.Retire(); season = null; }
+            else if (season.Active) season.Update();
+            else season = null;
+        }
         catchUp.Update(NativeUIProbe.RewardProfile,
             NativeUIProbe.RewardContextReady && NativeResultsUI.CanStart && !NativeRewardUI.Active
                 && !NativeAchievementToast.Active && !NativeWelcomeUI.ScrollActive
@@ -87,6 +100,35 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
         catch (Exception error) { Failed(error); }
     }
 
+    // Separate from the match queue. The medal is the one shown before reset, and every item
+    // comes from the committed receipt. No presentation callback can issue another grant.
+    private string seasonSummary;
+    internal string SeasonTitle { get; private set; }
+    internal bool IsSeason => seasonSummary != null;
+    private string PresentationId => IsSeason ? "SEASON" : receipt.MatchId;
+
+    internal void PresentSeason(TranslatedMedalInfo earnedMedal, LocalSeasonCashIn paid, string summary)
+    {
+        seasonSummary = summary;
+        SeasonTitle = paid.Format + " — " + paid.RankLabel;
+        medal = earnedMedal;
+        done = () => { };
+        began = Time.realtimeSinceStartup;
+        try
+        {
+            var rewards = new List<RewardData>();
+            if (paid.CardBackId > 0) rewards.Add(new CardBackRewardData(paid.CardBackId));
+            if (paid.PackCount > 0) rewards.Add(new BoosterPackRewardData(FairPackRules.NativeBoosterId(paid.PackType), paid.PackCount));
+            foreach (var card in paid.Cards.GroupBy(id => id))
+                rewards.Add(NativeClientApi.CardReward(card.Key, TAG_PREMIUM.NORMAL, card.Count()));
+            var groups = new List<List<RewardData>>();
+            for (int i = 0; i < rewards.Count; i += 3) groups.Add(rewards.Skip(i).Take(3).ToList());
+            segmentEnd = groups.Count;
+            ShowGroups(groups);
+        }
+        catch (Exception error) { Failed(error); }
+    }
+
     private void PresentNext()
     {
         if (index == plans.Count) { Finish(); return; }
@@ -96,6 +138,11 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
         // RankedRewardDisplay.cs:87-90 drops empty groups; caption-only milestones use a native popup between segments.
         while (segmentEnd < plans.Count && plans[segmentEnd].Tiles.Count > 0)
             groups.Add(plans[segmentEnd++].Tiles.Select(NativeTile).ToList());
+        ShowGroups(groups);
+    }
+
+    private void ShowGroups(List<List<RewardData>> groups)
+    {
         loadBegan = Time.realtimeSinceStartup;
         int token = generation;
         // EndGameScreen.cs:1129-1139 creates a widget and waits for its child, rather than loading a raw prefab.
@@ -125,7 +172,8 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
                 // RankedRewardDisplay.cs:68-98 converts display data only; no MarkAsShown/notice/claim path.
                 display.Initialize(medal, groups, () => {
                     if (done == null || token != generation || widget != expected) return;
-                    log?.LogInfo("NATIVE_TIER_DISMISSED " + receipt.MatchId + " groups=" + index + ".." + segmentEnd);
+                    log?.LogInfo("NATIVE_TIER_DISMISSED " + PresentationId + " groups=" + index + ".." + segmentEnd);
+                    if (IsSeason) { Finish(); return; }
                     try { CleanupWidget(); index = segmentEnd; PresentNext(); }
                     catch (Exception error) { Failed(error); }
                 });
@@ -199,8 +247,8 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
             try
             {
                 // done() is success in #51; failures need their own fallback before that callback.
-                popupId = "LOCAL_NATIVE_TIER_FALLBACK_" + receipt.MatchId;
-                popup = ShowPopup("REWARDS SAVED", LocalRewardPresentation.TierRewardText(receipt.TierRewards)
+                popupId = "LOCAL_NATIVE_TIER_FALLBACK_" + PresentationId;
+                popup = ShowPopup("REWARDS SAVED", (seasonSummary ?? LocalRewardPresentation.TierRewardText(receipt.TierRewards))
                     + "\n\nYour rewards are already in your profile.", Finish);
                 if (!popup) Abandon("fallback popup unavailable");
             }
@@ -222,7 +270,7 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
             // A scene change destroyed the chest (live: a restart shown during LOGIN->HUB). Show it again once the
             // scene settles; a second loss gets the REWARDS SAVED popup, never a silent wait on the attempt timeout.
             CleanupWidget();
-            if (retried) { Failed(new InvalidOperationException("Ranked reward widget destroyed again outside the step.")); return; }
+            if (IsSeason || retried) { Failed(new InvalidOperationException("Ranked reward widget destroyed again outside the step.")); return; }
             retried = awaitingScene = true;
             log?.LogWarning("NATIVE_TIER_RETRY " + receipt.MatchId + " reward widget destroyed outside the step");
         }
@@ -235,6 +283,7 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
     internal bool ClickReady => !popup && AwaitingPlayer && ClickTarget != null;
 
     // Shown and waiting for a click (chest or popup), as opposed to loading or stalled.
+    internal bool Active => done != null;
     public bool AwaitingPlayer => done != null && !fallback && (popup || (display != null && shown
         && !(bool)AccessTools.Field(typeof(RankedRewardDisplay), "m_isAnimating").GetValue(display)
         && !(bool)AccessTools.Field(typeof(RankedRewardDisplay), "m_isHidePending").GetValue(display)));
@@ -243,7 +292,7 @@ internal sealed class NativeTierRewardStep : ILocalTierRewardStep
     {
         if (done == null || display == null) return;
         shown = true;
-        log?.LogInfo("NATIVE_TIER_SHOWN " + receipt.MatchId);
+        log?.LogInfo("NATIVE_TIER_SHOWN " + PresentationId);
     }
 
     internal LocalTierRewardPlan CurrentPlan
@@ -342,6 +391,19 @@ internal sealed class NativeTierRewardCaption : MonoBehaviour
             if (Display == null || !Display.isActiveAndEnabled) return;
             var root = Display.transform;
             Transform chests = root.Find("Chests"), items = root.Find("RewardItems"), banner = root.Find("GenericBlueRewardBanner");
+            if (Owner?.IsSeason == true)
+            {
+                // Keep the native medal, chest and effects. Its mid-season reminder is obsolete once paid.
+                if (banner != null && UberTextText != null)
+                    foreach (Component text in banner.GetComponentsInChildren(UberText, true))
+                        switch (text.gameObject.name)
+                        {
+                            case "HeadlineText": SetText(text, Owner.SeasonTitle); break;
+                            case "SourceText": SetText(text, "Season rewards"); break;
+                            case "DetailsText": SetText(text, ""); break;
+                        }
+                return;
+            }
             // Only the reward items and the blue ribbon are ours to show. The chest, its medal and any medal frame
             // outside them go; clicks hit colliders (m_debugClickCatcher / EndGameScreen hitbox), not renderers.
             foreach (var renderer in Display.GetComponentsInChildren<Renderer>(true))

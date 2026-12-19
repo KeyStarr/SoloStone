@@ -43,6 +43,7 @@ C	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryDataModel	.ctor	S
 C	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryListDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.GameModeButtonDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.JournalMetaDataModel	.ctor	System.Void()
+C	Assembly-CSharp	Hearthstone.DataModels.PackDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.PriceDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.RewardItemDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.RewardListDataModel	.ctor	System.Void()
@@ -703,12 +704,14 @@ F	Assembly-CSharp	PurchaseManager+PurchaseOrder	Product	*
 F	Assembly-CSharp	PurchaseManager+PurchaseOrder	Quantity	*
 F	Assembly-CSharp	RankedMedal	m_widget	*
 F	Assembly-CSharp	RankedPlayDisplay	m_isShowingRewardsList	*
+F	Assembly-CSharp	RankedPlayDisplay	m_rankedChestDataModel	*
 F	Assembly-CSharp	RankedPlayDisplay	m_rankedRewardListWidget	*
 F	Assembly-CSharp	RankedRewardDisplay	m_debugClickCatcher	PegUIElement
 F	Assembly-CSharp	RankedRewardDisplay	m_isAnimating	*
 F	Assembly-CSharp	RankedRewardDisplay	m_isHidePending	*
 F	Assembly-CSharp	RankedRewardDisplay	m_numAnimationsRemaining	*
 F	Assembly-CSharp	RankedRewardDisplay	m_screenEffectsHandle	*
+F	Assembly-CSharp	RankedRewardList	m_boosterRewards	*
 F	Assembly-CSharp	ResetGameSpellController	m_RewindHideScreenLoop	*
 F	Assembly-CSharp	ResetGameSpellController	m_RewindHideScreenLoopOpponent	*
 F	Assembly-CSharp	ResetGameSpellController	m_RewindSpellScreenWipe	*
@@ -801,8 +804,14 @@ F	Assembly-CSharp	TooltipZone	tooltipDisplayLocation	UnityEngine.Transform
 F	Assembly-CSharp	TooltipZone	tooltipPrefab	UnityEngine.GameObject
 F	Assembly-CSharp	TooltipZone	touchTooltipLocation	UnityEngine.Transform
 F	Assembly-CSharp	TransitionPopup	m_cancelButton	UIBButton
+F	Assembly-CSharp	TranslatedMedalInfo	bestStarLevel	System.Int32
+F	Assembly-CSharp	TranslatedMedalInfo	earnedStars	System.Int32
+F	Assembly-CSharp	TranslatedMedalInfo	format	PegasusShared.FormatType
 F	Assembly-CSharp	TranslatedMedalInfo	leagueId	System.Int32
 F	Assembly-CSharp	TranslatedMedalInfo	legendIndex	System.Int32
+F	Assembly-CSharp	TranslatedMedalInfo	seasonGames	System.Int32
+F	Assembly-CSharp	TranslatedMedalInfo	seasonId	System.Int32
+F	Assembly-CSharp	TranslatedMedalInfo	seasonWins	System.Int32
 F	Assembly-CSharp	TranslatedMedalInfo	starLevel	System.Int32
 F	Assembly-CSharp	TraySection	m_deckBox	CollectionDeckBoxVisual
 F	Assembly-CSharp	UIBButton	m_ButtonText	*
@@ -1134,7 +1143,9 @@ M	Assembly-CSharp	Card	SuppressKeywordDeaths	System.Void(System.Boolean)
 M	Assembly-CSharp	Card	TransitionToZone	(Zone,ZoneChange)
 M	Assembly-CSharp	Card	TransitionToZone	*
 M	Assembly-CSharp	Card	get_HasCardDef	System.Boolean()
+M	Assembly-CSharp	CardBackDbfRecord	get_Data1	System.Int64()
 M	Assembly-CSharp	CardBackDbfRecord	get_Description	DbfLocValue()
+M	Assembly-CSharp	CardBackDbfRecord	get_Source	Assets.CardBack+Source()
 M	Assembly-CSharp	CardBackInfoManager	EnterPreview	(System.Int32,CollectionCardVisual)
 M	Assembly-CSharp	CardBackInfoManager	Get	CardBackInfoManager()
 M	Assembly-CSharp	CardBackInfoManager	OnFailedPurchaseAck	(Hearthstone.Store.ProductInfo,PaymentMethod)
@@ -1928,6 +1939,8 @@ M	Assembly-CSharp	Hearthstone.DataModels.JournalMetaDataModel	set_HasSeenWelcome
 M	Assembly-CSharp	Hearthstone.DataModels.JournalMetaDataModel	set_HidingAllBadges	System.Void(System.Boolean)
 M	Assembly-CSharp	Hearthstone.DataModels.JournalMetaDataModel	set_TabIndex	System.Void(System.Int32)
 M	Assembly-CSharp	Hearthstone.DataModels.PackDataModel	get_Type	BoosterDbId()
+M	Assembly-CSharp	Hearthstone.DataModels.PackDataModel	set_Quantity	System.Void(System.Int32)
+M	Assembly-CSharp	Hearthstone.DataModels.PackDataModel	set_Type	System.Void(BoosterDbId)
 M	Assembly-CSharp	Hearthstone.DataModels.PriceDataModel	get_Amount	System.Single()
 M	Assembly-CSharp	Hearthstone.DataModels.PriceDataModel	get_Currency	CurrencyType()
 M	Assembly-CSharp	Hearthstone.DataModels.PriceDataModel	get_DisplayText	System.String()
@@ -1947,6 +1960,7 @@ M	Assembly-CSharp	Hearthstone.DataModels.ProductDataModel	set_VariantName	System
 M	Assembly-CSharp	Hearthstone.DataModels.ProductSectionDataModel	get_DisplayDivder	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.ProductSectionDataModel	get_SectionId	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.RankedPlayDataModel	get_FormatType	PegasusShared.FormatType()
+M	Assembly-CSharp	Hearthstone.DataModels.RankedPlayDataModel	set_HasEarnedCardBack	System.Void(System.Boolean)
 M	Assembly-CSharp	Hearthstone.DataModels.RewardItemDataModel	get_Booster	Hearthstone.DataModels.PackDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.RewardItemDataModel	get_Card	Hearthstone.DataModels.CardDataModel()
 M	Assembly-CSharp	Hearthstone.DataModels.RewardItemDataModel	get_CardBack	Hearthstone.DataModels.CardBackDataModel()
@@ -2236,6 +2250,7 @@ M	Assembly-CSharp	MatchingPopupDisplay	OnCancelButtonReleased	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnGameplaySceneLoaded	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnNavigateBack	*
 M	Assembly-CSharp	MatchingPopupDisplay	ShowPopup	*
+M	Assembly-CSharp	MedalInfoTranslator	CreateMedalInfoForLeagueId	MedalInfoTranslator(System.Int32,System.Int32,System.Int32)
 M	Assembly-CSharp	MedalInfoTranslator	GetChangeType	RankChangeType(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	GetCurrentMedal	TranslatedMedalInfo(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	IsDisplayable	System.Boolean()
@@ -2804,6 +2819,7 @@ M	Assembly-CSharp	RankChangeTwoScoop_NEW	OnShown	*
 M	Assembly-CSharp	RankChangeTwoScoop_NEW	Show	System.Void()
 M	Assembly-CSharp	RankMgr	Get	RankMgr()
 M	Assembly-CSharp	RankMgr	GetLocalPlayerMedalInfo	MedalInfoTranslator()
+M	Assembly-CSharp	RankMgr	GetRankedCardBackIdForSeasonId	System.Int32(System.Int32)
 M	Assembly-CSharp	RankMgr	IsFormatAllowedInLeague	*
 M	Assembly-CSharp	RankedMedal	Awake	*
 M	Assembly-CSharp	RankedPlayDisplay	DestroyRankedRewardsList	*
@@ -2812,9 +2828,11 @@ M	Assembly-CSharp	RankedPlayDisplay	ShowChestTooltip	()
 M	Assembly-CSharp	RankedPlayDisplay	ShowMedalTooltip	()
 M	Assembly-CSharp	RankedPlayDisplay	ShowRankedRewardList	*
 M	Assembly-CSharp	RankedPlayDisplay	UpdateRankedRewardList	*
+M	Assembly-CSharp	RankedPlayDisplay	UpdateRewardsContainerWidget	*
 M	Assembly-CSharp	RankedRewardDisplay	ActivateDebugEquivalentsOfEndGameScreen	*
 M	Assembly-CSharp	RankedRewardDisplay	Initialize	System.Void(TranslatedMedalInfo,System.Collections.Generic.List`1<System.Collections.Generic.List`1<RewardData>>,System.Action)
 M	Assembly-CSharp	RankedRewardDisplay	Show	System.Void()
+M	Assembly-CSharp	RankedRewardList	Initialize	*
 M	Assembly-CSharp	RankedStarArray	Awake	*
 M	Assembly-CSharp	RankedStarArray	OnStarLoaded	*
 M	Assembly-CSharp	RemoteActionHandler	CanReceiveEnemyEmote	*
@@ -3046,6 +3064,7 @@ M	Assembly-CSharp	TransitionPopup	EnableCancelButtonIfPossible	*
 M	Assembly-CSharp	TransitionPopup	Hide	System.Void()
 M	Assembly-CSharp	TransitionPopup	IsShown	System.Boolean()
 M	Assembly-CSharp	TranslatedMedalInfo	IsValid	System.Boolean()
+M	Assembly-CSharp	TranslatedMedalInfo	ShallowCopy	TranslatedMedalInfo()
 M	Assembly-CSharp	TranslatedMedalInfo	get_RankConfig	LeagueRankDbfRecord()
 M	Assembly-CSharp	TriggerSpellController	ActivateActorTriggerSpell	(System.Int32)
 M	Assembly-CSharp	TriggerSpellController	ActivateTriggerSpell	(System.Int32)
@@ -3781,6 +3800,8 @@ T	Assembly-CSharp	Assets.AdventureData
 T	Assembly-CSharp	Assets.AdventureData+Adventuresubscene		
 T	Assembly-CSharp	Assets.BoxDressing		
 T	Assembly-CSharp	Assets.BoxDressing+BoxDressingType		
+T	Assembly-CSharp	Assets.CardBack		
+T	Assembly-CSharp	Assets.CardBack+Source		
 T	Assembly-CSharp	Assets.CardHero		
 T	Assembly-CSharp	Assets.CardHero+PortraitCurrency		
 T	Assembly-CSharp	Assets.DeckTemplate		
@@ -4230,6 +4251,7 @@ T	Assembly-CSharp	RankedIntroPopup+RankedIntroPopupInfo
 T	Assembly-CSharp	RankedMedal		
 T	Assembly-CSharp	RankedPlayDisplay		
 T	Assembly-CSharp	RankedRewardDisplay		
+T	Assembly-CSharp	RankedRewardList		
 T	Assembly-CSharp	RankedStarArray		
 T	Assembly-CSharp	RemoteActionHandler		
 T	Assembly-CSharp	RenderUtils		

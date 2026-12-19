@@ -7,6 +7,7 @@ using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
 using Hearthstone.UI;
+using FormatType = PegasusShared.FormatType;
 using MiniJSON;
 using UnityEngine;
 
@@ -33,6 +34,13 @@ internal static class NativeCashInRank
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
+        harmony.Patch(AccessTools.Method(typeof(RankedPlayDisplay), "UpdateRewardsContainerWidget")
+                ?? throw new MissingMethodException("RankedPlayDisplay", "UpdateRewardsContainerWidget"),
+            prefix: new HarmonyMethod(typeof(NativeCashInRank), nameof(BeforeChestBinding)));
+        harmony.Patch(AccessTools.Method(typeof(RankedRewardList), "Initialize")
+                ?? throw new MissingMethodException("RankedRewardList", "Initialize"),
+            prefix: new HarmonyMethod(typeof(NativeCashInRank), nameof(BeforeList)),
+            postfix: new HarmonyMethod(typeof(NativeCashInRank), nameof(AfterList)));
         // The popup plank is placed only after the client's own show coroutine has finished: ShowPopup, Show(),
         // TriggerEvent("SHOW") and the 0.25 s settle must all have run, so the popup is registered with its PopupRoot
         // and its bounds are final before anything is measured or mounted into its render pass.
@@ -67,6 +75,90 @@ internal static class NativeCashInRank
         }
     }
 
+    private static readonly FieldInfo ChestModel = AccessTools.Field(typeof(RankedPlayDisplay), "m_rankedChestDataModel");
+
+    // The closed picker chest otherwise counts wins from every ladder. During a mode switch
+    // use the format of the model being bound, even if the picker has not settled yet.
+    private static void BeforeChestBinding(RankedPlayDisplay __instance)
+    {
+        try
+        {
+            var profile = NativeUIProbe.RewardProfile;
+            if (profile == null || !(ChestModel.GetValue(__instance) is Hearthstone.DataModels.RankedPlayDataModel model)) return;
+            switch (model.FormatType)
+            {
+                case FormatType.FT_CLASSIC: model.HasEarnedCardBack = profile.EarnedSeasonBack(LocalProfile.ClassicFormat); break;
+                case FormatType.FT_WILD: model.HasEarnedCardBack = profile.EarnedSeasonBack(LocalProfile.WildFormat); break;
+                case FormatType.FT_STANDARD: model.HasEarnedCardBack = profile.EarnedSeasonBack(LocalProfile.StandardFormat); break;
+            }
+        }
+        catch (Exception error) { log?.LogWarning("CASH_IN chest: " + error.Message); }
+    }
+
+    // A private translator keeps the client's best-of-all-formats choice and summed wins local to
+    // this list. The native list reads the season id from Standard even for Wild and Classic.
+    private static FormatType MedalFormat(string format) => format == LocalProfile.ClassicFormat ? FormatType.FT_CLASSIC
+        : format == LocalProfile.WildFormat ? FormatType.FT_WILD : FormatType.FT_STANDARD;
+
+    private static TranslatedMedalInfo CurrentMedal(string format) =>
+        RankMgr.Get().GetLocalPlayerMedalInfo().GetCurrentMedal(MedalFormat(format));
+
+    private static int BackSeason(LocalProfile profile, string format)
+    {
+        // Cycle through supported seasonal cosmetics, preferring one the player can still unlock.
+        var seasons = GameDbf.CardBack.GetRecords().Where(row => row.Source == Assets.CardBack.Source.SEASON
+            && row.Data1 > 0 && LocalShop.HistoricalBonusBacks.Contains(row.ID)).OrderBy(row => row.Data1).ToList();
+        if (seasons.Count == 0) return 0;
+        int offset = (profile.LadderSeason(format) - 1) % seasons.Count;
+        return (int)(seasons.Skip(offset).Concat(seasons.Take(offset)).FirstOrDefault(row => !profile.OwnsCardBack(row.ID))
+            ?? seasons[offset]).Data1;
+    }
+
+    internal static int EarnedBack(LocalProfile profile, string format)
+    {
+        if (!profile.EarnedSeasonBack(format)) return 0;
+        int id = RankMgr.Get().GetRankedCardBackIdForSeasonId(BackSeason(profile, format));
+        return profile.OwnsCardBack(id) ? 0 : id;
+    }
+
+    private static void BeforeList(ref MedalInfoTranslator __0, out string __state)
+    {
+        __state = null;
+        try
+        {
+            var profile = NativeUIProbe.RewardProfile;
+            string format = SelectedFormat();
+            if (profile == null || format == null || __0 == null) return;
+            var selected = __0.GetCurrentMedal(MedalFormat(format));
+            if (selected == null || !selected.IsValid()) return;
+            var local = MedalInfoTranslator.CreateMedalInfoForLeagueId(selected.leagueId, selected.starLevel, selected.legendIndex);
+            var medal = local.GetCurrentMedal(selected.format);
+            medal.earnedStars = selected.earnedStars;
+            medal.bestStarLevel = selected.bestStarLevel;
+            medal.seasonGames = selected.seasonGames;
+            medal.seasonWins = selected.seasonWins;
+            local.GetCurrentMedal(FormatType.FT_STANDARD).seasonId = BackSeason(profile, format);
+            __0 = local;
+            __state = format;
+        }
+        catch (Exception error) { log?.LogWarning("CASH_IN list: " + error.Message); }
+    }
+
+    private static readonly FieldInfo BoosterRewards = AccessTools.Field(typeof(RankedRewardList), "m_boosterRewards");
+
+    private static void AfterList(RankedRewardList __instance, string __state)
+    {
+        if (__state == null) return;
+        try
+        {
+            var pack = new Hearthstone.DataModels.PackDataModel {
+                Type = (BoosterDbId)FairPackRules.NativeBoosterId(LocalProfile.SeasonChestPackType(__state)), Quantity = 1
+            };
+            foreach (var booster in (List<Widget>)BoosterRewards.GetValue(__instance)) booster.BindDataModel(pack);
+        }
+        catch (Exception error) { log?.LogWarning("CASH_IN pack art: " + error.Message); }
+    }
+
     // Keep the same save and ladder through layout, the native hide animation and confirmation.
     internal static bool StillSelected(LocalProfile profile, string format) =>
         profile != null && profile == NativeUIProbe.RewardProfile && format != null && format == SelectedFormat();
@@ -91,51 +183,55 @@ internal static class NativeCashInRank
             }
             int season = profile.LadderSeason(format);
             string rank = profile.LadderRank(format);
-            var (chest, packType) = profile.SeasonCashInPreview(format);
-            string body = "Season " + season + " — " + rank + "\n\n" + ChestText(chest, packType)
+            var chest = profile.SeasonCashInPreview(format).Chest;
+            int back = EarnedBack(profile, format);
+            string body = "Season " + season + " — " + rank + "\n\n" + ChestText(chest, format, back)
+                + (back == 0 && profile.EarnedSeasonBack(format) ? " (Season card back already owned)" : "")
                 + "\n\nYour " + format + " rank resets to Bronze 10 and Season " + (season + 1) + " starts.";
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
                 m_id = PopupId, m_headerText = LocalUiText.Get(ChestId, ChestLabel), m_text = LocalUiText.Get("cashin.body", body),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
                 m_confirmText = LocalUiText.Get(ConfirmId, ConfirmLabel),
                 m_cancelText = LocalUiText.Get(CancelId, NativeStrings.Get("GLOBAL_CANCEL", "Cancel")), m_keyboardEscIsCancel = true,
-                m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) CashIn(profile, format); }
+                m_responseCallback = (response, data) => {
+                    if (response == AlertPopup.Response.CONFIRM
+                        && StillSelected(profile, format) && profile.LadderSeason(format) == season && profile.LadderRank(format) == rank
+                        && EarnedBack(profile, format) == back) CashIn(profile, format);
+                }
             });
         }
         catch (Exception error) { log?.LogWarning("CASH_IN confirm unavailable: " + error.Message); }
     }
 
-    private static string ChestText(LadderRules.SeasonChest chest, string packType)
+    private static string ChestText(LadderRules.SeasonChest chest, string format, int back)
     {
-        string packs = chest.Packs > 0 ? chest.Packs.ToString(CultureInfo.InvariantCulture) + " " + packType + " pack"
-            + (chest.Packs == 1 ? "" : "s") : null;
-        string gold = chest.Gold > 0 ? chest.Gold.ToString(CultureInfo.InvariantCulture) + " Gold" : null;
-        string dust = chest.Dust > 0 ? chest.Dust.ToString(CultureInfo.InvariantCulture) + " Dust" : null;
-        return string.Join("\n", new[] { packs, gold, dust }.Where(part => part != null));
+        var items = new List<string>();
+        if (chest.Packs > 0) items.Add(chest.Packs + " " + format + (chest.Packs == 1 ? " pack" : " packs"));
+        if (chest.Rares > 0) items.Add(chest.Rares + (chest.Rares == 1 ? " Rare card" : " Rare cards"));
+        if (chest.Epics > 0) items.Add(chest.Epics + " Epic card");
+        if (back > 0) items.Add("Season card back");
+        return items.Count == 0 ? "No rewards earned yet." : string.Join(", ", items);
     }
 
     private static void CashIn(LocalProfile profile, string format)
     {
+        if (!StillSelected(profile, format)) return;
+        LocalSeasonCashIn receipt;
+        TranslatedMedalInfo medal;
         try
         {
-            if (!StillSelected(profile, format)) return;
-            var receipt = profile.CashInRank(format);
-            try { NativeUIProbe.RefreshSeasonCashIn(); }
-            catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
-            string body = "You received " + ChestText(receipt.PackCount > 0
-                ? new LadderRules.SeasonChest { Packs = receipt.PackCount, Gold = receipt.Gold, Dust = (int)receipt.Dust, Tier = receipt.RankLabel }
-                : new LadderRules.SeasonChest { Gold = receipt.Gold, Dust = (int)receipt.Dust, Tier = receipt.RankLabel }, receipt.PackType)
-                + "\n\nSeason " + receipt.Season + " started!";
-            DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = PopupId + "_DONE", m_headerText = LocalUiText.Get(ChestId, ChestLabel),
-                m_text = LocalUiText.Get("cashin.done-body", body),
-                m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                m_okText = LocalUiText.Get("cashin.ok", NativeStrings.Get("GLOBAL_OKAY", "OK")), m_keyboardEscIsCancel = true
-            });
-            log?.LogInfo("CASH_IN season=" + receipt.Season + " format=" + receipt.Format + " rank=" + receipt.RankLabel
-                + " gold=" + receipt.Gold + " dust=" + receipt.Dust + " packs=" + receipt.PackCount + "x" + receipt.PackType);
+            medal = CurrentMedal(format).ShallowCopy();
+            receipt = profile.CashInRank(format, EarnedBack(profile, format));
         }
-        catch (Exception error) { log?.LogWarning("CASH_IN not saved: " + error.Message); }
+        catch (Exception error) { log?.LogWarning("CASH_IN not saved: " + error.Message); return; }
+
+        try { NativeUIProbe.RefreshSeasonCashIn(receipt); }
+        catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
+        log?.LogInfo("CASH_IN season=" + receipt.Season + " format=" + receipt.Format + " rank=" + receipt.RankLabel
+            + " cards=" + receipt.Cards.Count + " back=" + receipt.CardBackId + " packs=" + receipt.PackCount + "x" + receipt.PackType);
+        if (receipt.PackCount == 0 && receipt.Cards.Count == 0 && receipt.CardBackId == 0) return;
+        NativeTierRewards.PresentSeason(medal, receipt,
+            ChestText(LadderRules.SeasonCashInReward(receipt.Stars), format, receipt.CardBackId));
     }
 
     // ---- the Ranked Rewards chest popup (Deck Picker, SceneMgr.Mode.TOURNAMENT) ----------------------------------------------------------------------------------------
@@ -772,13 +868,20 @@ internal static class NativeCashInRank
 internal static partial class NativeUIProbe
 {
     // #608 cash in rank: the ladder reset to Bronze 10 and the chest paid packs/gold/dust. Re-publish the projected
-    // medal (back to the bottom rank), the pack stacks and the dust balance; the hub gold reads the ledger directly.
+    // medal, unopened packs, new cards and any newly earned season card back.
     // Each refresh is isolated: one failure can never suppress the others. Lives here, not in NativeShopProjection,
     // so tests/shop's standalone extraction of that file stays free of native-only dependencies.
-    internal static void RefreshSeasonCashIn()
+    internal static void RefreshSeasonCashIn(LocalSeasonCashIn receipt)
     {
         NativeTestControl.AssertMainThread();
-        foreach (var refresh in new Action[] { () => NativeCrafting.RefreshProfileDust(Profile), PublishBoosters, PublishMedal,
+        foreach (var refresh in new Action[] { PublishBoosters, PublishMedal,
+            () => {
+                if (receipt.Cards.Count != 0)
+                    AddNativeGrants(NativeUIProjection.ShopGrantCounts(Profile.Collection, receipt.Cards,
+                        id => CollectionManager.Get().GetOwnedCount(id, TAG_PREMIUM.NORMAL)));
+            },
+            // The grant may also unlock a corresponding Core reprint. This refresh includes cosmetics.
+            () => { if (receipt.Cards.Count != 0 || receipt.CardBackId != 0) RefreshCoreProgression(); },
             // A cash-in clears any queued rematch offer (the ladder it was matched against is gone), and the open
             // TournamentDisplay must re-read its medal so the Deck Picker's chest and any cached reward list update now.
             LocalLadder.ForgetRematchOffer,

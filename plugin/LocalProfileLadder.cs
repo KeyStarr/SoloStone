@@ -361,6 +361,7 @@ public sealed partial class LocalProfile
         if (matches.Count == 0 && marker == null && Same(position, LadderRules.Fresh())) return;
         double? placementRating = null;
         bool arrivedByWin = false;
+        int seasonStart = 0;
         for (int i = legacy; i <= matches.Count; i++)
         {
             if (marker != null && marker.MatchCount == i) {
@@ -376,6 +377,9 @@ public sealed partial class LocalProfile
                 int displayStars = DisplayStarIndex(expected.StarIndex, arrivedByWin);
                 if (displayStars < 3 || displayStars != cashIn.Stars || LadderRules.RankName(displayStars) != cashIn.RankLabel)
                     throw new InvalidOperationException("Season cash-in rank disagrees with the replayed ladder.");
+                if (cashIn.CardBackId != 0 && matches.Skip(seasonStart).Take(i - seasonStart).Count(match => match.Result == "Won") < 5)
+                    throw new InvalidOperationException("Unearned season card back.");
+                seasonStart = i;
                 expected = LadderRules.Fresh();
                 placementRating = null;
                 arrivedByWin = false;
@@ -434,6 +438,26 @@ public sealed partial class LocalProfile
                 || !DateTime.TryParse(receipt.Utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var utc)
                 || utc.Kind != DateTimeKind.Utc)
                 throw new InvalidOperationException("Invalid season cash-in receipt.");
+            // Early V24 builds paid currency. Never replay a grant when loading an existing receipt.
+            if (receipt.RewardVersion == 0 && receipt.Gold > 0 && receipt.CardBackId == 0 && receipt.Cards.Count == 0) continue;
+            var chest = LadderRules.SeasonCashInReward(receipt.Stars);
+            if (receipt.RewardVersion != 1 || receipt.Gold != 0 || receipt.Dust != 0 || receipt.CardBackId < 0
+                || receipt.PackType != SeasonChestPackType(receipt.Format) || receipt.PackCount != chest.Packs
+                || receipt.Cards.Count != chest.Rares + chest.Epics)
+                throw new InvalidOperationException("Invalid season rewards.");
+            // The grant records rares first, then epics. A saved card can be disenchanted or
+            // rotate out of its format, but must still have a lifetime acquisition record.
+            for (int i = 0; i < receipt.Cards.Count; i++)
+            {
+                string id = receipt.Cards[i];
+                if (!KnownStoredCard(id) || LocalDecks.StoredCard(id)?.Rarity != (i < chest.Rares
+                    ? SabberStoneCore.Enums.Rarity.RARE : SabberStoneCore.Enums.Rarity.EPIC))
+                    throw new InvalidOperationException("Invalid season reward rarity.");
+            }
+            foreach (var group in receipt.Cards.GroupBy(id => id))
+                if (group.Count() > 2
+                    || !profile.Collection.Any(card => card.Id == group.Key && card.Acquired >= group.Count()))
+                    throw new InvalidOperationException("Invalid season reward card.");
         }
         foreach (var format in new[] { StandardFormat, ClassicFormat, WildFormat })
         {

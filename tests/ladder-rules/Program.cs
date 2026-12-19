@@ -291,28 +291,34 @@ ClimbSimulation.CheckBands(4000);
 WorldClimbSimulation.Check(200);
 Check(paceErrors.Count == 0, "Tier hours outside +/-25%: " + string.Join("; ", paceErrors));
 
-// #608 Cash in rank: the season chest table, at every league boundary and just inside each band. Bronze 10 keeps
-// indices 0-2: nothing there cashes in; Bronze 9-6 is 3-14 and Bronze 5-1 starts at index 15.
+// Every reward threshold, including both ends of each rank band.
 Check(SeasonCashInReward(0) == null && SeasonCashInReward(1) == null && SeasonCashInReward(2) == null,
     "Bronze 10 has no chest to cash in");
-var chestExpectations = new (int Index, string Tier, int Packs, int Gold, int Dust)[] {
-    (3, "Bronze 9-6", 0, 50, 0), (14, "Bronze 9-6", 0, 50, 0),
-    (15, "Bronze 5-1", 1, 50, 0), (29, "Bronze 5-1", 1, 50, 0),
-    (30, "Silver 10-1", 2, 100, 0), (59, "Silver 10-1", 2, 100, 0),
-    (60, "Gold 10-1", 3, 150, 50), (89, "Gold 10-1", 3, 150, 50),
-    (90, "Platinum 10-1", 4, 200, 100), (119, "Platinum 10-1", 4, 200, 100),
-    (120, "Diamond 10-6", 5, 250, 150), (134, "Diamond 10-6", 5, 250, 150),
-    (135, "Diamond 5-1", 5, 350, 250), (149, "Diamond 5-1", 5, 350, 250),
-    (150, "Legend", 6, 500, 400),
+var chestExpectations = new (int Index, string Tier, int Packs, int Rares, int Epics)[] {
+    (3, null, 0, 0, 0), (14, null, 0, 0, 0),
+    (15, "Bronze 5", 0, 1, 0), (29, "Bronze 5", 0, 1, 0),
+    (30, "Silver 10", 1, 1, 0), (44, "Silver 10", 1, 1, 0),
+    (45, "Silver 5", 1, 4, 0), (59, "Silver 5", 1, 4, 0),
+    (60, "Gold 10", 2, 4, 0), (74, "Gold 10", 2, 4, 0),
+    (75, "Gold 5", 2, 6, 0), (89, "Gold 5", 2, 6, 0),
+    (90, "Platinum 10", 3, 6, 0), (104, "Platinum 10", 3, 6, 0),
+    (105, "Platinum 5", 3, 8, 0), (119, "Platinum 5", 3, 8, 0),
+    (120, "Diamond 10", 4, 8, 0), (134, "Diamond 10", 4, 8, 0),
+    (135, "Diamond 5", 4, 8, 1), (149, "Diamond 5", 4, 8, 1),
+    (150, "Legend", 5, 8, 1),
 };
-foreach (var (index, tier, packs, gold, dust) in chestExpectations)
+foreach (var (index, tier, packs, rares, epics) in chestExpectations)
 {
     var chest = SeasonCashInReward(index);
-    Check(chest != null && chest.Tier == tier && chest.Packs == packs && chest.Gold == gold && chest.Dust == dust,
-        "chest for star index " + index + " is " + tier);
+    Check(chest != null && chest.Tier == tier && chest.Packs == packs && chest.Rares == rares && chest.Epics == epics,
+        "season rewards at star index " + index);
 }
-Check(SeasonCashInReward(0, legend: true).Tier == "Legend" && SeasonCashInReward(13, legend: true).Tier == "Legend",
-    "a Legend season cashes in as Legend from any stored index");
+foreach (int index in new[] { 0, 13 })
+{
+    var chest = SeasonCashInReward(index, legend: true);
+    Check(chest.Tier == "Legend" && chest.Packs == 5 && chest.Rares == 8 && chest.Epics == 1,
+        "a Legend season cashes in as Legend from any stored index");
+}
 Reject(() => SeasonCashInReward(-1), "star index below Bronze 10");
 Reject(() => SeasonCashInReward(LegendIndex + 1), "star index above Legend");
 

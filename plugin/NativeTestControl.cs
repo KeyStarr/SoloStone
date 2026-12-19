@@ -463,14 +463,24 @@ internal sealed partial class NativeTestControl
                 { "chest", chest == null ? null : new JsonNode {
                     { "tier", chest.Tier }, { "packs", chest.Packs },
                     { "packType", packType },
-                    { "gold", chest.Gold }, { "dust", chest.Dust } } }
+                    { "rares", chest.Rares }, { "epics", chest.Epics },
+                    { "cardBackId", NativeCashInRank.EarnedBack(profile, format) } } }
             });
         }
         var receipts = TestControlProtocol.List(profile.SeasonCashIns.Select(receipt => (object)new JsonNode {
             { "season", receipt.Season }, { "format", receipt.Format }, { "rank", receipt.RankLabel },
             { "stars", receipt.Stars }, { "gold", receipt.Gold }, { "dust", receipt.Dust },
+            { "cards", TestControlProtocol.List(receipt.Cards.Cast<object>()) }, { "cardBackId", receipt.CardBackId },
             { "packType", receipt.PackType }, { "packCount", receipt.PackCount }, { "utc", receipt.Utc } }));
-        return new JsonNode { { "gold", profile.Gold }, { "dust", profile.DustBalance },
+        var rows = new JsonList();
+        var medal = RankMgr.Get().GetLocalPlayerMedalInfo().GetCurrentMedal(NativeUIProbe.LocalDeckFormat);
+        foreach (var rank in medal.LeagueConfig.Ranks.Where(row => row.RewardBagId != 0).OrderBy(row => row.StarLevel))
+        {
+            var rewards = new List<RewardData>();
+            RewardUtils.AddRewardDataStubForBag(rank.RewardBagId, medal.seasonId, ref rewards);
+            rows.Add(new JsonNode { { "level", rank.StarLevel }, { "rewards", string.Join(", ", rewards) } });
+        }
+        return new JsonNode { { "gold", profile.Gold }, { "dust", profile.DustBalance }, { "rows", rows },
             { "packs", profile.UnopenedPacks }, { "formats", TestControlProtocol.List(list) }, { "cashIns", receipts } };
     }
 

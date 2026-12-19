@@ -104,7 +104,7 @@ internal sealed partial class NativeTestControl
                     : profile.IsWildPreferred ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
                 int beforeGold = profile.StoredGoldBalance, beforePacks = profile.UnopenedPacks;
                 long beforeDust = profile.DustBalance;
-                var receipt = profile.CashInRank(format);
+                var receipt = profile.CashInRank(format, NativeCashInRank.EarnedBack(profile, format));
                 operation.Detail["format"] = receipt.Format;
                 operation.Detail["season"] = receipt.Season;
                 operation.Detail["rank"] = receipt.RankLabel;
@@ -118,7 +118,7 @@ internal sealed partial class NativeTestControl
                 operation.Detail["packType"] = receipt.PackType;
                 operation.Detail["inputKind"] = "local-ledger";
                 operation.Phase = "settled";
-                try { NativeUIProbe.RefreshSeasonCashIn(); }
+                try { NativeUIProbe.RefreshSeasonCashIn(receipt); }
                 catch (Exception error) { operation.Detail["projectionError"] = error.GetBaseException().Message; }
             }
             catch (Exception error) { Reject(operation, error.GetBaseException().Message); }

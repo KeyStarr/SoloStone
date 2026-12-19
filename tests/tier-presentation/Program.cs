@@ -12,7 +12,7 @@ static class Program
     {
         int failed = 0;
         foreach (Action test in new Action[] { () => StartupInputAndCompletion(false), () => StartupInputAndCompletion(true),
-            SkinPreservesAnimationAndRewards, CentresSingleItemUnderRibbon, CentresItemsEvenly, RibbonCarriesMilestoneTitle,
+            SeasonReceipt, SkinPreservesAnimationAndRewards, CentresSingleItemUnderRibbon, CentresItemsEvenly, RibbonCarriesMilestoneTitle,
             LoadingIsNotPlayerWait, AnimatingIsNotPlayerWait, AchievementBlocksCatchup, ClickReadyFollowsNativeWait,
             SceneChangeRepresentsInSettledHub, SecondSceneLossShowsSavedPopup, RetiredAttemptNeverRepresents })
             try { test(); } catch (Exception error) { failed++; Console.WriteLine("FAIL " + error.GetBaseException().Message); }
@@ -43,6 +43,35 @@ static class Program
         Check(PegUI.Get().Registered(CameraUtils.PopupCamera) == existingCamera, "cleanup preserves scene camera ownership");
         display.m_debugClickCatcher.Release();
         Check(completed == 1, "stale click cannot acknowledge twice");
+    }
+
+    static void SeasonReceipt()
+    {
+        PegUI.Instance = new PegUI();
+        var medal = new TranslatedMedalInfo();
+        var receipt = new LocalSeasonCashIn { Format = "Classic", RankLabel = "Gold 5", PackType = "CLASSIC",
+            PackCount = 2, CardBackId = 9, Cards = new() { "A", "B", "A", "C", "D", "E" } };
+        NativeTierRewards.PresentSeason(medal, receipt, "saved");
+        var widget = Hearthstone.UI.WidgetInstance.Last;
+        var display = widget.Display;
+        var chest = display.gameObject.Child("Chests").Child("Frame").AddComponent<Renderer>();
+        var title = display.gameObject.Child("GenericBlueRewardBanner").Child("HeadlineText").AddComponent<UberText>();
+        var caption = widget.gameObject.GetComponentsInChildren<NativeTierRewardCaption>(true).Single();
+        Invoke(caption, "LateUpdate");
+        Check(!chest.forceRenderingOff && display.Medal == medal && title.Text == "Classic — Gold 5",
+            "season keeps the native chest and the earned medal through reset");
+        var tiles = display.Groups.SelectMany(group => group).ToArray();
+        Check(display.Groups.All(group => group.Count <= 3) && tiles.Length == 7
+            && tiles[0] is CardBackRewardData && tiles[0].Id == "9"
+            && tiles[1] is BoosterPackRewardData && tiles[1].Count == 2 && tiles[1].Id == "1"
+            && tiles.Skip(2).SelectMany(tile => Enumerable.Repeat(tile.Id, tile.Count)).Order().SequenceEqual(receipt.Cards.Order()),
+            "season reveals exactly the saved cards, pack type and quantity, and card back");
+        ShowNative(widget);
+        Check(NativeTierRewards.ClickReady, "season chest accepts native input");
+        display.m_debugClickCatcher.Release();
+        display.m_debugClickCatcher.Release();
+        Check(NativeTierRewards.ClickTarget == null && !PegUI.Get().Registered(CameraUtils.PopupCamera),
+            "season dismissal releases the native surface once");
     }
 
     static void SkinPreservesAnimationAndRewards()

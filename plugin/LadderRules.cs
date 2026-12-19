@@ -236,20 +236,20 @@ public static class LadderRules
     {
         if (starIndex < 0 || starIndex > LegendIndex) throw new ArgumentException("Invalid star index.");
         if (starIndex < 3 && !legend) return null;
-        if (legend || starIndex >= LegendIndex) return new SeasonChest { Tier = "Legend", Packs = 6, Gold = 500, Dust = 400 };
-        if (starIndex >= DiamondFiveIndex) return new SeasonChest { Tier = "Diamond 5-1", Packs = 5, Gold = 350, Dust = 250 };
-        if (starIndex >= 120) return new SeasonChest { Tier = "Diamond 10-6", Packs = 5, Gold = 250, Dust = 150 };
-        if (starIndex >= 90) return new SeasonChest { Tier = "Platinum 10-1", Packs = 4, Gold = 200, Dust = 100 };
-        if (starIndex >= SilverTenIndex * 2) return new SeasonChest { Tier = "Gold 10-1", Packs = 3, Gold = 150, Dust = 50 };
-        if (starIndex >= SilverTenIndex) return new SeasonChest { Tier = "Silver 10-1", Packs = 2, Gold = 100, Dust = 0 };
-        if (starIndex >= 15) return new SeasonChest { Tier = "Bronze 5-1", Packs = 1, Gold = 50, Dust = 0 };
-        return new SeasonChest { Tier = "Bronze 9-6", Packs = 0, Gold = 50, Dust = 0 };
+        // Each fifth rank adds to the prior chest. The five-win card back is independent of rank.
+        int stars = legend ? LegendIndex : starIndex;
+        return new SeasonChest {
+            Tier = stars < 15 ? null : RankName(stars / 15 * 15),
+            Packs = stars / 30,
+            Rares = stars < 15 ? 0 : stars < 45 ? 1 : stars < 75 ? 4 : stars < 105 ? 6 : 8,
+            Epics = stars >= DiamondFiveIndex ? 1 : 0
+        };
     }
 
     public sealed class SeasonChest
     {
         public string Tier;
-        public int Packs, Gold, Dust;
+        public int Packs, Rares, Epics;
     }
 }
 

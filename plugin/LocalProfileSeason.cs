@@ -31,6 +31,7 @@ public sealed partial class LocalProfile
 
     private static LocalSeasonCashIn SeasonCopy(LocalSeasonCashIn r) => r == null ? null : new LocalSeasonCashIn {
         Season = r.Season, Format = r.Format, RankLabel = r.RankLabel, Stars = r.Stars, ResetMatchCount = r.ResetMatchCount,
+        RewardVersion = r.RewardVersion, Cards = r.Cards.ToList(), CardBackId = r.CardBackId,
         Gold = r.Gold, Dust = r.Dust, PackType = r.PackType, PackCount = r.PackCount, Utc = r.Utc
     };
 
@@ -44,6 +45,7 @@ public sealed partial class LocalProfile
         if (profile == null || format != ClassicFormat && format != WildFormat && format != StandardFormat)
             return "Unknown format.";
         if (profile.Pending != null) return "Finish the pending match first.";
+        if (profile.PackRevealPending) return "Finish opening your packs first.";
         if (RunFightUnderway(profile)) return "Finish the run fight first.";
         int version = format == ClassicFormat ? profile.ClassicLadderRuleVersion : format == WildFormat ? profile.WildLadderRuleVersion : profile.LadderRuleVersion;
         if (version != LadderRules.RuleVersion) return "Cash in needs a settled ladder season.";
@@ -52,12 +54,10 @@ public sealed partial class LocalProfile
         return null;
     }
 
-    // The chest pack follows the format cashed in: Classic packs in Classic; Wild packs in Wild when that pool is
-    // loaded (else the newest set); Standard cash-ins pay the newest set.
     internal static string SeasonChestPackType(string format) =>
-        format == ClassicFormat ? FairPackRules.Classic
-        : format == WildFormat && FairPackRules.IsKnown(FairPackRules.Wild) ? FairPackRules.Wild
-        : FairPackRules.NewestSet;
+        format == ClassicFormat ? FairPackRules.Classic : format == WildFormat ? FairPackRules.Wild : FairPackRules.Standard;
+
+    internal bool EarnedSeasonBack(string format) => SeasonRankedHistory(format).Count(match => match.Result == "Won") >= 5;
 
     // The one shared chest computation for the confirm popup, the test-control status and the cash-in itself, so the
     // popup and the receipt can never diverge. The chest is null at Bronze 10.
@@ -71,7 +71,7 @@ public sealed partial class LocalProfile
     // letting CashInRank throw.
     public string CashInBlockReason(string format = StandardFormat) => CashInBlock(data, format);
 
-    public LocalSeasonCashIn CashInRank(string format = StandardFormat)
+    public LocalSeasonCashIn CashInRank(string format = StandardFormat, int cardBackId = 0)
     {
         string blocked = CashInBlock(data, format);
         if (blocked != null) throw new InvalidOperationException(blocked);
@@ -89,12 +89,27 @@ public sealed partial class LocalProfile
         if (format == ClassicFormat) { next.ClassicSeason = season; next.ClassicSeasonResetMatch = resetMatch; }
         else if (format == WildFormat) { next.WildSeason = season; next.WildSeasonResetMatch = resetMatch; }
         else { next.StandardSeason = season; next.StandardSeasonResetMatch = resetMatch; }
-        next.GoldBalance = checked(next.GoldBalance + chest.Gold);
-        next.DustBalance = checked(next.DustBalance + chest.Dust);
-        AddPacks(next, packType, chest.Packs);
+        if (chest.Packs > 0) AddPacks(next, packType, chest.Packs);
+        if (cardBackId != 0)
+        {
+            if (!EarnedSeasonBack(format) || !LocalShop.HistoricalBonusBacks.Contains(cardBackId) || next.OwnedCardBacks.Contains(cardBackId))
+                throw new InvalidOperationException("Invalid season card back.");
+            next.OwnedCardBacks.Add(cardBackId);
+        }
+        var acquired = next.Collection.Concat(next.PremiumCollection).GroupBy(card => card.Id)
+            .ToDictionary(group => group.Key, group => group.Sum(card => card.Acquired), StringComparer.Ordinal);
+        var cards = FairPackRules.SeasonCards(packType, (ulong)next.PackSeed, season - 1, chest.Rares, chest.Epics,
+            id => acquired.TryGetValue(id, out int count) ? count : 0);
+        foreach (string id in cards)
+        {
+            var entry = GetCollectionCard(next, id);
+            entry.Count = checked(entry.Count + 1);
+            entry.Acquired = Math.Max(entry.Acquired, Math.Min(Playset(id), checked(entry.Acquired + 1)));
+        }
+        if (cards.Count != 0) ReconcileCollectionAchievement(next);
         var receipt = new LocalSeasonCashIn {
             Season = season, Format = format, RankLabel = LadderRules.RankName(displayStars), Stars = displayStars, ResetMatchCount = resetMatch,
-            Gold = chest.Gold, Dust = chest.Dust, PackType = packType, PackCount = chest.Packs,
+            RewardVersion = 1, Cards = cards, CardBackId = cardBackId, PackType = packType, PackCount = chest.Packs,
             Utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
         };
         next.SeasonCashIns.Add(receipt);

@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Xml.Serialization;
+using SabberStoneCore.Enums;
 
 // #608 Cash in rank: one atomic Snapshot -> Commit -> Backup("season") pays the season chest for the rank reached
 // (LadderRules.SeasonCashInReward), resets that format's ladder to a fresh Bronze 10 season, and leaves every other
-// save area (collection, decks, history, first-time milestones, other formats' seasons) untouched. Refuses cleanly on
-// a pending match, Bronze 10, or an unsettled ladder; saves that never cashed in load unchanged without the new fields.
+// save area outside the grant (decks, history, first-time milestones, other formats' seasons) untouched. Refuses on
+// a pending match or pack reveal, Bronze 10, or an unsettled ladder; saves that never cashed in load unchanged without the new fields.
 internal static class SeasonCashInChecks
 {
     static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -39,8 +40,29 @@ internal static class SeasonCashInChecks
         PlacementGames = LadderRules.Fresh().PlacementGames, HiddenRating = LadderRules.Fresh().Rating, LegendReached = false,
         FloorsRewarded = new List<string>()
     };
-    static string Packs(IReadOnlyList<LocalPackCount> packs) => string.Join(",", packs.OrderBy(row => row.PackType)
-        .Select(row => row.PackType + "x" + row.Count));
+    static string Packs(IEnumerable<LocalPackCount> packs) => string.Join(",", packs.GroupBy(row => row.PackType)
+        .OrderBy(group => group.Key).Select(group => group.Key + "x" + group.Sum(row => row.Count)));
+    static void CheckDuplicateProtection()
+    {
+        const string type = FairPackRules.Standard;
+        var pool = FairPackRules.Eligible(type, FairPackRules.RuleVersion).ToDictionary(card => card.Id);
+        string rare = pool.Values.First(card => card.Rarity == Rarity.RARE).Id;
+        string epic = pool.Values.First(card => card.Rarity == Rarity.EPIC).Id;
+        // Every other identity has been acquired twice, whether still owned or already disenchanted.
+        int LifetimeAcquired(string id) => id == rare || id == epic ? 1 : 2;
+        var draws = FairPackRules.SeasonCards(type, 42, 1, 3, 1, LifetimeAcquired);
+        Check(draws[0] == rare && draws[3] == epic, "last missing playset copy is protected independently at each rarity");
+        Check(draws.Take(3).All(id => pool[id].Rarity == Rarity.RARE)
+            && draws.Take(3).GroupBy(id => id).All(group => group.Count() <= 2),
+            "exhausted rarity permits repeats up to a playset in a single reward");
+        var exhausted = FairPackRules.SeasonCards(type, 42, 1, 8, 1, _ => 2);
+        Check(exhausted.Count == 9 && exhausted.Take(8).All(id => pool[id].Rarity == Rarity.RARE)
+            && pool[exhausted[8]].Rarity == Rarity.EPIC && exhausted.GroupBy(id => id).All(group => group.Count() <= 2),
+            "fully acquired pool can still fill a Legend chest");
+        Check(exhausted.SequenceEqual(FairPackRules.SeasonCards(type, 42, 1, 8, 1, _ => 2)),
+            "season card draws are deterministic for the same lifetime acquisition and seed");
+    }
+
     static void ClimbToLegend(LocalProfile p)
     {
         for (int seed = 1; !p.Ladder.LegendReached; seed++) PlayWin(p, seed);
@@ -48,6 +70,8 @@ internal static class SeasonCashInChecks
 
     internal static void Run(string root)
     {
+        CheckDuplicateProtection();
+        int legendBack = 0;
         // Refusals: a fresh profile is Bronze 10 with nothing to cash in; an unsettled (legacy) ladder refuses too.
         string path = Path.Combine(root, "season-cash-in.xml");
         using (var p = new LocalProfile(path))
@@ -64,37 +88,76 @@ internal static class SeasonCashInChecks
                 "a save that never cashed in keeps the old schema, reads as season 1, and the pending match blocks the cash-in");
             p.Settle(pending.Id, "Won", 10, false);
             p.AcknowledgeRewardPresentation(pending.Id);
-            // One placement win reaches star index 6 (Bronze 8): above the block, below any cashable chest.
+            // One placement win reaches star index 6 (Bronze 8): above the block, eligible for a reset without loot.
             Check(LocalProfile.CashInBlock(Read(path), LocalProfile.StandardFormat) == null,
                 "settling the pending match clears the block once above Bronze 10");
 
             // Atomic grant: climb to Legend, cash in, and check every paid area against the chest table.
             p.SetGrindTier(GrindTiers.Relaxed6xId);
+            for (int i = 0; i < 3; i++) PlayWin(p, 100 + i);
+            Play(p, "Lost", 103);
+            Check(!p.EarnedSeasonBack(LocalProfile.StandardFormat), "four wins and one loss do not qualify for the season back");
+            int unownedBack = LocalShop.HistoricalBonusBacks.First(id => !p.OwnsCardBack(id));
+            Reject(() => p.CashInRank(cardBackId: unownedBack), "back before the fifth win");
+            PlayWin(p, 104);
+            Check(p.EarnedSeasonBack(LocalProfile.StandardFormat) && !p.EarnedSeasonBack(LocalProfile.ClassicFormat)
+                && !p.EarnedSeasonBack(LocalProfile.WildFormat), "the fifth win qualifies in its own format");
             ClimbToLegend(p);
             Check(p.CanCashInRank() && p.LadderStars() == LadderRules.LegendIndex && p.LadderRank() == "Legend",
                 "Legend climb can cash in");
+
+            var opening = p.BeginNativePack(FairPackRules.Standard);
+            byte[] duringReveal = File.ReadAllBytes(path);
+            Check(p.PackRevealPending && !p.CanCashInRank()
+                && p.CashInBlockReason() == "Finish opening your packs first.", "pending native pack reveal blocks cash-in");
+            Reject(() => p.CashInRank(), "cash-in during a native pack reveal");
+            Check(File.ReadAllBytes(path).SequenceEqual(duringReveal), "refused cash-in leaves pending pack save unchanged");
+            Check(p.CompleteNativePackReveal(p.PackSequence, opening.Cards.Select(card => card.Key)) && p.CanCashInRank(),
+                "acknowledging the pack reveal restores cash-in");
+
             int goldBefore = p.Gold;
             long dustBefore = p.DustBalance;
             var packsBefore = p.PackInventory.ToArray();
-            var collectionBefore = p.Collection.ToArray();
             int historyBefore = p.History.Count;
-            var floorsBefore = Read(path).LadderState.FloorsRewarded.ToArray();
+            var savedBefore = Read(path);
+            var floorsBefore = savedBefore.LadderState.FloorsRewarded.ToArray();
             var ladderBefore = p.Ladder;
             Check(ladderBefore.LegendReached && ladderBefore.StarIndex == LadderRules.LegendIndex, "climb reached Legend");
 
-            var receipt = p.CashInRank();
+            Reject(() => p.CashInRank(cardBackId: int.MaxValue), "unknown season card back");
+            legendBack = LocalShop.HistoricalBonusBacks.First(id => !p.OwnsCardBack(id));
+            var receipt = p.CashInRank(cardBackId: legendBack);
             Check(receipt.Season == 2 && receipt.Format == LocalProfile.StandardFormat && receipt.RankLabel == "Legend"
-                && receipt.Stars == LadderRules.LegendIndex && receipt.Gold == 500 && receipt.Dust == 400
-                && receipt.PackCount == 6 && receipt.PackType == FairPackRules.NewestSet
+                && receipt.Stars == LadderRules.LegendIndex && receipt.RewardVersion == 1 && receipt.Gold == 0 && receipt.Dust == 0
+                && receipt.PackCount == 5 && receipt.PackType == FairPackRules.Standard && receipt.CardBackId == legendBack
                 && DateTime.Parse(receipt.Utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) <= DateTime.UtcNow,
-                "Legend cash-in receipt: " + receipt.Season + "/" + receipt.Format + "/" + receipt.RankLabel + "/" + receipt.Stars + "/" + receipt.Gold + "/" + receipt.Dust + "/" + receipt.PackCount + "/" + receipt.PackType);
-            Check(p.Gold == goldBefore + 500 && p.DustBalance == dustBefore + 400, "cash-in pays gold and dust exactly once");
-            Check(Packs(p.PackInventory) == Packs(packsBefore.Concat(new[] { new LocalPackCount { PackType = FairPackRules.NewestSet, Count = 6 } }).ToArray()),
-                "cash-in pays six chest packs");
+                "Legend cash-in records the Standard season chest and chosen card back");
+            var eligible = FairPackRules.Eligible(FairPackRules.Standard, FairPackRules.RuleVersion).ToDictionary(card => card.Id);
+            Check(receipt.Cards.Count == 9 && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.RARE) == 8
+                && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.EPIC) == 1, "Legend chest has eight Standard rares and one Standard epic");
+            Check(p.Gold == goldBefore && p.DustBalance == dustBefore, "cash-in pays no currency");
+            Check(Packs(p.PackInventory) == Packs(packsBefore.Append(new LocalPackCount { PackType = FairPackRules.Standard, Count = 5 })),
+                "cash-in adds exactly five Standard packs to the existing inventory");
+            Check(p.PackSequence == savedBefore.PackSequence, "season cards leave the pack sequence unchanged");
             Check(p.LadderSeason() == 2 && p.LadderStars() == 0 && SameLadder(p.Ladder, LadderRules.Fresh()),
                 "cash-in resets the Standard ladder to a fresh Bronze 10 season 2");
-            Check(p.Collection.Count == collectionBefore.Length && collectionBefore.All(row => p.Collection.TryGetValue(row.Key, out int copies) && copies == row.Value),
-                "cash-in leaves the collection untouched");
+            Check(!p.EarnedSeasonBack(LocalProfile.StandardFormat) && p.OwnsCardBack(legendBack),
+                "cash-in grants the back and clears season win eligibility");
+            var savedAfter = Read(path);
+            var cardDeltas = receipt.Cards.GroupBy(id => id).ToDictionary(group => group.Key, group => group.Count());
+            var oldCards = savedBefore.Collection.ToDictionary(card => card.Id);
+            var newCards = savedAfter.Collection.ToDictionary(card => card.Id);
+            Check(newCards.Keys.ToHashSet().SetEquals(oldCards.Keys.Concat(cardDeltas.Keys)),
+                "normal collection rows match the previous collection plus chest identities");
+            foreach (var (id, card) in newCards)
+            {
+                oldCards.TryGetValue(id, out var before);
+                int added = cardDeltas.GetValueOrDefault(id);
+                int acquired = before?.Acquired ?? 0;
+                int expectedAcquired = added == 0 ? acquired : Math.Max(acquired, Math.Min(2, acquired + added));
+                Check(card.Count == (before?.Count ?? 0) + added && card.Acquired == expectedAcquired,
+                    "normal card ownership and lifetime acquisition match receipt for " + id);
+            }
             Check(p.History.Count == historyBefore, "cash-in leaves match history untouched");
             Check(Read(path).LadderState.FloorsRewarded.SequenceEqual(floorsBefore), "first-time rank milestones are never reset");
             Check(p.SeasonCashIns.Count == 1 && p.LastSeasonCashIn().Season == 2, "cash-in receipt recorded once");
@@ -107,8 +170,8 @@ internal static class SeasonCashInChecks
         // The season grant, the reset and the receipt persist across save/reload; the next climb replays across the marker.
         using (var p = new LocalProfile(path))
         {
-            Check(p.LadderSeason() == 2 && p.LadderStars() == 0 && p.LastSeasonCashIn().Gold == 500 && p.LastSeasonCashIn().PackCount == 6
-                && p.Gold >= 500, "restart keeps the season, the reset rank and the receipt");
+            Check(p.LadderSeason() == 2 && p.LadderStars() == 0 && p.LastSeasonCashIn().Cards.Count == 9
+                && p.LastSeasonCashIn().PackCount == 5 && p.LastSeasonCashIn().CardBackId == legendBack && p.OwnsCardBack(legendBack), "restart keeps the season, the reset rank and the receipt");
             var won = PlayWin(p, 51);
             Check(won.Ladder.StarsBefore == 0 && won.Ladder.StarsAfter == p.Ladder.StarIndex && p.LadderSeason() == 2,
                 "the new season climbs from Bronze 10");
@@ -120,13 +183,15 @@ internal static class SeasonCashInChecks
 
             // A mid-table cash-in pays its own chest and bumps the season again.
             var floors3 = Read(path).LadderState.FloorsRewarded.ToArray();
-            while (p.Ladder.StarIndex < 13) PlayWin(p, 60);
+            for (int i = 0; i < 4; i++) PlayWin(p, 60 + i);
+            Check(p.EarnedSeasonBack(LocalProfile.StandardFormat), "five new wins qualify after the reset");
+            Reject(() => p.CashInRank(cardBackId: legendBack), "cash-in cannot grant an already owned back");
             var mid = p.CashInRank();
             var chest = LadderRules.SeasonCashInReward(mid.Stars);
-            Check(p.LadderSeason() == 3 && mid.Season == 3 && mid.Gold == chest.Gold && mid.Dust == chest.Dust
-                && mid.PackCount == chest.Packs && mid.PackType == FairPackRules.NewestSet,
+            Check(p.LadderSeason() == 3 && mid.Season == 3 && mid.Gold == 0 && mid.Dust == 0 && mid.CardBackId == 0
+                && mid.Cards.Count == chest.Rares + chest.Epics && mid.PackCount == chest.Packs && mid.PackType == FairPackRules.Standard,
                 "mid-rank cash-in pays its own chest and bumps to season 3");
-            Check(p.LadderStars() == 0 && p.CanCashInRank(LocalProfile.ClassicFormat) == p.LadderStars() > 0,
+            Check(p.LadderStars() == 0 && !p.CanCashInRank(LocalProfile.ClassicFormat),
                 "reset again to Bronze 10");
             Check(Read(path).LadderState.FloorsRewarded.SequenceEqual(floors3), "first-time rank milestones survive the mid-table season 3 cash-in");
         }
@@ -186,7 +251,7 @@ internal static class SeasonCashInChecks
                 "no cash-in without a climbed ladder in the other formats");
         }
 
-        // Wild cash-in: the chest follows the Wild pool when it is loaded (else the newest set), and the season,
+        // Wild cash-in: the chest follows the Wild pool, and the season,
         // the reset marker and the ladder reset stay per-format.
         string wildPath = Path.Combine(root, "season-cash-in-wild.xml");
         using (var p = new LocalProfile(wildPath))
@@ -212,14 +277,12 @@ internal static class SeasonCashInChecks
                 && p.LadderSeason(LocalProfile.WildFormat) == 1,
                 "a settled Wild ladder beside a fresh Standard ladder");
             var receipt = p.CashInRank(LocalProfile.WildFormat);
-            var expectedPack = LocalProfile.SeasonChestPackType(LocalProfile.WildFormat);
             var wildSaved = Read(wildPath);
-            Check(receipt.Format == LocalProfile.WildFormat && receipt.PackType == expectedPack
-                && (expectedPack == FairPackRules.Wild || expectedPack == FairPackRules.NewestSet)
+            Check(receipt.Format == LocalProfile.WildFormat && receipt.PackType == FairPackRules.Wild
                 && p.LadderSeason(LocalProfile.WildFormat) == 2 && p.LadderStars(LocalProfile.WildFormat) == 0
                 && wildSaved.WildSeason == 2 && wildSaved.WildSeasonResetMatch == receipt.ResetMatchCount
                 && wildSaved.WildSeasonResetMatch > 0,
-                "Wild cash-in bumps only the Wild season, pays the Wild or fallback pack, and stores its reset marker");
+                "Wild cash-in bumps only the Wild season, records the Wild pack type, and stores its reset marker");
             Check(!p.CanCashInRank(LocalProfile.WildFormat) && p.LadderSeason() == 1
                 && SameLadder(p.WildLadder, LadderRules.Fresh()) && SameLadder(p.Ladder, LadderRules.Fresh()),
                 "reset Wild ladder cannot cash in again and Standard is untouched");
@@ -239,9 +302,13 @@ internal static class SeasonCashInChecks
             Check(p.LadderRank() == "Bronze 9" && p.LadderRank() == LocalResultsReceipt.DisplayRank(6, true),
                 "confirm display rank honours the 3/3 boundary (Bronze 9 on win arrival, not raw Bronze 8)");
             Check(first.Ladder.PlacementRatingAfter.HasValue, "a real placement opponent moves the hidden rating");
+            var before = Read(placePath);
             var placementReceipt = p.CashInRank();
+            Check(placementReceipt.Cards.Count == 0 && placementReceipt.PackCount == 0 && placementReceipt.CardBackId == 0
+                && p.Gold == before.GoldBalance && p.DustBalance == before.DustBalance && Packs(p.PackInventory) == Packs(before.UnopenedPacks),
+                "early Bronze cash-in grants no cards, packs, cosmetics or currency");
             Check(placementReceipt.Season == 2 && placementReceipt.Stars == 5 && placementReceipt.RankLabel == "Bronze 9",
-                "an early placement cash-in pays the display rank reached (Bronze 9 at raw index 6 on win arrival)");
+                "an early placement cash-in records the display rank reached (Bronze 9 at raw index 6 on win arrival)");
             Check(p.LadderSeason() == 2 && p.LadderStars() == 0, "the placement cash-in resets to season 2");
             Check(p.PlacementRating == null, "the cash-in clears the previous season's placement rating");
             var next = PlayWin(p, 91);
@@ -290,6 +357,9 @@ internal static class SeasonCashInChecks
             Check(p.WildLadder.StarIndex >= 15 && rewardedBefore.Length > 0,
                 "the first Wild climb recorded its first-time Bronze 5 floor");
             var receipt = p.CashInRank(LocalProfile.WildFormat);
+            var wildEligible = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion).ToDictionary(card => card.Id);
+            Check(receipt.Cards.Count == 1 && wildEligible[receipt.Cards.Single()].Rarity == Rarity.RARE,
+                "Wild Bronze 5 chest grants a Wild rare");
             Check(receipt.Season == 2 && p.LadderSeason(LocalProfile.WildFormat) == 2 && p.WildLadder.StarIndex == 0,
                 "the Wild cash-in starts season 2");
             int packsAfterCashIn = p.UnopenedPacks;
@@ -333,6 +403,11 @@ internal static class SeasonCashInChecks
             {
                 receipt.Format = LocalProfile.ClassicFormat;
                 receipt.PackType = FairPackRules.Classic;
+                var chest = LadderRules.SeasonCashInReward(receipt.Stars);
+                receipt.Cards = FairPackRules.SeasonCards(receipt.PackType, (ulong)saved.PackSeed, receipt.Season - 1,
+                    chest.Rares, chest.Epics, _ => 0);
+                foreach (string id in receipt.Cards)
+                    saved.Collection.Add(new LocalCardCount { Id = id, Count = 1, Acquired = 1 });
             }
             foreach (var pack in saved.UnopenedPacks)
                 if (pack.PackType == FairPackRules.Wild) pack.PackType = FairPackRules.Classic;
@@ -390,6 +465,16 @@ internal static class SeasonCashInChecks
             ("unknown format", d => d.SeasonCashIns[0].Format = "Arena"),
             ("broken timestamp", d => d.SeasonCashIns[0].Utc = "not-a-time"),
             ("empty timestamp", d => d.SeasonCashIns[0].Utc = ""),
+            ("wrong reward version", d => d.SeasonCashIns[0].RewardVersion = 2),
+            ("unexpected currency", d => d.SeasonCashIns[0].Gold = 1),
+            ("unexpected pack", d => d.SeasonCashIns[0].PackCount += 1),
+            ("wrong format pack", d => d.SeasonCashIns[0].PackType = FairPackRules.Wild),
+            ("unexpected card", d => d.SeasonCashIns[0].Cards.Add("unknown-card")),
+            ("unearned back", d => {
+                int id = LocalShop.HistoricalBonusBacks.First(back => !d.OwnedCardBacks.Contains(back));
+                d.SeasonCashIns[0].CardBackId = id;
+                d.OwnedCardBacks.Add(id);
+            }),
             ("negative gold", d => d.SeasonCashIns[0].Gold = -1),
             ("negative dust", d => d.SeasonCashIns[0].Dust = -1),
             ("negative packs", d => d.SeasonCashIns[0].PackCount = -1),
@@ -412,6 +497,39 @@ internal static class SeasonCashInChecks
             Write(tamperedPath, copy);
             Reject(() => { using var ignored = new LocalProfile(tamperedPath); }, "tampered receipt: " + name);
         }
+
+        var legendSave = Read(path);
+        var badLegendChests = new (string Name, Action<LocalSeasonCashIn> Tamper)[] {
+            ("missing-card", receipt => receipt.Cards.RemoveAt(0)),
+            ("wrong-rarity", receipt => receipt.Cards.Reverse()),
+            ("wrong-pack-type", receipt => receipt.PackType = FairPackRules.Classic),
+            ("wrong-pack-count", receipt => receipt.PackCount++),
+            ("currency-in-card-chest", receipt => receipt.Gold++),
+            ("unknown-card", receipt => receipt.Cards[0] = "unknown-card"),
+            ("over-playset", receipt => receipt.Cards[1] = receipt.Cards[2] = receipt.Cards[0]),
+            ("unrecorded-back", receipt => receipt.CardBackId = 0),
+        };
+        foreach (var (name, tamper) in badLegendChests)
+        {
+            string invalidPath = Path.Combine(root, "season-cash-in-legend-" + name + ".xml");
+            var copy = LocalProfile.Clone(legendSave);
+            tamper(copy.SeasonCashIns[0]);
+            Write(invalidPath, copy);
+            Reject(() => { using var ignored = new LocalProfile(invalidPath); }, "malformed Legend receipt: " + name);
+        }
+
+        // Older V24 currency receipts and balances load without replaying the old grant.
+        string currencyPath = Path.Combine(root, "season-cash-in-v24-currency.xml");
+        var currencySave = LocalProfile.Clone(tamperedRoot);
+        var currencyReceipt = currencySave.SeasonCashIns.Single();
+        currencyReceipt.RewardVersion = 0;
+        currencyReceipt.Gold = 50;
+        currencyReceipt.PackType = FairPackRules.NewestSet;
+        currencySave.GoldBalance += currencyReceipt.Gold;
+        Write(currencyPath, currencySave);
+        using (var p = new LocalProfile(currencyPath))
+            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Gold == 50 && p.Gold == currencySave.GoldBalance,
+                "V24 currency chest remains in history and is never paid again");
 
         // Review regression: a commit fault during the cash-in rolls back to the pre-cash-in save, which still cashes in.
         string faultPath = Path.Combine(root, "season-cash-in-fault.xml");
@@ -438,7 +556,7 @@ internal static class SeasonCashInChecks
             Check(receipt.Season == 2, "the retry after the rollback cashes in");
         }
 
-        Console.WriteLine("PASS season cash-in: chest grants, atomic reset to Bronze 10, receipts, refusals, per-format isolation, old saves,"
+        Console.WriteLine("PASS season cash-in: chest cards and packs, lifetime protection, season backs, atomic resets, refusals, per-format isolation, old saves,"
             + " placement cash-in, Classic/Wild re-cross, V22/V23 to V24, Backup(\"season\"), tamper rejection, commit-fault rollback");
     }
 
