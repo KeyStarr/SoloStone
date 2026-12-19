@@ -81,6 +81,7 @@ public sealed class LocalDeck
 
 public static class LocalDecks
 {
+    internal const string ClassicProofId = "test-classic-druid";
     static LocalDecks()
     {
 #if ENGINE_SOURCE
@@ -193,7 +194,15 @@ public static class LocalDecks
         new HashSet<string>(WildCards.Value.Select(c => c.Id), StringComparer.Ordinal));
     internal static Lazy<EngineCard[]> WildCards => wildCards;
     public static bool IsAdmittedWildCard(string id) => id != null && wildIds.Value.Contains(id);
-    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id) && (LocalCardCatalog.IsStandardId(id) || IsAdmittedWildCard(id));
+    // The Legacy manifest excludes quarantined cards. Admit its collectible, ledger-backed cards to Wild.
+    // Every LocalCardCatalog.Current id is in LocalProfile's ledger index, so LocalProfile.KnownLedgerCard reduces
+    // here to !HiddenClassicCard (see LocalShop.KnownStoredCard); spelled out so standalone projects compile too.
+    private static readonly Lazy<HashSet<string>> legacyIds = new Lazy<HashSet<string>>(() =>
+        new HashSet<string>(LocalCardCatalog.Current.Where(card => card.Collectible && !HiddenClassicCard(card.Id))
+            .Select(card => card.Id), StringComparer.Ordinal));
+    internal static bool IsWildCollectionCard(string id) => id != null && (legacyIds.Value.Contains(id) || IsAdmittedWildCard(id));
+    public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id)
+        && (IsWildCollectionCard(id) || LocalCardCatalog.IsStandardId(id));
     internal static bool WildEnabled => WildCards.Value.Length != 0;
     internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
     {
@@ -318,7 +327,6 @@ public static class LocalDecks
                 "TIME_601", "TIME_603", "TIME_605", "TLC_826", "DINO_410", "FIR_958", "BE_994", "CATA_111",
                 "CATA_720", "END_035" }).ToArray();
     public const string TestRushSilenceId = "test-rush-silence", TestShowcaseId = "test-showcase-deathknight";
-    internal const string ClassicProofId = "test-classic-druid";
     internal static readonly LocalDeck[] ClassicProofDecks = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOLOSTONE_CLASSIC_MATCH_CACHE"))
         ? Array.Empty<LocalDeck>() : new[] { new LocalDeck(ClassicProofId, "Classic Druid", "HERO_06", "Classic Druid",
             "Fixed Classic match verification deck.", DeckStyle.Value, new[] {
