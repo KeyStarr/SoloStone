@@ -117,6 +117,8 @@ public static class MammothUngoroProof
         TestRaptorHatchling();
         TestDinomancy();
         TestMoltenBlade();
+        CopiedMoltenBlade();
+        MoltenBladeSelfRoll();
         TestAwakenTheMakers();
         TestVinecleaver();
         TestTheLastKaleidosaur();
@@ -510,6 +512,48 @@ public static class MammothUngoroProof
         Expect(p.Hero.HeroPower.Card.Id == "UNG_917t1", "UNG_917 replaces Hero Power with Dinomancy");
         UseHeroPower(g, p, beast);
         Expect(beast.AttackDamage == 4 && beast.Health == 5, "UNG_917t1 gives Beast +2/+2");
+    }
+
+    private static void CopiedMoltenBlade()
+    {
+        var game = DragonsProof.NewGame(CardClass.MAGE);
+        var owner = game.Player1;
+        var original = Add(owner, "UNG_929");
+        End(game);
+        End(game);
+        var shifted = game.IdEntityDic[original.Id];
+        foreach (var other in owner.HandZone.Where(c => c.Id != original.Id).ToArray())
+            owner.SetasideZone.Add(owner.HandZone.Remove(other));
+        End(game);
+        var opponent = owner.Opponent;
+        Play(game, opponent, "CS2_003"); // Mind Vision has exactly one possible copy.
+        var copy = opponent.HandZone.Single(c => c.AppliedEnchantments?.Any(e => e.Card.Id == "UNG_929e") == true);
+        Expect(copy.Card.Id == shifted.Card.Id, "Mind Vision copies the current MoltenBlade form");
+        int generation = copy[HandProgressRules.Residence];
+        End(game);
+        Expect(copy[HandProgressRules.Residence] == generation, "copied MoltenBlade waits for its owner's turn");
+        End(game);
+        Expect(game.IdEntityDic[copy.Id][HandProgressRules.Residence] == generation + 1,
+            "copied MoltenBlade shifts once at the start of its owner's turn");
+    }
+
+    private static void MoltenBladeSelfRoll()
+    {
+        var g = NewGame(CardClass.WARRIOR);
+        var blade = Add(g.Player1, "UNG_929");
+        End(g);
+        End(g);
+        var shifted = g.IdEntityDic[blade.Id];
+        var recurrence = shifted.AppliedEnchantments.Single(e => e.Card.Id == "UNG_929e");
+        // Force a roll back into the original definition, independent of pool ordering.
+        var self = HandProgressRules.TransformHeld(shifted, Cards.FromId("UNG_929"), recurrence);
+        int generation = self[HandProgressRules.Residence];
+        End(g);
+        End(g);
+        var next = g.IdEntityDic[blade.Id];
+        Expect(next[HandProgressRules.Residence] == generation + 1 &&
+            next.AppliedEnchantments.Count(e => e.Card.Id == "UNG_929e") == 1,
+            "Molten Blade rolling itself still shifts exactly once next turn");
     }
 
     private static void TestMoltenBlade()

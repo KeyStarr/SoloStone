@@ -38,7 +38,8 @@ namespace SabberStoneCore.CardSets
 
 		private static void TransformMoltenBlade(IPlayable blade, Enchantment recurrence)
 		{
-			if (blade == null || blade.Zone != blade.Controller.HandZone)
+			if (blade == null || blade.Zone != blade.Controller.HandZone ||
+				(recurrence == null && blade.AppliedEnchantments?.Any(e => e.Card.Id == "UNG_929e") == true))
 				return;
 			var candidates = RandomCardTask.GetCardList(blade, CardType.WEAPON, CardClass.INVALID, controller: blade.Controller);
 			if (candidates.Count == 0)
@@ -2438,7 +2439,7 @@ namespace SabberStoneCore.CardSets
 							TransformMoltenBlade(recurrence.Target as IPlayable, recurrence);
 					})
 				}
-			}));
+			}) { Configure = card => card.CopyHandTrigger = true });
 
 			// --------------------------------------- MINION - WARRIOR
 			// [UNG_957t1] Direhorn Matriarch (*) - COST:5 [ATK:6/HP:9]
