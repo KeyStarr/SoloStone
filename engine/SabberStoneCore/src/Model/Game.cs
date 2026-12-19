@@ -127,6 +127,7 @@ namespace SabberStoneCore.Model
 		internal bool LegacyPoolReplay => _gameConfig.LegacyPoolReplay;
 		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
 		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
+		internal bool LegacyMulliganOrder => _gameConfig.LegacyMulliganOrder;
 		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
         internal bool HistoricalCardReplay => LegacyPoolReplay || UnversionedRandomPoolReplay;
         internal bool MonsterHunt => IsMonsterHuntHero(_gameConfig.Player1HeroCard) || IsMonsterHuntHero(_gameConfig.Player2HeroCard);
@@ -868,10 +869,12 @@ namespace SabberStoneCore.Model
 				PowerHistory.Add(opening = PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
 
 			// getting first player
-			FirstPlayer = _gameConfig.StartPlayer < 0
+			// Assign once: the FirstPlayer setter never clears the previous holder's tag, so a second
+			// assignment would leave both players tagged FIRST_PLAYER and the getter would keep Player 1.
+			var ordinaryFirst = _gameConfig.StartPlayer < 0
 				? _players[Random.Next(0, 2)]
 				: _players[_gameConfig.StartPlayer - 1];
-			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, FirstPlayer);
+			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, ordinaryFirst);
 			CurrentPlayer = FirstPlayer;
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Starting Player is {CurrentPlayer.Name}.");
@@ -1037,18 +1040,20 @@ namespace SabberStoneCore.Model
 
 			_players.ToList().ForEach(p =>
 			{
-				// quest draw if there is
-				// Tag 1192 marks a Sidequest; Sidequests are not part of this guaranteed Quest draw.
-				IPlayable quest = p.DeckZone.FirstOrDefault(q => q is Spell spell && spell.IsQuest && spell.Card[(GameTag)1192] == 0);
-				if (quest != null && !BossRules.DrawsNothing(p)) Generic.Draw(p, quest); else Deal(p);
-				Deal(p);
-				Deal(p);
+				if (!BossRules.DrawsNothing(p))
+				{
+					// Reserve normal slots before drawing. Questlines can lack QUEST, and a
+					// Sidequest may have IsQuest for effect processing. Preserve deck order within each group.
+					int slots = p == FirstPlayer ? 3 : 4;
+					var reserved = p.DeckZone.Where(q => q is Spell && q.Card[GameTag.SIDEQUEST] == 0
+						&& (q.Card[GameTag.QUEST] != 0 || q.Card[QuestRules.QuestlineTag] != 0))
+						.OrderBy(q => q.Card[QuestRules.QuestlineTag] != 0).Take(slots).ToArray();
+					foreach (var quest in reserved) Generic.Draw(p, quest);
+					for (int i = reserved.Length; i < slots; i++) Deal(p);
+				}
 
 				if (p != FirstPlayer)
 				{
-					// 4th card for second player
-					Deal(p);
-
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
 					if (!_gameConfig.SkipCoin)
 					{
@@ -1109,6 +1114,9 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void MainBegin()
 		{
+			// The native host calls MainBegin directly after mulligan. Start of Game draws belong to this phase.
+			if (Step == Step.BEGIN_MULLIGAN)
+				Step = Step.MAIN_BEGIN;
 			Log(LogLevel.VERBOSE, BlockType.PLAY, "Game", !Logging ? "" : $"Main Begin.");
 
 			// and a coin
@@ -1367,7 +1375,15 @@ namespace SabberStoneCore.Model
 			if (OneTurnEffects.Count > 0)
 			{
 				foreach ((int id, IEffect eff) in OneTurnEffects)
-					eff.RemoveFrom(IdEntityDic[id]);
+				{
+					var target = IdEntityDic[id];
+					// Generic weapon modifiers undo raw tag changes, bypassing the history setter.
+					var weapon = History && eff is GenericEffect<ATK, Playable> ? target as Weapon : null;
+					int before = weapon?.AttackDamage ?? 0;
+					eff.RemoveFrom(target);
+					if (weapon != null && weapon.AttackDamage != before)
+						PowerHistory.Add(PowerHistoryBuilder.TagChange(id, GameTag.ATK, weapon.AttackDamage));
+				}
 				
 				OneTurnEffects.Clear();
 			}
@@ -1708,6 +1724,7 @@ namespace SabberStoneCore.Model
 			
 			AuraUpdate();
 			SummonResolutionStep();
+			MarkMinionsWithNoHealth();
 
 			TaskQueue.StartEvent();
 			do
@@ -1741,12 +1758,27 @@ namespace SabberStoneCore.Model
 					if (TriggerManager.HasOnSummonTrigger) AuraUpdate();
 					SummonResolutionStep();
 				}
+				MarkMinionsWithNoHealth();
 			} while (DeadMinions.Count != 0 || DeadBoardObjects.Count != 0);
 			TaskQueue.EndEvent();
             if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate();
 
 			AuraUpdate();	// Aura Update (Other) step(Not implemented)
             Actions.Generic.ResolveDeferredSummons(this);
+		}
+
+		private void MarkMinionsWithNoHealth()
+		{
+			// Copies can enter with lethal damage and receive new stats later in the same effect (#595).
+			// Check final Health for damaged minions here so explicit destruction, damage wounds, and synthetic
+			// zero-BaseHealth test fixtures retain their existing handling.
+			foreach (Controller player in _players)
+				for (int i = 0; i < player.BoardZone.Count; i++)
+				{
+					Minion minion = player.BoardZone[i];
+					if (minion.Damage > 0 && minion.Health <= 0 && !minion.ToBeDestroyed)
+						minion.ToBeDestroyed = true;
+				}
 		}
 
 		/// <summary>

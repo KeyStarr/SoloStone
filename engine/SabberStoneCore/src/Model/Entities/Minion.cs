@@ -111,7 +111,8 @@ namespace SabberStoneCore.Model.Entities
         // SET keyword effects already did this, an ADD left the minion exhausted.
         internal void UpdateAttackReadinessAfterKeywordGain()
         {
-            if (Zone != Controller.BoardZone || BoardEntryTurn != Game.Turn || Controller != Game.CurrentPlayer) return;
+            if (Controller == null || Zone != Controller.BoardZone || BoardEntryTurn != Game.Turn
+                || Controller != Game.CurrentPlayer) return;
             if (IsDormant || NumAttacksThisTurn >= Actions.CombatRules.AttackLimit(this)) return;
             if (HasCharge)
             {
@@ -172,7 +173,11 @@ namespace SabberStoneCore.Model.Entities
             CantAttackHeroes = false;
             if (Card.CantAttack && CantAttack) CantAttack = false; // the card's own printed "Can't attack" is silenceable text; a ban another effect set stays (B16TimersBoundaryProof.Unpinned_Control, SilenceCantAttackProof)
 			HasWindfury = false;
-            if (this[GameTag.MEGA_WINDFURY] > 0) this[GameTag.MEGA_WINDFURY] = 0;
+            if (this[GameTag.MEGA_WINDFURY] > 0)
+            {
+                this[GameTag.MEGA_WINDFURY] = 0;
+                UpdateAttackReadinessAfterKeywordLoss();
+            }
             if (this[GameTag.IMMUNE_WHILE_ATTACKING] > 0) this[GameTag.IMMUNE_WHILE_ATTACKING] = 0;
             if (this[Actions.CombatRules.Tag4128] > 0) this[Actions.CombatRules.Tag4128] = 0;
 			HasDivineShield = false;
@@ -658,7 +663,8 @@ namespace SabberStoneCore.Model.Entities
             {
                 bool hadRush = IsRush;
                 this[GameTag.RUSH] = value ? 1 : 0;
-                if (hadRush && !IsRush) UpdateAttackReadinessAfterKeywordLoss();
+                if (!hadRush && IsRush) UpdateAttackReadinessAfterKeywordGain();
+                else if (hadRush && !IsRush) UpdateAttackReadinessAfterKeywordLoss();
             }
 		}
 
