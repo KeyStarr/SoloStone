@@ -11,7 +11,6 @@ internal static class MammothIccLootProof
 {
     private static readonly string[] DeathKnightCards = Enumerable.Range(1, 8).Select(i => "ICC_314t" + i).ToArray();
 
-    [GroupProof("mammoth-icc-loot", ProofKind.WildCards)]
     public static void Run()
     {
         using var facts = JsonDocument.Parse(File.ReadAllText("facts/violet-hold-2026-09.json"));
@@ -33,7 +32,14 @@ internal static class MammothIccLootProof
         void Case(string id, Action<Game, Controller, string> scenario)
         {
             Definition(id);
-            WildSetsProof.Case(id, scenario);
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var game = WildSetsProof.CreateGame(seed, GenerationFormat.Wild);
+                scenario(game, game.Player1, id);
+                Core2026Proof.Check(HsSim.Canonical.State(game) == HsSim.Canonical.State(game.CloneExact(history: true)), id + " exact clone after scenario");
+                Core2026Proof.Check(HsSim.Canonical.State(game) == HsSim.Canonical.State(Game.LoadSnapshotWithPools(game.SaveSnapshot(), game.OfflinePools)), id + " snapshot after scenario");
+            }
+            Console.WriteLine("PASS Mammoth ICC/LOOT " + id + "; seeds=3; clone/snapshot");
         }
 
         foreach (string token in DeathKnightCards.Concat(new[]
