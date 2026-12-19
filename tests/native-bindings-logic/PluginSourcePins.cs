@@ -457,16 +457,33 @@ internal static class PluginSourcePins
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
                 "MountInRenderPass(clone.gameObject, widget)",
                 "display.StartCoroutine(WatchRewardList(display, ++watch))", "SameFrame(now, placedOk)",
-                "ChestRow(line, new Vector2(art.width, art.height)", "ChestRowLift(okAlone, ", "ChestWidthScale(box, probeBox, glyphs, ProbeScale)",
+                "ChestRow(line, new Vector2(art.width, art.height)", "ChestRowLift(okAlone, ", "ChestWidthScale(box, probeBox, glyphs, probe)",
+                // A row that is laid out after a refusal owns the popup again (the click reads the format from the display);
+                // a watcher of an earlier show retires as soon as the popup hides or is destroyed, and re-reads everything
+                // after every wait; OK on the move takes the plank away at once.
+                "chestDisplay = display;   // the click reads the format from it; a row laid out after a refusal owns it again",
+                "if (generation != watch || display == null || !IsShowingRewardsList(display)) yield break;",
+                "{ ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }",
+                "private static void BeforeRewardListDestroyed(RankedPlayDisplay __instance) { ++watch; DestroyChest(); }",
+                "if (moved && chestButton != null) chestButton.gameObject.SetActive(false);",
+                // OK goes back only while it is still where the row put it, and its label only while it still reads Close.
+                "if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome;",
+                "{ ProfileFormKit.SetText(okText, okOwn); ProfileFormKit.UpdateNow(okText); }",
+                "if (!ReferenceEquals(okText, label)) { okText = label; okOwn = shown; }",
+                // Every other control of the popup (the scroll track among them) and the screen bound the row; the label
+                // is probed step by step until it draws unshrunk, and a sole framed button keeps its label.
+                "popup.GetComponentsInChildren<PegUIElement>(false)", "ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)",
+                "if (!settled) throw new InvalidOperationException(ChestObject + \" label is too long for the plate\");",
+                "label = found != null ? foundLabel : onlyLabel;",
                 "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.m_ScrollBounds",
                 "scrolling.Any(root => renderer.transform.IsChildOf(root))",
-                "RenameOk(okLabel)", "NativeStrings.Get(\"GLOBAL_BUTTON_CLOSE\", \"Close\")", "\"GLOBAL_BUTTON_OK\"", "ReadsOk(",
+                "RenameOk(okLabel)", "CloseTag = \"GLOBAL_BUTTON_CLOSE\"", "\"GLOBAL_BUTTON_OK\"", "ReadsOk(",
                 "popup.GetComponentInParent<PopupRoot>() == null" })
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
         // The layout helpers are pure and pinned by tests; Place must suppress (remove the plank, put OK back) when the row
         // does not fit inside the popup, and a plank the kit cannot place is not shown either.
         foreach (string refusal in new[] {
-                "if (!ChestRowFits(cash, okMoved, frame, others)) return Refuse(\"the row does not fit inside the popup\");",
+                "if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)) return Refuse(\"the row does not fit inside the popup\");",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(room), text)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(line), text, scale)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse(" })
@@ -474,6 +491,9 @@ internal static class PluginSourcePins
                 failures.Add("cash-in chest must remove the plank (and say why) when the kit cannot place it or the row does not fit: " + refusal);
         if (!cashIn.Contains("DestroyChest();\n        log?.LogInfo(\"CASH_IN chest row not shown: \"", StringComparison.Ordinal))
             failures.Add("cash-in chest refusals must go through Refuse, which puts OK back before the reason is logged");
+        // The popup's OK is never left renamed or repositioned by a teardown: nothing may turn its string lookup off.
+        if (cashIn.Contains("GameStringLookup\")?.SetValue", StringComparison.Ordinal))
+            failures.Add("cash-in chest must leave OK's string lookup to the client");
         // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
         // checked (fail closed) before the click listener is wired; the root is never x-scaled.
         int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);
@@ -490,16 +510,16 @@ internal static class PluginSourcePins
         int forgotAt = destroyAt < 0 ? -1 : cashIn.IndexOf("chestButton = null; chestDisplay = null;", destroyAt, StringComparison.Ordinal);
         if (destroyAt < 0 || restoreAt < 0 || forgotAt < 0 || restoreAt > forgotAt)
             failures.Add("DestroyChest must put OK back before it forgets the plank");
-        if (!cashIn.Contains("try { okButton.transform.localPosition = okHome; } catch { }", StringComparison.Ordinal)
-            || !cashIn.Contains("RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false);", StringComparison.Ordinal))
-            failures.Add("cash-in chest must put OK back where the client left it, and before the popup starts closing");
+        if (!cashIn.Contains("try { if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome; } catch { }", StringComparison.Ordinal)
+            || !cashIn.Contains("{ ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }", StringComparison.Ordinal))
+            failures.Add("cash-in chest must put OK back where it left it (only while it still owns it), and before the popup starts closing");
         if (System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"ok(Button)?\.transform\.(localScale\s*=|SetParent|parent\s*=[^=])")
             || System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"Destroy\((ok|okButton)\b"))
             failures.Add("cash-in chest must never scale, re-parent or destroy the popup's OK");
         // The plank's size is OK's letter size, measured on both labels, and its plate is measured to the label: never a
         // guessed scale or width.
         if (!cashIn.Contains("return fitted * okHeight / ownHeight;", StringComparison.Ordinal)
-            || !cashIn.Contains("NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, ProbeScale))", StringComparison.Ordinal))
+            || !cashIn.Contains("NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, probe))", StringComparison.Ordinal))
             failures.Add("cash-in chest plank must take its scale from OK's drawn letters and its width from the measured label");
         // The chest click hides through the native HIDE transition (with a timeout fallback), waits for the list to
         // settle, and only then confirms; the confirm commits only from a menu scene.

@@ -87,16 +87,23 @@ internal static class CashInRankTests
         Check(MathF.Abs(NativeCashInRank.ChestRowLift(UnityEngine.Rect.MinMaxRect(500f, 5f, 700f, 120f), new UnityEngine.Vector2(400, 200)) - 49.5f) < 0.01f,
             "a plank that reaches lower than OK decides the lift");
 
-        // The row shows only whole: both plates inside the popup's frame with the same fifth to spare, and neither over
-        // another control of the popup.
+        // The row shows only whole: both plates inside the popup's frame (the same fifth to spare on the sides, on the
+        // frame's top and bottom line to within half a pixel), on the screen, and neither over another control of the popup.
         var frame = new UnityEngine.Rect(100, 50, 1000, 500);
+        var screen = new UnityEngine.Vector2(1200f, 800f);
         var none = new UnityEngine.Rect[0];
-        Check(NativeCashInRank.ChestRowFits(cash, okMoved, frame, none), "a roomy frame shows the row");
-        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(300, 50, 800, 500), none), "a plank past the frame's left edge is refused");
-        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(100, 50, 790, 500), none), "OK past the frame's right edge is refused");
-        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new[] { new UnityEngine.Rect(300, 100, 100, 80) }), "a plank over another control is refused");
-        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new[] { new UnityEngine.Rect(720, 100, 100, 80) }), "a moved OK over another control is refused");
-        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(0, 0, 0, 0), none), "no measured frame refuses the row");
+        Check(NativeCashInRank.ChestRowFits(cash, okMoved, frame, screen, none), "a roomy frame shows the row");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(300, 50, 800, 500), screen, none), "a plank past the frame's left edge is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(100, 50, 790, 500), screen, none), "OK past the frame's right edge is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(100, 120, 1000, 430), screen, none), "plates below the frame's bottom line are refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new UnityEngine.Vector2(900f, 800f), none), "a plate past the screen's right edge is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new UnityEngine.Vector2(1200f, 150f), none), "a plate past the screen's top edge is refused");
+        Check(NativeCashInRank.ChestRowFits(new UnityEngine.Rect(cash.x, cash.y - 0.3f, cash.width, cash.height), okMoved, new UnityEngine.Rect(100, 100, 1000, 400), screen, none),
+            "a plate on the frame's bottom line to within half a pixel is inside");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, screen, new[] { new UnityEngine.Rect(300, 100, 100, 80) }), "a plank over another control is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, screen, new[] { new UnityEngine.Rect(720, 100, 100, 80) }), "a moved OK over another control is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, screen, new[] { new UnityEngine.Rect(760, 100, 30, 300) }), "a plate over the scroll track is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(0, 0, 0, 0), screen, none), "no measured frame refuses the row");
 
         // The plate width for the label: the kit's label box grows linearly with the width scale, so one wide probe gives
         // the scale that holds the label with 3% to spare — never below the native width, never above the probe.
@@ -114,10 +121,23 @@ internal static class CashInRankTests
         Check(MathF.Abs((liveCash.xMin + liveOkMoved.xMax) / 2f - 1266.6f) < 0.15f, "the live pair is centred on OK's spot");
         Check(MathF.Abs(liveOkMoved.xMin - liveCash.xMax - 23.08f) < 0.01f, "the live plates keep a fifth of OK's height apart");
         Check(MathF.Abs(liveCash.yMin - liveOk.yMin) < 0.15f && MathF.Abs(liveCash.yMax - liveOk.yMax) < 0.15f, "the live plates share OK's top and bottom");
-        Check(NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(370.5f, 139.4f, 2155.6f, 1294.9f), none),
-            "the live desktop popup has room for the row");
-        Check(!NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(1000f, 139.4f, 2155.6f, 1294.9f), none),
+        var liveScreen = new UnityEngine.Vector2(2560f, 1440f);
+        Check(NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(370.5f, 139.4f, 2155.6f, 1294.9f), liveScreen,
+            new[] { UnityEngine.Rect.MinMaxRect(2086f, 266f, 2146f, 1136f) }), "the live desktop popup, scroll track included, has room for the row");
+        Check(!NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(1000f, 139.4f, 2155.6f, 1294.9f), liveScreen, none),
             "a popup too narrow for the pair refuses the row");
+
+        // The Phone row (2560x1440 in Phone UI, measured the same day): the popup's OK sits across the bottom edge of the
+        // screen, so the pair comes up by what is missing — 12 px to spare under the plates — and lands inside the frame.
+        var phoneOk = UnityEngine.Rect.MinMaxRect(961.33f, -83.95f, 1564.93f, 110.55f);   // OK's plate where the client put it
+        var phonePlank = new UnityEngine.Vector2(985f, 194.8f);
+        float phoneLift = NativeCashInRank.ChestRowLift(phoneOk, phonePlank);
+        Check(MathF.Abs(phoneLift - 96.1f) < 0.01f, "the Phone row comes up by what runs off the bottom edge");
+        var phoneLine = new UnityEngine.Rect(phoneOk.x, phoneOk.y + phoneLift, phoneOk.width, phoneOk.height);
+        NativeCashInRank.ChestRow(phoneLine, phonePlank, out var phoneCash, out var phoneOkMoved);
+        Check(phoneCash.yMin >= 12f - 0.01f && phoneOkMoved.yMin >= 12f - 0.01f, "both Phone plates are whole on the screen");
+        Check(NativeCashInRank.ChestRowFits(phoneCash, phoneOkMoved, UnityEngine.Rect.MinMaxRect(131.9f, -1.1f, 2385.2f, 1452.9f), liveScreen,
+            new[] { UnityEngine.Rect.MinMaxRect(2292f, 140f, 2376f, 1238f) }), "the live Phone popup, scroll track included, has room for the row");
 
         // The frame watch: two frames count as the same only within half a pixel on every edge. The live intro moved the
         // popup's bottom edge from y 353 down to 139 and raised its title from 1238 to 1295 after the show coroutine, so
