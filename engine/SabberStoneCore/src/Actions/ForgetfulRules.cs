@@ -20,7 +20,7 @@ namespace SabberStoneCore.Actions
                 if (!(attack?.EventSource is ICharacter attacker) || !(attack.EventTarget is ICharacter current)) return;
                 var enemy = attacker.Controller.Opponent;
                 var others = new List<ICharacter>();
-                if (enemy.Hero != current) others.Add(enemy.Hero);
+                if (enemy.Hero != current && !enemy.Hero.IsDead) others.Add(enemy.Hero);
                 others.AddRange(enemy.BoardZone.Interactable.Where(m => m != current && !m.IsDead));
                 if (others.Count == 0) return;
                 game.OnRandomHappened(true);
