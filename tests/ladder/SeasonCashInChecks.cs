@@ -343,27 +343,29 @@ internal static class SeasonCashInChecks
                 && Read(classicRecrossPath).ClassicLadderState.FloorsRewarded.Count > 0,
                 "a Classic re-cross of every previously rewarded floor reloads cleanly");
 
-        // Review regression: a V22 save upgrades to V23, keeps a V22 backup and cashes in afterwards.
-        string v22Path = Path.Combine(root, "season-cash-in-v22.xml");
-        LocalProfileData demoted;
-        using (var p = new LocalProfile(v22Path)) PlayWin(p, 130);
-        demoted = Read(v22Path);
-        Check(demoted.StandardSeason == 0 && demoted.SeasonCashIns.Count == 0 && LocalProfile.SaveVersion == 23,
-            "a save that never cashed in carries no season fields at V23");
-        demoted.Version = 22;
-        Write(v22Path, demoted);
-        byte[] v22Bytes = File.ReadAllBytes(v22Path);
-        using (var p = new LocalProfile(v22Path))
+        // A pre-season profile must keep a byte-exact rollback copy before the first V24 write.
+        foreach (int previous in new[] { 22, 23 })
         {
-            Check(p.LadderSeason() == 1 && p.SeasonCashIns.Count == 0 && Read(v22Path).Version == 23,
-                "a V22 save upgrades to V23 with season 1 and no receipts");
-            Check(File.ReadAllBytes(v22Path + ".v22.bak").SequenceEqual(v22Bytes), "the upgrade kept the original V22 bytes");
-            var receipt = p.CashInRank();
-            Check(receipt.Season == 2, "the upgraded V23 save cashes in");
+            string legacyPath = Path.Combine(root, $"season-cash-in-v{previous}.xml");
+            using (var p = new LocalProfile(legacyPath)) PlayWin(p, 130);
+            var legacy = Read(legacyPath);
+            Check(legacy.StandardSeason == 0 && legacy.SeasonCashIns.Count == 0 && LocalProfile.SaveVersion == 24,
+                "profiles without resets omit season data");
+            legacy.Version = previous;
+            Write(legacyPath, legacy);
+            byte[] original = File.ReadAllBytes(legacyPath);
+            using (var p = new LocalProfile(legacyPath))
+            {
+                Check(p.LadderSeason() == 1 && p.SeasonCashIns.Count == 0 && Read(legacyPath).Version == 24,
+                    $"V{previous} upgrades to V24 in season 1");
+                Check(p.CashInRank().Season == 2, "the upgraded profile cashes in");
+            }
+            using (var p = new LocalProfile(legacyPath))
+                Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && Read(legacyPath).Version == 24,
+                    "the reset persists across reload");
+            Check(File.ReadAllBytes(legacyPath + $".v{previous}.bak").SequenceEqual(original),
+                $"the original V{previous} bytes survive migration, cash-in and reload");
         }
-        using (var p = new LocalProfile(v22Path))
-            Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && Read(v22Path).Version == 23,
-                "the V22 -> V23 migration persists across reload");
 
         // Backup("season"): the cash-in's automatic backup is a valid, listable, restorable backup.
         string seasonBackupPath = Path.Combine(root, "season-cash-in-backup.xml");
@@ -437,7 +439,7 @@ internal static class SeasonCashInChecks
         }
 
         Console.WriteLine("PASS season cash-in: chest grants, atomic reset to Bronze 10, receipts, refusals, per-format isolation, old saves,"
-            + " placement cash-in, Classic/Wild re-cross, V22 -> V23, Backup(\"season\"), tamper rejection, commit-fault rollback");
+            + " placement cash-in, Classic/Wild re-cross, V22/V23 to V24, Backup(\"season\"), tamper rejection, commit-fault rollback");
     }
 
     // The relabel path keeps the replay honest: the matches were played and settled by the real ledger, only the mode
