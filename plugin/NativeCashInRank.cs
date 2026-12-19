@@ -137,7 +137,11 @@ internal static class NativeCashInRank
             medal.bestStarLevel = selected.bestStarLevel;
             medal.seasonGames = selected.seasonGames;
             medal.seasonWins = selected.seasonWins;
-            local.GetCurrentMedal(FormatType.FT_STANDARD).seasonId = BackSeason(profile, format);
+            // With no games the native list uses its Standard entry. Keep the selected
+            // medal art on that entry too, without fabricating a game after a reset.
+            var standard = local.GetCurrentMedal(FormatType.FT_STANDARD);
+            if (selected.seasonGames == 0) standard.format = selected.format;
+            standard.seasonId = BackSeason(profile, format);
             __0 = local;
             __state = format;
         }
