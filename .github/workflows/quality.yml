@@ -1,0 +1,252 @@
+name: quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.check.outputs.mode }}
+      manifest_changed: ${{ steps.check.outputs.manifest_changed }}
+      cs_changed: ${{ steps.check.outputs.cs_changed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
+            echo "cs_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true
+          files="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          if [ -z "$files" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
+            echo "cs_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mode="docs-or-manifest"
+          manifest_changed="false"
+          while IFS= read -r path; do
+            case "$path" in
+              README.md|docs/*.md|github-pages/*) ;;
+              release-manifest.json|release-manifest.json.minisig) manifest_changed="true" ;;
+              *) mode="full" ;;
+            esac
+          done <<< "$files"
+          cs_files="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" -- '*.cs' ':(exclude)engine/**' ':(exclude)vendor/**')"
+          cs_changed="false"
+          if [ -n "$cs_files" ]; then
+            cs_changed="true"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "manifest_changed=$manifest_changed" >> "$GITHUB_OUTPUT"
+          echo "cs_changed=$cs_changed" >> "$GITHUB_OUTPUT"
+
+  format:
+    needs: classify
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.classify.outputs.cs_changed == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+      - name: Check changed C# files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || true
+            range="$BASE_SHA...HEAD"
+          elif git rev-parse --verify --quiet HEAD~1 >/dev/null; then
+            range="HEAD~1...HEAD"
+          else
+            echo "No parent commit to compare."
+            exit 0
+          fi
+          list="$RUNNER_TEMP/changed-csharp"
+          git diff --name-only --diff-filter=ACMR -z "$range" -- '*.cs' ':(exclude)engine/**' ':(exclude)vendor/**' > "$list"
+          mapfile -d '' -t files < "$list"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No changed C# files to check."
+            exit 0
+          fi
+          dotnet csharpier check "${files[@]/#/./}"
+
+  coverage-shard:
+    needs: classify
+    if: needs.classify.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: dotnet tool restore
+      - name: Install Mono when this shard runs fx-harmony
+        run: |
+          set -eu
+          if python tests/run.py --list --ci --shard "${{ matrix.shard }}/4" | grep -q '^fx-harmony '; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends mono-runtime
+          fi
+      - name: Collect coverage for shard ${{ matrix.shard }}/4
+        run: python tests/run.py --ci --shard "${{ matrix.shard }}/4" --coverage "$RUNNER_TEMP/coverage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/coverage/*.cobertura.xml
+          if-no-files-found: error
+
+  coverage-report:
+    needs: [classify, coverage-shard]
+    if: needs.classify.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: coverage-shard-*
+          path: coverage-shards
+      - run: dotnet tool restore
+      - name: Merge coverage and publish summary
+        run: |
+          set -eu
+          dotnet reportgenerator "-reports:coverage-shards/**/*.cobertura.xml" "-targetdir:coverage-report" \
+            "-reporttypes:MarkdownSummaryGithub;SonarQube;Cobertura" \
+            "-filefilters:-*/engine/*;-*\engine\*;-*/tests/*;-*\tests\*;-*/SoloStone.Launcher.Tests/*;-*\SoloStone.Launcher.Tests\*;-*/SoloStone.Launcher.Mac.Tests/*;-*\SoloStone.Launcher.Mac.Tests\*"
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage-report
+          if-no-files-found: error
+
+  sonarcloud:
+    needs: [classify, coverage-report]
+    if: needs.classify.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check whether SonarCloud is enabled
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### Enable SonarCloud
+
+          1. Connect the KeyStarr/SoloStone repository in SonarCloud.
+          2. Disable Automatic Analysis in SonarCloud (Project Administration -> Analysis Method -> CI-based analysis).
+          3. Add the SonarCloud analysis token as the repository's `SONAR_TOKEN` Actions secret.
+          EOF
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        if: steps.sonar.outputs.enabled == 'true'
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+        if: steps.sonar.outputs.enabled == 'true'
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        if: steps.sonar.outputs.enabled == 'true'
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        if: steps.sonar.outputs.enabled == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: steps.sonar.outputs.enabled == 'true'
+        with:
+          name: coverage-report
+          path: coverage-report
+      - run: dotnet tool restore
+        if: steps.sonar.outputs.enabled == 'true'
+      - name: Begin SonarCloud analysis
+        if: steps.sonar.outputs.enabled == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet sonarscanner begin /k:"KeyStarr_SoloStone" /o:"keystarr" \
+            /d:sonar.host.url="https://sonarcloud.io" /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.coverageReportPaths="coverage-report/SonarQube.xml" \
+            /d:sonar.exclusions="engine/**,tests/**,installer/SoloStone.Launcher.Tests/**,installer/SoloStone.Launcher.Mac.Tests/**,vendor/**,docs/**,github-pages/**,facts/**,data/**,research/**"
+      - name: Build CI projects for analysis
+        if: steps.sonar.outputs.enabled == 'true'
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import runpy
+          import subprocess
+          import sys
+
+          runner = runpy.run_path('tests/run.py')
+          suites = [suite for suite in runner['SUITES'] if suite.tier == 'ci' and suite.kind == 'dotnet']
+          projects = {
+              'sim/HsSim/HsSim.csproj': False,
+              'installer/SoloStone.Launcher/SoloStone.Launcher.csproj': False,
+              'installer/SoloStone.Linux/SoloStone.Linux.csproj': False,
+              **{suite.project: suite.needs_engine for suite in suites},
+          }
+          artifacts = Path(os.environ['RUNNER_TEMP']) / 'sonar-build'
+          engine = artifacts / 'bin' / 'SabberStoneCore' / 'release_net10.0' / 'SabberStoneCore.dll'
+          for project, needs_engine in projects.items():
+              command = ['dotnet', 'build', project, '-c', 'Release', '--artifacts-path', str(artifacts),
+                         '-p:EngineSource=true', '-p:NuGetAudit=false', f'-p:SoloStonePython={sys.executable}']
+              if needs_engine:
+                  command.append(f'-p:SabberStoneCorePath={engine}')
+              subprocess.run(command, check=True)
+          PY
+      - name: Publish SonarCloud analysis
+        if: steps.sonar.outputs.enabled == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
