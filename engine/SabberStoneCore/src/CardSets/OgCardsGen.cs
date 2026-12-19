@@ -1906,7 +1906,7 @@ namespace SabberStoneCore.CardSets
 					TriggerActivation = TriggerActivation.HAND,
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.SOURCE, SelfCondition.IsInZone(Zone.HAND)),
-						new FlagTask(true, new ShifterZerusTask(fromEnchantment: false)))
+						new FlagTask(true, new CustomTask((game, controller, source, target, stack) => TransformShifterZerus(game, controller, source, target, fromEnchantment: false))))
 				}
 			}));
 
@@ -2814,7 +2814,7 @@ namespace SabberStoneCore.CardSets
 				},
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
-					SingleTask = new ShifterZerusTask(fromEnchantment: true)
+					SingleTask = new CustomTask((game, controller, source, target, stack) => TransformShifterZerus(game, controller, source, target, fromEnchantment: true))
 				}
 			}));
 
@@ -3231,50 +3231,36 @@ namespace SabberStoneCore.CardSets
 
 		}
 
-		private sealed class ShifterZerusTask : SimpleTask
+		private static void TransformShifterZerus(Game game, Controller controller, IEntity source,
+			IPlayable target, bool fromEnchantment)
 		{
-			private readonly bool _fromEnchantment;
-
-			public ShifterZerusTask(bool fromEnchantment)
+			if (fromEnchantment)
 			{
-				_fromEnchantment = fromEnchantment;
+				var recurrence = source as Enchantment;
+				var card = target ?? recurrence?.Target as IPlayable;
+				if (card == null || card.Zone != controller.HandZone)
+					return;
+				var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
+				if (candidates.Count == 0)
+					return;
+				var pick = candidates.Choose(game.Random);
+				game.OnRandomHappened(true);
+				HandProgressRules.TransformHeld(card, pick, recurrence);
 			}
-
-			public override TaskState Process(in Game game, in Controller controller, in IEntity source,
-				in IPlayable target, in TaskStack stack = null)
+			else
 			{
-				if (_fromEnchantment)
-				{
-					var recurrence = source as Enchantment;
-					var card = target ?? recurrence?.Target as IPlayable;
-					if (card == null || card.Zone != controller.HandZone)
-						return TaskState.STOP;
-					var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
-					if (candidates.Count == 0)
-						return TaskState.STOP;
-					var pick = candidates.Choose(game.Random);
-					game.OnRandomHappened(true);
-					return HandProgressRules.TransformHeld(card, pick, recurrence) != null
-						? TaskState.COMPLETE
-						: TaskState.STOP;
-				}
-				else
-				{
-					var card = source as IPlayable;
-					if (card == null || card.Zone != controller.HandZone)
-						return TaskState.STOP;
-					if (card.AppliedEnchantments?.Any(e => e.Card.Id == "OG_123e") == true)
-						return TaskState.COMPLETE;
-					var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
-					if (candidates.Count == 0)
-						return TaskState.STOP;
-					var pick = candidates.Choose(game.Random);
-					game.OnRandomHappened(true);
-					HandProgressRules.EnrollHeldForm(card, "OG_123e");
-					return HandProgressRules.TransformHeld(card, pick) != null
-						? TaskState.COMPLETE
-						: TaskState.STOP;
-				}
+				var card = source as IPlayable;
+				if (card == null || card.Zone != controller.HandZone)
+					return;
+				if (card.AppliedEnchantments?.Any(e => e.Card.Id == "OG_123e") == true)
+					return;
+				var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
+				if (candidates.Count == 0)
+					return;
+				var pick = candidates.Choose(game.Random);
+				game.OnRandomHappened(true);
+				HandProgressRules.EnrollHeldForm(card, "OG_123e");
+				HandProgressRules.TransformHeld(card, pick);
 			}
 		}
 
