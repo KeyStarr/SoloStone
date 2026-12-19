@@ -270,11 +270,25 @@ internal static class NativeCashInRank
         log?.LogInfo("CASH_IN season=" + receipt.Season + " format=" + receipt.Format + " rank=" + receipt.RankLabel
             + " cards=" + receipt.Cards.Count + " back=" + receipt.CardBackId + " packs=" + receipt.PackCount + "x" + receipt.PackType);
         if (receipt.PackCount == 0 && receipt.Cards.Count == 0 && receipt.CardBackId == 0) return;
+        TournamentDisplay.Get().StartCoroutine(PresentWhenReady(profile, receipt));
+    }
+
+    private static IEnumerator PresentWhenReady(LocalProfile profile, LocalSeasonCashIn receipt)
+    {
+        // The confirmation still counts as a showing dialog inside its own response callback.
+        // Wait for dismissal so that the chest owns the next click.
+        float deadline = Time.realtimeSinceStartup + 5f;
+        do
+        {
+            yield return null;
+            if (!StillSelected(profile, receipt.Format)) yield break;
+        }
+        while (PopupDisplayManager.Get()?.IsShowing == true && Time.realtimeSinceStartup < deadline);
         try { Present(receipt); }
         catch (Exception error)
         {
             log?.LogWarning("CASH_IN display: " + error.Message);
-            Notice("Rewards saved: " + ChestText(LadderRules.SeasonCashInReward(receipt.Stars), format, receipt.CardBackId));
+            Notice("Rewards saved: " + ChestText(LadderRules.SeasonCashInReward(receipt.Stars), receipt.Format, receipt.CardBackId));
         }
     }
 
@@ -298,7 +312,8 @@ internal static class NativeCashInRank
         foreach (string id in receipt.Cards) items.Add(NativeClientApi.CardReward(id, TAG_PREMIUM.NORMAL, 1));
         var manager = PopupDisplayManager.Get();
         if (manager?.RewardPopups == null || manager.IsShowing || RewardBoxesDisplay.Get() != null)
-            throw new InvalidOperationException("Native rewards unavailable.");
+            throw new InvalidOperationException("Native rewards unavailable: manager=" + (manager?.RewardPopups != null)
+                + " busy=" + manager?.IsShowing + " boxes=" + (RewardBoxesDisplay.Get() != null));
         var anchor = AccessTools.Method(typeof(RewardPopups), "GetChestRewardBoneForScene")
             .Invoke(manager.RewardPopups, new object[] { null }) as Transform;
         if (anchor == null) throw new InvalidOperationException("Native chest anchor unavailable.");

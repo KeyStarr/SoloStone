@@ -31,7 +31,6 @@ row F SwitchFormatButton m_buttonRenderer UnityEngine.MeshRenderer # Harmony-inj
 row F SwitchFormatButton m_visualsFormatType VisualsFormatType # Harmony-injected into NativeClassicFormatUi.UpdateBadge
 site NativeClassicFormatUi.SetClassicPickerIcon | Method | (unknown type) # loads the installed Classic icon for the popup button
 site NativeClassicFormatUi.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument LoadMaterial overload
-site NativeClassicFormatUi.LoadMaterial | Method | (unknown type) # invokes LoadMaterial with a native AssetReference
 site NativeClassicFormatUi.ClassicHeroIcon | Method | (unknown type) # AssetLoader.LoadMaterial for the native sepia class icon
 site NativeClassicFormatUi.UpdateBadge | Method | (unknown type) # loads the badge through the same Material loader
 site NativeShopTabIcons.LoadMaterial | Enumerate | (unknown type) # selects the synchronous two-argument AssetLoader.LoadMaterial overload for Shop tab format icons
@@ -488,6 +487,7 @@ site NativeRewardUI.BeginAnimation | Enumerate | (unknown type) # rows above: th
 site NativeRewardUI.BeginAnimation | Method | (unknown type) # rows above: the loader Single(...); AssetReference op_Implicit and the callback delegate are outside references/game
 
 # NativeRewardUI.BoosterActorAvailable
+site NativeRewardUI.BoosterActorAvailable | Method | (unknown type) # invokes the asset availability check for native pack rewards
 row M AssetLoader IsRuntimeAssetVariantAvailable # GetMethods().Single(name == IsRuntimeAssetVariantAvailable && 2 parameters): decides whether a booster box actor can be shown
 site NativeRewardUI.BoosterActorAvailable | Enumerate | (unknown type) # row above: the loader Single(...) lookup
 
