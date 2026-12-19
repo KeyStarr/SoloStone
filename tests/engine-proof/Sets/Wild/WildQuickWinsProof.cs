@@ -604,7 +604,10 @@ internal static class WildQuickWinsProof
         {
             var odd = NewGame(CardClass.PRIEST, deck: Deck("CS2_189"));
             var ally = Summon(odd.Player1, "CS2_182"); // 4/5
+            var damaged = Summon(odd.Player1, "CS2_182");
+            damaged.Damage = 2;
             Play(odd, AddToHand(odd.Player1, "GIL_837"));
+            Check(damaged.Health == 6 && damaged.Damage == 2, "GIL_837 adds current Health to a damaged 3/5 minion");
             var moth = odd.Player1.BoardZone.Single(m => m.Card.Id == "GIL_837");
             Check(ally.Health == 10 && moth.Health == 4, "GIL_837 doubles other friendly minions' Health (not itself)");
 

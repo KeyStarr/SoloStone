@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -59,7 +60,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 {
                     PowerTask = ComplexTask.Create(
                         new ConditionTask(EntityType.SOURCE, new SelfCondition(OnlyOddCostInDeck)),
-                        new FlagTask(true, new AddEnchantmentTask("GIL_837e", EntityType.MINIONS_NOSOURCE)))
+                        new FlagTask(true, new CustomTask((game, controller, source, target, stack) =>
+                        {
+                            var dust = Cards.FromId("GIL_837e");
+                            foreach (var ally in controller.BoardZone.Interactable)
+                                if (ally != source && !ally.IsDead)
+                                    Generic.AddEnchantmentBlock(game, dust, (IPlayable)source, ally, ally.Health);
+                        })))
                 };
             });
 
