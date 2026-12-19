@@ -28,9 +28,12 @@ internal static class AchievementCatalogChecks
         };
         var catalog = LocalAchievementCatalog.All;
         var milestones = catalog.Skip(60).Take(4).ToArray();
-        var arena = catalog.Skip(90).ToArray();
-        Check(catalog.Count == 99 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
+        var arena = catalog.Skip(90).Take(9).ToArray();
+        Check(catalog.Count == 102 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
+        var soloBrawlFeats = catalog.Skip(99).Take(3).ToArray();
+        Check(soloBrawlFeats.Length == 3 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
+            && row.Reward.GrantKindCount == 0), "Solo Brawls catalog must append three points-only feats");
         var dungeonFeats = catalog.Skip(64).Take(18).ToArray();
         Check(dungeonFeats.Length == 18 && dungeonFeats.All(row => DungeonRunAchievements.IsFeat(row.Id)
             && row.Reward.GrantKindCount == 0), "Dungeon Run catalog must append 18 points-only feats");

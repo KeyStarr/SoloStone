@@ -137,6 +137,15 @@ row M SoundManager LoadAndPlayClip # sound observer: GetMethods().Single(name ==
 site NativeAchievementToast.Initialize | Enumerate | SoundManager.(members chosen at run time) # rows above: foreach array of audio hooks and the SoundManager Single(...) lookup; the later sound ones are try-wrapped diagnostics
 site NativeAchievementToast.Initialize | Patch | (target not known from the IL) # rows above: foreach array of audio hooks and the SoundManager Single(...) lookup; the later sound ones are try-wrapped diagnostics
 
+# NativeAdventureShell.AfterDungeonCrawlInitSaveData
+site NativeAdventureShell.AfterDungeonCrawlInitSaveData | Method | (unknown type) # AdventureDungeonCrawlDisplay.m_playerHeroData.UpdateHeroDataFromHeroCardDbId(int) populates the fixed-hero idle tray
+
+# NativeAdventureShell.FallbackTexture
+site NativeAdventureShell.FallbackTexture | Property | (unknown type) # AssetHandle<Texture>.Asset returned by NativeClientApi.PortraitTexture (Blizzard.T5.AssetManager is outside references/game); cosmetic boss portrait fallback only
+
+# NativeAdventureShell.RefreshFixedHeroKillCounter
+site NativeAdventureShell.RefreshFixedHeroKillCounter | Property | (unknown type) # UberText.Text on DungeonCrawlBossKillCounter.m_runNotCompleteBossWinsHeader (UberText is outside references/game); fixed-hero kill counter label only
+
 # NativeArena.InstallLoadPatches
 site NativeArena.InstallLoadPatches | Patch | (target not known from the IL) # the generated E/M rows cover the four iterator and five startup methods selected from runtime tuples
 

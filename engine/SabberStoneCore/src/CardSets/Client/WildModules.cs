@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client
 {
@@ -54,6 +59,33 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.UldNeutralSpecialCards.Apply(register);
             Sets.Wild.UldNeutralMoreCards.Apply(register);
             register(Sets.ZephrysTheGreat.DbfId, "ULD_003", Sets.ZephrysTheGreat.Configure);
+            // DAL_729 Madame Lazul - Battlecry: Discover a copy of a card in your opponent's hand.
+            register(52715, "DAL_729", card =>
+            {
+                card.Implemented = true;
+                card.ExcludeFromLegacyRandomPools = true;
+                card.Power = new Power
+                {
+                    PowerTask = new DecisionBattlecryTask("client/DAL_729/v1", new DiscoverThenContinueTask((g, c, s, k) =>
+                    {
+                        var pool = c.Opponent.HandZone.GetAll().Select(e => e.Card).GroupBy(x => x.Id).Select(grp => grp.First()).ToList();
+                        var offers = new List<Card>();
+                        while (offers.Count < 3 && pool.Count > 0)
+                        {
+                            int i = g.Random.Next(pool.Count);
+                            offers.Add(pool[i]);
+                            pool.RemoveAt(i);
+                        }
+                        if (offers.Count > 0) g.OnRandomHappened(true);
+                        return offers.ToArray();
+                    }, DiscoverRealRules.PrepareDiscover),
+                    new CustomTask((g, c, s, t, k) =>
+                    {
+                        var chosen = k.Playables.FirstOrDefault();
+                        if (chosen != null) Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));
+                    }))
+                };
+            });
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
             Sets.Wild.WildDemonHunterCards.Apply(register);

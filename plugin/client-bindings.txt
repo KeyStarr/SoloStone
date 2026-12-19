@@ -94,6 +94,7 @@ C	Assembly-CSharp	Reward+DelOnRewardLoaded	.ctor	System.Void(System.Object,Syste
 C	Assembly-CSharp	Reward+OnClickedCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	Reward+OnHideCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	RuleInvalidReason	.ctor	System.Void(System.String,System.Int32,System.Boolean)
+C	Assembly-CSharp	ScenarioDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	SceneMgr+ScenePreLoadCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	ScreenEffectsHandle	.ctor	System.Void(System.Object)
 C	Assembly-CSharp	SetFilterItem+ItemSelectedCallback	.ctor	System.Void(System.Object,System.IntPtr)
@@ -214,9 +215,28 @@ F	Assembly-CSharp	Actor	m_manaObject	UnityEngine.GameObject
 F	Assembly-CSharp	AdjustBuyingAmount	m_decrementClickable	*
 F	Assembly-CSharp	AdjustBuyingAmount	m_incrementClickable	*
 F	Assembly-CSharp	AdventureBonusChallengeDisplay	m_playButton	PlayButton
+F	Assembly-CSharp	AdventureDef	m_AdventureCompleteQuotePrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureCompleteQuoteVOLine	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureDeckSelectionTutorialBannerPrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuotePrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuoteVOLine	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureIntroBannerPrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_BannerRewardPrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_DefaultQuotePrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_IntroConversationLines	System.Collections.Generic.List`1<AdventureDef+IntroConversationLine>
+F	Assembly-CSharp	AdventureDef	m_Texture	System.String
+F	Assembly-CSharp	AdventureDef	m_TextureOffset	UnityEngine.Vector2
+F	Assembly-CSharp	AdventureDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_bossKillCounter	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_heroHealth	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	AdventureDungeonCrawlPlayMat
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playerHeroData	*
+F	Assembly-CSharp	AdventureSubDef	m_Texture	System.String
+F	Assembly-CSharp	AdventureSubDef	m_TextureOffset	UnityEngine.Vector2
+F	Assembly-CSharp	AdventureSubDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AlertPopup	m_alertText	*
 F	Assembly-CSharp	AlertPopup	m_body	NineSliceElement
 F	Assembly-CSharp	AlertPopup	m_buttonContainer	MultiSliceElement
@@ -329,6 +349,7 @@ F	Assembly-CSharp	Card	m_suppressKeywordDeaths	*
 F	Assembly-CSharp	CardBackInfoManager	m_currentCardBackIdx	*
 F	Assembly-CSharp	CardBackInfoManager	m_description	*
 F	Assembly-CSharp	CardBackInfoManager	m_isStoreTransactionActive	*
+F	Assembly-CSharp	CardDef	m_PortraitTexturePath	System.String
 F	Assembly-CSharp	CardDef	m_SubSpellEffectDefs	System.Collections.Generic.List`1<CardEffectDef>
 F	Assembly-CSharp	CardEffect	m_owner	*
 F	Assembly-CSharp	CardEffect	m_spell	*
@@ -475,6 +496,7 @@ F	Assembly-CSharp	DraftManager	m_currentUndergroundSlot	*
 F	Assembly-CSharp	DraftManager	m_inRewards	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
+F	Assembly-CSharp	DungeonCrawlBossKillCounter	m_runNotCompleteBossWinsHeader	*
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
 F	Assembly-CSharp	EmoteHandler	m_DefaultEmotes	System.Collections.Generic.List`1<EmoteOption>
 F	Assembly-CSharp	EmoteHandler	m_SorryEmoteOverride	*
@@ -505,6 +527,8 @@ F	Assembly-CSharp	EnemyEmoteHandler	m_emote1	*
 F	Assembly-CSharp	EventListener`1	m_callback	*
 F	Assembly-CSharp	Game.PackOpening.HiddenCards	m_cards	*
 F	Assembly-CSharp	GameDbf	AchievementCategory	Dbf`1<AchievementCategoryDbfRecord>
+F	Assembly-CSharp	GameDbf	Adventure	Dbf`1<AdventureDbfRecord>
+F	Assembly-CSharp	GameDbf	AdventureData	Dbf`1<AdventureDataDbfRecord>
 F	Assembly-CSharp	GameDbf	Board	Dbf`1<BoardDbfRecord>
 F	Assembly-CSharp	GameDbf	Booster	Dbf`1<BoosterDbfRecord>
 F	Assembly-CSharp	GameDbf	BoxDressing	Dbf`1<BoxDressingDbfRecord>
@@ -520,6 +544,7 @@ F	Assembly-CSharp	GameDbf	League	Dbf`1<LeagueDbfRecord>
 F	Assembly-CSharp	GameDbf	Pet	Dbf`1<PetDbfRecord>
 F	Assembly-CSharp	GameDbf	PetLevel	Dbf`1<PetLevelDbfRecord>
 F	Assembly-CSharp	GameDbf	PetVariant	Dbf`1<PetVariantDbfRecord>
+F	Assembly-CSharp	GameDbf	Scenario	Dbf`1<ScenarioDbfRecord>
 F	Assembly-CSharp	GameDbf	SellableDeck	Dbf`1<SellableDeckDbfRecord>
 F	Assembly-CSharp	GameDbf	SideboardCard	Dbf`1<SideboardCardDbfRecord>
 F	Assembly-CSharp	GameMenu	m_concedeButton	*
@@ -896,6 +921,7 @@ M	Assembly-CSharp	Actor	GetEntity	Entity()
 M	Assembly-CSharp	Actor	GetEntityDef	EntityDef()
 M	Assembly-CSharp	Actor	GetMeshRenderer	UnityEngine.MeshRenderer(System.Boolean)
 M	Assembly-CSharp	Actor	GetPortraitMaterial	UnityEngine.Material()
+M	Assembly-CSharp	Actor	GetPortraitTexture	UnityEngine.Texture()
 M	Assembly-CSharp	Actor	GetPremium	TAG_PREMIUM()
 M	Assembly-CSharp	Actor	GetSpell	*
 M	Assembly-CSharp	Actor	IsColliderEnabled	System.Boolean()
@@ -903,8 +929,10 @@ M	Assembly-CSharp	Actor	IsShown	System.Boolean()
 M	Assembly-CSharp	Actor	SetFullDef	System.Void(DefLoader+DisposableFullDef)
 M	Assembly-CSharp	Actor	SetPortraitMaterial	System.Void(UnityEngine.Material,System.Int32)
 M	Assembly-CSharp	Actor	SetPortraitTexture	System.Void(UnityEngine.Texture)
+M	Assembly-CSharp	Actor	SetPortraitTextureOverride	System.Void(UnityEngine.Texture)
 M	Assembly-CSharp	Actor	SetPremium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	Actor	UpdateAllComponents	System.Void(System.Boolean)
+M	Assembly-CSharp	Actor	UpdatePortraitTexture	*
 M	Assembly-CSharp	ActorNames	GetHandActor	System.String(EntityDef,TAG_PREMIUM)
 M	Assembly-CSharp	AdjustBuyingAmount	RefreshQuantity	()
 M	Assembly-CSharp	AdventureChooserTray	BackToGameModes	*
@@ -922,16 +950,28 @@ M	Assembly-CSharp	AdventureConfig	ShouldDisplayAdventure	*
 M	Assembly-CSharp	AdventureConfig	SubSceneGoBack	System.Void(System.Boolean)
 M	Assembly-CSharp	AdventureConfig	get_CurrentSubScene	Assets.AdventureData+Adventuresubscene()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_AdventureId	System.Int32()
+M	Assembly-CSharp	AdventureDataDbfRecord	get_AdventureSubDefPrefab	System.String()
+M	Assembly-CSharp	AdventureDataDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_ModeId	System.Int32()
+M	Assembly-CSharp	AdventureDataDbfRecord	get_ShortDescription	DbfLocValue()
+M	Assembly-CSharp	AdventureDataDbfRecord	get_StartingSubscene	Assets.AdventureData+Adventuresubscene()
+M	Assembly-CSharp	AdventureDbfRecord	get_AdventureDefPrefab	System.String()
+M	Assembly-CSharp	AdventureDef	Init	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnablePlayButton	System.Void()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	Get	AdventureDungeonCrawlDisplay()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	HandleRetireSuccessOrFail	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	InitializeFromGameSaveData	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnBackButtonPress	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDestroy	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRetirePopupResponse	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRewardOptionSelected	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetHeroPower	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpBossKillCounter	(System.Int32)
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpDeckList	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpHeroPortrait	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShouldShowRunCompletedScreen	*
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
 M	Assembly-CSharp	AdventureProgressMgr	CanPlayScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	GetRewardsForDefeatingScenario	*
@@ -939,6 +979,8 @@ M	Assembly-CSharp	AdventureProgressMgr	HasDefeatedScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	IsWingEventActive	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsOneOrMoreAdventureWings	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsWing	*
+M	Assembly-CSharp	AdventureScene	Awake	*
+M	Assembly-CSharp	AdventureSubDef	Init	*
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
 M	Assembly-CSharp	AlertPopup	Hide	*
@@ -1174,6 +1216,7 @@ M	Assembly-CSharp	CardTextBuilder	GetRawCardName	System.String(EntityDef)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	(System.String)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	*
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	System.String(System.String)
+M	Assembly-CSharp	CardWithPremiumStatus	ConvertList	System.Collections.Generic.List`1<CardWithPremiumStatus>(System.Collections.Generic.List`1<System.Int64>)
 M	Assembly-CSharp	CatalogNetworkPage	AddSection	System.Void(Network+ShopSection)
 M	Assembly-CSharp	CatalogNetworkPage	Clear	System.Void()
 M	Assembly-CSharp	CatalogNetworkPages	GetOrCreatePage	*
@@ -1404,7 +1447,9 @@ M	Assembly-CSharp	DbfRecord	get_ID	System.Int32()
 M	Assembly-CSharp	Dbf`1	AddRecord	System.Void(DbfRecord)
 M	Assembly-CSharp	Dbf`1	CreateNewRecord	DbfRecord()
 M	Assembly-CSharp	Dbf`1	GetRecord	!0(System.Int32)
+M	Assembly-CSharp	Dbf`1	GetRecord	!0(System.Predicate`1<!0>)
 M	Assembly-CSharp	Dbf`1	GetRecords	System.Collections.Generic.List`1<!0>()
+M	Assembly-CSharp	Dbf`1	HasRecord	System.Boolean(System.Int32)
 M	Assembly-CSharp	DeckCardDbfRecord	get_CardRecord	CardDbfRecord()
 M	Assembly-CSharp	DeckCardDbfRecord	get_NextCard	System.Int32()
 M	Assembly-CSharp	DeckDbfRecord	get_Description	DbfLocValue()
@@ -1578,6 +1623,9 @@ M	Assembly-CSharp	DraftManager	SetUndergroundState	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	System.Void(System.Boolean)
 M	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*
 M	Assembly-CSharp	DraftScene	OnUIScreenLoaded	*
+M	Assembly-CSharp	DungeonCrawlBossKillCounter	SetBossWins	(System.Int64)
+M	Assembly-CSharp	DungeonCrawlBossKillCounter	SetRunWins	(System.Int64)
+M	Assembly-CSharp	DungeonCrawlBossKillCounter	UpdateLayout	()
 M	Assembly-CSharp	EmoteHandler	AreEmotesActive	System.Boolean()
 M	Assembly-CSharp	EmoteHandler	DetermineAvailableEmotes	*
 M	Assembly-CSharp	EmoteHandler	Get	EmoteHandler()
@@ -1652,6 +1700,7 @@ M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityDef	GetFlavorText	System.String()
+M	Assembly-CSharp	EntityDef	GetName	System.String()
 M	Assembly-CSharp	EntityDef	GetReferencedTag	(System.Int32)
 M	Assembly-CSharp	EntityDef	GetReferencedTag	*
 M	Assembly-CSharp	EventTimingManager	Get	*
@@ -1723,6 +1772,7 @@ M	Assembly-CSharp	GameOpenPack	HandleClick	()
 M	Assembly-CSharp	GameSaveDataManager	ApplyGameSaveDataUpdate	System.Void(PegasusShared.GameSaveDataUpdate)
 M	Assembly-CSharp	GameSaveDataManager	Get	*
 M	Assembly-CSharp	GameSaveDataManager	Get	GameSaveDataManager()
+M	Assembly-CSharp	GameSaveDataManager	GetSubkeyValue	System.Boolean(GameSaveKeyId,GameSaveKeySubkeyId,System.Int64&)
 M	Assembly-CSharp	GameSaveDataManager	IsDataReady	System.Boolean(GameSaveKeyId)
 M	Assembly-CSharp	GameSaveDataManager	Request	*
 M	Assembly-CSharp	GameSaveDataManager	SaveSubkey	System.Boolean(GameSaveDataManager+SubkeySaveRequest,GameSaveDataManager+OnSaveDataResponseDelegate)
@@ -3710,6 +3760,7 @@ P	Assembly-CSharp	CardSetDbfRecord	IsFeaturedCardSet	*
 P	Assembly-CSharp	CraftingManager	IsInCraftingMode	*
 P	Assembly-CSharp	CurrencyManager+CurrencyCache	Type	*
 P	Assembly-CSharp	DeckTrayReorderableContent	DraggingDeckBox	*
+P	Assembly-CSharp	DefLoader+DisposableCardDef	CardDef	*
 P	Assembly-CSharp	EventTimingManager	HasReceivedEventTimingsFromServer	*
 P	Assembly-CSharp	Hearthstone.DataModels.WalletDataModel	AllowRealMoneyPurchases	*
 P	Assembly-CSharp	Hearthstone.Store.ProductDataService	ProductMap	*
@@ -3740,7 +3791,10 @@ T	Assembly-CSharp	AdventureChooserTray
 T	Assembly-CSharp	AdventureConfig		
 T	Assembly-CSharp	AdventureDataDbfRecord		
 T	Assembly-CSharp	AdventureDbId		
+T	Assembly-CSharp	AdventureDbfRecord		
 T	Assembly-CSharp	AdventureDeckDbfRecord		
+T	Assembly-CSharp	AdventureDef		
+T	Assembly-CSharp	AdventureDef+IntroConversationLine		
 T	Assembly-CSharp	AdventureDungeonCrawlDeckTray		
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat		
@@ -3749,6 +3803,8 @@ T	Assembly-CSharp	AdventureHeroPowerDbfRecord
 T	Assembly-CSharp	AdventureLoadoutTreasuresDbfRecord		
 T	Assembly-CSharp	AdventureModeDbId		
 T	Assembly-CSharp	AdventureProgressMgr		
+T	Assembly-CSharp	AdventureScene		
+T	Assembly-CSharp	AdventureSubDef		
 T	Assembly-CSharp	AlertPopup		
 T	Assembly-CSharp	AlertPopup+Header		
 T	Assembly-CSharp	AlertPopup+PopupInfo		
@@ -3835,6 +3891,7 @@ T	Assembly-CSharp	CardStandIn
 T	Assembly-CSharp	CardTagDbfRecord		
 T	Assembly-CSharp	CardTextBuilder		
 T	Assembly-CSharp	CardValueDbfRecord		
+T	Assembly-CSharp	CardWithPremiumStatus		
 T	Assembly-CSharp	CatalogNetworkPage		
 T	Assembly-CSharp	CatalogNetworkPages		
 T	Assembly-CSharp	CheckBox		
@@ -3922,6 +3979,8 @@ T	Assembly-CSharp	DraftManager
 T	Assembly-CSharp	DraftPhoneDeckTray		
 T	Assembly-CSharp	DraftScene		
 T	Assembly-CSharp	DropdownControl		
+T	Assembly-CSharp	DungeonCrawlBossKillCounter		
+T	Assembly-CSharp	DungeonCrawlSubDef_VOLines		
 T	Assembly-CSharp	EditableDeckTray		
 T	Assembly-CSharp	EmoteEntry		
 T	Assembly-CSharp	EmoteHandler		
@@ -4242,6 +4301,7 @@ T	Assembly-CSharp	RewardUtils
 T	Assembly-CSharp	RewindGameSpellController		
 T	Assembly-CSharp	RewindUIManager		
 T	Assembly-CSharp	RuleInvalidReason		
+T	Assembly-CSharp	ScenarioDbfRecord		
 T	Assembly-CSharp	SceneMgr		
 T	Assembly-CSharp	SceneMgr+Mode		
 T	Assembly-CSharp	SceneMgr+OnSceneLoadCompleteForSceneDrivenTransition		

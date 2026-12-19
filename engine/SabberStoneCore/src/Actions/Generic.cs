@@ -102,6 +102,8 @@ namespace SabberStoneCore.Actions
 		public static Func<Controller, Minion, bool> ReturnToHandBlock
 			=> delegate (Controller c, Minion minion)
 			{
+                if (CoopRules.IsTrackedBoss(c?.Game, minion))
+                    return false;
                 var fromZone = minion.Zone?.Type ?? Zone.INVALID;
                 if (fromZone == Zone.PLAY && c.HandZone.IsFull)
                 {
