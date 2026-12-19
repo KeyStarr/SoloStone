@@ -125,11 +125,15 @@ internal static class SoloBrawlAchievements
     internal const string AfterTie = "solo-brawls-after-tie";
     internal const string ThreeClears = "solo-brawls-three-clears";
 
-    internal static readonly (string Mode, string FeatId, string Name, string Condition, int Points, int Rounds)[] Brawls = {
-        ("loe-revival", LeagueRevived, "Solo Brawls: The League of Explorers: Revived!", "Clear The League of Explorers: Revived!", 25, 5)
+    internal static readonly (string Mode, string FeatId, string Name, string Condition, int Points, int Rounds, string HeroSkin)[] Brawls = {
+        ("loe-revival", LeagueRevived, "Solo Brawls: The League of Explorers: Revived!", "Clear The League of Explorers: Revived!", 25, 5, "TB_LEAGUE_REVIVAL_Elise")
     };
 
     internal static bool IsMode(string mode) => Brawls.Any(brawl => brawl.Mode == mode);
+    internal static string BrawlHeroSkin(string featId) =>
+        Brawls.FirstOrDefault(brawl => string.Equals(brawl.FeatId, featId, StringComparison.Ordinal)).HeroSkin;
+    internal static bool IsHeroSkin(string cardId) =>
+        cardId != null && Brawls.Any(brawl => string.Equals(brawl.HeroSkin, cardId, StringComparison.Ordinal));
     internal static bool IsFeat(string id) => id != null && id.StartsWith("solo-brawls-", StringComparison.Ordinal);
 
     internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
@@ -222,7 +226,8 @@ internal static class LocalAchievementCatalog
         A("arena-underground-second-wind", "Second Wind", "Win an Underground game with a card from a redraft in your deck.", gold: 100),
         A("arena-underground-into-the-deep", "Into the Deep", "Win an Underground Arena run.", heroSkinId: "HERO_10cb"),
         A("arena-underground-out-of-reach", "Out of Reach", "Finish an Underground Arena run at 12–0.", gold: 600),
-    }).Concat(SoloBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition))).ToArray();
+    }).Concat(SoloBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition,
+        heroSkinId: SoloBrawlAchievements.BrawlHeroSkin(feat.Id)))).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
 

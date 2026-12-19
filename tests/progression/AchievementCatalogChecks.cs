@@ -33,7 +33,9 @@ internal static class AchievementCatalogChecks
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
         var soloBrawlFeats = catalog.Skip(99).Take(3).ToArray();
         Check(soloBrawlFeats.Length == 3 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
-            && row.Reward.GrantKindCount == 0), "Solo Brawls catalog must append three points-only feats");
+            && row.Reward.HeroSkinId == SoloBrawlAchievements.BrawlHeroSkin(row.Id)
+            && row.Reward.GrantKindCount == (SoloBrawlAchievements.BrawlHeroSkin(row.Id) != null ? 1 : 0)),
+            "Solo Brawls catalog must append League Revived hero skin feat and two points-only feats");
         var dungeonFeats = catalog.Skip(64).Take(18).ToArray();
         Check(dungeonFeats.Length == 18 && dungeonFeats.All(row => DungeonRunAchievements.IsFeat(row.Id)
             && row.Reward.GrantKindCount == 0), "Dungeon Run catalog must append 18 points-only feats");

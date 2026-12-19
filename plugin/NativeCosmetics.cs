@@ -20,6 +20,32 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(Network), "SetFavoriteCardBack", nameof(SelectLocalCardBack), new[] { typeof(int), typeof(bool) });
         Hook(harmony, typeof(Network), "SetFavoriteHero", nameof(SelectLocalHero),
             new[] { typeof(TAG_CLASS), typeof(NetCache.CardDefinition), typeof(bool) });
+        harmony.Patch(Required(typeof(GameDbfIndex), "PostProcessDbfLoad_CardHero", new[] { typeof(Dbf<CardHeroDbfRecord>) }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(EnsureSyntheticHeroSkins)));
+    }
+
+    // Synthetic CARD_HERO row (1_890_000_101, disjoint from NativeShopDecks 1_800M..1_820M and Feats 1_900M+)
+    // so Elise the Enlightened behaves as a collectible alternate hero skin in Collection, Feats and Deck Editor.
+    private static readonly (int Id, string CardId, string Flavor)[] SyntheticHeroSkins = {
+        (1890000101, "TB_LEAGUE_REVIVAL_Elise", "Elise the Enlightened leads the League of Explorers across the sands of Uldum.")
+    };
+
+    internal static void EnsureSyntheticHeroSkins()
+    {
+        if (GameDbf.CardHero == null || GameDbf.Card == null || GameDbf.GetIndex() == null) return;
+        foreach (var entry in SyntheticHeroSkins)
+        {
+            int dbId = GameUtils.TranslateCardIdToDbId(entry.CardId);
+            if (dbId <= 0 || GameUtils.GetCardHeroRecordForCardId(dbId) != null) continue;
+            var record = new CardHeroDbfRecord();
+            record.SetID(entry.Id);
+            record.SetVar("CARD_ID", dbId);
+            record.SetVar("HERO_TYPE", Assets.CardHero.HeroType.UNKNOWN);
+            var description = new DbfLocValue(hideDebugInfo: true);
+            description.SetString(entry.Flavor);
+            record.SetVar("DESCRIPTION", description);
+            GameDbf.CardHero.AddRecord(record);
+        }
     }
 
     private static bool LocalDeckDisplayHero(CollectionDeck __instance, ref string __result)

@@ -21,11 +21,13 @@ C	Assembly-CSharp	BoxDressingDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	ButtonListMenu	.ctor	System.Void()
 C	Assembly-CSharp	BuyProductEventArgs	.ctor	System.Void(System.Int64,CurrencyType,System.Int32,System.Boolean)
 C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
+C	Assembly-CSharp	CardHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
 C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
+C	Assembly-CSharp	DbfLocValue	.ctor	System.Void(System.Boolean)
 C	Assembly-CSharp	DeckHelper+DelCompleteCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	DialogBase+HideCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	DialogManager+DialogProcessCallback	.ctor	System.Void(System.Object,System.IntPtr)
@@ -532,6 +534,7 @@ F	Assembly-CSharp	GameDbf	Booster	Dbf`1<BoosterDbfRecord>
 F	Assembly-CSharp	GameDbf	BoxDressing	Dbf`1<BoxDressingDbfRecord>
 F	Assembly-CSharp	GameDbf	Card	Dbf`1<CardDbfRecord>
 F	Assembly-CSharp	GameDbf	CardBack	Dbf`1<CardBackDbfRecord>
+F	Assembly-CSharp	GameDbf	CardHero	Dbf`1<CardHeroDbfRecord>
 F	Assembly-CSharp	GameDbf	CardTag	Dbf`1<CardTagDbfRecord>
 F	Assembly-CSharp	GameDbf	CosmeticCoin	Dbf`1<CosmeticCoinDbfRecord>
 F	Assembly-CSharp	GameDbf	Deck	Dbf`1<DeckDbfRecord>
@@ -1194,6 +1197,7 @@ M	Assembly-CSharp	CardDef	GetPortraitMaterialPath	System.String(TAG_PREMIUM) | M
 M	Assembly-CSharp	CardDef	GetPortraitTexture	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Boolean,System.Boolean) | M	Assembly-CSharp	CardDef	GetPortraitTexture	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Int32,System.Boolean,System.Boolean)
 M	Assembly-CSharp	CardDef	GetPortraitTexturePath	System.String(TAG_PREMIUM,System.Boolean,TAG_PREMIUM&) | M	Assembly-CSharp	CardDef	GetPortraitTexturePath	System.String(TAG_PREMIUM,System.Int32,System.Boolean,TAG_PREMIUM&)
 M	Assembly-CSharp	CardEffect	GetSpell	(System.Boolean)
+M	Assembly-CSharp	CardHeroDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	CardInfoPane	UpdateContent	()
 M	Assembly-CSharp	CardSetDbfRecord	get_FilterIconOffsetX	System.Double()
 M	Assembly-CSharp	CardSetDbfRecord	get_FilterIconOffsetY	System.Double()
@@ -1706,6 +1710,8 @@ M	Assembly-CSharp	GameDbf	get_IsLoaded	System.Boolean()
 M	Assembly-CSharp	GameDbfIndex	GetCardRecord	CardDbfRecord(System.String)
 M	Assembly-CSharp	GameDbfIndex	GetCardSet	CardSetDbfRecord(TAG_CARD_SET)
 M	Assembly-CSharp	GameDbfIndex	GetSubsetById	System.Collections.Generic.HashSet`1<System.String>(System.Int32)
+M	Assembly-CSharp	GameDbfIndex	PostProcessDbfLoad_CardHero	*
+M	Assembly-CSharp	GameDbfIndex	PostProcessDbfLoad_CardHero	System.Void(Dbf`1<CardHeroDbfRecord>)
 M	Assembly-CSharp	GameEntity	EnemyEmoteHandlerDoneLoadingCallback	*
 M	Assembly-CSharp	GameEntity	GetAdditionalTimeToWaitForSpells	System.Single()
 M	Assembly-CSharp	GameEntity	GetGameOptions	GameEntityOptions()
@@ -3802,6 +3808,7 @@ T	Assembly-CSharp	Assets.AdventureData+Adventuresubscene
 T	Assembly-CSharp	Assets.BoxDressing		
 T	Assembly-CSharp	Assets.BoxDressing+BoxDressingType		
 T	Assembly-CSharp	Assets.CardHero		
+T	Assembly-CSharp	Assets.CardHero+HeroType		
 T	Assembly-CSharp	Assets.CardHero+PortraitCurrency		
 T	Assembly-CSharp	Assets.DeckTemplate		
 T	Assembly-CSharp	Assets.DeckTemplate+FormatType		

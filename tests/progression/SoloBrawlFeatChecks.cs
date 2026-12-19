@@ -34,10 +34,13 @@ internal static class SoloBrawlFeatChecks
         using (var profile = new LocalProfile(path))
         {
             Clear(profile, debug: true);
-            Check(Earned(profile).Count == 0 && profile.PendingNonMatchAchievementNoticeId == null, "Debug solo brawl runs earn no feats");
+            Check(Earned(profile).Count == 0 && profile.PendingNonMatchAchievementNoticeId == null
+                && !profile.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise"), "Debug solo brawl runs earn no feats or hero skins");
             Clear(profile, tie: true);
             Check(Earned(profile).SetEquals(new[] { SoloBrawlAchievements.LeagueRevived, SoloBrawlAchievements.AfterTie }),
                 "A clean clear after a tie grants League Revived and Second Chance");
+            Check(profile.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise") && profile.FavoriteHero("HERO_06") == "TB_LEAGUE_REVIVAL_Elise",
+                "Clearing League Revived grants and adopts TB_LEAGUE_REVIVAL_Elise for Druid");
             Check(profile.PendingNonMatchAchievementNoticeId == SoloBrawlAchievements.LeagueRevived
                 && profile.AcknowledgeNonMatchAchievementNotice(SoloBrawlAchievements.LeagueRevived)
                 && profile.PendingNonMatchAchievementNoticeId == SoloBrawlAchievements.AfterTie
@@ -58,10 +61,20 @@ internal static class SoloBrawlFeatChecks
                 && reopened.PendingNonMatchAchievementNoticeId == SoloBrawlAchievements.AfterTie,
                 "Claiming a Solo Brawl feat leaves other notices intact");
             Check(Earned(reopened).Count == 3
+                && reopened.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise")
                 && feats.All.Where(feat => feat.CategoryId == "modes" && feat.SubcategoryId == "solo-brawls" && feat.Earned)
                     .Sum(feat => feat.Points) == points,
-                "Modes -> Solo Brawls subcategory and points survive reload");
+                "Modes -> Solo Brawls subcategory, Elise skin and points survive reload");
         }
+
+        // Legacy save migration: a save that already unlocked solo-brawls-league-revived before Elise was attached backfills cleanly.
+        string migratedPath = Path.Combine(root, "solo-brawl-elise-backfill.xml");
+        File.WriteAllText(migratedPath, File.ReadAllText(path)
+            .Replace("<string>TB_LEAGUE_REVIVAL_Elise</string>", "")
+            .Replace("<HeroCardId>TB_LEAGUE_REVIVAL_Elise</HeroCardId>", "<HeroCardId>HERO_06</HeroCardId>"));
+        using (var migrated = new LocalProfile(migratedPath))
+            Check(migrated.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise"),
+                "Pre-existing League Revived feat backfills TB_LEAGUE_REVIVAL_Elise on load");
 
         string old = Path.Combine(root, "solo-brawl-feats-legacy.xml");
         using (var prior = new LocalProfile(old))
