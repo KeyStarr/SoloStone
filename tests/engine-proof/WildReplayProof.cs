@@ -12,12 +12,32 @@ internal static class WildReplayProof
     internal static void Run()
     {
         ReplayTracking();
+        CultistMapAfterAutomaticDiscover();
         foreach (bool stormFirst in new[] { false, true })
         foreach (bool finishBoth in new[] { false, true })
             StormAndFoodChain(stormFirst, finishBoth);
         Highlander();
         Stormbrewer();
         Console.WriteLine("PASS Zul'jin, Storm and Food Chain, Highlander glows and Kindred attack readiness");
+    }
+
+    private static void CultistMapAfterAutomaticDiscover()
+    {
+        var g = DragonsProof.NewGame(CardClass.ROGUE, 2);
+        var p = g.Player1;
+        var originals = DiscoverRealProof.Deck(p, "UNG_088", "CS2_182", "CS2_200");
+        Play(g, p, "TLC_515");
+        DiscoverRealProof.Answer(g, DiscoverRealProof.Offers(g).Single(o => o.Card.Id == "UNG_088").Id);
+        PlayEntity(g, p, originals[0]);
+        // Pin Stolen Steel in Tortollan Primalist's offers independently of the current Wild pool.
+        var spell = Generic.ChangeEntityBlock(p, DiscoverRealProof.Offers(g)[0], Cards.FromId("TRL_156"), true);
+        DiscoverRealProof.Answer(g, spell.Id);
+        var retained = DiscoverRealProof.Offers(g);
+        Core2026Proof.Check(p.HandZone.Single() is Weapon && retained.Select(DiscoverRealProof.Bound)
+            .SequenceEqual(originals.Skip(1).Select(c => c.Id)), "only Stolen Steel's weapon is chosen automatically");
+        int selected = DiscoverRealProof.Bound(retained[1]);
+        DiscoverRealProof.Answer(g, retained[1].Id);
+        Core2026Proof.Check(p.Choice == null && p.HandZone.Any(c => c.Id == selected), "player picks Cultist Map's second card");
     }
 
     private static void ReplayTracking()
