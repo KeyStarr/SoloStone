@@ -37,6 +37,9 @@ namespace SabberStoneCore.CardSets.Standard
 {
 	public class BoomsdayCardsGen
 	{
+		internal static bool GrantsSpellLifesteal(Controller owner) =>
+			owner.AppliedEnchantments?.Exists(e => e.Card.Id is "BOT_543e" && e.OngoingEffect != null) == true;
+
 		private static void Heroes(IDictionary<string, CardDef> cards)
 		{
 			// ----------------------------------------- HERO - WARRIOR

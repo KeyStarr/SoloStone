@@ -4612,9 +4612,12 @@ public sealed class NativeMatch
         for (int index = 0; index < packet.List.Count; index++)
         {
             var row = packet.List[index];
-            if (!row.HasTagChange || row.TagChange.Tag != (int)GameTag.TAG_SCRIPT_DATA_NUM_1 || row.TagChange.Value == 0) continue;
+            if (!row.HasTagChange || row.TagChange.Value == 0 ||
+                (row.TagChange.Tag != (int)GameTag.TAG_SCRIPT_DATA_NUM_1 && row.TagChange.Tag != (int)GameTag.TAG_SCRIPT_DATA_NUM_2)) continue;
             int id = row.TagChange.Entity;
             if (!Game.IdEntityDic.TryGetValue(id, out var host)) continue;
+            // Rebuild the Horror once, after both taught spells have been named.
+            if (row.TagChange.Tag != (int)(SabberStoneCore.Actions.PayloadRules.ReferencesEntity(host.Card, GameTag.TAG_SCRIPT_DATA_NUM_2) ? GameTag.TAG_SCRIPT_DATA_NUM_2 : GameTag.TAG_SCRIPT_DATA_NUM_1)) continue;
             int builder = SabberStoneCore.Actions.PayloadRules.ReferenceBuilderType(host.Card);
             if (builder == 0) continue;
             bool shownLater = false;
@@ -4729,6 +4732,12 @@ public sealed class NativeMatch
         int number2 = entity[GameTag.TAG_SCRIPT_DATA_NUM_2];
         // The client resolves these through GameState.GetEntity; an entity this viewer cannot name prints "another card".
         number = ProjectReference(entity.Game, entity.Card, number);
+        if (SabberStoneCore.Actions.PayloadRules.ReferencesEntity(entity.Card, GameTag.TAG_SCRIPT_DATA_NUM_2))
+        {
+            number2 = ProjectReference(entity.Game, entity.Card, number2);
+            yield return new KeyValuePair<GameTag, int>(GameTag.TAG_SCRIPT_DATA_ENT_1,
+                ProjectReference(entity.Game, entity.Card, entity[GameTag.TAG_SCRIPT_DATA_ENT_1]));
+        }
         if (entity.Card.Id == "BE_850t" && entity is Minion grimlynx)
         {
             number = grimlynx.Health;
@@ -6633,8 +6642,9 @@ public sealed class NativeMatch
                 value = HiddenHistoryZone(tag.EntityId, value);
 #if ENGINE_SOURCE
             // Entity-reference text: a stored entity the human's client may not name is sent as 0.
-            if (tag.Tag == GameTag.TAG_SCRIPT_DATA_NUM_1 && value != 0
-                && Game.IdEntityDic.TryGetValue(tag.EntityId, out var referenceHost))
+            if (value != 0 && (tag.Tag == GameTag.TAG_SCRIPT_DATA_NUM_1 || tag.Tag == GameTag.TAG_SCRIPT_DATA_NUM_2
+                || tag.Tag == GameTag.TAG_SCRIPT_DATA_ENT_1) && Game.IdEntityDic.TryGetValue(tag.EntityId, out var referenceHost)
+                && (tag.Tag == GameTag.TAG_SCRIPT_DATA_NUM_1 || SabberStoneCore.Actions.PayloadRules.ReferencesEntity(referenceHost.Card, tag.Tag)))
             {
                 // Enchantments whose engine tag 2 is a stat or dbfId (Feed Me! copies) project their reference entity instead.
                 if (SabberStoneCore.Actions.PayloadRules.UsesReferenceTag(referenceHost.Card))
@@ -7920,7 +7930,16 @@ public sealed class NativeMatch
             bool formattedText = raceDefinition.Text?.Contains("@") == true
                 || System.Text.RegularExpressions.Regex.IsMatch(raceDefinition.Text ?? "", @"\{[0-9]+\}");
             // Entity-reference text (Reference*Entity builders): a stored entity this viewer cannot name is sent as 0.
-            number = resetEntities != null ? ProjectResetReference(raceDefinition, number, resetEntities) : ProjectLiveReference(Game, raceDefinition, number);
+            int ProjectTextReference(int reference) => resetEntities != null
+                ? ProjectResetReference(raceDefinition, reference, resetEntities)
+                : ProjectLiveReference(Game, raceDefinition, reference);
+            number = ProjectTextReference(number);
+            if (SabberStoneCore.Actions.PayloadRules.ReferencesEntity(raceDefinition, GameTag.TAG_SCRIPT_DATA_NUM_2))
+            {
+                number2 = ProjectTextReference(number2);
+                foreach (var arrow in tags.Where(tag => tag.Name == (int)GameTag.TAG_SCRIPT_DATA_ENT_1))
+                    arrow.Value = ProjectTextReference(arrow.Value);
+            }
             foreach (GameTag textTag in CardTextTags)
             {
                 int value = textTag == GameTag.TAG_SCRIPT_DATA_NUM_1 ? number

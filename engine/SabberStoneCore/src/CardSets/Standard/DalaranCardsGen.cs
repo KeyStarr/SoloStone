@@ -67,8 +67,6 @@ namespace SabberStoneCore.CardSets.Standard
 			return minion;
 		}
 
-		private const int HorrorSpellsKey = 52812;
-
 		private static void CreateHorror(Game g, Controller c, IEntity source, IPlayable target, TaskStack stack)
 		{
 			var horror = Entity.FromCard(c, Cards.FromId("DAL_431t"), new EntityData
@@ -95,15 +93,16 @@ namespace SabberStoneCore.CardSets.Standard
 		{
 			var selected = stack.Playables.FirstOrDefault();
 			if (selected != null && g.IdEntityDic.TryGetValue(stack.Number, out var horror) && horror.Zone == c.HandZone)
-				PayloadRules.StoreCard(horror, HorrorSpellsKey, selected.Card);
+				PayloadRules.StoreCard(horror, PayloadRules.HorrorSpellsKey, selected.Card,
+					PayloadPolicy.Copy | PayloadPolicy.Silence | PayloadPolicy.ShowOwner);
 		}
 
-		private static IPlayable TargetedHorrorSpell(IPlayable horror) => PayloadRules.Entries(horror, HorrorSpellsKey)
+		private static IPlayable TargetedHorrorSpell(IPlayable horror) => PayloadRules.Entries(horror, PayloadRules.HorrorSpellsKey)
 			.FirstOrDefault(spell => spell.Card.TargetingType != TargetingType.None);
 
 		private static void CastHorrorSpells(Game g, Controller c, IEntity source, IPlayable target, TaskStack stack)
 		{
-			foreach (var learned in PayloadRules.Entries(source, HorrorSpellsKey))
+			foreach (var learned in PayloadRules.Entries(source, PayloadRules.HorrorSpellsKey))
 			{
 				if (g.State == State.COMPLETE) break;
 				var spell = (Spell)Entity.FromCard(c, learned.Card, new EntityData

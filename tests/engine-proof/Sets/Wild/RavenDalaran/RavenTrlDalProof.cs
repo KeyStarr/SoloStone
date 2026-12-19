@@ -483,6 +483,19 @@ public static class RavenTrlDalProof
             var horror = p.HandZone.Single();
             var target = (Minion)restored.IdEntityDic[enemy.Id];
             Check(horror.IsValidPlayTarget(target), "Horror exposes the learned target");
+            var learned = PayloadRules.Entries(horror);
+            Check(learned.Select(e => e.Card.Id).SequenceEqual(new[] { first, second })
+                && horror[GameTag.TAG_SCRIPT_DATA_NUM_1] == learned[0].Id
+                && horror[GameTag.TAG_SCRIPT_DATA_NUM_2] == learned[1].Id
+                && horror[GameTag.TAG_SCRIPT_DATA_ENT_1] == learned[0].Id,
+                "Horror names both spells and its targeted spell across a mid-Discover snapshot");
+            var copy = Generic.Copy(p, horror, horror, Zone.HAND);
+            var copied = PayloadRules.Entries(copy);
+            Check(copied.Length == 2 && !copied.Intersect(learned).Any()
+                && copy[GameTag.TAG_SCRIPT_DATA_NUM_1] == copied[0].Id
+                && copy[GameTag.TAG_SCRIPT_DATA_NUM_2] == copied[1].Id
+                && copy[GameTag.TAG_SCRIPT_DATA_ENT_1] == copied[0].Id,
+                "a copied Horror references its own spell entities");
             PlayEntity(restored, p, horror, target);
             var casts = restored.HistoryFacts.Query.Casts().Where(cast => cast.Outcome == HistoryCastOutcome.Completed)
                 .Select(cast => restored.IdEntityDic[cast.EntityId].Card.Id).ToArray();
