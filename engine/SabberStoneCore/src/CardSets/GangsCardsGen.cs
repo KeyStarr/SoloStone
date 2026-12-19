@@ -2004,7 +2004,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNoDupeInDeck),
-					new FlagTask(true, KazakusChoice))
+					new FlagTask(true, new PotionGenerating()))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
@@ -3852,9 +3852,9 @@ namespace SabberStoneCore.CardSets
 		}
 
 		private static readonly Power KazakusPotionPower = new Power { PowerTask = new CustomTask(CastKazakusPotion) };
-		private static readonly ISimpleTask KazakusChoice = new CustomTask(ChooseKazakusPotion);
+		private static readonly ISimpleTask KazakusChoice = new PotionGenerating();
 
-		private static void ChooseKazakusPotion(Game game, Controller owner, IEntity source, IPlayable target, TaskStack stack)
+		internal static void ChooseKazakusPotion(Game game, Controller owner, IEntity source, IPlayable target, TaskStack stack)
 		{
 			if (target == null)
 			{
