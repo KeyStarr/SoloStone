@@ -356,6 +356,13 @@ internal static class NativeCashInRank
     // looks tags up itself (its localization stays the client's), the resolved word otherwise.
     private static string CloseText(Component label) =>
         TextLookup != null && TextLookup.GetValue(label, null) is bool lookup && lookup ? CloseTag : CloseLabel();
+    // The word a label shows: its text, resolved by the client's string table where the label looks tags up itself. A
+    // label that is given this draws the same word without looking anything up.
+    private static string ShownText(Component label)
+    {
+        string text = ProfileFormKit.TextOf(label);
+        return text != null && TextLookup != null && TextLookup.GetValue(label, null) is bool lookup && lookup ? NativeStrings.Get(text, text) : text;
+    }
 
     // OK only closes the list, so it reads Close from here on. The text it showed first is kept, and goes back when the
     // row goes (RestoreOk), unless the client has bound the label to something else since.
@@ -476,8 +483,10 @@ internal static class NativeCashInRank
 
     // The plank's place in OK's row needs two numbers, both measured on the clone where the kit last fitted it (a
     // template-sized clone under the popup is 2 px wide, far too small to measure): the uniform scale at which its letters
-    // are OK's size — the same word drawn on both labels, so the drawn heights compare directly — and the plate width that
-    // shows the label unshrunk at the plank's own size. Leaves the plank showing `text` at that width and returns the
+    // are OK's size — the word OK shows, drawn on the plank's label too, so the drawn heights compare directly — and the
+    // plate width that shows the label unshrunk at the plank's own size. OK's word is given to the plank resolved, never as
+    // the tag OK's label looks up itself: the plank's label draws a tag literally, shrunk to fit, and would measure half
+    // OK's letter height (live: a plank 1.95 times OK's size). Leaves the plank showing `text` at that width and returns the
     // scale as a multiple of the plank's base scale. Throws when the plank is not a 3-slice plate or its label cannot be
     // shown at full size.
     private static float RowScale(Component okLabel, UIBButton plank, string text)
@@ -487,7 +496,7 @@ internal static class NativeCashInRank
         float fitted = NativeButtonKit.PhonePlankScale(plank);
         if (label == null || view == null || fitted <= 0) throw new InvalidOperationException(ChestObject + " is not placed to be measured");
         var pass = NativeUiTree.PhoneRenderPassOf(plank.gameObject);
-        if (!NativeButtonKit.FitOrThrow(plank, ProfileFormKit.TextOf(okLabel)).Sliced)
+        if (!NativeButtonKit.FitOrThrow(plank, ShownText(okLabel)).Sliced)
             throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
         float okHeight = Drawn(okLabel, view, pass).height, ownHeight = Drawn(label, view, pass).height;
         if (okHeight <= 0 || ownHeight <= 0) throw new InvalidOperationException(ChestObject + " letters are not drawn");

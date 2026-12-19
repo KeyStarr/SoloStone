@@ -523,6 +523,11 @@ internal static class PluginSourcePins
         if (!cashIn.Contains("return fitted * okHeight / ownHeight;", StringComparison.Ordinal)
             || !cashIn.Contains("NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, probe))", StringComparison.Ordinal))
             failures.Add("cash-in chest plank must take its scale from OK's drawn letters and its width from the measured label");
+        // The word measured on the plank is OK's word as OK shows it (its tag resolved by the client's string table), never
+        // the tag itself: the plank's label draws a tag literally and shrunk to fit, and measured half OK's letter height live.
+        if (!cashIn.Contains("NativeButtonKit.FitOrThrow(plank, ShownText(okLabel)).Sliced", StringComparison.Ordinal)
+            || cashIn.Contains("FitOrThrow(plank, ProfileFormKit.TextOf(okLabel))", StringComparison.Ordinal))
+            failures.Add("the chest plank must be measured with OK's shown word, not the tag OK's label looks up itself");
         // The chest click hides through the native HIDE transition (with a timeout fallback), waits for the list to
         // settle, and only then confirms; the confirm commits only from a menu scene.
         int triggerAt = cashIn.IndexOf("widget.TriggerEvent(\"HIDE\");", StringComparison.Ordinal);
