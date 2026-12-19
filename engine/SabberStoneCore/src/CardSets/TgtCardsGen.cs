@@ -1646,7 +1646,12 @@ namespace SabberStoneCore.CardSets
 			cards.Add("AT_051", new CardDef(new Power
 			{
 				PowerTask = new DamageTask(4, 1, EntityType.ALLMINIONS, true)
-			}));
+			}) { Configure = card => {
+                card.Text = "Deal $4-$5 damage to all minions. <b>Overload:</b> (2)";
+                card.RefTags.Clear();
+                card.Tags[(GameTag)215] = 1;
+                card.Overload = 2;
+            } });
 
 			// ----------------------------------------- SPELL - SHAMAN
 			// [AT_053] Ancestral Knowledge - COST:2
