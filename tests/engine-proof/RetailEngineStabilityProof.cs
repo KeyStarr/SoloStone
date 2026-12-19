@@ -47,6 +47,7 @@ internal static class RetailEngineStabilityProof
         WeaponAuraSurvivesOneTurnBuffExpiry();
         ReprintChooseOneParentsResolveOnBaseId();
         LocationSurvivesAoeDamageList();
+        MixedWaveKeepsArtificerMultiplier();
         SilenceEndsSpentWindfury();
         CombatAbortsWhenHeroDiesAndKeepsMainEnd();
         Console.WriteLine("PASS retail engine stability: effects, ATK auras and one-turn expiry, choose-one reprints, AoE locations, silence windfury/sickness, combat abort");
@@ -203,6 +204,25 @@ internal static class RetailEngineStabilityProof
         int pureNextRoll = pure.Random.Next();
         Core2026Proof.Check(mixedMinion.Damage == pureMinion.Damage, "a skipped location consumes no damage roll");
         Core2026Proof.Check(mixedNextRoll == pureNextRoll, "a skipped location leaves the RNG state exactly where the pure run's is");
+    }
+
+    private static void MixedWaveKeepsArtificerMultiplier()
+    {
+        var g = Fixture();
+        var p = g.Player1;
+        var location = (BoardObject)Entity.FromCard(p, Cards.FromId("CORE_REV_990"));
+        p.BoardZone.Add(location);
+        int durability = location.Durability;
+        var artificer = Core2026Proof.Summon(p, "BT_733");
+        var yeti = Core2026Proof.Summon(p, "CS2_182");
+        var spell = (Spell)Entity.FromCard(p, Cards.FromId("CS2_025"));
+
+        new DamageTask(2, EntityType.STACK).Process(g, p, spell, null,
+            new TaskStack { Playables = new IPlayable[] { location, artificer, yeti } });
+
+        Core2026Proof.Check(location.Durability == durability, "the wave skips the Location");
+        Core2026Proof.Check(artificer.IsDead, "the first hit kills the Artificer");
+        Core2026Proof.Check(yeti.Damage == 4, "later hits in the same wave retain the Artificer multiplier");
     }
 
     private static void SilenceEndsSpentWindfury()

@@ -57,6 +57,7 @@
     <Compile Include="../../plugin/LocalShop.cs" Link="LocalShop.cs" />
     <Compile Include="../../plugin/LadderRules.cs" Link="LadderRules.cs" />
     <Compile Include="../../plugin/LocalProfileLadder.cs" Link="LocalProfileLadder.cs" />
+    <Compile Include="../../plugin/LocalProfileSeason.cs" Link="LocalProfileSeason.cs" />
     <Compile Include="../../plugin/LocalLadderMilestones.cs" Link="LocalLadderMilestones.cs" />
     <Compile Include="../../plugin/LocalProfileMilestones.cs" Link="LocalProfileMilestones.cs" />
     <Compile Include="../../plugin/FairPackRules.cs" Link="FairPackRules.cs" />
@@ -85,5 +86,9 @@
   <Target Name="ExtractArenaTransport" BeforeTargets="CoreCompile">
     <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/../native-bindings-logic/extract_arena.py&quot; &quot;$(IntermediateOutputPath)Arena.g.cs&quot;" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Arena.g.cs" /></ItemGroup>
+  </Target>
+  <Target Name="ExtractRewardUI" BeforeTargets="CoreCompile">
+    <Exec Command="&quot;$(SoloStonePython)&quot; -X utf8 &quot;$(MSBuildProjectDirectory)/extract_reward_ui.py&quot; &quot;$(IntermediateOutputPath)NativeRewardUI.g.cs&quot;" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)NativeRewardUI.g.cs" /></ItemGroup>
   </Target>
 </Project>

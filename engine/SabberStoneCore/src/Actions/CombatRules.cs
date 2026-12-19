@@ -18,14 +18,15 @@ namespace SabberStoneCore.Actions
         internal const GameTag DeathPasses = (GameTag)31368;
         internal const GameTag PreparationDepth = (GameTag)31369;
         public const GameTag HalveHeroDamage = (GameTag)31370;
+        internal const GameTag PreventHeroDamage = (GameTag)31371;
         // The step an attack block was accepted in, and how many attack blocks are nested on it. AttackPhase
         // forces MAIN_COMBAT, so the rewind guard needs the entry step captured before that.
-        internal const GameTag AttackEntryStep = (GameTag)31371;
-        internal const GameTag AttackEntryDepth = (GameTag)31372;
+        internal const GameTag AttackEntryStep = (GameTag)31373;
+        internal const GameTag AttackEntryDepth = (GameTag)31374;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31372;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= 31374;
 
         private static bool Active(Minion minion) => !minion.IsSilenced && !minion.Untouchable;
         public static bool IgnoresTaunt(ICharacter source) => IgnoresTaunt(source.Controller);
@@ -65,6 +66,13 @@ namespace SabberStoneCore.Actions
             }
             return (int)Math.Min(int.MaxValue, Math.Min(int.MaxValue, Math.Max(0L, damage + addition)) * multiplier);
         }
+
+        // Blur prevents the whole hit, including Armor, without granting Immune.
+        internal static bool PreventsHeroDamage(Hero hero) =>
+            hero?.AppliedEnchantments?.Any(e => e.Card[PreventHeroDamage] != 0) == true;
+
+        // The prevention rides on the enchantment actor itself (no Enchant effects), so headless games must keep it.
+        internal static bool RetainActor(Card card) => card[PreventHeroDamage] != 0;
 
         // Bolf redirects the remaining hit in PREDAMAGE. Leave its amount intact, regardless of the minions' play order.
         // Otherwise Animated Armor caps the whole hit, including the portion absorbed by Armor.
