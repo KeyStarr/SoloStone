@@ -585,6 +585,9 @@ public static class EarlyWildNaxxBrmLoeProof
         var opp = g.Player2;
         Play(g, p, "LOE_118");
         Check(p.Hero.Weapon != null && p.Hero.Weapon.Card.Id == "LOE_118", "LOE_118 equips");
+        Check(CombatRules.IsInternalTag(CombatRules.DoubleHeroDamage)
+            && Cards.FromId("BT_733")[CombatRules.DoubleHeroDamage] == 0,
+            "Cursed Blade uses a private tag distinct from Mo'arg Artificer");
         End(g);
         opp.BaseMana = 10;
 
