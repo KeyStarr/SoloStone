@@ -545,10 +545,13 @@ internal static class NativeCashInRank
         }
     }
 
-#if !SOLOSTONE_RELEASE
-    // The mesh strips of a plank that failed its fit (every mesh filter, shown or not), for the first live look at a refusal.
+    // The mesh strips of a plank that failed its fit (every mesh filter, shown or not), for the first live look at a
+    // refusal. Test builds only: a release build reports the bare message.
     private static string Strips(UIBButton first, UIBButton second)
     {
+#if SOLOSTONE_RELEASE
+        return "";
+#else
         var report = new System.Text.StringBuilder();
         foreach (UIBButton button in new[] { first, second })
         {
@@ -566,8 +569,8 @@ internal static class NativeCashInRank
             report.Append(" view=").Append(view != null ? view.transform.right.ToString() : "none").Append(']');
         }
         return report.ToString();
-    }
 #endif
+    }
 
     private static void Click()
     {
@@ -636,8 +639,8 @@ internal static class NativeCashInRank
     // Test control (state.cashInChest): whether the plank is shown, the format it would cash in, and the row as laid out —
     // the popup's frame, OK's plate, hit rect and spot (where it sits when the row has not moved it), the plank's plate
     // and letters, the gap between the plates, how far the pair's centre is off OK's spot, and how the plank's letters
-    // compare with OK's — so hslive can prove the row from the numbers. `dump` adds the popup widget's tree.
-    internal static JsonNode ChestState(bool dump = false)
+    // compare with OK's — so hslive can prove the row from the numbers.
+    internal static JsonNode ChestState()
     {
         var node = new JsonNode { { "id", ChestId }, { "visible", ChestButton != null } };
         try
@@ -680,7 +683,6 @@ internal static class NativeCashInRank
                     node["overlapsOk"] = Overlaps(mine, okArt);
                 }
             }
-            if (dump) node["tree"] = PopupTree(widget.gameObject);
         }
         catch (Exception error) { node["error"] = error.Message; }
         return node;
@@ -688,26 +690,6 @@ internal static class NativeCashInRank
 
     private static JsonList Rect4(Rect rect) => TestControlProtocol.List(new object[] { rect.x, rect.y, rect.width, rect.height });
 
-    // Every node of the popup widget to four levels: path, active, component types, the text of an UberText, its collider.
-    private static JsonList PopupTree(GameObject popup)
-    {
-        var list = new JsonList();
-        void Walk(Transform node, int depth)
-        {
-            var kinds = new List<string>();
-            foreach (Component component in node.GetComponents<Component>()) if (component != null) kinds.Add(component.GetType().Name);
-            var one = new JsonNode { { "path", NativeButtonKit.PathOf(popup.transform, node) }, { "active", node.gameObject.activeSelf },
-                { "layer", node.gameObject.layer }, { "components", string.Join(",", kinds) } };
-            Component text = ProfileFormKit.TextType != null ? node.GetComponent(ProfileFormKit.TextType) : null;
-            if (text != null) one["text"] = ProfileFormKit.TextOf(text);
-            if (node.TryGetComponent(out Collider collider)) one["collider"] = collider.GetType().Name + " enabled=" + collider.enabled;
-            list.Add(one);
-            if (depth >= 9) return;
-            for (int i = 0; i < node.childCount; i++) Walk(node.GetChild(i), depth + 1);
-        }
-        Walk(popup.transform, 0);
-        return list;
-    }
 #endif
 }
 

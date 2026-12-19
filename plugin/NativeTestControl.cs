@@ -520,7 +520,7 @@ internal sealed partial class NativeTestControl
                         bool dump = request.Has("dump") && request.Integer("dump") == 1;
                         var audit = NativeButtonKit.State(dump);
                         // The chest popup's row rides along (its OK is a widget Clickable, which the audit cannot list).
-                        audit["chestPopup"] = NativeCashInRank.ChestState(dump);
+                        audit["chestPopup"] = NativeCashInRank.ChestState();
                         connection.Reply(Reply(request, "settled", audit));
                         return;
                     }

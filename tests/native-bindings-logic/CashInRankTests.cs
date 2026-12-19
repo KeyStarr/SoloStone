@@ -67,55 +67,53 @@ internal static class CashInRankTests
         profile.classicPreferred = true;
         Check(NativeCashInRank.ActiveFormat(profile) == LocalProfile.ClassicFormat, "Classic preference wins over Wild");
 
-        // Chest plank layout: below the list first, then above, then the sides, clamped to the safe area, and
-        // suppressed — never overlapping the list — when nothing fits.
-        var list = new UnityEngine.Rect(100, 300, 400, 300);   // x 100..500, y 300..600
-        var plank = new UnityEngine.Vector2(200, 40);
-        var screen = new UnityEngine.Vector2(1000, 800);
-        Check(NativeCashInRank.TryPlaceChestPlank(list, plank, screen, out var below),
-            "a roomy viewport places the plank");
-        Check(below.y < list.yMin && MathF.Abs(below.x - list.center.x) < 0.01f,
-            "the plank sits centred below the list");
-        Check(!NativeCashInRank.Overlaps(UnityEngine.Rect.MinMaxRect(below.x - 100, below.y - 20, below.x + 100, below.y + 20), list),
-            "the placed plank does not overlap the list");
-        var tightBottom = new UnityEngine.Rect(100, 40, 400, 684);   // list reaches near the screen bottom
-        Check(NativeCashInRank.TryPlaceChestPlank(tightBottom, plank, screen, out var above)
-            && above.y > tightBottom.yMax, "a tight bottom falls back to above the list");
-        var tallList = new UnityEngine.Rect(100, 30, 400, 740);   // touches both the top and bottom safe edges
-        Check(NativeCashInRank.TryPlaceChestPlank(tallList, plank, screen, out var side)
-            && (side.x > tallList.xMax || side.x < tallList.xMin), "a floor-to-ceiling list falls back to a side");
-        var wallToWall = new UnityEngine.Rect(0, 0, 1000, 800);
-        Check(!NativeCashInRank.TryPlaceChestPlank(wallToWall, plank, screen, out _),
-            "a cramped viewport suppresses the plank instead of overlapping the list");
-        var narrowScreen = new UnityEngine.Vector2(200, 800);
-        Check(!NativeCashInRank.TryPlaceChestPlank(list, plank, narrowScreen, out _),
-            "a screen narrower than the plank + safe area suppresses the plank");
+        // The row in the popup: the plank on OK's left with a fifth of OK's height between the plates, the pair centred on
+        // the spot OK has to itself, both plates centred on OK's line. OK's spot is x 600 here.
+        var ok = new UnityEngine.Rect(500, 100, 200, 80);     // x 500..700, y 100..180
+        var plank = new UnityEngine.Vector2(400, 80);
+        NativeCashInRank.ChestRow(ok, plank, out var cash, out var okMoved);
+        Check(MathF.Abs(okMoved.yMin - ok.yMin) < 0.01f && MathF.Abs(okMoved.yMax - ok.yMax) < 0.01f, "OK keeps its line");
+        Check(MathF.Abs(cash.center.y - ok.center.y) < 0.01f, "the plank is centred on OK's line");
+        Check(MathF.Abs(okMoved.xMin - cash.xMax - 16f) < 0.01f, "a fifth of OK's height (16) separates the plates");
+        Check(MathF.Abs((cash.xMin + okMoved.xMax) / 2f - 600f) < 0.01f, "the pair is centred on OK's spot");
+        Check(MathF.Abs(cash.xMin - 292f) < 0.01f && MathF.Abs(okMoved.xMin - 708f) < 0.01f, "OK moves right by half the plank and gap");
+        Check(!NativeCashInRank.Overlaps(cash, okMoved), "the plates do not touch");
 
-        // The plank's slot: the picker planks' width at 720p, growing with the screen height; a screen narrower than 4:3
-        // scales it down by width instead, so the slot (and the plank the kit fits into it) always fits the safe area.
-        var slot720 = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(1280, 720));
-        Check(MathF.Abs(slot720.x - 239f) < 0.01f && MathF.Abs(slot720.y - 50f) < 0.01f, "the chest plank slot is 239x50 at 720p");
-        var slot1440 = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(2560, 1440));
-        Check(MathF.Abs(slot1440.x - 478f) < 0.01f && MathF.Abs(slot1440.y - 100f) < 0.01f, "the slot grows with the screen height");
-        var slotTall = NativeCashInRank.ChestPlankSlot(new UnityEngine.Vector2(720, 1600));
-        Check(MathF.Abs(slotTall.x - 239f * 720f / 1280f) < 0.01f && slotTall.x <= 720f - 48f,
-            "a screen narrower than 4:3 scales the slot by its width so it still clears the safe area");
+        // The row shows only whole: both plates inside the popup's frame with the same fifth to spare, and neither over
+        // another control of the popup.
+        var frame = new UnityEngine.Rect(100, 50, 1000, 500);
+        var none = new UnityEngine.Rect[0];
+        Check(NativeCashInRank.ChestRowFits(cash, okMoved, frame, none), "a roomy frame shows the row");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(300, 50, 800, 500), none), "a plank past the frame's left edge is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(100, 50, 790, 500), none), "OK past the frame's right edge is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new[] { new UnityEngine.Rect(300, 100, 100, 80) }), "a plank over another control is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, frame, new[] { new UnityEngine.Rect(720, 100, 100, 80) }), "a moved OK over another control is refused");
+        Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(0, 0, 0, 0), none), "no measured frame refuses the row");
 
-        // The live desktop popup (2560x1440, measured 2026-12-19): the frame with its title and OK button spans x 405..2155
-        // and y 147..1293, while its scrolling reward rows run from y -3739 up to 1688. Measured as seen, the slot goes below
-        // the popup; measured with the rows, nothing fits (which is what shipped before the fix).
-        var liveScreen = new UnityEngine.Vector2(2560, 1440);
-        var seen = UnityEngine.Rect.MinMaxRect(405f, 147f, 2155f, 1293f);
-        var liveSlot = NativeCashInRank.ChestPlankSlot(liveScreen);
-        Check(NativeCashInRank.TryPlaceChestPlank(seen, liveSlot, liveScreen, out var liveBelow) && liveBelow.y < seen.yMin
-            && liveBelow.y - liveSlot.y / 2 >= 24f - 0.01f, "the live desktop popup leaves a slot below it for the plank");
-        var withRows = UnityEngine.Rect.MinMaxRect(405f, -3739f, 2155f, 1688f);
-        Check(!NativeCashInRank.TryPlaceChestPlank(withRows, liveSlot, liveScreen, out _),
-            "a popup measured with its masked scroll rows leaves no slot: the rows must not be measured");
+        // The plate width for the label: the kit's label box grows linearly with the width scale, so one wide probe gives
+        // the scale that holds the label with 3% to spare — never below the native width, never above the probe.
+        Check(MathF.Abs(NativeCashInRank.ChestWidthScale(250f, 700f, 300f, 3f) - 1.262f) < 0.001f, "a label wider than the native box widens the plate");
+        Check(NativeCashInRank.ChestWidthScale(250f, 700f, 100f, 3f) == 1f, "a label that fits the native plate keeps the native width");
+        Check(NativeCashInRank.ChestWidthScale(250f, 700f, 900f, 3f) == 3f, "a label wider than the probe is capped at the probe");
+
+
+        // The live desktop row (2560x1440, measured 2026-12-19 on the Ranked Rewards popup): the frame spans x 370..2156
+        // and y 139..1295, OK's plate is 358 x 115 at the bottom centre (its spot is x 1266.6), and the plank is 585 x 116
+        // at OK's letter size. The pair lands inside the frame with a fifth of OK's height (23) between the plates.
+        var liveOk = UnityEngine.Rect.MinMaxRect(1087.5f, 139.4f, 1445.7f, 254.8f);
+        var livePlank = new UnityEngine.Vector2(584.6f, 115.6f);
+        NativeCashInRank.ChestRow(liveOk, livePlank, out var liveCash, out var liveOkMoved);
+        Check(MathF.Abs((liveCash.xMin + liveOkMoved.xMax) / 2f - 1266.6f) < 0.15f, "the live pair is centred on OK's spot");
+        Check(MathF.Abs(liveOkMoved.xMin - liveCash.xMax - 23.08f) < 0.01f, "the live plates keep a fifth of OK's height apart");
+        Check(MathF.Abs(liveCash.yMin - liveOk.yMin) < 0.15f && MathF.Abs(liveCash.yMax - liveOk.yMax) < 0.15f, "the live plates share OK's top and bottom");
+        Check(NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(370.5f, 139.4f, 2155.6f, 1294.9f), none),
+            "the live desktop popup has room for the row");
+        Check(!NativeCashInRank.ChestRowFits(liveCash, liveOkMoved, UnityEngine.Rect.MinMaxRect(1000f, 139.4f, 2155.6f, 1294.9f), none),
+            "a popup too narrow for the pair refuses the row");
 
         // The frame watch: two frames count as the same only within half a pixel on every edge. The live intro moved the
         // popup's bottom edge from y 353 down to 139 and raised its title from 1238 to 1295 after the show coroutine, so
-        // a plank placed against either half-arrived frame has to be placed again.
+        // a row laid out against either half-arrived frame has to be laid out again.
         var settled = UnityEngine.Rect.MinMaxRect(370f, 139f, 2156f, 1295f);
         Check(NativeCashInRank.SameFrame(settled, UnityEngine.Rect.MinMaxRect(370.4f, 139.4f, 2156.4f, 1295.4f)),
             "frames within half a pixel on every edge are the same");

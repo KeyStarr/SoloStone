@@ -430,8 +430,9 @@ internal static class PluginSourcePins
         if (!settle.Contains("profile.ResolveBonusFight(", StringComparison.Ordinal))
             failures.Add("Monster Hunt: TrySettleFight must settle bonus challenges via ResolveBonusFight");
     }
-    // Cash in & Reset (#615): the chest popup plank is a kit-fitted clone inside the Ranked Rewards List popup, hooked
-    // fail-closed onto RankedPlayDisplay, and the bindings manifest must cover every member the hooks touch.
+    // Cash in & Reset (#615): the chest popup's row is a kit-fitted clone beside the popup's own OK (renamed Close, moved
+    // while the plank is shown, and put back), hooked fail-closed onto RankedPlayDisplay, and the bindings manifest must
+    // cover every member the hooks touch.
     private static void CashInChestPins(string root, List<string> failures)
     {
         string cashIn = File.ReadAllText(Path.Combine(root, "plugin/NativeCashInRank.cs"));
@@ -454,31 +455,50 @@ internal static class PluginSourcePins
                 "nameof(BeforeRewardListHidden)),", "nameof(AfterRewardListHidden)))", "nameof(BeforeRewardListDestroyed)))",
                 "WrapShowRewardList(__instance, __result)", "IsShowingRewardsList(display)", "IsShowingRewardsList(__instance)",
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
-                "MountInRenderPass(clone.gameObject, widget)", "ChestPlankSlot(screen)",
-                "PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, NativeUiTree.PhoneRenderPassOf(widget.gameObject))",
-                "scroll.m_ScrollBounds", "scrolling.Any(root => renderer.transform.IsChildOf(root))",
-                "display.StartCoroutine(WatchRewardList(display))", "SameFrame(now, placedList)",
-                "TryPlaceChestPlank(list, slot", "PlacePhonePlank(chestButton, camera, popup" })
+                "MountInRenderPass(clone.gameObject, widget)",
+                "display.StartCoroutine(WatchRewardList(display, ++watch))", "SameFrame(now, placedOk)",
+                "ChestRow(okAlone, new Vector2(art.width, art.height)", "ChestWidthScale(box, probeBox, glyphs, ProbeScale)",
+                "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.m_ScrollBounds",
+                "scrolling.Any(root => renderer.transform.IsChildOf(root))",
+                "RenameOk(okLabel)", "NativeStrings.Get(\"GLOBAL_BUTTON_CLOSE\", \"Close\")", "\"GLOBAL_BUTTON_OK\"", "ReadsOk(",
+                "popup.GetComponentInParent<PopupRoot>() == null" })
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
-        // The placement helper is pure and pinned by tests; Place must suppress (destroy) when no slot fits, and a plank
-        // the kit cannot fit into that slot (it is scaled to the slot, never to a guessed size) is not shown either.
-        int placeAt = cashIn.IndexOf("if (!TryPlaceChestPlank(list, slot", StringComparison.Ordinal);
-        int suppressAt = cashIn.IndexOf("DestroyChest(); return false; }", placeAt, StringComparison.Ordinal);
-        if (placeAt < 0 || suppressAt < 0 || placeAt > suppressAt)
-            failures.Add("cash-in chest must suppress the plank when no non-overlapping on-screen slot fits");
-        int fitSlotAt = cashIn.IndexOf("if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup", StringComparison.Ordinal);
-        int fitSlotEndAt = cashIn.IndexOf("DestroyChest(); return false; }", fitSlotAt, StringComparison.Ordinal);
-        if (fitSlotAt < 0 || fitSlotEndAt < 0)
-            failures.Add("cash-in chest must fit the plank to its slot through NativeButtonKit.PlacePhonePlank and suppress it when the fit fails");
+        // The layout helpers are pure and pinned by tests; Place must suppress (remove the plank, put OK back) when the row
+        // does not fit inside the popup, and a plank the kit cannot place is not shown either.
+        int rowAt = cashIn.IndexOf("if (!ChestRowFits(cash, okMoved, frame, others))", StringComparison.Ordinal);
+        int rowEndAt = rowAt < 0 ? -1 : cashIn.IndexOf("DestroyChest(); return false; }", rowAt, StringComparison.Ordinal);
+        if (rowAt < 0 || rowEndAt < 0) failures.Add("cash-in chest must suppress the plank when the row does not fit the popup");
+        int placeAt = cashIn.IndexOf("if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform", StringComparison.Ordinal);
+        int placeEndAt = placeAt < 0 ? -1 : cashIn.IndexOf("DestroyChest(); return false; }", placeAt, StringComparison.Ordinal);
+        if (placeAt < 0 || placeEndAt < 0)
+            failures.Add("cash-in chest must place the plank through NativeButtonKit.PlacePhonePlank and suppress it when the kit refuses");
         // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
         // checked (fail closed) before the click listener is wired; the root is never x-scaled.
         int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);
-        int slicedAt = cashIn.IndexOf("chest plank is not 3-sliced", StringComparison.Ordinal);
+        int slicedAt = cashIn.IndexOf("chest plank is not 3-sliced", fitAt, StringComparison.Ordinal);
         int listenAt = cashIn.IndexOf("AddEventListener(UIEventType.RELEASE", fitAt, StringComparison.Ordinal);
         if (fitAt < 0 || slicedAt < 0 || listenAt < 0 || fitAt > slicedAt || slicedAt > listenAt)
             failures.Add("cash-in chest plank must FitOrThrow, check fit.Sliced, and only then wire its click listener");
         if (System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"chestButton\.transform\.localScale\s*="))
             failures.Add("cash-in chest plank must never scale its root (the caps would stretch)");
+        // The popup's own OK is only renamed and moved: never re-parented, scaled or destroyed; it goes back where the
+        // client left it whenever the plank goes away, and before the popup starts closing.
+        int destroyAt = cashIn.IndexOf("private static void DestroyChest()", StringComparison.Ordinal);
+        int restoreAt = destroyAt < 0 ? -1 : cashIn.IndexOf("RestoreOk();", destroyAt, StringComparison.Ordinal);
+        int forgotAt = destroyAt < 0 ? -1 : cashIn.IndexOf("chestButton = null; chestDisplay = null;", destroyAt, StringComparison.Ordinal);
+        if (destroyAt < 0 || restoreAt < 0 || forgotAt < 0 || restoreAt > forgotAt)
+            failures.Add("DestroyChest must put OK back before it forgets the plank");
+        if (!cashIn.Contains("try { okButton.transform.localPosition = okHome; } catch { }", StringComparison.Ordinal)
+            || !cashIn.Contains("RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false);", StringComparison.Ordinal))
+            failures.Add("cash-in chest must put OK back where the client left it, and before the popup starts closing");
+        if (System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"ok(Button)?\.transform\.(localScale\s*=|SetParent|parent\s*=[^=])")
+            || System.Text.RegularExpressions.Regex.IsMatch(cashIn, @"Destroy\((ok|okButton)\b"))
+            failures.Add("cash-in chest must never scale, re-parent or destroy the popup's OK");
+        // The plank's size is OK's letter size, measured on both labels, and its plate is measured to the label: never a
+        // guessed scale or width.
+        if (!cashIn.Contains("return fitted * okHeight / ownHeight;", StringComparison.Ordinal)
+            || !cashIn.Contains("NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, ProbeScale))", StringComparison.Ordinal))
+            failures.Add("cash-in chest plank must take its scale from OK's drawn letters and its width from the measured label");
         // The chest click hides through the native HIDE transition (with a timeout fallback), waits for the list to
         // settle, and only then confirms; the confirm commits only from a menu scene.
         int triggerAt = cashIn.IndexOf("widget.TriggerEvent(\"HIDE\");", StringComparison.Ordinal);
