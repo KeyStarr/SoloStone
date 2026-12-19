@@ -1,0 +1,7371 @@
+{
+ "about": "Buckets 2.2 package: 165 profiles resolved against the installed cards and Hero Powers (SoloStone 0.4.0, Duels 0.33). status: verified = headless-verified and enabled; disabled = see reasons. Named cards that do not exist, are ambiguous or are only a role are never replaced.",
+ "schema_version": "2.2.0-duels-1",
+ "profiles": [
+  {
+   "id": "B22-001",
+   "source": "EXD26-001",
+   "name": "Plague Miner Attrition",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_850",
+    "TTN_736",
+    "TTN_454"
+   ],
+   "optional": [
+    "WW_322",
+    "TLC_436"
+   ],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [
+    {
+     "id": "min:plague",
+     "min": 3
+    },
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "plague",
+    "excavate"
+   ],
+   "pivots": [],
+   "win": "Chip with recurring Plagues while Excavate supplies tempo; attrition beats greedy decks",
+   "plan": "Do not overvalue immediate plague draws; spend excavation resources to regain board",
+   "gate": "legal DK runes; >=3 plague sources; >=3 actual excavators; never count Azerite Rat as collectible",
+   "reasons": [],
+   "notes": [
+    "Hero Power Scourging not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: UU"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2; 24 decks (23 different, optional cards 1.9); 5 runs, 90/102 reward cards serve the plan; 2 AI matches (0 finished, won 0, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Helya",
+     "Staff of the Primus",
+     "Down with the Ship"
+    ],
+    "optional": [
+     "Skeleton Crew",
+     "Reanimated Pterrordax"
+    ]
+   }
+  },
+  {
+   "id": "B22-002",
+   "source": "EXD26-002",
+   "name": "Egg Corpse Resurrector",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_225",
+    "TTN_737",
+    "TTN_459"
+   ],
+   "optional": [
+    "TLC_436",
+    "EDR_813",
+    "EDR_817"
+   ],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2",
+    "PVPDR_RLK_Sai_HP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:corpse_source",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "resurrection",
+    "undead"
+   ],
+   "pivots": [
+    "B22-005",
+    "B22-062"
+   ],
+   "win": "Build an expendable board, use corpses, then recur premium threats",
+   "plan": "Prefer profitable trades; reserve corpses for a real payoff; track dead-pool pollution",
+   "gate": "DK rune legality; >=4 corpse producers; <=2 low-value resurrection targets",
+   "reasons": [],
+   "notes": [
+    "Hero Power Hematology not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: U"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2 PVPDR_RLK_Sai_HP1; 24 decks (24 different, optional cards 2.3); 5 runs, 93/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Blightfang",
+     "The Primus",
+     "Chained Guardian"
+    ],
+    "optional": [
+     "Reanimated Pterrordax",
+     "Morbid Swarm",
+     "Sanguine Infestation"
+    ]
+   }
+  },
+  {
+   "id": "B22-003",
+   "source": "EXD26-003",
+   "name": "Blood G'huun Exhaust",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CORE_RLK_706",
+    "TTN_737",
+    "RLK_035"
+   ],
+   "optional": [
+    "BE_287",
+    "TIME_618",
+    "CORE_ETC_523"
+   ],
+   "powers": [],
+   "constraints": [],
+   "mechanics": [
+    "corpse_spend"
+   ],
+   "pivots": [],
+   "win": "Play defensively and win through resource advantage, attrition, and delayed finishing",
+   "plan": "Prioritize health and board clearing over face damage; deploy late-game threat only when safe",
+   "gate": "triple Blood legality where required; no incompatible runes; verify G'huun effect",
+   "reasons": [
+    "MISSING_HERO_POWER: none of its Hero Powers is available"
+   ],
+   "notes": [
+    "Hero Power Blood Parasite not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "Hero Power Hematology not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: BBB"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Alexandros Mograine",
+     "The Primus",
+     "Corpse Explosion"
+    ],
+    "optional": [
+     "G'huun",
+     "Husk, Eternal Reaper",
+     "Death Metal Knight"
+    ]
+   }
+  },
+  {
+   "id": "B22-004",
+   "source": "EXD26-004",
+   "name": "Frost Spell Sequence",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "NX2_035",
+    "NX2_037"
+   ],
+   "optional": [
+    "TLC_436"
+   ],
+   "powers": [
+    "PVPDR_RLK_Sai_HP1",
+    "PVPDR_RLK_Sai_HP3"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Use repeated Frost casts to activate Siren and sustain a freeze-driven tempo plan",
+   "plan": "Track spells cast while Siren in hand; don't overplay freezes into an empty board",
+   "gate": "never import Frostwyrm's Fury from excluded Path of Arthas; actual Frost spell IDs required",
+   "reasons": [
+    "MISSING_CARD: Lady Deathwhisper: only a non-collectible definition (ICCA10_009)"
+   ],
+   "notes": [
+    "runes of the mandatory cards: F"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Rimescale Siren",
+     "Lady Deathwhisper",
+     "Frost Queen Sindragosa"
+    ],
+    "optional": [
+     "Reanimated Pterrordax",
+     "legal 2025-26 Frost spells"
+    ]
+   }
+  },
+  {
+   "id": "B22-005",
+   "source": "EXD26-005",
+   "name": "Undead Herald Midrange",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CORE_RLK_116",
+    "NX2_036",
+    "TTN_737"
+   ],
+   "optional": [
+    "TIME_618",
+    "CATA_190h",
+    "TLC_436"
+   ],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2",
+    "PVPDR_RLK_Sai_HP3"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "undead",
+    "herald"
+   ],
+   "pivots": [
+    "B22-002",
+    "B22-061"
+   ],
+   "win": "Undead board pressure funds Herald payoff and resilient late threats",
+   "plan": "Trade Undead deliberately before Necrotic Mortician; retain Herald activators",
+   "gate": "all class/rune restrictions and Herald counters; Deathwing counts as payoff only with verified activators",
+   "reasons": [],
+   "notes": [
+    "Hero Power Scourging not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: U"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2 PVPDR_RLK_Sai_HP3; 24 decks (24 different, optional cards 2.5); 5 runs, 95/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 31 turns)",
+   "named": {
+    "mandatory": [
+     "Necrotic Mortician",
+     "Construct Quarter",
+     "The Primus"
+    ],
+    "optional": [
+     "Husk, Eternal Reaper",
+     "Deathwing, Worldbreaker",
+     "Reanimated Pterrordax"
+    ]
+   }
+  },
+  {
+   "id": "B22-006",
+   "source": "EXD26-006",
+   "name": "Outcast Hand Acrobat",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_215",
+    "RLK_214",
+    "TTN_841"
+   ],
+   "optional": [
+    "JAIL_719",
+    "TIME_022"
+   ],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "outcast"
+   ],
+   "pivots": [
+    "B22-070"
+   ],
+   "win": "Cycle Outcast cards at the edge and snowball tempo",
+   "plan": "Model actual left/right hand slot and draw order; use cheap Outcasts before filling hand",
+   "gate": "verify generated Outcast scripts and Warlock cross-class edge case; avoid stalled choice UI",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_DemonHunterp1; 24 decks (24 different, optional cards 1.4); 5 runs, 80/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Felerin, the Forgotten",
+     "Souleater's Scythe",
+     "Momentum"
+    ],
+    "optional": [
+     "Irida Sinseeker",
+     "Perennial Serpent"
+    ]
+   }
+  },
+  {
+   "id": "B22-007",
+   "source": "EXD26-007",
+   "name": "C'Thun Sigil Cult",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_862",
+    "YOG_401",
+    "TTN_842"
+   ],
+   "optional": [
+    "TIME_047",
+    "TLC_249",
+    "FIR_902"
+   ],
+   "powers": [
+    "PVPDR_YOP_DemonHunterP1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Use sigils to survive and develop C'Thun finishing turns",
+   "plan": "Plan delayed sigils one turn ahead; choose Argus abilities by current board",
+   "gate": "one Old God deck rule; generated Old God powers fully functional",
+   "reasons": [
+    "NEEDS_DECISION: plan needs an Old God: the Black Empire card is C'Thun, Eye of the Empire (BE_013); it is not among the listed cards"
+   ],
+   "notes": [
+    "plan needs an Old God: the Black Empire card is C'Thun, Eye of the Empire (BE_013); it is not among the listed cards"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Argus, the Emerald Star",
+     "Sigil of Time",
+     "Jotun, the Eternal"
+    ],
+    "optional": [
+     "Devious Coyote",
+     "Sizzling Cinder",
+     "Sigil of Cinder"
+    ]
+   }
+  },
+  {
+   "id": "B22-008",
+   "source": "EXD26-008",
+   "name": "Naga Prepare Barrage",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_402",
+    "WW_404",
+    "WW_405"
+   ],
+   "optional": [
+    "CATA_528",
+    "TLC_902"
+   ],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:naga",
+     "min": 5
+    },
+    {
+     "id": "min:cheap_spell",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "naga",
+    "prepare"
+   ],
+   "pivots": [
+    "B22-074"
+   ],
+   "win": "Chain Naga and cheap spells for repeated tempo swings",
+   "plan": "Evaluate Naga-spell ordering explicitly; never spend all draw when hand near full",
+   "gate": ">=5 actual Naga and >=5 affordable spells; Prepare only if implemented",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_DemonHunterp1 PVPDR_SCH_DemonHunterp1; 24 decks (23 different, optional cards 1.8); 5 runs, 83/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Blindeye Sharpshooter",
+     "Oasis Outlaws",
+     "Fan the Hammer"
+    ],
+    "optional": [
+     "Sigil of the Seas",
+     "Infestation"
+    ]
+   }
+  },
+  {
+   "id": "B22-009",
+   "source": "EXD26-009",
+   "name": "Fel Spell Furnace",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_865",
+    "CORE_TTN_866",
+    "TTN_862"
+   ],
+   "optional": [
+    "EDR_840",
+    "TLC_249",
+    "FIR_902"
+   ],
+   "powers": [
+    "PVPDR_YOP_DemonHunterP1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "fel"
+   ],
+   "pivots": [
+    "B22-068",
+    "B22-069"
+   ],
+   "win": "Sustain with Fel spell chain and finish with Argus pressure",
+   "plan": "Bank efficient Fel triggers; preserve stabilizers for enemy wide boards",
+   "gate": "require supported Fel schools and valid spell cast animations; no blank generated entities",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_DemonHunterP1 PVPDR_SCH_DemonHunterp1; 24 decks (24 different, optional cards 2.1); 5 runs, 80/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Weight of the World",
+     "Mythical Terror",
+     "Argus, the Emerald Star"
+    ],
+    "optional": [
+     "Grim Harvest",
+     "Sizzling Cinder",
+     "Sigil of Cinder"
+    ]
+   }
+  },
+  {
+   "id": "B22-010",
+   "source": "EXD26-010",
+   "name": "Highlander Kurtrus Disruption",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_401",
+    "WW_0700",
+    "TTN_862"
+   ],
+   "optional": [
+    "JAIL_719",
+    "EDR_820"
+   ],
+   "powers": [
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander"
+   ],
+   "pivots": [],
+   "win": "Disrupt hand-heavy opponents and stabilize with singleton control tools",
+   "plan": "Do not play Kurtrus into low-value hand; preserve Reno for major swing",
+   "gate": "all unique Card IDs at each match start; compare hero power replacement",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_DemonHunterp1; 24 decks (24 different, optional cards 1.5); 5 runs, 64/99 reward cards serve the plan; 2 AI matches (2 finished, won 2, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Gunslinger Kurtrus",
+     "Reno, Lone Ranger",
+     "Argus, the Emerald Star"
+    ],
+    "optional": [
+     "Irida Sinseeker",
+     "Wyvern's Slumber"
+    ]
+   }
+  },
+  {
+   "id": "B22-011",
+   "source": "EXD26-011",
+   "name": "Hamuul Nature Imbue",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "EDR_845",
+    "TTN_951",
+    "TTN_503"
+   ],
+   "optional": [
+    "EDR_273",
+    "MEND_043"
+   ],
+   "powers": [
+    "PVPDR_SCH_Druidp3",
+    "PVPDR_DMF_Druidp1"
+   ],
+   "constraints": [
+    {
+     "id": "hamuul_nature"
+    }
+   ],
+   "mechanics": [
+    "nature_spells",
+    "imbue"
+   ],
+   "pivots": [
+    "B22-083"
+   ],
+   "win": "Early Imbue, repeatedly charge hero power with cheap Nature spells",
+   "plan": "Prioritize playable Nature spells and value from power; count every 3 spells",
+   "gate": "strict nature school for ALL spells in persistent deck; never combine with Chef",
+   "reasons": [],
+   "notes": [
+    "resolved: Hamuul Imbues the Hero Power: the first Imbue replaces the chosen Duels Hero Power with the class Blessing"
+   ],
+   "evidence": "powers PVPDR_SCH_Druidp3 PVPDR_DMF_Druidp1; 24 decks (24 different, optional cards 1.6); 5 runs, 89/99 reward cards serve the plan; 2 AI matches (1 finished, won 0, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Hamuul Runetotem",
+     "Embrace of Nature",
+     "Disciple of Eonar"
+    ],
+    "optional": [
+     "Symbiosis",
+     "Heartroot Stones"
+    ]
+   }
+  },
+  {
+   "id": "B22-012",
+   "source": "EXD26-012",
+   "name": "Chef Low Curve Explosion",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_818",
+    "WW_823",
+    "TTN_930",
+    "JAIL_860"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_DruidP1",
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "chef_low_curve"
+    }
+   ],
+   "mechanics": [
+    "nature_spells"
+   ],
+   "pivots": [],
+   "win": "With only cheap cards, reach 10 mana after fifth turn and chain multiple efficient plays",
+   "plan": "Mulligan for early board; save draw to exploit 10-mana multi-card swing",
+   "gate": "Chef Core 2026 only if installed; every deck card <=3 printed cost; no Hamuul or high-cost treasures",
+   "reasons": [],
+   "notes": [
+    "the package calls Chef Neth'rek a Core 2026 card; the installed card is JAIL_860 (Escape from Violet Hold)"
+   ],
+   "evidence": "powers PVPDR_YOP_DruidP1 PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 0.0); 5 runs, 88/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Cactus Construct",
+     "Rehydrate",
+     "Frost Lotus Seedling",
+     "Chef Neth'rek"
+    ],
+    "optional": [
+     "low-cost verified 2026 Druid cards"
+    ]
+   }
+  },
+  {
+   "id": "B22-013",
+   "source": "EXD26-013",
+   "name": "Dragon Ramp Architect",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_819",
+    "WW_822",
+    "TTN_903"
+   ],
+   "optional": [
+    "EDR_453"
+   ],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "min:dragon",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "dragon",
+    "big_minion"
+   ],
+   "pivots": [
+    "B22-015",
+    "B22-080"
+   ],
+   "win": "Curve inexpensive Dragons to unlock Fye/large boards and later huge Druid threats",
+   "plan": "Keep Dragon in hand only for actual hold effects; avoid board overflow on Golem turns",
+   "gate": "actual dragon tribe and class legality; exclude highlander effects if duplicates accumulate",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (23 different, optional cards 0.8); 5 runs, 98/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Splish-Splash Whelp",
+     "Dragon Golem",
+     "Eonar, the Life-Binder"
+    ],
+    "optional": [
+     "Briarspawn Drake",
+     "Aviana, Elune's Chosen"
+    ]
+   }
+  },
+  {
+   "id": "B22-014",
+   "source": "EXD26-014",
+   "name": "Choose One Dreamforge",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_503",
+    "TTN_951",
+    "TTN_940"
+   ],
+   "optional": [
+    "EDR_273",
+    "EDR_847",
+    "MEND_043"
+   ],
+   "powers": [
+    "PVPDR_SCH_Druidp3",
+    "PVPDR_DMF_Druidp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:choose_one",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "choose_one"
+   ],
+   "pivots": [
+    "B22-082"
+   ],
+   "win": "Accumulate flexible Choose One value and then duplicate a high-impact hand/board",
+   "plan": "Choose the effective mode; avoid copying full hands and burning cards",
+   "gate": "minimum 4 actual Choose One effects; Forge event must not count as playing spell",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Druidp3 PVPDR_DMF_Druidp1; 24 decks (24 different, optional cards 2.4); 5 runs, 90/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Disciple of Eonar",
+     "Embrace of Nature",
+     "Freya, Keeper of Nature"
+    ],
+    "optional": [
+     "Symbiosis",
+     "Dreambound Disciple",
+     "Heartroot Stones"
+    ]
+   }
+  },
+  {
+   "id": "B22-015",
+   "source": "EXD26-015",
+   "name": "Merithra Dream Ramp",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_903",
+    "TTN_930",
+    "TTN_940"
+   ],
+   "optional": [
+    "CATA_140",
+    "EDR_270",
+    "CATA_139"
+   ],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "big_minion",
+    "dragon"
+   ],
+   "pivots": [
+    "B22-013",
+    "B22-080"
+   ],
+   "win": "Survive early turns, develop ramp and close with Merithra Dream value and durable threats",
+   "plan": "Bank removal for aggression and spend acceleration before deploying high-cost threats",
+   "gate": "real ramp density, Druid Merithra of the Dream (not the Shaman Merithra), correct Wickerfang generated entities",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 2.5); 5 runs, 78/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Eonar, the Life-Binder",
+     "Frost Lotus Seedling",
+     "Freya, Keeper of Nature"
+    ],
+    "optional": [
+     "Merithra of the Dream",
+     "Horn of Plenty",
+     "Wickerfang"
+    ]
+   }
+  },
+  {
+   "id": "B22-016",
+   "source": "EXD26-016",
+   "name": "Shockspitter Aggramar Arsenal",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_825",
+    "RLK_828",
+    "TTN_092"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:weapon_attacks",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "weapon_attacks"
+   ],
+   "pivots": [
+    "B22-087"
+   ],
+   "win": "Weapon attacks scale Shockspitter; survive to finish with damage from hand",
+   "plan": "Attack with weapon whenever safe, but preserve damage for lethal; track history",
+   "gate": "weapon attack counter, displayed Shockspitter progress and animation correct",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (23 different, optional cards 0.0); 5 runs, 77/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Shockspitter",
+     "Hope of Quel'Thalas",
+     "Aggramar, the Avenger"
+    ],
+    "optional": [
+     "Ranger General Sylvanas",
+     "legal 2026 weapon/draw tools"
+    ]
+   }
+  },
+  {
+   "id": "B22-017",
+   "source": "EXD26-017",
+   "name": "Food Chain Precision Beast",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_092",
+    "TTN_081",
+    "YOG_505",
+    "TLC_830"
+   ],
+   "optional": [
+    "TLC_827",
+    "DINO_422",
+    "TLC_836"
+   ],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "beast_attacks",
+     "min": 1
+    }
+   ],
+   "mechanics": [
+    "beast_attack_quest",
+    "beast"
+   ],
+   "pivots": [
+    "B22-090",
+    "B22-093"
+   ],
+   "win": "Complete precise Beast attack milestones rather than pile generic Beasts",
+   "plan": "Pick missing 1/3/5/7 slot on each offer; avoid buffs before play that alter Attack",
+   "gate": "each attack milestone has >=1 reachable legal Beast; unfilled milestones must remain satisfiable",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 2.3); 5 runs, 100/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 29 turns)",
+   "named": {
+    "mandatory": [
+     "Aggramar, the Avenger",
+     "Awakening Tremors",
+     "Bestial Madness",
+     "The Food Chain"
+    ],
+    "optional": [
+     "Grazing Stegodon",
+     "Ankylodon",
+     "Niri of the Crater"
+    ]
+   }
+  },
+  {
+   "id": "B22-018",
+   "source": "EXD26-018",
+   "name": "Magnetic Mimiron Arsenal",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_860",
+    "TTN_732",
+    "TTN_734"
+   ],
+   "optional": [
+    "BE_588"
+   ],
+   "powers": [
+    "PVPDR_SCH_Hunterp1",
+    "PVPDR_DMF_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "mech",
+    "magnetic"
+   ],
+   "pivots": [
+    "B22-091"
+   ],
+   "win": "Create persistent Mech, apply Magnetic pressure, extract value from Hunter Mimiron",
+   "plan": "Keep first Mech alive, attach on correct side, do not overcommit to one body",
+   "gate": "Hunter Mimiron != Rogue Mimiron the Mastermind; minimum 5 real Mechs",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1 PVPDR_DMF_Hunterp1; 24 decks (24 different, optional cards 0.8); 5 runs, 85/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Drone Deconstructor",
+     "Invent-o-matic",
+     "Mecha-Leaper"
+    ],
+    "optional": [
+     "Mimiron (Hunter, Reign of the Black Empire)",
+     "legal neutral Mechs"
+    ]
+   }
+  },
+  {
+   "id": "B22-019",
+   "source": "EXD26-019",
+   "name": "Secret Discover Tracker",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_302",
+    "TTN_088",
+    "TTN_092"
+   ],
+   "optional": [
+    "CATA_560"
+   ],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:secret",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "secret",
+    "discover"
+   ],
+   "pivots": [
+    "B22-089"
+   ],
+   "win": "Use Secrets to defend pressure while Discover maintains steady threats",
+   "plan": "Predict likely secret activation and hold bow if no trigger route",
+   "gate": "legal Secret pool, correct trigger tracking; only use Discover effects with real choice UI",
+   "reasons": [],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.8); 5 runs, 73/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Titanforged Traps",
+     "Starstrung Bow",
+     "Aggramar, the Avenger"
+    ],
+    "optional": [
+     "Confront the Tol'vir",
+     "Ranger General Sylvanas"
+    ]
+   }
+  },
+  {
+   "id": "B22-020",
+   "source": "EXD26-020",
+   "name": "Arcane Weapon Burn",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_820",
+    "RLK_804",
+    "YOG_082"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "weapon_attacks",
+    "spell_damage"
+   ],
+   "pivots": [],
+   "win": "Stack Arcane spell damage and finish with ranged burn",
+   "plan": "Sequence spell buffs before burn; don't waste all direct damage on tokens",
+   "gate": "verify Halduron/Conjured Arrow installed and correct Hunter class IDs",
+   "reasons": [],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (23 different, optional cards 0.0); 5 runs, 89/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 38 turns)",
+   "named": {
+    "mandatory": [
+     "Halduron Brightwing",
+     "Conjured Arrow",
+     "Celestial Shot"
+    ],
+    "optional": [
+     "Ranger General Sylvanas",
+     "Sylvanas' Triumph"
+    ]
+   }
+  },
+  {
+   "id": "B22-021",
+   "source": "EXD26-021",
+   "name": "Rainbow Sif Timeways",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_071",
+    "TTN_476",
+    "TTN_477",
+    "TTN_085"
+   ],
+   "optional": [
+    "CATA_489",
+    "CATA_452",
+    "CATA_458"
+   ],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [
+    {
+     "id": "schools",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "rainbow_spells",
+    "spell_damage"
+   ],
+   "pivots": [
+    "B22-023",
+    "B22-024"
+   ],
+   "win": "Build distinct spell-school count, then convert Sif into lethal spell burst",
+   "plan": "Count unique schools rather than total spells; preserve cheap finishers",
+   "gate": "at least 4 accessible distinct spell schools; cost/update visual and actual agree",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 2.2); 5 runs, 102/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Sif",
+     "Discovery of Magic",
+     "Molten Rune",
+     "Wisdom of Norgannon"
+    ],
+    "optional": [
+     "Arcane Flow",
+     "Spellweaver's Brilliance",
+     "Archmage Kalec"
+    ]
+   }
+  },
+  {
+   "id": "B22-022",
+   "source": "EXD26-022",
+   "name": "Elemental Streak Timekeeper",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_475",
+    "YOG_519",
+    "TTN_095"
+   ],
+   "optional": [
+    "DEEP_036",
+    "DEEP_034",
+    "FIR_911"
+   ],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [
+    "B22-099",
+    "B22-103"
+   ],
+   "win": "Maintain turns-long Elemental streak and snowball discounted/scaled board",
+   "plan": "Prioritize playing exactly one affordable Elemental each turn, draw before curve breaks",
+   "gate": "at least 6 meaningful Elementals with viable curve; summons do not count as plays",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 2.0); 5 runs, 94/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Unchained Gladiator",
+     "Tainted Remnant",
+     "Aqua Archivist"
+    ],
+    "optional": [
+     "Therazane",
+     "Shale Spider",
+     "Smoldering Grove"
+    ]
+   }
+  },
+  {
+   "id": "B22-023",
+   "source": "EXD26-023",
+   "name": "Excavate Norgannon Timewarp",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_075",
+    "TTN_085",
+    "TTN_476"
+   ],
+   "optional": [
+    "WW_009",
+    "WW_432",
+    "TLC_364"
+   ],
+   "powers": [
+    "PVPDR_YOP_MageP1",
+    "PVPDR_DMF_Magep1",
+    "PVPDR_SCH_Magep3"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "excavate",
+    "titan"
+   ],
+   "pivots": [
+    "B22-021",
+    "B22-025",
+    "B22-101"
+   ],
+   "win": "Stabilize, Excavate, then swing with Titan and quest/time spell toolbox",
+   "plan": "Select Titan ability based on state; do not use costly random Titan when board already lethal",
+   "gate": ">=3 Excavate sources; spawned Titan exception only when reward explicitly allows",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_MageP1 PVPDR_DMF_Magep1 PVPDR_SCH_Magep3; 24 decks (24 different, optional cards 2.6); 5 runs, 82/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 41 turns)",
+   "named": {
+    "mandatory": [
+     "Norgannon",
+     "Wisdom of Norgannon",
+     "Discovery of Magic"
+    ],
+    "optional": [
+     "Cryopreservation",
+     "Reliquary Researcher",
+     "Story of the Waygate"
+    ]
+   }
+  },
+  {
+   "id": "B22-024",
+   "source": "EXD26-024",
+   "name": "Burn Mage Across Eras",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_071",
+    "TTN_477",
+    "TTN_476"
+   ],
+   "optional": [
+    "CATA_458",
+    "CATA_489",
+    "FIR_910"
+   ],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:damage_spell",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "spell_damage",
+    "damage_spell"
+   ],
+   "pivots": [
+    "B22-021"
+   ],
+   "win": "Favor efficient direct damage, with Sif as optional late threat",
+   "plan": "Save burst until lethal or essential removal; count opponent's effective life",
+   "gate": "need enough damaging spells; avoid stuffing with unrelated high-cost spells",
+   "reasons": [],
+   "notes": [
+    "shares key cards with EXD26-021 (burn plan against spell-school plan): a different plan, kept as its own profile"
+   ],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 2.2); 5 runs, 95/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Sif",
+     "Molten Rune",
+     "Discovery of Magic"
+    ],
+    "optional": [
+     "Archmage Kalec",
+     "Arcane Flow",
+     "Scorching Winds"
+    ]
+   }
+  },
+  {
+   "id": "B22-025",
+   "source": "EXD26-025",
+   "name": "Summoner Chronomancy",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_075",
+    "TTN_476",
+    "TTN_480"
+   ],
+   "optional": [
+    "TIME_064",
+    "TLC_364",
+    "JAIL_122"
+   ],
+   "powers": [
+    "PVPDR_DMF_Magep1",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "titan"
+   ],
+   "pivots": [
+    "B22-023"
+   ],
+   "win": "Use defensive spells to set up repeating late-game summons and time effects",
+   "plan": "Prioritize staying alive; evaluate summon outcomes and board capacity",
+   "gate": "verify each named card against manifest; if any generated spell or summon is unavailable, replace via role search",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Magep1 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 2.4); 5 runs, 85/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Norgannon",
+     "Discovery of Magic",
+     "Elemental Inspiration"
+    ],
+    "optional": [
+     "Chrono-Lord Deios",
+     "Story of the Waygate",
+     "Jailhouse Manastorm"
+    ]
+   }
+  },
+  {
+   "id": "B22-026",
+   "source": "EXD26-026",
+   "name": "Tyr Earthen Lifeline",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_857",
+    "TTN_855t",
+    "TTN_900",
+    "YOG_509"
+   ],
+   "optional": [
+    "EDR_251",
+    "DINO_411"
+   ],
+   "powers": [
+    "PVPDR_SCH_Paladinp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "resurrection"
+   ],
+   "pivots": [],
+   "win": "Build a meaningful small death pool and repeatedly recur scaling minions",
+   "plan": "Prefer good death-history targets and delay resurrection until 2+ valuable targets",
+   "gate": "Earthen Golem actual stat persistence; avoid polluting pool with weak fillers",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Paladinp1; 24 decks (24 different, optional cards 1.6); 5 runs, 93/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 49 turns)",
+   "named": {
+    "mandatory": [
+     "Tyr",
+     "Tyr's Tears",
+     "Stoneheart King",
+     "Keeper's Strength"
+    ],
+    "optional": [
+     "Dragonscale Armaments",
+     "Holy Eggbearer"
+    ]
+   }
+  },
+  {
+   "id": "B22-027",
+   "source": "EXD26-027",
+   "name": "Amitus Pure Vanguard",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_858",
+    "NX2_023",
+    "WW_344"
+   ],
+   "optional": [
+    "BE_004",
+    "EDR_251",
+    "EDR_264"
+   ],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [
+    {
+     "id": "noneutrals"
+    }
+   ],
+   "mechanics": [
+    "titan"
+   ],
+   "pivots": [],
+   "win": "Use compact class-only synergy, keep board and defeat slow opponents",
+   "plan": "Avoid neutral rewards that violate Pure condition; protect shields for swing turn",
+   "gate": "check actual Pure activation card and class-only constraint before offers",
+   "reasons": [],
+   "notes": [
+    "resolved: a \"no neutral cards\" constraint is missing although The Purator needs it"
+   ],
+   "evidence": "powers PVPDR_DMF_Paladinp1 PVPDR_YOP_PaladinP1; 24 decks (24 different, optional cards 2.3); 5 runs, 64/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Amitus, the Peacekeeper",
+     "The Purator",
+     "Hi Ho Silverwing"
+    ],
+    "optional": [
+     "Rajh",
+     "Dragonscale Armaments",
+     "Aegis of Light"
+    ]
+   }
+  },
+  {
+   "id": "B22-028",
+   "source": "EXD26-028",
+   "name": "Reno Mirage Rajh",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_337",
+    "DEEP_007",
+    "WW_0700",
+    "TTN_858"
+   ],
+   "optional": [
+    "BE_004",
+    "EDR_251"
+   ],
+   "powers": [
+    "PVPDR_YOP_PaladinP1",
+    "PVPDR_SCH_Paladinp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander"
+   ],
+   "pivots": [],
+   "win": "Create persistent value from Mirage and use removal/healing to reach late game",
+   "plan": "Do not lose singleton predicate after between-round rewards",
+   "gate": "all deck IDs unique at match start; Miranda/Mirage generated card entity actually works",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_PaladinP1 PVPDR_SCH_Paladinp1; 24 decks (23 different, optional cards 1.8); 5 runs, 67/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Spirit of the Badlands",
+     "Sir Finley, the Intrepid",
+     "Reno, Lone Ranger",
+     "Amitus, the Peacekeeper"
+    ],
+    "optional": [
+     "Rajh",
+     "Dragonscale Armaments"
+    ]
+   }
+  },
+  {
+   "id": "B22-029",
+   "source": "EXD26-029",
+   "name": "Divine Shield End-Turn",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "YOG_509",
+    "TTN_858",
+    "WW_051",
+    "WW_344"
+   ],
+   "optional": [
+    "EDR_251",
+    "BE_004"
+   ],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:end_turn",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "end_turn"
+   ],
+   "pivots": [
+    "B22-110"
+   ],
+   "win": "Build a sturdy board and compound end-of-turn buffs before finishing",
+   "plan": "Minimize inefficient trades; sequence end-of-turn payoffs behind blockers",
+   "gate": "at least 4 real end-of-turn activators; no phantom global aura effects",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Paladinp1 PVPDR_YOP_PaladinP1; 24 decks (24 different, optional cards 1.5); 5 runs, 82/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Keeper's Strength",
+     "Amitus, the Peacekeeper",
+     "Showdown!",
+     "Hi Ho Silverwing"
+    ],
+    "optional": [
+     "Dragonscale Armaments",
+     "Rajh"
+    ]
+   }
+  },
+  {
+   "id": "B22-030",
+   "source": "EXD26-030",
+   "name": "Holy Infinity Control",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_858",
+    "TTN_857",
+    "WW_336"
+   ],
+   "optional": [
+    "EDR_251",
+    "BE_004",
+    "EDR_264"
+   ],
+   "powers": [
+    "PVPDR_SCH_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Sustain through Holy spells then transition to recurring late-game pressure",
+   "plan": "Favor healing vs aggro; don't overcommit to board into clear",
+   "gate": "verify actual Infinity engine exists; don't name it Infinity unless supported by registered mechanics",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Paladinp1 PVPDR_YOP_PaladinP1; 24 decks (23 different, optional cards 2.5); 5 runs, 74/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Amitus, the Peacekeeper",
+     "Tyr",
+     "Prismatic Beam"
+    ],
+    "optional": [
+     "Dragonscale Armaments",
+     "Rajh",
+     "Aegis of Light"
+    ]
+   }
+  },
+  {
+   "id": "B22-031",
+   "source": "EXD26-031",
+   "name": "Undead Basaleph Reviver",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_832",
+    "RLK_813",
+    "RLK_823",
+    "RLK_822"
+   ],
+   "optional": [
+    "TLC_816",
+    "TLC_818"
+   ],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:undead",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "undead",
+    "resurrection"
+   ],
+   "pivots": [
+    "B22-032",
+    "B22-117",
+    "B22-123"
+   ],
+   "win": "Pressure with Undead and resurrect recurring threats on the same curve",
+   "plan": "Count eligible deaths; don't revive meaningless tokens; manage Haunted hand entity",
+   "gate": "accurate dead-pool, nonblank artwork, Deathrattle ordering",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 1.5); 5 runs, 95/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 41 turns)",
+   "named": {
+    "mandatory": [
+     "High Cultist Basaleph",
+     "Bonecaller",
+     "Undying Allies",
+     "Haunting Nightmare"
+    ],
+    "optional": [
+     "Gravedawn Sunbloom",
+     "Resuscitate"
+    ]
+   }
+  },
+  {
+   "id": "B22-032",
+   "source": "EXD26-032",
+   "name": "Astral Automaton Resuscitate",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_401",
+    "TTN_430",
+    "DEEP_025",
+    "TTN_481"
+   ],
+   "optional": [
+    "TLC_818",
+    "TLC_816"
+   ],
+   "powers": [
+    "PVPDR_SCH_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "resurrection"
+   ],
+   "pivots": [
+    "B22-031",
+    "B22-123"
+   ],
+   "win": "Concentrate copies around a single scaling Automaton payoff",
+   "plan": "Hold copy until valid target; prefer draw to assemble engine",
+   "gate": "copy retains appropriate ID; avoid death-pool dilution",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 1.6); 5 runs, 86/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Astral Automaton",
+     "Creation Protocol",
+     "Shattered Reflections",
+     "Ra-den"
+    ],
+    "optional": [
+     "Resuscitate",
+     "Gravedawn Sunbloom"
+    ]
+   }
+  },
+  {
+   "id": "B22-033",
+   "source": "EXD26-033",
+   "name": "Elise Medivh Control",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_392",
+    "TTN_429",
+    "DEEP_026",
+    "TTN_430"
+   ],
+   "optional": [
+    "CATA_308",
+    "CORE_CATA_002"
+   ],
+   "powers": [
+    "PVPDR_SCH_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    },
+    {
+     "id": "min:minion",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "highlander"
+   ],
+   "pivots": [
+    "B22-121"
+   ],
+   "win": "Stall, recruit high-impact bodies, finish with slow copied board value",
+   "plan": "Keep high-value minions in deck for Elise; respect 5/5 copy behavior",
+   "gate": "singleton check every game; at least 4 worthwhile minion targets",
+   "reasons": [],
+   "notes": [
+    "resolved: constraint \"highlander\" is missing although Elise, Badlands Savior needs a deck without duplicates"
+   ],
+   "evidence": "powers PVPDR_SCH_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 1.7); 5 runs, 83/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 42 turns)",
+   "named": {
+    "mandatory": [
+     "Elise, Badlands Savior",
+     "Aman'Thul",
+     "Pendant of Earth",
+     "Creation Protocol"
+    ],
+    "optional": [
+     "Medivh's Triumph",
+     "Calia Menethil"
+    ]
+   }
+  },
+  {
+   "id": "B22-034",
+   "source": "EXD26-034",
+   "name": "Shadow Thief Disruption",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "NX2_020",
+    "TTN_429",
+    "RLK_822"
+   ],
+   "optional": [
+    "BE_227"
+   ],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "discover"
+   ],
+   "pivots": [
+    "B22-124"
+   ],
+   "win": "Disrupt enemy threats while generating value from stolen resources",
+   "plan": "Prioritize hand/board disruption vs combo, not random stealing for its own sake",
+   "gate": "ensure off-class cards can be legally played; correct portrait cleanup",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 0.9); 5 runs, 69/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Cannibalize",
+     "Aman'Thul",
+     "Haunting Nightmare"
+    ],
+    "optional": [
+     "Blade of the Black Empire",
+     "Medivh the Hallowed",
+     "Web of Deception"
+    ]
+   }
+  },
+  {
+   "id": "B22-035",
+   "source": "EXD26-035",
+   "name": "Quest Soul Sentence",
+   "class": "PRIEST",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_429",
+    "TTN_430",
+    "RLK_823"
+   ],
+   "optional": [
+    "JAIL_940",
+    "JAIL_912",
+    "CATA_308"
+   ],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Complete quest milestones while surviving with hard removal",
+   "plan": "Follow missing quest milestones instead of greedy random spells",
+   "gate": "verify quest Card ID and every milestone event; no guaranteed infinite loop",
+   "reasons": [
+    "INVALID_CONSTRAINT: trigger model \"quest_progress\": no Quest is listed, and Undeath Sentence (JAIL_940) is a spell that triggers a Deathrattle, not a Quest"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Aman'Thul",
+     "Creation Protocol",
+     "Undying Allies"
+    ],
+    "optional": [
+     "Undeath Sentence",
+     "Soothsayer",
+     "Medivh's Triumph"
+    ]
+   }
+  },
+  {
+   "id": "B22-036",
+   "source": "EXD26-036",
+   "name": "Excavate Burgle Scorpion",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_412",
+    "WW_417",
+    "WW_364",
+    "DEEP_014"
+   ],
+   "optional": [
+    "TLC_515",
+    "TIME_713"
+   ],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "excavate"
+   ],
+   "pivots": [
+    "B22-040",
+    "B22-130"
+   ],
+   "win": "Chain Excavate into off-class generation and Scorpion discounts",
+   "plan": "Play Quickdraw same turn obtained when valuable; manage hand slots",
+   "gate": "class-specific legendary reward generated, not collectible; at least 3 actual Excavate sources",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_SCH_Roguep1; 24 decks (22 different, optional cards 1.4); 5 runs, 45/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Bloodrock Co. Shovel",
+     "Drilly the Kid",
+     "Velarok Windblade",
+     "Quick Pick"
+    ],
+    "optional": [
+     "Cultist Map",
+     "Garona Halforcen",
+     "Time Adm'ral Hooktail"
+    ]
+   }
+  },
+  {
+   "id": "B22-037",
+   "source": "EXD26-037",
+   "name": "Magnetic Mimiron Factory",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_920",
+    "TTN_719",
+    "TTN_728",
+    "TTN_923"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_RogueP1",
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 5
+    },
+    {
+     "id": "min:magnetic",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "magnetic",
+    "mech"
+   ],
+   "pivots": [],
+   "win": "Create strong Magnetic stacks and exploit Mimiron gadget generation",
+   "plan": "Attach to viable left-side target; protect Mech; avoid full board",
+   "gate": "dual-type Mech recognized; V-07-TR-0N pips resolved",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_RogueP1 PVPDR_DMF_Roguep1; 24 decks (24 different, optional cards 0.0); 5 runs, 84/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Mimiron, the Mastermind",
+     "From the Scrapheap",
+     "Pit Stop",
+     "SP-3Y3-D3R"
+    ],
+    "optional": [
+     "Obsessive Technician",
+     "legal new neutral Mechs"
+    ]
+   }
+  },
+  {
+   "id": "B22-038",
+   "source": "EXD26-038",
+   "name": "Concoction Rewind Miracle",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_569",
+    "RLK_572",
+    "RLK_568",
+    "TTN_922"
+   ],
+   "optional": [
+    "TIME_039"
+   ],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_YOP_RogueP1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:concoction",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "concoction",
+    "rewind"
+   ],
+   "pivots": [],
+   "win": "Cycle cheap cards and chain Concoctions for powerful burst turns",
+   "plan": "Delay payoff until cheap activators assembled; never rewind choice states illegally",
+   "gate": "actual Rewind handler works with choice prompts and transform state",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_YOP_RogueP1 PVPDR_SCH_Roguep1; 24 decks (24 different, optional cards 0.8); 5 runs, 55/102 reward cards serve the plan; 2 AI matches (0 finished, won 0, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Potion Belt",
+     "Potionmaster Putricide",
+     "Concoctor",
+     "Gear Shift"
+    ],
+    "optional": [
+     "Deja Vu",
+     "Garona Halforcen"
+    ]
+   }
+  },
+  {
+   "id": "B22-039",
+   "source": "EXD26-039",
+   "name": "Wishing Well Time Thief",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_415",
+    "WW_363",
+    "WW_411",
+    "DEEP_022"
+   ],
+   "optional": [
+    "TIME_713",
+    "TLC_515"
+   ],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:coin",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "coin"
+   ],
+   "pivots": [
+    "B22-129"
+   ],
+   "win": "Generate Coins and convert them into discounted off-class value",
+   "plan": "Hold Coins until Well activated; evaluate generated legendary cards for tempo",
+   "gate": "at least 3 reachable playable Coin sources; don't conflate Coin creation with play",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_SCH_Roguep1; 24 decks (24 different, optional cards 1.5); 5 runs, 44/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Wishing Well",
+     "Bounty Wrangler",
+     "Stick Up",
+     "Fool's Gold"
+    ],
+    "optional": [
+     "Time Adm'ral Hooktail",
+     "Cultist Map"
+    ]
+   }
+  },
+  {
+   "id": "B22-040",
+   "source": "EXD26-040",
+   "name": "Stealth Herald Heist",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "DEEP_014",
+    "WW_364",
+    "TTN_925"
+   ],
+   "optional": [
+    "JAIL_407",
+    "TIME_713"
+   ],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_YOP_RogueP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "herald"
+   ],
+   "pivots": [
+    "B22-036",
+    "B22-127",
+    "B22-131"
+   ],
+   "win": "Pressure with evasive threats and finish via Herald / generated resources",
+   "plan": "Preserve stealth payoffs and avoid wasting free Combo triggers",
+   "gate": "Herald enabler count actually reaches thresholds; reject N'Zoth-only version without support",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_YOP_RogueP1; 24 decks (24 different, optional cards 1.5); 5 runs, 52/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 28 turns)",
+   "named": {
+    "mandatory": [
+     "Quick Pick",
+     "Velarok Windblade",
+     "Kaja'mite Creation"
+    ],
+    "optional": [
+     "Garona Halforcen",
+     "Vanessa the Ringleader",
+     "Time Adm'ral Hooktail"
+    ]
+   }
+  },
+  {
+   "id": "B22-041",
+   "source": "EXD26-041",
+   "name": "Nature Overload Timequake",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_317",
+    "TTN_830",
+    "TTN_831",
+    "TTN_835"
+   ],
+   "optional": [
+    "TIME_218",
+    "TIME_215",
+    "CATA_567"
+   ],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "nature_spells",
+    "overload"
+   ],
+   "pivots": [
+    "B22-138"
+   ],
+   "win": "Set up cheap Nature spells and timed burst around Overload triggers",
+   "plan": "Plan mana for the next turn; don't spend all burn into nonlethal board",
+   "gate": "actual targeting compatibility, overload cost accounted for",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_ShamanP1 PVPDR_DMF_Shamanp1; 24 decks (22 different, optional cards 2.5); 5 runs, 92/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 29 turns)",
+   "named": {
+    "mandatory": [
+     "Lightning Reflexes",
+     "Flash of Lightning",
+     "Crash of Thunder",
+     "Thorim, Stormlord"
+    ],
+    "optional": [
+     "Static Shock",
+     "Thunderquake",
+     "Ascendance"
+    ]
+   }
+  },
+  {
+   "id": "B22-042",
+   "source": "EXD26-042",
+   "name": "Elemental Skarr Thermite",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_026",
+    "WW_382",
+    "DEEP_036",
+    "YOG_524"
+   ],
+   "optional": [
+    "TLC_224"
+   ],
+   "powers": [
+    "PVPDR_YOP_ShamanP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [
+    "B22-140"
+   ],
+   "win": "Curve Elementals each turn to grow Skarr and maintain late scaling",
+   "plan": "Hold a cheap Elemental each turn; recognize that summoned Elementals do not advance streak",
+   "gate": "minimum 6 Elementals and realistic curve, correct live count",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_ShamanP1; 24 decks (24 different, optional cards 0.7); 5 runs, 93/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Skarr, the Catastrophe",
+     "Walking Mountain",
+     "Therazane",
+     "Shock Hopper"
+    ],
+    "optional": [
+     "Mechanized Magma",
+     "Erupting Volcano"
+    ]
+   }
+  },
+  {
+   "id": "B22-043",
+   "source": "EXD26-043",
+   "name": "Highlander Staff & Storm",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_010",
+    "WW_0700",
+    "WW_325"
+   ],
+   "optional": [
+    "TIME_218"
+   ],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1",
+    "PVPDR_SCH_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Survive into Frog staff and manage Overload tempo spells",
+   "plan": "Do not disable singleton through rewards; reserve board slots for Frogs",
+   "gate": "start of match singleton; valid staff durability and frog summon semantics",
+   "reasons": [
+    "NEEDS_DECISION: \"Golganneth\" is not an exact card name; possible: Golganneth, the Thunderer (TTN_800)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Doctor Holli'dae",
+     "Reno, Lone Ranger",
+     "Golganneth",
+     "Dehydrate"
+    ],
+    "optional": [
+     "Muradin, High King",
+     "Static Shock"
+    ]
+   }
+  },
+  {
+   "id": "B22-044",
+   "source": "EXD26-044",
+   "name": "Mug'Zee Spell-Only Herald",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "YOG_522",
+    "TTN_317",
+    "TTN_830",
+    "TTN_831",
+    "JAIL_800"
+   ],
+   "optional": [
+    "CATA_561",
+    "TIME_218",
+    "TIME_215"
+   ],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "mug"
+    }
+   ],
+   "mechanics": [
+    "herald",
+    "spell"
+   ],
+   "pivots": [
+    "B22-143"
+   ],
+   "win": "Trigger Mug's Start of Game power using spells and a single Mug'Zee minion, generate tokens for tempo, then transform into Deathwing if applicable",
+   "plan": "Use a spell-only curve, count generated minions only after game start, and avoid minion rewards",
+   "gate": "strict no OTHER collectible minions at match start; Herald must come from legal spells; no contradictory minion buckets",
+   "reasons": [],
+   "notes": [
+    "resolved: Mug'Zee replaces the chosen Duels Hero Power at Start of Game",
+    "the constraint mug_zee_modes is listed twice"
+   ],
+   "evidence": "powers PVPDR_YOP_ShamanP1 PVPDR_DMF_Shamanp1; 24 decks (24 different, optional cards 2.6); 5 runs, 99/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Conductivity",
+     "Lightning Reflexes",
+     "Flash of Lightning",
+     "Crash of Thunder",
+     "Mug'Zee"
+    ],
+    "optional": [
+     "Ritual of Power",
+     "Static Shock",
+     "Thunderquake"
+    ]
+   }
+  },
+  {
+   "id": "B22-045",
+   "source": "EXD26-045",
+   "name": "Zee Battlecry Menagerie",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_026",
+    "DEEP_036",
+    "JAIL_800"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "zee"
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Trigger Zee's Start of Game power with an all-minion deck, use the strengthened Battlecry cadence to build board advantage",
+   "plan": "Count Battlecry minions and prioritize the fifth/sixth qualifying trigger based on installed patch",
+   "gate": "strict NO collectible spells at match start; all-minion deck; verify latest Zee's Might counter and Mug'Zee Hero Power replacement",
+   "reasons": [
+    "NEEDS_DECISION: \"Golganneth\" is not an exact card name; possible: Golganneth, the Thunderer (TTN_800)"
+   ],
+   "notes": [
+    "resolved: Mug'Zee replaces the chosen Duels Hero Power at Start of Game"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Golganneth",
+     "Skarr, the Catastrophe",
+     "Therazane",
+     "Mug'Zee"
+    ],
+    "optional": [
+     "Aya, Lotus Kingpin",
+     "Muradin, High King"
+    ]
+   }
+  },
+  {
+   "id": "B22-046",
+   "source": "EXD26-046",
+   "name": "Sludge Fel Recycler",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_091",
+    "WW_043",
+    "WW_042",
+    "WW_092"
+   ],
+   "optional": [
+    "CATA_496",
+    "EDR_856"
+   ],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [
+    {
+     "id": "min:sludge",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "sludge",
+    "fel"
+   ],
+   "pivots": [
+    "B22-150",
+    "B22-155"
+   ],
+   "win": "Make Barrels, discard/destroy them with correct damage ownership, heal through Pop'gar",
+   "plan": "Do not burn key payoff; weigh Barrels at deck bottom vs hand",
+   "gate": "exact Sludge Fel attribution; Xavius only if synergy is useful, otherwise flex replace",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Warlockp2; 24 decks (24 different, optional cards 1.7); 5 runs, 64/99 reward cards serve the plan; 2 AI matches (2 finished, won 0, 39 turns)",
+   "named": {
+    "mandatory": [
+     "Pop'gar the Putrid",
+     "Sludge on Wheels",
+     "Waste Remover",
+     "Fracking"
+    ],
+    "optional": [
+     "Cursed Chains",
+     "Nightmare Lord Xavius"
+    ]
+   }
+  },
+  {
+   "id": "B22-047",
+   "source": "EXD26-047",
+   "name": "Big Undead Deathrattle Vault",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_540",
+    "RLK_538",
+    "RLK_830",
+    "RLK_539"
+   ],
+   "optional": [
+    "BE_087",
+    "EDR_856"
+   ],
+   "powers": [
+    "PVPDR_DMF_Warlockp1",
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [
+    {
+     "id": "min:undead",
+     "min": 4
+    },
+    {
+     "id": "min:deathrattle",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "undead",
+    "deathrattle",
+    "hand_discard"
+   ],
+   "pivots": [
+    "B22-154"
+   ],
+   "win": "Discard an expensive threat and recur via stacked Deathrattles",
+   "plan": "Protect hand setup; prefer Slime only with high-value target",
+   "gate": "Devourer of Souls Deathrattle copy verified; no invalid resurrection targets",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Warlockp1 PVPDR_SCH_Warlockp2; 24 decks (24 different, optional cards 1.5); 5 runs, 95/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 38 turns)",
+   "named": {
+    "mandatory": [
+     "Amorphous Slime",
+     "Devourer of Souls",
+     "Flesh Behemoth",
+     "Dar'Khan Drathir"
+    ],
+    "optional": [
+     "Darkest Depths",
+     "Nightmare Lord Xavius"
+    ]
+   }
+  },
+  {
+   "id": "B22-048",
+   "source": "EXD26-048",
+   "name": "Forge Sargeras Cataclysm",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_465",
+    "TTN_487",
+    "TTN_960",
+    "TTN_463"
+   ],
+   "optional": [
+    "CATA_496",
+    "BE_087"
+   ],
+   "powers": [
+    "PVPDR_SCH_Warlockp2",
+    "PVPDR_DMF_Warlockp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "forge",
+    "titan"
+   ],
+   "pivots": [
+    "B22-050"
+   ],
+   "win": "Survive until strong Forge-of-Wills targets and overpower with Sargeras",
+   "plan": "Avoid empty Forge targets, account for opponent removal",
+   "gate": "actual cost modifiers and Sargeras portal ownership verified",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Warlockp2 PVPDR_DMF_Warlockp1; 24 decks (23 different, optional cards 1.5); 5 runs, 84/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 41 turns)",
+   "named": {
+    "mandatory": [
+     "Forge of Wills",
+     "Loken, Jailer of Yogg-Saron",
+     "Sargeras, the Destroyer",
+     "Wing Welding"
+    ],
+    "optional": [
+     "Cursed Chains",
+     "Darkest Depths"
+    ]
+   }
+  },
+  {
+   "id": "B22-049",
+   "source": "EXD26-049",
+   "name": "Excavate Snake Lock",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_442",
+    "WW_001",
+    "WW_002",
+    "DEEP_030"
+   ],
+   "optional": [
+    "CATA_496",
+    "EDR_856"
+   ],
+   "powers": [
+    "PVPDR_SCH_Warlockp2",
+    "PVPDR_DMF_Warlockp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "excavate"
+   ],
+   "pivots": [],
+   "win": "Get tier-four Azerite Snake as a resource swing while removing threats",
+   "plan": "Do not force Excavation over survival; preserve hand slots for rewards",
+   "gate": "Snake is generated reward only; must have four working Excavates",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Warlockp2 PVPDR_DMF_Warlockp1; 24 decks (24 different, optional cards 1.5); 5 runs, 62/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Mo'arg Drillfist",
+     "Kobold Miner",
+     "Burrow Buster",
+     "Elementium Geode"
+    ],
+    "optional": [
+     "Cursed Chains",
+     "Nightmare Lord Xavius"
+    ]
+   }
+  },
+  {
+   "id": "B22-050",
+   "source": "EXD26-050",
+   "name": "Herald Egg Assemblage",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_960",
+    "TTN_465",
+    "TTN_487"
+   ],
+   "optional": [
+    "EDR_856",
+    "CATA_190h"
+   ],
+   "powers": [
+    "PVPDR_SCH_Warlockp2",
+    "PVPDR_DMF_Warlockp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:herald",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "herald"
+   ],
+   "pivots": [
+    "B22-048"
+   ],
+   "win": "Construct powerful customized units and recur them to trigger repeatable value",
+   "plan": "Keep assembled effects state isolated by entity; focus one big payoff",
+   "gate": "only if Assemble implemented; Herald count and generated card IDs tracked",
+   "reasons": [],
+   "notes": [
+    "shares key cards with EXD26-048 (Assemble/Herald plan against Forge of Wills): a different plan, kept as its own profile"
+   ],
+   "evidence": "powers PVPDR_SCH_Warlockp2 PVPDR_DMF_Warlockp1; 24 decks (24 different, optional cards 1.7); 5 runs, 77/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Sargeras, the Destroyer",
+     "Forge of Wills",
+     "Loken, Jailer of Yogg-Saron"
+    ],
+    "optional": [
+     "Nightmare Lord Xavius",
+     "legal Assemble creators",
+     "Deathwing, Worldbreaker"
+    ]
+   }
+  },
+  {
+   "id": "B22-051",
+   "source": "EXD26-051",
+   "name": "Odyn Time-Forged Armor",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_811",
+    "TTN_469",
+    "TTN_467",
+    "YOG_502"
+   ],
+   "optional": [
+    "TIME_715"
+   ],
+   "powers": [
+    "PVPDR_YOP_WarriorP1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:armor_gain",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "armor_gain"
+   ],
+   "pivots": [
+    "B22-161"
+   ],
+   "win": "Stabilize with armor then convert extra armor gains to burst after Odyn",
+   "plan": "Bank armor only when it yields survival or lethal; clear Taunt first",
+   "gate": "no Armor gained before Odyn counts toward later attack; guaranteed legal curve",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_WarriorP1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 0.7); 5 runs, 96/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 47 turns)",
+   "named": {
+    "mandatory": [
+     "Odyn, Prime Designate",
+     "Stoneskin Armorer",
+     "Craftsman's Hammer",
+     "Sanitize"
+    ],
+    "optional": [
+     "For Glory!",
+     "Lo'Gosh, Blood Fighter"
+    ]
+   }
+  },
+  {
+   "id": "B22-052",
+   "source": "EXD26-052",
+   "name": "Thori'belore Fire Dragons",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_604",
+    "RLK_609",
+    "TTN_470",
+    "RLK_605"
+   ],
+   "optional": [
+    "CATA_497"
+   ],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "dragon"
+   ],
+   "pivots": [
+    "B22-055"
+   ],
+   "win": "Use Fire triggers to recur Thori'belore while advancing Dragon threats",
+   "plan": "Sequence damage buffs before attacking; don't waste fire activation on empty board",
+   "gate": "verify Fire school and Thori'belore rebirth; Dragon package not too top heavy",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Warriorp1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 0.8); 5 runs, 94/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Thori'belore",
+     "Sunfury Champion",
+     "Trial by Fire",
+     "Blazing Power"
+    ],
+    "optional": [
+     "Fire Breath",
+     "Ultraxion"
+    ]
+   }
+  },
+  {
+   "id": "B22-053",
+   "source": "EXD26-053",
+   "name": "Highlander Brann Archaeologist",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "DEEP_020",
+    "WW_380",
+    "WW_002",
+    "WW_349",
+    "WW_0700"
+   ],
+   "optional": [
+    "BE_557",
+    "CATA_190h"
+   ],
+   "powers": [
+    "PVPDR_SCH_Warriorp1",
+    "PVPDR_DMF_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander",
+    "excavate"
+   ],
+   "pivots": [
+    "B22-159"
+   ],
+   "win": "Excavate and duplicate good Battlecries, then finish with late tempo swings",
+   "plan": "Avoid repeated destructive Battlecry loops; maintain singleton after bucket",
+   "gate": "all 15 plus rewarded cards remain unique at match start",
+   "reasons": [],
+   "notes": [
+    "Hero Power not compatible with the plan, left out: PVPDR_YOP_WarriorP1"
+   ],
+   "evidence": "powers PVPDR_SCH_Warriorp1 PVPDR_DMF_Warriorp1 (not compatible: PVPDR_YOP_WarriorP1); 24 decks (24 different, optional cards 1.4); 5 runs, 76/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 45 turns)",
+   "named": {
+    "mandatory": [
+     "Deepminer Brann",
+     "Blast Charge",
+     "Burrow Buster",
+     "Badlands Brawler",
+     "Reno, Lone Ranger"
+    ],
+    "optional": [
+     "Setesh",
+     "Deathwing, Worldbreaker"
+    ]
+   }
+  },
+  {
+   "id": "B22-054",
+   "source": "EXD26-054",
+   "name": "Hybrid Yogg Cannon",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "YOG_516",
+    "TTN_470",
+    "YOG_502"
+   ],
+   "optional": [
+    "JAIL_421",
+    "CAP_107",
+    "CAP_106"
+   ],
+   "powers": [
+    "PVPDR_YOP_WarriorP1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "pirate"
+   ],
+   "pivots": [],
+   "win": "Apply early Pirate/Cannon pressure while Yogg stabilizes or swings tempo",
+   "plan": "Value damage race first, avoid holding all early threats for a long control game",
+   "gate": "actual Warrior class on modern cards; no accidental N'Zoth substitute",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_WarriorP1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 2.2); 5 runs, 78/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 27 turns)",
+   "named": {
+    "mandatory": [
+     "Yogg-Saron, Unleashed",
+     "Trial by Fire",
+     "Sanitize"
+    ],
+    "optional": [
+     "Warptooth",
+     "Cannonmaster",
+     "Captain Crowley"
+    ]
+   }
+  },
+  {
+   "id": "B22-055",
+   "source": "EXD26-055",
+   "name": "Herald Dragon Worldbreaker",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_415",
+    "TTN_470",
+    "TTN_751"
+   ],
+   "optional": [
+    "CATA_190h",
+    "CATA_497",
+    "BE_557"
+   ],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:herald",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "herald",
+    "dragon"
+   ],
+   "pivots": [
+    "B22-052",
+    "B22-160"
+   ],
+   "win": "Use Herald triggers, durable Dragons and Deathwing to close long games",
+   "plan": "Do not waste Herald activators before engine; deploy expensive threats on safe turns",
+   "gate": "Herald 0/2/4 thresholds, correct Soldier generation, no early-game dead hand",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Warriorp1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 2.3); 5 runs, 97/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Khaz'goroth",
+     "Trial by Fire",
+     "Ignis, the Eternal Flame"
+    ],
+    "optional": [
+     "Deathwing, Worldbreaker",
+     "Ultraxion",
+     "Setesh"
+    ]
+   }
+  },
+  {
+   "id": "B22-056",
+   "source": "EXD26-056",
+   "name": "Frost Aggro Rune",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "NX2_035",
+    "NX2_037",
+    "RLK_834"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP1",
+    "PVPDR_RLK_Sai_HP3"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "undead"
+   ],
+   "pivots": [],
+   "win": "Tempo Frost spells and finish with a freeze board turn",
+   "plan": "",
+   "gate": "Do not include Path of Arthas Frostwyrm's Fury",
+   "reasons": [],
+   "notes": [
+    "runes of the mandatory cards: F"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP1 PVPDR_RLK_Sai_HP3; 24 decks (24 different, optional cards 0.0); 5 runs, 96/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Rimescale Siren",
+     "Frost Queen Sindragosa",
+     "Nerubian Vizier"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-057",
+   "source": "EXD26-057",
+   "name": "Triple Blood Attrition",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "CORE_RLK_706",
+    "CORE_ETC_523",
+    "TTN_737"
+   ],
+   "optional": [],
+   "powers": [],
+   "constraints": [],
+   "mechanics": [
+    "corpse_spend"
+   ],
+   "pivots": [],
+   "win": "Survive to win with permanent opponent life pressure",
+   "plan": "",
+   "gate": "Blood rune restrictions; missing Path of Arthas effects need replacement",
+   "reasons": [
+    "MISSING_HERO_POWER: none of its Hero Powers is available"
+   ],
+   "notes": [
+    "Hero Power Blood Parasite not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "Hero Power Hematology not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: BBB"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Alexandros Mograine",
+     "Death Metal Knight",
+     "The Primus"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-058",
+   "source": "EXD26-058",
+   "name": "Triple Unholy Swarm",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "CORE_RLK_116",
+    "RLK_707"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP1",
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Flood board, gain corpses and finish with a mass buff",
+   "plan": "",
+   "gate": "Confirm availability of non-MotLK cards before selecting",
+   "reasons": [
+    "MISSING_CARD: Lord Marrowgar: only a non-collectible definition (FB_LK_012h, ICCA06_001)"
+   ],
+   "notes": [
+    "Hero Power Scourging not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: UUU"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Lord Marrowgar",
+     "Necrotic Mortician",
+     "Grave Strength"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-059",
+   "source": "EXD26-059",
+   "name": "Rainbow Corpse Tempo",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_737",
+    "WW_373",
+    "WW_368"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "corpse_spend"
+   ],
+   "pivots": [],
+   "win": "Spenders and payoff across allowed mixed runes",
+   "plan": "",
+   "gate": "Check exact runes for every card",
+   "reasons": [],
+   "notes": [
+    "Hero Power Scourging not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: FU"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2; 24 decks (24 different, optional cards 0.0); 5 runs, 79/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 40 turns)",
+   "named": {
+    "mandatory": [
+     "The Primus",
+     "Reska, the Pit Boss",
+     "Crop Rotation"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-060",
+   "source": "EXD26-060",
+   "name": "Handbuff Vyranoth DK",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CATA_213",
+    "CORE_RLK_712",
+    "TTN_737"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP3"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "handbuff"
+   ],
+   "pivots": [],
+   "win": "Grow small minions in hand and build threatening board",
+   "plan": "",
+   "gate": "Verify 2026 minion/card IDs and Blood Tap availability",
+   "reasons": [],
+   "notes": [
+    "Hero Power Blood Parasite not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: B"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP3; 24 decks (24 different, optional cards 0.0); 5 runs, 49/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Vyranoth",
+     "Blood Tap",
+     "The Primus"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-061",
+   "source": "EXD26-061",
+   "name": "Boneguard Corpse Wall",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "CORE_RLK_506",
+    "CORE_RLK_745",
+    "NX2_036"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [
+    {
+     "id": "min:corpse_source",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "corpse_source",
+    "undead"
+   ],
+   "pivots": [
+    "B22-005"
+   ],
+   "win": "Use Corpses as fuel for resistant board of undead",
+   "plan": "",
+   "gate": "Corpse generator must outweigh spenders",
+   "reasons": [],
+   "notes": [
+    "Hero Power Hematology not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: B"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2; 24 decks (24 different, optional cards 0.0); 5 runs, 98/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Boneguard Commander",
+     "Malignant Horror",
+     "Construct Quarter"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-062",
+   "source": "EXD26-062",
+   "name": "Unholy Egg Deathloop",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TLC_436",
+    "RLK_225",
+    "TTN_737"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP1",
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "deathrattle",
+    "resurrection"
+   ],
+   "pivots": [
+    "B22-002"
+   ],
+   "win": "Eggs and recurrent deathrattles feed attrition",
+   "plan": "",
+   "gate": "Don't pollute revive pool with tokens",
+   "reasons": [],
+   "notes": [
+    "runes of the mandatory cards: U"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP1 PVPDR_RLK_Sai_HP2; 24 decks (24 different, optional cards 0.0); 5 runs, 88/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 45 turns)",
+   "named": {
+    "mandatory": [
+     "Reanimated Pterrordax",
+     "Blightfang",
+     "The Primus"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-063",
+   "source": "EXD26-063",
+   "name": "Frost Blood Hybrid Control",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "NX2_037",
+    "CORE_RLK_706",
+    "RLK_834"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Defend using Frost while Blood threats slowly close",
+   "plan": "",
+   "gate": "Runes may make specific triple-rune combination illegal",
+   "reasons": [
+    "INVALID_CONSTRAINT: the mandatory cards need 4 runes (BBBF): Frost Queen Sindragosa F, Alexandros Mograine BBB, Nerubian Vizier -"
+   ],
+   "notes": [
+    "Hero Power Blood Parasite not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Frost Queen Sindragosa",
+     "Alexandros Mograine",
+     "Nerubian Vizier"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-064",
+   "source": "EXD26-064",
+   "name": "Plague Highlander Denial",
+   "class": "DEATHKNIGHT",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_850",
+    "WW_0700",
+    "WW_373"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    },
+    {
+     "id": "min:plague",
+     "min": 1
+    }
+   ],
+   "mechanics": [
+    "plague",
+    "highlander"
+   ],
+   "pivots": [],
+   "win": "Singleton anti-control Plagues plus high value",
+   "plan": "",
+   "gate": "Duplicate Plague sources are generated not deck duplicates",
+   "reasons": [],
+   "notes": [
+    "Hero Power Scourging not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: FU"
+   ],
+   "evidence": "powers PVPDR_RLK_Sai_HP2; 24 decks (24 different, optional cards 0.0); 5 runs, 69/102 reward cards serve the plan; 2 AI matches (0 finished, won 0, 42 turns)",
+   "named": {
+    "mandatory": [
+     "Helya",
+     "Reno, Lone Ranger",
+     "Reska, the Pit Boss"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-065",
+   "source": "EXD26-065",
+   "name": "Deathrattle Horsemen DK",
+   "class": "DEATHKNIGHT",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "NX2_034",
+    "RLK_591"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_RLK_Sai_HP2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Protect the horsemen alternate win condition",
+   "plan": "",
+   "gate": "Rivendare is neutral; prevent impossible Graveyard mechanics",
+   "reasons": [
+    "INVALID_CONSTRAINT: Scourge Supplies (RLK_533) is not a Death Knight card (Warlock)"
+   ],
+   "notes": [
+    "Hero Power Blood Parasite not available: Scarlet Leafdancer is not a playable hero (no scripted power or treasure)",
+    "runes of the mandatory cards: none"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Rivendare, Warrider",
+     "Bonelord Frostwhisper",
+     "Scourge Supplies"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-066",
+   "source": "EXD26-066",
+   "name": "No Minion Spell DH",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_214",
+    "RLK_209",
+    "RLK_206"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Use Soul generation without live minions in deck",
+   "plan": "",
+   "gate": "Scythe Start of Game and soul discovery must work",
+   "reasons": [
+    "INVALID_CONSTRAINT: the plan is a deck without minions, but Souleater's Scythe (RLK_214) consumes 3 minions of the deck at Start of Game"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Souleater's Scythe",
+     "Unleash Fel",
+     "Mark of Scorn"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-067",
+   "source": "EXD26-067",
+   "name": "Relic Control Revival",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_862",
+    "TTN_865",
+    "TTN_842"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_DemonHunterp1",
+    "PVPDR_YOP_DemonHunterP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Control/draw engine and large Sigil payoff",
+   "plan": "",
+   "gate": "Original Relic package from other sets may be absent",
+   "reasons": [
+    "UNSUPPORTED_MECHANIC: Relic: 0 collectible cards in the Duels pool, 0 with the three expansions"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Argus, the Emerald Star",
+     "Weight of the World",
+     "Jotun, the Eternal"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-068",
+   "source": "EXD26-068",
+   "name": "Big Demon DH",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "CS3_020",
+    "CORE_TTN_866",
+    "TTN_862"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_DemonHunterp1",
+    "PVPDR_YOP_DemonHunterP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "demon",
+    "big_minion"
+   ],
+   "pivots": [
+    "B22-009"
+   ],
+   "win": "Cheat or discount large Demons for finishing attacks",
+   "plan": "",
+   "gate": "Illidari Inquisitor availability must be verified",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_DemonHunterp1 PVPDR_YOP_DemonHunterP1; 24 decks (18 different, optional cards 0.0); 5 runs, 91/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Illidari Inquisitor",
+     "Mythical Terror",
+     "Argus, the Emerald Star"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-069",
+   "source": "EXD26-069",
+   "name": "Spellpower Fel Furnace",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_209",
+    "TLC_249",
+    "FIR_902"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_DemonHunterP1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:fel",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "fel"
+   ],
+   "pivots": [
+    "B22-009"
+   ],
+   "win": "Chain Fel spells for tempo and finish with burst",
+   "plan": "",
+   "gate": "Spell source and legal class/hand position",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_DemonHunterP1 PVPDR_SCH_DemonHunterp1; 24 decks (22 different, optional cards 0.0); 5 runs, 63/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Unleash Fel",
+     "Sizzling Cinder",
+     "Sigil of Cinder"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-070",
+   "source": "EXD26-070",
+   "name": "Outcast Rush Board",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_215",
+    "RLK_210",
+    "NX2_025"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:outcast",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "outcast"
+   ],
+   "pivots": [
+    "B22-006"
+   ],
+   "win": "Cycle hand edge Outcast cards and control board",
+   "plan": "",
+   "gate": "Outcast position must be refreshed after draw",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_DemonHunterp1; 24 decks (23 different, optional cards 0.0); 5 runs, 59/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Felerin, the Forgotten",
+     "Wretched Exile",
+     "Calamity's Grasp"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-071",
+   "source": "EXD26-071",
+   "name": "Raza Hero Power DH",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_DemonHunterp1",
+    "PVPDR_YOP_DemonHunterP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Sustain repeated low-cost hero power use",
+   "plan": "",
+   "gate": "Verify actual Raza power text and conflicts with replacement",
+   "reasons": [
+    "MISSING_CARD: Immolation Aura: only a non-collectible definition (DALA_BOSS_40p, DALA_BOSS_40px)",
+    "NEEDS_DECISION: \"Raza\" is not an exact card name; possible: Raza the Chained (CFM_020)",
+    "NEEDS_DECISION: \"Irida, the Sinseeker\" is not an exact card name; possible: Irida Sinseeker (JAIL_719)",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Raza",
+     "Immolation Aura",
+     "Irida, the Sinseeker"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-072",
+   "source": "EXD26-072",
+   "name": "Starship Lifesteal DH",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CATA_528",
+    "TTN_862"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_DemonHunterp1",
+    "PVPDR_YOP_DemonHunterP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Stall then resurrect or launch a vessel",
+   "plan": "",
+   "gate": "Ship Piece is functional requirement, resolve actual card IDs",
+   "reasons": [
+    "UNSUPPORTED_MECHANIC: Starship: 0 collectible cards in the Duels pool, 0 with the three expansions",
+    "NEEDS_DECISION: \"Starship Piece\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Sigil of the Seas",
+     "Argus, the Emerald Star",
+     "Starship Piece"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-073",
+   "source": "EXD26-073",
+   "name": "C'Thun DH Fast Cycle",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "OG_280",
+    "BE_204",
+    "TLC_249"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Cycle cheaply to turn Old God into primary plan",
+   "plan": "",
+   "gate": "One Old God restriction",
+   "reasons": [
+    "NEEDS_DECISION: the exact name C'Thun is OG_280 (Whispers of the Old Gods); the Black Empire Old God is C'Thun, Eye of the Empire (BE_013): which one is meant must be decided"
+   ],
+   "notes": [
+    "the exact name C'Thun is OG_280 (Whispers of the Old Gods); the Black Empire Old God is C'Thun, Eye of the Empire (BE_013): which one is meant must be decided"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "C'Thun",
+     "Gargantuan Slitherer",
+     "Sizzling Cinder"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-074",
+   "source": "EXD26-074",
+   "name": "Naga Relic Illusion",
+   "class": "DEMONHUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_402",
+    "WW_407",
+    "WW_400"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_DemonHunterp1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:naga",
+     "min": 5
+    },
+    {
+     "id": "min:cheap_spell",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "naga"
+   ],
+   "pivots": [
+    "B22-008"
+   ],
+   "win": "Use sequence Naga + spell as tempo engine",
+   "plan": "",
+   "gate": "At least five real Naga and playable cheap spells",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_DemonHunterp1 PVPDR_SCH_DemonHunterp1; 24 decks (23 different, optional cards 0.0); 5 runs, 87/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 29 turns)",
+   "named": {
+    "mandatory": [
+     "Blindeye Sharpshooter",
+     "Parched Desperado",
+     "Snake Eyes"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-075",
+   "source": "EXD26-075",
+   "name": "Deathrattle Sigil Illidan",
+   "class": "DEMONHUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CORE_TTN_866",
+    "YOG_401"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_DemonHunterP1",
+    "PVPDR_SCH_DemonHunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Delayed effects and value from death mechanics",
+   "plan": "",
+   "gate": "Summons and animation latency not cause softlocks",
+   "reasons": [
+    "MISSING_CARD: Devouring Ectoplasm: no such card in the engine"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Mythical Terror",
+     "Sigil of Time",
+     "Devouring Ectoplasm"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-076",
+   "source": "EXD26-076",
+   "name": "Anub'Rekhan Armor Combo",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_659",
+    "CORE_RLK_657",
+    "RLK_651"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "min:armor_gain",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "armor_gain"
+   ],
+   "pivots": [],
+   "win": "Gain armor then trade health/armor for large turns",
+   "plan": "",
+   "gate": "Mana discount and armor spend orders",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 0.0); 5 runs, 70/99 reward cards serve the plan; 2 AI matches (1 finished, won 0, 38 turns)",
+   "named": {
+    "mandatory": [
+     "Anub'Rekhan",
+     "Underking",
+     "Crypt Keeper"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-077",
+   "source": "EXD26-077",
+   "name": "Eonar Wild Growth Ramp",
+   "class": "DRUID",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_903",
+    "TTN_930"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Ramp to titan and play large threat",
+   "plan": "",
+   "gate": "Must have enough early stall",
+   "reasons": [
+    "MISSING_CARD: Flowerchild: no such card in the engine"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Eonar, the Life-Binder",
+     "Frost Lotus Seedling",
+     "Flowerchild"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-078",
+   "source": "EXD26-078",
+   "name": "Beetle Swarm Druid",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_650",
+    "TTN_950",
+    "TTN_954"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_DruidP1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "token_board"
+   ],
+   "pivots": [],
+   "win": "Go wide with low-cost tokens and buff",
+   "plan": "",
+   "gate": "Actual token synergy check",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_DruidP1 PVPDR_SCH_Druidp3; 24 decks (23 different, optional cards 0.0); 5 runs, 88/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Lingering Zombie",
+     "Forest Seedlings",
+     "Cultivation"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-079",
+   "source": "EXD26-079",
+   "name": "Spell Damage Druid",
+   "class": "DRUID",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Druidp3",
+    "PVPDR_DMF_Druidp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Assemble spell damage and burst finish",
+   "plan": "",
+   "gate": "Count spell schools and actual damages",
+   "reasons": [
+    "INVALID_CONSTRAINT: Spellweaver's Brilliance (CATA_452) is not a Druid card (Mage)",
+    "INVALID_CONSTRAINT: Starsurge (EDR_941) is not a Druid card (Mage)",
+    "INVALID_CONSTRAINT: Scorching Winds (FIR_910) is not a Druid card (Mage)",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Spellweaver's Brilliance",
+     "Starsurge",
+     "Scorching Winds"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-080",
+   "source": "EXD26-080",
+   "name": "Dragon Golem Copy",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_822",
+    "WW_821",
+    "TTN_940"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "min:dragon",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "dragon"
+   ],
+   "pivots": [
+    "B22-013",
+    "B22-015"
+   ],
+   "win": "Duplicate dragon board and maintain high hand dragon count",
+   "plan": "",
+   "gate": "Avoid full board summon misplacement",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 0.0); 5 runs, 86/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Dragon Golem",
+     "Dragon Tales",
+     "Freya, Keeper of Nature"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-081",
+   "source": "EXD26-081",
+   "name": "Highlander Rhea Nest",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_824",
+    "WW_0700",
+    "WW_825"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander",
+    "dragon"
+   ],
+   "pivots": [],
+   "win": "Singleton nest gives repeated Dragon advantage",
+   "plan": "",
+   "gate": "No duplicates between matches",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Druidp1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 0.0); 5 runs, 94/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 31 turns)",
+   "named": {
+    "mandatory": [
+     "Rheastrasza",
+     "Reno, Lone Ranger",
+     "Fye, the Setting Sun"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-082",
+   "source": "EXD26-082",
+   "name": "Choose One Forged Tree",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_503",
+    "DEEP_027",
+    "TTN_951"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Druidp3",
+    "PVPDR_YOP_DruidP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:choose_one",
+     "min": 3
+    },
+    {
+     "id": "min:forge",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "choose_one",
+    "forge"
+   ],
+   "pivots": [
+    "B22-014"
+   ],
+   "win": "Forge Choose One reactions into tempo or value",
+   "plan": "",
+   "gate": "Forge does not count as spell played",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Druidp3 PVPDR_YOP_DruidP1; 24 decks (24 different, optional cards 0.0); 5 runs, 89/102 reward cards serve the plan; 2 AI matches (0 finished, won 0, 43 turns)",
+   "named": {
+    "mandatory": [
+     "Disciple of Eonar",
+     "Gloomstone Guardian",
+     "Embrace of Nature"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-083",
+   "source": "EXD26-083",
+   "name": "Token Treant Imbue",
+   "class": "DRUID",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "EDR_845",
+    "TTN_954",
+    "RLK_650"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_DruidP1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [
+    {
+     "id": "hamuul_nature"
+    }
+   ],
+   "mechanics": [
+    "nature_spells",
+    "token_board",
+    "imbue"
+   ],
+   "pivots": [
+    "B22-011"
+   ],
+   "win": "Low spell Nature-only package supports token board",
+   "plan": "",
+   "gate": "All spells must remain Nature for Hamuul",
+   "reasons": [],
+   "notes": [
+    "resolved: constraint \"hamuul_nature\" is missing although Hamuul Runetotem is mandatory",
+    "resolved: Hamuul Imbues the Hero Power: the first Imbue replaces the chosen Duels Hero Power with the class Blessing"
+   ],
+   "evidence": "powers PVPDR_YOP_DruidP1 PVPDR_SCH_Druidp3; 24 decks (24 different, optional cards 0.0); 5 runs, 94/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Hamuul Runetotem",
+     "Cultivation",
+     "Lingering Zombie"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-084",
+   "source": "EXD26-084",
+   "name": "Big Deathwing Ramp",
+   "class": "DRUID",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_903",
+    "WW_819"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Race to one oversized payoff turn",
+   "plan": "",
+   "gate": "Payoff requires supported Herald or relevant dragon path",
+   "reasons": [
+    "INVALID_CONSTRAINT: Deathwing, Worldbreaker (CATA_190h) is not a Druid card (Deathknight/Demonhunter/Rogue/Shaman/Warlock/Warrior)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Deathwing, Worldbreaker",
+     "Eonar, the Life-Binder",
+     "Splish-Splash Whelp"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-085",
+   "source": "EXD26-085",
+   "name": "Starship Dream Druid",
+   "class": "DRUID",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "FIR_907"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Druidp1",
+    "PVPDR_SCH_Druidp3"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Ramp while assembling spacecraft and late burst",
+   "plan": "",
+   "gate": "Exact installed Starship support must be verified",
+   "reasons": [
+    "INVALID_CONSTRAINT: Aviana, Elune's Chosen (EDR_895) is not a Druid card (Priest)",
+    "UNSUPPORTED_MECHANIC: Starship: 0 collectible cards in the Duels pool, 0 with the three expansions",
+    "NEEDS_DECISION: \"Starship Piece\" is a role, not a card",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Amirdrassil",
+     "Aviana, Elune's Chosen",
+     "Starship Piece"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-086",
+   "source": "EXD26-086",
+   "name": "Arcane Hunter 2022",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_817",
+    "RLK_819",
+    "RLK_826"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Incremental Arcane spell buffs with pressure",
+   "plan": "",
+   "gate": "Check ability activation and original card pool",
+   "reasons": [],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 82/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 39 turns)",
+   "named": {
+    "mandatory": [
+     "Arcane Quiver",
+     "Eversong Portal",
+     "Silvermoon Farstrider"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-087",
+   "source": "EXD26-087",
+   "name": "Shockspitter Weapon Loop",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_825",
+    "RLK_828",
+    "RLK_827"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:weapon_attacks",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "weapon_attacks"
+   ],
+   "pivots": [
+    "B22-016"
+   ],
+   "win": "Count actual hero attacks and reuse Shockspitter",
+   "plan": "",
+   "gate": "Do not count hero power as weapon attack",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 76/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 28 turns)",
+   "named": {
+    "mandatory": [
+     "Shockspitter",
+     "Hope of Quel'Thalas",
+     "Keeneye Spotter"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-088",
+   "source": "EXD26-088",
+   "name": "Beast Big Deathrattle",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_809",
+    "WW_807",
+    "WW_440"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Hunterp1",
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:deathrattle",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "deathrattle",
+    "beast"
+   ],
+   "pivots": [
+    "B22-093"
+   ],
+   "win": "Cheat big beasts through deathrattles",
+   "plan": "",
+   "gate": "Thunderbringer only with useful Beast and Elemental",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Hunterp1 PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 99/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Bovine Skeleton",
+     "Messenger Buzzard",
+     "Thunderbringer"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-089",
+   "source": "EXD26-089",
+   "name": "Secret Trap Tempo",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_302",
+    "WW_806",
+    "TTN_088"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:secret",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "secret"
+   ],
+   "pivots": [
+    "B22-019"
+   ],
+   "win": "Play a trap chain while pressing board",
+   "plan": "",
+   "gate": "Secret cap and triggers",
+   "reasons": [],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 53/99 reward cards serve the plan; 2 AI matches (2 finished, won 0, 25 turns)",
+   "named": {
+    "mandatory": [
+     "Titanforged Traps",
+     "Sneaky Snakes",
+     "Starstrung Bow"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-090",
+   "source": "EXD26-090",
+   "name": "Pure Arcane Quest Hybrid",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TLC_830",
+    "RLK_817",
+    "TTN_092"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "beast_attacks",
+     "min": 1
+    }
+   ],
+   "mechanics": [
+    "beast_attack_quest"
+   ],
+   "pivots": [
+    "B22-017"
+   ],
+   "win": "Exact Beast attack values plus Arcane spells",
+   "plan": "",
+   "gate": "Quest requires 1/3/5/7 played Beasts; avoid dilution",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 94/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 26 turns)",
+   "named": {
+    "mandatory": [
+     "The Food Chain",
+     "Arcane Quiver",
+     "Aggramar, the Avenger"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-091",
+   "source": "EXD26-091",
+   "name": "Rexxar Mimiron Tech",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "BE_588",
+    "TTN_732",
+    "TTN_860"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "mech",
+    "magnetic"
+   ],
+   "pivots": [
+    "B22-018"
+   ],
+   "win": "Maintain Mech targets for Hunter Mimiron",
+   "plan": "",
+   "gate": "Do not substitute Rogue Mimiron",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 88/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 39 turns)",
+   "named": {
+    "mandatory": [
+     "Mimiron",
+     "Invent-o-matic",
+     "Drone Deconstructor"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-092",
+   "source": "EXD26-092",
+   "name": "Undead Deathrattle Trap Hunter",
+   "class": "HUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_809",
+    "TTN_302"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Hunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Deathrattle triggers defend Secrets development",
+   "plan": "",
+   "gate": "Resolve placeholder minions by installed ID",
+   "reasons": [
+    "NEEDS_DECISION: \"Deathrattle minion\" is a role, not a card"
+   ],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Bovine Skeleton",
+     "Deathrattle minion",
+     "Titanforged Traps"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-093",
+   "source": "EXD26-093",
+   "name": "Discover Beast Menagerie",
+   "class": "HUNTER",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TLC_836",
+    "WW_807",
+    "DINO_434"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1",
+    "PVPDR_DMF_Hunterp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:beast",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "beast",
+    "discover"
+   ],
+   "pivots": [
+    "B22-017",
+    "B22-088"
+   ],
+   "win": "Generate playable Beasts for flexible tempo",
+   "plan": "",
+   "gate": "Do not inject Taunts not meeting quest conditions",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Hunterp1 PVPDR_DMF_Hunterp1; 24 decks (24 different, optional cards 0.0); 5 runs, 98/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Niri of the Crater",
+     "Messenger Buzzard",
+     "Raptor-Nest Nurse"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-094",
+   "source": "EXD26-094",
+   "name": "Big Thunderbringer Elemental",
+   "class": "HUNTER",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_440",
+    "DEEP_034"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Hunterp1",
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Deathrattle big Beasts/Elementals finish",
+   "plan": "",
+   "gate": "Requires Beast and Elemental payloads, cross-class legality",
+   "reasons": [
+    "NEEDS_DECISION: \"neutral Elemental\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Thunderbringer",
+     "Shale Spider",
+     "neutral Elemental"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-095",
+   "source": "EXD26-095",
+   "name": "Starship Weapon Hunter",
+   "class": "HUNTER",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_092",
+    "TTN_302"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Hunterp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Weapon control while slowly assembling starship",
+   "plan": "",
+   "gate": "Ship Piece must resolve to legal Hunter card",
+   "reasons": [
+    "UNSUPPORTED_MECHANIC: Starship: 0 collectible cards in the Duels pool, 0 with the three expansions",
+    "NEEDS_DECISION: \"Starship Piece\" is a role, not a card"
+   ],
+   "notes": [
+    "Hero Power Savage Secrets not available: that id is now the custom Savage Instincts (Beast generator, no Secrets)"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Aggramar, the Avenger",
+     "Titanforged Traps",
+     "Starship Piece"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-096",
+   "source": "EXD26-096",
+   "name": "Arcane Bolt Vexallus",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_541",
+    "RLK_843",
+    "RLK_548"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Double Arcane Bolt triggers for a combo burst",
+   "plan": "",
+   "gate": "Do not assume Vexallus works for all spells",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 0.0); 5 runs, 85/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 44 turns)",
+   "named": {
+    "mandatory": [
+     "Vexallus",
+     "Arcane Bolt",
+     "Arcane Wyrm"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-097",
+   "source": "EXD26-097",
+   "name": "Frost Control Mage",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_476",
+    "YOG_507",
+    "WW_009"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_MageP1",
+    "PVPDR_DMF_Magep1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [
+    "B22-100"
+   ],
+   "win": "Freeze/control turns and win with scaling spells",
+   "plan": "",
+   "gate": "Frost Shards is hero power not collectible",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_MageP1 PVPDR_DMF_Magep1; 24 decks (24 different, optional cards 0.0); 5 runs, 90/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 38 turns)",
+   "named": {
+    "mandatory": [
+     "Discovery of Magic",
+     "Void Scripture",
+     "Cryopreservation"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-098",
+   "source": "EXD26-098",
+   "name": "Big Spell Mage Return",
+   "class": "MAGE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_427",
+    "WW_425"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Magep1",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Cheat or discount expensive spell chain",
+   "plan": "",
+   "gate": "Original 2022 support may be missing; candidate engine",
+   "reasons": [
+    "MISSING_CARD: Yogg in the Box: no such card in the engine"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Sunset Volley",
+     "Yogg in the Box",
+     "Stargazing"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-099",
+   "source": "EXD26-099",
+   "name": "Mech Elemental Mage",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_475",
+    "DEEP_036",
+    "TTN_095"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [
+    "B22-022",
+    "B22-103"
+   ],
+   "win": "Compete for board through Elemental cycles",
+   "plan": "",
+   "gate": "Therazane actually boosts Elementals, not mechs",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 0.0); 5 runs, 89/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Unchained Gladiator",
+     "Therazane",
+     "Aqua Archivist"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-100",
+   "source": "EXD26-100",
+   "name": "Secret Value Mage",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_476",
+    "YOG_507",
+    "WW_432"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Magep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:secret",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "secret"
+   ],
+   "pivots": [
+    "B22-097"
+   ],
+   "win": "Use Secret Studies as engine with legal Mage secrets",
+   "plan": "",
+   "gate": "Remove wrong-class Bow and missing Mysteries during compile",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Magep1; 24 decks (24 different, optional cards 0.0); 5 runs, 81/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 31 turns)",
+   "named": {
+    "mandatory": [
+     "Discovery of Magic",
+     "Void Scripture",
+     "Reliquary Researcher"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-101",
+   "source": "EXD26-101",
+   "name": "Excavate Control Mage",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_009",
+    "WW_432"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_MageP1",
+    "PVPDR_DMF_Magep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "excavate"
+   ],
+   "pivots": [
+    "B22-023"
+   ],
+   "win": "Excavate into random Titan and stabilize",
+   "plan": "",
+   "gate": "Need enough excavations, correct Titan generation",
+   "reasons": [],
+   "notes": [
+    "The Azerite Hawk (WW_001t24) is the generated Excavate reward, not a deck card"
+   ],
+   "evidence": "powers PVPDR_YOP_MageP1 PVPDR_DMF_Magep1; 24 decks (24 different, optional cards 0.0); 5 runs, 80/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 41 turns)",
+   "named": {
+    "mandatory": [
+     "Cryopreservation",
+     "Reliquary Researcher",
+     "The Azerite Hawk"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-102",
+   "source": "EXD26-102",
+   "name": "Chrono Rewind Mage",
+   "class": "MAGE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_425",
+    "TTN_075"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Rewind random outcomes and seek value",
+   "plan": "",
+   "gate": "Timeways spell is role placeholder requiring resolved ID",
+   "reasons": [
+    "NEEDS_DECISION: \"Timeways spell\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Timeways spell",
+     "Stargazing",
+     "Norgannon"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-103",
+   "source": "EXD26-103",
+   "name": "Elemental Streak Burn",
+   "class": "MAGE",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_424",
+    "DEEP_034",
+    "DEEP_036"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [
+    "B22-022",
+    "B22-099"
+   ],
+   "win": "Streak elementals and burn hero",
+   "plan": "",
+   "gate": "Streak only from played Elementals",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Magep3 PVPDR_YOP_MageP1; 24 decks (24 different, optional cards 0.0); 5 runs, 89/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 42 turns)",
+   "named": {
+    "mandatory": [
+     "Overflow Surger",
+     "Shale Spider",
+     "Therazane"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-104",
+   "source": "EXD26-104",
+   "name": "Spell School Treasury",
+   "class": "MAGE",
+   "status": "disabled",
+   "style": "AGGRO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_071",
+    "TTN_477",
+    "TTN_476"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Magep3",
+    "PVPDR_YOP_MageP1",
+    "PVPDR_DMF_Magep1"
+   ],
+   "constraints": [
+    {
+     "id": "schools",
+     "min": 4
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Choose diverse schools for large burn",
+   "plan": "",
+   "gate": "Count schools not just spell quantity",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-024; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Sif",
+     "Molten Rune",
+     "Discovery of Magic"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-105",
+   "source": "EXD26-105",
+   "name": "Summoner Giant Mage",
+   "class": "MAGE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_075",
+    "WW_427"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Magep1",
+    "PVPDR_YOP_MageP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Early summon setup into heavy endgame",
+   "plan": "",
+   "gate": "Resolve actual summoner card from registry",
+   "reasons": [
+    "NEEDS_DECISION: \"Summoner minion\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Summoner minion",
+     "Norgannon",
+     "Sunset Volley"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-106",
+   "source": "EXD26-106",
+   "name": "Pure Countess Paladin",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Strict pure deck for Countess invitation endgame",
+   "plan": "",
+   "gate": "Card IDs from older Standard may not be in pool; no neutral cards",
+   "reasons": [
+    "MISSING_CARD: The Countess: no such card in the engine",
+    "MISSING_CARD: Class Action Lawyer: no such card in the engine",
+    "MISSING_CARD: Order in the Court: no such card in the engine",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "The Countess",
+     "Class Action Lawyer",
+     "Order in the Court"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-107",
+   "source": "EXD26-107",
+   "name": "Blood Knight Divine Shield",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_924",
+    "RLK_919",
+    "WW_344"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "reborn"
+   ],
+   "pivots": [],
+   "win": "Play shield creatures then switch to sustain",
+   "plan": "",
+   "gate": "Verify card classes and actual enchantments",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Paladinp1 PVPDR_YOP_PaladinP1; 24 decks (24 different, optional cards 0.0); 5 runs, 72/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 37 turns)",
+   "named": {
+    "mandatory": [
+     "Blood Matriarch Liadrin",
+     "Anachronos",
+     "Hi Ho Silverwing"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-108",
+   "source": "EXD26-108",
+   "name": "Tyr Earthen Golem Loop",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_857",
+    "TTN_855t",
+    "TTN_900"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Paladinp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Resummon prepared Earthen death pool",
+   "plan": "",
+   "gate": "Incorrect stat reset visual bug must be fixed",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-026; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Tyr",
+     "Tyr's Tears",
+     "Stoneheart King"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-109",
+   "source": "EXD26-109",
+   "name": "Big Dragon Paladin",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_917",
+    "RLK_919",
+    "NX2_023"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_PaladinP1",
+    "PVPDR_SCH_Paladinp1"
+   ],
+   "constraints": [
+    {
+     "id": "noneutrals"
+    },
+    {
+     "id": "min:dragon",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "dragon"
+   ],
+   "pivots": [],
+   "win": "Dragon draw into removal and late body",
+   "plan": "",
+   "gate": "Need Dragon density; no generic big minions",
+   "reasons": [],
+   "notes": [
+    "resolved: a \"no neutral cards\" constraint is missing although The Purator needs it"
+   ],
+   "evidence": "powers PVPDR_YOP_PaladinP1 PVPDR_SCH_Paladinp1; 24 decks (24 different, optional cards 0.0); 5 runs, 83/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Flight of the Bronze",
+     "Anachronos",
+     "The Purator"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-110",
+   "source": "EXD26-110",
+   "name": "Recruit Flood Paladin",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_051",
+    "WW_344",
+    "TTN_858"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:token_board",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "token_board"
+   ],
+   "pivots": [
+    "B22-029"
+   ],
+   "win": "Flood board while protecting recruits",
+   "plan": "",
+   "gate": "Full board concerns",
+   "reasons": [],
+   "notes": [
+    "shares key cards with EXD26-029 (flood against end-of-turn buffs): a different plan, kept as its own profile"
+   ],
+   "evidence": "powers PVPDR_DMF_Paladinp1 PVPDR_YOP_PaladinP1; 24 decks (24 different, optional cards 0.0); 5 runs, 85/99 reward cards serve the plan; 2 AI matches (1 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Showdown!",
+     "Hi Ho Silverwing",
+     "Amitus, the Peacekeeper"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-111",
+   "source": "EXD26-111",
+   "name": "Highlander Spirit Mirage",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_337",
+    "DEEP_007",
+    "WW_0700"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_PaladinP1",
+    "PVPDR_SCH_Paladinp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Mirage supplies flexible minions in singleton",
+   "plan": "",
+   "gate": "Mirage card hand behavior and start game singleton",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-028; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Spirit of the Badlands",
+     "Sir Finley, the Intrepid",
+     "Reno, Lone Ranger"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-112",
+   "source": "EXD26-112",
+   "name": "Mech Kangor Resurgence",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_906",
+    "TTN_732"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Resurrect value Mechs through repair effects",
+   "plan": "",
+   "gate": "Card availability and hero power legality",
+   "reasons": [
+    "MISSING_CARD: Annoy-o-Troupe: no such card in the engine"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Annoy-o-Troupe",
+     "X-21 Repairbot",
+     "Invent-o-matic"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-113",
+   "source": "EXD26-113",
+   "name": "Holy Divine Shield Spell",
+   "class": "PALADIN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_365",
+    "YOG_509",
+    "WW_341"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_PaladinP1",
+    "PVPDR_DMF_Paladinp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Sustain via aura while buffing board",
+   "plan": "",
+   "gate": "Aura left-most only, not whole board",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_PaladinP1 PVPDR_DMF_Paladinp1; 24 decks (24 different, optional cards 0.0); 5 runs, 79/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Lay Down the Law",
+     "Keeper's Strength",
+     "Deputization Aura"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-114",
+   "source": "EXD26-114",
+   "name": "Infinity Hero Power Paladin",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "BE_004",
+    "WW_344"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Repeated Hero Power upgrade or recursion as win con",
+   "plan": "",
+   "gate": "Infinity card actual local ID needed",
+   "reasons": [
+    "NEEDS_DECISION: \"Infinity card\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Infinity card",
+     "Rajh",
+     "Hi Ho Silverwing"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-115",
+   "source": "EXD26-115",
+   "name": "End Turn Control Paladin",
+   "class": "PALADIN",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_858",
+    "WW_336"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Paladinp1",
+    "PVPDR_YOP_PaladinP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Trigger end-turn payoffs protected by board clears",
+   "plan": "",
+   "gate": "End Turn archetype only if installed support verified",
+   "reasons": [
+    "NEEDS_DECISION: \"End Turn synergy\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "End Turn synergy",
+     "Amitus, the Peacekeeper",
+     "Prismatic Beam"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-116",
+   "source": "EXD26-116",
+   "name": "Undead Aggro Priest",
+   "class": "PRIEST",
+   "status": "disabled",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_832",
+    "RLK_823",
+    "RLK_813"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:undead",
+     "min": 5
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Undead death-and-revive early face pressure",
+   "plan": "",
+   "gate": "Benedictus older Core may be missing",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-031; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "High Cultist Basaleph",
+     "Undying Allies",
+     "Bonecaller"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-117",
+   "source": "EXD26-117",
+   "name": "Svalna Shadow Value",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_816",
+    "RLK_822",
+    "RLK_812"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "undead"
+   ],
+   "pivots": [
+    "B22-031",
+    "B22-124"
+   ],
+   "win": "Infinitely recycle shadow spells if available",
+   "plan": "",
+   "gate": "Undead spells and support check",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Priestp1 PVPDR_SCH_Priestp1; 24 decks (24 different, optional cards 0.0); 5 runs, 85/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 35 turns)",
+   "named": {
+    "mandatory": [
+     "Sister Svalna",
+     "Haunting Nightmare",
+     "Animate Dead"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-118",
+   "source": "EXD26-118",
+   "name": "Shadow Thief Priest",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_845",
+    "RLK_815",
+    "CATA_308"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "discover"
+   ],
+   "pivots": [],
+   "win": "Steal opponent tools while pushing chip damage",
+   "plan": "",
+   "gate": "Avoid too many non-shadow filler spells",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 0.0); 5 runs, 58/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Mind Eater",
+     "Shadow Word: Undeath",
+     "Medivh's Triumph"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-119",
+   "source": "EXD26-119",
+   "name": "Aman'Thul Control Priest",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_429",
+    "TTN_430",
+    "TTN_441"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "titan"
+   ],
+   "pivots": [],
+   "win": "Removal and Titan answer to slow boards",
+   "plan": "",
+   "gate": "No Aman'Thul softlock",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Priestp1 PVPDR_YOP_PriestP1; 24 decks (24 different, optional cards 0.0); 5 runs, 74/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Aman'Thul",
+     "Creation Protocol",
+     "Shapeless Constellation"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-120",
+   "source": "EXD26-120",
+   "name": "Automaton Copy Priest",
+   "class": "PRIEST",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_401",
+    "TTN_430",
+    "DEEP_025"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_PriestP1",
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Copy and resurrect repeated automaton names",
+   "plan": "",
+   "gate": "Counts copies correctly on summon",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-032; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Astral Automaton",
+     "Creation Protocol",
+     "Shattered Reflections"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-121",
+   "source": "EXD26-121",
+   "name": "Elise Giant Control",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_392",
+    "WW_0700",
+    "TTN_429"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander"
+   ],
+   "pivots": [
+    "B22-033"
+   ],
+   "win": "Singleton pull 5/5 large minion copies",
+   "plan": "",
+   "gate": "No cheap body polluting minion pool",
+   "reasons": [],
+   "notes": [
+    "resolved: constraint \"highlander\" is missing although Elise, Badlands Savior, Reno, Lone Ranger needs a deck without duplicates"
+   ],
+   "evidence": "powers PVPDR_SCH_Priestp1; 24 decks (24 different, optional cards 0.0); 5 runs, 79/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 44 turns)",
+   "named": {
+    "mandatory": [
+     "Elise, Badlands Savior",
+     "Reno, Lone Ranger",
+     "Aman'Thul"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-122",
+   "source": "EXD26-122",
+   "name": "Quest Priest Undeath",
+   "class": "PRIEST",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "JAIL_940",
+    "RLK_813",
+    "TLC_818"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Priestp1",
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Progress quest with low mana spells + value",
+   "plan": "",
+   "gate": "Exact quest text and threshold validate",
+   "reasons": [
+    "INVALID_CONSTRAINT: the plan progresses a Quest, but no Quest is listed; Undeath Sentence (JAIL_940) is not a Quest"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Undeath Sentence",
+     "Bonecaller",
+     "Resuscitate"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-123",
+   "source": "EXD26-123",
+   "name": "Thief Overheal Hybrid",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_845",
+    "TLC_818",
+    "RLK_823"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_PriestP1",
+    "PVPDR_SCH_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "resurrection"
+   ],
+   "pivots": [
+    "B22-031",
+    "B22-032"
+   ],
+   "win": "Copy enemy board and resurrect survival bodies",
+   "plan": "",
+   "gate": "Resuscitate exact class/card pool",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_PriestP1 PVPDR_SCH_Priestp1; 24 decks (24 different, optional cards 0.0); 5 runs, 71/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 26 turns)",
+   "named": {
+    "mandatory": [
+     "Mind Eater",
+     "Resuscitate",
+     "Undying Allies"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-124",
+   "source": "EXD26-124",
+   "name": "Haunting Deathrattle Value",
+   "class": "PRIEST",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_822",
+    "NX2_020",
+    "RLK_816"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Priestp1",
+    "PVPDR_DMF_Priestp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "deathrattle"
+   ],
+   "pivots": [
+    "B22-034",
+    "B22-117"
+   ],
+   "win": "Haunted hand cards return undead resources",
+   "plan": "",
+   "gate": "Haunted visual and effect attachment must work",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Priestp1 PVPDR_DMF_Priestp1; 24 decks (24 different, optional cards 0.0); 5 runs, 83/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Haunting Nightmare",
+     "Cannibalize",
+     "Sister Svalna"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-125",
+   "source": "EXD26-125",
+   "name": "Starship Revive Priest",
+   "class": "PRIEST",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CATA_308",
+    "TLC_816"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Priestp1",
+    "PVPDR_YOP_PriestP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Stabilize and recur expensive ship body",
+   "plan": "",
+   "gate": "Check valid starship card and hand cap",
+   "reasons": [
+    "UNSUPPORTED_MECHANIC: Starship: 0 collectible cards in the Duels pool, 0 with the three expansions",
+    "NEEDS_DECISION: \"Starship Piece\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Medivh's Triumph",
+     "Gravedawn Sunbloom",
+     "Starship Piece"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-126",
+   "source": "EXD26-126",
+   "name": "Miracle Concoction Rogue",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_569",
+    "RLK_568",
+    "RLK_572"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:concoction",
+     "min": 3
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Cycle cheap Concoctions for giant tempo swing",
+   "plan": "",
+   "gate": "Keep hand space for created cards",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-038; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Potion Belt",
+     "Concoctor",
+     "Potionmaster Putricide"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-127",
+   "source": "EXD26-127",
+   "name": "Thief Rogue Velarok",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_364",
+    "TTN_925",
+    "WW_411"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "discover"
+   ],
+   "pivots": [
+    "B22-040"
+   ],
+   "win": "Play legal other-class cards to transform Velarok",
+   "plan": "",
+   "gate": "Cross-class created pool exists",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_SCH_Roguep1; 24 decks (24 different, optional cards 0.0); 5 runs, 52/99 reward cards serve the plan; 2 AI matches (2 finished, won 2, 29 turns)",
+   "named": {
+    "mandatory": [
+     "Velarok Windblade",
+     "Kaja'mite Creation",
+     "Stick Up"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-128",
+   "source": "EXD26-128",
+   "name": "Deathrattle Rogue",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "NX2_034",
+    "WW_440"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_RogueP1",
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Recur Deathrattles and spawn big board",
+   "plan": "",
+   "gate": "Correct legal class of every example before use",
+   "reasons": [
+    "NEEDS_DECISION: \"Deathrattle minion\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Rivendare, Warrider",
+     "Deathrattle minion",
+     "Thunderbringer"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-129",
+   "source": "EXD26-129",
+   "name": "Casino Wishing Well",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_415",
+    "WW_363",
+    "DEEP_014"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:coin",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "coin"
+   ],
+   "pivots": [
+    "B22-039"
+   ],
+   "win": "Play actual Coins to get random legends",
+   "plan": "",
+   "gate": "Needs at least three playable Coins",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_SCH_Roguep1; 24 decks (24 different, optional cards 0.0); 5 runs, 52/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Wishing Well",
+     "Bounty Wrangler",
+     "Quick Pick"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-130",
+   "source": "EXD26-130",
+   "name": "Excavate Scorpion Loop",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_417",
+    "WW_412"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "excavate"
+   ],
+   "pivots": [
+    "B22-036"
+   ],
+   "win": "Generate cheap stolen resources through digging",
+   "plan": "",
+   "gate": "Treasure has exact generation restrictions",
+   "reasons": [],
+   "notes": [
+    "The Azerite Scorpion (WW_001t23) is the generated Excavate reward, not a deck card"
+   ],
+   "evidence": "powers PVPDR_DMF_Roguep1 PVPDR_SCH_Roguep1; 24 decks (24 different, optional cards 0.0); 5 runs, 47/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Drilly the Kid",
+     "Bloodrock Co. Shovel",
+     "The Azerite Scorpion"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-131",
+   "source": "EXD26-131",
+   "name": "Weapon Rogue Quickdraw",
+   "class": "ROGUE",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "DEEP_014",
+    "TTN_925",
+    "TTN_922"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Roguep1",
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:quickdraw",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "quickdraw",
+    "weapon_attacks"
+   ],
+   "pivots": [
+    "B22-040"
+   ],
+   "win": "Attack with weapon and exploit quickdraw cycle",
+   "plan": "",
+   "gate": "Track turn card entered hand",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Roguep1 PVPDR_DMF_Roguep1; 24 decks (24 different, optional cards 0.0); 5 runs, 64/102 reward cards serve the plan; 2 AI matches (1 finished, won 0, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Quick Pick",
+     "Kaja'mite Creation",
+     "Gear Shift"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-132",
+   "source": "EXD26-132",
+   "name": "Magnetic Prime Combo",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_920",
+    "TTN_923",
+    "TTN_719"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_RogueP1",
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 4
+    },
+    {
+     "id": "min:magnetic",
+     "min": 2
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Stack magnetic and maximize gadgets",
+   "plan": "",
+   "gate": "Must resolve dual-type mech tags",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-037; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Mimiron, the Mastermind",
+     "SP-3Y3-D3R",
+     "From the Scrapheap"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-133",
+   "source": "EXD26-133",
+   "name": "Ayaya Combo Burgle",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TIME_039",
+    "EDR_522"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1",
+    "PVPDR_SCH_Roguep1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Outvalue with unique replay/steal loops",
+   "plan": "",
+   "gate": "Verify 2026 card variants",
+   "reasons": [
+    "MISSING_CARD: Ayaya: no such card in the engine"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Ayaya",
+     "Deja Vu",
+     "Mimicry"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-134",
+   "source": "EXD26-134",
+   "name": "Stealth Herald Rogue",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_364",
+    "DEEP_014"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_RogueP1",
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Stealth threats set up Herald activation",
+   "plan": "",
+   "gate": "Herald Soldiers role must resolve actual IDs",
+   "reasons": [
+    "NEEDS_DECISION: \"Herald Soldiers\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Herald Soldiers",
+     "Velarok Windblade",
+     "Quick Pick"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-135",
+   "source": "EXD26-135",
+   "name": "Mill Timeways Rogue",
+   "class": "ROGUE",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_922",
+    "TIME_039"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Roguep1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Overdraw enemy while preserving own resources",
+   "plan": "",
+   "gate": "Rewind card must be supported by engine",
+   "reasons": [
+    "NEEDS_DECISION: \"Rewind card\" is a role, not a card"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Gear Shift",
+     "Deja Vu",
+     "Rewind card"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-136",
+   "source": "EXD26-136",
+   "name": "Totem Board Shaman",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "DEEP_008",
+    "RLK_550"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Shamanp1",
+    "PVPDR_YOP_ShamanP1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Totems and wide board buffs beat slow decks",
+   "plan": "",
+   "gate": "Rotgill grants Deathrattle to all other friendly minions, including Totems; not Murloc-only",
+   "reasons": [
+    "NEEDS_DECISION: \"Golganneth\" is not an exact card name; possible: Golganneth, the Thunderer (TTN_800)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Needlerock Totem",
+     "Rotgill",
+     "Golganneth"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-137",
+   "source": "EXD26-137",
+   "name": "Nature Shaman OTK",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "COMBO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_830",
+    "TTN_831",
+    "TTN_317"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Discount spells and chain Overload damage",
+   "plan": "",
+   "gate": "Spell target legality and overload next turn",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-041; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Flash of Lightning",
+     "Crash of Thunder",
+     "Lightning Reflexes"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-138",
+   "source": "EXD26-138",
+   "name": "Big Overload Thorim",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_835",
+    "TTN_831",
+    "YOG_522"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:overload",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "overload"
+   ],
+   "pivots": [
+    "B22-041"
+   ],
+   "win": "Use overload spent and draw big payoff",
+   "plan": "",
+   "gate": "Don't cast conductivity on untargetable spells",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_ShamanP1 PVPDR_DMF_Shamanp1; 24 decks (24 different, optional cards 0.0); 5 runs, 79/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Thorim, Stormlord",
+     "Crash of Thunder",
+     "Conductivity"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-139",
+   "source": "EXD26-139",
+   "name": "Undead Murloc Rotgill",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_550",
+    "RLK_911",
+    "RLK_551"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "undead",
+    "murloc"
+   ],
+   "pivots": [],
+   "win": "Use Rotgill to grant board-wide Deathrattles to mixed Undead/Murloc minions",
+   "plan": "",
+   "gate": "Rotgill applies Deathrattle to other friendly minions of any type; ensure whole board and death-order compatibility",
+   "reasons": [],
+   "notes": [
+    "Hero Power not compatible with the plan, left out: PVPDR_SCH_Shamanp1"
+   ],
+   "evidence": "powers PVPDR_YOP_ShamanP1 (not compatible: PVPDR_SCH_Shamanp1); 24 decks (24 different, optional cards 0.0); 5 runs, 76/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Rotgill",
+     "From De Other Side",
+     "Blightblood Berserker"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-140",
+   "source": "EXD26-140",
+   "name": "Elemental Skarr Streak",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_026",
+    "DEEP_034",
+    "WW_382"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [
+    "B22-042"
+   ],
+   "win": "Always play an Elemental, finish with damage",
+   "plan": "",
+   "gate": "Count play not summon",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_ShamanP1; 24 decks (24 different, optional cards 0.0); 5 runs, 90/102 reward cards serve the plan; 2 AI matches (1 finished, won 1, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Skarr, the Catastrophe",
+     "Shale Spider",
+     "Walking Mountain"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-141",
+   "source": "EXD26-141",
+   "name": "Reno Holli'dae Staff",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_010",
+    "WW_0700",
+    "WW_325"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    }
+   ],
+   "mechanics": [
+    "highlander"
+   ],
+   "pivots": [],
+   "win": "Singleton frogs generate pressure and value",
+   "plan": "",
+   "gate": "Deck must remain singleton",
+   "reasons": [],
+   "notes": [
+    "shares key cards with EXD26-043 (which stays disabled: Golganneth is not an exact name): a different plan, kept as its own profile"
+   ],
+   "evidence": "powers PVPDR_YOP_ShamanP1 PVPDR_DMF_Shamanp1; 24 decks (24 different, optional cards 0.0); 5 runs, 75/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Doctor Holli'dae",
+     "Reno, Lone Ranger",
+     "Dehydrate"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-142",
+   "source": "EXD26-142",
+   "name": "Zee Battlecry C'Thun",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "JAIL_800",
+    "OG_280"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "zee"
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "All-minion deck to activate Zee's Might",
+   "plan": "",
+   "gate": "No spells even treasure spell included in deck",
+   "reasons": [
+    "INVALID_CONSTRAINT: Aya, Lotus Kingpin (JAIL_504) is not a Shaman card (Rogue)",
+    "NEEDS_DECISION: the exact name C'Thun is OG_280; the Black Empire Old God is BE_013"
+   ],
+   "notes": [
+    "resolved: Mug'Zee replaces the chosen Duels Hero Power at Start of Game",
+    "the exact name C'Thun is OG_280; the Black Empire Old God is BE_013"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Mug'Zee",
+     "Aya, Lotus Kingpin",
+     "C'Thun"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-143",
+   "source": "EXD26-143",
+   "name": "Mug Herald Spell-only",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "JAIL_800",
+    "CATA_561",
+    "TIME_215"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [
+    {
+     "id": "mug"
+    }
+   ],
+   "mechanics": [
+    "herald",
+    "spell"
+   ],
+   "pivots": [
+    "B22-044"
+   ],
+   "win": "Only Mug'Zee minion, rest spells",
+   "plan": "",
+   "gate": "Start game no other minions",
+   "reasons": [],
+   "notes": [
+    "resolved: Mug'Zee replaces the chosen Duels Hero Power at Start of Game"
+   ],
+   "evidence": "powers PVPDR_YOP_ShamanP1 PVPDR_DMF_Shamanp1; 24 decks (23 different, optional cards 0.0); 5 runs, 100/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 46 turns)",
+   "named": {
+    "mandatory": [
+     "Mug'Zee",
+     "Ritual of Power",
+     "Thunderquake"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-144",
+   "source": "EXD26-144",
+   "name": "Elemental Overload Frog",
+   "class": "SHAMAN",
+   "status": "disabled",
+   "style": "TEMPO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_026",
+    "WW_080"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_ShamanP1",
+    "PVPDR_DMF_Shamanp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Hybrid spell tempo plus elemental board",
+   "plan": "",
+   "gate": "Enough cheap elementals to preserve streak",
+   "reasons": [
+    "NEEDS_DECISION: \"Golganneth\" is not an exact card name; possible: Golganneth, the Thunderer (TTN_800)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Golganneth",
+     "Skarr, the Catastrophe",
+     "Amphibious Elixir"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-145",
+   "source": "EXD26-145",
+   "name": "Mech Shaman Bolt Machine",
+   "class": "SHAMAN",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TLC_224",
+    "YOG_524",
+    "DEEP_008"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Shamanp1",
+    "PVPDR_YOP_ShamanP1"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "mech"
+   ],
+   "pivots": [],
+   "win": "Summon cheap mechs and chip with spells",
+   "plan": "",
+   "gate": "Check exact Mech type on candidates",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Shamanp1 PVPDR_YOP_ShamanP1; 24 decks (24 different, optional cards 0.0); 5 runs, 86/102 reward cards serve the plan; 2 AI matches (2 finished, won 0, 47 turns)",
+   "named": {
+    "mandatory": [
+     "Mechanized Magma",
+     "Shock Hopper",
+     "Needlerock Totem"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-146",
+   "source": "EXD26-146",
+   "name": "Big Undead Chadlock",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_540",
+    "RLK_830",
+    "RLK_539"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warlockp1",
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Discard and resurrect enormous Deathrattle bodies",
+   "plan": "",
+   "gate": "Amorphous Slime copy bug must be resolved",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-047; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Amorphous Slime",
+     "Flesh Behemoth",
+     "Dar'Khan Drathir"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-147",
+   "source": "EXD26-147",
+   "name": "Imp Zoo Warlock",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_041",
+    "WW_091"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Fast swarm board and repeat with discard",
+   "plan": "",
+   "gate": "Imp cards are role placeholder",
+   "reasons": [
+    "NEEDS_DECISION: \"Imp cards\" is a role, not a card"
+   ],
+   "notes": [
+    "Hero Power Soulcial Studies not available: replaced by Forbidden Bargain (TB_LEAGUE_REVIVAL_TekahnAIHp)",
+    "Hero Power of the primary slot (Soulcial Studies) was replaced on the user's decision"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Imp cards",
+     "Disposal Assistant",
+     "Pop'gar the Putrid"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-148",
+   "source": "EXD26-148",
+   "name": "Curse Control Warlock",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "keys": [
+    "CATA_496",
+    "TTN_960"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2",
+    "PVPDR_DMF_Warlockp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Survive until ongoing curse pressure wins",
+   "plan": "",
+   "gate": "Original Curse package from older sets unavailable unless installed",
+   "reasons": [
+    "UNSUPPORTED_MECHANIC: Curse: 0 collectible cards in the Duels pool, 0 with the three expansions",
+    "NEEDS_DECISION: \"Loken\" is not an exact card name; possible: Loken, Jailer of Yogg-Saron (TTN_487)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Cursed Chains",
+     "Sargeras, the Destroyer",
+     "Loken"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-149",
+   "source": "EXD26-149",
+   "name": "Sludge Aggro Warlock",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_043",
+    "WW_042",
+    "WW_092"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [
+    {
+     "id": "min:sludge",
+     "min": 3
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Generate Barrels and recycle into direct damage",
+   "plan": "",
+   "gate": "Correct Fel Lifesteal source",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-046; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Sludge on Wheels",
+     "Waste Remover",
+     "Fracking"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-150",
+   "source": "EXD26-150",
+   "name": "Deck Destruction Warlock",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_092",
+    "DEEP_031",
+    "WW_042"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "sludge"
+   ],
+   "pivots": [
+    "B22-046",
+    "B22-155"
+   ],
+   "win": "Destroy own deck cards for tempo and Sludge triggers",
+   "plan": "",
+   "gate": "Need enough deck fuel; avoid burning only win condition",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Warlockp2; 24 decks (24 different, optional cards 0.0); 5 runs, 78/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 34 turns)",
+   "named": {
+    "mandatory": [
+     "Fracking",
+     "Chaos Creation",
+     "Waste Remover"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-151",
+   "source": "EXD26-151",
+   "name": "Forge of Wills Giants",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_465",
+    "TTN_487"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warlockp1",
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Copy one large creature and win by pressure",
+   "plan": "",
+   "gate": "Avoid copying Battlecry-only payoff",
+   "reasons": [
+    "NEEDS_DECISION: \"Sargeras\" is not an exact card name; possible: Sargeras, the Destroyer (TTN_960)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Forge of Wills",
+     "Loken, Jailer of Yogg-Saron",
+     "Sargeras"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-152",
+   "source": "EXD26-152",
+   "name": "Rafaam Control Engine",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "EDR_856",
+    "CATA_496"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warlockp1",
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Sustain and accumulate repeatable demon resources",
+   "plan": "",
+   "gate": "Rafaam version and abilities need verification",
+   "reasons": [
+    "NEEDS_DECISION: \"Rafaam\" is not an exact card name; possible: Timethief Rafaam (TIME_005), Arch-Villain Rafaam (DAL_422), Arch-Thief Rafaam (LOE_092)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Rafaam",
+     "Nightmare Lord Xavius",
+     "Cursed Chains"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-153",
+   "source": "EXD26-153",
+   "name": "Herald Fiend Warlock",
+   "class": "WARLOCK",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CATA_190h"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warlockp1",
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Build Herald activation while controlling board",
+   "plan": "",
+   "gate": "Resolve real Herald collectible identifiers",
+   "reasons": [
+    "MISSING_CARD: Treasure Fiend: no such card in the engine",
+    "NEEDS_DECISION: \"Herald card\" is a role, not a card",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Herald card",
+     "Treasure Fiend",
+     "Deathwing, Worldbreaker"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-154",
+   "source": "EXD26-154",
+   "name": "Discard Deathrattle Walkers",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_532",
+    "RLK_533",
+    "RLK_540"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [
+    {
+     "id": "min:deathrattle",
+     "min": 3
+    },
+    {
+     "id": "min:hand_discard",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "deathrattle",
+    "hand_discard"
+   ],
+   "pivots": [
+    "B22-047"
+   ],
+   "win": "Discard as summon trigger and Deathrattle burst",
+   "plan": "",
+   "gate": "Scourge Supplies duplicates must show 3 options",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_SCH_Warlockp2; 24 decks (24 different, optional cards 0.0); 5 runs, 91/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 39 turns)",
+   "named": {
+    "mandatory": [
+     "Walking Dead",
+     "Scourge Supplies",
+     "Amorphous Slime"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-155",
+   "source": "EXD26-155",
+   "name": "Dark Gift Sludge Combo",
+   "class": "WARLOCK",
+   "status": "verified",
+   "style": "COMBO",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "WW_091",
+    "EDR_856",
+    "WW_092"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warlockp2"
+   ],
+   "constraints": [
+    {
+     "id": "min:sludge",
+     "min": 2
+    }
+   ],
+   "mechanics": [
+    "sludge"
+   ],
+   "pivots": [
+    "B22-046",
+    "B22-150"
+   ],
+   "win": "Hybrid Dark Gift card generation and Sludge damage",
+   "plan": "",
+   "gate": "Don't assume Dark Gift triggers from Barrels",
+   "reasons": [],
+   "notes": [
+    "Hero Power Soulcial Studies not available: replaced by Forbidden Bargain (TB_LEAGUE_REVIVAL_TekahnAIHp)"
+   ],
+   "evidence": "powers PVPDR_SCH_Warlockp2; 24 decks (24 different, optional cards 0.0); 5 runs, 80/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 32 turns)",
+   "named": {
+    "mandatory": [
+     "Pop'gar the Putrid",
+     "Nightmare Lord Xavius",
+     "Fracking"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-156",
+   "source": "EXD26-156",
+   "name": "Enrage Fire Warrior",
+   "class": "WARRIOR",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "RLK_604",
+    "RLK_609",
+    "RLK_605"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warriorp1",
+    "PVPDR_DMF_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Self-damage minions to trigger enrage and Fire repeat",
+   "plan": "",
+   "gate": "No Guts triggers must be correct",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-052; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Thori'belore",
+     "Sunfury Champion",
+     "Blazing Power"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-157",
+   "source": "EXD26-157",
+   "name": "Odyn Armor Warrior",
+   "class": "WARRIOR",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_811",
+    "TTN_469",
+    "TTN_467"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_WarriorP1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:armor_gain",
+     "min": 4
+    }
+   ],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Armor after Odyn converts into attack and lethal",
+   "plan": "",
+   "gate": "Taunts deny face lethal",
+   "reasons": [
+    "NEAR_DUPLICATE_REVIEW: same key cards and plan as EXD26-051; kept apart, not merged, not enabled beside it"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Odyn, Prime Designate",
+     "Stoneskin Armorer",
+     "Craftsman's Hammer"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-158",
+   "source": "EXD26-158",
+   "name": "Bomb Mine Warrior",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "WW_334",
+    "WW_380",
+    "WW_372"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_WarriorP1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "spell"
+   ],
+   "pivots": [],
+   "win": "Defend and shuffle mines as alternative win",
+   "plan": "",
+   "gate": "Boomboss effect distinct from Bomb status",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_WarriorP1; 24 decks (21 different, optional cards 0.0); 5 runs, 79/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 33 turns)",
+   "named": {
+    "mandatory": [
+     "Reinforced Plating",
+     "Blast Charge",
+     "Boomboss Tho'grun"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-159",
+   "source": "EXD26-159",
+   "name": "Excavate Brann Warrior",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "keys": [
+    "DEEP_020",
+    "WW_002"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "highlander"
+    },
+    {
+     "id": "min:excavate",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "highlander",
+    "excavate"
+   ],
+   "pivots": [
+    "B22-053"
+   ],
+   "win": "Singleton Brann doubles high-value battlecries",
+   "plan": "",
+   "gate": "Ox is discover reward and may not be deck card",
+   "reasons": [],
+   "notes": [
+    "resolved: constraint \"highlander\" is missing although Deepminer Brann needs a deck without duplicates",
+    "The Azerite Ox (WW_001t27) is the generated Excavate reward, not a deck card",
+    "Hero Power not compatible with the plan, left out: PVPDR_YOP_WarriorP1"
+   ],
+   "evidence": "powers PVPDR_SCH_Warriorp1 (not compatible: PVPDR_YOP_WarriorP1); 24 decks (24 different, optional cards 0.0); 5 runs, 73/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 36 turns)",
+   "named": {
+    "mandatory": [
+     "Deepminer Brann",
+     "Burrow Buster",
+     "The Azerite Ox"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-160",
+   "source": "EXD26-160",
+   "name": "Trial by Fire Tempo Warrior",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_470",
+    "TTN_415",
+    "TTN_468"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "titan"
+   ],
+   "pivots": [
+    "B22-055",
+    "B22-165"
+   ],
+   "win": "Maintain wide rush board with titan followup",
+   "plan": "",
+   "gate": "Avoid delayed attack state crash",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Warriorp1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 0.0); 5 runs, 86/102 reward cards serve the plan; 2 AI matches (2 finished, won 1, 40 turns)",
+   "named": {
+    "mandatory": [
+     "Trial by Fire",
+     "Khaz'goroth",
+     "Steam Guardian"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-161",
+   "source": "EXD26-161",
+   "name": "Forge Ignis Armor",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "TTN_751",
+    "YOG_502",
+    "WW_334"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_WarriorP1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [
+    {
+     "id": "min:forge",
+     "min": 2
+    },
+    {
+     "id": "min:armor_gain",
+     "min": 3
+    }
+   ],
+   "mechanics": [
+    "forge",
+    "armor_gain"
+   ],
+   "pivots": [
+    "B22-051"
+   ],
+   "win": "Forged weapon complements armor stalling",
+   "plan": "",
+   "gate": "Need actual Forge activators",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_YOP_WarriorP1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 0.0); 5 runs, 97/102 reward cards serve the plan; 2 AI matches (2 finished, won 2, 62 turns)",
+   "named": {
+    "mandatory": [
+     "Ignis, the Eternal Flame",
+     "Sanitize",
+     "Reinforced Plating"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-162",
+   "source": "EXD26-162",
+   "name": "Menagerie Dragon Warrior",
+   "class": "WARRIOR",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "CATA_497",
+    "CATA_190h"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Dragon sequence plus strong finisher",
+   "plan": "",
+   "gate": "Control activated Herald thresholds",
+   "reasons": [
+    "INVALID_CONSTRAINT: Fire Breath (DINO_406) is not a Warrior card (Shaman)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Ultraxion",
+     "Deathwing, Worldbreaker",
+     "Fire Breath"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-163",
+   "source": "EXD26-163",
+   "name": "Pirate Fire Cannon Warrior",
+   "class": "WARRIOR",
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "RLK_605"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Fast weapon and pirate chip damage",
+   "plan": "",
+   "gate": "Pirate card is role placeholder",
+   "reasons": [
+    "MISSING_CARD: Cannoneer: only a non-collectible definition (CAP_107t)",
+    "NEEDS_DECISION: \"Pirate card\" is a role, not a card",
+    "NEEDS_DECISION: fewer than two exact cards"
+   ],
+   "notes": [
+    "Cannoneer (CAP_107t) is a token made by Cannonmaster (CAP_107), not a deck card"
+   ],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Pirate card",
+     "Cannoneer",
+     "Blazing Power"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-164",
+   "source": "EXD26-164",
+   "name": "Hybrid Yogg Control Warrior",
+   "class": "WARRIOR",
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "keys": [
+    "BE_557",
+    "TLC_606"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_YOP_WarriorP1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [],
+   "pivots": [],
+   "win": "Control, assemble and late Yogg value",
+   "plan": "",
+   "gate": "Yogg version and active Old God choice",
+   "reasons": [
+    "NEEDS_DECISION: \"Yogg\" is not an exact card name; possible: Mastermind Yogg-Saron (BE_009)"
+   ],
+   "notes": [],
+   "evidence": "",
+   "named": {
+    "mandatory": [
+     "Setesh",
+     "Yogg",
+     "Latorvian Armorer"
+    ],
+    "optional": []
+   }
+  },
+  {
+   "id": "B22-165",
+   "source": "EXD26-165",
+   "name": "Handbuff Rush Warrior",
+   "class": "WARRIOR",
+   "status": "verified",
+   "style": "AGGRO",
+   "category": "HISTORICAL",
+   "keys": [
+    "TTN_470",
+    "TTN_468",
+    "TTN_471"
+   ],
+   "optional": [],
+   "powers": [
+    "PVPDR_DMF_Warriorp1",
+    "PVPDR_SCH_Warriorp1"
+   ],
+   "constraints": [],
+   "mechanics": [
+    "handbuff"
+   ],
+   "pivots": [
+    "B22-160"
+   ],
+   "win": "Buff Rush minions to clear or face pressure",
+   "plan": "",
+   "gate": "No Guts cannot simply replace health buffs",
+   "reasons": [],
+   "notes": [],
+   "evidence": "powers PVPDR_DMF_Warriorp1 PVPDR_SCH_Warriorp1; 24 decks (24 different, optional cards 0.0); 5 runs, 76/99 reward cards serve the plan; 2 AI matches (2 finished, won 1, 30 turns)",
+   "named": {
+    "mandatory": [
+     "Trial by Fire",
+     "Steam Guardian",
+     "Furious Furnace"
+    ],
+    "optional": []
+   }
+  }
+ ]
+}

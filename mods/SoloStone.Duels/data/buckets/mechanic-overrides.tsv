@@ -1,0 +1,14 @@
+# Card-specific exceptions to the mechanic rules (Buckets 2.2). enables / pays: added; remove: taken away first.
+cardId	enables	pays	remove	note
+TLC_830		beast_attack_quest	beast	The Food Chain: only Beasts with exactly 1/3/5/7 Attack played count, not every Beast
+RLK_540	hand_discard deathrattle		resurrection	Amorphous Slime: discards a random Undead, its Deathrattle summons a copy of it; no general Deathrattle or revive payoff
+TTN_071	spell_damage	rainbow_spells		Sif: Spell Damage for each spell school cast; counts schools, not spells
+TTN_811		odyn	armor_gain	Odyn: only Armor gained after his Battlecry counts
+JAIL_860		start_of_game		Chef Neth'rek: printed cost 3 or less (DeckConditions)
+EDR_845	imbue	nature_spells start_of_game		Hamuul: every spell Nature (DeckConditions)
+JAIL_800		start_of_game		Mug'Zee: no other minion, or no spell (DeckConditions)
+TTN_850	plague	plague		Helya: shuffles all three Plagues and makes them unending
+WW_091	sludge	sludge fel		Pop'gar: Fel spells and Barrels
+WW_324	deathrattle	excavate		Skeleton: resummoned by Excavate
+RLK_831			plague	Plaguespreader is not a Plague
+RLK_214		start_of_game		Souleater's Scythe consumes 3 minions of the deck

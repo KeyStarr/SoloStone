@@ -1,0 +1,1610 @@
+{
+ "about": "0.35: the 15 Reno Jackson (Mage + Rogue) archetype profiles. Explicit 15-card starters of real ids from the active Duels pool (Mage + Rogue + Neutral), with Hero Power, Signature Treasure, Imbue preference, mulligan keeps, AI policy and matchup notes. status verified = enabled after the headless checks (legal starter, rules, simulated runs, a complete AI match); a profile that fails stays disabled with its reasons. The 269 research archetypes and the 106 Buckets 2.2 profiles are not changed.",
+ "schema_version": 1,
+ "profiles": [
+  {
+   "id": "RENO-01",
+   "source": "Reno historical",
+   "name": "Secret Vault",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T4_2",
+   "imbue": "wisp",
+   "starter": [
+    "CORE_EX1_287",
+    "CORE_LOOT_101",
+    "CORE_EX1_289",
+    "JAIL_315",
+    "CORE_BAR_812",
+    "END_024",
+    "DEEP_000",
+    "TIME_860",
+    "JAIL_321",
+    "RLK_843",
+    "CORE_CS2_024",
+    "CORE_EX1_012",
+    "CORE_CS2_029",
+    "CORE_CS2_072",
+    "CORE_EX1_134"
+   ],
+   "keys": [
+    "CORE_EX1_287",
+    "CORE_LOOT_101",
+    "CORE_EX1_289",
+    "TIME_860",
+    "JAIL_321"
+   ],
+   "optional": [],
+   "activators": [
+    "CORE_EX1_287",
+    "CORE_LOOT_101",
+    "CORE_EX1_289",
+    "JAIL_315",
+    "CORE_BAR_812",
+    "END_024",
+    "DEEP_000"
+   ],
+   "mulligan": [
+    "TIME_860",
+    "CORE_CS2_072",
+    "RLK_843",
+    "CORE_LOOT_101"
+   ],
+   "constraints": [
+    {
+     "id": "min:secret",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "secret"
+   ],
+   "pivots": [
+    "RENO-03"
+   ],
+   "win": "Seven Mage Secrets reach Sr. Tomb Diver's 5 played Secrets mid-game; Uldum Treasure Cache then Discovers a treasure each turn",
+   "plan": "Play a Secret on curve from turn 3; keep Fireball for face or a big minion; ping with Amateur Mage after a Combo card",
+   "policy": "Play a Secret on curve from turn 3; keep Fireball for face or a big minion; ping with Amateur Mage after a Combo card",
+   "matchups": {
+    "AGGRO": "Ice Barrier, Explosive Runes and Backstab early; trade",
+    "CONTROL": "count Secrets to 5, then Sr. Tomb Diver and Treasure Cache value",
+    "COMBO": "Counterspell before their key turn"
+   },
+   "reasons": [],
+   "notes": [
+    "Rogue part: Backstab, SI:7 Agent (Combo enablers for Amateur Mage)"
+   ],
+   "named": {
+    "starter": [
+     "Counterspell",
+     "Explosive Runes",
+     "Ice Barrier",
+     "Mystic Misdirection",
+     "Oasis Ally",
+     "Flames of Infinity",
+     "Summoning Ward",
+     "Faceless Enigma",
+     "Tricksy Improviser",
+     "Arcane Bolt",
+     "Frostbolt",
+     "Bloodmage Thalnos",
+     "Fireball",
+     "Backstab",
+     "SI:7 Agent"
+    ],
+    "classes": {
+     "MAGE": 12,
+     "ROGUE": 2,
+     "NEUTRAL": 1,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-02",
+   "source": "Reno historical",
+   "name": "Infinite Torch",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "HISTORICAL",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T3",
+   "imbue": "bronze",
+   "starter": [
+    "CORE_CS2_072",
+    "CORE_EX1_145",
+    "RLK_573",
+    "CAP_006",
+    "TTN_726",
+    "CORE_EX1_131",
+    "CORE_DMF_511",
+    "YOG_526",
+    "CORE_EX1_278",
+    "CORE_EX1_134",
+    "TIME_001",
+    "BE_723",
+    "CORE_BOT_576",
+    "RLK_843",
+    "CORE_CS2_024"
+   ],
+   "keys": [
+    "CORE_EX1_131",
+    "CORE_EX1_134",
+    "BE_723",
+    "CORE_DMF_511",
+    "CORE_EX1_145"
+   ],
+   "optional": [],
+   "activators": [
+    "CORE_CS2_072",
+    "CORE_EX1_145",
+    "RLK_573",
+    "CAP_006",
+    "TTN_726",
+    "RLK_843"
+   ],
+   "mulligan": [
+    "CORE_CS2_072",
+    "CORE_EX1_145",
+    "CORE_EX1_131",
+    "CORE_EX1_134",
+    "RLK_573"
+   ],
+   "constraints": [
+    {
+     "id": "min:cheap_spell",
+     "min": 8
+    }
+   ],
+   "mechanics": [
+    "cheap_spell",
+    "damage_spell"
+   ],
+   "pivots": [
+    "RENO-09"
+   ],
+   "win": "Reno's Magical Torch with Combo shuffles stronger Torches (4, 5, 6 ...); cheap 0-1 cost spells activate every Combo",
+   "plan": "Lead with a 0-1 cost spell before every Combo card and the Torch; Torches to the face once the board is safe",
+   "policy": "Lead with a 0-1 cost spell before every Combo card and the Torch; Torches to the face once the board is safe",
+   "matchups": {
+    "AGGRO": "removal spells first, Torch on minions",
+    "CONTROL": "race: every Torch with Combo, Torches to the face",
+    "COMBO": "pressure early with Defias and SI:7"
+   },
+   "reasons": [],
+   "notes": [
+    "Mage part: Arcane Bolt, Frostbolt (cheap spells that also start a Combo)"
+   ],
+   "named": {
+    "starter": [
+     "Backstab",
+     "Preparation",
+     "Ghostly Strike",
+     "Tricks of the Trade",
+     "Tar Slick",
+     "Defias Ringleader",
+     "Foxy Fraud",
+     "Tentacle Grip",
+     "Shiv",
+     "SI:7 Agent",
+     "Chrono Daggers",
+     "Wandering Seeker",
+     "Crazed Chemist",
+     "Arcane Bolt",
+     "Frostbolt"
+    ],
+    "classes": {
+     "MAGE": 2,
+     "ROGUE": 13,
+     "NEUTRAL": 0,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-03",
+   "source": "Reno historical",
+   "name": "Gatling Barrage",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "powers": [
+    "PVPDR_Reno_HP3"
+   ],
+   "treasure": "PVPDR_Reno_T6",
+   "imbue": "wisp",
+   "starter": [
+    "TTN_476",
+    "CORE_SW_108",
+    "RLK_843",
+    "CATA_485",
+    "CORE_CS2_024",
+    "EDR_804",
+    "WW_425",
+    "CORE_BAR_541",
+    "TTN_477",
+    "CORE_CS2_023",
+    "CORE_EX1_012",
+    "CORE_NEW1_020",
+    "YOG_411",
+    "CORE_CS2_029",
+    "CORE_CS2_072"
+   ],
+   "keys": [
+    "TTN_476",
+    "CORE_SW_108",
+    "RLK_843",
+    "YOG_411",
+    "CORE_NEW1_020"
+   ],
+   "optional": [],
+   "activators": [
+    "TTN_476",
+    "CORE_SW_108",
+    "RLK_843",
+    "CATA_485",
+    "CORE_CS2_024",
+    "EDR_804",
+    "WW_425",
+    "CORE_CS2_072"
+   ],
+   "mulligan": [
+    "CORE_SW_108",
+    "RLK_843",
+    "TTN_476",
+    "CORE_NEW1_020"
+   ],
+   "constraints": [
+    {
+     "id": "min:spell",
+     "min": 11
+    }
+   ],
+   "mechanics": [
+    "spell",
+    "cheap_spell"
+   ],
+   "pivots": [
+    "RENO-07"
+   ],
+   "win": "Every spell grows The Gatling Wand (3 + 1 per spell played); a late Wand clears the board, Arcane Craftiness repeats on kills",
+   "plan": "Cast cheap spells early, hold the Wand until it kills two minions; Craftiness only into low-Health boards",
+   "policy": "Cast cheap spells early, hold the Wand until it kills two minions; Craftiness only into low-Health boards",
+   "matchups": {
+    "AGGRO": "Pyromancer + cheap spells, then the Wand",
+    "CONTROL": "draw spells first, Wand for value, Fireball for face",
+    "COMBO": "pressure with Prison Breaker"
+   },
+   "reasons": [],
+   "notes": [
+    "Rogue part: Backstab (0-cost spell for the Wand count)"
+   ],
+   "named": {
+    "starter": [
+     "Discovery of Magic",
+     "First Flame",
+     "Arcane Bolt",
+     "Sleet Storm",
+     "Frostbolt",
+     "Divination",
+     "Stargazing",
+     "Runed Orb",
+     "Molten Rune",
+     "Arcane Intellect",
+     "Bloodmage Thalnos",
+     "Wild Pyromancer",
+     "Prison Breaker",
+     "Fireball",
+     "Backstab"
+    ],
+    "classes": {
+     "MAGE": 11,
+     "ROGUE": 1,
+     "NEUTRAL": 3,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-04",
+   "source": "Reno historical",
+   "name": "Grand Spell Smuggler",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "disabled",
+   "style": "CONTROL",
+   "category": "HISTORICAL",
+   "powers": [
+    "PVPDR_Reno_HP2"
+   ],
+   "treasure": "PVPDR_Reno_T5",
+   "imbue": "wisp",
+   "starter": [
+    "CORE_CS2_024",
+    "CORE_CS2_029",
+    "CATA_978",
+    "TTN_085",
+    "CORE_CS2_023",
+    "CORE_BAR_541",
+    "CORE_CS2_076",
+    "TIME_712",
+    "RLK_843",
+    "BE_258",
+    "CORE_EX1_278",
+    "YOG_526",
+    "CORE_EX1_012",
+    "MEND_504",
+    "CORE_EX1_043"
+   ],
+   "keys": [
+    "CORE_CS2_029",
+    "CORE_CS2_076",
+    "TIME_712",
+    "CATA_978",
+    "CORE_CS2_023"
+   ],
+   "optional": [],
+   "activators": [
+    "CORE_CS2_029",
+    "CORE_CS2_076",
+    "TIME_712",
+    "CATA_978",
+    "CORE_CS2_024",
+    "CORE_CS2_023",
+    "TTN_085"
+   ],
+   "mulligan": [
+    "CORE_CS2_024",
+    "RLK_843",
+    "CORE_EX1_278",
+    "CORE_CS2_023"
+   ],
+   "constraints": [
+    {
+     "id": "min:removal",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "removal",
+    "damage_spell"
+   ],
+   "pivots": [
+    "RENO-03"
+   ],
+   "win": "Lei Flamepaw repeats the first spell each turn: double Assassinate/Dethrone/Fireball or double draw; Relicologist adds +2 to the big one",
+   "plan": "Protect Lei (6 Health); the turn after Lei lands, open with the biggest removal or draw spell; Relicologist before damage spells",
+   "policy": "Protect Lei (6 Health); the turn after Lei lands, open with the biggest removal or draw spell; Relicologist before damage spells",
+   "matchups": {
+    "AGGRO": "cheap removal first, Lei when the board is clear",
+    "CONTROL": "Lei + Arcane Intellect for cards, Dethrone their threats twice",
+    "COMBO": "Fireball doubled at face for lethal"
+   },
+   "reasons": [
+    "disabled 0.35.0: a headless simulated run took a card illegal for Mage+Rogue (under investigation)"
+   ],
+   "notes": [
+    "Mixed removal: Mage burn + Rogue Assassinate/Dethrone"
+   ],
+   "named": {
+    "starter": [
+     "Frostbolt",
+     "Fireball",
+     "Sindragosa's Triumph",
+     "Wisdom of Norgannon",
+     "Arcane Intellect",
+     "Runed Orb",
+     "Assassinate",
+     "Dethrone",
+     "Arcane Bolt",
+     "Astral Rain",
+     "Shiv",
+     "Tentacle Grip",
+     "Bloodmage Thalnos",
+     "Leyline Nexus",
+     "Twilight Drake"
+    ],
+    "classes": {
+     "MAGE": 9,
+     "ROGUE": 4,
+     "NEUTRAL": 2,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-05",
+   "source": "Reno historical",
+   "name": "Mechanical Mastermind",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "HISTORICAL",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T1",
+   "imbue": "bronze",
+   "starter": [
+    "TTN_860",
+    "YOG_410",
+    "TTN_077",
+    "BE_150",
+    "TTN_732",
+    "TTN_728",
+    "CORE_GVG_085",
+    "TTN_920",
+    "TTN_923",
+    "TTN_921",
+    "TTN_478",
+    "TTN_730",
+    "YOG_527",
+    "TTN_723",
+    "TTN_721"
+   ],
+   "keys": [
+    "TTN_920",
+    "TTN_923",
+    "YOG_527",
+    "TTN_723",
+    "TTN_728"
+   ],
+   "optional": [],
+   "activators": [
+    "TTN_860",
+    "TTN_077",
+    "BE_150",
+    "TTN_732",
+    "CORE_GVG_085",
+    "TTN_921",
+    "TTN_923"
+   ],
+   "mulligan": [
+    "TTN_860",
+    "TTN_077",
+    "TTN_732",
+    "TTN_920"
+   ],
+   "constraints": [
+    {
+     "id": "min:mech",
+     "min": 10
+    }
+   ],
+   "mechanics": [
+    "mech",
+    "magnetic"
+   ],
+   "pivots": [],
+   "win": "A Mage + Rogue Mech curve: Magnetic stacks, Mimiron and Tram Operator refuel; Reno's Lucky Hat on a sticky Mech",
+   "plan": "Curve out with Mechs, Magnetize onto the best body, Lucky Hat on a Taunt or Mimiron; Amateur Mage after a 1-drop",
+   "policy": "Curve out with Mechs, Magnetize onto the best body, Lucky Hat on a Taunt or Mimiron; Amateur Mage after a 1-drop",
+   "matchups": {
+    "AGGRO": "Annoy-o-Tron and Magnetic Taunts",
+    "CONTROL": "Tram Operator and Mimiron for cards; V-07 late",
+    "COMBO": "fast Mech pressure"
+   },
+   "reasons": [],
+   "notes": [
+    "Dual-class: Rogue and Mage Mechs together"
+   ],
+   "named": {
+    "starter": [
+     "Drone Deconstructor",
+     "Assembly Line",
+     "Chill-o-matic",
+     "Coilbearer",
+     "Invent-o-matic",
+     "Pit Stop",
+     "Annoy-o-Tron",
+     "Mimiron, the Mastermind",
+     "SP-3Y3-D3R",
+     "Coppertail Snoop",
+     "Inquisitive Creation",
+     "Lab Constructor",
+     "Tiny Worldbreaker",
+     "Tram Operator",
+     "V-07-TR-0N Prime"
+    ],
+    "classes": {
+     "MAGE": 3,
+     "ROGUE": 8,
+     "NEUTRAL": 4,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-06",
+   "source": "Reno cross_era",
+   "name": "Twin-Mine Expedition",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "disabled",
+   "style": "MIDRANGE",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T3",
+   "imbue": "bronze",
+   "starter": [
+    "WW_001",
+    "WW_009",
+    "WW_412",
+    "WW_413",
+    "WW_417",
+    "WW_002",
+    "WW_003",
+    "WW_426",
+    "CORE_CS2_072",
+    "CORE_CS2_024",
+    "CORE_EX1_134",
+    "CORE_EX1_129",
+    "CORE_CS2_029",
+    "CORE_EX1_012",
+    "CORE_EX1_278"
+   ],
+   "keys": [
+    "WW_001",
+    "WW_412",
+    "WW_413",
+    "WW_417",
+    "WW_002"
+   ],
+   "optional": [],
+   "activators": [
+    "WW_001",
+    "WW_009",
+    "WW_412",
+    "WW_413",
+    "WW_417",
+    "WW_002",
+    "WW_426"
+   ],
+   "mulligan": [
+    "WW_001",
+    "WW_412",
+    "WW_003",
+    "CORE_CS2_072"
+   ],
+   "constraints": [
+    {
+     "id": "min:excavate",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "excavate"
+   ],
+   "pivots": [
+    "RENO-13"
+   ],
+   "win": "Mage and Rogue Excavate cards share one Excavate count; the 4th Excavate gives the treasure of Reno's engine hero class (Mage), never a second class reward",
+   "plan": "Excavate on curve (Shovel, Kobold Miner, Flinger), keep Burrow Buster and Blastmage Miner for tempo; Torch with Combo",
+   "policy": "Excavate on curve (Shovel, Kobold Miner, Flinger), keep Burrow Buster and Blastmage Miner for tempo; Torch with Combo",
+   "matchups": {
+    "AGGRO": "Fan of Knives and Shovel trades",
+    "CONTROL": "Excavate cycles for treasures",
+    "COMBO": "tempo pressure with the Rush Burrow Buster"
+   },
+   "reasons": [
+    "disabled 0.35.0: headless dual-class Excavate check did not confirm the Mage class treasure (under investigation)"
+   ],
+   "notes": [
+    "Dual-class Excavate: tier 4 follows the engine HeroClass (Mage) - one class reward"
+   ],
+   "named": {
+    "starter": [
+     "Kobold Miner",
+     "Cryopreservation",
+     "Bloodrock Co. Shovel",
+     "Antique Flinger",
+     "Drilly the Kid",
+     "Burrow Buster",
+     "Bounty Board",
+     "Blastmage Miner",
+     "Backstab",
+     "Frostbolt",
+     "SI:7 Agent",
+     "Fan of Knives",
+     "Fireball",
+     "Bloodmage Thalnos",
+     "Shiv"
+    ],
+    "classes": {
+     "MAGE": 4,
+     "ROGUE": 7,
+     "NEUTRAL": 4,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-07",
+   "source": "Reno cross_era",
+   "name": "Rainbow Sif Heist",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP2"
+   ],
+   "treasure": "PVPDR_Reno_T6",
+   "imbue": "wisp",
+   "starter": [
+    "TTN_071",
+    "TTN_476",
+    "TTN_085",
+    "TTN_478",
+    "RLK_843",
+    "CORE_CS2_024",
+    "TTN_477",
+    "BE_071",
+    "YOG_526",
+    "JAIL_125",
+    "EDR_804",
+    "CORE_CS2_029",
+    "CORE_EX1_012",
+    "WW_425",
+    "FIR_911"
+   ],
+   "keys": [
+    "TTN_071",
+    "TTN_476",
+    "TTN_085",
+    "TTN_478"
+   ],
+   "optional": [],
+   "activators": [
+    "RLK_843",
+    "CORE_CS2_024",
+    "TTN_477",
+    "BE_071",
+    "YOG_526",
+    "FIR_911"
+   ],
+   "mulligan": [
+    "TTN_476",
+    "RLK_843",
+    "CORE_CS2_024"
+   ],
+   "constraints": [
+    {
+     "id": "schools",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "rainbow_spells"
+   ],
+   "pivots": [
+    "RENO-03"
+   ],
+   "win": "Spells of many schools from both classes grow Sif and Inquisitive Creation; The Gatling Wand closes",
+   "plan": "Count schools before Sif; one spell of a new school per turn; Relicologist before Fireball or Molten Rune",
+   "policy": "Count schools before Sif; one spell of a new school per turn; Relicologist before Fireball or Molten Rune",
+   "matchups": {
+    "AGGRO": "cheap removal of four schools",
+    "CONTROL": "Wisdom + Sif value",
+    "COMBO": "Sif pressure"
+   },
+   "reasons": [],
+   "notes": [
+    "Rogue part: Shadow Dance, Tentacle Grip"
+   ],
+   "named": {
+    "starter": [
+     "Sif",
+     "Discovery of Magic",
+     "Wisdom of Norgannon",
+     "Inquisitive Creation",
+     "Arcane Bolt",
+     "Frostbolt",
+     "Molten Rune",
+     "Shadow Dance",
+     "Tentacle Grip",
+     "Cold Snap",
+     "Divination",
+     "Fireball",
+     "Bloodmage Thalnos",
+     "Stargazing",
+     "Smoldering Grove"
+    ],
+    "classes": {
+     "MAGE": 12,
+     "ROGUE": 2,
+     "NEUTRAL": 1,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-08",
+   "source": "Reno cross_era",
+   "name": "Wisp Street Army",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP3"
+   ],
+   "treasure": "PVPDR_Reno_T1",
+   "imbue": "wisp",
+   "starter": [
+    "EDR_871",
+    "EDR_852",
+    "FIR_921",
+    "EDR_800",
+    "EDR_860",
+    "EDR_519",
+    "END_000",
+    "END_001",
+    "EDR_888",
+    "RLK_843",
+    "CORE_CS2_024",
+    "CORE_EX1_129",
+    "CORE_CS2_029",
+    "CORE_EX1_012",
+    "CORE_EX1_043"
+   ],
+   "keys": [
+    "EDR_871",
+    "EDR_852",
+    "EDR_519",
+    "EDR_800",
+    "END_000"
+   ],
+   "optional": [],
+   "activators": [
+    "EDR_871",
+    "EDR_852",
+    "EDR_800",
+    "EDR_519",
+    "END_000",
+    "END_001"
+   ],
+   "mulligan": [
+    "EDR_871",
+    "EDR_852",
+    "END_000",
+    "RLK_843"
+   ],
+   "constraints": [
+    {
+     "id": "min:imbue",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "imbue"
+   ],
+   "pivots": [
+    "RENO-09"
+   ],
+   "win": "Imbue early and take Blessing of the Wisp: each Imbue adds a Wisp and a damage; Wisprider and Malorne cash in",
+   "plan": "First Imbue by turn 2-3 (AI: Wisp branch); use the Blessing every turn; Lucky Hat on Wisprider or Flutterwing",
+   "policy": "First Imbue by turn 2-3 (AI: Wisp branch); use the Blessing every turn; Lucky Hat on Wisprider or Flutterwing",
+   "matchups": {
+    "AGGRO": "Blessing damage clears small boards",
+    "CONTROL": "go wide with Wisps",
+    "COMBO": "pressure with Wisps"
+   },
+   "reasons": [],
+   "notes": [
+    "AI Imbue branch: Wisp (EDR_851p)"
+   ],
+   "named": {
+    "starter": [
+     "Spirit Gatherer",
+     "Bitterbloom Knight",
+     "Petal Picker",
+     "Flutterwing Guardian",
+     "Resplendent Dreamweaver",
+     "Wisprider",
+     "Eventuality",
+     "Jagged Edge of Time",
+     "Malorne the Waywatcher",
+     "Arcane Bolt",
+     "Frostbolt",
+     "Fan of Knives",
+     "Fireball",
+     "Bloodmage Thalnos",
+     "Twilight Drake"
+    ],
+    "classes": {
+     "MAGE": 5,
+     "ROGUE": 2,
+     "NEUTRAL": 7,
+     "OTHER": 1
+    }
+   }
+  },
+  {
+   "id": "RENO-09",
+   "source": "Reno cross_era",
+   "name": "Bronze Hand Burglar",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T2",
+   "imbue": "bronze",
+   "starter": [
+    "END_000",
+    "END_001",
+    "EDR_852",
+    "EDR_871",
+    "FIR_921",
+    "EDR_800",
+    "EDR_860",
+    "CORE_KAR_069",
+    "BE_702",
+    "DINO_427",
+    "TLC_516",
+    "CORE_CS2_072",
+    "CORE_EX1_134",
+    "CORE_EX1_278",
+    "CORE_EX1_129"
+   ],
+   "keys": [
+    "END_000",
+    "END_001",
+    "EDR_852",
+    "CORE_KAR_069",
+    "DINO_427"
+   ],
+   "optional": [],
+   "activators": [
+    "END_000",
+    "END_001",
+    "EDR_852",
+    "EDR_871",
+    "EDR_800"
+   ],
+   "mulligan": [
+    "CORE_KAR_069",
+    "EDR_852",
+    "CORE_CS2_072",
+    "END_000"
+   ],
+   "constraints": [
+    {
+     "id": "min:imbue",
+     "min": 5
+    }
+   ],
+   "mechanics": [
+    "imbue"
+   ],
+   "pivots": [
+    "RENO-08"
+   ],
+   "win": "Imbue into Blessing of the Bronze (Rewind: a cheaper minion from another class) and take more cards from other classes with Burglars and Reno's Crafty Lasso",
+   "plan": "AI: Bronze branch; equip the Lasso and attack when the enemy hand is full; Combo cards after a 0-1 cost card",
+   "policy": "AI: Bronze branch; equip the Lasso and attack when the enemy hand is full; Combo cards after a 0-1 cost card",
+   "matchups": {
+    "AGGRO": "Lasso and Fan of Knives trade",
+    "CONTROL": "out-value with stolen cards",
+    "COMBO": "the Lasso copies their combo pieces"
+   },
+   "reasons": [],
+   "notes": [
+    "AI Imbue branch: Bronze (END_000p)"
+   ],
+   "named": {
+    "starter": [
+     "Eventuality",
+     "Jagged Edge of Time",
+     "Bitterbloom Knight",
+     "Spirit Gatherer",
+     "Petal Picker",
+     "Flutterwing Guardian",
+     "Resplendent Dreamweaver",
+     "Swashburglar",
+     "Shadowcrafter",
+     "Costume Merchant",
+     "Neferset Weaponsmith",
+     "Backstab",
+     "SI:7 Agent",
+     "Shiv",
+     "Fan of Knives"
+    ],
+    "classes": {
+     "MAGE": 1,
+     "ROGUE": 9,
+     "NEUTRAL": 4,
+     "OTHER": 1
+    }
+   }
+  },
+  {
+   "id": "RENO-10",
+   "source": "Reno cross_era",
+   "name": "Timeways Replay",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "MIDRANGE",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T5",
+   "imbue": "bronze",
+   "starter": [
+    "TIME_000",
+    "TIME_001",
+    "TIME_EVENT_999",
+    "TIME_003",
+    "END_036",
+    "TIME_002",
+    "TIME_035",
+    "TIME_004",
+    "TIME_038",
+    "RLK_843",
+    "CORE_CS2_072",
+    "CORE_CS2_024",
+    "CORE_EX1_134",
+    "CORE_EX1_129",
+    "CORE_CS2_029"
+   ],
+   "keys": [
+    "TIME_000",
+    "TIME_001",
+    "END_036",
+    "TIME_003"
+   ],
+   "optional": [],
+   "activators": [
+    "TIME_000",
+    "TIME_001",
+    "TIME_EVENT_999",
+    "TIME_003",
+    "TIME_002",
+    "TIME_004"
+   ],
+   "mulligan": [
+    "TIME_000",
+    "TIME_EVENT_999",
+    "CORE_CS2_072",
+    "TIME_001"
+   ],
+   "constraints": [
+    {
+     "id": "min:rewind",
+     "min": 6
+    }
+   ],
+   "mechanics": [
+    "rewind"
+   ],
+   "pivots": [
+    "RENO-09"
+   ],
+   "win": "Rewind cards keep the better outcome (Morchie keeps both); Lei Flamepaw replays Chrono Daggers or the Portal",
+   "plan": "Rewind when the first outcome is poor; Lei before Chrono Daggers; Conflux Crasher as a finisher",
+   "policy": "Rewind when the first outcome is poor; Lei before Chrono Daggers; Conflux Crasher as a finisher",
+   "matchups": {
+    "AGGRO": "Chrono Daggers and Fan of Knives",
+    "CONTROL": "Clocksworth and Rewind value",
+    "COMBO": "tempo with Portal minions"
+   },
+   "reasons": [],
+   "notes": [
+    "Rewind runs through the Duels Rewind snapshot bridge (0.30)"
+   ],
+   "named": {
+    "starter": [
+     "Semi-Stable Portal",
+     "Chrono Daggers",
+     "Sands of Time",
+     "Portal Vanguard",
+     "Morchie",
+     "Aeon Wizard",
+     "Time Machine",
+     "Conflux Crasher",
+     "Mister Clocksworth",
+     "Arcane Bolt",
+     "Backstab",
+     "Frostbolt",
+     "SI:7 Agent",
+     "Fan of Knives",
+     "Fireball"
+    ],
+    "classes": {
+     "MAGE": 4,
+     "ROGUE": 4,
+     "NEUTRAL": 7,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-11",
+   "source": "Reno cross_era",
+   "name": "Concoction Laboratory",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T1",
+   "imbue": "bronze",
+   "starter": [
+    "RLK_568",
+    "RLK_570",
+    "RLK_569",
+    "RLK_572",
+    "RLK_571",
+    "CORE_NEW1_020",
+    "CORE_CS2_072",
+    "RLK_843",
+    "CORE_EX1_278",
+    "CORE_CS2_024",
+    "CORE_EX1_134",
+    "CORE_EX1_129",
+    "CORE_CS2_023",
+    "CORE_CS2_029",
+    "CORE_EX1_012"
+   ],
+   "keys": [
+    "RLK_568",
+    "RLK_569",
+    "RLK_572",
+    "RLK_571"
+   ],
+   "optional": [],
+   "activators": [
+    "RLK_568",
+    "RLK_569",
+    "RLK_572",
+    "RLK_571",
+    "RLK_570"
+   ],
+   "mulligan": [
+    "RLK_568",
+    "RLK_572",
+    "CORE_CS2_072",
+    "RLK_843"
+   ],
+   "constraints": [
+    {
+     "id": "min:concoction",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "concoction"
+   ],
+   "pivots": [
+    "RENO-02"
+   ],
+   "win": "Rogue Concoctions for flexible removal and value; Mage spells and Wild Pyromancer make minions die for Putricide",
+   "plan": "Keep Putricide alive with the Lucky Hat; Pyromancer + cheap spells to trigger it; Ghoulish Alchemist before a Concoction turn",
+   "policy": "Keep Putricide alive with the Lucky Hat; Pyromancer + cheap spells to trigger it; Ghoulish Alchemist before a Concoction turn",
+   "matchups": {
+    "AGGRO": "Pyromancer + Fan of Knives",
+    "CONTROL": "Concoction value, Fireball reach",
+    "COMBO": "SI:7 pressure"
+   },
+   "reasons": [],
+   "notes": [],
+   "named": {
+    "starter": [
+     "Concoctor",
+     "Ghoulish Alchemist",
+     "Potion Belt",
+     "Potionmaster Putricide",
+     "Vile Apothecary",
+     "Wild Pyromancer",
+     "Backstab",
+     "Arcane Bolt",
+     "Shiv",
+     "Frostbolt",
+     "SI:7 Agent",
+     "Fan of Knives",
+     "Arcane Intellect",
+     "Fireball",
+     "Bloodmage Thalnos"
+    ],
+    "classes": {
+     "MAGE": 4,
+     "ROGUE": 9,
+     "NEUTRAL": 2,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-12",
+   "source": "Reno cross_era",
+   "name": "Elemental Courier",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T2",
+   "imbue": "wisp",
+   "starter": [
+    "CORE_UNG_809",
+    "CORE_UNG_205",
+    "TTN_479",
+    "TTN_095",
+    "RLK_547",
+    "DEEP_034",
+    "CATA_487",
+    "JAIL_379",
+    "NX2_003",
+    "TTN_475",
+    "WW_424",
+    "TLC_220",
+    "DINO_407",
+    "DEEP_022",
+    "WW_429"
+   ],
+   "keys": [
+    "TTN_095",
+    "DEEP_034",
+    "TTN_475",
+    "WW_424",
+    "TLC_220"
+   ],
+   "optional": [],
+   "activators": [
+    "CORE_UNG_809",
+    "CORE_UNG_205",
+    "TTN_479",
+    "TTN_095",
+    "RLK_547",
+    "CATA_487",
+    "JAIL_379",
+    "NX2_003"
+   ],
+   "mulligan": [
+    "CORE_UNG_809",
+    "CORE_UNG_205",
+    "TTN_479",
+    "TTN_095"
+   ],
+   "constraints": [
+    {
+     "id": "min:elemental_streak",
+     "min": 10
+    }
+   ],
+   "mechanics": [
+    "elemental_streak"
+   ],
+   "pivots": [],
+   "win": "An Elemental every turn keeps the streak; Reno's Crafty Lasso carries extra cards so the curve never breaks",
+   "plan": "Play an Elemental every turn (payoffs need last turn's Elemental); attack with the Lasso when the hand has room",
+   "policy": "Play an Elemental every turn (payoffs need last turn's Elemental); attack with the Lasso when the hand has room",
+   "matchups": {
+    "AGGRO": "Glacial Shard / Spire Security tempo",
+    "CONTROL": "Lasso value + Mes'Adune",
+    "COMBO": "streak pressure"
+   },
+   "reasons": [],
+   "notes": [
+    "Rogue part: Mirrex, Fool's Gold"
+   ],
+   "named": {
+    "starter": [
+     "Fire Fly",
+     "Glacial Shard",
+     "Flame Revenant",
+     "Aqua Archivist",
+     "Prismatic Elemental",
+     "Shale Spider",
+     "Raincaller",
+     "Spire Security",
+     "Whirlweaver",
+     "Unchained Gladiator",
+     "Overflow Surger",
+     "Windswept Pageturner",
+     "Mirrex, the Crystalline",
+     "Fool's Gold",
+     "Mes'Adune the Fractured"
+    ],
+    "classes": {
+     "MAGE": 9,
+     "ROGUE": 2,
+     "NEUTRAL": 4,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-13",
+   "source": "Reno cross_era",
+   "name": "Highlander Expedition",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP2"
+   ],
+   "treasure": "PVPDR_Reno_T5",
+   "imbue": "wisp",
+   "starter": [
+    "WW_0700",
+    "DEEP_037",
+    "WW_001",
+    "WW_002",
+    "WW_413",
+    "CORE_CS2_072",
+    "RLK_843",
+    "CORE_CS2_024",
+    "CORE_EX1_012",
+    "CORE_EX1_134",
+    "CORE_EX1_129",
+    "CORE_CS2_023",
+    "CORE_CS2_029",
+    "CORE_EX1_043",
+    "CORE_CS2_076"
+   ],
+   "keys": [
+    "WW_0700",
+    "DEEP_037",
+    "WW_001",
+    "CORE_CS2_076"
+   ],
+   "optional": [],
+   "activators": [
+    "WW_001",
+    "WW_002",
+    "WW_413"
+   ],
+   "mulligan": [
+    "WW_001",
+    "CORE_CS2_072",
+    "RLK_843",
+    "CORE_CS2_024"
+   ],
+   "constraints": [
+    {
+     "id": "highlander",
+     "min": 0
+    }
+   ],
+   "mechanics": [
+    "highlander",
+    "excavate"
+   ],
+   "pivots": [
+    "RENO-06"
+   ],
+   "win": "A no-duplicate deck: Reno, Lone Ranger and Maruut Stonebinder cash in late; Buckets 2.2 protects the condition (no duplicate offered while it matters)",
+   "plan": "Stay highlander; Lei doubles Arcane Intellect or removal; Reno, Lone Ranger on 8 to reset the board",
+   "policy": "Stay highlander; Lei doubles Arcane Intellect or removal; Reno, Lone Ranger on 8 to reset the board",
+   "matchups": {
+    "AGGRO": "cheap removal, Reno resets",
+    "CONTROL": "value spells doubled by Lei",
+    "COMBO": "Assassinate their engine"
+   },
+   "reasons": [],
+   "notes": [
+    "Start of Game protection: DeckConditions \"unique\""
+   ],
+   "named": {
+    "starter": [
+     "Reno, Lone Ranger",
+     "Maruut Stonebinder",
+     "Kobold Miner",
+     "Burrow Buster",
+     "Antique Flinger",
+     "Backstab",
+     "Arcane Bolt",
+     "Frostbolt",
+     "Bloodmage Thalnos",
+     "SI:7 Agent",
+     "Fan of Knives",
+     "Arcane Intellect",
+     "Fireball",
+     "Twilight Drake",
+     "Assassinate"
+    ],
+    "classes": {
+     "MAGE": 4,
+     "ROGUE": 5,
+     "NEUTRAL": 6,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-14",
+   "source": "Reno cross_era",
+   "name": "Waygate Outlaw",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "TEMPO",
+   "category": "CROSS_ERA",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T2",
+   "imbue": "bronze",
+   "starter": [
+    "TLC_364",
+    "CORE_KAR_069",
+    "TTN_476",
+    "CAP_002",
+    "TLC_514",
+    "RLK_546",
+    "TLC_515",
+    "BE_702",
+    "BE_724",
+    "DINO_427",
+    "TLC_516",
+    "CORE_EX1_134",
+    "CORE_CS2_072",
+    "CORE_CS2_024",
+    "CORE_CS2_029"
+   ],
+   "keys": [
+    "TLC_364",
+    "CORE_KAR_069",
+    "BE_724",
+    "DINO_427"
+   ],
+   "optional": [],
+   "activators": [
+    "CORE_KAR_069",
+    "TTN_476",
+    "CAP_002",
+    "TLC_514",
+    "RLK_546",
+    "TLC_515",
+    "BE_724",
+    "DINO_427"
+   ],
+   "mulligan": [
+    "CORE_KAR_069",
+    "TTN_476",
+    "TLC_364",
+    "CORE_CS2_072"
+   ],
+   "constraints": [
+    {
+     "id": "min:discover",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "discover"
+   ],
+   "pivots": [
+    "RENO-09"
+   ],
+   "win": "Generate cards that did not start in the deck (Discover, Burglars, Larvae, Reno's Crafty Lasso); Story of the Waygate makes all of them cheaper",
+   "plan": "Hold Story of the Waygate until 3+ generated cards are in hand; Lasso attacks add more generated cards",
+   "policy": "Hold Story of the Waygate until 3+ generated cards are in hand; Lasso attacks add more generated cards",
+   "matchups": {
+    "AGGRO": "tempo minions first, Waygate later",
+    "CONTROL": "generate and discount for value",
+    "COMBO": "the Lasso copies their pieces"
+   },
+   "reasons": [],
+   "notes": [
+    "Enabled only if Story of the Waygate passes its headless check"
+   ],
+   "named": {
+    "starter": [
+     "Story of the Waygate",
+     "Swashburglar",
+     "Discovery of Magic",
+     "Follow the Footsteps",
+     "Merchant of Legend",
+     "Vast Wisdom",
+     "Cultist Map",
+     "Shadowcrafter",
+     "Incubate",
+     "Costume Merchant",
+     "Neferset Weaponsmith",
+     "SI:7 Agent",
+     "Backstab",
+     "Frostbolt",
+     "Fireball"
+    ],
+    "classes": {
+     "MAGE": 5,
+     "ROGUE": 10,
+     "NEUTRAL": 0,
+     "OTHER": 0
+    }
+   }
+  },
+  {
+   "id": "RENO-15",
+   "source": "Reno experimental",
+   "name": "Black Empire Smuggler",
+   "hero": "PVPDR_Hero_Reno",
+   "class": "MAGE",
+   "classes": [
+    "MAGE",
+    "ROGUE"
+   ],
+   "status": "verified",
+   "style": "CONTROL",
+   "category": "EXPERIMENTAL",
+   "powers": [
+    "PVPDR_Reno_HP1"
+   ],
+   "treasure": "PVPDR_Reno_T3",
+   "imbue": "bronze",
+   "starter": [
+    "CATA_785",
+    "CATA_158",
+    "CATA_722",
+    "CATA_497",
+    "CATA_190h",
+    "BE_703",
+    "BE_009",
+    "BE_720",
+    "BE_724",
+    "BE_702",
+    "CORE_CS2_072",
+    "CORE_EX1_134",
+    "CORE_CS2_024",
+    "CORE_EX1_129",
+    "RLK_843"
+   ],
+   "keys": [
+    "CATA_785",
+    "CATA_158",
+    "CATA_722",
+    "CATA_497",
+    "CATA_190h"
+   ],
+   "optional": [],
+   "activators": [
+    "CATA_785",
+    "CATA_158",
+    "CATA_722",
+    "CATA_497"
+   ],
+   "mulligan": [
+    "CORE_CS2_072",
+    "CATA_785",
+    "RLK_843",
+    "BE_720"
+   ],
+   "constraints": [
+    {
+     "id": "min:herald",
+     "min": 4
+    }
+   ],
+   "mechanics": [
+    "herald"
+   ],
+   "pivots": [],
+   "win": "Herald twice to upgrade Deathwing, Worldbreaker; Drest'agath draws the one Old God (Mastermind Yogg-Saron) for a second big turn",
+   "plan": "Herald on curve (Rite with Combo), Deathwing on 10 after two Heralds; one Old God only",
+   "policy": "Herald on curve (Rite with Combo), Deathwing on 10 after two Heralds; one Old God only",
+   "matchups": {
+    "AGGRO": "Rite of Twilight and Fan of Knives",
+    "CONTROL": "Deathwing + the Old God late",
+    "COMBO": "Envoy Taunt"
+   },
+   "reasons": [],
+   "notes": [
+    "Experimental. No Duels Old God limit exists; the starter holds exactly one Old God."
+   ],
+   "named": {
+    "starter": [
+     "Rite of Twilight",
+     "Maniacal Follower",
+     "Envoy of the End",
+     "Ultraxion",
+     "Deathwing, Worldbreaker",
+     "Drest'agath",
+     "Mastermind Yogg-Saron",
+     "Broodchamber Tunneler",
+     "Incubate",
+     "Shadowcrafter",
+     "Backstab",
+     "SI:7 Agent",
+     "Frostbolt",
+     "Fan of Knives",
+     "Arcane Bolt"
+    ],
+    "classes": {
+     "MAGE": 2,
+     "ROGUE": 9,
+     "NEUTRAL": 1,
+     "OTHER": 3
+    }
+   }
+  }
+ ]
+}

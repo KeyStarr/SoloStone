@@ -1,0 +1,855 @@
+{
+ "about": "Hybrid Buckets 1.0 archetype registry. A card ENABLES an archetype when it has one of 'keywords' / 'races' / 'schools' / 'types', or its text matches 'text' (case-insensitive phrase). It is a PAYOFF when its text matches 'payoffText'. 'label' = the client's own bucket-name card shown as the bucket title (data/duels_bucket_labels.tsv); 'classLabels' override it per hero class. 'signals' = hero powers / treasures / passives that make the archetype more relevant (weight added to the deck profile). Add a new archetype by adding an entry here - no code change. 'generic': true marks keyword traits (Taunt, Battlecry, Lifesteal ...) that are not a strategy on their own: such an archetype only becomes a bucket when the deck already leans on it or the hero signals it, never as a Wildcard. 'minionMaxCost' makes cheap minions (cost <= N) enablers.",
+ "archetypes": [
+  {
+   "id": "deathrattle",
+   "name": "Deathrattle",
+   "label": "PVPDR_Duels_Buckets_NDeathratt",
+   "classLabels": {
+    "WARLOCK": "PVPDR_Duels_Buckets_WDeathratt",
+    "ROGUE": "PVPDR_Duels_Buckets_RDeathratl",
+    "DEMONHUNTER": "PVPDR_Duels_Buckets_DH_DR",
+    "PRIEST": "PVPDR_Duels_Buckets_Deathrattl"
+   },
+   "keywords": [
+    "DEATHRATTLE"
+   ],
+   "payoffText": [
+    "trigger a friendly minion's deathrattle",
+    "trigger its deathrattle",
+    "deathrattles trigger",
+    "deathrattle minion",
+    "with deathrattle"
+   ],
+   "support": [
+    "summon",
+    "draw"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "reborn",
+   "name": "Reborn",
+   "label": "PVPDR_Duels_Buckets_Deathrattl",
+   "keywords": [
+    "REBORN"
+   ],
+   "payoffText": [
+    "reborn"
+   ],
+   "support": [
+    "summon",
+    "buff"
+   ],
+   "weight": 0.7
+  },
+  {
+   "id": "beast",
+   "name": "Beasts",
+   "label": "PVPDR_Duels_Buckets_Beast",
+   "classLabels": {
+    "HUNTER": "PVPDR_Duels_Buckets_Beasts",
+    "DRUID": "PVPDR_Duels_Buckets_Feral"
+   },
+   "races": [
+    "BEAST"
+   ],
+   "payoffText": [
+    "beast"
+   ],
+   "support": [
+    "buff",
+    "summon",
+    "draw"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "demon",
+   "name": "Demons",
+   "label": "PVPDR_Duels_Buckets_WDemons",
+   "races": [
+    "DEMON"
+   ],
+   "payoffText": [
+    "demon"
+   ],
+   "support": [
+    "summon",
+    "draw"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "undead",
+   "name": "Undead",
+   "label": "PVPDR_Duels_Buckets_DBeasts",
+   "races": [
+    "UNDEAD"
+   ],
+   "payoffText": [
+    "undead"
+   ],
+   "support": [
+    "summon"
+   ],
+   "weight": 0.9
+  },
+  {
+   "id": "dragon",
+   "name": "Dragons",
+   "label": "PVPDR_Duels_Buckets_NDragons",
+   "classLabels": {
+    "PALADIN": "PVPDR_Duels_Buckets_PaDragon",
+    "PRIEST": "PVPDR_Duels_Buckets_PDragon"
+   },
+   "races": [
+    "DRAGON"
+   ],
+   "payoffText": [
+    "dragon"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.9
+  },
+  {
+   "id": "murloc",
+   "name": "Murlocs",
+   "label": "PVPDR_Duels_Buckets_WMurloc",
+   "classLabels": {
+    "SHAMAN": "PVPDR_Duels_Buckets_ShMurlocs"
+   },
+   "races": [
+    "MURLOC"
+   ],
+   "payoffText": [
+    "murloc"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "mech",
+   "name": "Mechs",
+   "label": "PVPDR_Duels_Buckets_PMech",
+   "classLabels": {
+    "MAGE": "PVPDR_Duels_Buckets_MMechs"
+   },
+   "races": [
+    "MECHANICAL"
+   ],
+   "payoffText": [
+    "mech"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "pirate",
+   "name": "Pirates",
+   "label": "PVPDR_Duels_Buckets_WrARRRRRRG",
+   "races": [
+    "PIRATE"
+   ],
+   "payoffText": [
+    "pirate"
+   ],
+   "support": [
+    "weapon"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "elemental",
+   "name": "Elementals",
+   "label": "PVPDR_Duels_Buckets_SElement",
+   "races": [
+    "ELEMENTAL"
+   ],
+   "payoffText": [
+    "elemental"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "naga",
+   "name": "Naga",
+   "label": "PVPDR_Duels_Buckets_Naga",
+   "classLabels": {
+    "DEMONHUNTER": "PVPDR_Duels_Buckets_DHNaga",
+    "MAGE": "PVPDR_Duels_Buckets_MNaga",
+    "HUNTER": "PVPDR_Duels_Buckets_HNaga",
+    "ROGUE": "PVPDR_Duels_Buckets_RNaga",
+    "PALADIN": "PVPDR_Duels_Buckets_Pnaga"
+   },
+   "races": [
+    "NAGA"
+   ],
+   "payoffText": [
+    "naga"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.7
+  },
+  {
+   "id": "totem",
+   "name": "Totems",
+   "label": "PVPDR_Duels_Buckets_ShTotems",
+   "races": [
+    "TOTEM"
+   ],
+   "payoffText": [
+    "totem"
+   ],
+   "support": [
+    "summon"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "overload",
+   "name": "Overload",
+   "label": "PVPDR_Duels_Buckets_ShOverload",
+   "keywords": [
+    "OVERLOAD"
+   ],
+   "payoffText": [
+    "overloaded",
+    "overload"
+   ],
+   "support": [
+    "damage"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "combo",
+   "name": "Combo",
+   "label": "PVPDR_Duels_Buckets_RCombo",
+   "keywords": [
+    "COMBO"
+   ],
+   "payoffText": [
+    "combo"
+   ],
+   "support": [
+    "draw",
+    "tempo"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "discard",
+   "name": "Discard",
+   "label": "PVPDR_Duels_Buckets_WDiscard",
+   "text": [
+    "discard"
+   ],
+   "payoffText": [
+    "is discarded",
+    "discarded",
+    "when you discard"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "temporary",
+   "name": "Temporary",
+   "label": "PVPDR_Duels_Buckets_WSoulF",
+   "text": [
+    "temporary"
+   ],
+   "payoffText": [
+    "temporary"
+   ],
+   "support": [
+    "draw",
+    "generate"
+   ],
+   "signals": {
+    "TB_LEAGUE_REVIVAL_TekahnAIHp": 3.0,
+    "PVPDR_DMF_Warlockt3": 1.5
+   },
+   "weight": 1.0
+  },
+  {
+   "id": "spelldamage",
+   "name": "Spell Damage",
+   "label": "PVPDR_Duels_Buckets_MSpellPowe",
+   "classLabels": {
+    "SHAMAN": "PVPDR_Duels_Buckets_ShSpellDmg"
+   },
+   "keywords": [
+    "SPELLPOWER"
+   ],
+   "payoffText": [
+    "spell damage"
+   ],
+   "support": [
+    "damage",
+    "draw"
+   ],
+   "weight": 1.0
+  },
+  {
+   "id": "frost",
+   "name": "Frost",
+   "label": "PVPDR_Duels_Buckets_MFrost",
+   "classLabels": {
+    "SHAMAN": "PVPDR_Duels_Buckets_IceCold"
+   },
+   "keywords": [
+    "FREEZE"
+   ],
+   "schools": [
+    "FROST"
+   ],
+   "payoffText": [
+    "frozen",
+    "freeze"
+   ],
+   "support": [
+    "damage"
+   ],
+   "weight": 0.9
+  },
+  {
+   "id": "fire",
+   "name": "Fire",
+   "label": "PVPDR_Duels_Buckets_MFire",
+   "schools": [
+    "FIRE"
+   ],
+   "payoffText": [
+    "fire spell"
+   ],
+   "support": [
+    "damage"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "shadow",
+   "name": "Shadow",
+   "label": "PVPDR_Duels_Buckets_PShadow",
+   "schools": [
+    "SHADOW"
+   ],
+   "payoffText": [
+    "shadow spell"
+   ],
+   "support": [
+    "removal"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "fel",
+   "name": "Fel",
+   "label": "PVPDR_Duels_Buckets_DHFurusFel",
+   "schools": [
+    "FEL"
+   ],
+   "payoffText": [
+    "fel spell"
+   ],
+   "support": [
+    "damage"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "holy",
+   "name": "Holy",
+   "label": "PVPDR_Duels_Buckets_PaHealing",
+   "schools": [
+    "HOLY"
+   ],
+   "payoffText": [
+    "holy spell"
+   ],
+   "support": [
+    "heal"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "nature",
+   "name": "Nature",
+   "label": "PVPDR_Duels_Buckets_Tokens",
+   "schools": [
+    "NATURE"
+   ],
+   "payoffText": [
+    "nature spell"
+   ],
+   "support": [
+    "summon"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "armor",
+   "name": "Armor",
+   "label": "PVPDR_Duels_Buckets_Armor",
+   "text": [
+    "armor"
+   ],
+   "payoffText": [
+    "your armor",
+    "equal to your armor",
+    "if you have armor"
+   ],
+   "support": [
+    "defense"
+   ],
+   "weight": 0.9
+  },
+  {
+   "id": "selfdamage",
+   "name": "Self-Damage",
+   "label": "PVPDR_Duels_Buckets_WPainZoo",
+   "classLabels": {
+    "WARRIOR": "PVPDR_Duels_Buckets_Enrage"
+   },
+   "text": [
+    "damage to your minions",
+    "deal 1 damage to all minions",
+    "frenzy",
+    "damaged minion",
+    "while damaged",
+    "enrage",
+    "take damage"
+   ],
+   "payoffText": [
+    "frenzy",
+    "damaged",
+    "takes damage",
+    "survives damage"
+   ],
+   "support": [
+    "armor"
+   ],
+   "signals": {
+    "PVPDR_SCH_Warriorp1": 2.5
+   },
+   "weight": 0.9
+  },
+  {
+   "id": "weapon",
+   "name": "Weapons",
+   "label": "PVPDR_Duels_Buckets_Weapon",
+   "classLabels": {
+    "ROGUE": "PVPDR_Duels_Buckets_RWeapon",
+    "DEMONHUNTER": "PVPDR_Duels_Buckets_DHWeapon",
+    "SHAMAN": "PVPDR_Duels_Buckets_ShWeapon"
+   },
+   "types": [
+    "WEAPON"
+   ],
+   "payoffText": [
+    "your weapon",
+    "equip",
+    "weapon"
+   ],
+   "support": [
+    "heroattack"
+   ],
+   "weight": 0.9
+  },
+  {
+   "id": "heroattack",
+   "name": "Hero Attack",
+   "label": "PVPDR_Duels_Buckets_Face",
+   "text": [
+    "your hero +",
+    "hero attacks",
+    "gain +",
+    "attack this turn"
+   ],
+   "payoffText": [
+    "after your hero attacks",
+    "your hero attacks"
+   ],
+   "support": [
+    "weapon"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "rush",
+   "name": "Rush",
+   "label": "PVPDR_Duels_Buckets_WRush",
+   "keywords": [
+    "RUSH"
+   ],
+   "payoffText": [
+    "rush"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.9,
+   "generic": true
+  },
+  {
+   "id": "taunt",
+   "name": "Taunt",
+   "label": "PVPDR_Duels_Buckets_NTaunt",
+   "keywords": [
+    "TAUNT"
+   ],
+   "payoffText": [
+    "taunt"
+   ],
+   "support": [
+    "heal"
+   ],
+   "weight": 0.8,
+   "generic": true
+  },
+  {
+   "id": "divineshield",
+   "name": "Divine Shield",
+   "label": "PVPDR_Duels_Buckets_PaDivine",
+   "keywords": [
+    "DIVINE_SHIELD"
+   ],
+   "payoffText": [
+    "divine shield"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "secret",
+   "name": "Secrets",
+   "label": "PVPDR_Duels_Buckets_Secret",
+   "classLabels": {
+    "MAGE": "PVPDR_Duels_Buckets_MSecret",
+    "PALADIN": "PVPDR_Duels_Buckets_PaSecrets"
+   },
+   "keywords": [
+    "SECRET"
+   ],
+   "payoffText": [
+    "secret"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "battlecry",
+   "name": "Battlecry",
+   "label": "PVPDR_Duels_Buckets_NBattlecry",
+   "keywords": [
+    "BATTLECRY"
+   ],
+   "payoffText": [
+    "battlecry"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.8,
+   "generic": true
+  },
+  {
+   "id": "summon",
+   "name": "Summoning",
+   "label": "PVPDR_Duels_Buckets_PSummon",
+   "classLabels": {
+    "WARLOCK": "PVPDR_Duels_Buckets_WZoo",
+    "DRUID": "PVPDR_Duels_Buckets_Tokens"
+   },
+   "text": [
+    "summon"
+   ],
+   "payoffText": [
+    "for each friendly minion",
+    "for each other friendly minion",
+    "your other minions"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.9,
+   "generic": true
+  },
+  {
+   "id": "handbuff",
+   "name": "Hand Buffs",
+   "label": "PVPDR_Duels_Buckets_PaBuffs",
+   "text": [
+    "minions in your hand",
+    "in your hand +",
+    "cards in your hand"
+   ],
+   "payoffText": [
+    "in your hand"
+   ],
+   "support": [
+    "tempo"
+   ],
+   "weight": 0.8
+  },
+  {
+   "id": "corpse",
+   "name": "Corpses",
+   "label": "PVPDR_Duels_Buckets_DHSoulFrag",
+   "text": [
+    "corpse"
+   ],
+   "payoffText": [
+    "spend",
+    "corpse"
+   ],
+   "support": [
+    "undead"
+   ],
+   "signals": {
+    "PVPDR_RLK_Sai_HP2": 2.5
+   },
+   "weight": 1.0
+  },
+  {
+   "id": "spells",
+   "name": "Spells",
+   "label": "PVPDR_Duels_Buckets_MSpells",
+   "types": [
+    "SPELL"
+   ],
+   "payoffText": [
+    "after you cast a spell",
+    "whenever you cast a spell",
+    "spells you've cast",
+    "spell you cast"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.7,
+   "generic": true
+  },
+  {
+   "id": "draw",
+   "name": "Card Draw",
+   "label": "PVPDR_Duels_Buckets_NDraw",
+   "classLabels": {
+    "SHAMAN": "PVPDR_Duels_Buckets_ShDraw"
+   },
+   "text": [
+    "draw"
+   ],
+   "payoffText": [
+    "whenever you draw",
+    "after you draw"
+   ],
+   "support": [
+    "value"
+   ],
+   "weight": 0.7,
+   "generic": true
+  },
+  {
+   "id": "discover",
+   "name": "Discover",
+   "label": "PVPDR_Duels_Buckets_PShenaniga",
+   "keywords": [
+    "DISCOVER"
+   ],
+   "payoffText": [
+    "discover"
+   ],
+   "support": [
+    "value"
+   ],
+   "weight": 0.7,
+   "generic": true
+  },
+  {
+   "id": "lifesteal",
+   "name": "Lifesteal",
+   "label": "PVPDR_Duels_Buckets_NLiveToWin",
+   "keywords": [
+    "LIFESTEAL"
+   ],
+   "payoffText": [
+    "lifesteal"
+   ],
+   "support": [
+    "heal"
+   ],
+   "weight": 0.7,
+   "generic": true
+  },
+  {
+   "id": "heropower",
+   "name": "Hero Power",
+   "label": "PVPDR_Duels_Buckets_NHeroPower",
+   "classLabels": {
+    "MAGE": "PVPDR_Duels_Buckets_MHP"
+   },
+   "text": [
+    "hero power"
+   ],
+   "payoffText": [
+    "hero power"
+   ],
+   "support": [
+    "draw"
+   ],
+   "weight": 0.8,
+   "generic": true
+  },
+  {
+   "id": "stealth",
+   "name": "Stealth",
+   "label": "PVPDR_Duels_Buckets_RStealth",
+   "keywords": [
+    "STEALTH"
+   ],
+   "payoffText": [
+    "stealth"
+   ],
+   "support": [
+    "buff"
+   ],
+   "weight": 0.6,
+   "generic": true
+  },
+  {
+   "id": "bomb",
+   "name": "Bombs",
+   "label": "PVPDR_Duels_Buckets_Removal",
+   "text": [
+    "bomb"
+   ],
+   "payoffText": [
+    "bomb"
+   ],
+   "support": [
+    "removal"
+   ],
+   "signals": {
+    "PVPDR_YOP_WarriorP1": 2.5
+   },
+   "weight": 0.6
+  },
+  {
+   "id": "generate",
+   "name": "Generated Cards",
+   "label": "PVPDR_Duels_Buckets_Rshenan",
+   "text": [
+    "to your hand",
+    "add a random",
+    "get a random",
+    "copy of",
+    "discover"
+   ],
+   "payoffText": [
+    "didn't start in your deck",
+    "card is added to your hand",
+    "after a card is added",
+    "cards that didn't start",
+    "cost (1) less",
+    "costs (1) less"
+   ],
+   "support": [
+    "tempo",
+    "combo"
+   ],
+   "signals": {
+    "PVPDR_DMF_Roguep1": 2.0,
+    "PVPDR_DMF_Roguet1": 3.0
+   },
+   "weight": 0.9
+  },
+  {
+   "id": "cheapminions",
+   "name": "Little Bites",
+   "label": "PVPDR_Duels_Buckets_LittleBite",
+   "minionMaxCost": 1,
+   "text": [
+    "1-cost"
+   ],
+   "payoffText": [
+    "for each other friendly minion",
+    "your other minions have",
+    "1-cost minion",
+    "cost (1) or less",
+    "each friendly minion"
+   ],
+   "support": [
+    "buff",
+    "combo"
+   ],
+   "signals": {
+    "PVPDR_DMF_Roguep1": 2.5
+   },
+   "weight": 0.9
+  },
+  {
+   "id": "imbue",
+   "name": "Imbue",
+   "label": "PVPDR_Duels_Buckets_NHeroPower",
+   "classLabels": {
+    "MAGE": "PVPDR_Duels_Buckets_MHP"
+   },
+   "mechanics": [
+    "imbue"
+   ],
+   "requires": "imbue",
+   "payoffText": [
+    "hero power"
+   ],
+   "support": [
+    "draw",
+    "heropower"
+   ],
+   "weight": 1.2,
+   "about": "0.29.3: engine Imbue consumers (ImbueRules.IsConsumer); only for runs whose class has an engine Imbue Blessing"
+  },
+  {
+   "id": "burn",
+   "name": "Burn",
+   "label": "PVPDR_Duels_Buckets_MFire",
+   "classLabels": {
+    "HUNTER": "PVPDR_Duels_Buckets_NFace",
+    "WARLOCK": "PVPDR_Duels_Buckets_NFace",
+    "SHAMAN": "PVPDR_Duels_Buckets_NFace"
+   },
+   "text": [
+    "damage to the enemy hero",
+    "damage to your opponent"
+   ],
+   "payoffText": [
+    "spell damage"
+   ],
+   "support": [
+    "draw",
+    "damage"
+   ],
+   "weight": 0.8,
+   "about": "0.29.3: direct damage to the enemy hero (Burn Mage, face Hunter/Shaman/Warlock); payoff: Spell Damage"
+  }
+ ]
+}
