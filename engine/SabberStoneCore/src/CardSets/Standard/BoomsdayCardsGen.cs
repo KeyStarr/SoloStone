@@ -1326,7 +1326,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_566", new CardDef(new Power
 			{
-				Aura = new RecklessExperimenterAura(),
+				Aura = new SummoningPortalAura(deathrattleOnly: true),
 				Trigger = new Trigger(TriggerType.PLAY_MINION)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
@@ -3784,114 +3784,6 @@ namespace SabberStoneCore.CardSets.Standard
 					new DrawTask())
 			}));
 
-		}
-
-		private sealed class RecklessExperimenterAura : Aura
-		{
-			public RecklessExperimenterAura() : base(AuraType.HAND) { }
-
-			private RecklessExperimenterAura(RecklessExperimenterAura prototype, IPlayable owner) : base(prototype, owner) { }
-
-			public override void Activate(IPlayable owner, bool cloning = false)
-			{
-				var instance = new RecklessExperimenterAura(this, owner);
-				owner.OngoingEffect = instance;
-				owner.Controller.HandZone.Auras.Add(instance);
-				owner.Game.Auras.Add(instance);
-				if (!cloning)
-					instance.AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(Instruction.AddAll), 1);
-			}
-
-			public override void Update()
-			{
-				bool addAllProcessed = false;
-				while (AuraUpdateInstructionsQueue.Count > 0)
-				{
-					AuraUpdateInstruction inst = AuraUpdateInstructionsQueue.Dequeue();
-					switch (inst.Instruction)
-					{
-						case Instruction.RemoveAll:
-							RemoveAll();
-							return;
-						case Instruction.AddAll:
-							addAllProcessed = true;
-							AddAll();
-							break;
-						case Instruction.Add:
-							if (addAllProcessed) break;
-							Apply(inst.Src);
-							break;
-						case Instruction.Remove:
-							if (!AppliedEntityIdCollection.Remove(inst.Src.Id))
-								break;
-							Refresh(inst.Src, Game);
-							break;
-					}
-				}
-			}
-
-			private void AddAll()
-			{
-				Owner.Controller.HandZone.ForEach(Apply);
-			}
-
-			private void RemoveAll()
-			{
-				var ids = AppliedEntityIdCollection.ToArray();
-				AppliedEntityIdCollection.Clear();
-				Game.Auras.Remove(this);
-				foreach (int id in ids)
-					if (Game.IdEntityDic.TryGetValue(id, out IPlayable entity))
-						Refresh(entity, Game);
-			}
-
-			private void Apply(IPlayable playable)
-			{
-				if (!(playable is Minion m) || !m.HasDeathrattle) return;
-				if (!AppliedEntityIdCollection.Contains(m.Id))
-					AppliedEntityIdCollection.Add(m.Id);
-				Refresh(m, Game);
-			}
-
-			private static void Refresh(IPlayable playable, Game game)
-			{
-				if (!(playable is Minion m)) return;
-
-				if (m._costOverlay != null)
-				{
-					var toRemove = m._costOverlay.Modifiers
-						.Where(mod => game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) && e.Card.Id == "BOT_566")
-						.Select(mod => mod.Handle)
-						.ToArray();
-					foreach (long handle in toRemove)
-						CostRules.RemoveApplication(m, handle);
-				}
-
-				int count = 0;
-				int ownerId = 0;
-				for (int i = 0; i < game.Auras.Count; i++)
-				{
-					if (game.Auras[i] is RecklessExperimenterAura aura && aura.On
-						&& aura.Owner.Controller == m.Controller
-						&& aura.AppliedEntityIdCollection.Contains(m.Id))
-					{
-						count++;
-						if (ownerId == 0) ownerId = aura.Owner.Id;
-					}
-				}
-
-				if (count > 0)
-				{
-					int reduction = Math.Min(3 * count, Math.Max(0, m.Cost - 1));
-					if (reduction > 0)
-						CostRules.AddModifier(m, EffectOperator.SUB, reduction, int.MaxValue, ownerId);
-				}
-			}
-
-			public override void Clone(IPlayable clone)
-			{
-				Activate(clone, true);
-			}
 		}
 
 		public static void AddAll(Dictionary<string, CardDef> cards)

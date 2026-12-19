@@ -45,15 +45,15 @@ namespace SabberStoneCore.Actions
             const string malacrass = "TRL_318";
             var players = new[] { game.Player1, game.Player2 };
             // Do not change archived replay state for matches that cannot produce Malacrass.
-            bool hasDirect = players.Any(p => p.DeckCards.Any(card => card.Id == malacrass) || p.HandZone.Any(card => card.Card.Id == malacrass));
+            var malacrassCard = Cards.FromId(malacrass);
+            bool hasDirect = malacrassCard != null && players.Any(p => p.DeckCards.Any(card => card.IsSameCardAs(malacrassCard)) || p.HandZone.Any(card => card.Card.IsSameCardAs(malacrassCard)));
             bool hasGenerator = players.Any(p => p.DeckCards.Any(card => card.Power != null));
             if (!hasDirect
                 && (game.LegacyPoolReplay
+                    || game.UnversionedRandomPoolReplay
                     || !hasGenerator
                     || !(game.PoolFormat == Config.GenerationFormat.Wild
-                        && Loader.WildCatalog.PoolMembers(game.OfflinePools).Any(member => member.CardId == malacrass))
-                    && !(game.FormatType == FormatType.FT_WILD && game.UnversionedRandomPoolReplay
-                        && Cards.AllWild.Any(card => card.Id == malacrass))))
+                        && Loader.WildCatalog.PoolMembers(game.OfflinePools).Any(member => member.CardId == malacrass))))
                 return;
 
             foreach (var owner in players)
