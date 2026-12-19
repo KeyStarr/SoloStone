@@ -30,10 +30,11 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-GILA_400h", "HeroSkin", "Houndmaster Shaw", 0, "GILA_400h", "HERO_05"),
             ("heroskin-GILA_500h3", "HeroSkin", "Tess Greymane", 0, "GILA_500h3", "HERO_03"),
             ("heroskin-GILA_600h", "HeroSkin", "Darius Crowley", 0, "GILA_600h", "HERO_01"),
-            ("heroskin-GILA_900h", "HeroSkin", "Toki, Time-Tinker", 0, "GILA_900h", "HERO_08")
+            ("heroskin-GILA_900h", "HeroSkin", "Toki, Time-Tinker", 0, "GILA_900h", "HERO_08"),
+            ("heroskin-THD_028", "HeroSkin", "Hagatha the Witch", 0, "THD_028", "HERO_02")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
-        check(all.Length == 24 && all.Count(row => row.Kind == "CardBack") == 6 && all.Count(row => row.Kind == "HeroSkin") == 18,
+        check(all.Length == 25 && all.Count(row => row.Kind == "CardBack") == 6 && all.Count(row => row.Kind == "HeroSkin") == 19,
             "closed achievement cosmetic dimensions");
         check(all.Select(row => (row.Id, row.Kind, row.Name, row.CardBackId, row.HeroSkinId, row.Class)).SequenceEqual(expected),
             "closed achievement cosmetic metadata");

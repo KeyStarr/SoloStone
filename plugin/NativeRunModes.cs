@@ -706,6 +706,11 @@ internal static class NativeRunModes
                     conceded: outcome.Conceded, debugFight: debugFight);
                 fightXp = bonusXp;
                 phase = FightPhase.Ended;
+                if (bonusWon && CollectionManager.Get() != null)
+                {
+                    try { NativeUIProbe.RefreshCosmetics(); }
+                    catch (Exception error) { log?.LogWarning("RUNMODE bonus cosmetics refresh: " + error.Message); }
+                }
                 Trace("bonus fight " + fightId + " " + result + " defeated=" + bonusWon);
                 LocalLadder.RewardPresentationComplete();
                 return true;

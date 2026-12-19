@@ -103,11 +103,15 @@ internal static class MonsterHuntAchievements
         ("WARRIOR", "Darius Crowley", "GILA_600h"), ("MAGE", "Toki Time-Tinker", "GILA_900h")
     };
 
+    internal const string HagathaHeroSkin = "THD_028";
+
     internal static string HunterFeat(string cls) => "monster-hunt-clear-" + cls.ToLowerInvariant();
     internal static string HunterHeroSkin(string featId) =>
-        Hunters.FirstOrDefault(hunter => string.Equals(HunterFeat(hunter.Class), featId, StringComparison.Ordinal)).HeroSkin;
+        string.Equals(featId, Hagatha, StringComparison.Ordinal) ? HagathaHeroSkin
+        : Hunters.FirstOrDefault(hunter => string.Equals(HunterFeat(hunter.Class), featId, StringComparison.Ordinal)).HeroSkin;
     internal static bool IsHeroSkin(string cardId) =>
-        cardId != null && Hunters.Any(hunter => string.Equals(hunter.HeroSkin, cardId, StringComparison.Ordinal));
+        cardId != null && (string.Equals(cardId, HagathaHeroSkin, StringComparison.Ordinal)
+            || Hunters.Any(hunter => string.Equals(hunter.HeroSkin, cardId, StringComparison.Ordinal)));
     internal static bool IsFeat(string id) => id != null && id.StartsWith("monster-hunt-", StringComparison.Ordinal);
 
     internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()

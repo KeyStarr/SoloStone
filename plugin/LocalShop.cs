@@ -183,7 +183,8 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("GILA_400h", "Houndmaster Shaw", "HERO_05"),
         new AchievementExclusiveCosmetic("GILA_500h3", "Tess Greymane", "HERO_03"),
         new AchievementExclusiveCosmetic("GILA_600h", "Darius Crowley", "HERO_01"),
-        new AchievementExclusiveCosmetic("GILA_900h", "Toki, Time-Tinker", "HERO_08")
+        new AchievementExclusiveCosmetic("GILA_900h", "Toki, Time-Tinker", "HERO_08"),
+        new AchievementExclusiveCosmetic("THD_028", "Hagatha the Witch", "HERO_02")
     });
 
     static AchievementExclusiveCosmetics()
@@ -191,7 +192,7 @@ internal static class AchievementExclusiveCosmetics
         var rewardIds = LocalAchievementCatalog.All.Select(row => row.Reward)
             .Where(row => row.CardBackId > 0 || row.HeroSkinId != null)
             .Select(row => row.CardBackId > 0 ? "cardback-" + row.CardBackId : "heroskin-" + row.HeroSkinId);
-        if (All.Count != 24 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 18
+        if (All.Count != 25 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 19
             || All.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != All.Count
             || All.Any(row => string.IsNullOrWhiteSpace(row.Name) || row.Kind == "CardBack" && row.CardBackId <= 0
                 || row.Kind == "HeroSkin" && (!LocalCoreProgression.Heroes.Contains(row.Class) || string.IsNullOrWhiteSpace(row.HeroSkinId)))
