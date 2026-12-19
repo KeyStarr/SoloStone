@@ -728,6 +728,11 @@ internal static class NativeRunModes
         }
         phase = FightPhase.Ended;
         if (run != null && run.Status != RunStatus.Active && run.BossesDefeated > 0) NativeCrafting.RefreshProfileDust(profile);
+        if (run != null && run.Status == RunStatus.Won && CollectionManager.Get() != null)
+        {
+            try { NativeUIProbe.RefreshCosmetics(); }
+            catch (Exception error) { log?.LogWarning("RUNMODE cosmetics refresh: " + error.Message); }
+        }
         Trace("fight " + fightId + " " + result + " -> run " + run.Status + " round=" + run.Round + " next=" + (run.NextBoss ?? "-")
             + " offer=" + (run.Offer?.Kind.ToString() ?? "-"));
         // The ladder's screen state follows every staged match; a run fight releases it here (it has no ladder receipt).

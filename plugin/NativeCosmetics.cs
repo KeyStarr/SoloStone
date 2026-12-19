@@ -25,6 +25,81 @@ internal static partial class NativeUIProbe
             new[] { typeof(TAG_CLASS), typeof(NetCache.CardDefinition), typeof(bool) });
         harmony.Patch(Required(typeof(RewardScroll), "ApplyFavoriteRequest", Type.EmptyTypes),
             transpiler: new HarmonyMethod(typeof(NativeUIProbe), nameof(RouteHeroQuickEquip)));
+        harmony.Patch(Required(typeof(GameDbfIndex), "PostProcessDbfLoad_CardHero", new[] { typeof(Dbf<CardHeroDbfRecord>) }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(EnsureSyntheticHeroSkins)));
+        harmony.Patch(Required(typeof(BaseHeroSkinInfoManager), "LoadHeroDef", new[] { typeof(string) }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(FallbackSyntheticHeroDef)));
+        harmony.Patch(Required(typeof(Entity), "GetDefHealth", Type.EmptyTypes),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(CosmeticHeroDefHealth)));
+    }
+
+    // Synthetic CARD_HERO rows (1_890_000_001..4, disjoint from NativeShopDecks 1_800M..1_820M and Feats 1_900M+)
+    // so the four Monster Hunt hunters behave as collectible alternate hero skins in Collection, Feats and Deck Editor.
+    private static readonly (int Id, string CardId, string BaseHero, string Flavor)[] SyntheticHeroSkins = {
+        (1890000001, "GILA_400h", "HERO_05", "Houndmaster Shaw tracks the darkest beasts of the Witchwood."),
+        (1890000002, "GILA_500h3", "HERO_03", "Tess Greymane stalks the Witchwood with keen eyes and sharper blades."),
+        (1890000003, "GILA_600h", "HERO_01", "Darius Crowley commands the Gilnean artillery against the Witchwood's horrors."),
+        (1890000004, "GILA_900h", "HERO_08", "Toki, Time-Tinker bends the timelines to outwit the Witchwood's curse.")
+    };
+    private static readonly Dictionary<string, (int Id, string CardId, string BaseHero, string Flavor)> SyntheticHeroSkinById =
+        SyntheticHeroSkins.ToDictionary(row => row.CardId, StringComparer.Ordinal);
+    private static readonly System.Reflection.FieldInfo HeroInfoCurrentCardId = AccessTools.Field(typeof(BaseHeroSkinInfoManager), "m_currentCardId");
+    private static readonly System.Reflection.FieldInfo HeroInfoCurrentCardDef = AccessTools.Field(typeof(BaseHeroSkinInfoManager), "m_currentHeroCardDef");
+    private static readonly System.Reflection.FieldInfo HeroInfoCurrentHeroDef = AccessTools.Field(typeof(BaseHeroSkinInfoManager), "m_currentHeroDef");
+    private static readonly System.Reflection.FieldInfo BridgeMatchField = AccessTools.Field(typeof(ClientBridge), "match");
+
+    internal static void EnsureSyntheticHeroSkins()
+    {
+        if (GameDbf.CardHero == null || GameDbf.Card == null || GameDbf.GetIndex() == null) return;
+        foreach (var entry in SyntheticHeroSkins)
+        {
+            int dbId = GameUtils.TranslateCardIdToDbId(entry.CardId);
+            if (dbId <= 0 || GameUtils.GetCardHeroRecordForCardId(dbId) != null) continue;
+            var record = new CardHeroDbfRecord();
+            record.SetID(entry.Id);
+            record.SetVar("CARD_ID", dbId);
+            record.SetVar("HERO_TYPE", Assets.CardHero.HeroType.UNKNOWN);
+            var description = new DbfLocValue(hideDebugInfo: true);
+            description.SetString(entry.Flavor);
+            record.SetVar("DESCRIPTION", description);
+            GameDbf.CardHero.AddRecord(record);
+        }
+    }
+
+    internal static string SyntheticHeroPreviewDefPath(string cardId)
+    {
+        if (string.IsNullOrEmpty(cardId) || !SyntheticHeroSkinById.TryGetValue(cardId, out var entry)) return null;
+        using (var baseDef = DefLoader.Get()?.GetCardDef(entry.BaseHero))
+            return baseDef?.CardDef?.m_CollectionHeroDefPath;
+    }
+
+    // Monster Hunt hunter CardDefs have portraits, VO and 28 emotes, but no CollectionHeroDefPath; fall back to the
+    // base class hero's CollectionHeroDef so right-click preview renders cleanly in SHOW_VANILLA_HERO with emotes.
+    private static void FallbackSyntheticHeroDef(BaseHeroSkinInfoManager __instance, string cardId, ref bool __result)
+    {
+        if (__result || __instance == null) return;
+        string path = SyntheticHeroPreviewDefPath(cardId);
+        if (string.IsNullOrEmpty(path)) return;
+        var heroDef = GameUtils.LoadGameObjectWithComponent<CollectionHeroDef>(path);
+        if (heroDef == null) return;
+        var previousHeroDef = HeroInfoCurrentHeroDef?.GetValue(__instance) as CollectionHeroDef;
+        if (previousHeroDef != null) UnityEngine.Object.Destroy(previousHeroDef.gameObject);
+        (HeroInfoCurrentCardDef?.GetValue(__instance) as DefLoader.DisposableCardDef)?.Dispose();
+        HeroInfoCurrentCardDef?.SetValue(__instance, DefLoader.Get().GetCardDef(cardId));
+        HeroInfoCurrentCardId?.SetValue(__instance, cardId);
+        HeroInfoCurrentHeroDef?.SetValue(__instance, heroDef);
+        __result = true;
+    }
+
+    // Monster Hunt hunter EntityDefs carry HEALTH=20. When presented as a cosmetic skin over a 30-HP base hero,
+    // Actor.UpdateHealthTextMesh compares Health against GetDefHealth and would color 30 green as if buffed.
+    private static void CosmeticHeroDefHealth(Entity __instance, ref int __result)
+    {
+        if (!active || __instance == null || !__instance.IsHero()) return;
+        string cardId = __instance.GetCardId();
+        if (string.IsNullOrEmpty(cardId) || !SyntheticHeroSkinById.ContainsKey(cardId)) return;
+        var match = BridgeMatchField?.GetValue(null) as NativeMatch;
+        if (match != null && match.IsCosmeticHeroSkin(__instance.GetEntityId(), cardId)) __result = 30;
     }
 
     private static bool ProjectEarnedPortraitOwnership(string __0, ref bool __result)

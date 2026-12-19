@@ -179,7 +179,11 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("HERO_05k", "Tavish Stormpike", "HERO_05"),
         new AchievementExclusiveCosmetic("HERO_02bu", "Al'Akir", "HERO_02"),
         new AchievementExclusiveCosmetic("HERO_10cb", "Il'gynoth", "HERO_10"),
-        new AchievementExclusiveCosmetic("HERO_01ap_Boulderfist_h", "Boulderfist the Ogre", "HERO_01")
+        new AchievementExclusiveCosmetic("HERO_01ap_Boulderfist_h", "Boulderfist the Ogre", "HERO_01"),
+        new AchievementExclusiveCosmetic("GILA_400h", "Houndmaster Shaw", "HERO_05"),
+        new AchievementExclusiveCosmetic("GILA_500h3", "Tess Greymane", "HERO_03"),
+        new AchievementExclusiveCosmetic("GILA_600h", "Darius Crowley", "HERO_01"),
+        new AchievementExclusiveCosmetic("GILA_900h", "Toki, Time-Tinker", "HERO_08")
     });
 
     static AchievementExclusiveCosmetics()
@@ -187,7 +191,7 @@ internal static class AchievementExclusiveCosmetics
         var rewardIds = LocalAchievementCatalog.All.Select(row => row.Reward)
             .Where(row => row.CardBackId > 0 || row.HeroSkinId != null)
             .Select(row => row.CardBackId > 0 ? "cardback-" + row.CardBackId : "heroskin-" + row.HeroSkinId);
-        if (All.Count != 20 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 14
+        if (All.Count != 24 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 18
             || All.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != All.Count
             || All.Any(row => string.IsNullOrWhiteSpace(row.Name) || row.Kind == "CardBack" && row.CardBackId <= 0
                 || row.Kind == "HeroSkin" && (!LocalCoreProgression.Heroes.Contains(row.Class) || string.IsNullOrWhiteSpace(row.HeroSkinId)))
@@ -375,7 +379,8 @@ public sealed class LocalShop
                 var heroes = EmbeddedJson.Object(skins);
                 foreach (var id in heroes.Keys) {
                     string hero = EmbeddedJson.Text(heroes, id);
-                    if (!LocalCoreProgression.Heroes.Contains(hero) || !ValidId(id) || !id.StartsWith(hero, StringComparison.Ordinal) || id == hero)
+                    if (!LocalCoreProgression.Heroes.Contains(hero) || !ValidId(id)
+                        || (!id.StartsWith(hero, StringComparison.Ordinal) && !MonsterHuntAchievements.IsHeroSkin(id)) || id == hero)
                         throw new InvalidOperationException("Invalid client hero skin.");
                     parsed.ClientHeroSkins.Add(id, hero);
                 }
@@ -784,6 +789,21 @@ public sealed partial class LocalProfile
         {
             if (group.Key == null || group.Count() != 1 || profile.FavoriteHeroSkins.Any(row => row.Class == group.Key)) continue;
             profile.FavoriteHeroSkins.Add(new LocalHeroFavorite { Class = group.Key, HeroCardId = group.Single() });
+            changed = true;
+        }
+        return changed;
+    }
+
+    // Older saves that cleared Monster Hunt before hunter skins were attached have the clear feat without the skin.
+    private static bool BackfillMonsterHuntHeroSkins(LocalProfileData profile)
+    {
+        if (profile?.MonsterHuntFeatUnlocks == null || profile.OwnedHeroSkins == null) return false;
+        bool changed = false;
+        foreach (var row in profile.MonsterHuntFeatUnlocks)
+        {
+            string skin = MonsterHuntAchievements.HunterHeroSkin(row?.Id);
+            if (skin == null || profile.OwnedHeroSkins.Contains(skin)) continue;
+            GrantHeroSkin(profile, skin);
             changed = true;
         }
         return changed;
@@ -1532,6 +1552,8 @@ public sealed partial class LocalProfile
         backs.UnionWith(p.Achievements.Grants.Where(row => row.CardBackId > 0).Select(row => row.CardBackId));
         backs.UnionWith((p.Runs ?? new List<LocalRunSlot>()).SelectMany(slot => slot.CardBacks ?? new List<int>()));
         skins.UnionWith(p.Achievements.Grants.Where(row => row.HeroSkinId != null).Select(row => row.HeroSkinId));
+        skins.UnionWith((p.MonsterHuntFeatUnlocks ?? new List<LocalMonsterHuntFeatUnlock>())
+            .Select(row => MonsterHuntAchievements.HunterHeroSkin(row?.Id)).Where(id => id != null));
         // #602 bonus post-game drops: the settled match receipt itself is the cosmetic's provenance.
         foreach (var match in p.Matches)
         {
