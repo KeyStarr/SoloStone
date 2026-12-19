@@ -261,12 +261,13 @@ internal static class NativeCashInRank
     // bottom edge dropped from y 353 to 139 and its title rose from 1238 to 1295), so a row laid out at once was laid out
     // against a half-arrived popup. While the popup is shown OK is sampled ten times a second: the row is laid out once
     // OK has held still for two samples (1.5 s at the latest), laid out again whenever OK moves after that, and a layout
-    // that is refused is tried again a second later, three times; then the plank stays away for this show.
+    // that is refused is tried again a second later, three times at any one place of OK; a popup that moves on from a
+    // refused place is tried again at its next. The watcher stays for the whole show.
     private static IEnumerator WatchRewardList(RankedPlayDisplay display, int generation)
     {
-        Rect seen = Rect.zero;
-        Vector3 seenLocal = Vector3.zero;
-        int still = 0, refusals = 0;
+        Rect seen = Rect.zero, tried = new Rect(-1f, -1f, -1f, -1f);
+        Vector3 seenLocal = Vector3.zero, triedLocal = Vector3.zero;
+        int still = 0, tries = 0;
         float waited = 0f, retry = 0f;
         while (true)
         {
@@ -289,9 +290,12 @@ internal static class NativeCashInRank
             if (moved && chestButton != null) chestButton.gameObject.SetActive(false);
             bool due = chestButton == null ? still >= 2 || waited >= 1.5f : moved && still >= 2;
             if (!due || waited < retry) continue;
-            if (Place(display)) { refusals = 0; continue; }
+            if (!SameFrame(now, tried) || !Near(local, triedLocal)) tries = 0;   // a place of OK's own: its own tries
+            if (tries >= 3) continue;
+            tries++;
+            if (Place(display)) { tries = 0; continue; }
             if (chestButton != null) continue;   // OK is not drawn yet: look again next tick
-            if (++refusals >= 3) yield break;
+            tried = now; triedLocal = local;
             retry = waited + 1f;
         }
     }
@@ -423,6 +427,9 @@ internal static class NativeCashInRank
     }
 
     private static bool Near(Vector3 a, Vector3 b) => (a - b).sqrMagnitude < 1e-8f;
+    // A rect for the log: x, y, width and height in screen pixels.
+    private static string Numbers(Rect rect) => "(" + rect.x.ToString("0.#", CultureInfo.InvariantCulture) + "," + rect.y.ToString("0.#", CultureInfo.InvariantCulture)
+        + "," + rect.width.ToString("0.#", CultureInfo.InvariantCulture) + "," + rect.height.ToString("0.#", CultureInfo.InvariantCulture) + ")";
     private static DeckRect Slot(Rect rect) => new DeckRect(rect.x, rect.y, rect.width, rect.height);
 
     // The row: the cash-in plank on OK's left, a fifth of OK's height between the plates, the pair centred on the spot OK
@@ -589,7 +596,9 @@ internal static class NativeCashInRank
             Rect frame = PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass);
             Rect[] others = Others(popup.gameObject, ok, camera, pass).Select(control => control.Rect).Where(other => other.width > 0 && other.height > 0).ToArray();
             // Both plates inside the popup and on the screen, over no other control — or nothing at all.
-            if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)) return Refuse("the row does not fit inside the popup");
+            if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others))
+                return Refuse("the row does not fit inside the popup: plank " + Numbers(cash) + " OK " + Numbers(okMoved) + " popup " + Numbers(frame)
+                    + " over " + string.Join(" ", others.Select(Numbers)) + ")");
             if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse("the kit cannot place the plank in its slot");
             NativeUiTree.MoveOnScreen(ok.transform, camera, pass, okNow.center, okMoved.center);
             okPlaced = ok.transform.localPosition;

@@ -466,6 +466,8 @@ internal static class PluginSourcePins
                 "{ ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }",
                 "private static void BeforeRewardListDestroyed(RankedPlayDisplay __instance) { ++watch; DestroyChest(); }",
                 "if (moved && chestButton != null) chestButton.gameObject.SetActive(false);",
+                "if (!SameFrame(now, tried) || !Near(local, triedLocal)) tries = 0;   // a place of OK's own: its own tries",
+                "if (tries >= 3) continue;",
                 // OK goes back only while it is still where the row put it, and its label only while it still reads Close.
                 "if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome;",
                 "{ ProfileFormKit.SetText(okText, okOwn); ProfileFormKit.UpdateNow(okText); }",
@@ -483,7 +485,7 @@ internal static class PluginSourcePins
         // The layout helpers are pure and pinned by tests; Place must suppress (remove the plank, put OK back) when the row
         // does not fit inside the popup, and a plank the kit cannot place is not shown either.
         foreach (string refusal in new[] {
-                "if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)) return Refuse(\"the row does not fit inside the popup\");",
+                "if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others))\n                return Refuse(\"the row does not fit inside the popup: plank \"",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(room), text)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(line), text, scale)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse(" })
