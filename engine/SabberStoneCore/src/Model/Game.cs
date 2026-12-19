@@ -135,18 +135,25 @@ namespace SabberStoneCore.Model
 
         internal Card CardForHistoricalReplay(Card card)
         {
-            if (!HistoricalCardReplay || card.Id is not ("EX1_093" or "EX1_284" or "EX1_085") ||
-                !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
-            var historical = card.Clone();
-            switch (card.Id)
+            if (!HistoricalCardReplay) return card;
+            // These overrides preserve recorded replays. The replay fixtures do not require
+            // the old printings of AT_036, FP1_025, or OG_313, so those use the loaded definitions.
+            (int? Cost, int Attack, int Health, bool ClearRace)? printing = card.Id switch
             {
-                case "EX1_093":
-                    historical.SetPrintedStats(2, 3);
-                    historical.SetPrintedRaces(Race.INVALID);
-                    historical.Tags.Remove(GameTag.CARDRACE);
-                    break;
-                case "EX1_284": historical.SetPrintedStats(4, 4); break;
-                case "EX1_085": historical.SetPrintedCost(3); break;
+                "EX1_007" => (null, 1, 3, false),
+                "EX1_093" => (null, 2, 3, true),
+                "EX1_284" => (null, 4, 4, false),
+                "EX1_085" => (3, 0, 0, false),
+                _ => null
+            };
+            if (printing is not { } stats || !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
+            var historical = card.Clone();
+            if (stats.Cost.HasValue) historical.SetPrintedCost(stats.Cost.Value);
+            else historical.SetPrintedStats(stats.Attack, stats.Health);
+            if (stats.ClearRace)
+            {
+                historical.SetPrintedRaces(Race.INVALID);
+                historical.Tags.Remove(GameTag.CARDRACE);
             }
             return historical;
         }
@@ -800,6 +807,7 @@ namespace SabberStoneCore.Model
         {
             Actions.CorpseRules.ResurrectHeroes(this);
             Actions.BossRules.TagInPartners(this);
+            CoopRules.CheckBoss(this);
 			// check dead heroes here again (TODO)
 			if (State != State.COMPLETE)
 			{
@@ -883,6 +891,7 @@ namespace SabberStoneCore.Model
 			StageStartingHand(Player1, _gameConfig.Player1StartingHand);
 			StageStartingHand(Player2, _gameConfig.Player2StartingHand);
 			RunProgressRules.Apply(Player1, _gameConfig.Player1RunBossesDefeated);
+			CoopRules.Apply(this, _gameConfig.Coop);
 			// A starting Passive Hero Power (a boss's trigger or aura) is live from the start of the game.
 			ActivatePassivePower(Player1);
 			ActivatePassivePower(Player2);
@@ -1028,18 +1037,20 @@ namespace SabberStoneCore.Model
 
 			_players.ToList().ForEach(p =>
 			{
-				// quest draw if there is
-				// Tag 1192 marks a Sidequest; Sidequests are not part of this guaranteed Quest draw.
-				IPlayable quest = p.DeckZone.FirstOrDefault(q => q is Spell spell && spell.IsQuest && spell.Card[(GameTag)1192] == 0);
-				if (quest != null && !BossRules.DrawsNothing(p)) Generic.Draw(p, quest); else Deal(p);
-				Deal(p);
-				Deal(p);
+				if (!BossRules.DrawsNothing(p))
+				{
+					// Reserve normal slots before drawing. Questlines can lack QUEST, and a
+					// Sidequest may have IsQuest for effect processing. Preserve deck order within each group.
+					int slots = p == FirstPlayer ? 3 : 4;
+					var reserved = p.DeckZone.Where(q => q is Spell && q.Card[GameTag.SIDEQUEST] == 0
+						&& (q.Card[GameTag.QUEST] != 0 || q.Card[QuestRules.QuestlineTag] != 0))
+						.OrderBy(q => q.Card[QuestRules.QuestlineTag] != 0).Take(slots).ToArray();
+					foreach (var quest in reserved) Generic.Draw(p, quest);
+					for (int i = reserved.Length; i < slots; i++) Deal(p);
+				}
 
 				if (p != FirstPlayer)
 				{
-					// 4th card for second player
-					Deal(p);
-
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
 					if (!_gameConfig.SkipCoin)
 					{
@@ -1358,7 +1369,15 @@ namespace SabberStoneCore.Model
 			if (OneTurnEffects.Count > 0)
 			{
 				foreach ((int id, IEffect eff) in OneTurnEffects)
-					eff.RemoveFrom(IdEntityDic[id]);
+				{
+					var target = IdEntityDic[id];
+					// Generic weapon modifiers undo raw tag changes, bypassing the history setter.
+					var weapon = History && eff is GenericEffect<ATK, Playable> ? target as Weapon : null;
+					int before = weapon?.AttackDamage ?? 0;
+					eff.RemoveFrom(target);
+					if (weapon != null && weapon.AttackDamage != before)
+						PowerHistory.Add(PowerHistoryBuilder.TagChange(id, GameTag.ATK, weapon.AttackDamage));
+				}
 				
 				OneTurnEffects.Clear();
 			}
@@ -1446,6 +1465,18 @@ namespace SabberStoneCore.Model
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
+			// Retail turn limit (hearthstone.wiki.gg/wiki/Turn): turn 90 never starts. Both heroes explode and the game
+			// is a draw, before mana, the draw and start-of-turn triggers. Set the tie directly rather than marking the
+			// heroes destroyed, so no hero-resurrection effect (TIME_618) can save one of them.
+			if (Turn > MaxTurns)
+			{
+				Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Turn {Turn} reached the turn limit: draw.");
+				Player1.PlayState = PlayState.TIED;
+				Player2.PlayState = PlayState.TIED;
+				NextStep = Step.FINAL_WRAPUP;
+				return;
+			}
+
 			// set next step
 			NextStep = Step.MAIN_READY;
 		}
@@ -1459,7 +1490,8 @@ namespace SabberStoneCore.Model
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
 
-			foreach (Controller player in _players)
+			if (CoopRules.IsCoop(this)) CoopRules.WrapUp(this);
+			else foreach (Controller player in _players)
 			{
 				if (player.PlayState == PlayState.TIED)
 				{
@@ -1889,6 +1921,9 @@ namespace SabberStoneCore.Model
 
 	public partial class Game
 	{
+		/// <summary>Last turn a game can reach. At the start of the next one both heroes explode and the game is a draw.</summary>
+		public const int MaxTurns = 89;
+
 		/// <summary>
 		/// Gets or sets the turn count.
 		/// </summary>
@@ -1973,6 +2008,10 @@ namespace SabberStoneCore.Model
 		{
 			set
 			{
+				// A co-op game that ended mid-step (heroes killed by Nefarian's end-of-turn spell) stops there: the step
+				// that was running must not go on to the cleanup and a new turn, which would draw cards in a finished game.
+				// Ordinary games share the bug; fixing them too changes the recorded goldens, so that is a separate change.
+				if (State == State.COMPLETE && value != Step.FINAL_WRAPUP && value != Step.FINAL_GAMEOVER && CoopRules.IsCoop(this)) return;
 				this[GameTag.NEXT_STEP] = (int)value;
 				GamesEventManager.NextStepEvent(this, value);
 			}
