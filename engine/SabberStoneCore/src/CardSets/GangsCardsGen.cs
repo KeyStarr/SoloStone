@@ -3888,6 +3888,8 @@ namespace SabberStoneCore.CardSets
 				[GameTag.MODULAR_ENTITY_PART_2] = components[1].AssetId,
 				[GeneratedDefinitionRules.TextBuilder] = 3
 			};
+			if (components.Any(card => card[GameTag.AFFECTED_BY_SPELL_POWER] != 0))
+				tags[GameTag.AFFECTED_BY_SPELL_POWER] = 1;
 			var requirements = new Dictionary<PlayReq, int>();
 			foreach (var component in components)
 				foreach (var requirement in component.PlayRequirements)

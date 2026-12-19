@@ -2816,7 +2816,7 @@ namespace SabberStoneCore.CardSets
 				{
 					SingleTask = new CustomTask((game, controller, source, target, stack) => TransformShifterZerus(game, controller, source, target, fromEnchantment: true))
 				}
-			}));
+			}) { Configure = card => card.CopyHandTrigger = true });
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
 			// [OG_138e] Will of the Vizier (*) - COST:0

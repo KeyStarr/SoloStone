@@ -21,6 +21,7 @@ internal static class KrakenOgProof
         Case("OG_090", CabalistsTome);
         Case("OG_121", Chogall);
         Case("OG_123", ShifterZerus);
+        CopiedZerus();
         Case("OG_134", YoggSaronHopesEnd);
         Case("OG_188", KlaxxiAmberWeaver);
         Case("OG_209", HallazealTheAscended);
@@ -263,6 +264,29 @@ internal static class KrakenOgProof
         PlayCard(guardGame, gp, coin);
         Core2026Proof.Check(CostRules.Quote(gp, gpSpell).Kind == SabberStoneCore.Model.Costs.CostPaymentKind.Mana,
             "casting The Coin consumes Cho'gall buff");
+    }
+
+    private static void CopiedZerus()
+    {
+        var game = DragonsProof.NewGame(CardClass.MAGE);
+        var owner = game.Player1;
+        var original = Add(owner, "OG_123");
+        End(game);
+        End(game);
+        var shifted = game.IdEntityDic[original.Id];
+        foreach (var other in owner.HandZone.Where(c => c.Id != original.Id).ToArray())
+            owner.SetasideZone.Add(owner.HandZone.Remove(other));
+        End(game);
+        var opponent = owner.Opponent;
+        Play(game, opponent, "CS2_003"); // Mind Vision has exactly one possible copy.
+        var copy = opponent.HandZone.Single(c => c.AppliedEnchantments?.Any(e => e.Card.Id == "OG_123e") == true);
+        Core2026Proof.Check(copy.Card.Id == shifted.Card.Id, "Mind Vision copies the current Zerus form");
+        int generation = copy[HandProgressRules.Residence];
+        End(game);
+        Core2026Proof.Check(copy[HandProgressRules.Residence] == generation, "copied Zerus waits for its owner's turn");
+        End(game);
+        Core2026Proof.Check(game.IdEntityDic[copy.Id][HandProgressRules.Residence] == generation + 1,
+            "copied Zerus shifts once at the start of its owner's turn");
     }
 
     private static void ShifterZerus(Game g, Controller p, string id)

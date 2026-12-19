@@ -19,6 +19,7 @@ internal static class KrakenKaraGangsProof
         Case("CFM_605", 5, 5, 6, DrakonidOperative);
         Case("CFM_606", 2, 2, 3, ManaGeode);
         Case("CFM_621", 4, 3, 3, Kazakus);
+        PotionSpellDamage();
         Case("CFM_643", 2, 2, 2, Hobart);
         Case("CFM_672", 6, 4, 3, MadamGoya);
         Case("CFM_707", 4, 0, 0, JadeLightning);
@@ -206,6 +207,28 @@ internal static class KrakenKaraGangsProof
               p.BoardZone[geode.ZonePosition + 1].Card.Id == "CFM_606t", "Mana Geode summons a 2/2 Crystal to its right on each heal");
     }
 
+    private static void PotionSpellDamage()
+    {
+        var g = NewGame();
+        var p = g.Player1;
+        ClearDeck(p);
+        Play(g, p, "CFM_621");
+        foreach (var id in new[] { "CFM_621t12", "CFM_621t18", "CFM_621t16" })
+            Pick(g, p, Offers(g, p).Single(o => o.Card.Id == id));
+        g = Game.LoadSnapshot(g.SaveSnapshot());
+        p = g.Player1;
+        var potion = (Spell)p.HandZone.Single();
+        var show = PowerHistoryBuilder.ShowEntity(potion).Entity.Tags;
+        Check(potion.IsAffectedBySpellpower && potion.Card.IsAffectedBySpellDamage &&
+            show.TryGetValue(GameTag.AFFECTED_BY_SPELL_POWER, out var bonus) && bonus == 1,
+            "Felbloom and Heart of Fire retain Spell Damage on the potion and its reveal");
+        Summon(p, "EX1_563"); // Malygos
+        var enemy = Summon(p.Opponent, "CS2_200");
+        PlayEntity(g, p, potion, p.Opponent.Hero);
+        Check(enemy.Damage == 9 && p.Opponent.Hero.Damage == 10,
+            "each damage ingredient gains Spell Damage exactly once");
+    }
+
     private static void Kazakus(string id)
     {
         var blocked = NewGame();
@@ -258,6 +281,8 @@ internal static class KrakenKaraGangsProof
               parts.ToHashSet().SetEquals(new[] { first[0].Card.AssetId, second[0].Card.AssetId }),
             "Kazakus delivers one correctly priced custom spell with both selected components");
         var show = PowerHistoryBuilder.ShowEntity(potion).Entity.Tags;
+        Check(!((Spell)potion).IsAffectedBySpellpower && !show.ContainsKey(GameTag.AFFECTED_BY_SPELL_POWER),
+            "non-damaging potions do not advertise Spell Damage");
         Check(show[GameTag.MODULAR_ENTITY_PART_1] == parts[0] && show[GameTag.MODULAR_ENTITY_PART_2] == parts[1] &&
               show[GameTag.OVERRIDECARDTEXTBUILDER] == 3, "the potion reveal carries both components and the text builder");
         g = Game.LoadSnapshot(g.SaveSnapshot());
