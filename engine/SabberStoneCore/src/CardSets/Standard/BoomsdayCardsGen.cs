@@ -339,10 +339,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_404", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(7)),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(8)),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(9)))
+				PowerTask = ComplexTask.DrawOneFromEachCategory(Enumerable.Range(7, 4)
+					.Select(cost => new SelfCondition(card => card is Minion && card.Cost == cost)).ToArray())
 			}));
 
 			// ------------------------------------------ SPELL - DRUID
@@ -934,6 +932,7 @@ namespace SabberStoneCore.CardSets.Standard
 				},
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					SingleTask = RemoveEnchantmentTask.Task
 				}
 
@@ -1135,7 +1134,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_909", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.DrawFromDeck(2, SelfCondition.IsTagValue(GameTag.ATK, 1))
+				PowerTask = ComplexTask.DrawFromDeck(2, SelfCondition.IsMinion, SelfCondition.IsTagValue(GameTag.ATK, 1))
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
@@ -1842,7 +1841,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_291", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsTagValue(GameTag.COST, 5, RelaSign.GEQ))
+				PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsSpell, SelfCondition.IsCost(5, RelaSign.GEQ))
 			}));
 
 			// ---------------------------------------- MINION - SHAMAN
@@ -2002,7 +2001,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_246", new CardDef(new Power
 			{
-				PowerTask = new DamageTask(1, EntityType.ALLMINIONS)
+				PowerTask = new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true)
 			}));
 
 			// ----------------------------------------- SPELL - SHAMAN
@@ -2043,6 +2042,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					SingleTask = ComplexTask.Create(
 						new IncludeTask(EntityType.TARGET),
 						new PlayTask(PlayType.SPELL, EntityType.EVENT_TARGET),
