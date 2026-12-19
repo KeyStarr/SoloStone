@@ -1901,15 +1901,12 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_123", new CardDef(new Power
 			{
-				// TODO Test: Shifter Zerus_OG_123
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					TriggerActivation = TriggerActivation.HAND,
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.SOURCE, SelfCondition.IsInZone(Zone.HAND)),
-						new FlagTask(true, ComplexTask.Create(
-							new ChangeEntityTask(EntityType.SOURCE, CardType.MINION, removeEnchantments: true),
-							new AddEnchantmentTask("OG_123e", EntityType.SOURCE))))
+						new FlagTask(true, new ShifterZerusTask(fromEnchantment: false)))
 				}
 			}));
 
@@ -2794,7 +2791,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Aura = new Aura(AuraType.CONTROLLER, new Effect(GameTag.SPELLS_COST_HEALTH, EffectOperator.SET, 1))
 				{
-					RemoveTrigger = (TriggerType.CAST_SPELL, null)
+					RemoveTrigger = (TriggerType.CAST_SPELL, SelfCondition.IsCurrentPlayer)
 				},
 				Trigger = new Trigger(TriggerType.TURN_END)
 				{
@@ -2810,15 +2807,14 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_123e", new CardDef(new Power
 			{
+				RetainInHeldForm = true,
 				Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1)
 				{
 					RemoveWhenPlayed = true,
 				},
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
-					SingleTask = ComplexTask.Create(
-						new ChangeEntityTask(EntityType.TARGET, CardType.MINION, removeEnchantments: true),
-						new AddEnchantmentTask("OG_123e", EntityType.TARGET))
+					SingleTask = new ShifterZerusTask(fromEnchantment: true)
 				}
 			}));
 
@@ -3233,6 +3229,53 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_319", new CardDef());
 
+		}
+
+		private sealed class ShifterZerusTask : SimpleTask
+		{
+			private readonly bool _fromEnchantment;
+
+			public ShifterZerusTask(bool fromEnchantment)
+			{
+				_fromEnchantment = fromEnchantment;
+			}
+
+			public override TaskState Process(in Game game, in Controller controller, in IEntity source,
+				in IPlayable target, in TaskStack stack = null)
+			{
+				if (_fromEnchantment)
+				{
+					var recurrence = source as Enchantment;
+					var card = target ?? recurrence?.Target as IPlayable;
+					if (card == null || card.Zone != controller.HandZone)
+						return TaskState.STOP;
+					var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
+					if (candidates.Count == 0)
+						return TaskState.STOP;
+					var pick = candidates.Choose(game.Random);
+					game.OnRandomHappened(true);
+					return HandProgressRules.TransformHeld(card, pick, recurrence) != null
+						? TaskState.COMPLETE
+						: TaskState.STOP;
+				}
+				else
+				{
+					var card = source as IPlayable;
+					if (card == null || card.Zone != controller.HandZone)
+						return TaskState.STOP;
+					if (card.AppliedEnchantments?.Any(e => e.Card.Id == "OG_123e") == true)
+						return TaskState.COMPLETE;
+					var candidates = RandomCardTask.GetCardList(card, CardType.MINION, controller: controller);
+					if (candidates.Count == 0)
+						return TaskState.STOP;
+					var pick = candidates.Choose(game.Random);
+					game.OnRandomHappened(true);
+					HandProgressRules.EnrollHeldForm(card, "OG_123e");
+					return HandProgressRules.TransformHeld(card, pick) != null
+						? TaskState.COMPLETE
+						: TaskState.STOP;
+				}
+			}
 		}
 
 		public static void AddAll(Dictionary<string, CardDef> cards)
