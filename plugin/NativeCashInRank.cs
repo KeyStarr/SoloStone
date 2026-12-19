@@ -184,6 +184,7 @@ internal static class NativeCashInRank
     // ---- the Ranked Rewards chest popup (Deck Picker, SceneMgr.Mode.TOURNAMENT) ----------------------------------------------------------------------------------------
 
     private const string CloseTag = "GLOBAL_BUTTON_CLOSE";   // the client's own Close string, in the client's own localization
+    private const string OkWord = "OK", CloseWord = "Close";   // their English, for the client's string table to translate
     private const float ProbeLimit = 5f;   // the most the plank's plate is widened to find the width that shows its label unshrunk
 
     private static UIBButton chestButton;            // the cash-in plank, on OK's left while the popup is shown and this save can cash in
@@ -312,9 +313,9 @@ internal static class NativeCashInRank
     private static readonly string[] OkTags = { "GLOBAL_BUTTON_OK", "GLOBAL_BUTTON_OKAY", "GLOBAL_OKAY", "GLUE_RANKED_REWARD_POPUP_OK" };
     private static bool ReadsOk(string value)
     {
-        if (string.Equals(value, "OK", StringComparison.OrdinalIgnoreCase) || string.Equals(value, CloseTag, StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(value, OkWord, StringComparison.OrdinalIgnoreCase) || string.Equals(value, CloseTag, StringComparison.OrdinalIgnoreCase)
             || string.Equals(value, CloseLabel(), StringComparison.OrdinalIgnoreCase)) return true;
-        foreach (string tag in OkTags) if (string.Equals(value, tag, StringComparison.OrdinalIgnoreCase) || string.Equals(value, NativeStrings.Get(tag, "OK"), StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (string tag in OkTags) if (string.Equals(value, tag, StringComparison.OrdinalIgnoreCase) || string.Equals(value, NativeStrings.Get(tag, OkWord), StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
 
@@ -346,7 +347,7 @@ internal static class NativeCashInRank
     }
 
     private static readonly PropertyInfo TextLookup = AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup");
-    private static string CloseLabel() => NativeStrings.Get(CloseTag, "Close");
+    private static string CloseLabel() => NativeStrings.Get(CloseTag, CloseWord);
     // The text that makes OK read Close: the client's own string, as this label shows strings — its tag where the label
     // looks tags up itself (its localization stays the client's), the resolved word otherwise.
     private static string CloseText(Component label) =>
@@ -586,11 +587,7 @@ internal static class NativeCashInRank
             Rect art = NativeButtonKit.PlankBounds(chestButton, camera, pass);
             ChestRow(line, new Vector2(art.width, art.height), out Rect cash, out Rect okMoved);
             Rect frame = PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass);
-            // Every other control of the popup by its hit rect — the scroll track among them; OK's own and the plank's
-            // are left out. (The reward rows scroll under the tray's bottom band exactly as they do under OK itself.)
-            Rect[] others = popup.GetComponentsInChildren<PegUIElement>(false)
-                .Where(control => !control.transform.IsChildOf(ok.transform) && (chestButton == null || !control.transform.IsChildOf(chestButton.transform)))
-                .Select(control => HitRect(control.transform, camera, pass)).Where(other => other.width > 0 && other.height > 0).ToArray();
+            Rect[] others = Others(popup.gameObject, ok, camera, pass).Select(control => control.Rect).Where(other => other.width > 0 && other.height > 0).ToArray();
             // Both plates inside the popup and on the screen, over no other control — or nothing at all.
             if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)) return Refuse("the row does not fit inside the popup");
             if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse("the kit cannot place the plank in its slot");
@@ -678,6 +675,15 @@ internal static class NativeCashInRank
         Confirm(format);
     }
 
+    // Every other control of the popup by its hit rect — the scroll track among them — with its path: OK's own, the
+    // plank's and those under a scrollable (the reward rows scroll there, under the tray's bottom band exactly as they do
+    // under OK itself) are left out.
+    private static IEnumerable<(string Path, Rect Rect)> Others(GameObject popup, Clickable ok, Camera camera, CameraOverridePass pass) =>
+        popup.GetComponentsInChildren<PegUIElement>(false)
+            .Where(control => !control.transform.IsChildOf(ok.transform) && (chestButton == null || !control.transform.IsChildOf(chestButton.transform))
+                && control.GetComponentInParent<UIBScrollable>() == null)
+            .Select(control => (NativeButtonKit.PathOf(popup.transform, control.transform), HitRect(control.transform, camera, pass)));
+
     // The popup as the player sees it: every drawn part of the popup widget except our own cloned plank, particle effects
     // and the scrolling reward rows, plus each scroll viewport, which is where those rows show. The rows are the client's
     // UIBScrollable scroll object and run on far past the frame, so measuring them would report a popup that covers the
@@ -689,8 +695,10 @@ internal static class NativeCashInRank
         void Add(Rect one) { rect = any ? Union(rect, one) : one; any = true; }
         Transform[] scrolling = popup.GetComponentsInChildren<UIBScrollable>(false).Select(scroll => scroll.ScrollObject).Where(root => root != null)
             .Select(root => root.transform).ToArray();
-        foreach (UIBScrollable scroll in popup.GetComponentsInChildren<UIBScrollable>(false))
-            if (scroll.m_ScrollBounds != null) Add(DeckLayout.Project(scroll.m_ScrollBounds.bounds, camera, pass: pass));
+        // Each scroll viewport is the box collider under the client's UIBScrollable (read as a collider, not through the
+        // field the lab-only patches bind, so no player is held to a lab row).
+        foreach (BoxCollider viewport in popup.GetComponentsInChildren<UIBScrollable>(false).SelectMany(scroll => scroll.GetComponentsInChildren<BoxCollider>(false)))
+            Add(DeckLayout.Project(viewport.bounds, camera, pass: pass));
         foreach (Renderer renderer in popup.GetComponentsInChildren<Renderer>(false))
         {
             if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
@@ -713,7 +721,7 @@ internal static class NativeCashInRank
         {
             node["wanted"] = Wanted();
             node["screen"] = TestControlProtocol.List(new object[] { Screen.width, Screen.height });
-            RankedPlayDisplay display = chestDisplay;
+            RankedPlayDisplay display = chestDisplay ?? UnityEngine.Object.FindObjectOfType<RankedPlayDisplay>();
             if (display == null) return node;
             node["format"] = ChestFormat(display);
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
@@ -723,6 +731,10 @@ internal static class NativeCashInRank
             var pass = NativeUiTree.PhoneRenderPassOf(widget.gameObject);
             Rect frame = PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
             node["frame"] = Rect4(frame);
+            var controls = new JsonList();
+            foreach (var control in Others(widget.gameObject, OkButton(widget.gameObject, out _), camera, pass))
+                controls.Add(new JsonNode { { "path", control.Path }, { "rect", Rect4(control.Rect) } });
+            node["controls"] = controls;
             Clickable ok = OkButton(widget.gameObject, out Component label);
             if (ok == null || label == null) node["ok"] = "not found";
             else

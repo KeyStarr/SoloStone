@@ -472,10 +472,10 @@ internal static class PluginSourcePins
                 "if (!ReferenceEquals(okText, label)) { okText = label; okOwn = shown; }",
                 // Every other control of the popup (the scroll track among them) and the screen bound the row; the label
                 // is probed step by step until it draws unshrunk, and a sole framed button keeps its label.
-                "popup.GetComponentsInChildren<PegUIElement>(false)", "ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)",
+                "Others(popup.gameObject, ok, camera, pass)", "control.GetComponentInParent<UIBScrollable>() == null", "ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)",
                 "if (!settled) throw new InvalidOperationException(ChestObject + \" label is too long for the plate\");",
                 "label = found != null ? foundLabel : onlyLabel;",
-                "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.m_ScrollBounds",
+                "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.GetComponentsInChildren<BoxCollider>(false)",
                 "scrolling.Any(root => renderer.transform.IsChildOf(root))",
                 "RenameOk(okLabel)", "CloseTag = \"GLOBAL_BUTTON_CLOSE\"", "\"GLOBAL_BUTTON_OK\"", "ReadsOk(",
                 "popup.GetComponentInParent<PopupRoot>() == null" })

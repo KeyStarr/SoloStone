@@ -807,7 +807,6 @@ F	Assembly-CSharp	TranslatedMedalInfo	starLevel	System.Int32
 F	Assembly-CSharp	TraySection	m_deckBox	CollectionDeckBoxVisual
 F	Assembly-CSharp	UIBButton	m_ButtonText	*
 F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
-F	Assembly-CSharp	UIBScrollable	m_ScrollBounds	UnityEngine.BoxCollider
 F	Assembly-CSharp	UIBScrollable	m_ScrollOnMouseDrag	System.Boolean
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*
@@ -3186,6 +3185,7 @@ M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	!!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	!!0[](System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	System.Void(System.Boolean,System.Collections.Generic.List`1<!!0>)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	UnityEngine.Component[](System.Type,System.Boolean)
+M	UnityEngine.CoreModule	UnityEngine.Component	TryGetComponent	System.Boolean(!!0&)
 M	UnityEngine.CoreModule	UnityEngine.Component	get_gameObject	UnityEngine.GameObject()
 M	UnityEngine.CoreModule	UnityEngine.Component	get_transform	UnityEngine.Transform()
 M	UnityEngine.CoreModule	UnityEngine.Debug	Log	System.Void(System.Object)
