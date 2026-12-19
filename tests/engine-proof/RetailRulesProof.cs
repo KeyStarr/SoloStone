@@ -38,6 +38,24 @@ internal static class RetailRulesProof
         RepeatedKillRewards();
         CorpseRepeatHit();
         RepeatedDaze();
+        RepeatedTorchAfterAcidmaw();
+    }
+
+    private static void RepeatedTorchAfterAcidmaw()
+    {
+        var g = HeraldProof.New(CardClass.PRIEST);
+        var p = g.Player1;
+        Play(g, p, "EDR_464");
+        var victim = Summon(p.Opponent, "CS2_182");
+        victim.Damage = 1;
+        Summon(p, "AT_063"); // Acidmaw destroys damaged minions regardless of remaining Health.
+        var torch = Add(p, "CATA_585");
+        torch[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1;
+        PlayEntity(g, p, torch, victim);
+        Core2026Proof.Check(victim.Zone == p.Opponent.GraveyardZone && victim.Health > 0,
+            "Acidmaw destroys the target despite remaining Health");
+        Core2026Proof.Check(p.HandZone.Count(c => c.Card.Id == "CATA_585" && c[GameTag.TAG_SCRIPT_DATA_NUM_1] == 1) == 1,
+            "only the repeated Torch hit is entirely excess");
     }
 
     private static void RepeatedDaze()
