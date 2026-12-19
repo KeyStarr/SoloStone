@@ -37,9 +37,12 @@ internal static class MonsterHuntFeatChecks
         using (var profile = new LocalProfile(path))
         {
             Clear(profile, "HUNTER", debug: true);
-            Check(Earned(profile).Count == 0 && profile.PendingNonMatchAchievementNoticeId == null, "Debug runs earn no feats");
+            Check(Earned(profile).Count == 0 && profile.PendingNonMatchAchievementNoticeId == null
+                && !profile.OwnsHeroSkin("GILA_400h"), "Debug runs earn no feats or hero skins");
             Clear(profile, "HUNTER", tie: true);
             Check(Earned(profile).SetEquals(new[] { shaw, MonsterHuntAchievements.AfterTie }), "A clean clear after a tie grants both feats");
+            Check(profile.OwnsHeroSkin("GILA_400h") && profile.FavoriteHeroes("HERO_05").Contains("GILA_400h"),
+                "Clearing Monster Hunt as Shaw grants and adopts GILA_400h for Hunter");
             Check(profile.PendingNonMatchAchievementNoticeId == shaw && profile.AcknowledgeNonMatchAchievementNotice(shaw) &&
                 profile.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie &&
                 !profile.AcknowledgeNonMatchAchievementNotice(shaw), "The durable toast queue acknowledges one feat at a time");
@@ -50,13 +53,17 @@ internal static class MonsterHuntFeatChecks
             foreach (var hunter in MonsterHuntAchievements.Hunters.Where(hunter => hunter.Class != "HUNTER"))
                 Clear(profile, hunter.Class);
             Check(Earned(profile).Contains(MonsterHuntAchievements.AllHeroes), "One clean clear per hunter grants All Hunters");
+            Check(MonsterHuntAchievements.Hunters.All(hunter => profile.OwnsHeroSkin(hunter.HeroSkin)),
+                "Clearing Monster Hunt with all four hunters grants all four hero skins");
             var debugBonus = profile.BeginBonusFight(engine);
             profile.ResolveBonusFight(engine, debugBonus.Id, RunFightResult.Won, debugFight: true);
-            Check(!Earned(profile).Contains(MonsterHuntAchievements.Hagatha), "A debug Final Challenge earns no feat");
+            Check(!Earned(profile).Contains(MonsterHuntAchievements.Hagatha) && !profile.OwnsHeroSkin("THD_028"),
+                "A debug Final Challenge earns no feat or Hagatha skin");
             var realBonus = profile.BeginBonusFight(engine);
             profile.ResolveBonusFight(engine, realBonus.Id, RunFightResult.Won);
-            Check(Earned(profile).SetEquals(MonsterHuntAchievements.Feats().Select(feat => feat.Id)),
-                "A clean Final Challenge after a debug win earns the eighth feat");
+            Check(Earned(profile).SetEquals(MonsterHuntAchievements.Feats().Select(feat => feat.Id))
+                && profile.OwnsHeroSkin("THD_028"),
+                "A clean Final Challenge after a debug win earns the eighth feat and Hagatha skin");
         }
 
         using (var reopened = new LocalProfile(path))
@@ -69,9 +76,19 @@ internal static class MonsterHuntFeatChecks
             Check(feats.Categories.Count == 5 && feats.Categories.Select(category => category.RetailIcon).Distinct().Count() == 5,
                 "Each feat category has its own slot in the native Journal");
             Check(Earned(reopened).Count == 8 && reopened.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie &&
+                MonsterHuntAchievements.Hunters.All(hunter => reopened.OwnsHeroSkin(hunter.HeroSkin)) &&
+                reopened.OwnsHeroSkin("THD_028") &&
                 feats.All.Where(feat => feat.CategoryId == "modes" && feat.SubcategoryId == "monster-hunt" && feat.Earned)
-                    .Sum(feat => feat.Points) == points, "The Modes section and unacknowledged toasts survive reload");
+                    .Sum(feat => feat.Points) == points, "The Modes section, hunter skins and unacknowledged toasts survive reload");
         }
+
+        // Legacy save migration: a save that already unlocked monster-hunt-clear-* before skins were attached backfills cleanly.
+        string migratedPath = Path.Combine(root, "monster-hunt-skins-backfill.xml");
+        File.WriteAllText(migratedPath, File.ReadAllText(path)
+            .Replace("<string>GILA_400h</string>", "")
+            .Replace("<HeroCardId>GILA_400h</HeroCardId>", "<HeroCardId>HERO_05</HeroCardId>"));
+        using (var migrated = new LocalProfile(migratedPath))
+            Check(migrated.OwnsHeroSkin("GILA_400h"), "Pre-existing Monster Hunt clear feat backfills its hero skin on load");
 
         string old = Path.Combine(root, "monster-hunt-feats-legacy.xml");
         using (var prior = new LocalProfile(old))

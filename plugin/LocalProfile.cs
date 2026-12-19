@@ -922,6 +922,7 @@ public sealed partial class LocalProfile : IDisposable
                 }
                 if (upgrade) loaded.Version = CurrentVersion;
                 var classicMigration = fromVersion < ClassicMigrationVersion ? MigrateClassicToV16(loaded) : Array.Empty<string>();
+                bool huntSkinsBackfilled = BackfillMonsterHuntHeroSkins(loaded);
                 ValidateV14(loaded, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
                 if (upgrade && !snapshot) {
                     EnsureBackup(File.ReadAllBytes(this.path), fromVersion);
@@ -934,7 +935,7 @@ public sealed partial class LocalProfile : IDisposable
                 if (paceChanged && !snapshot) loaded.GrindTier = successor.Id;
                 var repaired = RepairDeckPremiums(loaded, profileOptions.AllCosmetics);
                 var reprintGrants = GrantClassicReprints(loaded);
-                bool granted = AdoptAchievementHeroSkins(loaded) | GrantCoreUnlocks(loaded) | reprintGrants.Count > 0 | GrantClassRewards(loaded, null) | LocalCardMastery.Grant(loaded, null);
+                bool granted = huntSkinsBackfilled | AdoptAchievementHeroSkins(loaded) | GrantCoreUnlocks(loaded) | reprintGrants.Count > 0 | GrantClassRewards(loaded, null) | LocalCardMastery.Grant(loaded, null);
                 if ((granted || paceChanged || repaired.Count > 0) && !snapshot) { Commit(loaded); LogDeckRepairs(repaired); LogDeckRepairs(reprintGrants); }
                 else data = loaded;
             }

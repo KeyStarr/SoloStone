@@ -36,7 +36,9 @@ internal static class AchievementCatalogChecks
             && row.Reward.GrantKindCount == 0), "Dungeon Run catalog must append 18 points-only feats");
         var huntFeats = catalog.Skip(82).Take(8).ToArray();
         Check(huntFeats.Length == 8 && huntFeats.All(row => MonsterHuntAchievements.IsFeat(row.Id)
-            && row.Reward.GrantKindCount == 0), "Monster Hunt catalog must append eight points-only feats");
+            && row.Reward.HeroSkinId == MonsterHuntAchievements.HunterHeroSkin(row.Id)
+            && row.Reward.GrantKindCount == (MonsterHuntAchievements.HunterHeroSkin(row.Id) != null ? 1 : 0)),
+            "Monster Hunt catalog must append four hunter-skin clear feats and four points-only feats");
         Check(catalog.Select(row => row.Id).Distinct().Count() == catalog.Count
             && milestones.Select(row => row.Id).SequenceEqual(new[] { "first-signature-mastery", "first-diamond-mastery", "fifty-golden-masteries", "all-premium-deck" })
             && milestones.All(row => row.Reward.GrantKindCount == 0), "mastery milestone catalog changed");

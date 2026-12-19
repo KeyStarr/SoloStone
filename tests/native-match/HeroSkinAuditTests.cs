@@ -77,6 +77,31 @@ internal static partial class Program
                 CheckSkinAuditIdentity(match, capture, match.Game.Player1.Hero.HeroPower, HeroSkinData.All["HERO_08a"].Power, "human favourite power");
             }
             finally { match.StopNpc(); }
+
+            profile.SetFavoriteHeroSkin("HERO_05", "GILA_400h");
+            var mhCapture = new Capture();
+            var mhMatch = new NativeMatch(mhCapture.Send, "hunter", "warrior", 4242);
+            try
+            {
+                mhMatch.Start();
+                mhMatch.SendChoices(mhCapture.Last<PegasusGame.EntityChoices>(17).Id, new List<int>());
+                CheckSkinAuditIdentity(mhMatch, mhCapture, mhMatch.Game.Player1.Hero, "GILA_400h", "Monster Hunt skin hero");
+                CheckSkinAuditIdentity(mhMatch, mhCapture, mhMatch.Game.Player1.Hero.HeroPower, "HERO_05bp", "Monster Hunt skin keeps standard class power");
+                Check(mhMatch.IsCosmeticHeroSkin(mhMatch.Game.Player1.Hero.Id, "GILA_400h"), "Monster Hunt skin entity flagged as cosmetic override");
+            }
+            finally { mhMatch.StopNpc(); }
+
+            profile.SetFavoriteHeroSkin("HERO_02", "THD_028");
+            var hagathaCapture = new Capture();
+            var hagathaMatch = new NativeMatch(hagathaCapture.Send, "shaman", "warrior", 4242);
+            try
+            {
+                hagathaMatch.Start();
+                hagathaMatch.SendChoices(hagathaCapture.Last<PegasusGame.EntityChoices>(17).Id, new List<int>());
+                CheckSkinAuditIdentity(hagathaMatch, hagathaCapture, hagathaMatch.Game.Player1.Hero, "THD_028", "Hagatha skin hero");
+                CheckSkinAuditIdentity(hagathaMatch, hagathaCapture, hagathaMatch.Game.Player1.Hero.HeroPower, "HERO_02bp", "Hagatha skin keeps standard Shaman power");
+            }
+            finally { hagathaMatch.StopNpc(); }
         }
         finally
         {

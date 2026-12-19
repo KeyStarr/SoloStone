@@ -361,7 +361,11 @@ public sealed partial class LocalProfile
         if (ids.Count == 0) return;
         string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         foreach (string id in ids)
+        {
             next.MonsterHuntFeatUnlocks.Add(new LocalMonsterHuntFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            string skin = MonsterHuntAchievements.HunterHeroSkin(id);
+            if (skin != null) GrantHeroSkin(next, skin);
+        }
     }
 
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
