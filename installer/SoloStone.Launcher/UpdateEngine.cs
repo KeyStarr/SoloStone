@@ -183,7 +183,14 @@ namespace SoloStone
     {
         public int MinVersion, MaxVersion, Count; public string Pending, Unreadable;
         public bool HasSandboxData, HasAllDecksReceipts, HasLegendOneCreation, HasSandboxPortraitGrants;
-        public string Problem => Pending??Unreadable;
+        // A known damaged file can be replaced. An inaccessible slot may still be in use.
+        internal string AccessError;
+        internal string RestoreBlock => Pending??AccessError;
+        public string Problem => RestoreBlock??Unreadable;
+        internal void FailedAccess(string reason) {
+            AccessError=AccessError??reason;
+            Unreadable=Unreadable??reason;
+        }
     }
     public static class Saves
     {
@@ -195,27 +202,36 @@ namespace SoloStone
             return parts.Length==3 && Safety.Same(parts[0],"profiles") && !parts[1].StartsWith(".",StringComparison.Ordinal)
                 && Safety.Same(parts[2],"profile.xml");
         }
-        // Reads only. DTDs are prohibited because a save is local data, not ours to trust.
+        // File.Exists and Directory.Exists turn access failures into "missing". A restore
+        // needs to distinguish an empty installation from a folder it cannot inspect.
+        static bool Exists(string path) {
+            try { File.GetAttributes(path); return true; }
+            catch(FileNotFoundException) { return false; }
+            catch(DirectoryNotFoundException) { return false; }
+        }
         public static SaveScan Scan(string saveRoot) {
             var scan=new SaveScan();
-            List<string> profiles;
+            void ReadFolder(string folder) {
+                try {
+                    Safety.NoLinks(folder);
+                    string profile=Path.Combine(folder,"profile.xml");
+                    if(!Locked(profile,scan) && Exists(profile)) ReadSingle(profile,scan);
+                } catch(Exception e) when(AccessFailure(e)) { scan.FailedAccess(e.Message); }
+            }
             try {
                 Safety.NoLinks(saveRoot);
-                profiles=new List<string>();
-                string rootProfile=Path.Combine(saveRoot,"profile.xml"), slots=Path.Combine(saveRoot,"profiles");
-                if(File.Exists(rootProfile)) profiles.Add(rootProfile);
-                if(Directory.Exists(slots)) foreach(string slot in Directory.GetDirectories(slots).OrderBy(p=>p,StringComparer.Ordinal)) {
-                    if(Path.GetFileName(slot).StartsWith(".",StringComparison.Ordinal)) continue; // .deleted and .creating-* are not live saves.
-                    string profile=Path.Combine(slot,"profile.xml");
-                    if(File.Exists(profile)) profiles.Add(profile);
+                if(!Directory.Exists(saveRoot) && File.Exists(saveRoot)) return scan; // handled by restore preflight
+                Locked(Path.Combine(saveRoot,"profiles.xml"),scan);
+                ReadFolder(saveRoot);
+                string slots=Path.Combine(saveRoot,"profiles");
+                Safety.NoLinks(slots);
+                if(Exists(slots)) foreach(string slot in Directory.GetDirectories(slots).OrderBy(p=>p,StringComparer.Ordinal)) {
+                    if(!Path.GetFileName(slot).StartsWith(".",StringComparison.Ordinal)) ReadFolder(slot);
                 }
-            }
-            catch(IOException) { scan.Unreadable=scan.Unreadable??"A save could not be read. Close anything using it and try again."; return scan; }
-            catch(UnauthorizedAccessException) { scan.Unreadable=scan.Unreadable??"Windows denied access to a save."; return scan; }
-            catch(InvalidOperationException e) { scan.Unreadable=scan.Unreadable??e.Message; return scan; }
-            foreach(string profile in profiles) Read(profile,scan);
+            } catch(Exception e) when(AccessFailure(e)) { scan.FailedAccess(e.Message); }
             return scan;
         }
+        static bool AccessFailure(Exception e) => e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException;
         static bool HasContent(XmlNode field) => field!=null && (field.SelectNodes("*").Count!=0 || !string.IsNullOrWhiteSpace(field.InnerText));
         internal static readonly HashSet<string> KnownGrindTiers=new HashSet<string>(StringComparer.Ordinal) {
             "relaxed","standard","relaxed-2x","standard-2x","grinder","retail","relaxed-6x"
@@ -223,343 +239,71 @@ namespace SoloStone
         internal static readonly HashSet<string> SelectableNpcDifficulties=new HashSet<string>(StringComparer.Ordinal) {
             "easy","medium","hard"
         };
-        const string XsiNil="http://www.w3.org/2001/XMLSchema-instance";
-        static bool ValidNil(XmlNode field) => field.SelectNodes("*").Count==0 && string.IsNullOrWhiteSpace(field.InnerText);
-        // Parses XML Schema boolean xsi:nil (true/1 vs false/0), rejecting malformed values and non-empty nil elements.
-        static bool CheckNil(XmlNode field,out bool isNil) {
-            isNil=false;
-            if(!(field is XmlElement element) || !element.HasAttribute("nil",XsiNil)) return true;
-            string raw=element.GetAttribute("nil",XsiNil)?.Trim();
-            if(raw=="true" || raw=="1") { isNil=true; return ValidNil(field); }
-            if(raw=="false" || raw=="0") return true;
-            return false;
+        // This is a launcher preflight, not a second implementation of LocalProfile.
+        // Inspect only the save envelope, outstanding presentations and slot option dependencies.
+        // Gameplay data (including match history, balances and progression) travels unchanged.
+        static string Scalar(XmlNode node,string name) {
+            var field=node.SelectSingleNode(name);
+            if(field==null || field.SelectSingleNode("*")!=null) return null;
+            string nil=field.Attributes?["nil","http://www.w3.org/2001/XMLSchema-instance"]?.Value.Trim();
+            return nil==null || nil=="false" || nil=="0" ? field.InnerText : null;
         }
-        // Mirrors the XmlSerializer contract of plugin/LocalProfile.cs: a scalar field the game would refuse (or read
-        // as a silent default) makes the whole save unreadable, so a backup or restore never carries it.
-        static bool ValidScalar(XmlNode field,bool nullable,Func<string,bool> parse) {
-            if(field==null) return true;
-            if(!CheckNil(field,out bool isNil)) return false;
-            if(isNil) return nullable;
-            return field.SelectNodes("*").Count==0 && parse(field.InnerText);
+        static readonly string[] ProfileSingletons={"Version","Pending","Matches","PackRevealPending","LastPack",
+            "PackBatch","PendingRewardPresentationId","ClassXp","NextCustomDeckId","PackCounters"};
+        internal static void ReadSingle(string profile,SaveScan scan) {
+            try {
+                string error=ReadOne(profile,scan);
+                scan.Unreadable=scan.Unreadable??error;
+            } catch(Exception e) when(AccessFailure(e)) { scan.FailedAccess(e.Message); }
         }
-        static bool IsInt(string text) => int.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
-        static bool IsLong(string text) => long.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _);
-        static bool IsFiniteNumber(string text) => double.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var value)
-            && !double.IsNaN(value) && !double.IsInfinity(value);
-        // The game's serializer accepts "true"/"false"/"1"/"0" with surrounding whitespace for bool leaves.
-        static bool IsBool(string text) { string t=text.Trim(); return t=="true" || t=="false" || t=="1" || t=="0"; }
-        static readonly string[] ProfileSingletons={"Version","Pending","PackRevealPending","PendingRewardPresentationId","LadderCalibration",
-            "GoldBalance","DustBalance","CraftSequence","CoreScheduleVersion","LadderRuleVersion","ClassicLadderRuleVersion","WildLadderRuleVersion",
-            "PurchaseSequence","SelectedBoard","PackSeed","PackSequence","NextCustomDeckId","SeenDeathKnightTips","RegularArenaLifetimeWins",
-            "UndergroundArenaRating","RegularArenaRating","ClassicCasualRating","WildCasualRating","CasualRating","SeenMassPackTooltip",
-            "SeenRemoveCardTip","SelectedCardBack","UnopenedPacks"};
-        internal static void ReadSingle(string profile,SaveScan scan) => Read(profile,scan);
-        // Per-save failure is tracked locally and merged into the scan first-error-wins, so a later healthy save
-        // still records its own Count, versions, sandbox flags and Pending instead of returning early. The same
-        // three exception kinds Scan's listing catch uses become this save's error text, with the same wording.
-        static void Read(string profile,SaveScan scan) {
-            string error;
-            try { error=ReadOne(profile,scan); }
-            catch(IOException) { error="A save could not be read. Close anything using it and try again."; }
-            catch(UnauthorizedAccessException) { error="Windows denied access to a save."; }
-            catch(InvalidOperationException e) { error=e.Message; }
-            if(error!=null) scan.Unreadable=scan.Unreadable??error;
+        // A writer takes its lease before the first XML exists. Ignore leftover, unlocked lease files.
+        static bool Locked(string file,SaveScan scan) {
+            string path=file+".lock";
+            Safety.NoLinks(path);
+            if(!Exists(path)) return false;
+            try { using(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.None)) { } return false; }
+            catch(IOException) {
+                scan.Pending=scan.Pending??"A running game is using a save. Quit it first.";
+                return true;
+            }
         }
         static string ReadOne(string profile,SaveScan scan) {
-            string profileError=null;
             string name=Path.GetFileName(Path.GetDirectoryName(profile));
-            Func<string,string> bad=why=>profileError=profileError??("The save in "+name+" cannot be read ("+why+"). Nothing was changed.");
+            string Bad(string why) => "The save in "+name+" cannot be read ("+why+"). Nothing was changed.";
             Safety.NoLinks(profile);
-            // The lock check runs before the size limit: a save a running game is writing may look oversized (or
-            // refuse to report its length at all) and must be reported as in use, not as corrupt.
-            if(File.Exists(profile+".lock")) {
-                Safety.NoLinks(profile+".lock");
-                try { using(new FileStream(profile+".lock",FileMode.Open,FileAccess.Read,FileShare.None)) { } }
-                catch(IOException) { scan.Pending=scan.Pending??"A running game is using a save. Quit it first."; return null; }
-            }
-            if(new FileInfo(profile).Length>MaxProfile) { bad("too large"); return profileError; }
+            if(new FileInfo(profile).Length>MaxProfile) return Bad("too large");
             var settings=new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null, MaxCharactersInDocument=MaxProfile };
-            // Whitespace-only leaf text is kept (PreserveWhitespace): the game's serializer reads <GrindTier>   </GrindTier>
-            // as three spaces (an unknown tier id, an unreadable save), and the launcher must see the same text.
             var doc=new XmlDocument { XmlResolver=null, PreserveWhitespace=true };
             try { using(var reader=XmlReader.Create(profile,settings)) doc.Load(reader); }
-            catch(XmlException) { bad("damaged"); return profileError; }
+            catch(XmlException) { return Bad("damaged"); }
             var node=doc.DocumentElement;
-            if(node==null || node.Name!="LocalProfileData") { bad("unknown format"); return profileError; }
+            if(node==null || node.Name!="LocalProfileData" || node.NamespaceURI!="") return Bad("unknown format");
             foreach(string field in ProfileSingletons)
-                if(node.SelectNodes(field).Count>1) { bad("duplicate "+field); return profileError; }
-            int version=0;
-            if(!ValidScalar(node.SelectSingleNode("Version"),false,text=>int.TryParse(text,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out version)) || version<=0) { bad("unknown version"); return profileError; }
-            foreach(string field in new[]{"GoldBalance","CoreScheduleVersion","LadderRuleVersion","ClassicLadderRuleVersion","WildLadderRuleVersion",
-                    "SelectedBoard","PackSeed","PackSequence","SeenDeathKnightTips","RegularArenaLifetimeWins"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsInt)) { bad("invalid "+field); return profileError; }
-            if(!ValidScalar(node.SelectSingleNode("SelectedCardBack"),true,IsInt)) { bad("invalid SelectedCardBack"); return profileError; }
-            foreach(string field in new[]{"DustBalance","CraftSequence","PurchaseSequence","NextCustomDeckId"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsLong)) { bad("invalid "+field); return profileError; }
-            foreach(string field in new[]{"UndergroundArenaRating","RegularArenaRating"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsFiniteNumber)) { bad("invalid "+field); return profileError; }
-            foreach(string field in new[]{"ClassicCasualRating","WildCasualRating","CasualRating"})
-                if(!ValidScalar(node.SelectSingleNode(field),true,IsFiniteNumber)) { bad("invalid "+field); return profileError; }
-            foreach(string field in new[]{"SeenMassPackTooltip","SeenRemoveCardTip"})
-                if(!ValidScalar(node.SelectSingleNode(field),false,IsBool)) { bad("invalid "+field); return profileError; }
-            // The game maps a null or empty tier id to Standard (GrindTiers.Find), so a missing element, an empty
-            // one and a nil one are all valid; an unknown id still is not. Whitespace-only text is preserved by the
-            // load above, so it reads exactly as the game reads it: an unknown tier id, an unreadable save.
-            var grindNode=node.SelectSingleNode("GrindTier");
-            if(!ValidScalar(grindNode,true,text=>text=="" || KnownGrindTiers.Contains(text))) { bad("invalid GrindTier"); return profileError; }
-            var diffNode=node.SelectSingleNode("NpcDifficulty");
-            if(!ValidScalar(diffNode,false,SelectableNpcDifficulties.Contains)) { bad("invalid NpcDifficulty"); return profileError; }
-            // UnopenedPacks (LocalProfileData.UnopenedPacksXml plus the checks in LocalProfile.ValidateCurrent and
-            // LocalShop.ValidateV10): an element with no child elements is a scalar count read with int.Parse
-            // (whitespace and a leading sign accepted, empty or whitespace is 0), one with children must hold only
-            // <Pack> rows of exactly PackType+Count. The game refuses a count or row Count below 0 or above 1000000,
-            // a non-zero count on a Version >= 10 save, a blank PackType (never a stored type), two rows sharing a
-            // PackType, and rows whose Counts sum above 1000000.
-            var packs=node.SelectSingleNode("UnopenedPacks");
-            if(packs!=null) {
-                if(!CheckNil(packs,out bool packsNil)) { bad("invalid UnopenedPacks"); return profileError; }
-                if(!packsNil) {
-                    var rows=packs.SelectNodes("*");
-                    if(rows.Count==0) {
-                        int scalar;
-                        if(!string.IsNullOrWhiteSpace(packs.InnerText)
-                            && (!IsInt(packs.InnerText) || (scalar=int.Parse(packs.InnerText,System.Globalization.CultureInfo.InvariantCulture))<0
-                                || scalar>1000000 || (version>=10 && scalar!=0))) { bad("invalid UnopenedPacks"); return profileError; }
-                    } else {
-                        var seen=new HashSet<string>(StringComparer.Ordinal); long sum=0;
-                        foreach(XmlNode row in rows) {
-                            var type=row.SelectSingleNode("PackType"); var count=row.SelectSingleNode("Count");
-                            if(row.Name!="Pack" || row.SelectNodes("*").Count!=2 || type==null || count==null
-                                || !ValidScalar(type,false,text=>!string.IsNullOrWhiteSpace(text))
-                                || !CheckNil(count,out bool countNil) || countNil || count.SelectNodes("*").Count!=0 || !IsInt(count.InnerText)) { bad("invalid UnopenedPacks"); return profileError; }
-                            int c=int.Parse(count.InnerText,System.Globalization.CultureInfo.InvariantCulture);
-                            if(c<0 || c>1000000 || !seen.Add(type.InnerText)) { bad("invalid UnopenedPacks"); return profileError; }
-                            sum+=c;
-                        }
-                        if(sum>1000000) { bad("invalid UnopenedPacks"); return profileError; }
-                    }
-                }
+                if(node.SelectNodes(field).Count>1) return Bad("duplicate "+field);
+            if(!int.TryParse(Scalar(node,"Version"),System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,out int version) || version<=0) return Bad("unknown version");
+            string pack=Scalar(node,"PackRevealPending")?.Trim();
+            if(pack!="true" && pack!="false" && pack!="1" && pack!="0") return Bad("unknown pack state");
+            bool packPending=pack=="true" || pack=="1";
+            if(packPending && (version<3 || node.SelectSingleNode("LastPack")==null)) return Bad("invalid pending pack reveal");
+            if(!packPending && node.SelectSingleNode("PackBatch/*")!=null) return Bad("invalid pack batch");
+            string reward=Scalar(node,"PendingRewardPresentationId");
+            if(node.SelectSingleNode("PendingRewardPresentationId")!=null) {
+                if(string.IsNullOrWhiteSpace(reward)) return Bad("invalid PendingRewardPresentationId");
+                // A dangling pointer cannot be cleared in-game. Allow recovery over that damaged profile.
+                var matches=node.SelectNodes("Matches/LocalMatchRecord").Cast<XmlNode>();
+                if(version>=5 && (node.SelectSingleNode("Pending")!=null || matches.Count(row=>
+                    Scalar(row,"Id")==reward && Scalar(row,"Result")!="Abandoned" &&
+                    int.TryParse(Scalar(row,"RewardVersion"),out int rv) && rv>=2)!=1))
+                    return Bad("invalid pending reward presentation");
             }
-            foreach(string field in new[]{"OwnedCoins","FavoriteCoins","OwnedCardBacks","FavoriteCardBacks","OwnedBoards"}) {
-                var list=node.SelectSingleNode(field);
-                if(list==null) continue;
-                if(!CheckNil(list,out bool listNil)) { bad("invalid "+field); return profileError; }
-                if(listNil) continue;
-                foreach(XmlNode item in list.SelectNodes("*"))
-                    if(item.NamespaceURI!="" || item.Name!="int" || !CheckNil(item,out bool itemNil) || itemNil
-                        || item.SelectNodes("*").Count!=0 || !IsInt(item.InnerText)) { bad("invalid "+field); return profileError; }
-            }
-            // Mandatory V13+ progression/deck-library invariants required by LocalProfile.Validate (ClassXp for all 11
-            // heroes and NextCustomDeckId >= FirstAllocatedCustomDeckId).
-            if(version>=13) {
-                var deckIdNode=node.SelectSingleNode("NextCustomDeckId");
-                long nextDeckId;
-                if(deckIdNode==null || !long.TryParse(deckIdNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out nextDeckId)
-                    || nextDeckId<910000010L || nextDeckId==long.MaxValue) { bad("invalid NextCustomDeckId"); return profileError; }
-                var classXpNode=node.SelectSingleNode("ClassXp");
-                if(classXpNode==null || !CheckNil(classXpNode,out bool xpNil) || xpNil) { bad("invalid ClassXp"); return profileError; }
-                var heroes=new HashSet<string>(StringComparer.Ordinal);
-                foreach(XmlNode row in classXpNode.SelectNodes("*")) {
-                    if(row.NamespaceURI!="" || row.Name!="LocalClassXp") { bad("invalid ClassXp"); return profileError; }
-                    string hero=row.SelectSingleNode("Hero")?.InnerText;
-                    // Xp is a plain int field: a row without an <Xp> element reads as 0 and is valid, while a nil or
-                    // non-integer Xp makes the save unreadable and a negative one is refused.
-                    var xpNode=row.SelectSingleNode("Xp");
-                    int xp=0;
-                    if(hero==null || !RequiredHeroes.Contains(hero) || !heroes.Add(hero)
-                        || (xpNode!=null && (!CheckNil(xpNode,out bool xpFieldNil) || xpFieldNil || xpNode.SelectNodes("*").Count!=0
-                            || !int.TryParse(xpNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out xp)))
-                        || xp<0) { bad("invalid ClassXp"); return profileError; }
-                }
-                if(heroes.Count!=RequiredHeroes.Count) { bad("invalid ClassXp"); return profileError; }
-            }
-            var rewardNode=node.SelectSingleNode("PendingRewardPresentationId");
-            if(version>=5 && rewardNode!=null) {
-                if(!CheckNil(rewardNode,out bool rewardNil) || rewardNil || rewardNode.SelectNodes("*").Count!=0
-                    || string.IsNullOrWhiteSpace(rewardNode.InnerText)) { bad("invalid PendingRewardPresentationId"); return profileError; }
-            }
-            ValidateProfileChildren(node,"LocalProfileData",bad);
-            if(profileError!=null) return profileError;
-            // The typed pack ledger (LocalShop.ValidateV10): every profile of Version >= 10 carries a non-empty list of
-            // distinct rows, exactly one of them LEGACY, a STANDARD row (FairPackRules' stored list always contains it),
-            // whose counters obey the pity rules and whose PacksOpened sum fits under PackSequence. PackType values
-            // beyond LEGACY/CLASSIC/WILD are accepted as they are: the pack catalogue lives inside the plugin assembly,
-            // which the launcher cannot read.
-            if(version>=10) {
-                var ledger=node.SelectSingleNode("PackCounters");
-                if(ledger==null || !CheckNil(ledger,out bool ledgerNil) || ledgerNil || ledger.SelectNodes("*").Count==0) { bad("invalid PackCounters"); return profileError; }
-                var seqNode=node.SelectSingleNode("PackSequence");
-                long sequence=0, opened=0;
-                if(seqNode!=null && !long.TryParse(seqNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sequence)) { bad("invalid PackCounters"); return profileError; }
-                var types=new HashSet<string>(StringComparer.Ordinal); bool sawLegacy=false, sawStandard=false;
-                foreach(XmlNode row in ledger.SelectNodes("*")) {
-                    var type=row.SelectSingleNode("PackType");
-                    if(type==null || !CheckNil(type,out bool typeNil) || typeNil || type.SelectNodes("*").Count!=0
-                        || string.IsNullOrWhiteSpace(type.InnerText) || !types.Add(type.InnerText)) { bad("invalid PackCounters"); return profileError; }
-                    sawLegacy|=type.InnerText=="LEGACY"; sawStandard|=type.InnerText=="STANDARD";
-                    int packsOpened=0, sinceLegendary=0, sinceEpic=0; bool firstLegendary=false;
-                    var counters=row.SelectSingleNode("Counters");
-                    if(counters!=null) {
-                        // A row without a <Counters> element deserializes as all-zero counters (a field initializer in
-                        // the game), and a nil one reads as a freshly constructed zero object, so both are valid; a nil
-                        // element with children reads its children like any other.
-                        var o=counters.SelectSingleNode("PacksOpened"); var l=counters.SelectSingleNode("PacksSinceLegendary"); var e=counters.SelectSingleNode("PacksSinceEpic"); var f=counters.SelectSingleNode("FirstLegendaryReceived");
-                        if((o!=null && !int.TryParse(o.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out packsOpened))
-                            || (l!=null && !int.TryParse(l.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sinceLegendary))
-                            || (e!=null && !int.TryParse(e.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out sinceEpic))
-                            || (f!=null && !IsBool(f.InnerText))) { bad("invalid PackCounters"); return profileError; }
-                        if(f!=null) firstLegendary=IsBool(f.InnerText) && (f.InnerText.Trim()=="true" || f.InnerText.Trim()=="1");
-                        if(packsOpened<0 || sinceLegendary<0 || sinceEpic<0 || sinceLegendary>packsOpened || sinceEpic>packsOpened
-                            || (!firstLegendary && sinceLegendary!=packsOpened) || (firstLegendary && sinceLegendary>=packsOpened)) { bad("invalid PackCounters"); return profileError; }
-                    }
-                    opened+=packsOpened;
-                }
-                if(!sawLegacy || !sawStandard || opened>sequence) { bad("invalid PackCounters"); return profileError; }
-            }
-            // The mandatory LocalMatchRecord fields the game refuses a save without (plugin/LocalProfile.ValidateMatch,
-            // ValidateTerminal, ValidateMatchList and LocalEconomy.ValidateFacts): a Pending interrupted match or a
-            // settled Matches row missing or mis-typing one makes the save unreadable, while a valid Pending record
-            // still reads as idle (#149). Mirrored here: the reward-version gate (1, 2 or rolled 4..7, rolled-only on a
-            // CurrentVersion save), RewardFacts ranges, the pending zero-fields record, the terminal checks, and the
-            // nullable coin/NPC/class fields. Gold, BonusGold, PackReward and DustReward of rolled records are
-            // recomputed by the game from its random roll, so the launcher does NOT re-derive them, and arena records
-            // (ArenaRules.IsArena) are not checked either.
-            if(version>=13) {
-                bool MatchName(string text) { if(text==null || text.Length>64) return false; foreach(char c in text) if(char.IsControl(c)) return false; return !string.IsNullOrWhiteSpace(text); }
-                bool MatchDate(XmlNode field,bool utc) => field!=null && CheckNil(field,out bool nil) && !nil && field.SelectNodes("*").Count==0 && field.InnerText.Length<=64
-                    && DateTimeOffset.TryParse(field.InnerText,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out var date) && (!utc || date.Offset==TimeSpan.Zero);
-                // A bool leaf the serializer accepts: "true"/"false"/"1"/"0" after trimming; true is "true" or "1".
-                bool BoolText(string text) { string t=text.Trim(); return t=="true" || t=="1"; }
-                var matchIds=new HashSet<string>(StringComparer.Ordinal);
-                bool MatchOk(XmlNode row,bool pending,int profileVersion) {
-                    const int CurrentSaveVersion=23; // plugin/LocalProfile.cs CurrentVersion
-                    const int RolledFrom=4, RolledTo=7;
-                    var id=row.SelectSingleNode("Id");
-                    if(id==null || !CheckNil(id,out bool idNil) || idNil || id.SelectNodes("*").Count!=0
-                        || !Guid.TryParse(id.InnerText,out _) || !matchIds.Add(id.InnerText)) return false;
-                    foreach(string field in new[]{"Deck","Opponent"}) {
-                        var text=row.SelectSingleNode(field);
-                        if(text==null || !CheckNil(text,out bool textNil) || textNil || text.SelectNodes("*").Count!=0 || !MatchName(text.InnerText)) return false;
-                    }
-                    if(!MatchDate(row.SelectSingleNode("StartedUtc"),false)) return false;
-                    var first=row.SelectSingleNode("FirstPlayer");
-                    int firstPlayer=0;
-                    if(first!=null && (!CheckNil(first,out bool firstNil) || firstNil || first.SelectNodes("*").Count!=0
-                        || !int.TryParse(first.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out firstPlayer)
-                        || (firstPlayer!=1 && firstPlayer!=2))) return false;
-                    var seed=row.SelectSingleNode("Seed");
-                    if(seed!=null && (!CheckNil(seed,out bool seedNil) || seedNil || seed.SelectNodes("*").Count!=0
-                        || !int.TryParse(seed.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out int value) || value<0)) return false;
-                    // SettledUtc: whenever a value is present at all (empty or nil reads as "") the record must be
-                    // settled and carry a parseable UTC date; a missing element reads as null and is fine for either.
-                    var settled=row.SelectSingleNode("SettledUtc");
-                    if(settled!=null && (!CheckNil(settled,out bool settledNil) || settledNil || settled.SelectNodes("*").Count!=0
-                        || pending || !MatchDate(settled,true))) return false;
-                    var result=row.SelectSingleNode("Result");
-                    if(pending) { if(result!=null && (!CheckNil(result,out bool resultNil) || !resultNil && result.InnerText!="")) return false; }
-                    else if(result==null || !CheckNil(result,out bool terminalNil) || terminalNil
-                        || !(result.InnerText=="Won" || result.InnerText=="Lost" || result.InnerText=="Tied" || result.InnerText=="Abandoned")) return false;
-                    string resultText=result?.InnerText;
-                    var turnsNode=row.SelectSingleNode("Turns");
-                    int turns=0;
-                    if(turnsNode!=null && (!CheckNil(turnsNode,out bool turnsNil) || turnsNil || turnsNode.SelectNodes("*").Count!=0
-                        || !int.TryParse(turnsNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out turns))) return false;
-                    var concededNode=row.SelectSingleNode("Conceded");
-                    bool conceded=false;
-                    if(concededNode!=null && (!CheckNil(concededNode,out bool concededNil) || concededNil || concededNode.SelectNodes("*").Count!=0
-                        || !IsBool(concededNode.InnerText))) return false;
-                    else if(concededNode!=null) conceded=BoolText(concededNode.InnerText);
-                    var goldNode=row.SelectSingleNode("Gold");
-                    int gold=0;
-                    if(goldNode!=null && (!CheckNil(goldNode,out bool goldNil) || goldNil || goldNode.SelectNodes("*").Count!=0
-                        || !int.TryParse(goldNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out gold))) return false;
-                    var bonusNode=row.SelectSingleNode("BonusGold");
-                    int bonusGold=0;
-                    if(bonusNode!=null && (!CheckNil(bonusNode,out bool bonusNil) || bonusNil || bonusNode.SelectNodes("*").Count!=0
-                        || !int.TryParse(bonusNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out bonusGold))) return false;
-                    var packRewardNode=row.SelectSingleNode("PackReward");
-                    bool packReward=false;
-                    if(packRewardNode!=null && (!CheckNil(packRewardNode,out bool packRewardNil) || packRewardNil || packRewardNode.SelectNodes("*").Count!=0
-                        || !IsBool(packRewardNode.InnerText))) return false;
-                    else if(packRewardNode!=null) packReward=BoolText(packRewardNode.InnerText);
-                    var dustNode=row.SelectSingleNode("DustReward");
-                    int dustReward=0;
-                    if(dustNode!=null && (!CheckNil(dustNode,out bool dustNil) || dustNil || dustNode.SelectNodes("*").Count!=0
-                        || !int.TryParse(dustNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out dustReward))) return false;
-                    // RewardVersion must be present and 1, 2 or rolled (4..7); a CurrentVersion save carries rolled only.
-                    var rewardVersionNode=row.SelectSingleNode("RewardVersion");
-                    int rewardVersion=0;
-                    if(rewardVersionNode==null || !CheckNil(rewardVersionNode,out bool rewardVersionNil) || rewardVersionNil
-                        || rewardVersionNode.SelectNodes("*").Count!=0
-                        || !int.TryParse(rewardVersionNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out rewardVersion)
-                        || (rewardVersion!=1 && rewardVersion!=2 && (rewardVersion<RolledFrom || rewardVersion>RolledTo))
-                        || (profileVersion>=CurrentSaveVersion && (rewardVersion<RolledFrom || rewardVersion>RolledTo))) return false;
-                    // RewardFacts (LocalEconomy.ValidateFacts): a missing element reads as null and the game throws; a
-                    // nil one (or missing children) is the all-defaults object. Each present child must be a non-nil
-                    // int leaf in its range, otherwise it keeps its default (0, 0, 30, 0, 0).
-                    var facts=row.SelectSingleNode("RewardFacts");
-                    if(facts==null || !CheckNil(facts,out bool factsNil)) return false;
-                    int distinct=0, enemies=0, minHealth=30, activeTurns=0, playMs=0; bool factsBad=false;
-                    foreach(var range in new[]{(Name:"DistinctCardsPlayed",Lo:0,Hi:1000000,Slot:0),(Name:"EnemyMinionsDefeated",Lo:0,Hi:1000000,Slot:1),
-                        (Name:"MinimumHealth",Lo:0,Hi:30,Slot:2),(Name:"ActiveTurns",Lo:0,Hi:5,Slot:3),(Name:"PlayMilliseconds",Lo:0,Hi:540000,Slot:4)}) {
-                        var f=facts.SelectSingleNode(range.Name);
-                        if(f==null || !CheckNil(f,out bool fNil) || fNil || f.SelectNodes("*").Count!=0
-                            || !int.TryParse(f.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out int fact)
-                            || fact<range.Lo || fact>range.Hi) { if(f!=null) { factsBad=true; break; } }
-                        else if(range.Slot==0) distinct=fact; else if(range.Slot==1) enemies=fact;
-                        else if(range.Slot==2) minHealth=fact; else if(range.Slot==3) activeTurns=fact; else playMs=fact;
-                    }
-                    if(factsBad) return false;
-                    var tier=row.SelectSingleNode("GrindTier");
-                    if(tier!=null && (!CheckNil(tier,out bool tierNil) || tier.SelectNodes("*").Count!=0
-                        || !tierNil && tier.InnerText!="" && !KnownGrindTiers.Contains(tier.InnerText))) return false;
-                    var hero=row.SelectSingleNode("DeckHero");
-                    if(hero!=null && (!CheckNil(hero,out bool heroNil) || hero.SelectNodes("*").Count!=0 || !RequiredHeroes.Contains(hero.InnerText))) return false;
-                    var coinNode=row.SelectSingleNode("CosmeticCoin");
-                    int? coin=null;
-                    if(coinNode!=null) {
-                        if(!CheckNil(coinNode,out bool coinNil) || coinNode.SelectNodes("*").Count!=0) return false;
-                        int cv=0;
-                        if(!coinNil && (!int.TryParse(coinNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out cv)
-                            || cv<=0 || cv>=10000000)) return false;
-                        if(!coinNil) coin=cv;
-                    }
-                    var coinIdNode=row.SelectSingleNode("CosmeticCoinCardId");
-                    if(coinIdNode!=null && (!CheckNil(coinIdNode,out bool coinIdNil) || coinIdNil || coinIdNode.SelectNodes("*").Count!=0
-                        || !coin.HasValue || coin.Value==1 || !Regex.IsMatch(coinIdNode.InnerText,"^[A-Za-z0-9_]{1,64}$"))) return false;
-                    var npcConcededNode=row.SelectSingleNode("NpcConceded");
-                    if(npcConcededNode!=null) {
-                        if(!CheckNil(npcConcededNode,out bool npcConcededNil)) return false;
-                        if(!npcConcededNil) {
-                            if(npcConcededNode.SelectNodes("*").Count!=0 || !IsBool(npcConcededNode.InnerText)) return false;
-                            if(pending || BoolText(npcConcededNode.InnerText) && (resultText!="Won" || conceded)) return false;
-                        }
-                    }
-                    var npcDiffNode=row.SelectSingleNode("NpcDifficulty");
-                    if(npcDiffNode!=null && (!CheckNil(npcDiffNode,out bool npcDiffNil) || npcDiffNil || npcDiffNode.SelectNodes("*").Count!=0
-                        || row.SelectSingleNode("NpcId")==null || !(npcDiffNode.InnerText=="easy" || npcDiffNode.InnerText=="medium"))) return false;
-                    // A pending record is the zero-fields record the game settles itself; a settled one is checked
-                    // terminally. Rolled rewards' payout fields are the game's own recomputation, not re-derived here.
-                    if(pending) {
-                        if(turns!=0 || gold!=0 || conceded || bonusGold!=0 || packReward || dustReward!=0
-                            || (rewardVersion!=2 && (rewardVersion<RolledFrom || rewardVersion>RolledTo))
-                            || distinct!=0 || enemies!=0 || minHealth!=30 || activeTurns!=0 || playMs!=0) return false;
-                    } else {
-                        if(turns<0 || turns>1000000 || (conceded && resultText!="Lost") || activeTurns>turns) return false;
-                        if(rewardVersion==1 && (bonusGold!=0 || packReward || distinct!=0 || enemies!=0 || minHealth!=30 || activeTurns!=0 || playMs!=0)) return false;
-                    }
-                    return true;
-                }
-                // A nil Pending deserializes as a freshly constructed empty record (never null), exactly like <Pending/>:
-                // both are refused as records the game itself throws on.
-                var pendingNode=node.SelectSingleNode("Pending");
-                if(pendingNode!=null && !MatchOk(pendingNode,true,version)) { bad("invalid Pending record"); return profileError; }
-                var matchesNode=node.SelectSingleNode("Matches");
-                if(matchesNode!=null) {
-                    if(!CheckNil(matchesNode,out bool matchesNil) || !matchesNil && matchesNode.SelectNodes("*").Cast<XmlNode>().Any(row=>!MatchOk(row,false,version)))
-                        { bad("invalid Matches record"); return profileError; }
-                }
-            }
+            // #149: the game settles interrupted matches on startup. Rewards and packs must be claimed first.
+            if(reward!=null) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
+            if(packPending) scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
+            // Refuse a truncated profile even if its version and pending flags survived.
+            if(version>=13 && (node.SelectSingleNode("ClassXp/LocalClassXp")==null ||
+                node.SelectSingleNode("PackCounters/LocalPackProgress")==null ||
+                !long.TryParse(Scalar(node,"NextCustomDeckId"),out _))) return Bad("incomplete profile");
             scan.Count++;
             scan.MinVersion=scan.MinVersion==0?version:Math.Min(scan.MinVersion,version);
             scan.MaxVersion=Math.Max(scan.MaxVersion,version);
@@ -571,226 +315,7 @@ namespace SoloStone
             if(portraits) scan.HasSandboxPortraitGrants=true;
             if(allDecks || legendOne || portraits)
                 scan.HasSandboxData=true;
-            var packNode=node.SelectSingleNode("PackRevealPending");
-            // Same scalar-leaf contract as above: the element must exist (a missing one is a save the game would
-            // read as a silent default) and be a non-nil boolean leaf, so <PackRevealPending><x>true</x></...> is refused.
-            if(packNode==null || !ValidScalar(packNode,false,IsBool)) { bad("unknown pack state"); return profileError; }
-            string pack=packNode.InnerText;
-            // #149: a stored <Pending> match alone never blocks an update, rollback or restore. The game settles an
-            // interrupted match itself on its next start (a real match is booked Abandoned, a debug match dropped:
-            // LocalProfile.RecoverInterrupted), and the running game is already refused by the .lock check above.
-            // Rewards and pack reveals have no such settle-on-start path, so they still wait for the player.
-            if(HasContent(rewardNode)) scan.Pending=scan.Pending??"Match rewards are still waiting. Open the game and collect them first.";
-            // The serializer reads "1" or " true " as true too: whatever it reads as a pending reveal waits for the player.
-            if(IsBool(pack) && (pack.Trim()=="true" || pack.Trim()=="1")) scan.Pending=scan.Pending??"A pack reveal is still pending. Open the game and finish it first.";
-            return profileError;
-        }
-        static readonly HashSet<string> RequiredHeroes=new HashSet<string>(StringComparer.Ordinal) {
-            "HERO_01","HERO_02","HERO_03","HERO_04","HERO_05","HERO_06","HERO_07","HERO_08","HERO_09","HERO_10","HERO_11"
-        };
-        // The nested typed fields of a profile save, mirroring the XmlSerializer contract of plugin/LocalProfile.cs,
-        // LocalShop.cs, LocalAchievements.cs, LocalEconomy.cs, LocalDeckCards.cs, DeckStats.cs, FairPackRules.cs and
-        // plugin/arena (add a class's fields here when it gains one). Per-child kinds: k checked above; s a string
-        // leaf; i/I, l/L, d/D, b/B scalars (upper case = xsi:nil-able); e:<names> an enum leaf; il/ll int/long
-        // lists; sl/lc string lists (lc: item "Card"); pp a List<List<string>>; cards LocalDeckCard-or-string rows;
-        // x:<T> one complex child, xl:<T> an array of them. Any other child, duplicate, or non-parseable text is a
-        // save the game's serializer would refuse or silently default, so the whole save reads as unreadable.
-        static readonly Dictionary<string,string[]> ProfileChildren=new Dictionary<string,string[]>(StringComparer.Ordinal) {
-            ["LocalProfileData"]=new[]{"Version k","ArenaRun x:ArenaRun","ClassicArenaRun x:ArenaRun","UndergroundArenaRun x:ArenaRun",
-                "UndergroundArenaRating k","RegularArenaRating k","RegularArenaLifetimeWins k","ArenaReceipts xl:ArenaReceipt",
-                "ArenaEntryRequestIds sl","GrindTier s","NpcDifficulty s","GoldBalance k","UnopenedPacks k","PackCounters xl:LocalPackProgress",
-                "DustBalance k","CraftSequence k","LastCraft x:LocalCraftReceipt","LadderState x:LocalLadderState","LadderRuleVersion k",
-                "LadderCalibration x:LocalLadderCalibration","ClassicLadderState x:LocalLadderState","ClassicLadderRuleVersion k",
-                "ClassicLadderCalibration x:LocalLadderCalibration","ClassicLegendDeck x:LocalLegendDeck","ClassicCasualRating k",
-                "WildLadderState x:LocalLadderState","WildLadderRuleVersion k","WildLadderCalibration x:LocalLadderCalibration",
-                "WildLegendDeck x:LocalLegendDeck","WildCasualRating k","CasualRating k","PlayMode s","Achievements x:LocalAchievementState",
-                "PendingNonMatchAchievementNoticeId s","DungeonRunFeatUnlocks xl:LocalDungeonRunFeatUnlock",
-                "MonsterHuntFeatUnlocks xl:LocalMonsterHuntFeatUnlock","PendingAchievementToastMatchIds sl","CardTokens x:LocalCardTokens",
-                "DeckKits xl:LocalDeckKit","Trophies xl:LocalTrophy","LegendDeck x:LocalLegendDeck","MilestoneCatchUp x:LocalMilestoneCatchUp",
-                "PurchaseSequence k","Purchases xl:LocalPurchaseReceipt","OwnedRecipes sl","OwnedCoins k","FavoriteCoins k",
-                "OwnedCardBacks k","OwnedHeroSkins sl","SandboxPortraitGrants sl","FavoriteCardBacks k","SelectedCardBack k",
-                "FavoriteHeroSkins xl:LocalHeroFavorite","OwnedHubThemes sl","SelectedHubTheme s","OwnedBoards k","SelectedBoard k",
-                "OwnedPets sl","SelectedPet s","PetProgress xl:LocalPetProgress","PackSeed k","PackSequence k","Collection xl:LocalCardCount",
-                "CustomDeck x:LocalCustomDeck","CustomDecks xl:LocalCustomDeck","NextCustomDeckId k","LastPack x:LocalPackResult",
-                "PackRevealPending k","PackBatch xl:LocalPackResult","PendingRewardPresentationId k","UnseenCards xl:LocalCardSeen",
-                "Welcome x:LocalWelcome","HiddenLoaners sl","SeenMassPackTooltip k","SeenDeathKnightTips k","SeenRemoveCardTip k",
-                "Runs xl:LocalRunSlot","CoreScheduleVersion k","CoreGrants xl:LocalCardCount","ClassXp xl:LocalClassXp",
-                "Pending x:LocalMatchRecord","Matches xl:LocalMatchRecord","MasteryGrants xl:LocalMasteryGrant",
-                "ClassRewardGrants xl:LocalClassRewardGrant","PortraitGrants xl:LocalPortraitGrant"},
-            ["ArenaRun"]=new[]{"RunId s","Mode e:Legacy,Regular,Classic,Underground","Seed l","RulesVersion i","GrindTier s",
-                "Phase e:None,ChoosingHero,Drafting,Ready,RedraftPending,Redrafting,Editing,RewardPending","HeroOffers sl","Hero s",
-                "HeroIndex i","RedraftPicks xl:ArenaPick","DraftedPremiums il","Picks xl:ArenaPick","Deck sl","DeckPremiums il",
-                "PremiumsDisabled b","PendingOffers sl","PendingPackages pp","Wins i","Losses i","EntryGold i","EntryRequestId s",
-                "Reward x:ArenaReward","Retired b"},
-            ["ArenaPick"]=new[]{"Offers sl","Index i","PackageCards sl"},
-            ["ArenaReward"]=new[]{"RunId s","Wins i","Gold i","Dust i","PackTypes sl"},
-            ["ArenaReceipt"]=new[]{"RunId s","Mode e:Legacy,Regular,Classic,Underground","EntryRequestId s","RulesVersion i",
-                "GrindTier s","Wins i","Losses i","Reward x:ArenaReward","Retired b"},
-            ["LocalMatchRecord"]=new[]{"Id s","Deck s","DeckHero s","Opponent s","Seed i","FirstPlayer i","StartedUtc s","SettledUtc s",
-                "Result s","Turns i","Conceded b","Gold i","RewardVersion i","GrindTier s","BonusGold i","PackReward b",
-                "Packs xl:LocalPackCount","DustReward i","Ladder x:LocalLadderReceipt","ClassXpBefore I","ClassXpAfter I",
-                "UnlockedCardIds sl","MasteryGrants xl:LocalMasteryGrant","ClassRewardGrants xl:LocalClassRewardGrant",
-                "PortraitGrants xl:LocalPortraitGrant","TierRewards xl:LocalTierReward","CosmeticCoin I","CosmeticCoinCardId s","Pet s",
-                "PetXpBefore I","PetXpAfter I","PetRules s","PetSmall I","PetMedium I","PetLarge I","PetPacingPercent I",
-                "ProgressionRuleVersion i","RewardFacts x:LocalRewardFacts","Unstarted b","DebugScenario b","NpcId s","NpcDeckId s",
-                "NpcRating D","NpcConceded B","NpcDifficulty s","PlacementOpponent x:LocalPlacementOpponent","RivalGold i",
-                "AchievementContext x:LocalAchievementPendingContext","AchievementEvidenceFingerprint s",
-                "AchievementGrants xl:LocalAchievementGrantReceipt","Mode s","Casual x:LocalCasualReceipt",
-                "ArenaMode e:Legacy,Regular,Classic,Underground","ArenaRunId s","ArenaWins i","ArenaLosses i",
-                "ArenaPlayableRedraftCardId s","ArenaOrphaned b","CardStats x:LocalMatchCardStats","BonusCardId s","BonusCardBackId i",
-                "BonusHeroSkinId s"},
-            ["LocalCasualReceipt"]=new[]{"RatingBefore d","RatingAfter d","OpponentRating d"},
-            ["LocalCardCount"]=new[]{"Premium i","Id s","Count i","Acquired i"},
-            ["LocalClassXp"]=new[]{"Hero s","Xp i"},
-            ["LocalMasteryGrant"]=new[]{"CardId s","Premium i","Copies i","Wins i","Points i","ThresholdVersion i","MatchId s","GrantedUtc s"},
-            ["LocalClassRewardGrant"]=new[]{"Hero s","Level i","CardId s","Premium i","Copies i","ScheduleVersion i","ScheduledCardId s","Dust i","GrantedUtc s"},
-            ["LocalPortraitGrant"]=new[]{"GrantedUtc s","Hero s","Kind s","CardId s"},
-            ["LocalPackCount"]=new[]{"PackType s","Count i"},
-            ["LocalPackProgress"]=new[]{"PackType s","Counters x:FairPackCounters"},
-            ["FairPackCounters"]=new[]{"PacksOpened i","PacksSinceLegendary i","PacksSinceEpic i","FirstLegendaryReceived b"},
-            ["LocalHeroFavorite"]=new[]{"Class s","HeroCardId s","HeroCardIds sl"},
-            ["LocalCraftCard"]=new[]{"CardId s","CountDelta i","AcquiredBefore i","Premium i"},
-            ["LocalCraftReceipt"]=new[]{"Sequence l","Op e:Craft,Disenchant,MassDisenchant,Undo,TokenCraft,Upgrade",
-                "Cards xl:LocalCraftCard","DustDelta l","TokenRarity E:Common,Rare,Epic,Legendary","TokenDelta i","Undoable b"},
-            ["LocalLadderCalibration"]=new[]{"Version i","MatchCount i"},
-            ["LocalLadderState"]=new[]{"StarIndex i","Multiplier i","StreakWins i","HiddenRating D","PlacementGames i",
-                "BestStarIndex i","LegendReached b","FloorsRewarded sl"},
-            ["LocalLadderReceipt"]=new[]{"PlacementRatingAfter D","StarsBefore i","StarsAfter i","MultiplierBefore i","MultiplierAfter i",
-                "StreakBefore i","StreakAfter i","RatingBefore D","RatingAfter D","StarsGained i","FloorsReached sl","LegendReached b",
-                "LadderRuleVersion i","Outcome s","BestBefore i","BestAfter i","PlacementBefore i","PlacementAfter i","OpponentRating D",
-                "StreakBonus b","StoppedAtDiamondFive b"},
-            ["LocalCardTokens"]=new[]{"Common i","Rare i","Epic i","Legendary i"},
-            ["LocalDeckKit"]=new[]{"Id s","MilestoneId s","GoldCap i","RedeemedPurchaseSequence L"},
-            ["LocalTrophy"]=new[]{"Id s","MilestoneId s","MatchId s","Utc s"},
-            ["LocalLegendDeck"]=new[]{"MatchId s","DeckName s","Hero s","Cards sl","Sideboards xl:LocalSideboard","Legacy b"},
-            ["LocalTierGrant"]=new[]{"Kind e:Pack,Token,DeckKit,CardBack,Trophy,LegendDeck,Recipe,Challengers,Gold","Ref s","Count i"},
-            ["LocalTierReward"]=new[]{"MilestoneId s","FirstTime b","OpponentNpcId s","OpponentName s","Grants xl:LocalTierGrant"},
-            ["LocalMilestoneCatchUp"]=new[]{"Id s","TierRewards xl:LocalTierReward","Acknowledged b"},
-            ["LocalPlacementOpponent"]=new[]{"NpcId s","DeckId s","Rating d"},
-            ["LocalPurchaseCard"]=new[]{"CardId s","CountBefore i","CountAfter i","AcquiredBefore i"},
-            ["LocalPurchaseGrants"]=new[]{"Packs xl:LocalPackCount","Cards xl:LocalPurchaseCard","RecipeId s","DeckId L","CardBack I",
-                "Coin I","HeroSkin s","HubTheme s","Board I","Pet s"},
-            ["LocalPurchaseReceipt"]=new[]{"Sequence l","RequestId s","CatalogVersion i","ProductId s","Kind s","Quantity i","GoldPaid i",
-                "KitId s","PriceBeforeKit i","Granted x:LocalPurchaseGrants"},
-            ["LocalPetProgress"]=new[]{"Pet s","Xp i","RunXp i"},
-            ["LocalRewardFacts"]=new[]{"DistinctCardsPlayed i","EnemyMinionsDefeated i","MinimumHealth i","ActiveTurns i","PlayMilliseconds i"},
-            ["LocalPackCard"]=new[]{"Id s","DuplicateGold i","AcquiredBefore i","Premium i"},
-            ["LocalPackResult"]=new[]{"PoolVersion i","PackType s","PackRuleVersion i","CountersBefore x:FairPackCounters","Cards xl:LocalPackCard"},
-            ["LocalCardSeen"]=new[]{"Id s","Premium i","Seen i"},
-            ["LocalWelcome"]=new[]{"Version i","PackType s","Packs i","Gold i","Dust i","KitId s","KitGoldCap i","Seen b","Cards xl:LocalOwnedCardGrant"},
-            ["LocalOwnedCardGrant"]=new[]{"CardId s","Premium i","Count i","OwnedBefore i"},
-            ["LocalCustomDeck"]=new[]{"SourceRecipeId s","Id l","SortOrder l","Name s","Hero s","Sideboards xl:LocalSideboard","Coin I",
-                "RandomCoinUseFavorite b","CardBack I","RandomCardBack b","HeroSkin s","RandomHeroUseFavorite b","PetFamily s","PetForm s",
-                "RandomPetUseFavorite b","Format s","Cards cards"},
-            ["LocalSideboard"]=new[]{"Source s","Cards cards"},
-            ["LocalDeckCard"]=new[]{"Id s","Premium i"},
-            ["LocalMatchCardStats"]=new[]{"OpponentClass s","Offered lc","Kept lc","Opening lc","Drawn lc","Played lc"},
-            ["LocalRunSlot"]=new[]{"Definition s","Run x:LocalRunRecord","FightId s","BonusFightId s","BonusDefeated b","BonusDebugWin b",
-                "UnlockedTreasures sl","Wins xl:LocalRunClassWins","ClientFlags xl:LocalRunFlag","RunRewards xl:LocalRunRewardReceipt",
-                "CardBacks il","UnshownCardBacks il"},
-            ["LocalRunRecord"]=new[]{"DefinitionVersion i","Class s","Hero s","Seed l","Step i","Status s","Deck sl","Passives sl",
-                "ChosenBuckets sl","BossesFought sl","Defeated sl","BossesDefeated i","NextBoss s","LostTo s","PendingRewards sl",
-                "Offer x:LocalRunOffer","RunEndSeen b","DebugRun b"},
-            ["LocalRunOffer"]=new[]{"Kind s","Options xl:LocalRunOption"},
-            ["LocalRunOption"]=new[]{"BucketId s","Title s","Cards sl"},
-            ["LocalRunClassWins"]=new[]{"Class s","Bosses i","Runs i","DebugRuns i"},
-            ["LocalRunFlag"]=new[]{"Subkey i","Values ll"},
-            ["LocalRunRewardReceipt"]=new[]{"Id s","Definition s","Class s","Status s","BossesDefeated i","TableVersion i","GrindTier s",
-                "Gold i","Dust i","PackTypes sl","Shown b"},
-            ["LocalAchievementState"]=new[]{"CatalogVersion i","Unlocks xl:LocalAchievementUnlock",
-                "Grants xl:LocalAchievementGrantReceipt","Career x:LocalAchievementCareer"},
-            ["LocalAchievementUnlock"]=new[]{"Id s","CatalogVersion i","UnlockedUtc s","Unclaimed b","MatchId s","Provenance s",
-                "ToastShown b","Witness x:LocalAchievementWitnessRecord"},
-            ["LocalAchievementWitnessRecord"]=new[]{"Kind s","Sequence l","ResolutionId l","CastId l","AttackId l","EntityId i",
-                "Incarnation l","Turn i","Value l","Identity s","EntityIds il","BaseCardIds sl"},
-            ["LocalAchievementGrantReceipt"]=new[]{"AchievementId s","CatalogVersion i","Gold i","Dust i","StandardPacks i",
-                "CardBackId i","HeroSkinId s","LinkedMilestoneId s"},
-            ["LocalAchievementCareer"]=new[]{"EligibleWins i","ClassWins xl:LocalAchievementClassWins","PlayedCollectibleBaseCardIds sl",
-                "CreditedEnemyMinionDeaths l","DefeatedNpcIds sl","CraftedBaseCardIds sl","CompletedExpansion s",
-                "CompletedExpansionCatalogVersion i"},
-            ["LocalAchievementClassWins"]=new[]{"Hero s","Wins i"},
-            ["LocalAchievementPendingContext"]=new[]{"MatchId s","EligibleWorldMatch b","PersonalDeck b","StartingHero s",
-                "StartingHeroClass s","MainDeck xl:LocalAchievementDeckCard","Sideboards xl:LocalAchievementDeckCard",
-                "CraftedAndOwnedBaseCardIds sl","QueuedNpcId s","QueuedNpcRating d","QueuedNpcBand s"},
-            ["LocalAchievementDeckCard"]=new[]{"BaseCardId s","Copies i","CardType s","CardClass s","BaseCost i","Rarity s","CardSet s","Premium i"},
-            ["LocalDungeonRunFeatUnlock"]=new[]{"Id s","UnlockedUtc s","Unclaimed b","Shown b"},
-            ["LocalMonsterHuntFeatUnlock"]=new[]{"Id s","UnlockedUtc s","Unclaimed b","Shown b"},
-        };
-        static bool IsListKind(string kind) => kind=="il" || kind=="ll" || kind=="sl" || kind=="lc" || kind=="pp" || kind=="cards" || kind.StartsWith("xl:",StringComparison.Ordinal);
-        static void ValidateProfileChildren(XmlNode node,string type,Func<string,string> bad) {
-            var spec=ProfileChildren[type];
-            var seen=new HashSet<string>(StringComparer.Ordinal);
-            foreach(XmlNode child in node.ChildNodes) {
-                if(child.NodeType==XmlNodeType.Whitespace || child.NodeType==XmlNodeType.Comment) continue;
-                string kind=spec.FirstOrDefault(t=>t.StartsWith(child.Name+" ",StringComparison.Ordinal));
-                if(kind==null) continue; // LocalProfile.ReadFile uses XmlSerializer, which ignores additive optional elements.
-                if(child.NamespaceURI!="") { bad("invalid "+child.Name); return; }
-                kind=kind.Substring(child.Name.Length+1);
-                if(!seen.Add(child.Name)) { bad("duplicate "+child.Name); return; }
-                if(kind=="k") continue; // Already validated above (including structured UnopenedPacks and int lists).
-                bool xChild=kind.StartsWith("x:",StringComparison.Ordinal);
-                bool childNil=false;
-                if(!xChild) { if(!CheckNil(child,out childNil)) { bad("invalid "+child.Name); return; } }
-                // A nil attribute on a complex element that also has children is ignored: the children are read.
-                else if(child is XmlElement xElement && xElement.HasAttribute("nil",XsiNil)) {
-                    string raw=xElement.GetAttribute("nil",XsiNil)?.Trim();
-                    if(!(raw=="true" || raw=="1" || raw=="false" || raw=="0")) { bad("invalid "+child.Name); return; }
-                }
-                if(kind=="i") { if(!ValidScalar(child,false,IsInt)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="l") { if(!ValidScalar(child,false,IsLong)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="d") { if(!ValidScalar(child,false,IsFiniteNumber)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="b") { if(!ValidScalar(child,false,IsBool)) { bad("invalid "+child.Name); return; } }
-                else if(kind.StartsWith("e:",StringComparison.Ordinal)) {
-                    if(childNil || child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
-                }
-                else if(kind.StartsWith("E:",StringComparison.Ordinal)) {
-                    if(childNil) continue;
-                    if(child.SelectNodes("*").Count!=0 || !kind.Substring(2).Split(',').Contains(child.InnerText)) { bad("invalid "+child.Name); return; }
-                }
-                else if(childNil && !xChild) continue; // Nullable scalars, strings and lists allow empty xsi:nil="true"/"1".
-                else if(kind=="s") { if(child.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
-                else if(kind=="I") { if(!ValidScalar(child,true,IsInt)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="L") { if(!ValidScalar(child,true,IsLong)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="D") { if(!ValidScalar(child,true,IsFiniteNumber)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="B") { if(!ValidScalar(child,true,IsBool)) { bad("invalid "+child.Name); return; } }
-                else if(kind=="il" || kind=="ll") {
-                    foreach(XmlNode item in child.SelectNodes("*"))
-                        if(item.NamespaceURI!="" || item.Name!=(kind=="il"?"int":"long") || !CheckNil(item,out bool itemNil) || itemNil
-                            || item.SelectNodes("*").Count!=0 || !(kind=="il"?IsInt(item.InnerText):IsLong(item.InnerText))) { bad("invalid "+child.Name); return; }
-                }
-                else if(kind=="sl" || kind=="lc") {
-                    foreach(XmlNode item in child.SelectNodes("*")) {
-                        if(item.NamespaceURI!="" || item.Name!=(kind=="sl"?"string":"Card") || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
-                        if(!itemNil && item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
-                    }
-                }
-                else if(kind=="pp") {
-                    foreach(XmlNode row in child.SelectNodes("*")) {
-                        if(row.NamespaceURI!="" || row.Name!="ArrayOfString" || !CheckNil(row,out bool rowNil)) { bad("invalid "+child.Name); return; }
-                        if(rowNil) continue;
-                        foreach(XmlNode item in row.SelectNodes("*")) {
-                            if(item.NamespaceURI!="" || item.Name!="string" || !CheckNil(item,out bool itemNil)) { bad("invalid "+child.Name); return; }
-                            if(!itemNil && item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; }
-                        }
-                    }
-                }
-                else if(kind=="cards") {
-                    foreach(XmlNode item in child.SelectNodes("*")) {
-                        if(item.NamespaceURI!="" || !CheckNil(item,out bool itemNil) || itemNil) { bad("invalid "+child.Name); return; }
-                        if(item.Name=="string") { if(item.SelectNodes("*").Count!=0) { bad("invalid "+child.Name); return; } }
-                        else if(item.Name=="Card") ValidateProfileChildren(item,"LocalDeckCard",bad);
-                        else { bad("invalid "+child.Name); return; }
-                    }
-                }
-                else if(xChild) ValidateProfileChildren(child,kind.Substring(2),bad);
-                else if(kind.StartsWith("xl:",StringComparison.Ordinal)) {
-                    string itemType=kind.Substring(3);
-                    foreach(XmlNode item in child.SelectNodes("*")) {
-                        if(item.NamespaceURI!="" || item.Name!=itemType || !CheckNil(item,out bool itemNil) || itemNil) { bad("invalid "+child.Name); return; }
-                        ValidateProfileChildren(item,itemType,bad);
-                    }
-                }
-            }
+            return null;
         }
     }
     [DataContract] public sealed class BackupManifest
@@ -1842,15 +1367,7 @@ namespace SoloStone
             FinishRestore();
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
-            var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Problem!=null) throw new InvalidOperationException(scan.Problem);
-            string saveRoot=host.SaveRoot;
-            if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
-                file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
-                throw new InvalidOperationException(Saves.NoSavePayload);
-            // The same gates a restore runs, before any backup is created: an unsupported schema or a damaged
-            // catalog or slot options refuses without writing an unreadable backup or pruning older good ones.
-            ValidateSaveTree(saveRoot,scan,Saves.NoSavePayload);
+            ValidateSaveTree(host.SaveRoot,Saves.Scan(host.SaveRoot),Saves.NoSavePayload);
             return CreateBackup(record,requireProfile:true);
         }
         public SaveBackupInfo[] ListSaveBackups() {
@@ -2005,6 +1522,9 @@ namespace SoloStone
             }
             if(JsonBytes.ToBytes(journal).Length>MaxJournalBytes)
                 throw new InvalidOperationException("The restore journal is larger than SoloStone allows. Nothing was changed.");
+            // Copying a large archive can take time. Recheck the live leases at the commit boundary.
+            string blocked=host.IdleProblem()??Saves.Scan(host.SaveRoot).RestoreBlock;
+            if(blocked!=null) throw new InvalidOperationException(blocked);
             Atomic.Save(RestoreJournalPath,journal);
             Point("restore:verified");
             CompleteRestore(record,journal);
@@ -2015,7 +1535,7 @@ namespace SoloStone
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending); // An unreadable save is exactly what a restore may fix.
+            if(scan.RestoreBlock!=null) throw new InvalidOperationException(scan.RestoreBlock); // An unreadable save is exactly what a restore may fix.
             var backups=new Backups(root);
             var manifest=id==null?backups.ListVerified().FirstOrDefault(b=>HasReadableSaves(backups,b)):backups.Verified(id);
             if(manifest==null) throw new InvalidOperationException("There is no verified backup to restore.");
@@ -2054,14 +1574,8 @@ namespace SoloStone
             FinishRestore();
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
-            var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Problem!=null) throw new InvalidOperationException(scan.Problem);
             string saveRoot=host.SaveRoot;
-            if(!Directory.Exists(saveRoot) || !Safety.Tree(saveRoot).Any(file=>Saves.IsProfilePath(
-                file.Substring(saveRoot.Length+1).Replace(Path.DirectorySeparatorChar,'/'))))
-                throw new InvalidOperationException(Saves.NoSavePayload);
-            // Before any byte of the zip is written: a damaged catalog, damaged slot options or an unsupported
-            // schema must never overwrite a good backup at the chosen path.
+            var scan=Saves.Scan(saveRoot);
             ValidateSaveTree(saveRoot,scan,Saves.NoSavePayload);
             if(string.IsNullOrWhiteSpace(zipPath))
                 throw new InvalidOperationException("Choose a file name for the backup. Nothing was changed.");
@@ -2140,7 +1654,7 @@ namespace SoloStone
             string busy=host.IdleProblem();
             if(busy!=null) throw new InvalidOperationException(busy);
             var scan=Saves.Scan(host.SaveRoot);
-            if(scan.Pending!=null) throw new InvalidOperationException(scan.Pending);
+            if(scan.RestoreBlock!=null) throw new InvalidOperationException(scan.RestoreBlock);
             if(string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
                 throw new InvalidOperationException("Choose a SoloStone backup (.zip) or profile (.xml) file. Nothing was changed.");
             string extension=(Path.GetExtension(sourcePath)??"").ToLowerInvariant();
@@ -2163,7 +1677,8 @@ namespace SoloStone
             if(extension==".zip") ExtractPortableZip(sourcePath,journal.Files,RestoreStage,configStage);
             else {
                 string stagedProfile=Path.Combine(RestoreStage,"profile.xml");
-                File.Copy(sourcePath,stagedProfile,true);
+                // Copy bytes only. Importing read-only media must leave a writable live save.
+                FsOps.CopyHashed(sourcePath,stagedProfile,CancellationToken.None);
                 var staged=Saves.Scan(RestoreStage);
                 if(staged.Problem!=null || staged.Count==0)
                     throw new InvalidOperationException("That file is not a readable SoloStone profile. Nothing was changed.");
@@ -2175,7 +1690,6 @@ namespace SoloStone
                 if(hasOptions) {
                     if(new FileInfo(siblingOptions).Length>MaxManifestBytes)
                         throw new InvalidOperationException("The profile options file is larger than SoloStone allows. Nothing was changed.");
-                    ValidatePortableProfileOptions(siblingOptions,staged);
                     // ProfileCatalog only reads profile-options.xml for catalogued slots (root profile.xml gets default
                     // options), so a paired profile+options restore stages a clean single-slot catalog.
                     string slotId=Guid.NewGuid().ToString("N");
@@ -2183,7 +1697,8 @@ namespace SoloStone
                     Directory.CreateDirectory(slotDir);
                     string slotProfile=Path.Combine(slotDir,"profile.xml"), slotOptions=Path.Combine(slotDir,"profile-options.xml");
                     File.Move(stagedProfile,slotProfile);
-                    File.Copy(siblingOptions,slotOptions,true);
+                    FsOps.CopyHashed(siblingOptions,slotOptions,CancellationToken.None);
+                    ValidatePortableProfileOptions(slotOptions,staged);
                     string catalogPath=Path.Combine(RestoreStage,"profiles.xml");
                     string utc=DateTime.UtcNow.ToString("o",System.Globalization.CultureInfo.InvariantCulture);
                     File.WriteAllText(catalogPath,
@@ -2219,7 +1734,7 @@ namespace SoloStone
             try { using(var reader=XmlReader.Create(path,settings)) doc.Load(reader); }
             catch(XmlException) { throw new InvalidOperationException("The profile options file is damaged. Nothing was changed."); }
             var root=doc.DocumentElement;
-            if(root==null || root.Name!="ProfileOptions")
+            if(root==null || root.Name!="ProfileOptions" || root.NamespaceURI!="")
                 throw new InvalidOperationException("The profile options file has an unknown format. Nothing was changed.");
             foreach(XmlAttribute attr in root.Attributes)
                 if(attr.Prefix!="xmlns" && attr.Name!="xmlns")
@@ -2237,7 +1752,7 @@ namespace SoloStone
                     throw new InvalidOperationException("The profile options file contains an invalid "+child.Name+" setting. Nothing was changed.");
             }
             int version;
-            if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
+            if(!int.TryParse(root.SelectSingleNode("Version")?.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
                 throw new InvalidOperationException("The profile options file has an unsupported version. Nothing was changed.");
             if(root.SelectSingleNode("MetaId")?.InnerText!="violet-hold")
                 throw new InvalidOperationException("The profile options file is for a different SoloStone meta. Nothing was changed.");
@@ -2250,8 +1765,10 @@ namespace SoloStone
             bool ReadFlag(string name) {
                 var field=root.SelectSingleNode(name);
                 if(field==null) return false;
-                if(field.InnerText=="true") return true;
-                if(field.InnerText=="false") return false;
+                // The serializer accepts "true"/"false"/"1"/"0" with surrounding whitespace for bool fields.
+                string text=field.InnerText.Trim();
+                if(text=="true" || text=="1") return true;
+                if(text=="false" || text=="0") return false;
                 throw new InvalidOperationException("The profile options file has an invalid "+name+" setting. Nothing was changed.");
             }
             ReadFlag("AllCards"); bool allCosmetics=ReadFlag("AllCosmetics"); ReadFlag("InfiniteGold"); ReadFlag("InfiniteDust");
@@ -2349,7 +1866,7 @@ namespace SoloStone
                 throw new InvalidOperationException("That backup save catalog is damaged. Nothing was changed.");
             Leaf(versionNode);
             int version;
-            if(!int.TryParse(versionNode.InnerText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
+            if(!int.TryParse(versionNode.InnerText,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out version) || version!=1)
                 throw new InvalidOperationException("That backup save catalog has an unsupported version. Nothing was changed.");
             var ids=new HashSet<string>(StringComparer.Ordinal);
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
