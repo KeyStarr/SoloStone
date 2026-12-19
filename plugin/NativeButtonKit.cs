@@ -254,11 +254,6 @@ internal static class NativeButtonKit
         return new[] { local.x, local.y, local.z };
     }
 
-    // A hidden strip whose centre has no width of its own (the menu plank's hover glow: its ThreeSliceElement sizes it when
-    // it is shown) cannot follow a width change, and need not: nothing draws it. It does not hold a fit back.
-    private static bool Dormant(Strip strip, Vector3 right) => !strip.Shown
-        && (!SpanOf(strip.Center, right, out float c0, out float c1) || c1 - c0 <= 1e-4f);
-
     // Widen (or narrow, delta < 0) one strip by `delta` world units along `right`, keeping its centre: caps move out, centre stretches.
     // The centre slice must have a real width and keep one after the change: a zero-width centre would scale by Infinity.
     private static bool CanGrow(Strip strip, Vector3 right, float delta) =>
@@ -341,7 +336,7 @@ internal static class NativeButtonKit
         {
             float delta = marker.BaseBody * widthScale - (body > 0 ? body : marker.BaseBody * marker.WidthScale);
             if (Math.Abs(delta) <= 1e-4f) result.Widened = widthScale > 1.0001f;
-            else if (chrome.All.All(strip => CanGrow(strip, right, delta) || Dormant(strip, right)))
+            else if (chrome.All.All(strip => CanGrow(strip, right, delta)))
             {
                 foreach (Strip strip in chrome.All) Grow(strip, right, delta);
                 GrowColliders(button, right, delta);

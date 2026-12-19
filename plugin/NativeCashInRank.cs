@@ -504,18 +504,20 @@ internal static class NativeCashInRank
             }
             chestButton.gameObject.SetActive(true);
             string text = LocalUiText.Get(OptionsId, OptionsLabel);
+            // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
+            // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit places
+            // the plank at the popup's depth through its render pass, on desktop and Phone alike: fitted into a slot half as
+            // large again as OK. The kit measures a plank's width in the units of the scale it is fitted at, so the plank
+            // is brought to that size before its first fit, never after.
+            var room = new Rect(okAlone.center.x - okAlone.width * .75f, okAlone.center.y - okAlone.height * .75f, okAlone.width * 1.5f, okAlone.height * 1.5f);
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(room), text)) { DestroyChest(); return false; }
             // Fail closed: a clone that is not a 3-slice plate is not a button we can vouch for.
             if (!NativeButtonKit.FitOrThrow(chestButton, text).Sliced)
                 throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
             chestButton.SetEnabled(true);
             chestButton.ClearEventListeners();
             chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
-            // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
-            // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit places
-            // the plank at the popup's depth through its render pass, on desktop and Phone alike: fitted into a slot half as
-            // large again as OK, a size its letters can be measured at, then at that measured scale, centred on OK's spot.
-            var room = new Rect(okAlone.center.x - okAlone.width * .75f, okAlone.center.y - okAlone.height * .75f, okAlone.width * 1.5f, okAlone.height * 1.5f);
-            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(room), text)) { DestroyChest(); return false; }
+            // A size its letters can be measured at: OK's letter size, and the plate width the label needs there.
             float scale = RowScale(okLabel, chestButton, text);
             if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(okAlone), text, scale)) { DestroyChest(); return false; }
             Rect art = NativeButtonKit.PlankBounds(chestButton, camera, pass);
