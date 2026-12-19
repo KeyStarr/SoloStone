@@ -15,10 +15,10 @@ using UnityEngine;
 // next season. At Bronze 10 the plank is hidden; every path fails closed: nothing throws into Options.
 // Part 2 (#615): the same cash-in from the Ranked Rewards chest popup (RankedPlayDisplay's RankedRewardList) in the
 // Deck Picker: a NativeButtonKit plank cloned from the menu plank, mounted into the popup's render pass so it renders
-// on the same camera, fitted by the kit to a picker-sized slot in the first non-overlapping on-screen position beside
-// the popup as the player sees it. The ladder that cashes in follows
+// on the same camera, laid out in the popup's own button row — on OK's left, at OK's letter size, the pair centred on
+// the spot OK had to itself, OK renamed Close — as the player sees it. The ladder that cashes in follows
 // the client's best current rank this season (MedalInfoTranslator, like RankedRewardList.Initialize), not the profile
-// preference. Every hook is fail-closed: any fault destroys the plank.
+// preference. Every hook is fail-closed: any fault destroys the plank and puts OK back.
 internal static class NativeCashInRank
 {
     private static ManualLogSource log;
@@ -182,12 +182,18 @@ internal static class NativeCashInRank
 
     // ---- the Ranked Rewards chest popup (Deck Picker, SceneMgr.Mode.TOURNAMENT) ----------------------------------------------------------------------------------------
 
-    private static UIBButton chestButton;
-    private static RankedPlayDisplay chestDisplay;
-    private static Rect placedList;   // the popup frame the current plank was placed against
+    private const string CloseId = "cashin.close";
+    private const float ProbeScale = 3f;   // the plate width the plank label is measured at: wide enough to show it unshrunk
 
-    // Harmony callbacks (fail-closed): shown/updated place or refresh the plank; hide/destroy remove it. Any fault in
-    // Place destroys the plank and shows nothing — a broken cash-in button must never break the popup itself.
+    private static UIBButton chestButton;            // the cash-in plank, on OK's left while the popup is shown and this save can cash in
+    private static RankedPlayDisplay chestDisplay;
+    private static Clickable okButton;                // the popup's own OK: renamed Close, moved right while the plank is shown
+    private static Vector3 okHome, okPlaced;         // OK's local position as the client left it, and as the row moved it
+    private static Rect placedOk;                    // OK's hit rect in screen pixels as the row left it
+    private static int watch;                        // the watcher of the latest show; an older one retires
+
+    // Harmony callbacks (fail-closed): shown/updated lay the row out; hide/destroy remove it. Any fault in Place removes the
+    // plank and puts OK back, and shows nothing — a broken cash-in button must never break the popup itself.
     private static void AfterShowRewardList(RankedPlayDisplay __instance, ref IEnumerator __result)
     { if (__result != null) __result = WrapShowRewardList(__instance, __result); }
     private static IEnumerator WrapShowRewardList(RankedPlayDisplay display, IEnumerator original)
@@ -198,13 +204,13 @@ internal static class NativeCashInRank
         try { UpdateRewardList?.Invoke(display, null); }
         catch (Exception error) { log?.LogWarning("CASH_IN chest list refresh failed: " + error.Message); }
         // Let the client's own show coroutine run to completion first (ShowPopup, Show, "SHOW", the settle), then watch
-        // and place; reopening reuses the cached widget through the same coroutine, so this covers every open.
+        // and lay the row out; reopening reuses the cached widget through the same coroutine, so this covers every open.
         while (original.MoveNext()) yield return original.Current;
-        if (IsShowingRewardsList(display)) { chestDisplay = display; display.StartCoroutine(WatchRewardList(display)); }
+        if (IsShowingRewardsList(display)) { chestDisplay = display; display.StartCoroutine(WatchRewardList(display, ++watch)); }
     }
-    private static void AfterRewardListUpdated(RankedPlayDisplay __instance) { if (IsShowingRewardsList(__instance)) { chestDisplay = __instance; Place(__instance); } }
-    // Prefix so a stale plank can never be seen for one frame next to the dismissing popup.
-    private static void BeforeRewardListHidden(RankedPlayDisplay __instance) { if (chestButton != null) chestButton.gameObject.SetActive(false); }
+    private static void AfterRewardListUpdated(RankedPlayDisplay __instance) { if (IsShowingRewardsList(__instance)) Place(__instance); }
+    // Prefix, so neither a stale plank nor a moved OK is seen for one frame next to the dismissing popup.
+    private static void BeforeRewardListHidden(RankedPlayDisplay __instance) { RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }
     private static void AfterRewardListHidden(RankedPlayDisplay __instance) => DestroyChest();
     private static void BeforeRewardListDestroyed(RankedPlayDisplay __instance) => DestroyChest();
 
@@ -213,31 +219,50 @@ internal static class NativeCashInRank
 
     private static void DestroyChest()
     {
+        RestoreOk();
         if (chestButton != null) try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
-        chestButton = null; chestDisplay = null; placedList = Rect.zero;
+        chestButton = null; chestDisplay = null;
+    }
+
+    // Put OK back where the client had it (the label keeps reading Close).
+    private static void RestoreOk()
+    {
+        if (okButton == null) return;
+        try { okButton.transform.localPosition = okHome; } catch { }
+        okButton = null; placedOk = Rect.zero;
     }
 
     // The client's popup intro keeps moving the popup after its show coroutine has run (live at 2560x1440: the frame's
-    // bottom edge dropped from y 353 to 139 and its title rose from 1238 to 1295), so a plank placed at once landed
-    // inside the popup. While the popup is shown its frame is measured ten times a second: the plank is first placed once
-    // the frame has held still for two samples (1.5 s at the latest), placed again whenever the frame moves, and a
-    // placement that finds no slot is retried a second later. The scrolling rows are no part of the frame, so scrolling
-    // changes nothing.
-    private static IEnumerator WatchRewardList(RankedPlayDisplay display)
+    // bottom edge dropped from y 353 to 139 and its title rose from 1238 to 1295), so a row laid out at once was laid out
+    // against a half-arrived popup. While the popup is shown OK is sampled ten times a second: the row is laid out once
+    // OK has held still for two samples (1.5 s at the latest), laid out again whenever OK moves after that, and a layout
+    // that is refused is tried again a second later, three times; then the plank stays away for this show.
+    private static IEnumerator WatchRewardList(RankedPlayDisplay display, int generation)
     {
+        var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
         Rect seen = Rect.zero;
-        int still = 0;
+        Vector3 seenLocal = Vector3.zero;
+        int still = 0, refusals = 0;
         float waited = 0f, retry = 0f;
-        while (IsShowingRewardsList(display))
+        while (generation == watch && IsShowingRewardsList(display) && widget != null)
         {
             yield return new WaitForSecondsRealtime(0.1f);
             waited += 0.1f;
-            Rect now = MeasuredRect(display);
-            still = SameFrame(now, seen) ? still + 1 : 0;
-            seen = now;
-            bool due = chestButton == null ? still >= 2 || waited >= 1.5f : !SameFrame(now, placedList);
+            Clickable ok = OkButton(widget.gameObject, out Component label);
+            if (ok == null) { if (okButton != null || chestButton != null) DestroyChest(); continue; }
+            RenameOk(label);
+            Rect now = OkRect(ok);
+            Vector3 local = ok.transform.localPosition;
+            bool same = SameFrame(now, seen) && Near(local, seenLocal);
+            still = same ? still + 1 : 0;
+            seen = now; seenLocal = local;
+            bool moved = okButton == ok && (!SameFrame(now, placedOk) || !Near(local, okPlaced));
+            bool due = chestButton == null ? still >= 2 || waited >= 1.5f : moved && still >= 2;
             if (!due || waited < retry) continue;
-            if (!Place(display)) retry = waited + 1f;
+            if (Place(display)) { refusals = 0; continue; }
+            if (chestButton != null) continue;   // OK is not drawn yet: look again next tick
+            if (++refusals >= 3) yield break;
+            retry = waited + 1f;
         }
     }
 
@@ -253,92 +278,164 @@ internal static class NativeCashInRank
         return FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0) ?? ActiveFormat(profile);
     }
 
-    // Bounds of the Ranked Rewards popup as the player sees it: every drawn part of the popup widget except our own cloned
-    // plank, particle effects and the scrolling reward rows, plus each scroll viewport, which is where those rows show. The
-    // rows are the client's UIBScrollable scroll object, and they run on far past the frame (live at 2560x1440:
-    // y -3739..1688 under a popup from 147 to 1293), so measuring them left no free slot anywhere. Measuring only what is
-    // drawn keeps repeated UpdateRankedRewardList calls from ever measuring our button into the popup rect and drifting it.
-    private static Rect PopupVisibleRect(GameObject popup, Transform exclude, Camera camera, CameraOverridePass pass)
+    // The popup's own OK: the one clickable in the widget whose label reads OK (or the Close RenameOk gives it). The widget
+    // framework builds each clickable's PegUIElement at runtime as DontSave, so neither FindObjectsOfType nor the test
+    // control's `ui` and `buttons` snapshots list it: it is walked from the widget. Null while the popup shows no such
+    // label yet, or more than one.
+    private static Clickable OkButton(GameObject popup, out Component label)
+    {
+        Clickable found = null;
+        label = null;
+        if (ProfileFormKit.TextType == null) return null;
+        string close = CloseLabel(), okWord = NativeStrings.Get("GLOBAL_BUTTON_OK", "OK");
+        foreach (Clickable clickable in popup.GetComponentsInChildren<Clickable>(false))
+            foreach (Component text in clickable.GetComponentsInChildren(ProfileFormKit.TextType, false))
+            {
+                string value = ProfileFormKit.TextOf(text)?.Trim();
+                if (value == null || !(string.Equals(value, close, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(value, okWord, StringComparison.OrdinalIgnoreCase))) continue;
+                if (found != null && found != clickable) return null;
+                found = clickable; label = text;
+            }
+        return found;
+    }
+
+    // OK only closes the list, so it reads Close from here on (the client's own localized word when it has one).
+    private static string CloseLabel() => LocalUiText.Get(CloseId, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"));
+    private static void RenameOk(Component label)
+    {
+        string close = CloseLabel();
+        if (string.Equals(ProfileFormKit.TextOf(label), close, StringComparison.Ordinal)) return;
+        AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup")?.SetValue(label, false, null);
+        ProfileFormKit.SetText(label, close);
+        ProfileFormKit.UpdateNow(label);
+    }
+
+    // OK's hit rect in screen pixels (what a click lands on, and steady under the pointer, unlike a hover highlight), or
+    // its drawn plate while it has no collider. Zero while nothing is drawn.
+    private static Rect OkRect(Clickable ok)
+    {
+        Camera camera = NativeUiTree.CameraOf(ok.gameObject);
+        if (camera == null) return Rect.zero;
+        var pass = NativeUiTree.PhoneRenderPassOf(ok.gameObject);
+        Rect hit = HitRect(ok.transform, camera, pass);
+        return hit.width > 0 && hit.height > 0 ? hit : ArtRect(ok.transform, camera, pass);
+    }
+
+    // The plate a button shows: every renderer under it but the letters and effects.
+    private static Rect ArtRect(Transform root, Camera camera, CameraOverridePass pass)
     {
         Rect rect = Rect.zero;
         bool any = false;
-        void Add(Rect one) { rect = any ? Union(rect, one) : one; any = true; }
-        Transform[] scrolling = popup.GetComponentsInChildren<UIBScrollable>(false).Select(scroll => scroll.ScrollObject).Where(root => root != null)
-            .Select(root => root.transform).ToArray();
-        foreach (UIBScrollable scroll in popup.GetComponentsInChildren<UIBScrollable>(false))
-            if (scroll.m_ScrollBounds != null) Add(DeckLayout.Project(scroll.m_ScrollBounds.bounds, camera, pass: pass));
-        foreach (Renderer renderer in popup.GetComponentsInChildren<Renderer>(false))
+        foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(false))
         {
-            if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
-            if (exclude != null && renderer.transform.IsChildOf(exclude)) continue;
-            if (scrolling.Any(root => renderer.transform.IsChildOf(root))) continue;
-            Add(DeckLayout.Project(renderer.bounds, camera, pass: pass));
+            if (!renderer.enabled || DeckLayout.IsEffect(renderer) || ProfileFormKit.InText(renderer.transform)) continue;
+            Rect one = DeckLayout.Project(renderer.bounds, camera, pass: pass);
+            if (one.width <= 0 && one.height <= 0) continue;
+            rect = any ? Union(rect, one) : one;
+            any = true;
         }
         return rect;
     }
+
+    private static Rect HitRect(Transform root, Camera camera, CameraOverridePass pass)
+    {
+        Rect rect = Rect.zero;
+        bool any = false;
+        foreach (Collider collider in root.GetComponentsInChildren<Collider>(false))
+        {
+            if (!collider.enabled) continue;
+            Rect one = DeckLayout.ColliderRect(collider, camera, pass);
+            if (one.width <= 0 && one.height <= 0) continue;
+            rect = any ? Union(rect, one) : one;
+            any = true;
+        }
+        return rect;
+    }
+
     private static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
         Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
-    // The popup's visible frame in screen pixels, or Rect.zero while anything it needs is not ready.
-    private static Rect MeasuredRect(RankedPlayDisplay display)
+    // The letters a label draws, and the box UberText lays them out in, in screen pixels (zero while nothing is drawn).
+    private static Rect Drawn(Component text, Camera camera, CameraOverridePass pass)
     {
-        var widget = display != null ? RewardListWidgetField?.GetValue(display) as WidgetInstance : null;
-        if (!UiOpen || widget == null || !widget.gameObject.activeInHierarchy) return Rect.zero;
-        Camera camera = NativeUiTree.CameraOf(widget.gameObject);
-        return camera == null ? Rect.zero
-            : PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, NativeUiTree.PhoneRenderPassOf(widget.gameObject));
+        Bounds? drawn = ProfileFormKit.RenderedBounds(text, true);
+        return drawn.HasValue ? DeckLayout.Project(drawn.Value, camera, pass: pass) : Rect.zero;
     }
+    private static Rect LayoutBox(Component text, Camera camera, CameraOverridePass pass)
+    {
+        Bounds? box = ProfileFormKit.RectBounds(text);
+        return box.HasValue ? DeckLayout.Project(box.Value, camera, pass: pass) : Rect.zero;
+    }
+
+    private static bool Near(Vector3 a, Vector3 b) => (a - b).sqrMagnitude < 1e-8f;
+    private static DeckRect Slot(Rect rect) => new DeckRect(rect.x, rect.y, rect.width, rect.height);
+
+    // The row: the cash-in plank on OK's left, a fifth of OK's height between the plates, the pair centred on the spot OK
+    // has to itself. Pure, so it is unit-tested in native-bindings-logic.
+    internal static void ChestRow(Rect ok, Vector2 plank, out Rect cash, out Rect okMoved)
+    {
+        float gap = ok.height / 5f, left = ok.center.x - (plank.x + gap + ok.width) / 2f, y = ok.center.y;
+        cash = Rect.MinMaxRect(left, y - plank.y / 2f, left + plank.x, y + plank.y / 2f);
+        okMoved = Rect.MinMaxRect(left + plank.x + gap, y - ok.height / 2f, left + plank.x + gap + ok.width, y + ok.height / 2f);
+    }
+
+    // Whether the row may be shown: both plates inside the popup's frame with a fifth of OK's height to spare, and neither
+    // over another control of the popup. Pure, so it is unit-tested in native-bindings-logic.
+    internal static bool ChestRowFits(Rect cash, Rect ok, Rect frame, Rect[] others)
+    {
+        float pad = ok.height / 5f;
+        if (frame.width <= 0 || cash.xMin < frame.xMin + pad || ok.xMax > frame.xMax - pad) return false;
+        foreach (Rect other in others) if (Overlaps(cash, other) || Overlaps(ok, other)) return false;
+        return true;
+    }
+
+    // The width scale at which the kit's label box (linear: `box` wide at the native width, `probeBox` at `probe`) holds a
+    // label `glyphs` wide with 3% to spare; never below the native width nor above the probe. Pure, so it is unit-tested
+    // in native-bindings-logic.
+    internal static float ChestWidthScale(float box, float probeBox, float glyphs, float probe) =>
+        Mathf.Clamp(1f + (glyphs * 1.03f - box) / Mathf.Max(1e-3f, (probeBox - box) / (probe - 1f)), 1f, probe);
 
     // Whether two measured frames are the same to within half a pixel. Pure, so it is unit-tested in native-bindings-logic.
     internal static bool SameFrame(Rect a, Rect b) => Math.Abs(a.x - b.x) < 0.5f && Math.Abs(a.y - b.y) < 0.5f
         && Math.Abs(a.width - b.width) < 0.5f && Math.Abs(a.height - b.height) < 0.5f;
 
-    // The plank's slot in screen pixels: the picker's own planks (Back, My Collection) are 239 wide at 720p and grow with
-    // the screen, so the chest plank is that plate on every screen; a screen narrower than 4:3 scales it down by width
-    // instead. Pure, so it is unit-tested in native-bindings-logic.
-    internal static Vector2 ChestPlankSlot(Vector2 screen)
-    {
-        float scale = screen.y / 720f;
-        if (screen.x / 1280f < scale) scale = screen.x / 1280f;
-        return new Vector2(239f * scale, 50f * scale);
-    }
-
-    // A non-overlapping on-screen slot for the plank next to the popup's list rect: centred below, then above, then
-    // right, then left, the cross axis clamped inside the safe area. Returns false when nothing fits — the plank is
-    // suppressed rather than ever drawn over the list. Pure, so the layout is unit-tested in native-bindings-logic.
-    internal static bool TryPlaceChestPlank(Rect list, Vector2 size, Vector2 screen, out Vector2 center, float gap = 12f, float safe = 24f)
-    {
-        center = default;
-        if (size.x <= 0 || size.y <= 0 || size.x > screen.x - 2 * safe || size.y > screen.y - 2 * safe) return false;
-        float halfWidth = size.x / 2, halfHeight = size.y / 2;
-        Vector2[] candidates = {
-            new(list.center.x, list.yMin - gap - halfHeight),
-            new(list.center.x, list.yMax + gap + halfHeight),
-            new(list.xMax + gap + halfWidth, list.center.y),
-            new(list.xMin - gap - halfWidth, list.center.y),
-        };
-        const float eps = 0.01f;
-        foreach (Vector2 candidate in candidates)
-        {
-            float x = Mathf.Clamp(candidate.x, safe + halfWidth, screen.x - safe - halfWidth);
-            float y = Mathf.Clamp(candidate.y, safe + halfHeight, screen.y - safe - halfHeight);
-            Rect rect = Rect.MinMaxRect(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight);
-            if (rect.xMin >= safe - eps && rect.xMax <= screen.x - safe + eps
-                && rect.yMin >= safe - eps && rect.yMax <= screen.y - safe + eps
-                && !Overlaps(rect, list))
-            {
-                center = new Vector2(x, y);
-                return true;
-            }
-        }
-        return false;
-    }
-
     internal static bool Overlaps(Rect a, Rect b) =>
         !(a.xMax <= b.xMin || a.xMin >= b.xMax || a.yMax <= b.yMin || a.yMin >= b.yMax);
 
-    // Build and place (or re-place) the plank; true while it is shown. Fails closed: any exception destroys the clone and
-    // shows nothing. A plank already placed against the same frame is left alone.
+    // The plank's place in OK's row needs two numbers, both measured on the clone where the kit last fitted it (a
+    // template-sized clone under the popup is 2 px wide, far too small to measure): the uniform scale at which its letters
+    // are OK's size — the same word drawn on both labels, so the drawn heights compare directly — and the plate width that
+    // shows the label unshrunk at the plank's own size. Leaves the plank showing `text` at that width and returns the
+    // scale as a multiple of the plank's base scale. Throws when the plank is not a 3-slice plate or its label cannot be
+    // shown at full size.
+    private static float RowScale(Component okLabel, UIBButton plank, string text)
+    {
+        Component label = NativeButtonKit.LabelOf(plank);
+        Camera view = NativeUiTree.CameraOf(plank.gameObject);
+        float fitted = NativeButtonKit.PhonePlankScale(plank);
+        if (label == null || view == null || fitted <= 0) throw new InvalidOperationException(ChestObject + " is not placed to be measured");
+        var pass = NativeUiTree.PhoneRenderPassOf(plank.gameObject);
+        if (!NativeButtonKit.FitOrThrow(plank, ProfileFormKit.TextOf(okLabel)).Sliced)
+            throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
+        float okHeight = Drawn(okLabel, view, pass).height, ownHeight = Drawn(label, view, pass).height;
+        if (okHeight <= 0 || ownHeight <= 0) throw new InvalidOperationException(ChestObject + " letters are not drawn");
+        if (!NativeButtonKit.FitOrThrow(plank, text).Sliced) throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
+        float box = LayoutBox(label, view, pass).width;
+        var probe = NativeButtonKit.Fit(plank, ProbeScale);
+        if (!probe.Sliced || probe.Detail.Length != 0 || !probe.Widened) throw new InvalidOperationException(ChestObject + " plate will not widen");
+        float probeBox = LayoutBox(label, view, pass).width, glyphs = Drawn(label, view, pass).width;
+        if (box <= 0 || probeBox <= box || glyphs <= 0) throw new InvalidOperationException(ChestObject + " label is not measurable");
+        var fit = NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, ProbeScale));
+        if (!fit.Sliced || fit.Detail.Length != 0) throw new InvalidOperationException(ChestObject + " plate will not widen");
+        // UberText shrinks letters to their box: a label that still draws narrower than it is has not got its size.
+        if (Drawn(label, view, pass).width < glyphs * .985f) throw new InvalidOperationException(ChestObject + " label does not fit at full size");
+        return fitted * okHeight / ownHeight;
+    }
+
+    // Lay the row out (again): the plank on OK's left at OK's letter size, the pair centred on the spot OK has to itself, OK
+    // moved into its place on the right; true while the plank is shown. Fails closed: a refusal or any fault removes the
+    // plank and puts OK back. False with the plank in place means OK is not drawn yet, and the watcher measures again.
     private static bool Place(RankedPlayDisplay display)
     {
         UIBButton clone = null;
@@ -358,9 +455,20 @@ internal static class NativeCashInRank
             Camera camera = parent == null ? null : NativeUiTree.CameraOf(popup.gameObject);
             if (parent == null || camera == null) { DestroyChest(); return false; }
             var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
-            Rect list = MeasuredRect(display);
-            if (list.width <= 0 || list.height <= 0) { DestroyChest(); return false; }   // bounds not ready yet: the watcher measures again
-            if (chestButton != null && chestButton.gameObject.activeSelf && SameFrame(list, placedList)) return true;
+            Clickable ok = OkButton(popup.gameObject, out Component okLabel);
+            if (ok == null) { DestroyChest(); return false; }
+            RenameOk(okLabel);
+            // OK's own place is wherever the client last left it. A position of its own after the row moved it means the
+            // client laid it out again, and that is its place now.
+            Vector3 local = ok.transform.localPosition;
+            if (okButton != ok || !Near(local, okPlaced)) okHome = local;
+            okButton = ok;
+            Rect okNow = ArtRect(ok.transform, camera, pass);
+            if (okNow.width <= 0 || okNow.height <= 0) return false;   // not drawn yet: the watcher measures again
+            // The spot OK has to itself, whichever way the popup has moved since the row was laid out.
+            Vector3 here = NativeUiTree.ProjectPoint(ok.transform.position, camera, pass);
+            Vector3 home = NativeUiTree.ProjectPoint(ok.transform.parent.TransformPoint(okHome), camera, pass);
+            var okAlone = new Rect(okNow.x + home.x - here.x, okNow.y + home.y - here.y, okNow.width, okNow.height);
             if (chestButton != null && chestButton.transform.parent != parent)
             {
                 try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
@@ -378,30 +486,40 @@ internal static class NativeCashInRank
                 chestButton = clone;
             }
             chestButton.gameObject.SetActive(true);
+            string text = LocalUiText.Get(OptionsId, OptionsLabel);
             // Fail closed: a clone that is not a 3-slice plate is not a button we can vouch for.
-            if (!NativeButtonKit.FitOrThrow(chestButton, LocalUiText.Get(OptionsId, OptionsLabel)).Sliced)
+            if (!NativeButtonKit.FitOrThrow(chestButton, text).Sliced)
                 throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
             chestButton.SetEnabled(true);
             chestButton.ClearEventListeners();
             chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
-            Vector2 screen = new Vector2(Screen.width, Screen.height), slot = ChestPlankSlot(screen);
-            // A non-overlapping slot beside the popup, or nothing at all: never draw the plank over it.
-            if (!TryPlaceChestPlank(list, slot, screen, out Vector2 target)) { DestroyChest(); return false; }
             // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
-            // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit fits
-            // the plank to the slot by uniform scaling at the popup's depth, through the popup's render pass, on desktop
-            // and Phone alike; a plank it cannot fit inside the slot is not shown.
-            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup,
-                new DeckRect(target.x - slot.x / 2, target.y - slot.y / 2, slot.x, slot.y), LocalUiText.Get(OptionsId, OptionsLabel)))
-            { DestroyChest(); return false; }
-            placedList = list;
+            // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit places
+            // the plank at the popup's depth through its render pass, on desktop and Phone alike: fitted into a slot half as
+            // large again as OK, a size its letters can be measured at, then at that measured scale, centred on OK's spot.
+            var room = new Rect(okAlone.center.x - okAlone.width * .75f, okAlone.center.y - okAlone.height * .75f, okAlone.width * 1.5f, okAlone.height * 1.5f);
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(room), text)) { DestroyChest(); return false; }
+            float scale = RowScale(okLabel, chestButton, text);
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(okAlone), text, scale)) { DestroyChest(); return false; }
+            Rect art = NativeButtonKit.PlankBounds(chestButton, camera, pass);
+            ChestRow(okAlone, new Vector2(art.width, art.height), out Rect cash, out Rect okMoved);
+            Rect frame = PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass);
+            Rect[] others = popup.GetComponentsInChildren<Clickable>(false).Where(other => other != ok)
+                .Select(other => HitRect(other.transform, camera, pass)).Where(other => other.width > 0 && other.height > 0).ToArray();
+            // Both plates inside the popup and over no other control, or nothing at all.
+            if (!ChestRowFits(cash, okMoved, frame, others)) { DestroyChest(); return false; }
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(cash), text, scale)) { DestroyChest(); return false; }
+            NativeUiTree.MoveOnScreen(ok.transform, camera, pass, okNow.center, okMoved.center);
+            okPlaced = ok.transform.localPosition;
+            placedOk = OkRect(ok);
             return true;
         }
         catch (Exception error)
         {
             if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
             if (chestButton != null) try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
-            chestButton = null; placedList = Rect.zero;
+            RestoreOk();
+            chestButton = null;
             log?.LogWarning("CASH_IN chest button unavailable: " + error.Message);
             return false;
         }
@@ -447,10 +565,35 @@ internal static class NativeCashInRank
         Confirm(format);
     }
 
+    // The popup as the player sees it: every drawn part of the popup widget except our own cloned plank, particle effects
+    // and the scrolling reward rows, plus each scroll viewport, which is where those rows show. The rows are the client's
+    // UIBScrollable scroll object and run on far past the frame, so measuring them would report a popup that covers the
+    // screen.
+    private static Rect PopupVisibleRect(GameObject popup, Transform exclude, Camera camera, CameraOverridePass pass)
+    {
+        Rect rect = Rect.zero;
+        bool any = false;
+        void Add(Rect one) { rect = any ? Union(rect, one) : one; any = true; }
+        Transform[] scrolling = popup.GetComponentsInChildren<UIBScrollable>(false).Select(scroll => scroll.ScrollObject).Where(root => root != null)
+            .Select(root => root.transform).ToArray();
+        foreach (UIBScrollable scroll in popup.GetComponentsInChildren<UIBScrollable>(false))
+            if (scroll.m_ScrollBounds != null) Add(DeckLayout.Project(scroll.m_ScrollBounds.bounds, camera, pass: pass));
+        foreach (Renderer renderer in popup.GetComponentsInChildren<Renderer>(false))
+        {
+            if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
+            if (exclude != null && renderer.transform.IsChildOf(exclude)) continue;
+            if (scrolling.Any(root => renderer.transform.IsChildOf(root))) continue;
+            Add(DeckLayout.Project(renderer.bounds, camera, pass: pass));
+        }
+        return rect;
+    }
+
 #if !SOLOSTONE_RELEASE
-    // Test control (state.cashInChest): the chest plank's visibility, the format it would cash in, its rect and the
-    // popup's rect, so hslive can prove it sits below the list and does not overlap it.
-    internal static JsonNode ChestState()
+    // Test control (state.cashInChest): whether the plank is shown, the format it would cash in, and the row as laid out —
+    // the popup's frame, OK's plate, hit rect and spot (where it sits when the row has not moved it), the plank's plate
+    // and letters, the gap between the plates, how far the pair's centre is off OK's spot, and how the plank's letters
+    // compare with OK's — so hslive can prove the row from the numbers. `dump` adds every clickable of the popup.
+    internal static JsonNode ChestState(bool dump = false)
     {
         var node = new JsonNode { { "id", ChestId }, { "visible", ChestButton != null } };
         try
@@ -460,19 +603,69 @@ internal static class NativeCashInRank
             RankedPlayDisplay display = chestDisplay;
             if (display == null) return node;
             node["format"] = ChestFormat(display);
-            var widget = RewardListWidgetField?.GetValue(display) as Component;
-            if (widget == null || ChestButton == null) return node;
-            var pass = NativeUiTree.PhoneRenderPassOf(widget.gameObject);
+            var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
+            if (widget == null || !widget.gameObject.activeInHierarchy) return node;
             Camera camera = NativeUiTree.CameraOf(widget.gameObject);
             if (camera == null) return node;
-            Rect list = PopupVisibleRect(widget.gameObject, ChestButton.transform, camera, pass);
-            Rect mine = NativeButtonKit.PlankBounds(ChestButton, camera, pass);
-            node["list"] = TestControlProtocol.List(new object[] { list.x, list.y, list.width, list.height });
-            node["rect"] = TestControlProtocol.List(new object[] { mine.x, mine.y, mine.width, mine.height });
-            node["overlapsList"] = list.height > 0 && mine.height > 0 && Overlaps(mine, list);
+            var pass = NativeUiTree.PhoneRenderPassOf(widget.gameObject);
+            Clickable ok = OkButton(widget.gameObject, out Component label);
+            Rect frame = PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
+            node["frame"] = Rect4(frame);
+            if (ok == null || label == null) return node;
+            Rect okArt = ArtRect(ok.transform, camera, pass), okHit = HitRect(ok.transform, camera, pass), okText = Drawn(label, camera, pass);
+            node["okLabel"] = ProfileFormKit.TextOf(label);
+            node["ok"] = Rect4(okArt); node["okHit"] = Rect4(okHit); node["okText"] = Rect4(okText);
+            // OK's spot: where its plate sits when the row has not moved it.
+            Vector3 here = NativeUiTree.ProjectPoint(ok.transform.position, camera, pass);
+            Vector3 home = NativeUiTree.ProjectPoint(ok.transform.parent.TransformPoint(okButton == ok ? okHome : ok.transform.localPosition), camera, pass);
+            float spotX = okArt.center.x + home.x - here.x;
+            node["okSpotX"] = spotX;
+            node["okMoved"] = okButton == ok && !Near(ok.transform.localPosition, okHome);
+            if (ChestButton != null)
+            {
+                Rect mine = NativeButtonKit.PlankBounds(ChestButton, camera, pass);
+                Component own = NativeButtonKit.LabelOf(ChestButton);
+                Rect letters = own != null ? Drawn(own, camera, pass) : Rect.zero;
+                node["rect"] = Rect4(mine); node["text"] = Rect4(letters);
+                node["gap"] = okArt.xMin - mine.xMax;
+                node["centreOffset"] = (okArt.xMax + mine.xMin) / 2f - spotX;   // 0: the pair is centred on OK's spot
+                node["letterRatio"] = okText.height > 0 && letters.height > 0 ? letters.height / okText.height : 0;   // 1: OK's letter size
+                node["insideFrame"] = frame.width > 0 && mine.xMin >= frame.xMin && okArt.xMax <= frame.xMax;
+                node["overlapsOk"] = Overlaps(mine, okArt);
+            }
+            if (dump) node["clickables"] = PopupClickables(widget.gameObject, camera, pass);
         }
         catch (Exception error) { node["error"] = error.Message; }
         return node;
+    }
+
+    private static JsonList Rect4(Rect rect) => TestControlProtocol.List(new object[] { rect.x, rect.y, rect.width, rect.height });
+
+    // Every clickable of the popup with its plate, hit rect and labels (text, font size, character size, string lookup),
+    // for the first live look at the row.
+    private static JsonList PopupClickables(GameObject popup, Camera camera, CameraOverridePass pass)
+    {
+        var list = new JsonList();
+        foreach (Clickable clickable in popup.GetComponentsInChildren<Clickable>(false))
+        {
+            var one = new JsonNode { { "name", clickable.name }, { "path", NativeButtonKit.PathOf(popup.transform, clickable.transform) },
+                { "active", clickable.gameObject.activeInHierarchy }, { "scale", clickable.transform.lossyScale.ToString() },
+                { "local", clickable.transform.localPosition.ToString() }, { "hit", Rect4(HitRect(clickable.transform, camera, pass)) },
+                { "art", Rect4(ArtRect(clickable.transform, camera, pass)) } };
+            var labels = new JsonList();
+            foreach (Component text in clickable.GetComponentsInChildren(ProfileFormKit.TextType, true))
+            {
+                var font = new JsonNode();
+                foreach (string field in new[] { "m_FontSize", "m_CharacterSize", "m_GameStringLookup", "m_Width", "m_Height" })
+                    font[field] = AccessTools.Field(ProfileFormKit.TextType, field)?.GetValue(text)?.ToString() ?? "?";
+                labels.Add(new JsonNode { { "name", text.name }, { "text", ProfileFormKit.TextOf(text) }, { "active", text.gameObject.activeInHierarchy },
+                    { "lossy", text.transform.lossyScale.ToString() }, { "font", AccessTools.Field(ProfileFormKit.TextType, "m_Font")?.GetValue(text)?.ToString() },
+                    { "rect", Rect4(Drawn(text, camera, pass)) }, { "box", Rect4(LayoutBox(text, camera, pass)) }, { "fields", font } });
+            }
+            one["labels"] = labels;
+            list.Add(one);
+        }
+        return list;
     }
 #endif
 }

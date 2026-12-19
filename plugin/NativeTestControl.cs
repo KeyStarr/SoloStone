@@ -514,7 +514,16 @@ internal sealed partial class NativeTestControl
                     case "save-catalog": AssertMainThread(); connection.Reply(Reply(request, "settled", NativeProfileSelector.CatalogState())); return;
                     case "ladder-season-status": AssertMainThread(); connection.Reply(Reply(request, "settled", LadderSeasonStatus())); return;
                     case "npc-queue": AssertMainThread(); connection.Reply(Reply(request, "settled", NpcQueue(request.Has("mode") ? request.Text("mode") : "ranked", request.Integer("count")))); return;
-                    case "buttons": AssertMainThread(); connection.Reply(Reply(request, "settled", NativeButtonKit.State(request.Has("dump") && request.Integer("dump") == 1))); return;
+                    case "buttons":
+                    {
+                        AssertMainThread();
+                        bool dump = request.Has("dump") && request.Integer("dump") == 1;
+                        var audit = NativeButtonKit.State(dump);
+                        // The chest popup's row rides along (its OK is a widget Clickable, which the audit cannot list).
+                        audit["chestPopup"] = NativeCashInRank.ChestState(dump);
+                        connection.Reply(Reply(request, "settled", audit));
+                        return;
+                    }
                     case "achievements-state":
                         AssertMainThread(); connection.Reply(Reply(request, "settled", NativeAchievements.State())); return;
                     case "pet-database": connection.Reply(Reply(request, "settled", PetDatabaseExport.Export())); return;
