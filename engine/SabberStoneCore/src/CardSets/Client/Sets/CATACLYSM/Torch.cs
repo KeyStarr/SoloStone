@@ -20,7 +20,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (!(t is Minion minion)) return;
-                int health = minion.Health;
+                // A repeated hit starts at zero remaining Health, without the prior hit’s excess.
+                int health = System.Math.Max(0, minion.Health);
                 int damage = Generic.DamageCharFunc((IPlayable)s, minion, s[GameTag.TAG_SCRIPT_DATA_NUM_1], true);
                 int excess = damage - health;
                 if (excess > 0)

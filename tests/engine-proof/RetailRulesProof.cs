@@ -35,7 +35,32 @@ internal static class RetailRulesProof
             Core2026Proof.Check(p.BoardZone.Contains(juggler), "juggler survives the sequence");
         }
         Console.WriteLine("PASS retail-rules: Colossal appendage-before-body Knife Juggler order");
+        RepeatedKillRewards();
         CorpseRepeatHit();
+    }
+
+    private static void RepeatedKillRewards()
+    {
+        var g = HeraldProof.New(CardClass.PRIEST, 7);
+        var p = g.Player1;
+        Play(g, p, "EDR_464");
+        var victim = Summon(p.Opponent, "CS2_120");
+        p.Hero.Damage = 12;
+        var bolt = Play(g, p, "END_025", victim);
+        Core2026Proof.Check(victim.Damage == 6 && p.Hero.Damage == 6, "both Eternal Firebolt hits heal");
+        var wounded = Summon(p.Opponent, "CS2_182");
+        wounded.Damage = wounded.Health - 1;
+        Play(g, p, "CATA_585", wounded);
+        var excess = p.HandZone.Where(c => c.Card.Id == "CATA_585").Select(c => c[GameTag.TAG_SCRIPT_DATA_NUM_1]).ToArray();
+        foreach (var next in new[] { g, g.CloneExact(history: true), SabberStoneCore.Model.Game.LoadSnapshot(g.SaveSnapshot()) })
+        {
+            End(next);
+            var returns = next.Player1.HandZone.Where(c => c.Card.Id == "END_025").ToArray();
+            Core2026Proof.Check(returns.Length == 2 && returns.Any(c => c.Id == bolt.Id) && returns[0].Id != returns[1].Id,
+                $"both Eternal Firebolt casts return separate cards, got {returns.Length}");
+        }
+        Core2026Proof.Check(excess.SequenceEqual(new[] { 7, 8 }),
+            "each Torch hit counts only its own excess, got " + string.Join(",", excess));
     }
 
     // Retail (Tyrande + Eternal Firebolt clip): the granted repeat still resolves on the victim the first
