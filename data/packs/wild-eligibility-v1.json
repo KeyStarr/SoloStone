@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 9,
+  "currentPoolVersion": 10,
   "boosterId": 714,
   "waves": [
     {
@@ -2137,6 +2137,42 @@
         "YOD_041",
         "YOD_042",
         "YOD_043"
+      ]
+    },
+    {
+      "poolVersion": 10,
+      "label": "wave-10-tgt-completion",
+      "cards": [
+        "AT_001",
+        "AT_006",
+        "AT_007",
+        "AT_011",
+        "AT_012",
+        "AT_013",
+        "AT_015",
+        "AT_018",
+        "AT_021",
+        "AT_024",
+        "AT_028",
+        "AT_033",
+        "AT_034",
+        "AT_036",
+        "AT_039",
+        "AT_041",
+        "AT_048",
+        "AT_049",
+        "AT_051",
+        "AT_053",
+        "AT_059",
+        "AT_061",
+        "AT_063",
+        "AT_063t",
+        "AT_075",
+        "AT_089",
+        "AT_100",
+        "AT_105",
+        "AT_128",
+        "AT_130"
       ]
     }
   ]

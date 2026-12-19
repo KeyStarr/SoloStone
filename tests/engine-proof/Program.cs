@@ -33,6 +33,7 @@ if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
+if (args.Contains("--tgt-completion")) { TgtCompletionProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
@@ -678,6 +679,7 @@ EnemyBoardCopyProof.Run();
 StandardSetsProof.Run();
 UldumProof.Run();
 WildSetsProof.Run();
+TgtCompletionProof.Run();
 WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();

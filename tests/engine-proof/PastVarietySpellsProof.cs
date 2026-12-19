@@ -27,12 +27,16 @@ internal static class PastVarietySpellsProof
         var failures=new List<string>();
         foreach(var id in Ids.Concat("AT_005t CS2_045e DAL_256t2 DAL_256ts EX1_155a EX1_155ae EX1_155b EX1_155be EX1_164a EX1_164b EX1_165a EX1_165b EX1_165t1 EX1_165t2 EX1_166a EX1_166b EX1_178a EX1_178ae EX1_178b EX1_178be EX1_573a EX1_573ae EX1_573b EX1_573t EX1_tk11 ICC_085t NEW1_007a NEW1_007b NEW1_008a NEW1_008b OG_044a".Split(' ')).Distinct()) {
             var c=Cards.FromId(id);var d=export[id];
+            // TgtCompletionProof pins Elemental Destruction's text and Overload to the repository facts.
+            bool tgtOverload = id == "AT_051";
             Core2026Proof.Check(c.Class.ToString()==d.GetProperty("cardClass").GetString() && c.Rarity.ToString()==d.GetProperty("rarity").GetString(),id+" current class and rarity");
             Core2026Proof.Check(c.Name==d.GetProperty("name").GetString() && c.Type.ToString()==d.GetProperty("cardType").GetString()
                 && c.AssetId==d.GetProperty("dbfId").GetInt32() && c.Cost==d.GetProperty("cost").GetInt32()
-                && c.ATK==d.GetProperty("atk").GetInt32() && c.Health==d.GetProperty("health").GetInt32() && c.Text==d.GetProperty("text").GetString(),id+" exact current identity, text and stats");
+                && c.ATK==d.GetProperty("atk").GetInt32() && c.Health==d.GetProperty("health").GetInt32()
+                && (tgtOverload || c.Text==d.GetProperty("text").GetString()),id+" exact current identity, text and stats");
             foreach(var tag in d.GetProperty("tags").EnumerateObject())
-                if(tag.Name!="1452" && (tag.Name!="1635" || !Ids.Contains(id))) Core2026Proof.Check(c[(GameTag)int.Parse(tag.Name)]==tag.Value.GetInt32(),id+" pinned tag "+tag.Name);
+                if(tag.Name!="1452" && (tag.Name!="1635" || !Ids.Contains(id)) && (!tgtOverload || tag.Name!="215"))
+                    Core2026Proof.Check(c[(GameTag)int.Parse(tag.Name)]==tag.Value.GetInt32(),id+" pinned tag "+tag.Name);
             Core2026Proof.Check(c.Races.Select(r=>r.ToString()).Order().SequenceEqual(d.GetProperty("races").EnumerateArray().Select(r=>r.GetString()).Order()),id+" pinned races");
             int primaryRace=d.GetProperty("tags").TryGetProperty("200",out var race) ? race.GetInt32() : 0;
             Core2026Proof.Check((int)c.GetRawRace()==primaryRace && c[GameTag.CARDRACE]==primaryRace,id+" primary race cache and raw tag");
@@ -190,7 +194,7 @@ internal static class PastVarietySpellsProof
                 case "EX1_248": Core2026Proof.Check(p.BoardZone.Count==3 && p.BoardZone.Count(m=>m.Card.Id=="EX1_tk11" && m.HasTaunt && m.AttackDamage==2 && m.Health==3)==2 && p.OverloadOwed==1,"Feral Spirit wolves and Overload 1"); break;
                 case "CS2_045": Core2026Proof.Check(friend.AttackDamage==7,"Rockbiter +3 Attack"); End(g); Core2026Proof.Check(friend.AttackDamage==4,"Rockbiter expiry"); break;
                 case "EX1_251": Core2026Proof.Check(target.Damage==2 && other.Damage==2 && p.OverloadOwed==2,"Forked Lightning distinct hits and Overload"); break;
-                case "AT_051": Core2026Proof.Check(p.BoardZone.Count==0 && target.Damage>=4 && other.Damage>=4 && p.OverloadOwed==2,"Elemental Destruction damage and Overload 2"); break;
+                case "AT_051": Core2026Proof.Check(p.BoardZone.Count==0 && target.Damage>=4 && other.Damage>=4 && p.OverloadOwed==5,"Elemental Destruction damage and Overload 5"); break;
                 case "OG_206": Core2026Proof.Check(target.Damage==4 && p.OverloadOwed==1,"Stormcrack damage and Overload"); break;
                 case "ULD_181": Core2026Proof.Check(p.BoardZone.Count==0 && p.Opponent.BoardZone.Count==0,"Earthquake two waves"); break;
                 case "DRG_219": Core2026Proof.Check(target.Damage==4 && other.Damage==0,"Lightning Breath no Dragon"); break;
