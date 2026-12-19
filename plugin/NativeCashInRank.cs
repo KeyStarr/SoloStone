@@ -507,10 +507,11 @@ internal static class NativeCashInRank
             // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
             // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit places
             // the plank at the popup's depth through its render pass, on desktop and Phone alike: fitted into a slot half as
-            // large again as OK. The kit measures a plank's width in the units of the scale it is fitted at, so the plank
-            // is brought to that size before its first fit, never after.
+            // large again as OK, and at OK's own depth: the tray's frame and click blocker pass behind OK, and the plank
+            // has to draw and take clicks over them exactly as OK does. The kit measures a plank's width in the units of
+            // the scale it is fitted at, so the plank is brought to that size before its first fit, never after.
             var room = new Rect(okAlone.center.x - okAlone.width * .75f, okAlone.center.y - okAlone.height * .75f, okAlone.width * 1.5f, okAlone.height * 1.5f);
-            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(room), text)) { DestroyChest(); return false; }
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(room), text)) { DestroyChest(); return false; }
             // Fail closed: a clone that is not a 3-slice plate is not a button we can vouch for.
             if (!NativeButtonKit.FitOrThrow(chestButton, text).Sliced)
                 throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
@@ -519,7 +520,7 @@ internal static class NativeCashInRank
             chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
             // A size its letters can be measured at: OK's letter size, and the plate width the label needs there.
             float scale = RowScale(okLabel, chestButton, text);
-            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(okAlone), text, scale)) { DestroyChest(); return false; }
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(okAlone), text, scale)) { DestroyChest(); return false; }
             Rect art = NativeButtonKit.PlankBounds(chestButton, camera, pass);
             ChestRow(okAlone, new Vector2(art.width, art.height), out Rect cash, out Rect okMoved);
             Rect frame = PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass);
@@ -527,7 +528,7 @@ internal static class NativeCashInRank
                 .Select(other => HitRect(other.transform, camera, pass)).Where(other => other.width > 0 && other.height > 0).ToArray();
             // Both plates inside the popup and over no other control, or nothing at all.
             if (!ChestRowFits(cash, okMoved, frame, others)) { DestroyChest(); return false; }
-            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, popup, Slot(cash), text, scale)) { DestroyChest(); return false; }
+            if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) { DestroyChest(); return false; }
             NativeUiTree.MoveOnScreen(ok.transform, camera, pass, okNow.center, okMoved.center);
             okPlaced = ok.transform.localPosition;
             placedOk = OkRect(ok);
