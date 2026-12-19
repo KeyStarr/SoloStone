@@ -55,11 +55,11 @@ internal static class SeasonCashInChecks
         Check(draws.Take(3).All(id => pool[id].Rarity == Rarity.RARE)
             && draws.Take(3).GroupBy(id => id).All(group => group.Count() <= 2),
             "exhausted rarity permits repeats up to a playset in a single reward");
-        var exhausted = FairPackRules.SeasonCards(type, 42, 1, 8, 1, _ => 2);
-        Check(exhausted.Count == 9 && exhausted.Take(8).All(id => pool[id].Rarity == Rarity.RARE)
-            && pool[exhausted[8]].Rarity == Rarity.EPIC && exhausted.GroupBy(id => id).All(group => group.Count() <= 2),
+        var exhausted = FairPackRules.SeasonCards(type, 42, 1, 7, 1, _ => 2);
+        Check(exhausted.Count == 8 && exhausted.Take(7).All(id => pool[id].Rarity == Rarity.RARE)
+            && pool[exhausted[7]].Rarity == Rarity.EPIC && exhausted.GroupBy(id => id).All(group => group.Count() <= 2),
             "fully acquired pool can still fill a Legend chest");
-        Check(exhausted.SequenceEqual(FairPackRules.SeasonCards(type, 42, 1, 8, 1, _ => 2)),
+        Check(exhausted.SequenceEqual(FairPackRules.SeasonCards(type, 42, 1, 7, 1, _ => 2)),
             "season card draws are deterministic for the same lifetime acquisition and seed");
     }
 
@@ -133,8 +133,8 @@ internal static class SeasonCashInChecks
                 && DateTime.Parse(receipt.Utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) <= DateTime.UtcNow,
                 "Legend cash-in records the Standard season chest and chosen card back");
             var eligible = FairPackRules.Eligible(FairPackRules.Standard, FairPackRules.RuleVersion).ToDictionary(card => card.Id);
-            Check(receipt.Cards.Count == 9 && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.RARE) == 8
-                && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.EPIC) == 1, "Legend chest has eight Standard rares and one Standard epic");
+            Check(receipt.Cards.Count == 8 && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.RARE) == 7
+                && receipt.Cards.Count(id => eligible[id].Rarity == Rarity.EPIC) == 1, "Legend chest has seven Standard rares and one Standard epic");
             Check(p.Gold == goldBefore && p.DustBalance == dustBefore, "cash-in pays no currency");
             Check(Packs(p.PackInventory) == Packs(packsBefore.Append(new LocalPackCount { PackType = FairPackRules.Standard, Count = 5 })),
                 "cash-in adds exactly five Standard packs to the existing inventory");
@@ -170,7 +170,7 @@ internal static class SeasonCashInChecks
         // The season grant, the reset and the receipt persist across save/reload; the next climb replays across the marker.
         using (var p = new LocalProfile(path))
         {
-            Check(p.LadderSeason() == 2 && p.LadderStars() == 0 && p.LastSeasonCashIn().Cards.Count == 9
+            Check(p.LadderSeason() == 2 && p.LadderStars() == 0 && p.LastSeasonCashIn().Cards.Count == 8
                 && p.LastSeasonCashIn().PackCount == 5 && p.LastSeasonCashIn().CardBackId == legendBack && p.OwnsCardBack(legendBack), "restart keeps the season, the reset rank and the receipt");
             var won = PlayWin(p, 51);
             Check(won.Ladder.StarsBefore == 0 && won.Ladder.StarsAfter == p.Ladder.StarIndex && p.LadderSeason() == 2,

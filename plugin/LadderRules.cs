@@ -241,7 +241,7 @@ public static class LadderRules
         return new SeasonChest {
             Tier = stars < 15 ? null : RankName(stars / 15 * 15),
             Packs = stars / 30,
-            Rares = stars < 15 ? 0 : stars < 45 ? 1 : stars < 75 ? 4 : stars < 105 ? 6 : 8,
+            Rares = stars < 15 ? 0 : stars < 45 ? 1 : stars < 75 ? 3 : stars < 105 ? 5 : 7,
             Epics = stars >= DiamondFiveIndex ? 1 : 0
         };
     }

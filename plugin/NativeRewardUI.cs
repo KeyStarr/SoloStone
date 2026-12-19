@@ -1230,7 +1230,8 @@ internal static class NativeRewardUI
 
     private static bool SuppressOwnedArenaNarrative(ref bool __result)
     {
-        if (!LocalRewardPresentation.SuppressArenaNarrative(display != null, RewardBoxesDisplay.Get() == display, phase)) return true;
+        if (!NativeCashInRank.ShowingSeasonBoxes
+            && !LocalRewardPresentation.SuppressArenaNarrative(display != null, RewardBoxesDisplay.Get() == display, phase)) return true;
         narrativeSuppressions++;
         __result = false;
         return false;

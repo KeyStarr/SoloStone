@@ -2224,6 +2224,7 @@ M	Assembly-CSharp	InputManager	get_LeftMouseButtonDown	System.Boolean()
 M	Assembly-CSharp	LeagueDbfRecord	get_LeagueLevel	System.Int32()
 M	Assembly-CSharp	LeagueDbfRecord	get_LeagueVersion	System.Int32()
 M	Assembly-CSharp	LeagueDbfRecord	get_Ranks	System.Collections.Generic.List`1<LeagueRankDbfRecord>()
+M	Assembly-CSharp	LeagueRankDbfRecord	get_RewardBagId	System.Int32()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_ShowIndividualRanking	System.Boolean()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_ShowOpponentRankInGame	System.Boolean()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_StarLevel	System.Int32()
@@ -2811,6 +2812,9 @@ M	Assembly-CSharp	PurchaseManager	PurchaseProduct	System.Void(Hearthstone.DataMo
 M	Assembly-CSharp	QueueList`1	Dequeue	!0()
 M	Assembly-CSharp	QueueList`1	Peek	!0()
 M	Assembly-CSharp	QueueList`1	get_Count	System.Int32()
+M	Assembly-CSharp	RandomCardRewardData	get_Count	System.Int32()
+M	Assembly-CSharp	RandomCardRewardData	get_Premium	TAG_PREMIUM()
+M	Assembly-CSharp	RandomCardRewardData	get_Rarity	TAG_RARITY()
 M	Assembly-CSharp	RankChangeTwoScoop_NEW	EnableClickToContinue	*
 M	Assembly-CSharp	RankChangeTwoScoop_NEW	Hide	*
 M	Assembly-CSharp	RankChangeTwoScoop_NEW	Initialize	System.Void(MedalInfoTranslator,PegasusShared.FormatType,System.Action)
@@ -2866,10 +2870,13 @@ M	Assembly-CSharp	RewardBoxesDisplay	UseDarkeningClickCatcher	System.Void(System
 M	Assembly-CSharp	RewardData	LoadRewardObject	System.Void(Reward+DelOnRewardLoaded)
 M	Assembly-CSharp	RewardData	get_RewardType	Reward+Type()
 M	Assembly-CSharp	RewardPopups	DisplayRewardObject	System.Boolean(Reward,AnimationUtil+DelOnShownWithPunch)
+M	Assembly-CSharp	RewardPopups	GetChestRewardBoneForScene	*
 M	Assembly-CSharp	RewardPopups	ShowRewardsForAdventureUnlocks	*
+M	Assembly-CSharp	RewardUtils	AddRewardDataStubForBag	System.Void(System.Int32,System.Int32,System.Collections.Generic.List`1<RewardData>&)
 M	Assembly-CSharp	RewardUtils	GetNextHeroLevelRewardText	*
 M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.String&) | M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&)
 M	Assembly-CSharp	RewardUtils	RewardItemTypeToCurrencyType	CurrencyType(RewardItemType)
+M	Assembly-CSharp	RewardUtils	ShowQuestChestReward	System.Void(System.String,System.String,System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.Action,System.Boolean,System.Int32,System.String)
 M	Assembly-CSharp	RewardUtils	ShowReward	(UserAttentionBlocker,Reward,System.Boolean,UnityEngine.Vector3,UnityEngine.Vector3,AnimationUtil+DelOnShownWithPunch,System.Object)
 M	Assembly-CSharp	RewindUIManager	get_IsShowingRewindUI	System.Boolean()
 M	Assembly-CSharp	SPJEntryButton	Awake	*
@@ -3064,7 +3071,7 @@ M	Assembly-CSharp	TransitionPopup	EnableCancelButtonIfPossible	*
 M	Assembly-CSharp	TransitionPopup	Hide	System.Void()
 M	Assembly-CSharp	TransitionPopup	IsShown	System.Boolean()
 M	Assembly-CSharp	TranslatedMedalInfo	IsValid	System.Boolean()
-M	Assembly-CSharp	TranslatedMedalInfo	ShallowCopy	TranslatedMedalInfo()
+M	Assembly-CSharp	TranslatedMedalInfo	get_LeagueConfig	LeagueDbfRecord()
 M	Assembly-CSharp	TranslatedMedalInfo	get_RankConfig	LeagueRankDbfRecord()
 M	Assembly-CSharp	TriggerSpellController	ActivateActorTriggerSpell	(System.Int32)
 M	Assembly-CSharp	TriggerSpellController	ActivateTriggerSpell	(System.Int32)
@@ -3868,6 +3875,7 @@ T	Assembly-CSharp	CardValueDbfRecord
 T	Assembly-CSharp	CatalogNetworkPage		
 T	Assembly-CSharp	CatalogNetworkPages		
 T	Assembly-CSharp	CheckBox		
+T	Assembly-CSharp	ChestRewardDisplay		
 T	Assembly-CSharp	ChoiceCardMgr		
 T	Assembly-CSharp	ChoiceCardMgr+ChoiceState		
 T	Assembly-CSharp	ChoiceCardMgr+ChoiceState+ChoiceDisplayType		

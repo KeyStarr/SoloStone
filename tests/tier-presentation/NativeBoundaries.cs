@@ -152,32 +152,16 @@ public class PegUI
 public static class CameraUtils { public static UnityEngine.Camera PopupCamera = new UnityEngine.GameObject("PopupCamera").AddComponent<UnityEngine.Camera>(); public static UnityEngine.Camera FindFirstByLayerMask(int mask) => PopupCamera; }
 public class TranslatedMedalInfo { public bool IsValid() => true; }
 public class RankMgr { public static RankMgr Get() => new(); public RankMgr GetLocalPlayerMedalInfo() => this; public TranslatedMedalInfo GetCurrentMedal(PegasusShared.FormatType format) => new(); }
-internal sealed class LocalSeasonCashIn
-{
-    internal int CardBackId, PackCount;
-    internal string Format, RankLabel, PackType;
-    internal List<string> Cards = new();
-}
-internal static class NativeCashInRank { internal static string SelectedFormat() => "Classic"; }
-internal static class FairPackRules { internal static int NativeBoosterId(string type) => type == "CLASSIC" ? 1 : throw new Exception(); }
-internal static class NativeClientApi
-{
-    internal static RewardData CardReward(string id, PegasusShared.TAG_PREMIUM premium, int quantity) =>
-        new RewardData { Id = id, Count = quantity };
-}
-public class RewardData { public string Id; public int Count; }
-public class BoosterPackRewardData : RewardData { public BoosterPackRewardData(int id, int count) { Id = id.ToString(); Count = count; } }
-public class CardBackRewardData : RewardData { public CardBackRewardData(int id) { Id = id.ToString(); } }
+public class RewardData { }
+public class BoosterPackRewardData : RewardData { public BoosterPackRewardData(int id, int count) { } }
+public class CardBackRewardData : RewardData { public CardBackRewardData(int id) { } }
 public class RandomCardRewardData : RewardData { public RandomCardRewardData(PegasusShared.TAG_RARITY r, PegasusShared.TAG_PREMIUM p, int count) { } }
 public class RankedRewardDisplay : UnityEngine.MonoBehaviour
 {
     public bool m_isAnimating, m_isHidePending;
     public PegUIElement m_debugClickCatcher; int m_numAnimationsRemaining = 1; ScreenEffectsHandle m_screenEffectsHandle = new();
     Action closed;
-    public List<List<RewardData>> Groups;
-    public TranslatedMedalInfo Medal;
-    public void Initialize(TranslatedMedalInfo medal, List<List<RewardData>> groups, Action callback)
-    { Medal = medal; Groups = groups; closed = callback; }
+    public void Initialize(TranslatedMedalInfo medal, List<List<RewardData>> groups, Action callback) => closed = callback;
     public void Show() { } // Native Show is asynchronous; tests deliver OnShown separately.
     void ActivateDebugEquivalentsOfEndGameScreen() => m_debugClickCatcher.AddEventListener(UIEventType.RELEASE, _ => closed());
 }

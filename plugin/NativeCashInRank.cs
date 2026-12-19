@@ -188,6 +188,12 @@ internal static class NativeCashInRank
             int season = profile.LadderSeason(format);
             string rank = profile.LadderRank(format);
             var chest = profile.SeasonCashInPreview(format).Chest;
+            if (!MatchesList(CurrentMedal(format), chest))
+            {
+                log?.LogWarning("CASH_IN unsupported ranked reward list");
+                Notice("The installed ranked rewards have changed. Your season was not reset.");
+                return;
+            }
             int back = EarnedBack(profile, format);
             string body = "Season " + season + " — " + rank + "\n\n" + ChestText(chest, format, back)
                 + (back == 0 && profile.EarnedSeasonBack(format) ? " (Season card back already owned)" : "")
@@ -217,14 +223,44 @@ internal static class NativeCashInRank
         return items.Count == 0 ? "No rewards earned yet." : string.Join(", ", items);
     }
 
+    // Native bags are increments, while the list shows the cumulative reward at the
+    // selected medal. Refuse an unknown client schedule before touching a save.
+    private static bool MatchesList(TranslatedMedalInfo medal, LadderRules.SeasonChest chest)
+    {
+        if (medal == null || !medal.IsValid() || medal.seasonGames == 0 || chest == null) return false;
+        int packs = 0, rares = 0, epics = 0;
+        foreach (var row in medal.LeagueConfig.Ranks.Where(r => r.RewardBagId != 0 && r.StarLevel <= medal.starLevel))
+        {
+            var bag = new List<RewardData>();
+            RewardUtils.AddRewardDataStubForBag(row.RewardBagId, medal.seasonId, ref bag);
+            if (bag.Count == 0) return false;
+            foreach (var item in bag)
+            {
+                if (item is BoosterPackRewardData pack) packs += pack.Count;
+                else if (item is RandomCardRewardData card && card.Premium == TAG_PREMIUM.NORMAL)
+                {
+                    if (card.Rarity == TAG_RARITY.RARE) rares += card.Count;
+                    else if (card.Rarity == TAG_RARITY.EPIC) epics += card.Count;
+                    else return false;
+                }
+                else return false;
+            }
+        }
+        return packs == chest.Packs && rares == chest.Rares && epics == chest.Epics;
+    }
+
+    private static void Notice(string text) => DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
+        m_id = PopupId + "_NOTICE", m_headerText = LocalUiText.Get(ChestId, ChestLabel), m_text = text,
+        m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
+        m_okText = NativeStrings.Get("GLOBAL_OKAY", "OK"), m_keyboardEscIsCancel = true
+    });
+
     private static void CashIn(LocalProfile profile, string format)
     {
         if (!StillSelected(profile, format)) return;
         LocalSeasonCashIn receipt;
-        TranslatedMedalInfo medal;
         try
         {
-            medal = CurrentMedal(format).ShallowCopy();
             receipt = profile.CashInRank(format, EarnedBack(profile, format));
         }
         catch (Exception error) { log?.LogWarning("CASH_IN not saved: " + error.Message); return; }
@@ -234,8 +270,38 @@ internal static class NativeCashInRank
         log?.LogInfo("CASH_IN season=" + receipt.Season + " format=" + receipt.Format + " rank=" + receipt.RankLabel
             + " cards=" + receipt.Cards.Count + " back=" + receipt.CardBackId + " packs=" + receipt.PackCount + "x" + receipt.PackType);
         if (receipt.PackCount == 0 && receipt.Cards.Count == 0 && receipt.CardBackId == 0) return;
-        NativeTierRewards.PresentSeason(medal, receipt,
-            ChestText(LadderRules.SeasonCashInReward(receipt.Stars), format, receipt.CardBackId));
+        try { Present(receipt); }
+        catch (Exception error)
+        {
+            log?.LogWarning("CASH_IN display: " + error.Message);
+            Notice("Rewards saved: " + ChestText(LadderRules.SeasonCashInReward(receipt.Stars), format, receipt.CardBackId));
+        }
+    }
+
+    private static Transform activeChest;
+    internal static bool ShowingSeasonBoxes => activeChest != null && RewardBoxesDisplay.Get() != null
+        && activeChest.GetComponentInChildren<ChestRewardDisplay>(true) != null;
+
+    // Use the client's play-mode chest anchor. Its own summon, open, paged reward boxes
+    // and dismissal animations run without a network notice or a second grant.
+    private static void Present(LocalSeasonCashIn receipt)
+    {
+        var items = new List<RewardData>();
+        if (receipt.CardBackId > 0) items.Add(new CardBackRewardData(receipt.CardBackId));
+        if (receipt.PackCount > 0) items.Add(new BoosterPackRewardData(FairPackRules.NativeBoosterId(receipt.PackType), receipt.PackCount));
+        foreach (string id in receipt.Cards) items.Add(NativeClientApi.CardReward(id, TAG_PREMIUM.NORMAL, 1));
+        var manager = PopupDisplayManager.Get();
+        if (manager?.RewardPopups == null || manager.IsShowing || RewardBoxesDisplay.Get() != null)
+            throw new InvalidOperationException("Native rewards unavailable.");
+        var anchor = AccessTools.Method(typeof(RewardPopups), "GetChestRewardBoneForScene")
+            .Invoke(manager.RewardPopups, new object[] { null }) as Transform;
+        if (anchor == null) throw new InvalidOperationException("Native chest anchor unavailable.");
+        activeChest = anchor;
+        RewardUtils.ShowQuestChestReward(receipt.Format + " — " + receipt.RankLabel,
+            "Season " + (receipt.Season - 1) + " rewards", items, anchor, () => {
+                activeChest = null;
+                log?.LogInfo("CASH_IN dismissed " + receipt.Format);
+            });
     }
 
     // ---- the Ranked Rewards chest popup (Deck Picker, SceneMgr.Mode.TOURNAMENT) ----------------------------------------------------------------------------------------
