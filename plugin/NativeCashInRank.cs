@@ -279,32 +279,48 @@ internal static class NativeCashInRank
         return FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0) ?? ActiveFormat(profile);
     }
 
-    // The popup's own OK: the one clickable in the widget whose label reads OK (or the Close RenameOk gives it). The widget
-    // framework builds each clickable's PegUIElement at runtime as DontSave, so neither FindObjectsOfType nor the test
-    // control's `ui` and `buttons` snapshots list it: it is walked from the widget. Null while the popup shows no such
-    // label yet, or more than one.
+    // The words the popup's OK label can read: the string's tag (UberText keeps the tag when it looks the string up
+    // itself), the client's word for it in the client's locale, the English word, or the Close RenameOk gives it.
+    private static readonly string[] OkTags = { "GLOBAL_BUTTON_OK", "GLOBAL_BUTTON_OKAY", "GLOBAL_OKAY", "GLUE_RANKED_REWARD_POPUP_OK" };
+    private static bool ReadsOk(string value)
+    {
+        if (string.Equals(value, "OK", StringComparison.OrdinalIgnoreCase) || string.Equals(value, CloseLabel(), StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (string tag in OkTags) if (string.Equals(value, tag, StringComparison.OrdinalIgnoreCase) || string.Equals(value, NativeStrings.Get(tag, "OK"), StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    // The popup's own OK: the framed button of the widget (a Clickable with a UIBButton: the widget framework builds each
+    // clickable's PegUIElement at runtime as DontSave, so neither FindObjectsOfType nor the test control's `ui` and
+    // `buttons` snapshots list it — it is walked from the widget). When the popup has more than one, the one whose label
+    // reads OK tells them apart. Null while the popup shows none yet, or two that both read OK.
     private static Clickable OkButton(GameObject popup, out Component label)
     {
-        Clickable found = null;
-        label = null;
-        if (ProfileFormKit.TextType == null) return null;
-        string close = CloseLabel(), okWord = NativeStrings.Get("GLOBAL_BUTTON_OK", "OK");
+        Clickable found = null, only = null;
+        Component foundLabel = null;
+        int framed = 0;
         foreach (Clickable clickable in popup.GetComponentsInChildren<Clickable>(false))
-            foreach (Component text in clickable.GetComponentsInChildren(ProfileFormKit.TextType, false))
+        {
+            if (!clickable.TryGetComponent(out UIBButton _)) continue;
+            framed++;
+            Component text = null;
+            if (ProfileFormKit.TextType != null)
+                foreach (Component one in clickable.GetComponentsInChildren(ProfileFormKit.TextType, false)) { text = one; break; }
+            if (text != null && ReadsOk(ProfileFormKit.TextOf(text)?.Trim()))
             {
-                string value = ProfileFormKit.TextOf(text)?.Trim();
-                if (value == null || !(string.Equals(value, close, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(value, okWord, StringComparison.OrdinalIgnoreCase))) continue;
-                if (found != null && found != clickable) return null;
-                found = clickable; label = text;
+                if (found != null && found != clickable) { label = null; return null; }
+                found = clickable; foundLabel = text;
             }
-        return found;
+            else only = only ?? clickable;
+        }
+        label = foundLabel;
+        return found ?? (framed == 1 ? only : null);
     }
 
     // OK only closes the list, so it reads Close from here on (the client's own localized word when it has one).
     private static string CloseLabel() => LocalUiText.Get(CloseId, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"));
     private static void RenameOk(Component label)
     {
+        if (label == null) return;
         string close = CloseLabel();
         if (string.Equals(ProfileFormKit.TextOf(label), close, StringComparison.Ordinal)) return;
         AccessTools.Property(ProfileFormKit.TextType, "GameStringLookup")?.SetValue(label, false, null);
@@ -659,7 +675,7 @@ internal static class NativeCashInRank
             if (text != null) one["text"] = ProfileFormKit.TextOf(text);
             if (node.TryGetComponent(out Collider collider)) one["collider"] = collider.GetType().Name + " enabled=" + collider.enabled;
             list.Add(one);
-            if (depth >= 5) return;
+            if (depth >= 9) return;
             for (int i = 0; i < node.childCount; i++) Walk(node.GetChild(i), depth + 1);
         }
         Walk(popup.transform, 0);
