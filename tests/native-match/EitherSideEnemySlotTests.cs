@@ -22,6 +22,18 @@ internal static partial class PoweredUpGlowTests
                 PlayAtSlot(id, opposing, slot: 1, secondHandSlot: true);
                 RejectPastEnd(id, opposing);
             }
+        foreach (bool opposing in new[] { false, true })
+        {
+            // Older engines advertise one option with two board sub-options.
+            var (f, card, destination, options, index) = StageSlot("JAIL_442", opposing);
+            options.PowerOptionList.RemoveAll(o => o.MainOption?.EntityId == card.Id && o.MainOption.PowerKeyword != 0);
+            index = options.PowerOptionList.FindIndex(o => o.MainOption?.EntityId == card.Id);
+            foreach (var branch in card.ChooseOnePlayables)
+                options.PowerOptionList[index].SubOptions.Add(new PowerSubOption { EntityId = branch.Id });
+            f.Match.SendOption(options.Index, index, 0, opposing ? 1 : 0, 1);
+            Check(card.Controller == destination && card.Zone == destination.BoardZone && destination.BoardZone.Slots.First() == card,
+                "legacy board sub-option places the card in the chosen slot");
+        }
         Console.WriteLine("PASS either-side exact native slots and drop prediction: " + ids.Length + " cards");
     }
 

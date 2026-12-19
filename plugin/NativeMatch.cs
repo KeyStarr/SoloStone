@@ -488,13 +488,18 @@ public sealed class NativeMatch
     private NpcTurnRunner npcRunner;
     private NpcPresentation npcPresentation;
     private bool npcConcessionPending;
+    private bool npcTiltConcessionPending;
+    private int npcConcessionTurn = -1;
     // Rivals-lite: the NPC's ConcedeTask waits (bounded) for the second emote of a rival farewell. The concession is already
     // decided and the runner cancelled, so the hold never reaches the pilot, its search budget or its turn clock.
     internal const double ConcessionFarewellHoldMilliseconds = 3000;
     private double npcConcessionQueuedAt;
     private long? npcLastPublicValue;
+    private long? npcHumanTurnEndValue;
+    private int npcHumanTurnEndTurn = -1;
     private long npcTurnStartValue;
     private bool npcBigTurnSeen;
+    private bool npcHumanBigTurn;
     private NpcPublicTurn npcHumanTurn = new NpcPublicTurn();
     public int? NpcTurnNodes { get; set; }
     public NpcPresentationSettings PresentationSettings { get; set; } = new NpcPresentationSettings();
@@ -539,7 +544,15 @@ public sealed class NativeMatch
             record.IsRival);
     internal NpcTurnRunner NpcRunner => npcRunner;
     internal int NpcPublicEventIndex => publicEventIndex;
-    public void StopNpc() { HideNpcRope(); npcStopped = true; npcConcessionPending = false; npcRunner?.Cancel(); npcPresentation?.Cancel(); }
+    public void StopNpc()
+    {
+        HideNpcRope();
+        npcStopped = true;
+        ResetNpcConcession();
+        npcBigTurnSeen = false;
+        npcRunner?.Cancel();
+        npcPresentation?.Cancel();
+    }
 
     public int BotNodes { get; private set; }
     public int BotFallbacks { get; private set; }
@@ -711,8 +724,8 @@ public sealed class NativeMatch
         // Per-game state a fresh game must not inherit. The transport caches (client view, privacy, proxies, premiums) are
         // deliberately NOT cleared here: AppendRewindReset consumes them while converting the reset block, retiring the old
         // timeline against the new snapshot.
-        npcStopped = false; npcTurn = -1; npcConcessionPending = false; npcRunner = null;
-        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null;
+        npcStopped = false; npcTurn = -1; npcRunner = null;
+        decisionIndex = 0; planningTurn = -1; turnClock.Reset(); npcLastPublicValue = null; npcHumanTurnEndValue = null; npcHumanTurnEndTurn = -1;
         publicEventIndex = 0; npcHumanTurn = new NpcPublicTurn();
         ResetNpcPresentation();
         timedTurn = -1; npcClockPausedAt = -1; humanAfk = false;
@@ -766,6 +779,8 @@ public sealed class NativeMatch
     // The back draws from its own stream; DeckPet seeds Random with the raw match seed, so sharing it would pair pet and back.
     internal static int CoinSeed(int seed) => StableSeed.Derive(seed, 0x434F494E /* COIN */);
     internal static int CardBackSeed(int seed) => StableSeed.Derive(seed, 0x4241434B /* BACK */);
+    // #188: the favourite-hero draw gets its own stream too, so it never pairs with the coin or back pick.
+    internal static int HeroSeed(int seed) => StableSeed.Derive(seed, 0x4845524F /* HERO */);
     public int HumanOptionsId => humanOptions?.Index ?? -1;
     internal bool HasPublishedHumanOption(int entityId) => humanOptions?.PowerOptionList
         .Any(option => option.MainOption?.EntityId == entityId) == true;
@@ -934,8 +949,9 @@ public sealed class NativeMatch
             if (string.IsNullOrEmpty(cosmeticCoinCardId) || cosmeticCoinCardId == "GAME_005") cosmeticCoinCardId = null;
             if (pendingCosmetics != null) cosmetics.SnapshotMatchCoin(cosmeticCoin, cosmeticCoinCardId);
             cosmeticBaseHero = activeEncounter?.PlayerHero ?? playerDeck.Hero;
+            // #188: a deck's explicit skin wins; favourites rotate per match from the hero seed's own stream.
             cosmeticHero = activeEncounter?.Coop == true ? activeEncounter.PlayerHeroSkin ?? cosmeticBaseHero
-                : cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero);
+                : cosmetics.DeckHero(CosmeticDeckId, cosmeticBaseHero, new Random(HeroSeed(seed)));
             if (CosmeticDeckId is long deckId)
             {
                 cosmeticCardBack = cosmetics.DeckCardBack(deckId, new Random(CardBackSeed(seed)));
@@ -1110,7 +1126,8 @@ public sealed class NativeMatch
     {
         if (npcProfile != null)
             npcPresentation = new NpcPresentation(npcProfile, PresentationSettings, MatchId, Game.Player2.PlayerId,
-                () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory);
+                () => NpcClock(), () => NpcEmotesSquelched, SendNpcPresentation, NpcMemory,
+                () => SorryUnlocked(Game.Player2) && NativeNpcSorrySupported?.Invoke() == true);
     }
 
     private static bool AllPremium(Controller owner, Dictionary<int, int> premiums) => owner.DeckZone.Count > 0
@@ -1679,7 +1696,6 @@ public sealed class NativeMatch
         if (Game.State == State.COMPLETE)
             throw new InvalidOperationException("Match is already complete.");
         StopNpc();
-        npcConcessionPending = false;
         bool wasConceded = OpponentConceded;
         if (npc) OpponentConceded = true;
         try { Process(ConcedeTask.Any(loser)); }
@@ -1922,7 +1938,7 @@ public sealed class NativeMatch
             if (humanChoices != null) expiredHumanChoices.Add(humanChoices.Index);
         }
         npcRunner?.Cancel();
-        npcConcessionPending = false;
+        ResetNpcConcession(aborted: true);
         npcPresentation?.ClearHover();
 #if ENGINE_SOURCE
         // Resolve one mandatory choice per frame; nested decisions cannot extend the expired turn.
@@ -2246,6 +2262,11 @@ public sealed class NativeMatch
         bool observeHuman = npcPresentation != null && task.Controller == Game.Player1
             && Game.Step == Step.MAIN_ACTION && !(task is ChooseTask);
         var publicBefore = observeHuman ? NpcPublicPosition() : null;
+        if (npcProfile != null && task.Controller == Game.Player1 && task is EndTurnTask && Game.Step == Step.MAIN_ACTION)
+        {
+            npcHumanTurnEndValue = publicBefore?.Value ?? NpcPublicPosition().Value;
+            npcHumanTurnEndTurn = Game.Turn;
+        }
         int publicTurn = Game.Turn;
         var publicAction = task is EndTurnTask ? NpcPublicAction.EndTurn
             : task.PlayerTaskType == PlayerTaskType.MINION_ATTACK ? NpcPublicAction.Attack
@@ -2311,6 +2332,12 @@ public sealed class NativeMatch
         if (Game.Rewind == null) rewindRewards = null;
 #endif
         RecordedAction();
+        if (npcProfile != null && Game.State != State.COMPLETE && Game.CurrentPlayer == Game.Player1 && Game.Turn > publicTurn)
+        {
+            npcLastPublicValue = NpcPublicPosition().Value;
+            npcHumanTurnEndValue = null;
+            npcHumanTurnEndTurn = -1;
+        }
         if (observeHuman && Game.State != State.COMPLETE)
             foreach (string blunder in npcHumanTurn.Observe(publicTurn, publicAction, publicBefore,
                 NpcPublicPosition(), publicSource, publicTarget))
@@ -2599,11 +2626,11 @@ public sealed class NativeMatch
         // Native sub-option indexes address the built SubOptions list, which omits an unplayable branch;
         // map the chosen sub-option entity back to its Choose One branch instead of assuming index + 1.
         int wantedChooseOne = sub < 0 ? -1 : ChooseOneBranch(source, option.SubOptions[sub].EntityId);
-        if (eitherSide)
+        // Prebuilt engines may still offer the two boards as ordinary Choose One branches.
+        if (eitherSide && option.SubOptions.Count == 0)
         {
             int keyword = OptionPowerKeyword(option.MainOption);
-            if (sub != -1 || option.SubOptions.Count != 0
-                || (keyword != 0 && keyword != DisguisedPowerKeyword))
+            if (keyword != 0 && keyword != DisguisedPowerKeyword)
                 throw new ArgumentException("Either-side play requires a top-level board option.");
             wantedChooseOne = EitherSideBranch(keyword);
         }
@@ -2795,10 +2822,18 @@ public sealed class NativeMatch
     private void StartNpcTurn()
     {
         npcRunner?.Cancel(); npcTurn = Game.Turn;
+        ResetNpcConcession(aborted: true);
         long value = NpcPublicPosition().Value;
+        long? humanEndValue = npcHumanTurnEndTurn == Game.Turn - 1 ? npcHumanTurnEndValue : null;
+        npcHumanTurnEndValue = null;
+        npcHumanTurnEndTurn = -1;
         if (NpcConcession.ProvesPublicBoardLethal(Game, BotPlayerId))
             npcPresentation?.Queue(NpcReaction.BotDoomed, publicEventIndex);
-        if (npcLastPublicValue.HasValue && value - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold)
+        // Require a confirmed pre-NPC-turn snapshot so forced turn ends (e.g. Slice and Dice)
+        // never fold NPC turn-start fatigue damage into the human's turn swing.
+        npcHumanBigTurn = npcLastPublicValue.HasValue && humanEndValue.HasValue
+            && humanEndValue.Value - npcLastPublicValue.Value >= npcProfile.Personality.Emotes.SwingThreshold;
+        if (npcHumanBigTurn)
             npcPresentation?.Queue(NpcReaction.HumanBigTurn, publicEventIndex);
         npcLastPublicValue = value;
         npcTurnStartValue = value; npcBigTurnSeen = false;
@@ -2901,15 +2936,26 @@ public sealed class NativeMatch
             BotTrace?.Invoke("npc=" + npcProfile.Id + " resolve-fallback=" + decision.FallbackReason);
         }
         if (!BossDeck && task.PlayerTaskType == PlayerTaskType.END_TURN && decision.DriverKind == "search"
-            && string.IsNullOrEmpty(decision.FallbackReason) && decision.Stop != "Clock" && npcRunner?.ClockCut != true
-            && NpcConcession.ShouldConcede(Game, BotPlayerId, npcProfile, MatchId, publicEventIndex, true))
+            && string.IsNullOrEmpty(decision.FallbackReason)
+            && string.IsNullOrEmpty(decision.SearchInfo?.FallbackWhy)
+            && decision.SearchInfo?.ValidationFallback != true
+            && string.IsNullOrEmpty(decision.SearchInfo?.FastFinish)
+            && decision.Stop != "Clock" && npcRunner?.ClockCut != true)
         {
-            npcPresentation?.Queue(NpcReaction.Concession, publicEventIndex, delayMilliseconds: 0, npcLoses: true);
-            npcPresentation?.Tick((NativeNpcIdle?.Invoke() ?? true) && (NativePresentationInputReady?.Invoke() ?? true), false);
-            npcConcessionPending = true;
-            npcConcessionQueuedAt = NpcClock();
-            npcRunner?.Cancel();
-            return;
+            bool clearLoss = NpcConcession.ShouldConcede(Game, BotPlayerId, npcProfile, MatchId, publicEventIndex, true);
+            bool tiltLoss = !clearLoss && NpcConcession.ShouldTiltConcede(Game, BotPlayerId, npcProfile, MatchId,
+                publicEventIndex, true, npcHumanBigTurn, npcRunner?.LethalFound == true);
+            if (clearLoss || tiltLoss)
+            {
+                npcConcessionPending = true;
+                npcTiltConcessionPending = tiltLoss;
+                npcConcessionTurn = Game.Turn;
+                npcConcessionQueuedAt = NpcClock();
+                npcPresentation?.Queue(NpcReaction.Concession, publicEventIndex, delayMilliseconds: 0, npcLoses: true, tilt: tiltLoss);
+                npcPresentation?.Tick((NativeNpcIdle?.Invoke() ?? true) && (NativePresentationInputReady?.Invoke() ?? true), false);
+                npcRunner?.Cancel();
+                return;
+            }
         }
         bool lethalReaction = (npcRunner?.LethalFound == true && decision.DriverKind == "search"
             && string.IsNullOrEmpty(decision.FallbackReason)) || NpcFinalAttack(task);
@@ -2965,6 +3011,43 @@ public sealed class NativeMatch
             DriveUntilHumanInput();
             return;
         }
+        if (npcConcessionPending)
+        {
+            if (npcStopped || Game.State == State.COMPLETE)
+            {
+                ResetNpcConcession(aborted: true);
+                return;
+            }
+            if (Game.Turn != npcConcessionTurn || Game.CurrentPlayer != Game.Player2
+                || Game.Player1.Choice != null || Game.Player2.Choice != null)
+            {
+                ResetNpcConcession(aborted: true);
+                DriveUntilHumanInput();
+                return;
+            }
+            if (NativeNpcIdle?.Invoke() == false)
+            {
+                npcPresentation?.Tick(false, false);
+                return;
+            }
+            bool stillLost = npcTiltConcessionPending ? NpcConcession.IsTiltBlowout(Game, BotPlayerId)
+                : NpcConcession.IsClearLoss(Game, BotPlayerId);
+            if (stillLost)
+            {
+                npcPresentation?.Tick(Game.Step == Step.MAIN_ACTION && (NativePresentationInputReady?.Invoke() ?? true), false);
+                if (HoldConcessionForFarewell()) return;
+                ResetNpcConcession();
+                OpponentConceded = true;
+                Process(ConcedeTask.Any(Game.Player2));
+                SendHistory(Game.PowerHistory.Last);
+                return;
+            }
+            ResetNpcConcession(aborted: true);
+            Process(EndTurnTask.Any(Game.Player2));
+            SendHistory(Game.PowerHistory.Last);
+            DriveUntilHumanInput();
+            return;
+        }
         if (!npcStopped && Game != null && Game.State != State.COMPLETE)
             npcPresentation?.Tick((NativeNpcIdle?.Invoke() ?? true) && (NativePresentationInputReady?.Invoke() ?? true)
                 && Game.Step == Step.MAIN_ACTION
@@ -2972,26 +3055,6 @@ public sealed class NativeMatch
                 && (Game.CurrentPlayer != Game.Player1 || (NativeHumanInputReady?.Invoke() ?? true)),
                 // Choices interrupt the move too; a waiting reaction must never block answering one.
                 Game.CurrentPlayer == Game.Player1 || Game.Player1.Choice != null || Game.Player2.Choice != null);
-        if (npcConcessionPending)
-        {
-            if (npcStopped || Game.State == State.COMPLETE) { npcConcessionPending = false; return; }
-            if (Game.CurrentPlayer != Game.Player2 || Game.Player1.Choice != null || Game.Player2.Choice != null)
-            { npcConcessionPending = false; DriveUntilHumanInput(); return; }
-            if (NativeNpcIdle?.Invoke() == false) return;
-            if (HoldConcessionForFarewell()) return;
-            npcConcessionPending = false;
-            if (NpcConcession.ProvesPublicBoardLethal(Game, BotPlayerId))
-            {
-                OpponentConceded = true;
-                Process(ConcedeTask.Any(Game.Player2));
-                SendHistory(Game.PowerHistory.Last);
-                return;
-            }
-            Process(EndTurnTask.Any(Game.Player2));
-            SendHistory(Game.PowerHistory.Last);
-            DriveUntilHumanInput();
-            return;
-        }
 #if ENGINE_SOURCE
         ObserveOpposingChoiceReveal();
 #endif
@@ -3006,6 +3069,13 @@ public sealed class NativeMatch
                 Game.Player2.HandZone.Select(card => card.Id));
         if (!npcRunner.Active && !npcStopped && !npcConcessionPending && Game.State != State.COMPLETE)
             DriveUntilHumanInput();
+    }
+
+    private void ResetNpcConcession(bool aborted = false)
+    {
+        if (aborted && npcConcessionPending) npcPresentation?.CancelConcession();
+        npcConcessionPending = npcTiltConcessionPending = npcHumanBigTurn = false;
+        npcConcessionTurn = -1;
     }
 
     // Never past the hold bound, and never so close to the turn deadline that the timer could drop the concession.
@@ -6716,6 +6786,7 @@ public sealed class NativeMatch
             // card is shown in hand, only for a block marked ShowInHistory, as retail marks it.
             // QuestCompleteSpell supplies animation only; PowerProcessor needs this flag for the completion tile.
             if (start.BlockType == BlockType.TRIGGER && (start.TriggerKeyword == 377
+                || start.TriggerKeyword == (int)GameTag.SIDEQUEST
                 || start.TriggerKeyword == (int)GameTag.QUEST || start.TriggerKeyword == (int)SabberStoneCore.Actions.QuestRules.QuestlineTag)) native.PowerStart.ShowInHistory = true;
             // Automatic plays: PowerProcessor creates and holds the big card only when asked (no hand-play reveal).
             if (start is PowerHistoryEffectPlayStart effectPlay && effectPlay.ForceShowBigCard) native.PowerStart.ForceShowBigCard = true;

@@ -37,7 +37,8 @@ namespace SabberStoneCore.Actions
                 var body = bodies[i];
                 if (body.Zone != body.Controller.BoardZone) continue;
                 var enchantment = Enchantment.GetInstance(body.Controller, source, body, Cards.FromId("EDR_780e1"));
-                var entry = PayloadRules.StoreValue(body, IllusionKey, selected == i ? 1 : 0);
+                var entry = PayloadRules.StoreValue(body, IllusionKey, selected == i ? 1 : 0,
+                    PayloadPolicy.Copy | PayloadPolicy.Silence);
                 enchantment[PayloadRules.Link] = pair;
                 entry[PayloadRules.Link] = pair; entry[PayloadRules.Recipient] = i;
                 entry[PayloadRules.OriginPlayer] = c.PlayerId;
