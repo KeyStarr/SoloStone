@@ -13,6 +13,31 @@ internal static class CashInRankTests
         var check = new List<string>();
         void Check(bool value, string message) { if (!value) check.Add(message); }
 
+        string Resolve(string tag, string fallback) => tag == "GLOBAL_BUTTON_CLOSE" ? "Schließen" : fallback;
+        Check(NativeCashInRank.ShownWord("GLOBAL_BUTTON_CLOSE", true, Resolve) == "Schließen", "measure the translated word");
+        Check(NativeCashInRank.ShownWord("GLOBAL_BUTTON_CLOSE", false, Resolve) == "GLOBAL_BUTTON_CLOSE", "literal labels stay literal");
+        Check(NativeCashInRank.ShownWord("missing", true, Resolve) == "missing", "missing translation uses the label");
+
+        var watch = new NativeCashInRank.RowWatch();
+        Check(!watch.Due(false, true, false), "visible row is left alone");
+        Check(!watch.Due(false, false, false) && !watch.Due(false, false, false), "hide during displacement and return");
+        Check(!watch.Due(true, false, true) && watch.Due(true, false, true), "returning to the original position restores a hidden row");
+        watch.Completed(false);
+        for (int tick = 1; tick < 10; tick++) Check(!watch.Due(true, false, false), "a new position respects cooldown");
+        Check(watch.Due(true, false, false), "retry after settling elsewhere");
+        watch.Completed(false);
+        for (int tick = 1; tick < 20; tick++) Check(!watch.Due(true, false, false), "back off across failed positions");
+        for (int tick = 0; tick < 100; tick++) Check(!watch.Due(false, false, false), "never clone during continuous movement");
+        Check(!watch.Due(true, false, false) && watch.Due(true, false, false), "recover when motion ends");
+        watch.Completed(true);
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            Check(watch.Due(true, false, true), "three attempts at one position");
+            watch.Completed(false);
+            for (int tick = 1; tick < (10 << attempt); tick++) Check(!watch.Due(true, false, true), "cooldown");
+        }
+        Check(!watch.Due(true, false, true) && watch.Due(true, false, false), "exhausted position stays quiet until geometry changes");
+
         // The chest lives on the Deck Picker, so the gate must allow both menu scenes and nothing else.
         Check(NativeCashInRank.ModeAllowed(SceneMgr.Mode.HUB), "HUB allows a cash-in");
         Check(NativeCashInRank.ModeAllowed(SceneMgr.Mode.TOURNAMENT), "TOURNAMENT (Deck Picker) allows a cash-in");
@@ -92,6 +117,10 @@ internal static class CashInRankTests
         var frame = new UnityEngine.Rect(100, 50, 1000, 500);
         var screen = new UnityEngine.Vector2(1200f, 800f);
         var none = new UnityEngine.Rect[0];
+        var wideHit = new UnityEngine.Rect(ok.x - 20, ok.y, ok.width + 20, ok.height);
+        var occupied = NativeCashInRank.MovedBounds(ok, wideHit, okMoved);
+        Check(!NativeCashInRank.ChestRowFits(cash, occupied, frame, screen, none), "a moved collider cannot steal cash-in clicks");
+        Check(NativeCashInRank.SameFrame(NativeCashInRank.MovedBounds(ok, default, okMoved), okMoved), "no collider uses plate bounds");
         Check(NativeCashInRank.ChestRowFits(cash, okMoved, frame, screen, none), "a roomy frame shows the row");
         Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(300, 50, 800, 500), screen, none), "a plank past the frame's left edge is refused");
         Check(!NativeCashInRank.ChestRowFits(cash, okMoved, new UnityEngine.Rect(100, 50, 790, 500), screen, none), "OK past the frame's right edge is refused");

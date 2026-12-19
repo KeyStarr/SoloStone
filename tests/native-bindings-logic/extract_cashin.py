@@ -7,6 +7,10 @@ source = (Path(__file__).parents[2] / "plugin/NativeCashInRank.cs").read_text()
 
 # The scene/format gate is a set of small members; pull each verbatim out of the production class.
 patterns = {
+    "RowWatch": r"^    internal sealed class RowWatch\n    \{.*?^    \}",
+    "ShownWord": r"^    internal static string ShownWord\(.*? : text;",
+    "MovedBounds": r"^    internal static Rect MovedBounds\(.*?^    \}",
+    "Union": r"^    private static Rect Union\(Rect a, Rect b\).*?b\.yMax\)\);",
     "ModeAllowed": r"^    internal static bool ModeAllowed\(SceneMgr\.Mode mode\) => [^\n]*$",
     "FormatFromClient": r"^    internal static string FormatFromClient\(PegasusShared\.FormatType type, bool wildEnabled, bool classicEnabled\)\n    \{.*?^    \}",
     "UiOpen": r"^    private static bool UiOpen\n    \{.*?^    \}",

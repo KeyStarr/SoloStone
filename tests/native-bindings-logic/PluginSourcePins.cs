@@ -466,16 +466,17 @@ internal static class PluginSourcePins
                 "{ ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }",
                 "private static void BeforeRewardListDestroyed(RankedPlayDisplay __instance) { ++watch; DestroyChest(); }",
                 "if (moved && chestButton != null) chestButton.gameObject.SetActive(false);",
-                "if (!SameFrame(now, tried) || !Near(local, triedLocal)) tries = 0;   // a place of OK's own: its own tries",
-                "if (tries >= 3) continue;",
+                "layout.Due(same, visible, sameAttempt)", "layout.Completed(Place(display))",
+                "bool visible = chestButton != null && chestButton.gameObject.activeSelf;",
                 // OK goes back only while it is still where the row put it, and its label only while it still reads Close.
                 "if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome;",
                 "{ ProfileFormKit.SetText(okText, okOwn); ProfileFormKit.UpdateNow(okText); }",
-                "if (!ReferenceEquals(okText, label)) { okText = label; okOwn = shown; }",
+                "okText = label; okOwn = shown; okWritten = close;", "ProfileFormKit.TextOf(okText), okWritten",
+                "Rect occupied = MovedBounds(okNow, okHit, okMoved);",
                 // Every other control of the popup (the scroll track among them) and the screen bound the row; the label
                 // is probed step by step until it draws unshrunk, and a sole framed button keeps its label.
-                "Others(popup.gameObject, ok, camera, pass)", "control.GetComponentInParent<UIBScrollable>() == null", "ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others)",
-                "if (!settled) throw new InvalidOperationException(ChestObject + \" label is too long for the plate\");",
+                "Others(popup.gameObject, ok, camera, pass)", "control.GetComponentInParent<UIBScrollable>() == null", "ChestRowFits(cash, occupied, frame, new Vector2(Screen.width, Screen.height), others)",
+                "throw new InvalidOperationException(ChestObject + \" label is too long for the plate\");",
                 "label = found != null ? foundLabel : onlyLabel;",
                 "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.GetComponentsInChildren<BoxCollider>(false)",
                 "scrolling.Any(root => renderer.transform.IsChildOf(root))",
@@ -485,7 +486,7 @@ internal static class PluginSourcePins
         // The layout helpers are pure and pinned by tests; Place must suppress (remove the plank, put OK back) when the row
         // does not fit inside the popup, and a plank the kit cannot place is not shown either.
         foreach (string refusal in new[] {
-                "if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others))\n                return Refuse(\"the row does not fit inside the popup: plank \"",
+                "if (!ChestRowFits(cash, occupied, frame, new Vector2(Screen.width, Screen.height), others))\n                return Refuse(\"the row does not fit inside the popup: plank \"",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(room), text)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(line), text, scale)) return Refuse(",
                 "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse(" })
@@ -521,13 +522,17 @@ internal static class PluginSourcePins
         // The plank's size is OK's letter size, measured on both labels, and its plate is measured to the label: never a
         // guessed scale or width.
         if (!cashIn.Contains("return fitted * okHeight / ownHeight;", StringComparison.Ordinal)
-            || !cashIn.Contains("NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, probe))", StringComparison.Ordinal))
+            || !cashIn.Contains("NativeButtonKit.FitOrThrow(plank, word, ChestWidthScale(box, probeBox, glyphs, probe))", StringComparison.Ordinal))
             failures.Add("cash-in chest plank must take its scale from OK's drawn letters and its width from the measured label");
         // The word measured on the plank is OK's word as OK shows it (its tag resolved by the client's string table), never
         // the tag itself: the plank's label draws a tag literally and shrunk to fit, and measured half OK's letter height live.
-        if (!cashIn.Contains("NativeButtonKit.FitOrThrow(plank, ShownText(okLabel)).Sliced", StringComparison.Ordinal)
-            || cashIn.Contains("FitOrThrow(plank, ProfileFormKit.TextOf(okLabel))", StringComparison.Ordinal))
-            failures.Add("the chest plank must be measured with OK's shown word, not the tag OK's label looks up itself");
+        int comparison = cashIn.IndexOf("float ownHeight = Measure(ShownText(okLabel));", StringComparison.Ordinal);
+        if (comparison < 0 || cashIn.IndexOf("Measure(text);", comparison, StringComparison.Ordinal) < 0
+            || !cashIn.Contains("ShownWord(ProfileFormKit.TextOf(label)", StringComparison.Ordinal))
+            failures.Add("measure the resolved Close word before fitting the cash-in label");
+        int bounds = cashIn.IndexOf("if (okNow.width <= 0 || okNow.height <= 0)", StringComparison.Ordinal);
+        if (bounds < 0 || bounds > cashIn.IndexOf("RenameOk(okLabel);", StringComparison.Ordinal))
+            failures.Add("wait for drawn bounds before renaming OK");
         // The chest click hides through the native HIDE transition (with a timeout fallback), waits for the list to
         // settle, and only then confirms; the confirm commits only from a menu scene.
         int triggerAt = cashIn.IndexOf("widget.TriggerEvent(\"HIDE\");", StringComparison.Ordinal);

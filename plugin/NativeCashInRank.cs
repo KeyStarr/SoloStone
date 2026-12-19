@@ -193,7 +193,7 @@ internal static class NativeCashInRank
     private static Vector3 okHome, okPlaced;         // OK's local position as the client left it, and as the row moved it
     private static Rect placedOk;                    // OK's hit rect in screen pixels as the row left it
     private static Component okText;                // OK's label while it reads Close, and the text it showed before
-    private static string okOwn;
+    private static string okOwn, okWritten;
     private static int watch;                        // the watcher of the latest show; an older one retires
 
     // Harmony callbacks (fail-closed): shown/updated lay the row out; hide/destroy remove it. Any fault in Place removes the
@@ -212,7 +212,11 @@ internal static class NativeCashInRank
         while (original.MoveNext()) yield return original.Current;
         if (IsShowingRewardsList(display)) { chestDisplay = display; display.StartCoroutine(WatchRewardList(display, ++watch)); }
     }
-    private static void AfterRewardListUpdated(RankedPlayDisplay __instance) { if (IsShowingRewardsList(__instance)) Place(__instance); }
+    private static void AfterRewardListUpdated(RankedPlayDisplay __instance)
+    {
+        // The watcher is the only code that places a row. A refresh can change the label or eligibility.
+        if (IsShowingRewardsList(__instance) && chestButton != null) chestButton.gameObject.SetActive(false);
+    }
     // Prefix, so neither a stale plank nor a moved OK is seen for one frame next to the dismissing popup.
     private static void BeforeRewardListHidden(RankedPlayDisplay __instance) { ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }
     private static void AfterRewardListHidden(RankedPlayDisplay __instance) => DestroyChest();
@@ -240,35 +244,58 @@ internal static class NativeCashInRank
     // Put OK back as the client had it: its label shows the client's own text again (unless the client has bound the
     // label to something else since), and it returns to its place — only while it is still where the row put it; a
     // position of the client's own stays.
-    private static void RestoreOk()
+    private static void RestoreLabel()
     {
         if (okText != null)
         {
             try
             {
-                if (string.Equals(ProfileFormKit.TextOf(okText), CloseText(okText), StringComparison.Ordinal))
+                if (string.Equals(ProfileFormKit.TextOf(okText), okWritten, StringComparison.Ordinal))
                 { ProfileFormKit.SetText(okText, okOwn); ProfileFormKit.UpdateNow(okText); }
             }
             catch { }
         }
-        okText = null; okOwn = null;
+        okText = null; okOwn = null; okWritten = null;
+    }
+
+    private static void RestoreOk()
+    {
+        RestoreLabel();
         if (okButton == null) return;
         try { if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome; } catch { }
         okButton = null; placedOk = Rect.zero;
     }
 
-    // The client's popup intro keeps moving the popup after its show coroutine has run (live at 2560x1440: the frame's
-    // bottom edge dropped from y 353 to 139 and its title rose from 1238 to 1295), so a row laid out at once was laid out
-    // against a half-arrived popup. While the popup is shown OK is sampled ten times a second: the row is laid out once
-    // OK has held still for two samples (1.5 s at the latest), laid out again whenever OK moves after that, and a layout
-    // that is refused is tried again a second later, three times at any one place of OK; a popup that moves on from a
-    // refused place is tried again at its next. The watcher stays for the whole show.
+    // Sample at 10 Hz. A hidden plank needs placement even if the native button returns to its old position.
+    // Wait for two steady samples. Changing positions cannot bypass the cooldown after a failed layout.
+    internal sealed class RowWatch
+    {
+        private int steady, attempts, failures, cooldown;
+
+        internal bool Due(bool steadySample, bool visible, bool sameAttempt)
+        {
+            steady = steadySample ? Math.Min(steady + 1, 2) : 0;
+            if (cooldown > 0) cooldown--;
+            if (visible || steady < 2 || cooldown > 0) return false;
+            if (!sameAttempt) attempts = 0;
+            return attempts < 3;
+        }
+
+        internal void Completed(bool placed)
+        {
+            if (placed) { attempts = failures = cooldown = 0; return; }
+            attempts++;
+            failures = Math.Min(3, failures + 1);
+            cooldown = 10 << (failures - 1);
+        }
+    }
+
     private static IEnumerator WatchRewardList(RankedPlayDisplay display, int generation)
     {
-        Rect seen = Rect.zero, tried = new Rect(-1f, -1f, -1f, -1f);
+        Rect seen = Rect.zero, tried = Rect.zero;
         Vector3 seenLocal = Vector3.zero, triedLocal = Vector3.zero;
-        int still = 0, tries = 0;
-        float waited = 0f, retry = 0f;
+        Clickable seenButton = null, triedButton = null;
+        var layout = new RowWatch();
         while (true)
         {
             yield return new WaitForSecondsRealtime(0.1f);
@@ -277,26 +304,20 @@ internal static class NativeCashInRank
             if (generation != watch || display == null || !IsShowingRewardsList(display)) yield break;
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
             if (widget == null || !widget.gameObject.activeInHierarchy) { if (okButton != null || chestButton != null) DestroyChest(); continue; }
-            waited += 0.1f;
-            Clickable ok = OkButton(widget.gameObject, out _);
-            if (ok == null) { if (okButton != null || chestButton != null) DestroyChest(); continue; }
+            Clickable ok = OkButton(widget.gameObject, out Component label);
+            if (ok == null) { if (okButton != null || chestButton != null) DestroyChest(); seenButton = null; continue; }
+            if (chestButton != null && okButton != ok) DestroyChest();
             Rect now = OkRect(ok);
             Vector3 local = ok.transform.localPosition;
-            bool same = SameFrame(now, seen) && Near(local, seenLocal);
-            still = same ? still + 1 : 0;
-            seen = now; seenLocal = local;
-            // OK on the move: the plank was placed against where OK was, so it goes at once and comes back with the row.
+            bool same = ok == seenButton && SameFrame(now, seen) && Near(local, seenLocal);
+            seen = now; seenLocal = local; seenButton = ok;
             bool moved = okButton == ok && (!SameFrame(now, placedOk) || !Near(local, okPlaced));
             if (moved && chestButton != null) chestButton.gameObject.SetActive(false);
-            bool due = chestButton == null ? still >= 2 || waited >= 1.5f : moved && still >= 2;
-            if (!due || waited < retry) continue;
-            if (!SameFrame(now, tried) || !Near(local, triedLocal)) tries = 0;   // a place of OK's own: its own tries
-            if (tries >= 3) continue;
-            tries++;
-            if (Place(display)) { tries = 0; continue; }
-            if (chestButton != null) continue;   // OK is not drawn yet: look again next tick
-            tried = now; triedLocal = local;
-            retry = waited + 1f;
+            bool visible = chestButton != null && chestButton.gameObject.activeSelf;
+            bool sameAttempt = triedButton == ok && SameFrame(now, tried) && Near(local, triedLocal);
+            if (!layout.Due(same, visible, sameAttempt) || label == null || now.width <= 0 || now.height <= 0) continue;
+            tried = now; triedLocal = local; triedButton = ok;
+            layout.Completed(Place(display));
         }
     }
 
@@ -358,20 +379,19 @@ internal static class NativeCashInRank
         TextLookup != null && TextLookup.GetValue(label, null) is bool lookup && lookup ? CloseTag : CloseLabel();
     // The word a label shows: its text, resolved by the client's string table where the label looks tags up itself. A
     // label that is given this draws the same word without looking anything up.
-    private static string ShownText(Component label)
-    {
-        string text = ProfileFormKit.TextOf(label);
-        return text != null && TextLookup != null && TextLookup.GetValue(label, null) is bool lookup && lookup ? NativeStrings.Get(text, text) : text;
-    }
+    internal static string ShownWord(string text, bool lookup, Func<string, string, string> resolve) =>
+        lookup && !string.IsNullOrEmpty(text) ? resolve(text, text) : text;
 
-    // OK only closes the list, so it reads Close from here on. The text it showed first is kept, and goes back when the
-    // row goes (RestoreOk), unless the client has bound the label to something else since.
+    private static string ShownText(Component label) => ShownWord(ProfileFormKit.TextOf(label),
+        TextLookup != null && TextLookup.GetValue(label, null) is bool lookup && lookup, NativeStrings.Get);
+
     private static void RenameOk(Component label)
     {
-        if (label == null) return;
+        if (!ReferenceEquals(okText, label)) RestoreLabel();
         string shown = ProfileFormKit.TextOf(label), close = CloseText(label);
-        if (string.Equals(shown, close, StringComparison.Ordinal)) { okText = label; return; }
-        if (!ReferenceEquals(okText, label)) { okText = label; okOwn = shown; }
+        if (string.Equals(shown, close, StringComparison.Ordinal)) return;
+        // A new binding on the same component supersedes the earlier one.
+        okText = label; okOwn = shown; okWritten = close;
         ProfileFormKit.SetText(label, close);
         ProfileFormKit.UpdateNow(label);
     }
@@ -421,6 +441,14 @@ internal static class NativeCashInRank
     private static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
         Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
+    internal static Rect MovedBounds(Rect art, Rect hit, Rect moved)
+    {
+        if (hit.width <= 0 || hit.height <= 0) return moved;
+        hit.x += moved.x - art.x;
+        hit.y += moved.y - art.y;
+        return Union(moved, hit);
+    }
+
     // The letters a label draws, and the box UberText lays them out in, in screen pixels (zero while nothing is drawn).
     private static Rect Drawn(Component text, Camera camera, CameraOverridePass pass)
     {
@@ -460,7 +488,7 @@ internal static class NativeCashInRank
     {
         const float eps = 0.5f;
         float pad = ok.height / 5f;
-        if (frame.width <= 0 || cash.xMin < frame.xMin + pad || ok.xMax > frame.xMax - pad) return false;
+        if (Overlaps(cash, ok) || frame.width <= 0 || cash.xMin < frame.xMin + pad || ok.xMax > frame.xMax - pad) return false;
         foreach (Rect plate in new[] { cash, ok })
             if (plate.xMin < -eps || plate.yMin < -eps || plate.xMax > screen.x + eps || plate.yMax > screen.y + eps
                 || plate.yMin < frame.yMin - eps || plate.yMax > frame.yMax + eps) return false;
@@ -496,36 +524,39 @@ internal static class NativeCashInRank
         float fitted = NativeButtonKit.PhonePlankScale(plank);
         if (label == null || view == null || fitted <= 0) throw new InvalidOperationException(ChestObject + " is not placed to be measured");
         var pass = NativeUiTree.PhoneRenderPassOf(plank.gameObject);
-        if (!NativeButtonKit.FitOrThrow(plank, ShownText(okLabel)).Sliced)
-            throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
-        float okHeight = Drawn(okLabel, view, pass).height, ownHeight = Drawn(label, view, pass).height;
-        if (okHeight <= 0 || ownHeight <= 0) throw new InvalidOperationException(ChestObject + " letters are not drawn");
-        if (!NativeButtonKit.FitOrThrow(plank, text).Sliced) throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
-        float box = LayoutBox(label, view, pass).width;
-        // The plate that shows the label unshrunk: widened a step at a time until the drawn width stops growing (a label
-        // still shrunk at one width grows with the next), and never past ProbeLimit.
-        float glyphs = 0f, probeBox = 0f, probe = 1f;
-        bool settled = false;
-        for (probe = 2f; probe <= ProbeLimit; probe++)
+        // Probe each word independently. A long translation of Close can shrink even when the action fits.
+        float Measure(string word)
         {
-            var step = NativeButtonKit.Fit(plank, probe);
-            if (!step.Sliced || step.Detail.Length != 0 || !step.Widened) throw new InvalidOperationException(ChestObject + " plate will not widen");
-            float width = Drawn(label, view, pass).width;
-            bool grown = glyphs > 0 && width <= glyphs * 1.005f;
-            glyphs = width; probeBox = LayoutBox(label, view, pass).width;
-            if (grown) { settled = true; break; }
+            if (!NativeButtonKit.FitOrThrow(plank, word).Sliced)
+                throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
+            float box = LayoutBox(label, view, pass).width;
+            float glyphs = Drawn(label, view, pass).width;
+            for (float probe = 2f; probe <= ProbeLimit; probe++)
+            {
+                NativeButtonKit.FitOrThrow(plank, word, probe);
+                float width = Drawn(label, view, pass).width;
+                bool settled = glyphs > 0 && width > 0 && Math.Abs(width - glyphs) <= glyphs * .005f;
+                glyphs = width;
+                if (!settled) continue;
+                float probeBox = LayoutBox(label, view, pass).width;
+                NativeButtonKit.FitOrThrow(plank, word, ChestWidthScale(box, probeBox, glyphs, probe));
+                Rect drawn = Drawn(label, view, pass);
+                if (drawn.width < glyphs * .985f || drawn.height <= 0)
+                    throw new InvalidOperationException(ChestObject + " label does not fit at full size");
+                return drawn.height;
+            }
+            throw new InvalidOperationException(ChestObject + " label is too long for the plate");
         }
-        if (!settled) throw new InvalidOperationException(ChestObject + " label is too long for the plate");
-        var fit = NativeButtonKit.Fit(plank, ChestWidthScale(box, probeBox, glyphs, probe));
-        if (!fit.Sliced || fit.Detail.Length != 0) throw new InvalidOperationException(ChestObject + " plate will not widen");
-        // UberText shrinks letters to their box: a label that still draws narrower than it is has not got its size.
-        if (Drawn(label, view, pass).width < glyphs * .985f) throw new InvalidOperationException(ChestObject + " label does not fit at full size");
+        float okHeight = Drawn(okLabel, view, pass).height;
+        if (okHeight <= 0) throw new InvalidOperationException(ChestObject + " letters are not drawn");
+        float ownHeight = Measure(ShownText(okLabel));
+        Measure(text);
         return fitted * okHeight / ownHeight;
     }
 
     // Lay the row out (again): the plank on OK's left at OK's letter size, the pair centred on the spot OK has to itself, OK
     // moved into its place on the right; true while the plank is shown. Fails closed: a refusal or any fault removes the
-    // plank and puts OK back. False with the plank in place means OK is not drawn yet, and the watcher measures again.
+    // plank and puts OK back.
     private static bool Place(RankedPlayDisplay display)
     {
         UIBButton clone = null;
@@ -546,15 +577,17 @@ internal static class NativeCashInRank
             if (parent == null || camera == null) return Refuse("no camera or uniform parent for the plank");
             var pass = NativeUiTree.PhoneRenderPassOf(popup.gameObject);
             Clickable ok = OkButton(popup.gameObject, out Component okLabel);
-            if (ok == null) return Refuse("the popup's OK is not found");
+            if (ok == null || okLabel == null) return Refuse("the popup's OK is not found");
+            if (okButton != null && okButton != ok) DestroyChest();
+            Rect okNow = ArtRect(ok.transform, camera, pass);
+            if (okNow.width <= 0 || okNow.height <= 0) { DestroyChest(); return false; }
+            Rect okHit = HitRect(ok.transform, camera, pass);
             RenameOk(okLabel);
             // OK's own place is wherever the client last left it. A position of its own after the row moved it means the
             // client laid it out again, and that is its place now.
             Vector3 local = ok.transform.localPosition;
             if (okButton != ok || !Near(local, okPlaced)) okHome = local;
             okButton = ok;
-            Rect okNow = ArtRect(ok.transform, camera, pass);
-            if (okNow.width <= 0 || okNow.height <= 0) return false;   // not drawn yet: the watcher measures again
             // The spot OK has to itself, whichever way the popup has moved since the row was laid out.
             Vector3 here = NativeUiTree.ProjectPoint(ok.transform.position, camera, pass);
             Vector3 home = NativeUiTree.ProjectPoint(ok.transform.parent.TransformPoint(okHome), camera, pass);
@@ -605,8 +638,9 @@ internal static class NativeCashInRank
             Rect frame = PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass);
             Rect[] others = Others(popup.gameObject, ok, camera, pass).Select(control => control.Rect).Where(other => other.width > 0 && other.height > 0).ToArray();
             // Both plates inside the popup and on the screen, over no other control — or nothing at all.
-            if (!ChestRowFits(cash, okMoved, frame, new Vector2(Screen.width, Screen.height), others))
-                return Refuse("the row does not fit inside the popup: plank " + Numbers(cash) + " OK " + Numbers(okMoved) + " popup " + Numbers(frame)
+            Rect occupied = MovedBounds(okNow, okHit, okMoved);
+            if (!ChestRowFits(cash, occupied, frame, new Vector2(Screen.width, Screen.height), others))
+                return Refuse("the row does not fit inside the popup: plank " + Numbers(cash) + " OK " + Numbers(occupied) + " popup " + Numbers(frame)
                     + " over " + string.Join(" ", others.Select(Numbers)) + ")");
             if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse("the kit cannot place the plank in its slot");
             NativeUiTree.MoveOnScreen(ok.transform, camera, pass, okNow.center, okMoved.center);
