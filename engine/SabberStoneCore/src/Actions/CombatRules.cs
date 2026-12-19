@@ -19,7 +19,8 @@ namespace SabberStoneCore.Actions
         internal const GameTag PreparationDepth = (GameTag)31369;
         public const GameTag HalveHeroDamage = (GameTag)31370;
         internal const GameTag PreventHeroDamage = (GameTag)31371;
-        public const GameTag DoubleHeroDamage = (GameTag)31373;
+        internal const GameTag AttackEntryDepth = (GameTag)31373;
+        public const GameTag DoubleHeroDamage = (GameTag)31374;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
