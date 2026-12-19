@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client
         }
         internal static void Apply(Dictionary<string, Card> cards)
         {
-            Sets.Legacy.WildCardRebalances.Apply(cards);
             var byDbf = Loader.ClientOverlay.Data.Cards.Where(d => !d.ScopedSnapshot).Select(d => cards[d.CardId]).ToDictionary(c => c.AssetId);
             void Register(int dbfId, string originalId, Action<Card> configure)
             {

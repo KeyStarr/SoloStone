@@ -2332,7 +2332,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
-			// [CFM_685] Don Han'Cho - COST:7 [ATK:5/HP:6]
+			// [CFM_685] Don Han'Cho
 			// - Set: gangs, Rarity: legendary
 			// --------------------------------------------------------
 			// Text: <b>Battlecry:</b> Give a random minion in your hand +5/+5.
@@ -2473,6 +2473,8 @@ namespace SabberStoneCore.CardSets
 								return diffHands > 0 ? diffHands : 0;
 							}),
 							new EnqueueNumberTask(new DrawTask())),
+						// Keep the two draws isolated and the legacy ClearStackTask snapshot type registered.
+						new ClearStackTask(),
 						ComplexTask.Create(new FuncNumberTask(p =>
 							{
 								Controller controller = p.Controller;

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+#if ENGINE_SOURCE
 using SabberStoneCore.CardSets.Client;
+#endif
 
 // A run's next boss fight as the match to build: the player's run deck and hero at the run's Health with its passive
 // treasures, the boss with its own hero and deck on the run mode's mission and board, under the mode's fight rules.
@@ -10,8 +12,13 @@ public static class RunEncounterSpec
     // printings, so a Core 2026 rebalance (new numbers under a new client id) is the version the match plays.
     public static string CurrentPrinting(string id)
     {
+#if ENGINE_SOURCE
         string current;
         return id != null && RebalancedCore2026.ByOriginalId.TryGetValue(id, out current) ? current : id;
+#else
+        // Historical prebuilt engines have no current-printing registry.
+        return id;
+#endif
     }
 
     private static List<string> Printed(IReadOnlyList<string> ids) => ids.Select(CurrentPrinting).ToList();
