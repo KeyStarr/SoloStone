@@ -801,7 +801,7 @@ internal static class NativeAchievements
         foreach (TooltipZone zone in widget.GetComponentsInChildren<TooltipZone>(true)) zone.HideTooltip();
     }
 
-    // The standalone widget follows the drawer through its closing animation, until Store disappears.
+    // The standalone widget is parented to its drawer slot, so it follows the drawer animation and hides with the slot.
     private static void SyncDrawerButton()
     {
         if (disabled) return;
@@ -824,12 +824,16 @@ internal static class NativeAchievements
                     // still on screen, so counter it this frame instead of letting the icon pop out (#489).
                     NativeHomeUI.ShowJournalWidget(box, null);
                 }
-                else if ((widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)
+                // Without its slot the widget is unparented and would float over other screens (#425).
+                else if (!NativeHomeUI.JournalWidgetParented(box)
+                    && (widget as WidgetInstance)?.Widget is WidgetTemplate template && !template.IsDesiredHidden)
                     widget.Hide();
                 return;
             }
             // Settled drawer: a retail hide between label scans is countered this frame, not at the next scan.
             NativeHomeUI.ShowJournalWidget(box, null);
+            // Entering the settled state: a widget placed mid-opening was never re-enabled.
+            if (changed) NativeHomeUI.SyncJournalPosition(box);
             if (Time.realtimeSinceStartup < nextDrawerCheck) return;
             nextDrawerCheck = Time.realtimeSinceStartup + 0.5f;
             foreach (Clickable clickable in widget.GetComponentsInChildren<Clickable>(false))
@@ -1032,7 +1036,8 @@ internal static class NativeAchievements
         {
             if (!(__instance is HeroSkinInfoManager)) return;
             var entity = HeroPreviewEntity?.GetValue(__instance) as EntityDef;
-            string copy = LocalAchievementCosmeticCopy.ForHeroSkin(entity?.GetCardId(), entity?.GetFlavorText());
+            string copy = LocalAchievementCosmeticCopy.ForHeroSkin(entity?.GetCardId(), entity?.GetFlavorText(),
+                LocalNativeText.ClientLocale(), ButtonLabel);
             if (copy == null) return;
             SetDescription(HeroVanillaDescription, __instance, copy);
             SetDescription(HeroNewDescription, __instance, copy);
@@ -1046,7 +1051,8 @@ internal static class NativeAchievements
         {
             object current = CardBackPreviewId?.GetValue(__instance);
             if (!(current is int shownId) || shownId != cardBackIdx) return;
-            string copy = LocalAchievementCosmeticCopy.ForCardBack(cardBackIdx, GameDbf.CardBack.GetRecord(cardBackIdx)?.Description);
+            string copy = LocalAchievementCosmeticCopy.ForCardBack(cardBackIdx, GameDbf.CardBack.GetRecord(cardBackIdx)?.Description,
+                LocalNativeText.ClientLocale(), ButtonLabel);
             if (copy != null) SetDescription(CardBackDescription, __instance, copy);
         }
         catch (Exception error) { log?.LogWarning("NATIVE_ACHIEVEMENTS card-back acquisition copy unavailable: " + error.Message); }

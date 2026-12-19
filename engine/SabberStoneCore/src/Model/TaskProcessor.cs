@@ -315,20 +315,20 @@ namespace SabberStoneCore.Model
                 && Actions.Generic.IsTrackedSpellBody(_game, source) && !_game.PowerHistory.HasPowerAncestor(source.Id);
             bool historyTrigger = CurrentQueue.Peek().HistoryTrigger;
             var historyParent = CurrentQueue.Peek().HistoryParent;
+            if (!historyTrigger) Actions.GalakrondRules.PrepareInvokeProxy(_game, controller, source);
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
             bool parentHadEntries = false;
-		if (_game.History)
+			if (_game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
                 parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
-				// External granted Deathrattles run with the granting Enchantment as target on a card that already has its own printed Deathrattle;
-				// keep their slot at 0 instead of the host card's TriggerEffectSlots entry (while preserving companion enchantments like Frostmourne's ICC_314t1e).
-				bool grantedDeathrattle = CurrentQueue.Peek().TriggerKeyword == (int)GameTag.DEATHRATTLE
-					&& target is Enchantment
-					&& source?.Card.Power?.DeathrattleTask != null;
-				historyStart = PowerHistoryBuilder.BlockStart(CurrentQueue.Peek().HistoryTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", CurrentQueue.Peek().HistoryTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
-                    triggerKeyword: CurrentQueue.Peek().TriggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
+                int? effectIndex = !historyTrigger ? Enchants.Power.EffectIndexFor(source.Card) : null;
+                // External granted Deathrattles run with the granting Enchantment as target on a card that already has its own printed Deathrattle;
+                // keep their slot at 0 instead of the host card's TriggerEffectSlots entry (while preserving companion enchantments like Frostmourne's ICC_314t1e).
+                bool grantedDeathrattle = IsGrantedDeathrattle(CurrentQueue.Peek().TriggerKeyword, source, target);
+				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
+                    effectIndex: effectIndex, triggerKeyword: CurrentQueue.Peek().TriggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
 				_game.PowerHistory.Add(historyStart);
                 if (!CurrentQueue.Peek().HistoryTrigger) _game.PowerHistory.TargetHeader(source, target);
             }
@@ -392,12 +392,14 @@ namespace SabberStoneCore.Model
             PowerHistoryBlockStart historyStart = null;
             bool parentHadEffects = false;
             bool parentHadEntries = false;
-		if (controller.Game.History)
+			if (controller.Game.History)
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
                 parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
+                int? effectIndex = !historyTrigger && !task.IsTrigger ? Enchants.Power.EffectIndexFor(source.Card) : null;
+                bool grantedDeathrattle = IsGrantedDeathrattle(triggerKeyword, source, target);
 				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger || task.IsTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger || task.IsTrigger ? -1 : subOption, target?.Id ?? 0,
-                    triggerKeyword: triggerKeyword, sourceCardId: source?.Card.Id);
+                    effectIndex: effectIndex, triggerKeyword: triggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
 				controller.Game.PowerHistory.Add(historyStart);
                 if (!historyTrigger && !task.IsTrigger) _game.PowerHistory.TargetHeader(source, target);
             }
@@ -421,6 +423,11 @@ namespace SabberStoneCore.Model
         // full board, Mirror Entity on a mortally wounded minion) simply stays in place, unrevealed. The engine already
         // keeps such a Secret; its queued activation must not publish a TRIGGER block either, because the native client
         // plays the Secret reveal for any TRIGGER sourced by a Secret. History-only: no state, RNG or HistoryFacts change.
+        private static bool IsGrantedDeathrattle(int? triggerKeyword, IPlayable source, IPlayable target) =>
+            triggerKeyword == (int)GameTag.DEATHRATTLE
+            && target is Enchantment
+            && source?.Card.Power?.DeathrattleTask != null;
+
         private bool DiscardUnfiredSecret(bool historyTrigger, IEntity source, PowerHistoryBlockStart start,
             bool parentHadEffects, bool parentHadEntries) =>
             historyTrigger && source is Spell secret && secret.IsSecret && secret.Zone?.Type == Zone.SECRET
@@ -443,6 +450,7 @@ namespace SabberStoneCore.Model
 		public IPlayable EventSource { get; set; }
 		public IPlayable EventTarget { get; set; }
 		public int EventNumber { get; set; }
+		internal bool IsFatigue { get; set; }
 		// A single attack uses this flag to recheck Secrets before combat. It never spans a decision boundary.
 		[field: NonSerialized]
 		internal bool ForgetfulRedirected { get; set; }

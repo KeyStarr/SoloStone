@@ -34,22 +34,21 @@ namespace SabberStoneCore.Actions
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
 	{
 		public static Func<IPlayable, ICharacter, int, bool, int> DamageCharFunc
-			=> (source, target, amount, applySpellDmg) =>
-			{
-				// Legacy hero powers can request spell scaling; their bonuses still belong to the hero-power branch.
-				if (applySpellDmg && source is Spell spell)
-				{
-                    amount = SpellDamageRules.Amount(source, amount);
-				}
-				else if (source is HeroPower)
-				{
-					// TODO: Consider this part only when TGT or Rumble is loaded
-					amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
-					if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
-						amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-				}
-				return target.TakeDamage(source, amount);
-			};
+			=> (source, target, amount, applySpellDmg) => DamageCharacter(source, target, amount, applySpellDmg, null);
+
+        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
+        {
+            // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
+            if (applySpellDmg && source is Spell)
+                amount = SpellDamageRules.Amount(source, amount);
+            else if (source is HeroPower)
+            {
+                amount = DamageArithmetic.Add(amount, source.Controller.Hero.HeroPowerDamage);
+                if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
+                    amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
+            }
+            return target.TakeDamage(source, amount, waveArtificers: waveArtificers);
+        }
 
 		public static Func<Controller, int, bool> AddTempMana
 			=> delegate (Controller c, int amount)
@@ -99,6 +98,14 @@ namespace SabberStoneCore.Actions
 
 				return true;
 			};
+
+		// A repeated spell can still hit its dead target, but cannot move it back into hand.
+		internal static bool ReturnToHandFromEffect(IEntity source, Minion minion)
+		{
+			if (source != null && RepeatRules.IsRepeating(source) && minion.Zone == minion.Controller.GraveyardZone)
+				return false;
+			return ReturnToHandBlock(minion.Controller, minion);
+		}
 
 		public static Func<Controller, Minion, bool> ReturnToHandBlock
 			=> delegate (Controller c, Minion minion)
@@ -303,7 +310,12 @@ namespace SabberStoneCore.Actions
 			minion[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
 		}
 
-		public static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool revealGenerated = false, bool alreadyHidden = false)
+		public static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool revealGenerated = false, bool alreadyHidden = false, string shufflePrefab = null, int? shuffleSourceId = null)
+            => ShuffleIntoDeck(c, sender, playable, animateGenerated: true, revealGenerated: revealGenerated,
+                alreadyHidden: alreadyHidden, shufflePrefab: shufflePrefab, shuffleSourceId: shuffleSourceId);
+
+        internal static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool animateGenerated,
+            bool revealGenerated, bool alreadyHidden, string shufflePrefab = null, int? shuffleSourceId = null)
 			{
 				using var operation = c.Game.Facts.EnsureShuffle(sender?.Controller.Id ?? 0);
 				if (c.DeckZone.IsFull)
@@ -318,7 +330,7 @@ namespace SabberStoneCore.Actions
 				// don't activate powers when shuffling cards back into the deck
 				//c.DeckZone.Add(playable, c.DeckZone.Count == 0 ? -1 : Util.Random.Next(c.DeckZone.Count + 1));
 				c.DeckZone.AddAtRandomPosition(playable);
-				bool presented = c.Game.History && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated);
+				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId);
 
 				if (sender is IPlayable p && c.Game.TriggerManager.HasShuffleIntoDeckTrigger)
 				{
@@ -388,6 +400,10 @@ namespace SabberStoneCore.Actions
 		/// <param name="num2">ScriptTag2</param>
 		/// <param name="entityId">The entity ID to be stored in the enchantment. (e.g. carnivorous Cube)</param>
 		public static void AddEnchantmentBlock(in Game g, in Card definition, in IPlayable creator, IEntity target, int num1 = -1, int num2 = -1, int entityId = 0, Card capturedCard = null)
+            => AddEnchantment(g, definition, creator, target, showHandBuff: true, num1, num2, entityId, capturedCard);
+
+        internal static void AddEnchantment(in Game g, in Card definition, in IPlayable creator, IEntity target, bool showHandBuff,
+            int num1 = -1, int num2 = -1, int entityId = 0, Card capturedCard = null)
 		{
 			var enchantmentCard = Loader.ClassicMatchCatalog.Resolve(g, definition);
 			Power power = enchantmentCard.Power;
@@ -410,13 +426,13 @@ namespace SabberStoneCore.Actions
             bool spellPower = target is Spell && power.Enchant != null && Array.Exists(power.Enchant.Effects, effect => effect.Tag == GameTag.SPELLPOWER);
             int previousSpellPower = target[GameTag.SPELLPOWER];
             if (spellPower) CardStateBoundary.EnrollAttachments(target);
-            using var handBuff = g.History ? g.PowerHistory.HandBuff(target) : null;
+            using var handBuff = g.History && showHandBuff ? g.PowerHistory.HandBuff(target) : null;
             using var boardBuff = g.History && (target.Zone?.Type == Zone.PLAY
                 || target is Hero hero && hero == hero.Controller.Hero)
                 ? g.PowerHistory.Visual(g, Presentation.VisualPhase.BoardBuff, creator, target) : null;
             int costEnchantmentId = 0;
             // Jailbird's retained discount needs its actor even without presentation history.
-			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
+			if (g.History || spellPower || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || CombatRules.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
 			{	// Create Enchantment instance Only when it is needed.
 				// As an owner entity for Auras, Triggers or Deathrattle tasks.
 				// We also maintain Modular (Magnetic) Enchantments for Kangor's Endless Army.
@@ -717,13 +733,9 @@ namespace SabberStoneCore.Actions
                     if (removeEnchantments && dormantCopy == null)
                     {
                         // Readiness must use the new form, not a granted Charge/Rush on the old body.
-                        m.ClearNativeKeywords();
-                        // Schema 2 replays preserve the original in-place transform state.
-                        if (!c.Game.LegacyPoolReplay)
-                        {
-                            if (m.IsFrozen) m.IsFrozen = false;
-                            if (m.IsSilenced) m.IsSilenced = false;
-                        }
+                        m.ClearNativeKeywords(clearTransformOverrides: !c.Game.LegacyPoolReplay);
+                        // Schema 2 replays preserve Freeze on in-place transforms.
+                        if (!c.Game.LegacyPoolReplay && m.IsFrozen) m.IsFrozen = false;
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }

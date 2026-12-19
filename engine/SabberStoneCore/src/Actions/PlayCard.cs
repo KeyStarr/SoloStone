@@ -330,6 +330,7 @@ namespace SabberStoneCore.Actions
             PlayerboundHeroTags.Give(hero, playerbound);
             CorpseRules.CarryPlayerDeathrattle(oldHero, hero);
             HeroSwapRules.RebindAuras(c, oldHero, hero);
+            GalakrondRules.OnHeroInstalled(c, hero);
         }
 
         private static void FinishHeroPlay(Controller c,Game game,Hero hero)
@@ -403,6 +404,13 @@ namespace SabberStoneCore.Actions
 						 $"{(zonePosition > -1 ? "position " + zonePosition : "")}.");
 
 				c.NumMinionsPlayedThisTurn++;
+                if (playedFromHand)
+                {
+                    // Fresh Soldiers use printed tier. Realized Soldiers recover the tier Cost cleared on hand exit.
+                    HeraldRules.ConfigureSummon(minion, 0);
+                    if (HeraldRules.SoldierFactor(minion) > 1)
+                        minion.SetCostValue(HeraldRules.TierCost(minion), persistent: false);
+                }
 				if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
                 else c.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
 				ColossalRules.OnBodyEntered(minion);
@@ -567,6 +575,7 @@ namespace SabberStoneCore.Actions
                 CompositeLocationRules.ApplyNextSpell(spell);
                 var handProgress = HandProgressRules.CaptureCast(spell);
 				using var historyCast = game.Facts.Cast(spell, HistoryCastKind.Player);
+                int playIndex = c.PlayHistory.Count - 1;
 				Trigger.ValidateTriggers(game, spell, SequenceType.PlaySpell);
 				game.Resolution.CaptureValidation(SequenceType.PlaySpell);
 
@@ -625,6 +634,9 @@ namespace SabberStoneCore.Actions
 						if (target.Id != spell.CardTarget)
 						{
 							target = (ICharacter)spell.Game.IdEntityDic[spell.CardTarget];
+                            // Keep the original hand position and mode, but credit the resolved target.
+                            if (playIndex >= 0 && c.PlayHistory[playIndex].SourceId == spell.Id)
+                                c.PlayHistory[playIndex] = new PlayHistoryEntry(c.PlayHistory[playIndex], target);
 							game.Log(LogLevel.DEBUG, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"trigger Spellbender Phase. Target of {spell} is changed to {target}.");
 						}
 					}
