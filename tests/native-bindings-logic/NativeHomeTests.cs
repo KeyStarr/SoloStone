@@ -529,6 +529,7 @@ namespace UnityEngine
     internal static class Mathf
     {
         public static float Max(float a, float b) => MathF.Max(a, b);
+        public static float Min(float a, float b) => MathF.Min(a, b);
         public static float Round(float value) => MathF.Round(value);
         public static float Clamp(float value, float min, float max) => MathF.Min(MathF.Max(value, min), max);
     }

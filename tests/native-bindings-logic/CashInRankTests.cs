@@ -79,6 +79,14 @@ internal static class CashInRankTests
         Check(MathF.Abs(cash.xMin - 292f) < 0.01f && MathF.Abs(okMoved.xMin - 708f) < 0.01f, "OK moves right by half the plank and gap");
         Check(!NativeCashInRank.Overlaps(cash, okMoved), "the plates do not touch");
 
+        // The row keeps OK's line unless a plate would run off the bottom of the screen there (the Phone popup on a 16:9
+        // screen lays its OK across the bottom edge): then the whole row comes up by what is missing, with 12 px to spare.
+        Check(NativeCashInRank.ChestRowLift(ok, plank) == 0f, "a row that is on the screen keeps OK's line");
+        var cutOk = UnityEngine.Rect.MinMaxRect(500f, -60f, 700f, 55f);
+        Check(MathF.Abs(NativeCashInRank.ChestRowLift(cutOk, plank) - 72f) < 0.01f, "a row across the bottom edge comes up by what is missing");
+        Check(MathF.Abs(NativeCashInRank.ChestRowLift(UnityEngine.Rect.MinMaxRect(500f, 5f, 700f, 120f), new UnityEngine.Vector2(400, 200)) - 49.5f) < 0.01f,
+            "a plank that reaches lower than OK decides the lift");
+
         // The row shows only whole: both plates inside the popup's frame with the same fifth to spare, and neither over
         // another control of the popup.
         var frame = new UnityEngine.Rect(100, 50, 1000, 500);

@@ -457,7 +457,7 @@ internal static class PluginSourcePins
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
                 "MountInRenderPass(clone.gameObject, widget)",
                 "display.StartCoroutine(WatchRewardList(display, ++watch))", "SameFrame(now, placedOk)",
-                "ChestRow(okAlone, new Vector2(art.width, art.height)", "ChestWidthScale(box, probeBox, glyphs, ProbeScale)",
+                "ChestRow(line, new Vector2(art.width, art.height)", "ChestRowLift(okAlone, ", "ChestWidthScale(box, probeBox, glyphs, ProbeScale)",
                 "PopupVisibleRect(popup.gameObject, chestButton.transform, camera, pass)", "scroll.m_ScrollBounds",
                 "scrolling.Any(root => renderer.transform.IsChildOf(root))",
                 "RenameOk(okLabel)", "NativeStrings.Get(\"GLOBAL_BUTTON_CLOSE\", \"Close\")", "\"GLOBAL_BUTTON_OK\"", "ReadsOk(",
@@ -465,13 +465,15 @@ internal static class PluginSourcePins
             if (!cashIn.Contains(required, StringComparison.Ordinal)) failures.Add("cash-in chest lost a required step: " + required);
         // The layout helpers are pure and pinned by tests; Place must suppress (remove the plank, put OK back) when the row
         // does not fit inside the popup, and a plank the kit cannot place is not shown either.
-        int rowAt = cashIn.IndexOf("if (!ChestRowFits(cash, okMoved, frame, others))", StringComparison.Ordinal);
-        int rowEndAt = rowAt < 0 ? -1 : cashIn.IndexOf("DestroyChest(); return false; }", rowAt, StringComparison.Ordinal);
-        if (rowAt < 0 || rowEndAt < 0) failures.Add("cash-in chest must suppress the plank when the row does not fit the popup");
-        int placeAt = cashIn.IndexOf("if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform", StringComparison.Ordinal);
-        int placeEndAt = placeAt < 0 ? -1 : cashIn.IndexOf("DestroyChest(); return false; }", placeAt, StringComparison.Ordinal);
-        if (placeAt < 0 || placeEndAt < 0)
-            failures.Add("cash-in chest must place the plank through NativeButtonKit.PlacePhonePlank and suppress it when the kit refuses");
+        foreach (string refusal in new[] {
+                "if (!ChestRowFits(cash, okMoved, frame, others)) return Refuse(\"the row does not fit inside the popup\");",
+                "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(room), text)) return Refuse(",
+                "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(line), text, scale)) return Refuse(",
+                "if (!NativeButtonKit.PlacePhonePlank(chestButton, camera, ok.transform, Slot(cash), text, scale)) return Refuse(" })
+            if (!cashIn.Contains(refusal, StringComparison.Ordinal))
+                failures.Add("cash-in chest must remove the plank (and say why) when the kit cannot place it or the row does not fit: " + refusal);
+        if (!cashIn.Contains("DestroyChest();\n        log?.LogInfo(\"CASH_IN chest row not shown: \"", StringComparison.Ordinal))
+            failures.Add("cash-in chest refusals must go through Refuse, which puts OK back before the reason is logged");
         // Clone-site compliance (NativeButtonKit rules): the plank is fitted through FitOrThrow and the fit's Sliced is
         // checked (fail closed) before the click listener is wired; the root is never x-scaled.
         int fitAt = cashIn.IndexOf("FitOrThrow(chestButton", StringComparison.Ordinal);

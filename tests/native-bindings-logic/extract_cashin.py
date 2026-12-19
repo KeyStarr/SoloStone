@@ -14,6 +14,7 @@ patterns = {
     "WantedProfile": r"^    internal static bool Wanted\(LocalProfile profile, bool inMatch\) => [^\n]*$",
     "ActiveFormat": r"^    internal static string ActiveFormat\(LocalProfile profile\) =>.*?StandardFormat;",
     "ChestRow": r"^    internal static void ChestRow\(Rect ok, Vector2 plank, out Rect cash, out Rect okMoved\)\n    \{.*?^    \}",
+    "ChestRowLift": r"^    internal static float ChestRowLift\(Rect ok, Vector2 plank, float safe = 12f\) =>\n.*?plank\.y / 2f\)\);",
     "ChestRowFits": r"^    internal static bool ChestRowFits\(Rect cash, Rect ok, Rect frame, Rect\[\] others\)\n    \{.*?^    \}",
     "ChestWidthScale": r"^    internal static float ChestWidthScale\(.*?probe\);",
     "Overlaps": r"^    internal static bool Overlaps\(Rect a, Rect b\) =>.*?yMin >= b\.yMax\);",
