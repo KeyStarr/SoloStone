@@ -3054,7 +3054,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_837e", new CardDef(new Power
 			{
-				Enchant = Enchants.Enchants.AddHealthScriptTag
+				Enchant = new Enchant(Health.Effect(EffectOperator.MUL, 2))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
