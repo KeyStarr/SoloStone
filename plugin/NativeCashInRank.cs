@@ -536,11 +536,35 @@ internal static class NativeCashInRank
             if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
             if (chestButton != null) try { UnityEngine.Object.Destroy(chestButton.gameObject); } catch { }
             RestoreOk();
+            log?.LogWarning("CASH_IN chest button unavailable: " + error.Message + Strips(chestButton, clone));
             chestButton = null;
-            log?.LogWarning("CASH_IN chest button unavailable: " + error.Message);
             return false;
         }
     }
+
+#if !SOLOSTONE_RELEASE
+    // The mesh strips of a plank that failed its fit (every mesh filter, shown or not), for the first live look at a refusal.
+    private static string Strips(UIBButton first, UIBButton second)
+    {
+        var report = new System.Text.StringBuilder();
+        foreach (UIBButton button in new[] { first, second })
+        {
+            if (button == null) continue;
+            Camera view = NativeUiTree.CameraOf(button.gameObject);
+            report.Append(" [").Append(button.name);
+            foreach (MeshFilter filter in button.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null) { report.Append(' ').Append(NativeButtonKit.PathOf(button.transform, filter.transform)).Append(":no mesh"); continue; }
+                Vector3 size = filter.sharedMesh.bounds.size, scale = filter.transform.lossyScale;
+                report.Append(' ').Append(NativeButtonKit.PathOf(button.transform, filter.transform)).Append(filter.gameObject.activeInHierarchy ? "" : "(hidden)")
+                    .Append(" size=").Append(size.ToString()).Append(" lossy=").Append(scale.ToString())
+                    .Append(" center=").Append(filter.transform.TransformPoint(filter.sharedMesh.bounds.center).ToString());
+            }
+            report.Append(" view=").Append(view != null ? view.transform.right.ToString() : "none").Append(']');
+        }
+        return report.ToString();
+    }
+#endif
 
     private static void Click()
     {
