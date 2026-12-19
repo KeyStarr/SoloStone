@@ -723,6 +723,7 @@ F	Assembly-CSharp	RewardBoxesDisplay	m_DoneButton	NormalButton
 F	Assembly-CSharp	RewardBoxesDisplay	m_RewardObjects	*
 F	Assembly-CSharp	RewardBoxesDisplay	m_RewardSet	RewardBoxesDisplay+RewardSet
 F	Assembly-CSharp	RewardBoxesDisplay	m_Root	UnityEngine.GameObject
+F	Assembly-CSharp	RewardBoxesDisplay	m_doneButtonFinishedShown	*
 F	Assembly-CSharp	RewardBoxesDisplay	m_playBoxFlyoutSound	System.Boolean
 F	Assembly-CSharp	RewardBoxesDisplay	m_rewardPackageInstances	*
 F	Assembly-CSharp	RewardBoxesDisplay+RewardPackageData	m_StartBone	UnityEngine.Transform

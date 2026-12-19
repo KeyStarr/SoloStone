@@ -165,6 +165,16 @@ internal static class NativeRewardUI
     {
         if (!__runOriginal) return false;
         if (NativeAchievementToast.Active || NativeResultsUI.BlocksEscape) { __result = true; return false; }
+        // In the picker Escape normally opens the game menu. Give an open season reveal
+        // the same priority as match rewards, and let its own Done/Next handle the click.
+        if (NativeCashInRank.ShowingSeasonBoxes)
+        {
+            var boxes = RewardBoxesDisplay.Get();
+            if ((bool)AccessTools.Field(typeof(RewardBoxesDisplay), "m_doneButtonFinishedShown").GetValue(boxes)
+                && boxes.m_DoneButton.m_button.activeSelf) boxes.m_DoneButton.TriggerRelease();
+            __result = true;
+            return false;
+        }
         // Deck Guide pages: with no dialog up between two pages Escape must not open the Game Menu over the picker.
         if (NativeDeckPickerGuide.Open) { __result = true; return false; }
         // #57 Escape over the welcome reward scroll dismisses it (its own Hide); while it loads Escape does nothing.
