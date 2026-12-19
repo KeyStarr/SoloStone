@@ -213,10 +213,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_039", new CardDef(new Power
 			{
-				// TODO [AT_039] Savage Combatant && Test: Savage Combatant_AT_039
 				InfoCardId = "AT_039e",
-				//PowerTask = null,
-				//Trigger = null,
 				Trigger = TriggerBuilder.Type(TriggerType.INSPIRE)
 					.SetTask(new AddEnchantmentTask("AT_039e", EntityType.HERO))
 					.GetTrigger()
@@ -248,7 +245,7 @@ namespace SabberStoneCore.CardSets
 			// [AT_041] Knight of the Wild - COST:7 [ATK:6/HP:6]
 			// - Set: tgt, Rarity: rare
 			// --------------------------------------------------------
-			// Text: Whenever you summon a Beast, reduce the Cost of this card by (1).
+			// Text: Costs (1) less for each Beast you've summoned this game.
 			// --------------------------------------------------------
 			cards.Add("AT_041", new CardDef(new Power
 			{
@@ -900,7 +897,6 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_075", new CardDef(new Power
 			{
-				// TODO [AT_075] Warhorse Trainer && Test: Warhorse Trainer_AT_075
 				Aura = new Aura(AuraType.BOARD_EXCEPT_SOURCE, "AT_075e")
 				{
 					Condition = SelfCondition.IsSilverHandRecruit
@@ -1117,7 +1113,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_075e", new CardDef(new Power
 			{
-				Enchant = Enchants.Enchants.GetAutoEnchantFromText("AT_075e")
+				Enchant = new OngoingEnchant(Effects.Attack_N(1))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - PALADIN
@@ -1404,10 +1400,10 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ----------------------------------------- MINION - ROGUE
-			// [AT_036] Anub'arak - COST:9 [ATK:8/HP:4]
+			// [AT_036] Anub'arak - COST:8 [ATK:8/HP:4]
 			// - Set: tgt, Rarity: legendary
 			// --------------------------------------------------------
-			// Text: <b>Deathrattle:</b> Return this to your hand and summon a 4/4 Nerubian.
+			// Text: <b>Deathrattle:</b> Summon a 4/4 Nerubian with "<b>Deathrattle:</b> Summon Anub'arak."
 			// --------------------------------------------------------
 			// GameTag:
 			// - ELITE = 1
@@ -1442,7 +1438,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ----------------------------------------- WEAPON - ROGUE
-			// [AT_034] Poisoned Blade - COST:2 [ATK:1/HP:0]
+			// [AT_034] Poisoned Blade - COST:2 [ATK:1/DURABILITY:3]
 			// - Set: tgt, Rarity: epic
 			// --------------------------------------------------------
 			// Text: Your Hero Power gives this weapon +1 Attack instead of replacing it.
@@ -1452,6 +1448,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_034", new CardDef(new Power
 			{
+				// BasicHeroPowerRules applies Laced for each activation while this weapon is equipped.
 				InfoCardId = "AT_034e",
 			}) { Configure = card => card.Implemented = true });
 
@@ -1484,6 +1481,8 @@ namespace SabberStoneCore.CardSets
 			// ----------------------------------------- MINION - ROGUE
 			// [AT_036t] Nerubian (*) - COST:4 [ATK:4/HP:4]
 			// - Set: tgt,
+			// --------------------------------------------------------
+			// Text: <b>Deathrattle:</b> Summon Anub'arak.
 			// --------------------------------------------------------
 			cards.Add("AT_036t", new CardDef(new Power
 			{
@@ -1797,6 +1796,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = TriggerBuilder
 					.Type(TriggerType.DISCARD)
 					.SetTask(new AddEnchantmentTask("AT_021e", EntityType.SOURCE))
+					.SetSource(TriggerSource.FRIENDLY)
 					.GetTrigger()
 			}));
 
