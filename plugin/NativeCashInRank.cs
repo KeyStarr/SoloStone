@@ -10,32 +10,18 @@ using Hearthstone.UI;
 using MiniJSON;
 using UnityEngine;
 
-// #608 Cash in rank (lean v1). Options > SoloStone Options: a plank labelled "Cash in & Reset" (NativeOptionsPanels
-// builds the row and hands it to Attach), shown while this save's ladder sits above Bronze 10. It opens one native
-// confirm showing the season, the current rank and the exact chest, then resets the ladder to Bronze 10 and starts the
-// next season. At Bronze 10 the plank is hidden; every path fails closed: nothing throws into Options.
-// Part 2 (#615): the same cash-in from the Ranked Rewards chest popup (RankedPlayDisplay's RankedRewardList) in the
-// Deck Picker: a NativeButtonKit plank cloned from the menu plank, mounted into the popup's render pass so it renders
-// on the same camera, laid out in the popup's own button row — on OK's left, at OK's letter size, the pair centred on
-// the spot OK had to itself, OK renamed Close — as the player sees it. The ladder that cashes in follows
-// the client's best current rank this season (MedalInfoTranslator, like RankedRewardList.Initialize), not the profile
-// preference. Every hook is fail-closed: any fault destroys the plank and puts OK back.
+// #615. Cash in the ranked format selected in the Deck Picker. The native rewards list can
+// highlight a different ladder's best rank, so it must never determine which season is reset.
+// The chest button shares the popup's render pass and sits beside its own OK, renamed Close.
 internal static class NativeCashInRank
 {
     private static ManualLogSource log;
-    private static UIBButton button;
-
-    internal const string OptionsObject = "SoloStoneCashInRank", OptionsLabel = "Cash in & Reset", OptionsId = "options.cash-in-rank";
+    private const string ChestLabel = "Cash in & Reset";
     internal const string ChestObject = "SoloStoneRankedChestCashInButton", ChestId = "cashin.chest";
     private const string PopupId = "LOCAL_SOLOSTONE_CASH_IN_RANK";
     private const string ConfirmLabel = "CASH IN";
     private const string ConfirmId = "cashin.confirm", CancelId = "cashin.cancel";
 
-    internal static UIBButton OptionsButton => NativeOptionsPanels.OnScreen(button) ? button : null;
-
-    // The chest popup's plank, while the Ranked Rewards List is on screen. NativeOptionsPanels.OnScreen is
-    // Options-panel specific (PanelOf only knows the two Options panels), so the chest uses the plain picker-style
-    // check NativeDeckPickerGuide.Button uses.
     internal static UIBButton ChestButton => chestButton != null && chestButton.gameObject.activeInHierarchy ? chestButton : null;
 
     private static readonly FieldInfo RewardListWidgetField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rankedRewardListWidget");
@@ -65,67 +51,38 @@ internal static class NativeCashInRank
             prefix: new HarmonyMethod(typeof(NativeCashInRank), nameof(BeforeRewardListDestroyed)));
     }
 
-    // Cash-ins commit from the menu scenes only: the hub, or the Deck Picker / Play screen (SceneMgr.Mode.TOURNAMENT —
-    // NOT the hub; the chest popup lives there). Never from GAMEPLAY, a run fight, a loading screen or any other scene.
-    internal static bool ModeAllowed(SceneMgr.Mode mode) => mode == SceneMgr.Mode.HUB || mode == SceneMgr.Mode.TOURNAMENT;
-
-    private static bool UiOpen
+    // Only a stable, playable ranked selection can supply a target. Casual also uses the
+    // Standard deck format, so check the play mode separately. Never substitute another ladder.
+    internal static string SelectedFormat()
     {
-        get { var scene = SceneMgr.Get(); return scene != null && !scene.IsTransitioning() && ModeAllowed(scene.GetMode()); }
-    }
-
-    // The panel re-checks the ladder on every layout: the plank shows only in a menu scene, outside a match, when this
-    // save can cash in (a settled season above Bronze 10).
-    internal static bool Wanted(LocalProfile profile, bool inMatch) => profile != null && !inMatch && profile.CanCashInRank(ActiveFormat(profile));
-
-    internal static bool Wanted()
-    {
-        var profile = NativeUIProbe.RewardProfile;
-        return UiOpen && profile != null && profile.CanCashInRank(ActiveFormat(profile));
-    }
-
-    // The format the client's best current rank shows (Classic/Wild/Standard), or null for anything else — the caller
-    // falls back to the profile's preferred format. A disabled mode falls back to Standard, like the mode picker does.
-    internal static string FormatFromClient(PegasusShared.FormatType type, bool wildEnabled, bool classicEnabled)
-    {
-        switch (type)
+        var scene = SceneMgr.Get();
+        if (scene == null || scene.IsTransitioning() || scene.GetMode() != SceneMgr.Mode.TOURNAMENT
+            || NativeUIProjection.PickerSwitchActive || NativeUIProjection.CasualPlayMode) return null;
+        switch (NativeUIProbe.LocalDeckFormat)
         {
-            case PegasusShared.FormatType.FT_CLASSIC: return classicEnabled ? LocalProfile.ClassicFormat : LocalProfile.StandardFormat;
-            case PegasusShared.FormatType.FT_WILD: return wildEnabled ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+            case PegasusShared.FormatType.FT_CLASSIC: return NativeFormatLock.ClassicPlayAvailable ? LocalProfile.ClassicFormat : null;
+            case PegasusShared.FormatType.FT_WILD: return NativeFormatLock.WildPlayAvailable ? LocalProfile.WildFormat : null;
             case PegasusShared.FormatType.FT_STANDARD: return LocalProfile.StandardFormat;
             default: return null;
         }
     }
 
-    internal static string ActiveFormat(LocalProfile profile) =>
-        profile.IsClassicPreferred ? LocalProfile.ClassicFormat : profile.IsWildPreferred ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
+    // Keep the same save and ladder through layout, the native hide animation and confirmation.
+    internal static bool StillSelected(LocalProfile profile, string format) =>
+        profile != null && profile == NativeUIProbe.RewardProfile && format != null && format == SelectedFormat();
 
-    // The panel's row, built once; it stays for the session. The panel shows it while Wanted.
-    internal static void Attach(UIBButton plank)
-    {
-        plank.SetText(LocalUiText.Get(OptionsId, OptionsLabel));
-        plank.AddEventListener(UIEventType.RELEASE, _ => Confirm());
-        button = plank;
-    }
-
-    // format: the explicit ladder to cash in (the chest popup passes the format it shows); null = the profile's
-    // preferred format, as the Options plank has always done.
-    private static void Confirm(string format = null)
+    private static void Confirm(LocalProfile profile, string format)
     {
         try
         {
-            // Cash-ins commit only from a menu scene: never from a match, a run fight or a loading screen.
-            if (!UiOpen) return;
-            var profile = NativeUIProbe.RewardProfile;
-            if (profile == null) return;
-            format ??= ActiveFormat(profile);
+            if (!StillSelected(profile, format)) return;
             // Fail closed: show the exact block reason (pending match, run fight, Bronze 10, unsettled ladder)
             // instead of letting the cash-in throw.
             string blocked = profile.CashInBlockReason(format);
             if (blocked != null)
             {
                 DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                    m_id = PopupId + "_BLOCKED", m_headerText = LocalUiText.Get(OptionsId, OptionsLabel),
+                    m_id = PopupId + "_BLOCKED", m_headerText = LocalUiText.Get(ChestId, ChestLabel),
                     m_text = LocalUiText.Get("cashin.blocked-body", blocked),
                     m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                     m_okText = LocalUiText.Get("cashin.ok", NativeStrings.Get("GLOBAL_OKAY", "OK")), m_keyboardEscIsCancel = true
@@ -138,7 +95,7 @@ internal static class NativeCashInRank
             string body = "Season " + season + " — " + rank + "\n\n" + ChestText(chest, packType)
                 + "\n\nYour " + format + " rank resets to Bronze 10 and Season " + (season + 1) + " starts.";
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = PopupId, m_headerText = LocalUiText.Get(OptionsId, OptionsLabel), m_text = LocalUiText.Get("cashin.body", body),
+                m_id = PopupId, m_headerText = LocalUiText.Get(ChestId, ChestLabel), m_text = LocalUiText.Get("cashin.body", body),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
                 m_confirmText = LocalUiText.Get(ConfirmId, ConfirmLabel),
                 m_cancelText = LocalUiText.Get(CancelId, NativeStrings.Get("GLOBAL_CANCEL", "Cancel")), m_keyboardEscIsCancel = true,
@@ -161,7 +118,7 @@ internal static class NativeCashInRank
     {
         try
         {
-            if (!UiOpen) return;
+            if (!StillSelected(profile, format)) return;
             var receipt = profile.CashInRank(format);
             try { NativeUIProbe.RefreshSeasonCashIn(); }
             catch (Exception error) { log?.LogWarning("CASH_IN projection: " + error.Message); }
@@ -170,7 +127,7 @@ internal static class NativeCashInRank
                 : new LadderRules.SeasonChest { Gold = receipt.Gold, Dust = (int)receipt.Dust, Tier = receipt.RankLabel }, receipt.PackType)
                 + "\n\nSeason " + receipt.Season + " started!";
             DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
-                m_id = PopupId + "_DONE", m_headerText = LocalUiText.Get(OptionsId, OptionsLabel),
+                m_id = PopupId + "_DONE", m_headerText = LocalUiText.Get(ChestId, ChestLabel),
                 m_text = LocalUiText.Get("cashin.done-body", body),
                 m_showAlertIcon = false, m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                 m_okText = LocalUiText.Get("cashin.ok", NativeStrings.Get("GLOBAL_OKAY", "OK")), m_keyboardEscIsCancel = true
@@ -202,6 +159,8 @@ internal static class NativeCashInRank
     { if (__result != null) __result = WrapShowRewardList(__instance, __result); }
     private static IEnumerator WrapShowRewardList(RankedPlayDisplay display, IEnumerator original)
     {
+        var profile = NativeUIProbe.RewardProfile;
+        string format = SelectedFormat();
         // Reopening reuses a cached RankedRewardList widget (OnMedalChanged never calls UpdateRankedRewardList),
         // so refresh it from the current medal before showing. On first open m_rankedRewardList is still null
         // and UpdateRankedRewardList is a safe no-op.
@@ -210,7 +169,8 @@ internal static class NativeCashInRank
         // Let the client's own show coroutine run to completion first (ShowPopup, Show, "SHOW", the settle), then watch
         // and lay the row out; reopening reuses the cached widget through the same coroutine, so this covers every open.
         while (original.MoveNext()) yield return original.Current;
-        if (IsShowingRewardsList(display)) { chestDisplay = display; display.StartCoroutine(WatchRewardList(display, ++watch)); }
+        if (IsShowingRewardsList(display) && StillSelected(profile, format) && profile.CanCashInRank(format))
+            display.StartCoroutine(WatchRewardList(display, ++watch, profile, format));
     }
     private static void AfterRewardListUpdated(RankedPlayDisplay __instance)
     {
@@ -290,7 +250,7 @@ internal static class NativeCashInRank
         }
     }
 
-    private static IEnumerator WatchRewardList(RankedPlayDisplay display, int generation)
+    private static IEnumerator WatchRewardList(RankedPlayDisplay display, int generation, LocalProfile profile, string format)
     {
         Rect seen = Rect.zero, tried = Rect.zero;
         Vector3 seenLocal = Vector3.zero, triedLocal = Vector3.zero;
@@ -302,6 +262,7 @@ internal static class NativeCashInRank
             // Read everything again after the wait: the popup may have closed, been destroyed or opened anew meanwhile,
             // and a watcher of an earlier show has nothing more to do.
             if (generation != watch || display == null || !IsShowingRewardsList(display)) yield break;
+            if (!StillSelected(profile, format)) { DestroyChest(); yield break; }
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
             if (widget == null || !widget.gameObject.activeInHierarchy) { if (okButton != null || chestButton != null) DestroyChest(); continue; }
             Clickable ok = OkButton(widget.gameObject, out Component label);
@@ -317,20 +278,8 @@ internal static class NativeCashInRank
             bool sameAttempt = triedButton == ok && SameFrame(now, tried) && Near(local, triedLocal);
             if (!layout.Due(same, visible, sameAttempt) || label == null || now.width <= 0 || now.height <= 0) continue;
             tried = now; triedLocal = local; triedButton = ok;
-            layout.Completed(Place(display));
+            layout.Completed(Place(display, profile, format));
         }
-    }
-
-    // The ladder the open chest popup shows: the client's best current rank this season (the same read
-    // RankedRewardList.Initialize makes), falling back to the profile's preference.
-    private static string ChestFormat(RankedPlayDisplay display)
-    {
-        var profile = NativeUIProbe.RewardProfile;
-        if (profile == null) return null;
-        var info = TournamentDisplay.Get()?.GetCurrentMedalInfo();
-        if (info == null) return ActiveFormat(profile);
-        var best = new MedalInfoTranslator(info).GetBestCurrentRankFormatType(true);
-        return FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0) ?? ActiveFormat(profile);
     }
 
     // The words the popup's OK label can read: the string's tag (UberText keeps the tag when it looks the string up
@@ -557,18 +506,15 @@ internal static class NativeCashInRank
     // Lay the row out (again): the plank on OK's left at OK's letter size, the pair centred on the spot OK has to itself, OK
     // moved into its place on the right; true while the plank is shown. Fails closed: a refusal or any fault removes the
     // plank and puts OK back.
-    private static bool Place(RankedPlayDisplay display)
+    private static bool Place(RankedPlayDisplay display, LocalProfile profile, string format)
     {
         UIBButton clone = null;
         try
         {
             if (display == null) return false;
             if (!IsShowingRewardsList(display)) { DestroyChest(); return false; }
-            var profile = NativeUIProbe.RewardProfile;
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
-            if (!UiOpen || profile == null || widget == null || !widget.gameObject.activeInHierarchy) { DestroyChest(); return false; }
-            string format = ChestFormat(display);
-            if (format == null || !profile.CanCashInRank(format)) { DestroyChest(); return false; }
+            if (widget == null || !widget.gameObject.activeInHierarchy || !profile.CanCashInRank(format)) { DestroyChest(); return false; }
             Transform popup = widget.transform;
             // ShowPopup must have registered the popup with its root before we mount anything into its render pass.
             if (popup.GetComponentInParent<PopupRoot>() == null) return Refuse("the popup is not registered yet");
@@ -609,7 +555,7 @@ internal static class NativeCashInRank
                 chestButton = clone;
             }
             chestButton.gameObject.SetActive(true);
-            string text = LocalUiText.Get(OptionsId, OptionsLabel);
+            string text = LocalUiText.Get(ChestId, ChestLabel);
             // The popup's parent chain is uniform but far smaller than the menu the plank was cloned from (live: 0.2 lossy
             // scale under a camera that draws about 10 px per unit, so a template-sized clone was 2 px wide). The kit places
             // the plank at the popup's depth through its render pass, on desktop and Phone alike: fitted into a slot half as
@@ -623,7 +569,7 @@ internal static class NativeCashInRank
                 throw new InvalidOperationException(ChestObject + " chest plank is not 3-sliced");
             chestButton.SetEnabled(true);
             chestButton.ClearEventListeners();
-            chestButton.AddEventListener(UIEventType.RELEASE, _ => Click());
+            chestButton.AddEventListener(UIEventType.RELEASE, _ => Click(profile, format));
             // A size its letters can be measured at: OK's letter size, and the plate width the label needs there.
             float scale = RowScale(okLabel, chestButton, text);
             // The row's line is OK's own, unless a plate would run off the bottom of the screen there (the Phone popup on a
@@ -646,7 +592,7 @@ internal static class NativeCashInRank
             NativeUiTree.MoveOnScreen(ok.transform, camera, pass, okNow.center, okMoved.center);
             okPlaced = ok.transform.localPosition;
             placedOk = OkRect(ok);
-            chestDisplay = display;   // the click reads the format from it; a row laid out after a refusal owns it again
+            chestDisplay = display;
             return true;
         }
         catch (Exception error)
@@ -687,24 +633,23 @@ internal static class NativeCashInRank
 #endif
     }
 
-    private static void Click()
+    private static void Click(LocalProfile profile, string format)
     {
         try
         {
             RankedPlayDisplay display = chestDisplay;
             var widget = display == null ? null : RewardListWidgetField?.GetValue(display) as WidgetInstance;
             if (ChestButton == null || display == null || widget == null) return;
-            string format = ChestFormat(display);
-            if (format == null) return;
+            if (!StillSelected(profile, format)) { DestroyChest(); return; }
             DestroyChest();
             // Close the chest popup through its own hide transition (which fires HideRankedRewardsList), wait for it
             // to settle, then open the confirm for exactly the format the popup showed.
-            display.StartCoroutine(HideAndConfirm(display, widget, format));
+            display.StartCoroutine(HideAndConfirm(display, widget, profile, format));
         }
         catch (Exception error) { log?.LogWarning("CASH_IN chest click failed: " + error.Message); }
     }
 
-    private static IEnumerator HideAndConfirm(RankedPlayDisplay display, WidgetInstance widget, string format)
+    private static IEnumerator HideAndConfirm(RankedPlayDisplay display, WidgetInstance widget, LocalProfile profile, string format)
     {
         try { widget.TriggerEvent("HIDE"); }
         catch (Exception error) { log?.LogWarning("CASH_IN chest hide failed: " + error.Message); }
@@ -724,7 +669,7 @@ internal static class NativeCashInRank
             }
         }
         catch (Exception error) { log?.LogWarning("CASH_IN chest hide failed: " + error.Message); }
-        Confirm(format);
+        Confirm(profile, format);
     }
 
     // Every other control of the popup by its hit rect — the scroll track among them — with its path: OK's own, the
@@ -771,11 +716,12 @@ internal static class NativeCashInRank
         var node = new JsonNode { { "id", ChestId }, { "visible", ChestButton != null } };
         try
         {
-            node["wanted"] = Wanted();
+            string format = SelectedFormat();
+            node["wanted"] = format != null && NativeUIProbe.RewardProfile?.CanCashInRank(format) == true;
             node["screen"] = TestControlProtocol.List(new object[] { Screen.width, Screen.height });
             RankedPlayDisplay display = chestDisplay ?? UnityEngine.Object.FindObjectOfType<RankedPlayDisplay>();
             if (display == null) return node;
-            node["format"] = ChestFormat(display);
+            node["format"] = format;
             var widget = RewardListWidgetField?.GetValue(display) as WidgetInstance;
             if (widget == null || !widget.gameObject.activeInHierarchy) return node;
             Camera camera = NativeUiTree.CameraOf(widget.gameObject);

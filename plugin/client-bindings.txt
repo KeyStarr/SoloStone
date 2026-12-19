@@ -2236,7 +2236,6 @@ M	Assembly-CSharp	MatchingPopupDisplay	OnCancelButtonReleased	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnGameplaySceneLoaded	*
 M	Assembly-CSharp	MatchingPopupDisplay	OnNavigateBack	*
 M	Assembly-CSharp	MatchingPopupDisplay	ShowPopup	*
-M	Assembly-CSharp	MedalInfoTranslator	GetBestCurrentRankFormatType	PegasusShared.FormatType(System.Boolean)
 M	Assembly-CSharp	MedalInfoTranslator	GetChangeType	RankChangeType(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	GetCurrentMedal	TranslatedMedalInfo(PegasusShared.FormatType)
 M	Assembly-CSharp	MedalInfoTranslator	IsDisplayable	System.Boolean()
@@ -3037,7 +3036,6 @@ M	Assembly-CSharp	TooltipZone	ShowGameplayTooltipLarge	System.Void(System.String
 M	Assembly-CSharp	TooltipZone	ShowTooltip	TooltipPanel(System.String,System.String,System.Single,System.Int32)
 M	Assembly-CSharp	Tournament	Init	System.Void()
 M	Assembly-CSharp	TournamentDisplay	Get	TournamentDisplay()
-M	Assembly-CSharp	TournamentDisplay	GetCurrentMedalInfo	NetCache+NetCacheMedalInfo()
 M	Assembly-CSharp	TournamentDisplay	UpdateTourneyPage	*
 M	Assembly-CSharp	Transaction	get_ID	System.Int64()
 M	Assembly-CSharp	Transaction	get_PMTProductID	System.Nullable`1<System.Int64>()

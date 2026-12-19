@@ -80,7 +80,7 @@ internal sealed partial class NativeTestControl
         OperationReply(envelope.Connection, request, operation);
     }
 
-    // #608 cash in rank (lab builds): the same atomic LocalProfile.CashInRank transaction the Options plank runs, on the
+    // #608 cash in rank (lab builds): the same atomic LocalProfile.CashInRank transaction the chest button runs, on the
     // active format. Settles at once; no client UI is driven.
     private void HandleCashInRank(ControlEnvelope envelope)
     {
@@ -100,7 +100,8 @@ internal sealed partial class NativeTestControl
                 var profile = LocalLadder.Profile ?? throw new InvalidOperationException("Local profile unavailable.");
                 if (LocalLadder.Screen == "Playing" || profile.HasPendingMatch) throw new InvalidOperationException("Finish the match first.");
                 string format = request.Has("format") ? request.Text("format")
-                    : NativeCashInRank.ActiveFormat(profile);
+                    : profile.IsClassicPreferred ? LocalProfile.ClassicFormat
+                    : profile.IsWildPreferred ? LocalProfile.WildFormat : LocalProfile.StandardFormat;
                 int beforeGold = profile.StoredGoldBalance, beforePacks = profile.UnopenedPacks;
                 long beforeDust = profile.DustBalance;
                 var receipt = profile.CashInRank(format);

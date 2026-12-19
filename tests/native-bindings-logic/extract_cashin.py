@@ -11,12 +11,8 @@ patterns = {
     "ShownWord": r"^    internal static string ShownWord\(.*? : text;",
     "MovedBounds": r"^    internal static Rect MovedBounds\(.*?^    \}",
     "Union": r"^    private static Rect Union\(Rect a, Rect b\).*?b\.yMax\)\);",
-    "ModeAllowed": r"^    internal static bool ModeAllowed\(SceneMgr\.Mode mode\) => [^\n]*$",
-    "FormatFromClient": r"^    internal static string FormatFromClient\(PegasusShared\.FormatType type, bool wildEnabled, bool classicEnabled\)\n    \{.*?^    \}",
-    "UiOpen": r"^    private static bool UiOpen\n    \{.*?^    \}",
-    "WantedNoArgs": r"^    internal static bool Wanted\(\)\n    \{.*?^    \}",
-    "WantedProfile": r"^    internal static bool Wanted\(LocalProfile profile, bool inMatch\) => [^\n]*$",
-    "ActiveFormat": r"^    internal static string ActiveFormat\(LocalProfile profile\) =>.*?StandardFormat;",
+    "SelectedFormat": r"^    internal static string SelectedFormat\(\)\n    \{.*?^    \}",
+    "StillSelected": r"^    internal static bool StillSelected\(.*?SelectedFormat\(\);",
     "ChestRow": r"^    internal static void ChestRow\(Rect ok, Vector2 plank, out Rect cash, out Rect okMoved\)\n    \{.*?^    \}",
     "ChestRowLift": r"^    internal static float ChestRowLift\(Rect ok, Vector2 plank, float safe = 12f\) =>\n.*?plank\.y / 2f\)\);",
     "ChestRowFits": r"^    internal static bool ChestRowFits\(Rect cash, Rect ok, Rect frame, Vector2 screen, Rect\[\] others\)\n    \{.*?^    \}",
@@ -47,15 +43,22 @@ Path(sys.argv[1]).write_text("namespace CashInRankBoundary\n{\n    using Pegasus
     internal sealed class LocalProfile
     {
         internal const string ClassicFormat = "Classic", StandardFormat = "Standard", WildFormat = "Wild";
-        internal bool classicPreferred, wildPreferred, canCashIn = true;
-        internal bool IsClassicPreferred => classicPreferred;
-        internal bool IsWildPreferred => wildPreferred;
-        internal bool CanCashInRank(string format) => canCashIn;
     }
 
     internal static class NativeUIProbe
     {
         internal static LocalProfile RewardProfile;
+        internal static FormatType LocalDeckFormat;
+    }
+
+    internal static class NativeUIProjection
+    {
+        internal static bool PickerSwitchActive, CasualPlayMode;
+    }
+
+    internal static class NativeFormatLock
+    {
+        internal static bool ClassicPlayAvailable = true, WildPlayAvailable = true;
     }
 }
 

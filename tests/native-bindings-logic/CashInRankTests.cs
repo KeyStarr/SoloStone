@@ -2,10 +2,7 @@ using PegasusShared;
 
 namespace CashInRankBoundary;
 
-// Cash in & Reset (#608/#615): the scene gate, format resolution and chest-plank layout, against the isolated
-// SceneMgr/format stubs. The production members are extracted verbatim (extract_cashin.py), so these checks pin what
-// the hub, the Deck Picker (SceneMgr.Mode.TOURNAMENT — where the Ranked Rewards chest popup lives) and every other
-// scene allow, which ladder the chest's best-rank read picks, and where the plank may sit.
+// Production selection and layout helpers run against the picker and scene stubs in extract_cashin.py.
 internal static class CashInRankTests
 {
     internal static void Run()
@@ -38,59 +35,46 @@ internal static class CashInRankTests
         }
         Check(!watch.Due(true, false, true) && watch.Due(true, false, false), "exhausted position stays quiet until geometry changes");
 
-        // The chest lives on the Deck Picker, so the gate must allow both menu scenes and nothing else.
-        Check(NativeCashInRank.ModeAllowed(SceneMgr.Mode.HUB), "HUB allows a cash-in");
-        Check(NativeCashInRank.ModeAllowed(SceneMgr.Mode.TOURNAMENT), "TOURNAMENT (Deck Picker) allows a cash-in");
-        foreach (var mode in new[] { SceneMgr.Mode.GAMEPLAY, SceneMgr.Mode.COLLECTION, SceneMgr.Mode.DRAFT, SceneMgr.Mode.FATAL_ERROR })
-            Check(!NativeCashInRank.ModeAllowed(mode), "blocks " + mode);
-        Check(!NativeCashInRank.ModeAllowed((SceneMgr.Mode)99), "blocks an unknown mode");
-
-        // The format the client's best current rank shows (FormatType) maps onto the profile's format names; anything
-        // else (FT_CASUAL, FT_TWIST, FT_UNKNOWN) resolves to null so the caller falls back to the profile preference.
-        // A disabled mode falls back to Standard, like the mode picker does.
-        Check(NativeCashInRank.FormatFromClient(FormatType.FT_CLASSIC, wildEnabled: true, classicEnabled: true) == LocalProfile.ClassicFormat,
-            "FT_CLASSIC resolves Classic when Classic is enabled");
-        Check(NativeCashInRank.FormatFromClient(FormatType.FT_CLASSIC, wildEnabled: true, classicEnabled: false) == LocalProfile.StandardFormat,
-            "FT_CLASSIC falls back to Standard when Classic is disabled");
-        Check(NativeCashInRank.FormatFromClient(FormatType.FT_WILD, wildEnabled: true, classicEnabled: true) == LocalProfile.WildFormat,
-            "FT_WILD resolves Wild when Wild is enabled");
-        Check(NativeCashInRank.FormatFromClient(FormatType.FT_WILD, wildEnabled: false, classicEnabled: true) == LocalProfile.StandardFormat,
-            "FT_WILD falls back to Standard when Wild is disabled");
-        Check(NativeCashInRank.FormatFromClient(FormatType.FT_STANDARD, wildEnabled: false, classicEnabled: false) == LocalProfile.StandardFormat,
-            "FT_STANDARD resolves Standard");
-        foreach (var format in new[] { FormatType.FT_CASUAL, FormatType.FT_TWIST, FormatType.FT_UNKNOWN, (FormatType)99 })
-            Check(NativeCashInRank.FormatFromClient(format, wildEnabled: true, classicEnabled: true) == null,
-                "FormatType " + format + " has no format");
-
-        // Wanted: either menu scene, out of a transition, with a profile that can cash in. A transitioning scene,
-        // a match scene and a save below Bronze 10 (canCashIn false) all refuse.
         var profile = new LocalProfile();
         NativeUIProbe.RewardProfile = profile;
-        foreach (var mode in new[] { SceneMgr.Mode.HUB, SceneMgr.Mode.TOURNAMENT })
+        SceneMgr.Current.mode = SceneMgr.Mode.TOURNAMENT;
+        foreach (var (picker, format) in new[] {
+            (FormatType.FT_CLASSIC, LocalProfile.ClassicFormat),
+            (FormatType.FT_WILD, LocalProfile.WildFormat),
+            (FormatType.FT_STANDARD, LocalProfile.StandardFormat) })
         {
-            SceneMgr.Current = new SceneMgr { mode = mode };
-            Check(NativeCashInRank.Wanted(), "wanted in " + mode);
+            NativeUIProbe.LocalDeckFormat = picker;
+            Check(NativeCashInRank.SelectedFormat() == format, "selected ladder " + format);
+            Check(NativeCashInRank.StillSelected(profile, format), "same save and ladder " + format);
+            Check(!NativeCashInRank.StillSelected(new LocalProfile(), format), "reject another save");
+            foreach (var other in new[] { "Standard", "Wild", "Classic", null })
+                if (other != format) Check(!NativeCashInRank.StillSelected(profile, other), "reject stale target " + other);
+            NativeUIProjection.PickerSwitchActive = true;
+            Check(!NativeCashInRank.StillSelected(profile, format), "block mid-switch");
+            NativeUIProjection.PickerSwitchActive = false;
             SceneMgr.Current.transitioning = true;
-            Check(!NativeCashInRank.Wanted(), "not wanted while " + mode + " transitions");
-            SceneMgr.Current = new SceneMgr { mode = mode };
-            profile.canCashIn = false;
-            Check(!NativeCashInRank.Wanted(), "not wanted when " + mode + " cannot cash in");
-            profile.canCashIn = true;
-            Check(!NativeCashInRank.Wanted(profile, inMatch: true), "panel plank hidden during a match in " + mode);
-            Check(NativeCashInRank.Wanted(profile, inMatch: false), "panel plank shown in " + mode);
+            Check(NativeCashInRank.SelectedFormat() == null, "block scene changes");
+            SceneMgr.Current.transitioning = false;
         }
-        SceneMgr.Current = new SceneMgr { mode = SceneMgr.Mode.GAMEPLAY };
-        Check(!NativeCashInRank.Wanted(), "never wanted in GAMEPLAY");
+        NativeUIProjection.CasualPlayMode = true;
+        Check(NativeCashInRank.SelectedFormat() == null, "Casual cannot cash in Standard");
+        NativeUIProjection.CasualPlayMode = false;
+        NativeFormatLock.ClassicPlayAvailable = NativeFormatLock.WildPlayAvailable = false;
+        foreach (var type in new[] { FormatType.FT_WILD, FormatType.FT_CLASSIC, FormatType.FT_CASUAL,
+            FormatType.FT_TWIST, FormatType.FT_UNKNOWN, (FormatType)99 })
+        {
+            NativeUIProbe.LocalDeckFormat = type;
+            Check(NativeCashInRank.SelectedFormat() == null, "no fallback for " + type);
+        }
+        NativeUIProbe.LocalDeckFormat = FormatType.FT_STANDARD;
         NativeUIProbe.RewardProfile = null;
-        SceneMgr.Current = new SceneMgr { mode = SceneMgr.Mode.HUB };
-        Check(!NativeCashInRank.Wanted(), "never wanted without a profile");
-
-        // ActiveFormat follows the profile's format preference (the chest's explicit format bypasses it).
-        Check(NativeCashInRank.ActiveFormat(profile) == LocalProfile.StandardFormat, "default format is Standard");
-        profile.wildPreferred = true;
-        Check(NativeCashInRank.ActiveFormat(profile) == LocalProfile.WildFormat, "Wild preference wins");
-        profile.classicPreferred = true;
-        Check(NativeCashInRank.ActiveFormat(profile) == LocalProfile.ClassicFormat, "Classic preference wins over Wild");
+        Check(!NativeCashInRank.StillSelected(profile, "Standard"), "save closed");
+        foreach (var mode in new[] { SceneMgr.Mode.HUB, SceneMgr.Mode.GAMEPLAY, SceneMgr.Mode.COLLECTION,
+            SceneMgr.Mode.DRAFT, SceneMgr.Mode.FATAL_ERROR, (SceneMgr.Mode)99 })
+        {
+            SceneMgr.Current.mode = mode;
+            Check(NativeCashInRank.SelectedFormat() == null, "block outside picker " + mode);
+        }
 
         // The row in the popup: the plank on OK's left with a fifth of OK's height between the plates, the pair centred on
         // the spot OK has to itself, both plates centred on OK's line. OK's spot is x 600 here.

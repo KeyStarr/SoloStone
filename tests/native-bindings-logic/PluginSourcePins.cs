@@ -444,9 +444,7 @@ internal static class PluginSourcePins
             "M\tAssembly-CSharp\tRankedPlayDisplay\tDestroyRankedRewardsList",
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedRewardListWidget",
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_isShowingRewardsList",
-            "M\tAssembly-CSharp\tMedalInfoTranslator\tGetBestCurrentRankFormatType\tPegasusShared.FormatType(System.Boolean)",
             "M\tAssembly-CSharp\tTournamentDisplay\tGet\tTournamentDisplay()",
-            "M\tAssembly-CSharp\tTournamentDisplay\tGetCurrentMedalInfo\tNetCache+NetCacheMedalInfo()",
             "M\tAssembly-CSharp\tTournamentDisplay\tUpdateTourneyPage" })
             if (!manifest.Contains(row, StringComparison.Ordinal))
                 failures.Add("client-bindings.txt is missing a cash-in chest row: " + row);
@@ -456,17 +454,17 @@ internal static class PluginSourcePins
                 "WrapShowRewardList(__instance, __result)", "IsShowingRewardsList(display)", "IsShowingRewardsList(__instance)",
                 "SoloStoneRankedChestCashInButton", "CloneTextPlank(parent)", "UniformParent(popup)",
                 "MountInRenderPass(clone.gameObject, widget)",
-                "display.StartCoroutine(WatchRewardList(display, ++watch))", "SameFrame(now, placedOk)",
+                "display.StartCoroutine(WatchRewardList(display, ++watch, profile, format))", "SameFrame(now, placedOk)",
                 "ChestRow(line, new Vector2(art.width, art.height)", "ChestRowLift(okAlone, ", "ChestWidthScale(box, probeBox, glyphs, probe)",
-                // A row that is laid out after a refusal owns the popup again (the click reads the format from the display);
+                // A row that is laid out after a refusal owns the popup again;
                 // a watcher of an earlier show retires as soon as the popup hides or is destroyed, and re-reads everything
                 // after every wait; OK on the move takes the plank away at once.
-                "chestDisplay = display;   // the click reads the format from it; a row laid out after a refusal owns it again",
+                "chestDisplay = display;",
                 "if (generation != watch || display == null || !IsShowingRewardsList(display)) yield break;",
                 "{ ++watch; RestoreOk(); if (chestButton != null) chestButton.gameObject.SetActive(false); }",
                 "private static void BeforeRewardListDestroyed(RankedPlayDisplay __instance) { ++watch; DestroyChest(); }",
                 "if (moved && chestButton != null) chestButton.gameObject.SetActive(false);",
-                "layout.Due(same, visible, sameAttempt)", "layout.Completed(Place(display))",
+                "layout.Due(same, visible, sameAttempt)", "layout.Completed(Place(display, profile, format))",
                 "bool visible = chestButton != null && chestButton.gameObject.activeSelf;",
                 // OK goes back only while it is still where the row put it, and its label only while it still reads Close.
                 "if (Near(okButton.transform.localPosition, okPlaced)) okButton.transform.localPosition = okHome;",
@@ -537,19 +535,17 @@ internal static class PluginSourcePins
         // settle, and only then confirms; the confirm commits only from a menu scene.
         int triggerAt = cashIn.IndexOf("widget.TriggerEvent(\"HIDE\");", StringComparison.Ordinal);
         int fallbackAt = cashIn.IndexOf("HideRewardsList?.Invoke(display, null);", StringComparison.Ordinal);
-        int confirmAt = cashIn.IndexOf("Confirm(format);", StringComparison.Ordinal);
+        int confirmAt = cashIn.IndexOf("Confirm(profile, format);", StringComparison.Ordinal);
         if (triggerAt < 0 || fallbackAt < 0 || confirmAt < 0 || triggerAt > fallbackAt || fallbackAt > confirmAt)
             failures.Add("the chest click must TriggerEvent(\"HIDE\"), fall back to HideRankedRewardsList, and only then confirm");
-        if (!cashIn.Contains("StartCoroutine(HideAndConfirm(display, widget, format))", StringComparison.Ordinal))
+        if (!cashIn.Contains("StartCoroutine(HideAndConfirm(display, widget, profile, format))", StringComparison.Ordinal))
             failures.Add("the chest click must close the popup through HideAndConfirm on the display");
-        if (!cashIn.Contains("void Confirm(string format = null)", StringComparison.Ordinal)
-            || !cashIn.Contains("ModeAllowed(SceneMgr.Mode mode) => mode == SceneMgr.Mode.HUB || mode == SceneMgr.Mode.TOURNAMENT"))
-            failures.Add("the cash-in confirm must take an explicit format and commit only from HUB or TOURNAMENT");
-        // The chest's format follows the client's best current rank (the RankedRewardList read), not the profile field.
-        if (!cashIn.Contains("GetBestCurrentRankFormatType(true)", StringComparison.Ordinal)
-            || !cashIn.Contains("FormatFromClient(best, LocalDecks.WildEnabled, LocalDecks.ClassicStarters.Count != 0)")
-            || cashIn.Contains("m_currentVisualsFormatType", StringComparison.Ordinal))
-            failures.Add("the chest format must come from TournamentDisplay's current medal, and the visuals field must stay gone");
+        if (cashIn.Contains("GetBestCurrentRankFormatType", StringComparison.Ordinal)
+            || !cashIn.Contains("Click(profile, format)", StringComparison.Ordinal)
+            || !cashIn.Contains("CashIn(profile, format)", StringComparison.Ordinal))
+            failures.Add("cash-in must carry the selected ladder through confirmation");
+        if (File.ReadAllText(Path.Combine(root, "plugin/NativeOptionsPanels.cs")).Contains("NativeCashInRank", StringComparison.Ordinal))
+            failures.Add("cash-in belongs only on the ranked chest");
         // A cash-in refreshes the Deck Picker: the rematch offer is forgotten and the TournamentDisplay re-reads its medal.
         if (!cashIn.Contains("LocalLadder.ForgetRematchOffer,", StringComparison.Ordinal)
             || !cashIn.Contains("NativeCashInRank.TournamentUpdateTourneyPage?.Invoke(tournament, null);", StringComparison.Ordinal))
