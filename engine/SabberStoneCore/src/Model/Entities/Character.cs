@@ -359,14 +359,14 @@ namespace SabberStoneCore.Model.Entities
 				var recipient = Actions.CombatRules.AdjacentDamageRecipient(original);
 				if (recipient != original)
 				{
-					recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers);
+					recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
 					return 0;
 				}
 			}
-			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers);
+			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
 		}
 
-		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers)
+		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
