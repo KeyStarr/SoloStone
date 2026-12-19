@@ -1114,6 +1114,7 @@ namespace SabberStoneCore.Model
 			// and a coin
 			//Generic.DrawCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"));
 
+			TurnQueueRules.CaptureMulliganHand(this);
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);

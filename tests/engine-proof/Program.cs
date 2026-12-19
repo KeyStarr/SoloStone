@@ -36,6 +36,7 @@ if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
+if (args.Contains("--raven-dalaran")) { RavenGilBotProof.Run(); RavenTrlDalProof.Run(); return; }
 if (args.Contains("--track3"))
 {
     foreach (var proof in new Action[] {
@@ -681,6 +682,8 @@ WildSetsProof.Run();
 WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();
+RavenGilBotProof.Run();
+RavenTrlDalProof.Run();
 QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
 QuestSnapshotProof.Run();

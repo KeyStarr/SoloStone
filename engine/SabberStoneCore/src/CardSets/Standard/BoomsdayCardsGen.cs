@@ -435,6 +435,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_444e", new CardDef(new Power
 			{
+				Aura = new Aura(AuraType.CONTROLLER)
+				{
+					RemoveTrigger = (TriggerType.TURN_END, null)
+				},
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
 					SingleTask = new TempManaTask(1)
@@ -617,17 +621,26 @@ namespace SabberStoneCore.CardSets.Standard
 					new RecruitTask(3, true),
 					new FuncPlayablesTask(list =>
 					{
+						if (list == null || list.Count == 0) return null;
 						Controller c = list[0].Controller;
 						EventMetaData temp = c.Game.CurrentEventData;
 						for (int i = 0; i < list.Count; i++)
 						{
-							Minion defender = c.Opponent.BoardZone.Random;
-
-							if (defender == null) break;
-							Generic.AttackBlock.Invoke(c, (ICharacter)list[i], defender, true, true);
-							c.NumOptionsPlayedThisTurn--;
+							if (!(list[i] is Minion attacker) || attacker.IsDead || attacker.Zone != c.BoardZone)
+								continue;
+							var enemies = c.Opponent.BoardZone.Interactable.ToArray();
+							if (enemies.Length == 0) break;
+							if (enemies.Length > 1) c.Game.OnRandomHappened(true);
+							Minion defender = enemies[enemies.Length == 1 ? 0 : c.Game.Random.Next(enemies.Length)];
+							Client.Sets.Wild.BlackTemple.BlackTempleCards.ForceAttack(c.Game, attacker, defender);
 						}
 
+						c.Game.DeathProcessingAndAuraUpdate();
+						for (int i = 0; i < list.Count; i++)
+						{
+							if (list[i] is Minion summoned && !summoned.IsDead && summoned.Zone == c.BoardZone)
+								summoned.ToBeDestroyed = true;
+						}
 						c.Game.DeathProcessingAndAuraUpdate();
 						c.Game.CurrentEventData = temp;
 
@@ -1055,12 +1068,40 @@ namespace SabberStoneCore.CardSets.Standard
 			// - REQ_MINION_TARGET = 0
 			// - REQ_FRIENDLY_TARGET = 0
 			// --------------------------------------------------------
-			cards.Add("BOT_436", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
+			cards.Add("BOT_436", new CardDef(new Power
 			{
-				// TODO [BOT_436] Prismatic Lens && Test: Prismatic Lens_BOT_436
 				InfoCardId = "BOT_436e",
-				//PowerTask = null,
-				//Trigger = null,
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var deck = c.DeckZone.GetSpan().ToArray();
+					var minions = deck.Where(p => p is Minion).ToArray();
+					var spells = deck.Where(p => p is Spell).ToArray();
+
+					IPlayable drawnMinion = null;
+					if (minions.Length > 0)
+					{
+						if (minions.Length > 1) g.OnRandomHappened(true);
+						drawnMinion = minions[minions.Length == 1 ? 0 : g.Random.Next(minions.Length)];
+						Generic.Draw(c, drawnMinion);
+					}
+
+					IPlayable drawnSpell = null;
+					if (spells.Length > 0)
+					{
+						if (spells.Length > 1) g.OnRandomHappened(true);
+						drawnSpell = spells[spells.Length == 1 ? 0 : g.Random.Next(spells.Length)];
+						Generic.Draw(c, drawnSpell);
+					}
+
+					if (drawnMinion != null && drawnSpell != null
+						&& drawnMinion.Zone == c.HandZone && drawnSpell.Zone == c.HandZone)
+					{
+						int minionCost = drawnMinion.Cost;
+						int spellCost = drawnSpell.Cost;
+						Generic.AddEnchantmentBlock(in g, Cards.FromId("BOT_436e"), (IPlayable)s, drawnMinion, spellCost);
+						Generic.AddEnchantmentBlock(in g, Cards.FromId("BOT_436e"), (IPlayable)s, drawnSpell, minionCost);
+					}
+				})
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
@@ -1130,7 +1171,8 @@ namespace SabberStoneCore.CardSets.Standard
 							IPlayable copied = Generic.Copy(in c, in s, in deadMech, Zone.PLAY);
 							if (deadMech.AppliedEnchantments == null) continue;
 							foreach (Enchantment magneticUpgrade in deadMech.AppliedEnchantments)
-							{   // copy magnetic enchantments
+							{   // copy only magnetic enchantments
+								if (!magneticUpgrade.Card.Modular) continue;
 								Generic.AddEnchantmentBlock(in g, magneticUpgrade.Card, (IPlayable)s, copied,
 									magneticUpgrade.ScriptTag1, magneticUpgrade.ScriptTag2);
 							}
@@ -1150,9 +1192,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_436e", new CardDef(new Power
 			{
-				// TODO [BOT_436e] Swapped Cost && Test: Swapped Cost_BOT_436e
-				//PowerTask = null,
-				//Trigger = null,
+				Enchant = new Enchant(Effects.SetCost(0))
+				{
+					UseScriptTag = true
+				}
 			}));
 
 			// ---------------------------------- ENCHANTMENT - PALADIN
@@ -1283,12 +1326,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_566", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HAND, "BOT_566e2")
-				{
-					Condition = SelfCondition.IsDeathrattleMinion
-				},
+				Aura = new RecklessExperimenterAura(),
 				Trigger = new Trigger(TriggerType.PLAY_MINION)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsDeathrattleMinion,
 					SingleTask = new AddEnchantmentTask("BOT_566e", EntityType.TARGET)
 				}
@@ -2184,11 +2225,15 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_521", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
-				// TODO Test: Ectomancy_BOT_521
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.MINIONS),
-					new FilterStackTask(SelfCondition.IsRace(Race.DEMON)),
-					new SummonCopyTask(EntityType.STACK))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var demons = c.BoardZone.Interactable.Where(m => m.IsRace(Race.DEMON)).ToArray();
+					foreach (var demon in demons)
+					{
+						if (c.BoardZone.IsFull) break;
+						Generic.Copy(in c, in s, demon, Zone.PLAY);
+					}
+				})
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK
@@ -3547,9 +3592,19 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_543e", new CardDef(new Power
 			{
-				// TODO [BOT_543e] Mind Meld && Test: Mind Meld_BOT_543e
-				//PowerTask = null,
-				//Trigger = null,
+				Aura = new Aura(AuraType.CONTROLLER)
+				{
+					RemoveTrigger = (TriggerType.TURN_END, null)
+				},
+				Trigger = new Trigger(TriggerType.CAST_SPELL)
+				{
+					TriggerSource = TriggerSource.FRIENDLY,
+					SingleTask = new CustomTask((g, c, s, t, stack) =>
+					{
+						if (t is Spell spell)
+							spell.HasLifeSteal = true;
+					})
+				}
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
@@ -3729,6 +3784,114 @@ namespace SabberStoneCore.CardSets.Standard
 					new DrawTask())
 			}));
 
+		}
+
+		private sealed class RecklessExperimenterAura : Aura
+		{
+			public RecklessExperimenterAura() : base(AuraType.HAND) { }
+
+			private RecklessExperimenterAura(RecklessExperimenterAura prototype, IPlayable owner) : base(prototype, owner) { }
+
+			public override void Activate(IPlayable owner, bool cloning = false)
+			{
+				var instance = new RecklessExperimenterAura(this, owner);
+				owner.OngoingEffect = instance;
+				owner.Controller.HandZone.Auras.Add(instance);
+				owner.Game.Auras.Add(instance);
+				if (!cloning)
+					instance.AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(Instruction.AddAll), 1);
+			}
+
+			public override void Update()
+			{
+				bool addAllProcessed = false;
+				while (AuraUpdateInstructionsQueue.Count > 0)
+				{
+					AuraUpdateInstruction inst = AuraUpdateInstructionsQueue.Dequeue();
+					switch (inst.Instruction)
+					{
+						case Instruction.RemoveAll:
+							RemoveAll();
+							return;
+						case Instruction.AddAll:
+							addAllProcessed = true;
+							AddAll();
+							break;
+						case Instruction.Add:
+							if (addAllProcessed) break;
+							Apply(inst.Src);
+							break;
+						case Instruction.Remove:
+							if (!AppliedEntityIdCollection.Remove(inst.Src.Id))
+								break;
+							Refresh(inst.Src, Game);
+							break;
+					}
+				}
+			}
+
+			private void AddAll()
+			{
+				Owner.Controller.HandZone.ForEach(Apply);
+			}
+
+			private void RemoveAll()
+			{
+				var ids = AppliedEntityIdCollection.ToArray();
+				AppliedEntityIdCollection.Clear();
+				Game.Auras.Remove(this);
+				foreach (int id in ids)
+					if (Game.IdEntityDic.TryGetValue(id, out IPlayable entity))
+						Refresh(entity, Game);
+			}
+
+			private void Apply(IPlayable playable)
+			{
+				if (!(playable is Minion m) || !m.HasDeathrattle) return;
+				if (!AppliedEntityIdCollection.Contains(m.Id))
+					AppliedEntityIdCollection.Add(m.Id);
+				Refresh(m, Game);
+			}
+
+			private static void Refresh(IPlayable playable, Game game)
+			{
+				if (!(playable is Minion m)) return;
+
+				if (m._costOverlay != null)
+				{
+					var toRemove = m._costOverlay.Modifiers
+						.Where(mod => game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) && e.Card.Id == "BOT_566")
+						.Select(mod => mod.Handle)
+						.ToArray();
+					foreach (long handle in toRemove)
+						CostRules.RemoveApplication(m, handle);
+				}
+
+				int count = 0;
+				int ownerId = 0;
+				for (int i = 0; i < game.Auras.Count; i++)
+				{
+					if (game.Auras[i] is RecklessExperimenterAura aura && aura.On
+						&& aura.Owner.Controller == m.Controller
+						&& aura.AppliedEntityIdCollection.Contains(m.Id))
+					{
+						count++;
+						if (ownerId == 0) ownerId = aura.Owner.Id;
+					}
+				}
+
+				if (count > 0)
+				{
+					int reduction = Math.Min(3 * count, Math.Max(0, m.Cost - 1));
+					if (reduction > 0)
+						CostRules.AddModifier(m, EffectOperator.SUB, reduction, int.MaxValue, ownerId);
+				}
+			}
+
+			public override void Clone(IPlayable clone)
+			{
+				Activate(clone, true);
+			}
 		}
 
 		public static void AddAll(Dictionary<string, CardDef> cards)
