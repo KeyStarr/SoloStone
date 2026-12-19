@@ -592,7 +592,7 @@ internal static class NativeCashInRank
     // Test control (state.cashInChest): whether the plank is shown, the format it would cash in, and the row as laid out —
     // the popup's frame, OK's plate, hit rect and spot (where it sits when the row has not moved it), the plank's plate
     // and letters, the gap between the plates, how far the pair's centre is off OK's spot, and how the plank's letters
-    // compare with OK's — so hslive can prove the row from the numbers. `dump` adds every clickable of the popup.
+    // compare with OK's — so hslive can prove the row from the numbers. `dump` adds the popup widget's tree.
     internal static JsonNode ChestState(bool dump = false)
     {
         var node = new JsonNode { { "id", ChestId }, { "visible", ChestButton != null } };
@@ -608,32 +608,35 @@ internal static class NativeCashInRank
             Camera camera = NativeUiTree.CameraOf(widget.gameObject);
             if (camera == null) return node;
             var pass = NativeUiTree.PhoneRenderPassOf(widget.gameObject);
-            Clickable ok = OkButton(widget.gameObject, out Component label);
             Rect frame = PopupVisibleRect(widget.gameObject, chestButton != null ? chestButton.transform : null, camera, pass);
             node["frame"] = Rect4(frame);
-            if (ok == null || label == null) return node;
-            Rect okArt = ArtRect(ok.transform, camera, pass), okHit = HitRect(ok.transform, camera, pass), okText = Drawn(label, camera, pass);
-            node["okLabel"] = ProfileFormKit.TextOf(label);
-            node["ok"] = Rect4(okArt); node["okHit"] = Rect4(okHit); node["okText"] = Rect4(okText);
-            // OK's spot: where its plate sits when the row has not moved it.
-            Vector3 here = NativeUiTree.ProjectPoint(ok.transform.position, camera, pass);
-            Vector3 home = NativeUiTree.ProjectPoint(ok.transform.parent.TransformPoint(okButton == ok ? okHome : ok.transform.localPosition), camera, pass);
-            float spotX = okArt.center.x + home.x - here.x;
-            node["okSpotX"] = spotX;
-            node["okMoved"] = okButton == ok && !Near(ok.transform.localPosition, okHome);
-            if (ChestButton != null)
+            Clickable ok = OkButton(widget.gameObject, out Component label);
+            if (ok == null || label == null) node["ok"] = "not found";
+            else
             {
-                Rect mine = NativeButtonKit.PlankBounds(ChestButton, camera, pass);
-                Component own = NativeButtonKit.LabelOf(ChestButton);
-                Rect letters = own != null ? Drawn(own, camera, pass) : Rect.zero;
-                node["rect"] = Rect4(mine); node["text"] = Rect4(letters);
-                node["gap"] = okArt.xMin - mine.xMax;
-                node["centreOffset"] = (okArt.xMax + mine.xMin) / 2f - spotX;   // 0: the pair is centred on OK's spot
-                node["letterRatio"] = okText.height > 0 && letters.height > 0 ? letters.height / okText.height : 0;   // 1: OK's letter size
-                node["insideFrame"] = frame.width > 0 && mine.xMin >= frame.xMin && okArt.xMax <= frame.xMax;
-                node["overlapsOk"] = Overlaps(mine, okArt);
+                Rect okArt = ArtRect(ok.transform, camera, pass), okHit = HitRect(ok.transform, camera, pass), okText = Drawn(label, camera, pass);
+                node["okLabel"] = ProfileFormKit.TextOf(label);
+                node["ok"] = Rect4(okArt); node["okHit"] = Rect4(okHit); node["okText"] = Rect4(okText);
+                // OK's spot: where its plate sits when the row has not moved it.
+                Vector3 here = NativeUiTree.ProjectPoint(ok.transform.position, camera, pass);
+                Vector3 home = NativeUiTree.ProjectPoint(ok.transform.parent.TransformPoint(okButton == ok ? okHome : ok.transform.localPosition), camera, pass);
+                float spotX = okArt.center.x + home.x - here.x;
+                node["okSpotX"] = spotX;
+                node["okMoved"] = okButton == ok && !Near(ok.transform.localPosition, okHome);
+                if (ChestButton != null)
+                {
+                    Rect mine = NativeButtonKit.PlankBounds(ChestButton, camera, pass);
+                    Component own = NativeButtonKit.LabelOf(ChestButton);
+                    Rect letters = own != null ? Drawn(own, camera, pass) : Rect.zero;
+                    node["rect"] = Rect4(mine); node["text"] = Rect4(letters);
+                    node["gap"] = okArt.xMin - mine.xMax;
+                    node["centreOffset"] = (okArt.xMax + mine.xMin) / 2f - spotX;   // 0: the pair is centred on OK's spot
+                    node["letterRatio"] = okText.height > 0 && letters.height > 0 ? letters.height / okText.height : 0;   // 1: OK's letter size
+                    node["insideFrame"] = frame.width > 0 && mine.xMin >= frame.xMin && okArt.xMax <= frame.xMax;
+                    node["overlapsOk"] = Overlaps(mine, okArt);
+                }
             }
-            if (dump) node["clickables"] = PopupClickables(widget.gameObject, camera, pass);
+            if (dump) node["tree"] = PopupTree(widget.gameObject);
         }
         catch (Exception error) { node["error"] = error.Message; }
         return node;
@@ -641,30 +644,24 @@ internal static class NativeCashInRank
 
     private static JsonList Rect4(Rect rect) => TestControlProtocol.List(new object[] { rect.x, rect.y, rect.width, rect.height });
 
-    // Every clickable of the popup with its plate, hit rect and labels (text, font size, character size, string lookup),
-    // for the first live look at the row.
-    private static JsonList PopupClickables(GameObject popup, Camera camera, CameraOverridePass pass)
+    // Every node of the popup widget to four levels: path, active, component types, the text of an UberText, its collider.
+    private static JsonList PopupTree(GameObject popup)
     {
         var list = new JsonList();
-        foreach (Clickable clickable in popup.GetComponentsInChildren<Clickable>(false))
+        void Walk(Transform node, int depth)
         {
-            var one = new JsonNode { { "name", clickable.name }, { "path", NativeButtonKit.PathOf(popup.transform, clickable.transform) },
-                { "active", clickable.gameObject.activeInHierarchy }, { "scale", clickable.transform.lossyScale.ToString() },
-                { "local", clickable.transform.localPosition.ToString() }, { "hit", Rect4(HitRect(clickable.transform, camera, pass)) },
-                { "art", Rect4(ArtRect(clickable.transform, camera, pass)) } };
-            var labels = new JsonList();
-            foreach (Component text in clickable.GetComponentsInChildren(ProfileFormKit.TextType, true))
-            {
-                var font = new JsonNode();
-                foreach (string field in new[] { "m_FontSize", "m_CharacterSize", "m_GameStringLookup", "m_Width", "m_Height" })
-                    font[field] = AccessTools.Field(ProfileFormKit.TextType, field)?.GetValue(text)?.ToString() ?? "?";
-                labels.Add(new JsonNode { { "name", text.name }, { "text", ProfileFormKit.TextOf(text) }, { "active", text.gameObject.activeInHierarchy },
-                    { "lossy", text.transform.lossyScale.ToString() }, { "font", AccessTools.Field(ProfileFormKit.TextType, "m_Font")?.GetValue(text)?.ToString() },
-                    { "rect", Rect4(Drawn(text, camera, pass)) }, { "box", Rect4(LayoutBox(text, camera, pass)) }, { "fields", font } });
-            }
-            one["labels"] = labels;
+            var kinds = new List<string>();
+            foreach (Component component in node.GetComponents<Component>()) if (component != null) kinds.Add(component.GetType().Name);
+            var one = new JsonNode { { "path", NativeButtonKit.PathOf(popup.transform, node) }, { "active", node.gameObject.activeSelf },
+                { "layer", node.gameObject.layer }, { "components", string.Join(",", kinds) } };
+            Component text = ProfileFormKit.TextType != null ? node.GetComponent(ProfileFormKit.TextType) : null;
+            if (text != null) one["text"] = ProfileFormKit.TextOf(text);
+            if (node.TryGetComponent(out Collider collider)) one["collider"] = collider.GetType().Name + " enabled=" + collider.enabled;
             list.Add(one);
+            if (depth >= 5) return;
+            for (int i = 0; i < node.childCount; i++) Walk(node.GetChild(i), depth + 1);
         }
+        Walk(popup.transform, 0);
         return list;
     }
 #endif
