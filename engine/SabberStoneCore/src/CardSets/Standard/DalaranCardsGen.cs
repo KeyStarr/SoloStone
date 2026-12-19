@@ -1200,8 +1200,8 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DAL_721", new CardDef(new Power
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.TURN_END)
-					.SetTask(ComplexTask.SummonRandomMinionThatDied())
-			}) { Configure = card => card.ConsumesHistory = true });
+					.SetTask(ComplexTask.SummonRandomMinionThatDied(Race.UNDEAD))
+			}) { Configure = card => { card.ConsumesHistory = true; card.SetPrintedCost(7); card.SetPrintedRaces(Race.UNDEAD); } });
 
 			// ---------------------------------------- MINION - PRIEST
 			// [DAL_729] Madame Lazul - COST:3 [ATK:3/HP:2]
