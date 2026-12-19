@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 9,
+  "currentPoolVersion": 10,
   "boosterId": 714,
   "waves": [
     {
@@ -2137,6 +2137,44 @@
         "YOD_041",
         "YOD_042",
         "YOD_043"
+      ]
+    },
+    {
+      "poolVersion": 10,
+      "label": "wave-10-kraken-og-kara-gangs",
+      "cards": [
+        "CFM_020",
+        "CFM_066",
+        "CFM_605",
+        "CFM_606",
+        "CFM_621",
+        "CFM_643",
+        "CFM_672",
+        "CFM_707",
+        "CFM_752",
+        "CFM_816",
+        "CFM_940",
+        "KAR_036",
+        "KAR_204",
+        "KAR_711",
+        "OG_081",
+        "OG_087",
+        "OG_090",
+        "OG_121",
+        "OG_123",
+        "OG_134",
+        "OG_188",
+        "OG_209",
+        "OG_273",
+        "OG_283",
+        "OG_284",
+        "OG_293",
+        "OG_302",
+        "OG_311",
+        "OG_321",
+        "OG_330",
+        "OG_334",
+        "OG_339"
       ]
     }
   ]
