@@ -114,7 +114,7 @@ namespace SabberStoneCore.Auras
 			if (m._costOverlay != null)
 			{
 				var toRemove = m._costOverlay.Modifiers
-					.Where(mod => game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) && e.Card.Id == "BOT_566")
+					.Where(mod => game.IdEntityDic.TryGetValue(mod.EnchantmentId, out IPlayable e) && e.Card.Power?.Aura is SummoningPortalAura spa && spa._deathrattleOnly)
 					.Select(mod => mod.Handle)
 					.ToArray();
 				foreach (long handle in toRemove)

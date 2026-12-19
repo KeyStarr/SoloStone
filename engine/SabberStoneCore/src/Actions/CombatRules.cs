@@ -55,12 +55,13 @@ namespace SabberStoneCore.Actions
         {
             if (target.Zone != target.Controller.BoardZone || target.Untouchable) return target;
             Minion recipient = target;
-            if (!target.Controller.BoardZone.AnyInteractable(m => m.Card.Id == "TRL_535" && Active(m))) return target;
+            const string bouncer = "TRL_535";
+            if (!target.Controller.BoardZone.AnyInteractable(m => m.Card.Id == bouncer && Active(m))) return target;
             var used = new System.Collections.Generic.HashSet<int>();
             while (true)
             {
                 var next = recipient.GetAdjacentMinions()
-                    .Where(m => m.Card.Id == "TRL_535" && Active(m) && !used.Contains(m.Id))
+                    .Where(m => m.Card.Id == bouncer && Active(m) && !used.Contains(m.Id))
                     .OrderBy(m => m.OrderOfPlay).FirstOrDefault();
                 if (next == null) return recipient;
                 used.Add(next.Id);
