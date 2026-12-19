@@ -288,7 +288,13 @@ internal static class NativeCashInRank
     {
         var items = new List<RewardData>();
         if (receipt.CardBackId > 0) items.Add(new CardBackRewardData(receipt.CardBackId));
-        if (receipt.PackCount > 0) items.Add(new BoosterPackRewardData(FairPackRules.NativeBoosterId(receipt.PackType), receipt.PackCount));
+        if (receipt.PackCount > 0)
+        {
+            int booster = FairPackRules.NativeBoosterId(receipt.PackType);
+            if (!NativeRewardUI.BoosterActorAvailable(booster))
+                throw new InvalidOperationException("Native booster reward actor is unavailable.");
+            items.Add(new BoosterPackRewardData(booster, receipt.PackCount));
+        }
         foreach (string id in receipt.Cards) items.Add(NativeClientApi.CardReward(id, TAG_PREMIUM.NORMAL, 1));
         var manager = PopupDisplayManager.Get();
         if (manager?.RewardPopups == null || manager.IsShowing || RewardBoxesDisplay.Get() != null)
