@@ -44,7 +44,8 @@ internal static class RetailEngineStabilityProof
         CharacterTypedEffectsNoOpOnOtherEntities();
         AtkAurasStayOnCharactersAndWeapons();
         OneTurnAtkExpiresOnWeapons();
-        CanceledOuterAttackRestoresMainEnd();
+        CanceledOuterAttackRestoresStep(Step.MAIN_END, Step.MAIN_CLEANUP);
+        CanceledOuterAttackRestoresStep(Step.MAIN_ACTION, Step.MAIN_ACTION);
         WeaponExpiryUpdatesHistory();
         WeaponAuraSurvivesOneTurnBuffExpiry();
         ReprintChooseOneParentsResolveOnBaseId();
@@ -138,7 +139,7 @@ internal static class RetailEngineStabilityProof
             "weapon expiry publishes restored Attack");
     }
 
-    private static void CanceledOuterAttackRestoresMainEnd()
+    private static void CanceledOuterAttackRestoresStep(Step entry, Step next)
     {
         var g = Fixture();
         var p = g.Player1;
@@ -152,15 +153,16 @@ internal static class RetailEngineStabilityProof
                 outer.ToBeDestroyed = true;
             })
         }.Activate(inner);
-        g.Step = Step.MAIN_END;
-        g[GameTag.NEXT_STEP] = (int)Step.MAIN_CLEANUP;
+        g.Step = entry;
+        g[GameTag.NEXT_STEP] = (int)next;
         Generic.AttackBlock(p, outer, target, true, true);
         Core2026Proof.Check(p.Opponent.Hero.Damage == inner.AttackDamage && target.Damage == 0,
             "nested attack resolves and outer attack is canceled");
-        Core2026Proof.Check(g.Step == Step.MAIN_END, "outer cancellation restores MAIN_END after nested combat");
+        Core2026Proof.Check(g.Step == entry && (Step)g[GameTag.NEXT_STEP] == next,
+            $"outer cancellation restores {entry} after nested combat");
         Generic.AttackBlock(p, inner, target, true, true);
-        Core2026Proof.Check(target.Damage > 0 && (Step)g[GameTag.NEXT_STEP] == Step.MAIN_CLEANUP,
-            "following forced attack preserves cleanup");
+        Core2026Proof.Check(target.Damage > 0 && g.Step == entry && (Step)g[GameTag.NEXT_STEP] == next,
+            $"following forced attack preserves {next}");
     }
 
     private static void WeaponAuraSurvivesOneTurnBuffExpiry()

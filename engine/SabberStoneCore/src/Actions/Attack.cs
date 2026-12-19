@@ -31,21 +31,22 @@ namespace SabberStoneCore.Actions
 				using var resolution = c.Game.Resolution.Sequence(ResolutionKind.Attack, c.Game, source);
 				Game g = c.Game;
 				// Only the outer attack controls the turn. Even a canceled attack may have run a
-				// nested AttackPhase that switched MAIN_END to MAIN_COMBAT before cancellation.
+				// nested AttackPhase that switched the game to MAIN_COMBAT before cancellation.
 				int depth = g[CombatRules.AttackEntryDepth];
-				bool endTurn = g.Step == Step.MAIN_END;
+				Step entry = g.Step;
 				g[CombatRules.AttackEntryDepth] = depth + 1;
 				try
 				{
-					return RunAttackBlock(c, source, target, skipPrePhase, skipDeathPhase, depth == 0 && !endTurn);
+					return RunAttackBlock(c, source, target, skipPrePhase, skipDeathPhase, depth == 0 && entry != Step.MAIN_END);
 				}
 				finally
 				{
 					if (depth == 0)
 					{
 						g.NativeTags.Remove(CombatRules.AttackEntryDepth);
-						if (endTurn && g.Step == Step.MAIN_COMBAT && g.State != State.COMPLETE)
-							g.Step = Step.MAIN_END;
+						if ((entry == Step.MAIN_END || entry == Step.MAIN_ACTION)
+							&& g.Step == Step.MAIN_COMBAT && g.State != State.COMPLETE)
+							g.Step = entry;
 					}
 					else
 						g[CombatRules.AttackEntryDepth] = depth;
