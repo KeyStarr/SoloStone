@@ -37,6 +37,9 @@ namespace SabberStoneCore.CardSets.Standard
 {
 	public class BoomsdayCardsGen
 	{
+		internal static bool GrantsSpellLifesteal(Controller owner) =>
+			owner.AppliedEnchantments?.Exists(e => e.Card.Id is "BOT_543e" && e.OngoingEffect != null) == true;
+
 		private static void Heroes(IDictionary<string, CardDef> cards)
 		{
 			// ----------------------------------------- HERO - WARRIOR
@@ -433,6 +436,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_444e", new CardDef(new Power
 			{
+				Aura = new Aura(AuraType.CONTROLLER)
+				{
+					RemoveTrigger = (TriggerType.TURN_END, null)
+				},
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
 					SingleTask = new TempManaTask(1)
@@ -615,17 +622,26 @@ namespace SabberStoneCore.CardSets.Standard
 					new RecruitTask(3, true),
 					new FuncPlayablesTask(list =>
 					{
+						if (list == null || list.Count == 0) return null;
 						Controller c = list[0].Controller;
 						EventMetaData temp = c.Game.CurrentEventData;
 						for (int i = 0; i < list.Count; i++)
 						{
-							Minion defender = c.Opponent.BoardZone.Random;
-
-							if (defender == null) break;
-							Generic.AttackBlock.Invoke(c, (ICharacter)list[i], defender, true, true);
-							c.NumOptionsPlayedThisTurn--;
+							if (!(list[i] is Minion attacker) || attacker.IsDead || attacker.Zone != c.BoardZone)
+								continue;
+							var enemies = c.Opponent.BoardZone.Interactable.ToArray();
+							if (enemies.Length == 0) break;
+							if (enemies.Length > 1) c.Game.OnRandomHappened(true);
+							Minion defender = enemies[enemies.Length == 1 ? 0 : c.Game.Random.Next(enemies.Length)];
+							Client.Sets.Wild.BlackTemple.BlackTempleCards.ForceAttack(c.Game, attacker, defender);
 						}
 
+						c.Game.DeathProcessingAndAuraUpdate();
+						for (int i = 0; i < list.Count; i++)
+						{
+							if (list[i] is Minion summoned && !summoned.IsDead && summoned.Zone == c.BoardZone)
+								summoned.ToBeDestroyed = true;
+						}
 						c.Game.DeathProcessingAndAuraUpdate();
 						c.Game.CurrentEventData = temp;
 
@@ -1054,12 +1070,40 @@ namespace SabberStoneCore.CardSets.Standard
 			// - REQ_MINION_TARGET = 0
 			// - REQ_FRIENDLY_TARGET = 0
 			// --------------------------------------------------------
-			cards.Add("BOT_436", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
+			cards.Add("BOT_436", new CardDef(new Power
 			{
-				// TODO [BOT_436] Prismatic Lens && Test: Prismatic Lens_BOT_436
 				InfoCardId = "BOT_436e",
-				//PowerTask = null,
-				//Trigger = null,
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var deck = c.DeckZone.GetSpan().ToArray();
+					var minions = deck.Where(p => p is Minion).ToArray();
+					var spells = deck.Where(p => p is Spell).ToArray();
+
+					IPlayable drawnMinion = null;
+					if (minions.Length > 0)
+					{
+						if (minions.Length > 1) g.OnRandomHappened(true);
+						drawnMinion = minions[minions.Length == 1 ? 0 : g.Random.Next(minions.Length)];
+						Generic.Draw(c, drawnMinion);
+					}
+
+					IPlayable drawnSpell = null;
+					if (spells.Length > 0)
+					{
+						if (spells.Length > 1) g.OnRandomHappened(true);
+						drawnSpell = spells[spells.Length == 1 ? 0 : g.Random.Next(spells.Length)];
+						Generic.Draw(c, drawnSpell);
+					}
+
+					if (drawnMinion != null && drawnSpell != null
+						&& drawnMinion.Zone == c.HandZone && drawnSpell.Zone == c.HandZone)
+					{
+						int minionCost = drawnMinion.Cost;
+						int spellCost = drawnSpell.Cost;
+						Generic.AddEnchantmentBlock(in g, Cards.FromId("BOT_436e"), (IPlayable)s, drawnMinion, spellCost);
+						Generic.AddEnchantmentBlock(in g, Cards.FromId("BOT_436e"), (IPlayable)s, drawnSpell, minionCost);
+					}
+				})
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
@@ -1129,7 +1173,8 @@ namespace SabberStoneCore.CardSets.Standard
 							IPlayable copied = Generic.Copy(in c, in s, in deadMech, Zone.PLAY);
 							if (deadMech.AppliedEnchantments == null) continue;
 							foreach (Enchantment magneticUpgrade in deadMech.AppliedEnchantments)
-							{   // copy magnetic enchantments
+							{   // copy only magnetic enchantments
+								if (!magneticUpgrade.Card.Modular) continue;
 								Generic.AddEnchantmentBlock(in g, magneticUpgrade.Card, (IPlayable)s, copied,
 									magneticUpgrade.ScriptTag1, magneticUpgrade.ScriptTag2);
 							}
@@ -1149,9 +1194,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_436e", new CardDef(new Power
 			{
-				// TODO [BOT_436e] Swapped Cost && Test: Swapped Cost_BOT_436e
-				//PowerTask = null,
-				//Trigger = null,
+				Enchant = new Enchant(Effects.SetCost(0))
+				{
+					UseScriptTag = true
+				}
 			}));
 
 			// ---------------------------------- ENCHANTMENT - PALADIN
@@ -1282,12 +1328,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_566", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HAND, "BOT_566e2")
-				{
-					Condition = SelfCondition.IsDeathrattleMinion
-				},
+				Aura = new SummoningPortalAura(deathrattleOnly: true),
 				Trigger = new Trigger(TriggerType.PLAY_MINION)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsDeathrattleMinion,
 					SingleTask = new AddEnchantmentTask("BOT_566e", EntityType.TARGET)
 				}
@@ -2184,11 +2228,15 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_521", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
-				// TODO Test: Ectomancy_BOT_521
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.MINIONS),
-					new FilterStackTask(SelfCondition.IsRace(Race.DEMON)),
-					new SummonCopyTask(EntityType.STACK))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var demons = c.BoardZone.Interactable.Where(m => m.IsRace(Race.DEMON)).ToArray();
+					foreach (var demon in demons)
+					{
+						if (c.BoardZone.IsFull) break;
+						Generic.Copy(in c, in s, demon, Zone.PLAY);
+					}
+				})
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK
@@ -3547,9 +3595,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_543e", new CardDef(new Power
 			{
-				// TODO [BOT_543e] Mind Meld && Test: Mind Meld_BOT_543e
-				//PowerTask = null,
-				//Trigger = null,
+				Aura = new Aura(AuraType.CONTROLLER)
+				{
+					RemoveTrigger = (TriggerType.TURN_END, null)
+				}
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
