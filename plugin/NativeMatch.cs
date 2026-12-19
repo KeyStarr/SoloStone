@@ -2658,6 +2658,10 @@ public sealed class NativeMatch
                 throw new ArgumentException("Minion play requires a board position.", nameof(position));
 #if ENGINE_SOURCE
             var placementBoard = eitherSide ? EitherSideRules.Destination(HumanSeat, wantedChooseOne).BoardZone : HumanSeat.BoardZone;
+            // Only legacy sub-options take the drop slot from the friendly board before picking a side.
+            if (eitherSide && sub >= 0 && placementBoard != HumanSeat.BoardZone
+                && wantedPosition > placementBoard.SlotCount && wantedPosition <= HumanSeat.BoardZone.SlotCount)
+                wantedPosition = placementBoard.SlotCount;
             if (eitherSide && !EitherSideRules.Valid(HumanSeat, matches[0].Source, matches[0].ActionTarget, wantedPosition, wantedChooseOne))
                 throw new ArgumentException("Selected board placement is no longer legal.");
             bool locationPlacement = humanPlacementBoardHadLocations || HumanSeat.BoardZone.HasLocations || OtherSeat.BoardZone.HasLocations ||
