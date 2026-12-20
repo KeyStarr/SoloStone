@@ -128,6 +128,56 @@ public sealed partial class LocalProfile
         return state;
     });
 
+    internal bool HasPendingHeroicDuels(RunDefinition definition)
+    {
+        if (definition == null) return false;
+        LocalRunSlot slot = data.Runs?.FirstOrDefault(s => s.Definition == definition.Id);
+        return slot != null && slot.PendingHeroic && slot.PendingHeroicHeroes != null && slot.PendingHeroicHeroes.Count > 0;
+    }
+
+    internal IReadOnlyList<string> PendingHeroicDuelsHeroes(RunDefinition definition)
+    {
+        if (definition == null) return Array.Empty<string>();
+        LocalRunSlot slot = data.Runs?.FirstOrDefault(s => s.Definition == definition.Id);
+        return slot?.PendingHeroic == true && slot.PendingHeroicHeroes != null
+            ? slot.PendingHeroicHeroes.ToList() : (IReadOnlyList<string>)Array.Empty<string>();
+    }
+
+    internal IReadOnlyList<string> BeginHeroicDuelsDraft(RunEngine engine, long seed, int offerCount = 4) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, engine.Definition.Id, true);
+        RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
+        if (current != null && current.Status == RunStatus.Active)
+            throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
+        if (slot.PendingHeroic && slot.PendingHeroicHeroes != null && slot.PendingHeroicHeroes.Count > 0)
+            return slot.PendingHeroicHeroes.ToList();
+
+        int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
+        if (!InfiniteGold && next.GoldBalance < fee)
+            throw new InvalidOperationException("Heroic Duels requires " + fee + " gold.");
+
+        var allHeroes = engine.Definition.Classes
+            .Select(c => c.Hero)
+            .Where(h => !string.IsNullOrEmpty(h))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        int take = Math.Min(offerCount, allHeroes.Count);
+        var rng = new Random(StableSeed.Derive(seed, 0x4845524F)); // HERO
+        var offered = new List<string>(take);
+        for (int i = 0; i < take; i++)
+        {
+            int idx = rng.Next(allHeroes.Count);
+            offered.Add(allHeroes[idx]);
+            allHeroes.RemoveAt(idx);
+        }
+
+        if (!InfiniteGold) next.GoldBalance -= fee;
+        slot.PendingHeroic = true;
+        slot.PendingHeroicHeroes = offered;
+        return offered.ToList();
+    });
+
     internal RunState StartDuelsRun(RunEngine engine, string cls, string heroPower, string signatureTreasure,
         IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false) => CommitChange(next =>
     {
@@ -136,7 +186,8 @@ public sealed partial class LocalProfile
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
-        if (heroic)
+        bool alreadyPaid = heroic && slot.PendingHeroic;
+        if (heroic && !alreadyPaid)
         {
             int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
             if (!InfiniteGold && next.GoldBalance < fee)
@@ -146,6 +197,11 @@ public sealed partial class LocalProfile
         RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic);
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
+        if (alreadyPaid)
+        {
+            slot.PendingHeroic = false;
+            slot.PendingHeroicHeroes?.Clear();
+        }
         return state;
     });
 

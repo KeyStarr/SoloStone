@@ -526,6 +526,12 @@ public sealed class LocalRunSlot
     public bool ShouldSerializeCardBacks() => CardBacks != null && CardBacks.Count != 0;
     public List<int> UnshownCardBacks = new List<int>();
     public bool ShouldSerializeUnshownCardBacks() => UnshownCardBacks != null && UnshownCardBacks.Count != 0;
+    // Paid Heroic Duels draft: fee already charged and the 4 offered hero card IDs persisted so closing/reopening
+    // the client preserves the paid entry without rerolling the 4 heroes.
+    public bool PendingHeroic;
+    public bool ShouldSerializePendingHeroic() => PendingHeroic;
+    public List<string> PendingHeroicHeroes = new List<string>();
+    public bool ShouldSerializePendingHeroicHeroes() => PendingHeroicHeroes != null && PendingHeroicHeroes.Count != 0;
 }
 
 // What one finished run paid (#27): the row of the run reward table (data/runs/rewards-v1.json) its bosses defeated chose,
@@ -3233,7 +3239,9 @@ public sealed partial class LocalProfile : IDisposable
         Wins = (slot.Wins ?? new List<LocalRunClassWins>()).Select(w => w == null ? null : new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs, DebugRuns = w.DebugRuns }).ToList(),
         ClientFlags = (slot.ClientFlags ?? new List<LocalRunFlag>()).Select(f => f == null ? null : new LocalRunFlag { Subkey = f.Subkey, Values = f.Values?.ToList() }).ToList(),
         RunRewards = (slot.RunRewards ?? new List<LocalRunRewardReceipt>()).Select(Copy).ToList(),
-        CardBacks = slot.CardBacks?.ToList(), UnshownCardBacks = slot.UnshownCardBacks?.ToList()
+        CardBacks = slot.CardBacks?.ToList(), UnshownCardBacks = slot.UnshownCardBacks?.ToList(),
+        PendingHeroic = slot.PendingHeroic,
+        PendingHeroicHeroes = (slot.PendingHeroicHeroes ?? new List<string>()).ToList()
     };
     private static LocalRunRewardReceipt Copy(LocalRunRewardReceipt receipt) => receipt == null ? null : new LocalRunRewardReceipt {
         Id = receipt.Id, Definition = receipt.Definition, Class = receipt.Class, Status = receipt.Status,

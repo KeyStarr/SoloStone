@@ -34,7 +34,7 @@ internal static class NativeDuelsMode
     private static string draftHeroPower;
     private static string draftSignature;
     private static bool draftHeroic;
-    private static bool entryPromptPending;
+    private static bool lobbyPending;
     private static bool rewardPopupOpen;
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
@@ -73,12 +73,13 @@ internal static class NativeDuelsMode
         reportsDirectory = reportsDir;
         NativeDuelsDeck.Install(harmony, logger);
         NativeDuelsVaultUI.Initialize(logger);
+        NativeDuelsLobbyUI.Initialize(logger);
         NativeDuelsEntryUI.Initialize(logger);
 
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
             () => "Duels",
             () => "Build a 15-card deck, pick a Hero Power and Signature Treasure, and battle to 12 wins.",
-            () => Enabled, () => Open(promptEntry: true)));
+            () => Enabled, () => Open(showLobby: true)));
 
         TryPatch(harmony, typeof(AdventureConfig), "OnAdventureSceneAwake", postfix: nameof(AdventureSceneAwake));
         TryPatch(harmony, typeof(AdventureConfig), "GetMission", postfix: nameof(GetDuelsMission));
@@ -115,27 +116,38 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
     }
 
-    internal static void Open(bool promptEntry = true)
+    internal static void Open(bool showLobby = true)
     {
         if (!Enabled) return;
         FlushFailedStart();
         openingDuels = true;
-        RunState run = LocalLadder.Profile?.RunOf(definition);
-        if (promptEntry && (run == null || run.Status != RunStatus.Active))
+        LocalProfile profile = LocalLadder.Profile;
+        RunState run = profile?.RunOf(definition);
+        if (run != null && run.Status == RunStatus.Active)
+        {
+            lobbyPending = false;
+        }
+        else if (profile != null && profile.HasPendingHeroicDuels(definition))
+        {
+            draftHeroic = true;
+            lobbyPending = false;
+        }
+        else if (showLobby)
         {
             draftHeroic = false;
-            entryPromptPending = true;
+            lobbyPending = true;
         }
         AdventureConfig config = AdventureConfig.Get();
         if (config != null)
             config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
-        log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode);
+        log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode + " lobby=" + lobbyPending);
         NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
     }
 
     internal static void Update()
     {
         NativeDuelsDeck.Update();
+        NativeDuelsLobbyUI.Update();
         NativeDuelsEntryUI.Update();
         if (Enabled && LocalLadder.Profile != null)
         {
@@ -291,7 +303,7 @@ internal static class NativeDuelsMode
         bool isHeroic = heroic ?? draftHeroic;
         long runSeed = seed ?? (DateTime.UtcNow.Ticks ^ Environment.TickCount);
         RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf, isHeroic);
-        entryPromptPending = false;
+        lobbyPending = false;
         if (GameSaveDataManager.Get() != null)
             Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
         log?.LogInfo("DUELS run started heroic=" + state.Heroic + " class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
@@ -425,7 +437,11 @@ internal static class NativeDuelsMode
     private static void FilterGuestHeroes(ref List<AdventureGuestHeroesDbfRecord> __result)
     {
         if (!IsDuelsAdventureActive || __result == null) return;
-        var allowed = new HashSet<int>(definition.Classes.Where(c => c.Hero != null).Select(c => Dbf(c.Hero)));
+        LocalProfile profile = LocalLadder.Profile;
+        bool useHeroicPool = profile != null && profile.HasPendingHeroicDuels(definition);
+        var allowed = useHeroicPool
+            ? new HashSet<int>(profile.PendingHeroicDuelsHeroes(definition).Select(Dbf))
+            : new HashSet<int>(definition.Classes.Where(c => c.Hero != null).Select(c => Dbf(c.Hero)));
         int before = __result.Count;
         __result = __result.Where(row => {
             if (row == null) return false;
@@ -433,7 +449,7 @@ internal static class NativeDuelsMode
             int cardId = guest != null ? guest.CardId : row.GuestHeroId;
             return allowed.Contains(cardId);
         }).ToList();
-        log?.LogInfo("DUELS guest heroes filtered: " + before + " -> " + __result.Count);
+        log?.LogInfo("DUELS guest heroes filtered (" + (useHeroicPool ? "heroic-4" : "casual-all") + "): " + before + " -> " + __result.Count);
     }
 
     private static void FilterLoadoutOption(AdventureOptionWidget __instance, ref bool __1, ref string __2)
@@ -539,9 +555,9 @@ internal static class NativeDuelsMode
         NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
             cards => {
                 StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
-                Open(promptEntry: false);
+                Open(showLobby: false);
             },
-            () => Open(promptEntry: false));
+            () => Open(showLobby: false));
         return false;
     }
 
@@ -591,7 +607,7 @@ internal static class NativeDuelsMode
                 NativeCrafting.RefreshProfileDust(profile);
                 log?.LogInfo("DUELS run retired");
             }
-            Open(promptEntry: true);
+            Open(showLobby: true);
         }
         return false;
     }
@@ -693,14 +709,38 @@ internal static class NativeDuelsMode
             }
         }
 
-        if (entryPromptPending && !NativeDuelsEntryUI.IsOpen && (run == null || run.Status != RunStatus.Active))
+        if (lobbyPending && !NativeDuelsLobbyUI.IsOpen && !NativeDuelsEntryUI.IsOpen && (run == null || run.Status != RunStatus.Active))
         {
-            entryPromptPending = false;
-            int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
-            NativeDuelsEntryUI.Show(fee, profile.Gold, profile.InfiniteGold, heroic => {
-                draftHeroic = heroic;
-                log?.LogInfo("DUELS entry mode selected: " + (heroic ? "Heroic (" + fee + "g)" : "Casual (Free)"));
-            });
+            lobbyPending = false;
+            int bestWins = profile.RunWins(definition).Select(w => w.Bosses).DefaultIfEmpty(0).Max();
+            NativeDuelsLobbyUI.Show(bestWins,
+                playCallback: () => {
+                    int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
+                    NativeDuelsEntryUI.Show(fee, profile.Gold, profile.InfiniteGold, heroic => {
+                        if (heroic)
+                        {
+                            try
+                            {
+                                var offered = profile.BeginHeroicDuelsDraft(engine, DateTime.UtcNow.Ticks ^ Environment.TickCount);
+                                draftHeroic = true;
+                                log?.LogInfo("DUELS heroic entry committed (" + fee + "g), 4 heroes: " + string.Join(", ", offered));
+                                NativeDuelsLobbyUI.Dismiss();
+                                Open(showLobby: false);
+                            }
+                            catch (Exception error)
+                            {
+                                log?.LogWarning("DUELS heroic entry failed: " + error.Message);
+                            }
+                        }
+                        else
+                        {
+                            draftHeroic = false;
+                            log?.LogInfo("DUELS casual entry selected (Free)");
+                            NativeDuelsLobbyUI.Dismiss();
+                        }
+                    });
+                },
+                backCallback: () => NativeModesMenu.Open());
         }
     }
 
