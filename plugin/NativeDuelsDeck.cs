@@ -301,8 +301,8 @@ internal static class NativeDuelsDeck
     private static bool EnforceSingleton(CollectionDeck __instance, string cardID, ref bool __result)
     {
         if (!StepActive || !IsTempDeck(__instance)) return true;
-        if (string.IsNullOrEmpty(cardID) || cardID == activeSignature) return true;
-        if (__instance.GetCardIdCount(cardID) >= 1)
+        if (string.IsNullOrEmpty(cardID)) return true;
+        if (__instance.GetCardIdCount(cardID, true, false) >= 1)
         {
             __result = false;
             return false;
