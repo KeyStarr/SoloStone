@@ -1266,11 +1266,13 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOE_110t", new CardDef(new Power
 			{
+				// Like Burrowing Mine (GVG_056t): the topdeck plays the curse (damage, then the graveyard),
+				// and only the drawn cast draws the replacement. A copy played from hand (e.g. Shadow Visions)
+				// just deals its damage; the draw belongs to Casts When Drawn, not to the spell itself.
+				PowerTask = new DamageTask(7, EntityType.HERO),
 				TopdeckTask = ComplexTask.Create(
-					new DamageTask(7, EntityType.HERO),
-					new DrawTask()),
-				PowerTask = ComplexTask.Create(
-					new DamageTask(7, EntityType.HERO),
+					new IncludeTask(EntityType.SOURCE),
+					new PlayTask(PlayType.SPELL),
 					new DrawTask())
 			}));
 

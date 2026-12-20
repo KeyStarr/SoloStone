@@ -657,6 +657,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				: pool.NonClass(heroClass);
 			IEnumerable<Card> nonClassCards = filter.Invoke(nonClassSide);
 			IEnumerable<Card> classCards = filter.Invoke(ClassPart(pool, heroClass));
+			// Modern Discover samples one flat identity-deduplicated pool, one slot per card (like
+			// OfflineCardPools); only legacy replays keep the two buckets with their 4x class weighting.
+			if (!pool.Legacy)
+				return new[] {nonClassCards.Concat(classCards).ToArray()};
 			return new[] {nonClassCards.ToArray(), classCards.ToArray()};
 		}
 
@@ -713,11 +717,15 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						neutralCards.Add(card);
 				}
 
-				cards = new[]
-				{
-					neutralCards.ToArray(),
-					classCards.ToArray()
-				};
+				// Modern Discover samples one flat identity-deduplicated pool, one slot per card (like
+				// OfflineCardPools); only legacy replays keep the two buckets with their 4x class weighting.
+				cards = pool.Legacy
+					? new[]
+					{
+						neutralCards.ToArray(),
+						classCards.ToArray()
+					}
+					: new[] {neutralCards.Concat(classCards).ToArray()};
 			}
 			else if
 				(criteria.CardClass == CardClass.ANOTHER_CLASS)
@@ -733,7 +741,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						matching.Add(card);
 				}
 
-				cards = new[] {matching.ToArray(), new Card[0]};
+				// One flat bucket per candidate in modern matches; the legacy split keeps its frozen shape.
+				cards = pool.Legacy
+					? new[] {matching.ToArray(), new Card[0]}
+					: new[] {matching.ToArray()};
 			}
 			else
 			{	// Use the given class criterion
@@ -748,7 +759,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						classCards.Add(card);
 				}
 
-				cards = new[] {classCards.ToArray(), new Card[0]};
+				// One flat bucket per candidate in modern matches; the legacy split keeps its frozen shape.
+				cards = pool.Legacy
+					? new[] {classCards.ToArray(), new Card[0]}
+					: new[] {classCards.ToArray()};
 			}
 
 			pool.DiscoverMemo.TryAdd((criteria, cls), cards);
@@ -756,7 +770,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			return cards;
 		}
 
-		// 2 Sets means Class cards / Neutral cards.
+		// 2 Sets means Class cards / Neutral cards — the legacy pools' weighted split; modern Discover
+		// arrives flattened into one set (GetChoices case 1, one slot per card identity).
 		// 3 Sets means Tri-Class discovers. (Gangs)
 		public static Card[] GetChoices(Card[][] cardsToDiscover, int numberOfChoices, Util.DeepCloneableRandom rnd, bool byIdentity = true)
 		{
