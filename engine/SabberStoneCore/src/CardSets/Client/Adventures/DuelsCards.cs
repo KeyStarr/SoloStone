@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         {
             Duels.DuelsHeroesBatch1.Apply(register);
             Duels.DuelsHeroesBatch2.Apply(register);
+            Duels.DuelsPassives.Apply(register);
+            Duels.DuelsActives.Apply(register);
         }
 
         internal static void Plain(Card card)
