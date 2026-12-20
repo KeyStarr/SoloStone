@@ -246,7 +246,7 @@ internal static class BonusRewardChecks
                 using (var migrated = new LocalProfile(migrationPath))
                 {
                     Check(Read(migrationPath).Version == LocalProfile.SaveVersion && File.ReadAllBytes(migrationPath + $".v{previous}.bak").SequenceEqual(original),
-                        $"V{previous} upgrades to V{LocalProfile.SaveVersion} with a byte-exact backup");
+                        $"V{previous} upgrades to the current schema with a byte-exact backup");
                     Check(migrated.PendingRewardPresentation.Id == nonDrop.Id
                         && migrated.History.Single(row => row.Id == cardReceipt.Id).BonusCardId == expectedCard
                         && migrated.StoredOwnedCount(expectedCard, 0) == 0 && migrated.Acquired[expectedCard] > 0

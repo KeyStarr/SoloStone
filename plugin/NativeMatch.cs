@@ -4243,6 +4243,9 @@ public sealed class NativeMatch
                     packet.List.Add(clearReveal);
                     TrackVisibility(clearReveal);
                 }
+#if ENGINE_SOURCE
+                AppendHandFullEntityPosition(packet, native, entries, index);
+#endif
                 TrackVisibility(native);
                 if (firstPowerTransfer && native.HasTagChange)
                     AppendTransferredPowerIdentity(packet, native.TagChange.Entity);
@@ -6455,8 +6458,10 @@ public sealed class NativeMatch
         // actors, deck-offer snapshots) while the engine position is unchanged and therefore never re-sent.
         var zone = change.Tag == (int)GameTag.ZONE ? (EngineZone)change.Value
             : historicalZones.TryGetValue(id, out var held) ? held : EngineZone.INVALID;
-        if (zone != EngineZone.PLAY || !Game.IdEntityDic.TryGetValue(id, out var moved)
-            || !(LookupCard(IdentityAt(index, id, true, true, definitionOnly: true)?.Name)?.Type is CardType.MINION or CardType.LOCATION)
+        bool boardMove = zone == EngineZone.PLAY
+            && LookupCard(IdentityAt(index, id, true, true, definitionOnly: true)?.Name)?.Type is CardType.MINION or CardType.LOCATION;
+        bool handMove = zone == EngineZone.HAND;
+        if ((!boardMove && !handMove) || !Game.IdEntityDic.TryGetValue(id, out var moved)
             || !historicalPositions.TryGetValue(id, out int position) || position <= 0) return;
         // The engine's own later position counts only within this block: a nested block is a separate client task
         // list, so its position (a Colossal appendage or a death shifting the card) arrives after this move is drawn.
@@ -6473,6 +6478,44 @@ public sealed class NativeMatch
             Entity = id, Tag = (int)GameTag.ZONE_POSITION, Value = position } };
         packet.List.Add(update);
         TrackVisibility(update);
+    }
+#endif
+
+#if ENGINE_SOURCE
+    // AddLackeyTask / Generic.AddToHand emit FULL_ENTITY with ZONE=HAND but the engine assigns the slot only in a
+    // later ZONE_POSITION TagChange within the same block. The client needs the slot on the packet itself or the
+    // card sorts wrong until that change lands. ZONE_POSITION is public even on hidden hand cards (it passes
+    // IsPublicHiddenTag), so filling it in leaks nothing about the hidden card's identity.
+    private void AppendHandFullEntityPosition(NativePowerHistory packet, PowerHistoryData native, List<IPowerHistoryEntry> entries, int index)
+    {
+        if (!native.HasFullEntity) return;
+        var full = native.FullEntity;
+        int zone = 0, position = 0;
+        foreach (var tag in full.Tags)
+        {
+            if (tag.Name == (int)GameTag.ZONE) zone = tag.Value;
+            else if (tag.Name == (int)GameTag.ZONE_POSITION) position = tag.Value;
+        }
+        if (zone != (int)EngineZone.HAND || position > 0) return;
+        int id = full.Entity;
+        // The slot must arrive in this same block: a nested block is a separate client task list.
+        for (int ahead = index + 1; ahead < entries.Count; ahead++)
+        {
+            if (entries[ahead] is PowerHistoryBlockStart || entries[ahead] is PowerHistoryBlockEnd) break;
+            if (entries[ahead] is SabberStoneCore.Kettle.PowerHistoryTagChange next && next.EntityId == id)
+            {
+                if (next.Tag == GameTag.ZONE_POSITION)
+                {
+                    if (next.Value > 0)
+                    {
+                        full.Tags.RemoveAll(tag => tag.Name == (int)GameTag.ZONE_POSITION);
+                        full.Tags.Add(new NativeTag { Name = (int)GameTag.ZONE_POSITION, Value = next.Value });
+                    }
+                    return;
+                }
+                if (next.Tag == GameTag.ZONE || next.Tag == GameTag.CONTROLLER) return;
+            }
+        }
     }
 #endif
 
@@ -8066,6 +8109,32 @@ public sealed class NativeMatch
         foreach (var tag in tags.Where(tag => (tag.Name == (int)SummonSourceTag
             || tag.Name == (int)GameTag.CREATOR && IsWireOnlySummonCreator(entity.Id, tag.Value, entity.Tags)) && tag.Value != 0))
             if (IsHiddenFromHuman(tag.Value, null, resetEntities)) tag.Value = 0;
+        if (!hidden && TagValue(entity.Tags, GameTag.CARDTYPE) == (int)CardType.ENCHANTMENT
+            && !tags.Any(tag => tag.Name == (int)GameTag.CREATOR_DBID && tag.Value != 0))
+        {
+            int creatorId = TagValue(entity.Tags, GameTag.CREATOR);
+            // The reveal exception covers only an explicitly revealed opponent Secret; a bounced opponent minion
+            // stays hidden in its new hand/deck zone and must keep its buff thumbnail anonymous.
+            bool creatorVisible = creatorId > 0
+                && (!IsHiddenFromHuman(creatorId, null, resetEntities)
+                    || (resetEntities == null && revealedEntities.Contains(creatorId)
+                        && historicalZones.TryGetValue(creatorId, out var creatorZone) && creatorZone == EngineZone.SECRET));
+            if (creatorVisible)
+            {
+                EngineHistoryEntity creatorSnapshot = null;
+                if (resetEntities != null) resetEntities.TryGetValue(creatorId, out creatorSnapshot);
+#if ENGINE_SOURCE
+                // Non-ENGINE_SOURCE builds have no identity history; they omit CREATOR_DBID rather than read live entity state.
+                else creatorSnapshot = IdentityAt(identityPosition, creatorId, true, true, definitionOnly: true);
+#endif
+                int creatorDbid = LookupCard(creatorSnapshot?.Name)?.AssetId ?? 0;
+                if (creatorDbid > 0)
+                {
+                    tags.RemoveAll(tag => tag.Name == (int)GameTag.CREATOR_DBID);
+                    tags.Add(new NativeTag { Name = (int)GameTag.CREATOR_DBID, Value = creatorDbid });
+                }
+            }
+        }
         if (!hidden && (!completeSnapshot || temporaryDiscardVisuals.Contains(entity.Id)))
         {
             historicalTemporaryVisuals.TryGetValue(entity.Id, out var visual);
