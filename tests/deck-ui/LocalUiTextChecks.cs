@@ -135,6 +135,9 @@ internal static class LocalUiTextChecks
 
     private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)
     {
+        check(english.GetValueOrDefault("help.button") == "About" && NativeHelpText.ButtonLabel == "About"
+            && chinese.GetValueOrDefault("help.button") == "关于",
+            "HUB About button label is localized in enUS and zhCN");
         check(english.GetValueOrDefault("credits.button") == "Credits" && chinese.GetValueOrDefault("credits.button") == "致谢",
             "Credits button label is localized in enUS and zhCN");
         string[] expectedRoles = { "CREDITS", "STONESMITHS", "LOREKEEPERS", "BUGBANES", "HEARTHKEEPERS", "DREAMWEAVERS" };

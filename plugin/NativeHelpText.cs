@@ -8,7 +8,7 @@ internal static class NativeHelpText
 
     internal const string PopupId = "LOCAL_SOLOSTONE_HELP";
     internal const string HomeId = "home.help", DiscordId = "help.discord", CloseId = "help.close";
-    internal const string ButtonLabel = "Help", Header = "ABOUT SOLOSTONE", DiscordLabel = "JOIN DISCORD", CloseLabel = "OK";
+    internal const string ButtonLabel = "About", Header = "ABOUT SOLOSTONE", DiscordLabel = "JOIN DISCORD", CloseLabel = "OK";
 
     // AlertPopup grows with its text: keep it short enough to fit at 1280x720 without scrolling (test-control checks a budget).
     internal const string FreeNotice =
