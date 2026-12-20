@@ -25,6 +25,7 @@ internal static class NativeDuelsMode
     private static bool loaded;
 
     // In-progress new-run loadout draft before the 15-card starting deck is confirmed.
+    private static bool openingDuels;
     private static string draftClass;
     private static string draftHero;
     private static string draftHeroPower;
@@ -70,6 +71,9 @@ internal static class NativeDuelsMode
             () => "Build a 15-card deck, pick a Hero Power and Signature Treasure, and battle to 12 wins.",
             () => Enabled, Open));
 
+        TryPatch(harmony, typeof(AdventureConfig), "OnAdventureSceneAwake", postfix: nameof(AdventureSceneAwake));
+        TryPatch(harmony, typeof(AdventureConfig), "GetMission", postfix: nameof(GetDuelsMission));
+        TryPatch(harmony, typeof(AdventureConfig), "GetMissionToPlay", postfix: nameof(GetDuelsMission));
         TryPatch(harmony, typeof(AdventureConfig), "ShouldDisplayAdventure", prefix: nameof(ShouldDisplayAdventure));
         TryPatch(harmony, typeof(AdventureConfig), "CanPlayMode", prefix: nameof(CanPlayMode));
         TryPatch(harmony, typeof(AdventureConfig), "RemoveSubSceneIfOnTopOfStack", prefix: nameof(SafeRemoveSubScene));
@@ -78,6 +82,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(AdventureProgressMgr), "CanPlayScenario", prefix: nameof(CanPlayScenario));
         TryPatch(harmony, typeof(GuestHeroPickerTrayDisplay), "GetSortedAdventureGuestHeroes", postfix: nameof(FilterGuestHeroes));
         TryPatch(harmony, typeof(AdventureUtils), "SelectableHeroPowersAndDecksExistForAdventure", postfix: nameof(HeroPowersExist));
+        TryPatch(harmony, typeof(AdventureUtils), "GetHeroCardIdFromClassForDungeonCrawl", postfix: nameof(HeroCardIdForDuels));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnHeroPowerOptionSelected", prefix: nameof(HeroPowerSelected));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnTreasureSatchelOptionSelected", prefix: nameof(SignatureSelected));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "GoToNextLoadoutState", prefix: nameof(GoToNextLoadout));
@@ -96,9 +101,10 @@ internal static class NativeDuelsMode
     {
         if (!Enabled) return;
         FlushFailedStart();
+        openingDuels = true;
         AdventureConfig config = AdventureConfig.Get();
-        if (config == null) return;
-        config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
+        if (config != null)
+            config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
         log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode);
         NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
     }
@@ -127,8 +133,17 @@ internal static class NativeDuelsMode
             RunState run = profile.RunOf(definition);
             int health = run == null ? definition.BaseHealth : engine.FightStartHealth(run);
             var wins = profile.RunWins(definition).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
-            values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, HeroHealth);
-            log?.LogInfo("DUELS serve key=" + key + " run=" + (run == null ? "none" : run.Status + " " + run.BossesDefeated + "-" + run.Losses
+            var projected = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, HeroHealth)
+                .ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (run == null && !string.IsNullOrEmpty(draftClass) && !string.IsNullOrEmpty(draftHero))
+            {
+                projected[RunSaveData.DeckClass] = new long[] { ClassId(draftClass) };
+                projected[RunSaveData.HeroCardDbId] = new long[] { Dbf(draftHero) };
+                projected[RunSaveData.HeroHealth] = new long[] { definition.BaseHealth };
+                projected[RunSaveData.ScenarioId] = new long[] { definition.Client.Scenario };
+            }
+            values = projected;
+            log?.LogInfo("DUELS serve key=" + key + " run=" + (run == null ? "draft:" + (draftClass ?? "none") : run.Status + " " + run.BossesDefeated + "-" + run.Losses
                 + " offer=" + (run.Offer?.Kind.ToString() ?? "-")));
         }
         else
@@ -304,10 +319,30 @@ internal static class NativeDuelsMode
 
     // ---- Harmony patches --------------------------------------------------------------------------------------------
 
+    private static void AdventureSceneAwake(AdventureConfig __instance)
+    {
+        if (!openingDuels || !Enabled) return;
+        openingDuels = false;
+        __instance.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
+        RunState activeRun = LocalLadder.Profile?.RunOf(definition);
+        bool hasActive = activeRun != null && activeRun.Status == RunStatus.Active;
+        var sub = hasActive
+            ? Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL
+            : Assets.AdventureData.Adventuresubscene.ADVENTURER_PICKER;
+        __instance.ResetSubScene(sub);
+        log?.LogInfo("DUELS scene awake: jumped to adventure=" + definition.Client.Adventure + " subscene=" + sub);
+    }
+
+    private static void GetDuelsMission(ref ScenarioDbId __result)
+    {
+        if (IsDuelsAdventureActive && __result == ScenarioDbId.INVALID)
+            __result = (ScenarioDbId)definition.Client.Scenario;
+    }
+
     private static bool ShouldDisplayAdventure(AdventureDbId adventureId, ref bool __result)
     {
         if (!Enabled || (int)adventureId != definition.Client.Adventure) return true;
-        __result = true;
+        __result = openingDuels || IsDuelsAdventureActive;
         return false;
     }
 
@@ -332,23 +367,38 @@ internal static class NativeDuelsMode
         return false;
     }
 
-    private static bool CanPlayScenario(int scenario, ref bool __result)
+    private static bool CanPlayScenario(int scenarioID, ref bool __result)
     {
-        if (!Enabled || scenario != definition.Client.Scenario) return true;
+        if (!Enabled || scenarioID != definition.Client.Scenario) return true;
         __result = true;
         return false;
     }
 
-    private static void HeroPowersExist(AdventureDbId adventureId, ref bool __result)
+    private static void HeroPowersExist(AdventureDbId adventure, ref bool __result)
     {
-        if (Enabled && (int)adventureId == definition.Client.Adventure) __result = true;
+        if (Enabled && (int)adventure == definition.Client.Adventure) __result = true;
     }
 
     private static void FilterGuestHeroes(ref List<AdventureGuestHeroesDbfRecord> __result)
     {
         if (!IsDuelsAdventureActive || __result == null) return;
         var allowed = new HashSet<int>(definition.Classes.Where(c => c.Hero != null).Select(c => Dbf(c.Hero)));
-        __result = __result.Where(row => row != null && allowed.Contains(row.GuestHeroId)).ToList();
+        int before = __result.Count;
+        __result = __result.Where(row => {
+            if (row == null) return false;
+            GuestHeroDbfRecord guest = GameDbf.GuestHero?.GetRecord(row.GuestHeroId);
+            int cardId = guest != null ? guest.CardId : row.GuestHeroId;
+            return allowed.Contains(cardId);
+        }).ToList();
+        log?.LogInfo("DUELS guest heroes filtered: " + before + " -> " + __result.Count);
+    }
+
+    private static void HeroCardIdForDuels(ref string __result)
+    {
+        if (!IsDuelsAdventureActive) return;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        string hero = run?.Status == RunStatus.Active ? run.Hero : draftHero;
+        if (!string.IsNullOrEmpty(hero)) __result = hero;
     }
 
     private static bool HeroPickerConfirmed(AbsDeckPickerTrayDisplay __instance)
@@ -359,21 +409,24 @@ internal static class NativeDuelsMode
         var selected = Traverse.Create(guestPicker).Field("m_selectedHeroButton").GetValue() as HeroPickerButton;
         string heroId = selected == null ? null
             : Traverse.Create(selected).Field("m_fullDef").Property("EntityDef").Method("GetCardId").GetValue<string>();
-        if (string.IsNullOrEmpty(heroId)) return true;
+        if (string.IsNullOrEmpty(heroId)) return false;
         RunClassStart cls = definition.Classes.FirstOrDefault(c => c.Hero == heroId);
-        if (cls == null) return true;
+        if (cls == null) return false;
         draftClass = cls.Class;
         draftHero = cls.Hero;
-        draftHeroPower = cls.HeroPowers.FirstOrDefault();
-        draftSignature = cls.SignatureTreasures.FirstOrDefault();
-        log?.LogInfo("DUELS hero picked class=" + draftClass + " hero=" + draftHero);
-        return true;
+        draftHeroPower = null;
+        draftSignature = null;
+        log?.LogInfo("DUELS hero picked class=" + draftClass + " hero=" + draftHero + " -> PlayGame()");
+        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetPlayButtonEnabled")?.Invoke(__instance, new object[] { false });
+        AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "SetHeroButtonsEnabled")?.Invoke(__instance, new object[] { false });
+        AccessTools.Method(__instance.GetType(), "PlayGame")?.Invoke(__instance, null);
+        return false;
     }
 
-    private static bool HeroPowerSelected(long optionID)
+    private static bool HeroPowerSelected(long heroPowerDbId)
     {
         if (!IsDuelsAdventureActive) return true;
-        string cardId = CardIdFromDbf((int)optionID);
+        string cardId = CardIdFromDbf((int)heroPowerDbId);
         if (!string.IsNullOrEmpty(cardId))
         {
             draftHeroPower = cardId;
@@ -382,10 +435,10 @@ internal static class NativeDuelsMode
         return true;
     }
 
-    private static bool SignatureSelected(long optionID)
+    private static bool SignatureSelected(long treasureLoadoutDbId)
     {
         if (!IsDuelsAdventureActive) return true;
-        string cardId = CardIdFromDbf((int)optionID);
+        string cardId = CardIdFromDbf((int)treasureLoadoutDbId);
         if (!string.IsNullOrEmpty(cardId))
         {
             draftSignature = cardId;
@@ -430,10 +483,10 @@ internal static class NativeDuelsMode
         return stack != null && stack.Count > 0;
     }
 
-    private static bool RetireAnswered(bool retire)
+    private static bool RetireAnswered(AlertPopup.Response response)
     {
         if (!IsDuelsAdventureActive) return true;
-        if (retire)
+        if (response == AlertPopup.Response.CONFIRM)
         {
             LocalProfile profile = LocalLadder.Profile;
             RunState run = profile?.RunOf(definition);

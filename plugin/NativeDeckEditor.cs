@@ -214,6 +214,7 @@ internal static partial class NativeUIProbe
 
     private static bool SaveLocalDraft(CollectionDeck __instance, CollectionDeck.ChangeSource __0)
     {
+        if (NativeDuelsDeck.IsTempDeck(__instance)) return false;
         if (active && __instance is SideboardDeck sideboard) __instance = sideboard.MainDeck;
         bool supportedSource = __0 == CollectionDeck.ChangeSource.MarkDeckAsSeen
             || __0 == CollectionDeck.ChangeSource.PocoSetDeckName

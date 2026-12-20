@@ -73,7 +73,15 @@ internal static class NativeDuelsDeck
         opened = false;
         if (activeDeck != null && CollectionManager.Get() != null)
         {
-            try { CollectionManager.Get().GetDecks()?.Remove(TempDeckId); }
+            try
+            {
+                var cm = CollectionManager.Get();
+                foreach (string field in new[] { "m_decks", "m_baseDecks" })
+                {
+                    var map = AccessTools.Field(typeof(CollectionManager), field)?.GetValue(cm);
+                    if (map != null) AccessTools.Method(map.GetType(), "Remove", new[] { typeof(long) })?.Invoke(map, new object[] { TempDeckId });
+                }
+            }
             catch { }
         }
         activeDeck = null;
@@ -102,22 +110,18 @@ internal static class NativeDuelsDeck
         opening = false;
         try
         {
-            var decks = cm.GetDecks();
-            if (decks != null && decks.ContainsKey(TempDeckId)) decks.Remove(TempDeckId);
-
-            var deck = new CollectionDeck {
-                ID = TempDeckId,
-                Type = DeckType.PVPDR_DECK,
-                Name = "Duels Deck",
-                HeroCardID = activeHero,
-                FormatType = FormatType.FT_WILD,
-            };
-            if (!string.IsNullOrEmpty(activeSignature))
-                deck.AddCard(activeSignature, TAG_PREMIUM.NORMAL, 1, false, null);
-            if (decks != null) decks[TempDeckId] = deck;
+            var deck = CreateTempDeck();
+            var baseDeck = CreateTempDeck();
+            foreach (var d in new[] { deck, baseDeck })
+            {
+                if (!string.IsNullOrEmpty(activeSignature))
+                    d.AddCard(activeSignature, TAG_PREMIUM.NORMAL, 0, true);
+            }
+            PutDeckMap(cm, "m_decks", deck);
+            PutDeckMap(cm, "m_baseDecks", baseDeck);
             activeDeck = deck;
 
-            cm.StartEditingDeck(deck);
+            AccessTools.Method(typeof(CollectionDeckTray), "EnterEditDeckModeForTavernBrawl")?.Invoke(tray, new object[] { deck, true });
             var enterMethod = AccessTools.Method(typeof(CollectionDeckTray), "EnterDeckEditForPVPDR");
             if (enterMethod != null) enterMethod.Invoke(tray, new object[] { deck });
             else tray.SetTrayMode(CollectionDeckTray.DeckContentTypes.Cards);
@@ -131,6 +135,20 @@ internal static class NativeDuelsDeck
             Close();
             cancel?.Invoke();
         }
+    }
+
+    private static CollectionDeck CreateTempDeck() => new CollectionDeck {
+        ID = TempDeckId,
+        Type = DeckType.PVPDR_DECK,
+        Name = "Duels Deck",
+        HeroCardID = activeHero,
+        FormatType = FormatType.FT_STANDARD,
+    };
+
+    private static void PutDeckMap(CollectionManager cm, string field, CollectionDeck deck)
+    {
+        var map = AccessTools.Field(typeof(CollectionManager), field)?.GetValue(cm);
+        if (map != null) AccessTools.Method(map.GetType(), "set_Item")?.Invoke(map, new object[] { TempDeckId, deck });
     }
 
     [HarmonyPriority(Priority.First)]
@@ -161,10 +179,10 @@ internal static class NativeDuelsDeck
         __result = requiredDeckSize + (string.IsNullOrEmpty(activeSignature) ? 0 : 1);
     }
 
-    private static void FilterToEligible(ref List<CollectibleCard> __result)
+    private static void FilterToEligible(ref CollectionManager.FindCardsResult __result)
     {
-        if (!StepActive || eligibleCards == null || __result == null) return;
-        __result.RemoveAll(c => c == null || !eligibleCards.Contains(c.CardId));
+        if (!StepActive || eligibleCards == null || __result?.m_cards == null) return;
+        __result.m_cards.RemoveAll(c => c == null || !eligibleCards.Contains(c.CardId));
     }
 
     private static bool DonePressed(CollectionDeckTray __instance)
