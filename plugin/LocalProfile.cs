@@ -879,7 +879,7 @@ public sealed partial class LocalProfile : IDisposable
     public string PendingNonMatchAchievementNoticeId => data.PendingNonMatchAchievementNoticeId
         ?? data.DungeonRunFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.MonsterHuntFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
-        ?? data.SoloBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown)?.Id;
+        ?? data.SoloBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)

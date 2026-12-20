@@ -246,7 +246,7 @@ internal sealed class LocalAchievementFeats
                 unlocks.Add(row.Id, row.UnlockedUtc);
                 if (row.Unclaimed) unclaimed.Add(row.Id);
             }
-            foreach (var row in profile.SoloBrawlFeatUnlocks)
+            foreach (var row in profile.SoloBrawlFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
             {
                 unlocks.Add(row.Id, row.UnlockedUtc);
                 if (row.Unclaimed) unclaimed.Add(row.Id);

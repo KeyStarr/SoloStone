@@ -292,9 +292,15 @@ public sealed partial class LocalProfile
         return paused;
     }
 
-    internal static bool RunFeatHidden(string id) =>
-        DungeonRunAchievements.IsFeat(id) ? RunModePaused(DungeonRunAchievements.Mode)
-            : MonsterHuntAchievements.IsFeat(id) && RunModePaused(MonsterHuntAchievements.Mode);
+    internal static bool RunFeatHidden(string id)
+    {
+        if (DungeonRunAchievements.IsFeat(id)) return RunModePaused(DungeonRunAchievements.Mode);
+        if (MonsterHuntAchievements.IsFeat(id)) return RunModePaused(MonsterHuntAchievements.Mode);
+        if (!SoloBrawlAchievements.IsFeat(id)) return false;
+        foreach (var brawl in SoloBrawlAchievements.Brawls)
+            if (string.Equals(brawl.FeatId, id, StringComparison.Ordinal)) return RunModePaused(brawl.Mode);
+        return SoloBrawlAchievements.Brawls.All(brawl => RunModePaused(brawl.Mode));
+    }
 
     private void BackfillRunFeats()
     {
@@ -393,6 +399,7 @@ public sealed partial class LocalProfile
 
         foreach (var brawl in SoloBrawlAchievements.Brawls)
         {
+            if (RunModePaused(brawl.Mode)) continue;
             var slot = profile.Runs.FirstOrDefault(row => row.Definition == brawl.Mode);
             if (slot == null) continue;
             int clears = SoloBrawlAchievements.Clears(slot);
@@ -424,7 +431,7 @@ public sealed partial class LocalProfile
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
         + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
-        + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed);
+        + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
