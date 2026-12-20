@@ -756,6 +756,46 @@ internal static class NativeRunModes
         return seed;
     }
 
+#if ENGINE_SOURCE
+    private static RunLoadout ResolveClientLoadout(RunEngine engine, RunChapter chapter, string hero, TAG_CLASS cls, long seed)
+    {
+        RunDefinition definition = engine.Definition;
+        var adventure = (AdventureDbId)definition.Client.Adventure;
+        var key = (GameSaveKeyId)definition.ServerKeyFor(engine.Difficulty);
+        if (chapter == null || selection.Mission != 0 && selection.Mission != chapter.Mission(engine.Difficulty)
+            || selection.Class != 0 && selection.Class != (int)cls)
+            throw new InvalidOperationException("Run selection belongs to another chapter or class.");
+
+        var powers = AdventureUtils.GetHeroPowersForAdventureAndClass(adventure, cls)
+            .Where(record => selection.HeroPower == 0 || record.CardId == selection.HeroPower);
+        var power = powers.FirstOrDefault(record => AdventureUtils.AdventureHeroPowerIsUnlocked(key, record, out _, out _));
+        var decks = AdventureUtils.GetDecksForAdventureAndClass(adventure, cls)
+            .Where(record => selection.StarterDeck == 0 || record.DeckId == selection.StarterDeck);
+        var deck = decks.FirstOrDefault(record => AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _));
+        if (power == null || deck == null) throw new InvalidOperationException("Choose an unlocked Hero Power and starter deck.");
+
+        var rows = GameDbf.DeckCard?.GetRecords(row => row.DeckId == deck.DeckId);
+        var cards = rows?.Select(row => SabberStoneCore.Model.Cards.FromAssetId(row.CardId)).ToArray() ?? Array.Empty<SabberStoneCore.Model.Card>();
+        if (cards.Length == 0 || cards.Any(card => card == null))
+            throw new InvalidOperationException("The selected starter deck is unavailable.");
+        string cardClass = cls.ToString();
+        IReadOnlyList<string> ids = cards.Select(card => card.Id).ToArray();
+        if (ids.Count == 1 && cards[0].Class.ToString() == cardClass && ids[0].Length == 8
+            && ids[0].StartsWith("DALA_80", StringComparison.Ordinal) && ids[0][7] >= '0' && ids[0][7] <= '8')
+            ids = HeistCatalog.RandomStart(cardClass, new System.Random(StableSeed.Derive(seed, 0x53544152)), engine.Admission.CanPlay);
+        var selectedPower = SabberStoneCore.Model.Cards.FromAssetId(power.CardId);
+        if (selectedPower?.Type != SabberStoneCore.Enums.CardType.HERO_POWER)
+            throw new InvalidOperationException("The selected Hero Power is unavailable.");
+        if (ids.Count != 10)
+            throw new InvalidOperationException("The selected starter deck must contain ten playable cards.");
+        return new RunLoadout {
+            HeroId = hero, HeroPowerId = selectedPower.Id,
+            StarterDeckId = deck.DeckId.ToString(System.Globalization.CultureInfo.InvariantCulture), Deck = ids,
+        };
+    }
+
+#endif
+
     private static void StartFight(RunDefinition definition, int heroCardDbId, int missionId, RunDifficulty difficulty)
     {
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
@@ -777,7 +817,11 @@ internal static class NativeRunModes
             string baseHero = chapter?.Loadouts.Count > 0 ? hero.Id
                 : definition.ClassStart(cls)?.Hero ?? SabberStoneCore.Model.Cards.HeroCard(hero.Class).Id;
             long seed = PendingSeed(definition, difficulty);
-            var loadout = selection.Resolve(chapter, difficulty, baseHero, (int)hero.Class, Dbf, engine.Admission);
+            var loadout =
+#if ENGINE_SOURCE
+                definition.UsesClientLoadouts ? ResolveClientLoadout(engine, chapter, baseHero, (TAG_CLASS)hero.Class, seed) :
+#endif
+                selection.Resolve(chapter, difficulty, baseHero, (int)hero.Class, Dbf, engine.Admission);
             run = profile.StartRun(engine, cls, baseHero, seed, missionId, loadout);
             selection = new RunSelection();
             pendingSeeds.Remove((definition.Id, difficulty));
@@ -1462,8 +1506,12 @@ internal static class NativeRunModes
             string preview = idle && IsVisible(definition) ? engine.PreviewFirstBoss(PendingSeed(definition, difficulty)) : null;
             int health = run == null ? 0 : engine.FightStartHealth(run);
             var wins = profile.RunWins(definition, difficulty).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
-            values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, Health, preview, profile.RunChapterProgress(definition, difficulty), difficulty);
-            if (idle && Shown == definition && ShownDifficulty == difficulty && definition.Chapters.Any(c => c.Loadouts.Count > 0))
+            var previews = preview != null && definition.UsesClientLoadouts
+                ? definition.Chapters.Select(chapter => engine.PreviewFirstBoss(PendingSeed(definition, difficulty), chapterId: chapter.Id)).ToArray()
+                : null;
+            values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, Health, preview,
+                profile.RunChapterProgress(definition, difficulty), difficulty, previews);
+            if (idle && Shown == definition && ShownDifficulty == difficulty && (definition.UsesClientLoadouts || definition.Chapters.Any(c => c.Loadouts.Count > 0)))
             {
                 var picks = new[] {
                     new KeyValuePair<int, long[]>(RunSaveData.SelectMission, new long[] { selection.Mission }),
@@ -1544,7 +1592,7 @@ internal static class NativeRunModes
 
     private static void UpdateSelection(RunDefinition definition, RunDifficulty difficulty, RunState run, RunAdmission admission, RunWrite write)
     {
-        if (definition.Chapters.All(chapter => chapter.Loadouts.Count == 0)) return;
+        if (!definition.UsesClientLoadouts && definition.Chapters.All(chapter => chapter.Loadouts.Count == 0)) return;
         if (run?.OnDisplay == true && write.Value == 0) return;
         if (Shown != definition || ShownDifficulty != difficulty || run?.OnDisplay == true)
             throw new InvalidOperationException("Run selection belongs to a different adventure or active run.");
@@ -1554,6 +1602,17 @@ internal static class NativeRunModes
                 || !LocalLadder.Profile.CanPlayRunScenario(definition, write.Value, difficulty)))
                 throw new InvalidOperationException("The selected chapter is unavailable.");
             selection.Mission = write.Value;
+            return;
+        }
+        if (definition.UsesClientLoadouts)
+        {
+            // The final selection is validated together against the adventure's unlocked client rows.
+            switch (write.Kind)
+            {
+                case RunWriteKind.SelectHeroPower: selection.HeroPower = write.Value; break;
+                case RunWriteKind.SelectDeck: selection.StarterDeck = write.Value; break;
+                case RunWriteKind.SelectClass: selection.Class = write.Value; break;
+            }
             return;
         }
         var allowed = definition.Chapters.Where(c => selection.Mission == 0 || c.Mission(difficulty) == selection.Mission)
