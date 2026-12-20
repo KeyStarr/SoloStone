@@ -189,10 +189,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 				{ PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_FRIENDLY_TARGET, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_TARGET_WITH_DEATHRATTLE, 0 }
 			}, new Power
 			{
-				PowerTask = new CustomTask((g, c, s, t, stack) =>
-				{
-					if (t is Minion m) TriggerDeathrattleOf(g, c, m);
-				})
+				PowerTask = new ActivateDeathrattleTask(EntityType.TARGET)
 			}));
 			// [ULDA_BOSS_37p2] Death's Embrace — Passive. The first minion for each player that dies in a turn has Reborn. (Given as
 			// it dies, so it comes back; a minion that already came back once comes back again.)

@@ -6,6 +6,7 @@ using SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 using static HK;
 
 /// <summary>Tombs of Terror: the passives (cast once at the start of a game) and the treasures.</summary>
@@ -166,6 +167,8 @@ internal static class TombsTreasureTests
     {
         Game game = H.NewGame();
         Passive(game, game.Player1, "ULDA_102");
+        IPlayable tradeable = H.Give(game.Player2, "SW_072");
+        IPlayable preparable = H.Give(game.Player2, "JAIL_457");
         for (int turn = 1; turn <= 2; turn++)
         {
             Minion idle = H.Summon(game.Player2, Raptor);
@@ -177,7 +180,21 @@ internal static class TombsTreasureTests
             game.AuraUpdate();
             H.Check(!H.CanPlay(game, card), "turn " + turn + ": the opponent can play no card");
             H.Check(!game.Player2.Hero.HeroPower.IsPlayable, "turn " + turn + ": nor use its Hero Power");
-            H.Check(game.Player2.Options().All(o => o is SabberStoneCore.Tasks.PlayerTasks.EndTurnTask), "turn " + turn + ": it can only end its turn");
+            H.Check(game.Player2.Options().Single() is EndTurnTask, "turn " + turn + ": it can only end its turn");
+            int mana = game.Player2.RemainingMana, deckCount = game.Player2.DeckZone.Count;
+            H.Check(!game.Process(TradeCardTask.Any(game.Player2, tradeable)), "direct Trade is rejected");
+            H.Check(!game.Process(PrepareCardTask.Any(game.Player2, preparable)), "direct Prepare is rejected");
+            H.Check(game.Player2.RemainingMana == mana && game.Player2.DeckZone.Count == deckCount
+                && game.Player2.HandZone.Contains(tradeable) && preparable[GameTag.PREPARED] == 0, "rejected actions leave state intact");
+            Generic.CreateChoiceCards(game.Player2, game.Player2.Hero, null, ChoiceType.GENERAL, ChoiceAction.HAND,
+                new[] { H.Card(Wisp) }, null);
+            H.Check(game.Player2.Options().Single() is ChooseTask, "mandatory choice remains available");
+            H.Check(game.Process(game.Player2.Options().Single()), "mandatory choice resolves during lock");
+            if (turn == 1)
+            {
+                var copy = game.CloneExact();
+                H.Check(copy.Process(ConcedeTask.Any(copy.Player2)), "concede remains legal during lock");
+            }
             H.Kill(game, idle);
             H.EndTurn(game);
         }
@@ -185,6 +202,8 @@ internal static class TombsTreasureTests
         IPlayable free = H.Give(game.Player2, Wisp);
         game.AuraUpdate();
         H.Check(H.CanPlay(game, free) && game.Player2.Hero.HeroPower.IsPlayable, "its third turn is its own");
+        H.Check(game.Player2.Options().Any(o => o is TradeCardTask && o.Source == tradeable)
+            && game.Player2.Options().Any(o => o is PrepareCardTask && o.Source == preparable), "Trade and Prepare return when the lock expires");
     }
 
     [CardTest("ULDA_103", "ULDA_103e", "ULDA_103e2")]
@@ -507,6 +526,13 @@ internal static class TombsTreasureTests
         Game game = TombsTK.Run(new[] { Yeti, Yeti, "ULDA_111", Yeti, Yeti, Yeti, Yeti, Yeti, Yeti, Yeti }, bossHealth: 30);
         IPlayable stone = TombsTK.Held(game.Player1, "ULDA_111");
         H.Check(stone != null, "the adventure draws it at the start of the game");
+        H.EndTurn(game);
+        var copy = Generic.Copy(game.Player2, game.Player2.Hero, stone, Zone.HAND);
+        int playerHealth = game.Player1.Hero.Health;
+        H.Play(game, copy);
+        H.Check(game.State == State.RUNNING && game.Player1.Hero.Health == playerHealth
+            && !TombsRules.Escaped(game) && TombsRules.EscapeHealth(game) == -1, "the boss's copy cannot make the player escape");
+        H.EndTurn(game);
         Hurt(game.Player2.Hero, 12);
         H.Play(game, stone);
         H.Check(game.State == State.COMPLETE && game.Player1.PlayState == PlayState.WON, "the fight is over, the player is out of it");

@@ -134,6 +134,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
             return true;
         }
 
+        internal static bool IsSelectingExplorer(Controller c) =>
+            c.Choice is { SourceId: var sourceId } && c.Game.IdEntityDic.TryGetValue(sourceId, out var source)
+            && source[PayloadRules.Key] == ChoiceKey && source[PayloadRules.Owner] == c.Id;
+
         private static void Offer(Controller c, IPlayable encounter, Card[] options) =>
             Generic.CreateChoiceCards.Invoke(c, encounter, null, ChoiceType.GENERAL, ChoiceAction.STACK, options, PickExplorerOrPower);
 

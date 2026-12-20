@@ -4,6 +4,7 @@ using SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror;
 using SabberStoneCore.Config;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using static HK;
@@ -126,6 +127,40 @@ internal static class TombsPlagueLordTests
         H.Check(game.Player1.Hero.Health == 50 && InHand(game.Player1, Yeti) == 4, "the first explorer receives a fresh opening hand");
     }
 
+    [CardTest("ULDA_Explorers", "ULDA_Brann_HP3")]
+    private static void DinoTrackingWaitsForTheNextExplorerAfterTekahnKillsBrann()
+    {
+        var deck = Enumerable.Repeat(Yeti, 10).ToArray();
+        var setup = new MatchSetup { ScenarioId = 3432, Chapter = 5, PlayerHeroCardId = "ULDA_Explorers",
+            PlayerHeroPowerCardId = "ULDA_Reno_HP1", PlayerStartHealth = 200, PlayerDeck = Array.Empty<string>(),
+            BossHeroCardId = "ULDA_BOSS_67h", BossHeroPowerCardId = "ULDA_BOSS_67p1", BossHealth = 300,
+            TombsFinaleParty = new[] {
+                new TombsFinaleExplorer { Hero = "ULDA_Brann", Powers = new[] { "ULDA_Brann_HP3" }, Deck = deck },
+                new TombsFinaleExplorer { Hero = "ULDA_Finley", Powers = new[] { "ULDA_Finley_HP1" }, Deck = deck }
+            } };
+        var game = new Game(new GameConfig { RandomSeed = 5, StartPlayer = 1, Shuffle = false, SkipMulligan = true,
+            Player1HeroClass = CardClass.HUNTER, Player2HeroClass = CardClass.WARLOCK,
+            Player1Deck = new System.Collections.Generic.List<Card>(), Player2Deck = deck.Select(H.Card).ToList() });
+        TombsTK.Setup(game, setup);
+        game.StartGame();
+        H.Choose(game);
+        var player = game.Player1;
+        H.Eq("ULDA_Brann_HP3", player.Hero.HeroPower.Card.Id, "first explorer has Dino Tracking");
+        H.EndTurn(game);
+        game.Player2.BaseMana = 10;
+        Hurt(player.Hero, 44);
+        H.Play(game, Fireball, player.Hero);
+        H.Check(player.Hero.IsImmune && player.Hero.Health == 1 && player.Choice == null, "Brann is rescued during Tekahn's turn");
+        int deckCount = player.DeckZone.Count, handCount = player.HandZone.Count;
+        H.EndTurn(game);
+        H.Eq("ULDA_Finley", game.IdEntityDic[player.Choice.Choices.Single()].Card.Id, "Finley is the only offer");
+        H.Eq(deckCount, player.DeckZone.Count, "Brann's deck was not drawn");
+        H.Eq(handCount, player.HandZone.Count, "the relay turn drew no card while the choice was pending");
+        H.Choose(game);
+        H.Eq("ULDA_Finley", player.Hero.Card.Id, "Finley takes over");
+        H.Check(player.Choice == null && game.Step == Step.MAIN_ACTION, "relay turn is ready to play");
+    }
+
     [CardTest("ULDA_BOSS_67h", "ULDA_BOSS_67p3")]
     private static void TekahnDoubleCrossingCapsHealthAndSoulPyreEndsRelay()
     {
@@ -181,13 +216,17 @@ internal static class TombsPlagueLordTests
         H.Eq(1, game.Player1.BoardZone.Count(m => m.Card.Id == "ULDA_031"), "a sleeping golem replaces it");
     }
 
-    [CardTest("ULDA_033", "ULD_168e2", "ULD_168e3")]
+    [CardTest("ULDA_033", "ULDA_BOSS_67e2", "ULD_168e2", "ULD_168e3")]
     private static void RakanishuEmpowersPresentAndFutureLackeys()
     {
         var game = H.NewGame();
         var lackey = H.Summon(game.Player1, "DAL_614");
         var enemy = H.Summon(game.Player2, "DAL_614");
-        H.Play(game, "ULDA_033");
+        var rakanishu = H.Play(game, "ULDA_033");
+        var watcher = game.Player1.AppliedEnchantments.Single(e => e.Creator == rakanishu);
+        var show = game.PowerHistory.Last.OfType<PowerHistoryShowEntity>().Single(e => e.Entity.Id == watcher.Id).Entity;
+        H.Eq(CardType.ENCHANTMENT, H.Card(show.Name).Type, "the watcher has a registered enchantment definition");
+        H.Eq((int)CardType.ENCHANTMENT, show.Tags[GameTag.CARDTYPE], "the watcher is shown as an enchantment");
         var next = H.Summon(game.Player1, "DAL_614");
         H.Check(lackey.AttackDamage == 4 && lackey.Health == 4 && next.AttackDamage == 4 && next.Health == 4,
             "Rakanishu empowers current and later friendly Lackeys");
@@ -201,7 +240,10 @@ internal static class TombsPlagueLordTests
         H.EndTurn(game);
         H.Play(game, "ULD_168");
         H.Eq(4, enemy.AttackDamage, "collectible Tekahn still empowers his own side");
-        H.Eq(4, lackey.AttackDamage, "Rakanishu remains active on the other side");
+        H.Eq(4, H.Give(game.Player1, "DAL_614")[GameTag.ATK], "Rakanishu still watches arrivals after Tekahn is played");
+        var tekahnLackey = (Minion)H.Give(game.Player2, "DAL_614");
+        game.AuraUpdate();
+        H.Eq(4, tekahnLackey.AttackDamage, "Tekahn still empowers later Lackeys");
     }
 
     [CardTest("ULDA_BOSS_37h", "ULDA_BOSS_37h2", "ULDA_BOSS_37h3", "ULDA_BOSS_38h", "ULDA_BOSS_38h2", "ULDA_BOSS_38h3",
@@ -389,6 +431,13 @@ internal static class TombsPlagueLordTests
         H.HeroPower(game, golem);
         H.Eq(1, OnBoard(game.Player1, "skele21"), "its Deathrattle summoned a Damaged Golem");
         H.Check(game.Player1.BoardZone.Contains(golem), "the minion itself lives");
+
+        H.Play(game, "EX1_158");
+        H.Check(power.ValidPlayTargets.Contains(yeti), "a minion with only a granted Deathrattle is eligible");
+        power.IsExhausted = false;
+        H.HeroPower(game, yeti);
+        H.Eq(1, OnBoard(game.Player1, "EX1_158t"), "the granted Deathrattle summoned a Treant");
+        H.Check(game.Player1.BoardZone.Contains(yeti), "activating the grant leaves its bearer alive");
     }
 
     [CardTest("ULDA_BOSS_37p2")]

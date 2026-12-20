@@ -29,17 +29,16 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 		/// <summary>A character that took lethal damage or is otherwise dying.</summary>
 		private static bool TombsB3Dying(ICharacter ch) => ch == null || ch.IsDead || ch.ToBeDestroyed || ch.Health <= 0;
 
-		/// <summary>Mirage's pair is over (the end of the opponent's turn): of the card and its copy, a card still in hand disappears
-		/// when its twin was played, and the copy disappears when neither was; the Hero Power forgets the pair.</summary>
-		private static void TombsB3MirageEnds(Game g, Controller boss, IPlayable power)
+		private const int MiragePair = 56208;
+
+		/// <summary>Retires the private pair and removes the remaining twin, or the copy if both are held.</summary>
+		private static void TombsB3MirageEnds(IPlayable power)
 		{
-			int originalId = power[GameTag.TAG_SCRIPT_DATA_ENT_1], copyId = power[GameTag.TAG_SCRIPT_DATA_ENT_2];
-			power[GameTag.TAG_SCRIPT_DATA_ENT_1] = 0;
-			power[GameTag.TAG_SCRIPT_DATA_ENT_2] = 0;
-			power[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
-			if (originalId == 0 || copyId == 0) return;
-			g.IdEntityDic.TryGetValue(originalId, out IPlayable original);
-			g.IdEntityDic.TryGetValue(copyId, out IPlayable copy);
+			var pair = PayloadRules.Entries(power, MiragePair).SingleOrDefault();
+			if (pair == null) return;
+			PayloadRules.Remove(pair);
+			power.Game.IdEntityDic.TryGetValue(pair[PayloadRules.Link], out IPlayable original);
+			power.Game.IdEntityDic.TryGetValue(pair[PayloadRules.Recipient], out IPlayable copy);
 			bool originalHeld = original?.Zone?.Type == Zone.HAND, copyHeld = copy?.Zone?.Type == Zone.HAND;
 			if (copyHeld) copy.Controller.SetasideZone.Add(copy.Controller.HandZone.Remove(copy));
 			else if (originalHeld) original.Controller.SetasideZone.Add(original.Controller.HandZone.Remove(original));
@@ -137,33 +136,35 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 			// of the player's turn. If the player does not play any of the two copies of the illusion, a corrupted card will back to
 			// its usual form and none of the player's cards will be discarded. The illusion can discard its second copy. Only one
 			// random copy of the illusion discards a card. The other copy can be played as a normal card; however, it will cause the
-			// second illusion to disappear at the end of the turn." The pair is remembered on the Hero Power (the card data has no
-			// enchantment for it): TAG_SCRIPT_DATA_ENT_1 the card, ENT_2 its copy, NUM_1 the one of the two that discards.
+			// second illusion to disappear at the end of the turn." The power keeps both IDs and the cursed ID in a private payload.
 			cards.Add("ULDA_BOSS_62p", new CardDef(new Power
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
 				{
 					if (!(s is IPlayable power)) return;
 					Controller victim = c.Opponent;
-					if (power[GameTag.TAG_SCRIPT_DATA_ENT_1] != 0) TombsB3MirageEnds(g, c, power);
+					TombsB3MirageEnds(power);
 					if (victim.HandZone.IsFull || !(TombsPick(g, victim.HandZone.GetAll().ToList()) is IPlayable original)) return;
 					IPlayable copy = Generic.Copy(victim, power, original, Zone.HAND);
 					if (copy?.Zone?.Type != Zone.HAND) return;
 					g.OnRandomHappened(true);
-					power[GameTag.TAG_SCRIPT_DATA_ENT_1] = original.Id;
-					power[GameTag.TAG_SCRIPT_DATA_ENT_2] = copy.Id;
-					power[GameTag.TAG_SCRIPT_DATA_NUM_1] = g.Random.Next(2) == 0 ? original.Id : copy.Id;
+					var pair = PayloadRules.StoreCard(power, MiragePair, Cards.FromId("GAME_005"), 0);
+					pair.NativeTags[PayloadRules.Link] = original.Id;
+					pair.NativeTags[PayloadRules.Recipient] = copy.Id;
+					pair.NativeTags[PayloadRules.Value] = g.Random.Next(2) == 0 ? original.Id : copy.Id;
 				}),
 				Trigger = new MultiTrigger(
 					new Trigger(TriggerType.PLAY_CARD)
 					{
 						TriggerSource = TriggerSource.ENEMY,
 						Condition = new SelfCondition(p => p.Controller.Opponent.Hero?.HeroPower is HeroPower mirage
-							&& mirage[GameTag.TAG_SCRIPT_DATA_NUM_1] == p.Id),
+							&& PayloadRules.Entries(mirage, MiragePair).Any(pair => pair[PayloadRules.Value] == p.Id)),
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
 							if (!(t is IPlayable played)) return;
-							s[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
+							var pair = PayloadRules.Entries(s, MiragePair).SingleOrDefault();
+							if (pair == null || pair[PayloadRules.Value] != played.Id) return;
+							pair.NativeTags.Remove(PayloadRules.Value);
 							if (TombsPick(g, played.Controller.HandZone.GetAll().ToList()) is IPlayable lost)
 								Generic.DiscardBlock.Invoke(played.Controller, lost);
 						})
@@ -173,8 +174,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 						EitherTurn = true,
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
-							if (g.CurrentPlayer != c && s is IPlayable power && power[GameTag.TAG_SCRIPT_DATA_ENT_1] != 0)
-								TombsB3MirageEnds(g, c, power);
+							if (g.CurrentPlayer != c && s is IPlayable power) TombsB3MirageEnds(power);
 						})
 					})
 			}));

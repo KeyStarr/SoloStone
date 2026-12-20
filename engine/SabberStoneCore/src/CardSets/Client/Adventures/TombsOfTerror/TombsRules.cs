@@ -74,7 +74,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
         /// <summary>Hearthstone: the player leaves the fight for a tavern. True when the run records the escape.</summary>
         public static bool EscapeToTavern(Controller owner)
         {
-            if (owner == null || !HasRun(owner.Game)) return false;
+            if (owner == null || owner != owner.Game.Player1 || !HasRun(owner.Game)) return false;
             var facts = Facts(owner.Game);
             facts.Escaped = true;
             facts.EscapeHealth = owner.Opponent.Hero?.Health ?? 0;

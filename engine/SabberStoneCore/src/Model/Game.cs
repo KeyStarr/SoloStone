@@ -631,6 +631,8 @@ namespace SabberStoneCore.Model
 
         private bool Process(PlayerTask gameTask, bool preserveHistory)
         {
+            if (PlayLockRules.BlocksTurnActions(CurrentPlayer)
+                && gameTask is not (ChooseTask or EndTurnTask or ConcedeTask)) return false;
             if (gameTask is ConcedeTask) Resolution.RequireQuiescent();
             if (Rewind?.Stage == RewindStage.Offered && !(gameTask is ConcedeTask))
             {
@@ -1303,7 +1305,8 @@ namespace SabberStoneCore.Model
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 0, 0, effectIndex: -1)); // turn start effect
 
 			//CurrentPlayer.NumCardsToDraw = 1;
-			if (!Actions.BossRules.DrawsNothing(CurrentPlayer) && !Actions.BossRules.SkipsTurnDraw(CurrentPlayer)
+			if (!CardSets.Client.Adventures.TombsOfTerror.TombsFinale.IsSelectingExplorer(CurrentPlayer)
+                && !Actions.BossRules.DrawsNothing(CurrentPlayer) && !Actions.BossRules.SkipsTurnDraw(CurrentPlayer)
                 && !Actions.DrawReplacementRules.TryReplaceNormalDraw(CurrentPlayer))
                 using(Facts.TurnStartDraw()) Generic.Draw(CurrentPlayer);
 

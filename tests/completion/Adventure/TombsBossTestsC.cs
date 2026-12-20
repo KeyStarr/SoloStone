@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using static HK;
@@ -110,8 +111,23 @@ internal static class TombsBossTestsC
             Use(game, "ULDA_BOSS_62p");
             HeroPower mirage = game.Player2.Hero.HeroPower;
             H.Eq(2, InHand(game.Player1, Fireball), "the opponent holds the card and its illusion");
-            int cursed = mirage[GameTag.TAG_SCRIPT_DATA_NUM_1];
-            H.Check(game.Player1.HandZone.Any(c => c.Id == cursed), "one of the two discards");
+            var pair = PayloadRules.Entries(mirage).Single();
+            int cursed = pair[PayloadRules.Value];
+            int copyId = game.Player1.HandZone.Single(c => c.Card.Id == Fireball && c != original).Id;
+            H.Check(pair[PayloadRules.Link] == original.Id && pair[PayloadRules.Recipient] == copyId
+                && (cursed == original.Id || cursed == copyId), "the private pair records the two cards and one curse");
+            H.Check(PayloadRules.IsStored(pair) && !PayloadRules.SharedWith(pair, game.Player1.PlayerId)
+                && !PayloadRules.SharedWith(pair, game.Player2.PlayerId), "neither viewer can see the Mirage payload");
+            bool PairTag(GameTag tag) => tag is GameTag.TAG_SCRIPT_DATA_ENT_1 or GameTag.TAG_SCRIPT_DATA_ENT_2
+                or GameTag.TAG_SCRIPT_DATA_NUM_1 or PayloadRules.Link or PayloadRules.Recipient or PayloadRules.Value;
+            var rows = game.PowerHistory.Full;
+            H.Check(!rows.OfType<PowerHistoryTagChange>().Any(row => (row.EntityId == mirage.Id || row.EntityId == pair.Id)
+                && PairTag(row.Tag) && row.Value != 0), "history deltas do not reveal the pair or curse");
+            var snapshots = rows.OfType<PowerHistoryFullEntity>().Select(row => row.Entity)
+                .Concat(rows.OfType<PowerHistoryShowEntity>().Select(row => row.Entity));
+            H.Check(!snapshots.Any(entity => (entity.Id == mirage.Id || entity.Id == pair.Id)
+                && entity.Tags.Any(tag => PairTag(tag.Key) && tag.Value != 0)), "history snapshots do not reveal the pair or curse");
+            game = Game.LoadSnapshot(game.SaveSnapshot());
             H.EndTurn(game);
             int held = game.Player1.HandZone.Count; // the two and the turn's draw
             if (scenario == 0)
@@ -132,7 +148,7 @@ internal static class TombsBossTestsC
             else
             {
                 H.EndTurn(game);
-                H.Check(game.Player1.HandZone.Count(c => c.Card.Id == Fireball) == 1 && game.Player1.HandZone.Contains(original),
+                H.Check(game.Player1.HandZone.Count(c => c.Card.Id == Fireball) == 1 && game.Player1.HandZone.Any(c => c.Id == original.Id),
                     "neither was played: the card is back to normal and the copy is gone");
             }
         }

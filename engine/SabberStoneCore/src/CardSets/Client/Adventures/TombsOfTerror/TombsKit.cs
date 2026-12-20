@@ -220,13 +220,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
             return dead;
         }
 
-        /// <summary>Triggers a friendly minion's printed Deathrattle (Xatma's Foreboding Fate).</summary>
-        internal static void TriggerDeathrattleOf(Game g, Controller c, IPlayable card)
-        {
-            if (card is Minion minion && !minion.IsSilenced && card.Card.Power?.DeathrattleTask != null)
-                minion.ActivateTask(PowerActivation.DEATHRATTLE, fromDeath: false);
-        }
-
         /// <summary>A pre-damage trigger's task that prevents the damage.</summary>
         internal static readonly ISimpleTask PreventDamage = new CustomTask((g, c, s, t, stack) =>
         {

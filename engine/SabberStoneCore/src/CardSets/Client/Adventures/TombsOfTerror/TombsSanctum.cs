@@ -82,18 +82,19 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
                     foreach (var id in new[] { "OG_280", "OG_133", "OG_042", "OG_134" }) TombsSummon(g, c, id, s);
                 })
             }));
-            // This controller actor uses Rakanishu's own definition. Tekahn's collectible aura and both 4/4
-            // stat enchantments retain their normal definitions.
+            // Use the Sanctum's controller enchantment for Rakanishu's persistent Lackey watcher.
+            const string watcherId = "ULDA_BOSS_67e2";
+            cards.Add(watcherId, new CardDef(new Power { Trigger = RakanishuWatcher }));
             cards.Add("ULDA_033", new CardDef(new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
             {
-                if (c.AppliedEnchantments?.Any(e => e.Card.Id == "ULDA_033") != true)
+                if (c.AppliedEnchantments?.Any(e => e.Card.Id == watcherId) != true)
                 {
-                    var watcher = Enchantment.GetInstance(c, (IPlayable)s, c, s.Card);
+                    var watcher = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId(watcherId));
                     watcher.Power.Trigger.Activate(watcher);
                 }
                 foreach (var lackey in c.DeckZone.Concat(c.HandZone).Concat(c.BoardZone.Interactable).Where(TombsIsLackey).ToArray())
                     EmpowerSanctumLackey(g, (IPlayable)s, lackey);
-            }), Trigger = RakanishuWatcher }));
+            }) }));
 
         }
 
