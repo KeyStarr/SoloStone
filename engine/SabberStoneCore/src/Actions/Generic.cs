@@ -110,6 +110,9 @@ namespace SabberStoneCore.Actions
 		public static Func<Controller, Minion, bool> ReturnToHandBlock
 			=> delegate (Controller c, Minion minion)
 			{
+                // The tracked co-op boss is never bounced (he could then be discarded or milled away from his fight).
+                if (CoopRules.IsTrackedBoss(c?.Game, minion))
+                    return false;
                 var fromZone = minion.Zone?.Type ?? Zone.INVALID;
                 if (fromZone == Zone.PLAY && c.HandZone.IsFull)
                 {
@@ -140,37 +143,39 @@ namespace SabberStoneCore.Actions
 			};
 
 		public static Func<Controller, IPlayable, bool> AddHandPhase
-			=> delegate (Controller c, IPlayable playable)
+			=> (c, playable) => AddHandPhaseAt(c, playable, -1);
+
+		internal static bool AddHandPhaseAt(Controller c, IPlayable playable, int position)
+		{
+			var entryKind = playable == null ? HistoryHandEntryKind.Other : c.Game.Facts.HandEntryKind(playable);
+			if (c.HandZone.IsFull)
 			{
-				var entryKind = playable == null ? HistoryHandEntryKind.Other : c.Game.Facts.HandEntryKind(playable);
-				if (c.HandZone.IsFull)
-				{
-					c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"Hand ist full. Card {playable} drawn is burnt to graveyard.");
-					c.Game.Facts.CardBurned(playable);
-					c.GraveyardZone.Add(playable);
-					if (c.Game.History && (entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw))
-						c.Game.PowerHistory.BurnedCard(playable.Id);
-					return false;
-				}
+				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"Hand ist full. Card {playable} drawn is burnt to graveyard.");
+				c.Game.Facts.CardBurned(playable);
+				c.GraveyardZone.Add(playable);
+				if (c.Game.History && (entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw))
+					c.Game.PowerHistory.BurnedCard(playable.Id);
+				return false;
+			}
 
-				using var visual = c.Game.History && entryKind != HistoryHandEntryKind.Other
-					? c.Game.PowerHistory.Visual(c.Game, entryKind == HistoryHandEntryKind.Draw
-						? Presentation.VisualPhase.Draw : Presentation.VisualPhase.Create, target: playable) : null;
-				// Retail ordinary draws SHOW HAND; automatic draws SHOW DECK before HAND and the TOPDECK trigger. A when-drawn
-				// card that then leaves the hand gets REVEALED on this SHOW from CompleteDraw (PowerHistory.RevealDrawShow).
-				if (c.Game.History && playable != null)
-				{
-					var show = PowerHistoryBuilder.ShowEntity(playable);
-					if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
-						show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
-					c.Game.PowerHistory.Add(show);
-				}
+			using var visual = c.Game.History && entryKind != HistoryHandEntryKind.Other
+				? c.Game.PowerHistory.Visual(c.Game, entryKind == HistoryHandEntryKind.Draw
+					? Presentation.VisualPhase.Draw : Presentation.VisualPhase.Create, target: playable) : null;
+			// Retail ordinary draws SHOW HAND; automatic draws SHOW DECK before HAND and the TOPDECK trigger. A when-drawn
+			// card that then leaves the hand gets REVEALED on this SHOW from CompleteDraw (PowerHistory.RevealDrawShow).
+			if (c.Game.History && playable != null)
+			{
+				var show = PowerHistoryBuilder.ShowEntity(playable);
+				if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
+					show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
+				c.Game.PowerHistory.Add(show);
+			}
 
-				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"adding to hand {playable}.");
-				c.HandZone.Add(playable);
+			c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"adding to hand {playable}.");
+			c.HandZone.Add(playable, position);
 
-				return true;
-			};
+			return true;
+		}
 
 		public static Func<Controller, IPlayable, bool> DiscardBlock
 			=> delegate (Controller c, IPlayable playable)
@@ -289,13 +294,14 @@ namespace SabberStoneCore.Actions
 			return ShuffleIntoDeck(c, sender, minion, alreadyHidden: true);
 		}
 
-		/// <summary>
 		/// Takes a minion out of the game for good (Escape Artist): off its board, Reset, ZONE_POSITION=0, HIDE_ENTITY, then
 		/// ZONE=REMOVEDFROMGAME, in the block of the effect that does it. The client has no zone for it and hides it at
 		/// once. The engine keeps it in its setaside zone, where nothing can return it.
+		/// The tracked co-op boss is left on the board (CoopRules.LockedOnBoard).
 		/// </summary>
 		public static void RemoveMinionFromGame(Minion minion)
 		{
+			if (CoopRules.LockedOnBoard(minion.Game, minion)) return;
 			var owner = minion.Controller;
 			owner.BoardZone.Remove(minion);
 			minion.Reset();
@@ -366,7 +372,8 @@ namespace SabberStoneCore.Actions
 		public static Func<Controller, Card, Minion, bool> TransformBlock
 			=> delegate (Controller c, Card card, Minion oldMinion)
 			{
-				if (oldMinion?.Zone?.Type != Zone.PLAY || card.Type == CardType.LOCATION)
+				if (oldMinion?.Zone?.Type != Zone.PLAY || card.Type == CardType.LOCATION
+                    || CoopRules.LockedOnBoard(c.Game, oldMinion))
 					return false;
 
 				TransformRules.Intercept(oldMinion, card, out card);
@@ -383,7 +390,9 @@ namespace SabberStoneCore.Actions
 				if (c.Game.CurrentEventData?.EventSource == oldMinion)
 					c.Game.CurrentEventData.EventSource = newMinion;
 
+				RunDeckRules.TransferSlot(oldMinion, newMinion);
 				c.BoardZone.Replace(oldMinion, newMinion);
+				TransformRules.Reapply(newMinion);
 
 				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "TransformBlock", !c.Game.Logging ? "" : $"{oldMinion} got transformed into {newMinion}.");
 				return true;
@@ -434,7 +443,7 @@ namespace SabberStoneCore.Actions
             // Jailbird's retained discount needs its actor even without presentation history.
             // Escrow marker enchantments carry bookkeeping metadata (batch ids and restore order)
             // that must survive even when no power history is recorded.
-			if (g.History || spellPower || EscrowRules.RetainActor(enchantmentCard) || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || CombatRules.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
+			if (g.History || spellPower || power.RetainEnchantmentActor || EscrowRules.RetainActor(enchantmentCard) || StatGainRules.RetainActor(enchantmentCard) || LifecycleRules.RetainActor(enchantmentCard) || BonusEffects.RetainActor(enchantmentCard) || CombatRules.RetainActor(enchantmentCard) || target.Card.Shatter != null || target.Card.HandProgress != null || target.Card.Id == "CATA_615" || target.Card.Id == "CATA_615t" || power.Aura != null || power.Trigger != null || power.DeathrattleTask != null || enchantmentCard.Modular || enchantmentCard[GameTag.IS_NIGHTMARE_BONUS] == 1 || enchantmentCard.Id == "JAIL_453e" || enchantmentCard.Id == "DINO_407e2")
 			{	// Create Enchantment instance Only when it is needed.
 				// As an owner entity for Auras, Triggers or Deathrattle tasks.
 				// We also maintain Modular (Magnetic) Enchantments for Kangor's Endless Army.
@@ -471,6 +480,8 @@ namespace SabberStoneCore.Actions
         internal static IPlayable ChangeEntity(Controller c, IPlayable p, Card newCard, bool removeEnchantments,
             Minion dormantCopy = null, bool resetHeldState = false, bool intercept = true)
 			{
+                // The tracked co-op boss keeps his card (Hex, Polymorph, Devolve): another body would drop his boss rules.
+                if (CoopRules.LockedOnBoard(c.Game, p)) return p;
                 newCard = Loader.ClassicMatchCatalog.Resolve(c.Game, newCard);
                 if (intercept) TransformRules.Intercept(p as Minion, newCard, out newCard);
                 if (newCard == null) return p;
@@ -691,6 +702,7 @@ namespace SabberStoneCore.Actions
 					entity.RebaseTransformedCost(newCard.Cost);
 					p = entity;
 				}
+                if (removeEnchantments) TransformRules.Reapply(p);
                 if (rebasePrepare)
                 {
                     p[GameTag.PREPARE] = newCard[GameTag.PREPARE];

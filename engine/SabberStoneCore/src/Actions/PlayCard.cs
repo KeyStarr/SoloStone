@@ -84,7 +84,7 @@ namespace SabberStoneCore.Actions
 					return false;
                 KindredRules.CommitCostClause(source);
 
-				bool echo = source.IsEcho;
+				bool echo = Playable.RepeatsThisTurn(source);
                 if (source.Power?.PowerTask is DecisionBattlecryTask or DecisionSpellTask) c[DecisionEcho] = echo ? 1 : 0;
 
 				bool playedFromHand = source.Zone == c.HandZone;
@@ -432,6 +432,7 @@ namespace SabberStoneCore.Actions
                 }
 				else if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
                 else c.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
+                if (minion.Zone == c.BoardZone) minion.ActivatePrelateTriggers();
 				ColossalRules.OnBodyEntered(minion);
                 QuestRules.BeforeMinionBattlecry(c, minion);
 
@@ -674,6 +675,15 @@ namespace SabberStoneCore.Actions
 					}
 
                     CaptureFriendlyMinionSpellTarget(spell, target);
+                    // Store the spell after Secrets settle its target and before its body can kill Test Subject.
+                    if (target is Minion subject && subject.Card.Id == "BOT_558" && subject.Zone == c.BoardZone
+                        && !subject.IsSilenced && !subject.IsDormant && !subject.IsDead)
+                    {
+                        if (game.History)
+                            game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, subject.Id, "", 0, 0));
+                        AddEnchantmentBlock(game, Cards.FromId("BOT_558e"), subject, subject, spell.Id, entityId: spell.Id);
+                        if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                    }
                     var recipe = (spell.Power?.PowerTask as DecisionSpellTask)?.Recipe;
                     if (recipe != null || handProgress.Length != 0 || !spell.IsSecret && !spell.IsQuest)
                     {
@@ -686,8 +696,9 @@ namespace SabberStoneCore.Actions
 					ResolveSpell(c, game, spell, target, chooseOne, true);
 					historyCast.Complete();
                     // A duplicate Secret/Quest cannot install twice; its repeated attempt still has cast provenance.
-                    if (spell[RepeatRules.Remaining] > 0)
+                    while (spell[RepeatRules.Remaining] > 0)
                     {
+                        spell[RepeatRules.Remaining]--;
                         using var repeat = game.Facts.Cast(spell, HistoryCastKind.Repeat);
                         repeat.Complete();
                     }

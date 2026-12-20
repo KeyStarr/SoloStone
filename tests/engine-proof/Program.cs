@@ -30,6 +30,7 @@ if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); retu
 if (args.Contains("--wrathspike-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { WrathspikeBruteProof.Run }); return; }
 if (args.Contains("--scorching-winds-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { ScorchingWindsProof.Run }); return; }
 if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
+if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
@@ -37,6 +38,12 @@ if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
+if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
+if (args.Contains("--early-wild")) { SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run(); EarlyWildGvgProof.Run(); return; }
+if (args.Contains("--kraken")) { KrakenOgProof.Run(); KrakenKaraGangsProof.Run(); return; }
+if (args.Contains("--tgt-completion")) { TgtCompletionProof.Run(); return; }
+if (args.Contains("--mammoth")) { MammothUngoroProof.Run(); MammothIccLootProof.Run(); return; }
+if (args.Contains("--raven-dalaran")) { RavenGilBotProof.Run(); RavenTrlDalProof.Run(); return; }
 if (args.Contains("--track3"))
 {
     foreach (var proof in new Action[] {
@@ -161,6 +168,7 @@ if (args.Contains("--untouchable-only"))
 if (args.Contains("--history-display-only")) { HistoryDisplayFairViewProof.Run(); return; }
 if (args.Contains("--reprint-identity-only")) { ReprintIdentityProof.Run(); ReprintIdentitySourceCheck.Run(); return; }
 if (args.Contains("--floop-taunt-only")) { FloopTauntProof.Run(); return; }
+if (args.Contains("--catrina-only")) { CatrinaMuerteProof.Run(); return; }
 if (args.Contains("--weapon-keywords-only")) { WeaponKeywordProof.Run(); return; }
 if (args.Contains("--weapon-damage-only")) { DamageWeaponTaskProof.Run(); return; }
 
@@ -654,6 +662,7 @@ for (int i = 0; i < parallel.Length; i++)
 Console.WriteLine("PASS parallel seeded game isolation");
 DeathAuraTimingProof.Run();
 NefarianRisesProof.Run();
+LeagueRevivalProof.Run();
 BrawlProof.Run();
 PoisonousDamageProof.Run();
 TargetingRulesProof.Run();
@@ -683,6 +692,16 @@ WildSetsProof.Run();
 WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();
+WildQuickWinsProof.Run();
+SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run();
+EarlyWildGvgProof.Run();
+KrakenOgProof.Run();
+KrakenKaraGangsProof.Run();
+TgtCompletionProof.Run();
+MammothUngoroProof.Run();
+MammothIccLootProof.Run();
+RavenGilBotProof.Run();
+RavenTrlDalProof.Run();
 QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
 QuestSnapshotProof.Run();
@@ -694,6 +713,7 @@ SilenceValueProof.Run();
 SilenceKeywordsProof.Run();
 SilenceCantAttackProof.Run();
 FloopTauntProof.Run();
+CatrinaMuerteProof.Run();
 CloneProof.Run();
 EventTraceProof.Run();
 EventDispatchProof.Run();

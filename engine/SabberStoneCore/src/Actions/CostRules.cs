@@ -204,8 +204,13 @@ namespace SabberStoneCore.Actions
             InfinityRules.CopyCost(source, copy);
             if (source._costOverlay == null || source._costOverlay.Modifiers.Count == 0 && source._costOverlay.Payments.Count == 0) return;
             var manager = Overlay(copy);
-            copy.Game.CostState.OverlayCount += source._costOverlay.Modifiers.Count + source._costOverlay.Payments.Count;
-            foreach (var m in source._costOverlay.Modifiers)
+            // A modifier bound to a provider entity instead of an enchantment actor on the source card
+            // (Reckless Experimenter's aura owner) must not survive a copy: the copy either re-earns it
+            // from its own controller's aura or never deserved it (#663).
+            var modifiers = source._costOverlay.Modifiers.Where(m => m.EnchantmentId == 0
+                || source.AppliedEnchantments?.Exists(e => e.Id == m.EnchantmentId) == true).ToArray();
+            copy.Game.CostState.OverlayCount += modifiers.Length + source._costOverlay.Payments.Count;
+            foreach (var m in modifiers)
                 manager.Modifiers.Add(new CostModifier(checked(++copy.Game.CostState.Counter), m.Operator, m.Value,
                     m.ExpiryTurn, CopyEnchantment(source, copy, m.EnchantmentId)));
             foreach (var m in source._costOverlay.Payments)
@@ -213,7 +218,7 @@ namespace SabberStoneCore.Actions
                     m.ExpiryTurn, CopyEnchantment(source, copy, m.EnchantmentId), NextPaymentOrder(copy.Game)));
         }
 
-        private static int CopyEnchantment(Playable source, Playable copy, int id)
+        internal static int CopyEnchantment(Playable source, Playable copy, int id)
         {
             if (id == 0 || source.AppliedEnchantments == null || copy.AppliedEnchantments == null) return 0;
             int index = source.AppliedEnchantments.FindIndex(e => e.Id == id);
@@ -288,12 +293,25 @@ namespace SabberStoneCore.Actions
             return amount;
         }
 
+        private static readonly Dictionary<int, int> CardCostDivisors = new Dictionary<int, int>();
+
+        internal static void DeclareCardCostDivisor(Card playerEnchantment, int divisor)
+        {
+            if (divisor < 2) throw new ArgumentOutOfRangeException(nameof(divisor));
+            CardCostDivisors.Add(playerEnchantment.AssetId, divisor);
+        }
+
         internal static int AfterExternalCostAuras(Playable source, int amount)
         {
             if (source.Zone == source.Controller.HandZone)
                 amount -= source.AppliedEnchantments?.Where(e => e.Card.Id == "TIME_030e1")
                     .Sum(e => e[GameTag.TAG_SCRIPT_DATA_NUM_1]) ?? 0;
-            return Math.Max(0, amount - DeathwingDiscount(source));
+            amount = Math.Max(0, amount - DeathwingDiscount(source));
+            if (CardCostDivisors.Count != 0 && !(source is HeroPower) && source.Controller.AppliedEnchantments != null)
+                foreach (var actor in source.Controller.AppliedEnchantments)
+                    if (CardCostDivisors.TryGetValue(actor.Card.AssetId, out int divisor))
+                        amount /= divisor;
+            return amount;
         }
 
         public static int EffectiveCost(IPlayable source) => source.Cost;
