@@ -146,6 +146,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			List<int> choices = new List<int>(cards.Length);
 
 			// TODO: Pre-made potion entities for non-historic games
+			// The opponent must not learn which ingredients were offered (offer privacy is history provenance).
+			using var historyOffers = c.Game.Facts.ChoiceOffers();
 			for (int i = 0; i < cards.Length; i++)
 			{
 				IPlayable choiceEntity = Entity.FromCard(in c, in cards[i],
