@@ -65,6 +65,7 @@ internal static class Program
         MonsterHuntFrameworkRules();
         ChapterRouting(shipped);
         ChooserRouting(shipped);
+        DuelsSeason0Rules();
         ParserRejects();
         Console.WriteLine("PASS runs (" + checks + " checks)");
         return 0;
@@ -1205,6 +1206,124 @@ internal static class Program
         Check(book.CanPlay(9802, active, new[] { "first" }) && !book.CanPlay(9801, active, new[] { "first" })
             && !book.CanPlay(9801, unseen, new[] { "first" }) && !book.CanPlay(9802, unseen, new[] { "first" }),
             "chooser: a chapter other than the run's own cannot start while the run is on display");
+    }
+
+    private static void DuelsSeason0Rules()
+    {
+        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s0-v1.json"));
+        Check(duels.Id == "duels-s0" && duels.MaxWins == 12 && duels.MaxLosses == 3
+            && duels.BaseHealth == 20 && duels.HealthPerWin == 5 && duels.MaxStartingHealth == 40
+            && duels.HealthScalesWithMatches && duels.RewardOnLoss && duels.SimulatedOpponents
+            && duels.StartingDeckSize == 15 && duels.SingletonStartingDeck && duels.Classes.Count == 10,
+            "duels-s0: definition metadata and rules");
+
+        var allIds = duels.Classes.SelectMany(c => c.AllCards())
+            .Concat(duels.Buckets.SelectMany(b => b.Cards.Concat(new[] { b.Title })))
+            .Concat(duels.PassiveTreasures).Concat(duels.ActiveTreasures).Distinct().ToList();
+        var unknown = allIds.Where(id => Find(id) == null).ToList();
+        Check(unknown.Count == 0, "duels-s0: unknown card ids " + string.Join(", ", unknown));
+
+        RunAdmission admission = RunAdmission.Evaluate(duels, Playable, Labelled, RunClassCards.ClassCards);
+        Check(admission.IsReady, "duels-s0: admission ready (" + string.Join("; ", admission.Problems()) + ")");
+        var engine = new RunEngine(admission);
+
+        // 15 distinct playable Classic/Basic Mage+Neutral cards in LegalSets (2=CORE/Basic, 3=EXPERT1/Classic).
+        var validDeck = new[] {
+            "CS2_023", "CS2_024", "CS2_025", "CS2_028", "CS2_029",
+            "CS2_022", "EX1_277", "EX1_608", "EX1_289", "CS2_182",
+            "CS2_120", "CS2_121", "CS2_171", "CS2_172", "CS2_200"
+        };
+        Func<string, int> setOf = id => (int)Find(id).Set;
+        Check(engine.ValidateStartingDeck("MAGE", validDeck, setOf).Count == 0, "duels-s0: valid 15-card singleton deck accepted");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).ToList(), setOf).Count > 0, "duels-s0: 14-card deck rejected");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { validDeck[0] }).ToList(), setOf).Count > 0,
+            "duels-s0: duplicate card in singleton deck rejected");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { "LOOT_516" }).ToList(), setOf).Count > 0,
+            "duels-s0: out-of-season set card rejected");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { "NONEXISTENT_CARD" }).ToList()).Count > 0,
+            "duels-s0: unplayable card rejected");
+
+        Throws<ArgumentException>(() => engine.StartDuels("MAGE", "PVPDR_SCH_Paladinp1", "PVPDR_042", validDeck, 42, setOf),
+            "duels-s0: wrong class hero power rejected");
+        Throws<ArgumentException>(() => engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_SCH_Paladint1", validDeck, 42, setOf),
+            "duels-s0: wrong class signature treasure rejected");
+
+        // Multi-loss, HP scaling (20 -> 25 -> 30 -> 35 -> 40 -> 40), launch reward schedule, tie, and 3-loss elimination.
+        RunState run = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 101, setOf);
+        Check(run.Hero == "PVPDR_Hero_Mozaki" && run.HeroPower == "PVPDR_SCH_Magep3" && run.SignatureTreasure == "PVPDR_042"
+            && run.Deck.Count == 16 && run.Deck.Contains("PVPDR_042") && engine.PlayerHealth(run) == 20,
+            "duels-s0: StartDuels builds 15+1 deck and starts at 20 HP");
+
+        // Match 1: Win (1-0) -> 25 HP, Passive + Loot.
+        engine.ResolveFight(run, RunFightResult.Won);
+        Check(run.BossesDefeated == 1 && run.Losses == 0 && engine.PlayerHealth(run) == 25, "duels-s0: 1-0 has 25 HP");
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.PassiveTreasure, "duels-s0: match 1 offers passive treasure");
+        engine.Choose(run, 0);
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.Loot, "duels-s0: match 1 offers loot after passive");
+        engine.Choose(run, 0);
+        Check(run.Offer == null && run.Passives.Count == 1 && run.Deck.Count == 19, "duels-s0: after match 1 (1 passive, 19 cards)");
+
+        // Match 2: Loss (1-1) -> 30 HP, Loot on loss.
+        engine.ResolveFight(run, RunFightResult.Lost);
+        Check(run.Status == RunStatus.Active && run.Losses == 1 && engine.PlayerHealth(run) == 30, "duels-s0: 1-1 stays active at 30 HP");
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.Loot, "duels-s0: match 2 loss still offers loot");
+        engine.Choose(run, 0);
+        Check(run.Offer == null && run.Deck.Count == 22, "duels-s0: after match 2 (22 cards)");
+
+        // Match 3: Win (2-1) -> 35 HP, Active + Loot.
+        engine.ResolveFight(run, RunFightResult.Won);
+        Check(engine.PlayerHealth(run) == 35 && run.Offer != null && run.Offer.Kind == RunRewardKind.ActiveTreasure,
+            "duels-s0: match 3 (2-1) at 35 HP offers active treasure");
+        engine.Choose(run, 0);
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.Loot, "duels-s0: match 3 offers loot after active");
+        engine.Choose(run, 0);
+        Check(run.Offer == null && run.Deck.Count == 26, "duels-s0: after match 3 (26 cards)");
+
+        // Match 4: Loss (2-2) -> 40 HP, Loot on loss.
+        engine.ResolveFight(run, RunFightResult.Lost);
+        Check(run.Status == RunStatus.Active && run.Losses == 2 && engine.PlayerHealth(run) == 40, "duels-s0: 2-2 at 40 HP");
+        Check(run.Offer != null && run.Offer.Kind == RunRewardKind.Loot, "duels-s0: match 4 loss offers loot");
+        engine.Choose(run, 0);
+
+        // Match 5: Win (3-2) -> HP capped at 40, Passive + Loot.
+        engine.ResolveFight(run, RunFightResult.Won);
+        Check(engine.PlayerHealth(run) == 40 && run.Offer != null && run.Offer.Kind == RunRewardKind.PassiveTreasure,
+            "duels-s0: match 5 (3-2) caps HP at 40 and offers 2nd passive");
+        engine.Choose(run, 0);
+        engine.Choose(run, 0);
+        Check(run.Passives.Count == 2, "duels-s0: 2 passives after match 5");
+
+        // Tie does not increment wins/losses or offer rewards.
+        engine.ResolveFight(run, RunFightResult.Tied);
+        Check(run.BossesDefeated == 3 && run.Losses == 2 && run.Offer == null && run.Status == RunStatus.Active,
+            "duels-s0: tie leaves record and state unchanged");
+
+        // 3rd Loss eliminates the run with no rewards.
+        engine.ResolveFight(run, RunFightResult.Lost);
+        Check(run.Status == RunStatus.Lost && run.Losses == 3 && run.Offer == null, "duels-s0: 3rd loss ends run");
+
+        // Full 12-0 victory + deterministic seed replay.
+        RunState PlayFull(long seed)
+        {
+            RunState s = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, seed, setOf);
+            while (s.Status == RunStatus.Active)
+            {
+                engine.ResolveFight(s, RunFightResult.Won);
+                while (s.Offer != null) engine.Choose(s, 0);
+            }
+            return s;
+        }
+        RunState winA = PlayFull(777), winB = PlayFull(777);
+        Check(winA.Status == RunStatus.Won && winA.BossesDefeated == 12 && winA.Losses == 0
+            && winA.Passives.Count == 2 && winA.Deck.Count == 16 + 2 + 11 * 3,
+            "duels-s0: 12-0 run wins with 2 passives, 2 actives, and 11 loot buckets (51 cards)");
+        Check(winA.Deck.SequenceEqual(winB.Deck) && winA.Passives.SequenceEqual(winB.Passives),
+            "duels-s0: same seed and choices produce identical run");
+
+        // Retire ends an active run.
+        RunState retired = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 55, setOf);
+        engine.Retire(retired);
+        Check(retired.Status == RunStatus.Retired, "duels-s0: Retire ends active run");
     }
 
     private static void ParserRejects()

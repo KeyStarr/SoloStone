@@ -45,10 +45,13 @@ public sealed class RunRound
 public sealed class RunClassStart
 {
     public string Class;
-    // Optional hero override for guest-hero modes (e.g. Darius Crowley GILA_600h). Null uses the player's chosen hero.
+    // Optional hero override for guest-hero modes (e.g. Darius Crowley GILA_600h, Duels professors PVPDR_Hero_*).
     public string Hero;
     public IReadOnlyList<string> Deck;
     public IReadOnlyList<string> StartingBoard = Array.Empty<string>();
+    // Duels loadouts: selectable Hero Powers and Signature Treasures for this hero.
+    public IReadOnlyList<string> HeroPowers = Array.Empty<string>();
+    public IReadOnlyList<string> SignatureTreasures = Array.Empty<string>();
 
     public IEnumerable<string> AllCards()
     {
@@ -56,6 +59,10 @@ public sealed class RunClassStart
         foreach (string id in Deck) yield return id;
         if (StartingBoard != null)
             foreach (string id in StartingBoard) yield return id;
+        if (HeroPowers != null)
+            foreach (string id in HeroPowers) yield return id;
+        if (SignatureTreasures != null)
+            foreach (string id in SignatureTreasures) yield return id;
     }
 }
 
@@ -157,7 +164,13 @@ public sealed class RunDefinition
     public string Id, Name, Source;
     public int Version;
     public RunClientIds Client;
-    public int BaseHealth, HealthPerWin;
+    public int BaseHealth, HealthPerWin, MaxStartingHealth;
+    public bool HealthScalesWithMatches;
+    // Multi-loss & deck-building rules (Dungeon Run defaults: MaxWins = Rounds.Count, MaxLosses = 1, fixed starting decks).
+    public int MaxWins, MaxLosses, StartingDeckSize;
+    public bool RewardOnLoss, SimulatedOpponents, SingletonStartingDeck;
+    public IReadOnlyList<int> LegalSets = Array.Empty<int>();
+    public IReadOnlyList<string> Denylist = Array.Empty<string>();
     // Fight rules (Dungeon Run: the player always goes first, the boss gets no Coin).
     public bool PlayerFirst, BossCoin;
     public IReadOnlyList<RunRound> Rounds;
@@ -294,9 +307,25 @@ public sealed class RunDefinition
         var health = NpcWorldJson.Object(root.TryGetValue("playerHealth", out object healthValue) ? healthValue : null);
         definition.BaseHealth = Positive(NpcWorldJson.Integer(health, "base"), "playerHealth.base");
         definition.HealthPerWin = NonNegative(NpcWorldJson.Integer(health, "perWin"), "playerHealth.perWin");
+        definition.MaxStartingHealth = NonNegative(NpcWorldJson.Integer(health, "max", 0), "playerHealth.max");
+        definition.HealthScalesWithMatches = NpcWorldJson.Boolean(health, "scalesWithMatches", false);
         var fight = NpcWorldJson.Object(root.TryGetValue("fight", out object fightValue) ? fightValue : null);
         definition.PlayerFirst = NpcWorldJson.Boolean(fight, "playerFirst");
         definition.BossCoin = NpcWorldJson.Boolean(fight, "bossCoin");
+
+        var duels = root.TryGetValue("duels", out object duelsValue) && duelsValue != null
+            ? NpcWorldJson.Object(duelsValue) : null;
+        definition.MaxLosses = duels == null ? 1 : Positive(NpcWorldJson.Integer(duels, "maxLosses", 3), "duels.maxLosses");
+        definition.RewardOnLoss = duels != null && NpcWorldJson.Boolean(duels, "rewardOnLoss", true);
+        definition.SimulatedOpponents = duels != null && NpcWorldJson.Boolean(duels, "simulatedOpponents", true);
+        definition.StartingDeckSize = duels == null ? 0 : NonNegative(NpcWorldJson.Integer(duels, "startingDeckSize", 15), "duels.startingDeckSize");
+        definition.SingletonStartingDeck = duels != null && NpcWorldJson.Boolean(duels, "singletonStartingDeck", true);
+        definition.LegalSets = duels == null ? (IReadOnlyList<int>)Array.Empty<int>()
+            : NpcWorldJson.List(duels, "legalSets", false).Cast<object>()
+                .Select(v => Positive(v is long l && l >= int.MinValue && l <= int.MaxValue ? (int)l : throw new InvalidDataException("Expected integer in duels.legalSets"), "duels.legalSets"))
+                .Distinct().ToList();
+        definition.Denylist = duels == null ? Array.Empty<string>()
+            : Unique(CardIds(NpcWorldJson.Strings(duels, "denylist"), "duels.denylist", true), "duels.denylist");
 
         var rounds = new List<RunRound>();
         foreach (object item in NpcWorldJson.List(root, "rounds"))
@@ -313,6 +342,7 @@ public sealed class RunDefinition
         if (rounds.Count == 0) throw new InvalidDataException("A run needs at least one round.");
         if (rounds[rounds.Count - 1].Rewards.Count != 0) throw new InvalidDataException("The last round ends the run: it offers no rewards.");
         definition.Rounds = rounds;
+        definition.MaxWins = duels == null ? rounds.Count : Positive(NpcWorldJson.Integer(duels, "maxWins", 12), "duels.maxWins");
 
         var classes = new List<RunClassStart>();
         foreach (object item in NpcWorldJson.List(root, "classes"))
@@ -322,18 +352,21 @@ public sealed class RunDefinition
             if (!KnownClasses.Contains(cls)) throw new InvalidDataException("Unknown class: " + cls);
             if (classes.Any(c => c.Class == cls)) throw new InvalidDataException("Duplicate class: " + cls);
             string hero = NpcWorldJson.Text(row, "hero", false);
+            bool customDeck = definition.StartingDeckSize > 0;
             classes.Add(new RunClassStart {
                 Class = cls,
                 Hero = hero == null ? null : CardId(hero, "classes." + cls + ".hero"),
-                Deck = CardIds(NpcWorldJson.Strings(row, "deck", true), "classes." + cls + ".deck", false),
+                Deck = CardIds(NpcWorldJson.Strings(row, "deck", !customDeck), "classes." + cls + ".deck", customDeck),
                 StartingBoard = CardIds(NpcWorldJson.Strings(row, "startingBoard"), "classes." + cls + ".startingBoard", true),
+                HeroPowers = Unique(CardIds(NpcWorldJson.Strings(row, "heroPowers"), "classes." + cls + ".heroPowers", true), "classes." + cls + ".heroPowers"),
+                SignatureTreasures = Unique(CardIds(NpcWorldJson.Strings(row, "signatureTreasures"), "classes." + cls + ".signatureTreasures", true), "classes." + cls + ".signatureTreasures"),
             });
         }
         if (classes.Count == 0) throw new InvalidDataException("A run needs at least one class.");
         definition.Classes = classes;
 
         var bosses = new List<RunBoss>();
-        foreach (object item in NpcWorldJson.List(root, "bosses"))
+        foreach (object item in NpcWorldJson.List(root, "bosses", !definition.SimulatedOpponents))
         {
             var row = NpcWorldJson.Object(item);
             string id = Slug(NpcWorldJson.Text(row, "id"), "bosses.id");

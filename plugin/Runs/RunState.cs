@@ -29,7 +29,7 @@ public sealed class RunState
 {
     public string Definition, ChapterId;
     public int DefinitionVersion;
-    public string Class, Hero;
+    public string Class, Hero, HeroPower, SignatureTreasure;
     public long Seed;
     // Random draws taken so far: each draw derives its own seed from (Seed, Step), so a run replays exactly.
     public int Step;
@@ -42,6 +42,7 @@ public sealed class RunState
     // The bosses beaten, in order (a tie is fought but not beaten).
     public List<string> Defeated = new List<string>();
     public int BossesDefeated;
+    public int Losses;
     public string NextBoss, LostTo;
     // Rewards still to offer after the last win (the current offer is not in it).
     public List<RunRewardKind> PendingRewards = new List<RunRewardKind>();
@@ -49,15 +50,18 @@ public sealed class RunState
     public bool RunEndSeen;
     public bool DebugRun;
 
+    public int CompletedMatches => BossesDefeated + Losses;
     public int Round => BossesDefeated + 1;
     internal bool OnDisplay => Status == RunStatus.Active || (Status != RunStatus.Retired && !RunEndSeen);
 
     public RunState Clone() => new RunState {
-        Definition = Definition, ChapterId = ChapterId, DefinitionVersion = DefinitionVersion, Class = Class, Hero = Hero, Seed = Seed, Step = Step,
+        Definition = Definition, ChapterId = ChapterId, DefinitionVersion = DefinitionVersion, Class = Class, Hero = Hero,
+        HeroPower = HeroPower, SignatureTreasure = SignatureTreasure, Seed = Seed, Step = Step,
         Status = Status, Deck = Deck.ToList(), Passives = Passives.ToList(), UnlockedTreasures = UnlockedTreasures.ToList(),
         BossesFought = BossesFought.ToList(), Defeated = Defeated.ToList(),
         ChosenBuckets = ChosenBuckets.ToList(),
-        BossesDefeated = BossesDefeated, NextBoss = NextBoss, LostTo = LostTo, PendingRewards = PendingRewards.ToList(),
+        BossesDefeated = BossesDefeated, Losses = Losses, NextBoss = NextBoss, LostTo = LostTo,
+        PendingRewards = PendingRewards.ToList(),
         Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun,
     };
 }

@@ -108,15 +108,16 @@ public sealed class RunAdmission
         var problems = new List<string>();
         foreach (RunClassStart start in Definition.Classes)
             if (!Classes.Contains(start.Class)) problems.Add("class " + start.Class + ": start deck is not playable");
-        foreach (RunRound round in Definition.Rounds)
-        {
-            if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number)))
-                problems.Add("round " + round.Number + ": no admitted boss");
-            else if (Definition.Bosses.Any(b => b.Classes.Count > 0))
-                foreach (RunClassStart start in Definition.Classes)
-                    if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number) && b.MatchesClass(start.Class)))
-                        problems.Add("round " + round.Number + " (" + start.Class + "): no admitted boss");
-        }
+        if (!Definition.SimulatedOpponents)
+            foreach (RunRound round in Definition.Rounds)
+            {
+                if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number)))
+                    problems.Add("round " + round.Number + ": no admitted boss");
+                else if (Definition.Bosses.Any(b => b.Classes.Count > 0))
+                    foreach (RunClassStart start in Definition.Classes)
+                        if (!Definition.Bosses.Any(b => Bosses.Contains(b.Id) && b.Rounds.Contains(round.Number) && b.MatchesClass(start.Class)))
+                            problems.Add("round " + round.Number + " (" + start.Class + "): no admitted boss");
+            }
         var kinds = Definition.Rounds.SelectMany(r => r.Rewards).Distinct().ToList();
         if (kinds.Contains(RunRewardKind.Loot))
             foreach (RunClassStart start in Definition.Classes)

@@ -63,9 +63,75 @@ public sealed class RunEngine
         return state;
     }
 
+    // Validates a custom starting deck for Duels runs (size, singleton, denylist, playability, and legal set filter).
+    public IReadOnlyList<string> ValidateStartingDeck(string cls, IReadOnlyList<string> startingDeck, Func<string, int> cardSetOf = null)
+    {
+        var errors = new List<string>();
+        if (Definition.ClassStart(cls) == null)
+        {
+            errors.Add("Unknown class: " + cls);
+            return errors;
+        }
+        if (startingDeck == null)
+        {
+            errors.Add("Starting deck is required.");
+            return errors;
+        }
+        if (Definition.StartingDeckSize > 0 && startingDeck.Count != Definition.StartingDeckSize)
+            errors.Add("Starting deck must contain exactly " + Definition.StartingDeckSize + " cards (got " + startingDeck.Count + ").");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var denylist = new HashSet<string>(Definition.Denylist ?? Array.Empty<string>(), StringComparer.Ordinal);
+        var legalSets = Definition.LegalSets != null && Definition.LegalSets.Count > 0
+            ? new HashSet<int>(Definition.LegalSets) : null;
+        foreach (string id in startingDeck)
+        {
+            if (string.IsNullOrEmpty(id)) { errors.Add("Empty card id in deck."); continue; }
+            if (Definition.SingletonStartingDeck && !seen.Add(id))
+                errors.Add("Duplicate card in singleton deck: " + id);
+            if (denylist.Contains(id))
+                errors.Add("Card is banned in this mode: " + id);
+            if (!Admission.CanPlay(id))
+                errors.Add("Card is not playable: " + id);
+            if (legalSets != null && cardSetOf != null && !legalSets.Contains(cardSetOf(id)))
+                errors.Add("Card is outside the season's legal sets: " + id);
+        }
+        return errors;
+    }
+
+    public RunState StartDuels(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> startingDeck,
+        long seed, Func<string, int> cardSetOf = null)
+    {
+        if (!Admission.IsReady && !AllowIncomplete)
+            throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
+        RunClassStart start = Definition.ClassStart(cls) ?? throw new ArgumentException(Definition.Id + " has no class " + cls);
+        if (string.IsNullOrEmpty(start.Hero)) throw new ArgumentException("Duels class " + cls + " has no hero card.");
+        if (start.HeroPowers.Count > 0 && !start.HeroPowers.Contains(heroPower))
+            throw new ArgumentException("Hero power " + heroPower + " is not valid for " + cls);
+        if (start.SignatureTreasures.Count > 0 && !start.SignatureTreasures.Contains(signatureTreasure))
+            throw new ArgumentException("Signature treasure " + signatureTreasure + " is not valid for " + cls);
+        var deckErrors = ValidateStartingDeck(cls, startingDeck, cardSetOf);
+        if (deckErrors.Count > 0)
+            throw new ArgumentException("Invalid Duels starting deck: " + string.Join("; ", deckErrors));
+
+        var deck = new List<string>(startingDeck);
+        if (!string.IsNullOrEmpty(signatureTreasure)) deck.Add(signatureTreasure);
+        return new RunState {
+            Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Hero = start.Hero,
+            HeroPower = heroPower, SignatureTreasure = signatureTreasure, Seed = seed,
+            Status = RunStatus.Active, Deck = deck,
+        };
+    }
+
     // The player's Health for the next fight; an ended run keeps the Health of its last fight (a won run's final boss).
-    public int PlayerHealth(RunState state) =>
-        Definition.BaseHealth + Definition.HealthPerWin * Math.Min(state.BossesDefeated, Definition.Rounds.Count - 1);
+    public int PlayerHealth(RunState state)
+    {
+        int steps = Definition.HealthScalesWithMatches
+            ? state.CompletedMatches
+            : Math.Min(state.BossesDefeated, Definition.Rounds.Count - 1);
+        int hp = Definition.BaseHealth + Definition.HealthPerWin * steps;
+        if (Definition.MaxStartingHealth > 0 && hp > Definition.MaxStartingHealth) hp = Definition.MaxStartingHealth;
+        return hp;
+    }
 
     // The Health the next fight starts with once Start of Game has run (a doubling treasure applies), for the run screen.
     public int FightStartHealth(RunState state) =>
@@ -106,19 +172,34 @@ public sealed class RunEngine
             case RunFightResult.Interrupted:
                 return;
             case RunFightResult.Tied:
-                // A tie is fought again against another boss of the same round, when there is one.
-                state.NextBoss = PickBoss(state);
-                state.BossesFought.Add(state.NextBoss);
+                if (!Definition.SimulatedOpponents)
+                {
+                    // A tie is fought again against another boss of the same round, when there is one.
+                    state.NextBoss = PickBoss(state);
+                    state.BossesFought.Add(state.NextBoss);
+                }
                 return;
             case RunFightResult.Lost:
-                state.Status = RunStatus.Lost;
-                state.LostTo = state.NextBoss;
+                state.Losses++;
+                if (state.Losses >= Definition.MaxLosses)
+                {
+                    state.Status = RunStatus.Lost;
+                    state.LostTo = state.NextBoss;
+                    state.NextBoss = null;
+                    return;
+                }
                 state.NextBoss = null;
+                if (Definition.RewardOnLoss)
+                {
+                    int rewardRound = Math.Min(state.CompletedMatches, Definition.Rounds.Count);
+                    state.PendingRewards = Definition.Round(rewardRound).Rewards.ToList();
+                }
+                Advance(state);
                 return;
             case RunFightResult.Won:
                 string defeatedId = state.NextBoss;
                 state.BossesDefeated++;
-                state.Defeated.Add(defeatedId);
+                if (defeatedId != null) state.Defeated.Add(defeatedId);
                 if (deckAdditions != null)
                     foreach (string id in deckAdditions)
                     {
@@ -128,19 +209,25 @@ public sealed class RunEngine
                 if (passiveRemovals != null)
                     foreach (string id in passiveRemovals)
                         state.Passives.Remove(id);
-                RunBoss defeated = Definition.Boss(defeatedId);
+                RunBoss defeated = defeatedId == null ? null : Definition.Boss(defeatedId);
                 if (defeated?.TreasureDrop != null && !state.UnlockedTreasures.Contains(defeated.TreasureDrop))
                     state.UnlockedTreasures.Add(defeated.TreasureDrop);
                 state.NextBoss = null;
-                if (state.BossesDefeated == Definition.Rounds.Count)
+                if (state.BossesDefeated >= Definition.MaxWins)
                 {
                     state.Status = RunStatus.Won;
                     return;
                 }
-                // The next boss is chosen with the win, so the client has it while the rewards are chosen and reveals it after.
-                state.NextBoss = PickBoss(state);
-                state.BossesFought.Add(state.NextBoss);
-                state.PendingRewards = Definition.Round(state.BossesDefeated).Rewards.ToList();
+                if (!Definition.SimulatedOpponents)
+                {
+                    // The next boss is chosen with the win, so the client has it while the rewards are chosen and reveals it after.
+                    state.NextBoss = PickBoss(state);
+                    state.BossesFought.Add(state.NextBoss);
+                }
+                int roundNum = Definition.HealthScalesWithMatches
+                    ? Math.Min(state.CompletedMatches, Definition.Rounds.Count)
+                    : state.BossesDefeated;
+                state.PendingRewards = Definition.Round(roundNum).Rewards.ToList();
                 Advance(state);
                 return;
             default:
@@ -213,7 +300,7 @@ public sealed class RunEngine
             state.Offer = offer;
             return;
         }
-        if (state.NextBoss != null) return;
+        if (state.NextBoss != null || Definition.SimulatedOpponents) return;
         state.NextBoss = PickBoss(state);
         state.BossesFought.Add(state.NextBoss);
     }
