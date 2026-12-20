@@ -694,16 +694,34 @@ static class Program
             && File.ReadAllText(profile) == elise && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V25 bundle cannot replace the payload over a V26 Elise skin save");
 
-        string wildPacks = elise.Replace("<Version>26</Version>", "<Version>27</Version>")
+        string difficulty = elise.Replace("<Version>26</Version>", "<Version>27</Version>")
+            .Replace("<LocalRunSlot><Run>", "<LocalRunSlot><Difficulty>Heroic</Difficulty><Run><NextDeckSlotId>2</NextDeckSlotId>");
+        File.WriteAllText(profile, difficulty);
+        string beforeDifficulty = BundleDir(Path.Combine(temp, "bundle-v26"), "1.0.0", "payload-v26", 26);
+        Check(Saves.Scan(saves).MaxVersion == 27 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeDifficulty, saves) == null
+            && File.ReadAllText(profile) == difficulty && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V26 bundle cannot replace the payload over a V27 difficulty save");
+
+        Fill(r, r.Backup, "previous");
+        Atomic.Save(ClientUpgrade.BackupRecordPath(r.Root), Backup(r));
+        bool refusedForSchema = false;
+        try { MacInstaller.RollbackClient(r.Root, beforeDifficulty, saves); }
+        catch (InvalidOperationException error) when (error.Message.Contains("reads saves up to version 26, and yours are version 27"))
+        { refusedForSchema = true; }
+        Check(refusedForSchema && !File.Exists(MacTransaction.Journal(r.Root)) && Directory.Exists(r.Backup)
+            && File.ReadAllText(profile) == difficulty && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V26 bundle cannot roll back over a V27 difficulty save");
+
+        string wildPacks = difficulty.Replace("<Version>27</Version>", "<Version>28</Version>")
             .Replace("</PackCounters>", "<LocalPackProgress><PackType>BLACK_TEMPLE</PackType><Counters><PacksOpened>3</PacksOpened>"
                 + "<PacksSinceLegendary>3</PacksSinceLegendary><PacksSinceEpic>1</PacksSinceEpic>"
                 + "<FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>")
             .Replace("</LocalProfileData>", "<UnopenedPacks><LocalPackCount><PackType>BLACK_TEMPLE</PackType><Count>1</Count></LocalPackCount></UnopenedPacks></LocalProfileData>");
         File.WriteAllText(profile, wildPacks);
-        string beforeWildPacks = BundleDir(Path.Combine(temp, "bundle-v26"), "1.0.0", "payload-v26", 26);
-        Check(Saves.Scan(saves).MaxVersion == 27 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeWildPacks, saves) == null
+        string beforeWildPacks = BundleDir(Path.Combine(temp, "bundle-v27"), "1.1.0", "payload-v27", 27);
+        Check(Saves.Scan(saves).MaxVersion == 28 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeWildPacks, saves) == null
             && File.ReadAllText(profile) == wildPacks && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
-            "a V26 bundle cannot replace the payload over a V27 Wild expansion pack save");
+            "a V27 bundle cannot replace the payload over a V28 Wild expansion pack save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.

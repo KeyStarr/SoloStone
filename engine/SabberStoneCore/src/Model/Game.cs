@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Adventures.SharedAdventure;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -56,6 +57,7 @@ namespace SabberStoneCore.Model
 	/// <seealso cref="Entity" />
 	public partial class Game : Entity
 	{
+        internal List<RunDeckMutation> RunDeckMutations;
 		/// <summary>
 		/// The entityID of the game itself is always 1.
 		/// </summary>
@@ -400,11 +402,11 @@ namespace SabberStoneCore.Model
 
 			if (setupHeroes)
 			{
-				_players[0].AddHeroAndPower(gameConfig.Player1HeroCard ?? Cards.HeroCard(gameConfig.Player1HeroClass));
+				_players[0].AddHeroAndPower(gameConfig.Player1HeroCard ?? Cards.HeroCard(gameConfig.Player1HeroClass), gameConfig.Player1HeroPower);
 				_players[0].BaseClass = _players[0].HeroClass;
 				ApplyStartingHealth(_players[0], gameConfig.Player1StartingHealth);
 
-				_players[1].AddHeroAndPower(gameConfig.Player2HeroCard ?? Cards.HeroCard(gameConfig.Player2HeroClass));
+				_players[1].AddHeroAndPower(gameConfig.Player2HeroCard ?? Cards.HeroCard(gameConfig.Player2HeroClass), gameConfig.Player2HeroPower);
 				_players[1].BaseClass = _players[1].HeroClass;
 				ApplyStartingHealth(_players[1], gameConfig.Player2StartingHealth);
 			}
@@ -414,18 +416,16 @@ namespace SabberStoneCore.Model
 			OneTurnEffects = new List<(int, IEffect)>();
 			OneTurnEffectEnchantments = new List<Enchantment>();
 
-			if (!gameConfig.Shuffle && !gameConfig.DrawWithRandom)
-			{
-				gameConfig.Player1Deck?.Reverse();
-				gameConfig.Player2Deck?.Reverse();
-			}
+            bool reverseDecks = !gameConfig.Shuffle && !gameConfig.DrawWithRandom;
+            if (reverseDecks) gameConfig.Player2Deck?.Reverse();
 
-			// setting up the decks ...
-			gameConfig.Player1Deck?.ForEach(p =>
-			{
-				Player1.DeckCards.Add(p);
-				FromCard(Player1, p, null, Player1.DeckZone);
-			});
+            // Keep the configured player deck aligned with its slots across restarts.
+            if (gameConfig.Player1Deck != null)
+                foreach (var card in reverseDecks ? gameConfig.Player1Deck.AsEnumerable().Reverse() : gameConfig.Player1Deck)
+                {
+                    Player1.DeckCards.Add(card);
+                    FromCard(Player1, card, null, Player1.DeckZone);
+                }
 			gameConfig.Player2Deck?.ForEach(p =>
 			{
 				Player2.DeckCards.Add(p);
@@ -630,6 +630,8 @@ namespace SabberStoneCore.Model
 
         private bool Process(PlayerTask gameTask, bool preserveHistory)
         {
+            if (PlayLockRules.BlocksTurnActions(CurrentPlayer)
+                && gameTask is not (ChooseTask or EndTurnTask or ConcedeTask)) return false;
             if (gameTask is ConcedeTask) Resolution.RequireQuiescent();
             if (Rewind?.Stage == RewindStage.Offered && !(gameTask is ConcedeTask))
             {
@@ -807,6 +809,8 @@ namespace SabberStoneCore.Model
         internal void CheckDeadHeroes()
         {
             Actions.CorpseRules.ResurrectHeroes(this);
+            Actions.BossRules.TryReplaceDeaths(this);
+            if (!Player2.Hero.ToBeDestroyed) CardSets.Client.Adventures.TombsOfTerror.TombsFinale.RescueExplorer(this);
             Actions.BossRules.TagInPartners(this);
             CoopRules.CheckBoss(this);
 			// check dead heroes here again (TODO)
@@ -851,6 +855,17 @@ namespace SabberStoneCore.Model
 		/// and drawing cards later.</param>
 		public void StartGame(bool stopBeforeShuffling = false)
 		{
+            var slotIds = _gameConfig.Player1RunSlotIds;
+            var passiveSlots = _gameConfig.Player1RunPassiveSlotIds;
+            var slottedCards = new List<(IPlayable Card, int Slot)>();
+            if (slotIds != null)
+            {
+                if (slotIds.Length != Player1.DeckZone.Count)
+                    throw new ArgumentException("Run slot IDs must match the starting deck.");
+                var deck = !_gameConfig.Shuffle && !_gameConfig.DrawWithRandom
+                    ? Player1.DeckZone.Reverse() : Player1.DeckZone.AsEnumerable();
+                slottedCards.AddRange(deck.Zip(slotIds, (card, slot) => (card, slot)));
+            }
 			if (OfflinePools == null)
 			{
 				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic : OfflinePoolManifest.Installed);
@@ -878,7 +893,7 @@ namespace SabberStoneCore.Model
 			var ordinaryFirst = _gameConfig.StartPlayer < 0
 				? _players[Random.Next(0, 2)]
 				: _players[_gameConfig.StartPlayer - 1];
-			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, ordinaryFirst);
+			FirstPlayer = _gameConfig.ForceFirstPlayer ? ordinaryFirst : CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, ordinaryFirst);
 			CurrentPlayer = FirstPlayer;
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Starting Player is {CurrentPlayer.Name}.");
@@ -889,7 +904,9 @@ namespace SabberStoneCore.Model
 			// Run modes: mana crystals before the first turn, and loadout cards set aside to resolve with Start of Game.
 			ApplyStartingMana(Player1, _gameConfig.Player1StartingMana);
 			ApplyStartingMana(Player2, _gameConfig.Player2StartingMana);
-			StartOfGameRules.AddLoadout(Player1, _gameConfig.Player1Loadout);
+			StartOfGameRules.AddLoadout(Player1, _gameConfig.Player1Loadout, passiveSlots, slottedCards);
+            if (slotIds != null || passiveSlots != null)
+                RunDeckRules.InitializeSlots(Player1, slottedCards, _gameConfig.Player1RunLastSlot);
 			StartOfGameRules.AddLoadout(Player2, _gameConfig.Player2Loadout);
 			AddStartingBoard(Player1, _gameConfig.Player1StartingBoard);
 			AddStartingBoard(Player2, _gameConfig.Player2StartingBoard);
@@ -899,6 +916,16 @@ namespace SabberStoneCore.Model
 			StageStartingHand(Player2, _gameConfig.Player2StartingHand);
 			RunProgressRules.Apply(Player1, _gameConfig.Player1RunBossesDefeated);
 			CoopRules.Apply(this, _gameConfig.Coop);
+            if (_gameConfig.Player1RunEnchantments != null)
+            {
+                if (slotIds == null || slotIds.Length != _gameConfig.Player1RunEnchantments.Length)
+                    throw new ArgumentException("Run enchantments must match the starting deck slots.");
+                for (int index = 0; index < slotIds.Length; index++)
+                    foreach (string id in _gameConfig.Player1RunEnchantments[index])
+                        AdventureTavernRules.ApplyUpgrade(Player1, Player1.Hero, slottedCards[index].Card,
+                            Cards.FromId(id), fromSetup: true);
+            }
+			_gameConfig.PreOpeningSetup?.Invoke(this);
 			// A starting Passive Hero Power (a boss's trigger or aura) is live from the start of the game.
 			ActivatePassivePower(Player1);
 			ActivatePassivePower(Player2);
@@ -913,8 +940,9 @@ namespace SabberStoneCore.Model
             // them with the game, before the opening block, or a copy dealt into the opening hand shows face up at the deck.
             if (opening != null) PowerHistory.HoistOpeningDeckEntities(opening, preparedFull, preparedLast);
 
-			// Capture restrictions before any opening card leaves its deck.
-			StartOfGameRules.Capture(this);
+			// Tavern decks supply the host's display. Only explicitly staged Start of Game sources resolve there.
+			if (!IsTavernEncounter)
+				StartOfGameRules.Capture(this);
 			TriggerManager.OnGameStartTrigger();
 
 			if (stopBeforeShuffling)
@@ -1027,6 +1055,8 @@ namespace SabberStoneCore.Model
 			if (mana > 0) player.BaseMana = mana;
 		}
 
+		private bool IsTavernEncounter => _players.Any(p => AdventureTavernRules.IsHost(p.Hero?.Card));
+
 		/// <summary>
 		/// Part of the state machine.
 		/// Runs when STATE = RUNNING &amp;&amp; NEXTSTEP = BEGIN_DRAW
@@ -1038,25 +1068,26 @@ namespace SabberStoneCore.Model
 			//FirstPlayer.NumCardsToDraw = 3;
 			//FirstPlayer.Opponent.NumCardsToDraw = 4;
 
-			// Self-removing Start of Game sources are never dealt; with nothing else left the slot stays empty.
-			// A boss that draws nothing (BossRules) gets no opening hand.
-			void Deal(Controller p) { if (!StartOfGameRules.OpeningBlocked(p) && !BossRules.DrawsNothing(p)) Generic.Draw(p, StartOfGameRules.OpeningPick(p)); }
-
+			bool tavern = IsTavernEncounter;
 			_players.ToList().ForEach(p =>
 			{
-				if (!BossRules.DrawsNothing(p))
+				if (!tavern && !BossRules.DrawsNothing(p)
+                    && !(p == Player1 ? _gameConfig.Player1SkipOpeningDraws : _gameConfig.Player2SkipOpeningDraws))
 				{
 					// Reserve normal slots before drawing. Questlines can lack QUEST, and a
 					// Sidequest may have IsQuest for effect processing. Preserve deck order within each group.
-					int slots = p == FirstPlayer ? 3 : 4;
+					int slots = (p == FirstPlayer ? 3 : 4) + (p == Player1 ? _gameConfig.Player1ExtraOpeningDraws : 0);
 					var reserved = p.DeckZone.Where(q => q is Spell && q.Card[GameTag.SIDEQUEST] == 0
-						&& (q.Card[GameTag.QUEST] != 0 || q.Card[QuestRules.QuestlineTag] != 0))
+						&& (q.Card[GameTag.QUEST] != 0 || q.Card[QuestRules.QuestlineTag] != 0)
+                        && !StartOfGameRules.Excluded(q))
 						.OrderBy(q => q.Card[QuestRules.QuestlineTag] != 0).Take(slots).ToArray();
 					foreach (var quest in reserved) Generic.Draw(p, quest);
-					for (int i = reserved.Length; i < slots; i++) Deal(p);
+                    // If only excluded sources remain, leave the rest of the opening slots empty.
+					for (int i = reserved.Length; i < slots && !StartOfGameRules.OpeningBlocked(p); i++)
+                        Generic.Draw(p, StartOfGameRules.PickForDeal(p));
 				}
 
-				if (p != FirstPlayer)
+				if (p != FirstPlayer && !tavern)
 				{
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
 					if (!_gameConfig.SkipCoin)
@@ -1130,7 +1161,8 @@ namespace SabberStoneCore.Model
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);
-            CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.OfferOpeningPassive(this);
+            if (_gameConfig.OpeningChoice == null) CardSets.Client.Adventures.MonsterHunt.MonsterHuntHagatha.OfferOpeningPassive(this);
+            else _gameConfig.OpeningChoice(this);
 			if (Player1[NativeTailRules.NozdormuEnabled] != 0) Player1.TimeOut = 15;
 			if (Player2[NativeTailRules.NozdormuEnabled] != 0) Player2.TimeOut = 15;
 
@@ -1150,6 +1182,7 @@ namespace SabberStoneCore.Model
 		public void MainReady()
 		{
 			Facts.TurnStarted();
+            if (PlayLockRules.BlocksTurnActions(CurrentPlayer)) PlayLockRules.PublishHand(CurrentPlayer);
             long extraTurnOperation=TurnQueueRules.ConsumeStarted(this);
             if(extraTurnOperation!=0) Facts.ExtraTurnStarted(extraTurnOperation);
 			if (History)
@@ -1171,7 +1204,7 @@ namespace SabberStoneCore.Model
 				c.Hero.NumAttacksThisTurn = 0;
 
 				c.NumCardsDrawnThisTurn = 0;
-				c.NumCardsPlayedThisTurn = 0;
+				PlayLockRules.ResetPlayedCount(c);
 				c.NumMinionsPlayedThisTurn = 0;
 				c.NumOptionsPlayedThisTurn = 0;
 				c.NumFriendlyMinionsThatDiedThisTurn = 0;
@@ -1226,6 +1259,7 @@ namespace SabberStoneCore.Model
 			foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
                 if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
 			TriggerManager.OnTurnStartTrigger(CurrentPlayer);
+            CardSets.Client.Adventures.TombsOfTerror.TombsFinale.OfferExplorer(this);
 			ProcessTasks();
 
 			// A start-of-turn effect (e.g. Sphere of Sapience) suspended on a player decision:
@@ -1295,7 +1329,9 @@ namespace SabberStoneCore.Model
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 0, 0, effectIndex: -1)); // turn start effect
 
 			//CurrentPlayer.NumCardsToDraw = 1;
-			if (!Actions.BossRules.DrawsNothing(CurrentPlayer) && !Actions.DrawReplacementRules.TryReplaceNormalDraw(CurrentPlayer))
+			if (!CardSets.Client.Adventures.TombsOfTerror.TombsFinale.IsSelectingExplorer(CurrentPlayer)
+                && !Actions.BossRules.DrawsNothing(CurrentPlayer) && !Actions.BossRules.SkipsTurnDraw(CurrentPlayer)
+                && !Actions.DrawReplacementRules.TryReplaceNormalDraw(CurrentPlayer))
                 using(Facts.TurnStartDraw()) Generic.Draw(CurrentPlayer);
 
 			if (History)
