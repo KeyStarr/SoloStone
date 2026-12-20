@@ -81,10 +81,11 @@ public static class EarlyWildNaxxBrmLoeProof
         ProveMajordomoExecutus();
         ProveBlackwingCorruptor();
 
-        // LOE (10)
+        // LOE (11)
         ProveMuseumCurator();
         ProveTombPillager();
         ProveDarkPeddler();
+        ProveModernDiscoverFlatPool();
         ProveJungleMoonkin();
         ProveFossilizedDevilsaur();
         ProveExplorersHat();
@@ -538,6 +539,45 @@ public static class EarlyWildNaxxBrmLoeProof
         Check(!statue.CantAttack, "LOE_107 ignores Untouchable/Dormant minions");
     }
 
+    private static void ProveModernDiscoverFlatPool()
+    {
+        // Dark Peddler (LOE_023) and Museum Curator (LOE_006) use DiscoverTask.GetFilter, which
+        // must offer a flat unweighted mix of class and neutral cards in modern matches (not 4x class).
+        int classOffers = 0, neutralOffers = 0;
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var g = NewWildGame(seed);
+            var p = g.Player1;
+            Play(g, p, "LOE_023");
+            Check(p.Choice != null && p.Choice.Choices.Count == 3, "LOE_023 offers 3 1-Cost choices");
+            foreach (int cid in p.Choice.Choices)
+            {
+                var c = g.IdEntityDic[cid].Card;
+                if (c.Class == CardClass.NEUTRAL) neutralOffers++; else classOffers++;
+            }
+        }
+        // In Wild, 1-Cost neutral cards outnumber class 1-Cost cards; under flat weighting
+        // neutral offers must clearly appear and not be drowned out by legacy 4x class weighting.
+        Check(neutralOffers > 0 && classOffers > 0 && neutralOffers > classOffers / 2,
+            $"LOE_023 uses flat modern Discover weighting (class={classOffers}, neutral={neutralOffers})");
+
+        int curClass = 0, curNeutral = 0;
+        for (int seed = 1; seed <= 40; seed++)
+        {
+            var g = NewWildGame(seed);
+            var p = g.Player1;
+            Play(g, p, "LOE_006");
+            Check(p.Choice != null && p.Choice.Choices.Count == 3, "LOE_006 offers 3 Deathrattle choices");
+            foreach (int cid in p.Choice.Choices)
+            {
+                var c = g.IdEntityDic[cid].Card;
+                if (c.Class == CardClass.NEUTRAL) curNeutral++; else curClass++;
+            }
+        }
+        Check(curNeutral > 0 && curClass > 0 && curNeutral > curClass,
+            $"LOE_006 uses flat modern Discover weighting (class={curClass}, neutral={curNeutral})");
+    }
+
     private static void ProveAncientShade()
     {
         var g = NewWildGame();
@@ -552,6 +592,17 @@ public static class EarlyWildNaxxBrmLoeProof
         Generic.Draw(p, curse);
         Check(p.Hero.Health == 23, "LOE_110t deals exactly 7 damage (ignores Spell Damage)");
         Check(p.HandZone.Count == 1 && p.HandZone[0].Card.Id == "CS2_182", "LOE_110t draws the next card");
+        Check(p.GraveyardZone.Any(c => c.Card.Id == "LOE_110t") && !p.SetasideZone.Any(c => c.Card.Id == "LOE_110t"),
+            "drawn LOE_110t casts through the graveyard, not the setaside");
+
+        // A copy played from hand (e.g. Shadow Visions) deals its damage but never draws.
+        var gHand = NewWildGame(57);
+        var ph = gHand.Player1;
+        FillDeck(ph, "CS2_182", 3);
+        Play(gHand, ph, "LOE_110t");
+        Check(ph.Hero.Health == 23, "hand-played LOE_110t deals 7 damage");
+        Check(ph.DeckZone.Count == 3 && ph.HandZone.Count == 0, "hand-played LOE_110t does not draw a card");
+        Check(ph.GraveyardZone.Any(c => c.Card.Id == "LOE_110t"), "hand-played LOE_110t goes to the graveyard");
 
         // Burning Ancient Curse on full hand does NOT deal damage or draw.
         var gFull = NewWildGame(54);
