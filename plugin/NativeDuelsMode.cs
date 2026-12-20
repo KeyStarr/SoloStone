@@ -35,7 +35,6 @@ internal static class NativeDuelsMode
     private static string draftSignature;
     private static bool draftHeroic;
     private static bool entryPromptPending;
-    private static bool entryPromptOpen;
     private static bool rewardPopupOpen;
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
@@ -74,6 +73,7 @@ internal static class NativeDuelsMode
         reportsDirectory = reportsDir;
         NativeDuelsDeck.Install(harmony, logger);
         NativeDuelsVaultUI.Initialize(logger);
+        NativeDuelsEntryUI.Initialize(logger);
 
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
             () => "Duels",
@@ -136,6 +136,7 @@ internal static class NativeDuelsMode
     internal static void Update()
     {
         NativeDuelsDeck.Update();
+        NativeDuelsEntryUI.Update();
         if (Enabled && LocalLadder.Profile != null)
         {
             RunState run = LocalLadder.Profile.RunOf(definition);
@@ -692,47 +693,13 @@ internal static class NativeDuelsMode
             }
         }
 
-        if (entryPromptPending && !entryPromptOpen && (run == null || run.Status != RunStatus.Active))
+        if (entryPromptPending && !NativeDuelsEntryUI.IsOpen && (run == null || run.Status != RunStatus.Active))
         {
             entryPromptPending = false;
-            entryPromptOpen = true;
             int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
-            long gold = profile.Gold;
-            bool canAfford = profile.InfiniteGold || gold >= fee;
-            string goldLine = profile.InfiniteGold ? "Gold: Unlimited" : "Your Gold: " + gold;
-            dm.ShowPopup(new AlertPopup.PopupInfo {
-                m_headerText = "Choose Duels Mode",
-                m_text = "Casual Duel (Free)\nReduced rewards (Dungeon Run table)\n\n"
-                    + "Heroic Duel (" + fee + " Gold)\nUnderground Arena rewards (2–6 Packs, up to 2200 Gold & 672 Dust)\n\n"
-                    + goldLine,
-                m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
-                m_cancelText = "Casual (Free)",
-                m_confirmText = "Heroic (" + fee + "g)",
-                m_responseCallback = (response, _) => {
-                    entryPromptOpen = false;
-                    if (response == AlertPopup.Response.CONFIRM)
-                    {
-                        if (canAfford)
-                        {
-                            draftHeroic = true;
-                            log?.LogInfo("DUELS entry mode selected: Heroic (" + fee + "g)");
-                        }
-                        else
-                        {
-                            draftHeroic = false;
-                            dm.ShowPopup(new AlertPopup.PopupInfo {
-                                m_headerText = "Not Enough Gold",
-                                m_text = "Heroic Duel requires " + fee + " Gold (you have " + gold + " Gold).\nContinuing in Casual Duel (Free).",
-                                m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                            });
-                        }
-                    }
-                    else
-                    {
-                        draftHeroic = false;
-                        log?.LogInfo("DUELS entry mode selected: Casual (Free)");
-                    }
-                },
+            NativeDuelsEntryUI.Show(fee, profile.Gold, profile.InfiniteGold, heroic => {
+                draftHeroic = heroic;
+                log?.LogInfo("DUELS entry mode selected: " + (heroic ? "Heroic (" + fee + "g)" : "Casual (Free)"));
             });
         }
     }
