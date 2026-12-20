@@ -143,7 +143,7 @@ internal static class LocalUiTextChecks
         string[] expectedRoles = { "CREDITS", "STONESMITHS", "LOREKEEPERS", "BUGBANES", "HEARTHKEEPERS", "DREAMWEAVERS" };
         check(NativeCreditsText.PageCount == expectedRoles.Length, "Credits has six pages (core credits plus five contributor roles)");
         string intro = NativeCreditsText.PageBody(0);
-        foreach (string required in new[] { "Blizzard Entertainment", "intellectual property", "not affiliated", "offline", "modding framework" })
+        foreach (string required in new[] { "Blizzard Entertainment", "belong to Blizzard", "not affiliated", "offline", "community mods" })
             check(intro.Contains(required, StringComparison.Ordinal), "Credits intro page covers: " + required);
         for (int i = 0; i < NativeCreditsText.PageCount; i++)
         {
@@ -151,10 +151,10 @@ internal static class LocalUiTextChecks
             string body = NativeCreditsText.PageBody(i);
             string[] lines = body.Split('\n');
             check(header == expectedRoles[i] + " (" + (i + 1) + "/" + expectedRoles.Length + ")", "Credits header matches role and index: " + header);
-            check(body.Length <= 1100 && lines.Length <= 14 && lines.All(line => line.Length <= 145),
+            check(body.Length <= 900 && lines.Length <= 14 && lines.All(line => line.Length <= 115),
                 "Credits page fits popup budget: " + expectedRoles[i]);
-            check(!body.Contains("<@", StringComparison.Ordinal) && !body.Contains("<i>", StringComparison.Ordinal)
-                && !body.Any(char.IsSurrogate), "Credits page uses safe text without mentions, italics, or surrogate emojis: " + expectedRoles[i]);
+            check(!body.Contains("—", StringComparison.Ordinal) && !body.Contains("<@", StringComparison.Ordinal) && !body.Contains("<i>", StringComparison.Ordinal)
+                && !body.Any(char.IsSurrogate), "Credits page uses safe plain text without em-dashes, mentions, italics, or surrogate emojis: " + expectedRoles[i]);
             string id = NativeCreditsText.PopupId(i);
             check(NativeCreditsText.IsPopupId(id)
                 && NativeCreditsText.DialogButtonId(id, "confirm") == NativeCreditsText.NextId

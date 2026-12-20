@@ -1,8 +1,8 @@
 using System;
 
-// SoloStone Credits popup (Hall of Fame): copy, pages and test-control ids. Pure text (no Unity), so deck-ui and test-control check it on the Mac.
-// Mirrors the opening Blizzard/core credits followed by the five contributor roles from Discord #credits.
-// Uses only <b>...</b> tags and ASCII-safe names so the pinned enUS font renders cleanly.
+// SoloStone Credits popup: copy, pages and test-control ids. Pure text (no Unity), so deck-ui and test-control check it on the Mac.
+// Opening Blizzard/core credits followed by the five contributor roles from Discord #credits.
+// Plain text only (no em-dashes, rich tags, or emojis) so the pinned enUS font renders cleanly.
 internal static class NativeCreditsText
 {
     internal const string ButtonObject = "SoloStoneCreditsButton";
@@ -20,57 +20,54 @@ internal static class NativeCreditsText
 
     internal static readonly CreditsPage[] Pages = {
         new CreditsPage("CREDITS",
-            "<b>Hearthstone & Blizzard Entertainment</b>\n" +
-            "First and foremost, thank you to the original Hearthstone designers, artists, composers, voice actors, writers, and engineers at Blizzard.\n\n" +
-            "Hearthstone — its cards, characters, art, audio, and game designs — is the intellectual property of Blizzard Entertainment, Inc.\n" +
-            "SoloStone is an unofficial fan project, not affiliated with, endorsed by, or sponsored by Blizzard Entertainment.\n\n" +
-            "<b>What SoloStone is</b>\n" +
-            "We are a humble few volunteers making Hearthstone work offline, adapting it into a native single-player experience and modding framework.\n" +
-            "Built with open-source foundations including SabberStone, BepInEx, and Harmony.\n\n" +
-            "The following pages celebrate the community contributors keeping the offline tavern alive."),
+            "Hearthstone is made by Blizzard Entertainment.\n" +
+            "Thanks to the designers, artists, writers, composers, voice actors, and engineers who created the game.\n\n" +
+            "Hearthstone's cards, art, audio, characters, and game design belong to Blizzard Entertainment, Inc.\n" +
+            "SoloStone is an unofficial fan mod, not affiliated with or endorsed by Blizzard.\n\n" +
+            "SoloStone is a small volunteer project to run Hearthstone offline for single-player play and community mods.\n" +
+            "Built on SabberStone, BepInEx, and Harmony."),
         new CreditsPage("STONESMITHS",
-            "Merged code, modes, tools, and engine fixes.\n\n" +
-            "<b>KeyStarr</b> — Project creator & innkeeper: built SoloStone from scratch (engine, plugin, launcher, ladder, Wild, Arena, AI & releases)\n" +
-            "<b>Slayer</b> — Dungeon Run, Classic Mode, Monster Hunt, macOS support, Zephrys, Phone/Tablet UI, Arena drafts & CI\n" +
-            "<b>bubbl3</b> — First external contributor: Deck Tracker & Stats, Linux/Wine launcher, Options, language switcher & Demon Hunter\n" +
-            "<b>Molter</b> — Arena NPC difficulty scaling & Classic Arena's 200-deck opponent pool\n" +
-            "<b>AndreiIauchuk</b> — Classic card descriptions, Houndmaster & powered-up glows\n" +
-            "<b>kaister1231</b> — Simplified Chinese save picker & Sandbox options"),
+            "Code, modes, tools, and fixes.\n\n" +
+            "KeyStarr - Creator: offline engine, plugin, launcher, ladder, Wild, Arena, AI\n" +
+            "Slayer - Dungeon Run, Monster Hunt, Classic, macOS, Zephrys, Phone UI, CI\n" +
+            "bubbl3 - Deck Tracker and Stats, Linux/Wine, Options, languages, Demon Hunter\n" +
+            "Molter - Arena NPC difficulty scaling, Classic Arena 200-deck pool\n" +
+            "AndreiIauchuk - Classic card text, Houndmaster, powered-up glows\n" +
+            "kaister1231 - Simplified Chinese save picker and Sandbox options"),
         new CreditsPage("LOREKEEPERS",
-            "Retail Hearthstone rules proof and scrubbed Wild animation logs.\n\n" +
-            "<b>Zephyrus00</b> — First Lorekeeper! Confirmed retail rules across 12+ threads, dropped 5+ build 37.2 logs & caught 5 engine bugs\n" +
-            "<b>Zercrow</b> — 6 retail build 37.2 Wild log drops: fixed G'huun, confirmed 7 rules & pinned 26 card animations\n\n" +
-            "Verify retail rules or share scrubbed Wild logs on Discord to join the Lorekeepers."),
+            "Retail rules checks and Wild animation logs.\n\n" +
+            "Zephyrus00 - Retail rules across 12+ threads, 37.2 logs, 5 engine bug catches\n" +
+            "Zercrow - 6 build 37.2 Wild log drops, 7 rules verified, 26 card animations"),
         new CreditsPage("BUGBANES",
-            "Sharp bug reports, logs, and playtesting that squash real issues.\n\n" +
-            "<b>SteamPoweredBot</b> (28 reports) — Rafaam quest portal, Watfin puzzle, -1 HP heal & Herald Soldier scaling\n" +
-            "<b>krushkavodu</b> (17 reports) — Heroes dealt in Dungeon Run, Jaraxxus freeze & double Deathwing Hero Powers\n" +
-            "<b>tsukii</b> (11/11 fixed) — Jin'zo + Barnes softlock, Zombeasts, Fabled drafts & Stone Sentinel\n" +
-            "<b>Blaidd</b> (11 reports) — DK turn-end deadlocks, Amirdrassil board locks & dormant Rush\n" +
-            "<b>johnny tightlips</b> (6 reports) — Dungeon Run secrets, C'Thun rituals, Twin Emperor & Fatespinner\n" +
-            "<b>voodoodeer</b> (6 reports) — Missing Animations mega-thread & Wild cards in Standard\n" +
-            "<b>yakikorosu</b> (5/5 fixed) — Time Warp & Futuristic Forefather softlocks & newbie tooltips\n" +
-            "<b>Zephyrus00</b> (4+ reports) — Recipe picker cap, Classic loaners, Mirror Entity & Arena stalls\n\n" +
-            "<b>Also squashing bugs:</b> xiebian, stevenc, fiambre, Zercrow, Bergium, From Lions, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan"),
+            "Bug reports, logs, and playtesting.\n\n" +
+            "SteamPoweredBot (28) - Rafaam portal, Watfin, -1 HP heal, Herald Soldiers\n" +
+            "krushkavodu (17) - Dungeon Run heroes, Jaraxxus freeze, Deathwing Hero Powers\n" +
+            "tsukii (11) - Jin'zo + Barnes softlock, Zombeasts, Fabled drafts, Stone Sentinel\n" +
+            "Blaidd (11) - Death Knight turn-end locks, Amirdrassil, Dormant Rush\n" +
+            "johnny tightlips (6) - Dungeon Run secrets, C'Thun, Twin Emperor, Fatespinner\n" +
+            "voodoodeer (6) - Missing animations thread, Wild cards in Standard\n" +
+            "yakikorosu (5) - Time Warp and Forefather softlocks, newbie tooltips\n" +
+            "Zephyrus00 (4+) - Recipe picker cap, Classic loaners, Mirror Entity, Arena\n\n" +
+            "Also helped test: xiebian, stevenc, fiambre, Zercrow, Bergium, From Lions,\n" +
+            "Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan"),
         new CreditsPage("HEARTHKEEPERS",
-            "Helping players troubleshoot installs, answering questions, and triaging bugs.\n\n" +
-            "<b>Zephyrus00</b> — 19 bug threads triaged; resident rules & card ID encyclopedia\n" +
-            "<b>krushkavodu</b> — 8 bug threads & live tech support (EaseUS root cause, 37.2.0 fixes & starter tips)\n" +
-            "<b>bubbl3</b> — 9 bug threads triaged; firewall/VPN & antivirus troubleshooting with fix PRs\n" +
-            "<b>Slayer</b> — Android/GameNative Turnip GPU guide, deep engine answers & instant PR fixes\n" +
-            "<b>Zercrow</b> — Always-on #general helper, mulligan/scrubber guidance & match freeze corroboration\n" +
-            "<b>Grayenjoyer50</b> — #help regular: Steam Deck installs, error logs & log-scrubber onboarding\n" +
-            "<b>Cristian-Lucian</b> — Day-one tavern regular: Steam Link touch setup, 37.2.0 recovery & save backups"),
+            "Player support and bug triage.\n\n" +
+            "Zephyrus00 - 19 bug threads triaged, card IDs, retail vs. mod rule checks\n" +
+            "krushkavodu - Live tech support, EaseUS fix, 37.2.0 help, starter deck tips\n" +
+            "bubbl3 - Firewall, VPN, and antivirus help, plus fixes on 9 bug threads\n" +
+            "Slayer - Android/GameNative GPU driver guide, engine Q&A, quick bug fixes\n" +
+            "Zercrow - General Q&A, log scrubber help, match freeze repros\n" +
+            "Grayenjoyer50 - Steam Deck installs, error logs, log scrubber help\n" +
+            "Cristian-Lucian - Steam Link touch setup, 37.2.0 recovery, save backups"),
         new CreditsPage("DREAMWEAVERS",
-            "Standout ideas that shipped or shaped SoloStone.\n\n" +
-            "<b>Grayenjoyer50</b> — Crowdsourced retail animation logs & offline HSReplay privacy scrubber\n" +
-            "<b>Fanny Chmelar</b> — Classic HS mode (2014 Hearthstone, Ranked & Casual)\n" +
-            "<b>Jennifer</b> — Gradual wave-by-wave Wild format rollout\n" +
-            "<b>mallery</b> — Blututh custom cards & expansions collab (experimental Kael'thas)\n" +
-            "<b>LetGaming</b> — Selectable AI difficulty ranks\n\n" +
-            "<b>QoL & mode tweaks:</b> xiebian (deck export), Liukupukki (multi-pack buying), Sheikah (Arena NPC difficulty),\n" +
-            "Slayer (turn-scaled concede rewards), From Lions (Arena popup skip)\n\n" +
-            "Every contributor role is permanent and open to all on Discord.")
+            "Ideas that made it into the game.\n\n" +
+            "Grayenjoyer50 - Crowdsourced Wild animation logs, offline HSReplay scrubber\n" +
+            "Fanny Chmelar - Classic mode (2014 Hearthstone)\n" +
+            "Jennifer - Wave-by-wave Wild rollout\n" +
+            "mallery - Custom cards and expansions collab (Kael'thas)\n" +
+            "LetGaming - Selectable NPC difficulty tiers\n\n" +
+            "More ideas: xiebian (deck export), Liukupukki (multi-pack buying),\n" +
+            "Sheikah (Arena NPC difficulty), Slayer (concede rewards), From Lions (Arena skip)")
     };
 
     internal static int PageCount => Pages.Length;
