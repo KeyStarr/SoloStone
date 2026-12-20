@@ -262,7 +262,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
         NativeRunModes.Install(harmony, log);
-        NativeDuelsMode.Install(harmony, log);
+        NativeDuelsMode.Install(harmony, log, Reports);
         NativeCoopMode.Install(harmony, log);
         Hook(harmony, typeof(CollectionManager), "SendCreateDeck", nameof(CreateLocalDraft));
         InitializeCosmeticTrayBinding(harmony);

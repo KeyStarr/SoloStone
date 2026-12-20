@@ -43,6 +43,10 @@ internal static class NativeDuelsDeck
 
         foreach (string method in new[] { "GenerateResults", "GenerateUnOrderedResults" })
             TryPatch(harmony, typeof(CollectibleCardFilter), method, postfix: nameof(FilterToEligible));
+        TryPatch(harmony, typeof(GameUtils), "IsCardValidForFormat", postfix: nameof(AdmitInDuels),
+            args: new[] { typeof(FormatType), typeof(EntityDef) });
+        TryPatch(harmony, typeof(GameUtils), "IsCardGameplayEventActive", postfix: nameof(AdmitEventInDuels),
+            args: new[] { typeof(string) });
     }
 
     internal static bool IsTempDeck(CollectionDeck deck) => deck != null && deck.ID == TempDeckId;
@@ -142,7 +146,7 @@ internal static class NativeDuelsDeck
         Type = DeckType.PVPDR_DECK,
         Name = "Duels Deck",
         HeroCardID = activeHero,
-        FormatType = FormatType.FT_STANDARD,
+        FormatType = FormatType.FT_WILD,
     };
 
     private static void PutDeckMap(CollectionManager cm, string field, CollectionDeck deck)
@@ -183,6 +187,18 @@ internal static class NativeDuelsDeck
     {
         if (!StepActive || eligibleCards == null || __result?.m_cards == null) return;
         __result.m_cards.RemoveAll(c => c == null || !eligibleCards.Contains(c.CardId));
+    }
+
+    private static void AdmitInDuels(EntityDef def, ref bool __result)
+    {
+        if (StepActive && eligibleCards != null && def != null && eligibleCards.Contains(def.GetCardId()))
+            __result = true;
+    }
+
+    private static void AdmitEventInDuels(string cardId, ref bool __result)
+    {
+        if (StepActive && eligibleCards != null && !string.IsNullOrEmpty(cardId) && eligibleCards.Contains(cardId))
+            __result = true;
     }
 
     private static bool DonePressed(CollectionDeckTray __instance)

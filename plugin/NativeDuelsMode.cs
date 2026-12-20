@@ -18,6 +18,7 @@ internal static class NativeDuelsMode
     internal const string OpponentsResource = "SoloStone.Duels.duels-s0-opponents-v1.json";
 
     private static ManualLogSource log;
+    private static string reportsDirectory;
     private static RunDefinition definition;
     private static DuelsOpponentCatalog opponentCatalog;
     private static RunEngine engine;
@@ -61,9 +62,10 @@ internal static class NativeDuelsMode
         }
     }
 
-    internal static void Install(Harmony harmony, ManualLogSource logger)
+    internal static void Install(Harmony harmony, ManualLogSource logger, string reportsDir = null)
     {
         log = logger;
+        reportsDirectory = reportsDir;
         NativeDuelsDeck.Install(harmony, logger);
 
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
@@ -83,6 +85,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(GuestHeroPickerTrayDisplay), "GetSortedAdventureGuestHeroes", postfix: nameof(FilterGuestHeroes));
         TryPatch(harmony, typeof(AdventureUtils), "SelectableHeroPowersAndDecksExistForAdventure", postfix: nameof(HeroPowersExist));
         TryPatch(harmony, typeof(AdventureUtils), "GetHeroCardIdFromClassForDungeonCrawl", postfix: nameof(HeroCardIdForDuels));
+        TryPatch(harmony, typeof(AdventureOptionWidget), "InitWidget", prefix: nameof(FilterLoadoutOption));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnHeroPowerOptionSelected", prefix: nameof(HeroPowerSelected));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnTreasureSatchelOptionSelected", prefix: nameof(SignatureSelected));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "GoToNextLoadoutState", prefix: nameof(GoToNextLoadout));
@@ -112,6 +115,9 @@ internal static class NativeDuelsMode
     internal static void Update()
     {
         NativeDuelsDeck.Update();
+#if !SOLOSTONE_RELEASE
+        PollTestTrigger();
+#endif
     }
 
     internal static bool OwnsKey(GameSaveKeyId key)
@@ -252,6 +258,8 @@ internal static class NativeDuelsMode
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
         long runSeed = seed ?? (DateTime.UtcNow.Ticks ^ Environment.TickCount);
         RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf);
+        if (GameSaveDataManager.Get() != null)
+            Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
         log?.LogInfo("DUELS run started class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
         return state;
     }
@@ -391,6 +399,34 @@ internal static class NativeDuelsMode
             return allowed.Contains(cardId);
         }).ToList();
         log?.LogInfo("DUELS guest heroes filtered: " + before + " -> " + __result.Count);
+    }
+
+    private static void FilterLoadoutOption(AdventureOptionWidget __instance, ref bool __1, ref string __2)
+    {
+        if (!IsDuelsAdventureActive) return;
+        if (!(__instance is AdventureDungeonCrawlTreasureOption || __instance is AdventureDungeonCrawlHeroPowerOption)) return;
+        try
+        {
+            long dbId = (long)AccessTools.Field(typeof(AdventureOptionWidget), "m_databaseId").GetValue(__instance);
+            if (dbId == 0) return;
+            string cardId = CardIdFromDbf((int)dbId);
+            bool admitted = !string.IsNullOrEmpty(cardId) && definition.Classes.Any(c =>
+                c.HeroPowers.Contains(cardId) || c.SignatureTreasures.Contains(cardId));
+            if (admitted)
+            {
+                __1 = false;
+                __2 = string.Empty;
+            }
+            else
+            {
+                __1 = true;
+                __2 = "Season 1";
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS option lock check failed: " + error.Message);
+        }
     }
 
     private static void HeroCardIdForDuels(ref string __result)
@@ -539,6 +575,53 @@ internal static class NativeDuelsMode
         Open();
         return false;
     }
+
+#if !SOLOSTONE_RELEASE
+    private static void PollTestTrigger()
+    {
+        if (!Enabled || LocalLadder.Profile == null || !SceneMgr.IsInitialized()) return;
+        if (string.IsNullOrEmpty(reportsDirectory)) return;
+        string path = Path.Combine(reportsDirectory, "duels-test-trigger.txt");
+        if (!File.Exists(path)) return;
+        string cmd;
+        try { cmd = File.ReadAllText(path).Trim(); File.Delete(path); }
+        catch { return; }
+        try
+        {
+            if (cmd == "start-mage")
+            {
+                var arch = opponentCatalog.Archetypes.First(a => a.Class == "MAGE");
+                StartRunWithDeck("MAGE", arch.HeroPower, arch.SignatureTreasure, arch.Deck, 20261220L);
+                Open();
+            }
+            else if (cmd == "fight")
+            {
+                StartNextFight();
+            }
+            else if (cmd == "open-deck")
+            {
+                var arch = opponentCatalog.Archetypes.First(a => a.Class == "MAGE");
+                draftClass = "MAGE";
+                draftHero = "PVPDR_Hero_Mozaki";
+                draftHeroPower = arch.HeroPower;
+                draftSignature = arch.SignatureTreasure;
+                var legalSets = new HashSet<int>(definition.LegalSets);
+                var legalCards = EngineCards.All
+                    .Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                        && (c.Class == CardClass.MAGE || c.Class == CardClass.NEUTRAL)
+                        && legalSets.Contains((int)c.Set))
+                    .Select(c => c.Id).ToList();
+                NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards,
+                    cards => { StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards); Open(); },
+                    () => Open());
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS test trigger '" + cmd + "' failed: " + error);
+        }
+    }
+#endif
 
     // ---- Helpers ----------------------------------------------------------------------------------------------------
 
