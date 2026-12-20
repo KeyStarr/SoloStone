@@ -627,7 +627,8 @@ namespace SabberStoneCore.CardSets.Standard
 						EventMetaData temp = c.Game.CurrentEventData;
 						for (int i = 0; i < list.Count; i++)
 						{
-							if (!(list[i] is Minion attacker) || attacker.IsDead || attacker.Zone != c.BoardZone)
+							if (!(list[i] is Minion attacker) || attacker.IsDead || attacker.Zone != c.BoardZone
+								|| attacker.Untouchable)
 								continue;
 							var enemies = c.Opponent.BoardZone.Interactable.ToArray();
 							if (enemies.Length == 0) break;
@@ -752,6 +753,7 @@ namespace SabberStoneCore.CardSets.Standard
 				},
 				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = new SelfCondition(p => p.ZonePosition == p.Controller.HandZone.Count),
 					SingleTask = new DrawTask()
 				}
@@ -771,9 +773,13 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("BOT_256", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new CountTask(EntityType.HAND),
-					new RandomMinionNumberTask(GameTag.COST),
-					new SummonTask())
+					// Playing into a full board neither consumes RNG nor creates a phantom graveyard minion.
+					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+					new FlagTask(true, ComplexTask.Create(
+						new CountTask(EntityType.HAND),
+						new RandomMinionNumberTask(GameTag.COST),
+						// The summoned minion appears beside Astromancer, not at the far right.
+						new SummonTask(SummonSide.RIGHT))))
 			}));
 
 			// ------------------------------------------ MINION - MAGE
@@ -1086,6 +1092,10 @@ namespace SabberStoneCore.CardSets.Standard
 						drawnMinion = minions[minions.Length == 1 ? 0 : g.Random.Next(minions.Length)];
 						Generic.Draw(c, drawnMinion);
 					}
+
+					// The drawn minion's own triggers may have drawn more cards (e.g. EDR_260t), so the
+					// spell pool must be re-queried against the deck as it stands now.
+					spells = c.DeckZone.GetSpan().ToArray().Where(p => p is Spell).ToArray();
 
 					IPlayable drawnSpell = null;
 					if (spells.Length > 0)
@@ -1711,8 +1721,10 @@ namespace SabberStoneCore.CardSets.Standard
 				//})
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
 				{
-					int count = c.HandZone.FreeSpace;
-					for (int i = 0; i < count; i++)
+					// Draw the rest of the deck, stopping at an empty deck so Myra's itself never
+					// inflicts fatigue; the cap guards against draw-triggered shuffles looping forever.
+					int cap = 60;
+					while (!c.DeckZone.IsEmpty && cap-- > 0)
 						Generic.Draw(c);
 					for (int i = c.DeckZone.Count - 1; i >= 0; i--)
 						c.SetasideZone.Add(c.DeckZone.Remove(i));

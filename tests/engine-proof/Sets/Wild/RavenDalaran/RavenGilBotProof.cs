@@ -316,6 +316,17 @@ public static class RavenGilBotProof
             int beforeRight = p.HandZone.Count;
             Play(game, newRight);
             Check(p.HandZone.Count == beforeRight, "BOT_103 draws 1 card after playing the right-most card");
+
+            // The owner's Luna ignores the opponent's right-most play.
+            var oppLuna = Summon(p.Opponent, "BOT_103"); // sanity: an enemy Luna must not feed the owner either
+            game.AuraUpdate();
+            var oppCard = AddToHand(p.Opponent, "CS2_172");
+            int ownerHand = p.HandZone.Count;
+            EndTurn(game); // the opponent draws 1 at turn start, then plays their right-most card
+            Play(game, oppCard);
+            Check(p.Opponent.HandZone.Count == 1 && p.HandZone.Count == ownerHand,
+                "the opponent's right-most play does not draw for Luna's owner");
+            EndTurn(game);
         });
 
         // BOT_237 Beryllium Nullifier: 7m 4/8 Magnetic + Elusive (standalone and magnetized).
@@ -329,14 +340,57 @@ public static class RavenGilBotProof
             Check(card.Zone == p.SetasideZone, "BOT_237 moves to setaside after magnetizing");
         });
 
-        // BOT_242 Myra's Unstable Element: draws until hand is full and removes remaining deck.
+        // BOT_256 Astromancer: full-board play summons nothing (no phantom graveyard minion, no RNG);
+        // otherwise the summoned minion appears beside Astromancer.
+        Case("BOT_256", CardClass.MAGE, (game, p, card) =>
+        {
+            var y1 = Summon(p, "CS2_182");
+            var y2 = Summon(p, "CS2_182");
+            var y3 = Summon(p, "CS2_182");
+            AddToHand(p, "CS2_023"); // keeps hand size (the summoned Cost) at 1
+            p.UsedMana = 0;
+            var astro = PlayToBoard(game, card, 1);
+            Check(p.BoardZone[astro.ZonePosition] == astro && p.BoardZone[astro.ZonePosition + 1].Card.Id != "BOT_256"
+                  && p.BoardZone[astro.ZonePosition + 1].Cost == p.HandZone.Count,
+                "BOT_256 summons its random minion beside itself (right of Astromancer)");
+
+            // Fill the board so a second Astromancer is played into the 7th slot.
+            while (p.BoardZone.Count < 6) Summon(p, "CS2_182");
+            var rngBefore = game.Random.CaptureState();
+            p.UsedMana = 0;
+            Play(game, AddToHand(p, "BOT_256"));
+            Check(p.BoardZone.Count == 7 && p.GraveyardZone.Count(e => e is Minion) == 0
+                  && game.Random.CaptureState().Equals(rngBefore),
+                "BOT_256 played into the 7th slot summons nothing, creates no phantom graveyard minion, and consumes no RNG");
+        });
+
+        // BOT_242 Myra's Unstable Element: draws the rest of the deck; Myra's itself never causes fatigue.
         Case("BOT_242", CardClass.ROGUE, (game, p, card) =>
         {
+            // Empty deck: draws nothing, inflicts zero fatigue.
+            ClearDeck(p);
+            int hand = p.HandZone.Count;
+            Play(game, card);
+            Check(p.HandZone.Count == hand - 1 && p.DeckZone.Count == 0 && p.Hero.Damage == 0,
+                "BOT_242 on empty deck draws nothing and inflicts zero fatigue");
+
+            // Short deck: draws exactly the remaining cards, no fatigue.
+            ClearDeck(p);
+            AddToDeck(p, "CS2_182");
+            AddToDeck(p, "CS2_182");
+            AddToDeck(p, "CS2_182");
+            p.UsedMana = 0;
+            Play(game, AddToHand(p, "BOT_242"));
+            Check(p.DeckZone.Count == 0 && p.Hero.Damage == 0 && p.HandZone.Count == 3,
+                $"BOT_242 on short deck draws exactly the 3 remaining cards without fatigue (hand={p.HandZone.Count})");
+
+            // Overflowing deck: fills the hand, burns the overflow, never fatigues.
             ClearDeck(p);
             for (int i = 0; i < 12; i++) AddToDeck(p, "CS2_182");
-            Play(game, card);
-            Check(p.HandZone.Count == 10 && p.DeckZone.Count == 0,
-                $"BOT_242 draws to full hand (10) and clears remaining deck (hand={p.HandZone.Count}, deck={p.DeckZone.Count})");
+            p.UsedMana = 0;
+            Play(game, AddToHand(p, "BOT_242"));
+            Check(p.HandZone.Count == 10 && p.DeckZone.Count == 0 && p.Hero.Damage == 0,
+                $"BOT_242 draws to full hand (10), clears remaining deck (deck={p.DeckZone.Count}), and never fatigues");
         });
 
         // BOT_299 Omega Assembly: Discover a Mech; at 10 Mana Crystals keep all 3.
@@ -354,6 +408,22 @@ public static class RavenGilBotProof
             Choose(game, p, 0);
             Check(p.HandZone.Count == 4 && p.HandZone[3].Card.IsRace(Race.MECHANICAL),
                 "BOT_299 below 10 Mana Crystals adds only the chosen Mech");
+
+            p.BaseMana = 9;
+            p.UsedMana = 0;
+            var nine = AddToHand(p, "BOT_299");
+            Play(game, nine);
+            Check(p.Choice != null && p.Choice.Choices.Count == 3,
+                "BOT_299 at 9 Mana Crystals offers a Discover choice of 3 Mechs");
+            Choose(game, p, 0);
+
+            p.BaseMana = 11;
+            p.UsedMana = 0;
+            int mechsBefore = p.HandZone.Count(c => c.Card.IsRace(Race.MECHANICAL));
+            var eleven = AddToHand(p, "BOT_299");
+            Play(game, eleven);
+            Check(p.Choice == null && p.HandZone.Count(c => c.Card.IsRace(Race.MECHANICAL)) == mechsBefore + 3,
+                "BOT_299 at 11 Mana Crystals adds all 3 Mechs directly to hand");
         });
 
         // BOT_429 Flark's Boom-Zooka: summons 3 minions from deck, they attack interactable enemies, then die; safe on empty deck.
@@ -378,6 +448,15 @@ public static class RavenGilBotProof
                 "BOT_429 kills all summoned minions after attacking");
             Check(enemy.Zone == p.Opponent.GraveyardZone && untouchable.Zone == p.Opponent.BoardZone,
                 "BOT_429 attacks interactable enemy minions and skips Untouchable ones");
+
+            // A recruited Dormant minion (BT_156 Imprisoned Vilefiend) is skipped, not forced to attack.
+            ClearDeck(p);
+            AddToDeck(p, "BT_156"); // Dormant for 2 turns => Untouchable while recruited
+            var watcher = Summon(p.Opponent, "CS2_182");
+            p.UsedMana = 0;
+            Play(game, AddToHand(p, "BOT_429"));
+            Check(watcher.Damage == 0 && watcher.Zone == p.Opponent.BoardZone,
+                "BOT_429 does not force a recruited Dormant minion to attack");
         });
 
         // BOT_436 Prismatic Lens: draws a minion and a spell and swaps their costs; no swap if only one is drawn.
@@ -399,6 +478,19 @@ public static class RavenGilBotProof
             Play(game, AddToHand(p, "BOT_436"));
             var onlyMinion = p.HandZone.First(c => c.Id != drawnMinion.Id && c is Minion);
             Check(onlyMinion.Cost == 8, "BOT_436 does not alter cost when only a minion is drawn");
+
+            // A drawn minion whose draw-replacement trigger (EDR_260t) takes the last spell must not
+            // make Lens draw that stale spell again.
+            ClearDeck(p);
+            AddToDeck(p, "EDR_260t"); // Illusory Greenwing: on being drawn it summons and draws a card
+            AddToDeck(p, "CS2_023");  // the sole spell
+            p.UsedMana = 0;
+            Play(game, AddToHand(p, "BOT_436"));
+            Check(p.DeckZone.Count == 0
+                  && p.HandZone.Any(c => c is Spell && c.Card.Id == "CS2_023")
+                  && p.BoardZone.Any(m => m.Card.Id == "EDR_260t")
+                  && onlyMinion.Cost == 8,
+                "BOT_436 survives a replacement draw taking the last spell and swaps nothing");
         });
 
         // BOT_444 Floop's Glorious Gloop: gain 1 temp mana per minion death THIS turn only.
@@ -473,6 +565,23 @@ public static class RavenGilBotProof
             var lowBolt = AddToHand(p, "CS2_024"); // Frostbolt 3 dmg
             Play(game, lowBolt, p.Opponent.Hero);
             Check(p.Hero.Damage == 4, "BOT_543 does not grant Lifesteal below 10 Mana Crystals");
+
+            p.Hero.Damage = 13;
+            p.BaseMana = 9;
+            p.UsedMana = 0;
+            var nineMind = AddToHand(p, "BOT_543");
+            Play(game, nineMind);
+            var nineBolt = AddToHand(p, "CS2_029"); // Fireball 6 dmg
+            Play(game, nineBolt, p.Opponent.Hero);
+            Check(p.Hero.Damage == 13, $"BOT_543 at 9 Mana Crystals grants no Lifesteal (got {p.Hero.Damage})");
+
+            p.BaseMana = 11;
+            p.UsedMana = 0;
+            var elevenMind = AddToHand(p, "BOT_543");
+            Play(game, elevenMind);
+            var elevenBolt = AddToHand(p, "CS2_029"); // Fireball 6 dmg
+            Play(game, elevenBolt, p.Opponent.Hero);
+            Check(p.Hero.Damage == 7, $"BOT_543 at 11 Mana Crystals grants Lifesteal (got {p.Hero.Damage})");
         });
 
         // BOT_558 Test Subject: Deathrattle returns spells cast on it to hand.
