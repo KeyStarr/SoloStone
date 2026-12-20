@@ -693,6 +693,17 @@ static class Program
         Check(Saves.Scan(saves).MaxVersion == 26 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeElise, saves) == null
             && File.ReadAllText(profile) == elise && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V25 bundle cannot replace the payload over a V26 Elise skin save");
+
+        string wildPacks = elise.Replace("<Version>26</Version>", "<Version>27</Version>")
+            .Replace("</PackCounters>", "<LocalPackProgress><PackType>BLACK_TEMPLE</PackType><Counters><PacksOpened>3</PacksOpened>"
+                + "<PacksSinceLegendary>3</PacksSinceLegendary><PacksSinceEpic>1</PacksSinceEpic>"
+                + "<FirstLegendaryReceived>false</FirstLegendaryReceived></Counters></LocalPackProgress></PackCounters>")
+            .Replace("</LocalProfileData>", "<UnopenedPacks><LocalPackCount><PackType>BLACK_TEMPLE</PackType><Count>1</Count></LocalPackCount></UnopenedPacks></LocalProfileData>");
+        File.WriteAllText(profile, wildPacks);
+        string beforeWildPacks = BundleDir(Path.Combine(temp, "bundle-v26"), "1.0.0", "payload-v26", 26);
+        Check(Saves.Scan(saves).MaxVersion == 27 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeWildPacks, saves) == null
+            && File.ReadAllText(profile) == wildPacks && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V26 bundle cannot replace the payload over a V27 Wild expansion pack save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.

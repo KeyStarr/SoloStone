@@ -90,6 +90,11 @@ try {
         ("UNGORO", 20), ("GANGS", 19), ("OG", 11), ("TGT", 10), ("GVG", 9),
         ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982), ("TIME_TRAVEL", 989), ("CATACLYSM", 1030), ("ESCAPEFROM_VIOLET_HOLD", 1047) })
         Check(FairPackRules.NativeBoosterId(booster.Item1) == booster.Item2, "pinned booster ID " + booster.Item1);
+    foreach (string exp in FairPackRules.WildExpansionPackTypes) {
+        var receiptProduct = shop.ReceiptProduct("pack-" + exp.ToLowerInvariant().Replace('_', '-'));
+        Check(FairPackRules.IsWildPackType(exp) && receiptProduct != null && receiptProduct.PackType == exp,
+            "independent Wild expansion pack identity resolves with a matching PackType: " + exp);
+    }
     Check(shop.Products.Where(p => p.Kind == "Pack" && p.IsWildOffer).Select(p => p.PackType)
         .SequenceEqual(new[] { FairPackRules.Wild }.Concat(FairPackRules.WildExpansionPackTypes)),
         "Wild shop packs list WILD first, then expansions newest to oldest");

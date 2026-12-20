@@ -40,6 +40,15 @@ public static class FairPackRules
     public const string SignatureHashV2 = "123334e1e60aef43b02fc32de5e240c48d017f21ce0bd3ed712cea0a2500aa25";
     public const string ManifestHash = "7ce9533f2bd8ae14d49eec7d392a9224db134bdf592a027da80caf8838dc0611";
 
+    // Wild expansion pack identities shipped in data/packs/wild-eligibility-v1.json, in manifest order. Static so
+    // IsWildPackType answers without the source engine's catalogue, even when Wild itself is unavailable.
+    internal static readonly string[] ShippedWildExpansionPackTypes = {
+        "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+        "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
+    };
+    internal static readonly HashSet<string> ShippedWildExpansionPackSet =
+        new HashSet<string>(ShippedWildExpansionPackTypes, StringComparer.Ordinal);
+
     // Calibration v1: per-slot integer weights / 1e9, including hard pity in measured rates.
     internal const int LegendaryWeight = 9505953, EpicWeight = 41688853, RareWeight = 200000000;
     internal const int WeightTotal = 1000000000;
@@ -61,7 +70,7 @@ public static class FairPackRules
     public static bool IsKnown(string packType) => (packType != Classic || ClassicCompatibility.Enabled) && Catalogue.Value.IsKnown(packType);
     public static int CurrentWildPoolVersion => Catalogue.Value.CurrentWildPoolVersion;
     public static IReadOnlyList<string> WildExpansionPackTypes => Catalogue.Value.WildExpansionPackTypes;
-    public static bool IsWildPackType(string packType) => packType == Wild || Catalogue.Value.IsWildExpansionPackType(packType);
+    public static bool IsWildPackType(string packType) => packType == Wild || (packType != null && ShippedWildExpansionPackSet.Contains(packType));
     public static IReadOnlyList<string> WildAdmittedIds => Catalogue.Value.WildAdmittedIds;
     public static bool IsWildAdmitted(string cardId) => Catalogue.Value.IsWildAdmitted(cardId);
     internal static bool HasWildPoolVersion(int poolVersion) => Catalogue.Value.HasWildPoolVersion(Wild, poolVersion);
@@ -432,6 +441,8 @@ public static class FairPackRules
             boosters[exp.PackType] = exp.BoosterId;
         }
         types = Array.AsReadOnly(types.Concat(new[] { Wild }).Concat(wildExpansionPackTypes).ToArray());
+        if (!wildExpansionPackTypes.SequenceEqual(ShippedWildExpansionPackTypes, StringComparer.Ordinal))
+            throw new InvalidOperationException("Wild expansion pack types drifted from the shipped identities.");
 #endif
         return new PackCatalogue(types, newestSet, Hash(Encoding.UTF8.GetBytes(canonicalMeta)), pools, boosters, wildPools, currentWildPoolVersion,
             Array.AsReadOnly(wildExpansionPackTypes.ToArray()), wildExpansionPools);

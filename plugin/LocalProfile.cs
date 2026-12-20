@@ -702,7 +702,9 @@ public sealed partial class LocalProfile : IDisposable
     // V25: older readers silently discard ChapterId and ClearedChapters on the next save.
     // V26: the League Revival Solo Brawl persists TB_LEAGUE_REVIVAL_Elise ownership and favourites, which a V25
     // build rejects as "Ownership differs from purchase receipts."; every V25 save upgrades with a .v25.bak backup.
-    private const int CurrentVersion = 26;
+    // V27: Wild expansion packs persist per-expansion unopened packs and counters, which a V26 build cannot read;
+    // every V26 save upgrades with a .v26.bak backup.
+    private const int CurrentVersion = 27;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -893,7 +895,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 

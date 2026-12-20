@@ -141,7 +141,14 @@ static class Program
             Check(FairPackRules.Eligible(exp, FairPackRules.RuleVersion, FairPackRules.CurrentWildPoolVersion)
                 .Select(c => c.Id).SequenceEqual(expPool.Select(c => c.Id)),
                 "Wild expansion poolVersion defaults to CurrentWildPoolVersion: " + exp);
+            int w0 = Enumerable.Range(1, FairPackRules.CurrentWildPoolVersion)
+                .First(w => FairPackRules.HasWildPoolVersion(exp, w));
+            Check(Enumerable.Range(1, w0 - 1).All(w => !FairPackRules.HasWildPoolVersion(exp, w))
+                && Enumerable.Range(w0, FairPackRules.CurrentWildPoolVersion - w0 + 1).All(w => FairPackRules.HasWildPoolVersion(exp, w)),
+                "Wild expansion waves are contiguous from its first formable wave: " + exp + " from " + w0);
         }
+        Check(FairPackRules.Eligible("GVG", FairPackRules.RuleVersion, 9).Count < FairPackRules.Eligible("GVG", FairPackRules.RuleVersion, 10).Count,
+            "GVG Wave 10 pool strictly grows over Wave 9");
         var union = types.Skip(1).SelectMany(t => FairPackRules.Eligible(t, 1)).Select(c => c.Id).Order().ToArray();
         Check(union.SequenceEqual(FairPackRules.Eligible("STANDARD", 1).Select(c => c.Id)), "Standard union");
         foreach (string type in types.Skip(1))

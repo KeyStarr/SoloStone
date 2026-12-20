@@ -26,6 +26,9 @@ internal static partial class Program
         Check(LocalDecks.WildEnabled && FairPackRules.IsKnown(FairPackRules.Wild), "Wild format and pack are active");
         Check(FairPackRules.NativeBoosterId(FairPackRules.Wild) == 714, "Wild pack uses BoosterDbId.WILD_PACK (714)");
         Check(FairPackRules.CurrentWildPoolVersion >= 1, "Wild pack has a valid pool version");
+        foreach (string exp in FairPackRules.WildExpansionPackTypes)
+            Check(NativeUIProjection.PackTypeForBooster(FairPackRules.NativeBoosterId(exp)) == exp,
+                "each Wild expansion pack projects on its own BoosterDbId: " + exp);
         var pool = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion, 1);
         Check(pool.Count == 52 && pool.All(c => LocalDecks.IsAdmittedWildCard(c.Id) && LocalDecks.IsLegalWildCard(c.Id)),
             "Wave-1 Wild pack pool matches 52 launch candidates");
@@ -193,6 +196,53 @@ internal static partial class Program
             p.AcknowledgeRewardPresentation(casual.Id);
             Check(p.WildLadder.StarIndex == wildStars && p.WildCasualHistory.Count == 1 && p.CasualHistory.Count == 0,
                 "Wild Casual updates WildCasualHistory without moving WildLadder or Standard Casual");
+        }
+
+        // 2c. Wave 9 -> Wave 10 multi-wave replay: a historical GVG receipt stamped with PoolVersion 9. Every
+        // Wave 9 GVG rarity is completed at playset, so all five draws fall back to extra copies (acquisition
+        // fallback in DrawCards), and the pending receipt must still regenerate deterministically under Wave 10.
+        string gvgWave9Path = Path.Combine(Path.GetDirectoryName(path), "gvg-wave9.xml");
+        const int gvgSeed = 20261219;
+        const int gvgSeq = 1;
+        var wave9Pool = FairPackRules.Eligible("GVG", FairPackRules.RuleVersion, 9);
+        int AcquiredCap(string id) => Cards.FromId(id).Rarity == Rarity.LEGENDARY ? 1 : 2;
+        var wave9 = FairPackRules.Generate("GVG", FairPackRules.RuleVersion, (ulong)gvgSeed, gvgSeq,
+            new FairPackCounters { PacksOpened = 1, PacksSinceLegendary = 0, PacksSinceEpic = 0, FirstLegendaryReceived = true },
+            id => AcquiredCap(id), poolVersion: 9);
+        Check(wave9.CardIds.All(id => wave9Pool.Any(card => card.Id == id)),
+            "Wave 9 GVG replay pack draws only Wave 9 GVG cards");
+        using (var fresh = new LocalProfile(gvgWave9Path, options))
+        {
+            fresh.CommitChange(next => {
+                next.PackSeed = gvgSeed;
+                next.PackSequence = gvgSeq + 1;
+                next.PackRevealPending = true;
+                next.LastPack = new LocalPackResult {
+                    PoolVersion = 9, PackType = "GVG", PackRuleVersion = FairPackRules.RuleVersion,
+                    CountersBefore = new FairPackCounters { PacksOpened = 1, PacksSinceLegendary = 0, PacksSinceEpic = 0, FirstLegendaryReceived = true },
+                    Cards = wave9.CardIds.Select((id, slot) => new LocalPackCard { Id = id, Premium = wave9.Premiums[slot], AcquiredBefore = AcquiredCap(id) }).ToList()
+                };
+                next.PackCounters.Add(new LocalPackProgress { PackType = "GVG", Counters = wave9.After });
+                foreach (var group in wave9Pool.Select(card => card.Id).GroupBy(id => id))
+                    next.Collection.Add(new LocalCardCount { Id = group.Key, Count = AcquiredCap(group.Key), Acquired = AcquiredCap(group.Key) });
+                // Add an extra copy above playset from the completed Wave 9 GVG pool to exercise HistoricalWildPools extras validation under Wave 10.
+                var extraCard = next.Collection.First(c => c.Id == wave9.CardIds[0]);
+                extraCard.Count += 1;
+                return true;
+            });
+            Check(XDocument.Load(gvgWave9Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
+                "Wave 9 GVG replay profile saves under the current schema");
+        }
+
+        // Reload under Wave 10: the pending Wave 9 GVG receipt validates against the historical Wave 9 pool.
+        using (var wave10 = new LocalProfile(gvgWave9Path, options))
+        {
+            Check(wave10.PackRevealPending && wave10.LastPack.PackType == "GVG" && wave10.LastPack.PoolVersion == 9
+                && wave10.LastPack.Cards.Select(card => card.Key).SequenceEqual(wave9.CardIds),
+                "historical Wave 9 GVG receipt with completed-rarity extras reloads cleanly under Wave 10");
+            wave10.CompleteNativePackReveal(wave10.PackSequence, wave10.LastPack.Cards.Select(card => card.Key));
+            Check(!wave10.PackRevealPending && wave10.PackCounters.Single(row => row.PackType == "GVG").Counters.PacksOpened == 2,
+                "Wave 9 GVG reveal completes cleanly under Wave 10");
         }
 
         // 6. Reload persistence and V19/V20/V21/V22 migrations with backups.
