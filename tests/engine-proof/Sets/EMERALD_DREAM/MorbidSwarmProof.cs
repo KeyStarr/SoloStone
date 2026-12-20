@@ -41,6 +41,50 @@ internal static class MorbidSwarmProof
         card = Add(player, id); Core2026Proof.Check(partial.Process(PlayCardTask.Any(player, card, chooseOne: 1))
             && player.BoardZone.Count == 7 && player.BoardZone.Count(m => m.Card.Id == "EDR_813at") == 1, "one free slot summons one Ant");
         Unpinned_ChooseBothKeepsDamageTarget(g.Seed, id);
+        Unpinned_SubOptionPlayErrors(g.Seed, id);
+    }
+
+    private static void Unpinned_SubOptionPlayErrors(long seed, string id)
+    {
+        SabberStoneCore.Kettle.PowerOption Option(Game game, Controller p, IPlayable card)
+            => SabberStoneCore.Kettle.PowerOptionsBuilder.AllOptions(game, p.Options())
+                .PowerOptionList.Single(o => o.MainOption != null && o.MainOption.EntityId == card.Id);
+        // Under two Corpses: both branches stay on the wire, damage carries REQ_MINIMUM_CORPSES=133 param 2.
+        foreach (int corpses in new[] { 0, 1 })
+        {
+            var game = DeathKnightC1Proof.NewGame(seed); var owner = game.Player1;
+            Summon(owner.Opponent, "CS2_182"); CorpseRules.Gain(owner, corpses);
+            var card = Add(owner, id);
+            var subs = Option(game, owner, card).SubOptions;
+            Core2026Proof.Check(subs.Count == 2 && subs[0].EntityId != subs[1].EntityId, "low corpses still offer both sub-options");
+            var ants = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813a");
+            var damage = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813b");
+            Core2026Proof.Check(ants.PlayError == 0 && ants.PlayErrorParam == 0, "playable Ants carry no error");
+            Core2026Proof.Check(damage.PlayError == 133 && damage.PlayErrorParam == 2, "unfunded damage carries REQ_MINIMUM_CORPSES 133/2");
+        }
+        // Funded damage but only an Elusive minion: damage carries REQ_TARGET_TO_PLAY=11 param 0.
+        {
+            var game = DeathKnightC1Proof.NewGame(seed); var owner = game.Player1;
+            var elusive = Summon(owner.Opponent, "CS2_182"); elusive.CantBeTargetedBySpells = true;
+            CorpseRules.Gain(owner, 4); var card = Add(owner, id);
+            var subs = Option(game, owner, card).SubOptions;
+            var ants = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813a");
+            var damage = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813b");
+            Core2026Proof.Check(subs.Count == 2 && ants.PlayError == 0, "Elusive fallback keeps Ants clean");
+            Core2026Proof.Check(damage.PlayError == 11 && damage.PlayErrorParam == 0, "Elusive-only board carries REQ_TARGET_TO_PLAY 11/0");
+        }
+        // Funded damage with a full friendly board: Ants carries REQ_NUM_MINION_SLOTS=12 param 1.
+        {
+            var game = DeathKnightC1Proof.NewGame(seed); var owner = game.Player1;
+            for (int i = 0; i < 7; i++) Summon(owner, "CS2_182");
+            Summon(owner.Opponent, "CS2_182"); CorpseRules.Gain(owner, 2);
+            var card = Add(owner, id);
+            var subs = Option(game, owner, card).SubOptions;
+            var ants = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813a");
+            var damage = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813b");
+            Core2026Proof.Check(subs.Count == 2 && damage.PlayError == 0 && damage.Targets != null, "funded damage stays clean with a legal target");
+            Core2026Proof.Check(ants.PlayError == 12 && ants.PlayErrorParam == 1, "full board carries REQ_NUM_MINION_SLOTS 12/1");
+        }
     }
 
     private static void Unpinned_ChooseBothKeepsDamageTarget(long seed, string id)

@@ -95,16 +95,22 @@ namespace SabberStoneCore.Actions
                 if (!source.Game.IdEntityDic.TryGetValue(link[PayloadRules.Link], out var target)
                     || target.Zone != target.Controller.HandZone || Residence(target) != link[PayloadRules.Generation]
                     || target[DefinitionGeneration] != link[PayloadRules.Recipient]) continue;
-                int application = link[PayloadRules.Value];
+                // Retail build 37.2: one death unlocks the card outright — every active Infinity
+                // SET operation is voided and every attached END_018e actor leaves. No END_018e2
+                // is emitted; the recomputed Cost keeps earlier and intervening non-aura discounts.
+                bool cleared = false;
                 for (int i = 0; i < target[OperationCount] - 1; i++)
-                    if (target[Slot(i, 2)] == application) {
-                        target[Slot(i, 2)] = -1;
-                        if (source.Game.IdEntityDic.TryGetValue(application, out var entity)
-                            && entity is Enchantment actor && actor.Target == target
-                            && target.AppliedEnchantments?.Contains(actor) == true) actor.Remove();
-                        Enchantment.GetInstance(target.Controller, (IPlayable)source, target, Cards.FromId("END_018e2"));
-                        PublishCost(target);
-                    }
+                {
+                    if (target[Slot(i, 2)] < 0 || (EffectOperator)target[Slot(i, 0)] != EffectOperator.SET
+                        || target[Slot(i, 1)] != Value) continue;
+                    if (!source.Game.IdEntityDic.TryGetValue(target[Slot(i, 2)], out var entity)
+                        || entity is not Enchantment actor || actor.Card.Id != "END_018e"
+                        || actor.Target != target) continue;
+                    target[Slot(i, 2)] = -1;
+                    if (target.AppliedEnchantments?.Contains(actor) == true) actor.Remove();
+                    cleared = true;
+                }
+                if (cleared) PublishCost(target);
             }
         }
         private static void PublishCost(IPlayable target)

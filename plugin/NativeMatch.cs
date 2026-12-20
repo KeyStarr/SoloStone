@@ -1223,6 +1223,9 @@ public sealed class NativeMatch
             throw new InvalidOperationException("Option set is stale or unknown.");
         if (index < 0 || index >= humanOptions.PowerOptionList.Count)
             throw new ArgumentOutOfRangeException(nameof(index));
+        PowerOption chosen = humanOptions.PowerOptionList[index];
+        if (chosen.SubOptions != null && sub >= 0 && sub < chosen.SubOptions.Count && chosen.SubOptions[sub].PlayError != 0)
+            throw new ArgumentException("Chosen sub-option carries a play error and is unplayable.", nameof(sub));
 
 #if ENGINE_SOURCE
         target = EngineReturnId(target);
@@ -3769,15 +3772,18 @@ public sealed class NativeMatch
     {
         if (option == null)
             return null;
-        return new SubOption
+        var sub = new SubOption
         {
             Id = option.EntityId,
-            PlayError = 0,
+            PlayError = option.PlayError,
             PowerKeyword = OptionPowerKeyword(option),
             Targets = option.Targets == null
                 ? new List<TargetOption>()
                 : option.Targets.Distinct().Select(id => new TargetOption { Id = id, PlayError = 0 }).ToList()
         };
+        if (option.PlayErrorParam != 0)
+            sub.PlayErrorParam = option.PlayErrorParam;
+        return sub;
     }
 
 #if ENGINE_SOURCE
