@@ -173,9 +173,13 @@ internal static class AchievementPersistenceChecks
         ExclusiveCosmetics(root, path);
     }
 
-    // Arena cosmetics are exercised by actual Arena settlements, not the constructed match fixture.
-    private static bool Constructed(AchievementExclusiveCosmetic item) => item.HeroSkinId == null ||
-        !LocalAchievementCatalog.IsArenaFeat(LocalAchievementCatalog.All.Single(row => row.Reward.HeroSkinId == item.HeroSkinId).Id);
+    // Arena and run cosmetics are exercised by actual Arena/run settlements, not the constructed match fixture.
+    private static bool Constructed(AchievementExclusiveCosmetic item)
+    {
+        if (item.HeroSkinId == null) return true;
+        string id = LocalAchievementCatalog.All.Single(row => row.Reward.HeroSkinId == item.HeroSkinId).Id;
+        return !LocalAchievementCatalog.IsArenaFeat(id) && !LocalAchievementCatalog.IsRunFeat(id);
+    }
 
     private static void ExclusiveCosmetics(string root, string collectionGrantPath)
     {
@@ -239,6 +243,24 @@ internal static class AchievementPersistenceChecks
                     : reloaded.OwnsHeroSkin(cosmetic.HeroSkinId) && reloaded.FavoriteHeroSkins[cosmetic.Class] == cosmetic.HeroSkinId,
                     "achievement cosmetic selection/reload " + cosmetic.Id);
             Check(adopted.SequenceEqual(File.ReadAllBytes(path)), "achievement skin adoption is idempotent " + cosmetic.Id);
+            if (cosmetic.HeroSkinId == "HERO_08f") CheckClearedAchievementSkin(path);
+        }
+    }
+
+    private static void CheckClearedAchievementSkin(string path)
+    {
+        using var fixture = new CosmeticsFixture();
+        using (var profile = new LocalProfile(path))
+            profile.ToggleFavoriteHeroSkin("HERO_08", "HERO_08f", false);
+        using (var profile = new LocalProfile(path))
+        {
+            Check(profile.OwnsHeroSkin("HERO_08f") && profile.FavoriteHeroSkins["HERO_08"] == "HERO_08",
+                "reloading after unstar keeps the explicit base hero despite the sole achievement skin");
+            const string product = "heroskin-HERO_08a";
+            profile.CommitChange(next => { next.GoldBalance = 10000; return true; });
+            profile.Purchase(product, 1, profile.PurchasePrice(product), "skin-after-achievement-unstar");
+            Check(profile.OwnsHeroSkin("HERO_08a") && profile.FavoriteHeroes("HERO_08").SequenceEqual(new[] { "HERO_08" }),
+                "later skin grant keeps the base hero after unstar");
         }
     }
 

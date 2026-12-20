@@ -22,11 +22,15 @@ internal static partial class Program
 
     private static void HeroSkinAuditIdentities()
     {
+        foreach (var fixtureSkin in new[] {
+            (Deck: "warrior", Hero: "HERO_01", Skin: "HERO_01bb", Power: "HERO_01bbhp"),
+            (Deck: "showcase-warlock-dragon-shred", Hero: "HERO_07", Skin: "HERO_07d", Power: "HERO_07dbp")
+        })
         foreach (string seat in new[] { "npc", "human" })
         {
             var capture = new Capture();
-            var match = new NativeMatch(capture.Send, "warrior", "warrior", 4242) {
-                DebugScenario = DebugScenario.Parse(seat + "Skin=HERO_01bb\nheroAttack=" + seat) };
+            var match = new NativeMatch(capture.Send, fixtureSkin.Deck, fixtureSkin.Deck, 4242) {
+                DebugScenario = DebugScenario.Parse(seat + "Skin=" + fixtureSkin.Skin + "\nheroAttack=" + seat) };
             try
             {
                 match.Start();
@@ -37,9 +41,9 @@ internal static partial class Program
                     {
                         bool skinned = (player == match.Game.Player1) == (seat == "human");
                         string label = seat + " scenario, seat " + player.PlayerId + ", afterMulligan=" + afterMulligan;
-                        CheckSkinAuditIdentity(match, capture, player.Hero, skinned ? "HERO_01bb" : "HERO_01", label + " hero");
+                        CheckSkinAuditIdentity(match, capture, player.Hero, skinned ? fixtureSkin.Skin : fixtureSkin.Hero, label + " hero");
                         CheckSkinAuditIdentity(match, capture, player.Hero.HeroPower,
-                            skinned ? "HERO_01bbhp" : NativeMatch.TransportCardId(player.Hero.HeroPower.Card.Id), label + " power");
+                            skinned ? fixtureSkin.Power : NativeMatch.TransportCardId(player.Hero.HeroPower.Card.Id), label + " power");
                     }
                 }
             }
@@ -77,6 +81,18 @@ internal static partial class Program
                 CheckSkinAuditIdentity(match, capture, match.Game.Player1.Hero.HeroPower, HeroSkinData.All["HERO_08a"].Power, "human favourite power");
             }
             finally { match.StopNpc(); }
+
+            profile.SetFavoriteHeroSkin("HERO_06", "TB_LEAGUE_REVIVAL_Elise");
+            var eliseCapture = new Capture();
+            var eliseMatch = new NativeMatch(eliseCapture.Send, "druid", "warrior", 4242);
+            try
+            {
+                eliseMatch.Start();
+                eliseMatch.SendChoices(eliseCapture.Last<PegasusGame.EntityChoices>(17).Id, new List<int>());
+                CheckSkinAuditIdentity(eliseMatch, eliseCapture, eliseMatch.Game.Player1.Hero, "TB_LEAGUE_REVIVAL_Elise", "Elise skin hero");
+                CheckSkinAuditIdentity(eliseMatch, eliseCapture, eliseMatch.Game.Player1.Hero.HeroPower, "HERO_06bp", "Elise skin keeps standard Druid power");
+            }
+            finally { eliseMatch.StopNpc(); }
         }
         finally
         {

@@ -29,19 +29,30 @@ internal static partial class Program
         var pool = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion, 1);
         Check(pool.Count == 52 && pool.All(c => LocalDecks.IsAdmittedWildCard(c.Id) && LocalDecks.IsLegalWildCard(c.Id)),
             "Wave-1 Wild pack pool matches 52 launch candidates");
-        Check(!LocalDecks.IsLegalWildCard("GVG_054") && !LocalDecks.IsLegalWildCard("VAN_CS2_029"),
+        Check(LocalDecks.IsAdmittedWildCard("GVG_054") && LocalDecks.IsLegalWildCard("GVG_054"), "Ogre Warmaul is legal in Wild");
+        Check(!LocalDecks.IsLegalWildCard("BOT_914") && !LocalDecks.IsLegalWildCard("VAN_CS2_029"),
             "Unadmitted Wild cards and Classic VAN_ cards are excluded from Wild legality");
         Check(LocalDecks.IsLegalWildCard("CORE_CS2_029") && LocalDecks.IsLegalWildCard("GVG_001"),
             "Standard Core and admitted Wild cards are legal in Wild");
+        Check(LocalCardCatalog.Current.All(card =>
+        {
+            bool usable = card.Collectible && LocalProfile.KnownLedgerCard(card.Id);
+            return NativeUIProjection.ForcesWildPlayability(true, card.Id) == usable
+                && NativeDeckCodeImport.WildUsable(card.Id) == usable
+                && (!usable || LocalDecks.IsLegalWildCard(card.Id));
+        }), "Wild admits the collectible, ledger-backed Legacy collection without expanding the pack pool");
+        Check(!LocalDecks.IsAdmittedWildCard("EX1_116") && !LocalCardCatalog.IsStandardId("EX1_116")
+            && !LocalDecks.IsLegalWildCard("VAN_EX1_116") && !LocalDecks.IsLegalWildCard("EX1_116t"),
+            "Legacy Leeroy does not admit his Classic printing, token or change Standard or pack rules");
         Check(LocalDecks.WildCards.Value.All(c => NativeUIProjection.ForcesWildPlayability(true, c.Id) && !NativeUIProjection.ForcesWildPlayability(false, c.Id))
             && NativeUIProjection.ForcesWildPlayability(true, "LOOT_161")
             && NativeUIProjection.ForcesWildPlayability(true, "ICC_831")
             && NativeUIProjection.ForcesWildPlayability(true, "FP1_022")
             && NativeUIProjection.ForcesWildPlayability(true, "OG_133")
-            && !NativeUIProjection.ForcesWildPlayability(true, "GVG_054")
+            && !NativeUIProjection.ForcesWildPlayability(true, "BOT_914")
             && !NativeUIProjection.ForcesWildPlayability(true, "VAN_CS2_029")
             && !NativeUIProjection.ForcesWildPlayability(true, null),
-            "Native gameplay-event playability bypass covers exactly admitted Wild cards when active");
+            "Native gameplay-event playability bypass covers Wild admissions when active");
 
         // Mech Mage launch deck: 24 Wild (12 pairs) + 6 Core (3 pairs) = 30 cards.
         string[] mechMagePairs = {
@@ -61,10 +72,10 @@ internal static partial class Program
         using (var p = new LocalProfile(path, options))
         {
             p.CommitChange(next => { next.GoldBalance = 2000; return true; });
-            Check(LocalProfile.SaveVersion == 22 && XDocument.Load(path).Root.Element("Version").Value == "22",
-                "fresh Wild profile writes V22");
+            Check(XDocument.Load(path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
+                "fresh Wild profile writes the current schema");
             Check(p.PackCounters.All(row => row.PackType != FairPackRules.Wild),
-                "fresh V22 save lazily creates Wild pack counters only on first opening");
+                "fresh save lazily creates Wild pack counters only on first opening");
 
             // 2. Wild Pack purchase, pending reveal with PoolVersion, reload, and completion.
             var req = Guid.NewGuid().ToString();
@@ -120,7 +131,7 @@ internal static partial class Program
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CommitBatch("GVG_110", CraftDirection.Craft, 1, p.OwnedCount("GVG_110")).Ok
                 && p.OwnedCount("GVG_110") >= 1, "admitted Wild Legendary (Dr. Boom) crafts");
-            Check(!ledger.CommitBatch("GVG_054", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
+            Check(!ledger.CommitBatch("BOT_914", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
             foreach (string id in mechMagePairs.Where(id => !LocalCardCatalog.IsCore(id)))
             {
                 int need = Math.Max(0, 2 - p.OwnedCount(id));
@@ -166,7 +177,7 @@ internal static partial class Program
             wildMatch.Start();
             Check(wildMatch.Game.PoolFormat == GenerationFormat.Wild, "Wild match runs with GenerationFormat.Wild pool");
             var matchPool = Cards.RandomPool(wildMatch.Game, PoolDestination.Hand);
-            Check(matchPool.All.Any(c => c.Id == "GVG_001") && !matchPool.All.Any(c => c.Id == "GVG_054"),
+            Check(matchPool.All.Any(c => c.Id == "GVG_001") && !matchPool.All.Any(c => c.Id == "BOT_914"),
                 "Wild match random pool contains admitted Wild cards and excludes unadmitted ones");
 
             var ranked = p.Begin("custom:" + wildDeckId, "priest", 42, null, null, null, CasualRules.WildRanked);
@@ -184,7 +195,7 @@ internal static partial class Program
                 "Wild Casual updates WildCasualHistory without moving WildLadder or Standard Casual");
         }
 
-        // 6. Reload persistence and V19/V20/V21 migrations with backups.
+        // 6. Reload persistence and V19/V20/V21/V22 migrations with backups.
         using (var p = new LocalProfile(path, options))
         {
             Check(p.IsWildPreferred && !p.PrefersCasual && p.WildLadder.StarIndex == wildStars
@@ -208,7 +219,7 @@ internal static partial class Program
         {
             Check(upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && XDocument.Load(v19Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
-                "V19 save with pending Standard pack reveal upgrades cleanly to V22");
+                "V19 save with pending Standard pack reveal upgrades cleanly");
         }
         Check(File.ReadAllBytes(v19Path + ".v19.bak").SequenceEqual(v19Bytes), "V19 upgrade writes byte-exact backup");
 
@@ -220,7 +231,7 @@ internal static partial class Program
         byte[] v20Bytes = File.ReadAllBytes(v20Path);
         using (var upgraded = new LocalProfile(v20Path))
         {
-            Check(XDocument.Load(v20Path).Root.Element("Version").Value == "22", "V20 upgrades to V22");
+            Check(XDocument.Load(v20Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(), "V20 upgrades to the current schema");
             Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && upgraded.IsLoanerHidden("classic-mage"), "V20 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
         }
@@ -233,11 +244,85 @@ internal static partial class Program
         byte[] v21Bytes = File.ReadAllBytes(v21Path);
         using (var upgraded = new LocalProfile(v21Path))
         {
-            Check(XDocument.Load(v21Path).Root.Element("Version").Value == "22", "V21 upgrades to V22");
+            Check(XDocument.Load(v21Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(), "V21 upgrades to the current schema");
             Check(upgraded.Gold == 400 && upgraded.PackRevealPending && upgraded.LastPack.PackType == FairPackRules.Standard
                 && upgraded.IsLoanerHidden("classic-mage"), "V21 upgrade preserves gold, pending Standard reveal and hidden Classic starter");
         }
         Check(File.ReadAllBytes(v21Path + ".v21.bak").SequenceEqual(v21Bytes), "V21 upgrade writes byte-exact backup");
+
+        string v22Path = Path.Combine(Path.GetDirectoryName(path), "v22.xml");
+        var v22Doc = XDocument.Load(path);
+        v22Doc.Root.Element("Version").Value = "22";
+        v22Doc.Save(v22Path);
+        byte[] v22Bytes = File.ReadAllBytes(v22Path);
+        using (var upgraded = new LocalProfile(v22Path, options))
+        {
+            Check(XDocument.Load(v22Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString()
+                && upgraded.IsWildPreferred && upgraded.WildLadder.StarIndex == wildStars
+                && upgraded.WildCasualHistory.Count == 1 && upgraded.IsDeckComplete(wildDeckId),
+                "V22 upgrade preserves the Wild preference, ladder, history and playable deck");
+        }
+        Check(File.ReadAllBytes(v22Path + ".v22.bak").SequenceEqual(v22Bytes), "V22 upgrade writes byte-exact backup");
+
+        // V24 (season resets) upgrades to the current schema seamlessly: same Wild state, byte-exact .v24.bak before the first write.
+        string v24Path = Path.Combine(Path.GetDirectoryName(path), "v24.xml");
+        var v24Doc = new XDocument(v22Doc);
+        v24Doc.Root.Element("Version").Value = "24";
+        v24Doc.Save(v24Path);
+        byte[] v24Bytes = File.ReadAllBytes(v24Path);
+        using (var upgraded = new LocalProfile(v24Path, options))
+        {
+            Check(XDocument.Load(v24Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString()
+                && upgraded.IsWildPreferred && upgraded.WildLadder.StarIndex == wildStars
+                && upgraded.WildCasualHistory.Count == 1 && upgraded.IsDeckComplete(wildDeckId),
+                "V24 upgrade preserves the Wild preference, ladder, history and playable deck");
+        }
+        Check(File.ReadAllBytes(v24Path + ".v24.bak").SequenceEqual(v24Bytes), "V24 upgrade writes byte-exact backup");
+
+        using (var upgraded = new LocalProfile(v21Path, options))
+        {
+            upgraded.CompleteNativePackReveal(upgraded.PackSequence, upgraded.LastPack.Cards.Select(card => card.Key));
+            upgraded.SetPreferredPlayMode(false, LocalProfile.WildFormat);
+            Check(upgraded.IsWildPreferred && !upgraded.PackInventory.Any(p => p.PackType == FairPackRules.Wild)
+                && !upgraded.PackCounters.Any(p => p.PackType == FairPackRules.Wild)
+                && !LocalDecks.WildCards.Value.Any(card => upgraded.TotalOwnedCount(card.Id) > 0),
+                "migrated save has no Wild packs, counters or expansion cards");
+            foreach (var hero in LocalDecks.PlayerHeroes.OrderByDescending(hero => hero == "HERO_07"))
+            {
+                var draft = upgraded.CreateDraft("Custom " + LocalCoreProgression.ClassName(hero), hero, LocalProfile.WildFormat);
+                var deck = LocalProfile.LedgerDeck(draft.Name, hero, draft.Cards, draft.Sideboards, false, draft.Format);
+                var header = NativeUIProbe.ExpectedHeader(draft.Id, deck, draft.Name, draft.SortOrder);
+                var working = DeckCosmeticsSaveTests.FromHeader(header);
+                bool showUnowned = false;
+                NativeUIProbe.active = true;
+                try
+                {
+                    NativeUIProbe.LocalDeckSetFilters(PegasusShared.FormatType.FT_STANDARD, true, ref showUnowned);
+                    NativeUIProbe.LocalDeckSetFilters(working.FormatType, false, ref showUnowned);
+                    Check(!showUnowned, "ordinary collection and Standard retain native ownership filtering");
+                    NativeUIProbe.LocalDeckSetFilters(working.FormatType, true, ref showUnowned);
+                }
+                finally { NativeUIProbe.active = false; }
+                Check(showUnowned && !NativeUIProbe.CanFilterClassicDeck(working) && deck.IsWild && !draft.Cards.Any(),
+                    "empty Wild editor exposes unowned sets without Classic " + hero);
+                if (hero == "HERO_08")
+                {
+                    var legacyMage = new[] { "CS2_171", "CS2_173", "EX1_116", "EX1_016", "EX1_298", "CS2_029" };
+                    foreach (string id in legacyMage)
+                    {
+                        var slot = new CollectionDeckSlot { CardID = id, Owned = upgraded.TotalOwnedCount(id) > 0 };
+                        slot.SetSlotCount(1, TAG_PREMIUM.NORMAL);
+                        working.GetSlots().Add(slot);
+                    }
+                    var saved = NativeUIProbe.CommitLocalDraft(upgraded, working, DeckCosmeticsSaveTests.FromHeader(header));
+                    Check(saved.Format == LocalProfile.WildFormat && NativeUIProbe.SameDeckIds(saved.Cards, legacyMage),
+                        "Wild editor saves Legacy Mage cards before the first Wild pack");
+                }
+            }
+            Check(new LocalCraftingLedger(upgraded).CommitBatch("GVG_110", CraftDirection.Craft, 1, 0).Ok
+                && upgraded.OwnedCount("GVG_110") == 1 && !upgraded.PackCounters.Any(p => p.PackType == FairPackRules.Wild),
+                "first Wild card crafts without purchasing or opening a Wild pack");
+        }
 
         // 7. Tamper rejection: corrupt WildLadderState & invalid Wild PoolVersion.
         string corruptLadder = Path.Combine(Path.GetDirectoryName(path), "corrupt-wild-ladder.xml");
@@ -264,11 +349,11 @@ internal static partial class Program
         Check(LocalLadderMilestones.DisplayName("wild-legend") == "Wild Legend"
             && LocalLadderMilestones.DisplayName("wild-45") == "Wild Silver 5",
             "Wild milestone DisplayName formats floors and Legend");
-        var storedOutOfPool = LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "GVG_054" }, null, complete: false, stored: true);
-        Check(storedOutOfPool.IsWild && storedOutOfPool.CardIds.SequenceEqual(new[] { "GVG_054" }),
+        var storedOutOfPool = LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "BOT_914" }, null, complete: false, stored: true);
+        Check(storedOutOfPool.IsWild && storedOutOfPool.CardIds.SequenceEqual(new[] { "BOT_914" }),
             "stored Wild deck tolerates future rotated/unadmitted card on profile load");
         bool strictRejected = false;
-        try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "GVG_054" }, null, complete: false, stored: false); }
+        try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "BOT_914" }, null, complete: false, stored: false); }
         catch (InvalidOperationException) { strictRejected = true; }
         Check(strictRejected, "strict WildDraft still rejects unadmitted card on save/play");
         var beast = Cards.All.First(c => c.Collectible && LocalDecks.IsLegalWildCard(c.Id)
@@ -280,7 +365,7 @@ internal static partial class Program
         Check(sideboardWild.IsWild && sideboardWild.Sideboards["JAIL_831"].SequenceEqual(new[] { beast.Id, beast.Id }),
             "WildDraft accepts Underbelly Wild sideboard cleanly");
 
-        Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19/V20/V21 upgrades to V22, tamper rejection");
+        Console.WriteLine("PASS Wild profile: packs (PoolVersion), crafting, decks, Convert, deck codes, Ranked/Casual ladder isolation, V19/V20/V21/V22/V24 upgrades to the current schema, tamper rejection");
     }
 
     private static void VerifyWildSweepExitCode(string directory)
