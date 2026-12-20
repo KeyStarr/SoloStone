@@ -30,6 +30,6 @@ internal static class ShippedRuns
         var json = System.Text.Json.Nodes.JsonNode.Parse(resource);
         json["enabled"] = enabled;
         string text = json.ToJsonString();
-        return definition.Tombs == null ? RunDefinition.Parse(text) : TombsCampaign.Parse(text);
+        return definition.UsesDynamicLoadouts ? TombsCampaign.Parse(text) : RunDefinition.Parse(text);
     }
 }

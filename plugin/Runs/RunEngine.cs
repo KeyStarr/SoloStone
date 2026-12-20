@@ -245,9 +245,10 @@ public sealed class RunEngine
             RunTavern tavern = Definition.Tavern(state.ChapterId, state.PendingTavernId)
                 ?? throw new InvalidOperationException("Unknown pending tavern.");
             ApplyEdits(state, edits);
-            if (!tavern.OnEscape && !state.CompletedTavernIds.Contains(tavern.Id))
+            if ((!tavern.OnEscape || !Definition.AllowRepeatEscapeTaverns) && !state.CompletedTavernIds.Contains(tavern.Id))
                 state.CompletedTavernIds.Add(tavern.Id);
-            if (state.TavernFromEscape && tavern.ReplaceBossOnEscape && chapter?.Checkpoints(state.NextBoss) != true)
+            if (state.TavernFromEscape && tavern.ReplaceBossOnEscape
+                && (!Definition.PreserveCheckpointBossOnEscape || chapter?.Checkpoints(state.NextBoss) != true))
                 ReplaceBoss(state, cleared, preserveCheckpoint: false);
             state.PendingTavernId = null;
             state.TavernFromEscape = false;
@@ -255,7 +256,7 @@ public sealed class RunEngine
         }
 
         RunTavern escape = result == RunFightResult.Escaped
-            ? chapter?.Taverns.FirstOrDefault(t => t.OnEscape) : null;
+            ? chapter?.Taverns.FirstOrDefault(t => t.OnEscape && (Definition.AllowRepeatEscapeTaverns || !state.CompletedTavernIds.Contains(t.Id))) : null;
         if (result == RunFightResult.Escaped && escape == null && Definition.LoseOnEscapeWithoutTavern)
         {
             // Escaping a chapter with no escape tavern ends the attempt without a win, tavern, or fight XP.

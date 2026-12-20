@@ -96,7 +96,7 @@ internal static class TombsRunTests
         for (int seed = 0; seed < 150 && (!tavern.IsSubsetOf(dealt) || bossCards.Count < 2); seed++)
         {
             var run = Run(seed);
-            var bossDeck = definition.Tombs.OrdinaryDeck("ULDA_BOSS_58h", 5, "heroic", admission, new Random(seed));
+            var bossDeck = definition.OrdinaryBossDeck("ULDA_BOSS_58h", 5, "heroic", admission, new Random(seed));
             bossCards.UnionWith(bossDeck.Where(id => id == "DALA_705" || id == "DALA_712"));
             if (tavern.IsSubsetOf(dealt)) continue;
             run.PendingTavernId = "second-visit";
@@ -145,7 +145,7 @@ internal static class TombsRunTests
             LocalRunFight fight = profile.BeginRunFight(engine);
             Check(fight.Encounter.Kind == RunEncounterKind.Boss && fight.Encounter.Round == level, "ordinary boss at corresponding tier");
             var spec = fight.Encounter.ToSpec(engine.Definition);
-            Check(spec.NpcDeck.Count > 0 && spec.NpcStartingHealth == engine.Definition.Tombs.OrdinaryHealth(level, engine.Difficulty), "ordinary boss deck and health");
+            Check(spec.NpcDeck.Count > 0 && spec.NpcStartingHealth == engine.Definition.OrdinaryBossHealthOverride(level, engine.Difficulty), "ordinary boss deck and health");
             if (level == 1) Check(GameFor(spec).Player2.Hero.HeroPower.Card.Id == spec.NpcHeroPower, "battle stages selected boss power");
             var run = profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won);
             while (run.Offer != null)
@@ -425,6 +425,29 @@ internal static class TombsRunTests
         var lordGame = GameFor(lordSpec);
         Check(lordGame.Player2.Hero.BaseHealth == 300 && lordGame.Player2.Hero.Damage == 50 && lordGame.Player2.Hero.Health == 250,
             $"expected 300 max / 50 dmg / 250 hp, got {lordGame.Player2.Hero.BaseHealth}/{lordGame.Player2.Hero.Damage}/{lordGame.Player2.Hero.Health}");
+
+        // Escaped, HeroPowerChoice, PlagueLordDamage, and NextBossBonus must survive CloneExact, Snapshot round-trip, and rewind.
+        var factsGame = GameFor(lordSpec);
+        byte[] factsBaseline = factsGame.SaveSnapshot();
+        TombsRules.SetHeroPower(factsGame.Player1, Cards.FromId("ULDA_Reno_HP2"));
+        TombsRules.AddPlagueLordDamage(factsGame, 12);
+        TombsRules.AddNextBossBonus(factsGame.Player1, Cards.FromId("ULDA_504"));
+        Check(TombsRules.EscapeToTavern(factsGame.Player1), "escape records on run");
+        int expectedEscapeHp = factsGame.Player2.Hero.Health;
+        foreach (var copy in new[] { factsGame.CloneExact(), Game.LoadSnapshot(factsGame.SaveSnapshot()) })
+        {
+            Check(TombsRules.Escaped(copy) && TombsRules.EscapeHealth(copy) == expectedEscapeHp
+                && TombsRules.HeroPowerChoice(copy.Player1)?.Id == "ULDA_Reno_HP2"
+                && TombsRules.PlagueLordDamage(copy) == 12
+                && TombsRules.NextBossBonus(copy).SingleOrDefault()?.Id == "ULDA_504",
+                "Tombs run facts survive clone and snapshot round-trip");
+        }
+        restoreInPlace.Invoke(factsGame, new object[] { factsBaseline });
+        Check(!TombsRules.Escaped(factsGame) && TombsRules.EscapeHealth(factsGame) == -1
+            && TombsRules.HeroPowerChoice(factsGame.Player1) == null
+            && TombsRules.PlagueLordDamage(factsGame) == 0
+            && TombsRules.NextBossBonus(factsGame).Count == 0,
+            "Tombs run facts reset on in-place rewind");
     }
 
     private static Game GameFor(EncounterSpec spec, int seed = 41)

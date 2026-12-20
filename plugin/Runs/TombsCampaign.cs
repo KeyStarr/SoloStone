@@ -162,7 +162,11 @@ internal sealed class TombsCampaign
                     PhasePower(hero, phase, false), PhasePower(hero, phase, true) })))
             .Append(Team).Append("ULDA_BOSS_67d").Distinct().ToArray();
         RunDefinition definition = RunDefinition.Parse(root);
-        definition.Tombs = campaign;
+        definition.UsesCardPortraits = true;
+        definition.UsesDynamicLoadouts = true;
+        definition.SupportsSignatureTreasure = true;
+        definition.AllowRepeatEscapeTaverns = true;
+        definition.PreserveCheckpointBossOnEscape = true;
         definition.LoseOnEscapeWithoutTavern = true;
         definition.RetainBossDamageUntilPersistent = true;
         definition.UseExplicitStartHero = true;
@@ -175,9 +179,18 @@ internal sealed class TombsCampaign
         definition.ResolveStartingDeck = campaign.StartingDeck;
         definition.PrepareEncounter = campaign.Prepare;
         definition.OrdinaryBossHealthOverride = campaign.OrdinaryHealth;
+        definition.OrdinaryBossDeck = campaign.OrdinaryDeck;
         definition.BossPhaseHeroResolver = PhaseHero;
+        definition.BuildDynamicLoadout = BuildLoadout;
+        definition.PopulateClientSaveData = campaign.PopulateSaveData;
+        definition.SettleMatch = Settle;
         foreach (var chapter in definition.Chapters)
-            if (IsFinale(chapter)) chapter.ExcludeFromHeroChapterClears = true;
+            if (IsFinale(chapter))
+            {
+                chapter.ExcludeFromHeroChapterClears = true;
+                chapter.FixedHeroId = Team;
+                chapter.FixedClass = "MAGE";
+            }
         for (int i = 0; i < 4; i++)
         {
             var chapter = definition.Chapters[i];
@@ -374,6 +387,66 @@ internal sealed class TombsCampaign
             };
             if (finale) spec.OpeningChoice = game => TombsFinale.OfferExplorer(game);
         };
+    }
+
+    internal static RunLoadout BuildLoadout(string heroId, RunDifficulty difficulty, int deckId,
+        IReadOnlyList<string> deckCards, string heroPowerId, string signatureTreasureId)
+    {
+        var explorer = Explorers.SingleOrDefault(e => e.Hero == heroId)
+            ?? throw new InvalidOperationException("Choose a Tombs explorer.");
+        if (!(deckCards.Count == 1 && deckCards[0] == explorer.RandomMarker)
+            && (deckId < explorer.FirstDeck || deckId >= explorer.FirstDeck + 3))
+            throw new InvalidOperationException("Choose a starter deck for this explorer.");
+        return new RunLoadout {
+            HeroId = heroId, Difficulty = difficulty,
+            StarterDeckId = deckId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            HeroPowerId = heroPowerId ?? explorer.Powers[0],
+            SignatureTreasureId = signatureTreasureId ?? explorer.Treasures[0],
+        };
+    }
+
+    private void PopulateSaveData(Dictionary<int, long[]> values, RunDifficulty difficulty, bool previewIdle,
+        Func<string, string, long> progress, Func<string, string[]> previewChapterBosses, Func<string, int> dbf)
+    {
+        foreach (var explorer in Explorers)
+        {
+            long Progress(string counter) => progress(explorer.Hero, counter);
+            for (int i = 0; i < explorer.Counters.Length; i++)
+                values[explorer.PowerSubkey + i] = new[] { Progress(explorer.Counters[i]) };
+            var winKeys = RunSaveData.ClassWinSubkeys[explorer.Class];
+            values[winKeys[0]] = new[] { Progress(BossWins) };
+            values[winKeys[1]] = new[] { Progress(Clears) };
+            values[explorer.DamageSubkey] = new[] { Progress(LordDamage) };
+            values[explorer.LordSubkey] = new[] { Progress(DifferentLords) };
+        }
+        if (previewIdle)
+        {
+            values[RunSaveData.NextBossFight] = previewChapterBosses(null)
+                .Select(id => id == null ? 0L : dbf(id)).ToArray();
+            values[RunSaveData.NextBossHealth] = new long[] { OrdinaryHealth(1, difficulty) };
+        }
+    }
+
+    private static void Settle(SabberStoneCore.Model.Game game, int startingCheckpointHealth,
+        ref RunFightResult result, ref int? bossHealth, List<RunDeckEdit> edits,
+        out IReadOnlyDictionary<string, long> counters)
+    {
+        if (TombsRules.Escaped(game))
+        {
+            result = RunFightResult.Escaped;
+            bossHealth = TombsRules.EscapeHealth(game);
+        }
+        var power = TombsRules.HeroPowerChoice(game.Player1);
+        if (power != null) edits.Add(new RunDeckEdit { Kind = RunDeckEditKind.HeroPower, CardId = power.Id });
+        int damage = TombsRules.PlagueLordDamage(game);
+        if (damage > 0) edits.Add(new RunDeckEdit { Kind = RunDeckEditKind.BossDamage, Amount = damage });
+        foreach (var bonus in TombsRules.NextBossBonus(game))
+            if (bonus.Id == "ULDA_504")
+            {
+                edits.Add(new RunDeckEdit { Kind = RunDeckEditKind.NextBossMana, Amount = 4 });
+                edits.Add(new RunDeckEdit { Kind = RunDeckEditKind.NextBossDraws, Amount = 2 });
+            }
+        counters = Counters(game, startingCheckpointHealth, result);
     }
 
     internal static IReadOnlyDictionary<string, long> Counters(SabberStoneCore.Model.Game game, int startingLordHealth, RunFightResult result)

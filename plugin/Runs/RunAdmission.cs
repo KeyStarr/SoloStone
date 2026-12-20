@@ -117,12 +117,8 @@ public sealed class RunAdmission
         if (extraMissing.Count > 0)
             blocked.Add(new RunBlocked { Kind = "extra", Id = "extra", Missing = extraMissing });
 
-        // Heist and Tombs can use data-only hero portraits. Their powers are admitted separately.
-#if ENGINE_SOURCE
-        bool cardPortraits = definition.Tombs != null;
-#else
-        const bool cardPortraits = false;
-#endif
+        // Campaigns can use data-only hero portraits. Their powers are admitted separately.
+        bool cardPortraits = definition.UsesCardPortraits;
         bool classPortraits = definition.UsesClientLoadouts || cardPortraits;
         bool BossPortrait(RunBoss boss) => boss.HeistDeck || (cardPortraits && !boss.TavernHost);
         var classStarts = definition.Classes.Select(c => Entry(c.Class,

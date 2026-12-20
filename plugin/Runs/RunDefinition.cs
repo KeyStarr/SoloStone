@@ -16,7 +16,7 @@ public sealed class RunChapter
     public int Scenario { get; }
 
     public int HeroicScenario, Wing, WingOffset;
-    public string Name, Twist;
+    public string Name, Twist, FixedHeroId, FixedClass;
     internal IReadOnlyList<string[]> BossesByRound;
     public bool FixedTwist, HeroicRequiresNormalClear, PersistBossHealth, ExcludeFromHeroChapterClears;
     public string PersistentBossId;
@@ -220,9 +220,11 @@ public sealed class RunDefinition
     public bool Enabled { get; private set; } = true;
     public IReadOnlyList<RunChapter> Chapters { get; private set; } = Array.Empty<RunChapter>();
     internal bool UsesClientLoadouts => Id == "dalaran-heist";
-#if ENGINE_SOURCE
-    internal TombsCampaign Tombs;
-#endif
+    public bool UsesCardPortraits { get; internal set; }
+    public bool UsesDynamicLoadouts { get; internal set; }
+    public bool SupportsSignatureTreasure { get; internal set; }
+    public bool AllowRepeatEscapeTaverns { get; internal set; }
+    public bool PreserveCheckpointBossOnEscape { get; internal set; }
     public bool RequiresFullAdmission { get; private set; }
     public bool LoseOnEscapeWithoutTavern { get; internal set; }
     public bool RetainBossDamageUntilPersistent { get; internal set; }
@@ -236,7 +238,16 @@ public sealed class RunDefinition
     internal Func<RunChapter, RunClassStart, string, RunLoadout, Func<string, string, long>, IReadOnlyList<string>, RunAdmission, long, RunDifficulty, IReadOnlyList<string>> ResolveStartingDeck;
     internal Action<RunEncounter, RunState, RunAdmission, Func<string, string, long>> PrepareEncounter;
     internal Func<int, RunDifficulty, int> OrdinaryBossHealthOverride;
+    internal Func<string, int, string, RunAdmission, Random, string[]> OrdinaryBossDeck;
     internal Func<string, int, string> BossPhaseHeroResolver;
+    internal Func<string, RunDifficulty, int, IReadOnlyList<string>, string, string, RunLoadout> BuildDynamicLoadout;
+    internal Action<Dictionary<int, long[]>, RunDifficulty, bool, Func<string, string, long>, Func<string, string[]>, Func<string, int>> PopulateClientSaveData;
+#if ENGINE_SOURCE
+    internal delegate void RunMatchSettlement(SabberStoneCore.Model.Game game, int startingCheckpointHealth,
+        ref RunFightResult result, ref int? bossHealth, List<RunDeckEdit> edits,
+        out IReadOnlyDictionary<string, long> counters);
+    internal RunMatchSettlement SettleMatch;
+#endif
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
     public static readonly IReadOnlyList<string> KnownClasses = new[] {
