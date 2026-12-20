@@ -1970,13 +1970,13 @@ namespace SabberStoneCore.CardSets
 				// own spells instead of failing a hardcoded OG_134 check (#660).
 				PowerTask = new CustomTask((g, c, source, target, stack) =>
 				{
-					string casterCardId = source.Card.Id;
+					Card casterCard = source.Card;
 					int numSpells = c[GameTag.NUM_SPELLS_PLAYED_THIS_GAME];
 					var castRandomSpell = new CastRandomSpellTask();
 					for (int i = 0; i < numSpells; i++)
 					{
 					if (g.State == State.COMPLETE || source.Controller != c
-						|| source.Zone != c.BoardZone || source.Card.Id != casterCardId
+						|| source.Zone != c.BoardZone || !source.Card.IsSameCardAs(casterCard)
 						|| source is Minion caster && (caster.IsSilenced || caster.IsDead))
 						break;
 						castRandomSpell.Process(g, c, source, target, stack);
