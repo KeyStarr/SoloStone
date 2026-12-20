@@ -178,8 +178,7 @@ namespace SabberStoneCore.Model
 						case GameTag.SECRET:
 							IsSecret = true;
 							break;
-						// 1192 is the Sidequest tag; Sidequests use the Quest zone/runtime while staying excluded from opening mulligan.
-						case (GameTag)1192 when tag.TagValue != 0:
+						case GameTag.SIDEQUEST when tag.TagValue != 0:
 						case GameTag.QUEST:
 							IsQuest = true;
 							break;
@@ -314,6 +313,10 @@ namespace SabberStoneCore.Model
 					case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_DRAGON_IN_HAND:
 						needsTarget = true;
 						TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
+						break;
+					case PlayReq.REQ_MANA_CRYSTAL:
+						needsTarget = true;
+						TargetingAvailabilityPredicate += TargetingPredicates.MinimumManaCrystals(requirement.Value);
 						break;
 					case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 						needsTarget = true;
@@ -546,6 +549,10 @@ namespace SabberStoneCore.Model
 				case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_DRAGON_IN_HAND:
 					needsTarget = true;
 					TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
+					break;
+				case PlayReq.REQ_MANA_CRYSTAL:
+					needsTarget = true;
+					TargetingAvailabilityPredicate += TargetingPredicates.MinimumManaCrystals(requirement.Value);
 					break;
 				case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 					needsTarget = true;
@@ -1194,6 +1201,17 @@ namespace SabberStoneCore.Model
 			clone.RefTags = new Dictionary<GameTag, int>(RefTags);
 			return clone;
 		}
+
+        internal Card WithBaseStats(int attack, int health, GameTag? extraTag = null, int extraValue = 0)
+        {
+            var result = Clone();
+            result.ATK = attack;
+            result.Health = health;
+            result.Tags[GameTag.ATK] = attack;
+            result.Tags[GameTag.HEALTH] = health;
+            if (extraTag.HasValue) result.Tags[extraTag.Value] = extraValue;
+            return result;
+        }
 
         internal Card WithVisibleBase(Card visible, Dictionary<GameTag, int> tags)
         {

@@ -339,10 +339,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_404", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(7)),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(8)),
-					ComplexTask.DrawFromDeck(1, SelfCondition.IsCost(9)))
+				PowerTask = ComplexTask.DrawOneFromEachCategory(Enumerable.Range(7, 4)
+					.Select(cost => new SelfCondition(card => card is Minion && card.Cost == cost)).ToArray())
 			}));
 
 			// ------------------------------------------ SPELL - DRUID
@@ -921,6 +919,7 @@ namespace SabberStoneCore.CardSets.Standard
 				},
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					SingleTask = RemoveEnchantmentTask.Task
 				}
 
@@ -1094,7 +1093,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_909", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.DrawFromDeck(2, SelfCondition.IsTagValue(GameTag.ATK, 1))
+				PowerTask = ComplexTask.DrawFromDeck(2, SelfCondition.IsMinion, SelfCondition.IsTagValue(GameTag.ATK, 1))
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
@@ -1203,7 +1202,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("BOT_216", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsManaCrystalFull),
+					new ConditionTask(EntityType.SOURCE, SelfCondition.HasOmegaMana),
 					new FlagTask(true, new HealTask(10, EntityType.HERO)))
 			}));
 
@@ -1801,7 +1800,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_291", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsTagValue(GameTag.COST, 5, RelaSign.GEQ))
+				PowerTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsSpell, SelfCondition.IsCost(5, RelaSign.GEQ))
 			}));
 
 			// ---------------------------------------- MINION - SHAMAN
@@ -1873,10 +1872,9 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_543", new CardDef(new Power
 			{
-				// TODO [BOT_543] Omega Mind && Test: Omega Mind_BOT_543
 				InfoCardId = "BOT_543e",
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsManaCrystalFull),
+					new ConditionTask(EntityType.SOURCE, SelfCondition.HasOmegaMana),
 					new FlagTask(true,
 						new AddEnchantmentTask("BOT_543e", EntityType.CONTROLLER)))
 			}));
@@ -1961,7 +1959,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_246", new CardDef(new Power
 			{
-				PowerTask = new DamageTask(1, EntityType.ALLMINIONS)
+				PowerTask = new DamageTask(1, EntityType.ALLMINIONS, spellDmg: true)
 			}));
 
 			// ----------------------------------------- SPELL - SHAMAN
@@ -2002,6 +2000,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					SingleTask = ComplexTask.Create(
 						new IncludeTask(EntityType.TARGET),
 						new PlayTask(PlayType.SPELL, EntityType.EVENT_TARGET),
@@ -2126,7 +2125,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("BOT_536", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsManaCrystalFull),
+					new ConditionTask(EntityType.SOURCE, SelfCondition.HasOmegaMana),
 					new FlagTask(true, new EnqueueTask(2,
 						new SummonCopyTask(EntityType.SOURCE, side: SummonSide.RIGHT))))
 			}));
@@ -2316,10 +2315,11 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_104", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
+				PowerTask = ComplexTask.Repeat(ComplexTask.Create(
 					new IncludeTask(EntityType.ALLMINIONS),
 					new FilterStackTask(SelfCondition.IsNotRace(Race.MECHANICAL)),
-					ComplexTask.Repeat(ComplexTask.DamageRandomTargets(1, EntityType.STACK, 1), 5))
+					new RandomTask(1, EntityType.STACK),
+					new DamageTask(1, EntityType.STACK)), 5)
 			}));
 
 			// --------------------------------------- MINION - WARRIOR
@@ -2437,7 +2437,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_299", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Conditional(SelfCondition.IsManaCrystalFull,
+				PowerTask = ComplexTask.Conditional(SelfCondition.HasOmegaMana,
 					new DiscoverTask(DiscoverType.MECHANICAL, c => true),
 					new DiscoverTask(DiscoverType.MECHANICAL))
 			}));
@@ -2752,7 +2752,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("BOT_296", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, SelfCondition.IsManaCrystalFull),
+					new ConditionTask(EntityType.SOURCE, SelfCondition.HasOmegaMana),
 					new FlagTask(true, new AddEnchantmentTask("BOT_296e", EntityType.SOURCE)))
 			}));
 
@@ -3468,7 +3468,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_296e", new CardDef(new Power
 			{
-				Enchant = Enchants.Enchants.GetAutoEnchantFromText("BOT_296e")
+				Enchant = new Enchant(Effects.Attack_N(10))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
@@ -3547,9 +3547,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_543e", new CardDef(new Power
 			{
-				// TODO [BOT_543e] Mind Meld && Test: Mind Meld_BOT_543e
-				//PowerTask = null,
-				//Trigger = null,
+				// Spell.HasLifeSteal reads this controller enchantment until it expires.
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
