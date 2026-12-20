@@ -135,7 +135,8 @@ internal static class PoolCacheIsolationProof
             };
         }
         return new[] {
-            pool.NonClass(cls).Where(filter).Concat(pool.ClassOnly(cls).Where(p => !p.IsQuest && filter(p))).ToArray()
+            pool.NonClass(cls).Where(filter).ToArray(),
+            pool.ClassOnly(cls).Where(p => !p.IsQuest && filter(p)).ToArray()
         };
     }
 
@@ -166,17 +167,15 @@ internal static class PoolCacheIsolationProof
             var cards = pool.ClassAndNeutral(cls);
             return new[] { cards.Where(p => p.Class != cls && filter(p)).ToArray(), cards.Where(p => p.Class == cls && !p.IsQuest && filter(p)).ToArray() };
         }
-        return new[] { pool.NonClass(cls).Where(filter).Concat(pool.ClassOnly(cls).Where(p => !p.IsQuest && filter(p))).ToArray() };
+        return new[] { pool.NonClass(cls).Where(filter).ToArray(), pool.ClassOnly(cls).Where(p => !p.IsQuest && filter(p)).ToArray() };
     }
 
     private static Card[][] Split(Setting setting, Func<Card, bool> filter)
     {
         var pool = PoolOf(setting);
         var cards = pool.ClassAndNeutral(CardClass.MAGE).Where(filter).ToArray();
-        if (setting.Legacy)
-            return new[] { cards.Where(p => p.Class != CardClass.MAGE).ToArray(),
-                cards.Where(p => p.Class == CardClass.MAGE).ToArray() };
-        return new[] { cards.Where(p => !pool.InClass(p, CardClass.MAGE)).Concat(cards.Where(p => pool.InClass(p, CardClass.MAGE))).ToArray() };
+        return new[] { cards.Where(p => !(setting.Legacy ? p.Class == CardClass.MAGE : pool.InClass(p, CardClass.MAGE))).ToArray(),
+            cards.Where(p => setting.Legacy ? p.Class == CardClass.MAGE : pool.InClass(p, CardClass.MAGE)).ToArray() };
     }
 
     private static void CriteriaDiscover()

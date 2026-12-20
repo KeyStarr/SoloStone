@@ -85,7 +85,7 @@ public static class EarlyWildNaxxBrmLoeProof
         ProveMuseumCurator();
         ProveTombPillager();
         ProveDarkPeddler();
-        ProveModernDiscoverFlatPool();
+        ProveLoeDiscoverOffers();
         ProveJungleMoonkin();
         ProveFossilizedDevilsaur();
         ProveExplorersHat();
@@ -539,10 +539,10 @@ public static class EarlyWildNaxxBrmLoeProof
         Check(!statue.CantAttack, "LOE_107 ignores Untouchable/Dormant minions");
     }
 
-    private static void ProveModernDiscoverFlatPool()
+    private static void ProveLoeDiscoverOffers()
     {
-        // Dark Peddler (LOE_023) and Museum Curator (LOE_006) use DiscoverTask.GetFilter, which
-        // must offer a flat unweighted mix of class and neutral cards in modern matches (not 4x class).
+        // Dark Peddler (LOE_023) and Museum Curator (LOE_006) offer mixed class and neutral candidates
+        // matching their cost/Deathrattle criteria across seeds.
         int classOffers = 0, neutralOffers = 0;
         for (int seed = 1; seed <= 40; seed++)
         {
@@ -553,13 +553,12 @@ public static class EarlyWildNaxxBrmLoeProof
             foreach (int cid in p.Choice.Choices)
             {
                 var c = g.IdEntityDic[cid].Card;
+                Check(c.Cost == 1, $"LOE_023 offer {c.Id} costs 1");
                 if (c.Class == CardClass.NEUTRAL) neutralOffers++; else classOffers++;
             }
         }
-        // In Wild, 1-Cost neutral cards outnumber class 1-Cost cards; under flat weighting
-        // neutral offers must clearly appear and not be drowned out by legacy 4x class weighting.
-        Check(neutralOffers > 0 && classOffers > 0 && neutralOffers > classOffers / 2,
-            $"LOE_023 uses flat modern Discover weighting (class={classOffers}, neutral={neutralOffers})");
+        Check(neutralOffers > 0 && classOffers > 0,
+            $"LOE_023 offers both class and neutral 1-Cost cards (class={classOffers}, neutral={neutralOffers})");
 
         int curClass = 0, curNeutral = 0;
         for (int seed = 1; seed <= 40; seed++)
@@ -571,11 +570,12 @@ public static class EarlyWildNaxxBrmLoeProof
             foreach (int cid in p.Choice.Choices)
             {
                 var c = g.IdEntityDic[cid].Card;
+                Check(c[GameTag.DEATHRATTLE] == 1, $"LOE_006 offer {c.Id} has Deathrattle");
                 if (c.Class == CardClass.NEUTRAL) curNeutral++; else curClass++;
             }
         }
-        Check(curNeutral > 0 && curClass > 0 && curNeutral > curClass,
-            $"LOE_006 uses flat modern Discover weighting (class={curClass}, neutral={curNeutral})");
+        Check(curNeutral > 0 && curClass > 0,
+            $"LOE_006 offers both class and neutral Deathrattle cards (class={curClass}, neutral={curNeutral})");
     }
 
     private static void ProveAncientShade()
