@@ -13,7 +13,8 @@ internal static class NativeDuelsVaultUI
 {
     private const string VaultPrefab = "PVPDRVaultDoor.prefab:6d33d31c50810d84eaec3db6956295df";
     private const string LivesPrefab = "PvPDungeonRun_Lives.prefab:ca285cbf234cb574bb87bee65f3a74ce";
-    private const string VaultEntranceRoot = "PVPDR_Vault_Root_free";
+    private const string VaultFreeRoot = "PVPDR_Vault_Root_free";
+    private const string VaultPaidRoot = "PVPDR_Vault_Root_paid";
     private const string VaultEntranceEvent = "fade_in";
     private static readonly Type FsmType = GameTypes.ByName("PlayMakerFSM");
     private static readonly Type AnimatorType = GameTypes.ByName("UnityEngine.Animator");
@@ -28,6 +29,7 @@ internal static class NativeDuelsVaultUI
     private static long activeSeed;
     private static int activeWins;
     private static int activeLosses;
+    private static bool activeHeroic;
     private static WidgetInstance vaultWidget;
     private static WidgetInstance livesWidget;
     private static GameObject livesLabelObject;
@@ -77,7 +79,7 @@ internal static class NativeDuelsVaultUI
         }
 
         var mat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(display) as AdventureDungeonCrawlPlayMat;
-        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins || run.Losses != activeLosses))
+        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins || run.Losses != activeLosses || run.Heroic != activeHeroic))
             Clear();
 
         if (!shown)
@@ -100,6 +102,7 @@ internal static class NativeDuelsVaultUI
         activeSeed = run.Seed;
         activeWins = run.BossesDefeated;
         activeLosses = run.Losses;
+        activeHeroic = run.Heroic;
         shown = true;
         laidOut = false;
 
@@ -114,14 +117,16 @@ internal static class NativeDuelsVaultUI
             lobbyModel = new PVPDRLobbyDataModel {
                 HasSession = true,
                 IsSessionActive = true,
-                IsFreeUnlocked = true,
+                IsPaidEntry = run.Heroic,
+                IsPaidUnlocked = run.Heroic,
+                IsFreeUnlocked = !run.Heroic,
                 Wins = run.BossesDefeated,
                 Losses = run.Losses,
             };
 
-            vaultWidget = Spawn(VaultPrefab, pane, lobbyModel, "ANIMATE_FREE");
+            vaultWidget = Spawn(VaultPrefab, pane, lobbyModel, run.Heroic ? "ANIMATE_PAID" : "ANIMATE_FREE");
             livesWidget = Spawn(LivesPrefab, pane, lobbyModel, null);
-            log?.LogInfo("DUELS vault UI mounted: wins=" + run.BossesDefeated + " losses=" + run.Losses);
+            log?.LogInfo("DUELS vault UI mounted: heroic=" + run.Heroic + " wins=" + run.BossesDefeated + " losses=" + run.Losses);
         }
         catch (Exception error)
         {
@@ -153,8 +158,9 @@ internal static class NativeDuelsVaultUI
         object transitionComplete = AccessTools.Field(typeof(AdventureDungeonCrawlPlayMat), "m_subsceneTransitionComplete")?.GetValue(activeMat);
         if (transitionComplete is bool done && !done) { LogWait("subsceneTransition"); return; }
 
+        string rootName = activeHeroic ? VaultPaidRoot : VaultFreeRoot;
         Component entrance = FsmType == null ? null
-            : vaultWidget.GetComponentsInChildren(FsmType, false).FirstOrDefault(fsm => fsm != null && fsm.name == VaultEntranceRoot);
+            : vaultWidget.GetComponentsInChildren(FsmType, false).FirstOrDefault(fsm => fsm != null && fsm.name == rootName);
         Component animator = entrance == null || AnimatorType == null ? null : entrance.GetComponent(AnimatorType);
         if (animator != null)
         {

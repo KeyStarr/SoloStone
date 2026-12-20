@@ -102,7 +102,7 @@ public sealed class RunEngine
     }
 
     public RunState StartDuels(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> startingDeck,
-        long seed, Func<string, int> cardSetOf = null)
+        long seed, Func<string, int> cardSetOf = null, bool heroic = false)
     {
         if (!Admission.IsReady && !AllowIncomplete)
             throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
@@ -121,7 +121,7 @@ public sealed class RunEngine
         return new RunState {
             Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Hero = start.Hero,
             HeroPower = heroPower, SignatureTreasure = signatureTreasure, Seed = seed,
-            Status = RunStatus.Active, Deck = deck,
+            Status = RunStatus.Active, Deck = deck, Heroic = heroic,
         };
     }
 

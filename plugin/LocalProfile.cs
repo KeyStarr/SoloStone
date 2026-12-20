@@ -594,6 +594,8 @@ public sealed class LocalRunRecord
     public bool RunEndSeen;
     public bool DebugRun;
     public bool ShouldSerializeDebugRun() => DebugRun;
+    public bool Heroic;
+    public bool ShouldSerializeHeroic() => Heroic;
 }
 
 public sealed class LocalRunOffer
@@ -3247,7 +3249,7 @@ public sealed partial class LocalProfile : IDisposable
         Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind,
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },
-        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun
+        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun, Heroic = run.Heroic
     };
     private static LocalWelcome Copy(LocalWelcome welcome) => welcome == null ? null : new LocalWelcome {
         Version = welcome.Version, PackType = welcome.PackType, Packs = welcome.Packs, Gold = welcome.Gold, Dust = welcome.Dust,

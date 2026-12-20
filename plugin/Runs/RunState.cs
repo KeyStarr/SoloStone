@@ -49,6 +49,7 @@ public sealed class RunState
     public RunOffer Offer;
     public bool RunEndSeen;
     public bool DebugRun;
+    public bool Heroic;
 
     public int CompletedMatches => BossesDefeated + Losses;
     public int Round => BossesDefeated + 1;
@@ -62,6 +63,6 @@ public sealed class RunState
         ChosenBuckets = ChosenBuckets.ToList(),
         BossesDefeated = BossesDefeated, Losses = Losses, NextBoss = NextBoss, LostTo = LostTo,
         PendingRewards = PendingRewards.ToList(),
-        Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun,
+        Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun, Heroic = Heroic,
     };
 }

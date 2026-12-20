@@ -33,6 +33,10 @@ internal static class NativeDuelsMode
     private static string draftHero;
     private static string draftHeroPower;
     private static string draftSignature;
+    private static bool draftHeroic;
+    private static bool entryPromptPending;
+    private static bool entryPromptOpen;
+    private static bool rewardPopupOpen;
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
     private static string activeFightId;
@@ -74,7 +78,7 @@ internal static class NativeDuelsMode
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
             () => "Duels",
             () => "Build a 15-card deck, pick a Hero Power and Signature Treasure, and battle to 12 wins.",
-            () => Enabled, Open));
+            () => Enabled, () => Open(promptEntry: true)));
 
         TryPatch(harmony, typeof(AdventureConfig), "OnAdventureSceneAwake", postfix: nameof(AdventureSceneAwake));
         TryPatch(harmony, typeof(AdventureConfig), "GetMission", postfix: nameof(GetDuelsMission));
@@ -111,11 +115,17 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
     }
 
-    internal static void Open()
+    internal static void Open(bool promptEntry = true)
     {
         if (!Enabled) return;
         FlushFailedStart();
         openingDuels = true;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        if (promptEntry && (run == null || run.Status != RunStatus.Active))
+        {
+            draftHeroic = false;
+            entryPromptPending = true;
+        }
         AdventureConfig config = AdventureConfig.Get();
         if (config != null)
             config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
@@ -131,6 +141,7 @@ internal static class NativeDuelsMode
             RunState run = LocalLadder.Profile.RunOf(definition);
             NativeDuelsVaultUI.Update(run);
             SyncInMatchBanner(run);
+            PollDuelsPopups(LocalLadder.Profile, run);
         }
 #if !SOLOSTONE_RELEASE
         PollTestTrigger();
@@ -240,6 +251,8 @@ internal static class NativeDuelsMode
             {
                 RunState updated = profile.ResolveRunFight(engine, activeFightId, result, out _,
                     conceded: match.HumanConceded);
+                if (updated != null && updated.Status != RunStatus.Active)
+                    NativeCrafting.RefreshProfileDust(profile);
                 log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
                     + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
             }
@@ -270,15 +283,17 @@ internal static class NativeDuelsMode
     }
 
     // Starts a Duels run programmatically (used by NativeDuelsDeck confirmation and test-control helpers).
-    internal static RunState StartRunWithDeck(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> deck, long? seed = null)
+    internal static RunState StartRunWithDeck(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> deck, long? seed = null, bool? heroic = null)
     {
         EnsureLoaded();
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
+        bool isHeroic = heroic ?? draftHeroic;
         long runSeed = seed ?? (DateTime.UtcNow.Ticks ^ Environment.TickCount);
-        RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf);
+        RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf, isHeroic);
+        entryPromptPending = false;
         if (GameSaveDataManager.Get() != null)
             Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
-        log?.LogInfo("DUELS run started class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
+        log?.LogInfo("DUELS run started heroic=" + state.Heroic + " class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
         return state;
     }
 
@@ -335,6 +350,7 @@ internal static class NativeDuelsMode
             view["signatureTreasure"] = run.SignatureTreasure;
             view["wins"] = run.BossesDefeated;
             view["losses"] = run.Losses;
+            view["heroic"] = run.Heroic;
             view["health"] = engine.FightStartHealth(run);
             view["deckCount"] = run.Deck.Count;
             view["passives"] = run.Passives.ToList();
@@ -521,10 +537,10 @@ internal static class NativeDuelsMode
 
         NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
             cards => {
-                StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards);
-                Open();
+                StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
+                Open(promptEntry: false);
             },
-            () => Open());
+            () => Open(promptEntry: false));
         return false;
     }
 
@@ -571,9 +587,10 @@ internal static class NativeDuelsMode
             if (run != null && run.Status == RunStatus.Active)
             {
                 profile.RetireRun(engine);
+                NativeCrafting.RefreshProfileDust(profile);
                 log?.LogInfo("DUELS run retired");
             }
-            NativeModesMenu.Open();
+            Open(promptEntry: true);
         }
         return false;
     }
@@ -635,6 +652,91 @@ internal static class NativeDuelsMode
 
     private static string bannerSyncedFight;
 
+    private static void PollDuelsPopups(LocalProfile profile, RunState run)
+    {
+        if (!IsDuelsAdventureActive || GameUtils.IsAnyTransitionActive()) return;
+        var dm = DialogManager.Get();
+        if (dm == null || dm.ShowingDialog()) return;
+
+        if (!rewardPopupOpen)
+        {
+            var receipts = profile.UnshownRunRewards(definition);
+            if (receipts.Count > 0)
+            {
+                rewardPopupOpen = true;
+                var ids = receipts.Select(r => r.Id).ToList();
+                int gold = receipts.Sum(r => r.Gold);
+                int dust = receipts.Sum(r => r.Dust);
+                int packs = receipts.Sum(r => r.PackTypes.Count);
+                int wins = receipts.Max(r => r.BossesDefeated);
+                bool heroic = run != null && run.Heroic;
+                var parts = new List<string>();
+                if (packs > 0) parts.Add(packs + (packs == 1 ? " Card Pack" : " Card Packs"));
+                if (gold > 0) parts.Add(gold + " Gold");
+                if (dust > 0) parts.Add(dust + " Arcane Dust");
+                string body = (heroic ? "Heroic Duel" : "Casual Duel") + " complete (" + wins + (wins == 1 ? " win" : " wins") + ")!\n\nRewards earned:\n"
+                    + string.Join("  •  ", parts);
+                NativeCrafting.RefreshProfileDust(profile);
+                dm.ShowPopup(new AlertPopup.PopupInfo {
+                    m_headerText = heroic ? "Heroic Duel Rewards" : "Casual Duel Rewards",
+                    m_text = body,
+                    m_responseDisplay = AlertPopup.ResponseDisplay.OK,
+                    m_confirmText = "Claim",
+                    m_responseCallback = (_, __) => {
+                        rewardPopupOpen = false;
+                        try { profile.MarkRunRewardsShown(definition, ids); }
+                        catch (Exception error) { log?.LogWarning("DUELS mark rewards shown failed: " + error.Message); }
+                    },
+                });
+                return;
+            }
+        }
+
+        if (entryPromptPending && !entryPromptOpen && (run == null || run.Status != RunStatus.Active))
+        {
+            entryPromptPending = false;
+            entryPromptOpen = true;
+            int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
+            long gold = profile.Gold;
+            bool canAfford = profile.InfiniteGold || gold >= fee;
+            string goldLine = profile.InfiniteGold ? "Gold: Unlimited" : "Your Gold: " + gold;
+            dm.ShowPopup(new AlertPopup.PopupInfo {
+                m_headerText = "Choose Duels Mode",
+                m_text = "Casual Duel (Free)\nReduced rewards (Dungeon Run table)\n\n"
+                    + "Heroic Duel (" + fee + " Gold)\nUnderground Arena rewards (2–6 Packs, up to 2200 Gold & 672 Dust)\n\n"
+                    + goldLine,
+                m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
+                m_cancelText = "Casual (Free)",
+                m_confirmText = "Heroic (" + fee + "g)",
+                m_responseCallback = (response, _) => {
+                    entryPromptOpen = false;
+                    if (response == AlertPopup.Response.CONFIRM)
+                    {
+                        if (canAfford)
+                        {
+                            draftHeroic = true;
+                            log?.LogInfo("DUELS entry mode selected: Heroic (" + fee + "g)");
+                        }
+                        else
+                        {
+                            draftHeroic = false;
+                            dm.ShowPopup(new AlertPopup.PopupInfo {
+                                m_headerText = "Not Enough Gold",
+                                m_text = "Heroic Duel requires " + fee + " Gold (you have " + gold + " Gold).\nContinuing in Casual Duel (Free).",
+                                m_responseDisplay = AlertPopup.ResponseDisplay.OK,
+                            });
+                        }
+                    }
+                    else
+                    {
+                        draftHeroic = false;
+                        log?.LogInfo("DUELS entry mode selected: Casual (Free)");
+                    }
+                },
+            });
+        }
+    }
+
     private static PVPDRLobbyDataModel ActiveLobbyDataModel()
     {
         RunState run = Enabled ? LocalLadder.Profile?.RunOf(definition) : null;
@@ -642,7 +744,9 @@ internal static class NativeDuelsMode
         return new PVPDRLobbyDataModel {
             HasSession = true,
             IsSessionActive = true,
-            IsFreeUnlocked = true,
+            IsPaidEntry = run.Heroic,
+            IsPaidUnlocked = run.Heroic,
+            IsFreeUnlocked = !run.Heroic,
             Wins = run.BossesDefeated,
             Losses = run.Losses,
         };

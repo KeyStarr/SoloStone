@@ -129,14 +129,21 @@ public sealed partial class LocalProfile
     });
 
     internal RunState StartDuelsRun(RunEngine engine, string cls, string heroPower, string signatureTreasure,
-        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null) => CommitChange(next =>
+        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false) => CommitChange(next =>
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition.Id, true);
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
-        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf);
+        if (heroic)
+        {
+            int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
+            if (!InfiniteGold && next.GoldBalance < fee)
+                throw new InvalidOperationException("Heroic Duels requires " + fee + " gold.");
+            if (!InfiniteGold) next.GoldBalance -= fee;
+        }
+        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic);
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
         return state;
@@ -383,16 +390,30 @@ public sealed partial class LocalProfile
     // rewrite it; a boss-less run pays nothing and stores nothing (start-and-retire cannot farm the mode).
     private static void PayRunReward(LocalProfileData next, LocalRunSlot slot, RunState state, RunDefinition definition)
     {
-        if (state.BossesDefeated <= 0) return;
-        RunRewardTable table = RunRewardTable.Rewards();
-        table.Pay(Math.Min(state.BossesDefeated, 8), out int gold, out int dust, out int packs);
-        GrindTier tier = GrindTiers.Find(next.GrindTier);
         string id = Guid.NewGuid().ToString("D");
-        var receipt = new LocalRunRewardReceipt {
-            Id = id, Definition = definition.Id, Class = state.Class, Status = state.Status.ToString(),
-            BossesDefeated = state.BossesDefeated, TableVersion = table.Version, GrindTier = tier.Id,
-            Gold = tier.Gold(gold), Dust = tier.Dust(dust),
-            PackTypes = Enumerable.Repeat(RewardPackSet(next, new LocalMatchRecord { Id = id, Seed = unchecked((int)state.Seed) }), packs).ToList() };
+        LocalRunRewardReceipt receipt;
+        if (state.Heroic)
+        {
+            DraftRules underground = DraftRules.For(ArenaMode.Underground);
+            string packType = RewardPackSet(next, new LocalMatchRecord { Id = id, Seed = unchecked((int)state.Seed) });
+            ArenaReward arena = underground.Reward(id, Math.Max(0, Math.Min(state.BossesDefeated, underground.MaxWins)), next.GrindTier, packType);
+            receipt = new LocalRunRewardReceipt {
+                Id = id, Definition = definition.Id, Class = state.Class, Status = state.Status.ToString(),
+                BossesDefeated = state.BossesDefeated, TableVersion = underground.Version, GrindTier = next.GrindTier,
+                Gold = arena.Gold, Dust = arena.Dust, PackTypes = arena.PackTypes.ToList() };
+        }
+        else
+        {
+            if (state.BossesDefeated <= 0) return;
+            RunRewardTable table = RunRewardTable.Rewards();
+            table.Pay(Math.Min(state.BossesDefeated, 8), out int gold, out int dust, out int packs);
+            GrindTier tier = GrindTiers.Find(next.GrindTier);
+            receipt = new LocalRunRewardReceipt {
+                Id = id, Definition = definition.Id, Class = state.Class, Status = state.Status.ToString(),
+                BossesDefeated = state.BossesDefeated, TableVersion = table.Version, GrindTier = tier.Id,
+                Gold = tier.Gold(gold), Dust = tier.Dust(dust),
+                PackTypes = Enumerable.Repeat(RewardPackSet(next, new LocalMatchRecord { Id = id, Seed = unchecked((int)state.Seed) }), packs).ToList() };
+        }
         next.GoldBalance = checked(next.GoldBalance + receipt.Gold);
         next.DustBalance = checked(next.DustBalance + receipt.Dust);
         foreach (string pack in receipt.PackTypes) AddPacks(next, pack, 1);
@@ -489,7 +510,7 @@ public sealed partial class LocalProfile
         Offer = run.Offer == null ? null : new RunOffer {
             Kind = (RunRewardKind)Enum.Parse(typeof(RunRewardKind), run.Offer.Kind),
             Options = run.Offer.Options.Select(o => new RunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
-        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun,
+        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun, Heroic = run.Heroic,
     };
 
     private static LocalRunRecord ToRecord(RunState state) => new LocalRunRecord {
@@ -502,6 +523,6 @@ public sealed partial class LocalProfile
         PendingRewards = state.PendingRewards.Select(kind => kind.ToString()).ToList(),
         Offer = state.Offer == null ? null : new LocalRunOffer { Kind = state.Offer.Kind.ToString(),
             Options = state.Offer.Options.Select(o => new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
-        RunEndSeen = state.RunEndSeen, DebugRun = state.DebugRun,
+        RunEndSeen = state.RunEndSeen, DebugRun = state.DebugRun, Heroic = state.Heroic,
     };
 }
