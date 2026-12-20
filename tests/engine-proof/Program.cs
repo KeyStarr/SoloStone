@@ -37,6 +37,7 @@ if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--duels-primitives")) { DuelsEnginePrimitivesProof.Run(); return; }
+if (args.Contains("--duels-heroes")) { DuelsHeroesProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--track3"))
 {
@@ -684,6 +685,7 @@ WildSetsProof.Run();
 WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DuelsEnginePrimitivesProof.Run();
+DuelsHeroesProof.Run();
 DragonsProof.Run();
 QuestLifecycleProof.Run();
 QuestOpeningProof.Run();
