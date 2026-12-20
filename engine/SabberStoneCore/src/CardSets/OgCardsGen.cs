@@ -1965,15 +1965,23 @@ namespace SabberStoneCore.CardSets
 
 			cards.Add("OG_134", new CardDef(new Power
 			{
-				// TODO [OG_134] Yogg-Saron, Hope's End && Test: Yogg-Saron, Hope's End_OG_134
-				PowerTask = ComplexTask.Create(
-					new GetGameTagControllerTask(GameTag.NUM_SPELLS_PLAYED_THIS_GAME),
-					new EnqueueNumberTask(ComplexTask.Create(
-						new ConditionTask(EntityType.SOURCE,
-							SelfCondition.IsInZone(Zone.PLAY),
-							SelfCondition.IsNotSilenced,
-							SelfCondition.IsCardId("OG_134")),  // TODO: find a better way
-						new FlagTask(true, new CastRandomSpellTask()))))
+				// The caster's card identity is captured once, so the loop stops on transform, silence,
+				// death or bounce while Shudderwock (GIL_820) replaying this Battlecry still casts its
+				// own spells instead of failing a hardcoded OG_134 check (#660).
+				PowerTask = new CustomTask((g, c, source, target, stack) =>
+				{
+					string casterCardId = source.Card.Id;
+					int numSpells = c[GameTag.NUM_SPELLS_PLAYED_THIS_GAME];
+					var castRandomSpell = new CastRandomSpellTask();
+					for (int i = 0; i < numSpells; i++)
+					{
+					if (g.State == State.COMPLETE || source.Controller != c
+						|| source.Zone != c.BoardZone || source.Card.Id != casterCardId
+						|| source is Minion caster && (caster.IsSilenced || caster.IsDead))
+						break;
+						castRandomSpell.Process(g, c, source, target, stack);
+					}
+				})
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

@@ -23,6 +23,7 @@ internal static class KrakenOgProof
         Case("OG_123", ShifterZerus);
         CopiedZerus();
         Case("OG_134", YoggSaronHopesEnd);
+        ShudderwockReplaysYogg();
         Case("OG_188", KlaxxiAmberWeaver);
         Case("OG_209", HallazealTheAscended);
         Case("OG_273", StandAgainstDarkness);
@@ -431,6 +432,31 @@ internal static class KrakenOgProof
             .Any(f => f.ControllerId == zp.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started),
             "Yogg casts 0 spells when owner cast 0 spells");
     }
+
+    private static void ShudderwockReplaysYogg()
+    {
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var game = CreateGame(seed);
+            var p = game.Player1;
+            for (int i = 0; i < 3; i++) Play(game, p, "GAME_005"); // 3 friendly spells cast
+            Core2026Proof.Check(p.NumSpellsPlayedThisGame == 3, "3 friendly spells counted for Yogg");
+            p.UsedMana = 0;
+            var yogg = (Minion)Add(p, "OG_134");
+            PlayCard(game, p, yogg);
+            int yoggCasts = EffectCasts(game, p);
+            Core2026Proof.Check(yoggCasts >= 1, "Yogg-Saron casts its spells");
+            p.UsedMana = 0;
+            var shudder = (Minion)Add(p, "GIL_820");
+            PlayCard(game, p, shudder);
+            Core2026Proof.Check(EffectCasts(game, p) > yoggCasts,
+                "Shudderwock replays the Yogg-Saron Battlecry and casts spells");
+            VerifyCloneAndSnapshot(game, "Shudderwock+Yogg seed=" + seed);
+        }
+    }
+
+    private static int EffectCasts(Game g, Controller p) => g.HistoryFacts.Query.Casts()
+        .Count(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started);
 
     private static void KlaxxiAmberWeaver(Game g, Controller p, string id)
     {

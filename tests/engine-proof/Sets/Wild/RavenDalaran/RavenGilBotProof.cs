@@ -13,6 +13,8 @@ public static class RavenGilBotProof
         RunBoomsday();
         ExperimenterRemoval();
         OmegaMindSecret();
+        TestSubjectEdgeCases();
+        ExperimenterCopyDiscount();
         Console.WriteLine("PASS Raven GIL (12) + BOT (16) unit proofs");
     }
 
@@ -57,6 +59,58 @@ public static class RavenGilBotProof
             Core2026Proof.Kill(game, second);
             Check(apple.Cost == 5, removal + " leaves no discount after the last Experimenter dies");
         }
+    }
+
+    // BOT_558 edge cases: a lethal friendly spell is still returned; a Counterspell-countered
+    // friendly spell is never returned, in either play order (#663).
+    private static void TestSubjectEdgeCases()
+    {
+        var lethalGame = NewGame(CardClass.PRIEST);
+        var lp = lethalGame.Player1;
+        var lethalSubject = Summon(lp, "BOT_558"); // 0/2
+        Play(lethalGame, AddToHand(lp, "CS1_130"), lethalSubject); // Holy Smite: 3 damage
+        Check(lethalSubject.Zone == lp.GraveyardZone, "the lethal spell kills Test Subject");
+        Check(lp.HandZone.Any(c => c.Card.Id == "CS1_130"),
+            "a lethal friendly spell is still returned to hand by the Deathrattle");
+
+        foreach (var secretFirst in new[] { false, true })
+        {
+            var game = NewGame(CardClass.PRIEST);
+            var p = game.Player1;
+            if (secretFirst)
+            {
+                EndTurn(game);
+                Play(game, AddToHand(p.Opponent, "EX1_287"));
+                EndTurn(game);
+            }
+            var subject = Summon(p, "BOT_558");
+            if (!secretFirst)
+            {
+                EndTurn(game);
+                Play(game, AddToHand(p.Opponent, "EX1_287"));
+                EndTurn(game);
+            }
+            Play(game, AddToHand(p, "CS1_130"), subject); // countered
+            Core2026Proof.Kill(game, subject);
+            Check(!p.HandZone.Any(c => c.Card.Id == "CS1_130"),
+                "a Counterspell-countered friendly spell is never returned (" +
+                (secretFirst ? "secret first" : "subject first") + ")");
+        }
+    }
+
+    // BOT_566: the owner's Deathrattle discount must not travel with a copy taken by the opponent (#663).
+    private static void ExperimenterCopyDiscount()
+    {
+        var game = NewGame(CardClass.PRIEST);
+        var p = game.Player1; // priest: casts Mind Vision against the Experimenter's owner
+        Summon(p.Opponent, "BOT_566");
+        var apple = AddToHand(p.Opponent, "GIL_667"); // 5m Deathrattle minion, sole card in that hand
+        game.AuraUpdate();
+        Check(apple.Cost == 2, "the Experimenter discounts its owner's Deathrattle minion by 3");
+        Play(game, AddToHand(p, "CS2_003")); // Mind Vision copies a random card in the enemy hand
+        var copy = p.HandZone.FirstOrDefault(c => c.Card.Id == "GIL_667");
+        Check(copy != null && copy.Cost == 5,
+            $"the stolen copy keeps its full cost (got {copy?.Cost})");
     }
 
     private static void OmegaMindSecret()
