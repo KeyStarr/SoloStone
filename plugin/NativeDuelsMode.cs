@@ -68,6 +68,7 @@ internal static class NativeDuelsMode
         log = logger;
         reportsDirectory = reportsDir;
         NativeDuelsDeck.Install(harmony, logger);
+        NativeDuelsVaultUI.Initialize(logger);
 
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
             () => "Duels",
@@ -116,6 +117,8 @@ internal static class NativeDuelsMode
     internal static void Update()
     {
         NativeDuelsDeck.Update();
+        if (Enabled && LocalLadder.Profile != null)
+            NativeDuelsVaultUI.Update(LocalLadder.Profile.RunOf(definition));
 #if !SOLOSTONE_RELEASE
         PollTestTrigger();
 #endif
