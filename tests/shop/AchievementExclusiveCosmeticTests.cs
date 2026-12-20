@@ -31,7 +31,7 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-GILA_500h3", "HeroSkin", "Tess Greymane", 0, "GILA_500h3", "HERO_03"),
             ("heroskin-GILA_600h", "HeroSkin", "Darius Crowley", 0, "GILA_600h", "HERO_01"),
             ("heroskin-GILA_900h", "HeroSkin", "Toki, Time-Tinker", 0, "GILA_900h", "HERO_08"),
-            ("heroskin-THD_028", "HeroSkin", "Hagatha the Witch", 0, "THD_028", "HERO_02")
+            ("heroskin-TB_EVILBRM_HagathaH", "HeroSkin", "Hagatha", 0, "TB_EVILBRM_HagathaH", "HERO_02")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
         check(all.Length == 25 && all.Count(row => row.Kind == "CardBack") == 6 && all.Count(row => row.Kind == "HeroSkin") == 19,

@@ -184,7 +184,7 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("GILA_500h3", "Tess Greymane", "HERO_03"),
         new AchievementExclusiveCosmetic("GILA_600h", "Darius Crowley", "HERO_01"),
         new AchievementExclusiveCosmetic("GILA_900h", "Toki, Time-Tinker", "HERO_08"),
-        new AchievementExclusiveCosmetic("THD_028", "Hagatha the Witch", "HERO_02")
+        new AchievementExclusiveCosmetic("TB_EVILBRM_HagathaH", "Hagatha", "HERO_02")
     });
 
     static AchievementExclusiveCosmetics()

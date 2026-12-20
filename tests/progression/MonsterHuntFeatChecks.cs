@@ -57,12 +57,12 @@ internal static class MonsterHuntFeatChecks
                 "Clearing Monster Hunt with all four hunters grants all four hero skins");
             var debugBonus = profile.BeginBonusFight(engine);
             profile.ResolveBonusFight(engine, debugBonus.Id, RunFightResult.Won, debugFight: true);
-            Check(!Earned(profile).Contains(MonsterHuntAchievements.Hagatha) && !profile.OwnsHeroSkin("THD_028"),
+            Check(!Earned(profile).Contains(MonsterHuntAchievements.Hagatha) && !profile.OwnsHeroSkin("TB_EVILBRM_HagathaH"),
                 "A debug Final Challenge earns no feat or Hagatha skin");
             var realBonus = profile.BeginBonusFight(engine);
             profile.ResolveBonusFight(engine, realBonus.Id, RunFightResult.Won);
             Check(Earned(profile).SetEquals(MonsterHuntAchievements.Feats().Select(feat => feat.Id))
-                && profile.OwnsHeroSkin("THD_028"),
+                && profile.OwnsHeroSkin("TB_EVILBRM_HagathaH"),
                 "A clean Final Challenge after a debug win earns the eighth feat and Hagatha skin");
         }
 
@@ -77,7 +77,7 @@ internal static class MonsterHuntFeatChecks
                 "Each feat category has its own slot in the native Journal");
             Check(Earned(reopened).Count == 8 && reopened.PendingNonMatchAchievementNoticeId == MonsterHuntAchievements.AfterTie &&
                 MonsterHuntAchievements.Hunters.All(hunter => reopened.OwnsHeroSkin(hunter.HeroSkin)) &&
-                reopened.OwnsHeroSkin("THD_028") &&
+                reopened.OwnsHeroSkin("TB_EVILBRM_HagathaH") &&
                 feats.All.Where(feat => feat.CategoryId == "modes" && feat.SubcategoryId == "monster-hunt" && feat.Earned)
                     .Sum(feat => feat.Points) == points, "The Modes section, hunter skins and unacknowledged toasts survive reload");
         }

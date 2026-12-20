@@ -40,7 +40,7 @@ internal static partial class NativeUIProbe
         (1890000002, "GILA_500h3", "HERO_03", "Tess Greymane stalks the Witchwood with keen eyes and sharper blades."),
         (1890000003, "GILA_600h", "HERO_01", "Darius Crowley commands the Gilnean artillery against the Witchwood's horrors."),
         (1890000004, "GILA_900h", "HERO_08", "Toki, Time-Tinker bends the timelines to outwit the Witchwood's curse."),
-        (1890000005, "THD_028", "HERO_02", "Hagatha the Witch wove the curse that twisted the Witchwood.")
+        (1890000005, "TB_EVILBRM_HagathaH", "HERO_02", "Hagatha wove the curse that twisted the Witchwood.")
     };
     private static readonly Dictionary<string, (int Id, string CardId, string BaseHero, string Flavor)> SyntheticHeroSkinById =
         SyntheticHeroSkins.ToDictionary(row => row.CardId, StringComparer.Ordinal);

@@ -103,7 +103,7 @@ internal static class MonsterHuntAchievements
         ("WARRIOR", "Darius Crowley", "GILA_600h"), ("MAGE", "Toki Time-Tinker", "GILA_900h")
     };
 
-    internal const string HagathaHeroSkin = "THD_028";
+    internal const string HagathaHeroSkin = "TB_EVILBRM_HagathaH";
 
     internal static string HunterFeat(string cls) => "monster-hunt-clear-" + cls.ToLowerInvariant();
     internal static string HunterHeroSkin(string featId) =>
