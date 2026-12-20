@@ -9,14 +9,14 @@ internal static partial class ClientLinkTests
     internal static bool localConnected, staged;
     internal sealed class NativeMatch
     {
-        public bool HotSeat;
+        public bool HotSeat, CoopOwned;
         public int Stops, Cancellations;
         public void StopNpc() => Stops++;
         public void CancelHandover() => Cancellations++;
     }
     private static class NativeCoopMode
     {
-        public static bool OwnsMatch(NativeMatch active) => active?.HotSeat == true;
+        public static bool OwnsMatch(NativeMatch active) => active?.CoopOwned == true;
         public static void Leave(NativeMatch active) => active.CancelHandover();
     }
     private static class LocalLadder { public static void RewardPresentationComplete() { } }
@@ -69,10 +69,15 @@ internal static partial class ClientLinkTests
             "a staged match's disconnect is suppressed, the link marked down and the NPC stopped");
         Check(log.Warnings.Single().Contains("LOCAL_DISCONNECT") && log.Warnings.Single().Contains("EndGameScreen"),
             "a staged disconnect keeps its log line with its reason");
-        staged = true; match = new NativeMatch { HotSeat = true };
+        staged = true; requested = true; match = new NativeMatch { HotSeat = true, CoopOwned = true };
         Check(!Disconnect(Network.DisconnectReason.EndGameScreen) && match != null && match.Cancellations == 1,
             "result screen keeps its co-op owner and cancels pending input");
-        Check(!Disconnect(Network.DisconnectReason.Unload) && match == null && !staged, "unload releases the co-op owner");
+        Check(!Disconnect(Network.DisconnectReason.Unload) && match == null && !staged, "unload releases the requested co-op owner");
+        // Pre-start co-op disconnect (before GetGameState): keep owner and arm gameplayDisconnected for RecoverSpecialMatchStart.
+        staged = true; requested = false; gameplayDisconnected = false; match = new NativeMatch { HotSeat = true, CoopOwned = true };
+        Check(!Disconnect(Network.DisconnectReason.Unload) && match != null && staged && gameplayDisconnected,
+            "pre-start co-op disconnect keeps owner and routes through start-failure recovery");
+        ReleaseMatch(match);
         answer = false;
         Check(Connected(ref answer), "after the staged link ends the query answers the client's own state again");
         Check(!SuppressIdleKick(), "the idle-kick guard stays trivially off inside a staged match too: an offline match has no server to return to");

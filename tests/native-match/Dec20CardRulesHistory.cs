@@ -213,5 +213,28 @@ internal static partial class Program
             .Select(row => row.TagChange.Value).ToArray();
         Check(power.IsExhausted && secondExhaustTags.Length >= 1 && secondExhaustTags[secondExhaustTags.Length - 1] == 1,
             "Stargazing 2nd Hero Power use leaves EXHAUSTED=1 on engine and wire: [" + string.Join(",", secondExhaustTags) + "]");
+
+        // Guard coverage: if a human Hero Power ends unexhausted without an EXHAUSTED=0 row in the packet,
+        // EnsureHeroPowerPredictionSettled appends EXHAUSTED=0 (must match HumanSeat, not entity id 2 vs seat 1).
+        var emptyPacket = new PegasusGame.PowerHistory();
+        match.EnsureHeroPowerPredictionSettled(emptyPacket, power.Id);
+        Check(emptyPacket.List.Count == 0, "prediction guard stays silent when Hero Power is exhausted");
+
+        power.IsExhausted = false;
+        match.EnsureHeroPowerPredictionSettled(emptyPacket, power.Id);
+        Check(emptyPacket.List.Count == 1 && emptyPacket.List[0].HasTagChange
+            && emptyPacket.List[0].TagChange.Entity == power.Id
+            && emptyPacket.List[0].TagChange.Tag == (int)GameTag.EXHAUSTED
+            && emptyPacket.List[0].TagChange.Value == 0,
+            "prediction guard appends EXHAUSTED=0 when an unexhausted human Hero Power lacked a reopen row");
+
+        // No duplicate when EXHAUSTED=0 is already present; never fires for opposing Hero Power.
+        match.EnsureHeroPowerPredictionSettled(emptyPacket, power.Id);
+        Check(emptyPacket.List.Count == 1, "prediction guard does not duplicate an existing EXHAUSTED=0 row");
+        var enemyPower = g.Player2.Hero.HeroPower;
+        enemyPower.IsExhausted = false;
+        var enemyPacket = new PegasusGame.PowerHistory();
+        match.EnsureHeroPowerPredictionSettled(enemyPacket, enemyPower.Id);
+        Check(enemyPacket.List.Count == 0, "prediction guard ignores opposing Hero Power");
     }
 }

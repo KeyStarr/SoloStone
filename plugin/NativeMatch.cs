@@ -7259,7 +7259,12 @@ public sealed class NativeMatch
         PrepareDormantEntries(packet.List);
         NestPredictedPlayCreations(packet);
         AnchorPredictedDrop(packet);
-        EnsureHeroPowerPredictionSettled(packet);
+        if (predictedHeroPowerExhaust != 0)
+        {
+            int wireId = predictedHeroPowerExhaust;
+            predictedHeroPowerExhaust = 0;
+            EnsureHeroPowerPredictionSettled(packet, wireId);
+        }
         // PowerProcessor.BuildTaskList: END as a packet's last row falls out of its switch, enqueues the list twice and
         // replays the prefab. Blocks stay open across choices, so any recipe can reach this; zero SLUSH_TIME is inert.
         if (packet.List.Count > 0 && packet.List[packet.List.Count - 1].HasSubSpellEnd)
@@ -7421,13 +7426,11 @@ public sealed class NativeMatch
     // Wire id of the human's activated Hero Power when InputManager predicted EXHAUSTED=1 on click/target.
     private int predictedHeroPowerExhaust;
 
-    private void EnsureHeroPowerPredictionSettled(NativePowerHistory packet)
+    internal void EnsureHeroPowerPredictionSettled(NativePowerHistory packet, int wireId)
     {
-        if (predictedHeroPowerExhaust == 0) return;
-        int wireId = predictedHeroPowerExhaust;
-        predictedHeroPowerExhaust = 0;
+        if (wireId == 0) return;
         if (!Game.IdEntityDic.TryGetValue(EngineReturnId(wireId), out var entity) || entity is not HeroPower power
-            || power.Controller.Id != HumanPlayerId || !power.Controller.HeroPowers.Contains(power) || power.IsExhausted)
+            || power.Controller != HumanSeat || !power.Controller.HeroPowers.Contains(power) || power.IsExhausted)
             return;
         for (int i = packet.List.Count - 1; i >= 0; i--)
         {

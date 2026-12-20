@@ -1528,10 +1528,10 @@ internal static partial class ClientBridge
         // The client disconnects as it opens the result screen. Keep its owner until Continue or scene exit.
         if (__0 != Network.DisconnectReason.EndGameScreen)
         {
-            if (requested || npcGameplaySeen
+            if (requested || npcGameplaySeen || NativeCoopMode.OwnsMatch(match)
                 || SceneMgr.IsInitialized() && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY)
                 gameplayDisconnected = true;
-            LeaveHotSeat(match);
+            if (requested || !NativeCoopMode.OwnsMatch(match)) LeaveHotSeat(match);
         }
         log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
