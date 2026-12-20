@@ -976,6 +976,9 @@ internal static class NativeRunModes
                 .Concat(mutations.Where(edit => edit.Kind != SabberStoneCore.Actions.RunDeckMutationKind.Escape)
                 .Select(edit => new RunDeckEdit { Kind = (RunDeckEditKind)Enum.Parse(typeof(RunDeckEditKind), edit.Kind.ToString()),
                     SlotId = edit.SlotId, CardId = edit.CardId, Amount = edit.Amount, IsPassive = edit.IsPassive })).ToList();
+            int healthBonus = SabberStoneCore.CardSets.Client.Adventures.SharedAdventure.AdventureTavernRules.StartingHealthBonus(match.Game.Player1);
+            if (healthBonus > 0)
+                edits = edits.Concat(new[] { new RunDeckEdit { Kind = RunDeckEditKind.StartingHealth, Amount = healthBonus } }).ToList();
 #endif
             run = profile.ResolveRunFight(fightEngine, fightId, result, out RunFightXp xp, additions, passiveRemovals: removals,
                 conceded: outcome.Conceded, debugFight: debugFight, remainingBossHealth: match.Game.Player2.Hero.Health, edits: edits);

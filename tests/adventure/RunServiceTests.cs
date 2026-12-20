@@ -135,18 +135,22 @@ internal static partial class RunServiceTests
             Check(resumed.PendingTavernId != null, "Heroic tavern reached after resuming.");
         }
 
+        int baseHealth;
         using (var profile = new LocalProfile(path))
         {
             var run = profile.RunOf(definition, RunDifficulty.Heroic);
+            baseHealth = heroic.PlayerHealth(run);
             var visit = profile.BeginRunFight(heroic);
             Check(visit.Encounter.Kind == RunEncounterKind.Tavern && visit.Encounter.Mission == 3359, "Pending Heroic tavern reopens.");
             var edited = profile.ResolveRunFight(heroic, visit.Id, RunFightResult.Won, out _, edits: new[] {
                 new RunDeckEdit { Kind = RunDeckEditKind.Remove, SlotId = run.DeckSlots[0].SlotId },
                 new RunDeckEdit { Kind = RunDeckEditKind.Enchant, SlotId = slotId, CardId = "DALA_914e" },
                 new RunDeckEdit { Kind = RunDeckEditKind.Add, CardId = "CS2_182" },
+                new RunDeckEdit { Kind = RunDeckEditKind.StartingHealth, Amount = 5 },
                 new RunDeckEdit { Kind = RunDeckEditKind.NextBossMana, Amount = 1 },
             });
             Check(edited.NextBoss == run.NextBoss && edited.BossesDefeated == run.BossesDefeated
+                && edited.StartingHealthBonus == 5
                 && edited.DeckSlots.Last().SlotId == run.NextDeckSlotId, "Tavern consumes a visit and preserves next boss.");
         }
 
@@ -154,7 +158,10 @@ internal static partial class RunServiceTests
         {
             var run = profile.RunOf(definition, RunDifficulty.Heroic);
             Check(run.DeckSlots.Single(slot => slot.SlotId == slotId).EnchantmentIds.SequenceEqual(new[] { "DALA_914e" })
-                && run.CompletedTavernIds.Count == 1 && heroic.NextEncounter(run).PlayerStartingMana == 1, "Tavern slot edits survive reload.");
+                && run.CompletedTavernIds.Count == 1 && run.StartingHealthBonus == 5
+                && heroic.NextEncounter(run).PlayerHealth == heroic.PlayerHealth(run)
+                && heroic.PlayerHealth(run) == baseHealth + 5
+                && heroic.NextEncounter(run).PlayerStartingMana == 1, "Tavern slot edits and Good Food health survive reload.");
             Check(profile.RetireRun(heroic).Status == RunStatus.Retired
                 && profile.UnshownRunRewards(definition, RunDifficulty.Heroic).Count == 1, "Retire persists and awards a Heroic receipt.");
             profile.MarkRunRewardsShown(definition, new[] { receipt });
