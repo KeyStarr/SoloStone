@@ -287,6 +287,18 @@ internal static class KrakenOgProof
         End(game);
         Core2026Proof.Check(game.IdEntityDic[copy.Id][HandProgressRules.Residence] == generation + 1,
             "copied Zerus shifts once at the start of its owner's turn");
+
+        // Playing the copied Zerus ends the shifting: no OG_123e and no SHIFTING tag afterwards.
+        var op = copy.Controller;
+        op.BaseMana = 10;
+        op.UsedMana = 0;
+        var playTask = op.Options().OfType<PlayCardTask>().FirstOrDefault(t => t.Source == copy);
+        Core2026Proof.Check(playTask != null && game.Process(playTask), "play the copied Zerus");
+        while (op.Choice != null) CoreCostProof.Answer(game, op.Choice.Choices[0]);
+        var playedCopy = game.IdEntityDic[copy.Id];
+        Core2026Proof.Check(playedCopy.AppliedEnchantments?.Any(e => e.Card.Id == "OG_123e") != true,
+            "playing the copied Zerus removes OG_123e");
+        Core2026Proof.Check(playedCopy[GameTag.SHIFTING] == 0, "played copy no longer carries SHIFTING");
     }
 
     private static void ShifterZerus(Game g, Controller p, string id)
@@ -455,13 +467,17 @@ internal static class KrakenOgProof
         // AoE spell hitting 2 minions for 2 each heals hero by 4
         var m1 = Summon(p.Opponent, "CS2_182");
         var m2 = Summon(p.Opponent, "CS2_182");
-        Play(g, p, "CS2_026"); // Frost Nova? No, use Arcane Explosion CS2_025 (1 dmg all enemy minions)
-        // Reset and verify AoE heals for all hits
+        // A no-damage spell must not heal: capture the baseline before Frost Nova, not after.
+        int dmgBeforeFrostNova = p.Hero.Damage;
+        Play(g, p, "CS2_026"); // Frost Nova freezes enemy minions without damage
+        Core2026Proof.Check(p.Hero.Damage == dmgBeforeFrostNova,
+            "Frost Nova deals no damage so Hallazeal does not heal");
+        Core2026Proof.Check(m1.IsFrozen && m2.IsFrozen, "Frost Nova froze the enemy minions");
         int dmgBeforeAoe = p.Hero.Damage;
         int enemyCount = p.Opponent.BoardZone.Count;
-        Core2026Proof.Check(enemyCount == 3 && p.Hero.Damage == dmgBeforeAoe, "AoE hit all enemy minions");
+        Core2026Proof.Check(enemyCount == 3, "enemy board has three minions for the AoE");
         Play(g, p, "CS2_025"); // Arcane Explosion: 1 dmg to 3 enemy minions => heals 3
-        Core2026Proof.Check(p.Hero.Damage == dmgBeforeAoe - 3,
+        Core2026Proof.Check(m1.Damage == 1 && m2.Damage == 1 && p.Hero.Damage == dmgBeforeAoe - 3,
             $"Hallazeal heals hero for total AoE spell damage (expected {dmgBeforeAoe - 3}, got {p.Hero.Damage})");
 
         // Minion combat damage does NOT heal hero
@@ -521,6 +537,18 @@ internal static class KrakenOgProof
         var geo2 = (Minion)Play(g, p, id);
         Core2026Proof.Check(geo2.Zone == p.BoardZone && cthunHand.HasTaunt,
             "second Twilight Geomancer resolves cleanly");
+
+        // A Silenced board C'Thun loses Taunt, but the ritual proxy may still carry it: a later
+        // Geomancer must re-grant Taunt to the on-board C'Thun.
+        var reGrantGame = CreateGame(1, CardClass.MAGE, CardClass.WARRIOR);
+        var rp = reGrantGame.Player1;
+        var cthunBoard = Summon(rp, "OG_280");
+        Play(reGrantGame, rp, id);
+        Core2026Proof.Check(cthunBoard.HasTaunt, "first Geomancer grants the board C'Thun Taunt");
+        Play(reGrantGame, rp, "EX1_332", cthunBoard);
+        Core2026Proof.Check(!cthunBoard.HasTaunt, "Silence removes Taunt from the board C'Thun");
+        Play(reGrantGame, rp, id);
+        Core2026Proof.Check(cthunBoard.HasTaunt, "second Geomancer re-grants Taunt to the Silenced board C'Thun");
     }
 
     private static void DarkArakkoa(Game g, Controller p, string id)

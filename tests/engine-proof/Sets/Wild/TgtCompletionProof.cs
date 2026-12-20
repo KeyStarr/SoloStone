@@ -159,9 +159,14 @@ internal static class TgtCompletionProof
     {
         Play(game, card);
         foreach (var player in new[] { p, p.Opponent })
-            Check(player.HandZone.Any() && player.HandZone.All(e => e.Card.Type == CardType.SPELL)
-                && player.HandZone.Count(e => e[GameTag.DISPLAYED_CREATOR] == card.Id) >= 1,
+        {
+            // A Shatter parent splits into hand halves whose creator chain leads back to the roll.
+            var originals = player.HandZone.Select(OriginalShatterCard).GroupBy(e => e.Id)
+                .Select(g => g.First()).ToArray();
+            Check(originals.Length >= 1 && originals.All(e => e.Card.Type == CardType.SPELL)
+                && originals.Count(e => e[GameTag.DISPLAYED_CREATOR] == card.Id) >= 1,
                 "Spellslinger generates a spell for " + player.Name);
+        }
     }
 
     private static void HolyChampion(Game game, Controller p, IPlayable card)
@@ -209,13 +214,51 @@ internal static class TgtCompletionProof
             "Convert adds a fresh copy of the enemy minion to hand and leaves its original in play");
     }
 
+    private static IPlayable OriginalShatterCard(IPlayable card)
+    {
+        while (card.Card.Shatter is { } family
+            && card.Game.IdEntityDic.TryGetValue(card[GameTag.DISPLAYED_CREATOR], out var creator)
+            && creator.Card.Shatter?.ParentId == family.ParentId)
+            card = creator;
+        return card;
+    }
+
     private static void ConfessorPaletress(Game game, Controller p, IPlayable card)
     {
         Play(game, card);
+        int graveyardBefore = p.GraveyardZone.Count;
+        int randomEvents = 0;
+        game.RandomHappenedEvent += (_, happened) => { if (happened) randomEvents++; };
         Power(game, p.Hero);
-        var summoned = p.BoardZone.Interactable.Single(m => m != card);
+        // A Dormant Legendary summon (e.g. TIME_063) sits in a board slot without being Interactable,
+        // so scan every slot by entity instead of the Interactable view.
+        var summoned = p.BoardZone.Single(m => m != card);
         Check(summoned.Card.Type == CardType.MINION && summoned.Card.Rarity == Rarity.LEGENDARY,
             "Paletress summons a Legendary minion");
+        Check(randomEvents == 1 && p.GraveyardZone.Count == graveyardBefore,
+            "Paletress's inspire rolls exactly once and leaves no phantom minion");
+
+        // Full board: no roll, no phantom graveyard minion, no RNG burn.
+        var fullGame = DragonsProof.NewGame(CardClass.PRIEST, 11);
+        var fp = fullGame.Player1;
+        fp.BaseMana = 10;
+        fp.UsedMana = 0;
+        var fullPaletress = Summon(fp, "AT_018");
+        while (!fp.BoardZone.IsFull) Summon(fp, "CS2_182");
+        Check(fp.BoardZone.IsFull, "board filled to capacity");
+        int fullGraveyard = fp.GraveyardZone.Count;
+        int fullRandom = 0;
+        fullGame.RandomHappenedEvent += (_, happened) => { if (happened) fullRandom++; };
+        Power(fullGame, fp.Hero);
+        Check(fullRandom == 0 && fp.GraveyardZone.Count == fullGraveyard && fp.BoardZone.IsFull,
+            "Paletress on a full board rolls no RNG and adds no phantom minion");
+
+        // The summon pool is a Legendary minion pool that never offers the Colossal TSC_026.
+        var pool = Cards.RandomPool(game, PoolDestination.Summon, card, p);
+        var legendaries = pool.WithoutSource(pool.All
+            .Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY).ToArray(), card);
+        Check(legendaries.Count > 0 && legendaries.All(c => c.Id != "TSC_026"),
+            "Paletress's Legendary summon pool excludes the Colossal TSC_026");
     }
 
     private static void TinyKnight(Game game, Controller p, IPlayable card)
@@ -257,7 +300,10 @@ internal static class TgtCompletionProof
     {
         Play(game, card);
         var pool = Cards.RandomPool(game, PoolDestination.Hand, card, p).ClassOnly(CardClass.MAGE);
-        Check(p.HandZone.Count == 2 && p.HandZone.All(e => pool.Contains(e.Card)), "Burgle generates two cards from the opponent's class");
+        // Shatter halves in hand collapse back onto their rolled parent before counting.
+        var originals = p.HandZone.Select(OriginalShatterCard).GroupBy(e => e.Id)
+            .Select(g => g.First()).ToArray();
+        Check(originals.Length == 2 && originals.All(e => pool.Contains(e.Card)), "Burgle generates two cards from the opponent's class");
     }
 
     private static void PoisonedBlade(Game game, Controller p, IPlayable card)
@@ -397,8 +443,15 @@ internal static class TgtCompletionProof
         Play(game, AddToHand(p, "GAME_005"));
         Play(game, AddToHand(p, "CS2_029"), p.Opponent.Hero);
         var pool = Cards.RandomPool(game, PoolDestination.Hand, controller: p).ClassOnly(CardClass.HUNTER);
-        var rolls = p.HandZone.Where(e => e[GameTag.DISPLAYED_CREATOR] == listener.Id).ToArray();
-        Check(rolls.Length == 2 && rolls.All(e => pool.Contains(e.Card)), "Lock and Load makes one Hunter roll per spell");
+        Check(pool.Any(c => c.IsSameCardAs(Cards.FromId("AT_061"))),
+            "the Hunter hand pool does offer AT_061, so the exclusion below is the engine's doing");
+        // Shatter halves collapse onto their rolled parent before counting; the parent's creator
+        // chain leads back to the AT_061e listener.
+        var rolls = p.HandZone.Select(OriginalShatterCard).GroupBy(e => e.Id)
+            .Select(g => g.First())
+            .Where(e => e[GameTag.DISPLAYED_CREATOR] == listener.Id).ToArray();
+        Check(rolls.Length == 2 && rolls.All(e => pool.Contains(e.Card) && !e.Card.IsSameCardAs(Cards.FromId("AT_061"))),
+            "Lock and Load makes one Hunter roll per spell and never rolls itself");
         End(game);
         Check(!p.AppliedEnchantments.Contains(listener), "Lock and Load expires at end of turn");
     }

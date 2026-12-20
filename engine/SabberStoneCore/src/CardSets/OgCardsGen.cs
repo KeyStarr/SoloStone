@@ -2809,15 +2809,12 @@ namespace SabberStoneCore.CardSets
 			cards.Add("OG_123e", new CardDef(new Power
 			{
 				RetainInHeldForm = true,
-				Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1)
-				{
-					RemoveWhenPlayed = true,
-				},
+				Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1),
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					SingleTask = new CustomTask((game, controller, source, target, stack) => TransformShifterZerus(game, controller, source, target, fromEnchantment: true))
 				}
-			}) { Configure = card => card.CopyHandTrigger = true });
+			}) { Configure = card => { card.CopyHandTrigger = true; card.ExpiresOnHandExit = true; } });
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
 			// [OG_138e] Will of the Vizier (*) - COST:0
