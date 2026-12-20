@@ -77,6 +77,9 @@ internal static class MammothIccLootProof
         Case("LOOT_417", Cataclysm);
         Case("LOOT_504", Evolution);
         Case("LOOT_526", Darkness);
+
+        TwilightKhadgar();
+        UntimelyRhyssa();
     }
 
     private static bool OffersPlay(Controller p, IPlayable card, IEntity target = null) =>
@@ -405,6 +408,52 @@ internal static class MammothIccLootProof
         var attacker = Summon(enemy, "CS2_182");
         Attack(g, attacker, courser);
         Core2026Proof.Check(courser.Zone == p.GraveyardZone, "Courser remains attackable");
+    }
+
+    // #662: the Shadowy 1/1 must exist before the summon block so Khadgar duplicates 1/1s, not full bodies.
+    private static void TwilightKhadgar()
+    {
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var g = WildSetsProof.CreateGame(seed, GenerationFormat.Wild);
+            var p = g.Player1;
+            Summon(p, "DAL_575");
+            Kill(g, Summon(p, "LOOT_413"));
+            Kill(g, Summon(p, "LOOT_413"));
+            p.Hero.Armor = 0;
+            Play(g, p, "LOOT_187");
+            var board = p.BoardZone.ToArray();
+            var beetles = board.Where(m => m.Card.Id == "LOOT_413").ToArray();
+            Core2026Proof.Check(board[0].Card.Id == "DAL_575" && beetles.Length == 4 &&
+                beetles.All(b => b.AttackDamage == 1 && b.Health == 1 &&
+                    b.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_187e") == true),
+                "Khadgar duplicates Twilight's Call's 1/1 copies as further 1/1 copies");
+            Kill(g, beetles[0]);
+            Core2026Proof.Check(p.Hero.Armor == 3, "the duplicated 1/1 copies keep the Deathrattle");
+        }
+        Console.WriteLine("PASS Mammoth ICC/LOOT LOOT_187+DAL_575; Khadgar duplicates 1/1s; seeds=3");
+    }
+
+    // #663: a deferred Secret (Untimely Death) must also repeat under Rhyssa, revealing the Secret only once.
+    private static void UntimelyRhyssa()
+    {
+        var g = DeathKnightC1Proof.NewGame(1);
+        var p = g.Player1;
+        var secret = Play(g, p, "TIME_620");
+        Summon(p, "DAL_573");
+        var played = (Minion)Play(g, p, "CS2_182");
+        End(g);
+        Kill(g, played);
+        var yetis = p.BoardZone.Where(m => m.Card.Id == "CS2_182").ToArray();
+        var d = g.HistoryFacts.Query.Deaths().LastOrDefault(x => x.EntityId == played.Id);
+        var playFact = d == null ? null : g.HistoryFacts.Query.Plays().FirstOrDefault(x => x.PlayId == d.FromPlayId);
+        Core2026Proof.Check(p.SecretZone.Count == 0 && secret.Zone == p.GraveyardZone &&
+            p.GraveyardZone.Count(card => card.Id == secret.Id) == 1,
+            $"Untimely Death is revealed and consumed once under Rhyssa (secrets={p.SecretZone.Count}, exh={secret.IsExhausted}, curP={g.CurrentPlayer.PlayerId}, hasTrig={g.Triggers.Any(tr => tr.SourceId == secret.Id)}, playCtrl={playFact?.ControllerId}, ownerId={p.Id}, ownerPId={p.PlayerId}, d={d?.Turn}/{d?.FromPlayId}/{d?.PlayedTurn})");
+        Core2026Proof.Check(p.BoardZone.Count(m => m.Card.Id == "DAL_573") == 1 && yetis.Length == 2 &&
+            yetis.All(y => y.Id != played.Id && y.Health == 5),
+            "Rhyssa repeats the deferred Untimely Death resummon for a second fresh body");
+        Console.WriteLine("PASS Mammoth ICC/LOOT DAL_573+TIME_620; deferred Secret resummons twice");
     }
 
     private static void Voidlord(Game g, Controller p, string id)
