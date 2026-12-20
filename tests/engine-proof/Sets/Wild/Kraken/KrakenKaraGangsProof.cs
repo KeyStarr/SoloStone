@@ -26,7 +26,79 @@ internal static class KrakenKaraGangsProof
         Case("CFM_752", 2, 0, 0, StolenGoods);
         Case("CFM_816", 5, 4, 5, VirmenSensei);
         Case("CFM_940", 1, 0, 0, IKnowAGuy);
+        KazakusPrivacy();
+        IngredientEdges();
+        GenerationPools();
         Console.WriteLine("PASS Karazhan and Mean Streets of Gadgetzan Wild card proofs");
+    }
+
+    private static void KazakusPrivacy()
+    {
+        var g = NewGame();
+        var p = g.Player1;
+        while (p.DeckZone.Count > 0) p.DeckZone.Remove(0);
+        Play(g, p, "CFM_621");
+        CheckOfferPrivacy(g, p, Offers(g, p).Select(o => o.Id), "Kazakus cost offers are marked private for their owner in the power history");
+        var tiers = Offers(g, p);
+        Pick(g, p, tiers.Single(o => o.Card.Cost == 5));
+        CheckOfferPrivacy(g, p, Offers(g, p).Select(o => o.Id), "Kazakus ingredient offers are marked private for their owner in the power history");
+    }
+
+    private static void CheckOfferPrivacy(Game g, Controller owner, IEnumerable<int> offerIds, string message)
+    {
+        var ids = offerIds.ToHashSet();
+        var reveals = g.PowerHistory.Full.OfType<PowerHistoryFullEntity>()
+            .Where(f => ids.Contains(f.Entity.Id)).ToArray();
+        Check(ids.Count > 0 && reveals.Length == ids.Count &&
+              reveals.All(f => f.Entity.Tags.TryGetValue(Generic.PrivateDecisionOfferTag, out int tagOwner) && tagOwner == owner.PlayerId),
+            message);
+    }
+
+    private static void IngredientEdges()
+    {
+        foreach (string icecap in new[] { "CFM_621t19", "CFM_621t27" })
+        {
+            var g = NewGame();
+            var p = g.Player1;
+            var wounded = new[] { Summon(p.Opponent, "CS2_120"), Summon(p.Opponent, "CS2_120") }; // 2/3s die to 4 dmg
+            var healthy = Summon(p.Opponent, "CS2_200"); // 6/7 survives 4 dmg
+            // Simulate combined Felbloom + Icecap resolution before death processing clears lethal minions.
+            var felbloom = Cards.FromId("CFM_621t18").Power.PowerTask;
+            var freeze = Cards.FromId(icecap).Power.PowerTask;
+            var potion = Add(p, "CFM_621t10");
+            felbloom.Process(g, p, potion, null, new TaskStack());
+            Check(wounded.All(m => m.IsDead) && !healthy.IsDead,
+                "Felbloom leaves the small minions mortally wounded before death processing");
+            freeze.Process(g, p, potion, null, new TaskStack());
+            Check(wounded.All(m => !m.IsFrozen) && healthy.IsFrozen,
+                icecap + " freezes only living minions after Felbloom");
+        }
+    }
+
+    private static void GenerationPools()
+    {
+        var g = NewGame();
+        var p = g.Player1;
+        var beasts = Cards.RandomPool(g, PoolDestination.Hand, null, p).All
+            .Where(c => c.Type == CardType.MINION && c.IsRace(Race.BEAST)).Select(c => c.Id).ToHashSet();
+        var summonBeasts = Cards.RandomPool(g, PoolDestination.Summon, null, p).All
+            .Where(c => c.Type == CardType.MINION && c.IsRace(Race.BEAST)).Select(c => c.Id).ToHashSet();
+        Check(beasts.Contains("TSC_950") && !summonBeasts.Contains("TSC_950"),
+            "the hand Beast pool includes Colossal Beast TSC_950 while summon pool excludes it");
+        var demons = Cards.RandomPool(g, PoolDestination.Hand, null, p).All
+            .Where(c => c.Type == CardType.MINION && c.IsRace(Race.DEMON)).Select(c => c.Id).ToHashSet();
+        var summonDemons = Cards.RandomPool(g, PoolDestination.Summon, null, p).All
+            .Where(c => c.Type == CardType.MINION && c.IsRace(Race.DEMON)).Select(c => c.Id).ToHashSet();
+        Check(demons.Contains("TSC_219") && !summonDemons.Contains("TSC_219"),
+            "the hand Demon pool includes Colossal Demon TSC_219 while summon pool excludes it");
+
+        var hunter = NewGame(CardClass.HUNTER);
+        var h = hunter.Player1;
+        int hand = h.HandZone.Count;
+        var spinner = Summon(h, "FP1_011");
+        Kill(hunter, spinner);
+        Check(h.HandZone.Count == hand + 1 && h.HandZone.Last() is Minion && h.HandZone.Last().Card.IsRace(Race.BEAST),
+            "Webspinner adds a Beast minion card to the hand");
     }
 
     private static void Check(bool result, string message) => Core2026Proof.Check(result, message);

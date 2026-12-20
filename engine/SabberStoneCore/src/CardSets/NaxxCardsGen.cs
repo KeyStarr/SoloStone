@@ -78,7 +78,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("FP1_011", new CardDef(new Power
 			{
 				DeathrattleTask = ComplexTask.Create(
-					new RandomMinionTask(GameTag.CARDRACE, (int)Race.BEAST),
+					new RandomCardTask(CardType.MINION, CardClass.INVALID, Race.BEAST),
 					new AddStackTo(EntityType.HAND))
 			}));
 

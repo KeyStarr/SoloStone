@@ -3465,7 +3465,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("CFM_621t19", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new RandomTask(2, EntityType.OP_MINIONS),
+					RandomTask.Harmful(2, EntityType.OP_MINIONS),
 					ComplexTask.Freeze(EntityType.STACK))
 			}));
 
@@ -3543,7 +3543,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("CFM_621t23", new CardDef(new Power
 			{
 				PowerTask = new EnqueueTask(2, ComplexTask.Create(
-					new RandomMinionTask(GameTag.CARDRACE, (int)Race.DEMON),
+					new RandomCardTask(CardType.MINION, CardClass.INVALID, Race.DEMON),
 					new AddStackTo(EntityType.HAND)))
 			}));
 
@@ -3608,7 +3608,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("CFM_621t27", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new RandomTask(3, EntityType.OP_MINIONS),
+					RandomTask.Harmful(3, EntityType.OP_MINIONS),
 					ComplexTask.Freeze(EntityType.STACK))
 			}));
 
@@ -3681,7 +3681,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("CFM_621t31", new CardDef(new Power
 			{
 				PowerTask = new EnqueueTask(3, ComplexTask.Create(
-					new RandomMinionTask(GameTag.CARDRACE, (int)Race.DEMON),
+					new RandomCardTask(CardType.MINION, CardClass.INVALID, Race.DEMON),
 					new AddStackTo(EntityType.HAND)))
 			}));
 
