@@ -163,6 +163,11 @@ internal sealed class TombsCampaign
             .Append(Team).Append("ULDA_BOSS_67d").Distinct().ToArray();
         RunDefinition definition = RunDefinition.Parse(root);
         definition.Tombs = campaign;
+        definition.LoseOnEscapeWithoutTavern = true;
+        definition.RetainBossDamageUntilPersistent = true;
+        definition.HeroChapterClearsCounterId = DifferentLords;
+        foreach (var chapter in definition.Chapters)
+            if (IsFinale(chapter)) chapter.ExcludeFromHeroChapterClears = true;
         for (int i = 0; i < 4; i++)
         {
             var chapter = definition.Chapters[i];
@@ -346,10 +351,14 @@ internal sealed class TombsCampaign
                 }
                 if (twist) StartOfGameRules.AddLoadout(game.Player1, new[] { twistId });
                 TombsBossPhases.Install(game.Player2, phases);
-                if (phase > 0)
+                if (encounter.Boss.PhaseThresholds.Count > 0)
                 {
-                    game.Player2.Hero.BaseHealth = Thresholds[phase - 1];
-                    game.Player2.Hero.Damage = Thresholds[phase - 1] - encounter.BossHealth;
+                    int phaseMax = phase > 0 ? Thresholds[phase - 1] : encounter.Boss.Health;
+                    if (phaseMax > 0 && encounter.BossHealth > 0 && encounter.BossHealth <= phaseMax)
+                    {
+                        game.Player2.Hero.BaseHealth = phaseMax;
+                        game.Player2.Hero.Damage = phaseMax - encounter.BossHealth;
+                    }
                 }
                 if (finale) TombsFinale.Initialize(game, party, heroic);
             };
@@ -370,8 +379,8 @@ internal sealed class TombsCampaign
             ["spells"] = player.PlayHistory.Count(play => play.SourceCard?.Type == CardType.SPELL),
             ["armor"] = query.ArmorGains().Where(f => f.ControllerId == player.Id).Sum(f => (long)f.Amount),
             ["hero-damage"] = damage.Where(f => f.VictimType == CardType.HERO && f.VictimControllerId == boss.Id).Sum(f => (long)f.Amount),
-            ["weapon-attacks"] = query.AttacksStarted().Count(f => f.ControllerId == player.Id && f.AttackerType == CardType.HERO),
-            ["combos"] = query.Combos().Count(f => f.ControllerId == player.Id),
+            ["weapon-attacks"] = TombsRules.WeaponAttacks(player),
+            ["combos"] = query.Combos().Count(f => f.ControllerId == player.Id) + TombsRules.ExtraCombos(player),
             ["spell-damage"] = damage.Where(f => f.SourceKind == CardType.SPELL).Sum(f => (long)f.Amount),
             ["one-health-summons"] = query.Summons().Count(f => f.ControllerId == player.Id && f.DefinitionKnown && Cards.FromAssetId(f.DbfId)?.Health == 1),
             ["overload"] = player.OverloadThisGame,

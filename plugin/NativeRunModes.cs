@@ -873,7 +873,7 @@ internal static class NativeRunModes
                 if (definition.Tombs != null)
                 {
                     baseHero = hero.Id;
-                    loadout = SelectedTombsLoadout(chapter, difficulty, hero, out starterDeck);
+                    loadout = SelectedTombsLoadout(definition, chapter, difficulty, hero, out starterDeck);
                 }
                 else
 #endif
@@ -924,7 +924,7 @@ internal static class NativeRunModes
     }
 
 #if ENGINE_SOURCE
-    private static RunLoadout SelectedTombsLoadout(RunChapter chapter, RunDifficulty difficulty,
+    private static RunLoadout SelectedTombsLoadout(RunDefinition definition, RunChapter chapter, RunDifficulty difficulty,
         SabberStoneCore.Model.Card hero, out IReadOnlyList<string> cards)
     {
         var explorer = TombsCampaign.Explorers.SingleOrDefault(e => e.Hero == hero.Id)
@@ -932,9 +932,16 @@ internal static class NativeRunModes
         if (selection.Mission != 0 && selection.Mission != chapter.Mission(difficulty)
             || selection.Class != 0 && selection.Class != (int)hero.Class)
             throw new InvalidOperationException("The selected Tombs loadout belongs to another chapter or explorer.");
+        var adventure = (AdventureDbId)definition.Client.Adventure;
+        var key = (GameSaveKeyId)definition.ServerKeyFor(difficulty);
+        var cls = (TAG_CLASS)hero.Class;
+        var deckRecord = AdventureUtils.GetDecksForAdventureAndClass(adventure, cls)
+            .Where(record => selection.StarterDeck == 0 || record.DeckId == selection.StarterDeck)
+            .FirstOrDefault(record => AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _))
+            ?? throw new InvalidOperationException("Choose an unlocked starter deck for this explorer.");
         var ids = new List<string>();
         var seen = new HashSet<int>();
-        var deck = GameDbf.Deck?.GetRecord(selection.StarterDeck)
+        var deck = GameDbf.Deck?.GetRecord(deckRecord.DeckId)
             ?? throw new InvalidOperationException("Choose a Tombs starter deck.");
         for (int id = deck.TopCardId; id != 0;)
         {
@@ -945,11 +952,11 @@ internal static class NativeRunModes
             id = row.NextCard;
         }
         if (!(ids.Count == 1 && ids[0] == explorer.RandomMarker)
-            && (selection.StarterDeck < explorer.FirstDeck || selection.StarterDeck >= explorer.FirstDeck + 3))
+            && (deckRecord.DeckId < explorer.FirstDeck || deckRecord.DeckId >= explorer.FirstDeck + 3))
             throw new InvalidOperationException("Choose a starter deck for this explorer.");
         cards = ids;
         return new RunLoadout {
-            HeroId = hero.Id, Difficulty = difficulty, StarterDeckId = selection.StarterDeck.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            HeroId = hero.Id, Difficulty = difficulty, StarterDeckId = deckRecord.DeckId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             HeroPowerId = selection.HeroPower == 0 ? explorer.Powers[0] : SabberStoneCore.Model.Cards.FromAssetId(selection.HeroPower)?.Id,
             SignatureTreasureId = selection.SignatureTreasure == 0 ? explorer.Treasures[0] : SabberStoneCore.Model.Cards.FromAssetId(selection.SignatureTreasure)?.Id,
         };
@@ -1648,7 +1655,7 @@ internal static class NativeRunModes
                 var tombs = values.ToDictionary(pair => pair.Key, pair => pair.Value);
                 foreach (var explorer in TombsCampaign.Explorers)
                 {
-                    long Progress(string counter) => profile.TombsProgress(definition, difficulty, explorer.Hero, counter);
+                    long Progress(string counter) => profile.RunProgress(definition, difficulty, explorer.Hero, counter);
                     for (int i = 0; i < explorer.Counters.Length; i++)
                         tombs[explorer.PowerSubkey + i] = new[] { Progress(explorer.Counters[i]) };
                     var winKeys = RunSaveData.ClassWinSubkeys[explorer.Class];
@@ -1663,6 +1670,7 @@ internal static class NativeRunModes
                     tombs[RunSaveData.NextBossFight] = definition.Chapters.Select(chapter =>
                         engine.PreviewFirstBoss(PendingSeed(definition, difficulty), chapterId: chapter.Id, cleared: cleared))
                         .Select(id => id == null ? 0L : Dbf(definition.Boss(id).Hero)).ToArray();
+                    tombs[RunSaveData.NextBossHealth] = new long[] { definition.Tombs.OrdinaryHealth(1, difficulty) };
                 }
                 values = tombs;
             }

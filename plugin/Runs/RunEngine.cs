@@ -263,22 +263,18 @@ public sealed class RunEngine
 
         RunTavern escape = result == RunFightResult.Escaped
             ? chapter?.Taverns.FirstOrDefault(t => t.OnEscape) : null;
-#if ENGINE_SOURCE
-        if (result == RunFightResult.Escaped && Definition.Tombs != null && escape == null)
+        if (result == RunFightResult.Escaped && escape == null && Definition.LoseOnEscapeWithoutTavern)
         {
-            // Escaping a chapter with no escape tavern (e.g. Tekahn) ends the attempt without a win, tavern, or fight XP.
+            // Escaping a chapter with no escape tavern ends the attempt without a win, tavern, or fight XP.
             state.Status = RunStatus.Lost;
             state.LostTo = state.NextBoss;
             state.NextBoss = null;
             return;
         }
-#endif
         if (result == RunFightResult.Escaped && escape == null)
             throw new InvalidOperationException("No escape tavern is available.");
-        bool keepBossDamage = false;
-#if ENGINE_SOURCE
-        keepBossDamage = Definition.Tombs != null && chapter?.PersistentBossId != null && !chapter.Checkpoints(state.NextBoss);
-#endif
+        bool keepBossDamage = Definition.RetainBossDamageUntilPersistent
+            && chapter?.PersistentBossId != null && !chapter.Checkpoints(state.NextBoss);
         ApplyEdits(state, result == RunFightResult.Won || result == RunFightResult.Escaped ? edits : null,
             consumeBossBonuses: true, keepBossDamage: keepBossDamage);
         switch (result)

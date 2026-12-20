@@ -22,6 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
             public int PlagueLordDamage;
             public bool Escaped;
             public int EscapeHealth = -1;
+            public int WeaponAttacks;
+            public int ExtraCombos;
             public List<Card> NextBossBonus = new List<Card>();
         }
 
@@ -85,6 +87,26 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 
         /// <summary>The boss's Health when the player escaped; -1 when they did not.</summary>
         public static int EscapeHealth(Game game) => Facts(game).EscapeHealth;
+
+        /// <summary>Records a hero attack performed with a weapon equipped during a Tombs run.</summary>
+        public static void RecordWeaponAttack(Controller owner)
+        {
+            if (owner != null && owner == owner.Game.Player1 && HasRun(owner.Game))
+                Facts(owner.Game).WeaponAttacks++;
+        }
+
+        public static int WeaponAttacks(Controller owner) =>
+            owner != null && owner == owner.Game.Player1 && HasRun(owner.Game) ? Facts(owner.Game).WeaponAttacks : 0;
+
+        /// <summary>Records a Combo activation outside standard card-play Combo tracking (hero powers, manual Combo spells).</summary>
+        public static void RecordExtraCombo(Controller owner)
+        {
+            if (owner != null && owner == owner.Game.Player1 && HasRun(owner.Game))
+                Facts(owner.Game).ExtraCombos++;
+        }
+
+        public static int ExtraCombos(Controller owner) =>
+            owner != null && owner == owner.Game.Player1 && HasRun(owner.Game) ? Facts(owner.Game).ExtraCombos : 0;
 
         /// <summary>The player is fighting a Bazaar Bob tavern, not a boss.</summary>
         public static bool IsTavern(Game game) =>

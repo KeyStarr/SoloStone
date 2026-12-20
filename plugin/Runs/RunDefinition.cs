@@ -18,7 +18,7 @@ public sealed class RunChapter
     public int HeroicScenario, Wing, WingOffset;
     public string Name, Twist;
     internal IReadOnlyList<string[]> BossesByRound;
-    public bool FixedTwist, HeroicRequiresNormalClear, PersistBossHealth;
+    public bool FixedTwist, HeroicRequiresNormalClear, PersistBossHealth, ExcludeFromHeroChapterClears;
     public string PersistentBossId;
     internal bool Checkpoints(string bossId) => PersistBossHealth && (PersistentBossId == null || PersistentBossId == bossId);
     public IReadOnlyList<string> NormalPrerequisites, HeroicPrerequisites;
@@ -224,6 +224,9 @@ public sealed class RunDefinition
     internal TombsCampaign Tombs;
 #endif
     public bool RequiresFullAdmission { get; private set; }
+    public bool LoseOnEscapeWithoutTavern { get; internal set; }
+    public bool RetainBossDamageUntilPersistent { get; internal set; }
+    public string HeroChapterClearsCounterId { get; internal set; }
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
     public static readonly IReadOnlyList<string> KnownClasses = new[] {

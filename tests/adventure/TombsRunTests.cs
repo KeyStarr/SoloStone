@@ -62,6 +62,7 @@ internal static class TombsRunTests
                 CheckWings(Path.Combine(path, "main.xml"), definition, admission, difficulty);
             CheckPause(Path.Combine(path, "pause.xml"), definition, admission);
             CheckUnlocksAndEscape(Path.Combine(path, "unlocks.xml"), definition, admission);
+            CheckCountersAndPhaseOneResume(definition, admission);
         }
         finally
         {
@@ -341,6 +342,77 @@ internal static class TombsRunTests
             var earned = Start(reloaded, engine, chapter, reno, reno.Powers[1], reno.Treasures[2]);
             Check(earned.CurrentHeroPowerId == reno.Powers[1] && earned.Deck.Contains(reno.Treasures[2]), "earned power and treasure can start");
         }
+    }
+
+    private static void CheckCountersAndPhaseOneResume(RunDefinition definition, RunAdmission admission)
+    {
+        // Brann: unarmed hero attack must not count as a weapon attack; armed attack must count once.
+        var brannGame = new Game(new GameConfig {
+            Player1HeroCard = Cards.FromId("ULDA_Brann"), Player2HeroCard = Cards.FromId("ULDA_BOSS_24h"),
+            Player1HeroPower = Cards.FromId("ULDA_Brann_HP1"), Player2HeroPower = Cards.FromId("ULDA_BOSS_24p"),
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 10).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 10).ToList(),
+            Player1StartingHealth = 30, Player2StartingHealth = 50,
+            StartPlayer = 1, ForceFirstPlayer = true, SkipMulligan = true, Shuffle = false, History = true, RandomSeed = 41,
+        });
+        brannGame.StartGame();
+        TombsRules.InstallRun(brannGame, 0);
+        brannGame.Player1.BaseMana = 10; brannGame.Player1.UsedMana = 0;
+        var claw = SabberStoneCore.Model.Entities.Entity.FromCard(brannGame.Player1, Cards.FromId("CS2_005"), zone: brannGame.Player1.HandZone);
+        Check(brannGame.Process(PlayCardTask.Any(brannGame.Player1, claw)), "play Claw");
+        Check(brannGame.Process(HeroAttackTask.Any(brannGame.Player1, brannGame.Player2.Hero)), "unarmed hero attack");
+        Check(TombsCampaign.Counters(brannGame, 50, RunFightResult.Won)["weapon-attacks"] == 0, "unarmed hero attack must not count as weapon attack");
+        Check(brannGame.Process(EndTurnTask.Any(brannGame.Player1)) && brannGame.Process(EndTurnTask.Any(brannGame.Player2)), "next turn");
+        brannGame.Player1.BaseMana = 10; brannGame.Player1.UsedMana = 0;
+        var knife = SabberStoneCore.Model.Entities.Entity.FromCard(brannGame.Player1, Cards.FromId("CS2_082"), zone: brannGame.Player1.HandZone);
+        Check(brannGame.Process(PlayCardTask.Any(brannGame.Player1, knife)), "equip Wicked Knife");
+        Check(brannGame.Process(HeroAttackTask.Any(brannGame.Player1, brannGame.Player2.Hero)), "armed hero attack");
+        Check(TombsCampaign.Counters(brannGame, 50, RunFightResult.Won)["weapon-attacks"] == 1, "armed hero attack counts once");
+
+        // Reno: inactive Amateur Mage / Magical Torch do not count; active Amateur Mage, Magical Torch and SI:7 Agent each count once.
+        var renoGame = new Game(new GameConfig {
+            Player1HeroCard = Cards.FromId("ULDA_Reno"), Player2HeroCard = Cards.FromId("ULDA_BOSS_24h"),
+            Player1HeroPower = Cards.FromId("ULDA_Reno_HP1"), Player2HeroPower = Cards.FromId("ULDA_BOSS_24p"),
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 10).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 10).ToList(),
+            Player1StartingHealth = 30, Player2StartingHealth = 50,
+            StartPlayer = 1, ForceFirstPlayer = true, SkipMulligan = true, Shuffle = false, History = true, RandomSeed = 42,
+        });
+        renoGame.StartGame();
+        TombsRules.InstallRun(renoGame, 0);
+        renoGame.Player1.BaseMana = 10; renoGame.Player1.UsedMana = 0;
+        Check(renoGame.Process(HeroPowerTask.Any(renoGame.Player1, renoGame.Player2.Hero)), "inactive Amateur Mage");
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 0, "inactive Amateur Mage does not count");
+        var torch1 = SabberStoneCore.Model.Entities.Entity.FromCard(renoGame.Player1, Cards.FromId("ULDA_204"), zone: renoGame.Player1.HandZone);
+        // Next turn so Combo resets cleanly before testing active Combo activations.
+        Check(renoGame.Process(EndTurnTask.Any(renoGame.Player1)) && renoGame.Process(EndTurnTask.Any(renoGame.Player2)), "turn 2");
+        renoGame.Player1.BaseMana = 10; renoGame.Player1.UsedMana = 0;
+        Check(renoGame.Process(PlayCardTask.Any(renoGame.Player1, torch1, renoGame.Player2.Hero)), "inactive Magical Torch");
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 0, "inactive Magical Torch does not count");
+        Check(renoGame.Process(HeroPowerTask.Any(renoGame.Player1, renoGame.Player2.Hero)), "active Amateur Mage");
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 1, "active Amateur Mage counts once");
+        var torch2 = SabberStoneCore.Model.Entities.Entity.FromCard(renoGame.Player1, Cards.FromId("ULDA_204"), zone: renoGame.Player1.HandZone);
+        Check(renoGame.Process(PlayCardTask.Any(renoGame.Player1, torch2, renoGame.Player2.Hero)), "active Magical Torch");
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 2, "active Magical Torch counts once");
+        var si7 = SabberStoneCore.Model.Entities.Entity.FromCard(renoGame.Player1, Cards.FromId("EX1_134"), zone: renoGame.Player1.HandZone);
+        Check(renoGame.Process(PlayCardTask.Any(renoGame.Player1, si7, renoGame.Player2.Hero)), "active SI:7 Agent");
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 3, "standard Combo card counts once alongside extra combos");
+
+        // Phase-one Plague Lord resume at 250 HP must keep BaseHealth=300 and set Damage=50.
+        var engine = new RunEngine(admission);
+        var chapter = definition.Chapters[0];
+        var reno = TombsCampaign.Explorers[0];
+        var state = engine.Start(reno.Class, reno.Hero, 42, chapterId: chapter.Id,
+            loadout: new RunLoadout { HeroId = reno.Hero, HeroPowerId = reno.Powers[0], SignatureTreasureId = reno.Treasures[0], StarterDeckId = reno.FirstDeck.ToString() },
+            starterDeck: Starter);
+        state.BossesDefeated = 7;
+        state.NextBoss = chapter.PersistentBossId;
+        state.CheckpointBossId = chapter.PersistentBossId;
+        state.RemainingBossHealth = 250;
+        var lordSpec = engine.NextEncounter(state).ToSpec(definition);
+        var lordGame = GameFor(lordSpec);
+        Check(lordGame.Player2.Hero.BaseHealth == 300 && lordGame.Player2.Hero.Damage == 50 && lordGame.Player2.Hero.Health == 250,
+            $"expected 300 max / 50 dmg / 250 hp, got {lordGame.Player2.Hero.BaseHealth}/{lordGame.Player2.Hero.Damage}/{lordGame.Player2.Hero.Health}");
     }
 
     private static Game GameFor(EncounterSpec spec, int seed = 41)

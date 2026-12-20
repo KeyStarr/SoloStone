@@ -67,19 +67,17 @@ public sealed partial class LocalProfile
     internal long RunCounter(RunDefinition definition, RunDifficulty difficulty, string heroId, string counterId) =>
         VisibleSlot(definition, difficulty)?.Counters.FirstOrDefault(row => row.HeroId == heroId && row.CounterId == counterId)?.Value ?? 0;
 
-#if ENGINE_SOURCE
-    private static long TombsProgress(LocalRunSlot slot, string hero, string key)
+    private static long RunProgress(RunDefinition definition, LocalRunSlot slot, string hero, string key)
     {
         if (slot == null) return 0;
-        if (key == TombsCampaign.DifferentLords)
-            return slot.ChapterProgress.Count(row => row.ChapterId != "sanctum-of-the-sun"
+        if (definition?.HeroChapterClearsCounterId != null && key == definition.HeroChapterClearsCounterId)
+            return slot.ChapterProgress.Count(row => definition.Chapter(row.ChapterId)?.ExcludeFromHeroChapterClears != true
                 && row.ClearLoadouts.Any(clear => clear.HeroId == hero));
         return slot.Counters.FirstOrDefault(row => row.HeroId == hero && row.CounterId == key)?.Value ?? 0;
     }
 
-    internal long TombsProgress(RunDefinition definition, RunDifficulty difficulty, string hero, string key) =>
-        TombsProgress(VisibleSlot(definition, difficulty), hero, key);
-#endif
+    internal long RunProgress(RunDefinition definition, RunDifficulty difficulty, string hero, string key) =>
+        RunProgress(definition, VisibleSlot(definition, difficulty), hero, key);
 
     internal bool CanPlayRunScenario(RunDefinition definition, int scenario, RunDifficulty difficulty = RunDifficulty.Normal) =>
         CanPlayRunScenario(definition, scenario, VisibleSlot(definition, difficulty), RunOf(definition, difficulty),
@@ -142,10 +140,7 @@ public sealed partial class LocalProfile
         string chapterId = definition.ChapterFor(mission)?.Id;
         var progress = definition.Chapter(chapterId)?.PersistBossHealth == true
             ? slot.ChapterProgress.FirstOrDefault(row => row.ChapterId == chapterId) : null;
-        Func<string, string, long> unlockProgress = null;
-#if ENGINE_SOURCE
-        if (definition.Tombs != null) unlockProgress = (explorer, key) => TombsProgress(slot, explorer, key);
-#endif
+        Func<string, string, long> unlockProgress = (heroId, key) => RunProgress(definition, slot, heroId, key);
         RunState state = engine.Start(cls, hero, seed, slot.UnlockedTreasures, chapterId, loadout, progress,
             Cleared(slot), unlockProgress, starterDeck);
         MarkDebugRun(engine, state);
@@ -160,10 +155,7 @@ public sealed partial class LocalProfile
         LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
         RunState state = Usable(engine.Definition, slot);
         if (state == null) throw new InvalidOperationException("No run of " + engine.Definition.Id + " to continue.");
-        Func<string, string, long> unlockProgress = null;
-#if ENGINE_SOURCE
-        if (engine.Definition.Tombs != null) unlockProgress = (explorer, key) => TombsProgress(slot, explorer, key);
-#endif
+        Func<string, string, long> unlockProgress = (heroId, key) => RunProgress(engine.Definition, slot, heroId, key);
         RunEncounter encounter = engine.NextEncounter(state, unlockProgress);
         slot.FightId = Guid.NewGuid().ToString();
         return new LocalRunFight { Id = slot.FightId, Encounter = encounter };
