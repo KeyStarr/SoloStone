@@ -7,11 +7,15 @@ public sealed class EncounterSpec
 {
     // The player's side. Null hero or deck keeps the player's own deck; a run passes its run deck (any size, no deck rules).
     public string PlayerHero;
+    // Optional Hero Power override (e.g. Duels selectable Hero Powers).
+    public string PlayerHeroPower;
     // A hero skin the client shows for the encounter's hero (presentation only; the engine plays PlayerHero / NpcHero).
     public string PlayerHeroSkin, NpcHeroSkin;
     public IReadOnlyList<string> PlayerDeck;
     public int PlayerStartingHealth;
     public IReadOnlyList<string> PlayerLoadout;
+    // Per-card TAG_SCRIPT_DATA_NUM_1 values for (Improves during run) treasures.
+    public IReadOnlyDictionary<string, int> PlayerScriptDataNum1;
     // Cards the player gets in hand after the mulligans (a run boss's rule).
     public IReadOnlyList<string> PlayerHand;
     // Minions the player has in play from the start (e.g. Darius Crowley's Cannon).
@@ -21,7 +25,15 @@ public sealed class EncounterSpec
 
     // The NPC's side: a boss hero (its own Hero Power comes with it) and deck replace the ladder opponent's.
     public string NpcHero;
+    // Optional Hero Power override (e.g. Duels opponent Hero Power).
+    public string NpcHeroPower;
     public IReadOnlyList<string> NpcDeck;
+    // Optional passive treasures active for the NPC at start of game (e.g. Duels virtual opponents).
+    public IReadOnlyList<string> NpcLoadout;
+    public IReadOnlyDictionary<string, int> NpcScriptDataNum1;
+    // Optional archetype hint ("AGGRO", "TEMPO", "MIDRANGE", "CONTROL", "COMBO") and run win cap for AI scaling.
+    public string NpcArchetype;
+    public int MaxWins;
     // The boss has no deck at all (Dungeon Run's Treasure Vault): an empty NpcDeck then replaces the opponent's deck.
     public bool NpcHasNoDeck;
     public string NpcName;

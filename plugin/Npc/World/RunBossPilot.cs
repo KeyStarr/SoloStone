@@ -31,14 +31,28 @@ internal static class RunBossPilot
         }
     }
 
+    private static DeckArchetype ParseArchetype(string style)
+    {
+        switch (style)
+        {
+            case "AGGRO": return DeckArchetype.Aggro;
+            case "TEMPO": return DeckArchetype.Tempo;
+            case "CONTROL": return DeckArchetype.Control;
+            case "COMBO": return DeckArchetype.Combo;
+            default: return DeckArchetype.Midrange;
+        }
+    }
+
     internal static IFrameSlicedGoldenPilot Create(EncounterSpec encounter, int seed, string difficultyId,
         SkillCatalog catalog, out NpcProfile profile)
     {
         string hero = encounter.NpcHero;
         string id = "run-boss:" + hero;
-        int round = Math.Max(1, Math.Min(8, encounter.PlayerBossesDefeated + 1));
+        int maxRounds = encounter.MaxWins > 1 ? encounter.MaxWins : 8;
+        int round = Math.Max(1, Math.Min(maxRounds, encounter.PlayerBossesDefeated + 1));
+        DeckArchetype archetype = ParseArchetype(encounter.NpcArchetype);
         var deck = new NpcDeckEntry(id, 1, encounter.NpcName ?? Cards.FromId(hero).Name, Cards.FromId(hero).Class.ToString(),
-            hero, "run", "admitted", null, new NpcDeckTags(DeckArchetype.Midrange, 3, 3, 0, 3, LadderBand.Bronze, LadderBand.Legend),
+            hero, "run", "admitted", null, new NpcDeckTags(archetype, 3, 3, 0, 3, LadderBand.Bronze, LadderBand.Legend),
             null, encounter.NpcDeck.GroupBy(card => card, StringComparer.Ordinal).Select(cards => new NpcDeckCard(cards.Key, cards.Count())),
             Array.Empty<NpcDeckSideboard>());
         // With an empty deck, Derive supplies the same baseline weights and empty card rules.
@@ -47,8 +61,9 @@ internal static class RunBossPilot
         SkillProfile skill = null;
         if (tiers?.Tiers.Count > 0)
         {
-            int tier = (round - 1) * (tiers.Tiers.Count - 1) / 7;
-            int position = (round - 1) * LadderRules.LegendIndex / 7;
+            int denom = maxRounds - 1;
+            int tier = (round - 1) * (tiers.Tiers.Count - 1) / denom;
+            int position = (round - 1) * LadderRules.LegendIndex / denom;
             skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
         }
         profile = new NpcProfile(id, 1, deck.Name, deck.Id, null, 0, Mission, skill?.Budget ?? NpcCatalog.All[0].Budget, plan.Id);

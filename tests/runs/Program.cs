@@ -66,6 +66,7 @@ internal static class Program
         ChapterRouting(shipped);
         ChooserRouting(shipped);
         DuelsSeason0Rules();
+        DuelsOpponentsAndMatchmakerRules();
         ParserRejects();
         Console.WriteLine("PASS runs (" + checks + " checks)");
         return 0;
@@ -1324,6 +1325,62 @@ internal static class Program
         RunState retired = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 55, setOf);
         engine.Retire(retired);
         Check(retired.Status == RunStatus.Retired, "duels-s0: Retire ends active run");
+    }
+
+    private static void DuelsOpponentsAndMatchmakerRules()
+    {
+        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s0-v1.json"));
+        RunAdmission admission = RunAdmission.Evaluate(duels, Playable, Labelled, RunClassCards.ClassCards);
+        var engine = new RunEngine(admission);
+        Func<string, int> setOf = id => (int)Find(id).Set;
+
+        DuelsOpponentCatalog catalog = DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s0-opponents-v1.json"));
+        Check(catalog.RunId == "duels-s0" && catalog.Archetypes.Count == 30 && catalog.Personas.Count >= 12,
+            "duels-s0-opponents: 30 archetypes (3 per class) and personas");
+
+        // Every single archetype must pass strict Season 0 deck + class + heroPower + signature validation.
+        foreach (var cls in duels.Classes)
+            Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 3, "duels-s0-opponents: 3 archetypes for " + cls.Class);
+        foreach (DuelsOpponentArchetype arch in catalog.Archetypes)
+        {
+            var errors = engine.ValidateStartingDeck(arch.Class, arch.Deck, setOf);
+            Check(errors.Count == 0, "duels-s0-opponents " + arch.Id + ": deck valid (" + string.Join("; ", errors) + ")");
+            CardClass expectedClass = (CardClass)Enum.Parse(typeof(CardClass), arch.Class);
+            var wrongClass = arch.Deck.Where(id => Find(id).Class != expectedClass && Find(id).Class != CardClass.NEUTRAL).ToList();
+            Check(wrongClass.Count == 0, "duels-s0-opponents " + arch.Id + ": no other-class cards (" + string.Join(", ", wrongClass) + ")");
+        }
+
+        var matchmaker = new DuelsMatchmaker(engine, catalog, setOf);
+        Check(matchmaker.AdmittedArchetypes.Count == 30, "duels-s0-opponents: all 30 archetypes admitted");
+
+        // Determinism and zero counter-picking: same (seed, wins, losses, matchNumber) produces identical opponent.
+        DuelsOpponent oppA = matchmaker.Choose(9001, 0, 0, 1);
+        DuelsOpponent oppB = matchmaker.Choose(9001, 0, 0, 1);
+        Check(oppA.PersonaId == oppB.PersonaId && oppA.ArchetypeId == oppB.ArchetypeId
+            && oppA.Deck.SequenceEqual(oppB.Deck) && oppA.Passives.SequenceEqual(oppB.Passives)
+            && oppA.Health == oppB.Health,
+            "duels matchmaker: deterministic for same (seed, wins, losses, matchNumber)");
+
+        // Match 1 (0-0): opponent starts near 0-0 with legal Duels HP and deck size.
+        Check(oppA.Wins <= 1 && oppA.Losses <= 1 && oppA.Deck.Count >= 16 && oppA.Health >= 20 && oppA.Health <= 30,
+            "duels matchmaker: 0-0 opponent has early-run deck/HP (" + oppA.Wins + "-" + oppA.Losses + ", " + oppA.Deck.Count + " cards, " + oppA.Health + " HP)");
+
+        // High-win match (7-2): opponent has grown deck, 2 passives, and 40 HP.
+        DuelsOpponent highOpp = matchmaker.Choose(9001, 7, 2, 10);
+        Check(highOpp.Wins >= 6 && highOpp.Wins <= 8 && highOpp.Losses >= 1 && highOpp.Losses <= 2
+            && highOpp.Passives.Count == 2 && highOpp.Deck.Count >= 35 && highOpp.Health == 40,
+            "duels matchmaker: 7-2 opponent has 2 passives, grown deck, 40 HP (" + highOpp.Wins + "-" + highOpp.Losses
+            + ", " + highOpp.Passives.Count + " passives, " + highOpp.Deck.Count + " cards, " + highOpp.Health + " HP)");
+
+        // ToSpec builds a complete EncounterSpec for NativeMatch + RunBossPilot.
+        var validDeck = catalog.Archetypes.First(a => a.Class == "MAGE").Deck;
+        RunState playerRun = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 9001, setOf);
+        EncounterSpec spec = highOpp.ToSpec(duels, playerRun, engine);
+        Check(spec.PlayerHero == "PVPDR_Hero_Mozaki" && spec.PlayerHeroPower == "PVPDR_SCH_Magep3"
+            && spec.PlayerStartingHealth == 20 && spec.NpcHero == highOpp.Hero && spec.NpcHeroPower == highOpp.HeroPower
+            && spec.NpcStartingHealth == 40 && spec.NpcLoadout.Count == 2 && spec.NpcDeck.Count == highOpp.Deck.Count
+            && spec.NpcArchetype == highOpp.Style && spec.MaxWins == 12 && spec.MissionId == 3466,
+            "duels matchmaker: ToSpec populates full Duels EncounterSpec");
     }
 
     private static void ParserRejects()
