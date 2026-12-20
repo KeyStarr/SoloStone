@@ -6,7 +6,9 @@ using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
 public static class MammothUngoroProof
@@ -92,9 +94,11 @@ public static class MammothUngoroProof
         VerifyImplementedAndTokens();
         TestDinosize();
         TestSatedThreshadon();
+        TestSatedThreshadonDeathSlot();
         TestHydrologist();
         TestArcanologist();
         TestMirageCaller();
+        TestMirageCallerKhadgarJungleGiants();
         TestVolcano();
         TestPyros();
         TestRadiantElemental();
@@ -102,6 +106,8 @@ public static class MammothUngoroProof
         TestSherazin();
         TestCavernsBelow();
         TestGiantAnaconda();
+        TestGiantAnacondaFullBoard();
+        TestGiantAnacondaDeathSlot();
         TestTortollanPrimalist();
         TestJungleGiants();
         TestTidalSurge();
@@ -122,9 +128,11 @@ public static class MammothUngoroProof
         TestAwakenTheMakers();
         TestVinecleaver();
         TestTheLastKaleidosaur();
+        TestTheLastKaleidosaurSpellbender();
+        TestStampedeColossalBeast();
         TestDirehornHatchling();
         TestLostInTheJungle();
-        Console.WriteLine("PASS MammothUngoroProof: all 33 Journey to Un'Goro cards and tokens verified");
+        Console.WriteLine("PASS MammothUngoroProof: all 33 Journey to Un'Goro cards and tokens verified (incl. F4a fix regressions)");
     }
 
     private static void VerifyImplementedAndTokens()
@@ -155,6 +163,19 @@ public static class MammothUngoroProof
         Kill(g, thresh);
         Expect(p.BoardZone.Count == 3 && p.BoardZone.All(m => m.Card.Id == "CFM_310t" && m.AttackDamage == 1 && m.Health == 1 && m.Card.IsRace(Race.MURLOC)),
             "UNG_010 Deathrattle summons three 1/1 Murlocs");
+    }
+
+    private static void TestSatedThreshadonDeathSlot()
+    {
+        var g = NewGame();
+        var p = g.Player1;
+        var left = Summon(p, "CS2_182");
+        var thresh = (Minion)Summon(p, "UNG_010");
+        var right = Summon(p, "CS2_182");
+        Kill(g, thresh);
+        Expect(p.BoardZone.Count == 5 && p.BoardZone[0].Id == left.Id && p.BoardZone[4].Id == right.Id
+            && p.BoardZone.Skip(1).Take(3).All(m => m.Card.Id == "CFM_310t"),
+            $"UNG_010 fills the dying Threshadon's slot rightward (board=[{string.Join(",", p.BoardZone.Select(m => m.Card.Id == "CFM_310t" ? "m" : "ally"))}])");
     }
 
     private static void TestHydrologist()
@@ -194,6 +215,27 @@ public static class MammothUngoroProof
         var copy = p.BoardZone.Single(m => m.Card.Id == "CS2_182" && m.Id != yeti.Id);
         Expect(copy.AttackDamage == 1 && copy.Health == 1,
             $"UNG_022 summons 1/1 copy (got {copy.AttackDamage}/{copy.Health})");
+    }
+
+    private static void TestMirageCallerKhadgarJungleGiants()
+    {
+        var g = NewGame(CardClass.PRIEST);
+        var p = g.Player1;
+        Summon(p, "DAL_575"); // Khadgar
+        var yeti = Summon(p, "CS2_200"); // 6/7
+        var quest = (Spell)Play(g, p, "UNG_116"); // Jungle Giants
+        p.BaseMana = 10;
+        Play(g, p, "UNG_022", yeti);
+        var copies = p.BoardZone.Where(m => m.Card.Id == "CS2_200" && m.Id != yeti.Id).ToList();
+        Expect(copies.Count == 2,
+            $"Khadgar duplicates the Mirage Caller copy (got {copies.Count})");
+        Expect(copies.All(c => c.AttackDamage == 1 && c.Health == 1),
+            $"Khadgar copies are 1/1 copies (got [{string.Join(",", copies.Select(c => $"{c.AttackDamage}/{c.Health}"))}])");
+        Expect(quest.QuestProgress == 0,
+            $"Jungle Giants ignores 1/1 Khadgar copies (got {quest.QuestProgress})");
+        Play(g, p, "CS2_200"); // a fresh 6/7
+        Expect(quest.QuestProgress == 1,
+            $"Jungle Giants still counts ordinary 5+ Attack summons (got {quest.QuestProgress})");
     }
 
     private static void TestVolcano()
@@ -307,6 +349,35 @@ public static class MammothUngoroProof
         Kill(g, anaconda);
         Expect(big.Zone == p.BoardZone && small.Zone == p.HandZone,
             "UNG_086 summons 5+ Attack minion from hand and leaves <5 Attack minion");
+    }
+
+    private static void TestGiantAnacondaFullBoard()
+    {
+        var g = NewGame(CardClass.DRUID);
+        var p = g.Player1;
+        Summon(p, "UNG_900"); // Spiritsinger Umbra triggers Anaconda's Deathrattle when played into slot 7
+        for (int i = 0; i < 5; i++)
+            Summon(p, "CS2_182");
+        var big = Add(p, "CS2_200"); // 6/7
+        p.BaseMana = 10;
+        Play(g, p, "UNG_086");
+        Expect(p.BoardZone.Count == 7 && big.Zone == p.HandZone,
+            $"UNG_086 on a full board keeps the 5+ Attack minion in hand (board={p.BoardZone.Count}, big={big.Zone?.Type})");
+    }
+
+    private static void TestGiantAnacondaDeathSlot()
+    {
+        var g = NewGame(CardClass.DRUID);
+        var p = g.Player1;
+        var left = Summon(p, "CS2_182");
+        var anaconda = (Minion)Summon(p, "UNG_086");
+        var right = Summon(p, "CS2_182");
+        var big = Add(p, "CS2_200"); // 6/7
+        Kill(g, anaconda);
+        var summoned = p.BoardZone.OfType<Minion>().Single(m => m.Id == big.Id);
+        Expect(p.BoardZone.Count == 3 && p.BoardZone[0].Id == left.Id && p.BoardZone[1].Id == big.Id && p.BoardZone[2].Id == right.Id,
+            $"UNG_086 summons into the dying Anaconda's death slot (board=[{string.Join(",", p.BoardZone.Select(m => m.Id == big.Id ? "big" : "ally"))}])");
+        Expect(summoned.Card.Id == "CS2_200", "UNG_086 summons the hand minion itself");
     }
 
     private static void TestTortollanPrimalist()
@@ -535,6 +606,22 @@ public static class MammothUngoroProof
         End(game);
         Expect(game.IdEntityDic[copy.Id][HandProgressRules.Residence] == generation + 1,
             "copied MoltenBlade shifts once at the start of its owner's turn");
+
+        // Equip the copy: playing it removes UNG_929e and the SHIFTING_WEAPON tag.
+        var playedCopy = game.IdEntityDic[copy.Id];
+        opponent.BaseMana = 10;
+        PlayEntity(game, opponent, playedCopy);
+        var weapon = opponent.Hero.Weapon;
+        Expect(weapon != null && weapon.Card.Id == playedCopy.Card.Id,
+            "copied MoltenBlade equips as its shifted weapon");
+        Expect(weapon[GameTag.SHIFTING_WEAPON] == 0
+            && weapon.AppliedEnchantments.All(e => e.Card.Id != "UNG_929e"),
+            $"playing the copied MoltenBlade removes UNG_929e and SHIFTING_WEAPON (tag={weapon[GameTag.SHIFTING_WEAPON]}, " +
+            $"enchants=[{string.Join(",", weapon.AppliedEnchantments.Select(e => e.Card.Id))}])");
+        End(game);
+        End(game);
+        Expect(opponent.Hero.Weapon != null && opponent.Hero.Weapon.Card.Id == weapon.Card.Id,
+            "equipped copied MoltenBlade never transforms again");
     }
 
     private static void MoltenBladeSelfRoll()
@@ -665,6 +752,50 @@ public static class MammothUngoroProof
             $"UNG_954t1 Galvadon is 5m 8/8 (got {galvadon.Cost}m {galvadon[GameTag.ATK]}/{galvadon[GameTag.HEALTH]})");
         PlayEntity(g, p, galvadon);
         DrainChoices(g, p, 5);
+    }
+
+    private static void TestTheLastKaleidosaurSpellbender()
+    {
+        var g = NewGame(CardClass.PALADIN, CardClass.MAGE);
+        var p = g.Player1;
+        var quest = (Spell)Play(g, p, "UNG_954");
+        var minion = Summon(p, "CS2_182");
+        End(g); // Mage's turn: play Spellbender
+        g.Player2.BaseMana = 10;
+        Play(g, g.Player2, "tt_010"); // Spellbender
+        End(g); // Back to Paladin's turn
+        p.BaseMana = 10;
+        Play(g, p, "CS2_004", minion); // PW:S redirected onto the enemy Spellbender token
+        Expect(quest.QuestProgress == 0,
+            $"UNG_954 ignores a spell redirected to an enemy minion by Spellbender (progress={quest.QuestProgress})");
+        for (int i = 0; i < 6; i++)
+        {
+            p.BaseMana = 10;
+            Play(g, p, "CS2_004", minion);
+        }
+        Expect(p.HandZone.Any(c => c.Card.Id == "UNG_954t1"),
+            "UNG_954 still completes on spells that land on friendly minions");
+    }
+
+    private static void TestStampedeColossalBeast()
+    {
+        var g = NewGame(CardClass.HUNTER);
+        var p = g.Player1;
+        // The hand pool includes Colossal Beasts; the summon pool excludes them.
+        var handPool = RandomCardTask.GetCardList(p.Hero, CardType.MINION, CardClass.INVALID, race: Race.BEAST, controller: p);
+        Expect(handPool.Any(c => c.Id == "TSC_950"),
+            "Beast hand pool contains Colossal Hydralodon (TSC_950)");
+        var summonPool = Cards.RandomPool(g, PoolDestination.Summon, p.Hero, p).All
+            .Where(c => c.Type == CardType.MINION && c.IsRace(Race.BEAST)).ToList();
+        Expect(summonPool.All(c => c.Id != "TSC_950"),
+            "Beast summon pool still excludes Colossal Hydralodon (TSC_950)");
+
+        Play(g, p, "UNG_916"); // Stampede
+        p.BaseMana = 10;
+        Play(g, p, "CS2_120"); // River Crocolisk (a Beast)
+        var added = p.HandZone.Single();
+        Expect(added.Card.Type == CardType.MINION && added.Card.IsRace(Race.BEAST),
+            $"UNG_916e adds a random Beast to hand after playing a Beast (got {added.Card.Id})");
     }
 
     private static void TestDirehornHatchling()

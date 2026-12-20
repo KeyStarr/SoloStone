@@ -11,12 +11,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -111,12 +113,17 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_086", new CardDef(new Power
 			{
-				DeathrattleTask = ComplexTask.Create(
-					new IncludeTask(EntityType.HAND),
-					new FilterStackTask(SelfCondition.IsMinion, SelfCondition.IsTagValue(GameTag.ATK, 5, RelaSign.GEQ)),
-					new RandomTask(1, EntityType.STACK),
-					new RemoveFromHand(EntityType.STACK),
-					new SummonTask()),
+				DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					// On a full board the minion stays in hand; otherwise it fills the dying Anaconda's slot.
+					if (c.BoardZone.IsFull) return;
+					var candidates = c.HandZone.OfType<Minion>().Where(m => m.AttackDamage >= 5).ToList();
+					if (candidates.Count == 0) return;
+					if (candidates.Count > 1) g.OnRandomHappened(true);
+					var picked = candidates[g.Random.Next(candidates.Count)];
+					c.HandZone.Remove(picked);
+					Generic.SummonBlock(g, picked, Math.Min(EffectContext.DeathrattlePosition(c, s), c.BoardZone.SlotCount), s);
+				}),
 			}));
 
 			// ----------------------------------------- MINION - DRUID
@@ -415,7 +422,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("UNG_912", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new RandomMinionTask(GameTag.CARDRACE, (int)Race.BEAST),
+					new RandomCardTask(CardType.MINION, CardClass.INVALID, Race.BEAST),
 					new AddStackTo(EntityType.HAND))
 			}));
 
@@ -1021,10 +1028,15 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
-					TriggerSource = TriggerSource.FRIENDLY_SPELL_CASTED_ON_OWN_MINIONS,
-					// TriggerSource also passes friendly hero targets; restrict to friendly minions.
-					Condition = new SelfCondition(s => s.Game.CurrentEventData?.EventTarget is Minion m && m.Controller == s.Controller),
-					SingleTask = new QuestProgressTask("UNG_954t1")
+					TriggerSource = TriggerSource.FRIENDLY,
+					SingleTask = new CustomTask((g, c, s, t, stack) =>
+					{
+						// Quest: Cast 6 spells on your minions. The check runs at execution time (Djinni of Zephyrs
+						// pattern), so a Spellbender redirect to an enemy minion does not advance the quest.
+						if (!(t is Spell spell) || spell.Controller != c) return;
+						if (spell[Actions.Generic.FriendlyMinionSpellTarget] == 0) return;
+						new QuestProgressTask("UNG_954t1").Process(g, c, s, t, stack);
+					})
 				}
 			}));
 
@@ -1171,9 +1183,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_022", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_FRIENDLY_TARGET,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new CopyTask(EntityType.TARGET, Zone.PLAY, addToStack: true),
-					new AddEnchantmentTask("UNG_022e", EntityType.STACK))
+				PowerTask = new CopyTask(EntityType.TARGET, Zone.PLAY, entryEnchantment: "UNG_022e")
 
 			}));
 
@@ -2428,10 +2438,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("UNG_929e", new CardDef(new Power
 			{
 				RetainInHeldForm = true,
-				Enchant = new Enchant(GameTag.SHIFTING_WEAPON, EffectOperator.SET, 1)
-				{
-					RemoveWhenPlayed = true
-				},
+				Enchant = new Enchant(GameTag.SHIFTING_WEAPON, EffectOperator.SET, 1),
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					OwnerCondition = new SelfCondition(o => o is Enchantment e && e.Target != null && e.Target.Zone == e.Target.Controller.HandZone),
@@ -2441,7 +2448,7 @@ namespace SabberStoneCore.CardSets
 							TransformMoltenBlade(recurrence.Target as IPlayable, recurrence);
 					})
 				}
-			}) { Configure = card => card.CopyHandTrigger = true });
+			}) { Configure = card => { card.CopyHandTrigger = true; card.ExpiresOnHandExit = true; } });
 
 			// --------------------------------------- MINION - WARRIOR
 			// [UNG_957t1] Direhorn Matriarch (*) - COST:5 [ATK:6/HP:9]
@@ -2552,7 +2559,14 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_010", new CardDef(new Power
 			{
-				DeathrattleTask = new SummonTask("CFM_310t", 3)
+				DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					// Retail fills the dying Threshadon's slot rightward.
+					var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
+					int position = EffectContext.DeathrattlePosition(c, s);
+					for (int i = 0; i < 3; i++)
+						if (ctx.Summon("CFM_310t", Math.Min(position, c.BoardZone.SlotCount)) != 0) position++;
+				})
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
