@@ -550,7 +550,7 @@ internal static class NativeDuelsMode
         CardClass heroClass = (CardClass)Enum.Parse(typeof(CardClass), draftClass);
         var legalCards = EngineCards.All
             .Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
-                && (c.Class == heroClass || c.Class == CardClass.NEUTRAL)
+                && LocalDecks.IsAllowedInDeck(c, heroClass)
                 && legalSets.Contains((int)c.Set)
                 && !definition.Denylist.Contains(c.Id))
             .Select(c => c.Id)
@@ -1004,7 +1004,14 @@ internal static class NativeDuelsMode
             opponentCatalog = DuelsOpponentCatalog.Parse(oppJson);
             var legalSets = new HashSet<int>(definition.LegalSets);
             Func<string, IEnumerable<string>> seasonClassCards = cls =>
-                RunClassCards.ClassCards(cls).Where(id => legalSets.Contains(CardSetOf(id)));
+            {
+                CardClass hc = (CardClass)Enum.Parse(typeof(CardClass), cls);
+                return EngineCards.All
+                    .Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                        && c.Class != CardClass.NEUTRAL && LocalDecks.IsAllowedInDeck(c, hc)
+                        && legalSets.Contains((int)c.Set))
+                    .Select(c => c.Id);
+            };
             RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, seasonClassCards);
             engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg),
                 classPoolPicker: PickSmartBucket, bucketWeighter: WeightDuelsBucket);

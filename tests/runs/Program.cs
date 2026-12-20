@@ -1335,23 +1335,23 @@ internal static class Program
         Func<string, int> setOf = id => (int)Find(id).Set;
 
         DuelsOpponentCatalog catalog = DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s0-opponents-v1.json"));
-        Check(catalog.RunId == "duels-s0" && catalog.Archetypes.Count == 30 && catalog.Personas.Count >= 12,
-            "duels-s0-opponents: 30 archetypes (3 per class) and personas");
+        Check(catalog.RunId == "duels-s0" && catalog.Archetypes.Count == 40 && catalog.Personas.Count >= 12,
+            "duels-s0-opponents: 40 archetypes (4 per class) and personas");
 
         // Every single archetype must pass strict Season 0 deck + class + heroPower + signature validation.
         foreach (var cls in duels.Classes)
-            Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 3, "duels-s0-opponents: 3 archetypes for " + cls.Class);
+            Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 4, "duels-s0-opponents: 4 archetypes for " + cls.Class);
         foreach (DuelsOpponentArchetype arch in catalog.Archetypes)
         {
             var errors = engine.ValidateStartingDeck(arch.Class, arch.Deck, setOf);
             Check(errors.Count == 0, "duels-s0-opponents " + arch.Id + ": deck valid (" + string.Join("; ", errors) + ")");
             CardClass expectedClass = (CardClass)Enum.Parse(typeof(CardClass), arch.Class);
-            var wrongClass = arch.Deck.Where(id => Find(id).Class != expectedClass && Find(id).Class != CardClass.NEUTRAL).ToList();
+            var wrongClass = arch.Deck.Where(id => !SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(Find(id), expectedClass)).ToList();
             Check(wrongClass.Count == 0, "duels-s0-opponents " + arch.Id + ": no other-class cards (" + string.Join(", ", wrongClass) + ")");
         }
 
         var matchmaker = new DuelsMatchmaker(engine, catalog, setOf);
-        Check(matchmaker.AdmittedArchetypes.Count == 30, "duels-s0-opponents: all 30 archetypes admitted");
+        Check(matchmaker.AdmittedArchetypes.Count == 40, "duels-s0-opponents: all 40 archetypes admitted");
 
         // Determinism and zero counter-picking: same (seed, wins, losses, matchNumber) produces identical opponent.
         DuelsOpponent oppA = matchmaker.Choose(9001, 0, 0, 1);

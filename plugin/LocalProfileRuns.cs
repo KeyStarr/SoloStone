@@ -146,7 +146,7 @@ public sealed partial class LocalProfile
     internal IReadOnlyList<string> BeginHeroicDuelsDraft(RunEngine engine, long seed, int offerCount = 4) => CommitChange(next =>
     {
         RequireIdle(next);
-        LocalRunSlot slot = Slot(next, engine.Definition.Id, true);
+        LocalRunSlot slot = Slot(next, engine.Definition, true);
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
@@ -182,7 +182,7 @@ public sealed partial class LocalProfile
         IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false) => CommitChange(next =>
     {
         RequireIdle(next);
-        LocalRunSlot slot = Slot(next, engine.Definition.Id, true);
+        LocalRunSlot slot = Slot(next, engine.Definition, true);
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
@@ -208,7 +208,7 @@ public sealed partial class LocalProfile
     internal LocalDuelsFight BeginDuelsFight(RunEngine engine, DuelsMatchmaker matchmaker) => CommitChange(next =>
     {
         RequireIdle(next);
-        LocalRunSlot slot = Slot(next, engine.Definition.Id, false);
+        LocalRunSlot slot = Slot(next, engine.Definition, false);
         RunState state = slot?.Run == null ? null : Usable(engine.Definition, slot.Run);
         if (state == null || state.Status != RunStatus.Active)
             throw new InvalidOperationException("No active Duels run to continue.");

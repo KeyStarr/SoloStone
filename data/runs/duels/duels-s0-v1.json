@@ -266,7 +266,9 @@
         "KAR_076",
         "CS2_032",
         "EX1_279",
-        "EX1_559"
+        "EX1_559",
+        "SCH_348",
+        "SCH_241"
       ]
     },
     {
@@ -280,7 +282,9 @@
         "CS2_026",
         "EX1_275",
         "CS2_033",
-        "CS2_028"
+        "CS2_028",
+        "SCH_509",
+        "SCH_273"
       ]
     },
     {
@@ -313,7 +317,11 @@
         "EX1_180",
         "NEW1_012",
         "EX1_608",
-        "CS2_023"
+        "CS2_023",
+        "SCH_235",
+        "SCH_270",
+        "SCH_350",
+        "SCH_353"
       ]
     },
     {
@@ -327,7 +335,12 @@
         "EX1_277",
         "CS2_029",
         "CS2_142",
-        "EX1_012"
+        "EX1_012",
+        "SCH_310",
+        "SCH_270",
+        "SCH_353",
+        "SCH_400",
+        "SCH_273"
       ]
     },
     {
@@ -340,7 +353,10 @@
         "CS2_032",
         "KAR_076",
         "EX1_279",
-        "CS2_022"
+        "CS2_022",
+        "SCH_352",
+        "SCH_243",
+        "SCH_351"
       ]
     },
     {
@@ -366,7 +382,10 @@
         "EX1_184",
         "EX1_383",
         "EX1_008",
-        "EX1_067"
+        "EX1_067",
+        "SCH_532",
+        "SCH_139",
+        "SCH_524"
       ]
     },
     {
@@ -380,7 +399,11 @@
         "KAR_077",
         "CS2_092",
         "EX1_355",
-        "EX1_366"
+        "EX1_366",
+        "SCH_138",
+        "SCH_302",
+        "SCH_141",
+        "SCH_149"
       ]
     },
     {
@@ -407,7 +430,8 @@
         "KAR_057",
         "CS2_097",
         "CS2_088",
-        "EX1_354"
+        "EX1_354",
+        "SCH_712"
       ]
     },
     {
@@ -419,7 +443,8 @@
         "CS2_091",
         "EX1_366",
         "CS2_097",
-        "EX1_383"
+        "EX1_383",
+        "SCH_523"
       ]
     },
     {
@@ -434,7 +459,11 @@
         "EX1_619",
         "CS2_094",
         "EX1_365",
-        "EX1_384"
+        "EX1_384",
+        "SCH_250",
+        "SCH_526",
+        "SCH_533",
+        "SCH_135"
       ]
     },
     {
@@ -459,7 +488,10 @@
         "BT_490",
         "BT_801",
         "BT_922",
-        "BT_937"
+        "BT_937",
+        "SCH_422",
+        "SCH_356",
+        "SCH_603"
       ]
     },
     {
@@ -472,7 +504,12 @@
         "BT_407",
         "BT_487",
         "BT_510",
-        "BT_752"
+        "BT_752",
+        "SCH_600",
+        "SCH_702",
+        "SCH_705",
+        "SCH_357",
+        "SCH_354"
       ]
     },
     {
@@ -486,7 +523,11 @@
         "BT_354",
         "BT_355",
         "BT_481",
-        "BT_488"
+        "BT_488",
+        "SCH_279",
+        "SCH_276",
+        "SCH_252",
+        "SCH_704"
       ]
     },
     {
@@ -499,7 +540,9 @@
         "BT_481",
         "BT_354",
         "BT_175",
-        "BT_355"
+        "BT_355",
+        "SCH_279",
+        "SCH_252"
       ]
     },
     {
@@ -512,7 +555,11 @@
         "BT_407",
         "BT_487",
         "BT_922",
-        "BT_488"
+        "BT_488",
+        "SCH_700",
+        "SCH_701",
+        "SCH_355",
+        "SCH_538"
       ]
     },
     {
@@ -525,7 +572,11 @@
         "BT_510",
         "BT_752",
         "BT_801",
-        "BT_937"
+        "BT_937",
+        "SCH_618",
+        "SCH_253",
+        "SCH_703",
+        "SCH_354"
       ]
     },
     {
@@ -552,7 +603,10 @@
         "EX1_341",
         "KAR_035",
         "CS1_112",
-        "EX1_624"
+        "EX1_624",
+        "SCH_139",
+        "SCH_140",
+        "SCH_141"
       ]
     },
     {
@@ -566,7 +620,12 @@
         "EX1_625",
         "EX1_591",
         "EX1_334",
-        "EX1_091"
+        "EX1_091",
+        "SCH_514",
+        "SCH_513",
+        "SCH_120",
+        "SCH_126",
+        "SCH_512"
       ]
     },
     {
@@ -580,7 +639,10 @@
         "CS2_236",
         "FP1_023",
         "EX1_335",
-        "EX1_623"
+        "EX1_623",
+        "SCH_136",
+        "SCH_302",
+        "SCH_137"
       ]
     },
     {
@@ -594,7 +656,10 @@
         "EX1_345",
         "EX1_334",
         "EX1_091",
-        "CS1_113"
+        "CS1_113",
+        "SCH_159",
+        "SCH_233",
+        "SCH_120"
       ]
     },
     {
@@ -619,7 +684,10 @@
         "CS1_112",
         "EX1_624",
         "KAR_204",
-        "EX1_350"
+        "EX1_350",
+        "SCH_250",
+        "SCH_141",
+        "SCH_139"
       ]
     },
     {
@@ -645,7 +713,10 @@
         "EX1_164",
         "NEW1_008",
         "EX1_178",
-        "CS2_232"
+        "CS2_232",
+        "SCH_427",
+        "SCH_333",
+        "SCH_614"
       ]
     },
     {
@@ -676,7 +747,12 @@
         "EX1_160",
         "EX1_165",
         "KAR_065",
-        "CS2_009"
+        "CS2_009",
+        "SCH_617",
+        "SCH_607",
+        "SCH_244",
+        "SCH_616",
+        "SCH_610"
       ]
     },
     {
@@ -690,7 +766,10 @@
         "EX1_158",
         "FP1_019",
         "EX1_571",
-        "EX1_573"
+        "EX1_573",
+        "SCH_242",
+        "SCH_612",
+        "SCH_617"
       ]
     },
     {
@@ -705,7 +784,11 @@
         "NEW1_007",
         "EX1_173",
         "KAR_075",
-        "CS2_007"
+        "CS2_007",
+        "SCH_333",
+        "SCH_606",
+        "SCH_182",
+        "SCH_613"
       ]
     },
     {
@@ -719,7 +802,10 @@
         "EX1_178",
         "EX1_573",
         "CS2_232",
-        "EX1_183"
+        "EX1_183",
+        "SCH_614",
+        "SCH_610",
+        "SCH_609"
       ]
     },
     {
@@ -748,7 +834,11 @@
         "EX1_134",
         "EX1_133",
         "EX1_137",
-        "NEW1_005"
+        "NEW1_005",
+        "SCH_350",
+        "SCH_305",
+        "SCH_521",
+        "SCH_234"
       ]
     },
     {
@@ -761,7 +851,12 @@
         "CS2_233",
         "KAR_094",
         "EX1_133",
-        "CS2_080"
+        "CS2_080",
+        "SCH_622",
+        "SCH_519",
+        "SCH_522",
+        "SCH_623",
+        "SCH_425"
       ]
     },
     {
@@ -773,7 +868,10 @@
         "EX1_182",
         "KAR_069",
         "KAR_070",
-        "EX1_144"
+        "EX1_144",
+        "SCH_350",
+        "SCH_706",
+        "SCH_352"
       ]
     },
     {
@@ -789,7 +887,10 @@
         "EX1_124",
         "EX1_581",
         "EX1_278",
-        "EX1_129"
+        "EX1_129",
+        "SCH_509",
+        "SCH_305",
+        "SCH_706"
       ]
     },
     {
@@ -801,7 +902,9 @@
         "EX1_522",
         "NEW1_014",
         "EX1_191",
-        "FP1_026"
+        "FP1_026",
+        "SCH_426",
+        "SCH_351"
       ]
     },
     {
@@ -814,7 +917,9 @@
         "EX1_581",
         "CS2_076",
         "EX1_522",
-        "CS2_077"
+        "CS2_077",
+        "SCH_521",
+        "SCH_509"
       ]
     },
     {
@@ -843,7 +948,13 @@
         "DS1_070",
         "DS1_178",
         "EX1_534",
-        "EX1_543"
+        "EX1_543",
+        "SCH_133",
+        "SCH_607",
+        "SCH_244",
+        "SCH_610",
+        "SCH_239",
+        "SCH_617"
       ]
     },
     {
@@ -873,7 +984,9 @@
         "EX1_539",
         "DS1_183",
         "EX1_537",
-        "EX1_617"
+        "EX1_617",
+        "SCH_604",
+        "SCH_539"
       ]
     },
     {
@@ -886,7 +999,10 @@
         "KAR_005",
         "EX1_534",
         "FP1_002",
-        "FP1_012"
+        "FP1_012",
+        "SCH_300",
+        "SCH_340",
+        "SCH_244"
       ]
     },
     {
@@ -899,7 +1015,9 @@
         "DS1_188",
         "CS2_084",
         "DS1_184",
-        "EX1_544"
+        "EX1_544",
+        "SCH_279",
+        "SCH_538"
       ]
     },
     {
@@ -913,7 +1031,11 @@
         "EX1_531",
         "EX1_538",
         "CS2_237",
-        "EX1_549"
+        "EX1_549",
+        "SCH_617",
+        "SCH_600",
+        "SCH_133",
+        "SCH_618"
       ]
     },
     {
@@ -942,7 +1064,11 @@
         "FP1_022",
         "CS2_064",
         "EX1_185",
-        "EX1_323"
+        "EX1_323",
+        "SCH_158",
+        "SCH_702",
+        "SCH_343",
+        "SCH_181"
       ]
     },
     {
@@ -956,7 +1082,10 @@
         "EX1_313",
         "CS2_064",
         "CS2_061",
-        "EX1_309"
+        "EX1_309",
+        "SCH_514",
+        "SCH_513",
+        "SCH_140"
       ]
     },
     {
@@ -970,7 +1099,10 @@
         "CS2_057",
         "EX1_303",
         "EX1_309",
-        "EX1_312"
+        "EX1_312",
+        "SCH_701",
+        "SCH_307",
+        "SCH_513"
       ]
     },
     {
@@ -984,7 +1116,11 @@
         "CS2_057",
         "EX1_303",
         "EX1_320",
-        "EX1_312"
+        "EX1_312",
+        "SCH_700",
+        "SCH_701",
+        "SCH_517",
+        "SCH_703"
       ]
     },
     {
@@ -999,7 +1135,10 @@
         "KAR_089",
         "KAR_205",
         "KAR_025",
-        "EX1_304"
+        "EX1_304",
+        "SCH_700",
+        "SCH_147",
+        "SCH_126"
       ]
     },
     {
@@ -1013,7 +1152,10 @@
         "KAR_089",
         "KAR_205",
         "EX1_315",
-        "EX1_323"
+        "EX1_323",
+        "SCH_343",
+        "SCH_181",
+        "SCH_703"
       ]
     },
     {
@@ -1043,7 +1185,10 @@
         "EX1_259",
         "EX1_258",
         "EX1_567",
-        "EX1_250"
+        "EX1_250",
+        "SCH_427",
+        "SCH_271",
+        "SCH_615"
       ]
     },
     {
@@ -1056,7 +1201,10 @@
         "EX1_565",
         "EX1_575",
         "KAR_021",
-        "CS2_046"
+        "CS2_046",
+        "SCH_537",
+        "SCH_615",
+        "SCH_612"
       ]
     },
     {
@@ -1071,7 +1219,10 @@
         "EX1_238",
         "KAR_073",
         "EX1_241",
-        "EX1_259"
+        "EX1_259",
+        "SCH_235",
+        "SCH_271",
+        "SCH_535"
       ]
     },
     {
@@ -1085,7 +1236,9 @@
         "CS2_039",
         "EX1_587",
         "EX1_567",
-        "NEW1_010"
+        "NEW1_010",
+        "SCH_182",
+        "SCH_301"
       ]
     },
     {
@@ -1098,7 +1251,9 @@
         "EX1_258",
         "EX1_250",
         "CS2_042",
-        "NEW1_010"
+        "NEW1_010",
+        "SCH_273",
+        "SCH_613"
       ]
     },
     {
@@ -1113,7 +1268,12 @@
         "EX1_259",
         "CS2_053",
         "CS2_038",
-        "FP1_025"
+        "FP1_025",
+        "SCH_270",
+        "SCH_236",
+        "SCH_301",
+        "SCH_507",
+        "SCH_535"
       ]
     },
     {
@@ -1140,7 +1300,12 @@
         "FP1_021",
         "CS2_112",
         "KAR_028",
-        "EX1_411"
+        "EX1_411",
+        "SCH_523",
+        "SCH_238",
+        "SCH_522",
+        "SCH_623",
+        "SCH_425"
       ]
     },
     {
@@ -1153,7 +1318,10 @@
         "EX1_402",
         "EX1_606",
         "KAR_091",
-        "EX1_407"
+        "EX1_407",
+        "SCH_524",
+        "SCH_525",
+        "SCH_533"
       ]
     },
     {
@@ -1169,7 +1337,10 @@
         "CS2_104",
         "EX1_604",
         "FP1_021",
-        "EX1_414"
+        "EX1_414",
+        "SCH_317",
+        "SCH_337",
+        "SCH_621"
       ]
     },
     {
@@ -1182,7 +1353,10 @@
         "CS2_108",
         "EX1_391",
         "EX1_407",
-        "EX1_410"
+        "EX1_410",
+        "SCH_521",
+        "SCH_526",
+        "SCH_238"
       ]
     },
     {
@@ -1196,7 +1370,10 @@
         "NEW1_011",
         "EX1_408",
         "EX1_414",
-        "EX1_084"
+        "EX1_084",
+        "SCH_237",
+        "SCH_317",
+        "SCH_337"
       ]
     },
     {
@@ -1209,7 +1386,10 @@
         "EX1_402",
         "NEW1_036",
         "FP1_012",
-        "CS2_179"
+        "CS2_179",
+        "SCH_525",
+        "SCH_533",
+        "SCH_526"
       ]
     },
     {
@@ -1223,6 +1403,166 @@
         "CS2_108"
       ],
       "pool": "class"
+    },
+    {
+      "id": "duels-mage-scholomance",
+      "class": "MAGE",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_310",
+        "SCH_270",
+        "SCH_353",
+        "SCH_348",
+        "SCH_241",
+        "SCH_351",
+        "SCH_400",
+        "SCH_273"
+      ]
+    },
+    {
+      "id": "duels-paladin-scholomance",
+      "class": "PALADIN",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_247",
+        "SCH_149",
+        "SCH_532",
+        "SCH_526",
+        "SCH_141",
+        "SCH_138",
+        "SCH_533",
+        "SCH_135"
+      ]
+    },
+    {
+      "id": "duels-dh-scholomance",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_700",
+        "SCH_701",
+        "SCH_355",
+        "SCH_252",
+        "SCH_603",
+        "SCH_704",
+        "SCH_703",
+        "SCH_253"
+      ]
+    },
+    {
+      "id": "duels-priest-scholomance",
+      "class": "PRIEST",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_514",
+        "SCH_233",
+        "SCH_136",
+        "SCH_159",
+        "SCH_513",
+        "SCH_120",
+        "SCH_141",
+        "SCH_140"
+      ]
+    },
+    {
+      "id": "duels-druid-scholomance",
+      "class": "DRUID",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_427",
+        "SCH_333",
+        "SCH_242",
+        "SCH_182",
+        "SCH_244",
+        "SCH_614",
+        "SCH_610",
+        "SCH_609"
+      ]
+    },
+    {
+      "id": "duels-rogue-scholomance",
+      "class": "ROGUE",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_509",
+        "SCH_350",
+        "SCH_305",
+        "SCH_622",
+        "SCH_426",
+        "SCH_522",
+        "SCH_425",
+        "SCH_351"
+      ]
+    },
+    {
+      "id": "duels-hunter-scholomance",
+      "class": "HUNTER",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_617",
+        "SCH_300",
+        "SCH_133",
+        "SCH_538",
+        "SCH_539",
+        "SCH_607",
+        "SCH_244",
+        "SCH_610"
+      ]
+    },
+    {
+      "id": "duels-warlock-scholomance",
+      "class": "WARLOCK",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_514",
+        "SCH_158",
+        "SCH_700",
+        "SCH_701",
+        "SCH_307",
+        "SCH_517",
+        "SCH_703",
+        "SCH_181"
+      ]
+    },
+    {
+      "id": "duels-shaman-scholomance",
+      "class": "SHAMAN",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_427",
+        "SCH_235",
+        "SCH_270",
+        "SCH_236",
+        "SCH_507",
+        "SCH_271",
+        "SCH_273",
+        "SCH_615"
+      ]
+    },
+    {
+      "id": "duels-warrior-scholomance",
+      "class": "WARRIOR",
+      "title": "PVPDR_Scholomance_BucketList",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "SCH_237",
+        "SCH_525",
+        "SCH_526",
+        "SCH_317",
+        "SCH_238",
+        "SCH_533",
+        "SCH_337",
+        "SCH_621"
+      ]
     }
   ],
   "treasures": {
