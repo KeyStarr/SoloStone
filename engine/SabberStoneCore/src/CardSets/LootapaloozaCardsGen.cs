@@ -301,27 +301,7 @@ namespace SabberStoneCore.CardSets
 			// Text: Also damages the minions next to whomever
 			//       this attacks.
 			// --------------------------------------------------------
-			cards.Add("LOOT_078", new CardDef(new Power
-			{
-				// TODO Test: Cave Hydra_LOOT_078
-				Trigger = new Trigger(TriggerType.AFTER_ATTACK)
-				{
-					Condition = SelfCondition.IsProposedDefender(CardType.MINION),
-					TriggerSource = TriggerSource.SELF,
-					SingleTask = ComplexTask.Create(
-						new FuncNumberTask(p =>
-						{
-							//Minion target = (Minion)p.Game.IdEntityDic[p.Game.ProposedDefender];
-							Minion target = (Minion)p.Game.CurrentEventData.EventTarget;
-							Minion[] adjacents = target.GetAdjacentMinions();
-							// Both side hits land before a Poisonous Cave Hydra's kills (#93).
-							using (p.Game.History ? p.Game.PowerHistory.DamageWave(adjacents.Length) : null)
-								foreach (Minion adjacent in adjacents)
-									adjacent.TakeDamage(p, ((Minion)p).AttackDamage);
-							return 0;
-						}))
-				}
-			}));
+			cards.Add("LOOT_078", new CardDef { Configure = card => card.Tags[CombatRules.Cleave] = 1 });
 
 			// ---------------------------------------- MINION - HUNTER
 			// [LOOT_511] Kathrena Winterwisp - COST:8 [ATK:6/HP:6]
@@ -712,13 +692,11 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_104", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_CANNOT_PLAY_THIS,0}}, new Power
 			{
-				// TODO Test: Shifting Scroll_LOOT_104
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
+					TriggerSource = TriggerSource.FRIENDLY,
 					TriggerActivation = TriggerActivation.HAND,
-					SingleTask = ComplexTask.Create(
-						new ChangeEntityTask(EntityType.SOURCE, CardType.SPELL, CardClass.MAGE, removeEnchantments: true),
-						new AddEnchantmentTask("LOOT_104e", EntityType.SOURCE))
+					SingleTask = new CustomTask(ShiftScroll)
 				}
 			}));
 
@@ -784,17 +762,24 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_104e", new CardDef(new Power
 			{
+				RetainInHeldForm = true,
 				Enchant = new Enchant(GameTag.SHIFTING, EffectOperator.SET, 1)
 				{
 					RemoveWhenPlayed = true
 				},
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
-					SingleTask = ComplexTask.Create(
-						new ChangeEntityTask(EntityType.TARGET, CardType.SPELL, CardClass.MAGE, removeEnchantments: true),
-						new AddEnchantmentTask("LOOT_104e", EntityType.TARGET))
+					TriggerSource = TriggerSource.FRIENDLY,
+					SingleTask = new CustomTask(ShiftScroll)
 				}
-			}));
+			})
+			{
+				Configure = card =>
+				{
+					card.CopyHandTrigger = true;
+					card.ExpiresOnHandExit = true;
+				}
+			});
 
 			// ------------------------------------------ MINION - MAGE
 			// [LOOT_535t] Fire Dragon (*) - COST:5 [ATK:5/HP:5]
@@ -866,6 +851,21 @@ namespace SabberStoneCore.CardSets
 					new DrawTask())
 			}));
 
+		}
+
+		private static void ShiftScroll(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
+		{
+			var recurrence = source as Enchantment;
+			var scroll = (recurrence == null ? source : recurrence.Target) as IPlayable;
+			if (scroll?.Zone != controller.HandZone ||
+				(recurrence == null && scroll.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") == true)) return;
+
+			var spells = RandomCardTask.GetCardList(scroll, CardType.SPELL, CardClass.MAGE, controller: controller);
+			if (spells.Count == 0) return;
+			var changed = HandProgressRules.TransformHeld(scroll, spells.Choose(game.Random), recurrence);
+			if (changed == null) return;
+			if (recurrence == null) HandProgressRules.EnrollHeldForm(changed, "LOOT_104e");
+			if (spells.Count > 1) game.OnRandomHappened(true);
 		}
 
 		private static void Paladin(IDictionary<string, CardDef> cards)
@@ -2948,7 +2948,6 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_134", new CardDef(new Power
 			{
-				// TODO [LOOT_134] Toothy Chest && Test: Toothy Chest_LOOT_134
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					SingleTask = new AddEnchantmentTask("LOOT_134e", EntityType.SOURCE)
@@ -3434,14 +3433,11 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_526", new CardDef(new Power
 			{
-				// TODO [LOOT_526] The Darkness
 				PowerTask = new EnqueueTask(3, new AddCardTo("LOOT_526t", EntityType.OP_DECK)),
 				Trigger = new Trigger(TriggerType.ZONE)
 				{
+					// This dormant minion has a separate card identity and a Candle counter on that form.
 					SingleTask = new TransformTask("LOOT_526d", EntityType.SOURCE, true)
-					//SingleTask = ComplexTask.Create(
-					//	new TransformTask("LOOT_526d", EntityType.SOURCE),
-					//	new AddEnchantmentTask("LOOT_526et", EntityType.CONTROLLER))
 				}
 			}));
 
@@ -3912,10 +3908,7 @@ namespace SabberStoneCore.CardSets
 			// [LOOT_526et] Darkness Candle Detect (*) - COST:0
 			// - Set: lootapalooza,
 			// --------------------------------------------------------
-			cards.Add("LOOT_526et", new CardDef(new Power
-			{
-				// TODO ??
-			}));
+			cards.Add("LOOT_526et", new CardDef());
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
 			// [LOOT_529e] Void Shift (*) - COST:0
@@ -4047,8 +4040,8 @@ namespace SabberStoneCore.CardSets
 			// [LOOT_526t] Darkness Candle (*) - COST:4
 			// - Set: lootapalooza,
 			// --------------------------------------------------------
-			// Text: Snuff out a candle. Draw a card.
-			//       Cast this when drawn.
+			// Text: <b>Casts When Drawn</b>
+			//       Snuff out a candle.
 			// --------------------------------------------------------
 			// GameTag:
 			// - TOPDECK = 1
@@ -4057,7 +4050,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = SpecificTask.DarknessCandle,
 				TopdeckTask = SpecificTask.DarknessCandle
-			}));
+			}) { Configure = card => card.Tags[GameTag.CASTSWHENDRAWN] = 1 });
 
 			// ---------------------------------------- SPELL - NEUTRAL
 			// [LOOT_541t] King's Ransom (*) - COST:5
