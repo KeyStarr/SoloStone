@@ -136,13 +136,42 @@ internal static class NativeRunModes
     }
 
     private static readonly System.Reflection.FieldInfo SelectedMission = AccessTools.Field(typeof(AdventureConfig), "m_SelectedMission");
+    private static readonly System.Reflection.MethodInfo WingProgressMethod = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateProgress");
+    private static readonly System.Reflection.MethodInfo WingFlagsMethod = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingFlags");
+    private static readonly System.Reflection.MethodInfo WingAckMethod = AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingAck");
     private static (int Adventure, int Mode) lastSelection;
     private static RunSelection selection = new RunSelection();
+
+    // Seed chapter progress, owned flags and ack=1 so the native chapter book shows unlocked chapters without replaying
+    // "Chapter Unlocked!" banners on every entry or return.
+    private static void SeedWings(RunDefinition definition)
+    {
+        var manager = AdventureProgressMgr.Get();
+        var profile = LocalLadder.Profile;
+        if (manager == null || profile == null || definition?.Enabled != true || definition.Chapters.Count == 0) return;
+        foreach (var chapter in definition.Chapters)
+        {
+            if (chapter.Wing <= 0) continue;
+            bool playable = profile.CanPlayRunScenario(definition, chapter.Mission(RunDifficulty.Normal), RunDifficulty.Normal)
+                || profile.CanPlayRunScenario(definition, chapter.Mission(RunDifficulty.Heroic), RunDifficulty.Heroic);
+            if (!playable) continue;
+            int wingProgress = profile.ChapterCleared(definition, chapter.Id, RunDifficulty.Heroic) ? 3
+                : profile.ChapterCleared(definition, chapter.Id, RunDifficulty.Normal) ? 2 : 1;
+            try
+            {
+                WingProgressMethod?.Invoke(manager, new object[] { true, chapter.Wing, wingProgress });
+                WingFlagsMethod?.Invoke(manager, new object[] { true, chapter.Wing, 1UL });
+                WingAckMethod?.Invoke(manager, new object[] { chapter.Wing, 1 });
+            }
+            catch (Exception error) { log?.LogWarning("RUNMODE wing " + chapter.Wing + " not seeded: " + (error.InnerException ?? error).Message); }
+        }
+    }
 
     private static void DropStaleMission(AdventureConfig __instance, AdventureDbId __0, AdventureModeDbId __1)
     {
         var next = ((int)__0, (int)__1);
         var definition = RunCatalog.ForAdventure(next.Item1);
+        if (definition?.Chapters.Count > 0) SeedWings(definition);
         if (next != lastSelection)
         {
             bool localSwitch = definition != null || RunCatalog.ForAdventure(lastSelection.Adventure) != null;
@@ -342,6 +371,7 @@ internal static class NativeRunModes
             || (int)config.GetSelectedMode() != definition.ModeFor(ShownDifficulty)
             || definition.Entry(LocalLadder.Profile?.RunOf(definition, ShownDifficulty), difficulty: ShownDifficulty) != RunTarget.ChapterBook) return false;
         config.ResetSubScene();
+        SeedWings(definition);
         config.ChangeSubScene(Assets.AdventureData.Adventuresubscene.LOCATION_SELECT);
         return true;
     }
@@ -993,6 +1023,7 @@ internal static class NativeRunModes
         try
         {
             var definition = fightEngine.Definition;
+            if (definition.Chapters.Count > 0) SeedWings(definition);
             var key = (GameSaveKeyId)definition.ServerKeyFor(fightEngine.Difficulty);
             RefreshSaveKey(key);
             var display = AdventureDungeonCrawlDisplay.Get();
@@ -1188,6 +1219,8 @@ internal static class NativeRunModes
     internal static void SceneLoaded()
     {
         if (!Enabled) return;
+        foreach (var chapterDef in RunCatalog.All)
+            if (chapterDef.Enabled && chapterDef.Chapters.Count > 0) SeedWings(chapterDef);
         var config = AdventureConfig.Get();
         Trace("adventure scene loaded: selected=" + config.GetSelectedAdventure() + "/" + config.GetSelectedMode() + " subscene=" + config.CurrentSubScene);
         // Preserve the single-mode fallback on unsolicited scene loads too, but never force

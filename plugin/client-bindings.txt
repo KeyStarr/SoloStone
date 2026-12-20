@@ -1004,6 +1004,10 @@ M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonC
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	(UIEvent)
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	System.Void(UIEvent)
 M	Assembly-CSharp	AdventureProgressMgr	CanPlayScenario	*
+M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateProgress	*
+M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateWingAck	*
+M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateWingFlags	*
+M	Assembly-CSharp	AdventureProgressMgr	Get	AdventureProgressMgr()
 M	Assembly-CSharp	AdventureProgressMgr	GetRewardsForDefeatingScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	HasDefeatedScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	IsWingEventActive	*
