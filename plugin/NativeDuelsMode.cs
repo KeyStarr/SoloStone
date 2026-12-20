@@ -87,6 +87,9 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(AdventureConfig), "ShouldDisplayAdventure", prefix: nameof(ShouldDisplayAdventure));
         TryPatch(harmony, typeof(AdventureConfig), "CanPlayMode", prefix: nameof(CanPlayMode));
         TryPatch(harmony, typeof(AdventureConfig), "RemoveSubSceneIfOnTopOfStack", prefix: nameof(SafeRemoveSubScene));
+        TryPatch(harmony, typeof(AdventureConfig), "SubSceneGoBack", prefix: nameof(DuelsSubSceneGoBack));
+        TryPatch(harmony, typeof(GuestHeroPickerTrayDisplay), "OnNavigateBack", prefix: nameof(GuestHeroPickerBack));
+        TryPatch(harmony, typeof(GuestHeroPickerTrayDisplay), "Awake", postfix: nameof(SyncGuestPickerVisibility));
         TryPatch(harmony, typeof(AdventureProgressMgr), "OwnsWing", prefix: nameof(OwnsWing));
         TryPatch(harmony, typeof(AdventureProgressMgr), "IsWingEventActive", prefix: nameof(WingEventActive));
         TryPatch(harmony, typeof(AdventureProgressMgr), "CanPlayScenario", prefix: nameof(CanPlayScenario));
@@ -155,6 +158,7 @@ internal static class NativeDuelsMode
             NativeDuelsVaultUI.Update(run);
             SyncInMatchBanner(run);
             PollDuelsPopups(LocalLadder.Profile, run);
+            SyncGuestPickerVisibility();
         }
 #if !SOLOSTONE_RELEASE
         PollTestTrigger();
@@ -585,6 +589,64 @@ internal static class NativeDuelsMode
         {
             log?.LogWarning("DUELS play button setup failed: " + error.Message);
         }
+    }
+
+    private static bool guestPickerHidden;
+
+    private static void SyncGuestPickerVisibility()
+    {
+        if (!IsDuelsAdventureActive) { guestPickerHidden = false; return; }
+        var picker = GuestHeroPickerTrayDisplay.Get();
+        if (picker == null) { guestPickerHidden = false; return; }
+        bool shouldHide = lobbyPending || NativeDuelsLobbyUI.IsOpen || NativeDuelsEntryUI.IsOpen;
+        if (shouldHide == guestPickerHidden && !shouldHide) return;
+        foreach (var r in picker.GetComponentsInChildren<UnityEngine.Renderer>(true))
+            if (r != null) r.enabled = !shouldHide;
+        guestPickerHidden = shouldHide;
+    }
+
+    private static bool GuestHeroPickerBack(ref bool __result)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        if (NativeDuelsEntryUI.IsOpen)
+        {
+            NativeDuelsEntryUI.Dismiss();
+            Navigation.Push(GuestHeroPickerTrayDisplay.OnNavigateBack);
+            __result = true;
+            return false;
+        }
+        if (NativeDuelsLobbyUI.IsOpen)
+        {
+            NativeDuelsLobbyUI.Dismiss();
+            NativeModesMenu.Open();
+            __result = true;
+            return false;
+        }
+        if (LocalLadder.Profile?.HasPendingHeroicDuels(definition) == true)
+            NativeModesMenu.Open();
+        else
+        {
+            draftHeroic = false;
+            lobbyPending = true;
+            Navigation.Push(GuestHeroPickerTrayDisplay.OnNavigateBack);
+        }
+        __result = true;
+        return false;
+    }
+
+    private static bool DuelsSubSceneGoBack(AdventureConfig __instance)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        var stack = Traverse.Create(__instance).Field("m_SubSceneBackStack").GetValue() as Stack<Assets.AdventureData.Adventuresubscene>;
+        if (stack != null && stack.Count > 0) return true;
+        if (LocalLadder.Profile?.HasPendingHeroicDuels(definition) == true)
+            NativeModesMenu.Open();
+        else
+        {
+            draftHeroic = false;
+            lobbyPending = true;
+        }
+        return false;
     }
 
     private static bool SafeRemoveSubScene(AdventureConfig __instance)
