@@ -2161,11 +2161,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_090", new CardDef(new Power
 			{
-				Aura = new AdaptiveCostEffect(
-					initialisationFunction: p => -p.Controller.OverloadThisGame,
-					triggerValueFunction: p => -p.Card.Overload,
-					trigger: TriggerType.OVERLOAD,
-					triggerSource: TriggerSource.FRIENDLY)
+				// Mirrors Haywire Hornswog: derive the discount from OverloadThisGame so conditional
+				// Overload without a printed OVERLOAD tag (e.g. Winged Aberration Combo) also counts.
+				Aura = new AdaptiveCostEffect(p => p.Controller.OverloadThisGame)
 			}));
 
 			// ---------------------------------------- MINION - SHAMAN

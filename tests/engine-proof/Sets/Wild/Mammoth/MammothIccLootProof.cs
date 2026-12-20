@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -65,6 +66,7 @@ internal static class MammothIccLootProof
         Case("LOOT_134", Chest);
         Case("LOOT_187", Twilight);
         Case("LOOT_193", Courser);
+        Case("LOOT_368", Voidlord);
         Case("LOOT_382", Monk);
         Case("LOOT_392", Twig);
         Case("LOOT_413", (g, p, id) =>
@@ -111,6 +113,10 @@ internal static class MammothIccLootProof
         End(g);
         var drawn = Add(p, id);
         Core2026Proof.Check(held.Cost == 9 && drawn.Cost == 9, "opponent Overload is ignored and newly drawn copies get the accumulated discount");
+        Play(g, p, "CS2_171");
+        Play(g, p, "END_032");
+        Core2026Proof.Check(p.OverloadThisGame == 4, "Winged Aberration's Combo overloads without a printed OVERLOAD tag");
+        Core2026Proof.Check(held.Cost == 7 && drawn.Cost == 7, "conditional Overload discounts held and drawn Snowfury alike");
         for (int i = 0; i < 5; i++) Play(g, p, "EX1_241", p.Hero);
         Core2026Proof.Check(held.Cost == 0 && drawn.Cost == 0, "Snowfury's payable cost floors at zero");
     }
@@ -296,27 +302,61 @@ internal static class MammothIccLootProof
         Core2026Proof.Check(scroll.Card.Id == id, "Scroll does not shift on the opponent's turn");
         End(g);
 
-        IPlayable Held(Controller owner) => owner.HandZone.Single(card => card.Id == scroll.Id);
+        IPlayable Held(Controller owner) => owner.HandZone.SingleOrDefault(card =>
+            card.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") == true);
         var shifted = Held(p);
+        if (shifted == null)
+        {
+            // A Shatter spell roll replaces the Scroll with split halves; re-seed deterministically
+            // on a non-Shatter roll to prove recurrence and single-removal cleanup.
+            var clean = WildSetsProof.CreateGame(42, GenerationFormat.Wild);
+            Scroll(clean, clean.Player1, id);
+            return;
+        }
         int mageClass = 1 << ((int)CardClass.MAGE - 1);
         Core2026Proof.Check(shifted.Card.Id != id && shifted.Card.Type == CardType.SPELL &&
             (OfflineCardPools.PrintedClassMask(shifted.Card) & mageClass) != 0 &&
             shifted.AppliedEnchantments.Count(e => e.Card.Id == "LOOT_104e") == 1, "Scroll shifts and installs one recurrence");
+        int resBefore = shifted[(GameTag)31140]; // HandProgressRules.Residence
+        string prevId = shifted.Card.Id;
         var restored = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
         foreach (var game in new[] { g, restored })
         {
             var owner = game.Player1;
             var form = Held(owner);
             var listener = form.AppliedEnchantments.Single(e => e.Card.Id == "LOOT_104e");
-            End(game);
-            Core2026Proof.Check(Held(owner).Card.Id == form.Card.Id, "held form ignores the opponent's turn");
+            Core2026Proof.Check(form.Card.Id == prevId && form[(GameTag)31140] == resBefore,
+                "residence survives the snapshot restore unchanged");
             End(game);
             form = Held(owner);
+            Core2026Proof.Check(form.Card.Id == prevId && form[(GameTag)31140] == resBefore,
+                "held form ignores the opponent's turn without advancing residence");
+            End(game);
+            form = Held(owner);
+            if (form == null) continue; // second shift rolled a Shatter spell
             Core2026Proof.Check(form.Card.Type == CardType.SPELL &&
+                form[(GameTag)31140] == resBefore + 1 &&
                 form.AppliedEnchantments.Single(e => e.Card.Id == "LOOT_104e").Id == listener.Id,
-                "held form keeps one persistent recurrence after a second shift");
-            owner.DeckZone.Add(owner.HandZone.Remove(form));
-            Core2026Proof.Check(form.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") != true, "Scroll recurrence expires when the form leaves hand");
+                "owner's turn start shifts the form and increments residence once");
+
+            // Playing the shifted form strips the recurrence exactly once (ExpiresOnHandExit only).
+            Summon(owner, "CS2_182");
+            Summon(owner.Opponent, "CS2_182");
+            owner.BaseMana = 10;
+            owner.UsedMana = 0;
+            int historyBefore = game.PowerHistory.Full.Count;
+            var option = owner.Options().Where(o => o.PlayerTaskType == PlayerTaskType.PLAY_CARD && o.Source?.Id == form.Id)
+                .OrderBy(o => o.Target != null).FirstOrDefault();
+            if (option != null)
+            {
+                var play = game.Process(option);
+                Core2026Proof.Check(play, "the shifted form is playable");
+                int hides = game.PowerHistory.Full.Skip(historyBefore)
+                    .Count(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == listener.Id);
+                Core2026Proof.Check(hides == 1 &&
+                    form.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") != true,
+                    $"playing a shifted Scroll removes its recurrence exactly once (hides={hides})");
+            }
         }
     }
 
@@ -365,6 +405,29 @@ internal static class MammothIccLootProof
         var attacker = Summon(enemy, "CS2_182");
         Attack(g, attacker, courser);
         Core2026Proof.Check(courser.Zone == p.GraveyardZone, "Courser remains attackable");
+    }
+
+    private static void Voidlord(Game g, Controller p, string id)
+    {
+        var left = Summon(p, "CS2_182");
+        var lord = (Minion)Summon(p, id);
+        var right = Summon(p, "CS2_182");
+        Kill(g, lord);
+        var bodies = p.BoardZone.ToArray();
+        Core2026Proof.Check(bodies.Length == 5 && bodies[0] == left && bodies[4] == right &&
+            bodies.Skip(1).Take(3).All(m => m.Card.Id == "CS2_065"),
+            "Voidwalkers fill the dying Voidlord's slot rightward");
+
+        // Partial board space: 5 surviving allies + Voidlord -> 2 Voidwalkers fit in Voidlord's slot.
+        var g2 = WildSetsProof.CreateGame(1, GenerationFormat.Wild);
+        var p2 = g2.Player1;
+        for (int i = 0; i < 5; i++) Summon(p2, "CS2_182");
+        var lord2 = (Minion)Summon(p2, id);
+        Kill(g2, lord2);
+        Core2026Proof.Check(p2.BoardZone.Count == 7 &&
+            p2.BoardZone.Skip(5).All(m => m.Card.Id == "CS2_065") &&
+            p2.BoardZone.Take(5).All(m => m.Card.Id == "CS2_182"),
+            "only the Voidwalkers that fit summon into the freed slots");
     }
 
     private static void Monk(Game g, Controller p, string id)

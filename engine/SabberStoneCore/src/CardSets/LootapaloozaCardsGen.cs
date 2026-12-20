@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enums;
@@ -765,7 +766,8 @@ namespace SabberStoneCore.CardSets
 				RetainInHeldForm = true,
 				Enchant = new Enchant(GameTag.SHIFTING, EffectOperator.SET, 1)
 				{
-					RemoveWhenPlayed = true
+					// ExpiresOnHandExit below handles removal; RemoveWhenPlayed would strip the
+					// enchantment a second time and emit duplicate hide/reset history.
 				},
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
@@ -2226,7 +2228,14 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_368", new CardDef(new Power
 			{
-				DeathrattleTask = new SummonTask("CS2_065", 3)
+				// Retail fills the dying Voidlord's slot rightward; plain SummonTask appends at the far right.
+				DeathrattleTask = new CustomTask((game, controller, source, target, stack) =>
+				{
+					var ctx = new EffectContext(game, controller.Id, source.Id, stack: stack);
+					int position = EffectContext.DeathrattlePosition(controller, source);
+					for (int i = 0; i < 3; i++)
+						if (ctx.Summon("CS2_065", Math.Min(position, controller.BoardZone.SlotCount)) != 0) position++;
+				})
 			}));
 
 			// --------------------------------------- MINION - WARLOCK
