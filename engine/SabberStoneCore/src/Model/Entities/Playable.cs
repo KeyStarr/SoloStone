@@ -336,6 +336,11 @@ namespace SabberStoneCore.Model.Entities
 					&& !Card.Id.Equals("ICC_047"))	// using choose one 0 option
 				{
 					ChooseOnePlayables[0].ActivateTask(activation, target, chooseOne, this, fromDeath);
+					if (this[GameTag.CHOOSE_BOTH] > 0)
+					{
+						Game.ProcessTasks();
+						Game.DeathProcessingAndAuraUpdate();
+					}
 					ChooseOnePlayables[1].ActivateTask(activation, target, chooseOne, this, fromDeath);
 					return;
 				}

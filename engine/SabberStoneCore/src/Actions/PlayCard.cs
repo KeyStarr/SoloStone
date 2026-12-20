@@ -176,6 +176,7 @@ namespace SabberStoneCore.Actions
         {
             PayloadRules.FinishPlay(c, source);
             OutcastRules.EndPrimary(source);
+            OutcastRules.EndPlay(source);
             source[RepeatRules.PlayedCost] = 0;
             var game = c.Game;
             bool history = game.History;

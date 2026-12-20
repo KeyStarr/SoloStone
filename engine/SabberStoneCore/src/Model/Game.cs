@@ -974,6 +974,14 @@ namespace SabberStoneCore.Model
 			}
 		}
 
+		internal bool TryRunScriptDataNum1(Controller controller, string cardId, out int value)
+		{
+			value = 0;
+			if (controller == null || string.IsNullOrEmpty(cardId) || _gameConfig == null) return false;
+			var map = controller.PlayerId == 1 ? _gameConfig.Player1ScriptDataNum1 : _gameConfig.Player2ScriptDataNum1;
+			return map != null && map.TryGetValue(cardId, out value);
+		}
+
 		private static void ActivatePassivePower(Controller player)
 		{
 			var power = player.Hero?.HeroPower;
