@@ -22,6 +22,8 @@ internal static class UldMageProof
                 var box = Add(owner, id);
                 var task = owner.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == box.Id);
                 Expect(task != null && game.Process(task), "Puzzle Box legal play accepted");
+                var payment = game.HistoryFacts.Query.Payments().SingleOrDefault(f => f.EntityId == box.Id);
+                Expect(payment?.Mana == 10, "Puzzle Box recorded a payment of 10 Mana");
             }
             CastPuzzleBox(g, p);
             CastPuzzleBox(replay, replay.Player1);

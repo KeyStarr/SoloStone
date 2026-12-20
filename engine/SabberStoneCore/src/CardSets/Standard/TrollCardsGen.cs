@@ -2374,6 +2374,7 @@ namespace SabberStoneCore.CardSets.Standard
 					.Type(TriggerType.DRAW)
 					.SetTask(new AddEnchantmentTask("TRL_405e", EntityType.TARGET))
 					.SetCondition(SelfCondition.IsRace(Race.BEAST))
+					.SetSource(TriggerSource.FRIENDLY)
 					.GetTrigger()
 			}));
 

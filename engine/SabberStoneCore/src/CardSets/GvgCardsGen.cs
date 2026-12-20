@@ -708,11 +708,16 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			// Text: Summon three 1/1 Silver Hand Recruits. Equip a 1/4 Weapon.
 			// --------------------------------------------------------
+			var summonRecruits = new SummonTask("CS2_101t", 3, SummonSide.SPELL);
+			var equipLightJustice = new WeaponTask("CS2_091");
 			cards.Add("GVG_061", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new EnqueueTask(3, new SummonTask("CS2_101t", SummonSide.SPELL)),
-					new WeaponTask("CS2_091"))
+				PowerTask = new CustomTask((game, controller, source, target, stack) =>
+				{
+					summonRecruits.Process(game, controller, source, target, stack);
+					// Equipping is independent of how many Recruits fit on the board.
+					equipLightJustice.Process(game, controller, source, target, stack);
+				})
 			}));
 
 			// --------------------------------------- WEAPON - PALADIN
