@@ -1325,6 +1325,40 @@ internal static class Program
         RunState retired = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 55, setOf);
         engine.Retire(retired);
         Check(retired.Status == RunStatus.Retired, "duels-s0: Retire ends active run");
+
+        // Pool 1 / Pool 2 treasure tiering and Forged Quel'Delar never offered raw.
+        RunState tiered = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 1234, setOf);
+        engine.ResolveFight(tiered, RunFightResult.Won); // Round 1 -> Passive Pool 1
+        Check(tiered.Offer.Kind == RunRewardKind.PassiveTreasure
+            && tiered.Offer.Options.All(o => !duels.PassivePool2.Contains(o.Cards[0])),
+            "duels-s0: round 1 passive offer draws from Pool 1");
+        engine.Choose(tiered, 0); engine.Choose(tiered, 0);
+        engine.ResolveFight(tiered, RunFightResult.Won); engine.Choose(tiered, 0); // Round 2
+        engine.ResolveFight(tiered, RunFightResult.Won); // Round 3 -> Active Pool 1
+        Check(tiered.Offer.Kind == RunRewardKind.ActiveTreasure
+            && tiered.Offer.Options.All(o => !duels.ActivePool2.Contains(o.Cards[0]) && !duels.ForgedTreasures.Contains(o.Cards[0])),
+            "duels-s0: round 3 active offer draws from Pool 1 and excludes forged Quel'Delar");
+        engine.Choose(tiered, 0); engine.Choose(tiered, 0);
+        engine.ResolveFight(tiered, RunFightResult.Won); engine.Choose(tiered, 0); // Round 4
+        engine.ResolveFight(tiered, RunFightResult.Won); // Round 5 -> Passive Pool 2
+        Check(tiered.Offer.Kind == RunRewardKind.PassiveTreasure
+            && tiered.Offer.Options.All(o => duels.PassivePool2.Contains(o.Cards[0])),
+            "duels-s0: round 5 passive offer draws from Pool 2");
+        engine.Choose(tiered, 0); engine.Choose(tiered, 0);
+        engine.ResolveFight(tiered, RunFightResult.Won); engine.Choose(tiered, 0); // Round 6
+        engine.ResolveFight(tiered, RunFightResult.Won); // Round 7 -> Active Pool 2
+        Check(tiered.Offer.Kind == RunRewardKind.ActiveTreasure
+            && tiered.Offer.Options.All(o => (duels.ActivePool2.Contains(o.Cards[0]) || o.Cards[0] == "LOOTA_842a" || o.Cards[0] == "LOOTA_842b")
+                && !duels.ForgedTreasures.Contains(o.Cards[0])),
+            "duels-s0: round 7 active offer draws from Pool 2 (or Quel'Delar pieces) and excludes forged Quel'Delar");
+
+        // Quel'Delar forging: collecting Blade + Hilt replaces both with PVPDR_SCH_Active25.
+        RunState qd = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 555, setOf);
+        qd.Deck.Add("LOOTA_842a");
+        qd.Offer = new RunOffer { Kind = RunRewardKind.ActiveTreasure, Options = { new RunOption { Cards = { "LOOTA_842b" } } } };
+        engine.Choose(qd, 0);
+        Check(qd.Deck.Contains("PVPDR_SCH_Active25") && !qd.Deck.Contains("LOOTA_842a") && !qd.Deck.Contains("LOOTA_842b"),
+            "duels-s0: Blade + Hilt of Quel'Delar automatically forge into PVPDR_SCH_Active25");
     }
 
     private static void DuelsOpponentsAndMatchmakerRules()

@@ -795,8 +795,10 @@ internal static class NativeDuelsMode
         if (lobbyPending && !NativeDuelsLobbyUI.IsOpen && !NativeDuelsEntryUI.IsOpen && (run == null || run.Status != RunStatus.Active))
         {
             lobbyPending = false;
-            int bestWins = profile.RunWins(definition).Select(w => w.Bosses).DefaultIfEmpty(0).Max();
-            NativeDuelsLobbyUI.Show(bestWins,
+            int bestWins = profile.DuelsBestRunWins(definition);
+            int casualRating = profile.DuelsCasualRating(definition);
+            int paidRating = profile.DuelsPaidRating(definition);
+            NativeDuelsLobbyUI.Show(bestWins, casualRating, paidRating,
                 playCallback: () => {
                     int fee = DraftRules.For(ArenaMode.Underground).EntryGold;
                     NativeDuelsEntryUI.Show(fee, profile.Gold, profile.InfiniteGold, heroic => {

@@ -178,6 +178,9 @@ public sealed class RunDefinition
     public IReadOnlyList<RunBoss> Bosses;
     public IReadOnlyList<RunBucket> Buckets;
     public IReadOnlyList<string> PassiveTreasures, ActiveTreasures;
+    public IReadOnlyList<string> PassivePool2 { get; private set; }
+    public IReadOnlyList<string> ActivePool2 { get; private set; }
+    public IReadOnlyList<string> ForgedTreasures { get; private set; }
     public IReadOnlyList<string> RepeatablePassives;
     // Passive treasures that double the starting Health at the start of each fight (Potion of Vitality); the run screen
     // shows the Health a fight starts with.
@@ -429,6 +432,15 @@ public sealed class RunDefinition
             ? NpcWorldJson.Object(treasureValue) : new Dictionary<string, object>();
         definition.PassiveTreasures = Unique(CardIds(NpcWorldJson.Strings(treasures, "passive"), "treasures.passive", true), "treasures.passive");
         definition.ActiveTreasures = Unique(CardIds(NpcWorldJson.Strings(treasures, "active"), "treasures.active", true), "treasures.active");
+        definition.PassivePool2 = Unique(CardIds(NpcWorldJson.Strings(treasures, "passivePool2"), "treasures.passivePool2", true), "treasures.passivePool2");
+        string badPassivePool2 = definition.PassivePool2.FirstOrDefault(id => !definition.PassiveTreasures.Contains(id));
+        if (badPassivePool2 != null) throw new InvalidDataException("treasures.passivePool2: " + badPassivePool2 + " is not a passive treasure.");
+        definition.ActivePool2 = Unique(CardIds(NpcWorldJson.Strings(treasures, "activePool2"), "treasures.activePool2", true), "treasures.activePool2");
+        string badActivePool2 = definition.ActivePool2.FirstOrDefault(id => !definition.ActiveTreasures.Contains(id));
+        if (badActivePool2 != null) throw new InvalidDataException("treasures.activePool2: " + badActivePool2 + " is not an active treasure.");
+        definition.ForgedTreasures = Unique(CardIds(NpcWorldJson.Strings(treasures, "forged"), "treasures.forged", true), "treasures.forged");
+        string badForged = definition.ForgedTreasures.FirstOrDefault(id => !definition.ActiveTreasures.Contains(id));
+        if (badForged != null) throw new InvalidDataException("treasures.forged: " + badForged + " is not an active treasure.");
         definition.RepeatablePassives = Unique(CardIds(NpcWorldJson.Strings(treasures, "repeatablePassives"), "treasures.repeatablePassives", true), "treasures.repeatablePassives");
         string notRepeatable = definition.RepeatablePassives.FirstOrDefault(id => !definition.PassiveTreasures.Contains(id));
         if (notRepeatable != null) throw new InvalidDataException("treasures.repeatablePassives: " + notRepeatable + " is not a passive treasure.");

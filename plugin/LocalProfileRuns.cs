@@ -110,6 +110,10 @@ public sealed partial class LocalProfile
         (VisibleSlot(definition)?.Wins ?? new List<LocalRunClassWins>())
             .Select(w => new LocalRunClassWins { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs }).ToList();
 
+    internal int DuelsCasualRating(RunDefinition definition) => VisibleSlot(definition)?.CasualRating ?? 0;
+    internal int DuelsPaidRating(RunDefinition definition) => VisibleSlot(definition)?.PaidRating ?? 0;
+    internal int DuelsBestRunWins(RunDefinition definition) => VisibleSlot(definition)?.BestRunWins ?? 0;
+
     // A new run. Refused while a ladder match or a run fight is pending, or while this mode's run is still active.
     internal RunState StartRun(RunEngine engine, string cls, string hero, long seed, int? scenario = null) => CommitChange(next =>
     {
@@ -266,6 +270,7 @@ public sealed partial class LocalProfile
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
                 if (wins == null) slot.Wins.Add(wins = new LocalRunClassWins { Class = state.Class });
                 wins.Bosses++;
+                if (state.BossesDefeated > slot.BestRunWins) slot.BestRunWins = state.BossesDefeated;
                 if (state.Status == RunStatus.Won)
                 {
                     if (state.ChapterId != null && !slot.ClearedChapters.Contains(state.ChapterId))
@@ -281,6 +286,12 @@ public sealed partial class LocalProfile
                         }
                 }
             }
+            if (engine.Definition.SimulatedOpponents && !state.DebugRun
+                && (result == RunFightResult.Won || result == RunFightResult.Lost))
+            {
+                if (state.Heroic) slot.PaidRating = UpdateDuelsRating(slot.PaidRating, result == RunFightResult.Won);
+                else slot.CasualRating = UpdateDuelsRating(slot.CasualRating, result == RunFightResult.Won);
+            }
             slot.FightId = null;
             slot.Run = ToRecord(state);
             if (state.Status == RunStatus.Won && slot.Definition == DungeonRunAchievements.Mode && !state.DebugRun)
@@ -293,6 +304,15 @@ public sealed partial class LocalProfile
         });
         xp = settled.Xp;
         return settled.State;
+    }
+
+    private static int UpdateDuelsRating(int current, bool won)
+    {
+        int rating = Math.Max(0, current);
+        if (won) return rating + Math.Max(20, 100 - rating / 75);
+        if (rating < 1000) return rating;
+        int loss = Math.Max(15, Math.Min(60, (rating - 1000) / 100 + 15));
+        return Math.Max(0, rating - loss);
     }
 
     internal LocalBonusFight BeginBonusFight(RunEngine engine) => CommitChange(next =>

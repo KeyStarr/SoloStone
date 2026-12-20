@@ -24,7 +24,7 @@ internal static class NativeDuelsLobbyUI
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 
-    internal static void Show(int bestWins, Action playCallback, Action backCallback)
+    internal static void Show(int bestWins, int casualRating, int paidRating, Action playCallback, Action backCallback)
     {
         Dismiss();
         onPlay = playCallback;
@@ -44,12 +44,12 @@ internal static class NativeDuelsLobbyUI
                 IsPaidUnlocked = true,
                 IsEarlyAccess = false,
                 HighWatermark = bestWins,
-                Rating = 0,
-                PaidRating = 0,
+                Rating = casualRating,
+                PaidRating = paidRating,
                 TimeRemainingString = "Season 0: Wizard Duels",
             };
             widget.BindDataModel(model, true);
-            log?.LogInfo("DUELS lobby spawned (bestWins=" + bestWins + ")");
+            log?.LogInfo("DUELS lobby spawned (bestWins=" + bestWins + ", casual=" + casualRating + ", paid=" + paidRating + ")");
         }
         catch (Exception error)
         {

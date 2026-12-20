@@ -263,6 +263,13 @@ public sealed class RunEngine
                 if (bucketId != null && !state.ChosenBuckets.Contains(bucketId)) state.ChosenBuckets.Add(bucketId);
             }
             state.Deck.AddRange(option.Cards);
+            if (Definition.ForgedTreasures.Contains(QuelDelarDuels)
+                && state.Deck.Contains(QuelDelarBlade) && state.Deck.Contains(QuelDelarHilt))
+            {
+                state.Deck.Remove(QuelDelarBlade);
+                state.Deck.Remove(QuelDelarHilt);
+                state.Deck.Add(QuelDelarDuels);
+            }
         }
         state.Offer = null;
         Advance(state);
@@ -347,14 +354,54 @@ public sealed class RunEngine
             }
             return offer;
         }
-        IEnumerable<string> pool = kind == RunRewardKind.PassiveTreasure
-            ? Definition.PassiveTreasuresFor(state.Class).Where(t => Admission.PassiveTreasures.Contains(t) && IsTreasureUnlocked(state, t)
-                && (Definition.RepeatablePassives.Contains(t) || !state.Passives.Contains(t)))
-            : Definition.ActiveTreasuresFor(state.Class).Where(t => Admission.ActiveTreasures.Contains(t) && IsTreasureUnlocked(state, t) && !state.Deck.Contains(t));
-        foreach (string treasure in Take(pool.ToList(), RunAdmission.OfferSize, random))
+        List<string> pool;
+        if (kind == RunRewardKind.PassiveTreasure)
+        {
+            pool = Definition.PassiveTreasuresFor(state.Class).Where(t => Admission.PassiveTreasures.Contains(t) && IsTreasureUnlocked(state, t)
+                && (Definition.RepeatablePassives.Contains(t) || !state.Passives.Contains(t))).ToList();
+            if (Definition.PassivePool2.Count > 0)
+            {
+                bool usePool2 = state.Passives.Count >= 1;
+                var tiered = pool.Where(t => usePool2 ? Definition.PassivePool2.Contains(t) : !Definition.PassivePool2.Contains(t)).ToList();
+                if (tiered.Count >= RunAdmission.OfferSize) pool = tiered;
+            }
+        }
+        else
+        {
+            bool hasQuelDelar = state.Deck.Contains(QuelDelarDuels);
+            pool = Definition.ActiveTreasuresFor(state.Class).Where(t => Admission.ActiveTreasures.Contains(t) && IsTreasureUnlocked(state, t)
+                && !Definition.ForgedTreasures.Contains(t) && !state.Deck.Contains(t)
+                && (!hasQuelDelar || (t != QuelDelarBlade && t != QuelDelarHilt))).ToList();
+            if (Definition.ActivePool2.Count > 0)
+            {
+                bool usePool2 = state.CompletedMatches >= 7;
+                var tiered = pool.Where(t => t == QuelDelarBlade || t == QuelDelarHilt
+                    || (usePool2 ? Definition.ActivePool2.Contains(t) : !Definition.ActivePool2.Contains(t))).ToList();
+                if (tiered.Count >= RunAdmission.OfferSize) pool = tiered;
+                if (usePool2)
+                {
+                    string missingPiece = state.Deck.Contains(QuelDelarBlade) ? QuelDelarHilt
+                        : state.Deck.Contains(QuelDelarHilt) ? QuelDelarBlade : null;
+                    if (missingPiece != null && pool.Contains(missingPiece) && random.Next(2) == 0)
+                    {
+                        var rest = pool.Where(t => t != missingPiece).ToList();
+                        var picked = Take(rest, RunAdmission.OfferSize - 1, random);
+                        picked.Insert(random.Next(picked.Count + 1), missingPiece);
+                        foreach (string treasure in picked)
+                            offer.Options.Add(new RunOption { Cards = { treasure } });
+                        return offer;
+                    }
+                }
+            }
+        }
+        foreach (string treasure in Take(pool, RunAdmission.OfferSize, random))
             offer.Options.Add(new RunOption { Cards = { treasure } });
         return offer;
     }
+
+    private const string QuelDelarBlade = "LOOTA_842a";
+    private const string QuelDelarHilt = "LOOTA_842b";
+    private const string QuelDelarDuels = "PVPDR_SCH_Active25";
 
     private List<RunBucket> TakeBuckets(List<RunBucket> buckets, RunState state, Random random)
     {

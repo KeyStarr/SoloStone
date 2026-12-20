@@ -1594,8 +1594,18 @@
       "LOOTA_832",
       "LOOTA_831",
       "LOOTA_825",
-      "LOOTA_800",
-      "LOOTA_833"
+      "LOOTA_800"
+    ],
+    "passivePool2": [
+      "PVPDR_SCH_Passive07",
+      "PVPDR_SCH_Passive19",
+      "PVPDR_SCH_Passive28",
+      "PVPDR_SCH_Passive39",
+      "LOOTA_846",
+      "LOOTA_845",
+      "LOOTA_828",
+      "LOOTA_832",
+      "LOOTA_831"
     ],
     "active": [
       "PVPDR_SCH_Active03",
@@ -1617,7 +1627,49 @@
       "PVPDR_SCH_Active58",
       "PVPDR_SCH_Active59",
       "PVPDR_SCH_Active60",
-      "PVPDR_SCH_Active61"
+      "PVPDR_SCH_Active61",
+      "LOOTA_805",
+      "LOOTA_811",
+      "LOOTA_812",
+      "LOOTA_813",
+      "LOOTA_817",
+      "LOOTA_820",
+      "LOOTA_821",
+      "LOOTA_822",
+      "LOOTA_826",
+      "LOOTA_829",
+      "LOOTA_830",
+      "LOOTA_834",
+      "LOOTA_837",
+      "LOOTA_838",
+      "LOOTA_839",
+      "LOOTA_840",
+      "LOOTA_841",
+      "LOOTA_842a",
+      "LOOTA_842b",
+      "LOOTA_843",
+      "LOOTA_847",
+      "LOOT_998k",
+      "LOOT_998l"
+    ],
+    "activePool2": [
+      "PVPDR_SCH_Active07",
+      "PVPDR_SCH_Active21",
+      "PVPDR_SCH_Active54",
+      "PVPDR_SCH_Active55",
+      "PVPDR_SCH_Active56",
+      "LOOTA_811",
+      "LOOTA_817",
+      "LOOTA_822",
+      "LOOTA_830",
+      "LOOTA_838",
+      "LOOTA_840",
+      "LOOTA_843",
+      "LOOT_998k",
+      "LOOT_998l"
+    ],
+    "forged": [
+      "PVPDR_SCH_Active25"
     ]
   }
 }

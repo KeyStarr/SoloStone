@@ -532,6 +532,13 @@ public sealed class LocalRunSlot
     public bool ShouldSerializePendingHeroic() => PendingHeroic;
     public List<string> PendingHeroicHeroes = new List<string>();
     public bool ShouldSerializePendingHeroicHeroes() => PendingHeroicHeroes != null && PendingHeroicHeroes.Count != 0;
+    // Duels ratings and best single-run win count (displayed in the native Duels lobby).
+    public int CasualRating;
+    public bool ShouldSerializeCasualRating() => CasualRating != 0;
+    public int PaidRating;
+    public bool ShouldSerializePaidRating() => PaidRating != 0;
+    public int BestRunWins;
+    public bool ShouldSerializeBestRunWins() => BestRunWins != 0;
 }
 
 // What one finished run paid (#27): the row of the run reward table (data/runs/rewards-v1.json) its bosses defeated chose,
@@ -3241,7 +3248,10 @@ public sealed partial class LocalProfile : IDisposable
         RunRewards = (slot.RunRewards ?? new List<LocalRunRewardReceipt>()).Select(Copy).ToList(),
         CardBacks = slot.CardBacks?.ToList(), UnshownCardBacks = slot.UnshownCardBacks?.ToList(),
         PendingHeroic = slot.PendingHeroic,
-        PendingHeroicHeroes = (slot.PendingHeroicHeroes ?? new List<string>()).ToList()
+        PendingHeroicHeroes = (slot.PendingHeroicHeroes ?? new List<string>()).ToList(),
+        CasualRating = slot.CasualRating,
+        PaidRating = slot.PaidRating,
+        BestRunWins = slot.BestRunWins
     };
     private static LocalRunRewardReceipt Copy(LocalRunRewardReceipt receipt) => receipt == null ? null : new LocalRunRewardReceipt {
         Id = receipt.Id, Definition = receipt.Definition, Class = receipt.Class, Status = receipt.Status,
