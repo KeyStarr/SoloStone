@@ -23,17 +23,20 @@ public sealed class RunEngine
     public RunAdmission Admission { get; private set; }
     private readonly Action<string> report;
     private readonly Func<RunState, IReadOnlyList<string>, int, Random, IReadOnlyList<string>> classPoolPicker;
+    private readonly Func<RunState, RunBucket, int> bucketWeighter;
     // Developer builds only: a run starts before its content is complete, and a round without an admitted boss fights any
     // admitted boss. A full-catalog run can preview its final boss while that encounter is still under development.
     // Public builds never set it; there a run waits until every round and offer can be filled.
     public bool AllowIncomplete { get; private set; }
 
     public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null,
-        Func<RunState, IReadOnlyList<string>, int, Random, IReadOnlyList<string>> classPoolPicker = null)
+        Func<RunState, IReadOnlyList<string>, int, Random, IReadOnlyList<string>> classPoolPicker = null,
+        Func<RunState, RunBucket, int> bucketWeighter = null)
     {
         Admission = admission ?? throw new ArgumentNullException(nameof(admission));
         this.report = report;
         this.classPoolPicker = classPoolPicker;
+        this.bucketWeighter = bucketWeighter;
         Definition = admission.Definition;
         AllowIncomplete = allowIncomplete;
     }
@@ -353,9 +356,11 @@ public sealed class RunEngine
         return offer;
     }
 
-    private static List<RunBucket> TakeBuckets(List<RunBucket> buckets, RunState state, Random random)
+    private List<RunBucket> TakeBuckets(List<RunBucket> buckets, RunState state, Random random)
     {
-        var weights = buckets.Select(b => state.ChosenBuckets.Contains(b.Id) ? b.ChosenWeight : RunDefinition.DefaultWeight).ToList();
+        var weights = buckets.Select(b => bucketWeighter != null
+            ? Math.Max(1, bucketWeighter(state, b))
+            : state.ChosenBuckets.Contains(b.Id) ? b.ChosenWeight : RunDefinition.DefaultWeight).ToList();
         if (weights.Distinct().Count() <= 1) return Take(buckets, RunAdmission.OfferSize, random);
 
         var picked = new List<RunBucket>();

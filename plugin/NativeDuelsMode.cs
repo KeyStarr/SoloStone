@@ -1007,7 +1007,7 @@ internal static class NativeDuelsMode
                 RunClassCards.ClassCards(cls).Where(id => legalSets.Contains(CardSetOf(id)));
             RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, seasonClassCards);
             engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg),
-                classPoolPicker: PickSmartBucket);
+                classPoolPicker: PickSmartBucket, bucketWeighter: WeightDuelsBucket);
             matchmaker = new DuelsMatchmaker(engine, opponentCatalog, CardSetOf);
             log?.LogInfo("DUELS loaded: " + definition.Id + " ready=" + admission.IsReady
                 + " archetypes=" + matchmaker.AdmittedArchetypes.Count);
@@ -1034,16 +1034,22 @@ internal static class NativeDuelsMode
     private static readonly string[] SmartBucketKeywords =
         DraftRules.EmergentKeywords.Concat(new[] { "Secret", "Overload" }).Distinct(StringComparer.Ordinal).ToArray();
 
-    // Arena-style emergent synergy picker for Duels "Group Learning": detects races, build-around keywords, and
-    // spell/weapon skew from the current run deck (+ Hero Power / Passives), scores Season 0 class candidates with
-    // copy-count decay, and samples deterministically without replacement.
-    private static IReadOnlyList<string> PickSmartBucket(RunState state, IReadOnlyList<string> pool, int count, Random rng)
+    private sealed class DuelsDeckProfile
     {
-        if (state == null || pool == null || pool.Count < count || count <= 0) return null;
+        internal HashSet<Race> ActiveRaces = new HashSet<Race>();
+        internal HashSet<string> ActiveKeywords = new HashSet<string>(StringComparer.Ordinal);
+        internal HashSet<int> ActiveSpellSchools = new HashSet<int>();
+        internal Dictionary<string, int> CopyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        internal bool FavorSpells;
+        internal bool FavorWeapons;
+    }
 
+    private static DuelsDeckProfile AnalyzeDeck(RunState state)
+    {
+        var profile = new DuelsDeckProfile();
         var raceCounts = new Dictionary<Race, int>();
         var keywordCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        var copyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var schoolCounts = new Dictionary<int, int>();
         int spells = 0, weapons = 0, deckCards = 0;
 
         void CountCard(string id, bool inDeck)
@@ -1051,7 +1057,7 @@ internal static class NativeDuelsMode
             if (string.IsNullOrEmpty(id)) return;
             if (inDeck)
             {
-                copyCounts[id] = copyCounts.TryGetValue(id, out int c) ? c + 1 : 1;
+                profile.CopyCounts[id] = profile.CopyCounts.TryGetValue(id, out int c) ? c + 1 : 1;
                 deckCards++;
             }
             EngineCard card = FindCard(id);
@@ -1063,6 +1069,9 @@ internal static class NativeDuelsMode
             }
             foreach (Race race in DraftRules.CardRaces(card))
                 raceCounts[race] = raceCounts.TryGetValue(race, out int r) ? r + 1 : 1;
+            int school = card[(GameTag)1635]; // SPELL_SCHOOL
+            if (school > 0)
+                schoolCounts[school] = schoolCounts.TryGetValue(school, out int s) ? s + 1 : 1;
             string text = card.Text ?? "";
             foreach (string kw in SmartBucketKeywords)
                 if (DraftRules.HasKeyword(card, text, kw))
@@ -1074,27 +1083,66 @@ internal static class NativeDuelsMode
         foreach (string id in state.Passives) CountCard(id, inDeck: false);
 
         const int threshold = 2;
-        var activeRaces = new HashSet<Race>(raceCounts.Where(p => p.Value >= threshold).Select(p => p.Key));
-        var activeKeywords = new HashSet<string>(keywordCounts.Where(p => p.Value >= threshold).Select(p => p.Key), StringComparer.Ordinal);
-        bool favorSpells = deckCards > 0 && spells * 2 >= deckCards;
-        bool favorWeapons = weapons >= 3;
+        foreach (var p in raceCounts) if (p.Value >= threshold) profile.ActiveRaces.Add(p.Key);
+        foreach (var p in keywordCounts) if (p.Value >= threshold) profile.ActiveKeywords.Add(p.Key);
+        foreach (var p in schoolCounts) if (p.Value >= threshold) profile.ActiveSpellSchools.Add(p.Key);
+        profile.FavorSpells = deckCards > 0 && spells * 2 >= deckCards;
+        profile.FavorWeapons = weapons >= 3;
+        return profile;
+    }
 
+    private static int CardSynergyScore(EngineCard card, DuelsDeckProfile profile)
+    {
+        if (card == null) return 0;
+        int score = 0;
+        foreach (Race race in DraftRules.CardRaces(card))
+            if (profile.ActiveRaces.Contains(race)) score += 120;
+        string text = card.Text ?? "";
+        foreach (string kw in profile.ActiveKeywords)
+            if (DraftRules.HasKeyword(card, text, kw)) score += 85;
+        int school = card[(GameTag)1635]; // SPELL_SCHOOL
+        if (school > 0 && profile.ActiveSpellSchools.Contains(school)) score += 70;
+        if (profile.FavorSpells && card.Type == CardType.SPELL) score += 35;
+        if (profile.FavorWeapons && card.Type == CardType.WEAPON) score += 35;
+        return score;
+    }
+
+    // Deck-weighted bucket selection: scores each themed bucket against the player's current deck profile
+    // (tribes, keywords, spell schools, card overlap, and previously chosen themes) so synergistic buckets
+    // appear more often while keeping a base weight for variety/pivots.
+    private static int WeightDuelsBucket(RunState state, RunBucket bucket)
+    {
+        if (state == null || bucket == null) return 25;
+        if (bucket.ClassPool) return 55; // Group Learning stays a steady flexible option
+        if (bucket.Cards == null || bucket.Cards.Count == 0) return 25;
+
+        DuelsDeckProfile profile = AnalyzeDeck(state);
+        int totalScore = 0;
+        foreach (string id in bucket.Cards)
+        {
+            totalScore += CardSynergyScore(FindCard(id), profile);
+            if (profile.CopyCounts.ContainsKey(id)) totalScore += 40;
+        }
+        int avg = totalScore / bucket.Cards.Count;
+        int weight = 25 + avg;
+        if (state.ChosenBuckets != null && state.ChosenBuckets.Contains(bucket.Id))
+            weight += 30;
+        return Math.Max(1, weight);
+    }
+
+    // Arena-style emergent synergy picker for Duels "Group Learning": detects races, build-around keywords,
+    // spell schools, and spell/weapon skew from the current run deck (+ Hero Power / Passives), scores Season 0
+    // class candidates with copy-count decay, and samples deterministically without replacement.
+    private static IReadOnlyList<string> PickSmartBucket(RunState state, IReadOnlyList<string> pool, int count, Random rng)
+    {
+        if (state == null || pool == null || pool.Count < count || count <= 0) return null;
+
+        DuelsDeckProfile profile = AnalyzeDeck(state);
         var candidates = new List<(string Id, int Weight)>(pool.Count);
         foreach (string id in pool)
         {
-            EngineCard card = FindCard(id);
-            int weight = 20;
-            if (card != null)
-            {
-                foreach (Race race in DraftRules.CardRaces(card))
-                    if (activeRaces.Contains(race)) weight += 120;
-                string text = card.Text ?? "";
-                foreach (string kw in activeKeywords)
-                    if (DraftRules.HasKeyword(card, text, kw)) weight += 85;
-                if (favorSpells && card.Type == CardType.SPELL) weight += 35;
-                if (favorWeapons && card.Type == CardType.WEAPON) weight += 35;
-            }
-            copyCounts.TryGetValue(id, out int copies);
+            int weight = 20 + CardSynergyScore(FindCard(id), profile);
+            profile.CopyCounts.TryGetValue(id, out int copies);
             for (int k = 0; k < copies; k++) weight = Math.Max(1, weight / 2);
             candidates.Add((id, weight));
         }
