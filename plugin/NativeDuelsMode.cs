@@ -592,6 +592,7 @@ internal static class NativeDuelsMode
     }
 
     private static bool guestPickerHidden;
+    private static UnityEngine.Vector3 savedPickerScale = UnityEngine.Vector3.one;
 
     private static void SyncGuestPickerVisibility()
     {
@@ -599,9 +600,17 @@ internal static class NativeDuelsMode
         var picker = GuestHeroPickerTrayDisplay.Get();
         if (picker == null) { guestPickerHidden = false; return; }
         bool shouldHide = lobbyPending || NativeDuelsLobbyUI.IsOpen || NativeDuelsEntryUI.IsOpen;
-        if (shouldHide == guestPickerHidden && !shouldHide) return;
-        foreach (var r in picker.GetComponentsInChildren<UnityEngine.Renderer>(true))
-            if (r != null) r.enabled = !shouldHide;
+        if (shouldHide == guestPickerHidden) return;
+        if (shouldHide)
+        {
+            if (picker.transform.localScale.sqrMagnitude > 1e-4f)
+                savedPickerScale = picker.transform.localScale;
+            picker.transform.localScale = UnityEngine.Vector3.zero;
+        }
+        else
+        {
+            picker.transform.localScale = savedPickerScale.sqrMagnitude > 1e-4f ? savedPickerScale : UnityEngine.Vector3.one;
+        }
         guestPickerHidden = shouldHide;
     }
 
