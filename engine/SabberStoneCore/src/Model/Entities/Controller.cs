@@ -249,9 +249,14 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		/// <param name="game">The target <see cref="Game"/> instance.</param>
 		/// <param name="controller">The source <see cref="Controller"/></param>
+		internal int AnyEdgePlayEntityId;
+		internal int LastOutcastPlayTurn;
+
 		private Controller(in Game game, in Controller controller) : base(in game, controller)
 		{
 			Name = controller.Name;
+			AnyEdgePlayEntityId = controller.AnyEdgePlayEntityId;
+			LastOutcastPlayTurn = controller.LastOutcastPlayTurn;
 
 			Controller = this;
 
