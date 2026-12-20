@@ -689,9 +689,28 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.CAST_SPELL)
 				{
 					TriggerSource = TriggerSource.FRIENDLY, // "each time YOU cast a spell"
-					SingleTask = ComplexTask.Create(
-						new RandomCardTask(CardType.INVALID, CardClass.HUNTER),
-						new AddStackTo(EntityType.HAND))
+					// A CustomTask so the pool can exclude AT_061 itself: the enchantment's source is
+					// AT_061e, and the collectible spell is not its own card identity.
+					SingleTask = new CustomTask((game, controller, source, target, stack) =>
+					{
+						var pool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
+						IReadOnlyList<Card> candidates = pool.Legacy
+							// Legacy replays keep the frozen behaviour (including rolling AT_061).
+							? (game.FormatType == FormatType.FT_STANDARD ? Cards.AllStandard : Cards.AllWild)
+								.Where(p => p.Class == CardClass.HUNTER && p[GameTag.QUEST] == 0).ToArray()
+							: pool.WithoutSource(
+								pool.ClassOnly(CardClass.HUNTER)
+									.Where(p => !p.IsSameCardAs(Cards.FromId("AT_061"))).ToArray(),
+								source);
+						if (candidates.Count == 0)
+							return;
+						Card pick = candidates.Choose(game.Random);
+						game.OnRandomHappened(true);
+						IPlayable playable = Entity.FromCard(controller, pick);
+						playable[GameTag.CREATOR] = source.Id;
+						playable[GameTag.DISPLAYED_CREATOR] = source.Id;
+						Actions.Generic.AddHandPhase.Invoke(controller, playable);
+					})
 				}
 			}));
 
@@ -1194,8 +1213,10 @@ namespace SabberStoneCore.CardSets
 				Trigger = TriggerBuilder
 					.Type(TriggerType.INSPIRE)
 					.SetTask(ComplexTask.Create(
-						new RandomCardTask(CardType.MINION, CardClass.INVALID, rarity: Rarity.LEGENDARY),
-						new SummonTask()))
+						new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+						new FlagTask(true, ComplexTask.Create(
+							new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY),
+							new SummonTask()))))
 					.GetTrigger()
 			}));
 
