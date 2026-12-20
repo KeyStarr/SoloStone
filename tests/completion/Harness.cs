@@ -39,7 +39,7 @@ internal static class H
     /// </summary>
     public static Game NewGame(CardClass p1 = CardClass.MAGE, CardClass p2 = CardClass.WARRIOR, int seed = 7,
         IEnumerable<string> deck1 = null, IEnumerable<string> deck2 = null, bool enableCorpses = false,
-        string hero2 = null, GenerationFormat poolFormat = GenerationFormat.Standard, bool draftedDecks = false)
+        string hero2 = null, GenerationFormat poolFormat = GenerationFormat.Standard, bool draftedDecks = false, bool history = true)
     {
         // With Shuffle off the engine keeps the list order: the first ID is the first draw.
         List<Card> Deck(IEnumerable<string> ids) => (ids ?? Enumerable.Repeat(Filler, 30)).Select(Card).ToList();
@@ -57,7 +57,7 @@ internal static class H
             FillDecks = false,
             EnableCorpses = enableCorpses,
             Shuffle = false,
-            History = true,
+            History = history,
             Logging = false,
             SkipMulligan = true,
             RandomSeed = seed
@@ -118,9 +118,16 @@ internal static class H
     }
 
     /// <summary>True when the current player may play this card (optionally on this target).</summary>
-    public static bool CanPlay(Game game, IPlayable card, ICharacter target = null) =>
-        game.CurrentPlayer.Options().OfType<PlayCardTask>().Any(option => option.Source == card
+    public static bool CanPlay(Game game, IPlayable card, ICharacter target = null)
+    {
+        Controller player = game.CurrentPlayer;
+        var options = player.Options();
+        if (card is HeroPower)
+            return options.OfType<HeroPowerTask>().Any(option => (option.Source ?? player.Hero.HeroPower) == card
+                && (target == null || option.Target == target));
+        return options.OfType<PlayCardTask>().Any(option => option.Source == card
             && (target == null || option.Target == target));
+    }
 
     public static void Attack(Game game, ICharacter attacker, ICharacter defender)
     {

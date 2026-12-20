@@ -375,11 +375,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					PayloadRules.StoreCard(owner, Cards.FromId("DALA_BOSS_48t").AssetId, definition, 0);
 				})
 			}));
-			// Pending deaths still occupy board slots during spell resolution. Keep entries which cannot return yet.
+			// Resolve deaths before recall to free the board slots. Keep entries which still cannot return.
 			cards.Add("DALA_BOSS_48t", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DestroyTask(EntityType.ALLMINIONS),
+					new DestroyTask(EntityType.ALLMINIONS, forcedDeathPhase: true),
 					new CustomTask((g, c, s, t, stack) =>
 					{
 						int voidKey = s.Card.AssetId;

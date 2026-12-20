@@ -88,7 +88,8 @@ internal static class HeistBossTestsC
             Game game = H.NewGame();
             Minion raptor = H.Summon(game.Player1, Raptor);
             Minion enemy = H.Summon(game.Player2, Yeti);
-            H.Check(!H.CanPlay(game, Power(game, game.Player1, id), enemy), id + ": a friendly minion");
+            var power = Power(game, game.Player1, id);
+            H.Check(H.CanPlay(game, power, raptor) && !H.CanPlay(game, power, enemy), id + ": offers the friendly minion only");
             H.HeroPower(game, raptor);
             H.Kill(game, raptor);
             Minion again = game.Player1.BoardZone.Single();
@@ -320,7 +321,8 @@ internal static class HeistBossTestsC
             Game game = H.NewGame();
             Minion fresh = H.Summon(game.Player2, Yeti), hurt = H.Summon(game.Player2, "EX1_016"); // Sylvanas 5/5
             Hurt(hurt, 1);
-            H.Check(!H.CanPlay(game, Power(game, game.Player1, id), fresh), id + ": not an undamaged minion");
+            var power = Power(game, game.Player1, id);
+            H.Check(H.CanPlay(game, power, hurt) && !H.CanPlay(game, power, fresh), id + ": offers the damaged minion only");
             H.HeroPower(game, hurt);
             H.Eq(1 + dmg, hurt.Damage, id + ": " + dmg + " damage");
         }
@@ -425,7 +427,8 @@ internal static class HeistBossTestsC
         H.Check(!H.CanPlay(game, game.Player1.Hero.HeroPower) && !game.Player1.Options().Any(o => o is SabberStoneCore.Tasks.PlayerTasks.HeroPowerTask), "disabled while reloading");
         Round(game);
         Round(game);
-        H.Check(!Has(game.Player1, "DALA_BOSS_70e"), "reloaded after two more turns");
+        H.Check(!Has(game.Player1, "DALA_BOSS_70e") && H.CanPlay(game, game.Player1.Hero.HeroPower),
+            "reloaded and playable after two more turns");
 
         game = H.NewGame();
         mine = H.Summon(game.Player1, Yeti); theirs = H.Summon(game.Player2, Yeti);

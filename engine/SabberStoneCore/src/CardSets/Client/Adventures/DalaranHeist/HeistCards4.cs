@@ -276,7 +276,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				PlayDummyEffect(c, s, "DALA_740ts5", c.Hero, () =>
 				{
 					for (int i = 0; i < 3 && !c.BoardZone.IsFull; i++)
-						if (RandomCard(g, x => x.Type == CardType.MINION && x.Taunt) is Card taunt)
+						if (RandomBoardMinion(g, x => x.Taunt) is Card taunt)
 						{
 							if (i == 0) WisdomLine(g, 518);
 							Summon(g, c, taunt, s);
@@ -502,20 +502,18 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			// "Scheming"; live DALA_707 TRIGGER TARGET@start = itself)
 			cards.Add("DALA_707", new CardDef(new Power
 			{
-				Trigger = new MultiTrigger(
-					new Trigger(TriggerType.GAME_START)
-					{
-						SingleTask = new CustomTask((g, c, s, t, stack) =>
-						{
-							if (s is IPlayable me && me.Zone?.Type == Zone.DECK) Generic.Draw(me.Controller, me);
-						})
-					},
-					new Trigger(TriggerType.TURN_START)
-					{
-						TriggerActivation = TriggerActivation.HAND,
-						SingleTask = new CustomTask((g, c, s, t, stack) => { if (s is IPlayable me) Give(g, s, me, "DALA_707e"); })
-					})
-			}));
+				Trigger = new Trigger(TriggerType.TURN_START)
+				{
+					TriggerActivation = TriggerActivation.HAND,
+					SingleTask = new CustomTask((g, c, s, t, stack) => { if (s is IPlayable me) Give(g, s, me, "DALA_707e"); })
+				}
+			})
+			{
+				Configure = card => StartOfGameRules.Declare(card, henchman =>
+				{
+					if (henchman.Zone == henchman.Controller.DeckZone) Generic.Draw(henchman.Controller, henchman);
+				})
+			});
 			cards.Add("DALA_707e", new CardDef(new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) }));
 			// [DALA_708] Untold Splendor (1) — Shuffle 5 random treasures into your deck.
 			cards.Add("DALA_708", new CardDef(HeistTreasurePool, new Power
@@ -634,8 +632,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					PowerTask = new CustomTask((g, c, s, t, stack) =>
 					{
 						if (t is not Minion chosen || chosen.Untouchable || !RunDeckRules.HasSlots(c)) return;
-						var runMinions = g.IdEntityDic.Values.Where(p => p.Controller == c && p != chosen && p.Card.Type == CardType.MINION
-							&& RunDeckRules.Slot(c, p) > 0 && !p.Card.IsSameCardAs(chosen.Card)).OrderBy(p => p.Id).ToList();
+						var runMinions = g.IdEntityDic.Values.Where(p => p != chosen && p.Card.Type == CardType.MINION
+							&& RunDeckRules.Slot(c, p) > 0).OrderBy(p => p.Id).ToList();
 						foreach (IPlayable old in runMinions)
 						{
 							if (!RunDeckRules.Remove(c, old)) continue;
@@ -711,7 +709,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
 				{
 					int n = Scheme(s);
-					if (t is ICharacter target) Generic.DamageCharFunc((IPlayable)s, target, n, false);
+					if (t is ICharacter target) Generic.DamageCharFunc((IPlayable)s, target, n, true);
 					for (int i = 0; i < n; i++) Generic.Draw(c);
 					new ArmorTask(n).Process(g, c, s, null);
 					int bots = System.Math.Min(n, c.BoardZone.FreeSpace);

@@ -57,6 +57,21 @@ internal static class HeistRegressionTests
         return ghost;
     }
 
+    [CardTest("LOOT_504", "LOOT_504t")]
+    private static void UnstableEvolutionCreatesOnlyItsRepeatToken()
+    {
+        var game = H.NewGame(p1: CardClass.SHAMAN, poolFormat: GenerationFormat.Wild);
+        var owner = game.Player1;
+        H.Play(game, "LOOT_504", H.Summon(owner, Wisp));
+        var repeat = owner.HandZone.Single();
+        H.Eq("LOOT_504t", repeat.Card.Id, "the original creates one token");
+        H.Play(game, repeat, owner.BoardZone.Single());
+        var next = owner.HandZone.Single();
+        H.Check(next.Card.Id == "LOOT_504t" && next.Id != repeat.Id, "the token renews itself once");
+        H.EndTurn(game);
+        H.Eq(owner.SetasideZone, next.Zone, "the unused token expires at turn end");
+    }
+
     [CardTest("DAL_432")]
     private static void WitchsBrewCannotLeaveAGhostWhenHealingFillsTheHand()
     {
@@ -236,11 +251,16 @@ internal static class HeistRegressionTests
         var summonCopy = new SummonCopyTask(EntityType.TARGET);
         summonCopy.Process(game, owner, owner.Hero, original);
         var boardCopy = owner.BoardZone.Single(m => m.Id != id);
-        foreach (var copy in new[] { handCopy, boardCopy })
+        var preserved = Generic.Copy(owner, original, original, Zone.PLAY, preserveBoardMinionState: true);
+        var captured = Generic.Copy(owner, original, original, Zone.SETASIDE, preserveCapturedState: true);
+        H.Check(preserved.Zone == owner.BoardZone && captured.Zone == owner.SetasideZone, "stateful copy destinations");
+        var copies = new[] { handCopy, boardCopy, preserved, captured };
+        foreach (var copy in copies)
         {
             H.Eq(Yeti, copy.Card.Id, "copy has the original card identity");
             H.Eq(0, RunDeckRules.Slot(owner, copy), "gameplay copy has no physical slot");
-            H.Check(!copy.NativeTags.Keys.Any(RunDeckRules.IsInternalTag), "copy carries no run-slot tags");
+            H.Check(!copy.NativeTags.Keys.Any(RunDeckRules.IsInternalTag),
+                "copy carries neither run-slot tag");
         }
 
         owner.UsedMana = 0;
@@ -252,7 +272,7 @@ internal static class HeistRegressionTests
         owner = game.Player1;
         H.Eq(slot, RunDeckRules.Slot(owner, game.IdEntityDic[id]), "rewound original retains its slot");
         H.Eq(Zone.PLAY, game.IdEntityDic[id].Zone.Type, "rewound original retains its board position");
-        foreach (var copy in new[] { handCopy, boardCopy })
+        foreach (var copy in copies)
             H.Eq(0, RunDeckRules.Slot(owner, game.IdEntityDic[copy.Id]), "rewound copies remain unslotted");
     }
 }

@@ -111,7 +111,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
         internal static readonly Dictionary<PlayReq, int> BattlecryMinion =
             new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } };
 
-        internal static IEnumerable<PlayHistoryEntry> SpellsCast(Controller c) => c.PlayHistory.Where(h => h.SourceCard?.Type == CardType.SPELL);
+        internal static IEnumerable<Card> SpellsCast(Game game) => game.HistoryFacts.Query.Casts()
+            .Where(cast => cast.Outcome == HistoryCastOutcome.Completed && cast.DefinitionKnown)
+            .Select(cast => cast.Definition.ReadDefinition());
 
         internal static bool IsMinionCard(IPlayable p) => p is Minion;
 

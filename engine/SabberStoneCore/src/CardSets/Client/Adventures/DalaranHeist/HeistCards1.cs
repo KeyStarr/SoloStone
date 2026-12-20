@@ -203,7 +203,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
 				{
-					var cast = SpellsCast(c).Concat(SpellsCast(c.Opponent)).Select(h => h.SourceCard).Where(x => x != null).ToList();
+					var cast = SpellsCast(g).ToList();
 					if (HeistG1Pick(g, cast) is Card spell) CastSpellCopy(g, c, s, spell);
 				})
 			}));
@@ -236,7 +236,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			}));
 			// [DALA_BOSS_07e] Flying! — Belnaara is Immune for now.
 			// (live session-20261120-132514 37054: CANT_ATTACK, IMMUNE, HERO_FLYING on her hero while flying; all back at landing, 39096)
-			cards.Add("DALA_BOSS_07e", new CardDef(new Power { Enchant = new Enchant(new Effect(GameTag.CANT_ATTACK, EffectOperator.SET, 1), Effects.Immune,
+			cards.Add("DALA_BOSS_07e", new CardDef(new Power { RetainEnchantmentActor = true, Enchant = new Enchant(new Effect(GameTag.CANT_ATTACK, EffectOperator.SET, 1), Effects.Immune,
 				new Effect(GameTag.HERO_FLYING, EffectOperator.SET, 1)) }));
 
 			// ---------------------------------------------------------------- 08 Applebough
@@ -355,8 +355,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				IPlayable mine = HeistG1Pick(g, c.HandZone.GetAll().ToList());
 				IPlayable theirs = HeistG1Pick(g, c.Opponent.HandZone.GetAll().ToList());
 				if (mine == null || theirs == null) return;
-				Generic.AddHandPhase.Invoke(c, GiveTo(theirs, c));
-				Generic.AddHandPhase.Invoke(c.Opponent, GiveTo(mine, c.Opponent));
+				GiveTo(theirs, c);
+				GiveTo(mine, c.Opponent);
+				Generic.AddHandPhase.Invoke(c, theirs);
+				Generic.AddHandPhase.Invoke(c.Opponent, mine);
 				foreach (IPlayable swapped in new[] { theirs, mine }.Where(x => x.Zone?.Type == Zone.HAND))
 					Give(g, s, swapped, "DALA_BOSS_16e");
 			});

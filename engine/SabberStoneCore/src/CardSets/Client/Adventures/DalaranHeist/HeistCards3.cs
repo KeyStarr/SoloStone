@@ -338,7 +338,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				})
 			}));
 			foreach (string q in new[] { BolanBear, BolanMurloc, BolanTurtle, BolanHerb, BolanHogger })
-				cards.Add(q, new CardDef(new Power())); // (a quest on his hero / its mark on a target: his hero's triggers read them)
+				cards.Add(q, new CardDef(new Power { RetainEnchantmentActor = true })); // Quest progress and target marks are read by his hero's triggers.
 			Trigger BolanTurn(string quest, System.Action<Game, Controller, IEntity, Enchantment> grow) => new Trigger(TriggerType.TURN_START)
 			{ Condition = new SelfCondition(p => BolanQuest(p.Controller, quest) != null),
 				SingleTask = new CustomTask((g, c, s, t, stack) => { if (BolanQuest(c, quest) is Enchantment q) grow(g, c, s, q); })

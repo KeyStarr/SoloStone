@@ -22,10 +22,14 @@ internal static class HeistBossTestsB
         friendly.Damage = 2;
         Round(game);
         Use(game, "DALA_BOSS_48p", friendly);
-        H.Summon(owner, Wisp);
+        Round(game);
+        Use(game, "DALA_BOSS_48p", H.Summon(owner, Raptor));
+        foreach (var side in new[] { owner, opponent })
+            while (!side.BoardZone.IsFull) H.Summon(side, Wisp);
         H.Play(game, "DALA_BOSS_48t");
-        H.Check(owner.BoardZone.Single().Card.Id == Yeti && owner.BoardZone.Single().Health == 5 &&
-            opponent.BoardZone.Single().Card.Id == enemy.Card.Id, "the spell clears the board and returns fresh copies to their owners");
+        H.Check(owner.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { Yeti, Raptor }) &&
+            owner.BoardZone[0].Health == 5 && opponent.BoardZone.Single().Card.Id == enemy.Card.Id,
+            "the spell clears two full boards and returns all three banished minions as fresh copies");
         Round(game);
         H.Play(game, "DALA_BOSS_48t");
         H.Check(owner.BoardZone.IsEmpty && opponent.BoardZone.IsEmpty && owner.Hero.Health == 25,
@@ -102,7 +106,9 @@ internal static class HeistBossTestsB
         {
             Game game = H.NewGame(seed: seed);
             Minion tar = H.Summon(game.Player1, "UNG_928"); // Tar Creeper 1/5 Elemental
-            H.Check(!H.CanPlay(game, Power(game, game.Player1, "DALA_BOSS_29p"), H.Summon(game.Player1, Yeti)), "not a non-Elemental");
+            var power = Power(game, game.Player1, "DALA_BOSS_29p");
+            var yeti = H.Summon(game.Player1, Yeti);
+            H.Check(H.CanPlay(game, power, tar) && !H.CanPlay(game, power, yeti), "offers the friendly Elemental only");
             H.HeroPower(game, tar);
             H.Eq(2, tar.Damage, "2 damage to it");
             if (game.Player1.HandZone.Count > 0) found = true;
@@ -181,7 +187,9 @@ internal static class HeistBossTestsB
         H.Eq(4, seen.Count, "each of the four haircuts");
         Game g = H.NewGame();
         Minion enemy = H.Summon(g.Player2, Yeti);
-        H.Check(!H.CanPlay(g, Power(g, g.Player1, "DALA_BOSS_32p"), enemy), "a friendly minion only");
+        Minion friendly = H.Summon(g.Player1, Yeti);
+        var power = Power(g, g.Player1, "DALA_BOSS_32p");
+        H.Check(H.CanPlay(g, power, friendly) && !H.CanPlay(g, power, enemy), "offers the friendly minion only");
     }
 
     [CardTest("DALA_BOSS_33p")]
@@ -381,9 +389,17 @@ internal static class HeistBossTestsB
         {
             Game game = H.NewGame();
             SetDeck(game.Player1, Fireball, Yeti, Fireball);
+            int historyStart = game.PowerHistory.Full.Count;
             Use(game, id);
             IPlayable top = game.Player1.DeckZone.TopCard;
             H.Eq(Yeti, top.Card.Id, id + ": the minion is on top");
+            var reveal = game.PowerHistory.Full.Skip(historyStart).OfType<PowerHistoryBlockStart>()
+                .Single(block => block.BlockType == BlockType.REVEAL_CARD);
+            H.Eq(game.Player1.Hero.HeroPower.Id, reveal.Source, id + ": the power reveals the card");
+            H.Eq(top.Id, reveal.Target, id + ": reveal targets the selected deck minion");
+            H.Check(game.PowerHistory.Full.Skip(historyStart).OfType<PowerHistoryShowEntity>()
+                .Any(show => show.Entity.Id == top.Id && show.Entity.Tags.TryGetValue(GameTag.REVEALED, out int flag) && flag == 1),
+                id + ": reveal shows the minion to the client");
             H.Eq(4 + buff, ((Minion)top).AttackDamage, id + ": +" + buff + " Attack");
             H.Eq(5 + buff, ((Minion)top).Health, id + ": and Health");
         }

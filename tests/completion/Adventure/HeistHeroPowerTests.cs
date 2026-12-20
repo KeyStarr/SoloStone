@@ -75,7 +75,8 @@ internal static class HeistHeroPowerTests
         Game game = H.NewGame();
         Minion yeti = H.Summon(game.Player1, Yeti);
         Minion enemy = H.Summon(game.Player2, Yeti);
-        H.Check(!H.CanPlay(game, Power(game, game.Player1, "DALA_Paladin_HP2"), enemy), "a friendly minion only");
+        var power = Power(game, game.Player1, "DALA_Paladin_HP2");
+        H.Check(H.CanPlay(game, power, yeti) && !H.CanPlay(game, power, enemy), "offers the friendly minion only");
         H.HeroPower(game, yeti);
         H.Check(yeti.HasDivineShield, "Divine Shield");
     }
@@ -117,7 +118,8 @@ internal static class HeistHeroPowerTests
         Game game = H.NewGame();
         Minion fresh = H.Summon(game.Player2, Yeti), hurt = H.Summon(game.Player2, Yeti);
         Hurt(hurt, 1);
-        H.Check(!H.CanPlay(game, Power(game, game.Player1, "DALA_Rogue_HP2"), hurt), "not a damaged minion");
+        var power = Power(game, game.Player1, "DALA_Rogue_HP2");
+        H.Check(H.CanPlay(game, power, fresh) && !H.CanPlay(game, power, hurt), "offers the undamaged minion only");
         H.HeroPower(game, fresh);
         H.Eq(2, fresh.Damage, "2 damage");
     }

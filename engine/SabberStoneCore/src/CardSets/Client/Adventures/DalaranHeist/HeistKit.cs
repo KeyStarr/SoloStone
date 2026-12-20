@@ -167,7 +167,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 		internal static IPlayable RevealFromDeck(Controller c, IPlayable source, Func<IPlayable, bool> which)
 		{
 			var matching = c.DeckZone.Where(which).ToList();
-			return matching.Count > 0 ? matching[c.Game.Random.Next(matching.Count)] : null;
+			if (matching.Count == 0) return null;
+			IPlayable selected = matching[c.Game.Random.Next(matching.Count)];
+			Generic.RevealCardBlock(source, selected);
+			return selected;
 		}
 
 		/// <summary>

@@ -43,9 +43,9 @@ internal static class HeistHeroicBossTests
             "gain the hoarder and draw again for its Deathrattle");
     }
 
-    private static Game StartBolan(int seed)
+    private static Game StartBolan(int seed, bool history)
     {
-        var game = new Game(new GameConfig { StartPlayer = 2, Shuffle = false, SkipMulligan = true, History = true, FillDecks = false,
+        var game = new Game(new GameConfig { StartPlayer = 2, Shuffle = false, SkipMulligan = true, History = history, FillDecks = false,
             RandomSeed = seed, Player1HeroClass = CardClass.MAGE, Player2HeroCard = H.Card("DALA_BOSS_75h"),
             Player1Deck = Enumerable.Repeat(H.Card(HK.Yeti), 30).ToList(), Player2Deck = new List<Card>() });
         HK.Power(game, game.Player2, "DALA_BOSS_75p");
@@ -59,10 +59,16 @@ internal static class HeistHeroicBossTests
     [CardTest("DALA_BOSS_75h", "DALA_BOSS_75p", "DALA_BOSS_75e1", "DALA_BOSS_75e2", "DALA_BOSS_75e3", "DALA_BOSS_75e4", "DALA_BOSS_75e5")]
     private static void CommanderBolanCompletesEachQuestAndPenalizesAFailedEscort()
     {
+        foreach (bool history in new[] { true, false })
+            CompleteBolanQuests(history);
+    }
+
+    private static void CompleteBolanQuests(bool history)
+    {
         var covered = new HashSet<string>();
         for (int seed = 1; seed <= 60 && covered.Count < 5; seed++)
         {
-            var game = StartBolan(seed);
+            var game = StartBolan(seed, history);
             var owner = game.Player2;
             var quest = owner.Hero.AppliedEnchantments.Single(e => e.Card.Id.StartsWith("DALA_BOSS_75e"));
             if (!covered.Add(quest.Card.Id)) continue;
@@ -86,7 +92,7 @@ internal static class HeistHeroicBossTests
             H.Check(game.State == State.COMPLETE && game.Player1.PlayState == PlayState.WON, "player finishes " + quest.Card.Id);
             if (quest.Card.Id == "DALA_BOSS_75e3")
             {
-                var failed = StartBolan(seed);
+                var failed = StartBolan(seed, history);
                 H.Kill(failed, failed.Player1.BoardZone.Single(m => m.Card.Id == "CS2_119"));
                 H.Eq(PlayState.LOST, failed.Player1.PlayState, "losing the escorted turtle ends the run");
             }

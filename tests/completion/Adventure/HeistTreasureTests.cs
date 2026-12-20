@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -323,6 +324,27 @@ internal static class HeistTreasureTests
         H.Eq(0, game.Player2.BoardZone.Count, "none left");
     }
 
+    [CardTest("DALA_707")]
+    private static void LoyalHenchmanDrawsItselfAtStartupFromDeepInTheDeck()
+    {
+        foreach (int precedingCards in new[] { 0, 8 })
+        {
+            var game = new Game(new GameConfig
+            {
+                StartPlayer = 1, Shuffle = false, SkipMulligan = true, FillDecks = false, History = true,
+                Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                Player1Deck = Enumerable.Repeat(H.Card(Yeti), precedingCards).Append(H.Card("DALA_707"))
+                    .Concat(Enumerable.Repeat(H.Card(Yeti), 10)).ToList(),
+                Player2Deck = Enumerable.Repeat(H.Card(Yeti), 10).ToList()
+            });
+            var henchman = game.Player1.DeckZone.Single(card => card.Card.Id == "DALA_707");
+            game.StartGame();
+            H.Eq(game.Player1.HandZone, henchman.Zone, "the original Henchman reaches the opening hand");
+            H.Eq(precedingCards == 0 ? 4 : 5, game.Player1.HandZone.Count,
+                "Henchman adds a draw only when the opening deal leaves it in the deck");
+        }
+    }
+
     [CardTest("DALA_707", "DALA_707e")]
     private static void LoyalHenchmanGrowsInHand()
     {
@@ -483,12 +505,13 @@ internal static class HeistTreasureTests
     private static void MasterSchemeUpgradesEachTurn()
     {
         Game game = H.NewGame();
+        H.Summon(game.Player1, "CS2_142"); // Kobold Geomancer: Spell Damage +1.
         IPlayable scheme = H.Give(game.Player1, "DALA_726");
         Round(game);
         Round(game);
         int hand = game.Player1.HandZone.Count;
         H.Play(game, scheme, game.Player2.Hero);
-        H.Eq(27, game.Player2.Hero.Health, "3 damage after two turns");
+        H.Eq(26, game.Player2.Hero.Health, "3 Scheme damage plus 1 Spell Damage");
         H.Eq(3, game.Player1.Hero.Armor, "3 Armor");
         H.Eq(3, OnBoard(game.Player1, "GVG_110t"), "3 Boom Bots");
         H.Eq(hand - 1 + 3, game.Player1.HandZone.Count, "3 cards drawn");

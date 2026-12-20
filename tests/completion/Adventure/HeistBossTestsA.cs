@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -15,12 +16,11 @@ internal static class HeistBossTestsA
             Game game = H.NewGame();
             Minion yeti = H.Summon(game.Player2, Yeti);
             Hurt(game.Player1.Hero, 10);
-            Use(game, id, yeti);
+            var power = Power(game, game.Player1, id);
+            H.Check(H.CanPlay(game, power, yeti) && !H.CanPlay(game, power, game.Player2.Hero), id + ": offers minions only");
+            H.HeroPower(game, yeti);
             H.Eq(dmg, yeti.Damage, id + ": damage to the minion");
             H.Eq(20 + dmg, game.Player1.Hero.Health, id + ": Lifesteal heals the hero");
-            Power(game, game.Player1, id);
-            H.Check(!H.CanPlay(game, game.Player1.Hero.HeroPower, game.Player2.Hero) || game.Player1.Hero.HeroPower.IsExhausted,
-                id + ": a minion only");
         }
     }
 
@@ -126,6 +126,47 @@ internal static class HeistBossTestsA
         H.Eq(2, a.Damage, "cast again by the Hero Power");
     }
 
+    [CardTest("DALA_BOSS_05p")]
+    private static void ManaEchoesSamplesCompletedPlayerRepeatAndEffectCasts()
+    {
+        const string counterspell = "EX1_287", intellect = "CS2_023";
+        string[] candidates = { counterspell, Arcane, Arcane, intellect };
+        var seeds = Enumerable.Range(1, 100).GroupBy(seed => new Util.DeepCloneableRandom(seed).Next(candidates.Length))
+            .Select(group => group.First()).ToArray();
+        H.Eq(candidates.Length, seeds.Length, "exercise every cast index");
+
+        foreach (int seed in seeds)
+        {
+            var game = H.NewGame();
+            var owner = game.Player1;
+            var opponent = game.Player2;
+            H.EndTurn(game);
+            H.Play(game, counterspell);
+            H.EndTurn(game);
+            var countered = H.Play(game, Fireball, opponent.Hero);
+            H.Play(game, "BOT_411"); // Electra Stormsurge repeats the next spell.
+            var repeated = H.Play(game, Arcane);
+            var effect = Entity.FromCard(owner, H.Card(intellect));
+            new EffectContext(game, owner.Id, owner.Hero.Id).CastSpell(effect.Id, HistoryCastKind.Effect);
+
+            var casts = game.HistoryFacts.Query.Casts().ToArray();
+            H.Check(casts.Any(cast => cast.EntityId == countered.Id && cast.Outcome == HistoryCastOutcome.Countered),
+                "Fireball was countered");
+            H.Check(casts.Any(cast => cast.EntityId == repeated.Id && cast.CasterKind == HistoryCastKind.Repeat
+                && cast.Outcome == HistoryCastOutcome.Completed), "Electra's repeat completed");
+            H.Check(casts.Any(cast => cast.EntityId == effect.Id && cast.CasterKind == HistoryCastKind.Effect
+                && cast.Outcome == HistoryCastOutcome.Completed), "Arcane Intellect completed as an effect");
+
+            int index = new Util.DeepCloneableRandom(seed).Next(candidates.Length);
+            owner.UsedMana = 0;
+            game.SetRandomSeed(seed);
+            Use(game, "DALA_BOSS_05p");
+            var echoed = game.HistoryFacts.Query.Casts().Skip(casts.Length)
+                .Single(cast => cast.Outcome == HistoryCastOutcome.Completed);
+            H.Eq(H.Card(candidates[index]).AssetId, echoed.DbfId, "one candidate per completed cast");
+        }
+    }
+
     [CardTest("DALA_BOSS_06p", "DALA_BOSS_06px")]
     private static void ArmorUpGivesArmor()
     {
@@ -151,25 +192,30 @@ internal static class HeistBossTestsA
     [CardTest("DALA_BOSS_07p", "DALA_BOSS_07p2", "DALA_BOSS_07e")]
     private static void BelnaaraTakesFlightAfterFifteenDamageAndLandsTwoTurnsLater()
     {
-        Game game = H.NewGame();
-        Power(game, game.Player2, "DALA_BOSS_07p");
-        H.Play(game, Fireball, game.Player2.Hero);
-        H.Eq("DALA_BOSS_07p", game.Player2.Hero.HeroPower.Card.Id, "6 of 15: still on the ground");
-        H.Play(game, Fireball, game.Player2.Hero);
-        game.Player1.UsedMana = 0;
-        H.Play(game, Fireball, game.Player2.Hero);
-        H.Eq("DALA_BOSS_07p2", game.Player2.Hero.HeroPower.Card.Id, "15 damage: flying");
-        H.Check(Has(game.Player2.Hero, "DALA_BOSS_07e") && game.Player2.Hero.IsImmune, "Immune while flying");
-        int before = game.Player2.Hero.Health;
-        H.Play(game, "CS2_062"); // Hellfire: 3 damage to ALL characters
-        H.Eq(before, game.Player2.Hero.Health, "no damage while flying");
-        H.Eq(27, game.Player1.Hero.Health, "the other hero is hit");
-        H.EndTurn(game); // her turn 1
-        H.EndTurn(game);
-        H.Eq("DALA_BOSS_07p2", game.Player2.Hero.HeroPower.Card.Id, "one turn left");
-        H.EndTurn(game); // her turn 2: lands
-        H.Eq("DALA_BOSS_07p", game.Player2.Hero.HeroPower.Card.Id, "landed");
-        H.Check(!Has(game.Player2.Hero, "DALA_BOSS_07e"), "no longer Immune");
+        foreach (bool history in new[] { true, false })
+        {
+            Game game = H.NewGame(history: history);
+            Power(game, game.Player2, "DALA_BOSS_07p");
+            H.Play(game, Fireball, game.Player2.Hero);
+            H.Eq("DALA_BOSS_07p", game.Player2.Hero.HeroPower.Card.Id, "6 of 15: still on the ground");
+            H.Play(game, Fireball, game.Player2.Hero);
+            game.Player1.UsedMana = 0;
+            H.Play(game, Fireball, game.Player2.Hero);
+            H.Eq("DALA_BOSS_07p2", game.Player2.Hero.HeroPower.Card.Id, "15 damage: flying");
+            H.Check(Has(game.Player2.Hero, "DALA_BOSS_07e") && game.Player2.Hero.IsImmune, "Immune while flying");
+            int before = game.Player2.Hero.Health;
+            H.Play(game, "CS2_062"); // Hellfire: 3 damage to ALL characters
+            H.Eq(before, game.Player2.Hero.Health, "no damage while flying");
+            H.Eq(27, game.Player1.Hero.Health, "the other hero is hit");
+            H.EndTurn(game); // her turn 1
+            H.EndTurn(game);
+            H.Eq("DALA_BOSS_07p2", game.Player2.Hero.HeroPower.Card.Id, "one turn left");
+            H.EndTurn(game); // her turn 2: lands
+            H.Eq("DALA_BOSS_07p", game.Player2.Hero.HeroPower.Card.Id, "landed");
+            H.Check(!Has(game.Player2.Hero, "DALA_BOSS_07e") && !game.Player2.Hero.IsImmune
+                && game.Player2.Hero[GameTag.CANT_ATTACK] == 0 && game.Player2.Hero[GameTag.HERO_FLYING] == 0,
+                "landing removes all flight effects");
+        }
     }
 
     [CardTest("DALA_BOSS_08p", "DALA_BOSS_08px")]
@@ -316,12 +362,16 @@ internal static class HeistBossTestsA
         foreach (string id in new[] { "DALA_BOSS_16p", "DALA_BOSS_16px" })
         {
             Game game = H.NewGame();
-            H.Give(game.Player1, Fireball);
-            H.Give(game.Player2, Yeti);
+            var mine = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player1, Fireball)).ToArray();
+            var theirs = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player2, Yeti)).ToArray();
             Use(game, id);
-            H.Eq(Yeti, game.Player1.HandZone.Single().Card.Id, id + ": the opponent's card is mine");
-            H.Eq(Fireball, game.Player2.HandZone.Single().Card.Id, id + ": mine is theirs");
-            H.Eq(game.Player2, game.Player2.HandZone[0].Controller, id + ": the controller changes");
+            H.Eq(10, game.Player1.HandZone.Count, id + ": caster keeps a full hand");
+            H.Eq(10, game.Player2.HandZone.Count, id + ": opponent keeps a full hand");
+            var received = game.Player1.HandZone.Intersect(theirs).Single();
+            var sent = game.Player2.HandZone.Intersect(mine).Single();
+            H.Eq(game.Player1, received.Controller, id + ": caster controls the received card");
+            H.Eq(game.Player2, sent.Controller, id + ": opponent controls the received card");
+            H.Check(Has(received, "DALA_BOSS_16e") && Has(sent, "DALA_BOSS_16e"), "both physical cards are marked");
         }
     }
 

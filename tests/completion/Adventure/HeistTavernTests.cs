@@ -5,6 +5,7 @@ using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static HK;
 using EditKind = SabberStoneCore.Actions.RunDeckRules.EditKind;
 
@@ -231,13 +232,20 @@ internal static class HeistTavernTests
     {
         Game game = Tavern();
         var owner = game.Player1;
-        Minion chosen = owner.BoardZone[0];
+        Minion chosen = owner.BoardZone.First(m => m.Card.Id is Yeti or Raptor);
+        var duplicate = owner.DeckZone.Concat<IPlayable>(owner.BoardZone)
+            .Single(p => p != chosen && p.Card.IsSameCardAs(chosen.Card));
+        AdventureTavernRules.ApplyUpgrade(owner, owner.Hero, duplicate, H.Card("DALA_914e"), fromSetup: true);
         AdventureTavernRules.ApplyUpgrade(owner, owner.Hero, chosen, H.Card("DALA_913e"), fromSetup: true);
         H.Play(game, Spell(game, "DALA_908"), chosen);
-        var run = owner.DeckZone.Concat<IPlayable>(owner.BoardZone).Where(p => Slot(p) > 0).ToArray();
-        var replaced = run.Where(p => p is Minion && !p.Card.IsSameCardAs(chosen.Card)).ToDictionary(Slot);
+        var stolen = owner.BoardZone.First(m => !m.Card.IsSameCardAs(chosen.Card));
+        new ControlTask(EntityType.TARGET).Process(game, game.Player2, game.Player2.Hero, stolen);
+        H.Check(stolen.Controller == game.Player2 && Slot(stolen) > 0, "stolen minion still belongs to the run");
+        var run = game.IdEntityDic.Values.Where(p => Slot(p) > 0).ToArray();
+        var replaced = run.Where(p => p is Minion && p != chosen).ToDictionary(Slot);
         var kept = run.Where(p => !replaced.ContainsKey(Slot(p))).ToDictionary(Slot);
-        H.Check(replaced.Count > 0, "fixture covers replacement");
+        H.Check(replaced.ContainsKey(Slot(duplicate)) && replaced.ContainsKey(Slot(stolen)),
+            "fixture covers both the differently upgraded duplicate and stolen minion");
         owner.BaseMana = 10;
         H.Play(game, Spell(game, "DALA_721"), chosen);
         var reloaded = Game.LoadSnapshot(game.SaveSnapshot());
@@ -255,8 +263,10 @@ internal static class HeistTavernTests
                 "each replacement journals the earned and previously saved upgrades");
             var copy = reloaded.Player1.SetasideZone.Single(p => Slot(p) == add.Slot);
             H.Eq(chosen.AttackDamage, ((Minion)copy).AttackDamage, "replacement keeps both buffs after reload");
+            H.Eq(chosen.Health, ((Minion)copy).Health, "replacement keeps the chosen Health");
+            H.Eq(chosen.Cost, copy.Cost, "replacement drops the old minion's discount");
         }
         foreach (var slot in kept)
-            H.Eq(slot.Key, Slot(reloaded.IdEntityDic[slot.Value.Id]), "spells and matching cards keep their slots");
+            H.Eq(slot.Key, Slot(reloaded.IdEntityDic[slot.Value.Id]), "spells and the chosen physical minion keep their slots");
     }
 }

@@ -1,7 +1,9 @@
 using System.Linq;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using static HK;
 
 /// <summary>The Dalaran Heist: the cards that need SoloStone's own rules (in-hand shifting, Fatigue immunity, extra turns, the
@@ -146,6 +148,42 @@ internal static class HeistTreasureTestsB
             if (damage > 3 || game.Player1.BoardZone.Any(m => m.Card.Rarity == Rarity.LEGENDARY)) helped++;
         }
         H.Check(helped > 0 && helped < 30, "occasionally: " + helped + " of 30");
+    }
+
+    [CardTest("DALA_740e")]
+    private static void WisdomballTauntAdviceExcludesColossalBodies()
+    {
+        var game = H.NewGame(poolFormat: GenerationFormat.Wild);
+        H.EndTurn(game);
+        var enemy = H.Summon(game.Player2, Wisp);
+        Passive(game, game.Player1, "DALA_740");
+        var handPool = MatchRandomPool.For(game, PoolDestination.Hand).All;
+        const GameTag colossal = (GameTag)2247;
+        var body = handPool.First(card => card[colossal] > 0 && card.ColossalAppendageIds != null);
+        // The pinned pool admits Colossal bodies, but currently none have printed Taunt.
+        var tauntProperty = typeof(Card).GetProperty(nameof(Card.Taunt));
+        bool originalTaunt = body.Taunt;
+        try
+        {
+            tauntProperty.SetValue(body, true);
+            var handTaunts = handPool.Where(card => card.Type == CardType.MINION && card.Taunt).ToList();
+            int bodyIndex = handTaunts.IndexOf(body);
+            H.Check(bodyIndex >= 0, "the hand generation pool can select the fixture Colossal Taunt");
+            int seed = Enumerable.Range(1, 10000).First(seed =>
+            {
+                var random = new Util.DeepCloneableRandom(seed);
+                return random.Next(100) < 15 && random.Next(handTaunts.Count) == bodyIndex;
+            });
+            game.SetRandomSeed(seed);
+            H.Attack(game, enemy, game.Player1.Hero);
+            H.Eq(3, game.Player1.BoardZone.Count, "Taunt advice summons three minions");
+            H.Check(game.Player1.BoardZone.All(minion => minion.HasTaunt && minion.Card[colossal] == 0),
+                "all three are non-Colossal Taunts");
+        }
+        finally
+        {
+            tauntProperty.SetValue(body, originalTaunt);
+        }
     }
 
     [CardTest("DALA_711")]
