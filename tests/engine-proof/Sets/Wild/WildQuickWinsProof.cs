@@ -24,6 +24,7 @@ internal static class WildQuickWinsProof
     {
         AdmissionAndMetadata();
         CoreReprintOriginals();
+        RecruitAuraAndBeastDraws();
         VanillaAndKeywordMinions();
         WitchwoodHofLeftovers();
         Console.WriteLine("PASS Wild Quick Wins (Wave 10, 41 cards)");
@@ -168,11 +169,18 @@ internal static class WildQuickWinsProof
             Check(wisp.HasDivineShield && wisp.HasTaunt, "GVG_059 grants Divine Shield and Taunt");
         }
 
-        // GVG_061 Muster for Battle: summon three 1/1 Recruits and equip a 1/4 Weapon.
+        // Sword of Justice buffs each Recruit before Muster for Battle replaces it.
+        foreach (int freeSlots in new[] { 7, 1, 0 })
         {
             var g = NewGame(CardClass.PALADIN);
+            for (int i = freeSlots; i < 7; i++)
+                Summon(g.Player1, "CS2_182");
+            Play(g, AddToHand(g.Player1, "EX1_366"));
             Play(g, AddToHand(g.Player1, "GVG_061"));
-            Check(g.Player1.BoardZone.Count(m => m.Card.Id == "CS2_101t") == 3, "GVG_061 summons three Silver Hand Recruits");
+            var recruits = g.Player1.BoardZone.Where(m => m.Card.Id == "CS2_101t").ToArray();
+            Check(recruits.Length == Math.Min(3, freeSlots) && recruits.All(m => m.AttackDamage == 2 && m.Health == 2),
+                $"GVG_061 with {freeSlots} free slots summons and buffs Recruits: "
+                + string.Join(", ", recruits.Select(m => $"{m.AttackDamage}/{m.Health}")));
             Check(g.Player1.Hero.Weapon?.Card.Id == "CS2_091" && g.Player1.Hero.Weapon.AttackDamage == 1
                 && g.Player1.Hero.Weapon.Durability == 4, "GVG_061 equips 1/4 Light's Justice");
         }
@@ -230,6 +238,20 @@ internal static class WildQuickWinsProof
             Choose(withMech, withMech.Player1, 0);
             Check(withMech.Player1.HandZone.Count == 1 && withMech.Player1.HandZone[0].Card.IsRace(Race.MECHANICAL),
                 "LOE_039 adds chosen Mech to hand");
+
+            foreach (bool awake in new[] { false, true })
+            {
+                var g = NewGame();
+                var mech = Summon(g.Player1, "GVG_123");
+                Play(g, AddToHand(g.Player1, "BT_737"), mech);
+                Check(mech.IsDormant, "Maiev makes the only other Mech Dormant");
+                if (awake)
+                    Check(DormantRules.Awaken(mech), "Mech awakens");
+                var gorillabot = AddToHand(g.Player1, "LOE_039");
+                Check(PoweredUp.IsMet(gorillabot) == awake, "LOE_039 glows only for the awakened Mech");
+                Play(g, gorillabot);
+                Check((g.Player1.Choice != null) == awake, "LOE_039 Discovers only for the awakened Mech");
+            }
         }
 
         // OG_031 Hammer of Twilight: 5m 4/2 weapon; Deathrattle summons 4/2 Elemental (OG_031a).
@@ -288,18 +310,18 @@ internal static class WildQuickWinsProof
 
         // CFM_670 Mayor Noggenfogger: targets are chosen randomly across legal targets.
         {
-            var seenTargets = new HashSet<int>();
+            bool hitHero = false;
+            bool hitOtherMinion = false;
             for (int seed = 1; seed <= 25; seed++)
             {
                 var g = NewGame(seed: seed);
-                Summon(g.Player2, "CFM_670");
+                var mayor = Summon(g.Player2, "CFM_670");
                 var yeti = Summon(g.Player2, "CS2_182");
-                Play(g, AddToHand(g.Player1, "CS2_029"), yeti); // Fireball 6
-                if (g.Player1.Hero.Health < 30) seenTargets.Add(1);
-                if (g.Player2.Hero.Health < 30) seenTargets.Add(2);
-                if (g.Player2.BoardZone.Any(m => m.Damage > 0)) seenTargets.Add(3);
+                Play(g, AddToHand(g.Player1, "CS2_024"), yeti);
+                hitHero |= g.Player1.Hero.Damage == 3 || g.Player2.Hero.Damage == 3;
+                hitOtherMinion |= mayor.Damage == 3;
             }
-            Check(seenTargets.Count >= 2, "CFM_670 randomizes spell targets across valid candidates");
+            Check(hitHero && hitOtherMinion, "CFM_670 redirects Frostbolt to both a hero and a different minion across seeds");
         }
 
         // CFM_753 Grimestreet Outfitter: Battlecry gives all minions in hand +1/+1 (not spells).
@@ -502,6 +524,35 @@ internal static class WildQuickWinsProof
                 && g.Player1.HandZone.Count(c => c.Card.Id == "TRL_348t") == 8,
                 "TRL_900 fills hand to 10 with 1/1 Rush Lynxes");
         }
+    }
+
+    private static void RecruitAuraAndBeastDraws()
+    {
+        var paladinGame = NewGame(CardClass.PALADIN);
+        var paladin = paladinGame.Player1;
+        var recruit = Summon(paladin, "CS2_101t");
+        var alternate = Summon(paladin, "CS2_101t2");
+        var wisp = Summon(paladin, "CS2_231");
+        Check(alternate.Card[(GameTag)3444] == 1, "alternate Recruit fixture has the Recruit tag");
+        Play(paladinGame, AddToHand(paladin, "AT_075"));
+        Check(recruit.AttackDamage == 2 && alternate.AttackDamage == 2 && wisp.AttackDamage == 1,
+            "AT_075 gives both Recruit variants +1 Attack and leaves other minions alone");
+
+        var game = NewGame();
+        var owner = game.Player1;
+        var opponent = game.Player2;
+        Play(game, AddToHand(owner, "TRL_405"));
+        var friendlyBeast = (Minion)Entity.FromCard(owner, Cards.FromId("CS2_120"));
+        var opposingBeast = (Minion)Entity.FromCard(opponent, Cards.FromId("CS2_120"));
+        owner.DeckZone.PutOnTop(friendlyBeast);
+        opponent.DeckZone.PutOnTop(opposingBeast);
+
+        EndTurn(game);
+        Check(opposingBeast.Zone == opponent.HandZone && opposingBeast.AttackDamage == 2 && opposingBeast.Health == 3,
+            "TRL_405 leaves an opposing Beast draw at 2/3");
+        EndTurn(game);
+        Check(friendlyBeast.Zone == owner.HandZone && friendlyBeast.AttackDamage == 4 && friendlyBeast.Health == 5,
+            "TRL_405 gives the owner's Beast draw +2/+2");
     }
 
     private static void VanillaAndKeywordMinions()
