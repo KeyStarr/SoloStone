@@ -128,6 +128,9 @@ namespace SabberStoneCore.Actions
                         // External aura actors belong to their destination, not to copied state.
                         if ((preserveBoardMinionState || preserveCapturedState) && AuraAttachment(e.Creator?.OngoingEffect, e.Card)) continue;
                         if (DormantRules.IsHelper(e) || e.Card.Id == "GBL_999e") continue;
+                        // Secret Passage's temp-card marker belongs to the escrowed hand flow; a
+                        // copy of a Passage card is a real card and must not shuffle back at turn end.
+                        if (EscrowRules.RetainActor(e.Card)) continue;
                         // Destination adjacency owns presentation; never inherit another slot's actor.
                         if (e.Creator?.OngoingEffect is HandAdjacencyCostAura adjacency && adjacency.OwnsPresentation(e)) continue;
 						Enchantment instance = Enchantment.CopyAttachment(in controller, e.Creator, copiedEntity, e,

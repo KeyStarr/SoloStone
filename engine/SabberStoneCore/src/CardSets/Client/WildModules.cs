@@ -64,6 +64,10 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.Dragons.DragonsModules.Apply(register);
             Sets.Wild.ScholomanceSpellburstPilot.Apply(register);
             Sets.Wild.ScholomanceSpellburst.Apply(register);
+            Sets.Wild.ScholomanceDemonHunterCards.Apply(register);
+            Sets.Wild.ScholomanceMagePriestCards.Apply(register);
+            Sets.Wild.ScholomanceNeutralACards.Apply(register);
+            Sets.Wild.ScholomanceRogueWarlockCards.Apply(register);
         }
     }
 }
