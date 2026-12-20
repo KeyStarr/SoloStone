@@ -16,6 +16,7 @@ BE_701|OwnMinion|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 BE_723|OwnCard|NoEffect|0|
 BE_998|SelfDamage|Priced|1|0,0,0,0,0,0,0,0,0,0,-1,-4.125,-3.875,0,0,0,0,0,0,0
 BOT_059|SelfDamage|Priced|1|0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0
+BOT_103|OwnCard|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 BOT_218|SelfDamage|Priced|1|1,2,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 BOT_407|OwnCard|NoEffect|0|
 BOT_566|OwnMinion|NoEffect|0|
@@ -208,6 +209,7 @@ TRL_131|OwnSpell|Priced|1|1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_223|HeroAttack|NoEffect|0|
 TRL_241|HeroAttack|NoEffect|0|
 TRL_309|OwnSpell|Priced|1|1,1.5,1.5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+TRL_405|OwnDraw|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0
 TRL_327|OwnMinion|NoEffect|0|
 TRL_507|HeroAttack|Priced|1|1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_901|OwnMinion|Partial|0.111|0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

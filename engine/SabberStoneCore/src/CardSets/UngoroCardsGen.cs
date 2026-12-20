@@ -120,7 +120,8 @@ namespace SabberStoneCore.CardSets
 					var candidates = c.HandZone.OfType<Minion>().Where(m => m.AttackDamage >= 5).ToList();
 					if (candidates.Count == 0) return;
 					if (candidates.Count > 1) g.OnRandomHappened(true);
-					var picked = candidates[g.Random.Next(candidates.Count)];
+					// A single candidate is not a roll; do not burn RNG on it.
+					var picked = candidates.Count == 1 ? candidates[0] : candidates[g.Random.Next(candidates.Count)];
 					c.HandZone.Remove(picked);
 					Generic.SummonBlock(g, picked, Math.Min(EffectContext.DeathrattlePosition(c, s), c.BoardZone.SlotCount), s);
 				}),

@@ -299,6 +299,19 @@ internal static class MammothIccLootProof
 
     private static void Scroll(Game g, Controller p, string id)
     {
+        // A Shatter spell roll replaces the Scroll with split halves; re-seed deterministically
+        // on a non-Shatter roll (bounded) to prove recurrence and single-removal cleanup.
+        bool verified = false;
+        for (int seed = 10; seed < 40 && !verified; seed++)
+        {
+            var clean = WildSetsProof.CreateGame(seed, GenerationFormat.Wild);
+            verified = ScrollOnce(clean, clean.Player1, id);
+        }
+        Core2026Proof.Check(verified, "a non-Shatter Scroll seed proves shift, recurrence and single-removal cleanup");
+    }
+
+    private static bool ScrollOnce(Game g, Controller p, string id)
+    {
         var scroll = Add(p, id);
         Core2026Proof.Check(!OffersPlay(p, scroll), "the base Scroll is unplayable");
         End(g);
@@ -309,13 +322,7 @@ internal static class MammothIccLootProof
             card.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") == true);
         var shifted = Held(p);
         if (shifted == null)
-        {
-            // A Shatter spell roll replaces the Scroll with split halves; re-seed deterministically
-            // on a non-Shatter roll to prove recurrence and single-removal cleanup.
-            var clean = WildSetsProof.CreateGame(42, GenerationFormat.Wild);
-            Scroll(clean, clean.Player1, id);
-            return;
-        }
+            return false;
         int mageClass = 1 << ((int)CardClass.MAGE - 1);
         Core2026Proof.Check(shifted.Card.Id != id && shifted.Card.Type == CardType.SPELL &&
             (OfflineCardPools.PrintedClassMask(shifted.Card) & mageClass) != 0 &&
@@ -323,6 +330,7 @@ internal static class MammothIccLootProof
         int resBefore = shifted[(GameTag)31140]; // HandProgressRules.Residence
         string prevId = shifted.Card.Id;
         var restored = Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools);
+        bool verifiedCleanup = false;
         foreach (var game in new[] { g, restored })
         {
             var owner = game.Player1;
@@ -356,11 +364,15 @@ internal static class MammothIccLootProof
                 Core2026Proof.Check(play, "the shifted form is playable");
                 int hides = game.PowerHistory.Full.Skip(historyBefore)
                     .Count(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == listener.Id);
-                Core2026Proof.Check(hides == 1 &&
-                    form.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") != true,
+                verifiedCleanup = hides == 1 &&
+                    form.AppliedEnchantments?.Any(e => e.Card.Id == "LOOT_104e") != true;
+                Core2026Proof.Check(verifiedCleanup,
                     $"playing a shifted Scroll removes its recurrence exactly once (hides={hides})");
             }
         }
+        // The single-removal cleanup must be proven on every non-Shatter seed, never silently skipped.
+        Core2026Proof.Check(verifiedCleanup, "the shifted Scroll's single-removal cleanup was verified");
+        return true;
     }
 
     private static void Chest(Game g, Controller p, string id)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -99,6 +100,36 @@ internal static class KrakenKaraGangsProof
         Kill(hunter, spinner);
         Check(h.HandZone.Count == hand + 1 && h.HandZone.Last() is Minion && h.HandZone.Last().Card.IsRace(Race.BEAST),
             "Webspinner adds a Beast minion card to the hand");
+
+        // The card-adders roll through the hand pool by design (RandomCardTask); only true
+        // summons must use the summon pool. Pin the behaviour via the task graph.
+        Check(TaskGraphTypes(Cards.FromId("FP1_011").Power.DeathrattleTask).Contains(nameof(RandomCardTask)),
+            "Webspinner's Deathrattle rolls a RandomCardTask (hand pool Beast card)");
+        foreach (var potion in new[] { "CFM_621t23", "CFM_621t31" })
+            Check(TaskGraphTypes(Cards.FromId(potion).Power.PowerTask).Contains(nameof(RandomCardTask)),
+                potion + " rolls a RandomCardTask (hand pool Demon cards)");
+    }
+
+    private static HashSet<string> TaskGraphTypes(SabberStoneCore.Tasks.ISimpleTask root)
+    {
+        var types = new HashSet<string>();
+        var visited = new HashSet<SabberStoneCore.Tasks.ISimpleTask>();
+        void Walk(SabberStoneCore.Tasks.ISimpleTask task)
+        {
+            if (task == null || !visited.Add(task)) return;
+            types.Add(task.GetType().Name);
+            foreach (var field in task.GetType().GetFields(System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance))
+            {
+                if (typeof(SabberStoneCore.Tasks.ISimpleTask).IsAssignableFrom(field.FieldType))
+                    Walk((SabberStoneCore.Tasks.ISimpleTask)field.GetValue(task));
+                else if (field.FieldType == typeof(SabberStoneCore.Tasks.ISimpleTask[]) &&
+                    field.GetValue(task) is SabberStoneCore.Tasks.ISimpleTask[] list)
+                    foreach (var child in list) Walk(child);
+            }
+        }
+        Walk(root);
+        return types;
     }
 
     private static void Check(bool result, string message) => Core2026Proof.Check(result, message);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
@@ -6,6 +7,7 @@ using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static DragonsProof;
 
 internal static class TgtCompletionProof
@@ -257,6 +259,34 @@ internal static class TgtCompletionProof
             .Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY).ToArray(), card);
         Check(legendaries.Count > 0 && legendaries.All(c => c.Id != "TSC_026"),
             "Paletress's Legendary summon pool excludes the Colossal TSC_026");
+
+        // The behaviour itself must draw through the minion (summon) pool: RandomMinionTask,
+        // never a hand-pool RandomCardTask that would offer Colossals like TSC_026.
+        var taskTypes = TaskGraphTypes(Cards.FromId("AT_018").Power.Trigger.SingleTask);
+        Check(taskTypes.Contains(nameof(RandomMinionTask)) && !taskTypes.Contains(nameof(RandomCardTask)),
+            "Paletress's Inspire rolls a RandomMinionTask (summon pool), not a RandomCardTask (hand pool)");
+    }
+
+    private static HashSet<string> TaskGraphTypes(SabberStoneCore.Tasks.ISimpleTask root)
+    {
+        var types = new HashSet<string>();
+        var visited = new HashSet<SabberStoneCore.Tasks.ISimpleTask>();
+        void Walk(SabberStoneCore.Tasks.ISimpleTask task)
+        {
+            if (task == null || !visited.Add(task)) return;
+            types.Add(task.GetType().Name);
+            foreach (var field in task.GetType().GetFields(System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance))
+            {
+                if (typeof(SabberStoneCore.Tasks.ISimpleTask).IsAssignableFrom(field.FieldType))
+                    Walk((SabberStoneCore.Tasks.ISimpleTask)field.GetValue(task));
+                else if (field.FieldType == typeof(SabberStoneCore.Tasks.ISimpleTask[]) &&
+                    field.GetValue(task) is SabberStoneCore.Tasks.ISimpleTask[] list)
+                    foreach (var child in list) Walk(child);
+            }
+        }
+        Walk(root);
+        return types;
     }
 
     private static void TinyKnight(Game game, Controller p, IPlayable card)
