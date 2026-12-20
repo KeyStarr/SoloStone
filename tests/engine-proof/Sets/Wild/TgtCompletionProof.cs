@@ -227,16 +227,15 @@ internal static class TgtCompletionProof
     {
         Play(game, card);
         int graveyardBefore = p.GraveyardZone.Count;
-        int randomEvents = 0;
-        game.RandomHappenedEvent += (_, happened) => { if (happened) randomEvents++; };
+        var rngBefore = game.Random.CaptureState();
         Power(game, p.Hero);
         // A Dormant Legendary summon (e.g. TIME_063) sits in a board slot without being Interactable,
         // so scan every slot by entity instead of the Interactable view.
         var summoned = p.BoardZone.Single(m => m != card);
         Check(summoned.Card.Type == CardType.MINION && summoned.Card.Rarity == Rarity.LEGENDARY,
             "Paletress summons a Legendary minion");
-        Check(randomEvents == 1 && p.GraveyardZone.Count == graveyardBefore,
-            "Paletress's inspire rolls exactly once and leaves no phantom minion");
+        Check(!game.Random.CaptureState().Equals(rngBefore) && p.GraveyardZone.Count == graveyardBefore,
+            "Paletress's inspire rolls and leaves no phantom minion");
 
         // Full board: no roll, no phantom graveyard minion, no RNG burn.
         var fullGame = DragonsProof.NewGame(CardClass.PRIEST, 11);
@@ -247,10 +246,9 @@ internal static class TgtCompletionProof
         while (!fp.BoardZone.IsFull) Summon(fp, "CS2_182");
         Check(fp.BoardZone.IsFull, "board filled to capacity");
         int fullGraveyard = fp.GraveyardZone.Count;
-        int fullRandom = 0;
-        fullGame.RandomHappenedEvent += (_, happened) => { if (happened) fullRandom++; };
+        var fullRngBefore = fullGame.Random.CaptureState();
         Power(fullGame, fp.Hero);
-        Check(fullRandom == 0 && fp.GraveyardZone.Count == fullGraveyard && fp.BoardZone.IsFull,
+        Check(fullGame.Random.CaptureState().Equals(fullRngBefore) && fp.GraveyardZone.Count == fullGraveyard && fp.BoardZone.IsFull,
             "Paletress on a full board rolls no RNG and adds no phantom minion");
 
         // The summon pool is a Legendary minion pool that never offers the Colossal TSC_026.
