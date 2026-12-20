@@ -15,19 +15,21 @@ internal static class NativeCreditsText
 
     internal readonly struct CreditsPage
     {
-        internal readonly string Role, Body;
-        internal CreditsPage(string role, string body) { Role = role; Body = body; }
+        internal readonly string Key, Role, Body;
+        internal CreditsPage(string key, string role, string body) { Key = key; Role = role; Body = body; }
+        internal string TitleKey => "credits." + Key + ".title";
+        internal string BodyKey => "credits." + Key + ".body";
     }
 
     internal static readonly CreditsPage[] Pages = {
-        new CreditsPage("CREDITS",
+        new CreditsPage("intro", "CREDITS",
             "Hearthstone is made by Blizzard Entertainment.\n" +
             "Thanks to the designers, artists, writers, composers, voice actors, and engineers who created the game.\n\n" +
             "Hearthstone's cards, art, audio, characters, and game design belong to Blizzard Entertainment, Inc.\n" +
             "SoloStone is an unofficial fan mod, not affiliated with or endorsed by Blizzard.\n\n" +
             "SoloStone is a small volunteer project to run Hearthstone offline for single-player play and community mods.\n" +
             "Built on SabberStone, BepInEx, and Harmony."),
-        new CreditsPage("STONESMITHS",
+        new CreditsPage("stonesmiths", "STONESMITHS",
             "Code, modes, tools, and fixes.\n\n" +
             "KeyStarr - Creator: offline engine, plugin, launcher, ladder, Wild, Arena, AI\n" +
             "Slayer - Dungeon Run, Monster Hunt, Classic, macOS, Zephrys, Phone UI, CI\n" +
@@ -35,11 +37,11 @@ internal static class NativeCreditsText
             "Molter - Arena NPC difficulty scaling, Classic Arena 200-deck pool\n" +
             "AndreiIauchuk - Classic card text, Houndmaster, powered-up glows\n" +
             "kaister1231 - Simplified Chinese save picker and Sandbox options"),
-        new CreditsPage("LOREKEEPERS",
+        new CreditsPage("lorekeepers", "LOREKEEPERS",
             "Retail rules checks and Wild animation logs.\n\n" +
             "Zephyrus00 - Retail rules across 12+ threads, 37.2 logs, 5 engine bug catches\n" +
             "Zercrow - 6 build 37.2 Wild log drops, 7 rules verified, 26 card animations"),
-        new CreditsPage("BUGBANES",
+        new CreditsPage("bugbanes", "BUGBANES",
             "Bug reports, logs, and playtesting.\n\n" +
             "SteamPoweredBot (28) - Rafaam portal, Watfin, -1 HP heal, Herald Soldiers\n" +
             "krushkavodu (17) - Dungeon Run heroes, Jaraxxus freeze, Deathwing Hero Powers\n" +
@@ -51,7 +53,7 @@ internal static class NativeCreditsText
             "Zephyrus00 (4+) - Recipe picker cap, Classic loaners, Mirror Entity, Arena\n\n" +
             "Also helped test: xiebian, stevenc, fiambre, Zercrow, Bergium, From Lions,\n" +
             "Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan"),
-        new CreditsPage("HEARTHKEEPERS",
+        new CreditsPage("hearthkeepers", "HEARTHKEEPERS",
             "Player support and bug triage.\n\n" +
             "Zephyrus00 - 19 bug threads triaged, card IDs, retail vs. mod rule checks\n" +
             "krushkavodu - Live tech support, EaseUS fix, 37.2.0 help, starter deck tips\n" +
@@ -60,7 +62,7 @@ internal static class NativeCreditsText
             "Zercrow - General Q&A, log scrubber help, match freeze repros\n" +
             "Grayenjoyer50 - Steam Deck installs, error logs, log scrubber help\n" +
             "Cristian-Lucian - Steam Link touch setup, 37.2.0 recovery, save backups"),
-        new CreditsPage("DREAMWEAVERS",
+        new CreditsPage("dreamweavers", "DREAMWEAVERS",
             "Ideas that shaped SoloStone.\n\n" +
             "Grayenjoyer50 - Crowdsourced Wild animation logs, offline HSReplay scrubber\n" +
             "Fanny Chmelar - Classic mode (2014 Hearthstone)\n" +
@@ -72,15 +74,22 @@ internal static class NativeCreditsText
     };
 
     internal static int PageCount => Pages.Length;
+    internal static bool HasNext(int page) => page >= 0 && page < Pages.Length - 1;
     internal static string PopupId(int page) => PopupPrefix + page;
 
-    internal static bool IsPopupId(string popupId)
+    internal static bool TryGetPage(string popupId, out int page)
     {
+        page = -1;
         if (popupId == null || !popupId.StartsWith(PopupPrefix, StringComparison.Ordinal)) return false;
         string suffix = popupId.Substring(PopupPrefix.Length);
-        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out int page)
-            && page >= 0 && page < Pages.Length && PopupId(page) == popupId;
+        if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)
+            || parsed < 0 || parsed >= Pages.Length || PopupId(parsed) != popupId)
+            return false;
+        page = parsed;
+        return true;
     }
+
+    internal static bool IsPopupId(string popupId) => TryGetPage(popupId, out _);
 
     internal static string PageHeader(int page, string roleOverride = null) =>
         (roleOverride ?? Pages[page].Role) + " (" + (page + 1) + "/" + Pages.Length + ")";
@@ -88,8 +97,11 @@ internal static class NativeCreditsText
     internal static string PageBody(int page) => Pages[page].Body;
 
     // Pages 0..N-2 show NEXT (confirm) and CLOSE (cancel); the last page shows CLOSE alone (also Escape). Other popups keep their ids (null here).
-    internal static string DialogButtonId(string popupId, string button) =>
-        !IsPopupId(popupId) ? null : button == "confirm" ? NextId : button == "cancel" ? CloseId : null;
+    internal static string DialogButtonId(string popupId, string button)
+    {
+        if (!TryGetPage(popupId, out int page)) return null;
+        return button == "confirm" ? (HasNext(page) ? NextId : null) : button == "cancel" ? CloseId : null;
+    }
 }
 
 // Tracks generation tokens for async Credits page transitions so stale callbacks after cancel/timeout/departure never reopen popups.
@@ -124,13 +136,23 @@ internal sealed class CreditsPaginationState
         if (token == generation) Cancel();
     }
 
-    internal bool CanOpenScheduled(int token, bool atHome, bool transitioning)
+    internal bool CanOpenScheduled(int token, bool hubSettled, float now)
     {
         if (token != generation || !pending) return false;
         pending = false;
-        if (!atHome || transitioning)
+        if (!hubSettled || now - pendingAt > 1f)
         {
             generation++;
+            return false;
+        }
+        return true;
+    }
+
+    internal bool CanDisplay(int token, bool hubSettled)
+    {
+        if (token != generation || !hubSettled)
+        {
+            if (token == generation) Cancel();
             return false;
         }
         return true;

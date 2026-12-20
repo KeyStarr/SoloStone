@@ -159,6 +159,12 @@ internal static class NativeHelpUI
         catch (Exception error) { log?.LogWarning("NATIVE_HELP browser unavailable: " + error.Message); }
     }
 
+    private static bool CreditsHubSettled()
+    {
+        SceneMgr scenes = SceneMgr.IsInitialized() ? SceneMgr.Get() : null;
+        return NativeUIProbe.SceneSettled && scenes != null && scenes.GetMode() == SceneMgr.Mode.HUB;
+    }
+
     internal static bool ShowCredits() => ShowCreditsPage(0, creditsFlow.BeginSession());
 
     private static bool ShowCreditsPage(int page, int token)
@@ -168,13 +174,10 @@ internal static class NativeHelpUI
         {
             DialogManager dialogs = DialogManager.Get();
             if (dialogs == null) { creditsFlow.Cancel(); return false; }
-            bool next = page < NativeCreditsText.PageCount - 1;
-            string header = page == 0
-                ? NativeCreditsText.PageHeader(0, LocalUiText.Get("credits.intro.title", NativeCreditsText.Pages[0].Role))
-                : NativeCreditsText.PageHeader(page);
-            string body = page == 0
-                ? LocalUiText.Get("credits.intro.body", NativeCreditsText.Pages[0].Body)
-                : NativeCreditsText.PageBody(page);
+            bool next = NativeCreditsText.HasNext(page);
+            var entry = NativeCreditsText.Pages[page];
+            string header = NativeCreditsText.PageHeader(page, LocalUiText.Get(entry.TitleKey, entry.Role));
+            string body = LocalUiText.Get(entry.BodyKey, entry.Body);
             bool shown = dialogs.ShowUniquePopup(new AlertPopup.PopupInfo {
                 m_id = NativeCreditsText.PopupId(page),
                 m_headerText = header,
@@ -188,7 +191,7 @@ internal static class NativeHelpUI
                     if (next && response == AlertPopup.Response.CONFIRM) AdvanceCredits(token, page);
                     else creditsFlow.Cancel();
                 }
-            });
+            }, (dialog, userData) => creditsFlow.CanDisplay(token, CreditsHubSettled()));
             if (!shown) creditsFlow.Cancel();
             return shown;
         }
@@ -207,10 +210,7 @@ internal static class NativeHelpUI
         try
         {
             bool scheduled = Processor.ScheduleCallback(0.05f, true, _ => {
-                SceneMgr scenes = SceneMgr.IsInitialized() ? SceneMgr.Get() : null;
-                bool atHome = scenes != null && scenes.GetMode() == SceneMgr.Mode.HUB;
-                bool transitioning = scenes != null && scenes.IsTransitioning();
-                if (creditsFlow.CanOpenScheduled(nextToken, atHome, transitioning))
+                if (creditsFlow.CanOpenScheduled(nextToken, CreditsHubSettled(), Time.realtimeSinceStartup))
                     ShowCreditsPage(nextPage, nextToken);
             });
             if (!scheduled) creditsFlow.OnScheduleRejected(nextToken);
@@ -271,7 +271,7 @@ internal static class NativeHelpUI
         }
         string homeLabel = LocalUiText.Get("help.button", NativeHelpText.ButtonLabel);
         if (homeButton == null) { homeButton = Create(bar, gear, "SoloStoneHelpButton", LocalUiText.Get("help.button", NativeHelpText.ButtonLabel), Show); homeAppliedLabel = homeLabel; }
-        else if (homeAppliedLabel != homeLabel) { ApplyLabel(homeButton, homeLabel); homeAppliedLabel = homeLabel; }
+        else if (homeAppliedLabel != homeLabel) { homeButton.SetText(homeLabel); homeAppliedLabel = homeLabel; }
         if (!homeButton.gameObject.activeSelf) homeButton.gameObject.SetActive(true);
         Place(bar, gear, homeButton, homeLabel, 0);
         if (statsButton == null) statsButton = Create(bar, gear, NativeStatsScreen.ButtonObject, NativeStatsScreen.ButtonLabel, OpenStats);
@@ -279,19 +279,9 @@ internal static class NativeHelpUI
         Place(bar, gear, statsButton, NativeStatsScreen.ButtonLabel, 1);
         string creditsLabel = LocalUiText.Get("credits.button", NativeCreditsText.ButtonLabel);
         if (creditsButton == null) { creditsButton = Create(bar, gear, NativeCreditsText.ButtonObject, creditsLabel, ShowCredits); creditsAppliedLabel = creditsLabel; }
-        else if (creditsAppliedLabel != creditsLabel) { ApplyLabel(creditsButton, creditsLabel); creditsAppliedLabel = creditsLabel; }
+        else if (creditsAppliedLabel != creditsLabel) { creditsButton.SetText(creditsLabel); creditsAppliedLabel = creditsLabel; }
         if (!creditsButton.gameObject.activeSelf) creditsButton.gameObject.SetActive(true);
         Place(bar, gear, creditsButton, creditsLabel, 2);
-    }
-
-    private static void ApplyLabel(UIBButton button, string label)
-    {
-        if (UniversalInputManager.UsePhoneUI)
-        {
-            Camera view = NativeUiTree.CameraOf(button.gameObject);
-            if (view != null) NativeButtonKit.FitPhonePlank(button, view, label);
-        }
-        else button.SetText(label);
     }
 
     private static bool OpenStats() { NativeStatsScreen.Open(); return NativeStatsScreen.IsOpen; }

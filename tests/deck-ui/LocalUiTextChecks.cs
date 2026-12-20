@@ -156,6 +156,10 @@ internal static class LocalUiTextChecks
             check(intro.Contains(required, StringComparison.Ordinal), "Credits intro page covers: " + required);
         for (int i = 0; i < NativeCreditsText.PageCount; i++)
         {
+            var entry = NativeCreditsText.Pages[i];
+            check(english.GetValueOrDefault(entry.TitleKey) == entry.Role
+                && english.GetValueOrDefault(entry.BodyKey) == entry.Body,
+                "English Credits resource matches native fallback on page " + i);
             string header = NativeCreditsText.PageHeader(i);
             string body = NativeCreditsText.PageBody(i);
             string[] lines = body.Split('\n');
@@ -164,31 +168,42 @@ internal static class LocalUiTextChecks
                 "Credits page fits popup budget: " + expectedRoles[i]);
             check(!body.Contains("—", StringComparison.Ordinal) && !body.Contains("<@", StringComparison.Ordinal) && !body.Contains("<i>", StringComparison.Ordinal)
                 && !body.Any(char.IsSurrogate), "Credits page uses safe plain text without em-dashes, mentions, italics, or surrogate emojis: " + expectedRoles[i]);
+
+            string zhTitle = chinese.GetValueOrDefault(entry.TitleKey) ?? "";
+            string zhBody = chinese.GetValueOrDefault(entry.BodyKey) ?? "";
+            string[] zhLines = zhBody.Split('\n');
+            check(!string.IsNullOrWhiteSpace(zhTitle) && NativeCreditsText.PageHeader(i, zhTitle) == zhTitle + " (" + (i + 1) + "/" + expectedRoles.Length + ")",
+                "Chinese Credits title formats cleanly on page " + i);
+            check(!string.IsNullOrWhiteSpace(zhBody) && zhBody.Length <= 900 && zhLines.Length <= 14 && zhLines.All(line => line.Length <= 115),
+                "Chinese Credits page fits popup budget on page " + i);
+            check(!zhBody.Contains("—", StringComparison.Ordinal) && !zhBody.Contains("<@", StringComparison.Ordinal) && !zhBody.Contains("<i>", StringComparison.Ordinal)
+                && !zhBody.Any(char.IsSurrogate), "Chinese Credits page uses safe plain text on page " + i);
+
+            bool hasNext = NativeCreditsText.HasNext(i);
+            check(hasNext == (i < NativeCreditsText.PageCount - 1), "Credits HasNext matches page position on page " + i);
             string id = NativeCreditsText.PopupId(i);
             check(NativeCreditsText.IsPopupId(id)
-                && NativeCreditsText.DialogButtonId(id, "confirm") == NativeCreditsText.NextId
+                && NativeCreditsText.DialogButtonId(id, "confirm") == (hasNext ? NativeCreditsText.NextId : null)
                 && NativeCreditsText.DialogButtonId(id, "cancel") == NativeCreditsText.CloseId
                 && NativeCreditsText.DialogButtonId(id, "okay") == null,
                 "Credits popup button ids map cleanly: " + id);
 
-            // Each page is checked in its own snapshot; only pages 0..N-2 have NEXT.
-            var pageSnap = new UiSnapshot();
-            if (i < NativeCreditsText.PageCount - 1)
-                pageSnap.Elements.Add(new UiElement { Id = NativeCreditsText.NextId, Type = "Button", Label = NativeCreditsText.NextLabel, Context = body });
-            pageSnap.Elements.Add(new UiElement { Id = NativeCreditsText.CloseId, Type = "Button", Label = NativeCreditsText.CloseLabel, Context = body });
-            UiRules.Finish(pageSnap);
-            check(pageSnap.Elements.All(e => e.Denied == null), "TestControl allows Credits dialog buttons without exemption on page " + i);
+            // Each page is checked in its own snapshot for both enUS and zhCN; only pages 0..N-2 have NEXT.
+            foreach (string context in new[] { body, zhBody })
+            {
+                var pageSnap = new UiSnapshot();
+                if (hasNext)
+                    pageSnap.Elements.Add(new UiElement { Id = NativeCreditsText.NextId, Type = "Button", Label = NativeCreditsText.NextLabel, Context = context });
+                pageSnap.Elements.Add(new UiElement { Id = NativeCreditsText.CloseId, Type = "Button", Label = NativeCreditsText.CloseLabel, Context = context });
+                UiRules.Finish(pageSnap);
+                check(pageSnap.Elements.All(e => e.Denied == null), "TestControl allows Credits dialog buttons without exemption on page " + i);
+            }
         }
         check(NativeCreditsText.PageHeader(0, "致谢") == "致谢 (1/6)", "Credits header supports localized role title");
         var hubSnap = new UiSnapshot();
         hubSnap.Elements.Add(new UiElement { Id = NativeCreditsText.HomeId, Type = "UIBButton", Label = NativeCreditsText.ButtonLabel });
-        var zhSnap = new UiSnapshot();
-        zhSnap.Elements.Add(new UiElement { Id = NativeCreditsText.NextId, Type = "Button", Label = NativeCreditsText.NextLabel, Context = chineseIntro });
-        zhSnap.Elements.Add(new UiElement { Id = NativeCreditsText.CloseId, Type = "Button", Label = NativeCreditsText.CloseLabel, Context = chineseIntro });
         UiRules.Finish(hubSnap);
-        UiRules.Finish(zhSnap);
-        check(hubSnap.Elements.All(e => e.Denied == null) && zhSnap.Elements.All(e => e.Denied == null),
-            "TestControl allows Credits HUB button and Chinese intro dialog buttons");
+        check(hubSnap.Elements.All(e => e.Denied == null), "TestControl allows Credits HUB button");
 
         foreach (string badId in new[] { "LOCAL_SOLOSTONE_CREDITS_", "LOCAL_SOLOSTONE_CREDITS_6", "LOCAL_SOLOSTONE_CREDITS_-1",
             "LOCAL_SOLOSTONE_CREDITS_00", "LOCAL_SOLOSTONE_CREDITS_foo", NativeHelpText.PopupId, null })
@@ -227,9 +242,9 @@ internal static class LocalUiTextChecks
             check(flow.TryBeginAdvance(token, page, 10f + page, out int nextPage, out int nextToken)
                 && nextPage == page + 1 && flow.Pending, "advance starts from page " + page);
             check(!flow.TryBeginAdvance(token, page, 10f + page, out _, out _), "stale generation cannot advance twice");
-            check(flow.CanOpenScheduled(nextToken, atHome: true, transitioning: false) && !flow.Pending,
+            check(flow.CanOpenScheduled(nextToken, hubSettled: true, now: 10.05f + page) && !flow.Pending,
                 "scheduled callback opens page " + nextPage);
-            check(!flow.CanOpenScheduled(nextToken, atHome: true, transitioning: false),
+            check(!flow.CanOpenScheduled(nextToken, hubSettled: true, now: 10.06f + page),
                 "scheduled callback token cannot fire twice");
             token = nextToken;
         }
@@ -240,36 +255,59 @@ internal static class LocalUiTextChecks
         token = flow.BeginSession();
         check(flow.TryBeginAdvance(token, 0, 30f, out _, out int cancelledToken) && flow.Pending, "advance queued before cancel");
         flow.Cancel();
-        check(!flow.Pending && !flow.CanOpenScheduled(cancelledToken, atHome: true, transitioning: false),
+        check(!flow.Pending && !flow.CanOpenScheduled(cancelledToken, hubSettled: true, now: 30.05f),
             "Cancel clears pending and invalidates queued callback");
 
-        // Timeout or leaving HUB invalidates a queued callback.
+        // Timeout or leaving HUB invalidates a queued callback (via Tick or directly on callback path).
         token = flow.BeginSession();
         check(flow.TryBeginAdvance(token, 0, 40f, out _, out int timedOutToken), "advance queued before timeout");
         flow.Tick(atHome: true, now: 41.1f);
-        check(!flow.Pending && !flow.CanOpenScheduled(timedOutToken, atHome: true, transitioning: false),
+        check(!flow.Pending && !flow.CanOpenScheduled(timedOutToken, hubSettled: true, now: 41.15f),
             "timeout clears pending and invalidates queued callback");
+
+        token = flow.BeginSession();
+        check(flow.TryBeginAdvance(token, 0, 42f, out _, out int callbackTimeoutToken), "advance queued before callback-first timeout");
+        check(!flow.CanOpenScheduled(callbackTimeoutToken, hubSettled: true, now: 43.1f) && !flow.Pending,
+            "callback firing after timeout without Tick is rejected and clears pending");
+        check(!flow.CanOpenScheduled(callbackTimeoutToken, hubSettled: true, now: 43.2f),
+            "callback-timed-out token cannot reopen later");
 
         token = flow.BeginSession();
         check(flow.TryBeginAdvance(token, 0, 50f, out _, out int leftHubToken), "advance queued before leaving HUB");
         flow.Tick(atHome: false, now: 50.1f);
-        check(!flow.Pending && !flow.CanOpenScheduled(leftHubToken, atHome: true, transitioning: false),
+        check(!flow.Pending && !flow.CanOpenScheduled(leftHubToken, hubSettled: true, now: 50.15f),
             "leaving HUB clears pending and invalidates queued callback");
 
-        // Transitioning scene rejects opening and consumes token permanently.
+        // Unsettled HUB or scene transition rejects opening and consumes token permanently.
         token = flow.BeginSession();
         check(flow.TryBeginAdvance(token, 0, 60f, out _, out int transitionToken), "advance queued before transition");
-        check(!flow.CanOpenScheduled(transitionToken, atHome: true, transitioning: true) && !flow.Pending,
-            "transitioning scene blocks scheduled Credits page");
-        check(!flow.CanOpenScheduled(transitionToken, atHome: true, transitioning: false),
+        check(!flow.CanOpenScheduled(transitionToken, hubSettled: false, now: 60.05f) && !flow.Pending,
+            "unsettled HUB blocks scheduled Credits page");
+        check(!flow.CanOpenScheduled(transitionToken, hubSettled: true, now: 60.1f),
             "rejected transition token cannot reopen later");
 
         // Rejected scheduler call clears pending immediately.
         token = flow.BeginSession();
         check(flow.TryBeginAdvance(token, 0, 70f, out _, out int rejectedToken) && flow.Pending, "advance queued before rejection");
         flow.OnScheduleRejected(rejectedToken);
-        check(!flow.Pending && !flow.CanOpenScheduled(rejectedToken, atHome: true, transitioning: false),
+        check(!flow.Pending && !flow.CanOpenScheduled(rejectedToken, hubSettled: true, now: 70.05f),
             "rejected scheduling clears pending and invalidates token");
+
+        // CanDisplay gates delayed DialogManager async popup loads.
+        token = flow.BeginSession();
+        check(flow.CanDisplay(token, hubSettled: true), "CanDisplay allows active token on settled HUB");
+        check(flow.TryBeginAdvance(token, 0, 80f, out _, out int displayToken)
+            && flow.CanOpenScheduled(displayToken, hubSettled: true, now: 80.05f),
+            "CanDisplay on settled HUB keeps token valid for advancing");
+        check(!flow.CanDisplay(displayToken, hubSettled: false),
+            "CanDisplay blocks delayed popup once HUB is no longer settled");
+        check(!flow.CanDisplay(displayToken, hubSettled: true) && !flow.TryBeginAdvance(displayToken, 1, 80.1f, out _, out _),
+            "blocked CanDisplay cancels the active token");
+
+        int staleDisplayToken = flow.BeginSession();
+        int freshDisplayToken = flow.BeginSession();
+        check(!flow.CanDisplay(staleDisplayToken, hubSettled: true) && flow.CanDisplay(freshDisplayToken, hubSettled: true),
+            "stale CanDisplay token is rejected without invalidating a newer session");
     }
 }
 
