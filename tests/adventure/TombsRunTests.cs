@@ -304,21 +304,43 @@ internal static class TombsRunTests
         var engine = new RunEngine(admission);
         var chapter = definition.Chapters[0];
         var reno = TombsCampaign.Explorers[0];
-        using var profile = Open(path);
-        Reject(() => Start(profile, engine, chapter, reno, power: reno.Powers[1]), "unearned power accepted");
-        Reject(() => Start(profile, engine, chapter, reno, treasure: reno.Treasures[1]), "unearned treasure accepted");
-        Start(profile, engine, chapter, reno);
-        var run = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Escaped, out var xp,
-            counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
-        Check(run.BossesDefeated == 0 && run.Offer == null && run.TavernFromEscape && xp.Hero == null, "escape schedules Bob and pays nothing");
-        var visit = profile.BeginRunFight(engine);
-        profile.ResolveRunFight(engine, visit.Id, RunFightResult.Won, out _, counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
-        Check(profile.RunCounter(definition, RunDifficulty.Normal, reno.Hero, "combos") == 0, "escape and tavern give no unlock progress");
-        profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost, out _,
-            counterDeltas: new Dictionary<string, long> { ["combos"] = 30, [TombsCampaign.LordDamage] = 50 });
-        profile.MarkRunEndSeen(engine);
-        var earned = Start(profile, engine, chapter, reno, reno.Powers[1], reno.Treasures[2]);
-        Check(earned.CurrentHeroPowerId == reno.Powers[1] && earned.Deck.Contains(reno.Treasures[2]), "earned power and treasure can start");
+        int baseHealth;
+        using (var profile = Open(path))
+        {
+            Reject(() => Start(profile, engine, chapter, reno, power: reno.Powers[1]), "unearned power accepted");
+            Reject(() => Start(profile, engine, chapter, reno, treasure: reno.Treasures[1]), "unearned treasure accepted");
+            Start(profile, engine, chapter, reno);
+            var run = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Escaped, out var xp,
+                counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+            Check(run.BossesDefeated == 0 && run.Offer == null && run.TavernFromEscape && xp.Hero == null, "escape schedules Bob and pays nothing");
+            var visit = profile.BeginRunFight(engine);
+            baseHealth = engine.PlayerHealth(profile.RunOf(definition));
+            var afterFood = profile.ResolveRunFight(engine, visit.Id, RunFightResult.Won, out _,
+                edits: new[] { new RunDeckEdit { Kind = RunDeckEditKind.StartingHealth, Amount = 5 } },
+                counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+            Check(afterFood.StartingHealthBonus == 5 && engine.PlayerHealth(afterFood) == baseHealth + 5, "Good Food starting health persists");
+            Check(profile.RunCounter(definition, RunDifficulty.Normal, reno.Hero, "combos") == 0, "escape and tavern give no unlock progress");
+            // Second Hearthstone escape in the same run must reopen Bazaar Bob instead of losing the run.
+            var secondEscape = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Escaped, out var secondXp,
+                counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+            Check(secondEscape.Status == RunStatus.Active && secondEscape.PendingTavernId != null && secondEscape.TavernFromEscape
+                && secondEscape.StartingHealthBonus == 5 && secondXp.Hero == null, "repeat escape reopens Bob and preserves Good Food health");
+            var secondVisit = profile.BeginRunFight(engine);
+            profile.ResolveRunFight(engine, secondVisit.Id, RunFightResult.Won, out _,
+                counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+            Check(profile.RunCounter(definition, RunDifficulty.Normal, reno.Hero, "combos") == 0, "repeat escape tavern gives no unlock progress");
+        }
+        using (var reloaded = Open(path))
+        {
+            var persisted = reloaded.RunOf(definition);
+            Check(persisted.StartingHealthBonus == 5 && engine.NextEncounter(persisted).PlayerHealth == baseHealth + 5,
+                "Good Food starting health survives profile reload");
+            reloaded.ResolveRunFight(engine, reloaded.BeginRunFight(engine).Id, RunFightResult.Lost, out _,
+                counterDeltas: new Dictionary<string, long> { ["combos"] = 30, [TombsCampaign.LordDamage] = 50 });
+            reloaded.MarkRunEndSeen(engine);
+            var earned = Start(reloaded, engine, chapter, reno, reno.Powers[1], reno.Treasures[2]);
+            Check(earned.CurrentHeroPowerId == reno.Powers[1] && earned.Deck.Contains(reno.Treasures[2]), "earned power and treasure can start");
+        }
     }
 
     private static Game GameFor(EncounterSpec spec, int seed = 41)
