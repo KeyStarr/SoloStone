@@ -1564,6 +1564,7 @@ namespace SabberStoneCore.Model
 		private readonly List<Minion> _rebornMinions = new List<Minion>();
         // Only populated inside the existing non-snapshotable death/Reborn transaction.
         internal readonly Dictionary<int, DarkGifts.Rebirth> DarkGiftRebirths = new Dictionary<int, DarkGifts.Rebirth>();
+        internal readonly Dictionary<int, Enchantment[]> PrelateDeathEnchantments = new Dictionary<int, Enchantment[]>();
 
 		/// <summary>
 		/// Move destroyed entities from <see cref="Zone.PLAY"/> <see cref="Zone{T}"/> into 
@@ -1736,7 +1737,10 @@ namespace SabberStoneCore.Model
 			// The outermost cleanup starts the cycle budget; nested cleanups spend from it.
 			if (_cleanupDepth++ == 0 && !CycleBudgetExhausted) _cleanupCycles = 0;
 			try { DeathProcessingSteps(); }
-			finally { _cleanupDepth--; }
+			finally
+			{
+				if (--_cleanupDepth == 0) PrelateDeathEnchantments.Clear();
+			}
 		}
 
 		private void DeathProcessingSteps()

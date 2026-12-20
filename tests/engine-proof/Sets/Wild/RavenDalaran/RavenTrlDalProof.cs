@@ -5,6 +5,7 @@ using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Decisions;
+using SabberStoneCore.Model.Zones;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static Core2026Proof;
 
@@ -16,7 +17,7 @@ public static class RavenTrlDalProof
         var failures = new List<Exception>();
         foreach (Action proof in new Action[]
         {
-            Definitions, SpellDiscounts, Prelate, Malacrass, Dragonhawk, Sulthraze, MastersCallAndBeastmaster,
+            Definitions, SpellDiscounts, Prelate, PrelateDeckCapacity, Malacrass, Dragonhawk, Sulthraze, MastersCallAndBeastmaster,
             Wartbringer, Announcer, Shellfighter, Revenge, ShadequillAndJeweler, UnsleepingSoul, ConjurersCalling,
             Crystalsong, Lucentbark, RapidFire, NineLives, Hagatha, Rhyssa, Batterhead, Resurrection, Lazul, Duel, Tempest
         })
@@ -150,14 +151,37 @@ public static class RavenTrlDalProof
         var p = g.CurrentPlayer;
         var prelate = (Minion)Play(g, p, "TRL_306");
         Play(g, p, "CS2_092", prelate);
+        Play(g, p, "EX1_158");
         prelate.Damage = 2;
         Kill(g, prelate);
         var shuffled = (Minion)p.DeckZone.Single(card => card.Card.Id == prelate.Card.Id);
         Check(shuffled.Id != prelate.Id && shuffled.AttackDamage == 5 && shuffled.Health == 7, "Prelate shuffles the enchanted undamaged copy");
+        Check(p.BoardZone.Count(m => m.Card.Id == "EX1_158t") == 1, "Prelate's first death summons a Treant");
         var returned = (Minion)Generic.Draw(p, shuffled);
         PlayEntity(g, p, returned);
         Kill(g, returned);
-        Check(((Minion)p.DeckZone.Single(card => card.Card.Id == prelate.Card.Id)).Health == 7, "Prelate retains its enchantment through a second death");
+        var shuffledAgain = (Minion)p.DeckZone.Single(card => card.Card.Id == prelate.Card.Id);
+        Check(shuffledAgain.AttackDamage == 5 && shuffledAgain.Health == 7, "Prelate retains its stat buff through a second death");
+        Check(p.BoardZone.Count(m => m.Card.Id == "EX1_158t") == 2, "Prelate's second death summons another Treant");
+    }
+
+    private static void PrelateDeckCapacity()
+    {
+        foreach (int count in new[] { 60, DeckZone.DeckMaximumCapcity })
+        {
+            var g = NewGame();
+            var p = g.CurrentPlayer;
+            while (p.DeckZone.Count < count)
+                Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.DeckZone);
+
+            var prelate = (Minion)Play(g, p, "TRL_306");
+            bool full = p.DeckZone.IsFull;
+            Kill(g, prelate);
+            Check(prelate.Zone == p.GraveyardZone && p.DeckZone.Count == count + (full ? 0 : 1)
+                && p.DeckZone.Count(card => card.Card.Id == prelate.Card.Id) == (full ? 0 : 1),
+                $"Prelate resolves with {count} cards and respects deck capacity");
+            Check(g.HistoryFacts.Query.Shuffles().Count() == (full ? 0 : 1), "only successful Prelate insertion records a shuffle");
+        }
     }
 
     private static void Malacrass()
