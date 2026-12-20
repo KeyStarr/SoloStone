@@ -2,6 +2,8 @@
   "collection.core.class-level": "{0}达到{1}级后解锁",
   "collection.core.combined-level": "职业总等级达到{0}级后解锁",
   "credits.button": "致谢",
+  "credits.intro.body": "《炉石传说》由暴雪娱乐制作。\n感谢打造这款游戏的设计师、美术、编剧、作曲、配音和工程师们。\n\n《炉石传说》的卡牌、美术、音频、角色和游戏设计均归暴雪娱乐所有。\nSoloStone 是非官方玩家模组，与暴雪娱乐无关，亦未获其背书。\n\nSoloStone 是一个由志愿者维护的小型项目，用于离线单人游玩与社区模组。\n基于 SabberStone、BepInEx 和 Harmony 构建。",
+  "credits.intro.title": "致谢",
   "difficulty.name.easy": "简单",
   "difficulty.name.extreme": "极限",
   "difficulty.name.hard": "困难",

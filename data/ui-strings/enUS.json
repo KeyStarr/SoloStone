@@ -2,6 +2,8 @@
   "collection.core.class-level": "Unlocks at {0} level {1}",
   "collection.core.combined-level": "Unlocks at combined class level {0}",
   "credits.button": "Credits",
+  "credits.intro.body": "Hearthstone is made by Blizzard Entertainment.\nThanks to the designers, artists, writers, composers, voice actors, and engineers who created the game.\n\nHearthstone's cards, art, audio, characters, and game design belong to Blizzard Entertainment, Inc.\nSoloStone is an unofficial fan mod, not affiliated with or endorsed by Blizzard.\n\nSoloStone is a small volunteer project to run Hearthstone offline for single-player play and community mods.\nBuilt on SabberStone, BepInEx, and Harmony.",
+  "credits.intro.title": "CREDITS",
   "difficulty.name.easy": "Easy",
   "difficulty.name.extreme": "Extreme",
   "difficulty.name.hard": "Hard",

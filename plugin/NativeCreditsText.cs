@@ -1,6 +1,7 @@
 using System;
+using System.Globalization;
 
-// SoloStone Credits popup: copy, pages and test-control ids. Pure text (no Unity), so deck-ui and test-control check it on the Mac.
+// SoloStone Credits popup: copy, pages, pagination state and test-control ids. Pure logic (no Unity), so deck-ui and test-control check it on the Mac.
 // Opening Blizzard/core credits followed by the five contributor roles from Discord #credits.
 // Plain text only (no em-dashes, rich tags, or emojis) so the pinned enUS font renders cleanly.
 internal static class NativeCreditsText
@@ -60,11 +61,11 @@ internal static class NativeCreditsText
             "Grayenjoyer50 - Steam Deck installs, error logs, log scrubber help\n" +
             "Cristian-Lucian - Steam Link touch setup, 37.2.0 recovery, save backups"),
         new CreditsPage("DREAMWEAVERS",
-            "Ideas that made it into the game.\n\n" +
+            "Ideas that shaped SoloStone.\n\n" +
             "Grayenjoyer50 - Crowdsourced Wild animation logs, offline HSReplay scrubber\n" +
             "Fanny Chmelar - Classic mode (2014 Hearthstone)\n" +
             "Jennifer - Wave-by-wave Wild rollout\n" +
-            "mallery - Custom cards and expansions collab (Kael'thas)\n" +
+            "mallery - Experimental custom cards collab (Kael'thas)\n" +
             "LetGaming - Selectable NPC difficulty tiers\n\n" +
             "More ideas: xiebian (deck export), Liukupukki (multi-pack buying),\n" +
             "Sheikah (Arena NPC difficulty), Slayer (concede rewards), From Lions (Arena skip)")
@@ -72,13 +73,77 @@ internal static class NativeCreditsText
 
     internal static int PageCount => Pages.Length;
     internal static string PopupId(int page) => PopupPrefix + page;
-    internal static bool IsPopupId(string popupId) => popupId != null && popupId.StartsWith(PopupPrefix, StringComparison.Ordinal);
-    internal static string PageHeader(int page) => Pages[page].Role + " (" + (page + 1) + "/" + Pages.Length + ")";
+
+    internal static bool IsPopupId(string popupId)
+    {
+        if (popupId == null || !popupId.StartsWith(PopupPrefix, StringComparison.Ordinal)) return false;
+        string suffix = popupId.Substring(PopupPrefix.Length);
+        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out int page)
+            && page >= 0 && page < Pages.Length && PopupId(page) == popupId;
+    }
+
+    internal static string PageHeader(int page, string roleOverride = null) =>
+        (roleOverride ?? Pages[page].Role) + " (" + (page + 1) + "/" + Pages.Length + ")";
+
     internal static string PageBody(int page) => Pages[page].Body;
 
-    // Pages 1..N-1 show NEXT (confirm) and CLOSE (cancel); the last page shows CLOSE alone (also Escape). Other popups keep their ids (null here).
+    // Pages 0..N-2 show NEXT (confirm) and CLOSE (cancel); the last page shows CLOSE alone (also Escape). Other popups keep their ids (null here).
     internal static string DialogButtonId(string popupId, string button) =>
         !IsPopupId(popupId) ? null : button == "confirm" ? NextId : button == "cancel" ? CloseId : null;
+}
 
-    internal static bool IsDialogButtonId(string id) => id == NextId || id == CloseId;
+// Tracks generation tokens for async Credits page transitions so stale callbacks after cancel/timeout/departure never reopen popups.
+internal sealed class CreditsPaginationState
+{
+    private int generation;
+    private bool pending;
+    private float pendingAt;
+
+    internal bool Pending => pending;
+
+    internal int BeginSession()
+    {
+        pending = false;
+        return ++generation;
+    }
+
+    internal bool TryBeginAdvance(int expectedGeneration, int currentPage, float now, out int nextPage, out int nextToken)
+    {
+        nextPage = currentPage + 1;
+        nextToken = 0;
+        if (expectedGeneration != generation || currentPage < 0 || nextPage >= NativeCreditsText.PageCount)
+            return false;
+        pending = true;
+        pendingAt = now;
+        nextToken = ++generation;
+        return true;
+    }
+
+    internal void OnScheduleRejected(int token)
+    {
+        if (token == generation) Cancel();
+    }
+
+    internal bool CanOpenScheduled(int token, bool atHome, bool transitioning)
+    {
+        if (token != generation || !pending) return false;
+        pending = false;
+        if (!atHome || transitioning)
+        {
+            generation++;
+            return false;
+        }
+        return true;
+    }
+
+    internal void Cancel()
+    {
+        pending = false;
+        generation++;
+    }
+
+    internal void Tick(bool atHome, float now)
+    {
+        if (pending && (!atHome || now - pendingAt > 1f)) Cancel();
+    }
 }
