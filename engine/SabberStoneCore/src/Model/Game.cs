@@ -915,8 +915,9 @@ namespace SabberStoneCore.Model
             // them with the game, before the opening block, or a copy dealt into the opening hand shows face up at the deck.
             if (opening != null) PowerHistory.HoistOpeningDeckEntities(opening, preparedFull, preparedLast);
 
-			// Capture restrictions before any opening card leaves its deck.
-			StartOfGameRules.Capture(this);
+			// Tavern decks supply the host's display. Only explicitly staged Start of Game sources resolve there.
+			if (!IsTavernEncounter)
+				StartOfGameRules.Capture(this);
 			TriggerManager.OnGameStartTrigger();
 
 			if (stopBeforeShuffling)
@@ -1029,6 +1030,8 @@ namespace SabberStoneCore.Model
 			if (mana > 0) player.BaseMana = mana;
 		}
 
+		private bool IsTavernEncounter => _players.Any(p => AdventureTavernRules.IsHost(p.Hero?.Card));
+
 		/// <summary>
 		/// Part of the state machine.
 		/// Runs when STATE = RUNNING &amp;&amp; NEXTSTEP = BEGIN_DRAW
@@ -1040,7 +1043,7 @@ namespace SabberStoneCore.Model
 			//FirstPlayer.NumCardsToDraw = 3;
 			//FirstPlayer.Opponent.NumCardsToDraw = 4;
 
-			bool tavern = _players.Any(p => AdventureTavernRules.IsHost(p.Hero?.Card));
+			bool tavern = IsTavernEncounter;
 			_players.ToList().ForEach(p =>
 			{
 				if (!tavern && !BossRules.DrawsNothing(p))

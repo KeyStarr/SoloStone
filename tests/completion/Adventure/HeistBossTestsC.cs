@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -210,9 +211,15 @@ internal static class HeistBossTestsC
             IPlayable ext = game.Player2.HandZone.Single();
             H.Eq("DALA_BOSS_59t3", ext.Card.Id, id + ": an Extortion in its place");
             H.Eq(Zone.SETASIDE, ball.Zone.Type, id + ": the card is kept aside");
+            H.Eq(19, PayloadRules.ReferenceBuilderType(ext.Card), "Extortion names an entity in native card text");
+            H.Check(!PayloadRules.MasksReference(ext.Card) && PayloadRules.ReferencesEntity(ext.Card, GameTag.TAG_SCRIPT_DATA_NUM_1),
+                "native projection treats tag 2 as a visible entity reference");
+            H.Check(PayloadRules.IsStored(ball) && PayloadRules.SharedWith(ball, game.Player2.PlayerId)
+                && !PayloadRules.SharedWith(ball, game.Player1.PlayerId), "only Extortion's owner can see the stored card");
             H.EndTurn(game);
             H.Play(game, ext);
             H.Check(game.Player2.HandZone.Contains(ball), id + ": Extortion returns the same card");
+            H.Check(!PayloadRules.IsStored(ball), "the returned card resumes ordinary hand visibility");
         }
     }
 

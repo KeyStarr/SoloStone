@@ -212,12 +212,16 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						if (hand.Count > 1) g.OnRandomHappened(true);
 						int slot = taken.ZonePosition;
 						using var mutation = op.HandZone.BeginCardStateMutation();
+						// Keep historical SETASIDE rows private after Extortion returns the original to hand.
+						taken[CardStateBoundary.ReplacedHiddenZone] = (int)Zone.HAND;
 						RemoveFromHand(op, taken);
 						IPlayable extortion = Entity.FromCard(op, Cards.FromId("DALA_BOSS_59t3"), new EntityData
 						{
 							[GameTag.CREATOR] = s.Id,
 							[GameTag.TAG_SCRIPT_DATA_NUM_1] = taken.Id,
 						});
+						taken[PayloadRules.Stored] = 1;
+						PayloadRules.Bind(extortion, 1, taken, PayloadPolicy.ShowOwner);
 						Generic.AddHandPhaseAt(op, extortion, slot);
 					})
 				}));
@@ -228,6 +232,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				{
 					if (!(s is IPlayable me) || !g.IdEntityDic.TryGetValue(me[GameTag.TAG_SCRIPT_DATA_NUM_1], out IPlayable kept)) return;
 					if (kept.Zone?.Type != Zone.SETASIDE || !Generic.RemoveFromZone.Invoke(kept.Controller, kept)) return;
+					kept[PayloadRules.Owner] = 0;
+					kept[PayloadRules.Key] = 0;
+					kept[PayloadRules.Policy] = 0;
+					kept[PayloadRules.Stored] = 0;
 					if (kept.Controller != c) GiveTo(kept, c);
 					Generic.AddHandPhase.Invoke(c, kept);
 				})

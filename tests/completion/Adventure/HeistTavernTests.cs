@@ -15,14 +15,14 @@ internal static class HeistTavernTests
     // All ten run cards remain available to the host until it places the player's minions.
     private static readonly string[] RunDeck = { Fireball, Moonfire, "CS2_024", Bolt, Yeti, Raptor, Wisp, Raider, Yeti, Raptor };
 
-    /// <summary>A tavern game: the run deck (10 cards, slots 1-10), the host, the player's first turn under way.</summary>
-    private static Game Tavern(string host = "DALA_BOSS_99h", int seed = 11)
+    /// <summary>A tavern game with run slots assigned and the player's first turn under way.</summary>
+    private static Game Tavern(string host = "DALA_BOSS_99h", int seed = 11, string[] runDeck = null)
     {
         var game = new Game(new GameConfig
         {
             RandomSeed = seed, StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = true, Logging = false,
             FillDecks = false, Player1HeroClass = CardClass.MAGE,
-            Player1Deck = RunDeck.Select(H.Card).ToList(),
+            Player1Deck = (runDeck ?? RunDeck).Select(H.Card).ToList(),
             Player2Deck = Enumerable.Repeat(H.Card(Wisp), 5).ToList(),
         });
         game.Player2.AddHeroAndPower(H.Card(host), H.Card("CS2_034"));
@@ -64,6 +64,18 @@ internal static class HeistTavernTests
         H.Eq(2, p.BaseMana, "2 gold");
         H.EndTurn(game);
         H.Check(game.State == State.COMPLETE && p.PlayState == PlayState.WON, "Bob leaves: the player wins");
+    }
+
+    [CardTest("DALA_707", "DALA_BOSS_99h")]
+    private static void TavernDoesNotDrawLoyalHenchmanAtStartOfGame()
+    {
+        var game = Tavern(runDeck: RunDeck.Append("DALA_707").ToArray());
+        var owner = game.Player1;
+        H.Eq(5, owner.HandZone.Count, "Loyal Henchman does not add a sixth card");
+        H.Check(owner.HandZone.All(card => card is Spell && card[GameTag.CREATOR] == game.Player2.Hero.Id
+            && card[GameTag.COIN_MANA_GEM] == 1), "only the five spells from the host are dealt");
+        H.Check(owner.DeckZone.Any(card => card.Card.Id == "DALA_707" && Slot(card) > 0),
+            "Loyal Henchman remains in its run deck slot when Bob samples other minions");
     }
 
     [CardTest("DALA_BOSS_98h")]
