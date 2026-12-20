@@ -190,18 +190,13 @@ public sealed partial class LocalProfile
             bool bossFight = state.PendingTavernId == null;
             string bossId = state.NextBoss;
             var chapter = engine.Definition.Chapter(state.ChapterId);
-            bool finale = false, tombs = false;
-#if ENGINE_SOURCE
-            tombs = engine.Definition.Tombs != null;
-            if (tombs)
-            {
-                finale = TombsCampaign.IsFinale(chapter);
-                // Ties preserve only the Lord checkpoint. Taverns, escapes, and the relay award no explorer counters.
-                if (!bossFight || finale || result == RunFightResult.Escaped || result == RunFightResult.Tied)
-                    counterDeltas = null;
-            }
-#endif
-            bool awardXp = bossFight && result != RunFightResult.Escaped && (!tombs || result != RunFightResult.Tied);
+            bool excludedChapter = chapter?.ExcludeFromHeroChapterClears == true;
+            // Non-combat outcomes and excluded chapters award no hero unlock counters when the campaign opts in.
+            if (engine.Definition.SuppressNonCombatCounters
+                && (!bossFight || excludedChapter || result == RunFightResult.Escaped || result == RunFightResult.Tied))
+                counterDeltas = null;
+            bool awardXp = bossFight && result != RunFightResult.Escaped
+                && (!engine.Definition.ExcludeTiesFromXp || result != RunFightResult.Tied);
             engine.ResolveFight(state, result, deckAdditions, passiveRemovals, edits, Cleared(slot));
             if (bossFight && engine.Definition.Chapter(state.ChapterId)?.Checkpoints(bossId) == true)
             {
@@ -215,11 +210,11 @@ public sealed partial class LocalProfile
                     }
                 }
                 else if (result != RunFightResult.Interrupted && remainingBossHealth is int hp
-                    && (tombs || hp > 0 && hp <= engine.Definition.Boss(bossId).Health))
+                    && (engine.Definition.ClampCheckpointHealth || hp > 0 && hp <= engine.Definition.Boss(bossId).Health))
                 {
                     var row = ProgressFor(slot, state.ChapterId);
                     row.CheckpointBossId = bossId;
-                    row.RemainingBossHealth = tombs
+                    row.RemainingBossHealth = engine.Definition.ClampCheckpointHealth
                         ? Math.Max(1, Math.Min(row.RemainingBossHealth ?? engine.Definition.Boss(bossId).Health, hp)) : hp;
                 }
                 LoadCheckpoint(state, slot);
@@ -240,9 +235,8 @@ public sealed partial class LocalProfile
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
                 if (wins == null) slot.Wins.Add(wins = new LocalRunClassWins { Class = state.Class });
                 wins.Bosses++;
-#if ENGINE_SOURCE
-                if (tombs && !finale) AddRunCounter(slot, state.Hero, TombsCampaign.BossWins, 1);
-#endif
+                if (!excludedChapter && engine.Definition.BossWinCounterId != null)
+                    AddRunCounter(slot, state.Hero, engine.Definition.BossWinCounterId, 1);
                 if (state.Status == RunStatus.Won)
                 {
                     if (state.ChapterId != null)
@@ -258,9 +252,8 @@ public sealed partial class LocalProfile
                     }
                     wins.Runs++;
                     if (state.DebugRun) wins.DebugRuns++;
-#if ENGINE_SOURCE
-                    if (tombs && !finale) AddRunCounter(slot, state.Hero, TombsCampaign.Clears, 1);
-#endif
+                    if (!excludedChapter && engine.Definition.ChapterClearCounterId != null)
+                        AddRunCounter(slot, state.Hero, engine.Definition.ChapterClearCounterId, 1);
                     foreach (int back in engine.Definition.EarnedCardBacks(cls => slot.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0))
                         if (!slot.CardBacks.Contains(back))
                         {

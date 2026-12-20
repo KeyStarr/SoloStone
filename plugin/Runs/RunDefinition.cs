@@ -226,7 +226,17 @@ public sealed class RunDefinition
     public bool RequiresFullAdmission { get; private set; }
     public bool LoseOnEscapeWithoutTavern { get; internal set; }
     public bool RetainBossDamageUntilPersistent { get; internal set; }
+    public bool UseExplicitStartHero { get; internal set; }
+    public bool ExcludeTiesFromXp { get; internal set; }
+    public bool SuppressNonCombatCounters { get; internal set; }
+    public bool ClampCheckpointHealth { get; internal set; }
     public string HeroChapterClearsCounterId { get; internal set; }
+    public string BossWinCounterId { get; internal set; }
+    public string ChapterClearCounterId { get; internal set; }
+    internal Func<RunChapter, RunClassStart, string, RunLoadout, Func<string, string, long>, IReadOnlyList<string>, RunAdmission, long, RunDifficulty, IReadOnlyList<string>> ResolveStartingDeck;
+    internal Action<RunEncounter, RunState, RunAdmission, Func<string, string, long>> PrepareEncounter;
+    internal Func<int, RunDifficulty, int> OrdinaryBossHealthOverride;
+    internal Func<string, int, string> BossPhaseHeroResolver;
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
     public static readonly IReadOnlyList<string> KnownClasses = new[] {

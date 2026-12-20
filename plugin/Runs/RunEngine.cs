@@ -65,17 +65,12 @@ public sealed class RunEngine
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
         Definition.ScenarioFor(chapterId, Difficulty);
         RunClassStart start = Definition.ClassStart(cls) ?? throw new ArgumentException(Definition.Id + " has no class " + cls);
-        string resolvedHero = loadout?.HeroId ?? start.Hero ?? hero;
-#if ENGINE_SOURCE
-        if (Definition.Tombs != null) resolvedHero = hero;
-#endif
+        string resolvedHero = Definition.UseExplicitStartHero ? hero : loadout?.HeroId ?? start.Hero ?? hero;
         if (string.IsNullOrEmpty(resolvedHero)) throw new ArgumentException("A run needs a hero card.");
         var chapter = Definition.Chapter(chapterId);
-#if ENGINE_SOURCE
-        if (Definition.Tombs != null)
-            starterDeck = Definition.Tombs.StartingDeck(chapter, start, resolvedHero, loadout, unlockProgress, starterDeck, Admission, seed, Difficulty);
+        if (Definition.ResolveStartingDeck != null)
+            starterDeck = Definition.ResolveStartingDeck(chapter, start, resolvedHero, loadout, unlockProgress, starterDeck, Admission, seed, Difficulty);
         else
-#endif
         if (loadout == null ? chapter?.Loadouts.Count > 0
             : (!Definition.UsesClientLoadouts && chapter?.Loadouts.Contains(loadout) != true) || loadout.HeroId != hero || (loadout.Difficulty.HasValue && loadout.Difficulty != Difficulty)
                 || !Admission.CanUse(loadout))
@@ -141,9 +136,7 @@ public sealed class RunEngine
             Passives = tavern == null ? state.Passives : Array.Empty<string>(),
             PlayerBoard = Definition.ClassStart(state.Class)?.StartingBoard ?? Array.Empty<string>(),
         };
-#if ENGINE_SOURCE
-        Definition.Tombs?.Prepare(encounter, state, Admission, unlockProgress);
-#endif
+        Definition.PrepareEncounter?.Invoke(encounter, state, Admission, unlockProgress);
         return encounter;
     }
 

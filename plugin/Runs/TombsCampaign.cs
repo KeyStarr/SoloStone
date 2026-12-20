@@ -165,7 +165,17 @@ internal sealed class TombsCampaign
         definition.Tombs = campaign;
         definition.LoseOnEscapeWithoutTavern = true;
         definition.RetainBossDamageUntilPersistent = true;
+        definition.UseExplicitStartHero = true;
+        definition.ExcludeTiesFromXp = true;
+        definition.SuppressNonCombatCounters = true;
+        definition.ClampCheckpointHealth = true;
         definition.HeroChapterClearsCounterId = DifferentLords;
+        definition.BossWinCounterId = BossWins;
+        definition.ChapterClearCounterId = Clears;
+        definition.ResolveStartingDeck = campaign.StartingDeck;
+        definition.PrepareEncounter = campaign.Prepare;
+        definition.OrdinaryBossHealthOverride = campaign.OrdinaryHealth;
+        definition.BossPhaseHeroResolver = PhaseHero;
         foreach (var chapter in definition.Chapters)
             if (IsFinale(chapter)) chapter.ExcludeFromHeroChapterClears = true;
         for (int i = 0; i < 4; i++)

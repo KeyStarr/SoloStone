@@ -364,10 +364,17 @@ internal static class TombsRunTests
         Check(TombsCampaign.Counters(brannGame, 50, RunFightResult.Won)["weapon-attacks"] == 0, "unarmed hero attack must not count as weapon attack");
         Check(brannGame.Process(EndTurnTask.Any(brannGame.Player1)) && brannGame.Process(EndTurnTask.Any(brannGame.Player2)), "next turn");
         brannGame.Player1.BaseMana = 10; brannGame.Player1.UsedMana = 0;
+        byte[] brannBaseline = brannGame.SaveSnapshot();
         var knife = SabberStoneCore.Model.Entities.Entity.FromCard(brannGame.Player1, Cards.FromId("CS2_082"), zone: brannGame.Player1.HandZone);
         Check(brannGame.Process(PlayCardTask.Any(brannGame.Player1, knife)), "equip Wicked Knife");
         Check(brannGame.Process(HeroAttackTask.Any(brannGame.Player1, brannGame.Player2.Hero)), "armed hero attack");
         Check(TombsCampaign.Counters(brannGame, 50, RunFightResult.Won)["weapon-attacks"] == 1, "armed hero attack counts once");
+        Check(TombsCampaign.Counters(brannGame.CloneExact(), 50, RunFightResult.Won)["weapon-attacks"] == 1, "weapon attack survives CloneExact");
+        Check(TombsCampaign.Counters(Game.LoadSnapshot(brannGame.SaveSnapshot()), 50, RunFightResult.Won)["weapon-attacks"] == 1, "weapon attack survives snapshot round-trip");
+        var restoreInPlace = typeof(Game).GetMethod("RestoreSnapshotInPlace", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Missing Game.RestoreSnapshotInPlace");
+        restoreInPlace.Invoke(brannGame, new object[] { brannBaseline });
+        Check(TombsCampaign.Counters(brannGame, 50, RunFightResult.Won)["weapon-attacks"] == 0, "weapon attack resets on in-place rewind");
 
         // Reno: inactive Amateur Mage / Magical Torch do not count; active Amateur Mage, Magical Torch and SI:7 Agent each count once.
         var renoGame = new Game(new GameConfig {
@@ -389,6 +396,7 @@ internal static class TombsRunTests
         renoGame.Player1.BaseMana = 10; renoGame.Player1.UsedMana = 0;
         Check(renoGame.Process(PlayCardTask.Any(renoGame.Player1, torch1, renoGame.Player2.Hero)), "inactive Magical Torch");
         Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 0, "inactive Magical Torch does not count");
+        byte[] renoBaseline = renoGame.SaveSnapshot();
         Check(renoGame.Process(HeroPowerTask.Any(renoGame.Player1, renoGame.Player2.Hero)), "active Amateur Mage");
         Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 1, "active Amateur Mage counts once");
         var torch2 = SabberStoneCore.Model.Entities.Entity.FromCard(renoGame.Player1, Cards.FromId("ULDA_204"), zone: renoGame.Player1.HandZone);
@@ -397,6 +405,10 @@ internal static class TombsRunTests
         var si7 = SabberStoneCore.Model.Entities.Entity.FromCard(renoGame.Player1, Cards.FromId("EX1_134"), zone: renoGame.Player1.HandZone);
         Check(renoGame.Process(PlayCardTask.Any(renoGame.Player1, si7, renoGame.Player2.Hero)), "active SI:7 Agent");
         Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 3, "standard Combo card counts once alongside extra combos");
+        Check(TombsCampaign.Counters(renoGame.CloneExact(), 50, RunFightResult.Won)["combos"] == 3, "combos survive CloneExact");
+        Check(TombsCampaign.Counters(Game.LoadSnapshot(renoGame.SaveSnapshot()), 50, RunFightResult.Won)["combos"] == 3, "combos survive snapshot round-trip");
+        restoreInPlace.Invoke(renoGame, new object[] { renoBaseline });
+        Check(TombsCampaign.Counters(renoGame, 50, RunFightResult.Won)["combos"] == 0, "combos reset on in-place rewind");
 
         // Phase-one Plague Lord resume at 250 HP must keep BaseHealth=300 and set Damage=50.
         var engine = new RunEngine(admission);
