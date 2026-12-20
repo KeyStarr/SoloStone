@@ -4,9 +4,26 @@
   "version": 1,
   "name": "Wizard Duels (Season 0)",
   "source": "https://hearthstone.wiki.gg/wiki/Duels",
-  "client": { "adventure": 642, "mode": 5, "scenario": 3466, "wing": 2519, "serverKey": 531, "clientKey": 530, "board": 1, "bossCardBack": 0 },
-  "playerHealth": { "base": 20, "perWin": 5, "max": 40, "scalesWithMatches": true },
-  "fight": { "playerFirst": false, "bossCoin": true },
+  "client": {
+    "adventure": 642,
+    "mode": 5,
+    "scenario": 3466,
+    "wing": 2519,
+    "serverKey": 531,
+    "clientKey": 530,
+    "board": 1,
+    "bossCardBack": 0
+  },
+  "playerHealth": {
+    "base": 20,
+    "perWin": 5,
+    "max": 40,
+    "scalesWithMatches": true
+  },
+  "fight": {
+    "playerFirst": false,
+    "bossCoin": true
+  },
   "duels": {
     "maxWins": 12,
     "maxLosses": 3,
@@ -14,155 +31,1253 @@
     "simulatedOpponents": true,
     "startingDeckSize": 15,
     "singletonStartingDeck": true,
-    "legalSets": [2, 3, 12, 23, 1443, 1463, 1635],
+    "legalSets": [
+      2,
+      3,
+      12,
+      23,
+      1443,
+      1463,
+      1635
+    ],
     "denylist": []
   },
   "rounds": [
-    { "round": 1, "rewards": ["passiveTreasure", "loot"] },
-    { "round": 2, "rewards": ["loot"] },
-    { "round": 3, "rewards": ["activeTreasure", "loot"] },
-    { "round": 4, "rewards": ["loot"] },
-    { "round": 5, "rewards": ["passiveTreasure", "loot"] },
-    { "round": 6, "rewards": ["loot"] },
-    { "round": 7, "rewards": ["activeTreasure", "loot"] },
-    { "round": 8, "rewards": ["loot"] },
-    { "round": 9, "rewards": ["loot"] },
-    { "round": 10, "rewards": ["loot"] },
-    { "round": 11, "rewards": ["loot"] },
-    { "round": 12, "rewards": ["loot"] },
-    { "round": 13, "rewards": ["loot"] },
-    { "round": 14, "rewards": [] }
+    {
+      "round": 1,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 2,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 3,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 4,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 5,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 6,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 7,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 8,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 9,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 10,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 11,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 12,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 13,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 14,
+      "rewards": []
+    }
   ],
   "classes": [
     {
       "class": "PALADIN",
       "hero": "PVPDR_Hero_Turalyon",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Paladinp1"],
-      "signatureTreasures": ["PVPDR_SCH_Paladint1"]
+      "heroPowers": [
+        "PVPDR_SCH_Paladinp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Paladint1"
+      ]
     },
     {
       "class": "DEMONHUNTER",
       "hero": "PVPDR_Hero_Stelina",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_DemonHunterp1"],
-      "signatureTreasures": ["PVPDR_035", "PVPDR_SCH_DemonHuntert2"]
+      "heroPowers": [
+        "PVPDR_SCH_DemonHunterp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_035",
+        "PVPDR_SCH_DemonHuntert2"
+      ]
     },
     {
       "class": "MAGE",
       "hero": "PVPDR_Hero_Mozaki",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Magep3"],
-      "signatureTreasures": ["PVPDR_042", "PVPDR_SCH_Maget3", "PVPDR_SCH_Maget5"]
+      "heroPowers": [
+        "PVPDR_SCH_Magep3"
+      ],
+      "signatureTreasures": [
+        "PVPDR_042",
+        "PVPDR_SCH_Maget3",
+        "PVPDR_SCH_Maget5"
+      ]
     },
     {
       "class": "PRIEST",
       "hero": "PVPDR_Hero_Illucia",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Priestp1"],
-      "signatureTreasures": ["PVPDR_SCH_Priestt1"]
+      "heroPowers": [
+        "PVPDR_SCH_Priestp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Priestt1"
+      ]
     },
     {
       "class": "DRUID",
       "hero": "PVPDR_Hero_Omu",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Druidp3"],
-      "signatureTreasures": ["PVPDR_SCH_Druidt2", "PVPDR_SCH_Druidt5", "PVPDR_SCH_Druidt6"]
+      "heroPowers": [
+        "PVPDR_SCH_Druidp3"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Druidt2",
+        "PVPDR_SCH_Druidt5",
+        "PVPDR_SCH_Druidt6"
+      ]
     },
     {
       "class": "ROGUE",
       "hero": "PVPDR_Hero_Lilian",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Roguep1"],
-      "signatureTreasures": ["PVPDR_SCH_Roguet1", "PVPDR_SCH_Roguet2"]
+      "heroPowers": [
+        "PVPDR_SCH_Roguep1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Roguet1",
+        "PVPDR_SCH_Roguet2"
+      ]
     },
     {
       "class": "HUNTER",
       "hero": "PVPDR_Hero_Slate",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Hunterp1"],
-      "signatureTreasures": ["PVPDR_036", "PVPDR_SCH_Huntert2"]
+      "heroPowers": [
+        "PVPDR_SCH_Hunterp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_036",
+        "PVPDR_SCH_Huntert2"
+      ]
     },
     {
       "class": "WARLOCK",
       "hero": "PVPDR_Hero_Willow",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Warlockp2", "PVPDR_SCH_Warlockp3"],
-      "signatureTreasures": ["PVPDR_022", "PVPDR_SCH_Warlockt2", "PVPDR_SCH_Warlockt4", "PVPDR_SCH_Warlockt5"]
+      "heroPowers": [
+        "PVPDR_SCH_Warlockp2",
+        "PVPDR_SCH_Warlockp3"
+      ],
+      "signatureTreasures": [
+        "PVPDR_022",
+        "PVPDR_SCH_Warlockt2",
+        "PVPDR_SCH_Warlockt4",
+        "PVPDR_SCH_Warlockt5"
+      ]
     },
     {
       "class": "SHAMAN",
       "hero": "PVPDR_Hero_Fireheart",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Shamanp1"],
-      "signatureTreasures": ["PVPDR_SCH_Shamant2"]
+      "heroPowers": [
+        "PVPDR_SCH_Shamanp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Shamant2"
+      ]
     },
     {
       "class": "WARRIOR",
       "hero": "PVPDR_Hero_Rattlegore",
       "deck": [],
-      "heroPowers": ["PVPDR_SCH_Warriorp1"],
-      "signatureTreasures": ["PVPDR_SCH_Warriort1", "PVPDR_SCH_Warriort2"]
+      "heroPowers": [
+        "PVPDR_SCH_Warriorp1"
+      ],
+      "signatureTreasures": [
+        "PVPDR_SCH_Warriort1",
+        "PVPDR_SCH_Warriort2"
+      ]
     }
   ],
   "bosses": [],
   "buckets": [
-    { "id": "duels-paladin-silver-hand", "class": "PALADIN", "title": "CS2_087", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_087", "CS2_093", "CS2_097"] },
-    { "id": "duels-paladin-divine", "class": "PALADIN", "title": "EX1_362", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_362", "EX1_619", "CS2_089"] },
-    { "id": "duels-paladin-justice", "class": "PALADIN", "title": "EX1_130", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_130", "CS2_091", "CS2_092"] },
-
-    { "id": "duels-dh-outcast", "class": "DEMONHUNTER", "title": "BT_480", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["BT_480", "BT_351", "BT_354"] },
-    { "id": "duels-dh-demons", "class": "DEMONHUNTER", "title": "BT_416", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["BT_416", "BT_321", "BT_407"] },
-    { "id": "duels-dh-fury", "class": "DEMONHUNTER", "title": "BT_271", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["BT_271", "BT_355", "BT_423"] },
-
-    { "id": "duels-mage-fire", "class": "MAGE", "title": "CS2_029", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_029", "CS2_028", "CS2_024"] },
-    { "id": "duels-mage-arcane", "class": "MAGE", "title": "CS2_023", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_023", "EX1_277", "EX1_608"] },
-    { "id": "duels-mage-secrets", "class": "MAGE", "title": "EX1_289", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_289", "CS2_022", "CS2_025"] },
-
-    { "id": "duels-priest-holy", "class": "PRIEST", "title": "CS1_112", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS1_112", "CS1_130", "CS2_235"] },
-    { "id": "duels-priest-shadow", "class": "PRIEST", "title": "CS2_234", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_234", "DS1_233", "EX1_335"] },
-    { "id": "duels-priest-control", "class": "PRIEST", "title": "EX1_591", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_591", "EX1_334", "CS1_113"] },
-
-    { "id": "duels-druid-wild", "class": "DRUID", "title": "CS2_012", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_012", "EX1_160", "EX1_165"] },
-    { "id": "duels-druid-nature", "class": "DRUID", "title": "EX1_166", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_166", "CS2_007", "CS2_008"] },
-    { "id": "duels-druid-growth", "class": "DRUID", "title": "CS2_013", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_013", "CS2_011", "CS2_009"] },
-
-    { "id": "duels-rogue-combo", "class": "ROGUE", "title": "EX1_134", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_134", "CS2_072", "CS2_075"] },
-    { "id": "duels-rogue-blades", "class": "ROGUE", "title": "CS2_074", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_074", "CS2_076", "EX1_129"] },
-    { "id": "duels-rogue-tricks", "class": "ROGUE", "title": "NEW1_004", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["NEW1_004", "CS2_073", "CS2_077"] },
-
-    { "id": "duels-hunter-beasts", "class": "HUNTER", "title": "NEW1_031", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["NEW1_031", "EX1_536", "EX1_538"] },
-    { "id": "duels-hunter-shots", "class": "HUNTER", "title": "CS2_084", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_084", "EX1_617", "EX1_610"] },
-    { "id": "duels-hunter-hunt", "class": "HUNTER", "title": "DS1_184", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["DS1_184", "DS1_185", "EX1_537"] },
-
-    { "id": "duels-warlock-demons", "class": "WARLOCK", "title": "CS2_065", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_065", "EX1_302", "EX1_310"] },
-    { "id": "duels-warlock-shadow", "class": "WARLOCK", "title": "CS2_062", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_062", "CS2_061", "CS2_063"] },
-    { "id": "duels-warlock-pact", "class": "WARLOCK", "title": "EX1_597", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_597", "CS2_057", "CS2_064"] },
-
-    { "id": "duels-shaman-elements", "class": "SHAMAN", "title": "EX1_238", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_238", "EX1_259", "EX1_246"] },
-    { "id": "duels-shaman-totems", "class": "SHAMAN", "title": "EX1_565", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_565", "CS2_042", "EX1_247"] },
-    { "id": "duels-shaman-storms", "class": "SHAMAN", "title": "CS2_037", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_037", "CS2_045", "CS2_039"] },
-
-    { "id": "duels-warrior-weapons", "class": "WARRIOR", "title": "CS2_106", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["CS2_106", "CS2_105", "CS2_108"] },
-    { "id": "duels-warrior-armor", "class": "WARRIOR", "title": "EX1_407", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_407", "EX1_603", "EX1_393"] },
-    { "id": "duels-warrior-brawl", "class": "WARRIOR", "title": "EX1_400", "pool": "class", "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets", "cards": ["EX1_400", "EX1_392", "CS2_114"] }
+    {
+      "id": "duels-mage-fire",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_Fire",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_029",
+        "KAR_076",
+        "CS2_032",
+        "EX1_279",
+        "EX1_559"
+      ]
+    },
+    {
+      "id": "duels-mage-frost",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_Frost",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_024",
+        "EX1_179",
+        "CS2_026",
+        "EX1_275",
+        "CS2_033",
+        "CS2_028"
+      ]
+    },
+    {
+      "id": "duels-mage-secrets",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_Secrets",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_287",
+        "FP1_018",
+        "EX1_289",
+        "EX1_294",
+        "EX1_594",
+        "tt_010",
+        "EX1_612",
+        "KAR_092",
+        "EX1_274",
+        "FP1_004"
+      ]
+    },
+    {
+      "id": "duels-mage-small-spells",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_SmallSpells",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_277",
+        "KAR_009",
+        "CS2_027",
+        "EX1_180",
+        "NEW1_012",
+        "EX1_608",
+        "CS2_023"
+      ]
+    },
+    {
+      "id": "duels-mage-spell-damage",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_SpellDamage",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_025",
+        "CS2_024",
+        "EX1_277",
+        "CS2_029",
+        "CS2_142",
+        "EX1_012"
+      ]
+    },
+    {
+      "id": "duels-mage-big-spells",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_BigSpells",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_028",
+        "CS2_032",
+        "KAR_076",
+        "EX1_279",
+        "CS2_022"
+      ]
+    },
+    {
+      "id": "duels-mage-group-learning",
+      "class": "MAGE",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_023",
+        "CS2_029",
+        "CS2_024"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-paladin-divine",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_DivineShield",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_371",
+        "EX1_362",
+        "EX1_184",
+        "EX1_383",
+        "EX1_008",
+        "EX1_067"
+      ]
+    },
+    {
+      "id": "duels-paladin-buffs",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_MinionBuff",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_087",
+        "EX1_363",
+        "KAR_077",
+        "CS2_092",
+        "EX1_355",
+        "EX1_366"
+      ]
+    },
+    {
+      "id": "duels-paladin-secrets",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_Secrets",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "FP1_020",
+        "EX1_132",
+        "EX1_130",
+        "EX1_136",
+        "EX1_379",
+        "FP1_004"
+      ]
+    },
+    {
+      "id": "duels-paladin-healing",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_Healing",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_089",
+        "KAR_057",
+        "CS2_097",
+        "CS2_088",
+        "EX1_354"
+      ]
+    },
+    {
+      "id": "duels-paladin-weapons",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_091",
+        "EX1_366",
+        "CS2_097",
+        "EX1_383"
+      ]
+    },
+    {
+      "id": "duels-paladin-control",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_Holy",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_360",
+        "EX1_382",
+        "CS2_093",
+        "EX1_619",
+        "CS2_094",
+        "EX1_365",
+        "EX1_384"
+      ]
+    },
+    {
+      "id": "duels-paladin-group-learning",
+      "class": "PALADIN",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_092",
+        "CS2_093",
+        "CS2_097"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-dh-outcast",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_Outcast",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_351",
+        "BT_490",
+        "BT_801",
+        "BT_922",
+        "BT_937"
+      ]
+    },
+    {
+      "id": "duels-dh-demons",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_Demons",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_416",
+        "BT_407",
+        "BT_487",
+        "BT_510",
+        "BT_752"
+      ]
+    },
+    {
+      "id": "duels-dh-attack",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_Attack",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_175",
+        "BT_271",
+        "BT_354",
+        "BT_355",
+        "BT_481",
+        "BT_488"
+      ]
+    },
+    {
+      "id": "duels-dh-weapons",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_271",
+        "BT_481",
+        "BT_354",
+        "BT_175",
+        "BT_355"
+      ]
+    },
+    {
+      "id": "duels-dh-small",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_SmallMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_351",
+        "BT_407",
+        "BT_487",
+        "BT_922",
+        "BT_488"
+      ]
+    },
+    {
+      "id": "duels-dh-big",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_BigMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_416",
+        "BT_510",
+        "BT_752",
+        "BT_801",
+        "BT_937"
+      ]
+    },
+    {
+      "id": "duels-dh-group-learning",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "BT_351",
+        "BT_354",
+        "BT_416"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-priest-healing",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Healing",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_621",
+        "CS2_235",
+        "EX1_192",
+        "EX1_341",
+        "KAR_035",
+        "CS1_112",
+        "EX1_624"
+      ]
+    },
+    {
+      "id": "duels-priest-shadow",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Shadow",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_234",
+        "EX1_622",
+        "EX1_625",
+        "EX1_591",
+        "EX1_334",
+        "EX1_091"
+      ]
+    },
+    {
+      "id": "duels-priest-buffs",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_MinionBuff",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS1_129",
+        "CS2_004",
+        "CS2_236",
+        "FP1_023",
+        "EX1_335",
+        "EX1_623"
+      ]
+    },
+    {
+      "id": "duels-priest-steal",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Steal",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_003",
+        "EX1_339",
+        "EX1_345",
+        "EX1_334",
+        "EX1_091",
+        "CS1_113"
+      ]
+    },
+    {
+      "id": "duels-priest-silence",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Silence",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_332",
+        "KAR_013",
+        "EX1_626",
+        "EX1_045"
+      ]
+    },
+    {
+      "id": "duels-priest-holy",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Holy",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS1_130",
+        "CS1_112",
+        "EX1_624",
+        "KAR_204",
+        "EX1_350"
+      ]
+    },
+    {
+      "id": "duels-priest-group-learning",
+      "class": "PRIEST",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS1_112",
+        "CS2_234",
+        "CS2_235"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-druid-mana",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_Mana",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_169",
+        "CS2_013",
+        "EX1_164",
+        "NEW1_008",
+        "EX1_178",
+        "CS2_232"
+      ]
+    },
+    {
+      "id": "duels-druid-choose",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_ChooseOne",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_160",
+        "EX1_154",
+        "EX1_155",
+        "EX1_166",
+        "EX1_165",
+        "EX1_164",
+        "NEW1_007",
+        "NEW1_008",
+        "EX1_178",
+        "EX1_573"
+      ]
+    },
+    {
+      "id": "duels-druid-beasts",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_Beasts",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "KAR_300",
+        "EX1_160",
+        "EX1_165",
+        "KAR_065",
+        "CS2_009"
+      ]
+    },
+    {
+      "id": "duels-druid-treants",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_Treants",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_160",
+        "CS2_011",
+        "EX1_158",
+        "FP1_019",
+        "EX1_571",
+        "EX1_573"
+      ]
+    },
+    {
+      "id": "duels-druid-nature",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_Nature",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_008",
+        "EX1_154",
+        "CS2_012",
+        "NEW1_007",
+        "EX1_173",
+        "KAR_075",
+        "CS2_007"
+      ]
+    },
+    {
+      "id": "duels-druid-big",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_BigMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_165",
+        "NEW1_008",
+        "EX1_178",
+        "EX1_573",
+        "CS2_232",
+        "EX1_183"
+      ]
+    },
+    {
+      "id": "duels-druid-group-learning",
+      "class": "DRUID",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_012",
+        "CS2_013",
+        "EX1_165"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-rogue-combo",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Combo",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_072",
+        "EX1_145",
+        "EX1_131",
+        "EX1_124",
+        "EX1_613",
+        "EX1_134",
+        "EX1_133",
+        "EX1_137",
+        "NEW1_005"
+      ]
+    },
+    {
+      "id": "duels-rogue-weapons",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_074",
+        "CS2_233",
+        "KAR_094",
+        "EX1_133",
+        "CS2_080"
+      ]
+    },
+    {
+      "id": "duels-rogue-steal",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Steal",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_182",
+        "KAR_069",
+        "KAR_070",
+        "EX1_144"
+      ]
+    },
+    {
+      "id": "duels-rogue-small-spells",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_SmallSpells",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_072",
+        "EX1_145",
+        "CS2_073",
+        "CS2_075",
+        "EX1_124",
+        "EX1_581",
+        "EX1_278",
+        "EX1_129"
+      ]
+    },
+    {
+      "id": "duels-rogue-stealth",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Stealth",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_522",
+        "NEW1_014",
+        "EX1_191",
+        "FP1_026"
+      ]
+    },
+    {
+      "id": "duels-rogue-destroy",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Destroy",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_126",
+        "EX1_581",
+        "CS2_076",
+        "EX1_522",
+        "CS2_077"
+      ]
+    },
+    {
+      "id": "duels-rogue-group-learning",
+      "class": "ROGUE",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_072",
+        "EX1_124",
+        "EX1_134"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-hunter-beasts",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_Beasts",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DS1_175",
+        "FP1_011",
+        "KAR_005",
+        "EX1_531",
+        "NEW1_031",
+        "DS1_070",
+        "DS1_178",
+        "EX1_534",
+        "EX1_543"
+      ]
+    },
+    {
+      "id": "duels-hunter-secrets",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_Secrets",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "KAR_004",
+        "EX1_610",
+        "EX1_611",
+        "EX1_533",
+        "EX1_554",
+        "EX1_609",
+        "KAR_006",
+        "EX1_536",
+        "FP1_004"
+      ]
+    },
+    {
+      "id": "duels-hunter-damage",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_DamageSpells",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DS1_185",
+        "EX1_539",
+        "DS1_183",
+        "EX1_537",
+        "EX1_617"
+      ]
+    },
+    {
+      "id": "duels-hunter-deathrattle",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_Deathrattle",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "FP1_011",
+        "KAR_005",
+        "EX1_534",
+        "FP1_002",
+        "FP1_012"
+      ]
+    },
+    {
+      "id": "duels-hunter-weapons",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_536",
+        "DS1_188",
+        "CS2_084",
+        "DS1_184",
+        "EX1_544"
+      ]
+    },
+    {
+      "id": "duels-hunter-small",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_SmallMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DS1_175",
+        "FP1_011",
+        "EX1_531",
+        "EX1_538",
+        "CS2_237",
+        "EX1_549"
+      ]
+    },
+    {
+      "id": "duels-hunter-group-learning",
+      "class": "HUNTER",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "NEW1_031",
+        "EX1_536",
+        "EX1_539"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-warlock-demons",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_Demons",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_059",
+        "EX1_319",
+        "CS2_065",
+        "EX1_596",
+        "EX1_317",
+        "FP1_022",
+        "CS2_064",
+        "EX1_185",
+        "EX1_323"
+      ]
+    },
+    {
+      "id": "duels-warlock-pain",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_Pain",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_319",
+        "CS2_062",
+        "EX1_313",
+        "CS2_064",
+        "CS2_061",
+        "EX1_309"
+      ]
+    },
+    {
+      "id": "duels-warlock-destroy",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_Destroy",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_063",
+        "EX1_302",
+        "CS2_057",
+        "EX1_303",
+        "EX1_309",
+        "EX1_312"
+      ]
+    },
+    {
+      "id": "duels-warlock-shadow",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_Shadow",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_308",
+        "CS2_061",
+        "CS2_057",
+        "EX1_303",
+        "EX1_320",
+        "EX1_312"
+      ]
+    },
+    {
+      "id": "duels-warlock-small",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_SmallMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_059",
+        "EX1_319",
+        "CS2_065",
+        "KAR_089",
+        "KAR_205",
+        "KAR_025",
+        "EX1_304"
+      ]
+    },
+    {
+      "id": "duels-warlock-discard",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_BigMin",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_308",
+        "EX1_306",
+        "KAR_089",
+        "KAR_205",
+        "EX1_315",
+        "EX1_323"
+      ]
+    },
+    {
+      "id": "duels-warlock-group-learning",
+      "class": "WARLOCK",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_065",
+        "CS2_062",
+        "EX1_302"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-shaman-overload",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_Overload",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_243",
+        "EX1_251",
+        "EX1_238",
+        "EX1_247",
+        "EX1_248",
+        "EX1_241",
+        "EX1_259",
+        "EX1_258",
+        "EX1_567",
+        "EX1_250"
+      ]
+    },
+    {
+      "id": "duels-shaman-totems",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_Totems",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_244",
+        "EX1_565",
+        "EX1_575",
+        "KAR_021",
+        "CS2_046"
+      ]
+    },
+    {
+      "id": "duels-shaman-damage",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_DamageSpells",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_245",
+        "EX1_251",
+        "CS2_037",
+        "EX1_238",
+        "KAR_073",
+        "EX1_241",
+        "EX1_259"
+      ]
+    },
+    {
+      "id": "duels-shaman-windfury",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_Windfury",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_243",
+        "CS2_045",
+        "CS2_039",
+        "EX1_587",
+        "EX1_567",
+        "NEW1_010"
+      ]
+    },
+    {
+      "id": "duels-shaman-elementals",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_Elementals",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_243",
+        "EX1_258",
+        "EX1_250",
+        "CS2_042",
+        "NEW1_010"
+      ]
+    },
+    {
+      "id": "duels-shaman-control",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_SpellDamage",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_246",
+        "KAR_063",
+        "KAR_073",
+        "EX1_259",
+        "CS2_053",
+        "CS2_038",
+        "FP1_025"
+      ]
+    },
+    {
+      "id": "duels-shaman-group-learning",
+      "class": "SHAMAN",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_238",
+        "EX1_246",
+        "EX1_259"
+      ],
+      "pool": "class"
+    },
+    {
+      "id": "duels-warrior-weapons",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_409",
+        "CS2_106",
+        "EX1_398",
+        "FP1_021",
+        "CS2_112",
+        "KAR_028",
+        "EX1_411"
+      ]
+    },
+    {
+      "id": "duels-warrior-armor",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Armor",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_410",
+        "EX1_402",
+        "EX1_606",
+        "KAR_091",
+        "EX1_407"
+      ]
+    },
+    {
+      "id": "duels-warrior-enrage",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Enrage",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "EX1_607",
+        "EX1_400",
+        "EX1_392",
+        "EX1_603",
+        "CS2_104",
+        "EX1_604",
+        "FP1_021",
+        "EX1_414"
+      ]
+    },
+    {
+      "id": "duels-warrior-destroy",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Destroy",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_114",
+        "CS2_108",
+        "EX1_391",
+        "EX1_407",
+        "EX1_410"
+      ]
+    },
+    {
+      "id": "duels-warrior-attack",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Attack",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_103",
+        "CS2_105",
+        "NEW1_011",
+        "EX1_408",
+        "EX1_414",
+        "EX1_084"
+      ]
+    },
+    {
+      "id": "duels-warrior-taunt",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Taunt",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "KAR_026",
+        "EX1_402",
+        "NEW1_036",
+        "FP1_012",
+        "CS2_179"
+      ]
+    },
+    {
+      "id": "duels-warrior-group-learning",
+      "class": "WARRIOR",
+      "title": "PVPDR_TEST_SmartBucketTestLabe",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "CS2_106",
+        "EX1_407",
+        "CS2_108"
+      ],
+      "pool": "class"
+    }
   ],
   "treasures": {
-    "doubleStartingHealth": ["LOOTA_800"],
+    "doubleStartingHealth": [
+      "LOOTA_800"
+    ],
     "passive": [
-      "PVPDR_SCH_Passive06", "PVPDR_SCH_Passive07", "PVPDR_SCH_Passive08", "PVPDR_SCH_Passive09",
-      "PVPDR_SCH_Passive10", "PVPDR_SCH_Passive11", "PVPDR_SCH_Passive14", "PVPDR_SCH_Passive15a1",
-      "PVPDR_SCH_Passive16", "PVPDR_SCH_Passive17", "PVPDR_SCH_Passive18", "PVPDR_SCH_Passive19",
-      "PVPDR_SCH_Passive21", "PVPDR_SCH_Passive23", "PVPDR_SCH_Passive28", "PVPDR_SCH_Passive32",
-      "PVPDR_SCH_Passive36", "PVPDR_SCH_Passive39",
-      "LOOTA_846", "LOOTA_845", "LOOTA_828", "LOOTA_832", "LOOTA_831", "LOOTA_825", "LOOTA_800", "LOOTA_833"
+      "PVPDR_SCH_Passive06",
+      "PVPDR_SCH_Passive07",
+      "PVPDR_SCH_Passive08",
+      "PVPDR_SCH_Passive09",
+      "PVPDR_SCH_Passive10",
+      "PVPDR_SCH_Passive11",
+      "PVPDR_SCH_Passive14",
+      "PVPDR_SCH_Passive15a1",
+      "PVPDR_SCH_Passive16",
+      "PVPDR_SCH_Passive17",
+      "PVPDR_SCH_Passive18",
+      "PVPDR_SCH_Passive19",
+      "PVPDR_SCH_Passive21",
+      "PVPDR_SCH_Passive23",
+      "PVPDR_SCH_Passive28",
+      "PVPDR_SCH_Passive32",
+      "PVPDR_SCH_Passive36",
+      "PVPDR_SCH_Passive39",
+      "LOOTA_846",
+      "LOOTA_845",
+      "LOOTA_828",
+      "LOOTA_832",
+      "LOOTA_831",
+      "LOOTA_825",
+      "LOOTA_800",
+      "LOOTA_833"
     ],
     "active": [
-      "PVPDR_SCH_Active03", "PVPDR_SCH_Active07", "PVPDR_SCH_Active08", "PVPDR_SCH_Active10",
-      "PVPDR_SCH_Active11", "PVPDR_SCH_Active14", "PVPDR_SCH_Active17", "PVPDR_SCH_Active21",
-      "PVPDR_SCH_Active23", "PVPDR_SCH_Active25", "PVPDR_SCH_Active27", "PVPDR_SCH_Active30",
-      "PVPDR_SCH_Active54", "PVPDR_SCH_Active55", "PVPDR_SCH_Active56", "PVPDR_SCH_Active57",
-      "PVPDR_SCH_Active58", "PVPDR_SCH_Active59", "PVPDR_SCH_Active60", "PVPDR_SCH_Active61"
+      "PVPDR_SCH_Active03",
+      "PVPDR_SCH_Active07",
+      "PVPDR_SCH_Active08",
+      "PVPDR_SCH_Active10",
+      "PVPDR_SCH_Active11",
+      "PVPDR_SCH_Active14",
+      "PVPDR_SCH_Active17",
+      "PVPDR_SCH_Active21",
+      "PVPDR_SCH_Active23",
+      "PVPDR_SCH_Active25",
+      "PVPDR_SCH_Active27",
+      "PVPDR_SCH_Active30",
+      "PVPDR_SCH_Active54",
+      "PVPDR_SCH_Active55",
+      "PVPDR_SCH_Active56",
+      "PVPDR_SCH_Active57",
+      "PVPDR_SCH_Active58",
+      "PVPDR_SCH_Active59",
+      "PVPDR_SCH_Active60",
+      "PVPDR_SCH_Active61"
     ]
   }
 }

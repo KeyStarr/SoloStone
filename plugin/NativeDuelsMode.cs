@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using BepInEx.Logging;
 using HarmonyLib;
+using Hearthstone.DataModels;
 using SabberStoneCore.Enums;
 using EngineCard = SabberStoneCore.Model.Card;
 using EngineCards = SabberStoneCore.Model.Cards;
@@ -102,6 +103,12 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(EndGameScreen), "ContinueEvents", prefix: nameof(EndScreenContinue));
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
             TryPatch(harmony, typeof(EndGameScreen), handler, prefix: nameof(EndScreenContinue));
+        TryPatch(harmony, typeof(NameBanner), "UpdatePvpDRInfo", prefix: nameof(OverridePvpDRBannerInfo));
+        TryPatch(harmony, typeof(NameBanner), "UpdateHeroNameBanner", postfix: nameof(RefreshPvpDRBanner));
+        TryPatch(harmony, typeof(NameBanner), "UpdateName", postfix: nameof(RefreshPvpDRBanner));
+        TryPatch(harmony, typeof(NameBanner), "Show", postfix: nameof(RefreshPvpDRBanner));
+        TryPatch(harmony, typeof(GameModeIcon), "SetText", prefix: nameof(OverrideGameModeIconText));
+        TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
     }
 
     internal static void Open()
@@ -120,7 +127,11 @@ internal static class NativeDuelsMode
     {
         NativeDuelsDeck.Update();
         if (Enabled && LocalLadder.Profile != null)
-            NativeDuelsVaultUI.Update(LocalLadder.Profile.RunOf(definition));
+        {
+            RunState run = LocalLadder.Profile.RunOf(definition);
+            NativeDuelsVaultUI.Update(run);
+            SyncInMatchBanner(run);
+        }
 #if !SOLOSTONE_RELEASE
         PollTestTrigger();
 #endif
@@ -622,6 +633,108 @@ internal static class NativeDuelsMode
         return false;
     }
 
+    private static string bannerSyncedFight;
+
+    private static PVPDRLobbyDataModel ActiveLobbyDataModel()
+    {
+        RunState run = Enabled ? LocalLadder.Profile?.RunOf(definition) : null;
+        if (run == null) return null;
+        return new PVPDRLobbyDataModel {
+            HasSession = true,
+            IsSessionActive = true,
+            IsFreeUnlocked = true,
+            Wins = run.BossesDefeated,
+            Losses = run.Losses,
+        };
+    }
+
+    private static bool IsFriendlyPvpDRIcon(GameModeIcon icon)
+    {
+        if (!OwnsMatch || icon == null) return false;
+        var banner = Gameplay.Get()?.GetNameBannerForSide(Player.Side.FRIENDLY);
+        if (banner == null) return false;
+        return ReferenceEquals(AccessTools.Field(typeof(NameBanner), "m_pvpdrGameModeIcon")?.GetValue(banner), icon);
+    }
+
+    private static void OverrideGameModeIconText(GameModeIcon __instance, ref string __0)
+    {
+        if (!IsFriendlyPvpDRIcon(__instance)) return;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        if (run != null) __0 = run.BossesDefeated.ToString();
+    }
+
+    private static void OverrideGameModeIconXMarks(GameModeIcon __instance, ref uint __0)
+    {
+        if (!IsFriendlyPvpDRIcon(__instance)) return;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        if (run != null) __0 = (uint)Math.Max(0, run.Losses);
+    }
+
+    private static void OverridePvpDRBannerInfo(ref PVPDRLobbyDataModel __0)
+    {
+        if (!OwnsMatch) return;
+        var model = ActiveLobbyDataModel();
+        if (model != null) __0 = model;
+    }
+
+    private static void RefreshPvpDRBanner(NameBanner __instance)
+    {
+        if (!OwnsMatch || __instance == null) return;
+        ApplyPvpDRBanner(__instance, LocalLadder.Profile?.RunOf(definition));
+    }
+
+    private static void SyncInMatchBanner(RunState run)
+    {
+        if (!OwnsMatch || run == null || activeFightId == null || bannerSyncedFight == activeFightId) return;
+        if (!SceneMgr.IsInitialized() || SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY) return;
+        var gameplay = Gameplay.Get();
+        var banner = gameplay?.GetNameBannerForSide(Player.Side.FRIENDLY);
+        if (banner == null) return;
+        if (ApplyPvpDRBanner(banner, run))
+            bannerSyncedFight = activeFightId;
+    }
+
+    private static bool updatingPvpDRBanner;
+
+    private static bool ApplyPvpDRBanner(NameBanner banner, RunState run)
+    {
+        if (banner == null || run == null || updatingPvpDRBanner) return false;
+        try
+        {
+            var sideObj = AccessTools.Field(typeof(NameBanner), "m_playerSide")?.GetValue(banner);
+            if (sideObj is Player.Side side && side != Player.Side.FRIENDLY) return false;
+            var icon = AccessTools.Field(typeof(NameBanner), "m_pvpdrGameModeIcon")?.GetValue(banner) as GameModeIcon;
+            if (icon == null) return false;
+            updatingPvpDRBanner = true;
+            try
+            {
+                var model = ActiveLobbyDataModel();
+                if (model != null)
+                {
+                    AccessTools.Method(typeof(NameBanner), "UpdatePvpDRInfo")?.Invoke(banner, new object[] { model });
+                    foreach (var w in banner.GetComponentsInChildren<Hearthstone.UI.Widget>(true))
+                        w.BindDataModel(model, true);
+                }
+                string winsText = run.BossesDefeated.ToString();
+                icon.Show(true);
+                icon.SetText(winsText);
+                icon.ShowXMarks((uint)Math.Max(0, run.Losses));
+                var uberType = GameTypes.ByName("UberText");
+                if (uberType != null)
+                {
+                    foreach (var ut in icon.GetComponentsInChildren(uberType, true))
+                    {
+                        AccessTools.Property(uberType, "Text")?.SetValue(ut, winsText, null);
+                        AccessTools.Method(uberType, "UpdateNow", new[] { typeof(bool) })?.Invoke(ut, new object[] { false });
+                    }
+                }
+            }
+            finally { updatingPvpDRBanner = false; }
+            return true;
+        }
+        catch { return false; }
+    }
+
     private static bool EndScreenContinue()
     {
         if (!OwnsMatch) return true;
@@ -695,7 +808,10 @@ internal static class NativeDuelsMode
             if (defJson == null || oppJson == null) return;
             definition = RunDefinition.Parse(defJson);
             opponentCatalog = DuelsOpponentCatalog.Parse(oppJson);
-            RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, RunClassCards.ClassCards);
+            var legalSets = new HashSet<int>(definition.LegalSets);
+            Func<string, IEnumerable<string>> seasonClassCards = cls =>
+                RunClassCards.ClassCards(cls).Where(id => legalSets.Contains(CardSetOf(id)));
+            RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, seasonClassCards);
             engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg));
             matchmaker = new DuelsMatchmaker(engine, opponentCatalog, CardSetOf);
             log?.LogInfo("DUELS loaded: " + definition.Id + " ready=" + admission.IsReady
