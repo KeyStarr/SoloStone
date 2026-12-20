@@ -136,14 +136,17 @@ internal static class LocalUiTextChecks
     {
         check(english.GetValueOrDefault("credits.button") == "Credits" && chinese.GetValueOrDefault("credits.button") == "致谢",
             "Credits button label is localized in enUS and zhCN");
-        string[] expectedRoles = { "STONESMITHS", "LOREKEEPERS", "BUGBANES", "HEARTHKEEPERS", "DREAMWEAVERS" };
-        check(NativeCreditsText.PageCount == expectedRoles.Length, "Credits has five contributor role pages");
+        string[] expectedRoles = { "CREDITS", "STONESMITHS", "LOREKEEPERS", "BUGBANES", "HEARTHKEEPERS", "DREAMWEAVERS" };
+        check(NativeCreditsText.PageCount == expectedRoles.Length, "Credits has six pages (core credits plus five contributor roles)");
+        string intro = NativeCreditsText.PageBody(0);
+        foreach (string required in new[] { "Blizzard Entertainment", "intellectual property", "not affiliated", "offline", "modding framework" })
+            check(intro.Contains(required, StringComparison.Ordinal), "Credits intro page covers: " + required);
         for (int i = 0; i < NativeCreditsText.PageCount; i++)
         {
             string header = NativeCreditsText.PageHeader(i);
             string body = NativeCreditsText.PageBody(i);
             string[] lines = body.Split('\n');
-            check(header == expectedRoles[i] + " (" + (i + 1) + "/5)", "Credits header matches role and index: " + header);
+            check(header == expectedRoles[i] + " (" + (i + 1) + "/" + expectedRoles.Length + ")", "Credits header matches role and index: " + header);
             check(body.Length <= 1100 && lines.Length <= 14 && lines.All(line => line.Length <= 145),
                 "Credits page fits popup budget: " + expectedRoles[i]);
             check(!body.Contains("<@", StringComparison.Ordinal) && !body.Contains("<i>", StringComparison.Ordinal)

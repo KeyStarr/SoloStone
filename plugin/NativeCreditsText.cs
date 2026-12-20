@@ -1,7 +1,8 @@
 using System;
 
 // SoloStone Credits popup (Hall of Fame): copy, pages and test-control ids. Pure text (no Unity), so deck-ui and test-control check it on the Mac.
-// Mirrors the five contributor roles from Discord #credits. Uses only <b>...</b> tags and ASCII-safe names so the pinned enUS font renders cleanly.
+// Mirrors the opening Blizzard/core credits followed by the five contributor roles from Discord #credits.
+// Uses only <b>...</b> tags and ASCII-safe names so the pinned enUS font renders cleanly.
 internal static class NativeCreditsText
 {
     internal const string ButtonObject = "SoloStoneCreditsButton";
@@ -18,6 +19,15 @@ internal static class NativeCreditsText
     }
 
     internal static readonly CreditsPage[] Pages = {
+        new CreditsPage("CREDITS",
+            "<b>Hearthstone & Blizzard Entertainment</b>\n" +
+            "First and foremost, thank you to the original Hearthstone designers, artists, composers, voice actors, writers, and engineers at Blizzard.\n\n" +
+            "Hearthstone — its cards, characters, art, audio, and game designs — is the intellectual property of Blizzard Entertainment, Inc.\n" +
+            "SoloStone is an unofficial fan project, not affiliated with, endorsed by, or sponsored by Blizzard Entertainment.\n\n" +
+            "<b>What SoloStone is</b>\n" +
+            "We are a humble few volunteers making Hearthstone work offline, adapting it into a native single-player experience and modding framework.\n" +
+            "Built with open-source foundations including SabberStone, BepInEx, and Harmony.\n\n" +
+            "The following pages celebrate the community contributors keeping the offline tavern alive."),
         new CreditsPage("STONESMITHS",
             "Merged code, modes, tools, and engine fixes.\n\n" +
             "<b>KeyStarr</b> — Project creator & innkeeper: built SoloStone from scratch (engine, plugin, launcher, ladder, Wild, Arena, AI & releases)\n" +
