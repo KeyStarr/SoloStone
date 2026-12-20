@@ -23,7 +23,7 @@ internal static class NativeHelpText
         "<b>Couch Co-op</b> Nefarian Rises! Tavern Brawl for two on one PC.\n" +
         "<b>Collection</b> Feats, gold Shop packs and decks, and dust crafting.\n" +
         "<b>Options</b> Deck Tracker, Phone UI. Try unlocks in Sandbox.\n\n" +
-        "Offline mod, not affiliated with Blizzard. Requires your Hearthstone client.\n" +
+        "Requires Hearthstone. Blizzard IP & contributors: see Credits.\n" +
         "Discord: {0}\n\n" +
         "Have fun. Live life.";
 

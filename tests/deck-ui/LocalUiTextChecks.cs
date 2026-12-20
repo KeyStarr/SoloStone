@@ -21,7 +21,8 @@ internal static class LocalUiTextChecks
             "English Help resource and native fallback match");
         check(englishHelp.Length <= 720 && helpLines.Length <= 14 && helpLines.All(line => line.Length <= 120),
             "English Help fits the 1280x720 popup budget");
-        check(englishHelp.Contains("not affiliated with Blizzard"), "English Help states Blizzard non-affiliation");
+        check(englishHelp.Contains("Requires Hearthstone. Blizzard IP & contributors: see Credits."),
+            "English Help states client requirement and points to Credits");
         CheckHelpControls(check);
         CheckCreditsControls(check, english, Read(prefix + "zhCN.json"));
         var files = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
@@ -88,8 +89,8 @@ internal static class LocalUiTextChecks
             string help = LocalUiText.Format("help.body", "", "invite");
             check(LocalUiText.Get("help.discord", "") == "加入 Discord" && help.Contains("Discord：invite\n\n")
                 && help.StartsWith("SoloStone 是由社区推动的免费项目（github.com/KeyStarr/SoloStone）")
-                && help.Contains("应要求退款。\n\n<b>构筑对战</b>") && help.Contains("与暴雪无关"),
-                "Chinese Help starts with the refund notice, states Blizzard non-affiliation and preserves the supplied invite");
+                && help.Contains("应要求退款。\n\n<b>构筑对战</b>") && help.Contains("暴雪知识产权声明与贡献者见「致谢」"),
+                "Chinese Help starts with the refund notice, points to Credits for Blizzard IP, and preserves the supplied invite");
             check(LocalUiText.Get("future.key", "fallback") == "fallback", "unknown key fallback");
             foreach (var id in new[] { "frFR", null, "enUS" })
             {
