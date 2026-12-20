@@ -388,7 +388,9 @@ namespace SabberStoneCore.Actions
 				if (c.Game.CurrentEventData?.EventSource == oldMinion)
 					c.Game.CurrentEventData.EventSource = newMinion;
 
+				RunDeckRules.TransferSlot(oldMinion, newMinion);
 				c.BoardZone.Replace(oldMinion, newMinion);
+				TransformRules.Reapply(newMinion);
 
 				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "TransformBlock", !c.Game.Logging ? "" : $"{oldMinion} got transformed into {newMinion}.");
 				return true;
@@ -698,6 +700,7 @@ namespace SabberStoneCore.Actions
 					entity.RebaseTransformedCost(newCard.Cost);
 					p = entity;
 				}
+                if (removeEnchantments) TransformRules.Reapply(p);
                 if (rebasePrepare)
                 {
                     p[GameTag.PREPARE] = newCard[GameTag.PREPARE];
