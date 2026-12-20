@@ -275,4 +275,42 @@ internal static class HeistRegressionTests
         foreach (var copy in copies)
             H.Eq(0, RunDeckRules.Slot(owner, game.IdEntityDic[copy.Id]), "rewound copies remain unslotted");
     }
+
+    [CardTest("DALA_721", "DALA_701")]
+    private static void DuplatransmogrifierUsesOriginalSlotTypesAfterSnapshot()
+    {
+        var game = H.NewGame();
+        var owner = game.Player1;
+        var box = H.Give(owner, "DALA_701");
+        var yeti = H.Top(owner, Yeti);
+        RunDeckRules.InitializeSlots(owner, new[] { (box, 1), (yeti, 2) });
+        var shiftedBox = Generic.ChangeEntityBlock(owner, box, H.Card(Raptor), true);
+        var shiftedYeti = Generic.ChangeEntityBlock(owner, yeti, H.Card(Fireball), true);
+        H.Check(shiftedBox is Minion && shiftedYeti is Spell, "fixture shifts both slot types");
+        var deck = PowerHistoryBuilder.FullEntity(shiftedYeti).Entity.Tags;
+        H.Check(!deck.Keys.Any(RunDeckRules.IsInternalTag), "original identity stays private");
+
+        game = Game.LoadSnapshot(game.SaveSnapshot());
+        owner = game.Player1;
+        H.Play(game, "DALA_721", H.Summon(owner, Wisp));
+        var edits = RunDeckRules.EditsOf(owner);
+        var removed = edits.Single(e => e.Kind == RunDeckRules.EditKind.RemoveCard);
+        H.Eq(2, removed.Slot, "only the original minion slot is retired");
+        H.Eq(Yeti, removed.Card.Id, "journal names the original definition");
+        H.Eq(Wisp, edits.Single(e => e.Kind == RunDeckRules.EditKind.AddCard).Card.Id, "replacement uses the chosen minion");
+        H.Eq(1, RunDeckRules.Slot(owner, game.IdEntityDic[shiftedBox.Id]), "the transformed spell slot survives");
+    }
+
+    [CardTest("DALA_BOSS_05p", "DALA_BOSS_09p", "DALA_BOSS_09px", "DALA_BOSS_54p", "DALA_BOSS_68px")]
+    private static void HistoryDependentPowersEnrollTheirFacts()
+    {
+        foreach (string id in new[] { "DALA_BOSS_05p", "DALA_BOSS_09p", "DALA_BOSS_09px", "DALA_BOSS_54p", "DALA_BOSS_68px" })
+        {
+            var game = H.NewGame(history: false);
+            H.Check(H.Card(id).ConsumesHistory, id + " declares history consumption");
+            Power(game, game.Player1, id);
+            H.Check(game.HistoryFacts.CanonicalText().Split('\n').Contains("consumer:" + id),
+                id + " enrolls history for canonical replay");
+        }
+    }
 }

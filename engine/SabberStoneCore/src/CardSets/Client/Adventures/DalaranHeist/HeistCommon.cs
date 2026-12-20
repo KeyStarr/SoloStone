@@ -50,6 +50,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
                     if (card.Type == CardType.HERO_POWER) AdventureHeroPowers.Configure(card);
                     switch (card.Id)
                     {
+                        case "DALA_BOSS_05p":
+                        case "DALA_BOSS_09p":
+                        case "DALA_BOSS_09px":
+                        case "DALA_BOSS_54p":
+                        case "DALA_BOSS_68px":
+                            card.ConsumesHistory = true;
+                            break;
                         case "DALA_735e":
                             CostRules.DeclareCardCostDivisor(card, 2);
                             PlayLockRules.DeclareCardCap(card, 2);

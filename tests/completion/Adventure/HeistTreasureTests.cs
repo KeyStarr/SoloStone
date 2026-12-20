@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -368,14 +369,21 @@ internal static class HeistTreasureTests
     [CardTest("DALA_709")]
     private static void GoldenCandleReplacesAllOtherCardsWithLegendaries()
     {
-        Game game = H.NewGame();
-        H.Summon(game.Player2, Yeti);
-        H.Give(game.Player2, Fireball);
-        H.Give(game.Player1, Fireball);
-        H.Play(game, "DALA_709");
-        foreach (IPlayable p in game.Player1.HandZone.Concat(game.Player2.HandZone).Concat(game.Player2.BoardZone).Concat(game.Player2.DeckZone.Take(3)))
-            H.Check(p.Card.Rarity == Rarity.LEGENDARY && p.Card.Type == CardType.MINION, "a Legendary minion: " + p.Card.Id);
-        H.Eq("DALA_709", game.Player1.BoardZone.Single().Card.Id, "not itself");
+        foreach (bool history in new[] { true, false })
+        {
+            Game game = H.NewGame(history: history);
+            H.Summon(game.Player2, Yeti);
+            H.Give(game.Player2, Fireball);
+            H.Give(game.Player1, Fireball);
+            H.Play(game, "DALA_709");
+            foreach (var owner in new[] { game.Player1, game.Player2 })
+                foreach (IPlayable p in owner.HandZone.Concat(owner.BoardZone).Concat(owner.DeckZone).Where(p => p.Card.Id != "DALA_709"))
+                {
+                    H.Check(p.Card.Rarity == Rarity.LEGENDARY && p.Card.Type == CardType.MINION, "a Legendary minion: " + p.Card.Id);
+                    H.Eq(1, p[GameTag.PREMIUM], "every replacement is golden");
+                }
+            H.Eq("DALA_709", game.Player1.BoardZone.Single().Card.Id, "the Candle keeps its original identity");
+        }
     }
 
     [CardTest("DALA_712")]
@@ -438,8 +446,19 @@ internal static class HeistTreasureTests
         SetDeck(game.Player2);
         H.Play(game, "DALA_716");
         H.Eq(1, InDeck(game.Player2, "DALA_716t"), "into the opponent's deck");
+        Generic.InsertIntoDeck(game.Player2, Entity.FromCard(game.Player2, H.Card(Yeti)), position: 0);
         H.EndTurn(game);
-        H.Check(game.Player2.Hero.IsDead || game.Player2.Hero.Health <= 0, "drawn: 50 damage");
+        H.Check(game.Player2.Hero.IsDead, "drawn: 50 damage");
+        H.Eq(1, InDeck(game.Player2, Yeti), "lethal damage stops the replacement draw");
+
+        game = H.NewGame();
+        game.Player2.Hero.Armor = 25;
+        SetDeck(game.Player2, "DALA_716t", Yeti);
+        H.EndTurn(game);
+        H.Eq(5, game.Player2.Hero.Health, "armor lets the drawer survive");
+        H.Eq(Yeti, game.Player2.HandZone.Single().Card.Id, "survivor draws a replacement");
+        H.Eq(1, game.HistoryFacts.Query.Casts().Count(c => c.DbfId == H.Card("DALA_716t").AssetId
+            && c.CasterKind == HistoryCastKind.Drawn && c.Outcome == HistoryCastOutcome.Completed), "Kadoom records a drawn cast");
     }
 
     [CardTest("DALA_720")]
@@ -543,10 +562,14 @@ internal static class HeistTreasureTests
     private static void MurgathaOverloadsTheOpponent()
     {
         Game game = H.NewGame();
+        var overloaded = new System.Collections.Generic.List<Controller>();
+        game.TriggerManager.OverloadTrigger += sender => overloaded.Add(sender.Controller);
         H.Summon(game.Player1, "DALA_730");
         H.Play(game, Wisp);
         H.Play(game, Coin);
         H.Eq(2, game.Player2.OverloadOwed, "one per card played");
+        H.Eq(2, game.Player2.OverloadThisGame, "both crystals count toward cumulative Overload");
+        H.Check(overloaded.SequenceEqual(new[] { game.Player2, game.Player2 }), "each trigger sees the affected opponent");
     }
 
     // ------------------------------------------------------------------ twists

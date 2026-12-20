@@ -35,8 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 		/// <summary>A "Legendary" card by its frame (ELITE) or rarity.</summary>
 		internal static bool IsLegendary(Card card) => card != null && (card[GameTag.ELITE] > 0 || card.Rarity == Rarity.LEGENDARY);
 
-		internal static bool HasClass(Card card, CardClass cls) => card.Class == cls;
-
 		/// <summary>A Coin: a spell with COIN_CARD (The Coin and its prints).</summary>
 		internal static bool IsCoin(IEntity p) => p is Spell && (p.Card.Id == "GAME_005" || p.Card[COIN_CARD] > 0);
 
@@ -60,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 
 		/// <summary>The cards of the classes other than <paramref name="c"/>'s (and neutral) that can be generated.</summary>
 		internal static IEnumerable<Card> OtherClassCards(Game g, Controller c) =>
-			GenerationPool(g, c).Where(card => !HasClass(card, c.HeroClass) && card.Class != CardClass.NEUTRAL && card.Class != CardClass.INVALID);
+			GenerationPool(g, c).Where(card => CardClassRules.IsFromAnotherClass(card, c.HeroClass));
 
 		// ---------------------------------------------------------------- the opening hand
 
@@ -69,14 +67,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			(Step)g[GameTag.STEP] is Step.BEGIN_DRAW or Step.BEGIN_MULLIGAN or Step.BEGIN_FIRST or Step.BEGIN_SHUFFLE or Step.INVALID;
 
 		// ---------------------------------------------------------------- deaths
-
-		/// <summary>The friendly minions that died this turn, in death order.</summary>
-		internal static List<IPlayable> DiedThisTurn(Controller c)
-		{
-			var dead = DiedThisGame(c).Where(p => p is Minion).ToList();
-			int n = Math.Min(dead.Count, c.NumFriendlyMinionsThatDiedThisTurn);
-			return dead.Skip(dead.Count - n).ToList();
-		}
 
 		/// <summary>Destroys a card: a minion or weapon in play dies at the next death check; a card in hand is discarded; a deck
 		/// card goes to the graveyard; a Secret is destroyed.</summary>
@@ -250,12 +240,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 		// ---------------------------------------------------------------- Mana
 
 		/// <summary>"Spend all your Mana": the Mana left is used and counts as spent. Returns how much.</summary>
-		internal static int SpendAllMana(Controller c)
+		internal static int SpendAllMana(Controller c, IPlayable source)
 		{
 			int left = Math.Max(0, c.RemainingMana);
 			if (left == 0) return 0;
-			c.UsedMana += left;
-			c.TotalManaSpentThisGame += left;
+			Generic.SpendMana(c, source, left, HistoryPaymentKind.Other);
 			return left;
 		}
 

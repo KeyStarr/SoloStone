@@ -1,7 +1,10 @@
 using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using static HK;
 
 /// <summary>The Dalaran Heist: the player heroes' Hero Powers (two per class).</summary>
@@ -112,6 +115,24 @@ internal static class HeistHeroPowerTests
         H.Check(card.Class != CardClass.ROGUE && card.Class != CardClass.NEUTRAL, "another class: " + card.Class);
     }
 
+    [CardTest("DALA_Rogue_HP1")]
+    private static void YoinkFindsMulticlassCardsOutsideTheCurrentHeroClass()
+    {
+        var game = H.NewGame(p1: CardClass.ROGUE, poolFormat: GenerationFormat.Wild);
+        var owner = game.Player1;
+        var eligible = MatchRandomPool.For(game, PoolDestination.Hand, controller: owner).All
+            .Where(c => c.Class != CardClass.INVALID && !CardClassRules.IsAllowedInDeck(c, CardClass.ROGUE)).ToArray();
+        int seed = Enumerable.Range(1, 20000).First(seed =>
+            eligible[new Util.DeepCloneableRandom(seed).Next(eligible.Length)].Class == CardClass.NEUTRAL);
+        var expected = eligible[new Util.DeepCloneableRandom(seed).Next(eligible.Length)];
+        game.SetRandomSeed(seed);
+
+        Use(game, "DALA_Rogue_HP1");
+
+        H.Eq(expected.Id, owner.HandZone.Single().Card.Id,
+            "Yoink can roll a multiclass card that omits Rogue and has a neutral class field");
+    }
+
     [CardTest("DALA_Rogue_HP2")]
     private static void CutlessDamagesAnUndamagedMinion()
     {
@@ -178,8 +199,14 @@ internal static class HeistHeroPowerTests
         SetDeck(game.Player2);
         Use(game, "DALA_Warrior_HP2");
         H.Eq(2, InDeck(game.Player2, "DALA_Warrior_HP2t"), "two Explosives in the opponent's deck");
+        Generic.InsertIntoDeck(game.Player2, Entity.FromCard(game.Player2, H.Card(Yeti)), position: 0);
+
         H.EndTurn(game);
-        H.Eq(27, game.Player2.Hero.Health, "drawn: it casts, 3 damage to its drawer");
-        H.Eq(0, InHand(game.Player2, "DALA_Warrior_HP2t"), "and is gone");
+
+        H.Eq(24, game.Player2.Hero.Health, "both Explosives cast for 3 damage each");
+        H.Eq(Yeti, game.Player2.HandZone.Single().Card.Id, "replacement draws chain to the ordinary card");
+        H.Eq(2, game.Player2.GraveyardZone.Count(c => c.Card.Id == "DALA_Warrior_HP2t"), "both spells retire");
+        H.Eq(2, game.HistoryFacts.Query.Casts().Count(c => c.DbfId == H.Card("DALA_Warrior_HP2t").AssetId
+            && c.CasterKind == HistoryCastKind.Drawn && c.Outcome == HistoryCastOutcome.Completed), "both casts recorded as drawn");
     }
 }

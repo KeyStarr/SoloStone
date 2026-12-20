@@ -250,14 +250,20 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			// ---------------------------------------------------------------- 09 Archivist Oshi
 			// [DALA_BOSS_09p] Repeat History (2) — Summon a random friendly minion that died this turn. [09px]: … this game. (Live
 			// live-session-20261002-204752 32716: a new copy, FULL_ENTITY in the POWER block — NewFromGraveyard.)
-			ISimpleTask Resurrect(Func<Controller, List<IPlayable>> pool) => new CustomTask((g, c, s, t, stack) =>
+			ISimpleTask Resurrect(bool thisTurn) => new CustomTask((g, c, s, t, stack) =>
 			{
-				if (c.BoardZone.IsFull || !(HeistG1Pick(g, pool(c).Where(p => p is Minion).ToList()) is IPlayable dead)) return;
-				Generic.SummonBlock.Invoke(g, (Minion)NewFromGraveyard(c, dead), -1, s);
+				if (c.BoardZone.IsFull) return;
+				var history = g.HistoryFacts.Query;
+				var death = HeistG1Pick(g, history.FriendlyDeaths(c.Id, thisTurn ? history.ThisTurn : null).ToList());
+				if (death == null) return;
+				var minion = (Minion)Entity.FromCard(c, death.Definition.ReadDefinition(),
+					new EntityData { [GameTag.CREATOR] = death.EntityId });
+				HeraldRules.PreserveTier(death, minion);
+				Generic.SummonBlock.Invoke(g, minion, -1, s);
 			});
 			// (the client's REQ_FRIENDLY_MINION_DIED_THIS_TURN / _THIS_GAME: with nothing to summon the power does nothing)
-			cards.Add("DALA_BOSS_09p", new CardDef(new Power { PowerTask = Resurrect(DiedThisTurn) }));
-			cards.Add("DALA_BOSS_09px", new CardDef(new Power { PowerTask = Resurrect(ctl => DiedThisGame(ctl).ToList()) }));
+			cards.Add("DALA_BOSS_09p", new CardDef(new Power { PowerTask = Resurrect(thisTurn: true) }));
+			cards.Add("DALA_BOSS_09px", new CardDef(new Power { PowerTask = Resurrect(thisTurn: false) }));
 
 			// ---------------------------------------------------------------- 10 Mo Eniwhiskers
 			// [DALA_BOSS_10p] Street Smarts — Passive. Whenever you play a Coin, draw a card. [10px]: Whenever a player plays a Coin.
@@ -355,8 +361,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				IPlayable mine = HeistG1Pick(g, c.HandZone.GetAll().ToList());
 				IPlayable theirs = HeistG1Pick(g, c.Opponent.HandZone.GetAll().ToList());
 				if (mine == null || theirs == null) return;
-				GiveTo(theirs, c);
-				GiveTo(mine, c.Opponent);
+				using var first = c.HandZone.BeginCardStateMutation();
+				using var second = c.Opponent.HandZone.BeginCardStateMutation();
+				c.HandZone.Remove(mine);
+				c.Opponent.HandZone.Remove(theirs);
+				SwapRules.TransferController(theirs, c);
+				SwapRules.TransferController(mine, c.Opponent);
 				Generic.AddHandPhase.Invoke(c, theirs);
 				Generic.AddHandPhase.Invoke(c.Opponent, mine);
 				foreach (IPlayable swapped in new[] { theirs, mine }.Where(x => x.Zone?.Type == Zone.HAND))

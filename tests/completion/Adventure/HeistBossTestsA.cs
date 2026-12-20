@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -124,6 +125,28 @@ internal static class HeistBossTestsA
         H.Eq(1, a.Damage, "Arcane Explosion");
         Use(game, "DALA_BOSS_05p");
         H.Eq(2, a.Damage, "cast again by the Hero Power");
+    }
+
+    [CardTest("DALA_BOSS_05p", Wrath)]
+    private static void ManaEchoesResolvesBothPossibleWrathModesAcrossSeeds()
+    {
+        var branches = new System.Collections.Generic.HashSet<int>();
+        for (int seed = 1; seed <= 20 && branches.Count < 2; seed++)
+        {
+            var game = H.NewGame(p1: CardClass.DRUID, history: false);
+            var target = H.Summon(game.Player2, Yeti);
+            H.Play(game, Wrath, target, chooseOne: 1);
+            target.Damage = 0;
+            int hand = game.Player1.HandZone.Count;
+
+            game.SetRandomSeed(seed);
+            Use(game, "DALA_BOSS_05p");
+
+            H.Check(target.Damage is 1 or 3, "replayed Wrath resolves a damage branch on a legal target");
+            H.Eq(hand + (target.Damage == 1 ? 1 : 0), game.Player1.HandZone.Count, "only the one-damage branch draws");
+            branches.Add(target.Damage);
+        }
+        H.Eq(2, branches.Count, "both branches exercised");
     }
 
     [CardTest("DALA_BOSS_05p")]
@@ -254,6 +277,31 @@ internal static class HeistBossTestsA
         H.Eq(1, OnBoard(game.Player1, Raptor), "Heroic: this game");
     }
 
+    [CardTest("DALA_BOSS_09p", "DALA_BOSS_09px")]
+    private static void RepeatHistoryUsesTheCapturedSoldierDefinitionAndTier()
+    {
+        const string soldierId = "CATA_565t";
+        foreach (string power in new[] { "DALA_BOSS_09p", "DALA_BOSS_09px" })
+        {
+            var game = H.NewGame(history: false);
+            var owner = game.Player1;
+            owner[HeraldRules.Progress] = 4;
+            var dead = H.Summon(owner, soldierId);
+            H.Eq(4, HeraldRules.SoldierFactor(dead), "fixture summons a fully upgraded Soldier");
+            H.Kill(game, dead);
+            dead.Card = H.Card(Wisp); // The physical entity's current definition differs from its death fact.
+            owner[HeraldRules.Progress] = 0;
+            if (power == "DALA_BOSS_09px") Round(game);
+
+            Use(game, power);
+
+            var revived = owner.BoardZone.Single();
+            H.Eq(soldierId, revived.Card.Id, "summoned the definition at death");
+            H.Eq(4, HeraldRules.SoldierFactor(revived), "restored the captured Herald tier");
+            H.Eq(dead.Id, revived[GameTag.CREATOR], "death actor remains the creator");
+        }
+    }
+
     [CardTest("DALA_BOSS_10p", "DALA_BOSS_10px")]
     private static void StreetSmartsDrawsWhenACoinIsPlayed()
     {
@@ -362,9 +410,15 @@ internal static class HeistBossTestsA
         foreach (string id in new[] { "DALA_BOSS_16p", "DALA_BOSS_16px" })
         {
             Game game = H.NewGame();
-            var mine = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player1, Fireball)).ToArray();
+            var mine = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player1, Wrath)).ToArray();
             var theirs = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player2, Yeti)).ToArray();
+            foreach (var card in mine)
+                Generic.AddEnchantmentBlock(game, H.Card("DALA_914e"), game.Player1.Hero, card);
+            foreach (var player in new[] { game.Player1, game.Player2 })
+                player.PendingQuestRewards.Enqueue((Raptor, player.Hero.Id));
+
             Use(game, id);
+
             H.Eq(10, game.Player1.HandZone.Count, id + ": caster keeps a full hand");
             H.Eq(10, game.Player2.HandZone.Count, id + ": opponent keeps a full hand");
             var received = game.Player1.HandZone.Intersect(theirs).Single();
@@ -372,6 +426,13 @@ internal static class HeistBossTestsA
             H.Eq(game.Player1, received.Controller, id + ": caster controls the received card");
             H.Eq(game.Player2, sent.Controller, id + ": opponent controls the received card");
             H.Check(Has(received, "DALA_BOSS_16e") && Has(sent, "DALA_BOSS_16e"), "both physical cards are marked");
+            H.Eq(game.Player2, sent.AppliedEnchantments.Single(e => e.Card.Id == "DALA_914e").Controller,
+                "existing enchantment follows the transferred card");
+            H.Check(sent.ChooseOnePlayables.Length == 2 && sent.ChooseOnePlayables.All(option =>
+                option.Controller == game.Player2 && option.Zone == game.Player2.SetasideZone),
+                "Choose One options move with their parent");
+            foreach (var player in new[] { game.Player1, game.Player2 })
+                H.Eq(1, player.PendingQuestRewards.Count, "queued reward waits for a real hand vacancy");
         }
     }
 

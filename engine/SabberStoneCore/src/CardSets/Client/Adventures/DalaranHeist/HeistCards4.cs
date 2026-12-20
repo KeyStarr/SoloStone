@@ -209,9 +209,19 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 							new EntityData { [GameTag.CREATOR] = s.Id }));
 				})
 			}));
-			ISimpleTask explode = new DamageTask(3, EntityType.HERO);
-			cards.Add("DALA_Warrior_HP2t", new CardDef(new Power { PowerTask = explode, TopdeckTask = explode }));
+			cards.Add("DALA_Warrior_HP2t", DrawnExplosive(3));
 		}
+
+		private static CardDef DrawnExplosive(int damage) => new CardDef(new Power
+		{
+			PowerTask = new DamageTask(damage, EntityType.HERO),
+			TopdeckTask = new CustomTask((g, c, s, t, stack) =>
+			{
+				new PlayTask(PlayType.SPELL, randTarget: true).Process(g, c, s, null,
+					new TaskStack { Playables = new List<IPlayable> { (Spell)s } });
+				if (g.State != State.COMPLETE && !c.Hero.IsDead) Generic.Draw(c);
+			})
+		}) { Configure = card => card.RefTags[GameTag.CASTSWHENDRAWN] = 1 };
 
 		// =============================================================================================================== passives
 
@@ -538,7 +548,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					Card legend = RandomCard(g, x => x.Type == CardType.MINION && x.Rarity == Rarity.LEGENDARY && (p.Zone?.Type != Zone.PLAY || !IsColossal(x)));
 					if (legend == null) continue;
 					IPlayable now = Generic.ChangeEntityBlock(who, p, legend, true);
-					if (now != null && g.History) now[GameTag.PREMIUM] = 1;
+					if (now != null) now[GameTag.PREMIUM] = 1;
 				}
 			});
 			cards.Add("DALA_709", new CardDef(new Power { PowerTask = ComplexTask.Create(CandleFor(true), CandleFor(false)) }));
@@ -595,8 +605,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						Generic.ShuffleIntoDeck(c.Opponent, s, Entity.FromCard(c.Opponent, Cards.FromId("DALA_716t"), new EntityData { [GameTag.CREATOR] = s.Id }));
 				})
 			}));
-			ISimpleTask kadoom = new DamageTask(50, EntityType.HERO);
-			cards.Add("DALA_716t", new CardDef(new Power { PowerTask = kadoom, TopdeckTask = kadoom }));
+			cards.Add("DALA_716t", DrawnExplosive(50));
 			// [DALA_717] Case Study (1) — Discover a Quest Reward. (the nine Journey to Un'Goro rewards — upstream's entourage)
 			string[] rewards = { "UNG_940t8", "UNG_116t", "UNG_067t1", "UNG_954t1", "UNG_942t", "UNG_829t1", "UNG_920t1", "UNG_934t1", "UNG_028t" };
 			cards.Add("DALA_717", new CardDef(rewards, new Power
@@ -632,8 +641,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					PowerTask = new CustomTask((g, c, s, t, stack) =>
 					{
 						if (t is not Minion chosen || chosen.Untouchable || !RunDeckRules.HasSlots(c)) return;
-						var runMinions = g.IdEntityDic.Values.Where(p => p != chosen && p.Card.Type == CardType.MINION
-							&& RunDeckRules.Slot(c, p) > 0).OrderBy(p => p.Id).ToList();
+						var runMinions = g.IdEntityDic.Values.Where(p => p != chosen
+							&& RunDeckRules.OriginalDefinition(c, p)?.Type == CardType.MINION).OrderBy(p => p.Id).ToList();
 						foreach (IPlayable old in runMinions)
 						{
 							if (!RunDeckRules.Remove(c, old)) continue;
@@ -756,7 +765,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = new SelfCondition(p => !(p is HeroPower)),
-					SingleTask = new CustomTask((g, c, s, t, stack) => c.Opponent.OverloadOwed += 1)
+					SingleTask = new CustomTask((g, c, s, t, stack) =>
+					{
+						var opponent = c.Opponent;
+						int owed = AddOverload(opponent, 1);
+						g.TriggerManager.OnOverloadTrigger(opponent.Hero, owed);
+					})
 				}
 			}));
 		}

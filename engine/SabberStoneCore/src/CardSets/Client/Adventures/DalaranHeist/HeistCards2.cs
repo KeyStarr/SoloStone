@@ -107,7 +107,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
 				{
-					int spent = SpendAllMana(c);
+					int spent = SpendAllMana(c, (IPlayable)s);
 					if (AdventureEffects.RandomBoardMinion(g, spent, _ => true) is Card minion) Summon(g, c, minion, s);
 				})
 			}));
@@ -153,7 +153,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 								for (int i = 1 + g.Random.Next(2); i > 0; i--) Generic.Draw(c);
 								break;
 							case 3:
-								if (RandomCard(g, card => HasClass(card, CardClass.SHAMAN)) is Card shaman) AddToHand(c, shaman);
+								if (RandomCard(g, card => CardClassRules.IsClassCard(card, CardClass.SHAMAN)) is Card shaman) AddToHand(c, shaman);
 								break;
 							case 4:
 								if (t != null) AddToHand(c, t.Card);

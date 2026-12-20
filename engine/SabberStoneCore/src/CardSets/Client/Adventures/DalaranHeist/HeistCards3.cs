@@ -331,9 +331,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					// (any of the five, one already given included: live 20260929-122856 turn 6 gave Bear Liver again, its progress back to 0,
 					// and turn 10 of 20261007-113244 gave Hogger again — its Gnoll)
 					var pick = bolanStarts[g.Random.Next(bolanStarts.Length)];
-					if (BolanQuest(c, pick.Quest) is Enchantment again) again[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
-					else Generic.AddEnchantmentBlock(g, Cards.FromId(pick.Quest), c.Hero, c.Hero);
-					if (BolanQuest(c, pick.Quest) is Enchantment quest) quest[GameTag.TAG_SCRIPT_DATA_NUM_2] = pick.Goal; // (live: the goal set right after, 137595)
+					if (BolanQuest(c, pick.Quest) == null)
+						Generic.AddEnchantmentBlock(g, Cards.FromId(pick.Quest), c.Hero, c.Hero);
+					if (BolanQuest(c, pick.Quest) is Enchantment quest)
+					{
+						quest[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
+						quest[GameTag.TAG_SCRIPT_DATA_NUM_2] = pick.Goal;
+						quest.NativeTags.Remove(BossRules.HeistQuestTurns);
+					}
 					pick.Start(g, c, c.Hero);
 				})
 			}));
@@ -369,9 +374,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					BolanKill(BolanMurloc, (g, c, dead) => { if (dead.Card.IsSameCardAs(Cards.FromId("UNG_942t"))) BolanDefeated(g, c); }),
 					BolanTurn(BolanMurloc, (g, c, s, q) =>
 					{
-						q[BossRules.HeistQuestTurns] = q[BossRules.HeistQuestTurns] + 1;
-						if (q[BossRules.HeistQuestTurns] == 2) BolanSpawn(g, c, s, "UNG_942t", BolanMurloc);
-						else if (RandomCard(g, x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC) && x.Cost <= 3) is Card mur) BolanSpawn(g, c, s, mur.Id, BolanMurloc);
+						int turns = q[BossRules.HeistQuestTurns] + 1;
+						if (turns == 2)
+						{
+							if (BolanSpawn(g, c, s, "UNG_942t", BolanMurloc) != null)
+								q[BossRules.HeistQuestTurns] = turns;
+							return;
+						}
+						q[BossRules.HeistQuestTurns] = turns;
+						if (RandomCard(g, x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC) && x.Cost <= 3) is Card mur) BolanSpawn(g, c, s, mur.Id, BolanMurloc);
 					}),
 					// Turtle Escort: each of his turns it lasts counts; hunters come on its first two (live: none on the 3rd and 4th); the turtle
 					// dead: the player loses the battle (user 2026-11-20: "if the turtle dies u lose the fight and the run ends")
@@ -402,8 +413,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					BolanTurn(BolanHogger, (g, c, s, q) =>
 					{
 						if (q[BossRules.HeistQuestTurns] > 0) return;
-						q[BossRules.HeistQuestTurns] = 1;
-						BolanSpawn(g, c, s, "NEW1_040", BolanHogger);
+						if (BolanSpawn(g, c, s, "NEW1_040", BolanHogger) != null)
+							q[BossRules.HeistQuestTurns] = 1;
 					}));
 
 			// [DALA_BOSS_58t] The Wire / [DALA_BOSS_58t2] The Other Wire (Boommaster Flark) — While wires are touching, take 5 damage at the

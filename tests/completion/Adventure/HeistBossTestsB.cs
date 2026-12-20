@@ -1,8 +1,11 @@
 using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
 using static HK;
 
 /// <summary>The Dalaran Heist: the Hero Powers and cards of bosses 26-50.</summary>
@@ -71,13 +74,22 @@ internal static class HeistBossTestsB
     private static void MasterpieceSpendsAllManaOnAMinionOfThatCost()
     {
         Game game = H.NewGame();
-        game.Player1.UsedMana = 5; // 5 left; the power costs its own Mana first
-        Power(game, game.Player1, "DALA_BOSS_27p");
-        int left = game.Player1.RemainingMana - game.Player1.Hero.HeroPower.Cost;
+        var owner = game.Player1;
+        var power = Power(game, owner, "DALA_BOSS_27p");
+        owner.UsedMana = 9;
+        owner.TemporaryMana = power.Cost + 2;
+        int spentBefore = owner.TotalManaSpentThisGame;
+
         H.HeroPower(game);
-        H.Eq(0, game.Player1.RemainingMana, "all Mana spent");
-        Minion m = game.Player1.BoardZone.Single();
-        H.Eq(left, m.Card.Cost, "a minion that costs what was spent");
+
+        H.Eq(0, owner.RemainingMana, "all Mana spent");
+        H.Eq(0, owner.TemporaryMana, "temporary Mana consumed");
+        H.Eq(owner.BaseMana, owner.UsedMana, "only permanent Mana marked used");
+        H.Eq(power.Cost + 3, owner.TotalManaSpentThisGame - spentBefore, "the power and effect both count their payment");
+        var payment = game.HistoryFacts.Query.Payments().Single(p => p.ActionKind == HistoryPaymentKind.Other);
+        H.Eq(power.Id, payment.EntityId, "effect payment attributed to Masterpiece");
+        H.Eq(3, payment.Mana, "effect payment includes two temporary Mana");
+        H.Eq(3, owner.BoardZone.Single().Card.Cost, "minion costs what the effect spent");
     }
 
     [CardTest("DALA_BOSS_28p", "DALA_BOSS_28e")]
@@ -117,6 +129,26 @@ internal static class HeistBossTestsB
         Game g2 = H.NewGame();
         H.Play(g2, "GILA_500p2t", g2.Player2.Hero);
         H.Eq(29, g2.Player2.Hero.Health, "A Small Rock: 1 damage");
+    }
+
+    [CardTest("DALA_BOSS_29p")]
+    private static void ExcavateCanFindACardSharedWithShaman()
+    {
+        var game = H.NewGame(poolFormat: GenerationFormat.Wild);
+        var owner = game.Player1;
+        var shaman = MatchRandomPool.For(game, PoolDestination.Hand).All
+            .Where(c => CardClassRules.IsClassCard(c, CardClass.SHAMAN)).ToArray();
+        var roll = Enumerable.Range(1, 20000).Select(seed =>
+        {
+            var random = new Util.DeepCloneableRandom(seed);
+            return (Seed: seed, Card: random.Next(6) == 3 ? shaman[random.Next(shaman.Length)] : null);
+        }).First(pick => pick.Card != null && pick.Card.Class != CardClass.SHAMAN);
+        var target = H.Summon(owner, "UNG_928");
+        game.SetRandomSeed(roll.Seed);
+
+        Use(game, "DALA_BOSS_29p", target);
+
+        H.Eq(roll.Card.Id, owner.HandZone.Single().Card.Id, "Shaman reward includes cards shared with other classes");
     }
 
     [CardTest("DALA_BOSS_30p")]

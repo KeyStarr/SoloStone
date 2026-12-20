@@ -117,45 +117,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
 
         internal static bool IsMinionCard(IPlayable p) => p is Minion;
 
-        internal static List<IPlayable> DiedThisGame(Controller c)
-        {
-            var dead = new List<IPlayable>();
-            foreach (var death in c.Game.HistoryFacts.Query.Deaths())
-                if (death.ControllerId == c.Id && c.Game.IdEntityDic.TryGetValue(death.EntityId, out IPlayable p))
-                    dead.Add(p);
-            return dead;
-        }
-
         internal static int PlayedCost(IPlayable p) => p == null ? 0 : p.Game.HistoryFacts.Query.LatestPlay(p.Id)?.PaidCost ?? p.Cost;
 
         internal static bool StartedInDeck(IPlayable p) => p.Game.HistoryFacts.Query.StartedInDeck(p.Id, p.Controller.Id);
 
-        internal static void CastAsEffect(Game g, Controller c, IEntity source, Spell spell, bool enemiesIfPossible = false,
-            TaskStack stack = null)
-        {
-            var ctx = new EffectContext(g, c.Id, source.Id, stack: stack);
-            int? target = null;
-            if (spell.Card.TargetingType != TargetingType.None)
-            {
-                if (enemiesIfPossible)
-                {
-                    var enemies = c.Opponent.BoardZone.Interactable.Cast<ICharacter>().Append(c.Opponent.Hero).Select(x => x.Id).ToList();
-                    target = ctx.RandomLegalTarget(spell.Id, enemies);
-                }
-                target ??= ctx.RandomLegalTarget(spell.Id);
-                if (!target.HasValue)
-                {
-                    if (spell.Zone == null || spell.Zone.Type != Zone.GRAVEYARD) c.GraveyardZone.Add(spell.Zone != null ? spell.Zone.Remove(spell) : spell);
-                    return;
-                }
-            }
-            ctx.CastSpell(spell.Id, HistoryCastKind.Effect, target);
-        }
-
-        internal static void CastCopy(Game g, Controller c, IEntity source, Card card, bool enemiesIfPossible = false, TaskStack stack = null)
+        internal static void CastCopy(Game g, Controller c, IEntity source, Card card)
         {
             var spell = (Spell)Entity.FromCard(c, card, new EntityData { [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id });
-            CastAsEffect(g, c, source, spell, enemiesIfPossible, stack);
+            new PlayTask(PlayType.SPELL, randTarget: true).Process(g, c, source, null,
+                new TaskStack { Playables = new List<IPlayable> { spell } });
         }
 
         /// <summary>The card with this id, or null when the card file has none.</summary>

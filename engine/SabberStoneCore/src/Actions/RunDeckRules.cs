@@ -19,11 +19,11 @@ namespace SabberStoneCore.Actions
             new ConditionalWeakTable<Game, Dictionary<int, List<string>>>();
 
         internal const GameTag RunSlot = (GameTag)34720, RunSlotOwner = (GameTag)34721;
-        private const GameTag LastSlot = (GameTag)34722;
+        private const GameTag LastSlot = (GameTag)34722, SlotDefinition = (GameTag)34723;
         private const int SlotEditKey = 19003, SavedUpgradeKey = 19002;
 
         public enum EditKind { AddCard = 1, RemoveCard, AddEnchantment }
-        public static bool IsInternalTag(GameTag tag) => tag is RunSlot or RunSlotOwner or LastSlot;
+        public static bool IsInternalTag(GameTag tag) => tag is RunSlot or RunSlotOwner or LastSlot or SlotDefinition;
 
         public static bool HasSlots(Controller owner) => owner.NativeTags.ContainsKey(LastSlot);
 
@@ -43,15 +43,25 @@ namespace SabberStoneCore.Actions
         public static int Slot(Controller owner, IPlayable card) =>
             card?.Game == owner.Game && card[RunSlotOwner] == owner.Id ? card[RunSlot] : 0;
 
+        internal static Card OriginalDefinition(Controller owner, IPlayable card) =>
+            Slot(owner, card) == 0 ? null : OriginalDefinition(card);
+
+        // Older snapshots only recorded slot number and owner.
+        private static Card OriginalDefinition(IPlayable card) =>
+            card.NativeTags.TryGetValue(SlotDefinition, out int assetId) ? Cards.FromAssetId(assetId) : card.Card;
+
         private static void Bind(Controller owner, IPlayable card, int slot)
         {
             card.NativeTags[RunSlot] = slot;
             card.NativeTags[RunSlotOwner] = owner.Id;
+            card.NativeTags[SlotDefinition] = card.Card.AssetId;
         }
 
         internal static void StripSlot(IDictionary<GameTag, int> tags)
         {
-            if (tags.Remove(RunSlot)) tags.Remove(RunSlotOwner);
+            tags.Remove(RunSlot);
+            tags.Remove(RunSlotOwner);
+            tags.Remove(SlotDefinition);
         }
 
         internal static void TransferSlot(IPlayable oldCard, IPlayable newCard)
@@ -59,6 +69,7 @@ namespace SabberStoneCore.Actions
             if (!oldCard.NativeTags.TryGetValue(RunSlot, out int slot)) return;
             newCard.NativeTags[RunSlot] = slot;
             newCard.NativeTags[RunSlotOwner] = oldCard[RunSlotOwner];
+            newCard.NativeTags[SlotDefinition] = OriginalDefinition(oldCard).AssetId;
             StripSlot(oldCard.NativeTags);
         }
 
@@ -104,7 +115,7 @@ namespace SabberStoneCore.Actions
         {
             int slot = Slot(owner, card);
             if (slot == 0 || !HasSlots(owner)) return false;
-            Edit(owner, EditKind.RemoveCard, slot, card.Card);
+            Edit(owner, EditKind.RemoveCard, slot, OriginalDefinition(card));
             StripSlot(card.NativeTags);
             return true;
         }

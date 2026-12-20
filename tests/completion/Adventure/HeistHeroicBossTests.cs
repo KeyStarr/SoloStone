@@ -99,4 +99,36 @@ internal static class HeistHeroicBossTests
         }
         H.Eq(5, covered.Count, "all five Commander Bolan quests exercised");
     }
+
+    [CardTest("DALA_BOSS_75p", "DALA_BOSS_75e2", "DALA_BOSS_75e5")]
+    private static void BolanRetriesRequiredSummonsAndResetsReissuedQuests()
+    {
+        const GameTag turns = (GameTag)34706;
+        foreach (var (questId, bossId, dueTurn, questIndex) in new[]
+        {
+            ("DALA_BOSS_75e2", "UNG_942t", 2, 1),
+            ("DALA_BOSS_75e5", "NEW1_040", 1, 4)
+        })
+        {
+            var game = Enumerable.Range(1, 60).Select(seed => StartBolan(seed, history: false))
+                .First(g => HK.Has(g.Player2.Hero, questId));
+            var owner = game.Player2;
+            var quest = owner.Hero.AppliedEnchantments.Single(e => e.Card.Id == questId);
+            while (!owner.BoardZone.IsFull) H.Summon(owner, HK.Yeti);
+
+            for (int i = 0; i < dueTurn; i++) HK.Round(game);
+            H.Eq(0, HK.OnBoard(owner, bossId), "full board blocks the scheduled summon");
+            H.Eq(dueTurn - 1, quest[turns], "required summon remains pending");
+            H.Kill(game, owner.BoardZone.First(m => m.Card.Id == HK.Yeti));
+
+            HK.Round(game);
+            H.Eq(1, HK.OnBoard(owner, bossId), "required summon retries into the open slot");
+            H.Eq(dueTurn, quest[turns], "successful summon advances the timer");
+
+            int seed = Enumerable.Range(1, 60).First(seed => new Util.DeepCloneableRandom(seed).Next(5) == questIndex);
+            game.SetRandomSeed(seed);
+            H.HeroPower(game);
+            H.Eq(0, quest[turns], "reissued quest starts with a fresh timer");
+        }
+    }
 }
