@@ -691,6 +691,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			{
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
+					OwnerCondition = new SelfCondition(owner => owner is Enchantment { Target: Controller }),
 					SingleTask = new CustomTask((g, c, s, t, stack) =>
 					{
 						new DestroyTask(EntityType.ALLMINIONS).Process(g, c, s, null);
