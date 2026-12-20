@@ -85,6 +85,21 @@ internal static class MorbidSwarmProof
             Core2026Proof.Check(subs.Count == 2 && damage.PlayError == 0 && damage.Targets != null, "funded damage stays clean with a legal target");
             Core2026Proof.Check(ants.PlayError == 12 && ants.PlayErrorParam == 1, "full board carries REQ_NUM_MINION_SLOTS 12/1");
         }
+        // Stolen Morbid Swarm with asymmetric Corpses (opponent has 5, thief has 0): error checks thief's Corpses.
+        {
+            var game = DeathKnightC1Proof.NewGame(seed); var thief = game.Player1; var opp = game.Player2;
+            CorpseRules.Gain(opp, 5);
+            Summon(opp, "CS2_182");
+            var oppSwarm = Entity.FromCard(opp, Cards.FromId(id), zone: opp.DeckZone);
+            var stolen = Generic.DrawFrom(thief, opp, oppSwarm);
+            Core2026Proof.Check(stolen.Controller == thief && stolen.ChooseOnePlayables.All(ch => ch.Controller == thief),
+                "DrawFrom transfers Choose One branch controllers");
+            var subs = Option(game, thief, stolen).SubOptions;
+            var ants = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813a");
+            var damage = subs.Single(s => game.IdEntityDic[s.EntityId].Card.Id == "EDR_813b");
+            Core2026Proof.Check(subs.Count == 2 && ants.PlayError == 0 && damage.PlayError == 133 && damage.PlayErrorParam == 2,
+                "stolen Morbid Swarm inspects thief's Corpses, not opponent's");
+        }
     }
 
     private static void Unpinned_ChooseBothKeepsDamageTarget(long seed, string id)

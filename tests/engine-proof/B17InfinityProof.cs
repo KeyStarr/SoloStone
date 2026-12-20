@@ -267,6 +267,34 @@ internal static class B17InfinityProof
                     "still no END_018e2 after second death");
             }
         });
+        Test("Pinned_AcolyteOfInfinityReMarkedAndCopiedCleanup", g => {
+            var p = g.Player1;
+            while (p.HandZone.Count > 0) p.SetasideZone.Add(p.HandZone.Remove(p.HandZone[0]));
+            var card = (Playable)Add(p, "CS2_029");
+            // Retail build 37.2 (wild-b258741-16d5d059): A + B mark card -> B dies clearing both -> C marks card -> A dies clearing C.
+            var a = (Minion)Play(g, p, "END_018");
+            var b = (Minion)Play(g, p, "END_018");
+            Kill(g, b);
+            Core2026Proof.Check(card.Cost == 4, "B death clears both A and B locks");
+            var c = (Minion)Play(g, p, "END_018");
+            Core2026Proof.Check(card.Cost == int.MaxValue, "C re-marks the card");
+            Kill(g, a);
+            Core2026Proof.Check(card.Cost == 4 && (card.AppliedEnchantments == null || card.AppliedEnchantments.All(e => e.Card.Id != "END_018e")),
+                "A death clears C's newer lock on the remembered target (retail 37.2)");
+            Kill(g, c);
+            Core2026Proof.Check(card.Cost == 4, "C death after unlock is a no-op");
+
+            // Copied marked card remaps its inherited END_018e actor ID so a later Acolyte on the copy cleans both locks.
+            var d = (Minion)Play(g, p, "END_018");
+            Core2026Proof.Check(card.Cost == int.MaxValue, "D marks original card");
+            var copy = (Playable)Generic.Copy(p, d, card, Zone.HAND);
+            p.SetasideZone.Add(p.HandZone.Remove(card)); // leave only copy in hand
+            Core2026Proof.Check(copy.Cost == int.MaxValue, "copied card inherits Infinity lock");
+            var e = (Minion)Play(g, p, "END_018");
+            Kill(g, e);
+            Core2026Proof.Check(copy.Cost == 4 && (copy.AppliedEnchantments == null || copy.AppliedEnchantments.All(x => x.Card.Id != "END_018e")),
+                "Acolyte death on copied card clears both inherited and new END_018e locks");
+        });
         Core2026Proof.Check(failures.Count == 0, string.Join("\n", failures));
     }
 }

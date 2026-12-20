@@ -217,7 +217,7 @@ namespace SabberStoneCore.Kettle
 						Targets = branchTargets != null && branchTargets.Count > 0 ? branchTargets : null
 					};
 					if (group == null)
-						(subOption.PlayError, subOption.PlayErrorParam) = BranchPlayError(source.ChooseOnePlayables[i]);
+						(subOption.PlayError, subOption.PlayErrorParam) = BranchPlayError(source.Controller, source.ChooseOnePlayables[i]);
 					mainOption.SubOptions.Add(subOption);
 				}
 				return;
@@ -235,9 +235,8 @@ namespace SabberStoneCore.Kettle
 		}
 
 		/// <summary>First failing static requirement of an unplayable Choose One branch, as a wire error pair.</summary>
-		private static (int Error, int Param) BranchPlayError(IPlayable branch)
+		private static (int Error, int Param) BranchPlayError(Controller controller, IPlayable branch)
 		{
-			Controller controller = branch.Controller;
 			Card card = branch.Card;
 			if (card.PlayRequirements.TryGetValue(PlayReq.REQ_MINIMUM_CORPSES, out int param)
 				&& (!controller.Game.EnableCorpses || CorpseRules.Available(controller) < param))
@@ -249,7 +248,7 @@ namespace SabberStoneCore.Kettle
 				return ((int)PlayReq.REQ_HAND_NOT_FULL, 0);
 			if (card.PlayRequirements.ContainsKey(PlayReq.REQ_WEAPON_EQUIPPED) && controller.Hero.Weapon == null)
 				return ((int)PlayReq.REQ_WEAPON_EQUIPPED, 0);
-			if (card.MustHaveTargetToPlay && !branch.HasAnyValidPlayTargets)
+			if (card.MustHaveTargetToPlay && (branch.Controller == controller ? !branch.HasAnyValidPlayTargets : card.GetValidPlayTargets(controller).Count == 0))
 				return ((int)PlayReq.REQ_TARGET_TO_PLAY, 0);
 			// Never advertise an unplayable branch with PlayError=0; fall back to REQ_LITERALLY_UNPLAYABLE.
 			return ((int)PlayReq.REQ_LITERALLY_UNPLAYABLE, 0);

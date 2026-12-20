@@ -46,6 +46,15 @@ internal static partial class B14H4IdentityProof
         ParkBoard(p);EmptyHand(p);fetid=Add(p,id);Play(g,p,"CORE_RLK_506");
         var enemy=Summon(p.Opponent,"CS2_200");
         PlayEntity(g,p,fetid);PlayerDecisionProof.Answer(g,enemy.Id);Core2026Proof.Check(enemy.Zone==p.Opponent.GraveyardZone,"B form destroys chosen enemy");
+        // Acolyte mark -> Fetid Rune form change -> Acolyte death must still unlock Fetid (no permanent lock).
+        ParkBoard(p);EmptyHand(p);var markedFetid=(Playable)Add(p,id);
+        var acolyte=(Minion)Play(g,p,"END_018");
+        Core2026Proof.Check(markedFetid.Cost==int.MaxValue,"Acolyte marks Fetid Devourer in hand");
+        Play(g,p,"RLK_060");
+        Core2026Proof.Check(markedFetid.Card.Id=="BE_781t8" && markedFetid.Cost==int.MaxValue,"Fetid shifts form while retaining Infinity lock");
+        Kill(g,acolyte);
+        Core2026Proof.Check(markedFetid.Cost==7 && (markedFetid.AppliedEnchantments==null || markedFetid.AppliedEnchantments.All(e=>e.Card.Id!="END_018e")),
+            "Acolyte death unlocks Fetid Devourer even after a Rune form change");
     }
     private static void Pinned_FetidLatestRuneMap(long seed)
     {
