@@ -57,6 +57,7 @@ namespace SabberStoneCore.CardSets.Client
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
             Sets.Wild.WildDemonHunterCards.Apply(register);
+            Sets.Wild.PathOfArthasCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.WildModernIconsCards.Apply(register);
             Sets.Wild.BlackTemple.BlackTempleCards.Apply(register);
