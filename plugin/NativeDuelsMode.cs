@@ -97,6 +97,8 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(AdventureDungeonCrawlPlayMat), "PlayNextBossAnimations", prefix: nameof(SuppressBossIntro));
         TryPatch(harmony, typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased", prefix: nameof(HeroPickerConfirmed));
         TryPatch(harmony, typeof(GameMgr), "FindGameWithHero", prefix: nameof(FindGameWithHero));
+        TryPatch(harmony, typeof(EndGameScreen), "Show", prefix: nameof(EndScreenShowing), postfix: nameof(EndScreenShown));
+        TryPatch(harmony, typeof(GameState), nameof(GameState.HasPetEndgame), prefix: nameof(NoPetEndgame));
         TryPatch(harmony, typeof(EndGameScreen), "ContinueEvents", prefix: nameof(EndScreenContinue));
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
             TryPatch(harmony, typeof(EndGameScreen), handler, prefix: nameof(EndScreenContinue));
@@ -230,6 +232,7 @@ internal static class NativeDuelsMode
                 log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
                     + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
             }
+            LocalLadder.RewardPresentationComplete();
         }
         catch (Exception error)
         {
@@ -594,9 +597,35 @@ internal static class NativeDuelsMode
         }
     }
 
+    private static void EndScreenShowing(EndGameScreen __instance)
+    {
+        if (!OwnsMatch || __instance == null) return;
+        foreach (string ready in new[] { "m_netCacheReady", "m_achievesReady", "m_rewardsLoaded" })
+            AccessTools.Field(typeof(EndGameScreen), ready)?.SetValue(__instance, true);
+        foreach (string none in new[] { "m_shouldShowRankChange", "m_shouldShowRankedCardBackProgress", "m_shouldShowRewardXpGains" })
+            AccessTools.Field(typeof(EndGameScreen), none)?.SetValue(__instance, false);
+    }
+
+    private static void EndScreenShown(EndGameScreen __instance)
+    {
+        if (!OwnsMatch || __instance?.m_hitbox == null) return;
+        string shownFight = activeFightId;
+        __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
+            if (activeFightId == shownFight) EndScreenContinue();
+        });
+    }
+
+    private static bool NoPetEndgame(ref bool __result)
+    {
+        if (!OwnsMatch) return true;
+        __result = false;
+        return false;
+    }
+
     private static bool EndScreenContinue()
     {
         if (!OwnsMatch) return true;
+        LocalLadder.RewardPresentationComplete();
         activeFightId = null;
         activeFightMatch = null;
         fightSettled = false;

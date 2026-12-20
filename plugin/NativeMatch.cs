@@ -1151,6 +1151,9 @@ public sealed class NativeMatch
     {
         if (player?.Hero == null || string.IsNullOrEmpty(powerId)) return;
         if (player.Hero.HeroPower?.Card?.Id == powerId) return;
+        var oldPower = player.Hero.HeroPower;
+        if (oldPower != null)
+            player.SetasideZone.Add(oldPower);
         var card = EngineCards.FromId(powerId);
         var power = (SabberStoneCore.Model.Entities.HeroPower)SabberStoneCore.Model.Entities.Entity.FromCard(player, card);
         power[GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.PLAY;
