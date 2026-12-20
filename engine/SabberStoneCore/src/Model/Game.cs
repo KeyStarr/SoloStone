@@ -809,6 +809,7 @@ namespace SabberStoneCore.Model
         {
             Actions.CorpseRules.ResurrectHeroes(this);
             Actions.BossRules.TryReplaceDeaths(this);
+            if (!Player2.Hero.ToBeDestroyed) CardSets.Client.Adventures.TombsOfTerror.TombsFinale.RescueExplorer(this);
             Actions.BossRules.TagInPartners(this);
             CoopRules.CheckBoss(this);
 			// check dead heroes here again (TODO)
@@ -1155,6 +1156,7 @@ namespace SabberStoneCore.Model
 		public void MainReady()
 		{
 			Facts.TurnStarted();
+            if (PlayLockRules.BlocksTurnActions(CurrentPlayer)) PlayLockRules.PublishHand(CurrentPlayer);
             long extraTurnOperation=TurnQueueRules.ConsumeStarted(this);
             if(extraTurnOperation!=0) Facts.ExtraTurnStarted(extraTurnOperation);
 			if (History)
@@ -1231,6 +1233,7 @@ namespace SabberStoneCore.Model
 			foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
                 if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
 			TriggerManager.OnTurnStartTrigger(CurrentPlayer);
+            CardSets.Client.Adventures.TombsOfTerror.TombsFinale.OfferExplorer(this);
 			ProcessTasks();
 
 			// A start-of-turn effect (e.g. Sphere of Sapience) suspended on a player decision:
