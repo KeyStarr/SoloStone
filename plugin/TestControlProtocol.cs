@@ -1048,8 +1048,9 @@ internal static class UiRules
             // may use words like "buy" or "gift" as game terms, so the popup text is not their context. Like every reviewed semantic id (guide.* is not dialog.*) their GameObject path is not checked either; id, type and label still pass the denylist.
             // The language popup's buttons (language.*) likewise: its fixed text says how to add a language in Battle.net.
             // Help mentions money and payment in its scam warning, and describes the in-game Shop.
+            // Credits mentions contributor ideas like multi-pack buying; id, type and label still pass the denylist.
             bool reviewedDialog = NativeDeckGuideText.IsDialogButtonId(element.Id) || GameLanguage.IsDialogButtonId(element.Id)
-                || NativeHelpText.IsDialogButtonId(element.Id);
+                || NativeHelpText.IsDialogButtonId(element.Id) || NativeCreditsText.IsDialogButtonId(element.Id);
             // A pack actor's printed card text is not a commerce action (e.g. a card with "Gift" in its name).
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)

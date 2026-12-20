@@ -1,6 +1,7 @@
 {
   "collection.core.class-level": "Unlocks at {0} level {1}",
   "collection.core.combined-level": "Unlocks at combined class level {0}",
+  "credits.button": "Credits",
   "difficulty.name.easy": "Easy",
   "difficulty.name.extreme": "Extreme",
   "difficulty.name.hard": "Hard",

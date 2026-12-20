@@ -23,6 +23,7 @@ internal static class LocalUiTextChecks
             "English Help fits the 1280x720 popup budget");
         check(englishHelp.Contains("not affiliated with Blizzard"), "English Help states Blizzard non-affiliation");
         CheckHelpControls(check);
+        CheckCreditsControls(check, english, Read(prefix + "zhCN.json"));
         var files = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
         check(files.Contains(prefix + "zhCN.json"), "Chinese translations are embedded");
         foreach (string file in files)
@@ -129,6 +130,55 @@ internal static class LocalUiTextChecks
         UiRules.Finish(snapshot);
         check(snapshot.Find("help.discord").Denied == "denylist:payment" && snapshot.Find("help.close").Denied == "denylist:checkout",
             "Help buttons still check their label and type");
+    }
+
+    private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)
+    {
+        check(english.GetValueOrDefault("credits.button") == "Credits" && chinese.GetValueOrDefault("credits.button") == "致谢",
+            "Credits button label is localized in enUS and zhCN");
+        string[] expectedRoles = { "STONESMITHS", "LOREKEEPERS", "BUGBANES", "HEARTHKEEPERS", "DREAMWEAVERS" };
+        check(NativeCreditsText.PageCount == expectedRoles.Length, "Credits has five contributor role pages");
+        for (int i = 0; i < NativeCreditsText.PageCount; i++)
+        {
+            string header = NativeCreditsText.PageHeader(i);
+            string body = NativeCreditsText.PageBody(i);
+            string[] lines = body.Split('\n');
+            check(header == expectedRoles[i] + " (" + (i + 1) + "/5)", "Credits header matches role and index: " + header);
+            check(body.Length <= 1100 && lines.Length <= 14 && lines.All(line => line.Length <= 145),
+                "Credits page fits popup budget: " + expectedRoles[i]);
+            check(!body.Contains("<@", StringComparison.Ordinal) && !body.Contains("<i>", StringComparison.Ordinal)
+                && !body.Any(char.IsSurrogate), "Credits page uses safe text without mentions, italics, or surrogate emojis: " + expectedRoles[i]);
+            string id = NativeCreditsText.PopupId(i);
+            check(NativeCreditsText.IsPopupId(id)
+                && NativeCreditsText.DialogButtonId(id, "confirm") == NativeCreditsText.NextId
+                && NativeCreditsText.DialogButtonId(id, "cancel") == NativeCreditsText.CloseId
+                && NativeCreditsText.DialogButtonId(id, "okay") == null,
+                "Credits popup button ids map cleanly: " + id);
+        }
+        check(!NativeCreditsText.IsPopupId(NativeHelpText.PopupId) && NativeCreditsText.DialogButtonId(NativeHelpText.PopupId, "confirm") == null
+            && NativeCreditsText.DialogButtonId(null, "cancel") == null, "non-credits popups keep their own ids");
+        check(NativeCreditsText.IsDialogButtonId("credits.next") && NativeCreditsText.IsDialogButtonId("credits.close")
+            && !NativeCreditsText.IsDialogButtonId("home.credits") && !NativeCreditsText.IsDialogButtonId("credits.close#2"),
+            "only Credits exact dialog button ids receive the context exemption");
+
+        var snapshot = new UiSnapshot();
+        snapshot.Elements.Add(new UiElement { Id = NativeCreditsText.HomeId, Type = "UIBButton", Label = NativeCreditsText.ButtonLabel });
+        for (int i = 0; i < NativeCreditsText.PageCount; i++)
+        {
+            string body = NativeCreditsText.PageBody(i);
+            snapshot.Elements.Add(new UiElement { Id = NativeCreditsText.NextId, Type = "Button", Label = NativeCreditsText.NextLabel, Context = body });
+            snapshot.Elements.Add(new UiElement { Id = NativeCreditsText.CloseId, Type = "Button", Label = NativeCreditsText.CloseLabel, Context = body });
+        }
+        UiRules.Finish(snapshot);
+        check(snapshot.Elements.All(e => e.Denied == null), "TestControl allows Credits HUB and dialog buttons across every page");
+
+        var checkDenied = new UiSnapshot();
+        checkDenied.Elements.Add(new UiElement { Id = NativeCreditsText.NextId, Type = "Button", Label = "Payment", Context = NativeCreditsText.PageBody(0) });
+        checkDenied.Elements.Add(new UiElement { Id = NativeCreditsText.CloseId, Type = "CheckoutButton", Label = NativeCreditsText.CloseLabel, Context = NativeCreditsText.PageBody(0) });
+        UiRules.Finish(checkDenied);
+        check(checkDenied.Find(NativeCreditsText.NextId).Denied == "denylist:payment"
+            && checkDenied.Find(NativeCreditsText.CloseId).Denied == "denylist:checkout",
+            "Credits buttons still check their label and type");
     }
 }
 
