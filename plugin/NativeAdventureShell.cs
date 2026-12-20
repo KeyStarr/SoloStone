@@ -251,8 +251,11 @@ internal static class NativeAdventureShell
             bool isActive = (bool)fieldIsRunActive.GetValue(__instance);
             if (!isActive && !(methodShouldShowRunCompleted != null && (bool)methodShouldShowRunCompleted.Invoke(__instance, null)))
             {
-                object heroData = fieldPlayerHeroData.GetValue(__instance);
-                AccessTools.Method(heroData.GetType(), "UpdateHeroDataFromHeroCardDbId")?.Invoke(heroData, new object[] { heroDbId });
+                // m_playerHeroData is the display's nested public PlayerHeroData; the typed call keeps the member
+                // verifiable in the bindings manifest instead of a name-only run-time lookup.
+                var heroData = fieldPlayerHeroData.GetValue(__instance) as AdventureDungeonCrawlDisplay.PlayerHeroData
+                    ?? throw new InvalidOperationException("Idle tray hero data is missing.");
+                heroData.UpdateHeroDataFromHeroCardDbId(heroDbId);
 
                 int startHealth = def.Rounds[0].PlayerHealth > 0 ? def.Rounds[0].PlayerHealth : def.BaseHealth;
                 fieldHeroHealth?.SetValue(__instance, (long)startHealth);

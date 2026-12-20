@@ -694,7 +694,9 @@ public sealed partial class LocalProfile : IDisposable
     // Every V21 save upgrades with a .v21.bak backup, and the launcher will not roll back to V21 over a V22 save.
     // V23: bonus reward receipts can grant ownership that V22 releases cannot read.
     // V24: V23 replays the full ranked history without season boundaries and rejects a reset ladder.
-    private const int CurrentVersion = 24;
+    // V25: the League Revival Solo Brawl persists TB_LEAGUE_REVIVAL_Elise ownership and favourites, which a V24
+    // build rejects as "Ownership differs from purchase receipts."; every V24 save upgrades with a .v24.bak backup.
+    private const int CurrentVersion = 25;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -885,7 +887,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 

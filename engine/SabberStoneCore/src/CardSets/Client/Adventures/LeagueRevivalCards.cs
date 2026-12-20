@@ -81,8 +81,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             "DAL_615", // Witchy Lackey
         };
 
-        // Private state tag inside CoopRules.IsInternalTag (34710..34719) for Krush's <= 35 Health VO threshold.
+        // Private state tags inside CoopRules.IsInternalTag (34710..34719): Krush's <= 35 Health VO threshold and
+        // Gatling Wand's fired-once escalation VO.
         private const GameTag KrushLowHealthVoSent = (GameTag)34712;
+        private const GameTag GatlingEscalationVoSent = (GameTag)34718;
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
@@ -234,7 +236,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         })
                 };
                 // King Krush, Untamed is a co-op boss (its death wins for the team; either hero dying loses),
-                // but unlike Nefarian it CAN be targeted by spells.
+                // but unlike Nefarian it CAN be targeted by spells. His Taunt and these two triggers are the fight
+                // itself, so he cannot be silenced either (Minion.Silence honors the tag).
+                card.Tags[GameTag.CANT_BE_SILENCED] = 1;
                 CoopRules.MarkBoss(card, blocksTargetedSpells: false);
                 Plain(card);
             });
@@ -251,23 +255,36 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 BossRules.MarkStandingTrigger(card);
                 card.Power = new Power
                 {
-                    Trigger = new Trigger(TriggerType.TURN_START)
-                    {
-                        EitherTurn = true,
-                        Condition = new SelfCondition(p => p.Game.Turn == 1),
-                        SingleTask = new CustomTask((game, controller, source, target, stack) =>
+                    // The wand escalates every one of Reno's turns ("Increases Each Turn!"), not every activation: a
+                    // turn on which the Hero Power was unavailable (e.g. Mindbreaker) still counts.
+                    Trigger = new MultiTrigger(
+                        new Trigger(TriggerType.TURN_START)
                         {
-                            game[GameTag.MISSION_EVENT] = 14;
-                            game[GameTag.MISSION_EVENT] = 40;
-                        })
-                    },
+                            EitherTurn = true,
+                            Condition = new SelfCondition(p => p.Game.Turn == 1),
+                            SingleTask = new CustomTask((game, controller, source, target, stack) =>
+                            {
+                                game[GameTag.MISSION_EVENT] = 14;
+                                game[GameTag.MISSION_EVENT] = 40;
+                            })
+                        },
+                        new Trigger(TriggerType.TURN_START)
+                        {
+                            Condition = new SelfCondition(p => p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) >= 2),
+                            SingleTask = new CustomTask((game, controller, source, target, stack) =>
+                                source[GameTag.TAG_SCRIPT_DATA_NUM_1] = Math.Max(3, source[GameTag.TAG_SCRIPT_DATA_NUM_1]) + 1)
+                        }),
                     PowerTask = new CustomTask((game, controller, source, target, stack) =>
                     {
                         int missiles = Math.Max(3, source[GameTag.TAG_SCRIPT_DATA_NUM_1]);
                         SplitHits.Inline(game, controller, source, missiles,
                             ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1), deathProcessing: false);
-                        source[GameTag.TAG_SCRIPT_DATA_NUM_1] = missiles + 1;
-                        if (missiles == 4) game[GameTag.MISSION_EVENT] = 41;
+                        // The escalation VO fires once, on the first cast of four missiles or more.
+                        if (missiles >= 4 && source[GatlingEscalationVoSent] == 0)
+                        {
+                            source[GatlingEscalationVoSent] = 1;
+                            game[GameTag.MISSION_EVENT] = 41;
+                        }
                     })
                 };
                 Plain(card);

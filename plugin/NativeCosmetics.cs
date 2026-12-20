@@ -50,6 +50,11 @@ internal static partial class NativeUIProbe
             description.SetString(entry.Flavor);
             record.SetVar("DESCRIPTION", description);
             GameDbf.CardHero.AddRecord(record);
+            // Only feed the index directly if AddRecord did not already notify GameDbfIndex's record-added listener.
+            if (GameUtils.GetCardHeroRecordForCardId(dbId) == null)
+                GameDbf.GetIndex().OnCardHeroAdded(record);
+            if (GameUtils.GetCardHeroRecordForCardId(dbId)?.ID != entry.Id)
+                log?.LogWarning("Synthetic hero skin is not reachable by card id: " + entry.CardId);
         }
     }
 
@@ -239,10 +244,14 @@ internal static partial class NativeUIProbe
         return favorites;
     }
 
-    // Public so native checkout and the control command share the same post-commit refresh.
-    public static void RefreshCosmetics()
+    // Public so native checkout and the control command share the same post-commit refresh. notifyPetXp=false publishes
+    // the pet snapshot without the XP event: a caller that settles the end-of-fight pet moment itself (run victory)
+    // must not let a refresh re-queue the XP bar before that moment runs.
+    public static void RefreshCosmetics() => RefreshCosmetics(notifyPetXp: true);
+
+    public static void RefreshCosmetics(bool notifyPetXp)
     {
-        RefreshPets();
+        RefreshPets(notifyPetXp);
         RefreshCoins();
         var manager = CollectionManager.Get() ?? throw new InvalidOperationException("Native collection unavailable during cosmetics refresh");
         var collection = (NetCache.NetCacheCollection)cache[typeof(NetCache.NetCacheCollection)];

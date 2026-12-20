@@ -418,25 +418,25 @@ internal static class SeasonCashInChecks
                 && Read(classicRecrossPath).ClassicLadderState.FloorsRewarded.Count > 0,
                 "a Classic re-cross of every previously rewarded floor reloads cleanly");
 
-        // A pre-season profile must keep a byte-exact rollback copy before the first V24 write.
-        foreach (int previous in new[] { 22, 23 })
+        // A pre-season profile must keep a byte-exact rollback copy before the first V25 write.
+        foreach (int previous in new[] { 22, 23, 24 })
         {
             string legacyPath = Path.Combine(root, $"season-cash-in-v{previous}.xml");
             using (var p = new LocalProfile(legacyPath)) PlayWin(p, 130);
             var legacy = Read(legacyPath);
-            Check(legacy.StandardSeason == 0 && legacy.SeasonCashIns.Count == 0 && LocalProfile.SaveVersion == 24,
+            Check(legacy.StandardSeason == 0 && legacy.SeasonCashIns.Count == 0 && LocalProfile.SaveVersion == 25,
                 "profiles without resets omit season data");
             legacy.Version = previous;
             Write(legacyPath, legacy);
             byte[] original = File.ReadAllBytes(legacyPath);
             using (var p = new LocalProfile(legacyPath))
             {
-                Check(p.LadderSeason() == 1 && p.SeasonCashIns.Count == 0 && Read(legacyPath).Version == 24,
-                    $"V{previous} upgrades to V24 in season 1");
+                Check(p.LadderSeason() == 1 && p.SeasonCashIns.Count == 0 && Read(legacyPath).Version == 25,
+                    $"V{previous} upgrades to V25 in season 1");
                 Check(p.CashInRank().Season == 2, "the upgraded profile cashes in");
             }
             using (var p = new LocalProfile(legacyPath))
-                Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && Read(legacyPath).Version == 24,
+                Check(p.LadderSeason() == 2 && p.LastSeasonCashIn().Season == 2 && Read(legacyPath).Version == 25,
                     "the reset persists across reload");
             Check(File.ReadAllBytes(legacyPath + $".v{previous}.bak").SequenceEqual(original),
                 $"the original V{previous} bytes survive migration, cash-in and reload");
@@ -557,7 +557,7 @@ internal static class SeasonCashInChecks
         }
 
         Console.WriteLine("PASS season cash-in: chest cards and packs, lifetime protection, season backs, atomic resets, refusals, per-format isolation, old saves,"
-            + " placement cash-in, Classic/Wild re-cross, V22/V23 to V24, Backup(\"season\"), tamper rejection, commit-fault rollback");
+            + " placement cash-in, Classic/Wild re-cross, V22/V23/V24 to V25, Backup(\"season\"), tamper rejection, commit-fault rollback");
     }
 
     // The relabel path keeps the replay honest: the matches were played and settled by the real ledger, only the mode

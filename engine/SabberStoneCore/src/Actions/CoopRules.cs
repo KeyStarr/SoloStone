@@ -48,6 +48,14 @@ namespace SabberStoneCore.Actions
         internal static bool IsTrackedBoss(Game game, IEntity entity) =>
             IsCoop(game) && entity != null && game[BossEntity] == entity.Id;
 
+        // The tracked boss stays on the board: the team wins only by his death, so an effect that would take him to
+        // another zone without killing him (a shuffle into a deck, set aside, an exile, a copy of him leaving the board)
+        // or swap his card for another (a transform) skips him. Every such helper asks here; a bounce to hand asks
+        // IsTrackedBoss (Generic.ReturnToHandBlock). Ordinary minions are moved as usual, and damage and destroy effects
+        // are untouched.
+        internal static bool LockedOnBoard(Game game, IEntity entity) =>
+            IsTrackedBoss(game, entity) && entity.Zone?.Type == Zone.PLAY;
+
         // A full board is cleared before a boss crosses. Deathrattles may refill all but the boss's slot.
         internal static void ResolveBoardClear(Game game, Controller destination)
         {

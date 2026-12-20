@@ -731,7 +731,9 @@ internal static class NativeRunModes
         if (run != null && run.Status != RunStatus.Active && run.BossesDefeated > 0) NativeCrafting.RefreshProfileDust(profile);
         if (run != null && run.Status == RunStatus.Won && CollectionManager.Get() != null)
         {
-            try { NativeUIProbe.RefreshCosmetics(); }
+            // Hero-skin ownership (e.g. the run's Elise) refreshes at once; the pet XP event waits for the
+            // end-of-fight pet moment (NativePetMoment.PresentRunFight on Continue), so the refresh stays silent.
+            try { NativeUIProbe.RefreshCosmetics(notifyPetXp: false); }
             catch (Exception error) { log?.LogWarning("RUNMODE cosmetics refresh: " + error.Message); }
         }
         Trace("fight " + fightId + " " + result + " -> run " + run.Status + " round=" + run.Round + " next=" + (run.NextBoss ?? "-")
