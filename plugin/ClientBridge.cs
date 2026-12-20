@@ -1526,9 +1526,13 @@ internal static partial class ClientBridge
         match?.StopNpc();
         match?.CancelHandover();
         // The client disconnects as it opens the result screen. Keep its owner until Continue or scene exit.
-        if (__0 != Network.DisconnectReason.EndGameScreen && (requested || npcGameplaySeen
-            || SceneMgr.IsInitialized() && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY))
-            gameplayDisconnected = true;
+        if (__0 != Network.DisconnectReason.EndGameScreen)
+        {
+            if (requested || npcGameplaySeen
+                || SceneMgr.IsInitialized() && SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY)
+                gameplayDisconnected = true;
+            LeaveHotSeat(match);
+        }
         log.LogWarning("LOCAL_DISCONNECT " + __0);
         return false;
     }

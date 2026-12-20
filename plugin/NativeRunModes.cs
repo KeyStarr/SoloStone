@@ -938,7 +938,7 @@ internal static class NativeRunModes
             if (!seen.Add(id)) throw new InvalidOperationException("Cycle in starter deck.");
             var row = GameDbf.DeckCard.GetRecord(id)
                 ?? throw new InvalidOperationException("Missing starter deck card " + id);
-            ids.Add(row.CardRecord.NoteMiniGuid);
+            ids.Add(SabberStoneCore.Model.Cards.FromAssetId(row.CardId)?.Id ?? row.CardRecord.NoteMiniGuid);
             id = row.NextCard;
         }
         cards = ids;

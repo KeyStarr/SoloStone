@@ -14,12 +14,34 @@ internal static partial class ClientLinkTests
         public void StopNpc() => Stops++;
         public void CancelHandover() => Cancellations++;
     }
-    private static class NativeCoopMode { public static void Leave(NativeMatch active) => active.CancelHandover(); }
+    private static class NativeCoopMode
+    {
+        public static bool OwnsMatch(NativeMatch active) => active?.HotSeat == true;
+        public static void Leave(NativeMatch active) => active.CancelHandover();
+    }
+    private static class LocalLadder { public static void RewardPresentationComplete() { } }
+    private sealed class SceneMgr
+    {
+        public enum Mode { HUB, GAMEPLAY }
+        public static bool IsInitialized() => false;
+        public static SceneMgr Get() => null;
+        public Mode GetMode() => Mode.HUB;
+    }
     private static class NativeWeaponDurabilityGate { public static int Resets; public static void ResetMatch() => Resets++; }
     internal static NativeMatch match;
-    private static bool requested;
+    private static bool requested, npcGameplaySeen, gameplayDisconnected;
     private static string matchId;
     private static Action StartMatch, Option, Choices, Concede;
+    private static void ReleaseMatch(NativeMatch active)
+    {
+        if (active == null || !ReferenceEquals(match, active)) return;
+        active.StopNpc();
+        match = null;
+        matchId = null;
+        staged = requested = localConnected = false;
+        npcGameplaySeen = gameplayDisconnected = false;
+        StartMatch = Option = Choices = Concede = null;
+    }
     internal sealed class Log { public readonly List<string> Warnings = new(); public void LogWarning(string line) { Warnings.Add(line); } }
     internal static readonly Log log = new();
 
