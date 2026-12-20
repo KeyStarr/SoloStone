@@ -583,6 +583,10 @@ public sealed class LocalRunRecord
     public List<string> BossesFought = new List<string>();
     public List<string> Defeated = new List<string>();
     public int BossesDefeated;
+    public int Losses;
+    public bool ShouldSerializeLosses() => Losses > 0;
+    public string HeroPower;
+    public string SignatureTreasure;
     public string NextBoss;
     public string LostTo;
     public List<string> PendingRewards = new List<string>();
@@ -2674,12 +2678,17 @@ public sealed partial class LocalProfile : IDisposable
                 slot.Definition + " won chapter missing from cleared chapters");
             Require(run.DefinitionVersion > 0 && ValidName(run.Class, 32) && ValidName(run.Hero, 64) && RunStatuses.Contains(run.Status)
                 && run.Step >= 0 && run.BossesDefeated >= 0, slot.Definition + " run header");
-            Require(Ids(run.Deck, false) && Ids(run.Passives) && Ids(run.BossesFought) && Ids(run.Defeated) && run.Defeated.Count == run.BossesDefeated
+            Require(Ids(run.Deck, false) && Ids(run.Passives) && Ids(run.BossesFought) && Ids(run.Defeated)
+                && (run.Defeated.Count == run.BossesDefeated || run.HeroPower != null)
+                && run.Losses >= 0
+                && (run.HeroPower == null || ValidName(run.HeroPower, 64))
+                && (run.SignatureTreasure == null || ValidName(run.SignatureTreasure, 64))
                 && (run.ChosenBuckets == null || (run.ChosenBuckets.All(id => ValidName(id, 64))
                     && run.ChosenBuckets.Distinct(StringComparer.Ordinal).Count() == run.ChosenBuckets.Length))
                 && run.PendingRewards != null
                 && run.PendingRewards.All(kind => ValidName(kind, 32)), slot.Definition + " run lists");
-            Require((run.Status == "Active") == (run.NextBoss != null || run.Offer != null) && (run.NextBoss == null || ValidName(run.NextBoss, 64))
+            Require((run.HeroPower != null || (run.Status == "Active") == (run.NextBoss != null || run.Offer != null))
+                && (run.NextBoss == null || ValidName(run.NextBoss, 64))
                 && (run.LostTo == null || ValidName(run.LostTo, 64)), slot.Definition + " run progress");
             Require(run.Offer == null || (ValidName(run.Offer.Kind, 32) && run.Offer.Options != null && run.Offer.Options.Count > 0
                 && run.Offer.Options.All(o => o != null && Ids(o.Cards, false) && (o.Title == null || ValidName(o.Title, 64))
@@ -3233,7 +3242,8 @@ public sealed partial class LocalProfile : IDisposable
         DefinitionVersion = run.DefinitionVersion, ChapterId = run.ChapterId, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
         Deck = run.Deck?.ToList(), Passives = run.Passives?.ToList(), BossesFought = run.BossesFought?.ToList(), Defeated = run.Defeated?.ToList(),
         ChosenBuckets = run.ChosenBuckets?.ToArray(),
-        BossesDefeated = run.BossesDefeated, NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),
+        BossesDefeated = run.BossesDefeated, Losses = run.Losses, HeroPower = run.HeroPower, SignatureTreasure = run.SignatureTreasure,
+        NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),
         Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind,
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },

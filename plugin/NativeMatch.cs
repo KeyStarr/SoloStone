@@ -1065,6 +1065,9 @@ public sealed class NativeMatch
         }
         var config = Configure(activeEncounter);
         Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
+#if ENGINE_SOURCE
+        ApplyEncounterHeroPowers(Game, activeEncounter);
+#endif
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
@@ -1135,6 +1138,26 @@ public sealed class NativeMatch
 
     private static bool AllPremium(Controller owner, Dictionary<int, int> premiums) => owner.DeckZone.Count > 0
         && owner.DeckZone.All(card => premiums.TryGetValue(card.Id, out int premium) && premium > 0);
+
+#if ENGINE_SOURCE
+    private static void ApplyEncounterHeroPowers(EngineGame game, EncounterSpec encounter)
+    {
+        if (game == null || encounter == null) return;
+        ApplySeatHeroPower(game.Player1, encounter.PlayerHeroPower);
+        ApplySeatHeroPower(game.Player2, encounter.NpcHeroPower);
+    }
+
+    private static void ApplySeatHeroPower(SabberStoneCore.Model.Entities.Controller player, string powerId)
+    {
+        if (player?.Hero == null || string.IsNullOrEmpty(powerId)) return;
+        if (player.Hero.HeroPower?.Card?.Id == powerId) return;
+        var card = EngineCards.FromId(powerId);
+        var power = (SabberStoneCore.Model.Entities.HeroPower)SabberStoneCore.Model.Entities.Entity.FromCard(player, card);
+        power[GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.PLAY;
+        player.Hero.HeroPower = power;
+        SabberStoneCore.Actions.BasicHeroPowerRules.EnrollPowerAuras(player, power);
+    }
+#endif
 
     private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums, out (int EntityId, string CardId) startingPower)
     {

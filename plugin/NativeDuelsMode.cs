@@ -1,0 +1,559 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BepInEx.Logging;
+using HarmonyLib;
+using SabberStoneCore.Enums;
+using EngineCard = SabberStoneCore.Model.Card;
+using EngineCards = SabberStoneCore.Model.Cards;
+
+// Offline Wizard Duels (Season 0) wired into SoloStone's native Modes menu ("PVPDR"), the client's own Adventure 642
+// Dungeon Crawl screens (Guest Hero Picker, Hero Power / Signature Treasure loadouts, loot buckets, treasures, run mat),
+// native CollectionManager PVPDR deckbuilder (NativeDuelsDeck), and local virtual-opponent matches (DuelsMatchmaker ->
+// ClientBridge -> NativeMatch).
+internal static class NativeDuelsMode
+{
+    internal const string DefinitionResource = "SoloStone.Duels.duels-s0-v1.json";
+    internal const string OpponentsResource = "SoloStone.Duels.duels-s0-opponents-v1.json";
+
+    private static ManualLogSource log;
+    private static RunDefinition definition;
+    private static DuelsOpponentCatalog opponentCatalog;
+    private static RunEngine engine;
+    private static DuelsMatchmaker matchmaker;
+    private static bool loaded;
+
+    // In-progress new-run loadout draft before the 15-card starting deck is confirmed.
+    private static string draftClass;
+    private static string draftHero;
+    private static string draftHeroPower;
+    private static string draftSignature;
+
+    // Active Duels fight staged into ClientBridge / NativeMatch.
+    private static string activeFightId;
+    private static NativeMatch activeFightMatch;
+    private static bool fightSettled;
+    private static string failedFightId;
+
+    internal static bool Enabled
+    {
+        get
+        {
+#if !ENGINE_SOURCE
+            return false;
+#else
+            EnsureLoaded();
+            return definition != null && engine != null && matchmaker != null;
+#endif
+        }
+    }
+
+    internal static bool OwnsMatch => activeFightId != null;
+
+    internal static bool IsDuelsAdventureActive
+    {
+        get
+        {
+            if (!Enabled || AdventureConfig.Get() == null) return false;
+            return (int)AdventureConfig.Get().GetSelectedAdventure() == definition.Client.Adventure;
+        }
+    }
+
+    internal static void Install(Harmony harmony, ManualLogSource logger)
+    {
+        log = logger;
+        NativeDuelsDeck.Install(harmony, logger);
+
+        NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
+            () => "Duels",
+            () => "Build a 15-card deck, pick a Hero Power and Signature Treasure, and battle to 12 wins.",
+            () => Enabled, Open));
+
+        TryPatch(harmony, typeof(AdventureConfig), "ShouldDisplayAdventure", prefix: nameof(ShouldDisplayAdventure));
+        TryPatch(harmony, typeof(AdventureConfig), "CanPlayMode", prefix: nameof(CanPlayMode));
+        TryPatch(harmony, typeof(AdventureConfig), "RemoveSubSceneIfOnTopOfStack", prefix: nameof(SafeRemoveSubScene));
+        TryPatch(harmony, typeof(AdventureProgressMgr), "OwnsWing", prefix: nameof(OwnsWing));
+        TryPatch(harmony, typeof(AdventureProgressMgr), "IsWingEventActive", prefix: nameof(WingEventActive));
+        TryPatch(harmony, typeof(AdventureProgressMgr), "CanPlayScenario", prefix: nameof(CanPlayScenario));
+        TryPatch(harmony, typeof(GuestHeroPickerTrayDisplay), "GetSortedAdventureGuestHeroes", postfix: nameof(FilterGuestHeroes));
+        TryPatch(harmony, typeof(AdventureUtils), "SelectableHeroPowersAndDecksExistForAdventure", postfix: nameof(HeroPowersExist));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnHeroPowerOptionSelected", prefix: nameof(HeroPowerSelected));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnTreasureSatchelOptionSelected", prefix: nameof(SignatureSelected));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "GoToNextLoadoutState", prefix: nameof(GoToNextLoadout));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnBackButtonPress", prefix: nameof(DisplayBack));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnNavigateBack", prefix: nameof(NavigateBack));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnRetirePopupResponse", prefix: nameof(RetireAnswered));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlPlayMat), "PlayNextBossAnimations", prefix: nameof(SuppressBossIntro));
+        TryPatch(harmony, typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased", prefix: nameof(HeroPickerConfirmed));
+        TryPatch(harmony, typeof(GameMgr), "FindGameWithHero", prefix: nameof(FindGameWithHero));
+        TryPatch(harmony, typeof(EndGameScreen), "ContinueEvents", prefix: nameof(EndScreenContinue));
+        foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
+            TryPatch(harmony, typeof(EndGameScreen), handler, prefix: nameof(EndScreenContinue));
+    }
+
+    internal static void Open()
+    {
+        if (!Enabled) return;
+        FlushFailedStart();
+        AdventureConfig config = AdventureConfig.Get();
+        if (config == null) return;
+        config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
+        log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode);
+        NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
+    }
+
+    internal static void Update()
+    {
+        NativeDuelsDeck.Update();
+    }
+
+    internal static bool OwnsKey(GameSaveKeyId key)
+    {
+        if (!Enabled) return false;
+        int id = (int)key;
+        return id == definition.Client.ServerKey || id == definition.Client.ClientKey;
+    }
+
+    internal static void Serve(GameSaveKeyId key, Action<PegasusShared.GameSaveDataUpdate> apply)
+    {
+        if (!OwnsKey(key)) return;
+        LocalProfile profile = LocalLadder.Profile;
+        if (profile == null) return;
+
+        IEnumerable<KeyValuePair<int, long[]>> values;
+        if ((int)key == definition.Client.ServerKey)
+        {
+            RunState run = profile.RunOf(definition);
+            int health = run == null ? definition.BaseHealth : engine.FightStartHealth(run);
+            var wins = profile.RunWins(definition).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
+            values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, HeroHealth);
+            log?.LogInfo("DUELS serve key=" + key + " run=" + (run == null ? "none" : run.Status + " " + run.BossesDefeated + "-" + run.Losses
+                + " offer=" + (run.Offer?.Kind.ToString() ?? "-")));
+        }
+        else
+        {
+            values = profile.RunClientFlags(definition).Select(f => new KeyValuePair<int, long[]>(f.Subkey, f.Values.ToArray()));
+        }
+
+        apply(new PegasusShared.GameSaveDataUpdate { Tuple = new List<PegasusShared.GameSaveKey> { new PegasusShared.GameSaveKey { Id = (long)key } } });
+        foreach (var value in values)
+            apply(new PegasusShared.GameSaveDataUpdate {
+                Tuple = new List<PegasusShared.GameSaveKey> { new PegasusShared.GameSaveKey { Id = (long)key }, new PegasusShared.GameSaveKey { Id = value.Key } },
+                Value = new PegasusShared.GameSaveDataValue { IntValue = value.Value.ToList() },
+            });
+    }
+
+    internal static bool TryWrite(GameSaveDataManager.SubkeySaveRequest request)
+    {
+        if (!OwnsKey(request.Key)) return false;
+        LocalProfile profile = LocalLadder.Profile;
+        if (profile == null) return false;
+        try
+        {
+            long[] values = request.Long_Values ?? new long[0];
+            if ((int)request.Key == definition.Client.ClientKey)
+            {
+                profile.SetRunClientFlag(definition, (int)request.Subkey, values);
+                return true;
+            }
+            FlushFailedStart();
+            RunWrite write = RunSaveData.Interpret((int)request.Subkey, values);
+            RunState run = profile.RunOf(definition);
+            switch (write.Kind)
+            {
+                case RunWriteKind.ChooseLoot:
+                case RunWriteKind.ChooseTreasure:
+                    bool loot = write.Kind == RunWriteKind.ChooseLoot;
+                    if (run?.Offer != null && (run.Offer.Kind == RunRewardKind.Loot) == loot && write.Index >= 0 && write.Index < run.Offer.Options.Count)
+                        profile.ChooseRunReward(engine, write.Index);
+                    break;
+                case RunWriteKind.RunEndSeen:
+                    if (run != null && run.Status != RunStatus.Active && !run.RunEndSeen)
+                        profile.MarkRunEndSeen(engine);
+                    break;
+                case RunWriteKind.Retire:
+                    if (run != null && run.Status == RunStatus.Active)
+                        profile.RetireRun(engine);
+                    break;
+            }
+            return true;
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS write failed: " + error.Message);
+            return false;
+        }
+    }
+
+    internal static void Observe(NativeMatch match)
+    {
+        if (activeFightId == null || fightSettled || match == null || !ReferenceEquals(match, activeFightMatch)) return;
+        if (match.Game?.State != State.COMPLETE) return;
+        fightSettled = true;
+        try
+        {
+            var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
+            RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won
+                : outcome.Result == "Lost" ? RunFightResult.Lost
+                : RunFightResult.Tied;
+            LocalProfile profile = LocalLadder.Profile;
+            if (profile != null)
+            {
+                RunState updated = profile.ResolveRunFight(engine, activeFightId, result, out _,
+                    conceded: match.HumanConceded);
+                log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
+                    + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS settle failed: " + error);
+        }
+    }
+
+    internal static bool FlushFailedStart()
+    {
+        if (failedFightId == null) return true;
+        LocalProfile profile = LocalLadder.Profile;
+        if (profile == null) return false;
+        try
+        {
+            profile.CancelRunFight(definition, failedFightId);
+            failedFightId = null;
+            return true;
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS failed start flush deferred: " + error.Message);
+            return false;
+        }
+    }
+
+    // Starts a Duels run programmatically (used by NativeDuelsDeck confirmation and test-control helpers).
+    internal static RunState StartRunWithDeck(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> deck, long? seed = null)
+    {
+        EnsureLoaded();
+        LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
+        long runSeed = seed ?? (DateTime.UtcNow.Ticks ^ Environment.TickCount);
+        RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf);
+        log?.LogInfo("DUELS run started class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
+        return state;
+    }
+
+    internal static void StartNextFight()
+    {
+        EnsureLoaded();
+        LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
+        if (OwnsMatch) throw new InvalidOperationException("A Duels fight is already staged.");
+        if (!FlushFailedStart()) throw new InvalidOperationException("The last Duels fight is still marked on the save.");
+
+        LocalDuelsFight fight = profile.BeginDuelsFight(engine, matchmaker);
+        try
+        {
+            log?.LogInfo("DUELS fight " + fight.Id + " opp=" + fight.Opponent.Name + " (" + fight.Opponent.Class + " "
+                + fight.Opponent.Wins + "-" + fight.Opponent.Losses + ") hp=" + fight.Spec.PlayerStartingHealth + "/" + fight.Spec.NpcStartingHealth
+                + " deck=" + fight.Spec.PlayerDeck.Count + "/" + fight.Spec.NpcDeck.Count);
+            NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, Environment.TickCount & 0x7fffffff);
+            DebugScenario scenario = null;
+#if !SOLOSTONE_RELEASE
+            scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
+#endif
+            activeFightId = fight.Id;
+            activeFightMatch = prepared;
+            fightSettled = false;
+            ClientBridge.StartRunMatch(prepared, "duels:" + fight.Id, scenario);
+        }
+        catch
+        {
+            failedFightId = fight.Id;
+            activeFightId = null;
+            activeFightMatch = null;
+            fightSettled = false;
+            FlushFailedStart();
+            throw;
+        }
+    }
+
+    internal static Dictionary<string, object> TestView()
+    {
+        var view = new Dictionary<string, object>();
+        view["enabled"] = Enabled;
+        if (!Enabled) return view;
+        LocalProfile profile = LocalLadder.Profile;
+        RunState run = profile?.RunOf(definition);
+        view["active"] = run != null && run.Status == RunStatus.Active;
+        view["ownsMatch"] = OwnsMatch;
+        view["deckStep"] = NativeDuelsDeck.StepActive;
+        if (run != null)
+        {
+            view["status"] = run.Status.ToString();
+            view["class"] = run.Class;
+            view["hero"] = run.Hero;
+            view["heroPower"] = run.HeroPower;
+            view["signatureTreasure"] = run.SignatureTreasure;
+            view["wins"] = run.BossesDefeated;
+            view["losses"] = run.Losses;
+            view["health"] = engine.FightStartHealth(run);
+            view["deckCount"] = run.Deck.Count;
+            view["passives"] = run.Passives.ToList();
+            view["offer"] = run.Offer?.Kind.ToString();
+        }
+        return view;
+    }
+
+    // ---- Harmony patches --------------------------------------------------------------------------------------------
+
+    private static bool ShouldDisplayAdventure(AdventureDbId adventureId, ref bool __result)
+    {
+        if (!Enabled || (int)adventureId != definition.Client.Adventure) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool CanPlayMode(AdventureDbId adventureId, AdventureModeDbId modeId, ref bool __result)
+    {
+        if (!Enabled || (int)adventureId != definition.Client.Adventure) return true;
+        __result = (int)modeId == definition.Client.Mode;
+        return false;
+    }
+
+    private static bool OwnsWing(int wing, ref bool __result)
+    {
+        if (!Enabled || !definition.Client.AllWings().Contains(wing)) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool WingEventActive(int wing, ref bool __result)
+    {
+        if (!Enabled || !definition.Client.AllWings().Contains(wing)) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool CanPlayScenario(int scenario, ref bool __result)
+    {
+        if (!Enabled || scenario != definition.Client.Scenario) return true;
+        __result = true;
+        return false;
+    }
+
+    private static void HeroPowersExist(AdventureDbId adventureId, ref bool __result)
+    {
+        if (Enabled && (int)adventureId == definition.Client.Adventure) __result = true;
+    }
+
+    private static void FilterGuestHeroes(ref List<AdventureGuestHeroesDbfRecord> __result)
+    {
+        if (!IsDuelsAdventureActive || __result == null) return;
+        var allowed = new HashSet<int>(definition.Classes.Where(c => c.Hero != null).Select(c => Dbf(c.Hero)));
+        __result = __result.Where(row => row != null && allowed.Contains(row.GuestHeroId)).ToList();
+    }
+
+    private static bool HeroPickerConfirmed(AbsDeckPickerTrayDisplay __instance)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        var guestPicker = __instance as GuestHeroPickerTrayDisplay;
+        if (guestPicker == null) return true;
+        var selected = Traverse.Create(guestPicker).Field("m_selectedHeroButton").GetValue() as HeroPickerButton;
+        string heroId = selected == null ? null
+            : Traverse.Create(selected).Field("m_fullDef").Property("EntityDef").Method("GetCardId").GetValue<string>();
+        if (string.IsNullOrEmpty(heroId)) return true;
+        RunClassStart cls = definition.Classes.FirstOrDefault(c => c.Hero == heroId);
+        if (cls == null) return true;
+        draftClass = cls.Class;
+        draftHero = cls.Hero;
+        draftHeroPower = cls.HeroPowers.FirstOrDefault();
+        draftSignature = cls.SignatureTreasures.FirstOrDefault();
+        log?.LogInfo("DUELS hero picked class=" + draftClass + " hero=" + draftHero);
+        return true;
+    }
+
+    private static bool HeroPowerSelected(long optionID)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        string cardId = CardIdFromDbf((int)optionID);
+        if (!string.IsNullOrEmpty(cardId))
+        {
+            draftHeroPower = cardId;
+            log?.LogInfo("DUELS hero power picked " + draftHeroPower);
+        }
+        return true;
+    }
+
+    private static bool SignatureSelected(long optionID)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        string cardId = CardIdFromDbf((int)optionID);
+        if (!string.IsNullOrEmpty(cardId))
+        {
+            draftSignature = cardId;
+            log?.LogInfo("DUELS signature treasure picked " + draftSignature);
+        }
+        return true;
+    }
+
+    private static bool GoToNextLoadout(AdventureDungeonCrawlDisplay __instance)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        RunState activeRun = LocalLadder.Profile?.RunOf(definition);
+        if (activeRun != null && activeRun.Status == RunStatus.Active) return true;
+        if (string.IsNullOrEmpty(draftClass) || string.IsNullOrEmpty(draftHeroPower) || string.IsNullOrEmpty(draftSignature))
+            return true;
+
+        var legalSets = new HashSet<int>(definition.LegalSets);
+        CardClass heroClass = (CardClass)Enum.Parse(typeof(CardClass), draftClass);
+        var legalCards = EngineCards.All
+            .Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                && (c.Class == heroClass || c.Class == CardClass.NEUTRAL)
+                && legalSets.Contains((int)c.Set)
+                && !definition.Denylist.Contains(c.Id))
+            .Select(c => c.Id)
+            .ToList();
+
+        NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards,
+            cards => {
+                StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards);
+                Open();
+            },
+            () => Open());
+        return false;
+    }
+
+    private static bool SuppressBossIntro() => !IsDuelsAdventureActive;
+
+    private static bool SafeRemoveSubScene(AdventureConfig __instance)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        var stack = Traverse.Create(__instance).Field("m_SubSceneBackStack").GetValue() as Stack<Assets.AdventureData.Adventuresubscene>;
+        return stack != null && stack.Count > 0;
+    }
+
+    private static bool RetireAnswered(bool retire)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        if (retire)
+        {
+            LocalProfile profile = LocalLadder.Profile;
+            RunState run = profile?.RunOf(definition);
+            if (run != null && run.Status == RunStatus.Active)
+            {
+                profile.RetireRun(engine);
+                log?.LogInfo("DUELS run retired");
+            }
+            NativeModesMenu.Open();
+        }
+        return false;
+    }
+
+    private static bool DisplayBack()
+    {
+        if (!IsDuelsAdventureActive) return true;
+        NativeModesMenu.Open();
+        return false;
+    }
+
+    private static bool NavigateBack(ref bool __result)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        NativeModesMenu.Open();
+        __result = true;
+        return false;
+    }
+
+    private static bool FindGameWithHero(int missionId)
+    {
+        if (!Enabled || (missionId != definition.Client.Scenario && !IsDuelsAdventureActive)) return true;
+        try
+        {
+            StartNextFight();
+            return false;
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS match start failed: " + error);
+            return false;
+        }
+    }
+
+    private static bool EndScreenContinue()
+    {
+        if (!OwnsMatch) return true;
+        activeFightId = null;
+        activeFightMatch = null;
+        fightSettled = false;
+        Open();
+        return false;
+    }
+
+    // ---- Helpers ----------------------------------------------------------------------------------------------------
+
+    private static void EnsureLoaded()
+    {
+        if (loaded) return;
+        loaded = true;
+#if ENGINE_SOURCE
+        try
+        {
+            NpcWorldJson.Parser = EmbeddedJson.Parse;
+            string defJson = ReadEmbedded(DefinitionResource);
+            string oppJson = ReadEmbedded(OpponentsResource);
+            if (defJson == null || oppJson == null) return;
+            definition = RunDefinition.Parse(defJson);
+            opponentCatalog = DuelsOpponentCatalog.Parse(oppJson);
+            RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, RunClassCards.ClassCards);
+            engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg));
+            matchmaker = new DuelsMatchmaker(engine, opponentCatalog, CardSetOf);
+            log?.LogInfo("DUELS loaded: " + definition.Id + " ready=" + admission.IsReady
+                + " archetypes=" + matchmaker.AdmittedArchetypes.Count);
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS init failed: " + error);
+            definition = null;
+            engine = null;
+            matchmaker = null;
+        }
+#endif
+    }
+
+    private static string ReadEmbedded(string resourceName)
+    {
+        using (Stream stream = typeof(NativeDuelsMode).Assembly.GetManifestResourceStream(resourceName))
+        {
+            if (stream == null) return null;
+            using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
+        }
+    }
+
+    private static EngineCard FindCard(string id)
+    {
+        try { return EngineCards.FromId(id); }
+        catch (KeyNotFoundException) { return null; }
+    }
+
+    private static bool Playable(string id) { EngineCard c = FindCard(id); return c != null && c.Implemented; }
+    private static bool Labelled(string id) => FindCard(id) != null;
+    private static int Dbf(string id) => EngineCards.FromId(id).AssetId;
+    private static int ClassId(string cls) => (int)Enum.Parse(typeof(CardClass), cls);
+    private static int HeroHealth(string id) => EngineCards.FromId(id)[GameTag.HEALTH];
+    private static int CardSetOf(string id) => (int)EngineCards.FromId(id).Set;
+    private static string CardIdFromDbf(int dbfId) => EngineCards.FromAssetId(dbfId)?.Id;
+
+    private static void TryPatch(Harmony harmony, System.Type type, string method, string prefix = null, string postfix = null)
+    {
+        try
+        {
+            var target = AccessTools.Method(type, method);
+            if (target == null) { log?.LogWarning("DUELS: missing " + type.Name + "." + method); return; }
+            harmony.Patch(target,
+                prefix: prefix == null ? null : new HarmonyMethod(typeof(NativeDuelsMode), prefix),
+                postfix: postfix == null ? null : new HarmonyMethod(typeof(NativeDuelsMode), postfix));
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS: patch " + type.Name + "." + method + " skipped: " + error.Message);
+        }
+    }
+}

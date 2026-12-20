@@ -262,6 +262,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
         NativeRunModes.Install(harmony, log);
+        NativeDuelsMode.Install(harmony, log);
         NativeCoopMode.Install(harmony, log);
         Hook(harmony, typeof(CollectionManager), "SendCreateDeck", nameof(CreateLocalDraft));
         InitializeCosmeticTrayBinding(harmony);
@@ -434,6 +435,7 @@ internal static partial class NativeUIProbe
             RoutePendingRewardHome();
             RouteFinishedMatchToPicker();
             NativeRunModes.Update();
+            NativeDuelsMode.Update();
             BindPicker();
             NativeRematchUI.Update(pickerTray);
             NativeDeckPickerGuide.Update(pickerTray);
@@ -2278,10 +2280,11 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(k => NativeUIProjection.AllowedPreference(k.ToString()) || NativeRunModes.OwnsKey(k)
-            || NativeRunModes.IgnoresKey(k));
+            || NativeDuelsMode.OwnsKey(k) || NativeRunModes.IgnoresKey(k));
         if (valid) foreach (var key in __0)
         {
             if (NativeRunModes.OwnsKey(key)) NativeRunModes.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
+            else if (NativeDuelsMode.OwnsKey(key)) NativeDuelsMode.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
             else if (!NativeRunModes.IgnoresKey(key)) EnsurePreference(key);
         }
         else Fail(new InvalidOperationException("Unknown preference request: " + string.Join(",", __0 ?? new List<GameSaveKeyId>())));
@@ -2291,7 +2294,8 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(r => r != null
-            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values) || NativeRunModes.OwnsKey(r.Key)));
+            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values)
+                || NativeRunModes.OwnsKey(r.Key) || NativeDuelsMode.OwnsKey(r.Key)));
         try
         {
             // A batch that writes a paused run mode's key is refused whole before any of it is written or served, and answered
@@ -2310,6 +2314,13 @@ internal static partial class NativeUIProbe
                     if (!NativeRunModes.TryWrite(request)) { valid = false; continue; }
                     SaveLocal(request);
                     NativeRunModes.Serve(request.Key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
+                    continue;
+                }
+                if (NativeDuelsMode.OwnsKey(request.Key))
+                {
+                    if (!NativeDuelsMode.TryWrite(request)) { valid = false; continue; }
+                    SaveLocal(request);
+                    NativeDuelsMode.Serve(request.Key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
                     continue;
                 }
                 EnsurePreference(request.Key);
