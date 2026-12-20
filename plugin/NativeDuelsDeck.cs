@@ -45,9 +45,14 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(CollectionDeckTray), "DoneButtonPress", prefix: nameof(DonePressed));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelper", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelpButtonIfNeeded", prefix: nameof(NoDeckHelper));
+        TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
+        TryPatch(harmony, typeof(DeckOptionsMenu), "ShowConvertButton", prefix: nameof(HideConvertButton), args: Type.EmptyTypes);
         TryPatch(harmony, typeof(CollectionDeck), "GetTotalInvalidCardCount", postfix: nameof(IgnoreSignatureInvalid));
         TryPatch(harmony, typeof(CollectionDeck), "AddCard", prefix: nameof(EnforceSingleton),
             args: new[] { typeof(string), typeof(TAG_PREMIUM), typeof(int), typeof(bool), typeof(EntityDef), typeof(DeckRule.RuleType[]) });
+        PatchAllOverloads(harmony, typeof(CollectionDeck), "RemoveCard", nameof(ProtectSignatureDeckRemove));
+        PatchAllOverloads(harmony, typeof(CollectionDeckTray), "RemoveCard", nameof(ProtectSignatureTrayRemove));
+        PatchAllOverloads(harmony, typeof(CollectionInputMgr), "GrabCard", nameof(ProtectSignatureGrab));
 
         foreach (string method in new[] { "GetDeckSize", "GetMinimumAllowedDeckSize", "GetDeckSizeWhileEditing" })
             TryPatch(harmony, typeof(DeckRuleset), method, postfix: nameof(DuelsDeckSize));
@@ -258,6 +263,41 @@ internal static class NativeDuelsDeck
 
     private static bool NoDeckHelper() => !(StepActive && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()));
 
+    private static bool NoDeckOptions() => !(StepActive && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()));
+
+    private static bool HideConvertButton(ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(CollectionManager.Get()?.GetEditedDeck())) return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool ProtectSignatureDeckRemove(CollectionDeck __instance, string __0, ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance) || string.IsNullOrEmpty(activeSignature) || __0 != activeSignature) return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool ProtectSignatureTrayRemove(string __0)
+    {
+        if (!StepActive || string.IsNullOrEmpty(activeSignature) || __0 != activeSignature) return true;
+        return false;
+    }
+
+    private static bool ProtectSignatureGrab(object __0, ref bool __result)
+    {
+        if (!StepActive || string.IsNullOrEmpty(activeSignature)) return true;
+        var tile = __0 as DeckTrayDeckTileVisual;
+        if (tile == null) return true;
+        if (tile.GetCardID() == activeSignature)
+        {
+            __result = false;
+            return false;
+        }
+        return true;
+    }
+
     private static bool EnforceSingleton(CollectionDeck __instance, string cardID, ref bool __result)
     {
         if (!StepActive || !IsTempDeck(__instance)) return true;
@@ -357,6 +397,30 @@ internal static class NativeDuelsDeck
         Close();
         confirm?.Invoke(cards);
         return false;
+    }
+
+    private static void PatchAllOverloads(Harmony harmony, Type type, string method, string prefix)
+    {
+        try
+        {
+            var targets = AccessTools.GetDeclaredMethods(type).Where(m => m.Name == method).ToList();
+            if (targets.Count == 0) { log?.LogWarning("DUELS deck: missing " + type.Name + "." + method); return; }
+            foreach (var target in targets)
+            {
+                try
+                {
+                    harmony.Patch(target, prefix: new HarmonyMethod(typeof(NativeDuelsDeck), prefix));
+                }
+                catch (Exception inner)
+                {
+                    log?.LogWarning("DUELS deck: overload " + type.Name + "." + target + " skipped: " + inner.Message);
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS deck: patch " + type.Name + "." + method + " skipped: " + error.Message);
+        }
     }
 
     private static void TryPatch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null, Type[] args = null)
