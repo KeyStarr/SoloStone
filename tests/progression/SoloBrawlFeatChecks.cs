@@ -76,11 +76,12 @@ internal static class SoloBrawlFeatChecks
             Check(migrated.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise"),
                 "Pre-existing League Revived feat backfills TB_LEAGUE_REVIVAL_Elise on load");
 
-        // V25 -> V26: main's V25 build rejects TB_LEAGUE_REVIVAL_Elise ownership ("Ownership differs from purchase
-        // receipts."), so the feature ships as V26 and every V25 save upgrades seamlessly with a byte-exact .v25.bak.
+        // V25 cannot read TB_LEAGUE_REVIVAL_Elise ownership. Upgrading to the current schema keeps the skin and a byte-exact .v25.bak.
         string currentVersionTag = "<Version>" + LocalProfile.SaveVersion + "</Version>";
         string v25Path = Path.Combine(root, "solo-brawl-feats-v25.xml");
-        File.WriteAllText(v25Path, File.ReadAllText(path).Replace(currentVersionTag, "<Version>25</Version>"));
+        var legacy = System.Xml.Linq.XDocument.Load(path);
+        RunProfileChecks.UseLegacyRunLayout(legacy, 25);
+        legacy.Save(v25Path);
         byte[] v25Bytes = File.ReadAllBytes(v25Path);
         using (var upgraded = new LocalProfile(v25Path))
             Check(upgraded.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise")
@@ -89,7 +90,7 @@ internal static class SoloBrawlFeatChecks
                 "a V25 save with the feat, the skin and the favourite upgrades cleanly to the current schema");
         Check(File.ReadAllBytes(v25Path + ".v25.bak").SequenceEqual(v25Bytes), "the V25 upgrade writes a byte-exact .v25.bak");
 
-        // A pre-grant V25 save (the feat without the skin or a Druid favourite row) backfills the skin and Druid favourite on V26 load.
+        // A pre-grant V25 save (the feat without the skin or a Druid favourite row) backfills both on load.
         string v25BackfillPath = Path.Combine(root, "solo-brawl-feats-v25-backfill.xml");
         File.WriteAllText(v25BackfillPath, System.Text.RegularExpressions.Regex.Replace(
             File.ReadAllText(v25Path + ".v25.bak").Replace("<string>TB_LEAGUE_REVIVAL_Elise</string>", ""),
@@ -98,8 +99,8 @@ internal static class SoloBrawlFeatChecks
         {
             Check(backfilled.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise")
                 && backfilled.FavoriteHero("HERO_06") == "TB_LEAGUE_REVIVAL_Elise",
-                "a V25 save with only the feat backfills TB_LEAGUE_REVIVAL_Elise on V26 load");
-            // #612 multi-favourite Druid portraits: Elise stars beside a purchased skin and round-trips through V26.
+                "a V25 save with only the feat backfills TB_LEAGUE_REVIVAL_Elise");
+            // #612 multi-favourite Druid portraits: Elise stars beside a purchased skin.
             backfilled.CommitChange(next => { next.GoldBalance = 2000; return true; });
             backfilled.Purchase("heroskin-HERO_06a", 1, backfilled.PurchasePrice("heroskin-HERO_06a"), "v26-elise-druid-second-skin");
             backfilled.ToggleFavoriteHeroSkin("HERO_06", "HERO_06a", true);
@@ -110,7 +111,7 @@ internal static class SoloBrawlFeatChecks
         {
             Check(reloaded.FavoriteHeroes("HERO_06").SequenceEqual(new[] { "TB_LEAGUE_REVIVAL_Elise", "HERO_06a" })
                 && reloaded.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise") && reloaded.FavoriteHero("HERO_06") == "TB_LEAGUE_REVIVAL_Elise",
-                "the V26 multi-favourite Druid set round-trips through save and reload");
+                "the multi-favourite Druid set round-trips through save and reload");
             reloaded.ToggleFavoriteHeroSkin("HERO_06", "TB_LEAGUE_REVIVAL_Elise", false);
             Check(reloaded.FavoriteHeroes("HERO_06").SequenceEqual(new[] { "HERO_06a" }) && reloaded.OwnsHeroSkin("TB_LEAGUE_REVIVAL_Elise"),
                 "unfavouriting Elise keeps her owned and the other Druid portrait the favourite");
@@ -130,6 +131,6 @@ internal static class SoloBrawlFeatChecks
             Check(Earned(prior).Count == 0 && File.ReadAllBytes(old).SequenceEqual(before),
                 "A save without the Solo Brawl ledger opens without a rewrite");
 
-        Console.WriteLine("PASS Solo Brawl feats: three awards, debug exclusions, optional ledger, persisted toasts and the V25 to V26 Elise upgrade");
+        Console.WriteLine("PASS Solo Brawl feats: three awards, debug exclusions, optional ledger, persisted toasts and the V25 to V27 Elise upgrade");
     }
 }

@@ -919,12 +919,57 @@ static partial class Program
         Check(File.ReadAllText(elisePath)==ProfileXml(25) && elise.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "the original V25 backup allows rollback");
 
-        // V27 attaches the four Monster Hunt hunter skins and Hagatha to Monster Hunt feats; a V26 build rejects
-        // those hero skin IDs in OwnedHeroSkins/FavoriteHeroSkins, so a V27 save must stop every rollback to V26.
-        var huntSkins=NewFixture(temp,profile:ProfileXml(26),saveSchema:26);
-        Check(Update(huntSkins,"2.0.0",27).Outcome==UpdateOutcome.Swapped,"swap from V26 to Monster Hunt hero skins V27");
+        var difficulty=NewFixture(temp,profile:eliseSave,saveSchema:26);
+        Check(Update(difficulty,"2.0.0",27).Outcome==UpdateOutcome.Swapped,"swap from V26 to difficulty slots V27");
+        string difficultyCode=difficulty.Code, difficultyPath=Path.Combine(difficulty.Saves,"profile.xml");
+        string difficultySave=eliseSave.Replace("<Version>26</Version>","<Version>27</Version>").Replace("</LocalProfileData>",
+            "<Runs><LocalRunSlot><Difficulty>Heroic</Difficulty><Run><NextDeckSlotId>2</NextDeckSlotId>"
+            +"</Run></LocalRunSlot></Runs></LocalProfileData>");
+        File.WriteAllText(difficultyPath,difficultySave);
+        var difficultyTimeout=difficulty.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!difficultyTimeout.Restored && difficulty.Engine().JournalActive
+            && difficulty.Code==difficultyCode && File.ReadAllText(difficultyPath)==difficultySave,
+            "a V27 difficulty save blocks automatic rollback to V26");
+        var difficultyRollback=difficulty.Engine().Rollback();
+        Check(difficultyRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && difficultyRollback.OffersBackup
+            && new Backups(difficulty.Root).Verified(difficultyRollback.BackupId).SaveSchema==26
+            && difficulty.Code==difficultyCode && File.ReadAllText(difficultyPath)==difficultySave,
+            "manual rollback offers the V26 backup and leaves the V27 difficulty save intact");
+        difficulty.Engine().RestoreBackup(difficultyRollback.BackupId);
+        Check(File.ReadAllText(difficultyPath)==eliseSave && difficulty.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "the original V26 backup allows rollback");
+
+        // V28 gives every Wild expansion pack its own unopened stack and counters; a V27 build loading that save
+        // cannot read them, so a save V28 has written must stop every rollback to V27.
+        var wildPacks=NewFixture(temp,profile:ProfileXml(27),saveSchema:27);
+        Check(Update(wildPacks,"2.0.0",28).Outcome==UpdateOutcome.Swapped,"swap from V27 to Wild expansion packs V28");
+        string wildPacksCode=wildPacks.Code, wildPacksPath=Path.Combine(wildPacks.Saves,"profile.xml");
+        string wildPacksSave=ProfileXml(28)
+            .Replace("</PackCounters>",
+                "<LocalPackProgress><PackType>BLACK_TEMPLE</PackType><Counters><PacksOpened>3</PacksOpened>"
+                +"<PacksSinceLegendary>3</PacksSinceLegendary><PacksSinceEpic>1</PacksSinceEpic><FirstLegendaryReceived>false</FirstLegendaryReceived>"
+                +"</Counters></LocalPackProgress></PackCounters>")
+            .Replace("</LocalProfileData>",
+                "<UnopenedPacks><LocalPackCount><PackType>BLACK_TEMPLE</PackType><Count>1</Count></LocalPackCount></UnopenedPacks></LocalProfileData>");
+        File.WriteAllText(wildPacksPath,wildPacksSave);
+        var wildPacksTimeout=wildPacks.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!wildPacksTimeout.Restored && wildPacks.Engine().JournalActive && wildPacks.Code==wildPacksCode && File.ReadAllText(wildPacksPath)==wildPacksSave,
+            "a V28 Wild expansion pack save blocks automatic rollback to V27");
+        var wildPacksRollback=wildPacks.Engine().Rollback();
+        Check(wildPacksRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && wildPacksRollback.OffersBackup
+            && new Backups(wildPacks.Root).Verified(wildPacksRollback.BackupId).SaveSchema==27
+            && wildPacks.Code==wildPacksCode && File.ReadAllText(wildPacksPath)==wildPacksSave,
+            "manual rollback offers the V27 backup and leaves the V28 Wild expansion save intact");
+        wildPacks.Engine().RestoreBackup(wildPacksRollback.BackupId);
+        Check(File.ReadAllText(wildPacksPath)==ProfileXml(27) && wildPacks.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "the original V27 backup allows rollback");
+
+        // V29 attaches the four Monster Hunt hunter skins and Hagatha to Monster Hunt feats; a V28 build rejects
+        // those hero skin IDs in OwnedHeroSkins/FavoriteHeroSkins, so a V29 save must stop every rollback to V28.
+        var huntSkins=NewFixture(temp,profile:ProfileXml(28),saveSchema:28);
+        Check(Update(huntSkins,"2.0.0",29).Outcome==UpdateOutcome.Swapped,"swap from V28 to Monster Hunt hero skins V29");
         string huntSkinsCode=huntSkins.Code, huntSkinsPath=Path.Combine(huntSkins.Saves,"profile.xml");
-        string huntSkinsSave=ProfileXml(27).Replace("</LocalProfileData>",
+        string huntSkinsSave=ProfileXml(29).Replace("</LocalProfileData>",
             "<MonsterHuntFeatUnlocks><LocalMonsterHuntFeatUnlock><Id>monster-hunt-clear-hunter</Id>"
             +"<UnlockedUtc>2026-12-20T00:00:00.0000000Z</UnlockedUtc><Shown>true</Shown></LocalMonsterHuntFeatUnlock></MonsterHuntFeatUnlocks>"
             +"<OwnedHeroSkins><string>GILA_400h</string></OwnedHeroSkins>"
@@ -932,16 +977,15 @@ static partial class Program
         File.WriteAllText(huntSkinsPath,huntSkinsSave);
         var huntSkinsTimeout=huntSkins.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
         Check(!huntSkinsTimeout.Restored && huntSkins.Engine().JournalActive && huntSkins.Code==huntSkinsCode && File.ReadAllText(huntSkinsPath)==huntSkinsSave,
-            "a V27 Monster Hunt skin save blocks automatic rollback to V26");
+            "a V29 Monster Hunt skin save blocks automatic rollback to V28");
         var huntSkinsRollback=huntSkins.Engine().Rollback();
         Check(huntSkinsRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && huntSkinsRollback.OffersBackup
-            && new Backups(huntSkins.Root).Verified(huntSkinsRollback.BackupId).SaveSchema==26
+            && new Backups(huntSkins.Root).Verified(huntSkinsRollback.BackupId).SaveSchema==28
             && huntSkins.Code==huntSkinsCode && File.ReadAllText(huntSkinsPath)==huntSkinsSave,
-            "manual rollback offers the V26 backup and leaves the V27 Monster Hunt skin save intact");
+            "manual rollback offers the V28 backup and leaves the V29 Monster Hunt skin save intact");
         huntSkins.Engine().RestoreBackup(huntSkinsRollback.BackupId);
-        Check(File.ReadAllText(huntSkinsPath)==ProfileXml(26) && huntSkins.Engine().Rollback().Outcome==RollbackOutcome.Done,
-            "the original V26 backup allows rollback");
-
+        Check(File.ReadAllText(huntSkinsPath)==ProfileXml(28) && huntSkins.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "the original V28 backup allows rollback");
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");
