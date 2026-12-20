@@ -1313,12 +1313,20 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_558", new CardDef(new Power
 			{
-				Trigger = new Trigger(TriggerType.AFTER_CAST)
+				// CAST_SPELL records the spell before the spell body and its death processing resolve, so a
+				// lethal friendly spell (Holy Smite) is still returned by the Deathrattle. Counterspell carries
+				// FastExecution and counters the spell inline during the cast event, before queued cast
+				// listeners resolve, so the condition below skips countered spells in both play orders
+				// (Test Subject before or after the secret) (#663).
+				Trigger = new Trigger(TriggerType.CAST_SPELL)
 				{
 					TriggerSource = TriggerSource.FRIENDLY_SPELL_CASTED_ON_THE_OWNER,
 					SingleTask = ComplexTask.Create(
-						new GetGameTagTask(GameTag.ENTITY_ID, EntityType.TARGET),
-						new AddEnchantmentTask("BOT_558e", EntityType.SOURCE, false, true))
+						new ConditionTask(EntityType.TARGET,
+							new SelfCondition(me => me is Spell spell && !spell.IsCountered)),
+						new FlagTask(true, ComplexTask.Create(
+							new GetGameTagTask(GameTag.ENTITY_ID, EntityType.TARGET),
+							new AddEnchantmentTask("BOT_558e", EntityType.SOURCE, false, true))))
 				}
 			}));
 
