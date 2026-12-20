@@ -547,12 +547,16 @@ internal static partial class ClientBridge
             match?.HumanChoiceId >= 0, matchId, log, opposingChoicePending: match?.OpposingChoiceId >= 0);
         if (staged && gameplay) npcGameplaySeen = true;
         bool leftGameplay = npcGameplaySeen && scene != null && !gameplay && !scene.IsTransitionNowOrPending();
+        if (NativeRunModes.InterruptFight(match, leftGameplay, gameplayDisconnected))
+        {
+            match?.CancelHandover();
+            ReleaseMatch(match);
+        }
         if ((leftGameplay || gameplayDisconnected) && (NativeCoopMode.OwnsMatch(match) || match?.HotSeat == true))
         {
             if (requested) LeaveHotSeat(match);
             else RecoverSpecialMatchStart(new InvalidOperationException("Gameplay closed before co-op started."));
         }
-        if (NativeRunModes.InterruptFight(match, leftGameplay, gameplayDisconnected)) ReleaseMatch(match);
         NativeCoopMode.UpdateStartRecovery();
         if (match?.Game != null && requested && (!localConnected || npcGameplaySeen && !gameplay))
         {

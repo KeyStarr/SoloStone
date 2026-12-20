@@ -1015,7 +1015,7 @@ public sealed partial class LocalProfile : IDisposable
                 BackfillRunFeats();
             }
         }
-        catch { lease.Dispose(); throw; }
+        catch { ReleaseLease(); throw; }
     }
 
     public LocalMatchRecord Begin(string deck, string opponent, int seed) => Begin(deck, opponent, seed, null, null, null);
@@ -3593,11 +3593,16 @@ public sealed partial class LocalProfile : IDisposable
         using (var profile = new LocalProfile(path, false, false, null, options)) { }
     }
 
+    private void ReleaseLease()
+    {
+        if (LocalProfileBackups.WaitForBackground()) lease.Dispose();
+        else LocalProfileBackups.AfterBackground(lease.Dispose);
+    }
+
     public void Dispose()
     {
         try { FlushSeen(); } catch { } // Best effort: a lost write only brings NEW markers back.
-        if (LocalProfileBackups.WaitForBackground()) lease.Dispose();
-        else LocalProfileBackups.AfterBackground(lease.Dispose);
+        ReleaseLease();
     }
 }
 
