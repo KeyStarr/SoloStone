@@ -415,7 +415,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				{
 					SingleTask = new CustomTask((g, c, s, t, stack) =>
 					{
-						if (s is Minion wire && wire.GetAdjacentMinions().Any(m => m.Card.Id == "DALA_BOSS_58t2"))
+						if (s is Minion wire && wire.GetAdjacentMinions(includeUntouchables: true).Any(m => m.Card.Id == "DALA_BOSS_58t2"))
 							Generic.DamageCharFunc(wire, c.Hero, 5, false);
 					})
 				}

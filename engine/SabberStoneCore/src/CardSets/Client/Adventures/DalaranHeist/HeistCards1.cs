@@ -390,8 +390,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			// [DALA_BOSS_20p] Stormswell — Passive. Your spells with Overload cast twice. [20px]: thrice. (Generic.OVERLOAD_SPELLS_EXTRA_CASTS)
 			// (SoloStone: the engine's repeat rule — RepeatRules.QualifiedSource names the Hero Power as the origin of a played Overload
 			// spell's second cast. Heroic's third cast is stage 2.)
-			cards.Add("DALA_BOSS_20p", new CardDef(new Power()));
-			cards.Add("DALA_BOSS_20px", new CardDef(new Power()));
+			cards.Add("DALA_BOSS_20p", new CardDef(new Power()) { Configure = card => RepeatRules.DeclareOverloadPower(card) });
+			cards.Add("DALA_BOSS_20px", new CardDef(new Power()) { Configure = card => RepeatRules.DeclareOverloadPower(card, 2) });
 
 			// ---------------------------------------------------------------- 21 Whirt the All-Knowing
 			// [DALA_BOSS_21p] Prediction (1) — Put a random class Secret into the battlefield. (Live: 29 uses, Hunter / Mage / Paladin /
