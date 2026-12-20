@@ -70,6 +70,8 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.WildDemonHunterCards.Apply(register);
             Sets.Wild.PathOfArthasCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
+            Sets.Wild.ScholomancePaladinCards.Apply(register);
+            Sets.Wild.ScholomanceNeutralBCards.Apply(register);
             Sets.Wild.WildModernIconsCards.Apply(register);
             Sets.Wild.BlackTemple.BlackTempleCards.Apply(register);
             Sets.Wild.Dragons.DragonsModules.Apply(register);
