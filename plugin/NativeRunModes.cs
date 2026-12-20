@@ -1052,7 +1052,7 @@ internal static class NativeRunModes
             IReadOnlyList<string> removals = null;
             IReadOnlyList<RunDeckEdit> edits = null;
             IReadOnlyDictionary<string, long> counters = null;
-            int bossHealth = match.Game.Player2.Hero.Health;
+            int? bossHealth = match.Game.Player2.Hero.Health;
 #if ENGINE_SOURCE
             if (!SabberStoneCore.Actions.RunDeckRules.HasSlots(match.Game.Player1))
                 additions = SabberStoneCore.Actions.RunDeckRules.Of(match.Game.Player1);
