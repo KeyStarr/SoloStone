@@ -43,6 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 			int position = leaving.ZonePosition;
 			c.HandZone.Remove(coming);
 			Generic.ReturnToHandBlock.Invoke(c, leaving);
+			// untouchable-ok: board insertion slot bound includes untouchable occupants
 			Generic.SummonBlock.Invoke(g, coming, Math.Min(position, c.BoardZone.Count), source);
 		}
 

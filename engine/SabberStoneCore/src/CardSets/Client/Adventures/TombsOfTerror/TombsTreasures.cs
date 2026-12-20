@@ -388,6 +388,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 				DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
 				{
 					if (!(TombsBearer(s) is Minion me)) return;
+					// untouchable-ok: board insertion slot bound includes untouchable occupants
 					TombsSummon(g, me.Controller, RandomBoardMinion(g, x => IsLegendary(x) && !IsColossal(x)), me, Math.Min(me.LastBoardPosition, me.Controller.BoardZone.Count));
 				})
 			}));
