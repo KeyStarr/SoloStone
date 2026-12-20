@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+internal static class TombsRunTests
+{
+    private static readonly string[] Starter = Enumerable.Repeat("CS2_182", 10).ToArray();
+    private static readonly string[] Returning = {
+        "DALA_705", "DALA_712", "DALA_728", "DALA_731", "DALA_737", "DALA_739", "DALA_746", "DALA_747",
+        "DALA_902", "DALA_903", "DALA_904", "DALA_905", "DALA_906", "DALA_907", "DALA_908", "DALA_909",
+        "DALA_910", "DALA_912", "DALA_913", "DALA_914"
+    };
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Reject(Action action, string message)
+    {
+        try { action(); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception(message);
+    }
+
+    private static bool Knows(string id) => Cards.TryFromId(id, out _);
+    private static bool Playable(string id) => Cards.TryFromId(id, out var card) && card.Implemented;
+
+    private static LocalProfile Open(string path) => new LocalProfile(path);
+
+    internal static void Run()
+    {
+        NpcWorldJson.Parser = EmbeddedJson.Parse;
+        var definition = ShippedRuns.Enabled("tombs-of-terror");
+        RunCatalog.TestOverride = new[] { definition }; // Only Tombs ships in this catalog.
+        var admission = RunAdmission.Evaluate(definition, Playable, Knows, RunClassCards.ClassCards);
+        Check(admission.IsReady, string.Join("\n", admission.Problems()));
+        Check(Returning.All(id => admission.CanPlay(id) && definition.ExtraCards.Contains(id)), "all twenty returning cards admit with only Tombs installed");
+        var missing = RunAdmission.Evaluate(definition, id => id != "DALA_705" && Playable(id), Knows);
+        Check(!missing.IsReady && missing.MissingExtraCards.Contains("DALA_705"), "missing returning card blocks admission");
+        foreach (var explorer in TombsCampaign.Explorers)
+        {
+            var random = TombsCampaign.RandomStart(explorer, admission, new Random(41));
+            Check(random.Length == 10 && random.Count(id => Cards.FromId(id).Class == CardClass.NEUTRAL) == 4, "random starter split");
+            CheckPool(random);
+        }
+        CheckPool(TombsCampaign.Fallback("ULDA_BOSS_24h", 25, admission, new Random(41)));
+        CheckReturningCards(definition, admission);
+
+        string path = Path.Combine(Path.GetTempPath(), "tombs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        try
+        {
+            foreach (RunDifficulty difficulty in definition.Difficulties())
+                CheckWings(Path.Combine(path, "main.xml"), definition, admission, difficulty);
+            CheckPause(Path.Combine(path, "pause.xml"), definition, admission);
+            CheckUnlocksAndEscape(Path.Combine(path, "unlocks.xml"), definition, admission);
+        }
+        finally
+        {
+            RunCatalog.TestOverride = null;
+            Directory.Delete(path, true);
+        }
+        Console.WriteLine("PASS Tombs: eight wing clears, sixteen boundary ties and reloads, both relays, campaign pause and unlocks");
+    }
+
+    private static void CheckReturningCards(RunDefinition definition, RunAdmission admission)
+    {
+        var engine = new RunEngine(admission, difficulty: RunDifficulty.Heroic);
+        var explorer = TombsCampaign.Explorers[0];
+        var chapter = definition.Chapters[2];
+        RunState Run(int seed) => engine.Start(explorer.Class, explorer.Hero, seed, chapterId: chapter.Id,
+            loadout: new RunLoadout { HeroId = explorer.Hero, HeroPowerId = explorer.Powers[0], SignatureTreasureId = explorer.Treasures[0] },
+            starterDeck: Starter);
+        var passives = Returning.Where(definition.PassiveTreasures.Contains).ToArray();
+        foreach (string id in passives)
+        {
+            var run = Run(42);
+            run.AddCard(id, passive: true);
+            var game = GameFor(engine.NextEncounter(run).ToSpec(definition));
+            Check(game.Player1.SetasideZone.Any(card => card.Card.Id == id && card[StartOfGameRules.Loadout] != 0),
+                "returning passive staged and resolved: " + id);
+        }
+
+        var tavern = Returning.Where(id => id.StartsWith("DALA_9", StringComparison.Ordinal)).ToHashSet();
+        var dealt = new HashSet<string>();
+        var bossCards = new HashSet<string>();
+        for (int seed = 0; seed < 150 && (!tavern.IsSubsetOf(dealt) || bossCards.Count < 2); seed++)
+        {
+            var run = Run(seed);
+            var bossDeck = definition.Tombs.OrdinaryDeck("ULDA_BOSS_58h", 5, "heroic", admission, new Random(seed));
+            bossCards.UnionWith(bossDeck.Where(id => id == "DALA_705" || id == "DALA_712"));
+            if (tavern.IsSubsetOf(dealt)) continue;
+            run.PendingTavernId = "second-visit";
+            run.AddCard("ULDA_011", passive: true);
+            var bob = GameFor(engine.NextEncounter(run).ToSpec(definition), seed);
+            dealt.UnionWith(bob.Player1.HandZone.Select(card => card.Card.Id));
+        }
+        Check(passives.Length == 6 && tavern.Count == 12 && tavern.IsSubsetOf(dealt)
+            && bossCards.SetEquals(new[] { "DALA_705", "DALA_712" }), "missing returning cards in Tombs pools: " + string.Join(", ", tavern.Except(dealt)
+                .Concat(new[] { "DALA_705", "DALA_712" }.Except(bossCards))));
+        var returningFight = Run(42);
+        returningFight.NextBoss = "ulda-boss-41h";
+        var returningSpec = engine.NextEncounter(returningFight).ToSpec(definition);
+        returningSpec.NpcStartingHealth = 15;
+        var fight = GameFor(returningSpec);
+        fight.Player1.BaseMana = 10;
+        foreach (string id in new[] { "DALA_705", "DALA_712" })
+        {
+            var card = Generic.DrawCard(fight.Player1, Cards.FromId(id));
+            Check(fight.Process(fight.Player1.Options().OfType<PlayCardTask>().First(option => option.Source == card)),
+                "returning boss card works in a Tombs fight: " + id);
+        }
+        Check(fight.Player1.BoardZone.Any(card => card.Card.Id == "DALA_705") && fight.Player2.Hero.Health <= 0,
+            "returning minion joins the board and Orb damage defeats the boss");
+    }
+
+    private static void CheckPool(IEnumerable<string> ids)
+    {
+        var cards = ids.Select(Cards.FromId).ToArray();
+        Check(cards.Length > 0 && cards.Distinct(SabberStoneCore.Identity.CardIdentity.Comparer).Count() == cards.Length
+            && cards.All(c => Cards.IsFormatLegal(c, FormatType.FT_WILD) && OfflinePoolPolicy.Load().AllowsCard(c)
+                && !GenerationBans.DraftExcluded(c)), "generated deck is unique, Wild legal, available and draft eligible");
+    }
+
+    private static RunState Start(LocalProfile profile, RunEngine engine, RunChapter chapter, TombsCampaign.Explorer explorer,
+        string power = null, string treasure = null) =>
+        profile.StartRun(engine, explorer.Class, explorer.Hero, 42, chapter.Mission(engine.Difficulty),
+            new RunLoadout { HeroId = explorer.Hero, HeroPowerId = power ?? explorer.Powers[0],
+                SignatureTreasureId = treasure ?? explorer.Treasures[0], StarterDeckId = explorer.FirstDeck.ToString() }, Starter);
+
+    private static void EnterLord(LocalProfile profile, RunEngine engine, RunChapter chapter, int explorerIndex)
+    {
+        Start(profile, engine, chapter, TombsCampaign.Explorers[explorerIndex]);
+        for (int level = 1; level <= 7; level++)
+        {
+            LocalRunFight fight = profile.BeginRunFight(engine);
+            Check(fight.Encounter.Kind == RunEncounterKind.Boss && fight.Encounter.Round == level, "ordinary boss at corresponding tier");
+            var spec = fight.Encounter.ToSpec(engine.Definition);
+            Check(spec.NpcDeck.Count > 0 && spec.NpcStartingHealth == engine.Definition.Tombs.OrdinaryHealth(level, engine.Difficulty), "ordinary boss deck and health");
+            if (level == 1) Check(GameFor(spec).Player2.Hero.HeroPower.Card.Id == spec.NpcHeroPower, "battle stages selected boss power");
+            var run = profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won);
+            while (run.Offer != null)
+            {
+                Check(run.Offer.Options.Count == 3, "three options in each reward");
+                if (run.Offer.Kind == RunRewardKind.Loot)
+                    Check(run.Offer.Options.All(option => option.Cards.Distinct().Count() == 3), "three distinct cards in each loot bundle");
+                run = profile.ChooseRunReward(engine, 0);
+            }
+            if (level == 3 || level == 5)
+            {
+                var visit = profile.BeginRunFight(engine);
+                Check(visit.Encounter.Kind == RunEncounterKind.Tavern, "scheduled tavern");
+                var game = GameFor(visit.Encounter.ToSpec(engine.Definition));
+                Check(game.Player1.HandZone.Count >= 5 && game.Player2.BoardZone.Count >= 4, "Bob deals spells and guests");
+                run = profile.ResolveRunFight(engine, visit.Id, RunFightResult.Won, out var xp);
+                Check(run.BossesDefeated == level && run.Offer == null && xp.Hero == null, "tavern pays no boss win, loot or XP");
+            }
+        }
+    }
+
+    private static void CheckWings(string path, RunDefinition definition, RunAdmission admission, RunDifficulty difficulty)
+    {
+        var engine = new RunEngine(admission, difficulty: difficulty);
+        var finale = definition.Chapters.Last();
+        for (int i = 0; i < 4; i++)
+        {
+            var chapter = definition.Chapters[i];
+            using (var profile = Open(path))
+            {
+                Check(!profile.CanPlayRunScenario(definition, finale.Mission(difficulty), difficulty), "finale needs four same-difficulty clears");
+                if (i > 0)
+                {
+                    var earlier = definition.Chapters[0];
+                    var own = new HashSet<string>(chapter.BossesByRound[0]);
+                    var cleared = profile.RunChapterProgress(definition, difficulty).Where(row => row.Cleared).Select(row => row.ChapterId).ToArray();
+                    Check(Enumerable.Range(1, 80).Select(seed => engine.PreviewFirstBoss(seed, chapterId: chapter.Id, cleared: cleared))
+                        .Any(id => earlier.BossesByRound[0].Contains(id) && !own.Contains(id)), "beaten wing shares ordinary bosses by tier");
+                }
+                EnterLord(profile, engine, chapter, i);
+            }
+            foreach (int hp in new[] { 200, 100 })
+            {
+                using (var profile = Open(path))
+                {
+                    var before = profile.BeginRunFight(engine);
+                    var run = profile.ResolveRunFight(engine, before.Id, RunFightResult.Tied, out _, remainingBossHealth: hp,
+                        counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+                    Check(run.Status == RunStatus.Active && run.NextBoss == chapter.PersistentBossId && run.BossesDefeated == 7
+                        && run.Offer == null, "exact boundary tie retries the Lord with no rewards");
+                }
+                using (var profile = Open(path))
+                {
+                    var retry = profile.BeginRunFight(engine);
+                    var spec = retry.Encounter.ToSpec(definition);
+                    Check(spec.NpcStartingHealth == hp && spec.BossPhase == (hp == 200 ? 1 : 2)
+                        && spec.NpcHero.EndsWith(hp == 200 ? "h2" : "h3"), "reload starts in the reached phase");
+                    var game = GameFor(spec);
+                    Check(game.Player2.Hero.Health == hp && game.Player2.Hero.HeroPower.Card.Id == spec.NpcHeroPower
+                        && game.Player2.Hero.BaseHealth == hp, "phase hero, power, and cap apply");
+                    Check(profile.RunCounter(definition, difficulty, retry.Encounter.Hero, "combos") == 0, "tie does not earn counters");
+                    profile.CancelRunFight(definition, retry.Id, difficulty);
+                }
+            }
+            using (var profile = Open(path))
+            {
+                var retry = profile.BeginRunFight(engine);
+                profile.ResolveRunFight(engine, retry.Id, RunFightResult.Won);
+                Check(profile.ChapterCleared(definition, chapter.Id, difficulty), "wing cleared");
+                profile.MarkRunEndSeen(engine);
+            }
+        }
+        using var reloaded = Open(path);
+        Check(reloaded.CanPlayRunScenario(definition, finale.Mission(difficulty), difficulty), "four wing clears unlock the Sanctum");
+        reloaded.StartRun(engine, "MAGE", TombsCampaign.Team, 52, finale.Mission(difficulty));
+        var match = reloaded.BeginRunFight(engine);
+        var finalSpec = match.Encounter.ToSpec(definition);
+        var relay = GameFor(finalSpec);
+        Check(relay.Player2.Hero.Health == 300 && relay.Player2.Hero.HeroPower.Cost == (difficulty == RunDifficulty.Heroic ? 0 : 2), "fresh Tekahn and difficulty cost");
+        var player = relay.Player1;
+        Check(player.Choice?.Choices.Count == 4, "choose any of four explorers");
+        Check(relay.Process(ChooseTask.Pick(player, player.Choice.Choices[0])), "choose first explorer");
+        Check(player.Hero.Health == 50 && player.HandZone.Count == 4, "first explorer starts at 50 with four cards");
+        var usedExplorers = new HashSet<string> { player.Hero.Card.Id };
+        for (int remaining = 3; remaining > 0; remaining--)
+        {
+            Generic.DamageCharFunc(relay.Player2.Hero, player.Hero, 60, false);
+            relay.DeathProcessingAndAuraUpdate();
+            Check(player.Choice?.Choices.Count == remaining && player.Hero.IsImmune, "fallen explorer gives way to remaining team");
+            Check(relay.Process(ChooseTask.Pick(player, player.Choice.Choices[0])) && usedExplorers.Add(player.Hero.Card.Id)
+                && player.Hero.Health == 50, "each successor is fresh and enters once");
+        }
+        relay.Player2.Hero.Damage = 210;
+        TombsBossPhases.Advance(relay);
+        Check(relay.Player2.Hero.Health == 90 && relay.Player2.Hero.BaseHealth == 100
+            && relay.Player2.Hero.HeroPower.Card.Id == "ULDA_BOSS_67p3"
+            && (difficulty != RunDifficulty.Heroic || relay.Player2.Hero.HeroPower.Cost == 0), "double crossing enters deepest phase with correct health and cost");
+        Generic.DamageCharFunc(relay.Player2.Hero, player.Hero, 60, false);
+        relay.DeathProcessingAndAuraUpdate();
+        Check(relay.State == State.COMPLETE && TombsFinale.Settle(relay) == TombsFinaleOutcome.Loss, "the fourth defeat ends the relay");
+        reloaded.ResolveRunFight(engine, match.Id, RunFightResult.Tied, out _, remainingBossHealth: 90);
+        var fresh = reloaded.BeginRunFight(engine);
+        Check(fresh.Encounter.BossHealth == 300, "Tekahn tie replays fresh");
+        reloaded.ResolveRunFight(engine, fresh.Id, RunFightResult.Won);
+        Check(reloaded.ChapterCleared(definition, finale.Id, difficulty), "finale clear saved");
+    }
+
+    private static void CheckPause(string path, RunDefinition definition, RunAdmission admission)
+    {
+        var normal = new RunEngine(admission);
+        var heroic = new RunEngine(admission, difficulty: RunDifficulty.Heroic);
+        var chapter = definition.Chapters[0];
+        using (var profile = Open(path))
+        {
+            EnterLord(profile, normal, chapter, 0);
+            var fight = profile.BeginRunFight(normal);
+            var crossing = GameFor(fight.Encounter.ToSpec(definition));
+            crossing.Player2.Hero.Damage = 220;
+            TombsBossPhases.Advance(crossing);
+            Check(crossing.Player2.Hero.Health == 80 && crossing.Player2.Hero.BaseHealth == 100
+                && crossing.Player2.Hero.HeroPower.Card.Id == TombsCampaign.BossPower("ULDA_BOSS_39h3", false).Id,
+                "double crossing selects deepest power in battle");
+            profile.ResolveRunFight(normal, fight.Id, RunFightResult.Lost, out _, remainingBossHealth: crossing.Player2.Hero.Health);
+            profile.MarkRunEndSeen(normal);
+            Start(profile, heroic, chapter, TombsCampaign.Explorers[0]);
+            profile.ResolveRunFight(heroic, profile.BeginRunFight(heroic).Id, RunFightResult.Won);
+        }
+        var original = File.ReadAllText(path);
+        var pausedDefinition = ShippedRuns.Paused(definition);
+        var pausedEngine = new RunEngine(RunAdmission.Evaluate(pausedDefinition, Playable, Knows), difficulty: RunDifficulty.Heroic);
+        RunCatalog.TestOverride = new[] { pausedDefinition };
+        try
+        {
+            using var paused = Open(path);
+            Check(pausedDefinition.Entry(null) == RunTarget.None && paused.RunOf(pausedDefinition, RunDifficulty.Heroic) == null
+                && paused.RunChapterProgress(pausedDefinition, RunDifficulty.Normal).Count == 0
+                && paused.UnshownRunRewards(pausedDefinition).Count == 0, "paused state is hidden");
+            Reject(() => paused.BeginRunFight(pausedEngine), "paused fight accepted");
+            Reject(() => paused.ChooseRunReward(pausedEngine, 0), "paused reward choice accepted");
+            Reject(() => paused.RetireRun(pausedEngine), "paused retire accepted");
+            Check(RunCatalog.WritesPausedRun(new[] { pausedDefinition.Client.HeroicServerKey }), "paused client writes refused");
+            Check(File.ReadAllText(path) == original, "pause leaves save intact");
+        }
+        finally { RunCatalog.TestOverride = new[] { definition }; }
+        using var resumed = Open(path);
+        Check(resumed.RunOf(definition, RunDifficulty.Heroic).Offer?.Options.Count == 3
+            && resumed.RunChapterProgress(definition, RunDifficulty.Heroic).Count == 0
+            && resumed.RunChapterProgress(definition, RunDifficulty.Normal).Single().RemainingBossHealth == 80
+            && resumed.UnshownRunRewards(definition).Count > 0, "resume restores split progress, offer, and receipt");
+        resumed.ChooseRunReward(heroic, 0);
+        resumed.RetireRun(heroic);
+        Check(resumed.RunOf(definition, RunDifficulty.Heroic).Status == RunStatus.Retired, "retire uses shared run lifecycle");
+    }
+
+    private static void CheckUnlocksAndEscape(string path, RunDefinition definition, RunAdmission admission)
+    {
+        var engine = new RunEngine(admission);
+        var chapter = definition.Chapters[0];
+        var reno = TombsCampaign.Explorers[0];
+        using var profile = Open(path);
+        Reject(() => Start(profile, engine, chapter, reno, power: reno.Powers[1]), "unearned power accepted");
+        Reject(() => Start(profile, engine, chapter, reno, treasure: reno.Treasures[1]), "unearned treasure accepted");
+        Start(profile, engine, chapter, reno);
+        var run = profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Escaped, out var xp,
+            counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+        Check(run.BossesDefeated == 0 && run.Offer == null && run.TavernFromEscape && xp.Hero == null, "escape schedules Bob and pays nothing");
+        var visit = profile.BeginRunFight(engine);
+        profile.ResolveRunFight(engine, visit.Id, RunFightResult.Won, out _, counterDeltas: new Dictionary<string, long> { ["combos"] = 100 });
+        Check(profile.RunCounter(definition, RunDifficulty.Normal, reno.Hero, "combos") == 0, "escape and tavern give no unlock progress");
+        profile.ResolveRunFight(engine, profile.BeginRunFight(engine).Id, RunFightResult.Lost, out _,
+            counterDeltas: new Dictionary<string, long> { ["combos"] = 30, [TombsCampaign.LordDamage] = 50 });
+        profile.MarkRunEndSeen(engine);
+        var earned = Start(profile, engine, chapter, reno, reno.Powers[1], reno.Treasures[2]);
+        Check(earned.CurrentHeroPowerId == reno.Powers[1] && earned.Deck.Contains(reno.Treasures[2]), "earned power and treasure can start");
+    }
+
+    private static Game GameFor(EncounterSpec spec, int seed = 41)
+    {
+        var game = new Game(new GameConfig {
+            Player1HeroCard = Cards.FromId(spec.PlayerHero), Player2HeroCard = Cards.FromId(spec.NpcHero),
+            Player1HeroPower = Cards.FromId(spec.PlayerHeroPower), Player2HeroPower = Cards.FromId(spec.NpcHeroPower),
+            Player1Deck = spec.PlayerDeck.Select(Cards.FromId).ToList(), Player2Deck = spec.NpcDeck.Select(Cards.FromId).ToList(),
+            Player1StartingHealth = spec.PlayerStartingHealth, Player2StartingHealth = spec.NpcStartingHealth,
+            Player1SkipOpeningDraws = spec.PlayerHasNoDeck, Player2SkipOpeningDraws = spec.NpcHasNoDeck,
+            Player1Loadout = spec.PlayerLoadout, Player1RunSlotIds = spec.PlayerDeckSlotIds?.ToArray(),
+            Player1RunPassiveSlotIds = spec.PlayerPassiveSlotIds?.ToArray(),
+            PreOpeningSetup = spec.PreOpeningSetup, OpeningChoice = spec.OpeningChoice,
+            StartPlayer = 1, ForceFirstPlayer = true, SkipMulligan = true, Shuffle = true, History = true, RandomSeed = seed,
+        });
+        game.StartGame();
+        return game;
+    }
+}

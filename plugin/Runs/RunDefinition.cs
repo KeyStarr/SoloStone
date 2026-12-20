@@ -17,6 +17,7 @@ public sealed class RunChapter
 
     public int HeroicScenario, Wing, WingOffset;
     public string Name, Twist;
+    internal IReadOnlyList<string[]> BossesByRound;
     public bool FixedTwist, HeroicRequiresNormalClear, PersistBossHealth;
     public string PersistentBossId;
     internal bool Checkpoints(string bossId) => PersistBossHealth && (PersistentBossId == null || PersistentBossId == bossId);
@@ -55,13 +56,13 @@ public sealed class RunClientIds
     public int HeroicMode, HeroicScenario, HeroicServerKey, HeroicClientKey;
     public IReadOnlyList<int> ExtraWings = Array.Empty<int>();
     // Solo-brawl chooser shell & fixed-hero options (issue #5 / #3): optional, default off/0 for Dungeon Run & Monster Hunt.
-    public bool SkipHeroSelect;
+    public bool SkipHeroSelect, ScenarioWings;
     public int ChooserSortOrder, ChooserTemplateAdventure, ChooserTemplateMode;
     public string ChooserArtCard, ChooserTitle, ChooserDescription, CompleteBanner;
 
     public IEnumerable<int> AllWings()
     {
-        yield return Wing;
+        if (Wing > 0) yield return Wing;
         if (ExtraWings != null)
             foreach (int wing in ExtraWings) yield return wing;
     }
@@ -219,6 +220,9 @@ public sealed class RunDefinition
     public bool Enabled { get; private set; } = true;
     public IReadOnlyList<RunChapter> Chapters { get; private set; } = Array.Empty<RunChapter>();
     internal bool UsesClientLoadouts => Id == "dalaran-heist";
+#if ENGINE_SOURCE
+    internal TombsCampaign Tombs;
+#endif
     public bool RequiresFullAdmission { get; private set; }
     public const string Schema = "solostone.run/1";
     // The classes a run can be played with (CardClass names).
@@ -230,7 +234,7 @@ public sealed class RunDefinition
     public RunClientIds Client;
     public int BaseHealth, HealthPerWin;
     // Fight rules (Dungeon Run: the player always goes first, the boss gets no Coin).
-    public bool PlayerFirst, BossCoin, SingletonBundles;
+    public bool PlayerFirst, BossCoin, SingletonBundles, DistinctLootCards;
     public IReadOnlyList<RunRound> Rounds;
     public IReadOnlyList<RunClassStart> Classes;
     public IReadOnlyList<RunBoss> Bosses;
@@ -391,9 +395,10 @@ public sealed class RunDefinition
             && (difficulty != RunDifficulty.Heroic || !chapter.HeroicRequiresNormalClear || normalCleared?.Contains(chapter.Id) == true);
     }
 
-    internal IEnumerable<RunBoss> BossesFor(string chapterId, int round)
+    internal IEnumerable<RunBoss> BossesFor(string chapterId, int round, IReadOnlyList<string> roster = null)
     {
-        var roster = Chapter(chapterId)?.BossIds;
+        var chapter = Chapter(chapterId);
+        roster = roster ?? chapter?.BossesByRound?[round - 1] ?? chapter?.BossIds;
         var roundIds = RoundsFor(chapterId)[round - 1].BossIds;
         return Bosses.Where(b => !b.TavernHost && (roster == null || roster.Contains(b.Id))
             && (roundIds == null || roundIds.Contains(b.Id)) && b.Rounds.Contains(round));
@@ -433,9 +438,10 @@ public sealed class RunDefinition
             : Enumerable.Empty<int>();
 
     // NpcWorldJson.Parser must be installed (plugin: EmbeddedJson.Parse; tests: MiniJSON).
-    public static RunDefinition Parse(string text)
+    public static RunDefinition Parse(string text) => Parse(NpcWorldJson.Object(NpcWorldJson.Parse(text)));
+
+    internal static RunDefinition Parse(IDictionary<string, object> root)
     {
-        var root = NpcWorldJson.Object(NpcWorldJson.Parse(text));
         if (NpcWorldJson.Text(root, "schema") != Schema) throw new InvalidDataException("Run definition schema must be " + Schema);
         var definition = new RunDefinition {
             Id = Slug(NpcWorldJson.Text(root, "id"), "id"),
@@ -452,7 +458,8 @@ public sealed class RunDefinition
         var extraWings = NpcWorldJson.List(client, "extraWings", false).Cast<object>()
             .Select(w => Positive(w is long l && l >= int.MinValue && l <= int.MaxValue ? (int)l : throw new InvalidDataException("Expected integer in client.extraWings"), "client.extraWings"))
             .ToList();
-        int mainWing = Positive(NpcWorldJson.Integer(client, "wing"), "client.wing");
+        bool scenarioWings = NpcWorldJson.Boolean(client, "scenarioWings", false);
+        int mainWing = scenarioWings ? 0 : Positive(NpcWorldJson.Integer(client, "wing"), "client.wing");
         if (extraWings.Contains(mainWing) || extraWings.Distinct().Count() != extraWings.Count)
             throw new InvalidDataException("client.extraWings: duplicate wing id.");
         definition.Client = new RunClientIds {
@@ -463,7 +470,7 @@ public sealed class RunDefinition
             Adventure = Positive(NpcWorldJson.Integer(client, "adventure"), "client.adventure"),
             Mode = Positive(NpcWorldJson.Integer(client, "mode"), "client.mode"),
             Scenario = Positive(NpcWorldJson.Integer(client, "scenario"), "client.scenario"),
-            Wing = mainWing,
+            Wing = mainWing, ScenarioWings = scenarioWings,
             ExtraWings = extraWings,
             ServerKey = Positive(NpcWorldJson.Integer(client, "serverKey"), "client.serverKey"),
             ClientKey = Positive(NpcWorldJson.Integer(client, "clientKey"), "client.clientKey"),
@@ -488,6 +495,7 @@ public sealed class RunDefinition
         var fight = NpcWorldJson.Object(root.TryGetValue("fight", out object fightValue) ? fightValue : null);
         definition.PlayerFirst = NpcWorldJson.Boolean(fight, "playerFirst");
         definition.BossCoin = NpcWorldJson.Boolean(fight, "bossCoin");
+        definition.DistinctLootCards = NpcWorldJson.Boolean(root, "distinctLootCards", false);
         definition.SingletonBundles = NpcWorldJson.Boolean(root, "singletonBundles", false);
 
         var rounds = ParseRounds(root);
@@ -538,7 +546,8 @@ public sealed class RunDefinition
                 Family = family == null ? id : Slug(family, id + ".family"),
                 Hero = CardId(NpcWorldJson.Text(row, "hero"), id + ".hero"),
                 HeroPower = CardId(NpcWorldJson.Text(row, "heroPower"), id + ".heroPower"),
-                HeroicHeroPower = NpcWorldJson.Text(row, "heroicHeroPower", false) is string heroicPower ? CardId(heroicPower, id + ".heroicHeroPower") : null,
+                HeroicHeroPower = NpcWorldJson.Text(row, "heroicHeroPower", false) is string heroicPower
+                    ? CardId(heroicPower, id + ".heroicHeroPower") : null,
                 Source = NonEmpty(NpcWorldJson.Text(row, "source"), id + ".source"),
                 HeistDeck = NpcWorldJson.Boolean(row, "heistDeck", false),
                 HeroicDeck = Counted(NpcWorldJson.List(row, "heroicDeck", false), id + ".heroicDeck", true),
