@@ -812,7 +812,8 @@ internal static class NativeDuelsMode
             Func<string, IEnumerable<string>> seasonClassCards = cls =>
                 RunClassCards.ClassCards(cls).Where(id => legalSets.Contains(CardSetOf(id)));
             RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, seasonClassCards);
-            engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg));
+            engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg),
+                classPoolPicker: PickSmartBucket);
             matchmaker = new DuelsMatchmaker(engine, opponentCatalog, CardSetOf);
             log?.LogInfo("DUELS loaded: " + definition.Id + " ready=" + admission.IsReady
                 + " archetypes=" + matchmaker.AdmittedArchetypes.Count);
@@ -834,6 +835,92 @@ internal static class NativeDuelsMode
             if (stream == null) return null;
             using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
         }
+    }
+
+    private static readonly string[] SmartBucketKeywords =
+        DraftRules.EmergentKeywords.Concat(new[] { "Secret", "Overload" }).Distinct(StringComparer.Ordinal).ToArray();
+
+    // Arena-style emergent synergy picker for Duels "Group Learning": detects races, build-around keywords, and
+    // spell/weapon skew from the current run deck (+ Hero Power / Passives), scores Season 0 class candidates with
+    // copy-count decay, and samples deterministically without replacement.
+    private static IReadOnlyList<string> PickSmartBucket(RunState state, IReadOnlyList<string> pool, int count, Random rng)
+    {
+        if (state == null || pool == null || pool.Count < count || count <= 0) return null;
+
+        var raceCounts = new Dictionary<Race, int>();
+        var keywordCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var copyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        int spells = 0, weapons = 0, deckCards = 0;
+
+        void CountCard(string id, bool inDeck)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (inDeck)
+            {
+                copyCounts[id] = copyCounts.TryGetValue(id, out int c) ? c + 1 : 1;
+                deckCards++;
+            }
+            EngineCard card = FindCard(id);
+            if (card == null) return;
+            if (inDeck)
+            {
+                if (card.Type == CardType.SPELL) spells++;
+                else if (card.Type == CardType.WEAPON) weapons++;
+            }
+            foreach (Race race in DraftRules.CardRaces(card))
+                raceCounts[race] = raceCounts.TryGetValue(race, out int r) ? r + 1 : 1;
+            string text = card.Text ?? "";
+            foreach (string kw in SmartBucketKeywords)
+                if (DraftRules.HasKeyword(card, text, kw))
+                    keywordCounts[kw] = keywordCounts.TryGetValue(kw, out int k) ? k + 1 : 1;
+        }
+
+        foreach (string id in state.Deck) CountCard(id, inDeck: true);
+        CountCard(state.HeroPower, inDeck: false);
+        foreach (string id in state.Passives) CountCard(id, inDeck: false);
+
+        const int threshold = 2;
+        var activeRaces = new HashSet<Race>(raceCounts.Where(p => p.Value >= threshold).Select(p => p.Key));
+        var activeKeywords = new HashSet<string>(keywordCounts.Where(p => p.Value >= threshold).Select(p => p.Key), StringComparer.Ordinal);
+        bool favorSpells = deckCards > 0 && spells * 2 >= deckCards;
+        bool favorWeapons = weapons >= 3;
+
+        var candidates = new List<(string Id, int Weight)>(pool.Count);
+        foreach (string id in pool)
+        {
+            EngineCard card = FindCard(id);
+            int weight = 20;
+            if (card != null)
+            {
+                foreach (Race race in DraftRules.CardRaces(card))
+                    if (activeRaces.Contains(race)) weight += 120;
+                string text = card.Text ?? "";
+                foreach (string kw in activeKeywords)
+                    if (DraftRules.HasKeyword(card, text, kw)) weight += 85;
+                if (favorSpells && card.Type == CardType.SPELL) weight += 35;
+                if (favorWeapons && card.Type == CardType.WEAPON) weight += 35;
+            }
+            copyCounts.TryGetValue(id, out int copies);
+            for (int k = 0; k < copies; k++) weight = Math.Max(1, weight / 2);
+            candidates.Add((id, weight));
+        }
+
+        var chosen = new List<string>(count);
+        for (int pick = 0; pick < count && candidates.Count > 0; pick++)
+        {
+            int total = 0;
+            for (int i = 0; i < candidates.Count; i++) total += candidates[i].Weight;
+            int roll = rng.Next(total);
+            int idx = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                roll -= candidates[i].Weight;
+                if (roll < 0) { idx = i; break; }
+            }
+            chosen.Add(candidates[idx].Id);
+            candidates.RemoveAt(idx);
+        }
+        return chosen;
     }
 
     private static EngineCard FindCard(string id)

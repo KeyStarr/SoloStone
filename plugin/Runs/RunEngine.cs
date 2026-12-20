@@ -22,15 +22,18 @@ public sealed class RunEngine
     public RunDefinition Definition { get; private set; }
     public RunAdmission Admission { get; private set; }
     private readonly Action<string> report;
+    private readonly Func<RunState, IReadOnlyList<string>, int, Random, IReadOnlyList<string>> classPoolPicker;
     // Developer builds only: a run starts before its content is complete, and a round without an admitted boss fights any
     // admitted boss. A full-catalog run can preview its final boss while that encounter is still under development.
     // Public builds never set it; there a run waits until every round and offer can be filled.
     public bool AllowIncomplete { get; private set; }
 
-    public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null)
+    public RunEngine(RunAdmission admission, bool allowIncomplete = false, Action<string> report = null,
+        Func<RunState, IReadOnlyList<string>, int, Random, IReadOnlyList<string>> classPoolPicker = null)
     {
         Admission = admission ?? throw new ArgumentNullException(nameof(admission));
         this.report = report;
+        this.classPoolPicker = classPoolPicker;
         Definition = admission.Definition;
         AllowIncomplete = allowIncomplete;
     }
@@ -322,13 +325,21 @@ public sealed class RunEngine
                     option.Cards.Add(bucket.GuaranteedCard);
                     bundlePool = bundlePool.Where(id => id != bucket.GuaranteedCard).ToList();
                 }
-                var fresh = bucket.ClassPool ? bundlePool.Where(id => !state.Deck.Contains(id)).ToList() : null;
-                if (fresh != null && fresh.Count >= RunAdmission.OfferSize)
-                    // A class-pool bundle: three different cards the deck does not hold.
-                    option.Cards.AddRange(Take(fresh, RunAdmission.OfferSize, cards));
+                int needed = RunAdmission.OfferSize - option.Cards.Count;
+                IReadOnlyList<string> smart = bucket.ClassPool && classPoolPicker != null && needed > 0
+                    ? classPoolPicker(state, bundlePool, needed, cards) : null;
+                if (smart != null && smart.Count == needed)
+                    option.Cards.AddRange(smart);
                 else
-                    // A bundle draws with replacement: the same card can appear more than once.
-                    while (option.Cards.Count < RunAdmission.OfferSize) option.Cards.Add(bundlePool[cards.Next(bundlePool.Count)]);
+                {
+                    var fresh = bucket.ClassPool ? bundlePool.Where(id => !state.Deck.Contains(id)).ToList() : null;
+                    if (fresh != null && fresh.Count >= needed)
+                        // A class-pool bundle: distinct cards the deck does not hold.
+                        option.Cards.AddRange(Take(fresh, needed, cards));
+                    else
+                        // A bundle draws with replacement: the same card can appear more than once.
+                        while (option.Cards.Count < RunAdmission.OfferSize) option.Cards.Add(bundlePool[cards.Next(bundlePool.Count)]);
+                }
                 offer.Options.Add(option);
             }
             return offer;
