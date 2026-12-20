@@ -127,11 +127,11 @@ internal static class ClassHeroesProof
         var legacyMinions = Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.MINION));
         long legacyMinionRng = legacyMage.Random.NextLong();
         Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.OP_HERO));
-        // NewGame uses unversioned replay. Independently exclude Wave 7 from the pre-wave roster.
+        // NewGame uses unversioned replay. Independently exclude Wave 7 + DH Basic Legacy from the pre-wave roster.
         var outland = new HashSet<string>();
         SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple.BtDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
-        Check(outland.Count == 24, "Wave 7 adds 24 Demon Hunter collectibles");
+        Check(outland.Count == 34, "Wave 7 + DH Basic Legacy adds 34 Demon Hunter collectibles");
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
