@@ -1156,7 +1156,14 @@ namespace SabberStoneCore.Tasks
 					// The copied attributes already contain realized stat buffs. Restore only their attachments.
 					foreach (Enchantment e in enchantments)
 					{
-						Enchantment instance = Enchantment.CopyAttachment(in c, e.Creator, newEntity, e);
+						bool hadTrigger = e[Minion.PendingPrelateTrigger] != 0;
+						var owner = hadTrigger ? e.Controller : c;
+						Enchantment instance = Enchantment.CopyAttachment(in owner, e.Creator, newEntity, e);
+						if (hadTrigger)
+						{
+							instance.ActivatedTrigger?.Remove();
+							instance.NativeTags[Minion.PendingPrelateTrigger] = 1;
+						}
 						if (e[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0)
 						{
 							instance[GameTag.TAG_SCRIPT_DATA_NUM_1] = e[GameTag.TAG_SCRIPT_DATA_NUM_1];

@@ -61,8 +61,6 @@ public static class RavenGilBotProof
         }
     }
 
-    // BOT_558 edge cases: a lethal friendly spell is still returned; a Counterspell-countered
-    // friendly spell is never returned, in either play order (#663).
     private static void TestSubjectEdgeCases()
     {
         var lethalGame = NewGame(CardClass.PRIEST);
@@ -90,12 +88,28 @@ public static class RavenGilBotProof
                 Play(game, AddToHand(p.Opponent, "EX1_287"));
                 EndTurn(game);
             }
-            Play(game, AddToHand(p, "CS1_130"), subject); // countered
+            var countered = (Spell)AddToHand(p, "CS1_130");
+            Play(game, countered, subject);
+            Check(countered.IsCountered && subject.Zone == p.BoardZone, "Counterspell stops Holy Smite");
             Core2026Proof.Kill(game, subject);
             Check(!p.HandZone.Any(c => c.Card.Id == "CS1_130"),
                 "a Counterspell-countered friendly spell is never returned (" +
                 (secretFirst ? "secret first" : "subject first") + ")");
         }
+
+        var redirectedGame = NewGame(CardClass.PRIEST);
+        var owner = redirectedGame.Player1;
+        var redirectedSubject = Summon(owner, "BOT_558");
+        EndTurn(redirectedGame);
+        Play(redirectedGame, AddToHand(owner.Opponent, "tt_010"));
+        EndTurn(redirectedGame);
+        var buff = AddToHand(owner, "CS2_004");
+        Play(redirectedGame, buff, redirectedSubject);
+        var bender = owner.Opponent.BoardZone.Single(m => m.Card.Id == "tt_010a");
+        Check(buff.CardTarget == bender.Id && bender.Health > bender.Card.Health
+            && redirectedSubject.Health == redirectedSubject.Card.Health, "Spellbender receives the buff");
+        Core2026Proof.Kill(redirectedGame, redirectedSubject);
+        Check(!owner.HandZone.Any(c => c.Card.Id == "CS2_004"), "Test Subject never returns the redirected spell");
     }
 
     // BOT_566: the owner's Deathrattle discount must not travel with a copy taken by the opponent (#663).
@@ -372,14 +386,15 @@ public static class RavenGilBotProof
             Check(p.HandZone.Count == beforeRight, "BOT_103 draws 1 card after playing the right-most card");
 
             // The owner's Luna ignores the opponent's right-most play.
-            var oppLuna = Summon(p.Opponent, "BOT_103"); // sanity: an enemy Luna must not feed the owner either
-            game.AuraUpdate();
+            Summon(p.Opponent, "BOT_103");
+            EndTurn(game);
             var oppCard = AddToHand(p.Opponent, "CS2_172");
             int ownerHand = p.HandZone.Count;
-            EndTurn(game); // the opponent draws 1 at turn start, then plays their right-most card
+            int opponentHand = p.Opponent.HandZone.Count;
+            int opponentDeck = p.Opponent.DeckZone.Count;
             Play(game, oppCard);
-            Check(p.Opponent.HandZone.Count == 1 && p.HandZone.Count == ownerHand,
-                "the opponent's right-most play does not draw for Luna's owner");
+            Check(p.Opponent.HandZone.Count == opponentHand && p.Opponent.DeckZone.Count == opponentDeck - 1
+                && p.HandZone.Count == ownerHand, "the opponent's right-most play draws only for their own Luna");
             EndTurn(game);
         });
 
@@ -440,11 +455,13 @@ public static class RavenGilBotProof
 
             // Overflowing deck: fills the hand, burns the overflow, never fatigues.
             ClearDeck(p);
-            for (int i = 0; i < 12; i++) AddToDeck(p, "CS2_182");
+            while (!p.DeckZone.IsFull) AddToDeck(p, "CS2_182");
+            int overflow = p.DeckZone.Count - (p.HandZone.MaxSize - p.HandZone.Count);
             p.UsedMana = 0;
             Play(game, AddToHand(p, "BOT_242"));
-            Check(p.HandZone.Count == 10 && p.DeckZone.Count == 0 && p.Hero.Damage == 0,
-                $"BOT_242 draws to full hand (10), clears remaining deck (deck={p.DeckZone.Count}), and never fatigues");
+            Check(p.HandZone.IsFull && p.DeckZone.IsEmpty && p.Hero.Damage == 0
+                && game.HistoryFacts.Query.Burns().Count() == overflow,
+                "BOT_242 draws or burns all 99 cards without fatigue");
         });
 
         // BOT_299 Omega Assembly: Discover a Mech; at 10 Mana Crystals keep all 3.

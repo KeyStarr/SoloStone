@@ -1311,24 +1311,8 @@ namespace SabberStoneCore.CardSets.Standard
 			// - 537 = 1
 			// - 542 = 1
 			// --------------------------------------------------------
-			cards.Add("BOT_558", new CardDef(new Power
-			{
-				// CAST_SPELL records the spell before the spell body and its death processing resolve, so a
-				// lethal friendly spell (Holy Smite) is still returned by the Deathrattle. Counterspell carries
-				// FastExecution and counters the spell inline during the cast event, before queued cast
-				// listeners resolve, so the condition below skips countered spells in both play orders
-				// (Test Subject before or after the secret) (#663).
-				Trigger = new Trigger(TriggerType.CAST_SPELL)
-				{
-					TriggerSource = TriggerSource.FRIENDLY_SPELL_CASTED_ON_THE_OWNER,
-					SingleTask = ComplexTask.Create(
-						new ConditionTask(EntityType.TARGET,
-							new SelfCondition(me => me is Spell spell && !spell.IsCountered)),
-						new FlagTask(true, ComplexTask.Create(
-							new GetGameTagTask(GameTag.ENTITY_ID, EntityType.TARGET),
-							new AddEnchantmentTask("BOT_558e", EntityType.SOURCE, false, true))))
-				}
-			}));
+			// PlaySpell stores the resolved spell as a Deathrattle attachment before its body runs.
+			cards.Add("BOT_558", new CardDef());
 
 			// ---------------------------------------- MINION - PRIEST
 			// [BOT_566] Reckless Experimenter - COST:5 [ATK:4/HP:6]
@@ -1731,11 +1715,9 @@ namespace SabberStoneCore.CardSets.Standard
 				{
 					// Draw the rest of the deck, stopping at an empty deck so Myra's itself never
 					// inflicts fatigue; the cap guards against draw-triggered shuffles looping forever.
-					int cap = 60;
+					int cap = c.DeckZone.MaxSize;
 					while (!c.DeckZone.IsEmpty && cap-- > 0)
 						Generic.Draw(c);
-					for (int i = c.DeckZone.Count - 1; i >= 0; i--)
-						c.SetasideZone.Add(c.DeckZone.Remove(i));
 				})
 			}));
 
