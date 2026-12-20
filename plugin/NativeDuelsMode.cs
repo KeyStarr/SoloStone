@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -510,7 +511,31 @@ internal static class NativeDuelsMode
         return false;
     }
 
-    private static bool SuppressBossIntro() => !IsDuelsAdventureActive;
+    private static bool SuppressBossIntro(AdventureDungeonCrawlPlayMat __instance, ref IEnumerator __result)
+    {
+        if (!IsDuelsAdventureActive) return true;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        bool canPlay = run != null && run.Status == RunStatus.Active && run.Offer == null;
+        __result = DuelsRunReady(__instance, canPlay);
+        return false;
+    }
+
+    private static IEnumerator DuelsRunReady(AdventureDungeonCrawlPlayMat mat, bool canPlay)
+    {
+        yield return null;
+        try
+        {
+            var playBtn = AccessTools.Field(typeof(AdventureDungeonCrawlPlayMat), "m_playButton")?.GetValue(mat) as PlayButton;
+            if (playBtn != null && canPlay) playBtn.gameObject.SetActive(true);
+            AccessTools.Method(typeof(AdventureDungeonCrawlPlayMat), "EnablePlayButton", new[] { typeof(bool) })
+                ?.Invoke(mat, new object[] { canPlay });
+            log?.LogInfo("DUELS play mat ready: playEnabled=" + canPlay);
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS play button setup failed: " + error.Message);
+        }
+    }
 
     private static bool SafeRemoveSubScene(AdventureConfig __instance)
     {

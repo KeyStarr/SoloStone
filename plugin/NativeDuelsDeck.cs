@@ -48,6 +48,10 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
         TryPatch(harmony, typeof(DeckOptionsMenu), "ShowConvertButton", prefix: nameof(HideConvertButton), args: Type.EmptyTypes);
         TryPatch(harmony, typeof(CollectionDeck), "GetTotalInvalidCardCount", postfix: nameof(IgnoreSignatureInvalid));
+        TryPatch(harmony, typeof(CollectionDeck), "IsValidSlot", postfix: nameof(SignatureSlotValid),
+            args: new[] { typeof(CollectionDeckSlot), typeof(bool), typeof(bool), typeof(bool), typeof(FormatType?) });
+        TryPatch(harmony, typeof(Options), "GetBoolImpl", postfix: nameof(SuppressDeckTips),
+            args: new[] { typeof(Option), typeof(bool).MakeByRefType() });
         TryPatch(harmony, typeof(CollectionDeck), "AddCard", prefix: nameof(EnforceSingleton),
             args: new[] { typeof(string), typeof(TAG_PREMIUM), typeof(int), typeof(bool), typeof(EntityDef), typeof(DeckRule.RuleType[]) });
         PatchAllOverloads(harmony, typeof(CollectionDeck), "RemoveCard", nameof(ProtectSignatureDeckRemove));
@@ -308,6 +312,23 @@ internal static class NativeDuelsDeck
             return false;
         }
         return true;
+    }
+
+    private static readonly HashSet<int> suppressedDeckTips = new HashSet<int> { 217, 234, 240, 268, 269, 279, 280, 281, 282 };
+
+    [HarmonyPriority(Priority.Last)]
+    private static void SuppressDeckTips(Option __0, ref bool __1, ref bool __result)
+    {
+        if (!StepActive || !suppressedDeckTips.Contains((int)__0)) return;
+        __1 = true;
+        __result = true;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void SignatureSlotValid(CollectionDeck __instance, CollectionDeckSlot __0, ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance) || __0 == null || string.IsNullOrEmpty(activeSignature)) return;
+        if (__0.CardID == activeSignature) __result = true;
     }
 
     private static void IgnoreSignatureInvalid(CollectionDeck __instance, ref int __result)
