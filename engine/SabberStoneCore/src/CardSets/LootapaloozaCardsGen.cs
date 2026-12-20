@@ -1332,7 +1332,8 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_187", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_FRIENDLY_MINION_DIED_THIS_GAME,0}}, new Power
 			{
-				PowerTask = ComplexTask.SummonFriendlyDeathrattles(twilight: true)
+				// The 1/1 enchantment is applied before each summon so Khadgar duplicates 1/1s (#662).
+				PowerTask = ComplexTask.SummonFriendlyDeathrattles(twilight: true, entryEnchantment: "LOOT_187e")
 			}) { Configure = card => card.ConsumesHistory = true });
 
 			// ----------------------------------------- SPELL - PRIEST

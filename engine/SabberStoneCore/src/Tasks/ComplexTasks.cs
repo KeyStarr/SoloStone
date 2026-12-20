@@ -278,7 +278,8 @@ namespace SabberStoneCore.Tasks
                     .Any(later => later.EntityId == death.EntityId) ? body : null;
         }
 
-        internal static Minion SummonRecordedDeath(Controller owner, IEntity source, MinionDiedFact death, int position = -1)
+        internal static Minion SummonRecordedDeath(Controller owner, IEntity source, MinionDiedFact death, int position = -1,
+            string entryEnchantment = null)
         {
             var body = RecordedDeathBody(owner, death);
             var minion = (Minion)Entity.FromCard(owner, death.Definition.ReadDefinition(),
@@ -287,6 +288,10 @@ namespace SabberStoneCore.Tasks
             if (body != null)
                 PayloadRules.CopyState(body, minion, resummon: true);
             HeraldRules.PreserveTier(death, minion);
+            // An entry enchantment (Twilight's Call's 1/1) must land before the summon block: Khadgar
+            // duplicates the entering body's stats and summon-attack triggers must see the final 1/1.
+            if (entryEnchantment != null)
+                Generic.AddEnchantmentBlock(owner.Game, Cards.FromId(entryEnchantment), (IPlayable)source, minion);
             Generic.SummonBlock(owner.Game, minion, position, source);
             return minion;
         }
@@ -307,7 +312,7 @@ namespace SabberStoneCore.Tasks
             return deaths;
         }
 
-        internal static ISimpleTask SummonFriendlyDeathrattles(bool twilight = false) => new CustomTask((g, c, s, t, stack) =>
+        internal static ISimpleTask SummonFriendlyDeathrattles(bool twilight = false, string entryEnchantment = null) => new CustomTask((g, c, s, t, stack) =>
         {
             MinionDiedFact[] deaths;
             if (twilight)
@@ -321,15 +326,11 @@ namespace SabberStoneCore.Tasks
                 g.OnRandomHappened(true);
             }
 
-            var summoned = new List<IPlayable>();
             foreach (var death in deaths)
             {
                 if (c.BoardZone.IsFull) break;
-                summoned.Add(SummonRecordedDeath(c, s, death));
+                SummonRecordedDeath(c, s, death, entryEnchantment: entryEnchantment);
             }
-            if (twilight)
-                new AddEnchantmentTask("LOOT_187e", EntityType.STACK).Process(g, c, s, t,
-                    new TaskStack { Playables = summoned });
         });
 
 		// Keep the original callback paths for archived Witching Hour and Abominable Bowman definitions.
@@ -496,6 +497,12 @@ namespace SabberStoneCore.Tasks
                 if (repeat && game.State != State.COMPLETE && source is Spell secret &&
                     secret.Zone == controller.GraveyardZone && secret[GameTag.REVEALED] == 1)
                     effect.Process(game, controller, source, target, new TaskStack());
+                // Deferred Secrets (Untimely Death) only record their pending target here and resolve later in
+                // LifecycleRules. Set the positive repeat flag so that resolution resummons twice under
+                // Rhyssa, while the Secret itself is still revealed and consumed exactly once.
+                else if (repeat && source is Spell deferred && deferred.Zone == controller.SecretZone &&
+                    deferred[LifecycleRules.DeathContinuationTarget] > 0)
+                    deferred[LifecycleRules.DeathContinuationTarget] |= LifecycleRules.DeathContinuationRepeatFlag;
             });
 
 		public static ISimpleTask Secret(params ISimpleTask[] list)
