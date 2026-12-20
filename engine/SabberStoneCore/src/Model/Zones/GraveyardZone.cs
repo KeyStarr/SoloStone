@@ -37,8 +37,13 @@ namespace SabberStoneCore.Model.Zones
 			if (!Game.HistoricalCardReplay && entity is Minion { ToBeDestroyed: true, HasDeathrattle: true } minion
 			    && minion.Power?.DeathrattleTask == SpecificTask.ImmortalPrelate
 			    && minion.AppliedEnchantments is { Count: > 0 } enchantments)
-				Game.PrelateDeathEnchantments[minion.Id] = enchantments
-					.Where(e => !Generic.AuraAttachment(e.Creator?.OngoingEffect, e.Card)).ToArray();
+			{
+				var retained = enchantments.Where(e => !Generic.AuraAttachment(e.Creator?.OngoingEffect, e.Card)).ToArray();
+				foreach (var attachment in retained)
+					if (attachment.Power.Trigger != null && attachment.ActivatedTrigger != null)
+						attachment.NativeTags[Minion.PendingPrelateTrigger] = 1;
+				Game.PrelateDeathEnchantments[minion.Id] = retained;
+			}
 
 			base.Add(entity, zonePosition);
             Actions.PayloadRules.WeaponRemoved(entity as Weapon);

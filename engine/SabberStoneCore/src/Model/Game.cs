@@ -1676,6 +1676,9 @@ namespace SabberStoneCore.Model
 		public void AuraUpdate()
 		{
             using var resolution = Resolution.Enter(ResolutionKind.AuraUpdate);
+            // Effect summons update auras before dispatching after-summon reactions.
+            foreach (var minion in Player1.BoardZone) minion.ActivatePrelateTriggers();
+            foreach (var minion in Player2.BoardZone) minion.ActivatePrelateTriggers();
 			List<IAura> auras = Auras;
 			for (int i = auras.Count - 1; i >= 0; i--)
 				auras[i].Update();
@@ -1739,7 +1742,13 @@ namespace SabberStoneCore.Model
 			try { DeathProcessingSteps(); }
 			finally
 			{
-				if (--_cleanupDepth == 0) PrelateDeathEnchantments.Clear();
+				if (--_cleanupDepth == 0)
+				{
+					foreach (var attachments in PrelateDeathEnchantments.Values)
+						foreach (var attachment in attachments)
+							attachment.NativeTags.Remove(Minion.PendingPrelateTrigger);
+					PrelateDeathEnchantments.Clear();
+				}
 			}
 		}
 

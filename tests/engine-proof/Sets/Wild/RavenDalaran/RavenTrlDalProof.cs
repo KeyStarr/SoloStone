@@ -163,6 +163,36 @@ public static class RavenTrlDalProof
         var shuffledAgain = (Minion)p.DeckZone.Single(card => card.Card.Id == prelate.Card.Id);
         Check(shuffledAgain.AttackDamage == 5 && shuffledAgain.Health == 7, "Prelate retains its stat buff through a second death");
         Check(p.BoardZone.Count(m => m.Card.Id == "EX1_158t") == 2, "Prelate's second death summons another Treant");
+
+        var third = (Minion)Generic.Draw(p, shuffledAgain);
+        PlayEntity(g, p, third);
+        Play(g, p, "EX1_363", third);
+        Kill(g, third);
+        var blessed = p.DeckZone.Single(card => card.Card.Id == "TRL_306");
+        Generic.Draw(p, blessed);
+        foreach (var (copy, summon) in new[]
+        {
+            (g.CloneExact(history: true), false),
+            (Game.LoadSnapshotWithPools(g.SaveSnapshot(), g.OfflinePools), false),
+            (g.CloneExact(history: true), true)
+        })
+        {
+            var owner = copy.Player1;
+            var replayed = (Minion)copy.IdEntityDic[blessed.Id];
+            var blessing = replayed.AppliedEnchantments.Single(e => e.Card.Id == "EX1_363e");
+            Check(blessing.ActivatedTrigger == null, "Prelate's retained Blessing is inactive in hand");
+            if (summon)
+            {
+                owner.HandZone.Remove(replayed);
+                Generic.SummonBlock(copy, replayed, -1, owner.Hero);
+            }
+            else PlayEntity(copy, owner, replayed);
+            int hand = owner.HandZone.Count;
+            int deck = owner.DeckZone.Count;
+            Attack(copy, replayed, owner.Opponent.Hero);
+            Check(owner.HandZone.Count == hand + 1 && owner.DeckZone.Count == deck - 1,
+                "Prelate's retained Blessing draws exactly one card on attack after board entry");
+        }
     }
 
     private static void PrelateDeckCapacity()
