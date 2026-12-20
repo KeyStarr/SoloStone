@@ -314,6 +314,10 @@ namespace SabberStoneCore.Model
 						needsTarget = true;
 						TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
 						break;
+					case PlayReq.REQ_MANA_CRYSTAL:
+						needsTarget = true;
+						TargetingAvailabilityPredicate += TargetingPredicates.MinimumManaCrystals(requirement.Value);
+						break;
 					case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 						needsTarget = true;
 						TargetingAvailabilityPredicate += TargetingPredicates.HasOverloadedMana;
@@ -336,6 +340,9 @@ namespace SabberStoneCore.Model
 						break;
 					case PlayReq.REQ_NUM_MINION_SLOTS:
 						PlayAvailabilityPredicate += TargetingPredicates.ReqNumMinionSlots;
+						break;
+					case PlayReq.REQ_MINIMUM_CORPSES:
+						PlayAvailabilityPredicate += TargetingPredicates.ReqMinimumCorpses(requirement.Value);
 						break;
 					case PlayReq.REQ_MINIMUM_ENEMY_MINIONS:
 						PlayAvailabilityPredicate += TargetingPredicates.ReqMinimumEnemyMinions(requirement.Value);
@@ -546,6 +553,10 @@ namespace SabberStoneCore.Model
 					needsTarget = true;
 					TargetingAvailabilityPredicate += TargetingPredicates.DragonInHand;
 					break;
+				case PlayReq.REQ_MANA_CRYSTAL:
+					needsTarget = true;
+					TargetingAvailabilityPredicate += TargetingPredicates.MinimumManaCrystals(requirement.Value);
+					break;
 				case PlayReq.REQ_TARGET_IF_AVAILABLE_AND_HAS_OVERLOADED_MANA:
 					needsTarget = true;
 					TargetingAvailabilityPredicate += TargetingPredicates.HasOverloadedMana;
@@ -568,6 +579,9 @@ namespace SabberStoneCore.Model
 					break;
 				case PlayReq.REQ_NUM_MINION_SLOTS:
 					PlayAvailabilityPredicate += TargetingPredicates.ReqNumMinionSlots;
+					break;
+				case PlayReq.REQ_MINIMUM_CORPSES:
+					PlayAvailabilityPredicate += TargetingPredicates.ReqMinimumCorpses(requirement.Value);
 					break;
 				case PlayReq.REQ_MINIMUM_ENEMY_MINIONS:
 					PlayAvailabilityPredicate += TargetingPredicates.ReqMinimumEnemyMinions(requirement.Value);
@@ -1193,6 +1207,17 @@ namespace SabberStoneCore.Model
 			clone.RefTags = new Dictionary<GameTag, int>(RefTags);
 			return clone;
 		}
+
+        internal Card WithBaseStats(int attack, int health, GameTag? extraTag = null, int extraValue = 0)
+        {
+            var result = Clone();
+            result.ATK = attack;
+            result.Health = health;
+            result.Tags[GameTag.ATK] = attack;
+            result.Tags[GameTag.HEALTH] = health;
+            if (extraTag.HasValue) result.Tags[extraTag.Value] = extraValue;
+            return result;
+        }
 
         internal Card WithVisibleBase(Card visible, Dictionary<GameTag, int> tags)
         {

@@ -66,6 +66,9 @@ public sealed class LocalPlacementOpponent
 }
 
 public sealed class LocalLadderReceipt {
+    public int? LegendNumberBefore; public int? LegendNumberAfter;
+    public bool ShouldSerializeLegendNumberBefore() => LegendNumberBefore.HasValue;
+    public bool ShouldSerializeLegendNumberAfter() => LegendNumberAfter.HasValue;
     public double? PlacementRatingAfter;
     public bool ShouldSerializePlacementRatingAfter() => PlacementRatingAfter.HasValue;
     public int StarsBefore; public int StarsAfter; public int MultiplierBefore; public int MultiplierAfter;
@@ -187,6 +190,7 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("HERO_02bu", "Al'Akir", "HERO_02"),
         new AchievementExclusiveCosmetic("HERO_10cb", "Il'gynoth", "HERO_10"),
         new AchievementExclusiveCosmetic("HERO_01ap_Boulderfist_h", "Boulderfist the Ogre", "HERO_01"),
+        new AchievementExclusiveCosmetic("TB_LEAGUE_REVIVAL_Elise", "Elise the Enlightened", "HERO_06"),
         new AchievementExclusiveCosmetic("GILA_400h", "Houndmaster Shaw", "HERO_05"),
         new AchievementExclusiveCosmetic("GILA_500h3", "Tess Greymane", "HERO_03"),
         new AchievementExclusiveCosmetic("GILA_600h", "Darius Crowley", "HERO_01"),
@@ -199,7 +203,7 @@ internal static class AchievementExclusiveCosmetics
         var rewardIds = LocalAchievementCatalog.All.Select(row => row.Reward)
             .Where(row => row.CardBackId > 0 || row.HeroSkinId != null)
             .Select(row => row.CardBackId > 0 ? "cardback-" + row.CardBackId : "heroskin-" + row.HeroSkinId);
-        if (All.Count != 25 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 19
+        if (All.Count != 26 || All.Count(row => row.Kind == "CardBack") != 6 || All.Count(row => row.Kind == "HeroSkin") != 20
             || All.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != All.Count
             || All.Any(row => string.IsNullOrWhiteSpace(row.Name) || row.Kind == "CardBack" && row.CardBackId <= 0
                 || row.Kind == "HeroSkin" && (!LocalCoreProgression.Heroes.Contains(row.Class) || string.IsNullOrWhiteSpace(row.HeroSkinId)))
@@ -388,7 +392,7 @@ public sealed class LocalShop
                 foreach (var id in heroes.Keys) {
                     string hero = EmbeddedJson.Text(heroes, id);
                     if (!LocalCoreProgression.Heroes.Contains(hero) || !ValidId(id)
-                        || (!id.StartsWith(hero, StringComparison.Ordinal) && !MonsterHuntAchievements.IsHeroSkin(id)) || id == hero)
+                        || (!id.StartsWith(hero, StringComparison.Ordinal) && !MonsterHuntAchievements.IsHeroSkin(id) && !SoloBrawlAchievements.IsHeroSkin(id)) || id == hero)
                         throw new InvalidOperationException("Invalid client hero skin.");
                     parsed.ClientHeroSkins.Add(id, hero);
                 }
@@ -803,14 +807,34 @@ public sealed partial class LocalProfile
     }
 
     // Older saves that cleared Monster Hunt before hunter skins were attached have the clear feat without the skin.
+    // A paused adventure holds its backfill, like its feats; turning it back on runs it on a later load.
     private static bool BackfillMonsterHuntHeroSkins(LocalProfileData profile)
     {
         if (profile?.MonsterHuntFeatUnlocks == null || profile.OwnedHeroSkins == null) return false;
+        if (RunModePaused(MonsterHuntAchievements.Mode)) return false;
         bool changed = false;
         foreach (var row in profile.MonsterHuntFeatUnlocks)
         {
             string skin = MonsterHuntAchievements.HunterHeroSkin(row?.Id);
             if (skin == null || profile.OwnedHeroSkins.Contains(skin)) continue;
+            GrantHeroSkin(profile, skin);
+            changed = true;
+        }
+        return changed;
+    }
+
+    // Older saves that cleared a Solo Brawl before its hero skin was attached have the feat without the skin.
+    // A paused adventure holds its backfill, like its feats; turning it back on runs it on a later load.
+    private static bool BackfillSoloBrawlHeroSkins(LocalProfileData profile)
+    {
+        if (profile?.SoloBrawlFeatUnlocks == null || profile.OwnedHeroSkins == null) return false;
+        bool changed = false;
+        foreach (var row in profile.SoloBrawlFeatUnlocks)
+        {
+            string skin = SoloBrawlAchievements.BrawlHeroSkin(row?.Id);
+            var brawl = SoloBrawlAchievements.Brawls.FirstOrDefault(entry => string.Equals(entry.FeatId, row?.Id, StringComparison.Ordinal));
+            if (skin == null || profile.OwnedHeroSkins.Contains(skin)
+                || (brawl.Mode != null && RunModePaused(brawl.Mode))) continue;
             GrantHeroSkin(profile, skin);
             changed = true;
         }
@@ -892,17 +916,7 @@ public sealed partial class LocalProfile
     internal IReadOnlyDictionary<string, int> OwnedAnyVersionCollection => OwnedAnyVersion(data, profileOptions.AllCosmetics);
     private static Dictionary<string, int> OwnedAnyVersion(LocalProfileData profile, bool allCosmetics) {
         var owned = OwnedCollection(profile);
-        var premium = profile.PremiumCollection.Where(card => LocalClassRewards.IsAvailable(card.Id)).Select(Copy).ToList();
-        if (allCosmetics)
-        {
-            var indexed = premium.ToDictionary(card => PremiumKey(card.Id, card.Premium), StringComparer.Ordinal);
-            foreach (var floor in SupportedCheatPremium)
-            {
-                string key = PremiumKey(floor.Id, floor.Premium);
-                if (!indexed.TryGetValue(key, out var row)) { row = Copy(floor); premium.Add(row); indexed.Add(key, row); }
-                else row.Count = Math.Max(row.Count, floor.Count);
-            }
-        }
+        var premium = ProjectedPremiumCards(profile, allCosmetics);
         foreach (var row in premium)
             owned[row.Id] = checked((owned.TryGetValue(row.Id, out int count) ? count : 0) + row.Count);
         return owned;
@@ -1343,11 +1357,11 @@ public sealed partial class LocalProfile
                 || (craft.Op == LocalCraftOp.Craft && (craft.DustDelta >= 0 || craft.Cards.Any(c => c.CountDelta < 0)))
                 || ((craft.Op == LocalCraftOp.Disenchant || craft.Op == LocalCraftOp.MassDisenchant) && (craft.DustDelta <= 0 || craft.Cards.Any(c => c.CountDelta > 0)))
                 || (craft.Op == LocalCraftOp.TokenCraft && (craft.Cards.Count != 1 || craft.Cards[0].CountDelta != 1))
-                || (craft.Op == LocalCraftOp.Upgrade && (craft.Cards.Count != 2 || craft.DustDelta >= 0 || craft.Undoable
-                    || craft.Cards[0].CardId != craft.Cards[1].CardId
-                    || !craft.Cards.Any(c => c.Premium == 0 && c.CountDelta < 0)
-                    || !craft.Cards.Any(c => c.Premium == 1 && c.CountDelta > 0)
-                    || craft.Cards.Sum(c => (long)c.CountDelta) != 0))
+                || (craft.Op == LocalCraftOp.Upgrade && (craft.DustDelta >= 0 || craft.Undoable
+                    || craft.Cards.GroupBy(c => c.CardId).Any(group => group.Count() != 2
+                        || !group.Any(c => c.Premium == 0 && c.CountDelta < 0)
+                        || !group.Any(c => c.Premium == 1 && c.CountDelta > 0)
+                        || group.Sum(c => (long)c.CountDelta) != 0)))
                 || ((craft.Op == LocalCraftOp.MassDisenchant || craft.Op == LocalCraftOp.Undo) && craft.Undoable))
                 throw new InvalidOperationException("Invalid craft receipt.");
         }
@@ -1487,6 +1501,7 @@ public sealed partial class LocalProfile
         var backs = new HashSet<int>(MilestoneRewards(p).SelectMany(r => r.Grants)
             .Where(g => g.Kind == LocalTierGrantKind.CardBack && int.TryParse(g.Ref, out int id) && LocalShop.LadderExclusiveCardBacks.Values.Contains(id))
             .Select(g => int.Parse(g.Ref, System.Globalization.CultureInfo.InvariantCulture))) { 0 }; var skins = new HashSet<string>();
+        if (EarnedClassicLegend(p)) backs.Add(LegendCardBack);
         var coins = new HashSet<int> { 1 };
         var decks = new HashSet<string>(); var requests = new HashSet<string>(); var deckIds = new HashSet<long>();
         var themes = new HashSet<string>(StringComparer.Ordinal); var boards = new HashSet<int>(); var pets = new HashSet<string>(StringComparer.Ordinal);
@@ -1562,6 +1577,8 @@ public sealed partial class LocalProfile
         skins.UnionWith(p.Achievements.Grants.Where(row => row.HeroSkinId != null).Select(row => row.HeroSkinId));
         skins.UnionWith((p.MonsterHuntFeatUnlocks ?? new List<LocalMonsterHuntFeatUnlock>())
             .Select(row => MonsterHuntAchievements.HunterHeroSkin(row?.Id)).Where(id => id != null));
+        skins.UnionWith((p.SoloBrawlFeatUnlocks ?? new List<LocalSoloBrawlFeatUnlock>())
+            .Select(row => SoloBrawlAchievements.BrawlHeroSkin(row?.Id)).Where(id => id != null));
         // #602 bonus post-game drops: the settled match receipt itself is the cosmetic's provenance.
         foreach (var match in p.Matches)
         {

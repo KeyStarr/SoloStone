@@ -813,24 +813,28 @@ namespace SabberStoneCore.Model
 			if (State != State.COMPLETE)
 			{
                 if (Model.Rewind.TimeResetRules.CanRestartAfterDeath(this)) return;
-				if (Player1.Hero.ToBeDestroyed)
-				{
-					if (Player2.Hero.ToBeDestroyed)
-					{
-						Player1.PlayState = PlayState.TIED;
-						Player2.PlayState = PlayState.TIED;
-					}
-					else
-						Player1.PlayState = PlayState.LOSING;
+                bool first = Player1.Hero.ToBeDestroyed;
+                bool second = Player2.Hero.ToBeDestroyed;
+                if (!first && !second) return;
+                bool publishDeath = History && this[GameTag.NEXT_STEP] != (int)Step.FINAL_WRAPUP;
 
-					NextStep = Step.FINAL_WRAPUP;
-				}
-				else if (Player2.Hero.ToBeDestroyed)
-				{
-					Player2.PlayState = PlayState.LOSING;
+                // Retail sends a hero's PLAY -> GRAVEYARD transition inside DEATHS, before the
+                // result. That transition plays the hero's death effects. PLAYSTATE drives the explosion.
+                if (publishDeath)
+                {
+                    PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.DEATHS, Id, "", 0, 0));
+                    if (first) PowerHistory.Add(PowerHistoryBuilder.TagChange(Player1.Hero.Id, GameTag.ZONE, (int)Enums.Zone.GRAVEYARD));
+                    if (second) PowerHistory.Add(PowerHistoryBuilder.TagChange(Player2.Hero.Id, GameTag.ZONE, (int)Enums.Zone.GRAVEYARD));
+                }
+                if (first && second)
+                {
+                    Player1.PlayState = PlayState.TIED;
+                    Player2.PlayState = PlayState.TIED;
+                }
+                else (first ? Player1 : Player2).PlayState = PlayState.LOSING;
 
-					NextStep = Step.FINAL_WRAPUP;
-				}
+                if (publishDeath) PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                NextStep = Step.FINAL_WRAPUP;
 			}
         }
 
@@ -1122,6 +1126,7 @@ namespace SabberStoneCore.Model
 			// and a coin
 			//Generic.DrawCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"));
 
+			TurnQueueRules.CaptureMulliganHand(this);
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);
@@ -1223,6 +1228,24 @@ namespace SabberStoneCore.Model
 			TriggerManager.OnTurnStartTrigger(CurrentPlayer);
 			ProcessTasks();
 
+			// A start-of-turn effect (e.g. Sphere of Sapience) suspended on a player decision:
+			// park the phase before the natural MAIN_START draw; the answer resumes only the tail.
+			if (Resolution.HasSuspendedEffect)
+			{
+				this[Objectives.ObjectiveState.PendingStart] = 2;
+				return;
+			}
+
+			FinishMainStartTriggers();
+		}
+
+		/// <summary>
+		/// The tail of <see cref="MainStartTriggers"/>: deaths, the trigger history block and the step
+		/// transition that leads to the natural turn draw. Also the resume path when a start-of-turn
+		/// decision (PendingStart == 2) is answered.
+		/// </summary>
+		public void FinishMainStartTriggers()
+		{
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 8, 0, effectIndex: -1));
 
@@ -1541,6 +1564,7 @@ namespace SabberStoneCore.Model
 		private readonly List<Minion> _rebornMinions = new List<Minion>();
         // Only populated inside the existing non-snapshotable death/Reborn transaction.
         internal readonly Dictionary<int, DarkGifts.Rebirth> DarkGiftRebirths = new Dictionary<int, DarkGifts.Rebirth>();
+        internal readonly Dictionary<int, Enchantment[]> PrelateDeathEnchantments = new Dictionary<int, Enchantment[]>();
 
 		/// <summary>
 		/// Move destroyed entities from <see cref="Zone.PLAY"/> <see cref="Zone{T}"/> into 
@@ -1652,6 +1676,9 @@ namespace SabberStoneCore.Model
 		public void AuraUpdate()
 		{
             using var resolution = Resolution.Enter(ResolutionKind.AuraUpdate);
+            // Effect summons update auras before dispatching after-summon reactions.
+            foreach (var minion in Player1.BoardZone) minion.ActivatePrelateTriggers();
+            foreach (var minion in Player2.BoardZone) minion.ActivatePrelateTriggers();
 			List<IAura> auras = Auras;
 			for (int i = auras.Count - 1; i >= 0; i--)
 				auras[i].Update();
@@ -1713,7 +1740,16 @@ namespace SabberStoneCore.Model
 			// The outermost cleanup starts the cycle budget; nested cleanups spend from it.
 			if (_cleanupDepth++ == 0 && !CycleBudgetExhausted) _cleanupCycles = 0;
 			try { DeathProcessingSteps(); }
-			finally { _cleanupDepth--; }
+			finally
+			{
+				if (--_cleanupDepth == 0)
+				{
+					foreach (var attachments in PrelateDeathEnchantments.Values)
+						foreach (var attachment in attachments)
+							attachment.NativeTags.Remove(Minion.PendingPrelateTrigger);
+					PrelateDeathEnchantments.Clear();
+				}
+			}
 		}
 
 		private void DeathProcessingSteps()

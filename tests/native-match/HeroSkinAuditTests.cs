@@ -82,6 +82,18 @@ internal static partial class Program
             }
             finally { match.StopNpc(); }
 
+            profile.SetFavoriteHeroSkin("HERO_06", "TB_LEAGUE_REVIVAL_Elise");
+            var eliseCapture = new Capture();
+            var eliseMatch = new NativeMatch(eliseCapture.Send, "player-core-druid", "warrior", 4242);
+            try
+            {
+                eliseMatch.Start();
+                eliseMatch.SendChoices(eliseCapture.Last<PegasusGame.EntityChoices>(17).Id, new List<int>());
+                CheckSkinAuditIdentity(eliseMatch, eliseCapture, eliseMatch.Game.Player1.Hero, "TB_LEAGUE_REVIVAL_Elise", "Elise skin hero");
+                CheckSkinAuditIdentity(eliseMatch, eliseCapture, eliseMatch.Game.Player1.Hero.HeroPower, "HERO_06bp", "Elise skin keeps standard Druid power");
+            }
+            finally { eliseMatch.StopNpc(); }
+
             profile.SetFavoriteHeroSkin("HERO_05", "GILA_400h");
             var mhCapture = new Capture();
             var mhMatch = new NativeMatch(mhCapture.Send, "hunter", "warrior", 4242);
@@ -106,6 +118,13 @@ internal static partial class Program
                 CheckSkinAuditIdentity(hagathaMatch, hagathaCapture, hagathaMatch.Game.Player1.Hero.HeroPower, "HERO_02bp", "Hagatha skin keeps standard Shaman power");
             }
             finally { hagathaMatch.StopNpc(); }
+
+            // The health postfix must not rewrite the defence of a hero whose real card already is the skin card,
+            // nor of a skin card presented for another seat's hero (e.g. a mid-match replacement).
+            Check(!mhMatch.IsCosmeticHeroSkin(mhMatch.Game.Player1.Hero.Id, mhMatch.Game.Player1.Hero.Card.Id),
+                "hero whose real card id equals the skin id is not a cosmetic override");
+            Check(!mhMatch.IsCosmeticHeroSkin(mhMatch.Game.Player2.Hero.Id, "GILA_400h"),
+                "skin id for a hero that does not present it is not a cosmetic override");
         }
         finally
         {
