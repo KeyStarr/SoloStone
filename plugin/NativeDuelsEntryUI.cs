@@ -82,8 +82,8 @@ internal static class NativeDuelsEntryUI
                     t.gameObject.SetActive(false);
             }
 
-            SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Test your skills", "Free");
-            SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Battle for rewards", entryFee + " Gold");
+            SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Play a free run", "Free");
+            SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Play for Arena rewards", entryFee + " Gold");
 
             WireButton(widget.gameObject, "NormalButton", heroic: false);
             WireButton(widget.gameObject, "HeroicButton", heroic: true);

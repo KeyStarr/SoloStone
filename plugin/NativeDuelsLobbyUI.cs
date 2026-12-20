@@ -86,7 +86,7 @@ internal static class NativeDuelsLobbyUI
 
             FixFallbackText(widget.gameObject, "HeaderLabel", "GLUE_PVPDR", "Duels");
             SetText(widget.gameObject, "Expansion_Subtitle", "Wizard Duels");
-            FixFallbackText(widget.gameObject, "DescriptionText", "GLUE_PVPDR_FOOTER", "Choose a hero, forge your deck, then power it up between battles!");
+            FixFallbackText(widget.gameObject, "DescriptionText", "GLUE_PVPDR_FOOTER", "Build a 15-card deck and draft treasures between matches.");
 
             WirePlayButton(widget.gameObject);
             WireBackButton(widget.gameObject);

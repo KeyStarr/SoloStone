@@ -132,7 +132,7 @@ internal static class NativeDuelsDeck
         SceneMgr.Mode mode = SceneMgr.Get().GetMode();
         if (mode != SceneMgr.Mode.COLLECTIONMANAGER)
         {
-            if (opened)
+            if (opened || (!SceneMgr.Get().IsTransitioning() && mode != SceneMgr.Mode.ADVENTURE))
             {
                 Action cancel = onCancelled;
                 Close();
