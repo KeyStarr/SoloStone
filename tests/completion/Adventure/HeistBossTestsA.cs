@@ -413,7 +413,12 @@ internal static class HeistBossTestsA
             var mine = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player1, Wrath)).ToArray();
             var theirs = Enumerable.Range(0, 10).Select(_ => H.Give(game.Player2, Yeti)).ToArray();
             foreach (var card in mine)
+            {
                 Generic.AddEnchantmentBlock(game, H.Card("DALA_914e"), game.Player1.Hero, card);
+                TemporaryRules.Make(card);
+            }
+            foreach (var card in theirs) card.Cost = 1;
+            int sentCost = mine[0].Cost;
             foreach (var player in new[] { game.Player1, game.Player2 })
                 player.PendingQuestRewards.Enqueue((Raptor, player.Hero.Id));
 
@@ -425,12 +430,23 @@ internal static class HeistBossTestsA
             var sent = game.Player2.HandZone.Intersect(mine).Single();
             H.Eq(game.Player1, received.Controller, id + ": caster controls the received card");
             H.Eq(game.Player2, sent.Controller, id + ": opponent controls the received card");
+            H.Eq(1, received.Cost, "received card retains its effective cost");
+            H.Eq(sentCost, sent.Cost, "sent card retains its effective cost");
+            H.Check(TemporaryRules.IsTemporary(sent) && Has(sent, "GBL_999e"), "the sent card keeps Temporary");
             H.Check(Has(received, "DALA_BOSS_16e") && Has(sent, "DALA_BOSS_16e"), "both physical cards are marked");
             H.Eq(game.Player2, sent.AppliedEnchantments.Single(e => e.Card.Id == "DALA_914e").Controller,
                 "existing enchantment follows the transferred card");
             H.Check(sent.ChooseOnePlayables.Length == 2 && sent.ChooseOnePlayables.All(option =>
                 option.Controller == game.Player2 && option.Zone == game.Player2.SetasideZone),
                 "Choose One options move with their parent");
+            var transfers = game.HistoryFacts.Query.Transfers().ToArray();
+            H.Eq(2, transfers.Length, "one transfer fact per swapped card");
+            foreach (var card in new[] { sent, received })
+            {
+                var transfer = transfers.Single(f => f.EntityId == card.Id);
+                H.Check(transfer.FromControllerId == card.Controller.Opponent.Id && transfer.ControllerId == card.Controller.Id
+                    && transfer.FromZone == Zone.HAND, "transfer fact records both owners and the original hand");
+            }
             foreach (var player in new[] { game.Player1, game.Player2 })
                 H.Eq(1, player.PendingQuestRewards.Count, "queued reward waits for a real hand vacancy");
         }

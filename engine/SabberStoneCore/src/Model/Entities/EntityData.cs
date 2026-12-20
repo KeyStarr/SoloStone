@@ -477,7 +477,7 @@ namespace SabberStoneCore.Model.Entities
 			// Keep entity, zone, controller, and physical run-deck identity.
 			int[] buckets = Writable();
 			int k = 0;
-			Span<int> buffer = stackalloc int[10];
+			Span<int> buffer = stackalloc int[12];
 			for (int i = 0; i < buckets.Length; i += 2)
 			{
 				GameTag key = (GameTag) buckets[i];
@@ -485,7 +485,8 @@ namespace SabberStoneCore.Model.Entities
 				    key == GameTag.CONTROLLER ||
 				    key == GameTag.ZONE ||
 				    key == Actions.RunDeckRules.RunSlot ||
-				    key == Actions.RunDeckRules.RunSlotOwner)
+				    key == Actions.RunDeckRules.RunSlotOwner ||
+				    key == Actions.RunDeckRules.SlotDefinition)
 				{
 					buffer[k++] = (int)key;
 					buffer[k++] = buckets[i + 1];

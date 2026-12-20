@@ -301,6 +301,44 @@ internal static class HeistRegressionTests
         H.Eq(1, RunDeckRules.Slot(owner, game.IdEntityDic[shiftedBox.Id]), "the transformed spell slot survives");
     }
 
+    [CardTest("DALA_721")]
+    private static void DuplatransmogrifierKeepsBouncedMinionFromAnOriginalSpellSlot()
+    {
+        var game = H.NewGame();
+        var owner = game.Player1;
+        var spell = H.Give(owner, Fireball);
+        var originalMinion = H.Top(owner, Yeti);
+        RunDeckRules.InitializeSlots(owner, new[] { (spell, 1), (originalMinion, 2) });
+        var transformed = (Minion)Generic.ChangeEntityBlock(owner, spell, H.Card(Raptor), true);
+        H.Play(game, transformed);
+        H.Check(Generic.ReturnToHandBlock(owner, transformed), "the transformed spell bounces to hand");
+
+        H.Play(game, "DALA_721", H.Summon(owner, Wisp));
+        var retired = RunDeckRules.EditsOf(owner).Where(e => e.Kind == RunDeckRules.EditKind.RemoveCard).ToArray();
+        H.Check(retired.SequenceEqual(new[] { (RunDeckRules.EditKind.RemoveCard, 2, originalMinion.Card) }),
+            "settlement retires only the original minion slot");
+        H.Eq(1, RunDeckRules.Slot(owner, transformed), "the original spell slot stays bound");
+    }
+
+    [CardTest("DALA_721", "TIME_038")]
+    private static void ResetSnapshotKeepsRunSlotAndQuestTimerPrivate()
+    {
+        var game = H.NewGame();
+        var owner = game.Player1;
+        var spell = H.Give(owner, Fireball);
+        RunDeckRules.InitializeSlots(owner, new[] { (spell, 17) });
+        var transformed = Generic.ChangeEntityBlock(owner, spell, H.Card(Raptor), true);
+        const GameTag questTurns = (GameTag)34706;
+        transformed.NativeTags[questTurns] = 2;
+        H.Eq(3, transformed.NativeTags.Keys.Count(RunDeckRules.IsInternalTag), "all three slot tags are set");
+
+        var tags = PowerHistoryBuilder.FullEntity(transformed, reset: true).Entity.Tags;
+        H.Check(!tags.Keys.Any(RunDeckRules.IsInternalTag) && !tags.ContainsKey(questTurns),
+            "reset overlays keep the run slot, original definition, and quest timer private");
+        H.Eq(17, RunDeckRules.Slot(owner, transformed), "the engine still has the run slot");
+        H.Eq(2, transformed[questTurns], "the engine still has the quest timer");
+    }
+
     [CardTest("DALA_BOSS_05p", "DALA_BOSS_09p", "DALA_BOSS_09px", "DALA_BOSS_54p", "DALA_BOSS_68px")]
     private static void HistoryDependentPowersEnrollTheirFacts()
     {

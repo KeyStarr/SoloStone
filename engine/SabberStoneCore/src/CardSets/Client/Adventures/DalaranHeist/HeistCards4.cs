@@ -752,8 +752,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					SingleTask = new CustomTask((g, c, s, t, stack) =>
 					{
 						if (c.Opponent.HandZone.Count == 0 || c.HandZone.IsFull) return;
-						IPlayable stolen = GiveTo(c.Opponent.HandZone[g.Random.Next(c.Opponent.HandZone.Count)], c);
-						Generic.AddHandPhase.Invoke(c, stolen);
+						IPlayable stolen = c.Opponent.HandZone[g.Random.Next(c.Opponent.HandZone.Count)];
+						SwapRules.TransferHandCard(stolen, c, s);
 					})
 				}
 			}));

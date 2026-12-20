@@ -18,18 +18,17 @@ internal static class HeistTavernTests
     /// <summary>A tavern game: the run deck (10 cards, slots 1-10), the host, the player's first turn under way.</summary>
     private static Game Tavern(string host = "DALA_BOSS_99h", int seed = 11)
     {
-        // Three fixture cards satisfy the normal opening deal before the host's first-turn trigger.
         var game = new Game(new GameConfig
         {
             RandomSeed = seed, StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = true, Logging = false,
-            FillDecks = false, Player1HeroClass = CardClass.MAGE, SkipCoin = true,
-            Player1Deck = Enumerable.Repeat(Coin, 3).Concat(RunDeck).Select(H.Card).ToList(),
+            FillDecks = false, Player1HeroClass = CardClass.MAGE,
+            Player1Deck = RunDeck.Select(H.Card).ToList(),
             Player2Deck = Enumerable.Repeat(H.Card(Wisp), 5).ToList(),
         });
         game.Player2.AddHeroAndPower(H.Card(host), H.Card("CS2_034"));
         AdventureHeroPowers.Activate(game.Player2);
         var owner = game.Player1;
-        RunDeckRules.InitializeSlots(owner, owner.DeckZone.Reverse().Skip(3)
+        RunDeckRules.InitializeSlots(owner, owner.DeckZone.Reverse()
             .Select((card, index) => (card, index + 1)).ToArray());
         game.StartGame();
         return game;
@@ -56,10 +55,12 @@ internal static class HeistTavernTests
         H.Eq(4, p.BoardZone.Count, "four minions of the player's deck on the board");
         H.Check(p.BoardZone.All(m => Slot(m) > 0 && !m.CanAttack), "run-deck minions that can't attack");
         H.Eq(4, game.Player2.BoardZone.Count, "four random minions on Bob's side");
-        var spells = p.HandZone.Where(c => c.Card.Id.StartsWith("DALA_9")).ToList();
-        H.Eq(5, spells.Count, "five tavern spells");
-        H.Eq(5, spells.Select(c => c.Card.Id).Distinct().Count(), "five different ones");
-        H.Eq(8, p.HandZone.Count, "five tavern spells after the fixture opening deal; no turn draw");
+        H.Eq(5, p.HandZone.Count, "only five cards in hand");
+        H.Check(p.HandZone.All(c => c is Spell && c[GameTag.CREATOR] == game.Player2.Hero.Id
+            && c[GameTag.COIN_MANA_GEM] == 1), "all five are tavern spells from the host");
+        H.Eq(5, p.HandZone.Select(c => c.Card.Id).Distinct().Count(), "five different spells");
+        H.Eq(0, game.Player2.HandZone.Count, "the host gets no opening hand or Coin");
+        H.Eq(RunDeck.Length, p.DeckZone.Count + p.BoardZone.Count, "all original run cards remain in the deck or tavern display");
         H.Eq(2, p.BaseMana, "2 gold");
         H.EndTurn(game);
         H.Check(game.State == State.COMPLETE && p.PlayState == PlayState.WON, "Bob leaves: the player wins");

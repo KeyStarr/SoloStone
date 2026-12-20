@@ -215,24 +215,34 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
             return Generic.ShuffleIntoDeck(c, source, p);
         }
 
-        internal static void SwitchSides(List<(Minion Minion, int Position)> moves)
+        internal static void SwitchSides(List<(Minion Minion, int Position)> moves, IEntity source)
         {
             var transfers = moves.Select(move => (move.Minion, move.Position, Destination: move.Minion.Controller.Opponent)).ToArray();
-            foreach (var move in transfers) move.Minion.Controller.BoardZone.Remove(move.Minion);
-            foreach (var move in transfers)
+            var history = transfers.Select(move =>
+                move.Destination.BoardZone.IsFull && !transfers.Any(other => other.Minion.Controller == move.Destination)
+                    ? null : move.Minion.Game.Facts.ControlTransfer(move.Minion, source)).ToArray();
+            try
             {
-                var minion = move.Minion;
-                var owner = move.Destination;
-                minion.Controller = owner;
-                minion[GameTag.CONTROLLER] = owner.PlayerId;
-                if (owner.BoardZone.IsFull)
+                foreach (var move in transfers) move.Minion.Controller.BoardZone.Remove(move.Minion);
+                foreach (var move in transfers)
                 {
-                    owner.GraveyardZone.Add(minion);
-                    continue;
+                    var minion = move.Minion;
+                    var owner = move.Destination;
+                    minion.Controller = owner;
+                    minion[GameTag.CONTROLLER] = owner.PlayerId;
+                    if (owner.BoardZone.IsFull)
+                    {
+                        owner.GraveyardZone.Add(minion);
+                        continue;
+                    }
+                    owner.BoardZone.Add(minion, Math.Min(move.Position, owner.BoardZone.SlotCount), applyEntrySetters: false, preserveAge: true);
+                    minion.IsExhausted = !minion.HasCharge && !minion.IsRush;
+                    minion.AttackableByRush = minion.IsRush && !minion.HasCharge;
                 }
-                owner.BoardZone.Add(minion, Math.Min(move.Position, owner.BoardZone.SlotCount), applyEntrySetters: false, preserveAge: true);
-                minion.IsExhausted = !minion.HasCharge && !minion.IsRush;
-                minion.AttackableByRush = minion.IsRush && !minion.HasCharge;
+            }
+            finally
+            {
+                for (int i = history.Length - 1; i >= 0; i--) history[i]?.Dispose();
             }
             transfers.FirstOrDefault().Destination?.Game.AuraUpdate();
         }

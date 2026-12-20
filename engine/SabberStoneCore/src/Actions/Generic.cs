@@ -143,37 +143,39 @@ namespace SabberStoneCore.Actions
 			};
 
 		public static Func<Controller, IPlayable, bool> AddHandPhase
-			=> delegate (Controller c, IPlayable playable)
+			=> (c, playable) => AddHandPhaseAt(c, playable, -1);
+
+		internal static bool AddHandPhaseAt(Controller c, IPlayable playable, int position)
+		{
+			var entryKind = playable == null ? HistoryHandEntryKind.Other : c.Game.Facts.HandEntryKind(playable);
+			if (c.HandZone.IsFull)
 			{
-				var entryKind = playable == null ? HistoryHandEntryKind.Other : c.Game.Facts.HandEntryKind(playable);
-				if (c.HandZone.IsFull)
-				{
-					c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"Hand ist full. Card {playable} drawn is burnt to graveyard.");
-					c.Game.Facts.CardBurned(playable);
-					c.GraveyardZone.Add(playable);
-					if (c.Game.History && (entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw))
-						c.Game.PowerHistory.BurnedCard(playable.Id);
-					return false;
-				}
+				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"Hand ist full. Card {playable} drawn is burnt to graveyard.");
+				c.Game.Facts.CardBurned(playable);
+				c.GraveyardZone.Add(playable);
+				if (c.Game.History && (entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw))
+					c.Game.PowerHistory.BurnedCard(playable.Id);
+				return false;
+			}
 
-				using var visual = c.Game.History && entryKind != HistoryHandEntryKind.Other
-					? c.Game.PowerHistory.Visual(c.Game, entryKind == HistoryHandEntryKind.Draw
-						? Presentation.VisualPhase.Draw : Presentation.VisualPhase.Create, target: playable) : null;
-				// Retail ordinary draws SHOW HAND; automatic draws SHOW DECK before HAND and the TOPDECK trigger. A when-drawn
-				// card that then leaves the hand gets REVEALED on this SHOW from CompleteDraw (PowerHistory.RevealDrawShow).
-				if (c.Game.History && playable != null)
-				{
-					var show = PowerHistoryBuilder.ShowEntity(playable);
-					if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
-						show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
-					c.Game.PowerHistory.Add(show);
-				}
+			using var visual = c.Game.History && entryKind != HistoryHandEntryKind.Other
+				? c.Game.PowerHistory.Visual(c.Game, entryKind == HistoryHandEntryKind.Draw
+					? Presentation.VisualPhase.Draw : Presentation.VisualPhase.Create, target: playable) : null;
+			// Retail ordinary draws SHOW HAND; automatic draws SHOW DECK before HAND and the TOPDECK trigger. A when-drawn
+			// card that then leaves the hand gets REVEALED on this SHOW from CompleteDraw (PowerHistory.RevealDrawShow).
+			if (c.Game.History && playable != null)
+			{
+				var show = PowerHistoryBuilder.ShowEntity(playable);
+				if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
+					show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
+				c.Game.PowerHistory.Add(show);
+			}
 
-				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"adding to hand {playable}.");
-				c.HandZone.Add(playable);
+			c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"adding to hand {playable}.");
+			c.HandZone.Add(playable, position);
 
-				return true;
-			};
+			return true;
+		}
 
 		public static Func<Controller, IPlayable, bool> DiscardBlock
 			=> delegate (Controller c, IPlayable playable)

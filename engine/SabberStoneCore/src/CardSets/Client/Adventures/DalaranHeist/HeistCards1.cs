@@ -361,14 +361,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				IPlayable mine = HeistG1Pick(g, c.HandZone.GetAll().ToList());
 				IPlayable theirs = HeistG1Pick(g, c.Opponent.HandZone.GetAll().ToList());
 				if (mine == null || theirs == null) return;
-				using var first = c.HandZone.BeginCardStateMutation();
-				using var second = c.Opponent.HandZone.BeginCardStateMutation();
-				c.HandZone.Remove(mine);
-				c.Opponent.HandZone.Remove(theirs);
-				SwapRules.TransferController(theirs, c);
-				SwapRules.TransferController(mine, c.Opponent);
-				Generic.AddHandPhase.Invoke(c, theirs);
-				Generic.AddHandPhase.Invoke(c.Opponent, mine);
+				SwapRules.TransferHandCard(mine, c.Opponent, s, exchange: theirs);
 				foreach (IPlayable swapped in new[] { theirs, mine }.Where(x => x.Zone?.Type == Zone.HAND))
 					Give(g, s, swapped, "DALA_BOSS_16e");
 			});

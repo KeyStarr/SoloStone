@@ -439,6 +439,23 @@ internal static class HeistTreasureTests
         H.Eq(3, OnBoard(game.Player1, Wisp), "this turn only");
     }
 
+    [CardTest("DALA_715", "DALA_715e")]
+    private static void OverpoweredReplaysHeroesWithoutTheirBattlecryAndReplaysLocations()
+    {
+        var game = H.NewGame();
+        var owner = game.Player1;
+        H.Play(game, "DALA_715");
+        owner.UsedMana = 0;
+        var jaina = H.Play(game, "ICC_833");
+        H.Check(owner.Hero.Id != jaina.Id && owner.Hero.Card.Id == jaina.Card.Id, "the replayed hero replaces the played hero");
+        H.Eq(1, owner.BoardZone.Count, "only the original hero's Battlecry summons a Water Elemental");
+
+        owner.UsedMana = 0;
+        var location = H.Play(game, "CORE_REV_990");
+        var locations = owner.BoardZone.GetLocations();
+        H.Eq(2, locations.Count(l => l.Card.Id == location.Card.Id), "both the played and replayed locations enter play");
+    }
+
     [CardTest("DALA_716", "DALA_716t")]
     private static void FlyByShufflesAKadoomBot()
     {
@@ -551,11 +568,23 @@ internal static class HeistTreasureTests
     {
         Game game = H.NewGame();
         Minion dag = H.Summon(game.Player1, "DALA_729");
-        H.Give(game.Player2, Fireball);
+        var stolen = H.Give(game.Player2, Wrath);
+        Generic.AddEnchantmentBlock(game, H.Card("DALA_914e"), game.Player2.Hero, stolen);
+        TemporaryRules.Make(stolen);
+        var attachments = stolen.AppliedEnchantments.ToArray();
+        int cost = stolen.Cost;
         H.Check(dag.HasStealth, "Stealth");
         H.Attack(game, dag, game.Player2.Hero);
-        H.Eq(1, InHand(game.Player1, Fireball), "stolen");
+        H.Check(game.Player1.HandZone.Single() == stolen && stolen.Controller == game.Player1, "same card stolen");
         H.Eq(0, game.Player2.HandZone.Count, "gone from their hand");
+        H.Eq(cost, stolen.Cost, "stolen card retains its effective cost");
+        H.Check(TemporaryRules.IsTemporary(stolen) && attachments.All(e => e.Controller == game.Player1
+            && stolen.AppliedEnchantments.Contains(e)), "Temporary and cost attachments move intact");
+        H.Check(stolen.ChooseOnePlayables.Length == 2 && stolen.ChooseOnePlayables.All(option =>
+            option.Controller == game.Player1 && option.Zone == game.Player1.SetasideZone), "Choose One options move too");
+        var transfer = game.HistoryFacts.Query.Transfers().Single(f => f.EntityId == stolen.Id);
+        H.Check(transfer.FromControllerId == game.Player2.Id && transfer.ControllerId == game.Player1.Id
+            && transfer.FromZone == Zone.HAND && transfer.SourceId == dag.Id, "transfer fact names both owners and Dagwik");
     }
 
     [CardTest("DALA_730")]

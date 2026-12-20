@@ -19,7 +19,8 @@ namespace SabberStoneCore.Actions
             new ConditionalWeakTable<Game, Dictionary<int, List<string>>>();
 
         internal const GameTag RunSlot = (GameTag)34720, RunSlotOwner = (GameTag)34721;
-        private const GameTag LastSlot = (GameTag)34722, SlotDefinition = (GameTag)34723;
+        private const GameTag LastSlot = (GameTag)34722;
+        internal const GameTag SlotDefinition = (GameTag)34723;
         private const int SlotEditKey = 19003, SavedUpgradeKey = 19002;
 
         public enum EditKind { AddCard = 1, RemoveCard, AddEnchantment }

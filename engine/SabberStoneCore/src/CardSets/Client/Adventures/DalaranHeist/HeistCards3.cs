@@ -211,13 +211,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						IPlayable taken = hand[g.Random.Next(hand.Count)];
 						if (hand.Count > 1) g.OnRandomHappened(true);
 						int slot = taken.ZonePosition;
+						using var mutation = op.HandZone.BeginCardStateMutation();
 						RemoveFromHand(op, taken);
 						IPlayable extortion = Entity.FromCard(op, Cards.FromId("DALA_BOSS_59t3"), new EntityData
 						{
 							[GameTag.CREATOR] = s.Id,
 							[GameTag.TAG_SCRIPT_DATA_NUM_1] = taken.Id,
 						});
-						AddHandPhaseAt(op, extortion, slot);
+						Generic.AddHandPhaseAt(op, extortion, slot);
 					})
 				}));
 			// [DALA_BOSS_59t3] Extortion (2) — Return your '{0}' to your hand. (the card it replaced, from aside; a full hand: it burns)
@@ -289,7 +290,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				if (c.BoardZone.IsFull || TryCard(cardId) is not Card card) return null;
 				var m = (Minion)Entity.FromCard(c, card, new EntityData { [GameTag.CREATOR] = s.Id });
 				Generic.SummonBlock.Invoke(g, m, -1, s);
-				if (mark != null && m.Zone?.Type == Zone.PLAY) Give(g, s, m, mark);
+				if (m.Zone != c.BoardZone) return null;
+				if (mark != null) Give(g, s, m, mark);
 				return m;
 			}
 			void BolanDefeated(Game g, Controller bolan)
@@ -308,6 +310,17 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			}
 			string[] herbs = { "UNG_058", "UNG_844", "UNG_843" };
 			string[][] turtleHunters = { new[] { "KAR_300", "UNG_807" }, new[] { "ICC_419", "CS2_172" }, new[] { "UNG_086", "EX1_534t" } };
+			void StartTurtleEscort(Game g, Controller c, IEntity s, Enchantment quest)
+			{
+				if (BolanSpawn(g, c.Opponent, s, "CS2_119", BolanTurtle) == null)
+				{
+					// For this quest the private timer marks a pending placement.
+					quest[BossRules.HeistQuestTurns] = 1;
+					return;
+				}
+				quest.NativeTags.Remove(BossRules.HeistQuestTurns);
+				foreach (string h in turtleHunters[0]) BolanSpawn(g, c, s, h, null);
+			}
 			var bolanStarts = new (string Quest, int Goal, System.Action<Game, Controller, IEntity> Start)[]
 			{
 				(BolanBear, BolanGoal(BolanBear), (g, c, s) => BolanSpawn(g, c, s, "CS2_125", BolanBear)),
@@ -316,11 +329,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					for (int i = 0; i < 2; i++)
 						if (RandomCard(g, x => x.Type == CardType.MINION && x.IsRace(Race.MURLOC) && x.Cost <= 2) is Card mur) BolanSpawn(g, c, s, mur.Id, BolanMurloc);
 				}),
-				(BolanTurtle, BolanGoal(BolanTurtle), (g, c, s) =>
-				{
-					BolanSpawn(g, c.Opponent, s, "CS2_119", BolanTurtle); // (the player's turtle to escort)
-					foreach (string h in turtleHunters[0]) BolanSpawn(g, c, s, h, null);
-				}),
+				(BolanTurtle, BolanGoal(BolanTurtle), (g, c, s) => StartTurtleEscort(g, c, s, BolanQuest(c, BolanTurtle))),
 				(BolanHerb, BolanGoal(BolanHerb), (g, c, s) => BolanSpawn(g, c, s, herbs[0], BolanHerb)),
 				(BolanHogger, BolanGoal(BolanHogger), (g, c, s) => BolanSpawn(g, c, s, "NEW1_040t", null)),
 			};
@@ -388,6 +397,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					// dead: the player loses the battle (user 2026-11-20: "if the turtle dies u lose the fight and the run ends")
 					BolanTurn(BolanTurtle, (g, c, s, q) =>
 					{
+						if (q[BossRules.HeistQuestTurns] != 0)
+						{
+							StartTurtleEscort(g, c, s, q);
+							return;
+						}
 						int n = q[GameTag.TAG_SCRIPT_DATA_NUM_1] + 1;
 						q[GameTag.TAG_SCRIPT_DATA_NUM_1] = n;
 						if (n >= BolanGoal(BolanTurtle)) { BolanDefeated(g, c); return; }

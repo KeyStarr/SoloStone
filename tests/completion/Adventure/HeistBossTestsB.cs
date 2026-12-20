@@ -254,6 +254,40 @@ internal static class HeistBossTestsB
         H.Eq(2, game.Player2.BoardZone.Count, "two each");
     }
 
+    [CardTest("DALA_BOSS_34p")]
+    private static void MerryGoRoundPreservesControlHistoryAndPlayProvenance()
+    {
+        var game = H.NewGame();
+        var mine = (Minion)H.Play(game, Wisp);
+        H.EndTurn(game);
+        var theirs = (Minion)H.Play(game, Raptor);
+        H.EndTurn(game);
+        var power = Power(game, game.Player1, "DALA_BOSS_34p");
+        var history = game.HistoryFacts.Query;
+        var minions = new[] { mine, theirs };
+        var plays = history.Plays().ToDictionary(f => f.EntityId);
+        var summons = history.Summons().ToDictionary(f => f.EntityId);
+
+        H.EndTurn(game);
+
+        H.Eq(summons.Count, history.Summons().Count(), "rotation creates no summon facts");
+        H.Check(!history.Events<MinionLeftPlayFact>().Any(f => minions.Any(m => m.Id == f.EntityId)),
+            "rotating minions do not leave play");
+        var changes = history.ControlChanges().ToDictionary(f => f.EntityId);
+        H.Eq(2, changes.Count, "both rotations record a control change");
+        H.Kill(game, minions);
+        foreach (var minion in minions)
+        {
+            var change = changes[minion.Id];
+            var death = history.Deaths().Single(f => f.EntityId == minion.Id);
+            H.Check(change.FromControllerId == minion.Controller.Opponent.Id && change.ToControllerId == minion.Controller.Id
+                && change.SourceId == power.Id, "control history records the old owner, new owner, and source");
+            H.Eq(summons[minion.Id].Incarnation, change.FromIncarnation, "transfer starts with the original incarnation");
+            H.Eq(change.ToIncarnation, death.Incarnation, "transfer ends with the new incarnation");
+            H.Eq(plays[minion.Id].PlayId, death.FromPlayId, "death retains the original play");
+        }
+    }
+
     [CardTest("DALA_BOSS_34p", "DALA_833t")]
     private static void CarouselRotatesPastCartsAndIsSilentWithOnlyCarts()
     {

@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
             BossRules.SkipOpponentTurnDraw(hero);
         }
 
+        internal static bool IsHost(Card hero) => hero != null && Hosts.ContainsKey(hero.AssetId);
+
         internal static void RefreshTavern(Game game, Controller player, IEntity source)
         {
             var host = player.Opponent;

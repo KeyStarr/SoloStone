@@ -75,7 +75,7 @@ namespace SabberStoneCore.Actions
 
         public static IPlayable Draw(Controller controller, int index) => CompleteDraw(controller, controller.DeckZone.Remove(index));
 
-        private static IPlayable CompleteDraw(Controller controller, IPlayable playable)
+        internal static IPlayable CompleteDraw(Controller controller, IPlayable playable)
         {
             using var cardStateEntry = controller.HandZone.DeferCardStateEntry();
             var game = controller.Game;

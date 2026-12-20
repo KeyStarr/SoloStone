@@ -102,18 +102,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			c.SetasideZone.Add(c.HandZone.Remove(card));
 		}
 
-		/// <summary>Adds <paramref name="playable"/> to the hand at slot <paramref name="position"/> (-1: right-most).</summary>
-		internal static bool AddHandPhaseAt(Controller c, IPlayable playable, int position)
-		{
-			if (!Generic.AddHandPhase.Invoke(c, playable)) return false;
-			if (position >= 0 && position < c.HandZone.Count - 1 && playable.Zone == c.HandZone)
-			{
-				c.HandZone.Remove(playable);
-				c.HandZone.Add(playable, position);
-			}
-			return true;
-		}
-
 		/// <summary>Returns a minion to <paramref name="c"/>'s hand; the card now in hand (a new one for a minion that already
 		/// died), or null.</summary>
 		internal static IPlayable ReturnToHand(Controller c, Minion minion)
@@ -169,25 +157,27 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 		/// </summary>
 		internal static void SwapLeftmostWithDeck(Controller c, IEntity source)
 		{
-			if (c.HandZone.IsEmpty || c.DeckZone.IsEmpty) return;
+			if (c.HandZone.IsEmpty || c.DeckZone.IsEmpty || BossRules.DrawsNothing(c)) return;
 			IPlayable left = c.HandZone[0];
-			var others = c.DeckZone.ToList();
-			IPlayable drawn = others[c.Game.Random.Next(others.Count)];
+			IPlayable drawn = c.DeckZone[c.Game.Random.Next(c.DeckZone.Count)];
 			c.Game.OnRandomHappened(true);
-			GiveTo(left, c);
+			using var mutation = c.HandZone.BeginCardStateMutation();
+			c.HandZone.Remove(left);
 			left.Reset();
-			Generic.ShuffleIntoDeck(c, source, left);
-			if (drawn.Zone?.Type == Zone.DECK) Generic.Draw(c, drawn);
+			c.DeckZone.Remove(drawn);
+			if (!Generic.ShuffleIntoDeck(c, source, left))
+				throw new InvalidOperationException("The selected draw must free a deck slot for the swap.");
+			Generic.CompleteDraw(c, drawn);
 		}
 
-		internal static void RotateMinions(Controller c, bool thisWay)
+		internal static void RotateMinions(Controller c, IEntity source, bool thisWay)
 		{
 			var mine = thisWay ? c.BoardZone.FirstInteractable : c.BoardZone.LastInteractable;
 			var theirs = thisWay ? c.Opponent.BoardZone.LastInteractable : c.Opponent.BoardZone.FirstInteractable;
 			var moves = new List<(Minion Minion, int Position)>();
 			if (mine != null) moves.Add((mine, thisWay ? 0 : int.MaxValue));
 			if (theirs != null) moves.Add((theirs, thisWay ? int.MaxValue : 0));
-			SwitchSides(moves);
+			SwitchSides(moves, source);
 		}
 
 		// ---------------------------------------------------------------- summoning
@@ -213,7 +203,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 
 		/// <summary>
 		/// Plays <paramref name="card"/> for <paramref name="c"/> by an effect: a minion is summoned (far right, no Battlecry), a spell
-		/// is cast (random target), a weapon is equipped. With a full board a minion is lost.
+		/// is cast (random target), a weapon is equipped, or a hero or location enters play without a Battlecry.
+		/// Board cards require space.
 		/// </summary>
 		internal static void PlayByEffect(Game g, Controller c, IEntity source, Card card)
 		{
@@ -228,6 +219,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 					break;
 				case CardType.WEAPON:
 					new WeaponTask(card.Id).Process(g, c, source, null);
+					break;
+				case CardType.HERO:
+				case CardType.LOCATION:
+					var copy = Entity.FromCard(c, card, new EntityData { [GameTag.CREATOR] = source.Id }, c.SetasideZone);
+					AutoPlayRules.Play(copy, source, battlecry: false);
 					break;
 			}
 		}

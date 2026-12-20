@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client.Adventures.SharedAdventure;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -1039,9 +1040,10 @@ namespace SabberStoneCore.Model
 			//FirstPlayer.NumCardsToDraw = 3;
 			//FirstPlayer.Opponent.NumCardsToDraw = 4;
 
+			bool tavern = _players.Any(p => AdventureTavernRules.IsHost(p.Hero?.Card));
 			_players.ToList().ForEach(p =>
 			{
-				if (!BossRules.DrawsNothing(p))
+				if (!tavern && !BossRules.DrawsNothing(p))
 				{
 					// Reserve normal slots before drawing. Questlines can lack QUEST, and a
 					// Sidequest may have IsQuest for effect processing. Preserve deck order within each group.
@@ -1056,7 +1058,7 @@ namespace SabberStoneCore.Model
                         Generic.Draw(p, StartOfGameRules.PickForDeal(p));
 				}
 
-				if (p != FirstPlayer)
+				if (p != FirstPlayer && !tavern)
 				{
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
 					if (!_gameConfig.SkipCoin)

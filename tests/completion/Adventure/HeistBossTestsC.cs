@@ -2,6 +2,7 @@ using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Zones;
 using static HK;
 
 /// <summary>The Dalaran Heist: the Hero Powers and cards of bosses 51-74 and the boss-deck cards of other sets.</summary>
@@ -215,6 +216,37 @@ internal static class HeistBossTestsC
         }
     }
 
+    [CardTest("DALA_BOSS_59p", "DALA_BOSS_59t3")]
+    private static void BlackmailAdmitsExtortionOnceAtTheStolenCardsPosition()
+    {
+        var game = H.NewGame();
+        var victim = game.Player2;
+        var hand = Enumerable.Range(0, 10).Select(_ => H.Give(victim, Fireball)).ToArray();
+        victim.PendingQuestRewards.Enqueue((Raptor, victim.Hero.Id));
+        const int position = 3;
+        game.SetRandomSeed(Enumerable.Range(1, 60).First(seed => new Util.DeepCloneableRandom(seed).Next(hand.Length) == position));
+        int entries = 0;
+        game.TriggerManager.ZoneTrigger += sender =>
+        {
+            if (sender is IPlayable card && card.Card.Id == "DALA_BOSS_59t3" && card.Zone == victim.HandZone)
+            {
+                entries++;
+                H.Eq(position, card.ZonePosition, "hand-entry observers see the intended position");
+            }
+        };
+
+        Use(game, "DALA_BOSS_59p");
+
+        var extortion = victim.HandZone[position];
+        H.Eq("DALA_BOSS_59t3", extortion.Card.Id, "Extortion occupies the stolen slot");
+        H.Eq(hand[position].Id, extortion[GameTag.TAG_SCRIPT_DATA_NUM_1], "Extortion points to the original");
+        H.Eq(Zone.SETASIDE, hand[position].Zone.Type, "the original is held aside");
+        H.Eq(1, entries, "Extortion triggers hand-entry processing once");
+        H.Eq(1, victim.PendingQuestRewards.Count, "the transient vacancy does not admit a reward");
+        H.Check(victim.HandZone.Where((_, i) => i != position).SequenceEqual(hand.Where((_, i) => i != position)),
+            "other hand positions stay intact");
+    }
+
     [CardTest("DALA_BOSS_59t", "DALA_BOSS_59e")]
     private static void LotusBruiserGrowsWhenAnExtortionIsPlayed()
     {
@@ -372,6 +404,33 @@ internal static class HeistBossTestsC
         H.Eq(Yeti, game.Player1.DeckZone.Single().Card.Id, "my left-most card into the deck");
         H.Eq(Raptor, game.Player2.HandZone.Single().Card.Id, "theirs too");
         H.Eq(Wisp, game.Player2.DeckZone.Single().Card.Id, "their left-most into their deck");
+    }
+
+    [CardTest("DALA_BOSS_66p")]
+    private static void NextSwapsAtFullDeckAndHandCapacity()
+    {
+        var game = H.NewGame();
+        foreach (var owner in new[] { game.Player1, game.Player2 })
+        {
+            SetDeck(owner, Enumerable.Repeat(Yeti, DeckZone.DeckMaximumCapcity).ToArray());
+            for (int i = 0; i < owner.HandZone.Capacity; i++) H.Give(owner, Wisp);
+            owner.PendingQuestRewards.Enqueue((Raptor, owner.Hero.Id));
+        }
+        var owners = new[] { game.Player1, game.Player2 };
+        var outgoing = owners.Select(owner => owner.HandZone[0]).ToArray();
+        var originalDecks = owners.Select(owner => owner.DeckZone.ToArray()).ToArray();
+
+        Use(game, "DALA_BOSS_66p");
+
+        for (int i = 0; i < owners.Length; i++)
+        {
+            var owner = owners[i];
+            H.Check(owner.DeckZone.IsFull && owner.DeckZone.Contains(outgoing[i]), "the outgoing hand entity fills the reserved deck slot");
+            var drawn = owner.HandZone.Intersect(originalDecks[i]).Single();
+            H.Check(owner.HandZone.IsFull && !owner.DeckZone.Contains(drawn), "one original deck entity fills the reserved hand slot");
+            H.Eq(HistoryHandEntryKind.Draw, game.HistoryFacts.Query.LatestHandEntry(drawn.Id).EntryKind, "replacement resolves as a draw");
+            H.Eq(1, owner.PendingQuestRewards.Count, "the transient vacancy does not admit a reward");
+        }
     }
 
     [CardTest("DALA_BOSS_67p")]

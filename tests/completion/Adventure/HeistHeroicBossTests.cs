@@ -43,7 +43,7 @@ internal static class HeistHeroicBossTests
             "gain the hoarder and draw again for its Deathrattle");
     }
 
-    private static Game StartBolan(int seed, bool history)
+    private static Game StartBolan(int seed, bool history, bool blockEscort = false)
     {
         var game = new Game(new GameConfig { StartPlayer = 2, Shuffle = false, SkipMulligan = true, History = history, FillDecks = false,
             RandomSeed = seed, Player1HeroClass = CardClass.MAGE, Player2HeroCard = H.Card("DALA_BOSS_75h"),
@@ -51,9 +51,39 @@ internal static class HeistHeroicBossTests
         HK.Power(game, game.Player2, "DALA_BOSS_75p");
         game.StartGame();
         H.Check(game.Player2.Hero.IsImmune && game.Player2.HandZone.Count == 0, "Bolan begins immune without a hand");
+        if (blockEscort)
+            while (!game.Player1.BoardZone.IsFull) H.Summon(game.Player1, HK.Yeti);
         game.Player2.BaseMana = 10;
         H.HeroPower(game);
         return game;
+    }
+
+    [CardTest("DALA_BOSS_75p", "DALA_BOSS_75e3")]
+    private static void BolanWaitsForTheTurtleBeforeStartingTheEscort()
+    {
+        const string turtle = "CS2_119", escort = "DALA_BOSS_75e3";
+        var game = Enumerable.Range(1, 60).Select(seed => StartBolan(seed, history: true, blockEscort: true))
+            .First(g => HK.Has(g.Player2.Hero, escort));
+        var bolan = game.Player2;
+        var quest = bolan.Hero.AppliedEnchantments.Single(e => e.Card.Id == escort);
+        H.Eq(0, bolan.BoardZone.Count, "hunters wait for the escort");
+
+        for (int turn = 0; turn < quest[GameTag.TAG_SCRIPT_DATA_NUM_2]; turn++)
+        {
+            HK.Round(game);
+            H.Eq(0, quest[GameTag.TAG_SCRIPT_DATA_NUM_1], "blocked turns do not count");
+            H.Eq(0, bolan.BoardZone.Count, "blocked retries do not spawn hunters");
+            H.Eq(State.RUNNING, game.State, "the player cannot win before the escort starts");
+        }
+
+        H.Kill(game, game.Player1.BoardZone[0]);
+        HK.Round(game);
+        var escorted = game.Player1.BoardZone.Single(m => m.Card.Id == turtle);
+        H.Check(HK.Has(escorted, escort), "retry places and marks the turtle");
+        H.Eq(2, bolan.BoardZone.Count, "the first hunters arrive with the turtle");
+        H.Eq(0, quest[GameTag.TAG_SCRIPT_DATA_NUM_1], "the placement turn starts the escort");
+        HK.Round(game);
+        H.Eq(1, quest[GameTag.TAG_SCRIPT_DATA_NUM_1], "the next turn counts toward completion");
     }
 
     [CardTest("DALA_BOSS_75h", "DALA_BOSS_75p", "DALA_BOSS_75e1", "DALA_BOSS_75e2", "DALA_BOSS_75e3", "DALA_BOSS_75e4", "DALA_BOSS_75e5")]
