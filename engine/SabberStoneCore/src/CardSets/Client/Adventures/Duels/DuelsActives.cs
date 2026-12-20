@@ -120,10 +120,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (!(t is Minion target)) return;
                         while (!c.BoardZone.IsFull)
                         {
-                            int before = c.BoardZone.Count;
+                            int before = c.BoardZone.Count; // untouchable-ok: detects whether SummonCopyTask added a minion to the board
                             new SummonCopyTask(EntityType.TARGET).Process(g, c, s, target, stack);
-                            if (c.BoardZone.Count <= before) break;
-                            var newest = c.BoardZone.LastOrDefault();
+                            if (c.BoardZone.Count <= before) break; // untouchable-ok: exits loop when summon did not grow board
+                            var newest = c.BoardZone.LastOrDefault(); // untouchable-ok: newly summoned copy is appended at the end of BoardZone
                             if (newest != null) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active21e1", s, newest);
                         }
                     })

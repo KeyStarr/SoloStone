@@ -199,7 +199,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.Hero?.HeroPower != s || c.BoardZone.IsFull) return;
                             var played = g.CurrentEventData?.EventSource;
-                            if (played != null && SoulFragmentCreators.Contains(played.Card.Id))
+                            if (played != null && SoulFragmentCreators.Any(id => played.Card.IsSameCardAs(Cards.FromId(id))))
                                 DuelsCards.Summon(c, Cards.FromId("EX1_319"), s);
                         })
                     }

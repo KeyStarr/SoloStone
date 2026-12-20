@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 var pool = DuelsCards.RandomPool(c.Game, def => def[GameTag.SECRET] == 1);
                 for (int i = 0; i < 2 && c.SecretZone.Count < 5; i++)
                 {
-                    var available = pool.Where(def => !c.SecretZone.Any(sec => sec.Card.Id == def.Id)).ToList();
+                    var available = pool.Where(def => !c.SecretZone.Any(sec => sec.Card.IsSameCardAs(def))).ToList();
                     var picked = DuelsCards.PickOne(c.Game, available);
                     if (picked == null) break;
                     var secret = (Spell)Entity.FromCard(c, picked, new EntityData {

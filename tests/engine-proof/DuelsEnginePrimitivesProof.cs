@@ -78,6 +78,7 @@ internal static class DuelsEnginePrimitivesProof
         var game = BlackTempleProof.NewGame(CardClass.DRUID);
         var spell = BlackTempleProof.AddToHand(game.Player1, "EX1_160");
         spell[GameTag.CHOOSE_BOTH] = 1;
+        spell[Playable.SequentialChooseBothTag] = 1;
         BlackTempleProof.Play(game, spell);
 
         var panther = game.Player1.BoardZone.Interactable.SingleOrDefault(m => m.Card.Id == "EX1_160t");

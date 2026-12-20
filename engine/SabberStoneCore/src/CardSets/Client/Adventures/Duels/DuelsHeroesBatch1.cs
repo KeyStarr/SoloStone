@@ -329,7 +329,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             var created = Entity.FromCard(c, picked, new EntityData {
                                 { GameTag.CREATOR, s.Id },
                                 { GameTag.DISPLAYED_CREATOR, s.Id },
-                                { GameTag.CHOOSE_BOTH, 1 }
+                                { GameTag.CHOOSE_BOTH, 1 },
+                            { Playable.SequentialChooseBothTag, 1 }
                             });
                             Generic.ShuffleIntoDeck(c, s as IPlayable ?? created, created, true);
                         }
