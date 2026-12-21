@@ -1,4 +1,5 @@
 using SabberStoneCore.Actions;
+using HsSim;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -12,6 +13,12 @@ internal static class DarkmoonFaireProof
     internal static void Run()
     {
         AllForms();
+        var quotes = NewGame(CardClass.ROGUE);
+        var strike = AddToHand(quotes.Player1, "DMF_518");
+        quotes.DeathProcessingAndAuraUpdate();
+        var masked = FairBotState.Create(quotes, quotes.Player1.PlayerId, 73, DeckStyle.Control);
+        Check(strike.Cost > 0 && masked.FingerprintGame.Player1.HandZone[0].Cost == strike.Cost,
+            "unknown deck origins preserve Malevolent Strike's visible price");
         CorruptTiming();
         OldGods();
         DeckAndCombat();
