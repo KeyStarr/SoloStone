@@ -6027,6 +6027,12 @@ public sealed class NativeMatch
         int sourceId = segment.Sub?.Start.SourceEntityId is > 0 ? segment.Sub.Start.SourceEntityId : start.Source;
         if (segment.Sub == null && (int)start.Type != (int)BlockType.POWER && (int)start.Type != (int)BlockType.TRIGGER
             || !wireEntities.TryGetValue(sourceId, out var source) || source.CardType is 1 or 2) return null;
+        // Hand spawns must infer their targets from the new HAND FULL_ENTITYs, even if a copy
+        // receives tags such as PREMIUM while it is still anonymous on the opponent's wire.
+        string effectCard = string.IsNullOrEmpty(start.EffectCardId) ? source.Card : start.EffectCardId;
+        if (segment.Sub == null && start.Type == HistoryBlock.Type.POWER
+            && SabberStoneCore.Kettle.PowerHistory.IsHandSpawnPower(effectCard, start.EffectIndex, start.SubOption))
+            return null;
         bool Typed(int id) => wireEntities.TryGetValue(id, out var entity) && entity.CardType is not (0 or 1 or 2 or 6)
             && entity.Zone != (int)EngineZone.REMOVEDFROMGAME
             && (segment.Sub == null || !retiring.Contains(id));

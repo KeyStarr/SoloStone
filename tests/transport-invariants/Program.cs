@@ -155,6 +155,7 @@ internal static class Program
             if (args is ["--location-only"]) { TransportHooks.Install(); LocationProof.Run(); return 0; }
             if (args is ["--draw-reveal-only"]) { TransportHooks.Install(); DrawRevealProof.Run(); return 0; }
             if (args is ["--metadata-full-entity-only"]) { HistoryShapeProof.FutureFullMetadata(); return 0; }
+            if (args is ["--hand-spawn-only"]) { HistoryShapeProof.HandSpawn(); return 0; }
             bool strict = false, focused = false, selfTest = false, rewindOnly = false, overloadOnly = false, poolEvidenceOnly = false;
             string replayPath = null;
             var seen = new HashSet<string>();
