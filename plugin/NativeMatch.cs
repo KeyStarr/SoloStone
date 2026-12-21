@@ -8722,6 +8722,15 @@ public sealed class NativeMatch
             (zone == EngineZone.INVALID || zone == EngineZone.SETASIDE || zone == EngineZone.REMOVEDFROMGAME)) return true;
 #endif
         if (zone == EngineZone.DECK || controller == BotPlayerId && zone == EngineZone.HAND) return true;
+        // A hidden card stays anonymous in SETASIDE. Fresh snapshots staging a card for a hidden zone
+        // are private too. Public display actors and explicit reveal snapshots still carry their names.
+        if (resetEntities == null && controller == BotPlayerId && zone == EngineZone.SETASIDE
+            && (clientTransportCards.TryGetValue(id, out string known) && known.Length == 0
+#if ENGINE_SOURCE
+                || tags != null && TagValue(tags, GameTag.REVEALED) != 1 && IsStagedForHiddenZone(id)
+#endif
+                ))
+            return true;
         if (controller != BotPlayerId || zone != EngineZone.SECRET) return false;
         // Resolve a definition only for Secret-zone policy; other zones need no identity lookup.
         if (tags != null && tags.TryGetValue(GameTag.SECRET, out int secret)) return secret == 1;
@@ -8734,6 +8743,22 @@ public sealed class NativeMatch
         return Game.IdEntityDic.TryGetValue(id, out var secretEntity) && secretEntity.Card.IsSecret;
 #endif
     }
+
+#if ENGINE_SOURCE
+    private bool IsStagedForHiddenZone(int id)
+    {
+        if (identityBatch == null) return false;
+        for (int at = identityPosition + 1; at < identityBatch.Count; at++)
+        {
+            if (identityBatch[at] is SabberStoneCore.Kettle.PowerHistoryResetGame
+                || identityBatch[at] is PowerHistoryFullEntity replacement && replacement.Entity.Id == id) return false;
+            if (identityBatch[at] is SabberStoneCore.Kettle.PowerHistoryTagChange move
+                && move.EntityId == id && move.Tag == GameTag.ZONE && move.Value != (int)EngineZone.SETASIDE)
+                return (EngineZone)move.Value is EngineZone.HAND or EngineZone.DECK or EngineZone.SECRET;
+        }
+        return false;
+    }
+#endif
 
     private void TrackHistoricalState(IPowerHistoryEntry entry)
     {

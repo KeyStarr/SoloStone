@@ -166,8 +166,9 @@ namespace SabberStoneCore.Actions
 			if (c.Game.History && playable != null)
 			{
 				var show = PowerHistoryBuilder.ShowEntity(playable);
-				if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
-					show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
+				int from = show.Entity.Tags[GameTag.ZONE];
+				if (from == (int)Zone.DECK || from == (int)Zone.SETASIDE && entryKind == HistoryHandEntryKind.Draw)
+					show.Entity.Tags[GameTag.ZONE] = (int)(playable.Power?.TopdeckTask == null ? Zone.HAND : Zone.DECK);
 				c.Game.PowerHistory.Add(show);
 			}
 
