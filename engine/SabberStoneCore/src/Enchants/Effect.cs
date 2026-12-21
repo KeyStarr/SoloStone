@@ -191,6 +191,7 @@ namespace SabberStoneCore.Enchants
 		/// </summary>
 		public void ApplyAuraTo(IPlayable playable, int sourceId = 0)
 		{
+            if (playable is Unknown) return;
             var attackHero = Tag == GameTag.ATK ? playable as Hero : null;
             int previousHeroAttack = attackHero?.AttackWithoutWeapon ?? 0;
             var windfuryHero = Tag == GameTag.WINDFURY ? playable as Hero : null;
@@ -329,6 +330,7 @@ namespace SabberStoneCore.Enchants
 		/// </summary>
 		public void RemoveAuraFrom(IPlayable playable, int sourceId = 0)
 		{
+            if (playable is Unknown) return;
             var windfuryHero = Tag == GameTag.WINDFURY ? playable as Hero : null;
             int previousAttackLimit = windfuryHero?.AttackLimit ?? 1;
             var megaMinion = Tag == GameTag.MEGA_WINDFURY ? playable as Minion : null;
