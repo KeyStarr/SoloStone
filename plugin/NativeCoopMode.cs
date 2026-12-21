@@ -76,10 +76,15 @@ internal static class NativeCoopMode
         harmony.Patch(AccessTools.DeclaredMethod(typeof(EndGameScreen), "ShowJournalGameOnlyXpGains"), prefix: new HarmonyMethod(typeof(NativeCoopMode), nameof(NoServiceStep)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(EndGameTwoScoop), "Show"), prefix: new HarmonyMethod(typeof(NativeCoopMode), nameof(BannerWithoutXp)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(NameBanner), "ShouldShowGameIconBanner"), postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(NoModeIconBanner)));
-        harmony.Patch(AccessTools.Method(typeof(PowerProcessor), "CreateSwapGameStateSpellController"),
-            postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(SwapCoverFromRewind)));
-        harmony.Patch(AccessTools.Method(typeof(ResetGameSpellController), "IsResetSourceRewind"),
-            postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(SwapLooksLikeRewind)));
+        // Newer clients retire both hands and the old hero actors only on the non-Rewind
+        // path. Leave their swap controller intact, including its native transition.
+        if (!typeof(ResetGameSpellController).GetFields(AccessTools.all).Any(f => f.Name == "m_swapOldHandCards"))
+        {
+            harmony.Patch(AccessTools.Method(typeof(PowerProcessor), "CreateSwapGameStateSpellController"),
+                postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(SwapCoverFromRewind)));
+            harmony.Patch(AccessTools.Method(typeof(ResetGameSpellController), "IsResetSourceRewind"),
+                postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(SwapLooksLikeRewind)));
+        }
         var resetEffects = typeof(ResetGameSpellController).GetNestedTypes(AccessTools.all)
             .FirstOrDefault(type => type.Name.StartsWith("<DoEffectsWithTiming>", StringComparison.Ordinal));
         if (resetEffects == null) log?.LogWarning("COOP: the reset effects coroutine was not found; swaps keep the client's audio pause");
