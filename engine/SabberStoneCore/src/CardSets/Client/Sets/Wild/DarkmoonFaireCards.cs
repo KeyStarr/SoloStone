@@ -17,8 +17,11 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets.Wild
 {
-    internal static class DarkmoonFaireCards
+    internal static partial class DarkmoonFaireCards
     {
+        private delegate void Registration(int dbf, string id, ISimpleTask task = null, string upgrade = null,
+            Action<Card> configure = null);
+
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             void Register(int dbf, string id, ISimpleTask task = null, string upgrade = null,
@@ -34,6 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 });
             }
 
+            Neutrals(Register);
             Register(61462, "DMF_061", upgrade: "DMF_061t");
             Register(61463, "DMF_061a", new DrawTask());
             Register(61464, "DMF_061b", new SummonTask("DMF_061t2"));
