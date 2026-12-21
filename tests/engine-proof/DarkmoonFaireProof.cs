@@ -21,6 +21,7 @@ internal static class DarkmoonFaireProof
         Check(strike.Cost > 0 && masked.FingerprintGame.Player1.HandZone[0].Cost == strike.Cost,
             "unknown deck origins preserve Malevolent Strike's visible price");
         CorruptTiming();
+        FelsteelHandBuff();
         OldGods();
         DeckAndCombat();
         SecretsAndRepeats();
@@ -59,6 +60,30 @@ internal static class DarkmoonFaireProof
                 Check(owner.Hero.Weapon?.Card.Id == "DMF_248t", "equip weapon");
                 Play(branch, owner.HandZone[0]);
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
+            });
+        }
+    }
+
+    private static void FelsteelHandBuff()
+    {
+        foreach (bool history in new[] { false, true })
+        {
+            var g = NewGame(CardClass.DEMONHUNTER, history: history);
+            var p = g.Player1;
+            var held = (Minion)AddToHand(p, "DMF_248");
+            Play(g, AddToHand(p, "DMF_189"));
+            Check(held.AttackDamage == 6 && held.Health == 5, "Felsteel hand buff before upgrade");
+            Play(g, AddToHand(p, "CS2_182"));
+            var weapon = (Weapon)p.HandZone.Single();
+            Check(weapon.Id == held.Id && weapon.AttackDamage == 6 && weapon.Durability == 5,
+                $"Felsteel carries attack and health to weapon, got {weapon.AttackDamage}/{weapon.Durability}");
+            VerifyCloneAndSnapshot(g, "buffed Felsteel", branch =>
+            {
+                var owner = branch.Player1;
+                owner.UsedMana = 0;
+                Play(branch, owner.HandZone.Single());
+                Check(owner.Hero.Weapon.AttackDamage == 6 && owner.Hero.Weapon.Durability == 5,
+                    "buffed Felsteel equipped");
             });
         }
     }

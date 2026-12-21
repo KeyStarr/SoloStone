@@ -31,7 +31,21 @@ namespace SabberStoneCore.Actions
                 var before = held as Minion;
                 int attack = before?.AttackDamage ?? 0;
                 int health = before?.BaseHealth ?? 0;
+                var retained = next.Type == CardType.WEAPON ? held.AppliedEnchantments?.ToList() : null;
                 var result = Generic.ChangeEntityBlock(owner, held, next, false);
+                if (before != null && result is Weapon weapon)
+                {
+                    // Felsteel changes CLR type. Keep its buffs on the replacement
+                    // actor and carry the Health bonus over as Durability.
+                    if (retained != null)
+                    {
+                        weapon.AppliedEnchantments = retained;
+                        foreach (var actor in retained) actor.RebindCardStateTarget(weapon);
+                    }
+                    weapon.NativeTags.Remove(GameTag.HEALTH);
+                    weapon.AttackDamage = attack + next.ATK - previous.ATK;
+                    weapon.Durability = health + next[GameTag.DURABILITY] - previous.Health;
+                }
                 if (before != null && result is Minion after)
                 {
                     // The repeating form keeps its printing and gains another +1/+1 each time.
@@ -43,6 +57,11 @@ namespace SabberStoneCore.Actions
                 {
                     var change = game.PowerHistory.Last.OfType<PowerHistoryChangeEntity>().Last(e => e.Entity.Id == held.Id);
                     change.Entity.Tags[GameTag.COST] = result.Cost;
+                    if (result is Weapon equipped)
+                    {
+                        change.Entity.Tags[GameTag.ATK] = equipped.AttackDamage;
+                        change.Entity.Tags[GameTag.DURABILITY] = equipped.Durability;
+                    }
                     if (result is Minion body)
                     {
                         change.Entity.Tags[GameTag.ATK] = body.AttackDamage;

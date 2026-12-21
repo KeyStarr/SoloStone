@@ -62,6 +62,11 @@ internal static partial class Program
                 owner.SetasideZone.Add(owner.HandZone.Remove(old));
             var group = forms.Skip(start).Take(4).ToArray();
             var hand = group.Select(pair => EngineEntity.FromCard(owner, Cards.FromId(pair.Original), zone: owner.HandZone)).ToArray();
+            foreach (var held in hand.OfType<SabberStoneCore.Model.Entities.Minion>().Where(m => m.Card.Id == "DMF_248"))
+            {
+                held.AttackDamage = 6;
+                held.BaseHealth = 5;
+            }
             var source = EngineEntity.FromCard(owner, Cards.FromId("CORE_YOP_034"), zone: owner.HandZone);
             FlushFieldHistory(match);
             int cursor = capture.Packets.Count;
@@ -75,6 +80,12 @@ internal static partial class Program
                 var changes = history.Where(r => r.HasChangeEntity && r.ChangeEntity.Entity == hand[i].Id).ToArray();
                 Check(bot ? changes.All(r => string.IsNullOrEmpty(r.ChangeEntity.Name))
                     : changes.Length == 1 && changes[0].ChangeEntity.Name == name, "Corrupt visibility " + name);
+                if (!bot && name == "DMF_248t")
+                {
+                    var tags = changes.Single().ChangeEntity.Tags;
+                    Check(TagValue(tags, SabberStoneCore.Enums.GameTag.ATK) == 6 &&
+                        TagValue(tags, SabberStoneCore.Enums.GameTag.DURABILITY) == 5, "Felsteel preview includes hand buffs");
+                }
             }
             var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(p =>
                 (System.Collections.Generic.IReadOnlyList<PegasusGame.PowerHistoryData>)p.List));
