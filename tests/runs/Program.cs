@@ -99,6 +99,11 @@ internal static class Program
         var heist = engines["dalaran-heist"];
         Check(heist.Definition.Boss("dala-boss-75h").Source == "https://hearthstone.wiki.gg/wiki/Commander_Bolan",
             "embedded Bolan deck attributes its wiki source");
+        var tombs = engines["tombs-of-terror"];
+        Check(tombs.Definition.Client.BossCardBack == 178 && tombs.Definition.Client.HeroicBossCardBack == 179
+            && tombs.Definition.Client.BossCardBackFor(RunDifficulty.Normal) == 178
+            && tombs.Definition.Client.BossCardBackFor(RunDifficulty.Heroic) == 179,
+            "tombs: bosses use Titanic Tasks (178), Heroic bosses Tomb Invader (179)");
         HeistProgressChecks.CheckLoadouts(heist.Admission, Check);
         var powers = new[] {
             ("MAGE", "CS2_034", "HERO_08bp"), ("WARRIOR", "CS2_102", "HERO_01bp"), ("PRIEST", "CS1h_001", "HERO_09bp"),
@@ -137,10 +142,6 @@ internal static class Program
                     && definition.Client.BossCardBackFor(RunDifficulty.Normal) == 168
                     && definition.Client.BossCardBackFor(RunDifficulty.Heroic) == 169,
                     "heist: bosses use Prize of Shadows (168), Heroic bosses Got Away with It! (169)");
-            if (definition.Id == "tombs-of-terror")
-                Check(definition.Client.BossCardBack == 178 && definition.Client.HeroicBossCardBack == 179
-                    && definition.Client.BossCardBackFor(RunDifficulty.Heroic) == 179,
-                    "tombs: bosses use Titanic Tasks (178), Heroic bosses Tomb Invader (179)");
 
             var ids = definition.Classes.SelectMany(c => c.AllCards())
                 .Concat(definition.Bosses.SelectMany(b => b.AllCards().Concat(b.Deck).Concat(b.HeroicDeck)))
