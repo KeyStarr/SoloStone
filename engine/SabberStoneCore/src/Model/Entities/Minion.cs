@@ -453,6 +453,8 @@ namespace SabberStoneCore.Model.Entities
                 if (!_data.TryGetValue(tag, out int oldValue) || oldValue == replacement[tag]) continue;
                 (changes ??= new EntityData())[tag] = replacement[tag];
             }
+            if (_modifiedImmune == true && replacement[GameTag.IMMUNE] == 0)
+                (changes ??= new EntityData())[GameTag.IMMUNE] = 0;
             return changes;
         }
 
