@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -63,6 +64,7 @@ internal static class Program
         ClassPoolBundles();
         SaveDataProjection();
         PhysicalSlots();
+        RunUpgradesSurviveMulligan();
         BossWeights();
         MonsterHuntFrameworkRules();
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
@@ -963,6 +965,38 @@ internal static class Program
             && SabberStoneCore.Actions.RunDeckRules.EditsOf(restored.Player1).Single()
                 == (SabberStoneCore.Actions.RunDeckRules.EditKind.RemoveCard, 9, original.Card),
             "decision snapshot preserves physical slots and typed edit journal");
+    }
+
+    private static void RunUpgradesSurviveMulligan()
+    {
+        var yeti = Find("CS2_182");
+        var fireball = Find("CS2_029");
+        var game = new EngineGame(new GameConfig {
+            Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.PRIEST,
+            Player1Deck = new[] { fireball, yeti }.Concat(Enumerable.Repeat(Find("CS2_231"), 6)).ToList(),
+            Player2Deck = new List<EngineCard>(), Player2SkipOpeningDraws = true,
+            Player1RunSlotIds = Enumerable.Range(1, 8).ToArray(),
+            Player1RunEnchantments = new[] { new[] { "DALA_914e" }, new[] { "DALA_905e", "DALA_908e", "DALA_913e" } }
+                .Concat(Enumerable.Repeat(Array.Empty<string>(), 6)).ToArray(),
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = false, History = false,
+        });
+        game.StartGame();
+        var owner = game.Player1;
+        var story = (Minion)owner.HandZone.Single(card => RunDeckRules.Slot(owner, card) == 2);
+        var discount = owner.HandZone.Single(card => RunDeckRules.Slot(owner, card) == 1);
+        Check(owner.HandZone[0] == story, "Right Hand Man prioritizes the marked physical card in the deal");
+
+        Check(Generic.ChoiceMulligan(owner, owner.Choice.Choices.Except(new[] { story.Id, discount.Id }).ToList()),
+            "mulligan the two cards with saved cost upgrades");
+        Check(story.Zone == owner.DeckZone && discount.Zone == owner.DeckZone, "the cards go back into the deck");
+        Generic.Draw(owner, story);
+        Generic.Draw(owner, discount);
+        Check(story.Zone == owner.HandZone && story.Cost == yeti.Cost + 2
+            && story.AttackDamage == yeti.ATK + 6 && story.Health == yeti.Health + 6,
+            "Tell a Story and Tall Tales are applied once and keep their stats and cost on redraw");
+        Check(discount.Zone == owner.HandZone && discount.Cost == fireball.Cost - 3,
+            "The Upper Hand keeps its cost reduction on redraw");
+        Check(RunDeckRules.EditsOf(owner).Count == 0, "redraw adds no new run edits");
     }
 
     private static void RewardTable(IReadOnlyList<RunDefinition> shipped)

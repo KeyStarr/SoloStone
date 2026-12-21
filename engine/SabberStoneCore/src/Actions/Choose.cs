@@ -374,6 +374,9 @@ namespace SabberStoneCore.Actions
 
 							// removing old one; it goes back into the deck after the last replacement
 							RemoveFromZone(c, p);
+                            // Hand removal clears numeric cost modifiers. The physical run card keeps its saved costs.
+                            foreach (var effect in RunDeckRules.CostUpgradesOf(c, p))
+                                effect.ApplyTo(p);
 							if (c.Game.LegacyMulliganOrder) ShuffleIntoDeck(c, null, p);
 							else returned.Add(p);
 						}

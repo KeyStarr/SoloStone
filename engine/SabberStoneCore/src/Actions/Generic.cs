@@ -420,10 +420,12 @@ namespace SabberStoneCore.Actions
             using var statGain = StatGainRules.Begin(target, creator, enchantmentCard);
             // A fair-view simulation cannot see a hidden card, so its buff is unknowable (e.g. draw-then-buff).
             if (target is Unknown && g.HistoryFacts.IsProjected) return;
-            // Location combat/stat auras are unsupported; trigger and Deathrattle attachments are valid.
+            // Locations accept cost buffs in deck and hand. Combat/stat effects and auras are unsupported.
             if (target is BoardObject location && (power.Aura != null || power.Enchant != null &&
                 !(location.Zone == location.Controller.HandZone && Array.TrueForAll(power.Enchant.Effects,
-                    effect => effect.Tag == GameTag.SHIFTING || effect.Tag == GameTag.COST)))) return;
+                    effect => effect.Tag == GameTag.SHIFTING || effect.Tag == GameTag.COST)
+                || location.Zone == location.Controller.DeckZone && Array.TrueForAll(power.Enchant.Effects,
+                    effect => effect.Tag == GameTag.COST)))) return;
 
 			if (power.Enchant is OngoingEnchant &&
 			    target is IPlayable entity &&
