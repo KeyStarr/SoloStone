@@ -36,9 +36,11 @@ internal static class WildLegendaries701Proof
             for (int i = 1; i <= hits; i++)
             {
                 player.BaseMana = 10;
+                if (i == 2) enemy.Hero.Armor = 1;
                 var target = i == 1 ? (ICharacter)Summon(enemy, "CS2_182") : enemy.Hero;
                 int cursor = game.PowerHistory.Full.Count;
                 Core2026Proof.Check(game.Process(HeroPowerTask.Any(player, target)), "Fireblast accepted");
+                if (i == 2) Core2026Proof.Check(enemy.Hero.Armor == 0, "Fireblast damage absorbed by Armor still counts for Jan'alai");
                 Core2026Proof.Check(player.NumHeroPowerDamageThisGame == i, $"Jan'alai counts Fireblast damage {i}");
                 Core2026Proof.Check(game.PowerHistory.Full.Skip(cursor).OfType<PowerHistoryTagChange>().Any(row =>
                     row.EntityId == player.Id && row.Tag == GameTag.NUM_HERO_POWER_DAMAGE_THIS_GAME && row.Value == i),

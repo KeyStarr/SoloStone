@@ -572,7 +572,7 @@ namespace SabberStoneCore.Model.Entities
 				hero.DamageTakenThisTurn = Actions.DamageArithmetic.Add(hero.DamageTakenThisTurn, amount);
 
 			if (source.Card.Type == CardType.HERO_POWER)
-				source.Controller.NumHeroPowerDamageThisGame = Actions.DamageArithmetic.Add(source.Controller.NumHeroPowerDamageThisGame, amount);
+				source.Controller.NumHeroPowerDamageThisGame = Actions.DamageArithmetic.Add(source.Controller.NumHeroPowerDamageThisGame, dealt);
 
 			return combat ? dealt : amount;
 		}
