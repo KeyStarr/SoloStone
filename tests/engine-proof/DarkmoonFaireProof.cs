@@ -14,6 +14,7 @@ internal static class DarkmoonFaireProof
         AllForms();
         OldGods();
         DeckAndCombat();
+        SecretsAndRepeats();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -45,6 +46,66 @@ internal static class DarkmoonFaireProof
                 Play(branch, owner.HandZone[0]);
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
+        }
+    }
+
+    private static void SecretsAndRepeats()
+    {
+        var acrobat = NewGame(CardClass.DEMONHUNTER, deck: Deck("CS2_120"));
+        var dh = acrobat.Player1;
+        Play(acrobat, AddToHand(dh, "DMF_249"));
+        Play(acrobat, dh.HandZone[1]);
+        Play(acrobat, AddToHand(dh, "CS2_120"));
+        Check(dh.HandZone.Count == 1, "same printing is not the tracked card");
+        Play(acrobat, dh.HandZone[0]);
+        Check(dh.HandZone.Count == 2, "both tracked cards played in reverse");
+        var performers = NewGame(CardClass.DEMONHUNTER);
+        var board = performers.Player1.BoardZone;
+        Play(performers, AddToHand(performers.Player1, "DMF_224"));
+        Check(board.Count == 7, "first wave");
+        foreach (var m in board.ToArray()) m.Destroy();
+        performers.DeathProcessingAndAuraUpdate();
+        Check(board.Count == 7, "second wave");
+        foreach (var m in board.ToArray()) m.Destroy();
+        performers.DeathProcessingAndAuraUpdate();
+        Check(board.Count == 0, "no third wave");
+        var expiry = NewGame(CardClass.DRUID);
+        Play(expiry, AddToHand(expiry.Player1, "DMF_058"));
+        Core2026Proof.End(expiry);
+        Core2026Proof.End(expiry);
+        Play(expiry, AddToHand(expiry.Player1, "DMF_244"));
+        Check(expiry.Player1.BoardZone.Count == 3, "unused Solar Eclipse expires");
+        var g = NewGame(CardClass.DRUID);
+        var p = g.Player1;
+        Play(g, AddToHand(p, "DMF_058"));
+        Play(g, AddToHand(p, "DMF_244"));
+        Check(p.BoardZone.Count == 6, "Solar Eclipse doubles next spell");
+        Play(g, AddToHand(p, "DMF_254t3"));
+        Check(g.Player2.Hero.Health == 23, "Solar consumed once");
+
+        foreach (var id in new[] { "YOP_017", "DMF_236" })
+        {
+            var game = NewGame(CardClass.MAGE);
+            var secret = (Spell)Entity.FromCard(game.Player2, Cards.FromId(id));
+            game.Player2.SecretZone.Add(secret);
+            secret.Power.Trigger.Activate(secret);
+            var caster = game.Player1;
+            if (id == "YOP_017")
+            {
+                caster.NumCardsDrawnThisTurn = 0;
+                Generic.Draw(caster);
+                game.DeathProcessingAndAuraUpdate();
+                Check(game.Player2.SecretZone.Count == 1, "first draw");
+                Generic.Draw(caster);
+                game.DeathProcessingAndAuraUpdate();
+                Check(caster.HandZone[1].Card.Id == "DMF_065t", "second draw changed");
+            }
+            else
+            {
+                Play(game, AddToHand(caster, "DMF_244"));
+                Check(!game.HistoryFacts.Query.PlayerCastsThisTurn(caster.Id).Any(), "original spell prevented");
+            }
+            Check(!game.Player2.SecretZone.Any(), "secret consumed " + id);
         }
     }
 

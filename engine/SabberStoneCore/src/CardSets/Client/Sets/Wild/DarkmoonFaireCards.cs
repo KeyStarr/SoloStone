@@ -1,3 +1,4 @@
+using SabberStoneCore.Triggers;
 using SabberStoneCore.Model.Costs;
 using SabberStoneCore.Kettle;
 using System;
@@ -300,6 +301,122 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 { { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } }));
             Register(63585, "DMF_116e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, false,
                 Effects.SetAttack(4), Effects.SetMaxHealth(4)));
+
+            Register(61450, "DMF_058", new CustomTask((g, c, s, t, stack) =>
+                RepeatRules.Grant(c, (IPlayable)s, "DMF_058e")));
+            Register(61458, "DMF_058e", configure: card =>
+            {
+                card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
+                card.Power = new Power();
+            });
+            Register(61702, "DMF_087", configure: card => card.Power = new Power
+            {
+                Trigger = new Trigger(TriggerType.AFTER_ATTACK)
+                {
+                    TriggerSource = TriggerSource.SELF,
+                    Condition = new SelfCondition(p => p.Game.CurrentEventData?.EventTarget is Minion m && m.Health < 0),
+                    SingleTask = new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (g.CurrentEventData?.EventTarget is Minion m && m.Health < 0)
+                            c.Opponent.Hero.TakeDamage((IPlayable)s, -m.Health);
+                    })
+                }
+            });
+            Register(61617, "DMF_065t", new AddEnchantmentTask("DMF_065e", EntityType.TARGET), configure: PoisonTarget);
+            Register(61618, "DMF_065e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, false,
+                Effects.Attack_N(1), Effects.Health_N(1)));
+            Register(61616, "DMF_065", new CustomTask((g, c, s, t, stack) =>
+            {
+                foreach (var owner in new[] { c, c.Opponent })
+                    for (int i = 0; i < 2; i++) Generic.DrawCard(owner, Cards.FromId("DMF_065t"));
+            }));
+            Register(61955, "YOP_017", configure: card => card.Power = new Power
+            {
+                Trigger = new Trigger(TriggerType.DRAW)
+                {
+                    TriggerSource = TriggerSource.ENEMY,
+                    Condition = new SelfCondition(draw => draw.Controller.NumCardsDrawnThisTurn == 2 &&
+                        draw.Zone == draw.Controller.HandZone),
+                    SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (t?.Zone == c.Opponent.HandZone)
+                            Generic.ChangeEntityBlock(c.Opponent, t, Cards.FromId("DMF_065t"), true);
+                    }))
+                }
+            });
+            Register(61187, "DMF_236", configure: card => card.Power = new Power
+            {
+                Trigger = new Trigger(TriggerType.CAST_SPELL)
+                {
+                    TriggerSource = TriggerSource.ENEMY,
+                    Condition = new SelfCondition(p => p is Spell original && !original.IsCountered),
+                    SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (!(t is Spell original) || original.IsCountered) return;
+                        int cost = original.Cost;
+                        original[GameTag.CANT_PLAY] = 1;
+                        new CastRandomSpellTask(card => card.Cost == cost).Process(g, original.Controller, original, null, new TaskStack());
+                    }))
+                }
+            });
+
+            Register(61273, "DMF_249", new CustomTask((g, c, s, t, stack) =>
+            {
+                var first = Generic.Draw(c);
+                var second = Generic.Draw(c);
+                if (first?.Zone == c.HandZone && second?.Zone == c.HandZone)
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_249e"), (IPlayable)s, c, first.Id, second.Id);
+            }));
+            Register(63537, "DMF_249e", configure: card =>
+            {
+                card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
+                card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
+                {
+                    TriggerSource = TriggerSource.FRIENDLY,
+                    SingleTask = new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (!(s is Enchantment mark) || t == null) return;
+                        var first = GameTag.TAG_SCRIPT_DATA_NUM_1;
+                        var second = GameTag.TAG_SCRIPT_DATA_NUM_2;
+                        if (mark[first] == t.Id) mark[first] = 0;
+                        else if (mark[second] == t.Id) mark[second] = 0;
+                        else return;
+                        if (mark[first] != 0 || mark[second] != 0) return;
+                        mark.Remove();
+                        Generic.Draw(c);
+                        Generic.Draw(c);
+                    })
+                }};
+            });
+            Register(61130, "DMF_224", new CustomTask((g, c, s, t, stack) =>
+            {
+                int count = Math.Min(7, c.BoardZone.FreeSpace);
+                if (count == 0) return;
+                var group = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("DMF_224e"), count);
+                group.Power.Trigger.Activate(group);
+                for (int i = 0; i < count; i++)
+                {
+                    var token = (Minion)Entity.FromCard(c, Cards.FromId("BT_036t"), new EntityData
+                        { [GameTag.CREATOR] = group.Id, [GameTag.DISPLAYED_CREATOR] = s.Id });
+                    Generic.SummonBlock(g, token, -1, s);
+                }
+            }), configure: Slots);
+            Register(61145, "DMF_224e", configure: card =>
+            {
+                card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
+                card.Power = new Power { Trigger = new Trigger(TriggerType.DEATH)
+                {
+                    TriggerSource = TriggerSource.ALL_MINIONS,
+                    SingleTask = new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (!(s is Enchantment group) || !(t is Minion token) || token[GameTag.CREATOR] != group.Id ||
+                            --group[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0) return;
+                        var creator = group.Creator;
+                        group.Remove();
+                        new SummonTask("BT_036t", 7).Process(g, c, creator, null, stack);
+                    })
+                }};
+            });
 
             Register(60445, "DMF_004", new CustomTask(SpinWheel), configure: card =>
             {
