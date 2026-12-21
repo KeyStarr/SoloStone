@@ -23,6 +23,7 @@ internal static class DarkmoonFaireProof
         CorruptTiming();
         FelsteelHandBuff();
         OldGods();
+        WheelLimits();
         DeckAndCombat();
         SecretsAndRepeats();
         NeutralCards();
@@ -68,6 +69,17 @@ internal static class DarkmoonFaireProof
     {
         foreach (bool history in new[] { false, true })
         {
+            var discounted = NewGame(CardClass.DEMONHUNTER, history: history);
+            var hand = discounted.Player1;
+            var original = AddToHand(hand, "DMF_248");
+            var xanesh = AddToHand(hand, "YOP_007");
+            xanesh[GameTag.COST] = 0;
+            Play(discounted, xanesh);
+            Check(original.Cost == 1, "Xanesh discounts the minion before Corrupt");
+            Play(discounted, AddToHand(hand, "CS2_120"));
+            Check(hand.HandZone.Single() is Weapon transformed && transformed.Cost == 1,
+                "discounted Felsteel upgrades on a two-cost play and keeps its discount");
+
             var g = NewGame(CardClass.DEMONHUNTER, history: history);
             var p = g.Player1;
             var held = (Minion)AddToHand(p, "DMF_248");
@@ -421,6 +433,41 @@ internal static class DarkmoonFaireProof
         Play(copy, AddToHand(copy.Player1, "DMF_116"), victim);
         var self = copy.Player1.BoardZone[0];
         Check(self.Card.Id == "CS2_187" && self.Health == 4 && self.AttackDamage == 4 && victim.IsSilenced, "copy before silence");
+    }
+
+    private static void WheelLimits()
+    {
+        foreach (bool history in new[] { false, true })
+        {
+            foreach (bool immune in new[] { false, true })
+            {
+                var g = NewGame(CardClass.MAGE, history: history);
+                foreach (var hero in new[] { g.Player1.Hero, g.Player2.Hero })
+                {
+                    hero.Damage = hero.BaseHealth - 1;
+                    hero.IsImmune = immune;
+                }
+                var rod = (Spell)Entity.FromCard(g.Player1, Cards.FromId("DMF_004t6"));
+                Generic.CastAutomaticSpell(g.Player1, g, rod, null, 0);
+                int shots = g.IdEntityDic.Values.OfType<Spell>().Count(s => s.Card.Id == "EX1_279");
+                Check(immune
+                    ? shots <= 60 && g.Player1.Hero.Health == 1 && g.Player2.Hero.Health == 1
+                    : shots == 1 && (g.Player1.Hero.IsDead ^ g.Player2.Hero.IsDead),
+                    $"Rod stops at lethal or when damage is prevented, shots={shots}");
+            }
+            var limited = NewGame(CardClass.MAGE, history: history);
+            var p = limited.Player1;
+            for (int i = 0; i < 6; i++) Summon(p, "CS2_182");
+            for (int i = 0; i < 3; i++) Summon(p.Opponent, "CS2_120");
+            var goggles = (Spell)Entity.FromCard(p, Cards.FromId("DMF_004t4"));
+            Generic.CastAutomaticSpell(p, limited, goggles, null, 0);
+            Check(p.BoardZone.Count == 7 && p.Opponent.BoardZone.Count == 2, "Goggles stops at one free slot");
+            for (int i = 0; i < 9; i++) AddToHand(p, "CS2_182");
+            var fate = (Spell)Entity.FromCard(p, Cards.FromId("DMF_004t2"));
+            Generic.CastAutomaticSpell(p, limited, fate, null, 0);
+            Check(p.HandZone.Count == 10 && p.HandZone[9] is Spell && p.HandZone[9].Cost == 0 &&
+                p.HandZone.Take(9).All(x => x.Cost == 4), "Hand of Fate discounts only the remaining slot");
+        }
     }
 
     private static void OldGods()
