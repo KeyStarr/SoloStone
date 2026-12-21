@@ -16,6 +16,9 @@ internal static class DarkmoonFaireProof
         DeckAndCombat();
         SecretsAndRepeats();
         NeutralCards();
+        EclipseAndOutcast();
+        FaireSecrets();
+        ClassCards();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -48,6 +51,101 @@ internal static class DarkmoonFaireProof
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
         }
+    }
+
+    private static void ClassCards()
+    {
+        var paladin = NewGame(CardClass.PALADIN);
+        var p = paladin.Player1;
+        Play(paladin, AddToHand(p, "DMF_240"));
+        Summon(p, "DMF_237");
+        Play(paladin, AddToHand(p, "DMF_244"));
+        Check(p.BoardZone.Count(m => m.HasDivineShield && m.AttackDamage == 2 && m.Health == 3) == 3,
+            "Barker and Lothraxion");
+        var priest = NewGame(CardClass.PRIEST);
+        var deck = priest.Player1.DeckZone.Count;
+        Play(priest, AddToHand(priest.Player1, "DMF_055"));
+        var idol = priest.Player1.BoardZone[0];
+        Check(idol.Health == 10 && idol.AttackDamage == 10 && priest.Player1.DeckZone.Count == deck, "Idol copy");
+        var rogue = NewGame(CardClass.ROGUE);
+        var returned = Summon(rogue.Player1, "CS2_182");
+        Play(rogue, AddToHand(rogue.Player1, "DMF_071"), returned);
+        Check(returned.Cost == 1, "Tenwu discount");
+        var enemy = Summon(rogue.Player2, "CS2_182");
+        Play(rogue, AddToHand(rogue.Player1, "DMF_519"), enemy);
+        Check(enemy.Damage == 1, "Plunderer excludes itself");
+        var shaman = NewGame(CardClass.SHAMAN);
+        Play(shaman, AddToHand(shaman.Player1, "DMF_708"));
+        Check(shaman.Player1.Hero.AttackDamage == 2, "Inara active turn");
+        Core2026Proof.End(shaman);
+        Check(shaman.Player1.Hero.AttackDamage == 0, "Inara opposing turn");
+        var warlock = NewGame(CardClass.WARLOCK, deck: Deck("DMF_114"));
+        Play(warlock, AddToHand(warlock.Player1, "DMF_113"));
+        Check(warlock.Player1.HandZone.Count == 2 && warlock.Player1.HandZone.All(x => x.Cost == 0), "Free Admission");
+        var warrior = NewGame(CardClass.WARRIOR);
+        Summon(warrior.Player1, "DMF_532");
+        Summon(warrior.Player1, "CS2_120");
+        Summon(warrior.Player1, "CS2_120");
+        var dragon = AddToHand(warrior.Player1, "DMF_528");
+        warrior.DeathProcessingAndAuraUpdate();
+        Check(dragon.Cost == dragon.Card.Cost - 2, "one type per minion");
+    }
+
+    private static void FaireSecrets()
+    {
+        var g = NewGame(CardClass.MAGE);
+        var c = g.Player1;
+        Summon(c, "DMF_102");
+        var first = AddToHand(c, "DMF_107");
+        var second = AddToHand(c, "EX1_287");
+        g.DeathProcessingAndAuraUpdate();
+        Check(first.Cost == 1 && second.Cost == 1, "Game Master preview");
+        Play(g, first);
+        Check(second.Cost == 3, "Game Master first only");
+        Play(g, AddToHand(c, "DMF_106"));
+        Check(c.BoardZone.Count == 3, "Conjurer copy");
+        Core2026Proof.End(g);
+        Core2026Proof.End(g);
+        Check(!c.SecretZone.Any() && c.HandZone.Count == 5, "Rigged Faire Game and draw");
+        var hunter = NewGame(CardClass.HUNTER);
+        Play(hunter, AddToHand(hunter.Player1, "DMF_122"));
+        PlayerDecisionProof.Answer(hunter, hunter.Player1.Choice.Choices[0]);
+        Check(hunter.Player1.HandZone[0].Card.IsSecret, "Mystery Winner");
+        Play(hunter, AddToHand(hunter.Player1, "DMF_123"));
+        Play(hunter, AddToHand(hunter.Player1, "DMF_086"));
+        Check(hunter.Player1.BoardZone.Count == 3, "Petting Zoo");
+        Core2026Proof.End(hunter);
+        Core2026Proof.End(hunter);
+        Check(hunter.Player1.BoardZone.Count == 4, "Open the Cages");
+    }
+
+    private static void EclipseAndOutcast()
+    {
+        var druid = NewGame(CardClass.DRUID);
+        var c = druid.Player1;
+        var owl = AddToHand(c, "DMF_060");
+        var solar = AddToHand(c, "DMF_058");
+        var body = Summon(druid.Player2, "CS2_182");
+        Play(druid, AddToHand(c, "DMF_057"), body);
+        Check(body.Damage == 3 && solar.Cost == 0 && owl.Cost == owl.Card.Cost - 1, "Lunar discount");
+        Play(druid, solar);
+        Check(AddToHand(c, "DMF_058").Cost == 2, "Lunar consumed");
+        var dh = NewGame(CardClass.DEMONHUNTER);
+        var pariah = Summon(dh.Player1, "DMF_222");
+        Summon(dh.Player1, "DMF_217");
+        var blade = AddToHand(dh.Player1, "DMF_227");
+        dh.DeathProcessingAndAuraUpdate();
+        Check(blade.Cost == blade.Card.Cost - 1, "outcast discount");
+        Play(dh, blade);
+        Check(pariah.AttackDamage == pariah.Card.ATK + 1 && dh.Player2.Hero.Health == 29, "outcast weapon");
+        var step = NewGame(CardClass.DEMONHUNTER);
+        Play(step, AddToHand(step.Player1, "DMF_229"));
+        Play(step, step.Player1.HandZone[0]);
+        Check(step.Player1.Hero.AttackDamage == 4, "play Stiltstepper draw");
+        var guess = NewGame(CardClass.DRUID);
+        Play(guess, AddToHand(guess.Player1, "DMF_075"));
+        PlayerDecisionProof.Answer(guess, guess.Player1.Choice.Choices[0]);
+        Check(guess.Player1.HandZone.Count == 1, "ties lose Guess the Weight");
     }
 
     private static void NeutralCards()
