@@ -152,9 +152,28 @@ public static class NpcWorldRuntime
         var identities = World.All.Select((npc, index) => {
             var preferred = npc.FavoriteClasses.FirstOrDefault(classes.Contains) ?? classes[index % classes.Length];
             var second = classes[(Array.IndexOf(classes, preferred) + 1 + index % (classes.Length - 1)) % classes.Length];
-            var decks = library.Admitted.Where(d => d.Class == preferred || d.Class == second).Select(d => d.Id);
+            var pools = library.Admitted.Where(d => d.Class == preferred || d.Class == second).ToArray();
+            var decks = pools.Select(d => d.Id);
+            // Unlike Classic (intentionally base heroes), keep each NPC's Standard hero skins and, for skinned NPCs,
+            // fill Wild-only classes with a deterministic curated skin so Wild keeps the population's skin distribution.
+            var skins = new Dictionary<string, string>(npc.HeroSkins, StringComparer.Ordinal);
+            var powers = new Dictionary<string, string>(npc.HeroSkinPowers, StringComparer.Ordinal);
+            bool skinned = npc.HeroSkins.Values.Any(s => !string.IsNullOrEmpty(s));
+            var cosmetics = World.Catalogs.Cosmetics;
+            foreach (string hero in pools.Select(d => d.Hero).Distinct())
+            {
+                if (hero == null || skins.ContainsKey(hero)) continue;
+                IReadOnlyList<string> options;
+                if (!skinned || cosmetics?.HeroSkinsByHero == null
+                    || !cosmetics.HeroSkinsByHero.TryGetValue(hero, out options) || options == null || options.Count == 0) continue;
+                int skinSeed = StableSeed.Derive(World.WorldSeed, WildSkinTag, Hash(npc.Id ?? ""), Hash(hero));
+                string skin = options[StableSeed.Index(skinSeed, options.Count)];
+                skins[hero] = skin;
+                string power;
+                if (cosmetics.HeroSkinPowers != null && cosmetics.HeroSkinPowers.TryGetValue(skin, out power)) powers[skin] = power;
+            }
             return new NpcIdentity(npc.Id, npc.Version, npc.DisplayName, npc.Bio, npc.Notable, npc.HomeRating,
-                npc.PersonalityId, npc.Taste, new[] { preferred, second }, decks, null, null, npc.CardBack, npc.SkillId);
+                npc.PersonalityId, npc.Taste, new[] { preferred, second }, decks, skins, powers, npc.CardBack, npc.SkillId);
         }).ToArray();
         var original = World.Catalogs;
         var catalogs = new NpcWorldCatalogs(library, original.Skills, original.Personalities, identities.Where(n => n.Notable), original.Names, original.Cosmetics);
@@ -167,6 +186,12 @@ public static class NpcWorldRuntime
         WildRanked = ranked;
         WildCasual = casual;
         wildResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
+    }
+
+    private const long WildSkinTag = 0x57444c53;    // "WDLS"
+    private static int Hash(string text)
+    {
+        unchecked { uint h = 2166136261; foreach (char c in text) h = (h ^ c) * 16777619; return (int)h; }
     }
 
     private static void ClearClassic()
