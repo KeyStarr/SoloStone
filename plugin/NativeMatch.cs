@@ -375,6 +375,7 @@ public sealed class NativeMatch
             ["JAIL_800"] = (10, 0), ["JAIL_384"] = (3, 1), ["EDR_000"] = (4, 0),
             ["EDR_845"] = (3, 1), ["JAIL_860"] = (2, 0), ["JAIL_509"] = (-1, -1),
             ["TIME_020"] = (2, 1), ["TIME_875t"] = (1, 0), ["CS3_035"] = (2, 0),
+            ["DMF_254"] = (2, 0),
             ["GIL_692"] = (2, 0), ["GIL_826"] = (2, 0),
             ["KAR_096"] = (2, 0) // Both trigger slots use Malchezaar_CardSummons_FX (pinned CardDef census).
         };
@@ -3951,6 +3952,7 @@ public sealed class NativeMatch
         TrackTemporaryOrigins(entries);
         int startOfGameSource = 0, startOfGameBody = 0;
         bool startOfGameRevealed = false;
+        EngineZone? deferredSourceHide = null;
         PowerHistoryStart startOfGameEffect = null;
         EngineHistoryEntity startOfGameIdentity = null;
 #endif
@@ -4095,6 +4097,7 @@ public sealed class NativeMatch
             if (startOfGameRevealed && startOfGameSource != 0 && entry is PowerHistoryHideEntity sourceHide
                 && sourceHide.EntityID == startOfGameSource)
             {
+                deferredSourceHide = sourceHide.Zone;
                 TrackHistoricalState(entry);
                 continue;
             }
@@ -4103,7 +4106,8 @@ public sealed class NativeMatch
                 if (startOfGameSource != 0)
                 {
                     startOfGameEffect.EffectIndex = StartOfGameSlots(Game.IdEntityDic[startOfGameSource], startOfGameIdentity.Name).Effect;
-                    AppendStartOfGameEnd(packet, startOfGameSource, startOfGameRevealed, startOfGameBody);
+                    AppendStartOfGameEnd(packet, startOfGameSource, startOfGameRevealed, startOfGameBody, deferredSourceHide);
+                    deferredSourceHide = null;
                     startOfGameSource = 0;
                     presentingStartOfGame = 0;
                 }
@@ -5320,7 +5324,7 @@ public sealed class NativeMatch
         return true;
     }
 
-    private void AppendStartOfGameEnd(NativePowerHistory packet, int source, bool revealed, int bodyStart)
+    private void AppendStartOfGameEnd(NativePowerHistory packet, int source, bool revealed, int bodyStart, EngineZone? deferredHide)
     {
         void Append(PowerHistoryData data) { packet.List.Add(data); TrackVisibility(data); }
         var targets = packet.List.Skip(bodyStart).Select(data => data.HasFullEntity ? data.FullEntity.Entity
@@ -5333,9 +5337,11 @@ public sealed class NativeMatch
             Append(new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
                 Type = (HistoryMeta.Type)7, Data = 0, Info = targets
             } });
-        if (revealed && IsHiddenFromHuman(source, null))
+        // C'Thun leaves the deck entirely. Honor the explicit HIDE even though
+        // REMOVEDFROMGAME no longer qualifies as a private deck position.
+        if (revealed && (deferredHide == EngineZone.REMOVEDFROMGAME || IsHiddenFromHuman(source, null)))
         {
-            Append(new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = source, Zone = (int)historicalZones[source] } });
+            Append(new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = source, Zone = (int)(deferredHide ?? historicalZones[source]) } });
             Append(new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                 Entity = source, Tag = (int)GameTag.REVEALED, Value = 0
             } });
