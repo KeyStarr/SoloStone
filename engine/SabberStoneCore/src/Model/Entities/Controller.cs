@@ -83,6 +83,9 @@ namespace SabberStoneCore.Model.Entities
 
 
 		public readonly List<Card> CardsPlayedThisTurn;
+
+		/// <summary>Card definitions dealt after the mulligan, in hand order.</summary>
+		public IReadOnlyList<Card> OpeningHand => Actions.TurnQueueRules.MulliganHand(this);
 		public readonly List<PlayHistoryEntry> PlayHistory;
         public readonly Queue<(string CardId, int CreatorId)> PendingQuestRewards = new Queue<(string, int)>();
 		private Card[] _cardsPlayedPreviousTurn;
@@ -435,6 +438,7 @@ namespace SabberStoneCore.Model.Entities
 
 			//	EndTurnTask
 			var allOptions = new List<PlayerTask>(20) { EndTurnTask.Any(this) };
+			if (Actions.PlayLockRules.BlocksTurnActions(this)) return allOptions;
 
 			#region PlayCardTasks
 			int mana = RemainingMana;
@@ -871,7 +875,7 @@ namespace SabberStoneCore.Model.Entities
 				attackTargets = eMinions;
 
 				isOpHeroValidAttackTarget =
-					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth;
+					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
 				CoopTargets();
 			}
 

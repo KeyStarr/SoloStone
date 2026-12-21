@@ -209,7 +209,7 @@ namespace SabberStoneCore.Triggers
 					}
 					if (TriggerSource == TriggerSource.HERO)
 					{
-						source.Controller.Hero.TakeDamageTrigger += instance._processHandler;
+						(source as Hero ?? source.Controller.Hero).TakeDamageTrigger += instance._processHandler;
 						break;
 					}
 					source.Game.TriggerManager.DamageTrigger += instance._processHandler;
@@ -241,7 +241,7 @@ namespace SabberStoneCore.Triggers
 					switch (TriggerSource)
 					{
 						case TriggerSource.HERO:
-							source.Controller.Hero.AfterAttackTrigger += instance._processHandler;
+							(source as Hero ?? source.Controller.Hero).AfterAttackTrigger += instance._processHandler;
 							break;
 						case TriggerSource.SELF:
 							((Minion)source).AfterAttackTrigger += instance._processHandler;
@@ -280,7 +280,7 @@ namespace SabberStoneCore.Triggers
 					switch (TriggerSource)
 					{
 						case TriggerSource.HERO:
-							source.Controller.Hero.PreDamageTrigger += instance._processHandler;
+							(source as Hero ?? source.Controller.Hero).PreDamageTrigger += instance._processHandler;
 							break;
 						case TriggerSource.SELF:
 							((Minion)source).PreDamageTrigger += instance._processHandler;
@@ -441,6 +441,8 @@ namespace SabberStoneCore.Triggers
             // Grant metadata is scoped to the event; mirrors must resolve before the recipient is drawn.
             // A waiting Sigil fires as a SIGIL-keyed TRIGGER block and leaves SECRET at its end (Actions/SigilRules).
             ISimpleTask task = SingleTask;
+            if (_isSecret && _owner.Zone == _owner.Controller.SecretZone)
+                task = ComplexTask.SecretResolution(task);
             int? keyword = _triggerType == TriggerType.INSPIRE && _owner.Card[GameTag.INSPIRE] != 0
                 ? (int)GameTag.INSPIRE
                 // Spellburst carries its keyword so the client names the lightning-bolt block and native-match R7 can admit it.

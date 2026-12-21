@@ -287,7 +287,8 @@ namespace SabberStoneCore.Model.Entities
 
 				Hero opHero = Controller.Opponent.Hero;
 
-				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsImmune && !opHero.HasStealth)
+				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsImmune && !opHero.HasStealth
+					&& !Actions.BossRules.AvoidsEnemyHero(Controller))
 					allTargets.Add(opHero);
 
 				return Actions.CoopRules.AttackTargets(Game, allTargets);
@@ -353,6 +354,23 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
 		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false)
+		{
+			if (damage > 0 && this is Minion original)
+			{
+				var recipient = Actions.CombatRules.AdjacentDamageRecipient(original);
+				if (recipient != original)
+				{
+					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+					// Attack handles direct hits. The protected combatant still took zero damage.
+					if (combat && dealt > 0 && source is Minion freezer && freezer.Freeze)
+						Game.Facts.Freeze(recipient, freezer);
+					return 0;
+				}
+			}
+			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+		}
+
+		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
