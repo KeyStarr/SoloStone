@@ -1,3 +1,4 @@
+using SabberStoneCore.Actions;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -12,6 +13,7 @@ internal static class DarkmoonFaireProof
     {
         AllForms();
         OldGods();
+        DeckAndCombat();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -44,6 +46,53 @@ internal static class DarkmoonFaireProof
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
         }
+    }
+
+    private static void DeckAndCombat()
+    {
+        foreach (bool suppressed in new[] { false, true })
+        {
+            var g = NewGame(CardClass.ROGUE);
+            var p = g.Player1;
+            if (suppressed) Summon(g.Player2, "YOP_012");
+            Summon(p, "DMF_514").Destroy();
+            g.DeathProcessingAndAuraUpdate();
+            var tickets = p.DeckZone.Where(x => x.Card.Id == "DMF_514t").ToArray();
+            Check(tickets.Length == (suppressed ? 0 : 3), "ticket death suppression " + suppressed);
+            if (!suppressed)
+            {
+                Generic.Draw(p, tickets[0]);
+                g.DeathProcessingAndAuraUpdate();
+                Check(p.BoardZone.Any(m => m.Card.Id == "DMF_514t2") && p.HandZone.Count >= 1, "bear and replacement");
+            }
+        }
+        var priest = NewGame(CardClass.PRIEST);
+        var owner = priest.Player1;
+        Play(priest, AddToHand(owner, "DMF_056"));
+        Check(owner.HandZone.Count == 2, "blood draws");
+        Play(priest, owner.HandZone[0]);
+        Check(owner.Hero.Health == 26 && owner.UsedMana == 8, "blood payment");
+        var demon = NewGame(CardClass.DEMONHUNTER);
+        var eye = Summon(demon.Player1, "DMF_230");
+        demon.Player1.Hero.Damage = 6;
+        demon.Player2.Hero.TakeDamage(eye, 3);
+        Check(demon.Player2.Hero.Health == 24 && demon.Player1.Hero.Damage == 6, "lifesteal conversion once");
+        var chaos = NewGame(CardClass.WARLOCK, deck: Deck("CS2_179"));
+        Play(chaos, AddToHand(chaos.Player1, "DMF_534"));
+        var swapped = (Minion)Generic.Draw(chaos.Player1);
+        Check(swapped.AttackDamage == 4 && swapped.Cost == 3, "chaos swaps both values");
+        var lunacy = NewGame(CardClass.MAGE, deck: Deck("CS2_029"));
+        Play(lunacy, AddToHand(lunacy.Player1, "DMF_108"));
+        var transformed = Generic.Draw(lunacy.Player1);
+        Check(transformed.Card.Cost == 7 && transformed.Cost == 4, "Lunacy preserves cost");
+        var hunt = NewGame(CardClass.HUNTER);
+        Play(hunt, AddToHand(hunt.Player1, "DMF_089"));
+        Check(hunt.Player1.BoardZone.Count == 1 && hunt.Player2.Hero.Health == 26, "Maxima attack and death");
+        var copy = NewGame(CardClass.PRIEST);
+        var victim = Summon(copy.Player2, "CS2_187");
+        Play(copy, AddToHand(copy.Player1, "DMF_116"), victim);
+        var self = copy.Player1.BoardZone[0];
+        Check(self.Card.Id == "CS2_187" && self.Health == 4 && self.AttackDamage == 4 && victim.IsSilenced, "copy before silence");
     }
 
     private static void OldGods()
