@@ -462,6 +462,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             if (PlayerCasts(c) < 10) return;
             g.OnRandomHappened(true);
             int result = 1 + g.Random.Next(100) / 19;
+            // The wheel reads its segment on Yogg's first sub-spell before
+            // the automatic spell resolves the actual outcome.
+            // The one-based wheel order starts with Hand of Fate. Mysterybox
+            // occupies the fourth slot even though it is the first spell token.
+            int segment = result == 1 ? 4 : result <= 4 ? result - 1 : result;
+            // The wheel actor also reads its destination from the source entity.
+            if (g.History)
+                g.PowerHistory.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_1, segment));
+            using (g.PowerHistory.CardSubSpell("DMF_004", source.Id))
+                g.PowerHistory.SelectEffect(segment);
             var spell = (Spell)Entity.FromCard(c, Cards.FromId("DMF_004t" + result), new EntityData
             {
                 [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id
