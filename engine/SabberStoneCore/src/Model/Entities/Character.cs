@@ -939,9 +939,9 @@ namespace SabberStoneCore.Model.Entities
 			{
                 if (Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
 				if (!_data.TryGetValue(GameTag.CANT_ATTACK, out int value))
-					return Card.CantAttack;
+					return Card.CantAttack || AuraEffects?.CantAttack == true;
 				
-				return value > 0;
+				return value > 0 || AuraEffects?.CantAttack == true;
 			}
 			set => this[GameTag.CANT_ATTACK] = value ? 1 : 0;
 		}

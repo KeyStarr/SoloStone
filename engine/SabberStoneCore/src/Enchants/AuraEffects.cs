@@ -369,8 +369,8 @@ namespace SabberStoneCore.Enchants
 						return Immune;
                     case GameTag.LIFESTEAL when Type == CardType.MINION:
                         return Lifesteal ? 1 : 0;
-					//case GameTag.CANT_ATTACK:
-					//	return CANT_ATTACK;
+					case GameTag.CANT_ATTACK:
+						return CantAttack ? 1 : 0;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
 					case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:
 						return CantBeTargetedBySpells ? 1 : 0;
@@ -428,9 +428,9 @@ namespace SabberStoneCore.Enchants
                     case GameTag.LIFESTEAL:
                         _data[7] = value;
                         return;
-					//case GameTag.CANT_ATTACK:
-					//	CANT_ATTACK = value;
-					//	return;
+					case GameTag.CANT_ATTACK:
+						CantAttack = value > 0;
+						return;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
 					case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:
 						CantBeTargetedBySpells = value > 0;
