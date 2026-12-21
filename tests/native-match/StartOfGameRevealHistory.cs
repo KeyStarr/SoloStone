@@ -574,12 +574,25 @@ internal static partial class Program
                         Check(generated.Length == 5 && generated.All(x => x.FullEntity.Name.Length == 0
                             && TagValue(x.FullEntity.Tags, GameTag.CONTROLLER) == owner.PlayerId),
                             "Malchezaar admits five anonymous deck cards inside the 968 block");
+                        var identities = generated.Select(x => match.Game.IdEntityDic[x.FullEntity.Entity].Card.Identity).Distinct().Count();
+                        Check(identities == 5, "Malchezaar generates five distinct Legendary identities");
                         break;
                 }
                 var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(packet => packet.List));
                 Check(faults.Count == 0, card + " fails native admission: " + string.Join(", ", faults));
             }
             Check(covered.SetEquals(new[] { EngineZone.DECK, EngineZone.HAND }), card + " covers deck and opening hand for each seat");
+        }
+        // Wild seed 110 previously hit two printings of the same Legendary (AT_123 + CORE_AT_123).
+        {
+            var (match, capture) = SogStart(new[] { "KAR_096" }, Array.Empty<string>(), seed: 110, hero: "HERO_11", wild: true);
+            SogComplete(match, capture, null);
+            var history = SogHistory(capture);
+            var body = SogBody(history, history.FindIndex(SogEffect));
+            var generated = body.Where(x => x.HasFullEntity && TagValue(x.FullEntity.Tags, GameTag.ZONE) == (int)EngineZone.DECK).ToArray();
+            Check(generated.Length == 5
+                && generated.Select(x => match.Game.IdEntityDic[x.FullEntity.Entity].Card.Identity).Distinct().Count() == 5,
+                "Malchezaar Wild seed 110 deduplicates Legendary printings by Card.Identity");
         }
     }
 
