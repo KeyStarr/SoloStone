@@ -151,20 +151,20 @@ namespace SabberStoneCore.Tasks
 				if (source is not Minion minion || minion.Zone != owner.BoardZone || owner.BoardZone.IsFull) return;
 				var (left, right) = minion.Card.Id switch
 				{
-					"CFM_668" => ("CFM_668t", "CFM_668t2"),
-					"CFM_668t" => ("CFM_668t2", "CFM_668"),
-					"CFM_668t2" => ("CFM_668t", "CFM_668"),
-					_ => throw new InvalidOperationException("Unknown Doppelgangster printing: " + minion.Card.Id)
+					"CFM_668" => (Cards.FromId("CFM_668t"), Cards.FromId("CFM_668t2")),
+					"CFM_668t" => (Cards.FromId("CFM_668t2"), Cards.FromId("CFM_668")),
+					"CFM_668t2" => (Cards.FromId("CFM_668t"), Cards.FromId("CFM_668")),
+					_ => (null, null) // Replayed Battlecries copy the current minion's definition.
 				};
 				int slots = owner.BoardZone.FreeSpace;
 				Generic.Copy(owner, source, minion, Zone.PLAY, zonePosition: minion.ZonePosition,
-					preserveBoardMinionState: true, copyDefinition: Cards.FromId(left));
+					preserveBoardMinionState: true, copyDefinition: left);
 				if (slots > 1 && !owner.BoardZone.IsFull)
 				{
 					bool sourceInPlay = minion.Zone == owner.BoardZone;
 					Generic.Copy(owner, source, minion, Zone.PLAY,
 						zonePosition: sourceInPlay ? minion.ZonePosition + 1 : Math.Min(minion.LastBoardPosition, owner.BoardZone.SlotCount),
-						preserveBoardMinionState: sourceInPlay, copyDefinition: Cards.FromId(right));
+						preserveBoardMinionState: sourceInPlay, copyDefinition: right);
 				}
 			});
 
@@ -676,8 +676,12 @@ namespace SabberStoneCore.Tasks
 
 				foreach (Card card in playedCards)
 				{
-                    // Legacy replay has no location placement semantics.
-                    if (card.Type == CardType.LOCATION) continue;
+					if (card.Type == CardType.LOCATION)
+					{
+						if (!g.HistoricalCardReplay && !c.BoardZone.IsFull)
+							AutoPlayRules.Play(Entity.FromCard(c, card, zone: c.SetasideZone), p);
+						continue;
+					}
 					Playable entity = (Playable)Entity.FromCard(c, card);
 
 					ICharacter randTarget = entity.GetRandomValidTarget();
@@ -747,8 +751,8 @@ namespace SabberStoneCore.Tasks
 				int count = 0;
 				foreach (Card card in playedCards)
 				{
-					var entity = (Playable)Entity.FromCard(c, card); // TODO
-					ICharacter randTarget = entity.GetRandomValidTarget();
+					var entity = (Playable)Entity.FromCard(c, card);
+					ICharacter randTarget = entity.GetRandomValidTarget(p as ICharacter);
 
 					if (card.MustHaveTargetToPlay && randTarget == null)
 						continue;
@@ -1126,19 +1130,40 @@ namespace SabberStoneCore.Tasks
 		public static readonly ISimpleTask ImmortalPrelate =
 			new CustomTask((g, c, s, t, stack) =>
 			{
+				if (c.DeckZone.IsFull) return;
 				Minion source = (Minion)s;
 
-				Minion newEntity = (Minion) Entity.FromCard(in c, source.Card,
-					zone: c.DeckZone, zonePos: g.Random.Next(c.DeckZone.Count));
-				g.Facts.Shuffled(newEntity);
+				Minion newEntity;
+				if (g.HistoricalCardReplay)
+				{
+					newEntity = (Minion)Entity.FromCard(in c, source.Card,
+						zone: c.DeckZone, zonePos: g.Random.Next(c.DeckZone.Count));
+					g.Facts.Shuffled(newEntity);
+				}
+				else
+				{
+					newEntity = (Minion)Entity.FromCard(in c, source.Card,
+						new EntityData { [GameTag.ZONE] = (int)Zone.DECK });
+					Generic.ShuffleIntoDeck(c, source, newEntity);
+				}
 				source.CopyInternalAttributes(newEntity);
 				newEntity.Damage = 0;
 
-				if (source.AppliedEnchantments != null)
+				IReadOnlyList<Enchantment> enchantments = g.PrelateDeathEnchantments.TryGetValue(source.Id, out var captured)
+					? captured : source.AppliedEnchantments;
+				if (enchantments != null)
 				{
-					foreach (Enchantment e in source.AppliedEnchantments)
+					// The copied attributes already contain realized stat buffs. Restore only their attachments.
+					foreach (Enchantment e in enchantments)
 					{
-						Enchantment instance = Enchantment.CopyAttachment(in c, e.Creator, newEntity, e);
+						bool hadTrigger = e[Minion.PendingPrelateTrigger] != 0;
+						var owner = hadTrigger ? e.Controller : c;
+						Enchantment instance = Enchantment.CopyAttachment(in owner, e.Creator, newEntity, e);
+						if (hadTrigger)
+						{
+							instance.ActivatedTrigger?.Remove();
+							instance.NativeTags[Minion.PendingPrelateTrigger] = 1;
+						}
 						if (e[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0)
 						{
 							instance[GameTag.TAG_SCRIPT_DATA_NUM_1] = e[GameTag.TAG_SCRIPT_DATA_NUM_1];
@@ -1148,7 +1173,10 @@ namespace SabberStoneCore.Tasks
 						instance.CapturedCard = e.CapturedCard;
 
 						if (e.IsOneTurnActive)
-							instance.Game.OneTurnEffectEnchantments.Add(instance);
+						{
+							if (g.HistoricalCardReplay) g.OneTurnEffectEnchantments.Add(instance);
+							else instance.ExpireAtEndOfTurn();
+						}
 					}
 				}
 

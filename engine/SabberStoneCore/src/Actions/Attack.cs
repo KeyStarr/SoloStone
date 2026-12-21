@@ -94,7 +94,7 @@ namespace SabberStoneCore.Actions
 				{
 					historyAttack.SetTarget((ICharacter)g.CurrentEventData.EventTarget);
                     historyAttack.Finish(false);
-                    if (deathPasses >= 2 && !historyAttack.IsForced)
+                    if (!historyAttack.IsForced && (g.CurrentEventData.LethalPreAttackHit || deathPasses >= 2))
                     {
                         source.NumAttacksThisTurn++;
                         if (!skipDeathPhase && source.NumAttacksThisTurn >= CombatRules.AttackLimit(source)) source.IsExhausted = true;
@@ -303,7 +303,7 @@ namespace SabberStoneCore.Actions
 
 				// Save defender's attack as it might change after being damaged (e.g. enrage)
 				int targetAttack = /*targetHero != null ? 0 : */target.AttackDamage;
-				int sourceAttack = /*hero?.TotalAttackDamage ?? */source.AttackDamage;
+				int sourceAttack = CombatRules.OutgoingAttackDamage(source);
 
 				var cleaveTargets = CombatRules.CleaveTargets(source, target);
                 int excess = DeathContextRules.AllocateExcess(source, target, sourceAttack);
@@ -353,6 +353,8 @@ namespace SabberStoneCore.Actions
                     defender.HasStealth = false;
 
 				// remove durability from weapon if hero attack
+				if (hero?.Weapon != null)
+					SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror.TombsRules.RecordWeaponAttack(hero.Controller);
 				if (hero?.Weapon != null && !hero.Weapon.IsImmune)
 				{
 					//hero.Weapon.Durability -= hero.Weapon.Durability > 0 ? 1 : 0;

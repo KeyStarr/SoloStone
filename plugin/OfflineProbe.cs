@@ -320,6 +320,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         LocalProfile.DeckRepairLog = message => Logger.LogInfo(message);
 #if !STANDARD_PROOF
         LocalProfileBackups.Log = message => diagnosticLog.LogWarning(message);
+        LocalProfileBackups.BackgroundMatchBackups = true;
 #endif
         GoldenPilot.ConfigureLethalHost(launch.Deck);
         Logger.LogInfo("NPC_LETHAL_MODE host=" + (launch.Deck ? "deck" : "windows")
@@ -555,6 +556,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
     {
         if (paused) NativeMatchTracker.EndDrag();
         NativeSpellWatchdog.ApplicationPause(paused);
+        NativeWeaponDurabilityGate.ApplicationPause(paused);
         ClientBridge.ChoiceApplicationPause(paused);
         if (paused) NativeCollectionStatus.FlushPendingSeen(true, true);
     }
@@ -562,6 +564,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
     {
         if (!focused) NativeMatchTracker.EndDrag();
         NativeSpellWatchdog.ApplicationFocus(focused);
+        NativeWeaponDurabilityGate.ApplicationFocus(focused);
         ClientBridge.ChoiceApplicationFocus(focused);
     }
     private void OnApplicationQuit() { ClientBridge.CloseMatchJournal(); NativeFxTelemetry.CloseDisk(); NativeCollectionStatus.FlushPendingSeen(true, true); }

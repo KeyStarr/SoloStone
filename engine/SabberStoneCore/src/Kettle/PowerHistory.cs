@@ -32,7 +32,11 @@ namespace SabberStoneCore.Kettle
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
             tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
-                && !Actions.CardClassRules.IsInternalTag(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                && !Actions.CardClassRules.IsInternalTag(pair.Key) && !IsPrivateAdventureTag(pair.Key))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        private static bool IsPrivateAdventureTag(GameTag tag) =>
+            Actions.RunDeckRules.IsInternalTag(tag) || tag == Actions.BossRules.HeistQuestTurns;
 
 		public static PowerHistoryCreateGame CreateGame(Game game, Controller[] players)
 		{
@@ -183,6 +187,9 @@ namespace SabberStoneCore.Kettle
                     tags[GameTag.LOCATION_ACTION_COOLDOWN] = location[GameTag.LOCATION_ACTION_COOLDOWN];
                 }
             }
+
+            foreach (var tag in tags.Keys.Where(IsPrivateAdventureTag).ToArray())
+                tags.Remove(tag);
 
 			return new PowerHistoryFullEntity
 			{
@@ -456,6 +463,8 @@ namespace SabberStoneCore.Kettle
         internal void TargetRange(IEnumerable<int> targets, bool resolved = false, bool isHeader = false)
         {
             if (!_enabled || !(CurrentBlock?.BlockType == BlockType.POWER || resolved && CurrentBlock?.BlockType == BlockType.TRIGGER)) return;
+            // Shadowflame's native area effect plays at the sacrifice. Victims still get DAMAGE metadata.
+            if (!isHeader && CurrentBlock.SourceCardId is "EX1_303" or "VAN_EX1_303") return;
             var ids = targets.ToList();
             if (ids.Count == 0) return;
             var frame = _blocks.Peek();
@@ -885,6 +894,14 @@ namespace SabberStoneCore.Kettle
                 Last.InsertRange(last, prefix);
                 Add(new PowerHistorySubSpellEnd());
             });
+        }
+
+        internal IDisposable SubSpell(string prefab, int source, params int[] targets)
+        {
+            if (!_enabled || CurrentBlock == null) return null;
+            Add(new PowerHistorySubSpellStart { SpellPrefabGuid = prefab, Source = source,
+                Targets = new List<int>(targets) });
+            return new EffectSourceScope(() => Add(new PowerHistorySubSpellEnd()));
         }
 
         internal IDisposable CardSubSpell(string cardId, int actor, IEnumerable<int> targets = null, int effectIndex = 0)
