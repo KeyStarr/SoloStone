@@ -1,0 +1,231 @@
+# Auto-deletes and flags malware/dropper spam comments (PowerShell iex/irm, Invoke-Expression,
+# Invoke-RestMethod, curl|sh, wget|sh) from untrusted accounts (NONE / FIRST_TIME_CONTRIBUTOR /
+# FIRST_TIMER).
+#
+# Trust model. No repository checkout and no third-party actions: runs stdlib Python directly on
+# the runner, reads untrusted event data solely from $GITHUB_EVENT_PATH (never interpolated into
+# YAML/shell), and requests only `issues: write` + `pull-requests: write`. Matched comments are
+# deleted cleanly without posting noisy bot replies; details and block links are recorded in the
+# workflow run's warning annotation and job summary.
+name: anti-spam
+
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  guard:
+    if: >-
+      (github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') &&
+      contains(fromJSON('["NONE","FIRST_TIME_CONTRIBUTOR","FIRST_TIMER"]'), github.event.comment.author_association) &&
+      github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Scan comment and remove malware spam
+        shell: python3 -I {0}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          import json
+          import os
+          import re
+          import sys
+          import unicodedata
+          import urllib.error
+          import urllib.request
+
+          UNTRUSTED_ASSOCIATIONS = {"NONE", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
+
+          ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u2060\ufeff\u00ad]")
+          INTRAWORD_BACKTICK_RE = re.compile(r"(?<=[A-Za-z0-9_-])`(?=[A-Za-z0-9_-])")
+          INTRAWORD_QUOTES_RE = re.compile(r"(?<=[A-Za-z])(?:''|\"\")(?=[A-Za-z])")
+          LINE_CONTINUATION_RE = re.compile(r"\\\r?\n")
+          CONCAT_FRAG_RE = re.compile(
+              r"""['"]([A-Za-z-]{1,12})['"]\s*\+\s*['"]([A-Za-z-]{1,12})['"]"""
+          )
+          SAFE_LOGIN_RE = re.compile(r"^[A-Za-z0-9-]+$")
+
+          RULES: list[tuple[str, re.Pattern[str]]] = [
+              (
+                  "powershell-invoke-expression",
+                  re.compile(r"\binvoke-expression\b", re.IGNORECASE),
+              ),
+              (
+                  "powershell-invoke-restmethod",
+                  re.compile(r"\binvoke-restmethod\b", re.IGNORECASE),
+              ),
+              (
+                  "powershell-iex",
+                  re.compile(
+                      r"(?:\|\s*iex\b"
+                      r"|\biex\s*(?:\(|\$|['\"`]|irm\b|iwr\b|https?://|new-object\b|invoke-webrequest\b|-c(?:ommand)?\b|\[)"
+                      r"|&\s*\(?\s*['\"]iex['\"]\s*\)?)",
+                      re.IGNORECASE,
+                  ),
+              ),
+              (
+                  "powershell-irm",
+                  re.compile(
+                      r"(?:\birm\s*(?:\(|\$|['\"`]|https?://|-uri\b|-method\b|-usebasicparsing\b|-headers\b)"
+                      r"|\birm\b[^\n]{0,200}\|\s*iex\b)",
+                      re.IGNORECASE,
+                  ),
+              ),
+              (
+                  "powershell-encoded-or-download",
+                  re.compile(
+                      r"(?:\b(?:powershell|pwsh)(?:\.exe)?\b[^\n]{0,160}"
+                      r"(?:-e(?:nc(?:odedcommand)?)?\s+[A-Za-z0-9+/=]{16,}|-w(?:indowstyle)?\s+hidden\b|-ep\s+bypass\b|-executionpolicy\s+bypass\b)"
+                      r"|\b(?:downloadstring|downloaddata|downloadfile)\s*\([^\n]{0,200}\b(?:iex|invoke-expression|powershell|pwsh|start-process)\b"
+                      r"|\b(?:iex|invoke-expression|powershell|pwsh)\b[^\n]{0,200}\b(?:downloadstring|downloaddata|downloadfile)\s*\("
+                      r"|\bfrombase64string\s*\([^\n]{0,200}\b(?:iex|invoke-expression|powershell|pwsh)\b"
+                      r"|\b(?:iex|invoke-expression|powershell|pwsh)\b[^\n]{0,200}\bfrombase64string\s*\()",
+                      re.IGNORECASE,
+                  ),
+              ),
+              (
+                  "shell-pipe-to-shell",
+                  re.compile(
+                      r"(?:\b(?:curl|wget)\b[^\n]{0,240}\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|a)?sh|eval|python3?|perl)\b"
+                      r"|\b(?:(?:ba|z|da|k|a)?sh|source)\s+<\(\s*(?:curl|wget)\b"
+                      r"|\bbase64\s+(?:-d|-D|--decode)\b[^\n]{0,120}\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|a)?sh|eval)\b"
+                      r"|\b(?:curl|wget)\b[^\n]{0,200}&&[^\n]{0,80}\bchmod\s+\+x\b[^\n]{0,80}&&)",
+                      re.IGNORECASE,
+                  ),
+              ),
+          ]
+
+
+          def normalize(text: str) -> tuple[str, str]:
+              base = ZERO_WIDTH_RE.sub("", unicodedata.normalize("NFKC", text))
+              deobf = LINE_CONTINUATION_RE.sub(" ", base)
+              deobf = INTRAWORD_BACKTICK_RE.sub("", deobf)
+              deobf = INTRAWORD_QUOTES_RE.sub("", deobf)
+              for _ in range(4):
+                  collapsed = CONCAT_FRAG_RE.sub(r"'\1\2'", deobf)
+                  if collapsed == deobf:
+                      break
+                  deobf = collapsed
+              return base, deobf
+
+
+          def match_rules(body: str) -> list[str]:
+              base, deobf = normalize(body)
+              hits: list[str] = []
+              for name, pattern in RULES:
+                  if pattern.search(base) or pattern.search(deobf):
+                      hits.append(name)
+              return hits
+
+
+          def clean_annotation(value: str) -> str:
+              return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+          def delete_comment(api_url: str, repo: str, event_name: str, comment_id: int, token: str) -> str:
+              if event_name == "issue_comment":
+                  url = f"{api_url}/repos/{repo}/issues/comments/{comment_id}"
+              elif event_name == "pull_request_review_comment":
+                  url = f"{api_url}/repos/{repo}/pulls/comments/{comment_id}"
+              else:
+                  raise ValueError(f"Unsupported event: {event_name}")
+
+              req = urllib.request.Request(
+                  url,
+                  method="DELETE",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "User-Agent": "solostone-anti-spam",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      return f"Deleted (HTTP {resp.status})"
+              except urllib.error.HTTPError as exc:
+                  if exc.code == 404:
+                      return "Already deleted (HTTP 404)"
+                  detail = exc.read().decode("utf-8", errors="replace")[:300]
+                  raise RuntimeError(f"DELETE {url} failed with HTTP {exc.code}: {detail}") from exc
+
+
+          def write_summary(lines: list[str]) -> None:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if not summary_path:
+                  return
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("\n".join(lines) + "\n")
+
+
+          def main() -> int:
+              event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+              event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+              repo = os.environ.get("GITHUB_REPOSITORY", "")
+              api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+              token = os.environ.get("GITHUB_TOKEN", "")
+
+              with open(event_path, encoding="utf-8") as fh:
+                  event = json.load(fh)
+
+              comment = event.get("comment") or {}
+              assoc = comment.get("author_association") or ""
+              user = comment.get("user") or {}
+              author = str(user.get("login") or "unknown")
+              user_type = str(user.get("type") or "")
+
+              if assoc not in UNTRUSTED_ASSOCIATIONS or user_type == "Bot":
+                  print(f"Skipping trusted/bot comment (author={author}, association={assoc}, type={user_type}).")
+                  return 0
+
+              body = str(comment.get("body") or "")
+              hits = match_rules(body)
+              if not hits:
+                  print(f"Comment {comment.get('id')} by {author} ({assoc}) passed anti-spam checks.")
+                  return 0
+
+              comment_id = int(comment["id"])
+              parent = (event.get("issue") if event_name == "issue_comment" else event.get("pull_request")) or {}
+              parent_num = parent.get("number", "?")
+              parent_url = str(parent.get("html_url") or "")
+
+              if not token:
+                  raise RuntimeError("GITHUB_TOKEN is missing; cannot delete matched spam comment.")
+
+              status = delete_comment(api_url, repo, event_name, comment_id, token)
+              rules_str = ", ".join(hits)
+
+              msg = clean_annotation(
+                  f"{status}: {event_name} {comment_id} on #{parent_num} by @{author} ({assoc}); matched: {rules_str}"
+              )
+              print(f"::warning title=Malware spam comment removed::{msg}")
+
+              safe_author = author if SAFE_LOGIN_RE.match(author) else "unknown"
+              summary = [
+                  "## Malware Spam Comment Removed",
+                  "",
+                  f"- **Status:** {status}",
+                  f"- **Event:** `{event_name}` (`{event.get('action', '')}`)",
+                  f"- **Thread:** [#{parent_num}]({parent_url})" if parent_url else f"- **Thread:** #{parent_num}",
+                  f"- **Comment ID:** `{comment_id}` ({len(body)} chars)",
+                  f"- **Author:** `@{safe_author}` (`{assoc}`) — https://github.com/{safe_author}",
+                  f"- **Matched rules:** `{rules_str}`",
+                  "",
+                  "### Follow-up",
+                  "- Block account in UI: https://github.com/settings/blocked_users",
+                  f"- Or via CLI (requires `user` scope): `gh api -X PUT user/blocks/{safe_author}`",
+              ]
+              write_summary(summary)
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
