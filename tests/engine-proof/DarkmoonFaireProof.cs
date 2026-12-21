@@ -12,6 +12,7 @@ internal static class DarkmoonFaireProof
     internal static void Run()
     {
         AllForms();
+        CorruptTiming();
         OldGods();
         DeckAndCombat();
         SecretsAndRepeats();
@@ -51,6 +52,47 @@ internal static class DarkmoonFaireProof
                 Play(branch, owner.HandZone[0]);
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
+        }
+    }
+
+    private static void CorruptTiming()
+    {
+        foreach (bool history in new[] { false, true })
+        {
+            var g = NewGame(CardClass.WARLOCK, deck: Deck("DMF_117"), history: history);
+            var p = g.Player1;
+            var held = AddToHand(p, "DMF_117");
+            var other = AddToHand(p, "DMF_117");
+            var discounted = AddToHand(p, "CS2_187");
+            discounted[GameTag.COST] = 4;
+            Check(discounted.Cost == held.Cost, "discounted source at threshold");
+            Play(g, discounted);
+            Check(held.Card.Id == "DMF_117" && other.Card.Id == "DMF_117", "uses paid cost, not printed cost");
+            Play(g, AddToHand(p, "EX1_284"));
+            Check(p.HandZone.Count == 3 && p.HandZone[2].Card.Id == "DMF_117",
+                "Azure Drake cannot upgrade the card drawn by its own Battlecry");
+            Check(held.Card.Id == "DMF_117t" && other.Card.Id == "DMF_117t", "upgrade both existing copies once");
+            p.UsedMana = 0;
+            var counter = (Spell)Entity.FromCard(p.Opponent, Cards.FromId("EX1_287"));
+            p.Opponent.SecretZone.Add(counter);
+            counter.Power.Trigger.Activate(counter);
+            Play(g, AddToHand(p, "CS2_032"));
+            Check(p.Opponent.SecretZone.Count == 0 && held.Card.Id == "DMF_117t2" &&
+                other.Card.Id == "DMF_117t2" && p.HandZone[2].Card.Id == "DMF_117t",
+                "a committed play still counts when the effect is countered");
+        }
+
+        foreach (var id in new[] { "DMF_118", "DMF_118t" })
+        {
+            var g = NewGame(CardClass.WARLOCK);
+            var owner = id == "DMF_118" ? g.Player1 : g.Player2;
+            var intact = owner.Opponent.DeckZone.Count;
+            while (owner.DeckZone.Count > 2)
+                owner.SetasideZone.Add(owner.DeckZone.Remove(owner.DeckZone.TopCard));
+            int health = owner.Hero.Health;
+            Play(g, AddToHand(g.Player1, id));
+            Check(owner.DeckZone.Count == 0 && owner.Hero.Health == health && owner.Opponent.DeckZone.Count == intact,
+                "Tickatus stops at an empty deck without fatigue " + id);
         }
     }
 
