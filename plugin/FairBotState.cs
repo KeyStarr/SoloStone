@@ -931,6 +931,19 @@ public sealed class FairBotState
                 [GameTag.CONTROLLER] = copyChooser.Opponent.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, id);
         }
         AssumeFairOrigins(exact ? source : null, copy, sampledOrigins);
+        // The player can see Malevolent Strike's current price. Guessed origins of
+        // unknown deck slots must not turn it into an affordable root action.
+        // Use the quote alone, without inspecting the unmasked deck.
+        if (!exact)
+            for (int i = 0; i < copyChooser.HandZone.Count; i++)
+            {
+                var held = copyChooser.HandZone[i];
+                if (held.Card.Id != "DMF_518") continue;
+                var price = chooser.HandZone[i].Cost;
+                if (held.Cost == price) continue;
+                held.OngoingEffect?.Remove();
+                held.Cost = price;
+            }
         // Masking removed the holder's attachments; restore only the public minions, after every id is final.
         if (publicHand != null)
             foreach (var pair in publicHand.Where(p => p.Value.Captured != null)) {
