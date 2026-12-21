@@ -38,6 +38,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }
 
             Neutrals(Register);
+            DemonHunterDruid(Register);
+            HunterMage(Register);
+            PaladinPriestRogue(Register);
+            ShamanWarlockWarrior(Register);
             Register(61462, "DMF_061", upgrade: "DMF_061t");
             Register(61463, "DMF_061a", new DrawTask());
             Register(61464, "DMF_061b", new SummonTask("DMF_061t2"));
