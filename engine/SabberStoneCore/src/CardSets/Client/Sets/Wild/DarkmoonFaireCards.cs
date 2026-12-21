@@ -1,3 +1,4 @@
+using SabberStoneCore.Model.Costs;
 using SabberStoneCore.Kettle;
 using System;
 using System.Collections.Generic;
@@ -206,6 +207,99 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61875, "DMF_254t5", Piece(new SummonTask("DMF_254t5t")), configure: Slots);
             Register(61879, "DMF_254t5t");
             Register(61877, "DMF_254t7", Piece(new DestroyTask(EntityType.TARGET)), configure: PoisonTarget);
+
+            Register(61437, "DMF_056", new CustomTask((g, c, s, t, stack) =>
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    if (!(Generic.Draw(c) is Playable drawn) || drawn.Zone != c.HandZone) continue;
+                    var actor = Enchantment.GetInstance(c, (IPlayable)s, drawn, Cards.FromId("DMF_056e"));
+                    CostRules.AddPaymentOverride(drawn, CostPaymentKind.Health, enchantmentId: actor.Id);
+                }
+            }));
+            Register(61440, "DMF_056e", configure: card => card.Power = new Power());
+            Register(61136, "DMF_230");
+            Register(61950, "YOP_012");
+            Register(61222, "DMF_700", new TransformMinionTask(EntityType.ALLMINIONS, 0));
+            Register(61157, "DMF_514", configure: card => card.Power = new Power
+            {
+                DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
+                {
+                    for (int i = 0; i < 3; i++) Shuffle(c, s, "DMF_514t");
+                })
+            });
+            Register(61591, "DMF_514t", configure: card =>
+            {
+                var summon = new SummonTask("DMF_514t2");
+                card.Power = new Power { PowerTask = summon, TopdeckTask = ComplexTask.DrawAfter(summon) };
+            });
+            Register(61592, "DMF_514t2");
+            Register(61885, "DMF_534", new CustomTask((g, c, s, t, stack) =>
+            {
+                foreach (var minion in c.DeckZone.OfType<Minion>().ToArray())
+                {
+                    int cost = minion.Cost, attack = minion.AttackDamage;
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_534e"), (IPlayable)s, minion, cost);
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_534e2"), (IPlayable)s, minion, attack);
+                }
+            }));
+            Register(66865, "DMF_534e", configure: card => card.Power = new Power
+                { Enchant = new Enchant(Effects.SetAttack(0)) { UseScriptTag = true } });
+            void DynamicCost(Card card) => card.Power = new Power
+                { Enchant = new Enchant(Effects.SetCost(0)) { UseScriptTag = true } };
+            Register(66867, "DMF_534e2", configure: DynamicCost);
+            Register(61588, "DMF_108e", configure: DynamicCost);
+            Register(61587, "DMF_108", new CustomTask((g, c, s, t, stack) =>
+            {
+                var pool = Cards.RandomPool(g, PoolDestination.Other, s, c).All
+                    .Where(card => card.Type == CardType.SPELL).ToLookup(card => card.Cost);
+                foreach (var spell in c.DeckZone.OfType<Spell>().ToArray())
+                {
+                    int cost = spell.Cost;
+                    var options = pool[Math.Min(10, cost + 3)].ToArray();
+                    if (options.Length == 0) continue;
+                    g.OnRandomHappened(true);
+                    Generic.ChangeEntityBlock(c, spell, options[g.Random.Next(options.Length)], true);
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_108e"), (IPlayable)s, spell, cost);
+                }
+            }));
+            Register(61842, "DMF_089", new CustomTask((g, c, s, t, stack) =>
+            {
+                if (c.BoardZone.IsFull) return;
+                var options = c.DeckZone.OfType<Minion>().ToArray();
+                if (options.Length == 0) return;
+                g.OnRandomHappened(true);
+                var attacker = options[g.Random.Next(options.Length)];
+                c.DeckZone.Remove(attacker);
+                Generic.SummonBlock(g, attacker, -1, s);
+                if (attacker.Zone != c.BoardZone || attacker.Untouchable) return;
+                BlackTemple.BlackTempleCards.ForceAttack(g, attacker, c.Opponent.Hero);
+                if (attacker.Zone == c.BoardZone) attacker.Destroy();
+            }));
+            Register(61944, "YOP_006", new CustomTask((g, c, s, t, stack) =>
+            {
+                if (!(t is Minion attacker)) return;
+                for (int i = 0; i < 30 && attacker.Zone.Type == Zone.PLAY && !attacker.IsDead && !attacker.ToBeDestroyed; i++)
+                {
+                    var others = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
+                        .Where(m => m != attacker && !m.IsDead && !m.ToBeDestroyed).ToArray();
+                    if (others.Length == 0) break;
+                    g.OnRandomHappened(true);
+                    BlackTemple.BlackTempleCards.ForceAttack(g, attacker, others[g.Random.Next(others.Length)]);
+                    g.DeathProcessingAndAuraUpdate();
+                }
+            }), configure: card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 }, { PlayReq.REQ_TARGET_TO_PLAY, 0 } }));
+            Register(61208, "DMF_116", new CustomTask((g, c, s, t, stack) =>
+            {
+                if (!(t is Minion victim) || !(s is Minion copy)) return;
+                new TransformCopyTask().ProcessBoardState(g, c, copy, victim, preserveBoardState: true);
+                Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_116e"), copy, copy);
+                new SilenceTask(EntityType.TARGET).Process(g, c, copy, victim, stack);
+            }), configure: card => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } }));
+            Register(63585, "DMF_116e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, false,
+                Effects.SetAttack(4), Effects.SetMaxHealth(4)));
 
             Register(60445, "DMF_004", new CustomTask(SpinWheel), configure: card =>
             {
