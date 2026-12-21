@@ -374,7 +374,9 @@ public sealed class NativeMatch
         new Dictionary<string, (int, int)>(StringComparer.Ordinal) {
             ["JAIL_800"] = (10, 0), ["JAIL_384"] = (3, 1), ["EDR_000"] = (4, 0),
             ["EDR_845"] = (3, 1), ["JAIL_860"] = (2, 0), ["JAIL_509"] = (-1, -1),
-            ["TIME_020"] = (2, 1), ["TIME_875t"] = (1, 0), ["CS3_035"] = (2, 0)
+            ["TIME_020"] = (2, 1), ["TIME_875t"] = (1, 0), ["CS3_035"] = (2, 0),
+            ["GIL_692"] = (2, 0), ["GIL_826"] = (2, 0),
+            ["KAR_096"] = (2, 0) // Both trigger slots use Malchezaar_CardSummons_FX (pinned CardDef census).
         };
 #endif
     private readonly Dictionary<int, (int Used, int Locked)> historicalMana = new Dictionary<int, (int Used, int Locked)>();
