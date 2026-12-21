@@ -57,8 +57,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61135, "DMF_229", new CustomTask((g, c, s, t, stack) =>
             {
                 var drawn = Generic.Draw(c);
-                if (drawn?.Zone == c.HandZone)
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_229e2"), (IPlayable)s, c, drawn.Id);
+                if (drawn?.Zone != c.HandZone) return;
+                var mark = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("DMF_229e2"));
+                mark[PayloadRules.Link] = drawn.Id;
+                mark.Power.Trigger.Activate(mark);
             }));
             Register(61148, "DMF_229e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, Effects.Attack_N(4), true));
             Register(63540, "DMF_229e2", configure: card =>
@@ -69,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     TriggerSource = TriggerSource.FRIENDLY,
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        if (!(s is Enchantment mark) || mark[GameTag.TAG_SCRIPT_DATA_NUM_1] != t?.Id) return;
+                        if (!(s is Enchantment mark) || mark[PayloadRules.Link] != t?.Id) return;
                         Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_229e"), mark.Creator, c.Hero);
                         mark.Remove();
                     })

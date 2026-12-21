@@ -269,6 +269,18 @@ internal static class DarkmoonFaireProof
 
     private static void SecretsAndRepeats()
     {
+        var stilt = NewGame(CardClass.DEMONHUNTER, deck: Deck("CS2_120"));
+        Play(stilt, AddToHand(stilt.Player1, "DMF_229"));
+        VerifyCloneAndSnapshot(stilt, "Stiltstepper draw", branch =>
+        {
+            var player = branch.Player1;
+            Play(branch, AddToHand(player, "CS2_120"));
+            Check(player.Hero.AttackDamage == 0, "another copy does not trigger Stiltstepper");
+            Play(branch, player.HandZone[0]);
+            Check(player.Hero.AttackDamage == 4, "only the drawn card enables Stiltstepper");
+            Core2026Proof.End(branch);
+            Check(player.Hero.AttackDamage == 0, "Stiltstepper attack expires");
+        });
         var acrobat = NewGame(CardClass.DEMONHUNTER, deck: Deck("CS2_120"));
         var dh = acrobat.Player1;
         Play(acrobat, AddToHand(dh, "DMF_249"));
