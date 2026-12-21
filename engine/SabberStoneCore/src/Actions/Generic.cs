@@ -519,6 +519,10 @@ namespace SabberStoneCore.Actions
                 if (p.Card.Shatter != null || p.Card.HandProgress != null) CardStateBoundary.ChangingDefinition(p, newCard);
 
                 if (p is Minion modern && DormantRules.HasState(modern) && p.Zone is BoardZone) DormantRules.LeavePlay(modern);
+                // Schema 2 replays use the old reset sequence. Transform-copy supplies its own runtime state.
+                var resetBody = removeEnchantments && dormantCopy == null && !c.Game.LegacyPoolReplay
+                    && p.Zone is BoardZone ? p as Minion : null;
+                var statusChanges = c.Game.History ? resetBody?.CaptureTransformStatus(newCard) : null;
                 bool clearDeathrattle = removeEnchantments && p.HasDeathrattle;
                 bool rebasePrepare = removeEnchantments && (p[GameTag.PREPARE] != 0 || p[GameTag.PREPARED] != 0 || newCard[GameTag.PREPARE] != 0);
 				if (removeEnchantments)
@@ -589,6 +593,8 @@ namespace SabberStoneCore.Actions
                 if (p is Minion sleeping && sleeping.IsDormant)
                     sleeping.LeaveDormant();
 
+                resetBody?.ClearTransformStatus(newCard);
+
 				if (p.Card.Type == newCard.Type)
 				{
 					if (c.Game.History)
@@ -605,6 +611,8 @@ namespace SabberStoneCore.Actions
 								differTags.Add(item);
 
                         if (clearDeathrattle) differTags[GameTag.DEATHRATTLE] = newCard[GameTag.DEATHRATTLE];
+                        if (statusChanges != null)
+                            foreach (var status in statusChanges) differTags[status.Key] = status.Value;
 
                         // Explicit grants survive retained-enchantment transforms; snapshot them before later mutations.
                         if (p is Minion retained && retained._modifiedTaunt.HasValue)
@@ -670,6 +678,8 @@ namespace SabberStoneCore.Actions
 								differTags.Add(item);
 
                         if (clearDeathrattle) differTags[GameTag.DEATHRATTLE] = newCard[GameTag.DEATHRATTLE];
+                        if (statusChanges != null)
+                            foreach (var status in statusChanges) differTags[status.Key] = status.Value;
 
 						c.Game.PowerHistory.Add(new PowerHistoryChangeEntity()
 						{
@@ -763,10 +773,7 @@ namespace SabberStoneCore.Actions
                     m.BoardEntryTurn = c.Game.Turn;
                     if (removeEnchantments && dormantCopy == null)
                     {
-                        // Readiness must use the new form, not a granted Charge/Rush on the old body.
-                        m.ClearNativeKeywords(clearTransformOverrides: !c.Game.LegacyPoolReplay);
-                        // Schema 2 replays preserve Freeze on in-place transforms.
-                        if (!c.Game.LegacyPoolReplay && m.IsFrozen) m.IsFrozen = false;
+                        if (c.Game.LegacyPoolReplay) m.ClearNativeKeywords(clearTransformOverrides: false);
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }
