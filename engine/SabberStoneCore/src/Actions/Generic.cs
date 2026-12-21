@@ -482,7 +482,7 @@ namespace SabberStoneCore.Actions
 			{
                 // The tracked co-op boss keeps his card (Hex, Polymorph, Devolve): another body would drop his boss rules.
                 if (CoopRules.LockedOnBoard(c.Game, p)) return p;
-                newCard = Loader.ClassicMatchCatalog.Resolve(c.Game, newCard);
+                newCard = c.Game.MatchCard(newCard);
                 if (intercept) TransformRules.Intercept(p as Minion, newCard, out newCard);
                 if (newCard == null) return p;
                 // Aya also replaces Coins made in place; resolve before publishing CHANGE_ENTITY.

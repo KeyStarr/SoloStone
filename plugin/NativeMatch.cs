@@ -8446,6 +8446,13 @@ public sealed class NativeMatch
                 ? new[] { GameTag.ATK, GameTag.HEALTH, GameTag.COST }.Select(tag => new NativeTag { Name = (int)tag,
                     Value = tags.FirstOrDefault(shown => shown.Name == (int)tag)?.Value ?? 0 }).ToList()
 #if ENGINE_SOURCE
+                // The brawl changes printed stats, not enchantments. Give each visible
+                // copy its match definition so only actual buffs change the number color.
+                : !hidden && raceDefinition != null && name == raceDefinition.Id && ActiveEncounter?.Coop == true
+                    && Game.MatchCard(raceDefinition) is { } printing && !ReferenceEquals(printing, raceDefinition)
+                ? new[] { GameTag.COST, GameTag.ATK, GameTag.HEALTH }
+                    .Where(tag => printing[tag] != raceDefinition[tag])
+                    .Select(tag => new NativeTag { Name = (int)tag, Value = printing[tag] }).ToList()
                 // #581: the client reloads ICC_828t's 0-mana 1/1 definition independently of effective entity tags.
                 : !hidden && name == "ICC_828t" && SabberStoneCore.Actions.GeneratedDefinitionRules.ZombeastStats(entity.Tags) is { } beast
                 ? new List<NativeTag> {
