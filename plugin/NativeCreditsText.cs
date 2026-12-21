@@ -36,7 +36,7 @@ internal static class NativeCreditsText
             "bubbl3 - Deck Tracker and Stats, Linux/Wine, Options, languages, Demon Hunter\n" +
             "blamefire - The Dalaran Heist, Tombs of Terror, chapter-based run framework\n" +
             "AyLmao - Resizable Deck Tracker, Classic glows/UI, Feats icon, backup/Sylvanas\n" +
-            "CR.OVER.9.8 - Catrina Muerte, Floop, buff thumbnails, weapon/hand-slot fixes\n" +
+            "CR.OVER.9.8 & Tom - Catrina Muerte, Floop, buff thumbnails, weapon/hand fixes\n" +
             "Mryicode - Turn-90 draw rule, retail mulligan order, hero-replacement triggers\n" +
             "Molter - Arena NPC difficulty scaling, Classic/Underground Arena, 200-deck pool\n" +
             "kaister1231 - Simplified Chinese save picker and Sandbox options\n" +
