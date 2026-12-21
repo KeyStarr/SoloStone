@@ -7,6 +7,18 @@ internal static partial class Program
 {
     private static void DarkmoonFxHistory()
     {
+        foreach (bool enemy in new[] { false, true })
+        {
+            var split = new[] { "DMF_254" };
+            var empty = System.Array.Empty<string>();
+            var (match, capture) = SogStart(enemy ? empty : split, enemy ? split : empty);
+            SogComplete(match, capture);
+            var sources = SogResolvedSources(match);
+            Check(sources.Length == 1 && match.Game.IdEntityDic[sources[0]].Card.Id == "DMF_254",
+                "Shattered C'Thun resolves after mulligan");
+            SogAssertPresentation(match, capture, sources);
+            capture.SerializeAll();
+        }
         var forms = new (string Original, string Upgraded)[]
         {
             ("DMF_247", "DMF_247t"),
