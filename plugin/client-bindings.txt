@@ -997,6 +997,8 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnBackButtonPress	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDestroy	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	System.Boolean()
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBackFromCurrentLoadoutState	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBackFromCurrentLoadoutState	System.Boolean()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRetirePopupResponse	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnRewardOptionSelected	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetHeroPower	*

@@ -469,6 +469,7 @@ site NativeProfileMenu.Header | Property | (unknown type) # UberText.Text on But
 
 # NativeRunModes.Install
 row M AdventureDungeonCrawlDisplay OnNavigateBack System.Boolean() # its prefix answers for it (ref bool __result), and the client's navigation drops a handler only when it answers true: the lookup by name alone pins no return type
+row M AdventureDungeonCrawlDisplay OnNavigateBackFromCurrentLoadoutState System.Boolean() # Bound as a static delegate to remove the loadout Back handler on teardown
 row M EndGameScreen ContinueEvents System.Boolean() # its prefix answers for it (ref bool __result): the lookup by name alone pins no return type
 
 # NativeResultsUI.BeforeAwake
