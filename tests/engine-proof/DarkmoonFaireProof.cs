@@ -13,6 +13,7 @@ internal static class DarkmoonFaireProof
     internal static void Run()
     {
         AllForms();
+        DarkmoonInteractionProof.Run();
         var quotes = NewGame(CardClass.ROGUE);
         var strike = AddToHand(quotes.Player1, "DMF_518");
         quotes.DeathProcessingAndAuraUpdate();
