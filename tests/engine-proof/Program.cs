@@ -25,6 +25,7 @@ if (args.Contains("--canonical-policy-only")) { CanonicalPolicyChecks.Run(); ret
 if (args.Contains("--shadow-trial-only")) { ShadowTrialProof.Run(); return; }
 if (args.Contains("--card-facts-only")) { CardFactsProof.Run(); return; }
 if (args.Contains("--issue-698")) { StandardSetsProof.Run(selectedProofs: new Action[] { HellraiserProof.Run, UltragigasaurProof.Run, RaptorHeraldProof.Run }); return; }
+if (args.Contains("--wild-printings-only")) { WildPrintingProof.Run(); return; }
 if (args.Contains("--attack-trigger-cards-only")) { AttackTriggerSweepProof.PositiveControls(); return; }
 if (args.Contains("--attack-trigger-inventory-only")) { AttackTriggerSweepProof.Inventory(); return; }
 if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); return; }
@@ -684,6 +685,7 @@ DeathKnightRulesProof.Run();
 CorpseProof.Run();
 TokenMetadataProof.Run();
 CardFactsProof.RunWithoutClient();
+WildPrintingProof.Run();
 CoreReprintsProof.Run();
 Core2026Proof.Run();
 ForcedAttackBudgetProof.Run();

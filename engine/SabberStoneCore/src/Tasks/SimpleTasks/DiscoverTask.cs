@@ -75,6 +75,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		_wl_WEAPON_ANOTHERCLASS,
 		_wr_WEAPON_ANOTHERCLASS,
 		HEISTBARON_TOGWAGGLE,
+		SECRET_CAST,
 	}
 
 	public class DiscoverTask : SimpleTask
@@ -391,8 +392,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					return cardSets;
 				}
 				case DiscoverType.SECRET:
+				case DiscoverType.SECRET_CAST:
 				{
-					choiceAction = ChoiceAction.HAND;
+					choiceAction = discoverType == DiscoverType.SECRET_CAST ? ChoiceAction.CAST : ChoiceAction.HAND;
 					CardClass classForSecret =
 						controller.BaseClass == CardClass.PALADIN
 						|| controller.BaseClass == CardClass.MAGE
