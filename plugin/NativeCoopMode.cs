@@ -85,11 +85,81 @@ internal static class NativeCoopMode
             harmony.Patch(AccessTools.Method(typeof(ResetGameSpellController), "IsResetSourceRewind"),
                 postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(SwapLooksLikeRewind)));
         }
+        else
+        {
+            harmony.Patch(AccessTools.Method(typeof(ResetGameSpellController), "DoEffectsWithTiming"),
+                postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(CoverNativeSwap)));
+        }
         var resetEffects = typeof(ResetGameSpellController).GetNestedTypes(AccessTools.all)
             .FirstOrDefault(type => type.Name.StartsWith("<DoEffectsWithTiming>", StringComparison.Ordinal));
         if (resetEffects == null) log?.LogWarning("COOP: the reset effects coroutine was not found; swaps keep the client's audio pause");
         else harmony.Patch(AccessTools.Method(resetEffects, "MoveNext"), prefix: new HarmonyMethod(typeof(NativeCoopMode), nameof(ResetStep)),
             postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(ResetStepDone)));
+    }
+
+    // The native swap must retire old hands and portraits. Play only the cover
+    // around its coroutine, with the same overlapping wipe and loop as Rewind.
+    private static void CoverNativeSwap(ResetGameSpellController __instance, ref System.Collections.IEnumerator __result)
+    {
+        if (__instance is not SwapGameStateSpellController || ClientBridge.CurrentMatch?.HotSeat != true) return;
+        var template = RewindTemplate();
+        if (template == null || template.m_RewindSpellScreenWipe is null || template.m_RewindHideScreenLoop is null) return;
+        __result = WipeIntoSwap(template, __result);
+    }
+
+    // SpellBase and SpellStateType live outside the plugin's reference set.
+    private static void SetCoverState(Spell effect, string state)
+    {
+        var activate = AccessTools.Method(typeof(Spell), "ActivateState");
+        activate.Invoke(effect, new[] { Enum.Parse(activate.GetParameters()[0].ParameterType, state) });
+    }
+
+    private static void EndCover(Spell effect)
+    {
+        if (effect is null) return;
+        try { SetCoverState(effect, "DEATH"); }
+        catch (Exception error) { log?.LogWarning("COOP swap: cover end failed: " + error.GetBaseException().Message); }
+    }
+
+    private static System.Collections.IEnumerator WipeIntoSwap(RewindGameSpellController template, System.Collections.IEnumerator swap)
+    {
+        var manager = SpellManager.Get();
+        Spell wipe = null, loop = null;
+        bool started = false;
+        try
+        {
+            try
+            {
+                var getSpell = AccessTools.Method(typeof(SpellManager), "GetSpell", new[] { typeof(Spell) });
+                wipe = getSpell.Invoke(manager, new object[] { template.m_RewindSpellScreenWipe }) as Spell;
+                loop = getSpell.Invoke(manager, new object[] { template.m_RewindHideScreenLoop }) as Spell;
+                if (wipe is not null && loop is not null)
+                {
+                    SetCoverState(wipe, "ACTION");
+                    SetCoverState(loop, "BIRTH");
+                    started = true;
+                }
+            }
+            catch (Exception error) { log?.LogWarning("COOP swap: Rewind cover unavailable: " + error.GetBaseException().Message); }
+            if (started)
+            {
+                float delay = template.m_screenWipeToLoopTransitionTimer;
+                yield return new UnityEngine.WaitForSeconds(delay);
+                EndCover(wipe);
+                if (delay < 0.5f) yield return new UnityEngine.WaitForSeconds(0.5f - delay);
+            }
+            while (swap.MoveNext()) yield return swap.Current;
+        }
+        finally
+        {
+            if (wipe is not null) manager.ReleaseSpell(wipe);
+            if (loop is not null)
+            {
+                EndCover(loop);
+                // Leave time for the native exit animation before returning the spell.
+                Processor.ScheduleCallback(3f, false, _ => { if (SpellManager.Get() == manager) manager.ReleaseSpell(loop); });
+            }
+        }
     }
 
     // A swap's reset controller (SwapGameStateSpellController) is built from no prefab, so its Rewind cover spells are empty

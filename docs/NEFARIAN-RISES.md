@@ -8,7 +8,7 @@ concedes, you both lose. Kill Nefarian and you both win.
 
 1. On the home screen, press **Modes**, choose **Couch Co-op**, then **Play**.
 2. The two classes are dealt at random; the player whose hero is at the bottom of the screen starts.
-3. When a player ends the turn, the board turns around for the next player. The
+3. When a player ends the turn, the Rewind effect covers the board as it turns around for the next player. The
    two of you are a team, so no screen hides the next player's hand.
 4. The player who starts mulligans; the second player keeps the opening hand (see *Differences from retail*).
 
