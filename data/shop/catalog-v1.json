@@ -29,6 +29,15 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
+      "Id": "pack-darkmoon-faire",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "DARKMOON_FAIRE",
+      "Description": "Five Madness at the Darkmoon Faire cards, including Darkmoon Races, with at least one Rare or better."
+    },
+    {
       "Id": "pack-black-temple",
       "Kind": "Pack",
       "Price": 100,
