@@ -70,6 +70,20 @@ foreach (string pair in nativeAlternatives)
 }
 Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
 
+var pickerCollection = MethodSignature(gameMetadata, "DeckPickerTrayDisplay", "NavigateToCollectionManager",
+    Array.Empty<string>(), "Void", signatures);
+var pickerCollectionCalls = Calls(game, gameMetadata, pickerCollection).ToList();
+int notifyBox = pickerCollectionCalls.IndexOf(("CollectionManager", "NotifyOfBoxTransitionStart"));
+if (notifyBox < 0 || pickerCollectionCalls.IndexOf(("SceneMgr", "SetNextMode")) <= notifyBox
+    || !Calls(game, gameMetadata, Method(gameMetadata, "DeckPickerTrayDisplay", "CollectionButtonPress"))
+        .Contains(("DeckPickerTrayDisplay", "NavigateToCollectionManager")))
+    throw new Exception("Picker My Collection must arm the Box before requesting the Collection scene.");
+var pickerCollectionIl = Instructions(game, pickerCollection).ToList();
+int requestMode = pickerCollectionIl.FindIndex(instruction => instruction.Target.Kind == HandleKind.MethodDefinition
+    && gameMetadata.GetString(gameMetadata.GetMethodDefinition((MethodDefinitionHandle)instruction.Target).Name) == "SetNextMode");
+if (requestMode < 1 || pickerCollectionIl[requestMode - 1].Op != OpCodes.Ldc_I4_1)
+    throw new Exception("Picker My Collection changed its force-reload argument.");
+
 var pageLocks = MethodSignature(gameMetadata, "CollectionPageDisplay", "UpdateCurrentPageCardLocks",
     new[] { "Boolean" }, "Void", signatures);
 var showSimpleLock = MethodSignature(gameMetadata, "CollectionCardVisual", "ShowLock",
@@ -324,6 +338,7 @@ var hideFavor = Method(pluginMetadata, "NativeArena", "HideCrowdsFavor");
 if (!IlCalls.Calls(plugin.GetMethodBody(hideFavor.RelativeVirtualAddress).GetILBytes(), pluginMetadata).Contains("GameObject.SetActive"))
     throw new Exception("Offline Crowd's Favor must hide the banner object");
 var hooks = new[] {
+    ("DeckPickerTrayDisplay", "NavigateToCollectionManager", "NativeUIProbe", "AllowPickerCollection"),
     ("CollectionDeck", "SendChanges", "NativeArena", "ArenaDeckChanges"),
     ("CollectionManager", "GetHeroPremium", "NativeArena", "DraftHeroPremium"),
     ("DraftManager", "GetDraftPremium", "NativeArena", "DraftPremium"),
