@@ -92,7 +92,8 @@ internal static class CraftingLedgerTests
             Check(set.Contains(card.Id) == card.Collectible, card.Collectible ? "Fabled primary/sideboard owner is natively collectible: " + card.Id
                 : "Fabled companion stays out of the native pool: " + card.Id);
         Check(!LocalCrafting.CraftableCardIds.Any(LocalCardCatalog.IsCore), "Core cards are added only through the existing catalogue");
-        Check(pool.Count < 4000, "native pool stays bounded: " + pool.Count);
+        // Wave 11 adds 169 distinct collectibles. Keep the existing allowance for other sets.
+        Check(pool.Count < 4000 + 169, "native pool stays bounded: " + pool.Count);
         Console.WriteLine("PASS native collectible pool " + pool.Count + " ids (" + LocalCrafting.CraftableCardIds.Count + " craftable)");
     }
 

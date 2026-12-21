@@ -70,15 +70,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             });
             Register(61176, "DMF_100", new AddCardTo("DMF_100t", EntityType.HAND, 2));
             Register(61583, "DMF_100t");
-            Register(61178, "DMF_102", configure: card => card.Power = new Power
+            Register(61178, "DMF_102", configure: card =>
             {
-                Aura = new Aura(AuraType.HAND, Effects.SetCost(1))
+                card.ConsumesHistory = true;
+                card.Power = new Power
                 {
-                    Restless = true,
-                    Condition = new SelfCondition(p => p.Card.IsSecret &&
-                        !p.Game.HistoryFacts.Query.Plays().Any(h => h.ControllerId == p.Controller.Id &&
-                            h.Turn == p.Game.Turn && h.DefinitionKnown && h.Definition.ReadDefinition().IsSecret))
-                }
+                    Aura = new Aura(AuraType.HAND, Effects.SetCost(1))
+                    {
+                        Restless = true,
+                        Condition = new SelfCondition(p => p.Card.IsSecret &&
+                            !p.Game.HistoryFacts.Query.Plays().Any(h => h.ControllerId == p.Controller.Id &&
+                                h.Turn == p.Game.Turn && h.DefinitionKnown && h.Definition.ReadDefinition().IsSecret))
+                    }
+                };
             });
             Register(61179, "DMF_103", new CustomTask((g, c, s, t, stack) =>
                 SplitHits.Inline(g, c, s, SpellDamageRules.Amount((IPlayable)s, 10),

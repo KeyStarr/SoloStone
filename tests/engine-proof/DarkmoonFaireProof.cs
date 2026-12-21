@@ -231,10 +231,14 @@ internal static class DarkmoonFaireProof
         var dh = acrobat.Player1;
         Play(acrobat, AddToHand(dh, "DMF_249"));
         Play(acrobat, dh.HandZone[1]);
-        Play(acrobat, AddToHand(dh, "CS2_120"));
-        Check(dh.HandZone.Count == 1, "same printing is not the tracked card");
-        Play(acrobat, dh.HandZone[0]);
-        Check(dh.HandZone.Count == 2, "both tracked cards played in reverse");
+        VerifyCloneAndSnapshot(acrobat, "Acrobatics after one play", branch =>
+        {
+            var player = branch.Player1;
+            Play(branch, AddToHand(player, "CS2_120"));
+            Check(player.HandZone.Count == 1, "same printing is not the tracked card");
+            Play(branch, player.HandZone[0]);
+            Check(player.HandZone.Count == 2, "both tracked cards played in reverse after restore");
+        });
         var performers = NewGame(CardClass.DEMONHUNTER);
         var board = performers.Player1.BoardZone;
         Play(performers, AddToHand(performers.Player1, "DMF_224"));
