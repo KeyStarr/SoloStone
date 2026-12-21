@@ -57,6 +57,7 @@ internal static class Program
         NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
         var shipped = ShippedDefinitions();
         ReleaseAdmission();
+        HeistProgressChecks.Run(shipped.Single(d => d.Id == HeistCatalog.Id), Check);
         RewardTable(shipped);
         DungeonRunDraft(shipped.Single(d => d.Id == "loot"));
         CurrentPrintings(shipped);
@@ -98,6 +99,7 @@ internal static class Program
         var heist = engines["dalaran-heist"];
         Check(heist.Definition.Boss("dala-boss-75h").Source == "https://hearthstone.wiki.gg/wiki/Commander_Bolan",
             "embedded Bolan deck attributes its wiki source");
+        HeistProgressChecks.CheckLoadouts(heist.Admission, Check);
         var powers = new[] {
             ("MAGE", "CS2_034", "HERO_08bp"), ("WARRIOR", "CS2_102", "HERO_01bp"), ("PRIEST", "CS1h_001", "HERO_09bp"),
             ("PALADIN", "CS2_101", "HERO_04bp"), ("DRUID", "CS2_017", "HERO_06bp"), ("HUNTER", "DS1h_292", "HERO_05bp"),

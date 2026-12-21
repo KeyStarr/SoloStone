@@ -476,7 +476,7 @@ public sealed class RunDefinition
             Source = NonEmpty(NpcWorldJson.Text(root, "source"), "source"),
         };
 #if ENGINE_SOURCE
-        if (definition.Id == HeistCatalog.Id) HeistCatalog.Populate(root);
+        if (definition.Id == HeistCatalog.Id) HeistCatalog.Populate(definition, root);
 #endif
         var client = NpcWorldJson.Object(root.TryGetValue("client", out object clientValue) ? clientValue : null);
         var extraWings = NpcWorldJson.List(client, "extraWings", false).Cast<object>()
