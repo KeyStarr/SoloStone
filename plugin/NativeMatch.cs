@@ -1346,7 +1346,7 @@ public sealed class NativeMatch
 #endif
         humanChoices = null;
 #if ENGINE_SOURCE
-        NoteGuessResult(choices, choices.Entities, ChoiceEngineId, picks);
+        guessResult = GetGuessResult(choices, choices.Entities, ChoiceEngineId, picks);
 #endif
         SendChosen(choices, acknowledged);
 
@@ -1456,7 +1456,7 @@ public sealed class NativeMatch
     // EntitiesChosen waiting for the client to process its EntityChoices. GameState processes an EntitiesChosen at once
     // when no choice of that player is mapped; arriving before its EntityChoices it would leave that choice mapped
     // forever and queue every later choice (the human's too) behind it. Each entry also retires its choice backs, and
-    // carries a guess's result row (NoteGuessResult), which must not reach the client before its EntitiesChosen.
+    // carries a custom guess's result row, which must not reach the client before its EntitiesChosen.
     private readonly List<(PowerEntityChoices Choices, List<int> Picks, (int Source, int Target)? Guess)> deferredOpposing =
         new List<(PowerEntityChoices Choices, List<int> Picks, (int Source, int Target)? Guess)>();
     // Native ChoiceCardMgr has dealt (revealed) the opposing choice with this id. Null headless: shown counts as dealt.
@@ -1501,7 +1501,8 @@ public sealed class NativeMatch
         var toClient = opposingProxies.GroupBy(pair => pair.Value).ToDictionary(group => group.Key, group => group.First().Key);
         var picks = (opposingPicks ?? new List<int>())
             .Select(id => toClient.TryGetValue(id, out int proxy) ? proxy : id).Where(shown.Entities.Contains).Distinct().ToList();
-        NoteGuessResult(shown, shown.Entities, id => opposingProxies.TryGetValue(id, out int engine) ? engine : id, (opposingPicks ?? new List<int>()));
+        var result = UsesDefaultOpposingConceal(shown) ? null
+            : GetGuessResult(shown, shown.Entities, id => opposingProxies.TryGetValue(id, out int engine) ? engine : id, opposingPicks);
         LogOpposingHold(true);
         opposingChoices = null; opposingChoiceSource = null; opposingChoiceOriginals = null; opposingPicks = null;
         opposingProxies.Clear(); opposingShownAt = opposingRevealedAt = -1; opposingPacing = null;
@@ -1512,11 +1513,11 @@ public sealed class NativeMatch
             // A slow client (the Steam Deck) may not have this EntityChoices yet when the NPC answers. Client code reading, not seen
             // live: a choice queued behind an earlier opponent choice does not hold the power queue, so a result row sent with the
             // answer's history could be replayed before the conceal spell exists. The row follows the released EntitiesChosen instead.
-            deferredOpposing.Add((shown, picks, guessResult));
-            guessResult = null;
+            deferredOpposing.Add((shown, picks, result));
             return null;
         }
         SendChosen(shown, picks);
+        if (result.HasValue) guessResult = result;
         return shown;
     }
 
@@ -1593,8 +1594,16 @@ public sealed class NativeMatch
         opposingPicks = null;
         opposingShownAt = NpcClock(); opposingPacing = new OpposingChoicePacing();
         opposingRevealedAt = NativeOpposingChoiceRevealed == null ? opposingShownAt : -1;
-        send(17, ToNativeChoice(shown));
+        var packet = ToNativeChoice(shown);
+        // Forefather's custom conceal spell can hold the power queue indefinitely while settling the
+        // anonymous NPC offer (#300). The public controller gives these backs the native default
+        // conceal path, which finishes on EntitiesChosen. Keep the real source for rules and pacing.
+        if (UsesDefaultOpposingConceal(shown)) packet.Source = Game.Player2.Id;
+        send(17, packet);
     }
+
+    private bool UsesDefaultOpposingConceal(PowerEntityChoices choices) =>
+        Game.IdEntityDic.TryGetValue(choices.SourceId, out var source) && source.Card.Id == "TIME_041";
 
     // Native reveal of the opposing backs, polled once per NPC frame while one is pending.
     private void ObserveOpposingChoiceReveal()
@@ -7956,11 +7965,10 @@ public sealed class NativeMatch
     // Offers are client ids; toEngine maps one to its engine entity; picks are engine ids. With no correct offer (the enemy hand was
     // empty, so every offer is a decoy) the client still needs a card to reveal: name an unchosen one, which plays the wrong-guess
     // reveal and matches the engine (no bonus).
-    private void NoteGuessResult(PowerEntityChoices choices, IReadOnlyList<int> offers, Func<int, int> toEngine, IEnumerable<int> picks)
+    private (int Source, int Target)? GetGuessResult(PowerEntityChoices choices, IReadOnlyList<int> offers, Func<int, int> toEngine, IEnumerable<int> picks)
     {
-        guessResult = null;
         if (choices == null || choices.ChoiceType != ChoiceType.GENERAL || offers == null || offers.Count == 0
-            || !Game.IdEntityDic.TryGetValue(choices.SourceId, out var source) || !GuessChoiceSources.Contains(source.Card.Id)) return;
+            || !Game.IdEntityDic.TryGetValue(choices.SourceId, out var source) || !GuessChoiceSources.Contains(source.Card.Id)) return null;
         var chosen = new HashSet<int>(picks ?? Enumerable.Empty<int>());
         // Curious Glimmerroot (legacy ChoiceAction.GLIMMERROOT, same client conceal spell, lane 1 2026-11-15): the correct offer is the
         // card that started in the opponent's deck; Forefather marks it with CorrectAnswer.
@@ -7969,7 +7977,7 @@ public sealed class NativeMatch
         int target = offers.FirstOrDefault(id => Game.IdEntityDic.TryGetValue(toEngine(id), out var offer)
             && (glimmerroot ? opponentDeck.Contains(offer.Card.Id) : offer[SabberStoneCore.Actions.DiscoverRealRules.CorrectAnswer] == 1));
         if (target == 0) target = offers.FirstOrDefault(id => !chosen.Contains(toEngine(id)));
-        if (target != 0) guessResult = (choices.SourceId, target);
+        return target != 0 ? (choices.SourceId, target) : ((int, int)?)null;
     }
 
     // Inside the answer's resumed Battlecry block of that source, first: a TARGET row sits at the start of a block in retail traces,
