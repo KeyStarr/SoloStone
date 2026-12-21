@@ -136,6 +136,10 @@ namespace SabberStoneCore.Model
 
         private static bool IsMonsterHuntHero(Card card) => card?.Id.StartsWith("GILA_", StringComparison.Ordinal) == true;
 
+        public Card MatchCard(Card card) =>
+            _gameConfig.Coop ? CardSets.Client.Adventures.NefarianRises.NefarianBoss.Printing(card)
+                : Loader.ClassicMatchCatalog.Resolve(this, card);
+
         internal Card CardForHistoricalReplay(Card card)
         {
             if (!HistoricalCardReplay) return card;

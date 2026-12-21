@@ -343,7 +343,7 @@ namespace SabberStoneCore.Model.Entities
 			IDictionary<GameTag, int> tags = null,
 			in IZone zone = null, in int id = -1, in int zonePos = -1,
 			in IEntity creator = null, int rebornFrom = 0)
-		    => Create(controller, Loader.ClassicMatchCatalog.Resolve(controller.Game, card), tags, zone, id, zonePos, creator, rebornFrom);
+		    => Create(controller, controller.Game.MatchCard(card), tags, zone, id, zonePos, creator, rebornFrom);
 
         private static IPlayable Create(in Controller controller, Card card, IDictionary<GameTag, int> tags,
             in IZone zone, in int id, in int zonePos, in IEntity creator, int rebornFrom)
