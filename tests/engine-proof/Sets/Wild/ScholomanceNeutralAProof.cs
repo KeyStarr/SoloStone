@@ -69,6 +69,8 @@ internal static class ScholomanceNeutralAProof
         SphereFullHandNoBurn();
         SphereEmptyDeck();
         SphereSnapshotSafe();
+        SpherePagleDrawsOffer(1);
+        SpherePagleDrawsOffer(2);
         PrimordialStudies();
         PrimordialStudiesPersistAndConsume();
         RasFrostwhisper();
@@ -448,6 +450,31 @@ internal static class ScholomanceNeutralAProof
         Check(p1.DeckZone.Count == deck - 1, "the original game drew the replacement");
     }
 
+    private static void SpherePagleDrawsOffer(int deckSize)
+    {
+        var game = NewGame(19);
+        var owner = game.Player1;
+        Play(owner, "SCH_259");
+        Play(owner, "EX1_557");
+        while (owner.DeckZone.Count > deckSize)
+            owner.SetasideZone.Add(owner.DeckZone.Remove(0));
+        var offered = owner.DeckZone.TopCard;
+        var behind = deckSize == 2 ? owner.DeckZone[0] : null;
+        End(game);
+        game.Random.SetSeed(1, 1); // The next 50% roll hits Pagle's draw.
+        End(game);
+        int fate = PickOffer(owner, option => option.Card.Id == "SCH_259t");
+        Check(offered.Zone == owner.HandZone && owner.DeckZone.Count == deckSize - 1,
+            "Pagle drew the offered card while Sphere's choice was open");
+
+        int fatigue = owner.Hero.Fatigue;
+        DiscoverRealProof.Answer(game, fate, owner);
+        Check(owner.Choice == null && owner.Hero.Weapon.Damage == 0,
+            "A New Fate resolves without charging durability for the missing offer");
+        Check(behind == null ? owner.Hero.Fatigue == fatigue + 1 : behind.Zone == owner.HandZone,
+            "the normal draw still resolves after the choice");
+    }
+
     private static void PrimordialStudies()
     {
         var game = NewGame(21);
@@ -602,11 +629,13 @@ internal static class ScholomanceNeutralAProof
         var p1 = game.Player1;
         Play(p1, "SCH_145"); // another card played first: the Combo is active.
         Play(p1, "SCH_350");
+        var pool = Cards.RandomPool(game, PoolDestination.Hand);
         Check(p1.Choice != null && p1.Choice.Choices.Count == 3, "the Combo offers a Discover of three");
         Check(p1.Choice.Choices.All(id => g(p1).IdEntityDic[id].Card.Type == CardType.SPELL
-            && g(p1).IdEntityDic[id].Card.Class == CardClass.MAGE), "every option is a Mage spell");
+            && pool.InClass(g(p1).IdEntityDic[id].Card, CardClass.MAGE)), "every option is a Mage spell");
+        var pickedCard = g(p1).IdEntityDic[p1.Choice.Choices.First()].Card;
         Check(game.Process(ChooseTask.Pick(p1, p1.Choice.Choices.First())), "Discover choice accepted");
-        Check(p1.HandZone.Any(p => p.Card.Class == CardClass.MAGE), "the picked Mage spell is in the hand");
+        Check(p1.HandZone.Any(p => p.Card == pickedCard && pool.InClass(p.Card, CardClass.MAGE)), "the picked Mage spell is in the hand");
     }
 
     private static void WandThiefNoCombo()

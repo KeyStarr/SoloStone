@@ -13,6 +13,7 @@
 #endregion
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Model;
@@ -62,19 +63,13 @@ namespace SabberStoneCore.Actions
             var playable = deckOwner.DeckZone.Draw(selected);
             using var transfer=recipient.Game.Facts.CardTransfer(playable,deckOwner.Id,Zone.DECK);
             if (playable.Controller != recipient)
-            {
-                playable.Controller = recipient;
-                playable[GameTag.CONTROLLER] = recipient.PlayerId;
-                if (playable.AppliedEnchantments != null)
-                    foreach (var effect in playable.AppliedEnchantments)
-                    { effect.Controller = recipient; effect[GameTag.CONTROLLER] = recipient.PlayerId; }
-            }
+                SwapRules.TransferController(playable, recipient);
             return CompleteDraw(recipient, playable);
         }
 
         public static IPlayable Draw(Controller controller, int index) => CompleteDraw(controller, controller.DeckZone.Remove(index));
 
-        private static IPlayable CompleteDraw(Controller controller, IPlayable playable)
+        internal static IPlayable CompleteDraw(Controller controller, IPlayable playable)
         {
             using var cardStateEntry = controller.HandZone.DeferCardStateEntry();
             var game = controller.Game;
@@ -104,7 +99,8 @@ namespace SabberStoneCore.Actions
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
 
-            var task = entered && playable.Zone == controller.HandZone ? playable.Power?.TopdeckTask : null;
+            var task = entered && playable.Zone == controller.HandZone && TopdeckReady(controller, playable)
+                ? playable.Power?.TopdeckTask : null;
             if (task != null)
             {
                 bool leavesHand = LeavesHandWhenDrawn(controller, playable);
@@ -142,8 +138,13 @@ namespace SabberStoneCore.Actions
         // A minion whose draw effect does not summon it resolves the effect from its hand.
         internal static bool LeavesHandWhenDrawn(Controller controller, IPlayable playable) =>
             playable.Power?.TopdeckTask != null
+            && TopdeckReady(controller, playable)
             && (!(playable is Minion) || playable.Card[(GameTag)3128] != 0)
             && (playable.Card.Id != "EDR_260t" || !controller.BoardZone.IsFull);
+
+        // A Sand Trap dealt in the opening hand is held as a spell; only a gameplay draw casts it.
+        private static bool TopdeckReady(Controller controller, IPlayable card) =>
+            card.Card.Id != "ULDA_030" || controller.Game.Step >= Step.MAIN_BEGIN;
 
         private static bool PreDrawPhase(Controller controller, bool emptySource = false)
         {
@@ -152,15 +153,31 @@ namespace SabberStoneCore.Actions
             return false;
         }
 
+        private static readonly CardDefinitionSet FatigueImmunity = new CardDefinitionSet();
+        private static readonly Dictionary<int, int> FatigueMultipliers = new Dictionary<int, int>();
+
+        internal static void DeclareFatigueImmunity(Card playerEnchantment) => FatigueImmunity.Add(playerEnchantment);
+        internal static void DeclareFatigueMultiplier(Card heroPower, int multiplier)
+        {
+            if (multiplier < 1) throw new System.ArgumentOutOfRangeException(nameof(multiplier));
+            FatigueMultipliers.Add(heroPower.AssetId, multiplier);
+        }
+
         internal static void ApplyFatigue(Hero hero)
         {
+            if (!FatigueImmunity.IsEmpty && hero.Controller.AppliedEnchantments?.Exists(e => FatigueImmunity.Includes(e.Card)) == true)
+                return;
             var game = hero.Game;
             if (game.History)
                 game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.FATIGUE, hero.Id, "", -1, 0));
             // Advance even when damage is prevented or redirected. The hero identifies the
             // victim in history, but its outgoing modifiers and weapon keywords do not apply.
             hero.Fatigue++;
-            hero.TakeDamage(hero, hero.Fatigue, fatigue: true);
+            int damage = hero.Fatigue;
+            if (FatigueMultipliers.Count != 0 && hero.HeroPower != null
+                && FatigueMultipliers.TryGetValue(hero.HeroPower.Card.AssetId, out int multiplier))
+                damage *= multiplier;
+            hero.TakeDamage(hero, damage, fatigue: true);
             if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
         }
     }

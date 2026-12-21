@@ -12,6 +12,18 @@ public sealed class EncounterSpec
     // A hero skin the client shows for the encounter's hero (presentation only; the engine plays PlayerHero / NpcHero).
     public string PlayerHeroSkin, NpcHeroSkin;
     public IReadOnlyList<string> PlayerDeck;
+    public bool PlayerHasNoDeck;
+    public int PlayerRunLastSlot;
+    public IReadOnlyList<int> PlayerDeckSlotIds, PlayerPassiveSlotIds;
+    public IReadOnlyList<IReadOnlyList<string>> PlayerDeckEnchantments;
+    public int PlayerStartingMana, PlayerExtraDraws;
+    public bool? PlayerTimer;
+    public bool SkipMulligan, PreserveBossVoice, ForceFirstPlayer;
+    public int BossPhase;
+    public IReadOnlyList<int> BossPhaseThresholds;
+#if ENGINE_SOURCE
+    public System.Action<SabberStoneCore.Model.Game> PreOpeningSetup, OpeningChoice;
+#endif
     public int PlayerStartingHealth;
     public IReadOnlyList<string> PlayerLoadout;
     // Per-card TAG_SCRIPT_DATA_NUM_1 values for (Improves during run) treasures.
@@ -57,7 +69,7 @@ public sealed class EncounterSpec
     // whose turn it is).
     public bool Coop, HotSeat;
 
-    public bool ReplacesPlayerDeck => PlayerDeck != null && PlayerDeck.Count > 0;
+    public bool ReplacesPlayerDeck => PlayerDeck != null && (PlayerDeck.Count > 0 || PlayerHasNoDeck);
     public bool ReplacesNpcDeck => NpcDeck != null && (NpcDeck.Count > 0 || NpcHasNoDeck);
     public bool IsMission => MissionId != 0;
 }

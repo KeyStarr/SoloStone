@@ -54,6 +54,16 @@ namespace SabberStoneCore.Model.Entities
 
         // Readiness granted by Rush/Charge must not erase the underlying summoning sickness.
         internal int BoardEntryTurn = -1;
+        internal const GameTag PendingPrelateTrigger = (GameTag)32816;
+
+        internal void ActivatePrelateTriggers()
+        {
+            if (IsSilenced || IsDormant || AppliedEnchantments == null) return;
+            foreach (var attachment in AppliedEnchantments)
+                if (attachment.NativeTags.Remove(PendingPrelateTrigger) && attachment.ActivatedTrigger == null)
+                    attachment.Power.Trigger?.Activate(attachment);
+        }
+
         internal HistoryDeathCause PendingHistoryDeathCause;
         internal int HistoryDeathSourceId,HistoryDeathSourceControllerId;
         internal long HistoryDeathCastId,HistoryDeathResolutionId,HistoryDeathDamageSequence;
@@ -154,6 +164,9 @@ namespace SabberStoneCore.Model.Entities
 		public void Silence()
 		{
 			if (IsDormant) return;
+			// Tag 314: a minion that cannot be silenced (a co-op boss, a card that pins its own text) keeps every keyword,
+			// enchantment and trigger a silence would strip.
+			if (this[GameTag.CANT_BE_SILENCED] > 0) return;
             if (OngoingEffect is SabberStoneCore.Auras.EnrageEffect enrage) { enrage.Remove(); enrage.Update(); }
             Actions.PayloadRules.Clear(this, Actions.PayloadPolicy.Silence);
 			if (Actions.HeraldRules.IsSoldier(Card))
@@ -428,6 +441,7 @@ namespace SabberStoneCore.Model.Entities
                 Clear(GameTag.HAS_BEEN_REBORN);
                 if (!Game.LegacyPoolReplay) Clear(GameTag.SILENCED);
                 Clear(GameTag.DEATHRATTLE);
+                Clear(GameTag.SPELLBURST);
             }
             Clear(GameTag.CANT_BE_TARGETED_BY_SPELLS);
 

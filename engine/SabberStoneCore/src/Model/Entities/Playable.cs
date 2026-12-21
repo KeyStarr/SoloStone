@@ -689,6 +689,9 @@ namespace SabberStoneCore.Model.Entities
 			set => this[GameTag.LIFESTEAL] = value ? 1 : 0;
 		}
 
+		internal static bool RepeatsThisTurn(IPlayable card) =>
+			!(card.Power?.CreatesOwnRepeatCopy ?? false) && (card.IsEcho || card.Card.NonKeywordEcho);
+
 		public bool IsEcho
 		{
 			get

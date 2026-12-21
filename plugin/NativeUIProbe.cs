@@ -489,8 +489,9 @@ internal static partial class NativeUIProbe
     private static void RouteFinishedMatchToPicker()
     {
         if (!SceneMgr.IsInitialized()) return;
-        // A run fight's game scene belongs to its run mode, which leaves it for the adventure screen itself.
-        bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch;
+        // A run fight's, Duels match's, or co-op match's game scene belongs to its mode, which leaves it for its own screen.
+        bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active
+            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
         if (LocalRewardPresentation.ShouldRouteFinishedToPicker(stable, Profile?.PendingRewardPresentation != null,
             Profile?.Pending != null, LocalLadder.Screen, SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY))
             Navigate(SceneMgr.Mode.TOURNAMENT);
@@ -506,6 +507,7 @@ internal static partial class NativeUIProbe
     private static void Bootstrap()
     {
         State("Projecting"); baselineHash = Hash();
+        EnsureSyntheticHeroSkins();
         // Native Options reads these dimensions; Unity restores the display separately.
         // Test lanes skip it: the options file is shared with the owner's full-screen lane 0 and a windowed lane must not leave its size there.
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-hs-native-ui-lane") < 0)
@@ -2312,8 +2314,7 @@ internal static partial class NativeUIProbe
                     // A run write the save refuses (a busy file, a fight still marked) is answered as a failed save: the screen
                     // stays and the client can write it again. It is no gap in what is served here, so it does not block the UI.
                     if (!NativeRunModes.TryWrite(request)) { valid = false; continue; }
-                    SaveLocal(request);
-                    NativeRunModes.Serve(request.Key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
+                    NativeRunModes.RefreshSaveKey(request.Key);
                     continue;
                 }
                 if (NativeDuelsMode.OwnsKey(request.Key))

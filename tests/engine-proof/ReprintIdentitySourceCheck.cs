@@ -104,6 +104,7 @@ internal static class ReprintIdentitySourceCheck
         ("Tasks/SpecificTask.cs", "id == m.Card.Id", "legacy entourage token ids"),
         ("Tasks/SpecificTask.cs", "nextId == currentPower.Card.Id", "hero power id, Dr. Boom"),
         ("Actions/BossRules.cs", "NoDraws.Contains(controller.Hero.Card.AssetId)", "catalog of boss hero dbfs, a lookup by id"),
+        ("Actions/BossRules.cs", "AvoidHeroDamage.Contains(controller.Hero.Card.AssetId)", "only the registered encounter hero dbf uses Reno's targeting policy"),
         ("Actions/PermanentStealthRules.cs", "PlayerEnchantments.Contains(e.Card.AssetId)", "catalog of player enchantment dbfs"),
         ("CardSets/IcecrownCardsGen.cs", "m.Card.Id == id", "the four exact Horseman summon tokens"),
         ("CardSets/LootapaloozaCardsGen.cs", "m.Card.Id == id", "the four exact basic Totem summon tokens"),
@@ -122,6 +123,9 @@ internal static class ReprintIdentitySourceCheck
         ("CardSets/Client/Adventures/NefarianRises/NefarianBoss.cs", "m.Card.Id == RuneMinion", "literal id of a boss token with no reprint"),
         ("CardSets/Client/Adventures/NefarianRises/NefarianBoss.cs", "m.Card.Id != RuneMinion", "literal id of a boss token with no reprint"),
         ("CardSets/Client/Adventures/NefarianRisesCards.cs", "e.Card.Id == TeamPlayer", "enchantment id"),
+        ("CardSets/Client/Adventures/TombsOfTerror/TombsFinale.cs", "game.Player2?.Hero?.Card.Id != BossId", "exact Sanctum of the Sun finale boss"),
+        ("CardSets/Client/Adventures/TombsOfTerror/TombsRules.cs", "hero.Card.Id == TombsFinale.BossId", "exact Sanctum of the Sun finale boss"),
+        ("CardSets/Client/Adventures/TombsOfTerror/TombsSanctum.cs", "e.Card.Id == watcherId", "exact Sanctum Lackey watcher enchantment id"),
     };
 
     internal static void Run()
