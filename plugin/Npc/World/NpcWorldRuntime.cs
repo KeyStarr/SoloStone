@@ -149,20 +149,22 @@ public static class NpcWorldRuntime
         }
         var classes = library.Admitted.Select(d => d.Class).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToArray();
         if (classes.Length < 2) throw new InvalidOperationException("Expected at least two Wild NPC classes.");
+        var allWildHeroes = library.Decks.Select(d => d.Hero).Where(h => h != null).Distinct(StringComparer.Ordinal)
+            .OrderBy(h => h, StringComparer.Ordinal).ToArray();
         var identities = World.All.Select((npc, index) => {
             var preferred = npc.FavoriteClasses.FirstOrDefault(classes.Contains) ?? classes[index % classes.Length];
             var second = classes[(Array.IndexOf(classes, preferred) + 1 + index % (classes.Length - 1)) % classes.Length];
             var pools = library.Admitted.Where(d => d.Class == preferred || d.Class == second).ToArray();
             var decks = pools.Select(d => d.Id);
             // Unlike Classic (intentionally base heroes), keep each NPC's Standard hero skins and, for skinned NPCs,
-            // fill Wild-only classes with a deterministic curated skin so Wild keeps the population's skin distribution.
-            var skins = new Dictionary<string, string>(npc.HeroSkins, StringComparer.Ordinal);
-            var powers = new Dictionary<string, string>(npc.HeroSkinPowers, StringComparer.Ordinal);
+            // fill Wild-only classes (including Casual catalog classes) with a deterministic curated skin.
+            var skins = npc.HeroSkins.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            var powers = npc.HeroSkinPowers.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
             bool skinned = npc.HeroSkins.Values.Any(s => !string.IsNullOrEmpty(s));
             var cosmetics = World.Catalogs.Cosmetics;
-            foreach (string hero in pools.Select(d => d.Hero).Distinct())
+            foreach (string hero in allWildHeroes)
             {
-                if (hero == null || skins.ContainsKey(hero)) continue;
+                if (skins.ContainsKey(hero)) continue;
                 IReadOnlyList<string> options;
                 if (!skinned || cosmetics?.HeroSkinsByHero == null
                     || !cosmetics.HeroSkinsByHero.TryGetValue(hero, out options) || options == null || options.Count == 0) continue;

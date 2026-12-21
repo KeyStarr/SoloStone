@@ -8722,15 +8722,14 @@ public sealed class NativeMatch
             (zone == EngineZone.INVALID || zone == EngineZone.SETASIDE || zone == EngineZone.REMOVEDFROMGAME)) return true;
 #endif
         if (zone == EngineZone.DECK || controller == BotPlayerId && zone == EngineZone.HAND) return true;
+#if ENGINE_SOURCE
         // A hidden card stays anonymous in SETASIDE. Fresh snapshots staging a card for a hidden zone
         // are private too. Public display actors and explicit reveal snapshots still carry their names.
         if (resetEntities == null && controller == BotPlayerId && zone == EngineZone.SETASIDE
             && (clientTransportCards.TryGetValue(id, out string known) && known.Length == 0
-#if ENGINE_SOURCE
-                || tags != null && TagValue(tags, GameTag.REVEALED) != 1 && IsStagedForHiddenZone(id)
-#endif
-                ))
+                || tags != null && TagValue(tags, GameTag.REVEALED) != 1 && IsStagedForHiddenZone(id)))
             return true;
+#endif
         if (controller != BotPlayerId || zone != EngineZone.SECRET) return false;
         // Resolve a definition only for Secret-zone policy; other zones need no identity lookup.
         if (tags != null && tags.TryGetValue(GameTag.SECRET, out int secret)) return secret == 1;
