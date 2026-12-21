@@ -1,4 +1,5 @@
 using SabberStoneCore.Triggers;
+using SabberStoneCore.Identity;
 using SabberStoneCore.Model.Costs;
 using SabberStoneCore.Kettle;
 using System;
@@ -374,7 +375,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 var first = Generic.Draw(c);
                 var second = Generic.Draw(c);
                 if (first?.Zone == c.HandZone && second?.Zone == c.HandZone)
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_249e"), (IPlayable)s, c, first.Id, second.Id);
+                {
+                    // Track the two physical draws privately, including across saved games.
+                    var mark = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("DMF_249e"));
+                    mark[PayloadRules.Link] = first.Id;
+                    mark[PayloadRules.Value] = second.Id;
+                    mark.Power.Trigger.Activate(mark);
+                }
             }));
             Register(63537, "DMF_249e", configure: card =>
             {
@@ -385,8 +392,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
                         if (!(s is Enchantment mark) || t == null) return;
-                        var first = GameTag.TAG_SCRIPT_DATA_NUM_1;
-                        var second = GameTag.TAG_SCRIPT_DATA_NUM_2;
+                        const GameTag first = PayloadRules.Link;
+                        const GameTag second = PayloadRules.Value;
                         if (mark[first] == t.Id) mark[first] = 0;
                         else if (mark[second] == t.Id) mark[second] = 0;
                         else return;
@@ -560,14 +567,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
         private static void Reassemble(Game g, Controller c, IEntity s, IPlayable target, TaskStack stack)
         {
-            var missing = new HashSet<string>(Pieces);
+            var missing = new HashSet<Card>(Pieces.Select(id => Cards.FromId(id)), CardIdentity.Comparer);
             foreach (var cast in g.HistoryFacts.Query.Casts())
             {
                 if (cast.ControllerId != c.Id || !cast.DefinitionKnown ||
                     cast.Outcome != HistoryCastOutcome.Completed) continue;
-                missing.Remove(cast.Definition.ReadDefinition().Id);
+                missing.Remove(cast.Definition.ReadDefinition());
             }
-            if (missing.Count == 1 && missing.Contains(s.Card.Id)) Shuffle(c, s, "DMF_254");
+            if (missing.Count == 1 && missing.Contains(s.Card)) Shuffle(c, s, "DMF_254");
         }
 
         private static ISimpleTask Secrets() => new DiscoverThenContinueTask((g, c, s, stack) =>
