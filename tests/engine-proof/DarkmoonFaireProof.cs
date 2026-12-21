@@ -10,6 +10,7 @@ internal static class DarkmoonFaireProof
     internal static void Run()
     {
         AllForms();
+        OldGods();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -42,6 +43,42 @@ internal static class DarkmoonFaireProof
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
         }
+    }
+
+    private static void OldGods()
+    {
+        foreach (int direction in new[] { 0, 1 })
+        {
+            var g = NewGame(CardClass.MAGE);
+            var p = g.Player1;
+            var mine = Summon(p, "CS2_182");
+            var left = Summon(g.Player2, "CS2_120");
+            var right = Summon(g.Player2, "CS2_182");
+            var silas = AddToHand(p, "DMF_074");
+            Play(g, silas);
+            var outward = p.BoardZone[direction];
+            PlayerDecisionProof.Answer(g, p.Choice.Choices[direction]);
+            Check((direction == 0 ? right : left).Controller == p &&
+                outward.Controller == g.Player2, "rotation " + direction);
+        }
+        var game = NewGame(CardClass.MAGE);
+        var owner = game.Player1;
+        var initial = owner.DeckZone.Count;
+        foreach (string part in new[] { "DMF_254t3", "DMF_254t4", "DMF_254t3", "DMF_254t5" })
+        {
+            owner.UsedMana = 0;
+            Play(game, AddToHand(owner, part));
+        }
+        Check(owner.DeckZone.Count == initial && owner.BoardZone.Count == 1, "duplicate piece");
+        VerifyCloneAndSnapshot(game, "fourth piece", branch =>
+        {
+            var p = branch.Player1;
+            p.UsedMana = 0;
+            Play(branch, AddToHand(p, "DMF_254t7"), p.BoardZone[0]);
+            Check(p.BoardZone.Count == 0 && p.DeckZone.Count == initial + 1, "Maw and assembly");
+            Play(branch, AddToHand(p, "DMF_254t3"));
+            Check(p.DeckZone.Count == initial + 1, "assemble once");
+        });
     }
 
     private static void AllForms()

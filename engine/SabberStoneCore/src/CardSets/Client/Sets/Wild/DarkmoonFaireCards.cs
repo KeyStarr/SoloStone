@@ -1,3 +1,4 @@
+using SabberStoneCore.Kettle;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -182,6 +183,67 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
             Register(61291, "DMF_105", new DecisionSpellTask("wild/DMF_105/v1", Secrets(), CastSecret()), "DMF_105t");
             Register(61292, "DMF_105t", new DecisionSpellTask("wild/DMF_105t/v1", Secrets(), CastSecret(), Secrets(), CastSecret()));
+
+            Register(63280, "DMF_074a");
+            Register(63281, "DMF_074b");
+            Register(61640, "DMF_074", new DecisionBattlecryTask("wild/DMF_074/v1",
+                new DiscoverThenContinueTask("DMF_074a", "DMF_074b"),
+                new CustomTask((g, c, s, t, stack) =>
+                {
+                    if (stack.Playables.Count == 1)
+                        BoardRotationRules.RotateMinions(c, s, stack.Playables[0].Card.IsSameCardAs(Cards.FromId("DMF_074a")));
+                })));
+
+            var missile = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1);
+            ISimpleTask Volley(int count) => new CustomTask((g, c, s, t, stack) =>
+                SplitHits.Inline(g, c, s, s is Spell spell ? SpellDamageRules.Amount(spell, count) : count,
+                    missile, deathProcessing: false));
+            Register(61503, "DMF_254", Volley(30), configure: card =>
+                StartOfGameRules.Declare(card, BreakApart, neverOpening: true));
+            ISimpleTask Piece(ISimpleTask effect) => ComplexTask.Create(effect, new CustomTask(Reassemble));
+            Register(61873, "DMF_254t3", Piece(Volley(7)));
+            Register(61874, "DMF_254t4", Piece(new DamageTask(3, EntityType.ALLMINIONS, spellDmg: true)));
+            Register(61875, "DMF_254t5", Piece(new SummonTask("DMF_254t5t")), configure: Slots);
+            Register(61879, "DMF_254t5t");
+            Register(61877, "DMF_254t7", Piece(new DestroyTask(EntityType.TARGET)), configure: PoisonTarget);
+        }
+
+        private static readonly string[] Pieces = { "DMF_254t3", "DMF_254t4", "DMF_254t5", "DMF_254t7" };
+
+        private static void BreakApart(IPlayable source)
+        {
+            var c = source.Controller;
+            if (source.Zone != c.DeckZone && source.Zone != c.HandZone) return;
+            source[ShatterRules.PrivateHandOwner] = c.PlayerId;
+            CardStateBoundary.EnrollAttachments(source);
+            c.SetasideZone.Add(source.Zone.Remove(source));
+            source[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+            if (c.Game.History) c.Game.PowerHistory.Add(new PowerHistoryHideEntity
+                { EntityID = source.Id, Zone = Zone.REMOVEDFROMGAME });
+            foreach (string part in Pieces) Shuffle(c, source, part);
+        }
+
+        private static void Shuffle(Controller c, IEntity source, string id)
+        {
+            if (c.DeckZone.IsFull) return;
+            var card = Entity.FromCard(c, Cards.FromId(id), new EntityData
+            {
+                [GameTag.ZONE] = (int)Zone.DECK, [GameTag.CREATOR] = source.Id,
+                [GameTag.DISPLAYED_CREATOR] = source.Id
+            });
+            Generic.ShuffleIntoDeck(c, source, card);
+        }
+
+        private static void Reassemble(Game g, Controller c, IEntity s, IPlayable target, TaskStack stack)
+        {
+            var missing = new HashSet<string>(Pieces);
+            foreach (var cast in g.HistoryFacts.Query.Casts())
+            {
+                if (cast.ControllerId != c.Id || !cast.DefinitionKnown ||
+                    cast.Outcome != HistoryCastOutcome.Completed) continue;
+                missing.Remove(cast.Definition.ReadDefinition().Id);
+            }
+            if (missing.Count == 1 && missing.Contains(s.Card.Id)) Shuffle(c, s, "DMF_254");
         }
 
         private static ISimpleTask Secrets() => new DiscoverThenContinueTask((g, c, s, stack) =>
