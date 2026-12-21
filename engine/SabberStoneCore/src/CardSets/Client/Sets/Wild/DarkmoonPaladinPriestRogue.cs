@@ -108,8 +108,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61154, "DMF_512", new AddEnchantmentTask("DMF_512e", EntityType.HERO));
             Register(61155, "DMF_512e", configure: card => card.Power = new Power
             {
-                Aura = new Aura(AuraType.HERO, Effects.StealthAuraEff),
-                Trigger = new Trigger(TriggerType.TURN_START) { SingleTask = RemoveEnchantmentTask.Task }
+                Enchant = new Enchant(Effects.StealthEff),
+                Trigger = new Trigger(TriggerType.TURN_START)
+                {
+                    SingleTask = ComplexTask.Create(new SetGameTagTask(GameTag.STEALTH, 0, EntityType.HERO),
+                        RemoveEnchantmentTask.Task)
+                }
             });
             Register(61156, "DMF_513", configure: card => card.Power = new Power
             {
