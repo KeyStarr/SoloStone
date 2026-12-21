@@ -27,7 +27,28 @@ namespace SabberStoneCore.Actions
                 if (game.History)
                     game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, held.Id, "", -1, 0,
                         effectIndex: -1, triggerKeyword: 1524));
-                Generic.ChangeEntityBlock(owner, held, next, false);
+                var previous = held.Card;
+                var before = held as Minion;
+                int attack = before?.AttackDamage ?? 0;
+                int health = before?.BaseHealth ?? 0;
+                var result = Generic.ChangeEntityBlock(owner, held, next, false);
+                if (before != null && result is Minion after)
+                {
+                    // The repeating form keeps its printing and gains another +1/+1 each time.
+                    bool repeat = previous == next;
+                    after.AttackDamage = attack + (repeat ? 1 : next.ATK - previous.ATK);
+                    after.BaseHealth = health + (repeat ? 1 : next.Health - previous.Health);
+                }
+                if (game.History)
+                {
+                    var change = game.PowerHistory.Last.OfType<PowerHistoryChangeEntity>().Last(e => e.Entity.Id == held.Id);
+                    change.Entity.Tags[GameTag.COST] = result.Cost;
+                    if (result is Minion body)
+                    {
+                        change.Entity.Tags[GameTag.ATK] = body.AttackDamage;
+                        change.Entity.Tags[GameTag.HEALTH] = body.BaseHealth;
+                    }
+                }
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
         }

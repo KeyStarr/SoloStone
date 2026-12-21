@@ -1,4 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Auras;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -12,7 +18,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     {
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
-            void Register(int dbf, string id, ISimpleTask task = null, string upgrade = null)
+            void Register(int dbf, string id, ISimpleTask task = null, string upgrade = null,
+                Action<Card> configure = null)
             {
                 register(dbf, id, card =>
                 {
@@ -20,6 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     card.ExcludeFromLegacyRandomPools = true;
                     if (task != null || card.ChooseOne) card.Power = new Power { PowerTask = task };
                     if (upgrade != null) CorruptRules.Declare(card, upgrade);
+                    configure?.Invoke(card);
                 });
             }
 
@@ -36,6 +44,159 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61254, "DMF_117", Disaster(1), "DMF_117t");
             Register(61666, "DMF_117t", Disaster(2), "DMF_117t2");
             Register(61667, "DMF_117t2", Disaster(3));
+
+            // Upgrades whose keywords and stats are entirely on the new printing.
+            Register(61581, "DMF_064", upgrade: "DMF_064t");
+            Register(62076, "DMF_064t");
+            Register(61639, "DMF_073", upgrade: "DMF_073t");
+            Register(61638, "DMF_073t");
+            Register(61670, "DMF_078", upgrade: "DMF_078t");
+            Register(61671, "DMF_078t");
+            Register(61674, "DMF_080", upgrade: "DMF_080t");
+            Register(61675, "DMF_080t");
+            Register(61679, "DMF_083", upgrade: "DMF_083t");
+            Register(61688, "DMF_083t");
+            Register(61268, "DMF_184", upgrade: "DMF_184t");
+            Register(61277, "DMF_184t");
+            Register(61269, "DMF_247", upgrade: "DMF_247t");
+            Register(61270, "DMF_247t");
+            Register(61168, "DMF_517", upgrade: "DMF_517a");
+            Register(61630, "DMF_517a");
+            Register(61963, "YOP_025", upgrade: "YOP_025t");
+            Register(63080, "YOP_025t");
+
+            void Statue(Card card) => card.Power = new Power
+            {
+                Aura = new Aura(AuraType.BOARD_EXCEPT_SOURCE, "DMF_082e")
+            };
+            Register(61677, "DMF_082", upgrade: "DMF_082t", configure: Statue);
+            Register(61678, "DMF_082t", configure: Statue);
+            Register(63484, "DMF_082e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.Attack_N(1)));
+            void Libram(Card card) => card.Power = new Power
+            {
+                Aura = new AdaptiveCostEffect(p => p.Controller[BlackTemple.BtPaladinCards.LibramDiscount])
+            };
+            Register(61949, "YOP_011", upgrade: "YOP_011t", configure: Libram);
+            Register(61981, "YOP_011t", configure: Libram);
+
+            void Slots(Card card) => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
+            Register(61218, "DMF_244", new SummonTask("CS2_101t", 3), "DMF_244t", Slots);
+            Register(61219, "DMF_244t", new SummonTask("CS2_101t", 5), configure: Slots);
+            Register(61225, "DMF_703", new SummonTask("DMF_703t2"), "DMF_703t");
+            Register(63268, "DMF_703t", new SummonTask("DMF_703t2", 2));
+            Register(63269, "DMF_703t2");
+            ISimpleTask Spirits(int cost) => ComplexTask.Create(new RandomMinionTask(GameTag.COST, cost), new SummonTask());
+            Register(61283, "DMF_186", Spirits(4), "DMF_186a", Slots);
+            Register(61668, "DMF_186a", Spirits(7), configure: Slots);
+
+            void Character(Card card) => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
+            void MinionTarget(Card card) => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
+            Register(61177, "DMF_101", new DamageTask(3, EntityType.TARGET), "DMF_101t", MinionTarget);
+            Register(61290, "DMF_101t", new DamageTask(12, EntityType.TARGET), configure: MinionTarget);
+            Register(60979, "DMF_174", new HealTask(4, EntityType.TARGET), "DMF_174t", Character);
+            Register(61623, "DMF_174t", new DamageTask(4, EntityType.TARGET), configure: Character);
+            void SpellTarget(Card card) => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
+            Register(61223, "DMF_701", new DamageTask(4, EntityType.TARGET, spellDmg: true), "DMF_701t", SpellTarget);
+            Register(61655, "DMF_701t", ComplexTask.Create(new DamageTask(4, EntityType.TARGET, spellDmg: true),
+                new DamageTask(2, EntityType.OP_MINIONS, spellDmg: true)), configure: SpellTarget);
+
+            void PoisonTarget(Card card) => card.SetPlayRequirements(new Dictionary<PlayReq, int>
+                { { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
+            Register(61953, "YOP_015", new AddEnchantmentTask("YOP_015e", EntityType.TARGET), "YOP_015t", PoisonTarget);
+            Register(62001, "YOP_015t", ComplexTask.Create(new AddEnchantmentTask("YOP_015e", EntityType.TARGET),
+                new AddEnchantmentTask("YOP_015e", EntityType.WEAPON)), configure: PoisonTarget);
+            Register(62002, "YOP_015e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.Attack_N(2)));
+            Register(61602, "DMF_730", new AddEnchantmentTask("DMF_730e", EntityType.HERO), "DMF_730t");
+            Register(61608, "DMF_730t", ComplexTask.Create(new AddEnchantmentTask("DMF_730e", EntityType.HERO), new ArmorTask(6)));
+            Register(61607, "DMF_730e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.Attack_N(4), true));
+
+            ISimpleTask Beasts(string enchant) => ComplexTask.Create(new IncludeTask(EntityType.HAND),
+                new FilterStackTask(SelfCondition.IsRace(Race.BEAST)), new AddEnchantmentTask(enchant, EntityType.STACK));
+            Register(61846, "DMF_090", Beasts("DMF_090e"), "DMF_090t");
+            Register(61848, "DMF_090t", Beasts("DMF_090e2"));
+            Register(61938, "DMF_090e", configure: c => c.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) });
+            Register(64463, "DMF_090e2", configure: c => c.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(2)) });
+
+            ISimpleTask Tutor(bool rush, string enchant = null) => new CustomTask((g, c, s, t, stack) =>
+            {
+                var options = c.DeckZone.OfType<Minion>().Where(m => !rush || m.IsRush).ToArray();
+                if (options.Length == 0) return;
+                if (options.Length > 1) g.OnRandomHappened(true);
+                var pick = options[options.Length == 1 ? 0 : g.Random.Next(options.Length)];
+                Generic.DrawBlock(c, pick);
+                if (enchant != null && pick.Zone == c.HandZone)
+                    Generic.AddEnchantmentBlock(g, Cards.FromId(enchant), (IPlayable)s, pick);
+            });
+            Register(61435, "DMF_054", Tutor(false), "DMF_054t");
+            Register(62151, "DMF_054t", Tutor(false, "DMF_054e"));
+            Register(66622, "DMF_054e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.ReduceCost(2)));
+            Register(61249, "DMF_526", Tutor(true), "DMF_526a");
+            Register(61427, "DMF_526a", Tutor(true, "DMF_526e"));
+            Register(61250, "DMF_526e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, false,
+                Effects.Attack_N(2), Effects.Health_N(1)));
+
+            ISimpleTask Fragments() => new CustomTask((g, c, s, t, stack) =>
+                ScholomanceRogueWarlockCards.ShuffleSoulFragments(g, c, s, 2));
+            Register(61941, "YOP_003", Fragments(), "YOP_003t");
+            Register(61976, "YOP_003t", ComplexTask.Create(Fragments(), new DrawTask()));
+            ISimpleTask Tickatus(bool opponent) => new CustomTask((g, c, s, t, stack) =>
+            {
+                var owner = opponent ? c.Opponent : c;
+                for (int i = 0; i < 5 && owner.DeckZone.Count > 0; i++)
+                    owner.GraveyardZone.Add(owner.DeckZone.Remove(owner.DeckZone.TopCard));
+            });
+            Register(61646, "DMF_118", Tickatus(false), "DMF_118t");
+            Register(62039, "DMF_118t", Tickatus(true));
+            ISimpleTask Clowns(int count) => new CustomTask((g, c, s, t, stack) =>
+            {
+                for (int i = 0; i < count && !c.BoardZone.IsFull; i++)
+                    new SummonCopyTask(EntityType.SOURCE).Process(g, c, s, t, stack);
+            });
+            Register(60926, "DMF_163", Clowns(2), "DMF_163t");
+            Register(61624, "DMF_163t", Clowns(6));
+            Register(61685, "DMF_124", upgrade: "DMF_124t");
+            Register(62074, "DMF_124t", upgrade: "DMF_124t");
+
+            Register(61945, "YOP_007", new CustomTask((g, c, s, t, stack) =>
+            {
+                foreach (var held in c.HandZone.Concat(c.DeckZone).ToArray())
+                    if (held.Card[(GameTag)1524] != 0 || held.Card[(GameTag)1551] != 0)
+                        Generic.AddEnchantmentBlock(g, Cards.FromId("YOP_007e"), (IPlayable)s, held);
+            }));
+            Register(67372, "YOP_007e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.ReduceCost(2)));
+            Register(61308, "DMF_188", new CustomTask((g, c, s, t, stack) =>
+            {
+                foreach (var play in c.PlayHistory.Where(entry => entry.SourceCard[(GameTag)1551] != 0).ToArray())
+                {
+                    if (c.HandZone.IsFull) break;
+                    var copy = Generic.DrawCard(c, play.SourceCard);
+                    if (copy?.Zone == c.HandZone)
+                        Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_188e2"), (IPlayable)s, copy);
+                }
+            }), configure: c => c.ConsumesHistory = true);
+            Register(62047, "DMF_188e2", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.SetCost(0), true));
+
+            Register(61291, "DMF_105", new DecisionSpellTask("wild/DMF_105/v1", Secrets(), CastSecret()), "DMF_105t");
+            Register(61292, "DMF_105t", new DecisionSpellTask("wild/DMF_105t/v1", Secrets(), CastSecret(), Secrets(), CastSecret()));
         }
+
+        private static ISimpleTask Secrets() => new DiscoverThenContinueTask((g, c, s, stack) =>
+        {
+            if (c.SecretZone.IsFull) return Array.Empty<Card>();
+            var pool = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass, controller: c)
+                .Where(card => card.IsSecret && !c.SecretZone.HasSameCard(card)).ToArray();
+            return pool.Length <= 3 ? pool : DiscoverTask.GetChoices(new[] { pool }, 3, g.Random);
+        }, DiscoverRealRules.PrepareDiscover);
+
+        private static ISimpleTask CastSecret() => new CustomTask((g, c, s, t, stack) =>
+        {
+            if (stack.Playables.FirstOrDefault() is Spell pick && !c.SecretZone.IsFull &&
+                !c.SecretZone.HasSameCard(pick.Card) && Generic.RemoveFromZone(c, pick))
+                Generic.CastAutomaticSpell(c, g, pick, null, 0);
+        });
     }
 }

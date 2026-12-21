@@ -1,5 +1,6 @@
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model;
 using static BlackTempleProof;
 
 internal static class DarkmoonFaireProof
@@ -8,6 +9,9 @@ internal static class DarkmoonFaireProof
 
     internal static void Run()
     {
+        AllForms();
+        Interactions();
+        CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
         {
             var g = NewGame(CardClass.WARLOCK, seed);
@@ -37,6 +41,130 @@ internal static class DarkmoonFaireProof
                 Play(branch, owner.HandZone[0]);
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
+        }
+    }
+
+    private static void AllForms()
+    {
+        foreach (var (id, upgraded) in new[]
+        {
+            ("DMF_247", "DMF_247t"),
+            ("DMF_248", "DMF_248t"),
+            ("DMF_061", "DMF_061t"),
+            ("DMF_730", "DMF_730t"),
+            ("DMF_083", "DMF_083t"),
+            ("DMF_090", "DMF_090t"),
+            ("DMF_101", "DMF_101t"),
+            ("DMF_105", "DMF_105t"),
+            ("DMF_064", "DMF_064t"),
+            ("DMF_244", "DMF_244t"),
+            ("DMF_054", "DMF_054t"),
+            ("DMF_184", "DMF_184t"),
+            ("DMF_186", "DMF_186a"),
+            ("DMF_517", "DMF_517a"),
+            ("DMF_701", "DMF_701t"),
+            ("DMF_703", "DMF_703t"),
+            ("DMF_117", "DMF_117t"),
+            ("DMF_118", "DMF_118t"),
+            ("DMF_526", "DMF_526a"),
+            ("DMF_073", "DMF_073t"),
+            ("DMF_078", "DMF_078t"),
+            ("DMF_080", "DMF_080t"),
+            ("DMF_082", "DMF_082t"),
+            ("DMF_124", "DMF_124t"),
+            ("DMF_163", "DMF_163t"),
+            ("DMF_174", "DMF_174t"),
+            ("YOP_003", "YOP_003t"),
+            ("YOP_011", "YOP_011t"),
+            ("YOP_015", "YOP_015t"),
+            ("YOP_025", "YOP_025t")
+        })
+        for (int seed = 1; seed <= 3; seed++)
+        {
+            var g = NewGame(CardClass.MAGE, seed);
+            var p = g.Player1;
+            var held = AddToHand(p, id);
+            var next = Cards.FromId(upgraded);
+            Play(g, AddToHand(p, "CORE_YOP_034"));
+            var result = p.HandZone[0];
+            Check(result.Id == held.Id && result.Card.Id == upgraded && next.Implemented, id + " upgraded");
+            Check(result.Cost == next.Cost, id + " upgraded cost");
+            if (result is Minion m)
+                Check(m.AttackDamage == next.ATK && m.BaseHealth == next.Health, id + " upgraded stats");
+            VerifyCloneAndSnapshot(g, id);
+        }
+    }
+
+    private static void Interactions()
+    {
+        var g = NewGame(CardClass.MAGE);
+        var p = g.Player1;
+        var growth = (Minion)AddToHand(p, "DMF_124");
+        Play(g, AddToHand(p, "CS2_182"));
+        Play(g, AddToHand(p, "CS2_182"));
+        Check(growth.AttackDamage == 4 && growth.BaseHealth == 4, "repeat corruption");
+        var clown = NewGame(CardClass.DRUID);
+        Play(clown, AddToHand(clown.Player1, "DMF_163t"));
+        Check(clown.Player1.BoardZone.Count == 7, "fill board");
+        var ring = NewGame(CardClass.MAGE);
+        var mage = ring.Player1;
+        Play(ring, AddToHand(mage, "DMF_105t"));
+        for (int i = 0; i < 2; i++)
+        {
+            Check(mage.Choice != null, "Ring Toss choice " + i);
+            PlayerDecisionProof.Answer(ring, mage.Choice.Choices[0]);
+            Check(mage.SecretZone.Count == i + 1, "cast chosen Secret");
+        }
+        Check(mage.Choice == null, "Ring Toss complete");
+    }
+
+    private static void CorruptedPlays()
+    {
+        var g = NewGame(CardClass.PRIEST);
+        var p = g.Player1;
+        var low = AddToHand(p, "DMF_117t");
+        var high = AddToHand(p, "DMF_118");
+        var other = AddToHand(p, "CS2_182");
+        Play(g, AddToHand(p, "YOP_007"));
+        Check(low.Card.Id == "DMF_117t2" && low.Cost == 2, "Xanesh discounts once");
+        Check(high.Card.Id == "DMF_118" && high.Cost == 4 && other.Cost == 4, "Xanesh after play");
+        Play(g, AddToHand(p, "CS2_187"));
+        Check(high.Card.Id == "DMF_118t" && high.Cost == 4, "discount survives corruption");
+        p.UsedMana = 0;
+        int enemy = g.Player2.DeckZone.Count;
+        Play(g, high);
+        Check(g.Player2.DeckZone.Count == enemy - 5, "Tickatus removes opposing cards");
+        p.UsedMana = 0;
+        Play(g, AddToHand(p, "DMF_188"));
+        Check(p.HandZone.Count == 3 && p.HandZone[2].Card.Id == "DMF_118t" &&
+            p.HandZone[2].Cost == 0, "return played form only");
+        VerifyCloneAndSnapshot(g, "Y'Shaarj", branch =>
+        {
+            Core2026Proof.End(branch);
+            Check(branch.Player1.HandZone[2].Cost == 6, "temporary zero expires");
+        });
+
+        foreach (bool upgraded in new[] { false, true })
+        {
+            var tank = NewGame(CardClass.SHAMAN);
+            var enemyA = Summon(tank.Player2, "CS2_182");
+            var enemyB = Summon(tank.Player2, "CS2_182");
+            Play(tank, AddToHand(tank.Player1, upgraded ? "DMF_701t" : "DMF_701"), enemyA);
+            Check(enemyB.Damage == (upgraded ? 2 : 0), "Dunk Tank separate wave");
+            Check(upgraded ? enemyA.Zone.Type == Zone.GRAVEYARD : enemyA.Damage == 4, "Dunk Tank target");
+
+            var zoo = NewGame(CardClass.HUNTER);
+            var beast = (Minion)AddToHand(zoo.Player1, "CS2_120");
+            Play(zoo, AddToHand(zoo.Player1, upgraded ? "DMF_090t" : "DMF_090"));
+            Check(beast.AttackDamage == (upgraded ? 4 : 3), "hand Beast buff");
+
+            var recruits = NewGame(CardClass.PALADIN);
+            Play(recruits, AddToHand(recruits.Player1, upgraded ? "DMF_244t" : "DMF_244"));
+            Check(recruits.Player1.BoardZone.Count == (upgraded ? 5 : 3), "Recruit wave");
+
+            var pit = NewGame(CardClass.SHAMAN);
+            Play(pit, AddToHand(pit.Player1, upgraded ? "DMF_703t" : "DMF_703"));
+            Check(pit.Player1.BoardZone.Count == (upgraded ? 3 : 2), "Pit Master bodies");
         }
     }
 }
