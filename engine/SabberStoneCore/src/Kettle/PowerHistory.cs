@@ -448,7 +448,7 @@ namespace SabberStoneCore.Kettle
             start.BlockType == BlockType.POWER && IsHandSpawnPower(
                 string.IsNullOrEmpty(start.EffectCardId) ? sourceCardId : start.EffectCardId, start.EffectIndex ?? -1, start.Index);
 
-        internal bool PrepareHandSpawn(IPlayable card)
+        internal bool PrepareHandSpawn(IPlayable spawned)
         {
             var start = CurrentBlock;
             if (start == null || !InHandSpawnPower(start, start.SourceCardId)) return false;
@@ -456,7 +456,7 @@ namespace SabberStoneCore.Kettle
             {
                 if (Last[i] is PowerHistoryBlockStart or PowerHistoryBlockEnd or PowerHistorySubSpellStart or PowerHistorySubSpellEnd)
                     break;
-                if (!(Last[i] is PowerHistoryFullEntity full) || full.Entity.Id != card.Id) continue;
+                if (!(Last[i] is PowerHistoryFullEntity full) || full.Entity.Id != spawned.Id) continue;
                 // The client looks up the FULL's zone before consuming the ensuing HAND move.
                 if (full.Entity.Tags[GameTag.ZONE] is not ((int)Zone.INVALID or (int)Zone.HAND)) return false;
                 full.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
