@@ -312,6 +312,12 @@ internal static class Program
             && gil.Classes.All(c => c.Deck.Count == 10 && c.Hero != null), "gil: 4 Monster Hunt guest heroes");
         Check(gil.Bosses.Count == 46 && gil.Buckets.Count == 44 && gil.LockedTreasures.Count == 9,
             "gil: 46 bosses, 44 buckets, and 9 locked boss-drop treasures");
+        // Pillage the Fallen (GILA_607) equips a random weapon whenever one is destroyed; only heroes whose
+        // buckets or decks can hold weapons (Darius, Tess) may be offered it. Shaw and Toki have no weapons.
+        Check(gil.PassiveTreasuresFor("WARRIOR").Contains("GILA_607") && gil.PassiveTreasuresFor("ROGUE").Contains("GILA_607"),
+            "gil: the weapon heroes Darius and Tess can still be offered Pillage the Fallen");
+        Check(!gil.PassiveTreasuresFor("HUNTER").Contains("GILA_607") && !gil.PassiveTreasuresFor("MAGE").Contains("GILA_607"),
+            "gil: the weaponless heroes Shaw and Toki are never offered Pillage the Fallen");
         Check(gil.Boss("face-collector").MirrorsPlayerDeck
             && gil.Boss("captain-shivers").StartingWeapon == "LOOT_542"
             && gil.Boss("the-scarecrow").StartingWeapon == "GILA_BOSS_33t",
