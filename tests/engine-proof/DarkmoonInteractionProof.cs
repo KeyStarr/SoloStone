@@ -203,6 +203,12 @@ internal static class DarkmoonInteractionProof
         });
         Probe("DMF_521", () => { Cast(); return p.Hero.Weapon?.AttackDamage == 3 && p.Hero.Weapon.Durability == 2; });
         Probe("DMF_522", () => { var target = Foe("CS2_200"); Cast(); return target.Damage == 5; });
+        Probe("DMF_523", () => {
+            Cast();
+            for (int i = 0; i < 9; i++) Hold();
+            Kill((Minion)card);
+            return p.HandZone.Count == 10 && p.HandZone.Single(x => x.Card.Id == "DMF_523t")[GameTag.RUSH] == 1;
+        });
         Probe("DMF_524", () => {
             var pirate = (Minion)Hold("DMF_521"); var other = (Minion)Hold();
             Cast(); return Swing() && pirate.AttackDamage == 3 && other.AttackDamage == 4;
@@ -226,6 +232,12 @@ internal static class DarkmoonInteractionProof
             Cast(enemy.Hero); return enemy.Hero.Damage == 3;
         });
         Probe("DMF_066", () => { Cast(); return p.Hero.Damage == 4 && enemy.Hero.Damage == 4; });
+        Probe("DMF_065", () => {
+            for (int i = 0; i < 9; i++) Hold();
+            Cast();
+            return p.HandZone.Count(x => x.Card.Id == "DMF_065t") == 1
+                && enemy.HandZone.Count(x => x.Card.Id == "DMF_065t") == 2;
+        });
         Probe("DMF_068", () => {
             Cast(); EndTurn.End(g); EndTurn.End(g);
             return g.Process(MinionAttackTask.Any(p, (Minion)card, enemy.Hero)) && enemy.Hero.Damage == ((Minion)card).AttackDamage;
@@ -294,6 +306,11 @@ internal static class DarkmoonInteractionProof
         Probe("YOP_030", () => { Cast(); return p.HeroPowers.First().Cost == 1; });
         Probe("YOP_031", () => { Cast(); return card[GameTag.WINDFURY] == 1 && card[GameTag.RUSH] == 1; });
         Probe("YOP_033", () => { Cast(); return p.HandZone.Count == 3 && p.Hero.Damage == 3; });
+        Probe("YOP_034", () => {
+            var ally = Friend(); Foe(); Foe();
+            Cast(); EndTurn.End(g);
+            return enemy.BoardZone.Count == 1 && enemy.Hero.Damage == 0 && ally.Damage == 0;
+        });
 
         Core2026Proof.Check(failures.Count == 0, "Darkmoon interactions: " + string.Join(" / ", failures));
     }
