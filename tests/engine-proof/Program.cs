@@ -147,6 +147,7 @@ if (args.Contains("--time-travel-s2-only")) { StandardSetsProof.Run(timeTravelS2
 if (args.Length > 0 && args[0] == "--split-effects-only") { SplitEffectProof.Run(args.Length > 1 ? args[1] : null); return; }
 
 if (args.Contains("--pool-caches-only")) { PoolCacheIsolationProof.Run(); return; }
+if (args.Contains("--discover-flat-only")) { DiscoverFlatWeightProof.Run(); return; }
 if (args.Contains("--match-random-pools-only")) { MatchRandomPoolProof.Run(); return; }
 if (args.Contains("--match-random-regressions-only")) { MatchRandomRegressionProof.Run(); return; }
 if (args.Contains("--match-random-percard-only")) { MatchRandomSamplerProof.PerCardOnly(); return; }
@@ -516,6 +517,7 @@ OfflinePoolReplayProof.Run();
 LegacyPoolEligibilityProof.Run();
 OfflinePoolLegacyCompatibilityProof.Run();
 PoolCacheIsolationProof.Run();
+DiscoverFlatWeightProof.Run();
 MatchRandomPoolProof.Run();
 GenerationBansProof.Run();
 MatchRandomRegressionProof.Run();
