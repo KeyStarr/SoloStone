@@ -132,6 +132,15 @@ internal static class Program
             definitions.Add(definition);
             Check(Path.GetFileName(file) == definition.Id + "-v" + definition.Version + ".json", file + ": file name is <id>-v<version>.json");
             if (definition.Id == "loot") Check(definition.Client.BossCardBack == 119, "loot: bosses use the Candle King card back (119)");
+            if (definition.Id == "dalaran-heist")
+                Check(definition.Client.BossCardBack == 168 && definition.Client.HeroicBossCardBack == 169
+                    && definition.Client.BossCardBackFor(RunDifficulty.Normal) == 168
+                    && definition.Client.BossCardBackFor(RunDifficulty.Heroic) == 169,
+                    "heist: bosses use Prize of Shadows (168), Heroic bosses Got Away with It! (169)");
+            if (definition.Id == "tombs-of-terror")
+                Check(definition.Client.BossCardBack == 178 && definition.Client.HeroicBossCardBack == 179
+                    && definition.Client.BossCardBackFor(RunDifficulty.Heroic) == 179,
+                    "tombs: bosses use Titanic Tasks (178), Heroic bosses Tomb Invader (179)");
 
             var ids = definition.Classes.SelectMany(c => c.AllCards())
                 .Concat(definition.Bosses.SelectMany(b => b.AllCards().Concat(b.Deck).Concat(b.HeroicDeck)))
