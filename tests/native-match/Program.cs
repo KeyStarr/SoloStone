@@ -99,6 +99,7 @@ internal static partial class Program
         if (args.Contains("--coop-seat-only")) { CoopSeatTransport(); NativeAdmissionControls(); CosmeticsMatchTests.Run(); return; }
         if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--outland-fx-only")) { NativeMatch.ClockFreeBot = true; OutlandFxHistory(); return; }
+        if (args.Contains("--darkmoon-fx-only")) { NativeMatch.ClockFreeBot = true; DarkmoonFxHistory(); return; }
         if (args.Contains("--legacy-cthun-ritual-only")) { NativeMatch.ClockFreeBot = true; LegacyCthunRitualHistory(); return; }
         if (args.Contains("--frozen-clone-cthun-only")) { NpcTurnRunnerTests.FrozenCloneCthun(); return; }
         if (args.Contains("--legacy-tracking-only")) { NativeMatch.ClockFreeBot = true; LegacyTrackingOffers(); return; }
@@ -332,6 +333,7 @@ internal static partial class Program
         ChaosStrikeHistory();
         CthunNativeProof();
         OutlandFxHistory();
+        DarkmoonFxHistory();
         HolyBolaHistory();
         AdaptiveTagHistory();
         BladedGauntletHistory();

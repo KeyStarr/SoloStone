@@ -1,0 +1,35 @@
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+
+namespace SabberStoneCore.Actions
+{
+    internal static class CorruptRules
+    {
+        private static readonly Dictionary<int, string> Upgrades = new Dictionary<int, string>();
+
+        internal static void Declare(Card card, string next) => Upgrades.Add(card.AssetId, next);
+
+        internal static void PlayCommitted(Controller owner, int cost)
+        {
+            if (cost <= 0) return;
+            // Freeze eligibility before any replacement changes the price of another card.
+            if (!owner.HandZone.Any(p => Upgrades.ContainsKey(p.Card.AssetId))) return;
+            var ready = owner.HandZone.Where(p => Upgrades.ContainsKey(p.Card.AssetId) && p.Cost < cost).ToArray();
+            var game = owner.Game;
+            foreach (var held in ready)
+            {
+                if (held.Zone != owner.HandZone) continue;
+                var next = Cards.FromId(Upgrades[held.Card.AssetId]);
+                if (game.History)
+                    game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, held.Id, "", -1, 0,
+                        effectIndex: -1, triggerKeyword: 1524));
+                Generic.ChangeEntityBlock(owner, held, next, false);
+                if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+            }
+        }
+    }
+}
