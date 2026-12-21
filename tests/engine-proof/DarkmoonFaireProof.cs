@@ -1,3 +1,4 @@
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model;
@@ -47,6 +48,48 @@ internal static class DarkmoonFaireProof
 
     private static void OldGods()
     {
+        var opening = NewGame(CardClass.MAGE, deck: Deck("CS2_182", "DMF_254"));
+        Check(opening.Player1.DeckZone.Count == NewGame(CardClass.MAGE).Player1.DeckZone.Count + 3 &&
+            opening.Player1.DeckZone.Count(x => x.Card.Id.StartsWith("DMF_254t")) == 4, "shatter at start");
+        foreach (var (seed, outcome) in new[] { (1, 0), (2, 2), (3, 5), (5, 1), (7, 3), (11, 4), (45, 6) })
+        {
+            int spells = seed == 1 ? 9 : seed == 2 ? 11 : 10;
+            var wheel = NewGame(CardClass.MAGE, seed);
+            var caster = wheel.Player1;
+            for (int i = 0; i < spells; i++)
+            {
+                caster.UsedMana = 0;
+                Play(wheel, AddToHand(caster, "DMF_254t4"));
+            }
+            caster.UsedMana = 0;
+            for (int i = 0; i < 4; i++) Summon(wheel.Player2, "CS2_182");
+            var yogg = (Minion)AddToHand(caster, "DMF_004");
+            Play(wheel, yogg);
+            string result = wheel.IdEntityDic.Values.OfType<Spell>().FirstOrDefault(x => x.Card.Id.StartsWith("DMF_004t"))?.Card.Id;
+            Check(result == (outcome == 0 ? null : "DMF_004t" + outcome), "wheel result " + seed);
+            switch (outcome)
+            {
+                case 2:
+                    Check(caster.HandZone.Count == 10 && caster.HandZone.All(x => x is Spell && x.Cost == 0), "Hand of Fate");
+                    Core2026Proof.End(wheel);
+                    Check(caster.HandZone.Any(x => x.Cost > 0), "free spells expire");
+                    break;
+                case 3:
+                    Check(caster.BoardZone.IsFull && wheel.Player2.BoardZone.IsFull && yogg.IsRush, "Curse of Flesh");
+                    break;
+                case 4:
+                    Check(caster.BoardZone.Count == 4 && wheel.Player2.BoardZone.Count == 1, "Goggles");
+                    break;
+                case 5:
+                    Check(wheel.Player2.BoardZone.Count == 0 && yogg.AttackDamage == 23 && yogg.Health == 25, "Hunger");
+                    break;
+                case 6:
+                    Check(caster.Hero.IsDead || wheel.Player2.Hero.IsDead, "Rod lethal");
+                    break;
+            }
+            Check(wheel.IdEntityDic.Values.OfType<Spell>().Count(x => x.Card.Id.StartsWith("DMF_004t")) ==
+                (spells >= 10 ? 1 : 0), "wheel threshold " + spells);
+        }
         foreach (int direction in new[] { 0, 1 })
         {
             var g = NewGame(CardClass.MAGE);

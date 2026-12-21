@@ -206,6 +206,110 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61875, "DMF_254t5", Piece(new SummonTask("DMF_254t5t")), configure: Slots);
             Register(61879, "DMF_254t5t");
             Register(61877, "DMF_254t7", Piece(new DestroyTask(EntityType.TARGET)), configure: PoisonTarget);
+
+            Register(60445, "DMF_004", new CustomTask(SpinWheel), configure: card =>
+            {
+                card.ConsumesHistory = true;
+                card.PoweredUpWhen(WheelReady);
+            });
+            Register(62081, "DMF_004t1", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 1)));
+            Register(62083, "DMF_004t2", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 2)));
+            Register(62085, "DMF_004t3", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 3)));
+            Register(62086, "DMF_004t4", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 4)));
+            Register(62087, "DMF_004t5", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 5)));
+            Register(62088, "DMF_004t6", new CustomTask((g, c, s, t, stack) => WheelResult(g, c, s, stack, 6)));
+            Register(62082, "DMF_004t1e", configure: c => BlackTemple.BlackTempleCards.ConfigureEnchant(c, Effects.SetCost(0), true));
+            Register(63035, "DMF_004t5e", configure: c => c.Power = new Power
+            {
+                Enchant = new Enchant(Effects.Attack_N(0), Effects.Health_N(0)) { UseScriptTag = true }
+            });
+        }
+
+        private static bool WheelReady(IPlayable p) => PlayerCasts(p.Controller) >= 10;
+
+        private static int PlayerCasts(Controller c) => c.Game.HistoryFacts.Query.Casts().Count(f =>
+            f.ControllerId == c.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed);
+
+        private static void SpinWheel(Game g, Controller c, IEntity source, IPlayable target, TaskStack stack)
+        {
+            if (PlayerCasts(c) < 10) return;
+            g.OnRandomHappened(true);
+            int result = 1 + g.Random.Next(100) / 19;
+            var spell = (Spell)Entity.FromCard(c, Cards.FromId("DMF_004t" + result), new EntityData
+            {
+                [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id
+            });
+            Generic.CastAutomaticSpell(c, g, spell, null, 0);
+        }
+
+        private static void WheelResult(Game g, Controller c, IEntity s, TaskStack stack, int result)
+        {
+            bool Active() => !c.Hero.IsDead && !c.Opponent.Hero.IsDead && g.State != State.COMPLETE;
+            switch (result)
+            {
+                case 1:
+                    int count = PlayerCasts(c);
+                    for (int i = 0; i < count && Active(); i++)
+                    {
+                        new CastRandomSpellTask().Process(g, c, s, null, new TaskStack());
+                        g.DeathProcessingAndAuraUpdate();
+                    }
+                    break;
+                case 2:
+                    var spells = RandomCardTask.GetCardList(s, CardType.SPELL, controller: c);
+                    for (int i = c.HandZone.FreeSpace; i > 0 && spells.Count > 0; i--)
+                    {
+                        g.OnRandomHappened(true);
+                        var copy = Generic.DrawCard(c, spells[g.Random.Next(spells.Count)]);
+                        if (copy?.Zone == c.HandZone)
+                            Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_004t1e"), (IPlayable)s, copy);
+                    }
+                    break;
+                case 3:
+                    var pool = Cards.RandomPool(g, PoolDestination.Other, s, c).All
+                        .Where(card => card.Type == CardType.MINION).ToArray();
+                    foreach (var owner in new[] { c, c.Opponent })
+                    {
+                        for (int i = owner.BoardZone.FreeSpace; i > 0 && pool.Length > 0 && !owner.BoardZone.IsFull; i--)
+                        {
+                            g.OnRandomHappened(true);
+                            var minion = (Minion)Entity.FromCard(owner, pool[g.Random.Next(pool.Length)]);
+                            Generic.SummonBlock(g, minion, -1, s);
+                        }
+                    }
+                    foreach (var minion in c.BoardZone.Interactable.ToArray()) Effects.Rush.ApplyTo(minion);
+                    break;
+                case 4:
+                    for (int i = 0; i < 3 && !c.BoardZone.IsFull; i++)
+                    {
+                        var targets = c.Opponent.BoardZone.Interactable.Where(m => !m.IsDead && !m.ToBeDestroyed).ToArray();
+                        if (targets.Length == 0) break;
+                        g.OnRandomHappened(true);
+                        new ControlTask(EntityType.TARGET).Process(g, c, s, targets[g.Random.Next(targets.Length)], stack);
+                    }
+                    break;
+                case 5:
+                    g.IdEntityDic.TryGetValue(s[GameTag.CREATOR], out var yogg);
+                    var victims = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
+                        .Where(m => m != yogg && !m.IsDead && !m.ToBeDestroyed).ToArray();
+                    int attack = victims.Sum(m => m.AttackDamage), health = victims.Sum(m => m.Health);
+                    foreach (var victim in victims) victim.Destroy();
+                    if (yogg is Minion eater && eater.Zone == c.BoardZone && victims.Length != 0)
+                        Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_004t5e"), (IPlayable)s, eater, attack, health);
+                    break;
+                case 6:
+                    // As with the Dungeon Run rod, cap repeated prevention when neither hero can die.
+                    for (int i = 0; i < 60 && Active(); i++)
+                    {
+                        var pyro = (Spell)Entity.FromCard(c, Cards.FromId("EX1_279"));
+                        var target = pyro.GetRandomValidTarget();
+                        if (target == null) break;
+                        g.OnRandomHappened(true);
+                        Generic.CastAutomaticSpell(c, g, pyro, target, 0);
+                        g.DeathProcessingAndAuraUpdate();
+                    }
+                    break;
+            }
         }
 
         private static readonly string[] Pieces = { "DMF_254t3", "DMF_254t4", "DMF_254t5", "DMF_254t7" };
