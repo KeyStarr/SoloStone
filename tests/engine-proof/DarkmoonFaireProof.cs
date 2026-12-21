@@ -19,6 +19,7 @@ internal static class DarkmoonFaireProof
         EclipseAndOutcast();
         FaireSecrets();
         ClassCards();
+        Races();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -51,6 +52,46 @@ internal static class DarkmoonFaireProof
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
         }
+    }
+
+    private static void Races()
+    {
+        var druid = NewGame(CardClass.DRUID);
+        var wolf = Summon(druid.Player2, "YOP_035");
+        Play(druid, AddToHand(druid.Player1, "DMF_057"), wolf);
+        Check(wolf.Damage == 1, "Moonfang cap");
+        Play(druid, AddToHand(druid.Player1, "YOP_026"));
+        Check(druid.Player1.BoardZone.Count(x => x.AttackDamage == 4 && x.Health == 3) == 2, "Arbor Up order");
+        var priest = NewGame(CardClass.PRIEST);
+        var steed = Summon(priest.Player1, "YOP_008");
+        var target = Summon(priest.Player2, "CS2_182");
+        HealingRules.Heal(steed, new[] { target }, 2);
+        Check(target.Health == 7, "Lightsteed full-health opponent");
+        var warrior = NewGame(CardClass.WARRIOR);
+        Play(warrior, AddToHand(warrior.Player1, "YOP_013"));
+        Play(warrior, AddToHand(warrior.Player1, "YOP_032"));
+        Check(warrior.Player1.Hero.AttackDamage == 3 && warrior.Player2.Hero.Armor == 4, "Spiked Wheel armor");
+        var single = NewGame(CardClass.DRUID);
+        Play(single, AddToHand(single.Player1, "YOP_024"));
+        PlayerDecisionProof.Answer(single, single.Player1.Choice.Choices[0]);
+        Check(single.Player1.HandZone.Count == 1 && single.Player1.OverloadOwed == 0, "single Guidance pick");
+        var shaman = NewGame(CardClass.SHAMAN);
+        Play(shaman, AddToHand(shaman.Player1, "YOP_024"));
+        PlayerDecisionProof.Answer(shaman, shaman.Player1.Choice.Choices.Single(id =>
+            shaman.IdEntityDic[id].Card.Id == "YOP_024t"));
+        Check(shaman.Player1.HandZone.Count == 2 && shaman.Player1.OverloadOwed == 1,
+            $"Guidance both {shaman.Player1.HandZone.Count} cards, {shaman.Player1.OverloadOwed} owed");
+        var yeti = Summon(shaman.Player2, "CS2_182");
+        Play(shaman, AddToHand(shaman.Player1, "YOP_023"));
+        Check(yeti.Damage == 2, "overloaded Landslide");
+        var mage = NewGame(CardClass.MAGE);
+        Play(mage, AddToHand(mage.Player1, "YOP_019"));
+        Play(mage, mage.Player1.HandZone[0]);
+        Check(mage.Player1.RemainingMana == 10, "Biscuit refresh");
+        var rogue = NewGame(CardClass.ROGUE);
+        AddToHand(rogue.Player1, "YOP_017");
+        Play(rogue, AddToHand(rogue.Player1, "YOP_016"));
+        Check(rogue.Player1.SecretZone.Count == 1 && rogue.Player1.HandZone.Count == 1, "Sparkjoy casts and draws");
     }
 
     private static void ClassCards()
