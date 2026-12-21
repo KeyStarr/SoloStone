@@ -125,7 +125,8 @@ internal static class NativeCoopMode
     {
         var manager = SpellManager.Get();
         Spell wipe = null, loop = null;
-        bool started = false;
+        bool started = false, fading = false;
+        float coverUntil = 0f;
         try
         {
             try
@@ -137,6 +138,8 @@ internal static class NativeCoopMode
                 {
                     SetCoverState(wipe, "ACTION");
                     SetCoverState(loop, "BIRTH");
+                    // Cover the swap itself, not the following hand animations and preloads.
+                    coverUntil = UnityEngine.Time.realtimeSinceStartup + 0.85f;
                     started = true;
                 }
             }
@@ -148,14 +151,22 @@ internal static class NativeCoopMode
                 EndCover(wipe);
                 if (delay < 0.5f) yield return new UnityEngine.WaitForSeconds(0.5f - delay);
             }
-            while (swap.MoveNext()) yield return swap.Current;
+            while (swap.MoveNext())
+            {
+                if (started && !fading && UnityEngine.Time.realtimeSinceStartup >= coverUntil)
+                {
+                    EndCover(loop);
+                    fading = true;
+                }
+                yield return swap.Current;
+            }
         }
         finally
         {
             if (wipe is not null) manager.ReleaseSpell(wipe);
             if (loop is not null)
             {
-                EndCover(loop);
+                if (!fading) EndCover(loop);
                 // Leave time for the native exit animation before returning the spell.
                 Processor.ScheduleCallback(3f, false, _ => { if (SpellManager.Get() == manager) manager.ReleaseSpell(loop); });
             }
