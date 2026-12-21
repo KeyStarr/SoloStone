@@ -15,6 +15,7 @@ internal static class DarkmoonFaireProof
         OldGods();
         DeckAndCombat();
         SecretsAndRepeats();
+        NeutralCards();
         Interactions();
         CorruptedPlays();
         for (int seed = 1; seed <= 3; seed++)
@@ -46,6 +47,31 @@ internal static class DarkmoonFaireProof
                 Play(branch, owner.HandZone[0]);
                 Check(owner.HandZone.Count == 1 && owner.BoardZone.Count == 5, "both branches");
             });
+        }
+    }
+
+    private static void NeutralCards()
+    {
+        var g = NewGame(CardClass.WARRIOR);
+        var c = g.Player1;
+        Summon(c, "DMF_520");
+        AddToHand(c, "CS2_120");
+        AddToHand(c, "CS2_182");
+        AddToHand(c, "DMF_244");
+        Play(g, AddToHand(c, "DMF_202"));
+        Check(c.BoardZone.Count(x => x.Card.Id == "DMF_523t" && x.AttackDamage == 3) == 2, "leader buffs Riders");
+        var claw = Summon(c, "DMF_069");
+        claw.Destroy();
+        g.DeathProcessingAndAuraUpdate();
+        Check(c.HandZone.Last() is Minion drawn && drawn.AttackDamage == 7 && drawn.Health == 8, "buff tutored minion");
+        foreach (var id in new[] { "DMF_067", "CORE_DMF_067" })
+        {
+            var vendor = NewGame(CardClass.SHAMAN);
+            var minion = (Minion)AddToHand(vendor.Player1, id);
+            Play(vendor, minion);
+            minion.Destroy();
+            vendor.DeathProcessingAndAuraUpdate();
+            Check(vendor.Player1.HandZone.Count == 2 && vendor.Player2.HandZone.Count == 2, "both draws " + id);
         }
     }
 
