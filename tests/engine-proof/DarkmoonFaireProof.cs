@@ -108,6 +108,17 @@ internal static class DarkmoonFaireProof
         Play(priest, AddToHand(priest.Player1, "DMF_055"));
         var idol = priest.Player1.BoardZone[0];
         Check(idol.Health == 10 && idol.AttackDamage == 10 && priest.Player1.DeckZone.Count == deck, "Idol copy");
+        var cloak = NewGame(CardClass.ROGUE);
+        Play(cloak, AddToHand(cloak.Player1, "DMF_512"));
+        Core2026Proof.End(cloak);
+        Check(cloak.Player1.Hero.HasStealth, "Cloak through opposing turn");
+        Core2026Proof.End(cloak);
+        Check(!cloak.Player1.Hero.HasStealth, "Cloak expires");
+        var saddle = NewGame(CardClass.HUNTER);
+        Summon(saddle.Player1, "YOP_028");
+        Play(saddle, AddToHand(saddle.Player1, "CS2_120"));
+        Check(saddle.Player1.HandZone.Count == 1 && saddle.Player1.HandZone[0] is Minion beast &&
+            beast.IsRace(Race.BEAST), "Saddlemaster after played Beast");
         var rogue = NewGame(CardClass.ROGUE);
         var returned = Summon(rogue.Player1, "CS2_182");
         Play(rogue, AddToHand(rogue.Player1, "DMF_071"), returned);

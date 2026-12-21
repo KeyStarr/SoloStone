@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 Trigger = new Trigger(TriggerType.DEATH)
                 {
-                    TriggerSource = TriggerSource.MINIONS_EXCEPT_SELF,
+                    TriggerSource = TriggerSource.MINIONS,
                     Condition = new SelfCondition(p => p is Minion m && m.IsRace(Race.MURLOC)),
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
