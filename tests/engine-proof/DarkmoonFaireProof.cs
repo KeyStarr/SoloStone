@@ -416,7 +416,18 @@ internal static class DarkmoonFaireProof
             caster.UsedMana = 0;
             for (int i = 0; i < 4; i++) Summon(wheel.Player2, "CS2_182");
             var yogg = (Minion)AddToHand(caster, "DMF_004");
+            int cursor = wheel.PowerHistory.Full.Count;
             Play(wheel, yogg);
+            var selection = wheel.PowerHistory.Full.Skip(cursor).OfType<SabberStoneCore.Kettle.PowerHistoryMetaData>()
+                .FirstOrDefault(m => m.Type == MetaDataType.EFFECT_SELECTION);
+            int[] segments = { 0, 4, 1, 2, 3, 5, 6 };
+            var destination = wheel.PowerHistory.Full.Skip(cursor).OfType<SabberStoneCore.Kettle.PowerHistoryTagChange>()
+                .FirstOrDefault(t => t.EntityId == yogg.Id && t.Tag == GameTag.FX_DATANUM_1);
+            Check(outcome == 0 ? destination == null : destination?.Value == segments[outcome], "wheel actor " + seed);
+            Check(outcome == 0 ? selection == null : selection?.Data == segments[outcome], "wheel selection " + seed);
+            var scope = wheel.PowerHistory.Full.Skip(cursor).OfType<SabberStoneCore.Kettle.PowerHistoryCardSubSpell>()
+                .FirstOrDefault(m => m.Source == yogg.Id && m.CardId == "DMF_004");
+            Check(outcome == 0 ? scope == null : scope?.EffectIndex == 0, "wheel sub-spell " + seed);
             string result = wheel.IdEntityDic.Values.OfType<Spell>().FirstOrDefault(x => x.Card.Id.StartsWith("DMF_004t"))?.Card.Id;
             Check(result == (outcome == 0 ? null : "DMF_004t" + outcome), "wheel result " + seed);
             switch (outcome)
