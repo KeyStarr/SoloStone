@@ -474,6 +474,30 @@ internal static class NativeUIProjection
         engineEntity = candidate;
         return true;
     }
+
+    // Restoring hidden decks takes effect at the next bootstrap. Use only this session's
+    // projected starters and retain their original slots so template IDs never shift.
+    internal static int[] VisibleStarterSlots(IEnumerable<string> sessionKeys, IEnumerable<string> hidden)
+    {
+        var visible = new HashSet<string>(VisibleLoanerKeys(sessionKeys, hidden), StringComparer.Ordinal);
+        var starters = LocalDecks.PlayerCoreStarterDecks;
+        return Enumerable.Range(0, starters.Count).Where(slot => visible.Contains(starters[slot].Id)).ToArray();
+    }
+
+    internal static bool UseModernPlayLoanerPicker(bool playScreen, bool sandbox, bool standardFormat,
+        bool setupSucceeded) => setupSucceeded && playScreen && !sandbox && standardFormat;
+
+    // Preserve order, duplicates and object identity unless the complete picker setup succeeded
+    // for Modern Play. A faulty classifier leaves the native page list intact.
+    internal static IReadOnlyList<T> FilterOrdinaryStarterDecks<T>(IEnumerable<T> decks,
+        Func<T, bool> isStarter, bool modernPlay, bool setupSucceeded)
+    {
+        var original = (decks ?? Enumerable.Empty<T>()).ToList();
+        if (!modernPlay || !setupSucceeded || isStarter == null) return original;
+        try { return original.Where(deck => !isStarter(deck)).ToArray(); }
+        catch { return original; }
+    }
+
     internal static long DeckId(string key)
     {
 #if STANDARD_PROOF

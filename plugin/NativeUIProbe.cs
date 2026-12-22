@@ -322,6 +322,8 @@ internal static partial class NativeUIProbe
         NativePetMoment.Initialize(harmony, logger);
         NativeWelcomeUI.Initialize(logger);
         NativeFormatLock.Initialize(harmony, logger);
+        if (ClientChecks.LoanerBindingsAvailable)
+            NativeLoanerPicker.Initialize(harmony, logger);
         InitializeRecipePicker(harmony);
     }
 
@@ -431,6 +433,7 @@ internal static partial class NativeUIProbe
             NativeWelcomeUI.Update(Profile, WelcomeContextReady, WelcomeScrollHubReady);
             NativeCollectionStatus.Update();
             NativeFormatLock.Update();
+            if (ClientChecks.LoanerBindingsAvailable) NativeLoanerPicker.LeavePlayIfNeeded();
             NativeHelpUI.Update(AtHome());
             RoutePendingRewardHome();
             RouteFinishedMatchToPicker();
@@ -1520,11 +1523,8 @@ internal static partial class NativeUIProbe
             tray.OverridePlayButtonCallback(OnPlay); boundButton = button; log.LogInfo("NATIVE_PICKER Play bound to durable start");
         }
         var native = tray?.GetSelectedCollectionDeck();
-        if (native != null)
-        {
-            ValidateNative(native);
+        if (native != null && TryValidatePickerSelection(native, "bind") != null)
             selected = native.ID + "|" + native.Name + "|" + native.HeroCardID + "|" + string.Join(",", native.GetCardsWithCardID().OrderBy(id => id));
-        }
     }
     // The ledger key a match on this native deck settles under (what StartPicked passes to LocalLadder.StartSelected); null when unmapped.
     internal static string DeckKeyOf(CollectionDeck native)
@@ -1548,7 +1548,15 @@ internal static partial class NativeUIProbe
             var tray = UnityEngine.Object.FindFirstObjectByType<DeckPickerTrayDisplay>();
             var native = tray?.GetSelectedCollectionDeck();
             selected = "";
-            var local = ValidateNative(native);
+            var local = TryValidatePickerSelection(native, "play");
+            if (local == null)
+            {
+                DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
+                    m_headerText = "Deck Unavailable", m_text = "This starter deck can't be played right now. Choose another deck.",
+                    m_responseDisplay = AlertPopup.ResponseDisplay.OK
+                });
+                return;
+            }
             selected = native.ID + "|" + native.Name + "|" + native.HeroCardID + "|" + string.Join(",", native.GetCardsWithCardID().OrderBy(id => id));
             LocalCustomDeck custom = Profile.GetDraft(native.ID);
             var wild = custom == null || local.IsClassic || local.IsWild ? Array.Empty<string>() : Profile.WildCards(custom.Id);
@@ -2793,5 +2801,53 @@ internal static partial class NativeUIProbe
         var scene = SceneMgr.Get();
         return NativeMenuFlow.PickerCollectionAllowed(scene.IsModeRequested(SceneMgr.Mode.COLLECTIONMANAGER),
             scene.GetMode() == SceneMgr.Mode.TOURNAMENT && scene.IsTransitionNowOrPending());
+    }
+
+    // Keep these members after MassBoosterOpened. The binding scanner pins its generated iterator name.
+    internal static int[] VisibleStarterSlots() =>
+        NativeUIProjection.VisibleStarterSlots(SessionLoanerKeys(), Profile.HiddenLoaners);
+
+    // Only the copy gets a loaner template. Collection keeps the original deck and cosmetics.
+    internal static bool TryGetProjectedStarterDeck(string key, out CollectionDeck deck)
+    {
+        deck = null;
+        if (string.IsNullOrEmpty(key) || Profile == null
+            || !LocalDecks.PlayerCoreStarterDecks.Any(candidate => candidate.Id == key)
+            || Profile.IsLoanerHidden(key)
+            || !IsModernPlayLoanerContext(true)) return false;
+        try
+        {
+            var manager = CollectionManager.Get();
+            var projected = manager?.GetDeck(NativeUIProjection.DeckId(key));
+            if (projected == null || projected.ID != NativeUIProjection.DeckId(key)) return false;
+            ValidateNative(projected);
+            var copy = new CollectionDeck();
+            copy.CopyFrom(projected);
+            copy.ID = projected.ID;
+            deck = copy;
+            return true;
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
+    }
+
+    internal static bool IsModernPlayLoanerContext(bool setupSucceeded) => Profile != null
+        && NativeUIProjection.UseModernPlayLoanerPicker(
+            SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT,
+            Profile.IsSandbox, LocalDeckFormat == PegasusShared.FormatType.FT_STANDARD, setupSucceeded);
+
+    private static readonly HashSet<string> refusedStarterSelections = new HashSet<string>(StringComparer.Ordinal);
+    private static LocalDeck TryValidatePickerSelection(CollectionDeck native, string where)
+    {
+        try { return ValidateNative(native); }
+        catch (InvalidOperationException error) when (native != null
+            && IsModernPlayLoanerContext(ClientChecks.LoanerBindingsAvailable)
+            && LocalDecks.PlayerCoreStarterDecks.Any(deck => NativeUIProjection.DeckId(deck.Id) == native.ID))
+        {
+            string id = native.ID + "|" + native.Name + "|" + error.Message;
+            if (refusedStarterSelections.Add(id))
+                log.LogWarning("NATIVE_PICKER_STARTER_REFUSED where=" + where + " deck=" + native.ID + "|" + native.Name
+                    + " reason=" + error.Message);
+            return null;
+        }
     }
 }

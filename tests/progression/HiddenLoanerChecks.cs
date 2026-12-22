@@ -25,6 +25,39 @@ internal static class HiddenLoanerChecks
             && !LocalProfile.IsHideableLoaner(LocalDecks.ClassicProofId)
             && !LocalProfile.IsHideableLoaner("custom:910000010") && !LocalProfile.IsHideableLoaner(null),
             "only the Core starter loaners can be hidden");
+        Check(starters.Length == 11 && NativeUIProjection.PlayerLoanerKeys.SequenceEqual(starters),
+            "Modern native loaner view contains exactly the eleven current Core starter decks");
+        Check(LocalDecks.PlayerCoreStarterDecks.All(deck => deck.Build().Count == 30 && !string.IsNullOrWhiteSpace(deck.Strategy)),
+            "each native starter loaner has thirty cards and strategy text");
+        Check(NativeUIProjection.UseModernPlayLoanerPicker(true, false, true, true)
+                && !NativeUIProjection.UseModernPlayLoanerPicker(false, false, true, true)
+                && !NativeUIProjection.UseModernPlayLoanerPicker(true, true, true, true)
+                && !NativeUIProjection.UseModernPlayLoanerPicker(true, false, false, true)
+                && !NativeUIProjection.UseModernPlayLoanerPicker(true, false, true, false),
+            "the native loaner picker is limited to fully initialized Modern Play");
+        var starterNativeIds = starters.Select(NativeUIProjection.DeckId).ToHashSet();
+        var ordinary = new[] { starterNativeIds.First(), 910000010L, starterNativeIds.First(), 910000011L };
+        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, true, true)
+                .SequenceEqual(new[] { 910000010L, 910000011L }),
+            "only current starter duplicates leave successfully prepared Modern Play ordinary pages");
+        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, false, true)
+                .SequenceEqual(ordinary)
+            && NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, true, false)
+                .SequenceEqual(ordinary),
+            "non-Play and failed picker setup preserve every ordinary page entry and its order");
+        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, _ => throw new InvalidOperationException("classification unavailable"), true, true)
+                .SequenceEqual(ordinary),
+            "ordinary Play page filtering fails closed when deck classification throws");
+        var sessionKeys = starters.Where(key => key != mage && key != priest).ToArray();
+        int[] hiddenSlots = NativeUIProjection.VisibleStarterSlots(sessionKeys, new[] { mage, priest });
+        int[] expectedSessionSlots = Enumerable.Range(0, starters.Length).Where(slot => starters[slot] != mage && starters[slot] != priest).ToArray();
+        Check(hiddenSlots.SequenceEqual(expectedSessionSlots)
+                && NativeUIProjection.VisibleStarterSlots(sessionKeys, Array.Empty<string>()).SequenceEqual(expectedSessionSlots),
+            "hiding and then restoring starters keeps the current session selection until restart");
+        Check(NativeUIProjection.VisibleStarterSlots(starters.Concat(new[] { "my-non-core-deck", LocalDecks.TestDecisionsId }), Array.Empty<string>())
+                .SequenceEqual(Enumerable.Range(0, starters.Length))
+                && NativeUIProjection.VisibleStarterSlots(starters, starters).Length == 0,
+            "a fresh session restores every Core starter, ignores non-starter keys, and permits all starters hidden");
 
         using (var profile = new LocalProfile(path))
         {

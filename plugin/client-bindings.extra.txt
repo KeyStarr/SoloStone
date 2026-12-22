@@ -750,3 +750,10 @@ row M AdventureLocationSelectBook PlayButtonRelease System.Void(UIEvent) # book 
 row M AdventureUtils IsAnomalyModeAvailable System.Boolean(AdventureDbId,AdventureModeDbId,WingDbId) # applies to authored fixed twists
 row M AdventureUtils DisplayFirstChapterFreePopup System.Void(ChapterPageData,AdventureUtils+FirstChapterFreePopupCompleteCallback) # complete the local chapter popup once
 row M EndGameScreen ShouldMakeUtilRequests System.Boolean() # the offline run end screen completes locally
+
+# Native starter page. If a lookup fails, keep the ordinary Play pages.
+row M DeckPickerTrayDisplay SetupDeckPages # the generic List<CollectionDeck> parameter is spelled differently by the scanner
+site NativeLoanerPicker.Initialize | Method | DeckPickerTrayDisplay.SetupDeckPages (not on this type) # covered by the row above
+site NativeLoanerPicker.Initialize | Enumerate | LoanerDeckDisplay.(members chosen at run time) # Awake can inline the timer factory, so also patch the iterator
+site NativeLoanerPicker.Initialize | Field | (unknown type) # the timer iterator's <>4__this
+site NativeLoanerPicker.Initialize | Method | (unknown type) # the timer iterator's MoveNext

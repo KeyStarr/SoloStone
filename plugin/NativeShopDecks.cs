@@ -234,6 +234,9 @@ internal static class NativeShopDecks
             default: throw new InvalidOperationException("Unknown shop DBF table.");
         }
     }
+    // Shared DBF insertion path for other synthetic native deck views (such as Core starters in
+    // FreeDeckMgr). It keeps record creation and listener notification consistent with shop rows.
+    internal static void AddSyntheticRow(Row row) => Add(row);
     private static void Add<T>(Dbf<T> table, Row row) where T : DbfRecord, new()
     {
         var record = table.CreateNewRecord();
