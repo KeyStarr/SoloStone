@@ -667,13 +667,13 @@ public static class RavenGilBotProof
                 "BOT_558 returns friendly spells cast on it to hand on Deathrattle");
         });
 
-        // BOT_563 Wargear: 5m 5/5 Magnetic.
+        // BOT_563 Wargear: 5m 6/5 Magnetic.
         Case("BOT_563", CardClass.WARRIOR, (game, p, card) =>
         {
             var host = Summon(p, "BOT_031"); // 0/2 Goblin Bomb (Mech)
             PlayToBoard(game, card, 0);
-            Check(host.AttackDamage == 5 && host.BaseHealth == 7 && card.Zone == p.SetasideZone,
-                "BOT_563 magnetizes +5/+5 onto adjacent right Mech");
+            Check(host.AttackDamage == 6 && host.BaseHealth == 7 && card.Zone == p.SetasideZone,
+                "BOT_563 magnetizes +6/+5 onto adjacent right Mech");
         });
 
         // BOT_566 Reckless Experimenter: DR minions cost (3) less (not below 1), die at end of turn (friendly only).
@@ -725,10 +725,10 @@ public static class RavenGilBotProof
         Case("BOT_912", CardClass.PALADIN, (game, p, card) =>
         {
             var mech = Summon(p, "BOT_031"); // 0/2 Goblin Bomb
-            var wargear = AddToHand(p, "BOT_563"); // 5/5 Magnetic
-            PlayToBoard(game, wargear, 0); // magnetize onto BOT_031 -> 5/7
+            var wargear = AddToHand(p, "BOT_563"); // 6/5 Magnetic
+            PlayToBoard(game, wargear, 0); // magnetize onto BOT_031 -> 6/7
             Generic.AddEnchantmentBlock(game, Cards.FromId("BOT_566e"), p.Hero, mech); // non-Magnetic enchantment
-            Check(mech.AttackDamage == 5 && mech.BaseHealth == 7, "Mech has Wargear magnetic upgrade before death");
+            Check(mech.AttackDamage == 6 && mech.BaseHealth == 7, "Mech has Wargear magnetic upgrade before death");
 
             mech.ToBeDestroyed = true;
             game.DeathProcessingAndAuraUpdate();
@@ -738,7 +738,7 @@ public static class RavenGilBotProof
             Check(p.BoardZone.Count == 1, "BOT_912 resurrects 1 dead Mech");
             var resurrected = p.BoardZone[0];
             Check(resurrected.Card.Id == "BOT_031"
-                  && resurrected.AttackDamage == 5 && resurrected.BaseHealth == 7,
+                  && resurrected.AttackDamage == 6 && resurrected.BaseHealth == 7,
                 $"BOT_912 keeps Magnetic upgrade stats (got {resurrected.AttackDamage}/{resurrected.BaseHealth})");
             Check(resurrected.AppliedEnchantments == null
                   || resurrected.AppliedEnchantments.All(e => e.Card.Id != "BOT_566e"),
