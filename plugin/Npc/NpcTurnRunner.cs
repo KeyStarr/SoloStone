@@ -85,6 +85,8 @@ public sealed class NpcTurnRunner
     internal const double ReplanReserveMilliseconds = 1000;
     internal const double LateDecisionMilliseconds = 300;
     private const double FallbackMilliseconds = 100;
+    internal const int FastFinishReserveNodes = 2;
+    private const double FastFinishReserveMilliseconds = 25;
     // Guarded profiles, past the wall guard (owner 2026-10-27, replaces the per-decision 1.5 s floor that made every late
     // action take ~1.4 s): while a plausible lethal search is unfinished, the decisions of one NPC turn may together search
     // this much beyond their nominal limit. Spent only while lethal runs (an interrupted extension still counts); reset by
@@ -104,6 +106,7 @@ public sealed class NpcTurnRunner
     private readonly Func<bool> canAct, idle;
     private readonly Func<GoldenContext> context;
     private readonly Func<GoldenContext, IGoldenDecisionJob> begin;
+    private readonly Func<GoldenContext, GoldenDecision> continueVerifiedWin;
     private readonly Func<string, GoldenDecision> fallback;
     private readonly Action<GoldenDecision> act;
     private readonly Action<string> log;
@@ -125,6 +128,7 @@ public sealed class NpcTurnRunner
     private string lethal = "unavailable";
     internal bool LethalFound => lethal == "found";
     private bool reuse;
+    private bool previousVerifiedWin;
     private readonly int turnNodes;
     private int fallbackNodes, decisionFallbackStart;
     // Late-lethal pool: spent this turn, left at this decision's start, nominal (reserve inside) at the last extended check.
@@ -136,16 +140,21 @@ public sealed class NpcTurnRunner
     public double LatePoolSpentMilliseconds => latePoolSpent;
     public int LateExtendedDecisions { get; private set; }
     internal bool SpendFallbackNode()
+        => SpendFallbackNode(reserveFastFinish: false);
+
+    internal bool SpendFallbackNode(bool reserveFastFinish)
     {
-        if (!CanSpendFallbackNode()) return false;
+        if (!CanSpendFallbackNode(reserveFastFinish)) return false;
         fallbackNodes--; return true;
     }
-    internal bool CanSpendFallbackNode()
+    internal bool CanSpendFallbackNode(bool reserveFastFinish = false)
     {
-        if (fallbackNodes <= 0) return false;
-        if (!ElapsedSearchBudget) return !SearchLimitReached(sliceStart, true, false);
+        if (fallbackNodes <= (reserveFastFinish ? FastFinishReserveNodes : 0)) return false;
+        // Both policies spend the same remaining nodes and elapsed time.
+        double reserve = reserveFastFinish ? FastFinishReserveMilliseconds : 0;
+        if (!ElapsedSearchBudget) return !SearchLimitReached(sliceStart - reserve, true, false);
         double now = clock();
-        return now < fallbackDeadline && ElapsedSearchLeft(now, reserveFallback: false) > 0;
+        return Math.Min(fallbackDeadline - now, ElapsedSearchLeft(now, reserveFallback: false)) > reserve;
     }
     private double fallbackDeadline;
     private readonly Func<BotAction, double> actedCardDwell;
@@ -215,13 +224,14 @@ public sealed class NpcTurnRunner
         Func<string, GoldenDecision> fallback, Action<GoldenDecision> act, Func<bool> idle,
         Action<string> log = null, IMatchRecorder recorder = null, Func<int> publicEventIndex = null, int? turnNodes = null,
         Func<BotAction, double> actedCardDwell = null, Func<string> busyReason = null, Func<double> turnDeadlineLeft = null,
-        Func<BotAction, double> actHold = null)
+        Func<BotAction, double> actHold = null, Func<GoldenContext, GoldenDecision> continueVerifiedWin = null)
     {
         this.busyReason = busyReason; this.turnDeadlineLeft = turnDeadlineLeft; this.actHold = actHold;
         this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
         this.turnNodes = turnNodes ?? profile.Budget.TurnNodes;
         this.matchId = matchId ?? ""; this.clock = clock; this.canAct = canAct;
         this.context = context; this.begin = begin; this.fallback = fallback; this.act = act;
+        this.continueVerifiedWin = continueVerifiedWin;
         this.publicEventIndex = publicEventIndex;
         this.actedCardDwell = actedCardDwell;
         this.idle = idle ?? (() => true); this.log = log; this.recorder = recorder ?? NullMatchRecorder.Instance;
@@ -233,6 +243,7 @@ public sealed class NpcTurnRunner
         fallbackNodes = turnNodes >= 100 ? Math.Min(16, turnNodes / 20) : 0;
         scheduler = new NodeScheduler(turnNodes - fallbackNodes);
         actions = pauseIndex = 0;
+        previousVerifiedWin = false;
         SearchMilliseconds = FreezeSearchMilliseconds = CoveredSearchMilliseconds = ArtificialDelayMilliseconds = MaxSliceMilliseconds = 0;
         ClockCut = IdleTimedOut = false; job = null; decision = null;
         ClockCuts = Decisions = CappedDecisions = TurnSearchNodes = ownerNodes = SearchFrames = LateExtendedDecisions = 0; ThinkWallMilliseconds = 0;
@@ -319,6 +330,7 @@ public sealed class NpcTurnRunner
                     profile.Id, costFlags, current.Turn, Decisions, decisionWall, decisionSearch, heapMb, growthMb, decisionDeepest, searched, selected.Action));
                 if (!Active || !canAct()) { Cancel(); return; }
                 act(selected); actions++;
+                previousVerifiedWin = selected.SearchInfo.VerifiedWin;
                 if (State == NpcTurnState.Cancelled) return;
                 // Completing without Cancel(): mark the pause start too, so a later Resume() excludes this wall time.
                 if (!canAct()) { if (pausedAt < 0) pausedAt = clock(); State = NpcTurnState.Complete; LogTurnSummary(); return; }
@@ -388,11 +400,12 @@ public sealed class NpcTurnRunner
                 sliceStart = start;
                 if (actions >= MaxTurnActions)
                 { decision = chooseFallback("action-limit"); }
-                // Fast finish already fired this turn and the budget is still spent: search-free completion.
-                else if (ElapsedSearchBudget && ElapsedSearchLeft(clock()) <= 0)
+                // A verified continuation needs only a public-state check, even after the search budget is spent.
+                else if (previousVerifiedWin && (turnDeadlineLeft?.Invoke() ?? double.PositiveInfinity) > 0
+                    && (decision = continueVerifiedWin?.Invoke(current)) != null)
+                { reuse = decision.SearchInfo.Reused; }
+                else if (ElapsedSearchBudget && ElapsedSearchLeft(clock()) <= 0 || fastFinishing && TurnBudgetSpent(start))
                 { fastFinishing = true; decision = chooseFallback(FastFinish.Reason); }
-                else if (fastFinishing && TurnBudgetSpent(start))
-                { decision = chooseFallback(FastFinish.Reason); }
                 else
                 {
                     job = begin(current);

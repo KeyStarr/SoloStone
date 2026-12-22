@@ -5,7 +5,7 @@ using System.Collections.Generic;
 // use) used to send every decision to the runner's fallback, i.e. the legacy LocalBot. This guard keeps the NPC on its
 // undecorated GoldenPilot instead: it logs once, then serves every later call from the plain pilot. A decision whose
 // skilled job breaks mid-search restarts on the plain pilot with the same view and context.
-public sealed class GuardedSkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
+public sealed class GuardedSkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost, INpcVerifiedContinuation
 {
     private readonly string npcId;
     private readonly IFrameSlicedGoldenPilot plain;
@@ -27,6 +27,8 @@ public sealed class GuardedSkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotH
     public DriverOptions Options => (Active as IGoldenPilotHost)?.Options ?? (plain as IGoldenPilotHost)?.Options;
     public GoldenPublicInputs PublicInputs => (Active as IGoldenPilotHost)?.PublicInputs ?? (plain as IGoldenPilotHost)?.PublicInputs;
     private IFrameSlicedGoldenPilot Active => Disabled ? plain : Skilled;
+    GoldenDecision INpcVerifiedContinuation.ContinueVerifiedWin(FairBotState view, GoldenContext context) =>
+        (Active as INpcVerifiedContinuation)?.ContinueVerifiedWin(view, context);
 
     // NotImplementedException always disables (a stub never starts working); any other exception disables only on the
     // first use, when the decorator has never produced a result. Later failures propagate to the runner as before.

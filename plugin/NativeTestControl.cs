@@ -2493,8 +2493,7 @@ internal sealed partial class NativeTestControl
         };
     }
 
-    // Live actor state for the board-fault tracker's busy samples: is the actor present and live ("missing") or shown
-    // ("hidden") right now. The battlefield zones are the board in play, so membership itself means in play.
+    // Busy samples require the same visible actor as drained samples. Battlefield membership means in play.
     private static Func<int, string, bool> BoardActorVisibleNow(GameState front)
     {
         if (front == null) return null;
@@ -2502,8 +2501,7 @@ internal sealed partial class NativeTestControl
         foreach (var player in new[] { front.GetFriendlySidePlayer(), front.GetOpposingSidePlayer() })
             foreach (var card in player?.GetBattlefieldZone()?.GetCards() ?? new List<Card>())
                 if (card?.GetEntity() != null) actors[card.GetEntity().GetEntityId()] = BoardActor(card);
-        return (id, reason) => actors.TryGetValue(id, out var actor)
-            && (reason == "hidden" ? actor.Shown : actor.Present && actor.Live);
+        return (id, _) => actors.TryGetValue(id, out var actor) && actor.Visible;
     }
 
     private static JsonList BoardActors(GameState front)

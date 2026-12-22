@@ -5,7 +5,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
+public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost, INpcVerifiedContinuation
 {
     // Defaults off; validated source-engine Deck startup opts in. Windows lanes stay serial.
     public static bool ParallelLethalEnabled { get; set; }
@@ -143,6 +143,17 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         !GoldenAblation.NoReuse && !ChoiceBoundary(view) && expected != null && cached.Count > 0
         && expected == PlanKey(view)
         && view.Actions.Any(a => a.Equals(cached[0]));
+    public GoldenDecision ContinueVerifiedWin(FairBotState view, GoldenContext context)
+    {
+        if (context.Turn != turn || !CachedVerifiedWin || !CanReuse(view)) return null;
+        var line = cached.ToArray();
+        bool interrupted = CachedInterrupted;
+        PlanReused = true; ReplanReason = "reused"; LastDeepest = 0;
+        Accept(view, line, 0, LastLethal, interrupted, verifiedWin: true);
+        return new GoldenDecision(line[0], 1000000, 0, line.Length, SearchStop.Exhausted.ToString(), null, null) {
+            SearchInfo = new DecisionSearchInfo { Reused = true, Replan = "reused", VerifiedWin = true, Interrupted = interrupted }
+        };
+    }
     private static bool ChoiceBoundary(FairBotState view) => view.HasPendingChoice || view.RewindKeep != null;
     // reused | turn-start | choice | plan-end | not-cached | ablation | random-outcome:<part> |
     // divergence:<part> | illegal-next (plus lethal, set by the job). Telemetry only; never read by the search.
@@ -496,8 +507,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (line.Count == 0) line = new[] { DefaultAction() };
         interrupted |= !pilot.PlanReused && (stop == SearchStop.Clock || stop == SearchStop.Nodes) || planner?.Result.Interrupted == true;
         searchInfo.EvaluatedPass = line[0].Type == PlayerTaskType.END_TURN && (searchInfo.EvaluatedPass
-            || minimum?.IsDone == true && minimum.Result.Type == PlayerTaskType.END_TURN
-                && minimum.Compared.Any(p => p.Key.Type != PlayerTaskType.END_TURN));
+            || minimum?.Result.Type == PlayerTaskType.END_TURN && minimum.Compared.Count > 1);
         bool unconfirmedPass = interrupted && !searchInfo.VerifiedWin && line[0].Type == PlayerTaskType.END_TURN;
         bool elapsedCut = stop == SearchStop.Clock && pilot.Profile.Budget.DecisionSearchSeconds > 0;
         if (unconfirmedPass && !elapsedCut && !validated && view.CanExpand) {

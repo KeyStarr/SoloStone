@@ -80,11 +80,29 @@ public static class MinimumAnswerTests
         var game = Fixture(CardClass.MAGE);
         game.Player1.Hero.HeroPower.IsExhausted = true;
         Entity.FromCard(game.Player1, Cards.FromId("CS2_032"), zone: game.Player1.HandZone);
-        var decision = CutAfter(game, (job, _) => !job.Preparing);
+        var decision = CutAfter(game, (_, planner) => planner?.HasEvaluatedAction == true
+            && planner.DiagnosticBeam.Any(line => line.Actions.Count == 0 && !line.Completed));
         double pass = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.END_TURN).Value;
         double flamestrike = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.PLAY_CARD).Value;
         Check(pass > flamestrike && decision.Action.Type == PlayerTaskType.END_TURN && decision.SearchInfo.EvaluatedPass,
-            $"cutoff should keep evaluated pass ({pass}) over Flamestrike ({flamestrike})");
+            $"planner cutoff during root expansion should keep evaluated pass ({pass}) over Flamestrike ({flamestrike})");
+    }
+
+    public static void TestClockCutKeepsPartiallyComparedMinimumPass()
+    {
+        var game = Fixture(CardClass.MAGE);
+        game.Player1.Hero.HeroPower.IsExhausted = true;
+        for (int i = 0; i < 2; i++)
+            Entity.FromCard(game.Player1, Cards.FromId("CS2_032"), zone: game.Player1.HandZone);
+        var profile = CutoffProfile();
+        var job = new GoldenPilot(profile).Job(View(game), new GoldenContext(game.Turn, 1, 71, profile));
+        job.StepNode();
+        Check(job.Preparing, "fixture should leave the second Flamestrike unevaluated");
+        var decision = job.StopSearch(SearchStop.Clock);
+        double pass = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.END_TURN).Value;
+        double flamestrike = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.PLAY_CARD).Value;
+        Check(pass > flamestrike && decision.Action.Type == PlayerTaskType.END_TURN && decision.SearchInfo.EvaluatedPass,
+            $"partial minimum should keep evaluated pass ({pass}) over Flamestrike ({flamestrike})");
     }
 
     public static void TestClockCutKeepsPlannerVerifiedFatigueWin()
@@ -104,12 +122,17 @@ public static class MinimumAnswerTests
             "verified pass must win by fatigue on the authoritative board");
     }
 
-    private static GoldenDecision CutAfter(Game game, Func<GoldenDecisionJob, TurnPlannerJob, bool> ready)
+    private static NpcProfile CutoffProfile()
     {
         var original = NpcCatalog.All[0];
-        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+        return new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
             original.HeroSkin, original.CardBack, original.Personality,
             new Budget(28000, 7000, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+    }
+
+    private static GoldenDecision CutAfter(Game game, Func<GoldenDecisionJob, TurnPlannerJob, bool> ready)
+    {
+        var profile = CutoffProfile();
         var pilot = new GoldenPilot(profile);
         GoldenDecisionJob job = null;
         TurnPlannerJob planner = null;

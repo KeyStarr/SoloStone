@@ -111,11 +111,16 @@ internal static class PassivitySuite
         Console.WriteLine("PASS #596 free face attacks: narrow beam, Animal Companion, ready minion, fallback reserve");
     }
 
-    // These fixtures exercise fast finish after search, with the runner's reserved simulation allowance.
+    // Exercise the cutoff path when only the fast-finish reserve remains.
     private static BotAction FinishWithReserve(FairBotState view, out string kind)
     {
-        int nodes = 16;
-        return FastFinish.Fallback(view, view.Actions, FastFinish.Reason, () => nodes-- > 0, out kind);
+        int nodes = NpcTurnRunner.FastFinishReserveNodes;
+        return FastFinish.Fallback(view, view.Actions, "clock-cut", reserve =>
+        {
+            if (nodes <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+            nodes--;
+            return true;
+        }, out kind);
     }
 
     private static void RiskyFaceAttacks()

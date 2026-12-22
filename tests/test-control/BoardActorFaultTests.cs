@@ -32,6 +32,19 @@ internal static class BoardActorFaultTests
         Check(recovered.Format(500).Contains("status=recovered episodeFrames=400 episodeSeconds=8.0 actorAbsenceSeconds=1.0"),
             "episode log reports both durations");
 
+        var transitioning = new BoardActorFaultTracker();
+        var actor = new TestControlProtocol.BoardActorState();
+        bool ActorVisible(int id, string _) => id == 25 && actor.Visible;
+        transitioning.Observe("m1", true, false, missing25, 100, 0f);
+        actor.Present = actor.Live = true;
+        transitioning.Observe("m1", false, false, null, 160, 1f, ActorVisible);
+        Check(transitioning.LongestActorAbsenceSeconds == 0f, "a live but hidden actor leaves the absence open");
+        actor.Shown = true;
+        transitioning.Observe("m1", false, false, null, 280, 3f, ActorVisible);
+        var shown = transitioning.Observe("m1", true, false, null, 400, 5f).Sample;
+        Check(shown.ActorSeconds == 3f && shown.Seconds == 5f && transitioning.LongestActorAbsenceSeconds == 3f,
+            "absence includes the hidden phase and ends at the first visible busy sample");
+
         // Without live-actor information the old contract holds: absence runs to the confirming drained sample.
         var blind = new BoardActorFaultTracker();
         blind.Observe("m1", true, false, missing25, 100, 0f);

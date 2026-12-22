@@ -2901,10 +2901,11 @@ public sealed class NativeMatch
             // Nozdormu-style finite turn deadline (monotonic clock), so elite+ never searches into a timed-out turn.
             NpcTurnDeadlineLeft,
 #if ENGINE_SOURCE
-            OpposingChoiceHold);
+            OpposingChoiceHold,
 #else
-            null);
+            null,
 #endif
+            continueVerifiedWin: ContinueNpcVerifiedWin);
         npcRunner.Start();
     }
 
@@ -2931,14 +2932,23 @@ public sealed class NativeMatch
         if (end != null) return new ReadyNpcDecision(BotDriver.Timeout(end).Trace);
         var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
         if (forced != null) return new ReadyNpcDecision(trace);
+        var view = NpcDecisionView(context);
+        var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
+            context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
+        return ((IFrameSlicedGoldenPilot)npcPilot).Begin(view, publicContext);
+    }
+
+    private GoldenDecision ContinueNpcVerifiedWin(GoldenContext context) =>
+        (npcPilot as INpcVerifiedContinuation)?.ContinueVerifiedWin(NpcDecisionView(context), context);
+
+    private FairBotState NpcDecisionView(GoldenContext context)
+    {
         var options = (npcPilot as IGoldenPilotHost)?.Options;
         var view = options?.FairViewFactory == null
             ? FairBotState.Create(Game, BotPlayerId, context.ArtificialSeed, opponentDeck.Style)
             : options.FairViewFactory(Game, BotPlayerId, context.ArtificialSeed, BossDeck ? DeckStyle.Value : opponentDeck.Style);
         view.FaultReporter = line => BotTrace?.Invoke(line);
-        var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
-            context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
-        return ((IFrameSlicedGoldenPilot)npcPilot).Begin(view, publicContext);
+        return view;
     }
 
     private GoldenDecision NpcFallback(string reason)
@@ -2964,7 +2974,7 @@ public sealed class NativeMatch
                 // Turn budget exhausted (clock cut, no planner line): never pass with free useful actions left because the
                 // one-ply fallback had no time to look at them (FastFinish.Fallback; other reasons keep the bounded fallback).
                 task = FastFinish.Fallback(view, tasks.Select(BotAction.From).ToArray(), reason,
-                    () => npcRunner.SpendFallbackNode(), out fastFinish, out compared,
+                    npcRunner.SpendFallbackNode, out fastFinish, out compared,
                     compareIfNoObviousAction: npcRunner?.ElapsedSearchBudget == true).Resolve(tasks);
                 view.ReportAllDiscarded();
             }

@@ -181,6 +181,7 @@ internal static class TestControlProtocol
         internal string CardId;
         internal int Position, Attack, Health;
         internal bool Present, Live, Shown;
+        internal bool Visible => Present && Live && Shown;
     }
 
     internal static IEnumerable<string> BoardDifferences(int player, int id, BoardActorState expected, BoardActorState actual)

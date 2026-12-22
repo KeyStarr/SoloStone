@@ -21,7 +21,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 //
 // Budgets: in the harness Decide runs its own NodeScheduler (two turn allowances: a missed lethal replans). Live,
 // NpcTurnRunner drives Begin/StepNode under the profile's TurnNodes plus its clock.
-public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
+public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost, INpcVerifiedContinuation
 {
     public IFrameSlicedGoldenPilot Inner { get; }
     // Same deck/plan without the reply model: used for turns where IgnoreAoeRisk fires (overextension is a planning error).
@@ -35,6 +35,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
     private readonly Dictionary<SkilledVariant, IFrameSlicedGoldenPilot> variants = new Dictionary<SkilledVariant, IFrameSlicedGoldenPilot>();
     private readonly int[] mistakeCounts = new int[Enum.GetValues(typeof(MistakeKind)).Length];
     private int turn = int.MinValue;
+    private INpcVerifiedContinuation verifiedPilot;
     private bool ignoreAoe, lethalCommitted;
     private int lethalState; // 0 = not rolled this turn, 1 = seen (commit), 2 = missed for the rest of the turn
     private readonly HashSet<int> held = new HashSet<int>();
@@ -140,6 +141,9 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         return new SkilledJob(this, view, context);
     }
 
+    GoldenDecision INpcVerifiedContinuation.ContinueVerifiedWin(FairBotState view, GoldenContext context) =>
+        verifiedPilot?.ContinueVerifiedWin(view, context);
+
     public GoldenDecision Decide(FairBotState view, GoldenContext ctx)
     {
         var job = Begin(view, ctx);
@@ -231,6 +235,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         private readonly FairBotState view;
         private readonly GoldenContext context;
         private IGoldenDecisionJob current;
+        private IFrameSlicedGoldenPilot currentPilot;
         private bool switched, missed;
         private readonly GoldenPilot primary;
         private GoldenDecision baseline;
@@ -285,7 +290,8 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
             // 4.0 without plan-reuse (shallow candidates sit close, so softmax deviates 3.5x as often); no probe 3.7.
             probeWanted = primary != null && primary.Profile.Fixes.On("plan-reuse") && !primary.Profile.Fixes.On("reuse-mistake-rate")
                 && owner.RollsCouldFire(context);
-            current = owner.Inner.Begin(view, context);
+            currentPilot = owner.Inner;
+            current = currentPilot.Begin(view, context);
         }
         public void StepNode()
         {
@@ -316,7 +322,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
                         int spent = (current as INpcBackgroundSearch)?.BackgroundNodes ?? 0;
                         var next = pilot.Begin(view, owner.ContextFor(pilot, context));
                         previousBackgroundNodes += spent;
-                        current = next;
+                        current = next; currentPilot = pilot;
                         if (planCap != null) (current as INpcPlanNodeCap)?.CapPlanNodes(planCap);
                         deadline.Apply(current); return;
                     }
@@ -467,6 +473,8 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
             StopBackground();
             // No probed mistake taken: publish the continued plan step itself (its value, candidates and reuse).
             if (probed != null && decision == raw) decision = probed;
+            owner.verifiedPilot = decision?.SearchInfo.VerifiedWin == true
+                ? (decision == baseline ? owner.Inner : currentPilot) as INpcVerifiedContinuation : null;
             int extra = (decision == raw || decision == baseline ? pricingNodes : 0) + probeNodes;
             if (variantKind.HasValue && current.IsDone && current.Result != baseline)
                 extra += decision == current.Result ? baseline.Nodes : current.Result.Nodes;

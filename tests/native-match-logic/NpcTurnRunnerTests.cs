@@ -23,6 +23,8 @@ internal static class NpcTurnRunnerTests
         EliteTurnBudget();
         RunBossElapsedBudget();
         ElapsedFallbackDoesNotRestartAtTurnCap();
+        ElapsedTurnCapKeepsVerifiedContinuation();
+        FastFinishRescuesAttackWithOneNode();
         FastFinishSearchFree();
         PassValidationDeadlines();
         SharedLateSearchDeadline();
@@ -213,6 +215,91 @@ internal static class NpcTurnRunnerTests
             "expected three fallback calls with no work after the shared cap");
     }
 
+    private static void ElapsedTurnCapKeepsVerifiedContinuation()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 1, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75),
+            original.PlanId, fixes: new AiFixes(new[] { "lethal-recheck" }));
+        var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = deck, Player2Deck = deck.ToList(), StartPlayer = 1, SkipMulligan = true, Shuffle = false, RandomSeed = 17 });
+        game.StartGame();
+        game.Player1.Hero.HeroPower.IsExhausted = true;
+        for (int i = 0; i < 2; i++)
+            ((Minion)Entity.FromCard(game.Player1, Cards.FromId("CS2_182"), zone: game.Player1.BoardZone)).IsExhausted = false;
+        game.SummonedMinions.Clear();
+        game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 6;
+
+        var pilot = new GoldenPilot(profile);
+        FairBotState View() => pilot.Options.FairViewFactory(game, 1, 17, DeckStyle.Value);
+        TurnPlannerJob planner = null;
+        pilot.ObservePlanner = job => planner = job;
+        GoldenDecisionJob first = null;
+        int began = 0, continued = 0, attacked = 0;
+        var runner = new NpcTurnRunner(profile, "lethal-at-turn-cap",
+            () => planner?.IsDone == true ? 10000 : 0, () => game.CurrentPlayer == game.Player1 && game.State != State.COMPLETE,
+            () => new GoldenContext(game.Turn, attacked + 1, 17, profile),
+            ctx => { began++; return first = pilot.Job(View(), ctx); },
+            reason => throw new Exception("verified continuation reached fallback: " + reason),
+            decision => {
+                Check(decision.SearchInfo.VerifiedWin && decision.Action.Type == PlayerTaskType.MINION_ATTACK,
+                    "each decision must execute a verified attack");
+                if (attacked == 1) Check(decision.SearchInfo.Reused && decision.SearchInfo.SearchBudgetMilliseconds == 0,
+                    "second attack must come from the cache with zero search time left");
+                Check(game.Process(decision.Action.Resolve(game.Player1.Options())), "verified attack rejected");
+                attacked++;
+                if (attacked == 1) Check(game.Player2.Hero.Health == 2, "first attack should leave two health");
+            }, () => true, continueVerifiedWin: ctx => {
+                var view = View();
+                Check(ctx.DecisionIndex == 2 && pilot.CachedVerifiedWin && pilot.CanReuse(view), "second decision needs a valid cached win");
+                continued++;
+                return pilot.ContinueVerifiedWin(view, ctx);
+            });
+        runner.Start(); runner.RunSynchronously();
+        Check(first.LethalResult == "incomplete" && runner.ThinkWallMilliseconds == 10000 && began == 1 && continued == 1
+            && attacked == 2 && game.Player2.PlayState == PlayState.LOST, "second attack must win at the elapsed cap with no new search");
+    }
+
+    private static void FastFinishRescuesAttackWithOneNode()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(100, 100, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        foreach (bool clockCut in new[] { true, false })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1, SkipMulligan = true });
+            game.StartGame();
+            game.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game.Player1, Cards.FromId("GAME_005"), zone: game.Player1.HandZone);
+            ((Minion)Entity.FromCard(game.Player1, Cards.FromId("CS2_168"), zone: game.Player1.BoardZone)).IsExhausted = false;
+            game.SummonedMinions.Clear();
+            var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+            var legal = view.Actions;
+            var pass = legal.Single(a => a.Type == PlayerTaskType.END_TURN);
+            var hit = legal.Single(a => a.Type == PlayerTaskType.MINION_ATTACK);
+            Check(view.OrderedActions.First(a => a.Type != PlayerTaskType.END_TURN).Type == PlayerTaskType.PLAY_CARD,
+                "fixture must make the one-ply fallback spend its first node on Coin");
+            double now = 0;
+            GoldenDecision result = null;
+            NpcTurnRunner runner = null;
+            runner = new NpcTurnRunner(profile, "fast-finish-reserve", () => now, () => result == null,
+                () => new GoldenContext(game.Turn, 1, 17, profile),
+                _ => new InterruptedPassJob(pass, () => now = clockCut ? 2650 : 0, () => { }),
+                reason => {
+                    Check(reason == (clockCut ? "clock-cut" : "turn-nodes"), "wrong fallback route: " + reason);
+                    for (int i = 0; i < 4; i++) Check(runner.SpendFallbackNode(), "fixture needs five fallback nodes initially");
+                    var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out var kind);
+                    Check(hit.Equals(action) && kind == FastFinish.Attack, reason + " must rescue the face attack");
+                    Check(!runner.SpendFallbackNode(), reason + " exceeded the shared node budget");
+                    return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
+                }, decision => result = decision, () => true);
+            runner.Start(); runner.RunSynchronously();
+        }
+    }
+
     private sealed class InterruptedPassJob : IGoldenDecisionJob, INpcSearchContinuation
     {
         private readonly BotAction pass;
@@ -227,7 +314,7 @@ internal static class NpcTurnRunnerTests
         public GoldenDecision StopSearch(SearchStop reason)
         {
             stop();
-            Result = new GoldenDecision(pass, 0, 1, 1, reason.ToString(), null, null);
+            Result = new GoldenDecision(pass, 0, 1, 1, reason.ToString(), reason == SearchStop.Nodes ? "turn-nodes" : null, null);
             Result.SearchInfo.Interrupted = true;
             return Result;
         }

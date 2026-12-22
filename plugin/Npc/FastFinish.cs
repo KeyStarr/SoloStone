@@ -41,23 +41,25 @@ public static class FastFinish
     }
 
     // The host's search-free fallback (NativeMatch.NpcFallback after its forced/action-limit/deadline checks; the
-    // harness hard-decision fixture drives the same code). Clock cut: the bounded one-ply fallback first; when it ran out
-    // of time and would END_TURN unevaluated, fast finish instead. Fast-finish reason: fast finish only. kind: attack|mana|
-    // none when fast finish decided, null otherwise. An evaluated END_TURN (every candidate scored) is respected.
-    public static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind)
+    // harness hard-decision fixture drives the same code). After a search cutoff, the bounded one-ply fallback
+    // compares actions first, leaving part of the shared budget for fast finish to rescue an incomplete pass.
+    // kind is attack|mana|none when fast finish decides, null when the one-ply comparison decides.
+    public static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool, bool> spend, out string kind)
         => Fallback(view, legal, reason, spend, out kind, out _);
-    internal static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind,
+    // spend(true) leaves room for fast finish inside the shared allowance.
+    internal static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool, bool> spend, out string kind,
         out IReadOnlyList<KeyValuePair<BotAction, double>> compared, bool compareIfNoObviousAction = false)
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
-        if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, spend, out complete, out compared);
-        if (Applies(reason) && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
+        bool applies = Applies(reason);
+        if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, () => spend(applies), out complete, out compared);
+        if (applies && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
-            var finish = Choose(view, legal, spend, out kind);
+            var finish = Choose(view, legal, () => spend(false), out kind);
             if (finish == null && reason == Reason && compareIfNoObviousAction)
             {
                 // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
-                finish = BotDriver.BoundedFallback(view, legal, spend, out _, out compared);
+                finish = BotDriver.BoundedFallback(view, legal, () => spend(false), out _, out compared);
                 if (kind != null && finish != null && finish.Type != PlayerTaskType.END_TURN)
                     kind = finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana;
             }
