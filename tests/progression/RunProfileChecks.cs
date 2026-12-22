@@ -242,6 +242,7 @@ internal static class RunProfileChecks
             new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled), difficulty: difficulty);
         var normalEngine = Engine(book);
         var heroicEngine = Engine(book, heroic);
+        AdventureStage(dir, normalEngine, heroicEngine, Engine(off, heroic));
         string path = Path.Combine(dir, "difficulty.xml");
         string receipt;
         int Dbf(string id) => EngineCards.FromId(id).AssetId;
@@ -407,6 +408,75 @@ internal static class RunProfileChecks
 
     // A client save batch with a paused adventure's key is refused whole before anything is written (#534 review): the
     // plugin's SavePreferences asks the catalog first. Shipped keys: Dungeon Run 24/42, Monster Hunt 31/43.
+    private static void Stage(LocalProfile profile, RunEngine engine, string chapterId, int round = 1, string boss = null,
+        int? health = null, bool unlockAll = false, bool tavern = false, string action = "stage") =>
+        profile.StageRunForTest(engine, action, chapterId, unlockAll, round, boss, health, tavern,
+            (chapter, progress, treasures, checkpoint, cleared) => engine.Start("MAGE", "HERO_08", 41,
+                treasures, chapter?.Id, progress: checkpoint, cleared: cleared, unlockProgress: progress));
+
+    private static void AdventureStage(string dir, RunEngine normal, RunEngine heroic, RunEngine paused)
+    {
+        var book = normal.Definition;
+        var difficulty = heroic.Difficulty;
+        string path = Path.Combine(dir, "adventure-stage.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            var original = profile.StartRun(normal, "MAGE", "HERO_08", 19);
+            byte[] before = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "one", unlockAll: true),
+                "adventure-stage rejects an admitted boss from another round");
+            var chapter = book.Chapter("first");
+            var boss = book.Boss("two");
+            chapter.BossesByRound = new[] { new[] { "one" }, new[] { "two" } };
+            boss.Rounds = new[] { 1, 2 };
+            Reject(() => Stage(profile, heroic, "first", boss: "two"), "adventure-stage rejects a boss outside the chapter's round roster");
+            chapter.BossesByRound = null;
+            boss.Rounds = new[] { 2 };
+            boss.Classes = new[] { "WARRIOR" };
+            book.Boss("one").Rounds = new[] { 1, 2 };
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two"), "adventure-stage rejects a boss restricted to another class");
+            book.Boss("one").Rounds = new[] { 1 };
+            boss.Classes = Array.Empty<string>();
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", health: 101, unlockAll: true),
+                "adventure-stage rejects health over the checkpoint maximum");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.RunOf(book, difficulty) == null
+                && !profile.ChapterCleared(book, "first"), "failed staging rolls back both difficulties and unlock grants");
+
+            var fight = profile.BeginRunFight(normal);
+            byte[] marked = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, heroic, "first", unlockAll: true), "adventure-stage rejects an in-flight Normal fight");
+            Check(marked.SequenceEqual(File.ReadAllBytes(path)) && profile.RunFightUnderway(book),
+                "failed staging preserves the fight marker");
+            profile.CancelRunFight(book, fight.Id);
+
+            Stage(profile, heroic, "first", round: 2, boss: "two", health: 42, tavern: true);
+            var staged = profile.RunOf(book, difficulty);
+            Check(staged is { DebugRun: true, Round: 2, NextBoss: "two", RemainingBossHealth: 42, Seed: 41 }
+                && staged.Defeated.SequenceEqual(new[] { "one" }) && staged.PendingTavernId == "scheduled",
+                "adventure-stage advances Heroic run and sets boss, checkpoint and tavern");
+            Check(Describe(profile.RunOf(book)) == Describe(original) && !profile.ChapterCleared(book, "first"),
+                "Heroic staging leaves Normal run and clears unchanged");
+        }
+
+        using (var profile = new LocalProfile(path))
+        {
+            var staged = profile.RunOf(book, difficulty);
+            Check(staged is { DebugRun: true, Round: 2, NextBoss: "two", RemainingBossHealth: 42, Difficulty: RunDifficulty.Heroic }
+                && profile.RunOf(book)?.Seed == 19, "adventure-stage saves reload into their own difficulty");
+            byte[] before = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, paused, "first", unlockAll: true), "paused campaign rejects adventure-stage");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.RunOf(paused.Definition, difficulty) == null
+                && profile.RunOf(book, difficulty)?.RemainingBossHealth == 42, "campaign toggle preserves staged save");
+            var visit = profile.BeginRunFight(heroic);
+            Check(visit.Encounter is { Kind: RunEncounterKind.Tavern, Mission: 9806 }, "staged Heroic tavern produces the Heroic encounter");
+            profile.CancelRunFight(book, visit.Id, difficulty);
+            Stage(profile, heroic, "first", action: "unlock-all");
+            Check(profile.ChapterCleared(book, "first", difficulty) && profile.ChapterCleared(book, "first")
+                && !profile.ChapterCleared(book, "second") && profile.RunOf(book)?.Seed == 19,
+                "Heroic unlock-all grants only required Normal chapter clears and preserves the Normal run");
+        }
+    }
+
     private static void PausedSaveBatch()
     {
         var shipped = RunCatalog.All;
@@ -496,6 +566,8 @@ internal static class RunProfileChecks
                 Check(profile.RunOf(definition) == null && definition.Scenarios().All(id => !profile.CanPlayRunScenario(definition, id)),
                     what + ": no chapter can replace the saved run");
                 Reject(() => profile.StartRun(Engine(definition), "MAGE", "HERO_08", 7), what + ": a direct start is refused");
+                Reject(() => Stage(profile, Engine(definition), definition.Chapters.FirstOrDefault()?.Id, unlockAll: true),
+                    what + ": adventure-stage cannot replace protected progress");
             }
             Check(before.SequenceEqual(File.ReadAllBytes(file)), what + ": the save is unchanged");
         }
@@ -1028,6 +1100,9 @@ internal static class RunProfileChecks
         using (var profile = new LocalProfile(old))
         {
             Check(profile.RunOf(definition) == null, "a run saved by another definition version is not continued");
+            byte[] beforeStage = File.ReadAllBytes(old);
+            Reject(() => Stage(profile, engine, null), "adventure-stage protects a newer chapterless run");
+            Check(beforeStage.SequenceEqual(File.ReadAllBytes(old)), "rejected staging preserves the newer chapterless save");
             Check(profile.StartRun(engine, "MAGE", "HERO_08", 21).Status == RunStatus.Active, "a new run replaces it");
         }
         // A corrupted Active run that already defeated every boss of the mode cannot exist (the engine ends a run as Won on

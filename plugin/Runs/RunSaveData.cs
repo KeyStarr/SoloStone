@@ -21,6 +21,11 @@ public sealed class RunWrite
 public sealed class RunSelection
 {
     public int Mission, Class, HeroPower, StarterDeck, SignatureTreasure;
+#if SOLOSTONE_RELEASE
+    internal bool AllowLockedLoadout => false;
+#else
+    internal bool AllowLockedLoadout { get; set; }
+#endif
 
     internal RunLoadout Resolve(RunChapter chapter, RunDifficulty difficulty, string hero, int heroClass,
         Func<string, int> dbf, RunAdmission admission)

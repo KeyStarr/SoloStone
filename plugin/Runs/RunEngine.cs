@@ -111,9 +111,8 @@ public sealed class RunEngine
         var rounds = Definition.RoundsFor(state.ChapterId);
         if (round < 1 || round > rounds.Count)
             throw new InvalidOperationException("Round is outside this chapter's encounters.");
-        var boss = Definition.Boss(bossId);
-        if (bossId != null && (boss == null || boss.TavernHost || !Admission.Bosses.Contains(bossId)))
-            throw new InvalidOperationException("Unknown or unavailable boss: " + bossId);
+        if (bossId != null && !EligibleBosses(state, round, BossRoster(state, round, cleared)).Any(boss => boss.Id == bossId))
+            throw new InvalidOperationException("Boss is unavailable for this chapter, round or class: " + bossId);
         while (state.Round < round)
         {
             state.Defeated.Add(state.NextBoss);
@@ -127,8 +126,6 @@ public sealed class RunEngine
         }
         if (bossId != null)
         {
-            if (IsFullCatalogFinal(state) && !boss.Rounds.Contains(round))
-                throw new InvalidOperationException("This boss cannot occupy the chapter finale.");
             state.NextBoss = bossId;
             state.BossesFought[state.BossesFought.Count - 1] = bossId;
         }
@@ -510,21 +507,30 @@ public sealed class RunEngine
     private bool IsTreasureUnlocked(RunState state, string id) =>
         !Definition.LockedTreasures.Contains(id) || state.UnlockedTreasures.Contains(id);
 
-    // A boss of the current round whose family was not fought yet this run; if every family was, any boss of the round
-    // but the one just faced (a tie in a round with one boss faces it again).
-    private string PickBoss(RunState state, bool preview = false, bool preserveCheckpoint = true, IReadOnlyCollection<string> cleared = null)
+    private IReadOnlyList<string> BossRoster(RunState state, int round, IReadOnlyCollection<string> cleared)
     {
         RunChapter chapter = Definition.Chapter(state.ChapterId);
         var roster = chapter?.BossIds;
         if (chapter?.BossesByRound != null)
         {
-            roster = chapter.BossesByRound[state.Round - 1];
-            if (state.Round < chapter.BossesByRound.Count && cleared != null)
+            roster = chapter.BossesByRound[round - 1];
+            if (round < chapter.BossesByRound.Count && cleared != null)
                 roster = roster.Concat(Definition.Chapters.Where(c => c != chapter && c.BossesByRound != null && cleared.Contains(c.Id))
-                    .SelectMany(c => c.BossesByRound[state.Round - 1])).Distinct(StringComparer.Ordinal).ToArray();
+                    .SelectMany(c => c.BossesByRound[round - 1])).Distinct(StringComparer.Ordinal).ToArray();
         }
+        return roster;
+    }
+
+    private IEnumerable<RunBoss> EligibleBosses(RunState state, int round, IReadOnlyList<string> roster) =>
+        Definition.BossesFor(state.ChapterId, round, roster).Where(b => b.MatchesClass(state.Class) && Admission.Bosses.Contains(b.Id));
+
+    // A boss of the current round whose family was not fought yet this run; if every family was, any boss of the round
+    // but the one just faced (a tie in a round with one boss faces it again).
+    private string PickBoss(RunState state, bool preview = false, bool preserveCheckpoint = true, IReadOnlyCollection<string> cleared = null)
+    {
+        var roster = BossRoster(state, state.Round, cleared);
         var bosses = Definition.Bosses.Where(b => !b.TavernHost && (roster == null || roster.Contains(b.Id)));
-        var round = Definition.BossesFor(state.ChapterId, state.Round, roster).Where(b => b.MatchesClass(state.Class) && Admission.Bosses.Contains(b.Id)).Select(b => b.Id).ToList();
+        var round = EligibleBosses(state, state.Round, roster).Select(b => b.Id).ToList();
         if (preserveCheckpoint && round.Contains(state.CheckpointBossId) && !state.Defeated.Contains(state.CheckpointBossId))
             return state.CheckpointBossId;
         if (round.Count == 0 && AllowIncomplete)

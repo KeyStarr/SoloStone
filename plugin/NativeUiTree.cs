@@ -182,7 +182,9 @@ internal static class NativeUiTree
         try { NativeArena.NameControls(Name, shopControls, shopProxies); }
         catch (Exception error) { snapshot.Elements.Add(new UiElement { Id = "diag:arenaNameFault", Type = "NativeArena", Path = "", Diag = "NameControls " + error.GetType().Name + ": " + error.Message + " @ " + (error.StackTrace ?? "").Split('\n').FirstOrDefault()?.Trim() }); }
         var packDetails = NativePackTestUi.Name(snapshot, Name, shopControls, shopProxies);
-        var adventureDetails = NativeAdventureTestUi.Name(snapshot, Name, shopControls, shopProxies);
+        var adventureDetails = new Dictionary<PegUIElement, NativeAdventureTestUi.Detail>();
+        try { NativeAdventureTestUi.Name(snapshot, Name, shopControls, shopProxies, adventureDetails); }
+        catch (Exception error) { snapshot.Elements.Add(new UiElement { Id = "diag:adventureNameFault", Type = "NativeAdventureTestUi", Path = "", Diag = "Name " + error.GetType().Name + ": " + error.Message + " @ " + (error.StackTrace ?? "").Split('\n').FirstOrDefault()?.Trim() }); }
         if (NativeShop.Active)
         {
             var shop = Shop.Get();

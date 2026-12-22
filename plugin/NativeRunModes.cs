@@ -808,10 +808,10 @@ internal static class NativeRunModes
 
         var powers = AdventureUtils.GetHeroPowersForAdventureAndClass(adventure, cls)
             .Where(record => choices.HeroPower == 0 || record.CardId == choices.HeroPower);
-        var power = powers.FirstOrDefault(record => picked != null || AdventureUtils.AdventureHeroPowerIsUnlocked(key, record, out _, out _));
+        var power = powers.FirstOrDefault(record => choices.AllowLockedLoadout || AdventureUtils.AdventureHeroPowerIsUnlocked(key, record, out _, out _));
         var decks = AdventureUtils.GetDecksForAdventureAndClass(adventure, cls)
             .Where(record => choices.StarterDeck == 0 || record.DeckId == choices.StarterDeck);
-        var deck = decks.FirstOrDefault(record => picked != null || AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _));
+        var deck = decks.FirstOrDefault(record => choices.AllowLockedLoadout || AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _));
         if (power == null || deck == null) throw new InvalidOperationException("Choose an unlocked Hero Power and starter deck.");
 
         var rows = GameDbf.DeckCard?.GetRecords(row => row.DeckId == deck.DeckId);
@@ -933,7 +933,7 @@ internal static class NativeRunModes
         var cls = (TAG_CLASS)hero.Class;
         var deckRecord = AdventureUtils.GetDecksForAdventureAndClass(adventure, cls)
             .Where(record => choices.StarterDeck == 0 || record.DeckId == choices.StarterDeck)
-            .FirstOrDefault(record => picked != null || AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _))
+            .FirstOrDefault(record => choices.AllowLockedLoadout || AdventureUtils.AdventureDeckIsUnlocked(key, record, out _, out _))
             ?? throw new InvalidOperationException("Choose an unlocked starter deck for this hero.");
         var ids = new List<string>();
         var seen = new HashSet<int>();
@@ -1868,7 +1868,7 @@ internal static class NativeRunModes
                         throw new InvalidOperationException("This adventure has no signature treasures.");
                     int deckId = RunSaveData.DeckValue(deck);
                     if (deck != null && deckId <= 0) throw new InvalidOperationException("Unknown starter deck: " + deck);
-                    var picked = new RunSelection { HeroPower = power == null ? 0 : Dbf(power),
+                    var picked = new RunSelection { AllowLockedLoadout = unlockAll, HeroPower = power == null ? 0 : Dbf(power),
                         StarterDeck = deckId, SignatureTreasure = treasure == null ? 0 : Dbf(treasure) };
                     selected = definition.UsesDynamicLoadouts
                         ? ResolveDynamicLoadout(definition, chapter, difficulty, card, out cards, picked)

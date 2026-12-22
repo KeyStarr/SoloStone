@@ -1072,6 +1072,7 @@ internal static class UiRules
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
             bool adventureCaption = snapshot.Scene == "ADVENTURE" && (element.AdventureCaption
                 || element.Id?.StartsWith("adventure.book.chapter.", StringComparison.Ordinal) == true
+                    && element.Label != null && Regex.IsMatch(element.Label, @"\AGLUE_ADVENTURE_STORE_CHAPTERNUMERAL_[A-Z0-9]+_CHAPTER[0-9]+\z")
                 || element.Id is "adventure.book.back" or "adventure.crawl.back" or "adventure.chooser.back" or "adventure.hero.back" or "adventure.bonus.back"
                     && string.Equals(element.Label, "Exit", StringComparison.OrdinalIgnoreCase));
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)

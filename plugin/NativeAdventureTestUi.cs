@@ -24,22 +24,48 @@ internal static class NativeAdventureTestUi
         return string.IsNullOrEmpty(card) ? null : card;
     }
 
-    private static PegUIElement Peg(Clickable clickable) => clickable == null ? null
+    private static PegUIElement Peg(Clickable clickable) => !Active(clickable) ? null
         : Field(clickable, "m_pegUiElement") as PegUIElement ?? clickable.GetComponent<PegUIElement>();
 
-    private static IEnumerable<PegUIElement> Elements(GameObject root) =>
-        root.GetComponentsInChildren<PegUIElement>(false)
-            .Concat(root.GetComponentsInChildren<Clickable>(false).Select(Peg))
-            .Where(element => element != null && element.gameObject.activeInHierarchy).Distinct();
+    private static bool Active(Component widget) => widget != null && widget.gameObject.activeInHierarchy;
 
-    internal static Dictionary<PegUIElement, Detail> Name(UiSnapshot snapshot, Action<PegUIElement, string> name,
-        List<PegUIElement> controls, List<PegUIElementProxy> proxies)
+    internal static void Name(UiSnapshot snapshot, Action<PegUIElement, string> name,
+        List<PegUIElement> controls, List<PegUIElementProxy> proxies, Dictionary<PegUIElement, Detail> details)
     {
-        var details = new Dictionary<PegUIElement, Detail>();
-        if (snapshot.Scene != "ADVENTURE" || AdventureScene.Get() is not { } scene || scene == null) return details;
+        if (snapshot.Scene != "ADVENTURE") return;
+        var scene = AdventureScene.Get();
+        if (!Active(scene)) return;
         var current = Field(scene, "m_CurrentSubScene") as GameObject;
-        var root = current != null ? current : scene.gameObject;
+        var root = current != null && current.activeInHierarchy ? current : scene.gameObject;
         var ids = new HashSet<string>(StringComparer.Ordinal);
+
+        void ReadWidget<T>(T widget, Action<T> read) where T : Component
+        {
+            try { if (Active(widget)) read(widget); }
+            catch (Exception error)
+            {
+                string type = typeof(T).Name;
+                snapshot.Elements.Add(new UiElement { Id = "diag:adventureWidgetFault", Type = type, Path = "",
+                    Diag = type + " " + error.GetType().Name + ": " + error.Message });
+            }
+        }
+
+        void ReadWidgets<T>(IEnumerable<T> widgets, Action<T> read) where T : Component
+        {
+            foreach (var widget in widgets) ReadWidget(widget, read);
+        }
+
+        IEnumerable<PegUIElement> Elements(GameObject owner)
+        {
+            var elements = new HashSet<PegUIElement>(owner.GetComponentsInChildren<PegUIElement>(false).Where(Active));
+            ReadWidgets(owner.GetComponentsInChildren<Clickable>(false), clickable =>
+            {
+                var element = Peg(clickable);
+                if (Active(element)) elements.Add(element);
+            });
+            return elements;
+        }
+
         void Walk(GameObject owner)
         {
             if (owner == null || !owner.activeInHierarchy) return;
@@ -72,45 +98,40 @@ internal static class NativeAdventureTestUi
 
         Walk(scene.gameObject);
         if (root != scene.gameObject) Walk(root);
-        foreach (var tray in root.GetComponentsInChildren<AdventureChooserTray>(false))
+        ReadWidgets(root.GetComponentsInChildren<AdventureChooserTray>(false), tray =>
         {
-            foreach (var button in tray.GetComponentsInChildren<AdventureChooserButton>(false))
-                if (Field(button, "m_AdventureId") is AdventureDbId adventure && (int)adventure > 0)
-                    Add(button, "adventure.chooser.adv." + Number((int)adventure));
-            foreach (var button in tray.GetComponentsInChildren<AdventureChooserSubButton>(false))
-                if (Field(button, "m_TargetAdventure") is AdventureDbId adventure && Field(button, "m_TargetMode") is AdventureModeDbId mode)
-                    Add(button, "adventure.chooser.mode." + Number((int)adventure) + "." + Number((int)mode));
+            ReadWidgets(tray.GetComponentsInChildren<AdventureChooserButton>(false), widget =>
+            {
+                if (Field(widget, "m_AdventureId") is AdventureDbId adventure && (int)adventure > 0)
+                    Add(widget, "adventure.chooser.adv." + Number((int)adventure));
+            });
+            ReadWidgets(tray.GetComponentsInChildren<AdventureChooserSubButton>(false), widget =>
+            {
+                if (Field(widget, "m_TargetAdventure") is AdventureDbId adventure && Field(widget, "m_TargetMode") is AdventureModeDbId mode)
+                    Add(widget, "adventure.chooser.mode." + Number((int)adventure) + "." + Number((int)mode));
+            });
             Add(tray.m_ChooseButton, "adventure.chooser.choose");
             Add(tray.m_BackButton, "adventure.chooser.back");
-        }
+        });
 
-        foreach (var book in root.GetComponentsInChildren<AdventureLocationSelectBook>(false))
+        ReadWidgets(root.GetComponentsInChildren<AdventureLocationSelectBook>(false), book =>
         {
             Add(Field(book, "m_bookCover"), "adventure.book.cover");
             Add(Field(book, "m_playButton"), "adventure.book.play");
             Add(Field(book, "m_anomalyModeButton"), "adventure.book.anomaly");
             var manager = book.m_BookPageManager;
-            if (manager != null)
+            ReadWidget(manager, pages =>
             {
-                Add(manager.m_pageLeftClickableRegion, "adventure.book.page.prev");
-                Add(manager.m_pageRightClickableRegion, "adventure.book.page.next");
-                foreach (var page in manager.GetComponentsInChildren<AdventureBookPageDisplay>(false)
-                    .OrderByDescending(page => Field(page, "<IsShown>k__BackingField") is true))
-                    if (Field(page, "m_chapterButtonClickablesNameMap") is IEnumerable<KeyValuePair<string, Clickable>> chapters)
-                    {
-                        int index = 0;
-                        foreach (var chapter in chapters.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-                        {
-                            string key = chapter.Key;
-                            if (string.IsNullOrEmpty(key) || key.Any(c => !char.IsLetterOrDigit(c) && c != '_' && c != '-'))
-                                key = Number(index);
-                            Add(chapter.Value, "adventure.book.chapter." + key);
-                            index++;
-                        }
-                    }
-            }
+                Add(pages.m_pageLeftClickableRegion, "adventure.book.page.prev");
+                Add(pages.m_pageRightClickableRegion, "adventure.book.page.next");
+                var displayed = new List<(AdventureBookPageDisplay Page, bool Shown)>();
+                foreach (var page in pages.GetComponentsInChildren<AdventureBookPageDisplay>(false))
+                    ReadWidget(page, widget => displayed.Add((widget, Field(widget, "<IsShown>k__BackingField") is true)));
+                foreach (var page in displayed.OrderByDescending(entry => entry.Shown))
+                    ReadWidget(page.Page, NameChapters);
+            });
             // Some book prefabs supply their own Back, Done, or completion polaroid controls.
-            foreach (var element in Elements(root))
+            ReadWidgets(Elements(root), element =>
             {
                 switch (element.gameObject.name)
                 {
@@ -119,10 +140,24 @@ internal static class NativeAdventureTestUi
                 }
                 if (element.gameObject.name == "Clickable" && HasAncestor(element.transform, "AdventureBookPolaroid"))
                     Add(element, "adventure.book.popup.dismiss");
+            });
+        });
+
+        void NameChapters(AdventureBookPageDisplay page)
+        {
+            if (Field(page, "m_chapterButtonClickablesNameMap") is not IEnumerable<KeyValuePair<string, Clickable>> chapters) return;
+            int index = 0;
+            foreach (var chapter in chapters.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                string key = chapter.Key;
+                if (string.IsNullOrEmpty(key) || key.Any(c => !char.IsLetterOrDigit(c) && c != '_' && c != '-'))
+                    key = Number(index);
+                ReadWidget(chapter.Value, button => Add(button, "adventure.book.chapter." + key));
+                index++;
             }
         }
 
-        if (GuestHeroPickerTrayDisplay.Get() is { } heroes && heroes != null && heroes.gameObject.activeInHierarchy)
+        ReadWidget(GuestHeroPickerTrayDisplay.Get(), heroes =>
         {
             Walk(heroes.gameObject);
             Add(Field(heroes, "m_playButton"), "adventure.hero.play");
@@ -131,79 +166,91 @@ internal static class NativeAdventureTestUi
             foreach (var hero in Items<HeroPickerButton>(heroes, "m_heroButtons")
                 .Concat(heroes.GetComponentsInChildren<HeroPickerButton>(false)).Distinct())
             {
-                if (hero == null) continue;
-                string card = CardId(hero.HeroCardDbId);
-                Add(hero, "adventure.hero." + (card ?? Number(index)), new Detail {
-                    Selected = hero.IsSelected(), Diagnostic = "locked=" + hero.IsLocked() + " cardId=" + card
+                ReadWidget(hero, widget =>
+                {
+                    string card = CardId(widget.HeroCardDbId);
+                    Add(widget, "adventure.hero." + (card ?? Number(index)), new Detail {
+                        Selected = widget.IsSelected(), Diagnostic = "locked=" + widget.IsLocked() + " cardId=" + card
+                    });
                 });
                 index++;
             }
-        }
+        });
 
         AdventureDungeonCrawlPlayMat mat = null;
-        if (AdventureDungeonCrawlDisplay.Get() is { } crawl && crawl != null && crawl.gameObject.activeInHierarchy)
+        ReadWidget(AdventureDungeonCrawlDisplay.Get(), crawl =>
         {
             Walk(crawl.gameObject);
             Add(crawl.m_BackButton, "adventure.crawl.back");
             Add(Field(crawl, "m_retireButton"), "adventure.crawl.retire");
             Add(crawl.m_ShowDeckButton, "adventure.crawl.deck");
-            mat = crawl.m_playMat;
-            if (mat != null)
+            ReadWidget(crawl.m_playMat, playMat =>
             {
+                mat = playMat;
                 Walk(mat.gameObject);
                 Add(Field(mat, "m_playButton"), "adventure.crawl.play");
-                foreach (var element in Elements(mat.gameObject))
+                ReadWidgets(Elements(mat.gameObject), element =>
                 {
-                    if (!HasAncestor(element.transform, "AdventureTreasureCardInspect")) continue;
+                    if (!HasAncestor(element.transform, "AdventureTreasureCardInspect")) return;
                     if (element.gameObject.name == "Dismisser") Add(element, "adventure.loadout.treasure.dismiss");
                     else if (HasAncestor(element.transform, "ChooseContainer")) Add(element, "adventure.loadout.treasure.choose");
-                }
+                });
                 var offer = NativeRunModes.ShownOfferForTest();
                 int index = 0;
                 var rewards = Items<AdventureDungeonCrawlRewardOption>(mat, "m_rewardOptions").ToArray();
                 if (rewards.Length == 0)
-                    rewards = mat.GetComponentsInChildren<AdventureDungeonCrawlRewardOption>(false).OrderBy(reward => reward.transform.position.x).ToArray();
+                {
+                    var positioned = new List<(AdventureDungeonCrawlRewardOption Widget, float X)>();
+                    foreach (var reward in mat.GetComponentsInChildren<AdventureDungeonCrawlRewardOption>(false))
+                        ReadWidget(reward, widget => positioned.Add((widget, widget.transform.position.x)));
+                    rewards = positioned.OrderBy(entry => entry.X).Select(entry => entry.Widget).ToArray();
+                }
                 foreach (var reward in rewards)
                 {
-                    if (reward == null) { index++; continue; }
-                    var option = offer?.Options.ElementAtOrDefault(index);
-                    var cards = option == null ? reward.GetOptionData().options?.Select(CardId) ?? Enumerable.Empty<string>()
-                        : new[] { option.Title }.Concat(option.Cards);
-                    string label = string.Join(", ", cards.Where(id => id != null).Distinct().Select(NativeRunModes.TestCardName));
-                    Add(reward.m_chooseButton, "adventure.reward." + Number(index), new Detail { Label = label });
+                    ReadWidget(reward, widget =>
+                    {
+                        var option = offer?.Options.ElementAtOrDefault(index);
+                        var cards = option == null ? widget.GetOptionData().options?.Select(CardId) ?? Enumerable.Empty<string>()
+                            : new[] { option.Title }.Concat(option.Cards);
+                        string label = string.Join(", ", cards.Where(id => id != null).Distinct().Select(NativeRunModes.TestCardName));
+                        Add(widget.m_chooseButton, "adventure.reward." + Number(index), new Detail { Label = label });
+                    });
                     index++;
                 }
-            }
-
-        }
-        Options("heropower", mat?.m_heroPowerOptions, root.GetComponentsInChildren<AdventureDungeonCrawlHeroPowerOption>(false));
-        Options("deck", mat?.m_deckOptions, root.GetComponentsInChildren<AdventureDungeonCrawlDeckOption>(false));
+            });
+        });
+        if (!Active(mat)) mat = null;
+        Options("heropower", Items<AdventureOptionWidget>(mat, "m_heroPowerOptions"),
+            root.GetComponentsInChildren<AdventureDungeonCrawlHeroPowerOption>(false));
+        Options("deck", Items<AdventureOptionWidget>(mat, "m_deckOptions"),
+            root.GetComponentsInChildren<AdventureDungeonCrawlDeckOption>(false));
         Options("treasure", Items<AdventureDungeonCrawlTreasureOption>(mat, "m_treasureSatchelOptions"),
             root.GetComponentsInChildren<AdventureDungeonCrawlTreasureOption>(false));
 
         void Options(string kind, IEnumerable<AdventureOptionWidget> listed, IEnumerable<AdventureOptionWidget> discovered)
         {
             int index = 0;
-            foreach (var option in (listed ?? Enumerable.Empty<AdventureOptionWidget>()).Concat(discovered).Distinct())
+            foreach (var option in listed.Concat(discovered).Distinct())
             {
-                if (option == null) continue;
-                long dbId = Field(option, "m_databaseId") is long id ? id : 0;
-                string value = kind == "deck" ? (dbId > 0 ? Number(dbId) : null) : CardId(dbId);
-                var model = option.GetDataModel();
-                Add(Field(option, "m_clickable"), "adventure.loadout." + kind + "." + (value ?? Number(index)), new Detail {
-                    Label = model?.Name, Selected = model?.IsSelectedOption,
-                    Diagnostic = (kind == "deck" ? "deckId=" : "cardId=") + value + " locked=" + model?.Locked
+                ReadWidget(option, widget =>
+                {
+                    long dbId = Field(widget, "m_databaseId") is long id ? id : 0;
+                    string value = kind == "deck" ? (dbId > 0 ? Number(dbId) : null) : CardId(dbId);
+                    var model = widget.GetDataModel();
+                    Add(Field(widget, "m_clickable"), "adventure.loadout." + kind + "." + (value ?? Number(index)), new Detail {
+                        Label = model?.Name, Selected = model?.IsSelectedOption,
+                        Diagnostic = (kind == "deck" ? "deckId=" : "cardId=") + value + " locked=" + model?.Locked
+                    });
                 });
                 index++;
             }
         }
 
-        foreach (var bonus in root.GetComponentsInChildren<AdventureBonusChallengeDisplay>(false))
+        ReadWidgets(root.GetComponentsInChildren<AdventureBonusChallengeDisplay>(false), bonus =>
         {
             Add(bonus.m_playButton, "adventure.bonus.play");
             Add(bonus.m_backButton, "adventure.bonus.back");
-        }
-        return details;
+        });
     }
 
     private static bool HasAncestor(Transform transform, string prefix)

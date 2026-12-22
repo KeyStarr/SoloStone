@@ -50,6 +50,14 @@ internal sealed partial class NativeTestControl
         UiRules.Finish(snapshot);
         Check(snapshot.Elements.Count == 16 && snapshot.Elements.Count(element => element.Denied == null) == 11,
             "Adventure controls pass and store controls stay denied");
+        foreach (var label in new[] { "Buy with cash", "Store", "GLUE_ADVENTURE_STORE_CHAPTERNUMERAL_DAL_CHAPTER1 Buy with cash" })
+        {
+            var chapter = new UiElement { Id = "adventure.book.chapter.lostcity1", Type = "PegUIElement", Label = label };
+            var book = new UiSnapshot { Scene = "ADVENTURE" };
+            book.Elements.Add(chapter);
+            UiRules.Finish(book);
+            Check(chapter.Denied != null, "chapter ID allowed a commerce caption: " + label);
+        }
         Console.WriteLine("PASS adventure-stage request validation and Adventure UI denylist");
     }
 }

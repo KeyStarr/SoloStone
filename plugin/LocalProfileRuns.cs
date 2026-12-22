@@ -96,11 +96,13 @@ public sealed partial class LocalProfile
             }
     }
 
+#if ENGINE_SOURCE
     private static void SetRunCounterForTest(LocalRunSlot slot, string hero, string key, long minimum)
     {
         long current = slot.Counters.FirstOrDefault(row => row.HeroId == hero && row.CounterId == key)?.Value ?? 0;
         AddRunCounter(slot, hero, key, Math.Max(0, minimum - current));
     }
+#endif
 
     private static void ClearChapterForTest(LocalRunSlot slot, RunDefinition definition, RunChapter chapter)
     {
@@ -129,6 +131,9 @@ public sealed partial class LocalProfile
             RequireIdle(next);
             var definition = engine.Definition;
             var slot = Slot(next, definition, true, engine.Difficulty);
+            bool changesRun = action is "stage" or "retire" or "reset";
+            if (changesRun && ProtectsStoredRun(definition, slot.Run))
+                throw new InvalidOperationException("The saved run requires a different adventure definition.");
             var chapter = definition.Chapter(chapterId);
             if (chapterId != null && chapter == null) throw new InvalidOperationException("Unknown chapter: " + chapterId);
             if (unlockAll || action == "unlock-all")
@@ -147,8 +152,10 @@ public sealed partial class LocalProfile
                 }
                 foreach (string id in definition.LockedTreasures)
                     if (!slot.UnlockedTreasures.Contains(id)) slot.UnlockedTreasures.Add(id);
+#if ENGINE_SOURCE
                 definition.GrantTestUnlocks?.Invoke(slot.ChapterProgress,
                     (hero, key, minimum) => SetRunCounterForTest(slot, hero, key, minimum));
+#endif
             }
             if (action == "clear-chapter")
             {
@@ -156,7 +163,7 @@ public sealed partial class LocalProfile
                     throw new InvalidOperationException("Choose a chapter for this difficulty.");
                 ClearChapterForTest(slot, definition, chapter);
             }
-            if (action is "retire" or "reset" or "stage")
+            if (changesRun)
                 slot.ChapterProgress.RemoveAll(row => row.ChapterId == TestBossHealth);
             if (action is "retire" or "reset")
             {
@@ -205,19 +212,17 @@ public sealed partial class LocalProfile
         CanPlayRunScenario(definition, scenario, VisibleSlot(definition, difficulty), RunOf(definition, difficulty),
             difficulty, Cleared(VisibleSlot(definition)));
 
-    // Usable returns null for both obsolete and newer definitions. Keep an active chapter or unseen
-    // banner from a newer build, or an unknown chapter at the same version, until its definition returns.
-    // Older versions and retired or acknowledged runs can be replaced without losing the slot's clears.
+    // Keep active progress and unseen end banners until their definition returns.
+    private static bool ProtectsStoredRun(RunDefinition definition, LocalRunRecord stored) =>
+        stored != null && (stored.Status == "Active" || (stored.Status != "Retired" && !stored.RunEndSeen))
+        && (stored.DefinitionVersion > definition.Version || (stored.DefinitionVersion == definition.Version
+            && stored.ChapterId != null && definition.Chapter(stored.ChapterId) == null));
+
+    // Regular starts keep the legacy replacement behavior for runs without chapters.
     private static bool CanPlayRunScenario(RunDefinition definition, int scenario, LocalRunSlot slot, RunState run,
-        RunDifficulty difficulty, IReadOnlyCollection<string> normalCleared)
-    {
-        LocalRunRecord stored = slot?.Run;
-        if (stored?.ChapterId != null && (stored.Status == "Active" || (stored.Status != "Retired" && !stored.RunEndSeen))
-            && (stored.DefinitionVersion > definition.Version || (stored.DefinitionVersion == definition.Version
-                && !definition.Chapters.Any(chapter => chapter.Id == stored.ChapterId))))
-            return false;
-        return definition.CanPlay(scenario, run, Cleared(slot), difficulty, normalCleared);
-    }
+        RunDifficulty difficulty, IReadOnlyCollection<string> normalCleared) =>
+        (slot?.Run?.ChapterId == null || !ProtectsStoredRun(definition, slot.Run))
+        && definition.CanPlay(scenario, run, Cleared(slot), difficulty, normalCleared);
 
     // Only a compatible run can be continued. StartRun separately checks whether it can be replaced.
     internal RunState RunOf(RunDefinition definition, RunDifficulty difficulty = RunDifficulty.Normal)
