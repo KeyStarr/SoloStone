@@ -715,7 +715,8 @@ namespace SabberStoneCore.Kettle
             return block.BlockType == BlockType.POWER && IsDeckSpawnPlaySpell(source);
         }
 
-        internal bool GeneratedShuffle(IPlayable card, bool reveal, string prefab = null, int? sourceId = null)
+        internal bool GeneratedShuffle(IPlayable card, bool reveal, string prefab = null, int? sourceId = null,
+            string effectCard = null)
         {
             int creation = Last.FindLastIndex(e => e is PowerHistoryFullEntity full && full.Entity.Id == card.Id
                 && full.Entity.Tags.TryGetValue(GameTag.ZONE, out int zone) && (zone == (int)Zone.INVALID || zone == (int)Zone.DECK));
@@ -732,12 +733,14 @@ namespace SabberStoneCore.Kettle
             full.Entity.Tags = new Dictionary<GameTag, int> {
                 [GameTag.ZONE] = (int)Zone.DECK, [GameTag.CONTROLLER] = card.Controller.PlayerId, [GameTag.ENTITY_ID] = card.Id
             };
-            bool customPrefab = !string.IsNullOrEmpty(prefab);
+            bool customPrefab = !string.IsNullOrEmpty(prefab) || effectCard != null;
             bool ownSpell = !customPrefab && InOwnDeckSpawnSpell(card);
             string scopePrefab = customPrefab ? prefab : GeneratedShufflePrefab;
             int scopeSource = sourceId ?? card.Controller.Hero.Id;
             var presentation = new List<IPowerHistoryEntry>();
-            if (!ownSpell) presentation.Add(new PowerHistorySubSpellStart { Source = scopeSource, SpellPrefabGuid = scopePrefab });
+            if (effectCard != null)
+                presentation.Add(new PowerHistoryCardSubSpell { CardId = effectCard, Source = scopeSource, RequirePublicOrigin = true });
+            else if (!ownSpell) presentation.Add(new PowerHistorySubSpellStart { Source = scopeSource, SpellPrefabGuid = scopePrefab });
             presentation.Add(full);
             // Random stacks and hidden deck copies must not gain identity through presentation.
             if (reveal) presentation.Add(PowerHistoryBuilder.ShowEntity(card));

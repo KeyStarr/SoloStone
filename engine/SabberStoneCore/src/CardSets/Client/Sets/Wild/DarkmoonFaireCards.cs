@@ -572,7 +572,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 [GameTag.ZONE] = (int)Zone.DECK, [GameTag.CREATOR] = source.Id,
                 [GameTag.DISPLAYED_CREATOR] = source.Id
             });
-            Generic.ShuffleIntoDeck(c, source, card);
+            // Reformation reads the DECK FULL inside its own scope. Body's slot
+            // is a ritual, so use Eye's reformation slot for every last piece.
+            if (id == "DMF_254")
+                Generic.ShuffleIntoDeck(c, source, card, animateGenerated: true, revealGenerated: true,
+                    alreadyHidden: false, shuffleEffectCard: "DMF_254t3");
+            else Generic.ShuffleIntoDeck(c, source, card);
         }
 
         private static void Reassemble(Game g, Controller c, IEntity s, IPlayable target, TaskStack stack)

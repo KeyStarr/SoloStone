@@ -7010,6 +7010,20 @@ public sealed class NativeMatch
                 native.PowerStart.SubOption = 1 - start.Index;
             if (start.EffectIndex.HasValue) native.PowerStart.EffectIndex = start.EffectIndex.Value;
             if (start.TriggerKeyword.HasValue) native.PowerStart.TriggerKeyword = start.TriggerKeyword.Value;
+            // Races lacks Corrupt trigger slots. Borrow the common hand impact
+            // only for a visible card, keeping the private hand anonymous.
+            if (start.BlockType == BlockType.TRIGGER && start.TriggerKeyword == 1524
+                && !IsHiddenFromHuman(start.Source, null)
+                && IdentityAt(identityPosition, start.Source, false, true, definitionOnly: true)?.Name
+                    is "YOP_003" or "YOP_011" or "YOP_015" or "YOP_025")
+                native.PowerStart.EffectCardId = "DMF_078";
+            // Eye and Heart have empty play slots. Reuse the Shattered
+            // missile volley and Corrupted Seer's full-board pulse.
+            if (start.BlockType == BlockType.POWER && start.Index == -1 && start.EffectIndex == 0
+                && Game.IdEntityDic.TryGetValue(start.Source, out var piece)
+                && piece.Card.Id is "DMF_254t3" or "DMF_254t4"
+                && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == piece.Card.Id))
+                native.PowerStart.EffectCardId = piece.Card.Id == "DMF_254t3" ? "DMF_254" : "OG_161";
             // A card cast as it is drawn (TOPDECK, 377): PowerProcessor makes its history tile, and its big card when the
             // card is shown in hand, only for a block marked ShowInHistory, as retail marks it.
             // QuestCompleteSpell supplies animation only; PowerProcessor needs this flag for the completion tile.

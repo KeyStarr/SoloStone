@@ -26,7 +26,7 @@ namespace SabberStoneCore.Actions
                 var next = Cards.FromId(Upgrades[held.Card.AssetId]);
                 if (game.History)
                     game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, held.Id, "", -1, 0,
-                        effectIndex: -1, triggerKeyword: 1524));
+                        effectIndex: 0, triggerKeyword: 1524));
                 var previous = held.Card;
                 var before = held as Minion;
                 int attack = before?.AttackDamage ?? 0;

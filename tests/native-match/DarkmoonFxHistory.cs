@@ -7,6 +7,7 @@ internal static partial class Program
 {
     private static void DarkmoonFxHistory()
     {
+        DarkmoonPieceEffects();
         foreach (bool enemy in new[] { false, true })
         {
             var split = new[] { "DMF_254" };
@@ -77,6 +78,11 @@ internal static partial class Program
             {
                 var name = group[i].Upgraded;
                 Check(owner.HandZone[i].Card.Id == name, "Corrupt in place " + name);
+                var trigger = history.Single(r => r.HasPowerStart && r.PowerStart.Source == hand[i].Id
+                    && r.PowerStart.TriggerKeyword == 1524).PowerStart;
+                Check(trigger.HasEffectIndex && trigger.EffectIndex == 0, "Corrupt trigger slot " + name);
+                Check((trigger.EffectCardId == "DMF_078") == (!bot && name.StartsWith("YOP_")),
+                    "Races uses the shared Corrupt visual only in the visible hand " + name);
                 var changes = history.Where(r => r.HasChangeEntity && r.ChangeEntity.Entity == hand[i].Id).ToArray();
                 Check(bot ? changes.All(r => string.IsNullOrEmpty(r.ChangeEntity.Name))
                     : changes.Length == 1 && changes[0].ChangeEntity.Name == name, "Corrupt visibility " + name);
@@ -91,5 +97,43 @@ internal static partial class Program
                 (System.Collections.Generic.IReadOnlyList<PegasusGame.PowerHistoryData>)p.List));
             Check(!faults.Any(), "Corrupt native admission " + string.Join(", ", faults));
         }
+    }
+
+    private static void DarkmoonPieceEffects()
+    {
+        const string reformation = "test-shattered-reformation";
+        var saved = NativeMatch.CardSubSpellPrefab;
+        NativeMatch.CardSubSpellPrefab = (card, slot) => card == "DMF_254t3" && slot == 0 ? reformation : null;
+        try
+        {
+            foreach (bool bot in new[] { false, true })
+            {
+                var (match, capture) = AnimationMatch(botTurn: bot);
+                var owner = match.Game.CurrentPlayer;
+                foreach (string id in new[] { "DMF_254t5", "DMF_254t7", "DMF_254t4", "DMF_254t4", "DMF_254t3" })
+                {
+                    owner.UsedMana = 0;
+                    var source = EngineEntity.FromCard(owner, Cards.FromId(id), zone: owner.HandZone);
+                    FlushFieldHistory(match);
+                    int cursor = capture.Packets.Count;
+                    InvokeProcess(match, PlayCardTask.Any(owner, source, id == "DMF_254t7" ? owner.BoardZone.Single() : null));
+                    FlushFieldHistory(match);
+                    var rows = History(capture, cursor);
+                    if (id is "DMF_254t3" or "DMF_254t4")
+                        Check(rows.Any(r => r.HasPowerStart && r.PowerStart.Source == source.Id &&
+                            r.PowerStart.EffectCardId == (id == "DMF_254t3" ? "DMF_254" : "OG_161")), "Piece visual " + id);
+                    int start = rows.FindIndex(r => r.HasSubSpellStart && r.SubSpellStart.SpellPrefabGuid == reformation);
+                    Check((start >= 0) == (id == "DMF_254t3"), "Reformation only on the last distinct piece " + id);
+                    if (start < 0) continue;
+                    var scope = rows.Skip(start + 1).TakeWhile(r => !r.HasSubSpellEnd).ToList();
+                    Check(scope.Count > 0 && scope[0].HasFullEntity && !scope.Any(r => r.HasSubSpellStart)
+                        && scope.Any(r => r.HasShowEntity && (bot ? string.IsNullOrEmpty(r.ShowEntity.Name)
+                            : r.ShowEntity.Name == "DMF_254"))
+                        && scope.Any(r => r.HasHideEntity), "Reformation owns the deck target and preserves deck privacy");
+                }
+                capture.SerializeAll();
+            }
+        }
+        finally { NativeMatch.CardSubSpellPrefab = saved; }
     }
 }
