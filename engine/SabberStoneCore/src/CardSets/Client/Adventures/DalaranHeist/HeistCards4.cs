@@ -332,9 +332,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				new CustomTask((g, c, s, t, stack) => {
 					if (g.Turn <= 1 && g.FirstPlayer == c) WisdomLine(g, 524);
 				})) }));
-			ISimpleTask WisdomTaunts() => new CustomTask((g, c, s, t, stack) =>
+			ISimpleTask WisdomTaunts(bool requireSummonThreat = false) => new CustomTask((g, c, s, t, stack) =>
 			{
-				if (c.BoardZone.IsFull || c.BoardZone.Interactable.Any(m => m.HasTaunt)) return;
+				if (g.State == State.COMPLETE || c.Hero.IsDead || c.Opponent.Hero.IsDead
+					|| c.BoardZone.IsFull || c.BoardZone.Interactable.Any(m => m.HasTaunt)) return;
+				if (requireSummonThreat
+					&& c.Opponent.BoardZone.CountInteractable() < 2
+					&& !(t is Minion sm && !sm.IsDormant && sm.Zone?.Type == Zone.PLAY && sm.AttackDamage >= 3)) return;
 				if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 				WisdomballPolicy.RunAdvice(() =>
 					PlayDummyEffect(c, s, "DALA_740ts5", c.Hero, () =>
@@ -361,7 +365,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						OwnerCondition = WisdomOwnerGate(),
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
-							if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY) return;
+							if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY || m.IsDormant) return;
 							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
@@ -435,25 +439,29 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 							});
 						})
 					},
-					// "Enemy summons a minion" — only when facing a real threat (2+ enemy minions or 3+ Attack) and without an existing Taunt.
+					// "Enemy summons a minion" — only when facing a real interactable threat (2+ enemy minions or 3+ Attack) and without an existing Taunt.
 					new Trigger(TriggerType.SUMMON)
 					{
 						TriggerSource = TriggerSource.OP_MINIONS,
 						Condition = new SelfCondition(p =>
 						{
 							Controller owner = p.Controller.Opponent;
-							return !owner.BoardZone.IsFull && !owner.BoardZone.Interactable.Any(m => m.HasTaunt)
-								&& (p.Controller.BoardZone.CountInteractable() >= 2 || (p is Minion sm && sm.AttackDamage >= 3));
+							return p.Game.State != State.COMPLETE && !owner.Hero.IsDead && !p.Controller.Hero.IsDead
+								&& !owner.BoardZone.IsFull && !owner.BoardZone.Interactable.Any(m => m.HasTaunt)
+								&& (p.Controller.BoardZone.CountInteractable() >= 2
+									|| (p is Minion sm && !sm.IsDormant && sm.AttackDamage >= 3));
 						}),
 						OwnerCondition = WisdomOwnerGate(),
-						SingleTask = WisdomTaunts()
+						SingleTask = WisdomTaunts(requireSummonThreat: true)
 					},
 					// "After an enemy minion attacks your hero" — resolve attack damage first, then summon Taunts against remaining attackers.
 					new Trigger(TriggerType.AFTER_ATTACK)
 					{
 						TriggerSource = TriggerSource.OP_MINIONS,
 						Condition = new SelfCondition(p =>
-							p.Game.CurrentEventData?.EventTarget is Hero h && h.Controller != p.Controller && !h.IsDead
+							p.Game.State != State.COMPLETE
+							&& p.Game.CurrentEventData?.EventTarget is Hero h && h.Controller != p.Controller && !h.IsDead
+							&& !p.Controller.Hero.IsDead
 							&& !h.Controller.BoardZone.IsFull && !h.Controller.BoardZone.Interactable.Any(m => m.HasTaunt)),
 						OwnerCondition = WisdomOwnerGate(),
 						SingleTask = WisdomTaunts()

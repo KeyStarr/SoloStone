@@ -1037,8 +1037,8 @@ internal static class Program
         Check(game.Player1.HandZone.Count == 6 && game.Player1.BaseMana == 5 && game.Player2.HandZone.Count == 4,
             "after Mulligan and the Turn 1 draw: 3 opening + 2 Tea Time bonus + 1 turn draw, and 4 bonus crystals + 1 Turn 1 crystal");
 
-        // The Tea Time fields persist even when no other run-setup field is set (snapshot format version 7);
-        // without them the snapshot stays a version 6 (or lower when no run-setup field is set at all).
+        // The Tea Time fields serialize through the ordinary GameConfig graph (snapshot stays at format version 6
+        // with no duplicate run-setup extension) even when no other run-setup field is set.
         RunGameConfig(out var plain, out _, extraDraws: 0, startingMana: 0);
         plain.StartGame();
         var restoredPlain = EngineGame.LoadSnapshot(plain.SaveSnapshot());
@@ -1084,7 +1084,7 @@ internal static class Program
         Check(academic.Player1.HandZone.Any(c => c.Card.Id == "ULDA_302") && academic.Player1.HandZone.Count == 7,
             "Academic Research resolves cleanly once via Start-of-Game alongside 2 Tea Time bonus draws + Turn 1 draw");
 
-        // Hand-full burn & nonlethal fatigue boundary.
+        // Nonlethal fatigue boundary during bonus draws + Turn 1 draw.
         var tinyDeck = new EngineGame(new GameConfig {
             Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
             Player1Deck = Enumerable.Repeat(Find("CS2_182"), 4).ToList(),
@@ -1096,7 +1096,19 @@ internal static class Program
         Check(tinyDeck.State != State.COMPLETE && tinyDeck.Player1.Hero.Damage == 6 && tinyDeck.Player1.Hero.Fatigue == 3,
             $"nonlethal fatigue during bonus draws + Turn 1 draw applies once per missing card (got dmg={tinyDeck.Player1.Hero.Damage}, fat={tinyDeck.Player1.Hero.Fatigue})");
 
-        // Lethal fatigue during bonus draws settles game immediately and stops setup.
+        // Hand-full burn during bonus draws: 3 opening + 9 bonus attempts -> 7 kept (10 max), 2 burned, deck drops by 9.
+        var fullHand = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 9, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        fullHand.StartGame();
+        Check(fullHand.Player1.HandZone.Count == 10 && fullHand.Player1.DeckZone.Count == 7,
+            $"bonus draws burn cleanly past 10-card hand (hand={fullHand.Player1.HandZone.Count}, deck={fullHand.Player1.DeckZone.Count})");
+
+        // Lethal fatigue during bonus draws settles game immediately, stops remaining bonus draws/setup, and balances history.
         var lethalFatigue = new EngineGame(new GameConfig {
             Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
             Player1Deck = Enumerable.Repeat(Find("CS2_182"), 3).ToList(),
@@ -1105,8 +1117,12 @@ internal static class Program
             StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
         });
         lethalFatigue.StartGame();
-        Check(lethalFatigue.State == State.COMPLETE && lethalFatigue.Player1.Hero.IsDead,
-            "lethal fatigue during bonus draws ends the game immediately");
+        int blockStarts = lethalFatigue.PowerHistory.Last.Count(e => e is SabberStoneCore.Kettle.PowerHistoryBlockStart);
+        int blockEnds = lethalFatigue.PowerHistory.Last.Count(e => e is SabberStoneCore.Kettle.PowerHistoryBlockEnd);
+        Check(lethalFatigue.State == State.COMPLETE && lethalFatigue.Player1.Hero.IsDead
+            && lethalFatigue.Player1.Hero.Fatigue == 1 && lethalFatigue.Player1.PlayState == PlayState.LOST
+            && lethalFatigue.Step == Step.MAIN_BEGIN && blockStarts == blockEnds,
+            $"lethal fatigue ends setup on first lethal draw with balanced history (fat={lethalFatigue.Player1.Hero.Fatigue}, step={lethalFatigue.Step}, blocks={blockStarts}/{blockEnds})");
     }
 
     private static void RunGameConfig(out EngineGame game, out GameConfig config, int extraDraws, int startingMana = 4)

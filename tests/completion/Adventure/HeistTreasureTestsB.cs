@@ -215,14 +215,17 @@ internal static class HeistTreasureTestsB
             H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "minion transform increments activation count");
         }
 
-        // 1. No trigger on lone 0/2 Target Dummy summon (low threat).
+        // 1. No trigger on lone 0/2 Target Dummy summon (low threat) — drain pending summons before asserting.
         {
             var game = H.NewGame();
             H.EndTurn(game);
             Passive(game, game.Player1, "DALA_740");
             game.SetRandomSeed(hitSeed);
             H.Summon(game.Player2, "GVG_093");
+            game.DeathProcessingAndAuraUpdate();
             H.Eq(0, game.Player1.BoardZone.Count, "lone 0/2 Target Dummy never triggers Wisdomball Taunts");
+            var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(0, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "low-threat summon consumes no activation");
         }
 
         // 2. Cooldown (>= 4 turns) and early-run cap (3 activations), plus late-run 4th activation.
@@ -317,21 +320,22 @@ internal static class HeistTreasureTestsB
             {
                 SingleTask = new SabberStoneCore.Tasks.SimpleTasks.CustomTask((g, c, s, t, stack) =>
                 {
-                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182"), zone: c.HandZone));
-                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182"), zone: c.HandZone));
+                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182")));
+                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182")));
                 })
             };
             earlierFill.Activate(game.Player1.Hero);
             Passive(game, game.Player1, "DALA_740");
             H.EndTurn(game);
             foreach (var c in game.Player1.HandZone.ToList()) game.Player1.HandZone.Remove(c);
-            Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_182"), zone: game.Player1.HandZone));
+            Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_182")));
             // Put a Weapon on top so MainDraw skips the minion/spell DRAW trigger and enters TURN_START with exactly 2 cards.
-            game.Player1.DeckZone.Add(Entity.FromCard(game.Player1, Cards.FromId("CS2_091"), zone: game.Player1.DeckZone));
+            game.Player1.DeckZone.Add(Entity.FromCard(game.Player1, Cards.FromId("CS2_091")));
             var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
             game.PowerHistory.Last.Clear();
             game.SetRandomSeed(hitSeed);
             H.EndTurn(game); // MainDraw draws weapon (hand=2) -> earlier trigger fills hand to 4 -> Wisdomball skips
+            H.Eq(4, game.Player1.HandZone.Count, "earlier TURN_START fill + draw produces exactly 4 cards (no duplicates)");
             H.Eq(0, ench[GameTag.TAG_SCRIPT_DATA_NUM_2],
                 $"Wisdomball does not spend activation after earlier TURN_START effect fills hand past 2 (hand={game.Player1.HandZone.Count}, lastTurn={ench[GameTag.TAG_SCRIPT_DATA_NUM_1]}, turn={game.Turn})");
             H.Check(!game.PowerHistory.Last.Any(e => e is SabberStoneCore.Kettle.PowerHistoryBlockStart bs && bs.Source == ench.Id),
