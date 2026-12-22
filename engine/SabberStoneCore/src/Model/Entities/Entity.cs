@@ -446,6 +446,12 @@ namespace SabberStoneCore.Model.Entities
 				else
 				{
 					var full = PowerHistoryBuilder.FullEntity(result);
+					if (result is Hero hero && tags.ContainsKey(GameTag.HEALTH) && hero[GameTag.ZONE] == (int)Enums.Zone.PLAY)
+					{
+						// A hero installed directly in play carries maximum Health alongside its starting damage.
+						full.Entity.Tags[GameTag.HEALTH] = hero.BaseHealth;
+						full.HealthIsMaximum = true;
+					}
 					full.RebornFrom = rebornFrom;
 					controller.Game.PowerHistory.Add(full);
 				}

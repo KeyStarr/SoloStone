@@ -225,7 +225,7 @@ internal sealed class TombsCampaign
 
     internal static string PhaseHero(string hero, int phase) => phase == 0 || hero == TombsFinale.BossId ? hero : hero + (phase + 1);
 
-    private static string PhasePower(string hero, int phase, bool heroic) =>
+    internal static string PhasePower(string hero, int phase, bool heroic) =>
         hero == TombsFinale.BossId ? "ULDA_BOSS_67p" + (phase + 1) : BossPower(PhaseHero(hero, phase), heroic).Id;
 
     private string[] FinaleDeck(string hero)
@@ -335,7 +335,7 @@ internal sealed class TombsCampaign
             deck = Playable(Entries(rows[phase], mode), admission);
             for (int i = phase + 1; i < Thresholds.Length + 1; i++)
                 phases.Add(new TombsBossPhase {
-                    HealthAtOrBelow = Thresholds[i - 1], HeroPowerCardId = PhasePower(hero, i, heroic),
+                    HealthAtOrBelow = Thresholds[i - 1], HeroCardId = PhaseHero(hero, i), HeroPowerCardId = PhasePower(hero, i, heroic),
                     Deck = Playable(Entries(rows[i], mode), admission), ExtraCards = Playable(Entries(rows[i], mode + "Extra"), admission),
                 });
             if (deck.Length == 0 || phases.Any(p => p.Deck.Length == 0))

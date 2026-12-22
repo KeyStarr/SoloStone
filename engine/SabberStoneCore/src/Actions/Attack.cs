@@ -96,8 +96,9 @@ namespace SabberStoneCore.Actions
                     historyAttack.Finish(false);
                     if (!historyAttack.IsForced && (g.CurrentEventData.LethalPreAttackHit || deathPasses >= 2))
                     {
-                        source.NumAttacksThisTurn++;
-                        if (!skipDeathPhase && source.NumAttacksThisTurn >= CombatRules.AttackLimit(source)) source.IsExhausted = true;
+                        var attacker = HeroSwapRules.CurrentPhaseCombatant(source);
+                        attacker.NumAttacksThisTurn++;
+                        if (!skipDeathPhase && attacker.NumAttacksThisTurn >= CombatRules.AttackLimit(attacker)) attacker.IsExhausted = true;
                     }
 					// end block
 					if (g.History)
@@ -141,8 +142,9 @@ namespace SabberStoneCore.Actions
 				using (g.Resolution.Enter(ResolutionKind.AttackAfter, source.Id))
 				{
 					g.TaskQueue.StartEvent();
-					source.OnAfterAttackTrigger();
-					g.TriggerManager.OnAfterAttackTrigger(source);
+					var attacker = HeroSwapRules.CurrentPhaseCombatant(source);
+					attacker.OnAfterAttackTrigger();
+					g.TriggerManager.OnAfterAttackTrigger(attacker);
 					g.ProcessTasks();
 					g.TaskQueue.EndEvent();
 				}
@@ -318,7 +320,7 @@ namespace SabberStoneCore.Actions
 				if (targetDamaged && minion != null && minion.Freeze)
 				{
 					game.Log(LogLevel.VERBOSE, BlockType.ATTACK, "AttackPhase", !game.Logging? "":$"freezer attacker has frozen target.");
-					game.Facts.Freeze(target,(IEntity)source);
+					game.Facts.Freeze(HeroSwapRules.CurrentPhaseCombatant(target), (IEntity)source);
 				}
 
 				// ignore damage from defenders with 0 attack
@@ -331,7 +333,7 @@ namespace SabberStoneCore.Actions
 					var targetMinion = target as Minion;
 					if (sourceDamaged && targetMinion != null && targetMinion.Freeze)
 					{
-						game.Facts.Freeze(source,(IEntity)target);
+						game.Facts.Freeze(HeroSwapRules.CurrentPhaseCombatant(source), (IEntity)target);
 					}
 
 
@@ -352,6 +354,9 @@ namespace SabberStoneCore.Actions
                     && targetAttack > 0 && defender.HasStealth && !PermanentStealthRules.Keeps(defender))
                     defender.HasStealth = false;
 
+				// A hero can change phase before its retaliatory damage returns.
+				var attacker = HeroSwapRules.CurrentPhaseCombatant(source);
+				hero = attacker as Hero;
 				// remove durability from weapon if hero attack
 				if (hero?.Weapon != null)
 					SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror.TombsRules.RecordWeaponAttack(hero.Controller);
@@ -373,21 +378,21 @@ namespace SabberStoneCore.Actions
 				source.IsAttacking = false;
 				target.IsDefending = false;
 
-				int numAtk = source.NumAttacksThisTurn + 1;
+				int numAtk = attacker.NumAttacksThisTurn + 1;
 
 				c.NumOptionsPlayedThisTurn++;
 				if (minion != null)
 					c.NumFriendlyMinionsThatAttackedThisTurn++;
 
 				// set exhausted ...
-				if (!noExhaustion && !forcedAttack && numAtk >= CombatRules.AttackLimit(source))
+				if (!noExhaustion && !forcedAttack && numAtk >= CombatRules.AttackLimit(attacker))
 				{
 					game.Log(LogLevel.INFO, BlockType.ATTACK, "AttackPhase", !game.Logging? "":$"{source} is now exhausted.");
-					source.IsExhausted = true;
+					attacker.IsExhausted = true;
 				}
 
 				// Forced combat keeps normal attack allowance; events and damage still count.
-				if (!forcedAttack) source.NumAttacksThisTurn = numAtk;
+				if (!forcedAttack) attacker.NumAttacksThisTurn = numAtk;
 
 				game.Log(LogLevel.INFO, BlockType.ATTACK, "AttackPhase", !game.Logging? "":$"[AttackPhase]{source}[ATK:{source.AttackDamage}/HP:{source.Health}{(hero != null ? $"/ARM:{hero.Armor}" : "")}] " +
 						$"{(hero?.Weapon != null ? $"[{hero.Weapon}[A:{hero.Weapon.AttackDamage}/D:{hero.Weapon.Durability}]] " : "")}attacked " +

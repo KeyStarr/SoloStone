@@ -569,7 +569,10 @@ namespace SabberStoneCore.Model.Entities
                 Actions.HealingRules.Lifesteal(source, dealt, lightcaller);
 
 			if (hero != null)
-				hero.DamageTakenThisTurn = Actions.DamageArithmetic.Add(hero.DamageTakenThisTurn, amount);
+			{
+				var current = (Hero)Actions.HeroSwapRules.CurrentPhaseCombatant(hero);
+				current.DamageTakenThisTurn = Actions.DamageArithmetic.Add(current.DamageTakenThisTurn, amount);
+			}
 
 			if (source.Card.Type == CardType.HERO_POWER)
 				source.Controller.NumHeroPowerDamageThisGame = Actions.DamageArithmetic.Add(source.Controller.NumHeroPowerDamageThisGame, dealt);

@@ -21,6 +21,50 @@ namespace SabberStoneCore.Actions
 		internal static Card InitialPower(Hero hero) => InitialPowers.TryGetValue(hero.Card.AssetId, out var select)
 			? select(hero.Game) : Cards.GetHeroPower(hero.Card[GameTag.HERO_POWER]);
 
+		internal static Hero ReplacePhaseHero(Controller owner, Card definition, Card power, int maximumHealth)
+		{
+			Hero previous = owner.Hero;
+			int health = previous.Health;
+			var tags = new EntityData
+			{
+				[GameTag.ZONE] = (int)Zone.PLAY,
+				[GameTag.HEALTH] = maximumHealth,
+				[GameTag.DAMAGE] = Math.Max(0, maximumHealth - health),
+				[GameTag.ARMOR] = previous.Armor,
+				[GameTag.FATIGUE] = previous.Fatigue,
+				[GameTag.FROZEN] = previous[GameTag.FROZEN],
+				[GameTag.EXHAUSTED] = previous[GameTag.EXHAUSTED],
+				[GameTag.ATK] = previous._modifiedATK ?? previous.Card.ATK,
+				[GameTag.WEAPON] = previous.Weapon?.Id ?? 0
+			};
+			// Remove the retiring hero's own trigger while it is still the controller's active hero.
+			previous.ActivatedTrigger?.Remove();
+			owner.AddHeroAndPower(definition, power, tags);
+			Hero hero = owner.Hero;
+			previous[PayloadRules.HeroPhaseSuccessor] = hero.Id;
+			previous.Weapon = null;
+			hero.DamageTakenThisTurn = previous.DamageTakenThisTurn;
+			RebindAuras(owner, previous, hero);
+			foreach (var attachment in previous.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+				attachment.MoveHeroAttachment(hero);
+			owner.Game.AuraUpdate();
+			hero.CarryAttackStateFrom(previous);
+			if (hero.BaseHealth != maximumHealth)
+				hero.BaseHealth = maximumHealth - (hero.AuraEffects?.Health ?? 0);
+			GalakrondRules.OnHeroInstalled(owner, hero);
+			return hero;
+		}
+
+		// Damage can swap the portrait before the attack or damage event finishes updating combat state.
+		internal static ICharacter CurrentPhaseCombatant(ICharacter character)
+		{
+			while (character is Hero hero && hero.Controller.Hero != hero
+				&& hero.Game.IdEntityDic.TryGetValue(hero[PayloadRules.HeroPhaseSuccessor], out var entity)
+				&& entity is Hero successor)
+				character = successor;
+			return character;
+		}
+
 		/// <summary>Moves the controller's "your hero" triggers and hero-targeted auras to the new hero (AdaptiveEffect.RebindHero, HERO
 		/// auras), then activates the new hero's own trigger.</summary>
 		internal static void RebindAuras(Controller c, Hero oldHero, Hero hero)

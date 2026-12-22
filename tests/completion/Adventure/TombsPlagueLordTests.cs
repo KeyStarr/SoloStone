@@ -7,6 +7,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 using static HK;
 
 /// <summary>Tombs of Terror: the four Plague Lords — their hero cards (the phases) and their Hero Powers.</summary>
@@ -61,9 +62,9 @@ internal static class TombsPlagueLordTests
         return game;
     }
 
-    private static TombsBossPhase Phase(int health, string power) => new TombsBossPhase
+    private static TombsBossPhase Phase(int health, string power, string hero = null) => new TombsBossPhase
     {
-        HealthAtOrBelow = health, HeroPowerCardId = power, Deck = new[] { Raider, Raider, Raider }, ExtraCards = new[] { Fireball },
+        HealthAtOrBelow = health, HeroCardId = hero, HeroPowerCardId = power, Deck = new[] { Raider, Raider, Raider }, ExtraCards = new[] { Fireball },
     };
 
     [CardTest("ULDA_BOSS_67h", "ULDA_BOSS_67p2", "ULDA_BOSS_67p2e", "ULDA_BOSS_67p3", "ULDA_BOSS_67t")]
@@ -72,7 +73,9 @@ internal static class TombsPlagueLordTests
         var lastPhase = Phase(100, "ULDA_BOSS_67p3");
         lastPhase.Deck = lastPhase.Deck.Concat(new[] { "ULDA_BOSS_67t" }).ToArray();
         Game game = LordGame("ULDA_BOSS_67h", "ULDA_BOSS_67p1", 201, Phase(200, "ULDA_BOSS_67p2"), lastPhase);
+        Hero tekahn = game.Player2.Hero;
         H.Play(game, Moonfire, game.Player2.Hero);
+        H.Check(game.Player2.Hero == tekahn && tekahn.Card.Id == "ULDA_BOSS_67h", "the curse phase keeps Tekahn's hero");
         H.Eq("ULDA_BOSS_67p2", game.Player2.Hero.HeroPower.Card.Id, "the curse phase starts at 200");
         H.EndTurn(game);
         game.Player2.BaseMana = 10;
@@ -86,6 +89,7 @@ internal static class TombsPlagueLordTests
         H.EndTurn(game);
         Hurt(game.Player2.Hero, game.Player2.Hero.Health - 101);
         H.Play(game, Moonfire, game.Player2.Hero);
+        H.Check(game.Player2.Hero == tekahn && tekahn.Card.Id == "ULDA_BOSS_67h", "the pyre phase keeps Tekahn's hero");
         H.Eq("ULDA_BOSS_67p3", game.Player2.Hero.HeroPower.Card.Id, "the pyre phase starts at 100");
         H.Check(game.Player2.BoardZone.Select(m => m.Card.Id).OrderBy(id => id).SequenceEqual(
             new[] { "OG_042", "OG_133", "OG_134", "OG_280" }), "The Final Plague summons the four Old Gods");
@@ -250,30 +254,65 @@ internal static class TombsPlagueLordTests
         "ULDA_BOSS_39h", "ULDA_BOSS_39h2", "ULDA_BOSS_39h3", "ULDA_BOSS_40h", "ULDA_BOSS_40h2", "ULDA_BOSS_40h3")]
     private static void APlagueLordChangesPhaseWhenDamageTakesItBelowAThreshold()
     {
-        foreach (string lord in new[] { "ULDA_BOSS_37h", "ULDA_BOSS_38h", "ULDA_BOSS_39h", "ULDA_BOSS_40h" })
-            foreach (string hero in new[] { lord, lord + "2", lord + "3" })
-            {
-                Game game = LordGame(hero, "ULDA_BOSS_37p3", 300, Phase(200, "ULDA_BOSS_40p3"), Phase(100, "ULDA_BOSS_37p1"));
-                Controller boss = game.Player2;
-                H.Eq(300, boss.Hero.Health, hero + ": the Health the run gave it");
-                Hurt(boss.Hero, 90);
-                H.Play(game, Fireball, boss.Hero);
-                H.Eq("ULDA_BOSS_37p3", boss.Hero.HeroPower.Card.Id, hero + ": above 200 Health nothing changes");
-                H.Eq(0, TombsBossPhases.PhasesEntered(game), hero + ": no phase entered");
-                H.Play(game, Fireball, boss.Hero);
-                H.Eq(198, boss.Hero.Health, hero + ": the damage is taken");
-                H.Eq("ULDA_BOSS_40p3", boss.Hero.HeroPower.Card.Id, hero + ": at 200 or less the next phase's Hero Power");
-                H.Eq(200, boss.Hero.BaseHealth, "phase two maximum Health");
-                H.Eq(1, TombsBossPhases.PhasesEntered(game), hero + ": one phase entered");
-                H.Eq(1, InHand(boss, Fireball), hero + ": the phase's extra card is drawn");
-                H.Check(boss.DeckZone.Count == 3 && InDeck(boss, Raider) == 3, hero + ": the deck is the phase's deck");
-                Hurt(boss.Hero, 95);
-                game.Player1.UsedMana = 0;
-                H.Play(game, Fireball, boss.Hero);
-                H.Eq("ULDA_BOSS_37p1", boss.Hero.HeroPower.Card.Id, hero + ": at 100 or less the last phase");
-                H.Eq(100, boss.Hero.BaseHealth, "phase three maximum Health");
-                H.Eq(2, TombsBossPhases.PhasesEntered(game), hero + ": two phases entered");
-            }
+        foreach (string hero in new[] { "ULDA_BOSS_37h", "ULDA_BOSS_38h", "ULDA_BOSS_39h", "ULDA_BOSS_40h" })
+        {
+            Game game = LordGame(hero, "ULDA_BOSS_37p3", 300, Phase(200, "ULDA_BOSS_40p3", hero + "2"), Phase(100, "ULDA_BOSS_37p1", hero + "3"));
+            Controller boss = game.Player2;
+            H.Eq(300, boss.Hero.Health, hero + ": the Health the run gave it");
+            Hurt(boss.Hero, 89);
+            H.Play(game, Fireball, boss.Hero);
+            H.Eq(205, boss.Hero.Health, "Health immediately before the first crossing");
+            H.Eq("ULDA_BOSS_37p3", boss.Hero.HeroPower.Card.Id, hero + ": above 200 Health nothing changes");
+            H.Eq(0, TombsBossPhases.PhasesEntered(game), hero + ": no phase entered");
+            game.Player1.UsedMana = 0;
+            H.Play(game, "EX1_279", boss.Hero);
+            H.Eq(195, boss.Hero.Health, hero + ": the damage is taken");
+            H.Eq(hero + "2", boss.Hero.Card.Id, "phase two hero");
+            H.Eq("ULDA_BOSS_40p3", boss.Hero.HeroPower.Card.Id, hero + ": at 200 or less the next phase's Hero Power");
+            H.Eq(200, boss.Hero.BaseHealth, "phase two maximum Health");
+            H.Eq(1, TombsBossPhases.PhasesEntered(game), hero + ": one phase entered");
+            H.Eq(1, InHand(boss, Fireball), hero + ": the phase's extra card is drawn");
+            H.Check(boss.DeckZone.Count == 3 && InDeck(boss, Raider) == 3, hero + ": the deck is the phase's deck");
+            Hurt(boss.Hero, 90);
+            game.Player1.UsedMana = 0;
+            H.Play(game, "EX1_279", boss.Hero);
+            H.Eq(hero + "3", boss.Hero.Card.Id, "phase three hero");
+            H.Eq(95, boss.Hero.Health, "phase three current Health");
+            H.Eq("ULDA_BOSS_37p1", boss.Hero.HeroPower.Card.Id, hero + ": at 100 or less the last phase");
+            H.Eq(100, boss.Hero.BaseHealth, "phase three maximum Health");
+            H.Eq(2, TombsBossPhases.PhasesEntered(game), hero + ": two phases entered");
+        }
+    }
+
+    [CardTest("ULDA_BOSS_37h3")]
+    private static void APlagueLordSkipsTheIntermediateHeroOnADoubleCrossing()
+    {
+        Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 250,
+            Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"), Phase(100, "ULDA_BOSS_37p3", "ULDA_BOSS_37h3"));
+        var oldHero = game.Player2.Hero;
+        Generic.DamageCharFunc(game.Player1.Hero, oldHero, 170, false);
+        game.DeathProcessingAndAuraUpdate();
+        var hero = game.Player2.Hero;
+        H.Check(hero.Card.Id == "ULDA_BOSS_37h3" && hero.HeroPower.Card.Id == "ULDA_BOSS_37p3",
+            "double crossing installs the final hero and power");
+        H.Check(hero.Health == 80 && hero.BaseHealth == 100 && TombsBossPhases.PhasesEntered(game) == 2, "double crossing preserves 80 Health");
+        H.Check(!game.IdEntityDic.Values.Any(e => e.Card.Id == "ULDA_BOSS_37h2" && !PayloadRules.IsStored(e)), "intermediate hero never enters play");
+    }
+
+    [CardTest("ULDA_BOSS_37h2")]
+    private static void RetaliationCrossingConsumesTheBossAttackAndWeaponUse()
+    {
+        Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 201, Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"));
+        var defender = H.Summon(game.Player1, "CS2_033");
+        H.EndTurn(game);
+        var boss = game.Player2;
+        var weapon = (Weapon)Entity.FromCard(boss, Cards.FromId("CS2_106"));
+        boss.Hero.AddWeapon(weapon);
+        H.Check(game.Process(boss.Options().OfType<HeroAttackTask>().Single(task => task.Target == defender)), "the boss attacks Water Elemental");
+        H.Check(boss.Hero.Card.Id == "ULDA_BOSS_37h2" && boss.Hero.Health == 198 && boss.Hero.DamageTakenThisTurn == 3,
+            "retaliation changes the phase and counts the damage on the new hero");
+        H.Check(boss.Hero.Weapon == weapon && weapon.Durability == 1 && boss.Hero.NumAttacksThisTurn == 1
+            && boss.Hero.IsExhausted && boss.Hero.IsFrozen, "the attack's durability, freeze and exhaustion apply to the phase hero");
     }
 
     // ------------------------------------------------------------------ Vesh, Plague Lord of Murlocs
@@ -281,7 +320,7 @@ internal static class TombsPlagueLordTests
     [CardTest("ULDA_BOSS_39p1")]
     private static void MadeOfMurlocsIsImmuneAndLosesHealthWhenAMurlocDies()
     {
-        Game game = LordGame("ULDA_BOSS_39h", "ULDA_BOSS_39p1", 300, Phase(200, "ULDA_BOSS_39p2"));
+        Game game = LordGame("ULDA_BOSS_39h", "ULDA_BOSS_39p1", 300, Phase(200, "ULDA_BOSS_39p2", "ULDA_BOSS_39h2"));
         Controller boss = game.Player2;
         game.AuraUpdate();
         H.Check(boss.Hero.IsImmune, "Immune");
@@ -294,6 +333,7 @@ internal static class TombsPlagueLordTests
         Hurt(boss.Hero, 93);
         H.Kill(game, H.Summon(boss, Raider));
         H.Eq(198, boss.Hero.Health, "the loss that crosses the threshold");
+        H.Eq("ULDA_BOSS_39h2", boss.Hero.Card.Id, "the loss changes Vesh's hero");
         H.Eq("ULDA_BOSS_39p2", boss.Hero.HeroPower.Card.Id, "it enters the next phase");
         game.AuraUpdate();
         H.Check(!boss.Hero.IsImmune, "and is no longer Immune");

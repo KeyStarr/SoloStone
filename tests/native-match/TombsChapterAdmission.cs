@@ -30,6 +30,8 @@ internal static partial class Program
         foreach (string lord in new[] { "ULDA_BOSS_39h", "ULDA_BOSS_38h", "ULDA_BOSS_37h", "ULDA_BOSS_40h" })
             foreach (string hero in new[] { lord, lord + "2", lord + "3" })
                 Check(AdmitPlagueLordPhase(hero), "missing Plague Lord phase fixture " + hero);
+        foreach (string lord in new[] { "ULDA_BOSS_39h", "ULDA_BOSS_38h", "ULDA_BOSS_37h", "ULDA_BOSS_40h", TombsFinale.BossId })
+            foreach (int seat in new[] { 1, 2 }) PlagueLordTransitionWire(lord, seat);
         var results = admissionResults.Skip(first).ToArray();
         foreach (var group in results.GroupBy(r => (r.Family, r.Card)))
         {
@@ -38,7 +40,7 @@ internal static partial class Program
                 Check(group.Count() == 2, "missing Normal or Heroic fixture for " + group.Key);
             else Check(group.Select(r => r.Seat).Distinct().Count() == 2, "missing paired Tombs seat for " + group.Key);
         }
-        Check(results.Select(r => r.Family).Distinct().Count() == 10 && results.Length >= 60,
+        Check(results.Select(r => r.Family).Distinct().Count() == 11 && results.Length >= 70,
             "Tombs admission ran all chapter, tavern, phase, and relay fixture families");
     }
 
@@ -199,6 +201,10 @@ internal static partial class Program
             Play("CS2_182");
             Check(owner.Hero.Health == health - 4 && TombsWireTag(History(capture, cursor), owner.Hero.Id, GameTag.DAMAGE, owner.Hero.Damage),
                 "Soul Pyre sends the cost as damage to the acting seat");
+            var pyre = History(capture, cursor).Single(row => row.HasSubSpellStart &&
+                row.SubSpellStart.SpellPrefabGuid.EndsWith(":161d5760bd9de1e41baf4c5611e61eed", StringComparison.Ordinal)).SubSpellStart;
+            Check(pyre.SourceEntityId == owner.Hero.Id && pyre.TargetEntityIds.SequenceEqual(new[] { owner.Hero.Id }),
+                "Soul Pyre points its fire effect at the affected hero");
         }
         else if (id == "ULDA_BOSS_67t")
         {
