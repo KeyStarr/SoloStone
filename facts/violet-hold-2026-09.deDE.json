@@ -1,4 +1,4 @@
-{"schemaVersion":2,"meta":"violet-hold-2026-09","locale":"deDE","baseSourceBuild":"38377","overlaySourceBuild":"37.0.0.254477","overlayLocaleSource":"hsdata 254477","overlayLocaleSha256":"de717fc210614be2033152cffae6052fb1cd6b85812dc598218ce75263ca9df3","excluded":[],"missing":["TB_BaconUps_101e","AV_128e","AV_146e2","AV_269e","AV_324e2b","AV_324eb","AV_329e2","BAR_705e","BE_008e","BE_221e2","BT_196e","CAP_002e","CAP_101e","CAP_402e","CAP_405t1","CAP_407e","CAP_800e","CAP_802e1","CATA_487e1","DMF_187e","DMF_247e","EDR_979e2","END_036e","GBL_999e","GDB_100e3","GDB_448e","PVPDR_BAR_Passive11e2","PVPDR_YOP_PaladinT3e3","REV_316e","REV_334e","REV_956e","RLK_655e2a","RLK_655e2b","RLK_655ea","RLK_655eb","SCH_354e2a","SCH_354e2b","SCH_354ea","SCH_354eb","SW_039t2e","TID_717e2b","TID_717eb","TIME_063e2","TLC_253e1","TSC_639e2","TTN_042e","TTN_079e1","VAC_511e","VAC_923e","WC_035e2","YOP_018e","AT_063","OG_311","OG_311e","UNG_011"],"tokenMismatch":["DALA_BOSS_45h","TOY_382t"],"retailText":["AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"],"text":{
+{"schemaVersion":2,"meta":"violet-hold-2026-09","locale":"deDE","baseSourceBuild":"38377","overlaySourceBuild":"37.0.0.254477","overlayLocaleSource":"hsdata 254477","overlayLocaleSha256":"de717fc210614be2033152cffae6052fb1cd6b85812dc598218ce75263ca9df3","excluded":[],"missing":["TB_BaconUps_101e","AV_128e","AV_146e2","AV_269e","AV_324e2b","AV_324eb","AV_329e2","BAR_705e","BE_008e","BE_221e2","BT_196e","CAP_002e","CAP_101e","CAP_402e","CAP_405t1","CAP_407e","CAP_800e","CAP_802e1","CATA_487e1","DMF_187e","DMF_247e","EDR_979e2","END_036e","GBL_999e","GDB_100e3","GDB_448e","PVPDR_BAR_Passive11e2","PVPDR_YOP_PaladinT3e3","REV_316e","REV_334e","REV_956e","RLK_655e2a","RLK_655e2b","RLK_655ea","RLK_655eb","SCH_354e2a","SCH_354e2b","SCH_354ea","SCH_354eb","SW_039t2e","TID_717e2b","TID_717eb","TIME_063e2","TLC_253e1","TSC_639e2","TTN_042e","TTN_079e1","VAC_511e","VAC_923e","WC_035e2","YOP_018e"],"tokenMismatch":["DALA_BOSS_45h","TOY_382t"],"retailText":["AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"],"text":{
 "AT_001":["96100494","Fügt einem Diener $8 Schaden zu."],
 "AT_002":["c9f5cde4","<b>Geheimnis:</b> Wenn ein befreundeter Diener stirbt, ruft Ihr einen zufälligen Diener mit den gleichen Kosten herbei."],
 "AT_003":["50797490","Eure Heldenfähigkeit verursacht 1 Schaden mehr."],
@@ -93,6 +93,7 @@
 "AT_060":["c523de64","<b>Geheimnis:</b> Ruft einen Bären (3/3) mit <b>Spott</b> herbei, nachdem Euer Held angegriffen wurde."],
 "AT_061":["8aa10ce5","Jedes Mal, wenn Ihr in diesem Zug einen Zauber wirkt, erhaltet Ihr eine zufällige Jägerkarte auf die Hand."],
 "AT_062":["04b2eabd","Ruft 3 Netzweber\n(1/1) herbei."],
+"AT_063":["108e884e","Jedes Mal, wenn ein feindlicher Diener Schaden erleidet, wird er vernichtet."],
 "AT_063t":["875e605e","Fügt allen anderen Dienern am Ende Eures Zuges 1 Schaden zu."],
 "AT_064":["d130be3a","Verursacht $3 Schaden. Erhaltet 3 Rüstung."],
 "AT_065":["c871db90","<b>Kampfschrei:</b> Erhält +1 Haltbarkeit, wenn Ihr einen Diener mit <b>Spott</b> kontrolliert."],
@@ -4840,6 +4841,8 @@
 "OG_308":["79e4062f","Jedes Mal, wenn dieser Diener einen anderen Diener angreift und vernichtet, kann er erneut angreifen."],
 "OG_309":["1476f4e5","<b>Kampfschrei:</b> Löst den <b>Todesröcheln</b>-Effekt\neines befreundeten Dieners aus."],
 "OG_310":["f68fcbeb","Jedes Mal, wenn Ihr einen Diener mit 1 Leben herbeiruft, erhält er <b>Gottesschild</b>."],
+"OG_311":["07793c16","<b>Entdeckt</b> einen Paladin-Diener und verleiht ihm +2/+2."],
+"OG_311e":["b28c8372","+2/+2."],
 "OG_312":["5b9ca686","<b>Kampfschrei:</b> Legt einen Rostigen Haken (1/3) an."],
 "OG_312e":["25f83f14","Erhöhte Haltbarkeit."],
 "OG_313":["86d02a4c","Nachdem Ihr ein Wildtier herbeigerufen habt, erhält es +1/+1."],
@@ -6650,6 +6653,7 @@
 "UNG_004e":["2de78400","Angriff und Leben auf 10 gesetzt."],
 "UNG_009":["9243f7c4","<b><b>Kampfschrei:</b> Mutiert</b>, wenn Ihr mind. 2 weitere Diener kontrolliert."],
 "UNG_010":["bb6b8b7f","<b>Todesröcheln:</b> Ruft 3_Murlocs (1/1) herbei."],
+"UNG_011":["ef855ad8","<b>Kampfschrei:</b> <b>Entdeckt</b>\n und wirkt ein <b>Geheimnis</b>."],
 "UNG_015":["4b58be8d","[x]<b>Spott</b>. <b>Kampfschrei:</b>\nSetzt Angriff und Leben\naller anderen Diener\nauf 3."],
 "UNG_015e":["180d6614","Angriff und Leben auf 3 gesetzt."],
 "UNG_018":["670bbd53","Verursacht\n$2 Schaden. Erhaltet\neinen Elementar (1/2)\nauf die Hand."],
