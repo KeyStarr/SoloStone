@@ -215,9 +215,17 @@ internal sealed class TombsCampaign
     internal static EngineCard BossPower(string heroId, bool heroic)
     {
         EngineCard hero = Cards.FromId(heroId);
-        int heroicPower = heroic ? hero[GameTag.HEROIC_HERO_POWER] : 0;
-        return Cards.FromAssetId(heroicPower > 0 ? heroicPower : hero[GameTag.HERO_POWER])
+        int heroicPower = hero[GameTag.HEROIC_HERO_POWER];
+        if (heroic && heroicPower > 0)
+            return Cards.FromAssetId(heroicPower) ?? throw new InvalidDataException("Missing hero power for " + heroId);
+        int normalPower = hero[GameTag.HERO_POWER];
+        EngineCard power = Cards.FromAssetId(normalPower)
             ?? throw new InvalidDataException("Missing hero power for " + heroId);
+        // Blizzard's card DB points both HERO_POWER and HEROIC_HERO_POWER on ULDA_BOSS_39h2/h3 to ULDA_BOSS_39px2/px3.
+        if (!heroic && heroicPower > 0 && normalPower == heroicPower && power.Id.Contains("px")
+            && Cards.TryFromId(power.Id.Replace("px", "p"), out EngineCard normal))
+            return normal;
+        return power;
     }
 
     private static bool IsPhaseBoss(string hero) => hero == TombsFinale.BossId ||
