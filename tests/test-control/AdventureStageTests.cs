@@ -31,12 +31,15 @@ internal sealed partial class NativeTestControl
         }
 
         var snapshot = new UiSnapshot { Scene = "ADVENTURE" };
-        foreach (var id in new[] { "adventure.book.play", "adventure.book.done", "adventure.book.anomaly", "adventure.crawl.play",
-            "adventure.crawl.retire", "adventure.loadout.heropower.abc_123", "adventure.loadout.deck.12", "adventure.loadout.treasure.abc_456",
-            "adventure.crawl.back", "adventure.reward.0" })
+        foreach (var id in new[] { "adventure.book.play", "adventure.book.done", "adventure.book.anomaly", "adventure.book.chapter.lostcity1",
+            "adventure.crawl.play", "adventure.crawl.retire", "adventure.loadout.heropower.abc_123", "adventure.loadout.deck.12",
+            "adventure.loadout.treasure.abc_456", "adventure.crawl.back", "adventure.reward.0" })
             snapshot.Elements.Add(new UiElement {
                 Id = id, Type = "PegUIElement", Path = "AdventureScene/ExitButton",
-                Label = id == "adventure.crawl.back" ? "Exit" : id == "adventure.reward.0" ? "Gift of the Legion" : "Choose",
+                Label = id == "adventure.crawl.back" ? "Exit"
+                    : id == "adventure.reward.0" ? "Gift of the Legion"
+                    : id == "adventure.book.chapter.lostcity1" ? "GLUE_ADVENTURE_STORE_CHAPTERNUMERAL_DAL_CHAPTER1"
+                    : "Choose",
                 AdventureCaption = id == "adventure.reward.0",
             });
         snapshot.Elements.Add(new UiElement { Id = "adventure.buy", Type = "PegUIElement", Label = "Buy" });
@@ -45,7 +48,7 @@ internal sealed partial class NativeTestControl
         snapshot.Elements.Add(new UiElement { Id = "adventure.reward.3", Type = "PegUIElement", Context = "Payment", AdventureCaption = true });
         snapshot.Elements.Add(new UiElement { Type = "PegUIElement", Path = "AdventureScene/BuyButton", Label = "Purchase" });
         UiRules.Finish(snapshot);
-        Check(snapshot.Elements.Count == 15 && snapshot.Elements.Count(element => element.Denied == null) == 10,
+        Check(snapshot.Elements.Count == 16 && snapshot.Elements.Count(element => element.Denied == null) == 11,
             "Adventure controls pass and store controls stay denied");
         Console.WriteLine("PASS adventure-stage request validation and Adventure UI denylist");
     }

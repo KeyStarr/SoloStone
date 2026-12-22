@@ -109,13 +109,17 @@ internal static class NativeAdventureTestUi
                         }
                     }
             }
-            // Some book prefabs supply their own Back or Done control instead of using the navigation key.
+            // Some book prefabs supply their own Back, Done, or completion polaroid controls.
             foreach (var element in Elements(root))
+            {
                 switch (element.gameObject.name)
                 {
                     case "BackButton": case "ExitButton": Add(element, "adventure.book.back"); break;
                     case "DoneButton": Add(element, "adventure.book.done"); break;
                 }
+                if (element.gameObject.name == "Clickable" && HasAncestor(element.transform, "AdventureBookPolaroid"))
+                    Add(element, "adventure.book.popup.dismiss");
+            }
         }
 
         if (GuestHeroPickerTrayDisplay.Get() is { } heroes && heroes != null && heroes.gameObject.activeInHierarchy)
@@ -148,6 +152,12 @@ internal static class NativeAdventureTestUi
             {
                 Walk(mat.gameObject);
                 Add(Field(mat, "m_playButton"), "adventure.crawl.play");
+                foreach (var element in Elements(mat.gameObject))
+                {
+                    if (!HasAncestor(element.transform, "AdventureTreasureCardInspect")) continue;
+                    if (element.gameObject.name == "Dismisser") Add(element, "adventure.loadout.treasure.dismiss");
+                    else if (HasAncestor(element.transform, "ChooseContainer")) Add(element, "adventure.loadout.treasure.choose");
+                }
                 var offer = NativeRunModes.ShownOfferForTest();
                 int index = 0;
                 var rewards = Items<AdventureDungeonCrawlRewardOption>(mat, "m_rewardOptions").ToArray();
@@ -194,6 +204,13 @@ internal static class NativeAdventureTestUi
             Add(bonus.m_backButton, "adventure.bonus.back");
         }
         return details;
+    }
+
+    private static bool HasAncestor(Transform transform, string prefix)
+    {
+        for (Transform cur = transform; cur != null; cur = cur.parent)
+            if (cur.name.StartsWith(prefix, StringComparison.Ordinal)) return true;
+        return false;
     }
 }
 #endif

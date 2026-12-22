@@ -1071,6 +1071,7 @@ internal static class UiRules
             // A pack actor's printed card text is not a commerce action (e.g. a card with "Gift" in its name).
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
             bool adventureCaption = snapshot.Scene == "ADVENTURE" && (element.AdventureCaption
+                || element.Id?.StartsWith("adventure.book.chapter.", StringComparison.Ordinal) == true
                 || element.Id is "adventure.book.back" or "adventure.crawl.back" or "adventure.chooser.back" or "adventure.hero.back" or "adventure.bonus.back"
                     && string.Equals(element.Label, "Exit", StringComparison.OrdinalIgnoreCase));
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)
