@@ -206,20 +206,43 @@ public sealed partial class LocalProfile
             }
             if (options != null)
             {
-                static void ValidateCard(string id)
+                static void ValidatePassive(RunDefinition def, string id)
                 {
 #if ENGINE_SOURCE
-                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out _))
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
+                        throw new InvalidOperationException("Unknown passive card ID: " + id);
+                    if (!def.PassiveTreasures.Contains(id) && !def.Classes.Any(c => c.StartingPassives.Contains(id))
+                        && id != "ULDA_011")
+                        throw new InvalidOperationException("Card is not an admitted passive treasure for this adventure: " + id);
+                    if (card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT)
+                        throw new InvalidOperationException("Enchantment card cannot be added as a passive: " + id);
+#endif
+                }
+                static void ValidateDeckCard(string id)
+                {
+#if ENGINE_SOURCE
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
                         throw new InvalidOperationException("Unknown card ID: " + id);
+                    if (card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT)
+                        throw new InvalidOperationException("Enchantment card cannot be added to deck: " + id);
+#endif
+                }
+                static void ValidateEnchantment(string id)
+                {
+#if ENGINE_SOURCE
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
+                        throw new InvalidOperationException("Unknown enchantment card ID: " + id);
+                    if (card.Type != SabberStoneCore.Enums.CardType.ENCHANTMENT)
+                        throw new InvalidOperationException("Card is not an enchantment: " + id);
 #endif
                 }
                 if (options.Passives != null)
-                    foreach (string id in options.Passives) ValidateCard(id);
+                    foreach (string id in options.Passives) ValidatePassive(definition, id);
                 if (options.AddCards != null)
-                    foreach (string id in options.AddCards) ValidateCard(id);
+                    foreach (string id in options.AddCards) ValidateDeckCard(id);
                 if (options.EnchantSlots != null)
-                    foreach (var (_, id) in options.EnchantSlots) ValidateCard(id);
-                if (options.Vip == true) ValidateCard("ULDA_011");
+                    foreach (var (_, id) in options.EnchantSlots) ValidateEnchantment(id);
+                if (options.Vip == true) ValidatePassive(definition, "ULDA_011");
 
                 if (options.RemoveSlots != null)
                     foreach (int slotId in options.RemoveSlots)
@@ -238,6 +261,8 @@ public sealed partial class LocalProfile
                     {
                         var deckSlot = state.DeckSlots.FirstOrDefault(entry => entry.SlotId == slotId)
                             ?? throw new InvalidOperationException("Unknown deck slot ID: " + slotId);
+                        if (deckSlot.IsPassive)
+                            throw new InvalidOperationException("Cannot enchant passive slot ID: " + slotId);
                         deckSlot.EnchantmentIds.Add(id);
                     }
                 if (options.NextBossBonusMana is int mana) state.NextBossBonusMana = mana;

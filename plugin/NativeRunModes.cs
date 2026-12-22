@@ -442,6 +442,13 @@ internal static class NativeRunModes
             {
                 if (saved)
                 {
+#if !SOLOSTONE_RELEASE
+                    if (Shown != null)
+                    {
+                        stagedMatchSeeds.Remove((Shown.Id, ShownDifficulty));
+                        lastMatchSeeds.Remove((Shown.Id, ShownDifficulty));
+                    }
+#endif
                     if (ReturnToChapterBook()) return;
                     if (UseChooser) { Trace("retire saved: chooser"); AdventureConfig.Get().SubSceneGoBack(); }
                     else { Trace("retire saved: modes"); NativeModesMenu.Open(); }
@@ -887,6 +894,10 @@ internal static class NativeRunModes
             run = profile.StartRun(engine, cls, baseHero, seed, missionId, loadout, starterDeck);
             selection = new RunSelection();
             pendingSeeds.Remove((definition.Id, difficulty));
+#if !SOLOSTONE_RELEASE
+            stagedMatchSeeds.Remove((definition.Id, difficulty));
+            lastMatchSeeds.Remove((definition.Id, difficulty));
+#endif
             Trace("run started " + definition.Id + " class=" + cls + " hero=" + baseHero + " seed=" + run.Seed);
         }
         LocalRunFight fight = profile.BeginRunFight(engine);
@@ -895,7 +906,11 @@ internal static class NativeRunModes
             EncounterSpec encounter = fight.Encounter.ToSpec(definition);
             int matchSeed = Environment.TickCount & 0x7fffffff;
 #if !SOLOSTONE_RELEASE
-            if (stagedMatchSeeds.TryGetValue((definition.Id, difficulty), out int stagedSeed)) matchSeed = stagedSeed;
+            if (stagedMatchSeeds.TryGetValue((definition.Id, difficulty), out int stagedSeed))
+            {
+                matchSeed = stagedSeed;
+                stagedMatchSeeds.Remove((definition.Id, difficulty));
+            }
             lastMatchSeeds[(definition.Id, difficulty)] = matchSeed;
 #endif
             Trace("fight " + fight.Id + " round=" + fight.Encounter.Round + " boss=" + fight.Encounter.Boss.Id + " health=" + fight.Encounter.PlayerHealth
@@ -970,7 +985,11 @@ internal static class NativeRunModes
         {
             int matchSeed = Environment.TickCount & 0x7fffffff;
 #if !SOLOSTONE_RELEASE
-            if (stagedMatchSeeds.TryGetValue((definition.Id, RunDifficulty.Normal), out int stagedSeed)) matchSeed = stagedSeed;
+            if (stagedMatchSeeds.TryGetValue((definition.Id, RunDifficulty.Normal), out int stagedSeed))
+            {
+                matchSeed = stagedSeed;
+                stagedMatchSeeds.Remove((definition.Id, RunDifficulty.Normal));
+            }
             lastMatchSeeds[(definition.Id, RunDifficulty.Normal)] = matchSeed;
 #endif
             Trace("bonus fight " + fight.Id + " scenario=" + fight.Spec.MissionId + " boss=" + fight.Spec.NpcHero
@@ -1135,6 +1154,13 @@ internal static class NativeRunModes
         }
         catch (Exception error) { log?.LogWarning("RUNMODE saved fight cache update: " + error.Message); }
         if (run != null && run.Status != RunStatus.Active && run.BossesDefeated > 0) NativeCrafting.RefreshProfileDust(profile);
+#if !SOLOSTONE_RELEASE
+        if (run != null && run.Status != RunStatus.Active)
+        {
+            stagedMatchSeeds.Remove((fightEngine.Definition.Id, fightEngine.Difficulty));
+            lastMatchSeeds.Remove((fightEngine.Definition.Id, fightEngine.Difficulty));
+        }
+#endif
         if (run != null && run.Status == RunStatus.Won && CollectionManager.Get() != null)
         {
             // Hero-skin ownership (e.g. the run's Elise or a Monster Hunt skin) refreshes at once; the pet XP event

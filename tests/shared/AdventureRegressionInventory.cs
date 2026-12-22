@@ -197,10 +197,27 @@ internal static class AdventureRegressionInventory
 
     private static readonly string[] IsolatedPassiveMarkers = {
         "DALA_740", // Wondrous Wisdomball (RNG / multi-trigger policy)
+        "DALA_733", // Scepter of Summoning (global minion cost modifier)
+        "DALA_735", // Robes of Gaudiness (global cost modifier + play limit)
+        "DALA_728", "DALA_731", "DALA_736", "DALA_737", // interacting cost/opening/hand/board passives
         "ULDA_011", // VIP Membership (Tavern / Start-of-Game declaration)
         "LOOTA_803", "LOOTA_824", "DALA_719", "DALA_721", "DALA_724", "DALA_725", // cost/opening/hand/board rules
         "ULDA_302", "ULDA_111", "ULDA_013", "ULDA_040", "ULDA_407", // Start-of-Game / special opening cards
     };
+
+    private static bool IsIsolatedCard(string id)
+    {
+        if (IsolatedPassiveMarkers.Contains(id)) return true;
+        if (Cards.TryFromId(id, out var card) && !string.IsNullOrEmpty(card.Text))
+        {
+            string t = card.Text.ToLowerInvariant();
+            if (t.Contains("start of game") || t.Contains("cost") || t.Contains("opening")
+                || t.Contains("mulligan") || t.Contains("random") || t.Contains("twice")
+                || t.Contains("extra turn") || t.Contains("draw") || t.Contains("mana"))
+                return true;
+        }
+        return false;
+    }
 
     internal static IAdventureAdapter AdapterFor(RunDefinition definition) =>
         Adapters.FirstOrDefault(a => a is ShrineRunAdapter && a.Supports(definition))
@@ -291,7 +308,8 @@ internal static class AdventureRegressionInventory
                 }
             }
 
-            // 2. Taverns (every distinct chapter tavern + alternate host coverage)
+            // 2. Taverns (driven by adapter capability HasTaverns)
+            if (adapter.Capabilities.HasTaverns)
             foreach (var chapter in def.Chapters.OrderBy(c => c.Id, StringComparer.Ordinal))
             {
                 foreach (var tavern in chapter.Taverns.OrderBy(t => t.Id, StringComparer.Ordinal))
@@ -358,6 +376,7 @@ internal static class AdventureRegressionInventory
                                 Hero = chapter.FixedHeroId ?? def.Classes[0].Hero,
                                 Round = Math.Max(1, tavern.AfterRound + 1),
                                 Tavern = true, TavernId = tavern.Id, UnlockAll = true,
+                                AddCards = Enumerable.Repeat("GVG_085", 5).ToList(),
                                 Seed = bartSeed, MatchSeed = altMatchSeed,
                                 PreviousMatchMode = "arena",
                             },
@@ -367,7 +386,8 @@ internal static class AdventureRegressionInventory
                 }
             }
 
-            // 3. Plague Lord / persistent boss checkpoints (phase swap isolation)
+            // 3. Plague Lord / persistent boss checkpoints (driven by adapter capability HasBossCheckpoints)
+            if (adapter.Capabilities.HasBossCheckpoints)
             foreach (var chapter in def.Chapters.Where(c => c.PersistBossHealth).OrderBy(c => c.Id, StringComparer.Ordinal))
             {
                 string bossId = chapter.PersistentBossId ?? chapter.BossIds?.LastOrDefault();
@@ -441,11 +461,12 @@ internal static class AdventureRegressionInventory
                 });
             }
 
-            // 5. Passive treasures (isolated if RNG/opening/cost/Wisdomball, otherwise disjoint-passive max 3)
+            // 5. Passive treasures (driven by adapter capability HasPassives; isolate cost/opening/RNG/Wisdomball)
             var defaultChapter = def.Chapters[0];
+            if (adapter.Capabilities.HasPassives)
             foreach (string id in def.PassiveTreasures.OrderBy(x => x, StringComparer.Ordinal))
             {
-                bool isolated = IsolatedPassiveMarkers.Contains(id) || id == "DALA_740" || id == "ULDA_011";
+                bool isolated = IsIsolatedCard(id);
                 string caseId = $"{def.Id}/{defaultChapter.Id}/normal/passive/{id}";
                 int runSeed = FixedSeed(caseId, 1);
                 int matchSeed = FixedSeed(caseId, 2);
@@ -479,10 +500,11 @@ internal static class AdventureRegressionInventory
                 });
             }
 
-            // 6. Active treasures (isolated if opening/targeting/special, otherwise disjoint-active max 3)
+            // 6. Active treasures (driven by adapter capability HasPersistentDeck; isolate interacting cards)
+            if (adapter.Capabilities.HasPersistentDeck)
             foreach (string id in def.ActiveTreasures.OrderBy(x => x, StringComparer.Ordinal))
             {
-                bool isolated = IsolatedPassiveMarkers.Contains(id);
+                bool isolated = IsIsolatedCard(id);
                 string caseId = $"{def.Id}/{defaultChapter.Id}/normal/active/{id}";
                 int runSeed = FixedSeed(caseId, 1);
                 int matchSeed = FixedSeed(caseId, 2);
@@ -564,11 +586,11 @@ internal static class AdventureRegressionInventory
         Check(heistCount > 0 && tombsCount > 0, "inventory/modes", 0, 0,
             $"expected Dalaran Heist and Tombs cases, got heist={heistCount} tombs={tombsCount}");
 
-        // Verify batching safety invariants: Wisdomball, Tea Time, Taverns, and Boss checkpoints must stay isolated (batch=1).
+        // Verify batching safety invariants: Wisdomball, cost/opening/RNG passives, Tea Time, Taverns, and Boss checkpoints must stay isolated (batch=1).
         foreach (var c in doc.Cases)
         {
             if (c.Category is "tavern" or "opening-bonus" or "boss-checkpoint" or "chapter"
-                || c.CardIds.Contains("DALA_740") || c.CardIds.Contains("ULDA_011"))
+                || c.CardIds.Any(IsIsolatedCard))
             {
                 Check(c.BatchClass == "isolated" && c.MaxBatchSize == 1, c.CaseId, c.RunSeed, c.MatchSeed,
                     $"unsafe batching class {c.BatchClass}/{c.MaxBatchSize}");
@@ -577,6 +599,11 @@ internal static class AdventureRegressionInventory
             Check(!string.IsNullOrEmpty(c.EffectWitness), c.CaseId, c.RunSeed, c.MatchSeed, "missing effect witness");
             Check(c.Receipt.Available, c.CaseId, c.RunSeed, c.MatchSeed, "receipt must record available=true");
         }
+        // Verify capability adapters declare distinct, accurate capability flags.
+        Check(doc.AdapterCapabilities["Run"].HasPassives && doc.AdapterCapabilities["Run"].HasTaverns
+            && !doc.AdapterCapabilities["WingCampaign"].HasPersistentDeck
+            && doc.AdapterCapabilities["ShrineRun"].HasShrine,
+            "inventory/capabilities", 0, 0, "adapter capabilities drifted from contract");
 
         // Verify all 3 Batch D proof cases are represented in the shared inventory.
         var proofCases = doc.Cases.Where(c => c.Tags.Contains("batch-d-proof")).Select(c => c.CaseId).ToArray();
@@ -651,14 +678,19 @@ internal static class AdventureRegressionInventory
             int mullCount = game.Player1.HandZone.Count;
             if (mullCount != 3)
                 throw new InvalidOperationException($"Tea Time dealt {mullCount} Mulligan cards instead of 3 (softlock bug)");
+            game.Process(ChooseTask.Mulligan(game.Player1, game.Player1.HandZone.Select(c => c.Id).ToList()));
+            game.Process(ChooseTask.Mulligan(game.Player2, game.Player2.HandZone.Select(c => c.Id).ToList()));
+            if (game.Player1.HandZone.Count != 6 || game.Player1.RemainingMana != 5)
+                throw new InvalidOperationException($"Tea Time Turn 1 expected hand=6 mana=5, got hand={game.Player1.HandZone.Count} mana={game.Player1.RemainingMana}");
         });
 
-        // Proof 2: Wisdomball (DALA_740) must NOT interrupt an attack mid-swing (DALA_740e TRIGGER block nested inside ATTACK),
-        // and must not fire twice on the same turn (no cooldown pre-fix).
+        // Proof 2: Wisdomball (DALA_740) must attach DALA_740e, fire at least once across 40 seeds,
+        // NEVER interrupt an ATTACK block (tracked with a real block stack), and NEVER fire twice on the same turn.
         Proof("dalaran-heist/dalaran-bank/normal/passive/DALA_740", 1002, 2002, () =>
         {
             int midAttackInterrupts = 0;
             int doubleSameTurn = 0;
+            int totalTriggers = 0;
             for (int seed = 1; seed <= 40; seed++)
             {
                 var game = new EngineGame(new GameConfig {
@@ -675,7 +707,9 @@ internal static class AdventureRegressionInventory
                 game.SetRandomSeed(seed);
                 game.StartGame();
                 var ench = game.Player1.AppliedEnchantments.FirstOrDefault(e => e.Card.Id == "DALA_740e");
-                int enchId = ench?.Id ?? -1;
+                if (ench == null)
+                    throw new InvalidOperationException($"DALA_740e was not attached on seed={seed} (Wisdomball disabled)");
+                int enchId = ench.Id;
 
                 var a1 = (Minion)SabberStoneCore.Model.Entities.Entity.FromCard(game.Player2, Cards.FromId("CS2_182"), zone: game.Player2.BoardZone);
                 var a2 = (Minion)SabberStoneCore.Model.Entities.Entity.FromCard(game.Player2, Cards.FromId("CS2_182"), zone: game.Player2.BoardZone);
@@ -686,24 +720,29 @@ internal static class AdventureRegressionInventory
                 game.Process(MinionAttackTask.Any(game.Player2, a1, game.Player1.Hero));
                 game.Process(MinionAttackTask.Any(game.Player2, a2, game.Player1.Hero));
 
-                int attackDepth = 0;
+                var blockStack = new Stack<BlockType>();
                 int triggerCount = 0;
                 foreach (var row in game.PowerHistory.Full.Skip(beforeIdx))
                 {
                     if (row is PowerHistoryBlockStart bs)
                     {
-                        if (bs.BlockType == BlockType.ATTACK) attackDepth++;
-                        else if (bs.BlockType == BlockType.TRIGGER && bs.Source == enchId)
+                        if (bs.BlockType == BlockType.TRIGGER && bs.Source == enchId)
                         {
                             triggerCount++;
-                            if (attackDepth > 0) midAttackInterrupts++;
+                            totalTriggers++;
+                            if (blockStack.Contains(BlockType.ATTACK)) midAttackInterrupts++;
                         }
+                        blockStack.Push(bs.BlockType);
                     }
-                    else if (row is PowerHistoryBlockEnd && attackDepth > 0)
-                        attackDepth--;
+                    else if (row is PowerHistoryBlockEnd && blockStack.Count > 0)
+                    {
+                        blockStack.Pop();
+                    }
                 }
                 if (triggerCount >= 2) doubleSameTurn++;
             }
+            if (totalTriggers == 0)
+                throw new InvalidOperationException("DALA_740e never triggered across 40 seeds (witness inactive)");
             if (midAttackInterrupts > 0)
                 throw new InvalidOperationException($"DALA_740e triggered inside an ATTACK block before damage ({midAttackInterrupts}/40 seeds)");
             if (doubleSameTurn > 0)

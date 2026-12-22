@@ -462,37 +462,53 @@ internal static class RunProfileChecks
                 "Heroic staging leaves Normal run and clears unchanged");
 
             // Extended deterministic staging options: passives, VIP, deck edits, next-boss bonuses, explicit tavernId.
-            Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
-                Passives = new[] { "DALA_740" },
-                AddCards = new[] { "CS2_182" },
-                NextBossBonusMana = 4,
-                NextBossExtraDraws = 2,
-                TavernId = "scheduled",
-                Vip = true,
-            });
-            var extended = profile.RunOf(book, difficulty);
-            Check(extended.Passives.Contains("DALA_740") && extended.Passives.Contains("ULDA_011")
-                && extended.Deck.Contains("CS2_182") && extended.NextBossBonusMana == 4
-                && extended.NextBossExtraDraws == 2 && extended.PendingTavernId == "scheduled",
-                "adventure-stage applies passives, VIP, deck additions, next-boss bonuses and tavernId");
-            int starterLastSlot = extended.DeckSlots.Where(s => !s.IsPassive && s.CardId != "CS2_182").Last().SlotId;
-            int starterFirstSlot = extended.DeckSlots.First(s => !s.IsPassive).SlotId;
-            Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
-                AddCards = new[] { "CS2_029" },
-                RemoveSlots = new[] { starterLastSlot },
-                EnchantSlots = new[] { (starterFirstSlot, "DALA_740e") },
-            });
-            var edited = profile.RunOf(book, difficulty);
-            Check(edited.Deck.Contains("CS2_029")
-                && !edited.DeckSlots.Any(s => s.SlotId == starterLastSlot)
-                && edited.DeckSlots.Single(s => s.SlotId == starterFirstSlot).EnchantmentIds.Contains("DALA_740e"),
-                "adventure-stage applies removeSlots and enchantSlots while preserving slot identity");
-            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
-                TavernId = "missing-tavern"
-            }), "adventure-stage rejects unknown tavernId");
-            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
-                RemoveSlots = new[] { 999 }
-            }), "adventure-stage rejects unknown removeSlots ID");
+            var origPassives = book.PassiveTreasures;
+            book.PassiveTreasures = new[] { "DALA_740" };
+            try
+            {
+                Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "DALA_740" },
+                    AddCards = new[] { "CS2_182" },
+                    NextBossBonusMana = 4,
+                    NextBossExtraDraws = 2,
+                    TavernId = "scheduled",
+                    Vip = true,
+                });
+                var extended = profile.RunOf(book, difficulty);
+                Check(extended.Passives.Contains("DALA_740") && extended.Passives.Contains("ULDA_011")
+                    && extended.Deck.Contains("CS2_182") && extended.NextBossBonusMana == 4
+                    && extended.NextBossExtraDraws == 2 && extended.PendingTavernId == "scheduled",
+                    "adventure-stage applies passives, VIP, deck additions, next-boss bonuses and tavernId");
+                int starterLastSlot = extended.DeckSlots.Where(s => !s.IsPassive && s.CardId != "CS2_182").Last().SlotId;
+                int starterFirstSlot = extended.DeckSlots.First(s => !s.IsPassive).SlotId;
+                Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "CS2_029" },
+                    RemoveSlots = new[] { starterLastSlot },
+                    EnchantSlots = new[] { (starterFirstSlot, "DALA_740e") },
+                });
+                var edited = profile.RunOf(book, difficulty);
+                Check(edited.Deck.Contains("CS2_029")
+                    && !edited.DeckSlots.Any(s => s.SlotId == starterLastSlot)
+                    && edited.DeckSlots.Single(s => s.SlotId == starterFirstSlot).EnchantmentIds.Contains("DALA_740e"),
+                    "adventure-stage applies removeSlots and enchantSlots while preserving slot identity");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "CS2_182" }
+                }), "adventure-stage rejects non-passive card in passives");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    EnchantSlots = new[] { (starterFirstSlot, "CS2_182") }
+                }), "adventure-stage rejects non-enchantment card in enchantSlots");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "DALA_740" },
+                    EnchantSlots = new[] { (extended.DeckSlots.Count - 1, "DALA_740e") }
+                }), "adventure-stage rejects passive slot in enchantSlots");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    TavernId = "missing-tavern"
+                }), "adventure-stage rejects unknown tavernId");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    RemoveSlots = new[] { 999 }
+                }), "adventure-stage rejects unknown removeSlots ID");
+            }
+            finally { book.PassiveTreasures = origPassives; }
             // Re-stage baseline Heroic state expected by subsequent reload assertions below.
             Stage(profile, heroic, "first", round: 2, boss: "two", health: 42, tavern: true);
         }
